@@ -56,7 +56,9 @@ func (m *Shell) logLine(i int, text string, st style) {
 }
 
 // logEvent adds what server i's log says of session event ev (B6), one
-// entry per event; the Backoff that ends a connection adds two. It runs
+// entry per event; each Backoff adds two (its reason and the next try),
+// a server frame of another version its warning and a sign-in as
+// another user its identity change. It runs
 // before the shell applies ev, so that s.conn still says what the
 // connection was before it.
 func (m *Shell) logEvent(i int, ev client.Event) {

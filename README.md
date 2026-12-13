@@ -265,8 +265,8 @@ replies, reactions and commands come in the next versions. What it has:
   `reconnected 14:02 (1012 service restart)`, with why it dropped.
 - **Modes:** `INSERT` (typing in the input), `SELECT` (selection mode,
   for moving through messages once they are there), `ROOMS` (the sidebar
-  cursor), `SWITCH` (the room switcher), and the overlays `HELP` and
-  `PREFS`. `Esc` switches between
+  cursor), `SWITCH` (the room switcher), and the overlays `HELP`,
+  `PREFS` and `SERVER` (the server panel). `Esc` switches between
   them, and so does `Up` in an empty input; `i` returns to the input. `Esc`
   never deletes what you typed.
 - **Earlier messages and gaps:** at the top of a room, `··· earlier
@@ -316,10 +316,12 @@ replies, reactions and commands come in the next versions. What it has:
   When the file has changed since it was read, it says so. `servers.toml`,
   the locale and `NO_COLOR` still need a restart. `Esc` or `q` closes it.
 - **Server panel:** `F3` (or `S` in selection mode and the sidebar
-  cursor) shows one server: its address (without the query), title,
-  protocol and state, and since when it is live, then its log, newest
-  last, each line with its local time: connecting, the server's answer,
-  signing in, the room list, live, and after a reconnect how long it took;
+  cursor; not over the help, the Preferences, the switcher, the input
+  history, a y/N question or a menu) shows one server: its address
+  (without the query), title, protocol and state, and since when it is
+  live, then its log, newest last, each line with its local time:
+  connecting, the server's answer, whom you are signed in as, the room
+  list, live, and after a reconnect how long it took;
   why a connection ended, in the same words as `--debug`'s `debug.log`
   (`the server closed the connection (1012 service restart …)` for a
   restart, `connection lost (reset)` for a drop) and when the next try

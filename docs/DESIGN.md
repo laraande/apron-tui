@@ -3433,8 +3433,11 @@ mockup; this is what it must cover.
   read, as under the Preferences (D§8.14).
 - **The log as built** (slice M2.4e1, brief docs/briefs/M2.4e1.md): one
   ring of 500 entries per server, in memory, kept across the server's
-  sessions while apron-tui runs. One entry per event, each with the local
-  time it came at: `connecting` (AwaitServer and SigningIn log nothing);
+  sessions while apron-tui runs. One entry per event (a Backoff adds two,
+  its reason and the next try; a server frame of another Apron version
+  adds its `warning:`; a sign-in as another user its `identity
+  changed:`), each with the local time it came at: `connecting`
+  (AwaitServer and SigningIn log nothing);
   `server: <title>, apron <n>` on each server frame (an untitled server's
   address without the query); `signed in as @<user_id>`; `rooms listed:
   <n> joined` (a re-list on a live connection logs nothing); `live`, or
@@ -3482,7 +3485,7 @@ it (D§7.1).
   where a comma is not typed, so the phone keyboard reaches it (decision
   1A). `Esc` or `q` closes it; `j`/`k`, the arrows, `Shift+↑`/`↓` and
   `PgUp`/`PgDn` scroll it, never the pane under it; `F1`,
-  `F2` and `,` in it do nothing; `Ctrl+K` swaps it for the switcher, as
+  `F2`, `F3` and `,` in it do nothing; `Ctrl+K` swaps it for the switcher, as
   in the help. The badge is `PREFS`, on white (cyan is the sidebar
   cursor's). Like the help, it covers the pane: nothing is read under it.
 - **The file:** `Read at 09:02 from ~/.config/apron-tui/config.toml` and
