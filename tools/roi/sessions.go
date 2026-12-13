@@ -105,10 +105,11 @@ type Session struct {
 }
 
 // skipPrefixes and skipContains mark a user line that is not a prompt the
-// user typed: a /clear, a local command's output, a notice the harness
-// sends, an interruption.
+// user typed: a /clear, a local command's output (a ! command's too: its
+// <bash-input> line counts as one prompt), a notice the harness sends,
+// an interruption.
 var (
-	skipPrefixes = []string{"<command-name>/clear", "<local-command", "<task-notification", "<system-reminder", "Caveat:"}
+	skipPrefixes = []string{"<command-name>/clear", "<local-command", "<bash-stdout", "<bash-stderr", "<task-notification", "<system-reminder", "Caveat:"}
 	skipContains = []string{"interrupted by user", "hasn't heard from you"}
 )
 

@@ -53,6 +53,10 @@ func TestPrompt(t *testing.T) {
 		{`{"type":"assistant","message":{"content":"hello"}}`, false},
 		{`{"type":"user","message":{"content":"<command-name>/clear</command-name>"}}`, false},
 		{`{"type":"user","message":{"content":"<local-command-stdout>x"}}`, false},
+		// A ! command: what the user typed counts, its output doesn't.
+		{`{"type":"user","message":{"content":"<bash-input>make approve</bash-input>"}}`, true},
+		{`{"type":"user","message":{"content":"<bash-stdout>ok</bash-stdout><bash-stderr></bash-stderr>"}}`, false},
+		{`{"type":"user","message":{"content":"<bash-stderr>x</bash-stderr>"}}`, false},
 		{`{"type":"user","message":{"content":"<task-notification>x"}}`, false},
 		{`{"type":"user","message":{"content":"<system-reminder>x"}}`, false},
 		{`{"type":"user","message":{"content":"Caveat: x"}}`, false},
