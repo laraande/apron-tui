@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: End an apron-tui work session cleanly and give the user the prompt for the next one. Use after a PR merges, when a code session has committed its code and passed its hand check (pr-ready then runs in a fresh session), when the user asks whether to clear or what the next prompt should be, when the main context is past about 150k tokens, or when the user types /handoff.
+description: End an apron-tui work session cleanly and give the user the prompt for the next one. Use after a PR merges, when a code session has committed its code and passed its hand check (pr-ready then runs in a fresh session; a docs-only branch runs it first, in this session), when the user asks whether to clear or what the next prompt should be, when the main context is past about 150k tokens, or when the user types /handoff.
 ---
 
 # handoff: close this session, brief the next
@@ -13,6 +13,12 @@ median main context of 178k to 257k per call (`session-usage-trend`
 in memory); the reviews' fixes on top of the build cost the most. Step 1
 doesn't apply then, but for its unlock: the branch, its worktree and any
 draft PR stay.
+
+A docs-only branch (`.github/scripts/docs-only.sh origin/main HEAD`
+prints `true`) is the exception: run `pr-ready` in this session before
+handing off, unless the main context is already past about 150k
+tokens. Its checks are the docs fast path and its reviews are light, so
+a fresh session costs more than it saves.
 
 1. **Finish what a merge leaves.** First, whatever the PR's state,
    unlock the worktree (`git worktree unlock <worktree>`): `make
@@ -53,7 +59,14 @@ draft PR stay.
    and the number of subagents. Say in one line how the median compares
    with the previous sessions (the aim is well under 200k).
 4. **Write the next prompt.** One message the user can paste after
-   clearing. In a tools session (the `session-scope-tools` memory) whose
+   clearing. It names one task: the current work's next step, or else
+   the top of a queue (the PLAN row, the BACKLOG item `tools-session`
+   ranks first, a sweep that is due). Side work found this session (a
+   new bug, a follow-up, a retro's proposal) is queued, never put in
+   the prompt ("after this, separately: ..."): a BACKLOG entry for a
+   bug or a follow-up, the next sweep for a proposal. Say in step 5
+   where each went. In a tools session (the `session-scope-tools`
+   memory) whose
    next item is a new BACKLOG item, the prompt is
    `/tools-session <item>` (or a bare `/tools-session` to choose), plus
    only what the entry doesn't hold: decisions made this session; the

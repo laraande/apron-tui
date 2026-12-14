@@ -9,10 +9,13 @@ Each run's retro (the `chain-retro` skill) proposes changes to the chain.
 Taken one run at a time, a proposal is easy to skip, and the same one
 comes back. The ledger keeps one row per proposal, with the runs that
 made it, so a sweep every 5 runs shows which ones recur. The sweep
-changes only the ledger, `docs/chain/proposals.md`, in a `docs(chain)`
+writes the ledger, `docs/chain/proposals.md`, in a `docs(chain)`
 commit on a branch, never on main (and the nits files of PRs that
-couldn't write theirs, step 2, in a `docs(review)` commit); it brings the open proposals to the
-user, who picks what goes into a PR. The retros stay local, in
+couldn't write theirs, step 2, in a `docs(review)` commit). It is also
+where the user decides the open proposals and the due nit patterns: the
+sweep writes each decision on the same branch (step 4b), the accepted
+ones queued in `docs/BACKLOG.md`. It never applies one. The retros
+stay local, in
 `~/.local/state/apron-tui/chain/runs/`: they quote transcripts and
 local paths.
 
@@ -116,20 +119,54 @@ Then the nit patterns close to a decision, as
 `python3 -I -B .claude/chain/nits.py watch` prints them (open patterns
 at 2 sightings or more, `due` at 3), with what could prevent each: the
 user decides a due one, and may take one into a PR before its third
-sighting. Ask
-which to take into a PR. Apply none: a change to `.claude/` or
-CLAUDE.md is a PR like any other, in a session that is not running the
-chain.
+sighting.
+
+Then ask for the decisions here, not in a later session, with
+AskUserQuestion, at most 4 items per question: for each due pattern,
+accept or decline; for each open proposal, accept, decline or leave
+open. Ask a reason with each decline. Retro sessions don't ask
+(`chain-retro`), so this is the one place they are decided. Apply none:
+a change to `.claude/` or CLAUDE.md is a PR like any other, in a
+session that is not running the chain.
+
+## 4b. Write the decisions
+
+On the sweep's branch, in the same PR:
+
+- **A due pattern accepted** goes where MAINTAINING.md, "Standards and
+  proposals", says. If the fix is only docs (a `STANDARDS.md` rule and
+  a line in the doc it is about), write those lines and the pattern's
+  `Status: adopted <today>: <where>`. If it needs a check, a skill or a
+  prompt line, add a proposals row (Runs `patterns/<slug>`, status
+  `open`) and write `Status: R<n>`; the row is queued with the
+  accepted proposals below. If you route it otherwise, say why in the
+  report.
+- **A pattern or a proposal declined**: `declined <today>: <why>`, the
+  user's reason, in the pattern's Status or the row's status.
+- **An accepted proposal** is queued in `docs/BACKLOG.md`, "Any time":
+  add its row id to the entry that already queues rows for the same
+  part of the chain (its **Proposal** and **Done when**), or add a
+  `chore` entry naming the rows (**What**, **Proposal**, **Why later**
+  with its rank among the queued chain items, **Done when**: each row
+  says `applied #<PR>` or is declined). The ledger row stays `open`
+  until a PR applies it. A tools session picks it up from there.
+
+Run `proposals.py check` and `nits.py check` until both print nothing,
+and `go test ./internal/archtest` for the BACKLOG entry.
 
 ## 5. Commit, and who marks a row applied
 
 Commit the ledger alone: `docs(chain): sweep <n> retros into the
-proposals ledger`, on the branch from step 1, never on main; any nits
-files from step 2 go in their own commit, `docs(review): nits of #<n>,
-#<m>`, after `nits.py check` prints nothing. `docs/review/` is
-protected like `docs/chain/`. It goes out
+proposals ledger`, on the branch from step 1, never on main, with the
+declines and new pattern rows of step 4b; any nits files from step 2
+go in their own commit, `docs(review): nits of #<n>, #<m>`, after
+`nits.py check` prints nothing; the pattern decisions of step 4b (Status
+lines and STANDARDS lines) in `docs(review): decide <slug>, <slug>`; the
+BACKLOG entries in `docs(backlog): queue R<n>, R<m> from the sweep`.
+`docs/review/` is protected like `docs/chain/`. It goes out
 with that chain PR, or as its own small docs PR (pr-ready, docs-only
-row). Say which in the report.
+row, in this session: `handoff`). Say which in the report. No decision
+of the sweep needs a PR or a session of its own.
 
 The PR that applies a row writes `applied #<its number>` in the ledger
 in its own diff, and lists the rows in its description (pr-ready), so

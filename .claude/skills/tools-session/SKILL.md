@@ -183,7 +183,8 @@ e. **One commit** with the tests, the fix, its docs, and the BACKLOG
    from pr-ready's reviews, into the branch's
    `docs/review/nits/<branch>.md`.
 f. **Hand off** with the `handoff` skill: pr-ready runs in a fresh
-   session.
+   session, or in this one for a docs-only branch (the skill says
+   when).
 
 ## 5. Scope
 
