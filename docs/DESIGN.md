@@ -2430,17 +2430,18 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     nothing, as `h` does (B6); `Enter` in the empty input signs in to
     the first signed-out server. The `↑ N more` and `↓ N more` rows and
     blank rows do nothing.
-  - Pane: from the sidebar cursor a tap leaves the cursor first. A tap
-    that selects counts as the user's move (M2.4h), so opening the room
-    again leaves the selection where it was put. A gap row tapped asks
-    for its page from below when the selection was below it or there was
-    none, from above when it was above (B2). The reactions row opens the
-    `v` view with the blank line above who reacted as its first row, or
-    its last page when what follows is shorter (B3). A quote whose message
-    the pane does not hold selects the reply and says `quoted message not
-    loaded`, asking for nothing. The divider and blank rows do nothing,
-    as do the rule, the status bar and the header without a sidebar. A
-    state row the selection does not stop on is left alone.
+  - Pane: from the sidebar cursor a tap leaves the cursor first. A tap that
+    selects counts as the user's move (M2.4h), so opening the room again leaves
+    the selection where it was put, and it starts the load ahead as a move onto
+    that row does: with the older or a gap row within one pane height of the
+    view, its page is asked for. A gap row tapped asks for its page from below
+    when the selection was below it or there was none, from above when it was
+    above (B2). The reactions row opens the `v` view with the blank line above
+    who reacted as its first row, or its last page when what follows is shorter
+    (B3). A quote whose message the pane does not hold selects the reply and
+    says `quoted message not loaded`, asking for nothing. The divider and blank
+    rows do nothing, as do the rule, the status bar and the header without a
+    sidebar. A state row the selection does not stop on is left alone.
   - Taps and the wheel do nothing on the welcome screen, a terminal too
     small, under a question, and under help, Preferences, the switcher,
     the history popup or a menu; capture still follows the setting

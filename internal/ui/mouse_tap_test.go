@@ -706,3 +706,24 @@ func TestN25_QuoteTapOnSnapshotSelectsReply(t *testing.T) {
 		}
 	}
 }
+
+// B8, DESIGN 8.1: a tap that selects a message counts as the user's move,
+// so it starts the load ahead as a k onto that message would: with the
+// older row within one pane height of the view, one ask for it, from
+// below; with the older row far above, none.
+func TestMouseTapStartsLoadAhead(t *testing.T) {
+	for _, w := range []int{100, 72, 44} {
+		m, asks := pagingShell(w, 24, olderView())
+		*asks = nil
+		tapText(t, m, "packages are up")
+		if m.top() != modeSelection || !strings.HasPrefix(selText(m), "packages are up") || !slices.Equal(*asks, []loadAsk{{room: "g", older: true, side: client.FromBelow}}) {
+			t.Errorf("%d, near: top %v, selected %q, asks %+v", w, m.top(), selText(m), *asks)
+		}
+		m, asks = pagingShell(w, 24, tallView(nil))
+		*asks = nil
+		tapText(t, m, "tall")
+		if m.top() != modeSelection || selText(m) != "tall" || len(*asks) != 0 {
+			t.Errorf("%d, far: top %v, selected %q, asks %+v", w, m.top(), selText(m), *asks)
+		}
+	}
+}
