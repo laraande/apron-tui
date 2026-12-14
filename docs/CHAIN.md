@@ -313,7 +313,13 @@ re-checked).
   makes; the fixer writes it with `-F`, as it has no editor, after
   checking nothing is staged), which the fold's autosquash applies; the
   fold stops before the rebase on an `amend! ` commit that changes
-  files. A fold conflict the fixer did not cause (an
+  files. It folds unpushed commits only: before the rebase it reads
+  origin's head of the branch (`git ls-remote`; a slice's draft PR
+  claim is pushed without `-u`, so no upstream says so) and stops when
+  that head is not on the branch, or when a `fixup! `, `amend! ` or
+  `squash! ` aims at a commit origin holds (by subject, a subject's
+  start or a SHA's, as the autosquash matches). A fold conflict the
+  fixer did not cause (an
   earlier run's fixups, or a later commit that edits the lines a fixup
   changes) is not worked around: it touches no commit it did not make,
   and returns `needs_decision` with reason `fold_conflict` and the

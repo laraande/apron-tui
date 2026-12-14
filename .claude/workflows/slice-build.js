@@ -328,7 +328,7 @@ async function preflight() {
   const cmd = first => CD + CLEAN_GIT + 'echo "' + PRE_BEGIN + '"; ' +
     'test -z "$(git status --porcelain)" || { echo "the worktree has uncommitted changes" >&2; exit 3; }; ' +
     'b=$(git branch --show-current); case "$b" in ""|main) echo "not on a slice branch: $b" >&2; exit 3;; esac; ' +
-    'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream ($(git rev-parse --abbrev-ref "@{u}")): stage 2 runs before the first push; ' +
+    'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream ($(git rev-parse --abbrev-ref "@{u}")): a slice\'s draft PR claim is pushed without -u, and a fix branch stays unpushed until pr-ready; ' +
     'run git branch --unset-upstream, and make the next worktree with make worktree BRANCH=<branch>" >&2; exit 3; }; ' +
     // origin/main is a ref any worktree can move (git update-ref): fetch it
     // first, so base and the tools come from what GitHub has.
@@ -1329,9 +1329,25 @@ async function fold() {
   // files would fold them into a commit no review aimed them at.
   const amendTrees = 'for c in $(git rev-list ' + BASE + '..HEAD); do case "$(git log -1 --no-show-signature --format=%s "$c" --)" in "amend! "*) ' +
     'git diff --quiet "$c~1" "$c" -- || { echo "an amend! commit that changes files (a reword fixup changes the message only): $c" >&2; exit 3; } ;; esac; done; '
+  // Only unpushed commits fold. A slice's draft PR claim pushes its PLAN
+  // edit and brief without -u (CONTRIBUTING.md), so no upstream says so:
+  // origin's head of the branch, asked fresh, must be on the branch, and
+  // no fixup!, amend! or squash! may aim at a commit it holds (by subject,
+  // a subject's start or a SHA's, as the autosquash matches, a fixup of a
+  // fixup by the subject under its prefixes): the fold would rewrite a
+  // commit origin holds, and pr-ready's push would no longer fast-forward.
+  const pushed = 'R=$(git ls-remote --heads origin ' + sq('refs/heads/' + BRANCH) + ') || { echo "git ls-remote origin failed: the fold reads ' +
+    'origin\'s head of the branch first" >&2; exit 3; }; R=${R%%[[:space:]]*}; if [ -n "$R" ]; then ' +
+    'git merge-base --is-ancestor "$R" HEAD 2>/dev/null || { echo "origin\'s head of the branch ($R) is not on this branch (or not fetched): fold by hand" >&2; exit 3; }; ' +
+    'for c in $(git rev-list ' + BASE + '..HEAD); do t=$(git log -1 --no-show-signature --format=%s "$c" --) || exit 3; ' +
+    'case "$t" in "fixup! "*|"amend! "*|"squash! "*) ;; *) continue ;; esac; ' +
+    'while :; do case "$t" in "fixup! "*) t=${t#"fixup! "} ;; "amend! "*) t=${t#"amend! "} ;; "squash! "*) t=${t#"squash! "} ;; *) break ;; esac; done; ' +
+    'for p in $(git rev-list ' + BASE + '.."$R"); do s=$(git log -1 --no-show-signature --format=%s "$p" --) || exit 3; ' +
+    'case "$s" in "$t"*) ;; *) case "$p" in "$t"*) ;; *) continue ;; esac ;; esac; ' +
+    'echo "a fixup of a commit origin holds ($c aims at $p, pushed as the claim): fold by hand" >&2; exit 3; done; done; fi; '
   const r = await run('fold', CD + CLEAN_GIT + t.cmd +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream: fold by hand" >&2; exit 3; }; ' +
-    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + markCmd() + checkFixups + briefFixup + amendTrees +
+    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + markCmd() + checkFixups + briefFixup + amendTrees + pushed +
     // rebase.updateRefs off, as in the rehearsal: the user's config must
     // not move other branches. REBASED: the branch is rewritten from here.
     'git -c rebase.updateRefs=false rebase --autosquash ' + BASE + ' || { git rebase --abort; exit 4; }; echo REBASED; ' + move +
