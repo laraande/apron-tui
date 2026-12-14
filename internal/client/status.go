@@ -196,6 +196,11 @@ func (l *loop) statusReply(id string, res jsontext.Value, err error) bool {
 		// A you without user_id (§3.3.1 requires one) is taken as yours:
 		// it answers your own request. Another user_id is not.
 		if mr.You != nil && (mr.You.UserID == "" || mr.You.UserID == l.st.userID) {
+			// §3.3.1: you in a result is complete (slice M2.4f1 B2).
+			you := *mr.You
+			you.UserID = l.st.userID
+			l.st.users.replace(you)
+			l.capUsers()
 			// §4.5.2: your chosen status, from you only; null as None
 			// (N112).
 			if v, ok := mr.You.Status.Get(); ok || mr.You.Status.Null {

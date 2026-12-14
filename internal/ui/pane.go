@@ -125,6 +125,7 @@ type paneData struct {
 	// owners are the user_ids under each shown name's key (sanitize.Key)
 	// among the view's authors, the quoted ones, and you: a name with two
 	// is told apart (§3.3.1 MUST, N86; found by the M2.2d2 spec review).
+	// N86: the names are the kept ones where the view has them (shown).
 	owners map[string]map[string]bool
 	// grouped caches groups for a build and time zone: a window is laid
 	// out on most keys scrolled back, and a room holds up to 50,000 items
@@ -154,13 +155,15 @@ type bodyKey struct {
 	log store.LogID
 	// deleted: a redaction keeps the log_id and replaces the snapshot
 	// with a tombstone (§2.3, §4.4; found by the M2.2d2 spec review).
-	deleted   bool
-	width     int
-	ascii     bool
-	noColor   bool
-	reply     store.LogID // the target's log_id; 0 for none held
-	replyDel  bool
-	replyTwin bool // the quoted author's name is shared (owners)
+	deleted  bool
+	width    int
+	ascii    bool
+	noColor  bool
+	reply    store.LogID // the target's log_id; 0 for none held
+	replyDel bool
+	// replyAuthor is the quote's author as shown: a rename, or a name
+	// that becomes shared (owners), changes it without a new snapshot.
+	replyAuthor string
 }
 
 // paneOf is ref's pane data, made when missing.
@@ -389,15 +392,15 @@ func (p *paneData) build(youID, youName string) {
 		addOwners(p.owners, &client.People{Others: []client.Person{{UserID: u.UserID, Name: name}}})
 	}
 	for _, it := range p.items {
-		own(it.m.From)
+		own(p.shown(it.m.From))
 		if t := it.row.Reply; t != nil && !t.Deleted {
 			var tm proto.Message
 			_ = proto.Unmarshal(t.Raw, &tm) // best effort: from a member of the wrong type on, the fields stay empty
-			own(tm.From)
+			own(p.shown(tm.From))
 		}
 	}
 	if youID != "" {
-		own(&proto.User{UserID: youID, Name: proto.Some(youName)})
+		own(p.shown(&proto.User{UserID: youID, Name: proto.Some(youName)}))
 	}
 	for _, n := range p.notices {
 		it := item{key: n.key, notice: true, sys: true, at: n.at, m: n.m}
@@ -696,7 +699,7 @@ func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 	key := bodyKey{log: it.log, deleted: it.row.Msg.Deleted, width: w, ascii: m.opts.ASCII, noColor: m.opts.NoColor}
 	if r := it.row.Reply; r != nil {
 		key.reply, key.replyDel = r.Log, r.Deleted
-		key.replyTwin = p.twin(replyFrom(r))
+		key.replyAuthor = p.author(replyFrom(r)).String()
 	}
 	if b, ok := p.bodies[it.key]; ok && b.key == key {
 		return b.lines
@@ -769,7 +772,7 @@ func (p *paneData) replyOf(t *store.Message) *render.Reply {
 	var tm proto.Message
 	_ = proto.Unmarshal(t.Raw, &tm) // best effort: from a member of the wrong type on, the fields stay empty
 	text, md := bodyText(tm.Body)
-	return &render.Reply{Author: authorName(tm.From, p.twin(tm.From)), Text: text, Markdown: md}
+	return &render.Reply{Author: p.author(tm.From), Text: text, Markdown: md}
 }
 
 // replyFrom is the author of a held reply target; nil for a deleted one.
@@ -782,7 +785,29 @@ func replyFrom(t *store.Message) *proto.User {
 	return tm.From
 }
 
-// twin: u's shown name is also another user_id's, among p's owners.
+// shown is u as the pane shows it (§3.3.1, slice M2.4f1 B7): with the kept
+// name when the view has u's (a name cleared, "", shows as the user_id,
+// B3), else as recorded.
+func (p *paneData) shown(u *proto.User) *proto.User {
+	if u == nil || p.view == nil {
+		return u
+	}
+	n, ok := p.view.Names[u.UserID]
+	if !ok {
+		return u
+	}
+	return &proto.User{UserID: u.UserID, Name: proto.Some(n)}
+}
+
+// author is how the pane names u, an author or a quoted one: its shown
+// name, told apart from another user_id's (N86).
+func (p *paneData) author(u *proto.User) sanitize.Safe {
+	s := p.shown(u)
+	return authorName(s, p.twin(s))
+}
+
+// twin: u's shown name is also another user_id's, among p's owners; u is
+// as shown.
 func (p *paneData) twin(u *proto.User) bool {
 	if u == nil {
 		return false
@@ -868,7 +893,7 @@ func (m *Shell) itemHeader(p *paneData, it *item, at time.Time) line {
 		}
 		return append(l, glyph("  ", stPlain), t)
 	}
-	return line{sp(authorName(it.m.From, p.twin(it.m.From)), authorStyle(it.userID)), glyph("  ", stPlain), t}
+	return line{sp(p.author(it.m.From), authorStyle(it.userID)), glyph("  ", stPlain), t}
 }
 
 // daySep is a rule across the pane with the day in the middle: Today,

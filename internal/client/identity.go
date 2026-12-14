@@ -65,24 +65,32 @@ func (l *loop) serverChanged(prev, srv *proto.Server) error {
 	return nil
 }
 
-// userNotice handles a user notification (§3.3.3). Only the rows that
-// change this connection's identity act here; profiles are kept by the UI
-// (M3).
+// userNotice handles a user notification (§3.3.3): it merges you and new
+// into the kept user objects (users.go, slice M2.4f1 B2), links a new
+// user_id's old one to it (B8), forgets a removed account, and trims the
+// kept users (B5); the rows that change this connection's identity act
+// here too.
 //
 // removed: new is the empty object {} (§3.3.3), which no other shape is.
 func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 	if !l.signedIn() {
 		return nil // §3.3.3: "after authentication"
 	}
+	// Slice M2.4f1 B5: after every user the notification keeps (otherUser
+	// and renamed add old ids).
+	defer l.capUsers()
 	me := l.st.userID
 	oldIsMe := u.Old != nil && u.Old.UserID == me
 	if oldIsMe && removed {
 		// N71: "new": {} with old: the account and its records are gone.
 		return l.accountRemoved()
 	}
+	changed := false
 	for _, x := range []*proto.User{u.New, u.You} {
 		if x != nil && !removed {
 			l.store.Unremove(x.UserID) // N94: an account that exists
+			// Slice M2.4f1 B2: a current object merges into the kept one.
+			changed = l.st.users.merge(*x) || changed
 		}
 	}
 	if removed {
@@ -93,7 +101,7 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		return nil
 	}
 	if u.You == nil && !oldIsMe && !removed && u.New != nil && u.New.UserID != me {
-		l.otherUser(u.New, u.Old)
+		l.otherUser(u.New, u.Old, changed)
 		return nil
 	}
 	if u.You != nil {
@@ -123,6 +131,11 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 	}
 	if you.UserID == "" {
 		return nil
+	}
+	if oldIsMe {
+		// N87, slice M2.4f1 B8: your earlier user_id stands for the new
+		// one, as another user's does (otherUser).
+		l.st.users.renamed(me, you.UserID)
 	}
 	return l.changeIdentity(you, oldIsMe)
 }
@@ -233,7 +246,7 @@ func (l *loop) listAgain() error {
 // after its people is named again without it.
 func (l *loop) userRemoved(uid string) {
 	rooms := l.store.ForgetUser(uid)
-	delete(l.st.names, uid)
+	l.st.users.forget(uid) // slice M2.4f1 B8
 	l.resendPeople(rooms)
 	l.emit(UserRemoved{UserID: uid, Rooms: rooms})
 }
