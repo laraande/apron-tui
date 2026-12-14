@@ -61,46 +61,50 @@ func (m *Shell) openView() {
 	m.push(modeView)
 }
 
-// snapView keeps what the overlay draws of item it of pane p (B7).
+// snapView keeps what the overlay draws of item it of pane p (B7). The
+// message's reactors count with the pane's owners for every name it draws
+// (§3.3.1 MUST: another user_id's shown name is told apart; N86): the
+// header's author, the reply quote's author and the reactors.
 func (m *Shell) snapView(p *paneData, it *item) {
 	v := &m.viewer
+	owners := p.owners
+	v.who = nil
+	if !it.notice && !it.row.Msg.Deleted {
+		owners = reactorOwners(p, it)
+		v.who = m.whoReacted(p, it, owners)
+	}
 	v.head = m.itemHeader(p, it, it.at.In(m.zone()))
+	if !it.sys {
+		v.head[0].text = viewAuthor(p, it.m.From, owners)
+	}
 	// B2: the day and time in the day separator's words, in place of the
 	// header's time.
 	v.head[len(v.head)-1] = glyph(m.dayWords(it.at, m.clock())+" "+it.at.In(m.zone()).Format("15:04"), stFaint)
 	v.msg, v.bkey = m.renderMessage(p, it), m.bodyKey(p, it, 0)
-	v.who = nil
-	if !it.notice && !it.row.Msg.Deleted {
-		v.who = m.whoReacted(p, it)
+	if r := v.msg.Reply; r != nil && !r.Unavailable && it.row.Reply != nil {
+		r.Author = viewAuthor(p, replyFrom(it.row.Reply), owners)
 	}
 }
 
-// whoReacted is B5's pieces: each reaction's key as the pane draws it and
-// its reactors, named as authors are, `Name (@user_id)` when two among the
-// reactors and authors share a name; `+3 more` for those counted but not
-// kept (N37).
-func (m *Shell) whoReacted(p *paneData, it *item) []viewPiece {
+// viewAuthor is how the overlay names u: as the pane does (p.author), told
+// apart from another user_id's among owners, the pane's widened by the
+// message's reactors (N86).
+func viewAuthor(p *paneData, u *proto.User, owners map[string]map[string]bool) sanitize.Safe {
+	s := p.shown(u)
+	return authorName(s, s != nil && len(owners[nameKey(s)]) > 1)
+}
+
+// reactorOwners is p's owners with the reactors of it added, each under
+// its shown name's key (N86).
+func reactorOwners(p *paneData, it *item) map[string]map[string]bool {
 	owners := map[string]map[string]bool{}
 	for k, ids := range p.owners {
 		owners[k] = maps.Clone(ids)
 	}
-	shown := func(uid string) *proto.User {
-		u := &proto.User{UserID: uid}
-		if p.view != nil {
-			if n, ok := p.view.Names[uid]; ok {
-				u.Name = proto.Some(n)
-			}
-		}
-		return u
-	}
-	key := func(u *proto.User) string {
-		n, _ := u.Name.Get()
-		return sanitize.Key(sanitize.Name(n, u.UserID).String())
-	}
 	for _, r := range it.row.Reactions {
 		for _, uid := range r.UserIDs {
 			if !strings.HasPrefix(uid, "~") {
-				k := key(shown(uid))
+				k := nameKey(p.shown(&proto.User{UserID: uid}))
 				if owners[k] == nil {
 					owners[k] = map[string]bool{}
 				}
@@ -108,13 +112,27 @@ func (m *Shell) whoReacted(p *paneData, it *item) []viewPiece {
 			}
 		}
 	}
+	return owners
+}
+
+// nameKey is the owners key of u's shown name; u is as shown.
+func nameKey(u *proto.User) string {
+	n, _ := u.Name.Get()
+	return sanitize.Key(sanitize.Name(n, u.UserID).String())
+}
+
+// whoReacted is B5's pieces: each reaction's key as the pane draws it and
+// its reactors, named as authors are, `Name (@user_id)` when two among
+// owners (reactorOwners) share a name; `+3 more` for those counted but not
+// kept (N37).
+func (m *Shell) whoReacted(p *paneData, it *item, owners map[string]map[string]bool) []viewPiece {
 	var out []viewPiece
 	sep := m.glyphs().sep
 	for _, r := range it.row.Reactions {
 		for j, uid := range r.UserIDs {
 			// N86: the kept name, told apart from another user_id's.
-			u := shown(uid)
-			name := sp(authorName(u, len(owners[key(u)]) > 1), stPlain)
+			u := p.shown(&proto.User{UserID: uid})
+			name := sp(authorName(u, len(owners[nameKey(u)]) > 1), stPlain)
 			if j == 0 {
 				out = append(out, viewPiece{sep, line{sp(sanitize.Line(r.Emoji), stPlain), glyph(" ", stPlain), name}})
 			} else {

@@ -173,7 +173,9 @@ func TestViewWhoReacted(t *testing.T) {
 }
 
 // N86, B5 (C8): reactors whose kept names match are told apart, also
-// from an author of the same name; a reactor not kept shows its user_id.
+// from an author of the same name, and the author in the header and the
+// reply quote from them (the reactors count with the pane's owners for
+// every name the overlay draws); a reactor not kept shows its user_id.
 func TestN86_ViewReactorsToldApart(t *testing.T) {
 	v := viewOf(rec{id: at(0, 9, 15), from: "carol2", name: "Carol", text: "shipped",
 		reactions: map[string][]string{"carol": {"👀"}, "dave": {"👀"}}})
@@ -183,6 +185,24 @@ func TestN86_ViewReactorsToldApart(t *testing.T) {
 	viewOn(t, m, at(0, 9, 15))
 	if s := plainScreen(m); !strings.Contains(s, "👀 Carol (@carol), dave") {
 		t.Errorf("reactors not told apart:\n%s", s)
+	}
+	// §3.3.1 MUST: the header's author is told apart from the reactor
+	// too, with the same owners.
+	if got := viewText(m)[0]; !strings.HasPrefix(got, "Carol (@carol2)  ") {
+		t.Errorf("header %q, want Carol (@carol2) first", got)
+	}
+	// And so is the reply quote's author.
+	q := at(-1, 17, 40)
+	v = viewOf(rec{id: q, from: "carol2", name: "Carol", text: "did it ship?"},
+		rec{id: at(0, 9, 15), from: "bob", name: "Bob", text: "yes",
+			extra:     map[string]any{"reply_to": map[string]any{"message_id": fmt.Sprint(q)}},
+			reactions: map[string][]string{"carol": {"👀"}}})
+	v.Names = map[string]string{"carol": "Carol"}
+	m = paneShell(Options{}, 100, 24)
+	feed(m, serverMsg{0, v})
+	viewOn(t, m, at(0, 9, 15))
+	if s := strings.Join(viewText(m), "\n"); !strings.Contains(s, "Carol (@carol2): did it ship?") {
+		t.Errorf("reply quote's author not told apart:\n%s", s)
 	}
 }
 
