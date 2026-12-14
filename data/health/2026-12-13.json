@@ -1,27 +1,27 @@
 {
  "date": "2026-12-13",
- "commit": "2c3442c14efb3d93a2127e09e44d60c0d2e64b13",
+ "commit": "64ec477167635eaeedcbe7e293e655ad77c4364e",
  "lines": {
-  "ci": 1444,
-  "docs": 26469,
+  "ci": 1473,
+  "docs": 26877,
   "integration": 427,
-  "production": 29839,
+  "production": 30099,
   "testdata": 10285,
   "testinfra": 2153,
-  "tests": 48391,
-  "tooling": 16390,
+  "tests": 48913,
+  "tooling": 16654,
   "website": 16347
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 12115,
-   "tests": 17745
+   "code": 12129,
+   "tests": 17844
   },
   {
    "path": "internal/client",
-   "code": 5853,
-   "tests": 12956
+   "code": 6081,
+   "tests": 13346
   },
   {
    "path": "cmd/apron-tui",
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/store",
-   "code": 1899,
-   "tests": 2969
+   "code": 1917,
+   "tests": 3002
   },
   {
    "path": "internal/auth",
@@ -99,8 +99,8 @@
    "internal/ui/switcher.go:178,183"
   ]
  ],
- "funcs": 1603,
- "avg_cyclo": 5.5,
+ "funcs": 1623,
+ "avg_cyclo": 5.47,
  "hot": [
   {
    "score": 103,
@@ -142,7 +142,7 @@
    "score": 52,
    "pkg": "ui",
    "func": "(*paneData).build",
-   "at": "internal/ui/pane.go:331"
+   "at": "internal/ui/pane.go:334"
   },
   {
    "score": 50,
@@ -172,11 +172,11 @@
  "biggest": [
   {
    "file": "internal/client/session.go",
-   "lines": 1657
+   "lines": 1649
   },
   {
    "file": "internal/client/recover.go",
-   "lines": 1458
+   "lines": 1460
   },
   {
    "file": "internal/ui/shell.go",
@@ -184,7 +184,7 @@
   },
   {
    "file": "internal/ui/pane.go",
-   "lines": 985
+   "lines": 1010
   },
   {
    "file": "cmd/apron-tui/signin.go",
