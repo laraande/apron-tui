@@ -442,7 +442,11 @@ def _strip_heredocs(cmd, body=None, zsh=False, glued=None):
     a $(, ${ or $[ inside "..." in a body (its quotes taken as the
     "..."'s), a $'...' (its \\' taken as the quote's end) and a # at the
     start of a line a backslash joined (taken as a comment); in $'...'
-    anywhere, the same \\'; and, declined
+    anywhere, the same \\'; inside $(, a # right after ;, |, &, (, < or
+    > taken as a comment's start (bash 3.2 starts one only after a blank,
+    x=$(cat <<EOF ;#)); every $(( inside "..." taken as arithmetic, where
+    one with no )) to close it is a substitution ("$((cd x); y)"); and,
+    declined
     (docs/CHAIN.md), a # after an escaped blank or operator (a\\ #x,
     \\)#x), taken as a comment's start where the shells read a word.
     body:
