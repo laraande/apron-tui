@@ -399,8 +399,12 @@ replies, reactions and commands come in the next versions. What it has:
   a server that keeps another value is shown as it is, and the status
   bar says so. Under 60 columns there is no sidebar: `/status` comes
   with the commands.
-- **Mouse:** apron-tui takes the mouse, so the terminal's own text
-  selection does not work while it does. `Ctrl+Y` (or `/mouse` in the
+- **Mouse:** the wheel, or a swipe on the phone, scrolls the messages:
+  each step up or down is `k` or `j` in selection mode, wherever the
+  pointer is; from the input the first step selects the newest message,
+  as `Shift+Up` does. A tap on the input goes back to it. apron-tui takes
+  the mouse, so the terminal's own text selection does not work while it
+  does. `Ctrl+Y` (or `/mouse` in the
   input) gives the mouse back to the terminal, to select and copy text,
   until you press it again or quit; the status bar says `mouse off ·
   Ctrl+Y turns it back on`, then `mouse on`, and its hint ends with

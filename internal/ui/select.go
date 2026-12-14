@@ -503,7 +503,7 @@ func (m *Shell) paneLines(w, n int) []line {
 	if !m.hasPane() {
 		return m.noRoomLines(w, n)
 	}
-	if p := m.panes[m.cur]; p != nil && p.view != nil && p.view.Mode == store.Loading && len(p.view.Rows) == 0 && len(m.postsAt(m.cur)) == 0 {
+	if m.loadingPane() {
 		return m.loadingLines(w, n)
 	}
 	c := m.viewLayout(w, n)

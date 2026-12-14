@@ -445,8 +445,10 @@ type Shell struct {
 	setStatus func(i int, v string) bool
 
 	// mouseOff: mouse capture is off for the session, by config.toml's
-	// mouse or Ctrl+Y and /mouse (mouse.go, slice M2.4g).
+	// mouse or Ctrl+Y and /mouse; pressed: the left button's press a tap
+	// may end (mouse.go, slice M2.4g).
 	mouseOff bool
+	pressed  *mousePress
 
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
@@ -584,6 +586,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 	case tea.KeyPressMsg:
 		return m.key(msg)
+	case tea.MouseClickMsg, tea.MouseReleaseMsg, tea.MouseMotionMsg, tea.MouseWheelMsg:
+		return m.mouse(msg.(tea.MouseMsg)) // mouse.go, slice M2.4g
 	case signInDone:
 		return m.signedIn(msg)
 	case tea.PasteMsg:

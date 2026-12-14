@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"os/exec"
 	"slices"
 	"strings"
@@ -8,6 +9,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/golden"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // mouseShell is the pane of paneShell at w×h, with sampleRecs.
@@ -309,6 +313,263 @@ func TestPrefsReloadMouse(t *testing.T) {
 		keys(m, "esc")
 		if want := map[bool]tea.MouseMode{false: tea.MouseModeCellMotion, true: tea.MouseModeNone}[tc.wantOff]; m.View().MouseMode != want {
 			t.Errorf("%s: MouseMode %v", tc.name, m.View().MouseMode)
+		}
+	}
+}
+
+// wheelAt is a wheel event of button b at cell x, y.
+func wheelAt(b tea.MouseButton, x, y int) tea.MouseWheelMsg {
+	return tea.MouseWheelMsg{X: x, Y: y, Button: b}
+}
+
+// tapAt is a press and a release of the left button at cell x, y.
+func tapAt(x, y int) []tea.Msg {
+	return []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft}, tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft}}
+}
+
+// paneWhere is what the pane's selection and mode are: for comparing a
+// wheel with the keys it stands for.
+type paneWhere struct {
+	top  mode
+	sel  itemKey
+	has  bool
+	kind int
+	asks string
+}
+
+func whereOf(m *Shell, asks *[]loadAsk) paneWhere {
+	return paneWhere{m.top(), m.pv.sel, m.pv.hasSel, int(selKind(m)), fmt.Sprint(*asks)}
+}
+
+// C8, B1: a wheel event acts as k (up) or j (down) in selection mode, the
+// gap and older rows asking for their pages as the keys do; from the
+// input the first enters selection mode on the newest message and moves
+// no further, as Shift+Up does. It works wherever the pointer is: over
+// the pane, the sidebar, the input or the status bar.
+func TestMouseWheelActsAsKeys(t *testing.T) {
+	for _, w := range []int{100, 72, 44} {
+		h := 40
+		cells := map[string][2]int{"pane": {w - 3, 3}, "sidebar": {1, 1}, "input": {5, h - 2}, "status": {2, h - 1}}
+		for where, c := range cells {
+			byKeys, keyAsks := pagingShell(w, h, gapView(true, nil))
+			byWheel, wheelAsks := pagingShell(w, h, gapView(true, nil))
+			step := func(k string, b tea.MouseButton) {
+				keys(byKeys, k)
+				feed(byWheel, wheelAt(b, c[0], c[1]))
+				if a, b := whereOf(byKeys, keyAsks), whereOf(byWheel, wheelAsks); a != b {
+					t.Fatalf("%d columns, over the %s, %s: keys %+v, wheel %+v", w, where, k, a, b)
+				}
+			}
+			step("shift+up", tea.MouseWheelUp) // from the input: selection on the newest
+			if byWheel.top() != modeSelection {
+				t.Fatalf("%d, %s: top %v", w, where, byWheel.top())
+			}
+			for range 6 {
+				step("k", tea.MouseWheelUp)
+			}
+			if selKind(byWheel) != store.RowOlder || len(*wheelAsks) == 0 {
+				t.Errorf("%d, %s: selected %v, asks %+v", w, where, selKind(byWheel), *wheelAsks)
+			}
+			for range 3 {
+				step("j", tea.MouseWheelDown)
+			}
+		}
+		// Down from the input enters selection on the newest too.
+		m, _ := pagingShell(w, h, gapView(true, nil))
+		want, _ := pagingShell(w, h, gapView(true, nil))
+		keys(want, "shift+down")
+		feed(m, wheelAt(tea.MouseWheelDown, 2, 2))
+		if m.top() != modeSelection || m.pv.sel != want.pv.sel {
+			t.Errorf("%d: wheel down from the input: top %v, sel %+v, want %+v", w, m.top(), m.pv.sel, want.pv.sel)
+		}
+	}
+}
+
+// C8, B1: from the sidebar cursor the wheel leaves the cursor for
+// selection mode, then moves as there.
+func TestMouseWheelLeavesCursor(t *testing.T) {
+	for _, w := range []int{100, 72} {
+		m, _ := pagingShell(w, 40, gapView(true, nil))
+		want, _ := pagingShell(w, 40, gapView(true, nil))
+		keys(m, "esc", "h", "j")
+		keys(want, "esc", "k")
+		if m.top() != modeRooms {
+			t.Fatalf("%d: top %v", w, m.top())
+		}
+		feed(m, wheelAt(tea.MouseWheelUp, 1, 1))
+		if m.top() != modeSelection || m.inRooms() || m.pv.sel != want.pv.sel || m.cur != want.cur {
+			t.Errorf("%d: top %v, sel %+v, want %+v", w, m.top(), m.pv.sel, want.pv.sel)
+		}
+	}
+}
+
+// C9, B8: a tap is a release of the left button in the cell of its
+// press, with no movement between: here, on the input, from selection
+// mode. A press that moved before its release, a release elsewhere, the
+// middle or right button, and a click with Shift, Ctrl or Alt do nothing;
+// so do the horizontal wheel and a wheel with a modifier.
+func TestMouseTapRule(t *testing.T) {
+	for _, w := range []int{100, 72, 44} {
+		h := 24
+		x, y := 4, h-2 // the input's row
+		for _, tc := range []struct {
+			name string
+			msgs []tea.Msg
+			tap  bool
+		}{
+			{"tap", tapAt(x, y), true},
+			{"tap, the release's button unknown", []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft}, tea.MouseReleaseMsg{X: x, Y: y}}, true},
+			{"motion in the cell", []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft}, tea.MouseMotionMsg{X: x, Y: y, Button: tea.MouseLeft}, tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft}}, true},
+			{"moved and back", []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft}, tea.MouseMotionMsg{X: x + 1, Y: y, Button: tea.MouseLeft}, tea.MouseMotionMsg{X: x, Y: y, Button: tea.MouseLeft}, tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft}}, false},
+			{"released elsewhere", []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft}, tea.MouseReleaseMsg{X: x + 1, Y: y, Button: tea.MouseLeft}}, false},
+			{"release alone", []tea.Msg{tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft}}, false},
+			{"middle", []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseMiddle}, tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseMiddle}}, false},
+			{"right", []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseRight}, tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseRight}}, false},
+			{"shift", []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft, Mod: tea.ModShift}, tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft, Mod: tea.ModShift}}, false},
+			{"ctrl", []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft, Mod: tea.ModCtrl}, tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft, Mod: tea.ModCtrl}}, false},
+			{"alt", []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft, Mod: tea.ModAlt}, tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft, Mod: tea.ModAlt}}, false},
+			{"a right press between", []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft}, tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseRight}, tea.MouseReleaseMsg{X: x, Y: y}}, false},
+		} {
+			m := mouseShell(Options{}, w, h)
+			keys(m, "esc", "k")
+			sel := m.pv.sel
+			feed(m, tc.msgs...)
+			if got := m.top() == modeInput; got != tc.tap {
+				t.Errorf("%d, %s: back in the input %v, want %v", w, tc.name, got, tc.tap)
+			}
+			if !tc.tap && m.pv.sel != sel {
+				t.Errorf("%d, %s: the selection moved", w, tc.name)
+			}
+		}
+		for _, wh := range []tea.MouseWheelMsg{
+			wheelAt(tea.MouseWheelLeft, 4, 3), wheelAt(tea.MouseWheelRight, 4, 3),
+			{X: 4, Y: 3, Button: tea.MouseWheelUp, Mod: tea.ModShift},
+			{X: 4, Y: 3, Button: tea.MouseWheelUp, Mod: tea.ModCtrl},
+			{X: 4, Y: 3, Button: tea.MouseWheelDown, Mod: tea.ModAlt},
+		} {
+			m := mouseShell(Options{}, w, h)
+			feed(m, wh)
+			keys(m, "esc", "k")
+			sel := m.pv.sel
+			feed(m, wh)
+			if m.top() != modeSelection || m.pv.sel != sel {
+				t.Errorf("%d, %v: top %v, the selection moved %v", w, wh, m.top(), m.pv.sel != sel)
+			}
+		}
+	}
+}
+
+// B7 (the part with the wheel): taps and the wheel do nothing with
+// capture off, on the welcome screen, on a terminal too small, under a
+// question, or under the help.
+func TestMouseWhereNothing(t *testing.T) {
+	for name, set := range map[string]func(m *Shell){
+		"capture off": func(m *Shell) { keys(m, "ctrl+y") },
+		"too small":   func(m *Shell) { feed(m, tea.WindowSizeMsg{Width: 20, Height: 6}) },
+		"question":    func(m *Shell) { feed(m, tea.PasteMsg{Content: strings.Repeat("line\n", 30)}) },
+		"help":        func(m *Shell) { keys(m, "f1") },
+	} {
+		m := mouseShell(Options{}, 72, 24)
+		set(m)
+		top := m.top()
+		feed(m, wheelAt(tea.MouseWheelUp, 4, 3))
+		feed(m, tapAt(4, 22)...)
+		if m.top() != top || m.selecting() {
+			t.Errorf("%s: top %v, want %v", name, m.top(), top)
+		}
+	}
+	m := shellWith(Options{}, 72, 24, nil)
+	feed(m, wheelAt(tea.MouseWheelUp, 4, 3))
+	feed(m, tapAt(4, 22)...)
+	if !m.welcome || m.top() != modeInput {
+		t.Errorf("welcome: top %v", m.top())
+	}
+}
+
+// C17, B7: on a pane still loading, or with no room, the wheel does
+// nothing, and a tap on the input still goes back to it (from selection
+// mode and the sidebar cursor).
+func TestMouseNoPaneWheelInputTap(t *testing.T) {
+	for name, set := range map[string]func(m *Shell){
+		"loading": func(m *Shell) {
+			keys(m, "alt+2")
+			feed(m, serverMsg{0, client.RoomView{RoomID: "o", Mode: store.Loading}})
+		},
+		"no room": func(m *Shell) { m.cur = roomRef{srv: 1} },
+	} {
+		for _, w := range []int{100, 72} {
+			for _, ks := range [][]string{nil, {"esc"}, {"esc", "h"}} {
+				m := mouseShell(Options{}, w, 30)
+				set(m)
+				if m.hasPane() && !m.loadingPane() {
+					t.Fatalf("%s: the pane has a room, loaded", name)
+				}
+				keys(m, ks...)
+				top := m.top()
+				feed(m, wheelAt(tea.MouseWheelUp, w-1, 3))
+				feed(m, wheelAt(tea.MouseWheelDown, w-1, 3))
+				if m.top() != top || m.pv.hasSel {
+					t.Errorf("%s at %d, %v: the wheel left %v for %v", name, w, ks, top, m.top())
+				}
+				feed(m, tapAt(4, 28)...)
+				if m.top() != modeInput {
+					t.Errorf("%s at %d, %v: a tap on the input left top %v", name, w, ks, m.top())
+				}
+			}
+		}
+	}
+}
+
+// B8 of M2.3f, as the cursor's Right: a wheel step that leaves the
+// sidebar cursor is the user moving, so the server /add-server added does
+// not take the view when its rooms come (the cursor was opened before the
+// sign-in ended, so opening it did not end the wait). Found by the M2.4g
+// code review (C1).
+func TestMouseWheelLeavingCursorEndsFollow(t *testing.T) {
+	m := addedShell(t)
+	m.enterSelect()
+	m.push(modeRooms)
+	m.cursor, m.cursorHead = roomRef{0, "general"}, false
+	feed(m, newRooms()...)
+	if m.cur != (roomRef{0, "general"}) || !m.following {
+		t.Fatalf("current %+v, following %v", m.cur, m.following)
+	}
+	feed(m, wheelAt(tea.MouseWheelUp, m.width-1, 2))
+	if m.top() != modeSelection {
+		t.Fatalf("top %v", m.top())
+	}
+	if m.cur != (roomRef{0, "general"}) || m.following {
+		t.Errorf("current %+v, following %v", m.cur, m.following)
+	}
+}
+
+// B7 names no empty room, and B1 makes the wheel Shift+Up: in a loaded
+// room with no rows, the wheel from the input enters selection mode, as
+// Shift+Up does, and from the sidebar cursor leaves it for selection mode;
+// a tap on the input still works. Found by the M2.4g code and spec
+// reviews (C2, P1; C3 of the next run).
+func TestMouseEmptyRoomTakesTaps(t *testing.T) {
+	for _, w := range []int{100, 72} {
+		for _, ks := range [][]string{nil, {"esc"}, {"esc", "h"}} {
+			m := paneShell(Options{}, w, 30)
+			if len(m.items()) != 0 || m.loadingPane() || !m.hasPane() {
+				t.Fatalf("not an empty loaded room: %d items", len(m.items()))
+			}
+			keys(m, ks...)
+			if m.top() == modeRooms && sidebarWidth(w) == 0 {
+				t.Fatalf("%d: no sidebar cursor", w)
+			}
+			k := paneShell(Options{}, w, 30)
+			keys(k, ks...)
+			keys(k, "shift+up")
+			feed(m, wheelAt(tea.MouseWheelUp, w-1, 3))
+			if m.top() != modeSelection || m.inRooms() || (ks == nil && m.top() != k.top()) {
+				t.Errorf("%d, %v: the wheel left top %v (Shift+Up: %v)", w, ks, m.top(), k.top())
+			}
+			feed(m, tapAt(4, 28)...)
+			if m.top() != modeInput {
+				t.Errorf("%d, %v: a tap on the input left top %v", w, ks, m.top())
+			}
 		}
 	}
 }
