@@ -211,7 +211,7 @@ func (m *Shell) signedIn(d signInDone) tea.Cmd {
 		}
 		// Last in the sidebar (B8). srv.Note is pended by connect, as for
 		// any server.
-		i = m.addServer(Server{Address: d.addr, State: srv.State})
+		i = m.addServer(Server{Address: d.addr, State: srv.State, Files: srv.Files})
 		m.servers[i].insecureYes = d.insecure
 		if d.add != nil {
 			// B8: the view moves to its first room when it comes, unless
@@ -317,7 +317,7 @@ func nameOf(u proto.User) string {
 func (m *Shell) addServer(s Server) int {
 	m.servers = append(m.servers, server{addr: s.Address, session: s.Session,
 		signedOut: s.Session == nil && s.Problem == "" && !s.Ask, problem: s.Problem, saved: s.State, rlog: s.ReadLog,
-		askInsecure: s.Ask})
+		askInsecure: s.Ask, files: s.Files})
 	i := len(m.servers) - 1
 	m.noteState(i, s.Note)
 	if s.Ask {
@@ -365,6 +365,9 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	}
 	if s.rlog == nil {
 		s.rlog = srv.ReadLog
+	}
+	if srv.Files != "" {
+		s.files = srv.Files
 	}
 	if srv.Session == nil {
 		return nil

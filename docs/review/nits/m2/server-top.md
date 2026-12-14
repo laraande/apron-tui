@@ -1,0 +1,23 @@
+# Nits: m2/server-top
+
+- 1 fixed [test-literal-raw-invisible-char]: raw U+200B left in a test after the U+202E was escaped (slice-build run G1)
+- 2 fixed [summary-line-contradicts-detail-below]: a summary line against its detail (slice-build run C2)
+- 3 fixed [user-doc-simpler-than-rule]: the README listed the common Account forms and left out the brief's others (slice-build run C3)
+- 4 fixed [dependent-display-outlives-cleared-state]: the Account row between a sign-out and the next sign-in, decided by the user as `not yet` (slice-build run C4)
+- 5 fixed [set-compared-after-lossy-transform]: capability sets compared after sanitize.Ident, so names drawn alike hid a change (slice-build run C5)
+- 6 fixed [golden-name-differs-from-drawn-width]: a golden named for a width drew another (slice-build run C6)
+- 7 fixed [test-pins-notes-answer-unnamed]: the capability compare built on N19 without its Tracker row (slice-build run C7)
+- 8 fixed [note-names-one-trigger-of-several]: the hand-check note named one trigger of two (slice-build run C8)
+- 9 fixed [test-slices-unchecked-index]: a test sliced at an unchecked strings.Index (slice-build run C9)
+- 10 fixed [wrap-edge-case-overflows]: a panel under 10 columns inside cut the description's 8-cell lines
+- 11 fixed [code-implementing-notes-interim-answer]: the capability compare cited B6, not N19; its test renamed TestN19_
+- 12 fixed [test-comment-cites-removed-entry]: TestServerPanelAccountAfterSignOut cited a BACKLOG entry that was removed
+- 13 fixed [message-states-wrong-measure]: the BACKLOG bug counted the capabilities' cost in rows, not names sanitized
+- 14 fixed [user-doc-simpler-than-rule]: the README's Files row said "its files", though its logs are elsewhere
+- 15 fixed [user-doc-simpler-than-rule]: the README's Description row left out the case with no text to show, and a tag shown as text
+- 16 dropped [note-names-one-trigger-of-several]: the spec review said the hand-check note left out aprond's live capability change; aprond's ext:emoji is in every whole frame, so the note was right and the change was undone
+- 17 fixed [doc-names-near-miss-function]: DESIGN named sanitize.Ident for the capability lists; the code calls sanitize.Name
+- 18 dropped [observe-row-left-unchecked-cheap]: N19 could be observed with aprond --disable-guests in this PR's hand check
+- 19 fixed [case-fix-newly-reaches-test]: TestLineSplitProperty never reached split's trailing-blank-row trim
+- 20 fixed [test-condition-cannot-fail]: TestLineSplitProperty accepted a split that ate leading spaces
+- 21 fixed [note-names-one-trigger-of-several]: the hand-check note said aprond never sends a live capability change; it does when an extension makes its first link after start-up
