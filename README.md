@@ -276,7 +276,8 @@ replies, reactions and commands come in the next versions. What it has:
 - **Modes:** `INSERT` (typing in the input), `SELECT` (selection mode,
   for moving through messages once they are there), `ROOMS` (the sidebar
   cursor), `SWITCH` (the room switcher), and the overlays `HELP`,
-  `PREFS` and `SERVER` (the server panel). `Esc` switches between
+  `PREFS`, `SERVER` (the server panel) and `VIEW` (a message as text).
+  `Esc` switches between
   them, and so does `Up` in an empty input; `i` returns to the input. `Esc`
   never deletes what you typed.
 - **Earlier messages and gaps:** at the top of a room, `··· earlier
@@ -353,6 +354,19 @@ replies, reactions and commands come in the next versions. What it has:
   else the first server.
   `Tab` and `Shift+Tab` go to the next or previous server; `j`/`k`,
   `Space`/`b`, `g` and `G` scroll it; `Esc` or `q` closes it.
+- **Viewing a message as text:** `v` on a selected message, notice or
+  deleted message shows it alone, as the pane draws it but with no
+  gutter or frame, from the first column, so that your terminal's own
+  selection copies the text and nothing else. The first line is the
+  author with the day and time (`Bob  Today 14:02`). Characters that
+  apron-tui removes from a message to keep your terminal safe show as
+  placeholders in reverse video, `⟨U+202E⟩` and `⟨ESC⟩` (ASCII
+  `<U+202E>`), so a message that hides something can be told. Under the
+  message is who reacted, `🎉 bob, sam · 👀 carol`. It follows edits,
+  reactions and renames while open, and keeps the last copy if the
+  message is dropped meanwhile. `j`/`k`, `Space`/`b`, `g` and `G` scroll
+  it; `Esc`, `q` or `v` closes it. `v` does nothing on an unsent message
+  or on a row about the room (a gap, earlier messages, a failure).
 - **Pausing notifications and muting rooms:** these are the server's
   settings, not `config.toml`'s, so they follow you to the web client and
   your other devices. `p` in the Preferences pauses notifications on every

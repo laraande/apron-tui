@@ -143,7 +143,7 @@ func TestHelpFilter(t *testing.T) {
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty",
 			"Input history", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
-			"Preferences", "Server panel", "Load the gap or earlier messages", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
+			"Preferences", "Server panel", "View as plain text", "Load the gap or earlier messages", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Edit config.toml, then apply it",
 			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "Reconnect now", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
 			"Sign in to the server at <address>"}},

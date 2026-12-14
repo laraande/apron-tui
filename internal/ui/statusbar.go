@@ -58,9 +58,9 @@ func badgeStyle(top mode) style {
 		return badgeSwitch
 	case modeRooms:
 		return badgeRooms
-	case modePrefs, modeServer:
+	case modePrefs, modeServer, modeView:
 		// The panel's badge is on white as the Preferences' (slice
-		// M2.4e1, B3).
+		// M2.4e1, B3), and so is the view overlay's (slice M2.4f2, B9).
 		return badgePrefs
 	}
 	return badgeInput
@@ -223,6 +223,8 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		// B3's text, with one server too (the code and spec reviews' C3,
 		// P2).
 		return []string{"Tab next server" + g.sep + "Esc close", "Esc close"}
+	case modeView:
+		return []string{"q close"} // slice M2.4f2, B9
 	}
 	if note {
 		// B8: F3 opens the log anywhere.

@@ -135,6 +135,16 @@ func TestEscRule(t *testing.T) {
 			t.Errorf("step %d %q: draft %q, want %q", i, s.keys, string(m.draft), s.draft)
 		}
 	}
+	// Rule 1 closes the view overlay too (slice M2.4f2, B8), then rule 4.
+	v := paneShell(Options{}, 80, 20, sampleRecs()...)
+	for _, s := range []struct{ key, stack string }{
+		{"esc", "INSERT>SELECT"}, {"v", "INSERT>SELECT>VIEW"}, {"esc", "INSERT>SELECT"}, {"esc", "INSERT"},
+	} {
+		keys(v, s.key)
+		if got := badges(v); got != s.stack {
+			t.Errorf("view %q: stack %s, want %s", s.key, got, s.stack)
+		}
+	}
 }
 
 func quits(cmd tea.Cmd) bool {

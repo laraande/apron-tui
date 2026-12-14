@@ -696,17 +696,23 @@ func (m *Shell) renderOpts(w int) render.Options {
 // unchanged: rendering hostile markdown takes up to ~20 ms (render.
 // MaxMarkdownBytes), so a message is rendered once per snapshot and width.
 func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
-	key := bodyKey{log: it.log, deleted: it.row.Msg.Deleted, width: w, ascii: m.opts.ASCII, noColor: m.opts.NoColor}
-	if r := it.row.Reply; r != nil {
-		key.reply, key.replyDel = r.Log, r.Deleted
-		key.replyAuthor = p.author(replyFrom(r)).String()
-	}
+	key := m.bodyKey(p, it, w)
 	if b, ok := p.bodies[it.key]; ok && b.key == key {
 		return b.lines
 	}
 	lines := render.Body(m.renderMessage(p, it), m.renderOpts(w))
 	p.bodies[it.key] = paneBody{key, lines}
 	return lines
+}
+
+// bodyKey is what an item's body at width w depends on.
+func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
+	key := bodyKey{log: it.log, deleted: it.row.Msg.Deleted, width: w, ascii: m.opts.ASCII, noColor: m.opts.NoColor}
+	if r := it.row.Reply; r != nil {
+		key.reply, key.replyDel = r.Log, r.Deleted
+		key.replyAuthor = p.author(replyFrom(r)).String()
+	}
+	return key
 }
 
 // renderMessage is what render needs of an item: the text and its format
@@ -901,20 +907,26 @@ func (m *Shell) itemHeader(p *paneData, it *item, at time.Time) line {
 // this year (agreed on the M2.2d mockup).
 func (m *Shell) daySep(at, now time.Time, w int) line {
 	g := m.glyphs()
-	now = now.In(m.zone())
-	label := at.Format("Monday 2 January")
-	switch y, mo, d := at.Date(); {
-	case y == now.Year() && mo == now.Month() && d == now.Day():
-		label = "Today"
-	case sameDay(at, now.AddDate(0, 0, -1)):
-		label = "Yesterday"
-	case y != now.Year():
-		label = at.Format("Monday 2 January 2006")
-	}
-	t := glyph(" "+label+" ", stBold)
+	t := glyph(" "+m.dayWords(at, now)+" ", stBold)
 	left := max((w-t.text.Width())/2, 0)
 	right := max(w-left-t.text.Width(), 0)
 	return line{glyph(strings.Repeat(g.hrule, left), stFaint), t, glyph(strings.Repeat(g.hrule, right), stFaint)}
+}
+
+// dayWords names at's day as the day separator does, at and now in the
+// shell's time zone; the view overlay's header shares them (slice
+// M2.4f2, B2).
+func (m *Shell) dayWords(at, now time.Time) string {
+	at, now = at.In(m.zone()), now.In(m.zone())
+	switch y := at.Year(); {
+	case sameDay(at, now):
+		return "Today"
+	case sameDay(at, now.AddDate(0, 0, -1)):
+		return "Yesterday"
+	case y != now.Year():
+		return at.Format("Monday 2 January 2006")
+	}
+	return at.Format("Monday 2 January")
 }
 
 func sameDay(a, b time.Time) bool {

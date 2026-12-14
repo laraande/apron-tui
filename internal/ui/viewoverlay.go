@@ -1,0 +1,274 @@
+package ui
+
+import (
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/render"
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// The view overlay (docs/DESIGN.md §8.6, the `v` row; slice M2.4f2, brief
+// docs/briefs/M2.4f2.md): a mode on the stack that shows the selected
+// message as the pane draws it, without the gutter or a frame, from
+// column 0 (B1), so that the terminal's own selection gets the text alone.
+// Its first line is the author and the day and time (B2); the characters
+// the sanitizer removed show as placeholders (B3, B4; N1); under the
+// message, who reacted (B5). It covers the screen above the status bar
+// (B9) and follows the message's latest snapshot; once the message leaves
+// the room's view, its last copy stays (B7).
+
+// viewState is the open overlay: the message it shows (ref, key), where
+// it is scrolled, and the last copy of what it draws (B7).
+type viewState struct {
+	ref roomRef
+	key itemKey
+	top int // the first line on the screen
+	// head is the first line (B2), msg the message for render, bkey what
+	// its body depends on (the width aside), who the who-reacted pieces.
+	head line
+	msg  render.Message
+	bkey bodyKey
+	who  []viewPiece
+	// body is msg rendered, for body.key, and drawn its lines as the
+	// screen takes them, kept with it so that a scroll key does not convert
+	// a long message again.
+	body  paneBody
+	drawn []line
+}
+
+// viewPiece is a piece of the who-reacted line: text, after sep when it
+// is not the first on its line.
+type viewPiece struct {
+	sep  string
+	text line
+}
+
+// openView opens the overlay on the selected message, notice or
+// tombstone; on an unsent or state row it does nothing (B6).
+func (m *Shell) openView() {
+	it := m.selItem()
+	if it == nil || it.block() {
+		return
+	}
+	m.viewer = viewState{ref: m.cur, key: it.key}
+	m.snapView(m.panes[m.cur], it)
+	m.push(modeView)
+}
+
+// snapView keeps what the overlay draws of item it of pane p (B7).
+func (m *Shell) snapView(p *paneData, it *item) {
+	v := &m.viewer
+	v.head = m.itemHeader(p, it, it.at.In(m.zone()))
+	// B2: the day and time in the day separator's words, in place of the
+	// header's time.
+	v.head[len(v.head)-1] = glyph(m.dayWords(it.at, m.clock())+" "+it.at.In(m.zone()).Format("15:04"), stFaint)
+	v.msg, v.bkey = m.renderMessage(p, it), m.bodyKey(p, it, 0)
+	v.who = nil
+	if !it.notice && !it.row.Msg.Deleted {
+		v.who = m.whoReacted(p, it)
+	}
+}
+
+// whoReacted is B5's pieces: each reaction's key as the pane draws it and
+// its reactors, named as authors are, `Name (@user_id)` when two among the
+// reactors and authors share a name; `+3 more` for those counted but not
+// kept (N37).
+func (m *Shell) whoReacted(p *paneData, it *item) []viewPiece {
+	owners := map[string]map[string]bool{}
+	for k, ids := range p.owners {
+		owners[k] = maps.Clone(ids)
+	}
+	shown := func(uid string) *proto.User {
+		u := &proto.User{UserID: uid}
+		if p.view != nil {
+			if n, ok := p.view.Names[uid]; ok {
+				u.Name = proto.Some(n)
+			}
+		}
+		return u
+	}
+	key := func(u *proto.User) string {
+		n, _ := u.Name.Get()
+		return sanitize.Key(sanitize.Name(n, u.UserID).String())
+	}
+	for _, r := range it.row.Reactions {
+		for _, uid := range r.UserIDs {
+			if !strings.HasPrefix(uid, "~") {
+				k := key(shown(uid))
+				if owners[k] == nil {
+					owners[k] = map[string]bool{}
+				}
+				owners[k][uid] = true
+			}
+		}
+	}
+	var out []viewPiece
+	sep := m.glyphs().sep
+	for _, r := range it.row.Reactions {
+		for j, uid := range r.UserIDs {
+			// N86: the kept name, told apart from another user_id's.
+			u := shown(uid)
+			name := sp(authorName(u, len(owners[key(u)]) > 1), stPlain)
+			if j == 0 {
+				out = append(out, viewPiece{sep, line{sp(sanitize.Line(r.Emoji), stPlain), glyph(" ", stPlain), name}})
+			} else {
+				out = append(out, viewPiece{", ", line{name}})
+			}
+		}
+	}
+	if n := it.row.NotKept; n > 0 {
+		// N37: the users counted but not kept have no names to show.
+		out = append(out, viewPiece{sep, line{glyph("+"+strconv.Itoa(n)+" more", stFaint)}})
+	}
+	return out
+}
+
+// viewLines is what the overlay draws at width w: the first line, the
+// message, and after a blank line who reacted, each line at most w cells
+// (but a single cluster wider than w). While the message is in the room's
+// view it is drawn from its latest snapshot; once it leaves, from the last
+// copy (B7).
+func (m *Shell) viewLines(w int) []line {
+	v := &m.viewer
+	if v.ref == m.cur {
+		if items := m.items(); len(items) > 0 {
+			if it := &items[index(items, v.key)]; it.key == v.key && !it.block() {
+				m.snapView(m.panes[m.cur], it)
+			}
+		}
+	}
+	key := v.bkey
+	key.width = w
+	if v.body.key != key || v.body.lines == nil {
+		o := m.renderOpts(w)
+		// N1: what the sanitizer removed, the bidi controls among it,
+		// shows here as placeholders (decision 6, B3).
+		o.Placeholders = true
+		v.body = paneBody{key, render.View(v.msg, o)}
+		v.drawn = v.drawn[:0]
+		for _, rl := range v.body.lines {
+			v.drawn = append(v.drawn, fromRender(rl, m.opts.NoColor))
+		}
+	}
+	out := append(v.head.split(w), v.drawn...)
+	if len(v.who) > 0 {
+		out = append(out, nil)
+		out = append(out, wrapPieces(v.who, w)...)
+	}
+	return out
+}
+
+// wrapPieces lays pieces out in lines of at most w cells (w below 1
+// counts as 1): each piece after its separator while it fits, else on a
+// new line, the separator's mark (`,`, `·`) ending the line before. A
+// mark never starts a line: when it does not fit after the line's last
+// piece, that piece goes down to the next line too, and a piece alone on
+// its line that leaves no room for the mark ends without it (the next
+// line still tells a reaction, which starts with its key, from a
+// reactor). A line still wider than w, a piece too long for a line, is
+// broken between its clusters (line.split): only a single cluster wider
+// than w is wider.
+func wrapPieces(ps []viewPiece, w int) []line {
+	w = max(w, 1)
+	var lines []line
+	var cur line
+	// last is where the separator of cur's last piece starts, lastSep that
+	// separator; -1 while cur holds one piece.
+	last, lastSep := -1, ""
+	add := func(p viewPiece) bool {
+		sep := glyph(p.sep, stFaint)
+		if cur.width()+sep.text.Width()+p.text.width() > w {
+			return false
+		}
+		last, lastSep = len(cur), p.sep
+		cur = append(append(cur, sep), p.text...)
+		return true
+	}
+	mark := func(sep string) seg { return glyph(strings.TrimRight(sep, " "), stFaint) }
+	for _, p := range ps {
+		if len(cur) == 0 {
+			cur, last = slices.Clone(p.text), -1
+			continue
+		}
+		if add(p) {
+			continue
+		}
+		m := mark(p.sep)
+		if cur.width()+m.text.Width() > w && last >= 0 {
+			// The last piece goes down with p; its own mark fits where
+			// its separator was.
+			moved := slices.Clone(cur[last+1:])
+			lines = append(lines, append(cur[:last], mark(lastSep)))
+			cur, last = moved, -1
+			if add(p) {
+				continue
+			}
+		}
+		if m.text.String() != "" && cur.width()+m.text.Width() <= w {
+			cur = append(cur, m)
+		}
+		lines, cur, last = append(lines, cur), slices.Clone(p.text), -1
+	}
+	if len(cur) > 0 {
+		lines = append(lines, cur)
+	}
+	var out []line
+	for _, l := range lines {
+		out = append(out, l.split(w)...)
+	}
+	return out
+}
+
+// overlayView draws the overlay over the shell's lines (B9): every row
+// above the status bar, from where it is scrolled.
+func (m *Shell) overlayView(out []line, w, h int) {
+	lines := m.viewLines(w)
+	page := h - 1
+	m.viewer.top = min(m.viewer.top, max(len(lines)-page, 0)) // B7: cut to the new end
+	for i := range page {
+		var l line
+		if m.viewer.top+i < len(lines) {
+			l = lines[m.viewer.top+i]
+		}
+		out[i] = l.fit(w)
+	}
+}
+
+// viewKey handles a key while the overlay is open (B8): j/k and Up/Down a
+// line, Space/b and PgDn/PgUp a page, g/G the first and last page; Esc,
+// q or v close it; Ctrl+C, Ctrl+L and Ctrl+T work as anywhere. Every other
+// key does nothing, and nothing opens over it.
+func (m *Shell) viewKey(msg tea.KeyPressMsg, k string) tea.Cmd {
+	page := max(m.height-1, 1)
+	scroll := 0
+	switch k {
+	case "esc", "q", "v":
+		m.pop()
+	case "ctrl+c", "ctrl+l", "ctrl+t":
+		cmd, _ := m.do(lookupAnywhere(k), k, msg)
+		return cmd
+	case "j", "down":
+		scroll = 1
+	case "k", "up":
+		scroll = -1
+	case "space", "pgdown":
+		scroll = page
+	case "b", "pgup":
+		scroll = -page
+	case "g":
+		scroll = -1 << 30
+	case "G":
+		scroll = 1 << 30
+	}
+	if scroll != 0 {
+		maxTop := max(len(m.viewLines(m.width))-page, 0)
+		m.viewer.top = max(min(m.viewer.top+scroll, maxTop), 0)
+	}
+	return nil
+}
