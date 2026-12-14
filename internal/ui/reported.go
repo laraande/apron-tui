@@ -10,8 +10,8 @@ import (
 // returns, under telemetry.Recover: a panic there is reported (when the
 // user turned crash reports on) and panics again, so Bubble Tea still
 // restores the terminal and Run returns tea.ErrProgramPanic, as without
-// it. Bubble Tea's own recovery keeps no stack, which is why the report is
-// made here.
+// it. Bubble Tea's own recovery prints the stack but has no hook to send
+// it anywhere, which is why the report is made here.
 type reported struct{ tea.Model }
 
 func (r reported) Init() tea.Cmd {
