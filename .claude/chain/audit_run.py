@@ -233,10 +233,12 @@ def _cut_start(line, cut):
 
 def _dollar_quote(line, i, esc=-1):
     """Whether the ' at line[i] opens a $'...' quote, in which a backslash
-    escapes the next character ($'\\'' is one quoted '), as bash and zsh
-    read it: after an odd run of $ none of which a backslash escapes (esc:
-    the index of the last character one escaped). $$ is the pid, so
-    $$'x' is a '...' quote and $$$'x' a $'...' one (bash 3.2)."""
+    escapes the next character ($'\\'' is one quoted '), as bash reads it
+    outside a $( body's scan (_body_close): after an odd run of $ none of
+    which a backslash escapes (esc: the index of the last character one
+    escaped). $$ is the pid, so $$'x' is a '...' quote and $$$'x' a $'...'
+    one (bash 3.2); zsh reads $$'x' as the pid and a $'...' quote, which
+    this rule doesn't follow (Audit.bash_read flags a quote after $$)."""
     k = i
     while k > 0 and line[k - 1] == "$" and k - 1 != esc:
         k -= 1
@@ -336,7 +338,9 @@ def _body_close(line, st, closer):
     by scanning the substitution's text, heredoc bodies and end lines
     too): a ) outside quotes at depth 0, a ( counting one up and a ) one
     down; a ', " or backquote opening a quote (a backquote in "..." nests;
-    in '...' nothing is special; a $'...' is read as _dollar_quote says), a
+    in '...' nothing is special; a ' after a $ no backslash escapes opens
+    a $'...', in which a backslash escapes, after $$ too: bash 3.2's scan
+    counts no run of $), a
     backslash escaping the next character outside '...', and a # at the
     line's start or after a blank starting a comment to the line's end."""
     j = 0
@@ -374,7 +378,8 @@ def _body_close(line, st, closer):
             if ch == "`":
                 quotes.pop()
         elif ch in "'\"`":
-            quotes.append("$'" if ch == "'" and _dollar_quote(line, j, esc) else ch)
+            dollar = ch == "'" and j > 0 and line[j - 1] == "$" and j - 1 != esc
+            quotes.append("$'" if dollar else ch)
         elif ch == "#" and (j == 0 or line[j - 1] in " \t"):
             break
         elif ch == "(":
@@ -390,15 +395,22 @@ def _body_close(line, st, closer):
 def _close_bracket(line, i, op, cl):
     """The index just past the cl that closes the op at line[i], or None if
     the line ends first: nested pairs counted, and none inside quotes ('...',
-    "..." or `...`, a backslash escaping the next character outside single
-    quotes)."""
-    depth, j = 0, i
+    $'...' (_dollar_quote), "..." or `...`, a backslash escaping the next
+    character outside single quotes)."""
+    depth, j, esc = 0, i, -1
     while j < len(line):
         ch = line[j]
         if ch == "\\":
+            esc = j + 1
             j += 2
             continue
-        if ch in "'`":
+        if ch == "'" and _dollar_quote(line, j, esc):
+            j += 1
+            while j < len(line) and line[j] != "'":
+                j += 2 if line[j] == "\\" else 1
+            if j >= len(line):
+                return None
+        elif ch in "'`":
             j = line.find(ch, j + 1)
             if j < 0:
                 return None
@@ -463,7 +475,9 @@ def _strip_heredocs(cmd, body=None, zsh=False, glued=None):
     "..."'s) and a # at the start of a line a backslash joined (taken as
     a comment); inside $(, a # right after ;, |, &, (, < or
     > taken as a comment's start (bash 3.2 starts one only after a blank,
-    x=$(cat <<EOF ;#)); every $(( inside "..." taken as arithmetic, where
+    x=$(cat <<EOF ;#)); in the zsh reading, a $$'...' taken as $$ and a
+    '...' quote (_dollar_quote; zsh reads a $'...'); every $(( inside
+    "..." taken as arithmetic, where
     one with no )) to close it is a substitution ("$((cd x); y)"); and,
     declined
     (docs/CHAIN.md), a # after an escaped blank or operator (a\\ #x,
@@ -1883,9 +1897,10 @@ class Audit:
         holds a $', it is checked again with each $'...' written as a '...'
         quote (pr_gate.ansi_c_quotes), which shlex can split: shlex reads
         $'\\'' as a quote that closes at \\' and hides the rest of the line.
-        The cwd is known only when the readings agree. A $' the rewrite
-        can't follow (in a "$(...)" or backquotes, after $$, left open) is
-        flagged."""
+        The cwd is known only when the readings agree, and what the
+        rewrite's reading sets stays (eval). A $' the rewrite can't follow
+        (ansi_c_quotes' ValueError: left open, after $$, in a "$(...)" or
+        backquotes, among others) is flagged."""
         if "$'" not in cmd:
             return self.bash_read_one(agent, call, cmd, role, cwd, depth, raw, same_shell)
         try:
@@ -1893,10 +1908,11 @@ class Audit:
         except ValueError as e:
             self.add("flag", agent, call, "command", "a $'...' quote not read (%s): %s" % (e, cmd))
             ansi = cmd
-        a = self.bash_read_one(agent, call, cmd, role, cwd, depth, raw, same_shell)
         if ansi == cmd:
-            return a
-        b = self.bash_read_one(agent, call, ansi, role, cwd, depth, dict(raw or {}), same_shell)
+            return self.bash_read_one(agent, call, cmd, role, cwd, depth, raw, same_shell)
+        # what the rewrite's reading sets stays (eval): shlex misreads cmd
+        a = self.bash_read_one(agent, call, cmd, role, cwd, depth, dict(raw or {}), same_shell)
+        b = self.bash_read_one(agent, call, ansi, role, cwd, depth, raw, same_shell)
         return a if a == b else None
 
     def bash_read_one(self, agent, call, cmd, role, cwd, depth, raw, same_shell):

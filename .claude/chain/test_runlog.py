@@ -1837,10 +1837,43 @@ class AuditTest(Base):
         # $'a\'b' is one word (bash 3.2 and zsh): the $( after it is lifted.
         _, bodies = audit_run.lift_substitutions("echo $'a\\'b' $(git push origin HEAD)")
         self.assertEqual(bodies, ["git push origin HEAD"])
-        # an escaped $ starts no $'...': '\$'a\'' is \, $, a '...' quote
-        # and an escaped '
+        # an escaped $ starts no $'...': \$'a\' is an escaped $ and a
+        # plain quote 'a\'
         _, bodies = audit_run.lift_substitutions("echo \\$'a\\' $(git push origin HEAD)")
         self.assertEqual(bodies, ["git push origin HEAD"])
+
+    def test_dollar_quote_after_dollars_in_a_heredoc_body_in_a_substitution(self):
+        # Bash 3.2's scan of a $( opens a $'...' at any unescaped $ before
+        # a ', $$ included (code review: run by bash 3.2, the push runs).
+        push = "git push origin HEAD"
+        for q in ["$$'a\\'b'", "x$'a\\'b'"]:
+            c = "x=$(cat <<EOF\n%s ) ; %s\nEOF\n: <<ZZZ\n)\nZZZ" % (q, push)
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [push])
+
+    def test_dollar_quote_in_arithmetic(self):
+        # In (( )) a $'...' is read with its escapes, so a # after it is a
+        # comment, not a quote that hides the push (code review: bash 3.2
+        # and zsh report the math error, then push; in $(( )) the error
+        # ends the shell).
+        push = "git push origin HEAD"
+        c = "(( $'\\'' )) ; %s #'" % push
+        self.assertEqual(self.command_flags("builder 1", c), [push])
+
+    def test_dollar_quote_in_eval_keeps_what_it_sets(self):
+        # eval code holding a $'...': what its right reading exports is
+        # in force for the git after the eval (code review).
+        CODE = "'echo $'\"'\"'\\'\"'\"\"'\"'; export EDITOR=vim'"
+        self.assert_config_routes(
+            # the code, in quote pieces: echo $'\''; export EDITOR=vim
+            # (bash 3.2 and zsh: EDITOR is vim after the eval)
+            ["eval %s; git commit" % CODE],
+            ["eval %s; go test ./..." % CODE])
+
+    def test_close_reads_dollar_quote(self):
+        # A $'\')' in a $( body is quoted: the ) after it closes the $(.
+        _, bodies = audit_run.lift_substitutions("x=$(echo $'\\')' ; git push origin HEAD)")
+        self.assertEqual(bodies, ["echo $'\\')' ; git push origin HEAD"])
 
     def test_dollar_quote_not_read_is_flagged(self):
         # A $' the rewrite can't follow (in a "$(...)", in backquotes, or
