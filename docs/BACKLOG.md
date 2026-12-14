@@ -2055,22 +2055,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the steps, they are required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.
 
-### The slice claim step in a skill
-
-- **Kind:** chore
-- **What:** a slice built by the workflow is claimed by pushing its
-  brief commit (and the PLAN row edit before it) without `-u` and
-  opening a draft PR (CONTRIBUTING.md, "Saying you're on it"), but no
-  skill says to: neither `slice-brief`, where the brief is committed,
-  nor docs/CHAIN.md "Starting the workflow". Add the step to one of
-  them (the other points to it): the push without `-u` and `gh pr
-  create --draft`.
-- **Why later:** found by the code review of `chore/rebase-pushed-brief`
-  (2026-12-13); its own tooling change, queued for the tools sessions.
-- **Done when:** the skill (or CHAIN.md) gives the claim step and its
-  commands, and says why there is no `-u` (the workflow's preflight
-  refuses a branch with an upstream).
-
 ### `tail` shows recorded names, not the kept ones
 
 - **Kind:** enhancement
@@ -2101,31 +2085,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a wrong check a fixer adds stops before the reviews,
   or gets its fix round, and a test pins it.
 
-### A slice's PR number in its PLAN row at the claim
-
-- **Kind:** chore
-- **What:** pr-ready puts a slice's PR number in its PLAN row after the
-  checks and reviews (`.claude/skills/pr-ready/SKILL.md`, "A slice PR"),
-  saying the number doesn't exist yet; slice-brief, the validator's
-  `plan` evidence (`.claude/agents/validator.md`), docs/CHAIN.md (the
-  planner diagram and "the workflow can't") and the fixture in
-  `.claude/skills/slice-brief/test_check_brief.py` say the same. Since
-  a slice is claimed as a draft PR with its brief (CONTRIBUTING.md,
-  "Saying you're on it"), it does. Coming last, the edit is a change
-  after the reviews: a short review, a Reviews line and a second
-  `mark-ready.sh`, which runs the whole `make check` again for two
-  lines of PLAN.md (M2.4f2, #293, 2026-12-14).
-- **Proposal:** the planner puts the number in the PLAN row when it
-  opens the claim's draft PR (the step "The slice claim step in a
-  skill" adds), so the row edit before the brief already holds it, and
-  the builder keeps it when it sets the row to `in review`; pr-ready
-  only checks that it is there.
-- **Why later:** found during M2.4f2's pr-ready (2026-12-14); a change
-  to two skills, the validator and CHAIN.md, queued for the tools
-  sessions.
-- **Done when:** pr-ready has no PLAN commit after the checks for a
-  slice, and every copy named in What says where the number goes.
-
 ### Nothing sets a merged slice's PLAN row to done
 
 - **Kind:** chore
@@ -2154,6 +2113,73 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a skill step sets merged rows to done, slice-brief,
   the validator and CLAUDE.md agree on it, and a check (a test or
   `/maintain`) finds a merged row left `in review`.
+
+### One way to push a branch's claim
+
+- **Kind:** chore
+- **What:** the push that claims a branch takes a different form for
+  each kind of branch, and a session finds it only in the copy of a
+  skill it happened to read. On 2026-12-14 (slice M2.4g, draft PR
+  #296) the slice branch `m2/mouse` was pushed with `git push -u` (the
+  form CONTRIBUTING.md and tools-session give a tools branch, and
+  pr-ready's push), and slice-build's preflight stopped run
+  `wf_dc4d16c1-397`: "the branch has an upstream". The rule was
+  already written, in origin/main's slice-brief ("Claim it": push
+  without `-u`; a mockup's draft PR branch gets `git branch
+  --unset-upstream`) and in CONTRIBUTING.md ("Saying you're on it").
+  But the session loaded its skills from the main checkout, at
+  `bc7f9920`, behind origin/main, and that copy had no "Claim it"
+  step.
+- **Proposal:**
+  1. `push-gate.py` (`.claude/hooks/`, tests in `test_push_gate.py`)
+     adds a rule, in every session, against the two wrong claims. It
+     refuses `git push -u` or `--set-upstream` of a slice branch (an
+     `m<N>/` branch with a brief, `docs/briefs/<row-id>.md`, in its
+     commits; not a plan or docs branch such as `m2/plan-done`) while
+     the branch has no PR. And it refuses a push of a fix-lane branch
+     (a `fix/<slug>` branch whose commits add
+     `docs/briefs/fix-<slug>.md`, the brief its slug names; a tools
+     `fix/` branch that edits another fix brief is not one) until
+     `.claude/hooks/mark-ready.sh` has passed on HEAD. pr-ready's own
+     pushes come after that record (its step 4), so they pass; its
+     step 0 push of a hand-built slice's draft drops `-u` in the same
+     change. The gate sees the push however it is spelled on the
+     command line (flags, `git -C`, `sh -c`), not inside a script or
+     an alias (its docstring).
+  2. `.claude/chain/claim.py` *(planned)* behind `make claim` picks
+     the form from the branch kind:
+     - `fix/`, `chore/`, `docs/` and `design/` branches: `push -u`,
+       then a draft PR after the first commit;
+     - `m<N>/` slices: push without `-u`, refused if a commit other
+       than the brief, a PLAN row edit or a mockup would go with it;
+       a leftover upstream is removed; the mockup's draft PR is
+       reused, else `gh pr create --draft --fill`; it prints the PR
+       number for the run's `pr` argument;
+     - fix-lane bugs: refused (they stay unpushed until `pr-ready`).
+       A new `fix/` branch has no brief yet, so `make claim` on a
+       `fix/` branch with no commits asks which lane it is in before
+       it pushes;
+     - any other prefix: refused, naming the kinds it knows.
+
+     Before the push it re-checks open PRs and branches for a
+     collision, now done by hand, from a fresh read (`git fetch
+     --prune`, `gh pr list`). slice-brief's "Claim it", tools-session,
+     pr-ready's step 0 and CONTRIBUTING.md then say `make claim` in
+     place of the commands; fix-brief's "Never push the branch before
+     the run's fold" is checked against the gate's rule.
+  3. The stale main checkout: skills load from the main checkout,
+     which falls behind origin/main, since agents never pull there
+     (parallel sessions use it). At least a warning, from a
+     SessionStart hook or a make step, when the main checkout is
+     behind origin/main as `git ls-remote` reads it (the local
+     `origin/main` ref is as stale as the checkout when nobody
+     fetches there).
+- **Why later:** found in a slice session (2026-12-14) that only adds
+  this entry; building it is a tools session of its own.
+- **Done when:** the hook refuses those pushes and lets pr-ready's
+  pass, with tests; `make claim` does each branch kind's form, with
+  tests; slice-brief, tools-session, pr-ready, fix-brief and
+  CONTRIBUTING.md agree with it; the stale-checkout warning exists.
 
 ### Taps in the room switcher
 
@@ -2490,3 +2516,104 @@ legacy-safe set (docs/DESIGN.md §8.3).
   edit of a message with an upload, and an append or terminal embed whose
   printed line changes still print a line; tests pin each; N7 and DESIGN
   §8.12 say so.
+
+### Usage metrics with OpenTelemetry (the user decides)
+
+- **Kind:** feature
+- **What:** counts and timings from the people who run apron-tui, so
+  the maintainer sees how it is used and how often things fail. The
+  client sends OpenTelemetry metrics (the `otlpmetrichttp` exporter,
+  cgo-free) over https to a Collector the maintainer runs, which
+  forwards them to a backend. No backend key ships in the binary.
+- **Proposal:**
+  - Counters: launches by subcommand (each one `main.go` has),
+    commands used, reconnects by reason, errors by kind (decode, auth,
+    history). Histograms: connect, auth and history-page time, session
+    length, rooms per account (bucketed). Panics are left to "Crash
+    and invariant reports with Sentry": a panic ends the process
+    before any flush.
+  - Every value is from a fixed set in the client: a command is
+    counted by its name in the command table, and anything else
+    (a mistyped `/...` line is user text) as `unknown`.
+  - Attributes on every metric: version, OS, arch, terminal family
+    (each terminal docs/TERMINALS.md lists, and other), protocol
+    version, server software family. Never sent: the server address,
+    room or user ids, message text, the hostname, file paths.
+  - Delta temporality (many short processes). On exit, `Shutdown`
+    gets a context of a second or two and the exporter's retry is off
+    or short, so an unreachable Collector never holds up quitting;
+    the data is then dropped.
+  - A new `internal/telemetry` *(planned)* package, a no-op by
+    default; `client` and `ui` emit through a small interface. DESIGN
+    §2's import rules and archtest gain a line for it.
+  - The Collector rate-limits, keeps only allow-listed attributes and
+    values, and drops the sender's IP address: an open-source client
+    holds no secret, so anyone can post to it.
+- **To decide:** opt-in (a first-run question or a config key) or
+  opt-out with a notice; whether a random install id in the state
+  folder is sent, to count people and not only launches; the backend
+  behind the Collector, hosted or self-hosted, and its cost.
+- **Done when:** decided with the user; if built, README says what is
+  sent and how to turn it off, a test shows nothing is sent when it is
+  off, a test checks each metric's attribute keys and values against
+  the allow-list, and a test shows quitting with an unreachable
+  Collector returns within the bound.
+
+### Crash and invariant reports with Sentry (the user decides)
+
+- **Kind:** feature
+- **What:** reports of what should never happen, from the people who
+  run apron-tui, with the steps that led there. "Usage metrics with
+  OpenTelemetry" counts failures; Sentry explains the impossible ones.
+- **Proposal:**
+  - Soft assertions first: in a release build, a broken invariant is
+    reported and the program carries on. Candidates: the segment and
+    checkpoint invariants I1–I4 (DESIGN §6, in `store` and `client`),
+    a read cursor ahead of the newest record, a gap left after a
+    room's recovery ends.
+  - Panics: in the Bubble Tea loop, in `ui`'s own goroutines (the
+    relay, the client run), in `client`'s goroutines, and in the
+    planned `vtembed`. Bubble Tea's own panic catching keeps only
+    `tea.ErrProgramPanic`, so `ui` runs with `tea.WithoutCatchPanics`
+    and its own recover, which restores the terminal, then reports.
+  - Spec violations by servers: a frame that does not decode, or a
+    result the spec does not allow, reported by kind only, tagged with
+    server software and protocol version: evidence for NOTES.md's
+    *observe* rows.
+  - Breadcrumbs (connect, auth, snapshot, history page, room switch,
+    reconnect) on each report, each its kind and a relative time only,
+    with no ids.
+  - After a crash, the event id is printed for the user to put in an
+    issue; the item adds an event-id input to the `bug-report` skill.
+  - Release tags, so a new issue or a regression is tied to its
+    version, with alerts on either.
+  - Every report kind is rate-limited in the client (say one per kind
+    and server per session), so a bug that fires in a loop, or a
+    server that sends bad frames on purpose, sends one report, not
+    thousands.
+  - Not sent to Sentry: expected failures (no network, a refused
+    sign-in, a server down, a rate limit: OpenTelemetry counts them),
+    and any content: the server address, room or user ids, message
+    text, the hostname, file paths, tokens. `debuglog`'s redaction
+    removes only credentials and keeps addresses and text, so it is
+    not enough: exception values and breadcrumb messages are fixed
+    strings the client chooses (the error's kind, never `err.Error()`
+    or a server string, which can hold the address or a server
+    notice); `BeforeSend` keeps allow-listed fields and values only;
+    `ServerName` is set (never the hostname); and file paths are
+    stripped from stack frames, since only CI's cross-build uses
+    `-trimpath` (README's and the Makefile's builds don't).
+- **To decide:** opt-in or opt-out, as for the metrics; Sentry's hosted
+  service (with "Prevent Storing of IP Addresses" on), its open-source
+  sponsorship, or a self-hosted Sentry-compatible server; whether a
+  report leaving the machine fits `harden` in `cmd/apron-tui`, which
+  turns off core dumps (and on Linux, same-user ptrace) because a token
+  is in memory during sign-in: a report holds only the stack frames,
+  no memory.
+- **Done when:** decided with the user; if built, the soft assertions
+  above exist, each with a test that it fires and is reported once; a
+  panic in `Update` and in a `client` goroutine is reported; a server
+  sending bad frames in a loop is reported once; a leak test seeds a
+  server address, hostname, home path, message text, room and user ids
+  and credentials and finds none in a report; and README says what is
+  sent and how to turn it off.

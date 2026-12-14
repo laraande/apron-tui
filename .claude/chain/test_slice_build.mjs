@@ -105,7 +105,7 @@ const fold = ok('abc feat(ui): x\nbcd docs(notes): y\n---\n' + input(H2))
 // fold.py rehearse as a runner relays it: one JSON line, statuses only.
 const rehearsed = (verdict = 'ok', tests = ['pass', 'pass']) => ({ exit_code: verdict === 'ok' ? 0 : 1, stderr: '',
   stdout: JSON.stringify({ verdict, commits: verdict === 'conflict' ? [] : tests.map((t, i) => ({ sha: 'e' + i, was: 'f' + i, go_test: t })), report: OUT + '/fold-rehearsal.json' }) })
-const base = { row: 'M2.3e', worktree: '/w/wt', brief: '/w/wt/docs/briefs/M2.3e.md', briefCommit: 'abcdef1', base: 'origin/main', out: '/s/out' }
+const base = { row: 'M2.3e', worktree: '/w/wt', brief: '/w/wt/docs/briefs/M2.3e.md', briefCommit: 'abcdef1', base: 'origin/main', out: '/s/out', pr: 300 }
 const happyTail = { 'validator v1': [val('pass')], 'check v1': [chk],
   'code review': [revText()], 'security review': [revText()], 'spec review': [rev()], 'fold rehearsal': [rehearsed()], fold: [fold],
   'validator v2': [val('pass')], 'check v2': [chk], 'gates post': [gates([], H2)] }
@@ -199,6 +199,11 @@ const cases = [
   ['preflight OUT not under args.out', { from: 'gates' }, S({ preflight: [ok(preText.replace(OUT, '/elsewhere-20261210T034400Z-Ab3x9Z'))] }), { status: 'stopped', stage: 'Preflight' }],
   ['preflight OUT a path below args.out', { from: 'gates' }, S({ preflight: [ok(preText.replace(OUT, '/s/out/x-20261210T034400Z-Ab3x9Z'))] }), { status: 'stopped', stage: 'Preflight' }],
   ['bad args: out ends in a slash', { out: '/s/out/' }, S({}), { status: 'stopped', stage: 'args' }],
+  // The slice's draft PR (its claim) exists before the run: its number is an argument.
+  ['bad args: a slice without its PR number', { pr: undefined }, S({}), { status: 'stopped', stage: 'args', reason: /pr: the number of the slice's draft PR/ }],
+  ['bad args: the PR number as a string', { pr: '300' }, S({}), { status: 'stopped', stage: 'args', reason: /pr: the number/ }],
+  ['bad args: the PR number zero', { pr: 0 }, S({}), { status: 'stopped', stage: 'args', reason: /pr: the number/ }],
+  ['bad args: the PR number not whole', { pr: 3.5 }, S({}), { status: 'stopped', stage: 'args', reason: /pr: the number/ }],
   ['brief changed after pin (prepare in the fold)', { from: 'gates' }, S({ fold: [{ exit_code: 2, stdout: 'abc x\n---\n', stderr: 'a brief changed after --brief-commit' }] }), { status: 'stopped', stage: 'Fold', reason: /brief changed/ }],
   ['fold refused before its rebase (origin holds the target)', { from: 'gates' }, S({ fold: [{ exit_code: 3, stdout: '', stderr: "fold.py: origin's m2/x holds commits a fold would rewrite" }] }),
     { status: 'stopped', stage: 'Fold', reason: /^the fold refused before its rebase \(the branch is as it was\): fold\.py: origin's m2\/x holds/ }],
@@ -722,6 +727,20 @@ for (const [name, a, script, want] of cases) {
   if (!fr.includes('never rebase, amend or `git reset`, nor rewrite or drop commits any other way')) probs.push('context: reset not named')
   if (probs.length) { bad++; console.log('FAIL fixer prompt', probs.join('; ')) } else console.log('ok   fixer prompt')
 }
+// A plan item the validator finds missing: the fixer gets the PR number
+// (a gates rerun of a branch built before the `pr` argument has no builder).
+{
+  let fp = ''
+  const planMiss = [{ id: 'C4', status: 'missing', missing_kinds: ['plan'], finding: 'no PR in the row', looked: 'docs/PLAN.md' }]
+  const script = S({ ...AT2, 'validator v1': [val('missing', planMiss)],
+    'fixer evidence': [g => { fp = g.prompt; return { results: [{ id: 'C4', outcome: 'fixed', fixup: 'abc1234' }] } }],
+    'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] })
+  const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  const probs = []
+  if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
+  if (!fp.includes('PR cell holds `#300`')) probs.push('fixer: not given the PR number for the plan item')
+  if (probs.length) { bad++; console.log('FAIL plan item fixer gets the PR number', probs.join('; ')) } else console.log('ok   plan item fixer gets the PR number')
+}
 // Seeing and auditing a run: the agents that work for long get the trace
 // paragraph, the others don't; the builder's summary and item map, and each
 // step's outcome, reach the log.
@@ -764,6 +783,11 @@ for (const [name, a, script, want] of cases) {
   // The builder: scratch files under out, never a probe in a protected
   // path (M2.3e run 5), .hc from its README, and the popup see-not trap.
   const bp = prompts['builder 1'] || ''
+  // The PR number: the builder writes it in the PLAN row, the validator gets it to check.
+  if (!bp.includes('its PR cell holding `#300`')) probs.push('builder: not told the PR number for the PLAN row')
+  let vin = {}
+  try { vin = JSON.parse(prompts['validator v1'] || '{}') } catch (e) { probs.push('validator v1: input not JSON') }
+  if (vin.pr !== 300) probs.push('validator: no pr in its input: ' + vin.pr)
   const A_BRIEF = 'M2.3e, /w/wt/docs/briefs/M2.3e.md'
   if (!bp.includes(scratchOk)) probs.push('builder: scratch not allowed where trace.log is')
   if (!bp.includes('any scratch file goes under ' + OUT + '/scratch/')) probs.push('builder: scratch files not under out')
@@ -941,7 +965,7 @@ for (const [name, a, script, want] of cases) {
 // test at the preflight, the test moved at the fold, and the new pin after it.
 {
   const P2 = 'e'.repeat(40)
-  const fixBase = Object.assign({}, base, { row: 'fix-state-close-write', brief: '/w/wt/docs/briefs/fix-state-close-write.md', kind: 'fix' })
+  const fixBase = Object.assign({}, base, { row: 'fix-state-close-write', brief: '/w/wt/docs/briefs/fix-state-close-write.md', kind: 'fix', pr: undefined })
   const redPre = ok(preText + 'RED TestUIReportsLostStateOnExit: fails at abcdef1\nRED=ok\n')
   const fixFold = ok('PIN=' + P2 + '\nabc fix(x): y\n---\n' + input(H2))
   const F_ = o => Object.assign(S({ preflight: [redPre], fold: [fixFold] }), o)
@@ -953,7 +977,8 @@ for (const [name, a, script, want] of cases) {
   const rec = (label, result, into) => g => { into[label] = g.command || g.prompt; return typeof result === 'function' ? result(g) : result }
   const logs = []
   const script = F_({ 'builder 1': [rec('builder 1', { status: 'done', commits: ['a'], summary: 's', items: [] }, prompts)],
-    'code review': [rec('code review', revText([F('important')]), prompts)], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev()] })
+    'code review': [rec('code review', revText([F('important')]), prompts)], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev()],
+    'validator v1': [rec('validator v1', val('pass'), prompts)] })
   script.preflight = script.preflight.map(r => rec('preflight', r, cmds))
   script.fold = script.fold.map(r => rec('fold', r, cmds))
   const r = await go({}, script, logs)
@@ -972,6 +997,7 @@ for (const [name, a, script, want] of cases) {
   const bp = prompts['builder 1'] || ''
   if (!bp.startsWith('apron-tui fix fix-state-close-write.')) probs.push('fix context: ' + bp.slice(0, 40))
   if (!bp.includes('There is no PLAN row: never change docs/PLAN.md') || bp.includes('PLAN row (')) probs.push('fix builder: PLAN row')
+  if (bp.includes('PR cell') || 'pr' in JSON.parse(prompts['validator v1'] || '{}')) probs.push('fix: a PR number where there is no PLAN row')
   if (!bp.includes('Your first commit is the fix that makes it pass')) probs.push('fix builder: no red-test rule')
   if (!bp.includes('grep the guides for the old behavior')) probs.push('fix builder: not told to update stale guides')
   // R66 and R83 reach the fix builder too; its rerun never aims a fixup at
@@ -992,6 +1018,8 @@ for (const [name, a, script, want] of cases) {
   await want('slice kind, fix id', { kind: 'slice' }, F_({}), 'args', /a slice row id/)
   await want('unknown kind', { kind: 'backlog' }, F_({}), 'args', /kind: 'slice' or 'fix'/)
   await want('fix id with a capital', { row: 'fix-A', brief: '/w/wt/docs/briefs/fix-A.md' }, F_({}), 'args', /a fix id/)
+  // A fix has no PLAN row and no PR before pr-ready (fix-brief): no number.
+  await want('fix with a PR number', { pr: 300 }, F_({}), 'args', /pr: none for a fix/)
   // Review findings: a resume after the fold, a failed fold after the move,
   // a fixup of the brief commit, the PIN line after other output.
   {
@@ -1087,7 +1115,7 @@ for (const [name, a, script, want] of cases) {
     if (x.r.folded_on_stop || x.logs.some(l => /rewritten/.test(l))) probs.push(what + ' on the stop: reported as rewritten')
   }
   // A fix stopped at its build: never folded (the red test would move).
-  x = await go(S({ ...decide, preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=2') + 'RED TestA: fails\nRED=ok\n')] }), { row: 'fix-a', brief: '/w/wt/docs/briefs/fix-a.md', kind: 'fix' })
+  x = await go(S({ ...decide, preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=2') + 'RED TestA: fails\nRED=ok\n')] }), { row: 'fix-a', brief: '/w/wt/docs/briefs/fix-a.md', kind: 'fix', pr: undefined })
   if (x.r.stage !== 'Build' || 'fold rehearsal' in x.cmds) probs.push('fix build stop: folded')
   // The prompts.
   x = await go(S({ ...built, 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev()] }))
