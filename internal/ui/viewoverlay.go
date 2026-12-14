@@ -263,7 +263,8 @@ func (m *Shell) overlayView(out []line, w, h int) {
 // viewKey handles a key while the overlay is open (B8): j/k and Up/Down a
 // line, Space/b and PgDn/PgUp a page, g/G the first and last page; Esc,
 // q or v close it; Ctrl+C, Ctrl+L and Ctrl+T work as anywhere. Every other
-// key does nothing, and nothing opens over it.
+// key does nothing, and nothing opens over it but a question (Ctrl+C's,
+// with posts in the outbox; a sign-in question).
 func (m *Shell) viewKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	page := max(m.height-1, 1)
 	scroll := 0

@@ -359,14 +359,16 @@ replies, reactions and commands come in the next versions. What it has:
   gutter or frame, from the first column, so that your terminal's own
   selection copies the text and nothing else. The first line is the
   author with the day and time (`Bob  Today 14:02`). Characters that
-  apron-tui removes from a message to keep your terminal safe show as
-  placeholders in reverse video, `⟨U+202E⟩` and `⟨ESC⟩` (ASCII
-  `<U+202E>`), so a message that hides something can be told. Under the
+  apron-tui removes from a message's text to keep your terminal safe
+  show as placeholders in reverse video, `⟨U+202E⟩` and `⟨ESC⟩` (ASCII
+  `<U+202E>`), so a message that hides something can be told; names, the
+  reply quote and the file and embed labels show without them. Under the
   message is who reacted, `🎉 bob, sam · 👀 carol`. It follows edits,
-  reactions and renames while open, and keeps the last copy if the
-  message is dropped meanwhile. `j`/`k`, `Space`/`b`, `g` and `G` scroll
-  it; `Esc`, `q` or `v` closes it. `v` does nothing on an unsent message
-  or on a row about the room (a gap, earlier messages, a failure).
+  deletes, reactions and renames while open, and keeps the last copy if
+  the message is dropped meanwhile. `j`/`k`, `Space`/`b`, `g` and `G`
+  scroll it; `Esc`, `q` or `v` closes it. `v` does nothing on an unsent
+  message or on a row about the room (a gap, earlier messages, a
+  failure).
 - **Pausing notifications and muting rooms:** these are the server's
   settings, not `config.toml`'s, so they follow you to the web client and
   your other devices. `p` in the Preferences pauses notifications on every
