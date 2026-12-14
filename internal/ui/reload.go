@@ -14,8 +14,8 @@ import (
 // Reload and edit in the Preferences (docs/DESIGN.md §8.14; slice M2.2h2,
 // the M2.2h2 mockup's agreed options): r reads config.toml again and
 // applies it, and e runs the editor on it and applies it when the editor
-// exits with status 0 (decision 1A). Every setting of config.toml applies
-// at once; a file that does not load keeps every setting and says why.
+// exits with status 0 (decision 1A). Every setting of config.toml but
+// crash_reports (read at the start only) applies at once; a file that does not load keeps every setting and says why.
 // The overlay stays open and marks the settings that changed (3A); a file
 // changed since it was read is applied only by r, never by opening the
 // overlay (4A). Without a config.toml, e first creates the starter file,

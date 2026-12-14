@@ -325,7 +325,8 @@ replies, reactions and commands come in the next versions. What it has:
   For an editor that opens a window, use its wait flag:
   `VISUAL="code -w"`. Keys it does not know are named, in case of a typo.
   When the file has changed since it was read, it says so. `servers.toml`,
-  the locale and `NO_COLOR` still need a restart. `Esc` or `q` closes it.
+  `crash_reports`, the locale and `NO_COLOR` still need a restart
+  (`crash_reports` then says `restart to apply`). `Esc` or `q` closes it.
 - **Server panel:** `F3` (or `S` in selection mode and the sidebar
   cursor; not over the help, the Preferences, the switcher, the input
   history, a y/N question or a menu) shows one server: its address
@@ -762,8 +763,9 @@ there is none.
 `config.toml` holds these settings. Each is optional: one that is not set
 has its default. `F2` in the UI shows each with the value in effect and
 where it comes from, `e` there edits the file and `r` applies it without a
-restart. [`apron-tui config init`](#apron-tui-config) writes a file that
-lists them all, commented out.
+restart, all but `crash_reports`, which is read when apron-tui starts.
+[`apron-tui config init`](#apron-tui-config) writes a file that lists them
+all, commented out.
 
 ```toml
 notify = ["status", "bell"]
@@ -797,14 +799,20 @@ idle_after = "15m"
   whatever the locale. Unset, the locale decides: ASCII when it is not
   UTF-8.
 - `crash_reports`: `true` sends a report to apron-tui's developer, on
-  Sentry (sentry.io), when apron-tui crashes. The default is `false`:
-  nothing is sent unless you turn it on. A report holds the version, the
-  OS and CPU type, the Go version, and where in apron-tui's code the crash
-  happened (package, function, file name and line, never a full path),
-  with the kind of error. It never holds a server's address, a room,
-  a user name, message text, your machine's name, or a token. At most one
-  report is sent per kind of crash each time apron-tui runs. It is read
-  when apron-tui starts.
+  Sentry (sentry.io), when apron-tui crashes with a Go panic in the
+  screen's code, a server's connection or sign-in, `tail`, or the
+  program's start. The default is `false`: nothing is sent unless you
+  turn it on. Not reported yet: a crash the Go runtime can't recover
+  from (out of memory, a stack overflow, concurrent map writes), and a
+  panic in `apron-tui keys` or in a few helper goroutines. A report
+  holds the version, the OS and CPU type, the Go version, the stack
+  where the crash happened (package, function, file name and line, of
+  apron-tui and the libraries it uses; never a full path), and the kind
+  of error. It never holds a server's address, a room, a user name,
+  message text, your machine's name, or a token. Sentry sees the IP
+  address a report comes from; the project is set not to store it. At
+  most one report is sent per kind of crash each time apron-tui runs.
+  It is read when apron-tui starts: a change takes a restart.
 
 The times are such as `"30s"` or `"10m"`, at most `"24h"`. A setting this
 version does not know is ignored, and named in the Preferences, in case of
@@ -815,7 +823,7 @@ a typo. `NO_COLOR` in the environment, not a setting, turns colour off.
 | Path | What |
 |---|---|
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
-| `~/.config/apron-tui/config.toml` | The [settings](#settings). The program never rewrites it: `apron-tui config init`, or `e` in the Preferences when there is none, creates it with every setting commented out (mode 0600). Settings it does not know are ignored (and named in the Preferences). `F2` in the UI shows what is in effect; `e` there edits it and `r` applies it without a restart. |
+| `~/.config/apron-tui/config.toml` | The [settings](#settings). The program never rewrites it: `apron-tui config init`, or `e` in the Preferences when there is none, creates it with every setting commented out (mode 0600). Settings it does not know are ignored (and named in the Preferences). `F2` in the UI shows what is in effect; `e` there edits it and `r` applies it without a restart (all but `crash_reports`, read at the start). |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
 | `~/.local/state/apron-tui/servers/<key>/state.json` | The room you were in and where you read to in each room, mode 0600, no token. One apron-tui per server writes it (`state.lock`). `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |

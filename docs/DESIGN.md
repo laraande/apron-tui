@@ -3615,10 +3615,13 @@ it (D§7.1).
   the file has no version (D§7.7), so they are never an error.
 - **Each setting** (decision 4A): `notify`, `notify_about`, the status
   record, `away_after`, `idle_after`, `return_key` and `input_history_mib`
-  (Typing; slices M2.3a and M2.3e), `ascii`, and colour, in sections.
+  (Typing; slices M2.3a and M2.3e), `crash_reports` (Privacy), `ascii`,
+  and colour, in sections.
   Name, value and source on one row (a name longer than its column,
   `input_history_mib`, followed by one space), the source at the right
-  (`config.toml` in bold, `default`, `locale`, `NO_COLOR`), or before what
+  (`config.toml` in bold, `default`, `locale`, `NO_COLOR`; for
+  `crash_reports`, whose value is whether reports are on in this run,
+  `restart to apply` when the file now says otherwise), or before what
   it does where it does not fit; what it does and the values it takes
   below, dim. A value set to its default in the file still says
   `config.toml`. The status record row says `on`, `asking the terminal`,
@@ -3636,25 +3639,25 @@ it (D§7.1).
   The last recheck's notice stays until the new one answers, so the
   rows do not jump. Nothing watches the file, and opening never applies
   it (h2's decision 4A).
-- **Reload, `r`** (slice h2, decision 1A): reads `config.toml` again,
-  off the update loop, with the checks of a start (the parse, the
-  values, the ownership of V-S-7; not `servers.toml`, read at the start
-  only), and applies all of it or nothing. Every setting applies at
-  once: `notify` (the bell from the next message; `status` taken out
-  clears the record, as on exit, and put back asks the terminal again),
-  `notify_about` (the record counts again), `away_after` and
-  `idle_after` (measured again from the last input or focus change; as
-  `r` and the editor's return are input, a new time starts from them),
-  `return_key` (winning over `/set return`), `input_history_mib` (a
-  lower limit drops the oldest entries at once, D§8.3), and `ascii`
-  (everything is drawn again). `servers.toml`, the locale and `NO_COLOR`
-  need a restart; the overlay says so. The overlay stays open and marks
-  each setting that changed with a green `✓` (`*` in ASCII), with `✓
-  Applied at 14:32: notify, ascii.` at the top, until it opens again
-  (decision 3A). The file as before: `Read again at 14:32: nothing has
-  changed.`; only comments changed: `no setting changed`. A file that
-  does not load: `! Not applied: ... In effect: as read at 14:02. e
-  edits it again.`, in red, and every setting stays.
+- **Reload, `r`** (slice h2, decision 1A): reads `config.toml` again, off the
+  update loop, with the checks of a start (the parse, the values, the ownership
+  of V-S-7; not `servers.toml`, read at the start only), and applies all of it
+  or nothing. Every setting but `crash_reports` applies at once: `notify` (the
+  bell from the next message; `status` taken out clears the record, as on exit,
+  and put back asks the terminal again), `notify_about` (the record counts
+  again), `away_after` and `idle_after` (measured again from the last input or
+  focus change; as `r` and the editor's return are input, a new time starts from
+  them), `return_key` (winning over `/set return`), `input_history_mib` (a lower
+  limit drops the oldest entries at once, D§8.3), and `ascii` (everything is
+  drawn again). `servers.toml`, the locale and `NO_COLOR` need a restart; the
+  overlay says so. So does `crash_reports`, read at the start only: its row
+  stays at what is in effect, and the reload says `crash_reports changes when
+  apron-tui restarts.` The overlay stays open and marks each setting that
+  changed with a green `✓` (`*` in ASCII), with `✓ Applied at 14:32: notify,
+  ascii.` at the top, until it opens again (decision 3A). The file as before:
+  `Read again at 14:32: nothing has changed.`; only comments changed: `no
+  setting changed`. A file that does not load: `! Not applied: ... In effect: as
+  read at 14:02. e edits it again.`, in red, and every setting stays.
 - **Edit, `e`** (slice h2): runs `$VISUAL`, else `$EDITOR`, else `vi`
   (decision 2A; as git), through `/bin/sh -c '<editor> "$1"' sh <path>`,
   so `EDITOR="code -w"` works and the path is never part of the shell's

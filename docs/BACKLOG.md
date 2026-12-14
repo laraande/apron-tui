@@ -2580,7 +2580,10 @@ legacy-safe set (docs/DESIGN.md §8.3).
   to build: the soft assertions, spec violations, breadcrumbs, the
   event id printed after a crash, release alerts, and a recover that
   restores the terminal after a goroutine's panic (today the report is
-  sent and the process ends as before).
+  sent and the process ends as before). Not covered yet: commands in a
+  `tea.Sequence`, the `keys` command's programs, `client`'s auth-request
+  goroutines, the sign-in guard goroutine, the terminals probe, and Go
+  fatal errors, which no recover sees.
 - **To decide:** Sentry's open-source sponsorship; whether a
   report leaving the machine fits `harden` in `cmd/apron-tui`, which
   turns off core dumps (and on Linux, same-user ptrace) because a token
