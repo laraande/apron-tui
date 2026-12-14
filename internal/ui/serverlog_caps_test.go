@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -172,5 +173,66 @@ func TestServerLogNewGuestIdentity(t *testing.T) {
 	feed(m, signIn("\u200b", "guest-2", true, false))
 	if got := logTexts(m, 0); got[len(got)-1] != "09:50:00  new guest identity: @? (was @guest-2)" {
 		t.Errorf("invisible: %q", got[len(got)-1])
+	}
+}
+
+// C10 (slice M2.4e3, B6; the M2.4e3 pr-ready code review): a long change
+// is cut on purpose, each list with the names that fit and `and N more`,
+// never with the line's own `…` cut, and the names listed and counted add
+// up to the change.
+func TestServerLogCapabilitiesLongChange(t *testing.T) {
+	m, _ := logShell()
+	feed(m, connectWith("rooms")...)
+	var many []string
+	for i := range 60 {
+		many = append(many, fmt.Sprintf("ext:capability-%03d", i))
+	}
+	feed(m, capsFrame(many...))
+	var line string
+	for _, l := range logTexts(m, 0) {
+		if _, text, ok := strings.Cut(l, "  "); ok && strings.HasPrefix(text, "capabilities") {
+			line = text
+		}
+	}
+	added, removed, ok := strings.Cut(strings.TrimPrefix(line, "capabilities: added "), "; removed ")
+	if !ok || removed != "rooms" || strings.Contains(line, "…") {
+		t.Fatalf("line: %q", line)
+	}
+	listed, more, ok := strings.Cut(added, " and ")
+	var n int
+	if _, err := fmt.Sscanf(more, "%d more", &n); !ok || err != nil {
+		t.Fatalf("added: %q, want names and `and N more`", added)
+	}
+	names := strings.Split(listed, ", ")
+	if len(names)+n != len(many) || !slices.Equal(names, many[:len(names)]) {
+		t.Errorf("listed %d and %d more, want %d in all: %q", len(names), n, len(many), added)
+	}
+	if w := sanitize.StringWidth(line); w > sanitize.MaxLineWidth {
+		t.Errorf("line %d cells wide", w)
+	}
+}
+
+// C10 (the M2.4e3 pr-ready re-check): with both lists past their share,
+// each with its count, the line still fits in sanitize.MaxLineWidth, so
+// neither count is cut.
+func TestServerLogCapabilitiesBothListsLong(t *testing.T) {
+	m, _ := logShell()
+	// Names of 21 cells: ten fill 228 of a list's 230, and a four-digit
+	// count after each list took the line past 512 before the fix.
+	name := func(p string, i int) string { return fmt.Sprintf("%s-%04d-%s", p, i, strings.Repeat("x", 14)) }
+	var old, now []string
+	for i := range 1100 {
+		old, now = append(old, name("o", i)), append(now, name("n", i))
+	}
+	feed(m, connectWith(old...)...)
+	feed(m, capsFrame(now...))
+	var line string
+	for _, l := range logTexts(m, 0) {
+		if _, text, ok := strings.Cut(l, "  "); ok && strings.HasPrefix(text, "capabilities") {
+			line = text
+		}
+	}
+	if w := sanitize.StringWidth(line); w > sanitize.MaxLineWidth || strings.Contains(line, "…") || !strings.HasSuffix(line, " more") || strings.Count(line, " more") != 2 {
+		t.Errorf("line (%d cells): %q", w, line)
 	}
 }

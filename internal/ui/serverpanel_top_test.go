@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -320,5 +321,32 @@ func TestServerPanelFiles(t *testing.T) {
 	i := slices.IndexFunc(w.servers, func(s server) bool { return s.addr == "wss://chat2.example/" })
 	if i < 0 || w.servers[i].files != "~/state/servers/new" {
 		t.Fatalf("the added server's files: %+v", w.servers)
+	}
+}
+
+// C5, B3 (the M2.4e3 pr-ready code review): a long list is wrapped in
+// full, never cut at sanitize.MaxLineWidth: 60 names of 18 cells, over
+// 1 000 cells joined, each show on a row of their own or beside others.
+func TestServerPanelCapabilitiesLongList(t *testing.T) {
+	m, _ := logShell()
+	keys(m, "f3")
+	var many []string
+	for i := range 60 {
+		many = append(many, fmt.Sprintf("ext:capability-%03d", i))
+	}
+	feed(m, serverMsg{0, client.ServerChanged{Server: proto.Server{Apron: 11, Capabilities: many}}})
+	g := m.panelGeom(m.width, m.height)
+	rows, _ := m.panelRows(g.inner)
+	var all strings.Builder
+	for _, r := range rows {
+		all.WriteString(ansi.Strip(r.styled(true, false)) + "\n")
+	}
+	if strings.Contains(all.String(), "…") {
+		t.Errorf("the list is cut:\n%s", all.String())
+	}
+	for _, c := range many {
+		if !strings.Contains(all.String(), c) {
+			t.Errorf("%s missing", c)
+		}
 	}
 }

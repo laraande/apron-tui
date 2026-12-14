@@ -373,7 +373,10 @@ func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 	case len(s.caps) == 0:
 		field("Capabilities", sanitize.Line("none"), stFaint)
 	default:
-		field("Capabilities", sanitize.Line(strings.Join(caps, ", ")), stPlain)
+		// Each name is sanitized already; sanitize.Block keeps the
+		// joined list whole where sanitize.Line would cut it at
+		// sanitize.MaxLineWidth (the M2.4e3 pr-ready code review).
+		field("Capabilities", sanitize.Block(strings.Join(caps, ", ")), stPlain)
 	}
 	if s.files != "" {
 		field("Files", sanitize.Line(s.files), stPlain) // B5

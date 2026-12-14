@@ -167,14 +167,50 @@ func (m *Shell) logCaps(i int, caps []string) {
 	}
 	var parts []string
 	if added := capsMinus(now, prev); len(added) > 0 {
-		parts = append(parts, "added "+strings.Join(capsShown(added), ", "))
+		parts = append(parts, "added "+capsListed(capsShown(added)))
 	}
 	if removed := capsMinus(prev, now); len(removed) > 0 {
-		parts = append(parts, "removed "+strings.Join(capsShown(removed), ", "))
+		parts = append(parts, "removed "+capsListed(capsShown(removed)))
 	}
 	if len(parts) > 0 {
 		m.logLine(i, "capabilities: "+strings.Join(parts, "; "), stWarn)
 	}
+}
+
+// capsLogPart is how many cells one list of the capability line holds,
+// its count included, so that both lists and the line's 30 cells of
+// words fit in sanitize.MaxLineWidth, which logLine would cut at.
+const capsLogPart = 230
+
+// capsMoreW is the most cells ` and N more` takes: a frame of at most
+// client.ReadLimit holds fewer than a million names.
+const capsMoreW = len(" and 999999 more")
+
+// capsListed is names joined by `, `: all of them when they fit in
+// capsLogPart cells, otherwise as many as fit in capsLogPart-capsMoreW
+// and ` and N more` for the rest (the M2.4e3 pr-ready code review): a
+// long change is cut on purpose, with a count, never by the line's own
+// cut.
+func capsListed(names []string) string {
+	var b strings.Builder
+	w := 0 // b's width, kept as it grows: one pass over the names
+	cut, cutW := -1, 0
+	for k, n := range names {
+		sep := ""
+		if k > 0 {
+			sep = ", "
+		}
+		nw := len(sep) + sanitize.StringWidth(n)
+		if cut < 0 && k > 0 && w+nw > capsLogPart-capsMoreW {
+			cut, cutW = k, b.Len()
+		}
+		if k > 0 && w+nw > capsLogPart {
+			return b.String()[:cutW] + " and " + strconv.Itoa(len(names)-cut) + " more"
+		}
+		b.WriteString(sep + n)
+		w += nw
+	}
+	return b.String()
 }
 
 // capsMinus is the names of a not in b, both sorted, in a's order.
