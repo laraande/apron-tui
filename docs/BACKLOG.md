@@ -646,6 +646,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   target of `worktree remove` and `move` in `write_targets`. Each with
   a `test_runlog.py` case, and old vs new on every past run.
 
+### A resumed slice-build run sends an expected-to-fail item to a fixer
+
+- **Kind:** bug
+- **What goes wrong:** slice-build (`.claude/workflows/slice-build.js`)
+  learns which by-hand items a builder expects to fail as worded only
+  inside `build()`, which a run resumed with `from: 'gates'` skips. On
+  the resume, such an item the validator finds missing goes to the
+  evidence fixer again, whose guess can fail: the stop the rule was
+  added to prevent (wf_2d754272-4bf).
+- **Where seen:** the code review of `chore/slice-build-hc-evidence`
+  (PR #291, 2026-12-14). Not seen in a run.
+- **Severity:** low: only a resume after a builder returned an
+  expected-to-fail item; the cost is one fix round and a stop, as
+  before the rule.
+- **Fix:** a hand PR (`.claude/workflows/`, `.claude/chain/approve.py`):
+  carry the ids into a resume (an argument the planner copies from the
+  stopped run's questions), or stop when a resume finds a missing item
+  that misses only its `.hc` check and asks the planner.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -2110,6 +2129,21 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   kept names passed from the session.
 - **Done when:** `tail` prints each author from the kept user object,
   with the recorded `from` as the fallback, and a test covers a rename.
+
+### slice-build: run a scenario check a fixer adds before the reviews
+
+- **Kind:** chore
+- **What:** an evidence finding that lacks only a `.hc` check is fixed
+  by adding the check (PR #291), and the scenario first runs at the
+  gates after the fold. A check written wrong then stops the run at
+  Final, after the reviews, with no fix round.
+- **Proposal:** run the handcheck gate on the scenarios such a fixup
+  changed before the next validation, or give the gates after the
+  fold one fix round for a handcheck only such a fixup touched.
+- **Why later:** the code review of PR #291 found it; it changes the
+  gates' order, a step of its own beyond that PR's rows.
+- **Done when:** a wrong check a fixer adds stops before the reviews,
+  or gets its fix round, and a test pins it.
 
 ## When the phone can reach the Pi
 
