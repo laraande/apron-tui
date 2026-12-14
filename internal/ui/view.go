@@ -78,6 +78,9 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 	case modeServer:
 		m.overlayServer(out, w, h)
 		cur = nil
+	case modeView:
+		m.overlayView(out, w, h)
+		cur = nil
 	}
 	if m.menu != nil {
 		m.overlayMenu(out, w, h)

@@ -86,7 +86,12 @@ func Outgoing(s string) string {
 }
 
 // clean runs the pipeline of design §9.1. maxWidth 0 means no cut.
-func clean(s string, m mode, maxWidth int) string {
+func clean(s string, m mode, maxWidth int) string { return cleanTrace(s, m, maxWidth, nil) }
+
+// cleanTrace is clean that, with t, also records in t where it removed
+// what (BlockShown, shown.go): every step that removes a character tells t,
+// so the removal rules stay here, in one place. A nil t records nothing.
+func cleanTrace(s string, m mode, maxWidth int, t *trace) string {
 	// Step 1: invalid UTF-8 becomes U+FFFD.
 	s = strings.ToValidUTF8(s, "\uFFFD")
 
@@ -96,10 +101,11 @@ func clean(s string, m mode, maxWidth int) string {
 	for i := 0; i < len(s); {
 		// Step 2: escape sequences.
 		if n := escapeLen(s, i); n > 0 {
-			i += n
+			t.escape(b.Len(), s[i:i+n]) // Line's without a trace in its text (LineShown)
 			if m == modeBlock {
 				b.WriteString(escMark)
 			}
+			i += n
 			continue
 		}
 		r, n := utf8.DecodeRuneInString(s[i:])
@@ -112,15 +118,21 @@ func clean(s string, m mode, maxWidth int) string {
 				r = '\n'
 			}
 		case isControl(r): // step 3
+			if r != '\r' || !strings.HasPrefix(s[i:], "\n") { // \r\n is a line end (BlockShown)
+				t.removed(b.Len(), r)
+			}
 			continue
 		case isBidi(r): // step 4 (N1)
+			t.removed(b.Len(), r)
 			continue
 		case r == '\uFEFF': // step 5, Line and Block
+			t.removed(b.Len(), r)
 			continue
 		case unicode.Is(unicode.Prepended_Concatenation_Mark, r): // step 5, all modes
 			// U+0600 and its kind join the cluster after them, which the
 			// width table then counts 0 cells: the letter would draw
 			// without being counted. Ident drops them as ignorable too.
+			t.removed(b.Len(), r)
 			continue
 		case m == modeIdent && isIgnorable(r): // step 5, Ident
 			continue
@@ -137,21 +149,54 @@ func clean(s string, m mode, maxWidth int) string {
 		}
 		b.WriteRune(r)
 	}
-	out := b.String()
-	if m == modeBlock && strings.Contains(out, "\n") {
-		lines := strings.Split(out, "\n")
-		for i, l := range lines {
-			lines[i] = trimEnd(l, m)
-		}
-		out = strings.Join(lines, "\n")
-	} else {
-		out = trimEnd(out, m)
-	}
-	out = limitMarks(out)
+	out := trimLines(b.String(), m, t.step())
+	out = limitMarks(out, t.step())
+	t.step()
 	if maxWidth > 0 {
 		out = cut(out, maxWidth)
 	}
 	return out
+}
+
+// trimLines applies trimEnd to each line of s: each line of Block's text,
+// the whole of Line's and Ident's. With t it tells t each character it
+// drops.
+func trimLines(s string, m mode, t *trace) string {
+	if t == nil {
+		if m != modeBlock || !strings.Contains(s, "\n") {
+			return trimEnd(s, m)
+		}
+		lines := strings.Split(s, "\n")
+		for i, l := range lines {
+			lines[i] = trimEnd(l, m)
+		}
+		return strings.Join(lines, "\n")
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for p := 0; ; {
+		end := len(s)
+		if m == modeBlock {
+			if e := strings.IndexByte(s[p:], '\n'); e >= 0 {
+				end = p + e
+			}
+		}
+		k := p + len(trimEnd(s[p:end], m))
+		t.copy(&b, s, p, k)
+		for j := k; j < end; {
+			r, n := utf8.DecodeRuneInString(s[j:])
+			t.move(j, b.Len())
+			t.removed(b.Len(), r)
+			j += n
+		}
+		if end == len(s) {
+			break
+		}
+		t.copy(&b, s, end, end+1)
+		p = end + 1
+	}
+	t.move(len(s), b.Len())
+	return b.String()
 }
 
 // trimEnd (step 7) drops from the end of a line what would join with what the
@@ -193,15 +238,17 @@ func joinsForward(r rune) bool {
 // It works on runs of attaching code points rather than on grapheme clusters
 // from the width table, because a terminal with newer Unicode tables than
 // the width table's attaches marks that it puts in clusters of their own.
-func limitMarks(s string) string {
-	if !hasAttaching(s) {
+// With t it tells t each mark it drops.
+func limitMarks(s string, t *trace) string {
+	if t == nil && !hasAttaching(s) {
 		return s
 	}
 	var b strings.Builder
 	b.Grow(len(s) + len(dottedBase))
 	prev := rune(-1) // the last rune written; -1 at the start
 	marks := 0       // marks on the current base
-	for _, r := range s {
+	for i, r := range s {
+		t.move(i, b.Len())
 		if !attaches(r) {
 			marks = 0
 			b.WriteRune(r)
@@ -214,12 +261,14 @@ func limitMarks(s string) string {
 		}
 		if unicode.Is(unicode.M, r) {
 			if marks++; marks > MaxMarks {
+				t.removed(b.Len(), r)
 				continue
 			}
 		}
 		b.WriteRune(r)
 		prev = r
 	}
+	t.move(len(s), b.Len())
 	return b.String()
 }
 

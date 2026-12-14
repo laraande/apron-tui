@@ -7,12 +7,23 @@ type Options struct {
 	// draws nothing narrower than 30 columns, design §8.1).
 	Width int
 	// ASCII replaces our own glyphs with ASCII (design §8.1: `ascii = true`,
-	// or a non-UTF-8 locale). Content is not changed.
+	// or a non-UTF-8 locale), and the placeholders' brackets (<U+202E>).
+	// Content is not changed.
 	ASCII bool
 	// NoColor draws with attributes but without color (NO_COLOR, or a
 	// terminal without color). Every cue that has a color also has a glyph,
 	// so nothing is lost (design §8.1).
 	NoColor bool
+	// Placeholders shows what sanitize removes from the text, as
+	// sanitize.BlockShown shows it, each placeholder in reverse video, and
+	// a lone \r as one rather than a line end (the view overlay, design
+	// §8.6; slice M2.4f2, brief docs/briefs/M2.4f2.md, B3, B4), also in a
+	// fenced code block's info string and in a URL drawn as text. The reply
+	// quote and the embeds' labels do not show them.
+	Placeholders bool
+	// held is what stands in for a lone \r and a NUL in markdown with
+	// Placeholders (hold, markdown.go).
+	held held
 }
 
 // minWidth is the narrowest width rendered: the gutter and minContent.

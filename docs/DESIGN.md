@@ -2442,7 +2442,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
-| View | `VIEW` | `v`, `o` | `Esc`, `q` | Plain text, no mouse capture (D§8.6) |
+| View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close`; nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
 
 **One rule for `Esc`**, in this order:
@@ -2455,8 +2455,10 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
    without switching (M2.2d4 mockup).
 
 `Esc` never discards typed text. Every overlay shows its exit key in its frame
-(`Esc close`). The badge is always the leftmost item of the status bar;
-only a question too wide for a narrow bar drops it (Confirm, above).
+(`Esc close`), but the view overlay, which has no frame: its exit key is the
+status bar's hint, `q close` (View, above). The badge is always the leftmost
+item of the status bar; only a question too wide for a narrow bar drops it
+(Confirm, above).
 
 A multiplexer may hold a lone `Esc` for its escape time (tmux: 500 ms by
 default) before it passes it on. That is why `Up` in an empty input also
@@ -2504,6 +2506,7 @@ A test walks the binding table and fails if an action has only extras.
 | Mute a room | `m` in the sidebar cursor (D§8.4), `/mute`, `/unmute` | - |
 | Your status | `s` on a server's heading in the sidebar cursor (D§8.4), `/status` | - |
 | Server panel | `S` in selection mode and in the sidebar cursor; in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
+| View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6); in it `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll | In it `PgUp`/`PgDn` |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Load the gap or earlier messages | `Enter` in selection mode, on a selected gap or older row: loads a page, or tries again after a failure (D§6.4) | - |
@@ -2938,7 +2941,7 @@ a middle trim keeps (D§4.6).
 | `t` | Start a thread | `room_set {parent_room_id, title}`, title prefilled from the message (sanitized, D§9.1); then switch to the new room (§4.2.4). N12. | `rooms` | Hidden in help |
 | `y` | Copy | Copies **the text as drawn** (D§9.3), through the client's own OSC 52. Then: `copied — if nothing was copied, press v`. More than one line asks first: `copy 12 lines? y/N`. | - | - |
 | `o` | Links and embed URLs | Opens the view with every URL of the message in full (D§9.3). Enter on one copies it through OSC 52, and also starts a browser when one is local. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself (D§9.3). | - | - |
-| `v` | View | A plain overlay with the message as drawn, without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6). | - | - |
+| `v` | View | A plain overlay with the message as drawn, without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when two names among the reactors and authors match), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
 | `Enter` | Act on the row | Expand a terminal embed; unfold a long message; load a gap (D§6.4 `LoadGap`) | - | - |
 | `R` / `x` / `e` | Retry / discard / edit and resend | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. `x` and `e` act on an unsent message (D§5.4: `e` puts its text back into the input); elsewhere they do nothing until M3's `e` edits your own message. | - | - |
 | `m` | Mark read | On a selected gap, failure, or older row: marks the room read, `R` at its newest loaded message, its counts and N99's edited mentions cleared (D§4.5) | - | - |

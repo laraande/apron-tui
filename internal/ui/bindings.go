@@ -75,6 +75,8 @@ const (
 	// The server panel (slice M2.4e1).
 	actServerPanel // open it
 	actServerStep  // Tab and Shift+Tab in it: the next or previous server
+	// The view overlay (slice M2.4f2).
+	actView // v on a selected message: open it
 )
 
 // scope is where a key has its binding.
@@ -204,6 +206,9 @@ var bindings = []row{
 	// Shift+Tab in it. /log and /server come with the commands (M3).
 	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, works: true, help: "Server panel"},
 	{act: actServerStep, name: "Server panel", keys: []binding{always("tab", inServer), extra("shift+tab", inServer)}, works: true, help: "Next or previous server"},
+	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
+	// notice or tombstone; its keys are its own (viewKey).
+	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true, cmdWorks: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// Enter loads a selected gap or older row, and tries again after a

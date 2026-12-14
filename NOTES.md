@@ -100,7 +100,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 
 | ID | Question (short) | How | Matters in | Test | Status |
 |---|---|---|---|---|---|
-| N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved` | open, interim |
+| N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved`, `TestN1_ViewShowsPlaceholders` | open, interim; the view overlay's placeholders done for the message's text (M2.4f2) |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent` | open, interim; a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
@@ -133,7 +133,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
 | N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount` | open, interim |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
-| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost` | open, interim |
+| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept` | open, interim |
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList`, `TestN39_LeftWinsInRoomUpdate` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
@@ -182,7 +182,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
 | N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows`, `TestSignInOtherUserDropsPanes` | open, interim; a UI sign-in as another user drops the old user's panes (2026-12-09) |
 | N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople`, `TestN85_JoinerNameForEveryUser`, `TestN85_NullNameClears` | open, interim; clarification needed, the user raises it |
-| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName` | open, interim; authors from the kept user object (M2.4f1) |
+| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`, `TestN86_ViewReactorsToldApart` | open, interim; authors from the kept user object (M2.4f1); reactors in the view overlay (M2.4f2) |
 | N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename), `TestN87_NewUserIDAndRemovedAccount`, `TestN87_RenameAfterNewUserID`, `TestN87_NewUserIDWithoutName`, `TestN87_YourNewUserID`, `TestN87_NewUserIDLinkedBeforeNamed` | open, interim |
 | N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
 | N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_RoomlessNoticeLogged`, `TestN89_WelcomeReplacedInLog`, `TestN89_WelcomeBarFirstConnection`, `TestN17_NoticePlacement` | open, interim |
@@ -234,6 +234,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N135 | A room-less notice without a sender reads as the client's own text | ours | M2 | `TestN135_SenderlessNoticeHasNoPrefix` | open, interim; found in the M2.4e2 spec review, 2026-12-13; (a) decided by the user, 2026-12-13 |
 | N136 | Do a `room_update`'s joined members merge into the kept user objects? | ours | M2 | `TestN136_RoomUpdateMembersMerged` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (b) decided by the user, 2026-12-14 |
 | N137 | A kept name older than a later message's recorded `from` | upstream | M2 | `TestN137_KeptNameStaysAfterLeaving` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (a) decided by the user, 2026-12-14 |
+| N138 | A reactor with no kept user object shows as its `user_id` | ours | M2 | `TestN138_ViewReactorNotKeptShowsUserID` | open, interim; found in the M2.4f2 spec review, 2026-12-14; the brief's B5 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -257,7 +258,13 @@ bidirectional algorithm.
   the text that the user sends. A view overlay shows what was removed as
   placeholders such as `⟨U+202E⟩`. Design §9.1, §8.6.
 - Code: `internal/sanitize` (`isBidi`, used by `Line`, `Ident`, `Block`,
-  `Outgoing`, and `Key`). The view overlay's placeholders come with D§8.6 (M3).
+  `Outgoing`, and `Key`). The view overlay's placeholders are done (slice
+  M2.4f2, D§8.6): `sanitize.BlockShown` shows each removed character as
+  `⟨U+202E⟩`, drawn in reverse video in `v`'s overlay
+  (`TestN1_ViewShowsPlaceholders`). The placeholders are for the
+  message's body (its text) only: names, the reply quote, the embed
+  labels and the reaction keys are drawn without them (brief
+  `docs/briefs/M2.4f2.md`, B3; out of the slice's scope).
 - Known cost: removing U+200E/U+200F from outgoing text can change how a
   mixed-direction message from this client looks in clients that do isolate.
 
@@ -1016,7 +1023,7 @@ for those records the client does not hold "every record" of the segment.
   limits are configurable.
 - Tests: `TestN37_ReactionSetsPastLimitCountedNotKept`,
   `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`,
-  `TestN37_ForgottenMoveCanGhost`.
+  `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`.
 
 ### N38. The byte budget is not a hard bound (docs/DESIGN.md §4.6, S-M9, V-S-6)
 
@@ -2258,9 +2265,16 @@ outside message rows.
   counts, with their kept names, and a rename draws earlier messages
   under the new name. Telling apart against every kept user of the
   server stays open, with the question.
+- The view overlay (M2.4f2, brief `docs/briefs/M2.4f2.md`, B5): the
+  message's reactors count with the pane's owners, for the reactors'
+  names and for the header's author (and the reply quote's), so an
+  author and a reactor of one name are told apart there (found by the
+  M2.4f2 spec review). The pane's own headers don't count reactors. A
+  reactor with no kept user object shows as its `user_id` (N138).
 - Tests: `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`,
   `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`,
-  `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`.
+  `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`,
+  `TestN86_ViewReactorsToldApart`.
 
 ### N87. Another user's new `user_id` or removed account, and member lists (§3.3.3, §4.2.2)
 
@@ -3773,6 +3787,27 @@ the M2.4f1 spec review, 2026-12-14.
 - Code: `internal/client/users.go` (`keptUsers`),
   `internal/client/session.go` (`noteJoiners`).
 - Tests: `TestN137_KeptNameStaysAfterLeaving`.
+
+### N138. A reactor with no kept user object shows as its `user_id` (§3.3.1, §4.7; D§8.6)
+
+§3.3.1 says to show each field from the kept user object, the recorded
+one as the fallback, and §4.7 gives a reaction's `from` as a recorded
+user object. The store keeps a reaction's `user_id`s only
+(`store.Reaction`), so the view overlay's who-reacted line (slice
+M2.4f2, brief `docs/briefs/M2.4f2.md`, B5) has no recorded name for a
+reactor the kept users do not hold. Found in the M2.4f2 spec review,
+2026-12-14.
+
+- Question (ours): show such a reactor by the `user_id`, or keep each
+  reaction's recorded `from` name in the store as the fallback?
+- Interim: the `user_id`, as B5 decided (the user, 2026-12-14).
+- Cost: on a server with opaque `user_id`s the who-reacted line is mostly
+  ids for users not kept; and an author who also reacted reads the
+  recorded name in the header and the `user_id` under the message.
+- What would settle it: the store keeping the recorded reactor's name
+  with each reaction (later; not in M2.4f2's scope).
+- Code: `internal/ui/viewoverlay.go` (`whoReacted`).
+- Tests: `TestN138_ViewReactorNotKeptShowsUserID`.
 
 
 ## Closed

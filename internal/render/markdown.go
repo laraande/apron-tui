@@ -74,12 +74,13 @@ type mdRenderer struct {
 	src   []byte
 	g     *glyphs
 	width int
+	o     Options
 }
 
 // markdown renders CommonMark text in o.Width cells; the first line starts
 // with first and every other line with rest.
 func markdown(src string, o Options, first, rest []span) []Line {
-	r := &mdRenderer{src: []byte(src), g: o.glyphs(), width: o.width()}
+	r := &mdRenderer{src: []byte(src), g: o.glyphs(), width: o.width(), o: o}
 	doc := md.Parser().Parse(text.NewReader(r.src))
 	lines := r.blocks(doc, first, rest, false, 0)
 	if len(lines) == 0 {
@@ -121,11 +122,13 @@ func (r *mdRenderer) block(n ast.Node, first, rest []span, depth int) []Line {
 		return []Line{{spans: append(clone(pre), span{strings.Repeat(r.g.rule, count), attrMark})}}
 	case *ast.FencedCodeBlock:
 		fence := "```"
-		var info string
+		runs := []span{{fence, attrMark | attrCode}}
 		if n.Info != nil {
-			info = sanitize.Line(string(n.Info.Value(r.src))).String()
+			// The info string is body text: with o.Placeholders what the
+			// sanitizer removes from it shows too (B3).
+			runs = append(runs, r.o.line(string(n.Info.Value(r.src)), attrMark|attrCode)...)
 		}
-		out := wrap([]span{{fence + info, attrMark | attrCode}}, r.width, first, rest, charWrap)
+		out := wrap(runs, r.width, first, rest, charWrap)
 		out = append(out, r.codeLines(n, "", rest)...)
 		return append(out, wrap([]span{{fence, attrMark | attrCode}}, r.width, rest, rest, charWrap)...)
 	case *ast.CodeBlock:
@@ -151,7 +154,7 @@ func (r *mdRenderer) block(n ast.Node, first, rest []span, depth int) []Line {
 			return r.blocks(n, first, rest, false, depth+1)
 		}
 		// Raw lines of a block this renderer does not know, as text.
-		return wrap([]span{{r.rawLines(n), 0}}, r.width, first, rest, wordWrap)
+		return wrap(r.rawLines(n), r.width, first, rest, wordWrap)
 	}
 }
 
@@ -161,23 +164,25 @@ func (r *mdRenderer) codeLines(n ast.Node, indent string, rest []span) []Line {
 	for i := 0; i < lines.Len(); i++ {
 		seg := lines.At(i)
 		line := strings.TrimSuffix(string(seg.Value(r.src)), "\n")
-		line = strings.TrimSuffix(line, "\r")
+		if !r.o.Placeholders {
+			line = strings.TrimSuffix(line, "\r")
+		}
 		// A tab that the parser split keeps its remaining columns as padding.
 		line = strings.Repeat(" ", seg.Padding) + line
-		t := sanitize.Block(line).String()
-		out = append(out, wrap([]span{{indent + t, attrCode}}, r.width, rest, rest, charWrap)...)
+		runs := append([]span{{indent, attrCode}}, r.o.block(line, attrCode)...)
+		out = append(out, wrap(runs, r.width, rest, rest, charWrap)...)
 	}
 	return out
 }
 
-func (r *mdRenderer) rawLines(n ast.Node) string {
+func (r *mdRenderer) rawLines(n ast.Node) []span {
 	var b strings.Builder
 	lines := n.Lines()
 	for i := 0; i < lines.Len(); i++ {
 		seg := lines.At(i)
 		b.Write(seg.Value(r.src))
 	}
-	return sanitize.Block(strings.TrimRight(b.String(), "\n")).String()
+	return r.o.block(strings.TrimRight(b.String(), "\n"), 0)
 }
 
 func (r *mdRenderer) list(n *ast.List, first, rest []span, depth int) []Line {
@@ -348,7 +353,7 @@ func (r *mdRenderer) inlines(n ast.Node, a attr) []span {
 	var text strings.Builder
 	flush := func() {
 		if text.Len() > 0 {
-			out = append(out, textSpans(text.String(), a)...)
+			out = append(out, textSpans(text.String(), a, r.o)...)
 			text.Reset()
 		}
 	}
@@ -378,7 +383,7 @@ func (r *mdRenderer) inlines(n ast.Node, a attr) []span {
 func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 	switch n := n.(type) {
 	case *ast.String:
-		return []span{{sanitize.Block(string(n.Value)).String(), a}}
+		return r.o.block(string(n.Value), a)
 	case *ast.CodeSpan:
 		var b strings.Builder
 		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
@@ -391,7 +396,7 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		tick := span{"`", a | attrMark | attrCode}
 		// CommonMark 6.1: a line ending inside a code span is a space.
 		code := strings.ReplaceAll(b.String(), "\n", " ")
-		return []span{tick, {sanitize.Block(code).String(), a | attrCode}, tick}
+		return append(append([]span{tick}, r.o.block(code, a|attrCode)...), tick)
 	case *ast.Emphasis:
 		if n.Level >= 2 {
 			return r.inlines(n, a|attrBold)
@@ -401,12 +406,13 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		mark := span{"~~", a | attrMark}
 		return append(append([]span{mark}, r.inlines(n, a|attrStrike)...), mark)
 	case *ast.Link:
-		return link(r.inlines(n, a|attrLink), unescape(n.Destination), a)
+		return link(r.inlines(n, a|attrLink), unescape(n.Destination), a, r.o)
 	case *ast.AutoLink:
 		if n.AutoLinkType == ast.AutoLinkEmail {
-			return []span{{sanitize.Block(string(n.Label(r.src))).String(), a}}
+			return r.o.block(string(n.Label(r.src)), a)
 		}
-		return url(sanitize.URL(string(n.URL(r.src))), a)
+		u := r.o.restore(string(n.URL(r.src)))
+		return r.o.url(sanitize.URL(u), u, a)
 	case *ast.Image:
 		alt := []span{{"[image: ", a | attrMark}}
 		alt = append(alt, r.inlines(n, a)...)
@@ -416,7 +422,8 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		}
 		// goldmark keeps a destination's escapes and references; its HTML
 		// writer resolves them, so this does too (CommonMark 6.1, 6.2).
-		return append(append(alt, span{" ", a}), bracketURL(sanitize.URL(unescape(n.Destination)), a)...)
+		dest := r.o.restore(unescape(n.Destination))
+		return append(append(alt, span{" ", a}), r.o.bracketURL(sanitize.URL(dest), dest, a)...)
 	default:
 		if n.HasChildren() {
 			return r.inlines(n, a)
@@ -523,3 +530,79 @@ func relead(l Line, old, first []span, width int) Line {
 func with(p []span, s span) []span { return append(clone(p), s) }
 
 func clone(p []span) []span { return append([]span(nil), p...) }
+
+// held is the private-use runes that stand in for a lone \r (cr) and a NUL
+// (nul) while goldmark parses markdown with Options.Placeholders; 0 for
+// none.
+type held struct{ cr, nul rune }
+
+// hold readies markdown s for goldmark with o.Placeholders: \r\n becomes
+// \n, and each lone \r and each NUL becomes a private-use rune that s
+// holds neither as itself nor as a character reference, kept in the o it
+// returns. goldmark would trim a lone \r as white space at a line's start
+// or end, and unescape turns a NUL into U+FFFD; a stand-in passes as text,
+// and o.restore swaps it back before sanitize.BlockShown shows it as its
+// placeholder (B3). s is at most MaxMarkdownBytes, too short to hold all
+// 6400 private-use runes, so one is always free.
+func hold(s string, o Options) (string, Options) {
+	lone := strings.Contains(strings.ReplaceAll(s, "\r\n", ""), "\r")
+	if !lone && strings.IndexByte(s, 0) < 0 {
+		return strings.ReplaceAll(s, "\r\n", "\n"), o
+	}
+	used := map[rune]bool{}
+	for i, c := range s {
+		used[c] = true
+		if c == '&' {
+			// unescape's references, which reference reads in at most
+			// 34 bytes.
+			if d, n := reference([]byte(s[i:min(len(s), i+40)])); n > 0 {
+				for _, u := range d {
+					used[u] = true
+				}
+			}
+		}
+	}
+	free := func() rune {
+		for c := rune(0xE000); c <= 0xF8FF; c++ {
+			if !used[c] {
+				used[c] = true
+				return c
+			}
+		}
+		return 0
+	}
+	if lone {
+		o.held.cr = free()
+	}
+	if strings.IndexByte(s, 0) >= 0 {
+		o.held.nul = free()
+	}
+	var b strings.Builder
+	b.Grow(len(s) + 8)
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '\r' && i+1 < len(s) && s[i+1] == '\n':
+			b.WriteByte('\n')
+			i++
+		case c == '\r' && o.held.cr != 0:
+			b.WriteRune(o.held.cr)
+		case c == 0 && o.held.nul != 0:
+			b.WriteRune(o.held.nul)
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return b.String(), o
+}
+
+// restore swaps the stand-ins of hold back for the \r and NUL they stand
+// for; with none, s is returned as it is.
+func (o Options) restore(s string) string {
+	if o.held.cr != 0 {
+		s = strings.ReplaceAll(s, string(o.held.cr), "\r")
+	}
+	if o.held.nul != 0 {
+		s = strings.ReplaceAll(s, string(o.held.nul), "\x00")
+	}
+	return s
+}

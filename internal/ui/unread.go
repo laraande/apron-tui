@@ -106,12 +106,13 @@ func (m *Shell) attended() bool {
 // terminal is attended, the room was chosen, by a key, or by input since
 // it became current on its own (at start, or after the current room went;
 // the M2.2f mockup's decision 4B), and no overlay covers the pane (the
-// switcher and help can cover all of it; found by the code review).
+// switcher and help can cover all of it; found by the code review; the
+// view overlay covers all of it, slice M2.4f2).
 func (m *Shell) inView() bool {
 	return m.roomOf(m.cur) != nil && m.chosen && m.attended() &&
 		!slices.Contains(m.stack, modeSwitch) && !slices.Contains(m.stack, modeHelp) &&
 		!slices.Contains(m.stack, modePrefs) && !slices.Contains(m.stack, modeHistory) &&
-		!slices.Contains(m.stack, modeServer)
+		!slices.Contains(m.stack, modeServer) && !slices.Contains(m.stack, modeView)
 }
 
 // away is what the status bar says while the terminal is not attended

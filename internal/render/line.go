@@ -23,6 +23,9 @@ const (
 	attrWarn                     // [suspicious link]
 	attrHeading                  // heading text
 	attrNotice                   // a notice's text (design §8.5)
+	attrHole                     // a placeholder for what sanitize removed (Options.Placeholders)
+	attrShown                    // shown, not kept: a placeholder, an escape's rest, an added ◌ (Options.Placeholders)
+	attrEsc                      // a placeholder where sanitize.Block leaves ␛ (Options.Placeholders)
 )
 
 // span is a run of text with one set of attributes. Its text is either
@@ -89,6 +92,11 @@ func styleFor(a attr, noColor bool) ansi.Style {
 	}
 	if a&attrStrike != 0 {
 		st = st.Strikethrough(true)
+	}
+	if a&attrHole != 0 {
+		// A placeholder is told from the same text typed in a message,
+		// with or without color (the view overlay, design §8.6).
+		st = st.Reverse(true)
 	}
 	if a&attrLink != 0 || noColor && a&attrURL != 0 {
 		// Without color a URL is underlined, so it still shows (design §8.1).

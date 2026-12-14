@@ -9,7 +9,8 @@ import (
 
 // FuzzBody renders server text as markdown and as plain text, as a message
 // and as a reply target: every line fits, starts with the gutter, and holds
-// no control character but our own SGR, in every mode.
+// no control character but our own SGR, in every mode; and so do View's
+// lines with placeholders, without the gutter.
 func FuzzBody(f *testing.F) {
 	for _, c := range goldenCases {
 		f.Add(c.msg.Text, uint8(40))
@@ -25,6 +26,14 @@ func FuzzBody(f *testing.F) {
 				m := Message{Text: text, Markdown: markdown, Reply: &Reply{Author: sanitize.Ident("x"), Text: text, Markdown: markdown}}
 				for _, l := range Body(m, o) {
 					checkLine(t, l, o)
+					checkSpans(t, l)
+				}
+				// The view overlay's lines: no gutter, placeholders shown
+				// (slice M2.4f2).
+				v := o
+				v.Placeholders = true
+				for _, l := range View(m, v) {
+					checkGutterless(t, l, v)
 					checkSpans(t, l)
 				}
 			}

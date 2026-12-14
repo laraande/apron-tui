@@ -58,8 +58,25 @@ type Reply struct {
 // and so are the reactions (Reactions), which change more often than the
 // text.
 func Body(m Message, o Options) []Line {
-	g := o.glyphs()
-	gutter := []span{{g.gutter, attrGutter}}
+	return body(m, o, []span{{o.glyphs().gutter, attrGutter}})
+}
+
+// View renders a message's body as Body does, but without the gutter:
+// each line from column 0, wrapped at o.Width, so that the terminal's own
+// selection takes the text alone (the view overlay, design §8.6; slice
+// M2.4f2, brief docs/briefs/M2.4f2.md, B1). The reply quote keeps its ↪
+// in the first column, as text in the reply style (not a gutter span). It
+// is meant for o.Placeholders.
+func View(m Message, o Options) []Line {
+	lines := body(m, o, nil)
+	if m.Reply != nil && !m.Deleted && len(lines) > 0 && len(lines[0].spans) > 0 {
+		lines[0].spans[0].attr &^= attrGutter
+	}
+	return lines
+}
+
+// body is Body's lines with gutter (none for View) before each line.
+func body(m Message, o Options, gutter []span) []Line {
 	if m.Deleted {
 		return tombstone(o, gutter)
 	}
@@ -102,13 +119,26 @@ func Markdown(s string, o Options) []Line {
 
 // bodyText renders a body's text behind prefix: markdown up to
 // MaxMarkdownBytes, otherwise as written, with its URLs drawn as
-// sanitize.URL gives them.
+// sanitize.URL gives them (with o.Placeholders, with the placeholders of
+// what was removed from them added: urlText).
+//
+// With o.Placeholders only \r\n is a line end: a lone \r shows as its
+// placeholder (B3). Plain text keeps its \r\n for sanitize.BlockShown,
+// which takes it as a line end, so that a lone \r just before it is not
+// taken for part of it. Whether it is markdown is decided from the
+// normalized text either way, so the view draws it as the pane does (B1).
 func bodyText(s string, isMarkdown bool, o Options, prefix []span) []Line {
-	s = normalizeEOL(s)
-	if parseAsMarkdown(s, isMarkdown) {
+	n := normalizeEOL(s)
+	if !o.Placeholders {
+		s = n
+	}
+	if parseAsMarkdown(n, isMarkdown) {
+		if o.Placeholders {
+			s, o = hold(s, o)
+		}
 		return markdown(s, o, prefix, prefix)
 	}
-	return wrap(textSpans(s, 0), o.width(), prefix, prefix, wordWrap)
+	return wrap(textSpans(s, 0, o), o.width(), prefix, prefix, wordWrap)
 }
 
 // normalizeEOL turns \r\n and a lone \r into \n (CommonMark 2.1: each ends

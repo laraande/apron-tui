@@ -1,6 +1,7 @@
 package render
 
 import (
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -9,37 +10,143 @@ import (
 
 // link is `text <url>`, or the URL once when the text equals it (design
 // §9.3). dest has its escapes and references resolved.
-func link(text []span, dest string, a attr) []span {
+func link(text []span, dest string, a attr, o Options) []span {
 	if dest == "" {
 		return text
 	}
+	dest = o.restore(dest)
 	l := sanitize.URL(dest)
-	var plain strings.Builder
-	for _, s := range text {
-		// A warning that textSpans drew in the label is not part of it.
-		if s.attr&attrWarn == 0 {
-			plain.WriteString(s.text)
-		}
-	}
-	p := strings.TrimRight(plain.String(), " ")
+	p := strings.TrimRight(kept(text), " ")
 	if p == l.Text().String() || p == sanitize.Block(dest).String() {
-		return url(l, a)
+		return o.url(l, dest, a)
 	}
 	if p == "" {
-		return bracketURL(l, a)
+		return o.bracketURL(l, dest, a)
 	}
-	return append(append(text, span{" ", a}), bracketURL(l, a)...)
+	return append(append(text, span{" ", a}), o.bracketURL(l, dest, a)...)
 }
 
-// bracketURL is `<url>`, with a warning after it for a suspicious URL.
-func bracketURL(l sanitize.Link, a attr) []span {
-	out := []span{{"<", a | attrMark}, {l.Text().String(), urlAttr(l, a)}, {">", a | attrMark}}
+// kept is the text of spans as the pane draws it: without a warning that
+// textSpans drew in a link's label, which is not part of the label, and
+// with o.Placeholders without what the view adds to show what sanitize
+// removed, a placeholder where sanitize.Block leaves ␛ read as ␛. So a
+// link whose text equals its URL is drawn once in the view as in the pane.
+func kept(spans []span) string {
+	var b strings.Builder
+	for _, s := range spans {
+		switch {
+		case s.attr&attrWarn != 0:
+		case s.attr&attrEsc != 0:
+			b.WriteString(escMark)
+		case s.attr&attrShown == 0:
+			b.WriteString(s.text)
+		}
+	}
+	return b.String()
+}
+
+// escMark is the ␛ that sanitize.Block leaves where it removed an escape
+// sequence.
+const escMark = "\u241B"
+
+// bracketURL is `<url>`, with a warning after it for a suspicious URL. l
+// is sanitize.URL(raw).
+func (o Options) bracketURL(l sanitize.Link, raw string, a attr) []span {
+	out := append([]span{{"<", a | attrMark}}, o.urlText(l, raw, a)...)
+	out = append(out, span{">", a | attrMark})
 	return append(out, warning(l, a)...)
 }
 
-// url is a URL drawn once, as sanitize.URL gives it.
-func url(l sanitize.Link, a attr) []span {
-	return append([]span{{l.Text().String(), urlAttr(l, a)}}, warning(l, a)...)
+// url is a URL drawn once, as sanitize.URL gives it. l is
+// sanitize.URL(raw).
+func (o Options) url(l sanitize.Link, raw string, a attr) []span {
+	return append(o.urlText(l, raw, a), warning(l, a)...)
+}
+
+// urlText is the URL l, sanitize.URL(raw), as sanitize.URL gives it. With
+// o.Placeholders, a URL that sanitize.URL can give only as text (it cannot
+// open it: it does not parse, or its host has no ASCII form) is raw drawn
+// by o.line, so that what the sanitizer removes from it shows, its kept
+// text sanitize.URL's (the view overlay; slice M2.4f2, brief
+// docs/briefs/M2.4f2.md, B3). A URL
+// it can open, or marks Suspicious, whose host has a character the
+// sanitizer removes (the host's IDNA mapping drops some of them silently,
+// U+FEFF) is drawn as sanitize.URL gives it, its host as punycode as in
+// the pane (design §9.3), with the placeholders of what was removed from
+// the host right after the host (hostHoles); as plain text, not in the URL
+// style, since what is drawn is not what would open. The rest of such a
+// URL is printable ASCII, every other byte percent-encoded: it has nothing
+// removed to show.
+func (o Options) urlText(l sanitize.Link, raw string, a attr) []span {
+	if o.Placeholders && !l.CanOpen() && !l.Suspicious() {
+		return o.line(raw, urlAttr(l, a))
+	}
+	text := l.Text().String()
+	if o.Placeholders {
+		if holes := o.hostHoles(raw, a&^attrLink); len(holes) > 0 {
+			at := hostEnd(text, l.Host().String())
+			out := []span{{text[:at], a &^ attrLink}}
+			out = append(out, holes...)
+			if at < len(text) {
+				out = append(out, span{text[at:], a &^ attrLink})
+			}
+			return out
+		}
+	}
+	return []span{{text, urlAttr(l, a)}}
+}
+
+// hostHoles is what the sanitizer removes from the host of the URL raw,
+// as o.block shows it, without the kept text: nil when it removes nothing.
+func (o Options) hostHoles(raw string, a attr) []span {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return nil
+	}
+	var out []span
+	for _, s := range o.block(u.Hostname(), a) {
+		if s.attr&attrHole != 0 {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// hostEnd is where the host name ends in text, a URL as sanitize.URL gives
+// it whose host (with its port, if any) is host: before the port. It is
+// the end of text if the host is not found where it should be.
+func hostEnd(text, host string) int {
+	i := strings.Index(text, "://")
+	if i < 0 {
+		return len(text)
+	}
+	i += len("://")
+	end := len(text)
+	if e := strings.IndexAny(text[i:], "/?#"); e >= 0 {
+		end = i + e
+	}
+	if at := strings.LastIndexByte(text[i:end], '@'); at >= 0 {
+		i += at + 1
+	}
+	if !strings.HasPrefix(text[i:], host) {
+		return len(text)
+	}
+	name := host
+	if c := strings.LastIndexByte(host, ':'); c >= 0 && !strings.HasSuffix(host, "]") {
+		name = host[:c]
+	}
+	return i + len(name)
+}
+
+// line is raw text on one line made safe by sanitize.Line, in one span;
+// with o.Placeholders, as sanitize.LineShown shows it (shown): Line's
+// text uncut, with what Line removes shown, a ZWJ or ZWNJ it drops at the
+// end too.
+func (o Options) line(raw string, a attr) []span {
+	if !o.Placeholders {
+		return []span{{sanitize.Line(raw).String(), a}}
+	}
+	return shown(sanitize.LineShown(o.restore(raw), o.ASCII), a, false)
 }
 
 func urlAttr(l sanitize.Link, a attr) attr {
@@ -60,12 +167,14 @@ func warning(l sanitize.Link, a attr) []span {
 // textURL finds a URL in running text: plain text, and markdown text that
 // goldmark's linkify did not take (it starts only after a space, `*`, `_`,
 // `~` or `(`). Each match is drawn as sanitize.URL gives it, so a look-alike
-// host shows as punycode in every format (design §9.3).
+// host shows as punycode in every format (design §9.3); with
+// o.Placeholders, with the placeholders of what was removed added (urlText).
 var textURL = regexp.MustCompile(`\b(?:(?:https?|ftp)://|www\.)[^\s<>"'` + "`" + `]+`)
 
-// textSpans sanitizes raw text and draws each URL in it as sanitize.URL gives
-// it. The work is linear in the length of raw.
-func textSpans(raw string, a attr) []span {
+// textSpans sanitizes raw text (o.block) and draws each URL in it as
+// sanitize.URL gives it. The work is linear in the length of raw.
+func textSpans(raw string, a attr, o Options) []span {
+	raw = o.restore(raw)
 	var out []span
 	last := 0
 	for _, m := range textURL.FindAllStringIndex(raw, -1) {
@@ -77,17 +186,49 @@ func textSpans(raw string, a attr) []span {
 			continue
 		}
 		if m[0] > last {
-			out = append(out, span{sanitize.Block(raw[last:m[0]]).String(), a})
+			out = append(out, o.block(raw[last:m[0]], a)...)
 		}
 		u := raw[m[0]:end]
 		if strings.HasPrefix(u, "www.") {
 			u = "http://" + u
 		}
-		out = append(out, url(sanitize.URL(u), a)...)
+		out = append(out, o.url(sanitize.URL(u), u, a)...)
 		last = end
 	}
 	if last < len(raw) {
-		out = append(out, span{sanitize.Block(raw[last:]).String(), a})
+		out = append(out, o.block(raw[last:], a)...)
+	}
+	return out
+}
+
+// block is raw text made safe by sanitize.Block, in one span; with
+// o.Placeholders, as sanitize.BlockShown shows it (shown).
+func (o Options) block(raw string, a attr) []span {
+	if !o.Placeholders {
+		return []span{{sanitize.Block(raw).String(), a}}
+	}
+	return shown(sanitize.BlockShown(o.restore(raw), o.ASCII), a, true)
+}
+
+// shown is the pieces of sanitize.BlockShown's kind in spans: each
+// placeholder in a span of its own in reverse video (attrHole), and every
+// piece that is not kept text marked attrShown. With block, the pieces are
+// Block's, and the placeholder of an escape sequence, where Block leaves
+// ␛, is marked attrEsc.
+func shown(ps []sanitize.Piece, a attr, block bool) []span {
+	out := make([]span, 0, len(ps))
+	for _, p := range ps {
+		pa := a
+		if p.Hole {
+			pa |= attrHole
+		}
+		if p.Removed || p.Base {
+			pa |= attrShown
+		}
+		if p.Esc && block {
+			pa |= attrEsc
+		}
+		out = append(out, span{p.Text.String(), pa})
 	}
 	return out
 }
