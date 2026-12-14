@@ -6,8 +6,9 @@
 // there: `make roi` runs it and .github/scripts/roi-push.sh puts its
 // files on the site. It is repo tooling, not part of apron-tui.
 //
-//	roi -projects <dir> -match <substr> -runs <dir> -prs <file> -kinds <file>
-//	    -since <YYYY-MM-DD> [-until <YYYY-MM-DD>] [-zone <IANA name>] -out <dir>
+//	roi -projects <dir> -match <substr> -runs <dir> -prs <file> [-files <dir>]
+//	    -kinds <file> -since <YYYY-MM-DD> [-until <YYYY-MM-DD>]
+//	    [-zone <IANA name>] -out <dir>
 //
 // It writes <out>/<YYYY-MM-DD>.json for every day from -since to -until
 // (default today), days in -zone (default UTC); a day without any data
@@ -20,8 +21,14 @@
 //   - -prs: `gh pr list --state all --limit 1000 --json
 //     number,title,createdAt,mergedAt,state,headRefName,changedFiles,files`.
 //     A merged pull request counts on the day it merged. gh lists at most
-//     100 of a pull request's files: one with more counts on those, and
-//     the tool says so on stderr.
+//     100 of a pull request's files: one with more counts on its whole
+//     list from -files, or, without one there, on those 100.
+//   - -files (optional): a directory holding <number>.json for a pull
+//     request whose gh list is cut (fewer files than changedFiles): `gh
+//     api --paginate repos/{owner}/{repo}/pulls/<number>/files`, each page
+//     a JSON array of {filename, additions, deletions}. A pull request
+//     still counted on fewer files than changedFiles (no such file, or
+//     GitHub's limit of 3000 files) is named on stderr.
 //   - -kinds: the repository's paths and title rules (Kinds; this
 //     repository's is .github/roi-kinds.json). A changed file's area is
 //     product code or product tests (a _test.go file, or under a testdata
@@ -75,6 +82,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -82,6 +90,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -158,6 +167,7 @@ func run(args []string, now time.Time) error {
 	match := fs.String("match", "", "read the project directories whose name contains this")
 	runs := fs.String("runs", "", "the directory of the chain's run retros")
 	prsFile := fs.String("prs", "", "gh pr list's JSON (number,title,createdAt,mergedAt,state,headRefName,changedFiles,files)")
+	filesDir := fs.String("files", "", "the whole file lists of the pull requests gh lists cut (<number>.json, gh api --paginate)")
 	kindsFile := fs.String("kinds", "", "the repository's paths and title rules (JSON)")
 	since := fs.String("since", "", "the first day (YYYY-MM-DD)")
 	until := fs.String("until", "", "the last day (YYYY-MM-DD; default today)")
@@ -167,7 +177,7 @@ func run(args []string, now time.Time) error {
 		return err
 	}
 	if *projects == "" || *match == "" || *runs == "" || *prsFile == "" || *kindsFile == "" || *since == "" || *out == "" || fs.NArg() != 0 {
-		return fmt.Errorf("usage: roi -projects <dir> -match <substr> -runs <dir> -prs <file> -kinds <file> -since <YYYY-MM-DD> [-until <YYYY-MM-DD>] [-zone <name>] -out <dir>")
+		return fmt.Errorf("usage: roi -projects <dir> -match <substr> -runs <dir> -prs <file> [-files <dir>] -kinds <file> -since <YYYY-MM-DD> [-until <YYYY-MM-DD>] [-zone <name>] -out <dir>")
 	}
 	loc, err := time.LoadLocation(*zone)
 	if err != nil {
@@ -199,6 +209,13 @@ func run(args []string, now time.Time) error {
 	if err := json.Unmarshal(b, &prs); err != nil {
 		return fmt.Errorf("%s: %w", *prsFile, err)
 	}
+	if *filesDir != "" {
+		if st, err := os.Stat(*filesDir); err != nil {
+			return fmt.Errorf("-files: %w", err)
+		} else if !st.IsDir() {
+			return fmt.Errorf("-files: %s is not a directory", *filesDir)
+		}
+	}
 
 	days := map[string]*Day{}
 	var order []string
@@ -215,6 +232,15 @@ func run(args []string, now time.Time) error {
 	index := map[string]int{}
 	for i := range prs {
 		pr := &prs[i]
+		if *filesDir != "" && pr.ChangedFiles > len(pr.Files) {
+			whole, err := readFiles(filepath.Join(*filesDir, strconv.Itoa(pr.Number)+".json"))
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("pull request %d: %w", pr.Number, err)
+			}
+			if err == nil {
+				pr.Files = whole
+			}
+		}
 		kind, lines := kinds.Classify(pr)
 		if pr.ChangedFiles > len(pr.Files) {
 			fmt.Fprintf(warnings, "roi: pull request #%d lists %d of its %d files; its kind and lines count only those\n",
@@ -308,6 +334,38 @@ func run(args []string, now time.Time) error {
 		}
 	}
 	return nil
+}
+
+// readFiles reads a pull request's whole file list: what `gh api
+// --paginate repos/{owner}/{repo}/pulls/<number>/files` writes, one JSON
+// array of files a page, the pages one after another. A file without a
+// filename, or anything but arrays, is an error.
+func readFiles(file string) ([]File, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var out []File
+	dec := json.NewDecoder(f)
+	for {
+		var page []struct {
+			Filename  string `json:"filename"`
+			Additions int    `json:"additions"`
+			Deletions int    `json:"deletions"`
+		}
+		if err := dec.Decode(&page); err == io.EOF {
+			return out, nil
+		} else if err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
+		}
+		for _, p := range page {
+			if p.Filename == "" {
+				return nil, fmt.Errorf("%s: a file without a filename", file)
+			}
+			out = append(out, File{Path: p.Filename, Additions: p.Additions, Deletions: p.Deletions})
+		}
+	}
 }
 
 // sessionFiles lists the transcripts: the *.jsonl files directly in each

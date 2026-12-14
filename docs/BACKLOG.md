@@ -417,23 +417,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `mentions(raw) or mentions(<raw with every line break joined>)`, as
   `command_approves` does after a parse failure.
 
-### `make roi` counts a pull request of over 100 files on its first 100
-
-- **Kind:** bug
-- **What goes wrong:** `gh pr list --json files` gives at most 100 of
-  a pull request's files, so `tools/roi` counts a bigger one's lines,
-  and picks its kind, from part of them. Since #268 the tool warns on
-  stderr for each one (`roi: pull request #N lists 100 of its M
-  files`), but the numbers pushed still use the 100.
-- **Where seen:** the code review of `chore/roi-scorecard`
-  (2026-12-13): #193 has 112 changed files and lists 100.
-- **Severity:** low: few pull requests pass 100 files, and each run
-  names them.
-- **Fix:** a hand PR (`Makefile`, `tools/roi`): for each pull request
-  whose `changedFiles` is more than its listed files, `make roi` fetches
-  the whole list (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/files`)
-  and the tool reads it in place of gh's.
-
 ### The run audit misreads `$'...'` quoting
 
 - **Kind:** bug
