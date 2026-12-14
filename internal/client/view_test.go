@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -537,6 +538,43 @@ func TestWatchedRoomRecoversFirst(t *testing.T) {
 		}
 		if _, ok := c.TryTake("history", `{"room_id":"d"}`); ok {
 			t.Error("more recoveries than slots")
+		}
+	})
+}
+
+// Slice M2.4f1 (C8): the view carries the kept names of the users its rows
+// show, the authors, the quoted authors and the reactors, "" for a name
+// cleared and none for a user not kept; a rename sends the watched room's
+// view again, with nothing else changed.
+func TestRoomViewNames(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", `{"users":[{"user_id":"bo","name":"Bo"},{"user_id":"qa","name":"Qa"},{"user_id":"ri","name":"Ri"},{"user_id":"cy"},{"user_id":"zz","name":"Zz"}]}`)
+		c.Notify("message", `{"message_id":"101","log_id":"101","room_id":"a","from":{"user_id":"qa","name":"Q"},"body":{"text":"q"}}`)
+		c.Notify("message", `{"message_id":"102","log_id":"102","room_id":"a","from":{"user_id":"bo","name":"Bobby"},"body":{"text":"re"},"reply_to":{"message_id":"101"}}`)
+		c.Notify("message", `{"message_id":"103","log_id":"103","room_id":"a","from":{"user_id":"cy","name":"Cy"},"body":{"text":"c"}}`)
+		c.Notify("message", `{"message_id":"104","log_id":"104","room_id":"a","from":{"user_id":"mo","name":"Mo"},"body":{"text":"m"}}`)
+		c.Notify("reactions", `{"log_id":"105","message_id":"104","room_id":"a","reactions":[{"from":{"user_id":"ri"},"emojis":["x"]}]}`)
+		synctest.Wait()
+		h.s.Watch("a")
+		vs := views(h)
+		if len(vs) != 1 {
+			t.Fatalf("%d views", len(vs))
+		}
+		want := map[string]string{"bo": "Bo", "qa": "Qa", "ri": "Ri", "cy": ""}
+		if !maps.Equal(vs[0].Names, want) {
+			t.Errorf("names %v, want %v", vs[0].Names, want)
+		}
+		c.Notify("user", `{"new":{"user_id":"qa","name":"Quinn"}}`)
+		time.Sleep(ViewEvery)
+		vs = views(h)
+		if len(vs) != 1 || vs[0].Names["qa"] != "Quinn" {
+			t.Fatalf("after a rename: %+v", vs)
+		}
+		c.Notify("user", `{"new":{"user_id":"zz","name":"Zed"}}`)
+		time.Sleep(ViewEvery)
+		if vs := views(h); len(vs) != 0 {
+			t.Errorf("a rename of a user the view does not show sent %d views", len(vs))
 		}
 	})
 }

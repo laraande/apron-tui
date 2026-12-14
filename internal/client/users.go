@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // The kept user objects (§3.3.1, docs/DESIGN.md §4.3): one per user_id, of
@@ -285,4 +286,34 @@ func (l *loop) capUsers() {
 	for _, uid := range ids[:min(over, len(ids))] {
 		k.drop(uid)
 	}
+}
+
+// namesOf is the kept names of the users rows show (RoomView.Names): the
+// authors of its messages and of the targets they quote, and the
+// reactors; nil when none of them is kept.
+func (k *keptUsers) namesOf(rows []ViewRow) map[string]string {
+	var out map[string]string
+	add := func(uid string) {
+		if n, ok := k.m[uid]; ok {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[uid] = n.name
+		}
+	}
+	for _, r := range rows {
+		if r.Kind != store.RowMessage {
+			continue
+		}
+		add(r.Msg.From)
+		if r.Reply != nil {
+			add(r.Reply.From)
+		}
+		for _, x := range r.Reactions {
+			for _, uid := range x.UserIDs {
+				add(uid)
+			}
+		}
+	}
+	return out
 }
