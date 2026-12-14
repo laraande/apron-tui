@@ -922,6 +922,7 @@ func TestHostLeakJoinsBeforeSkippingPlaceholder(t *testing.T) {
 	}{
 		{"prompt MY\nHOST ~ %", []string{"myhost"}, "myhost"},
 		{"prompt MY\u200bHOST ~ %", []string{"myhost"}, "myhost"},
+		{"prompt MY\t\r\nHOST ~ %", []string{"myhost"}, "myhost"}, // tab and \r at the row's end
 		{"prompt HOST\nBOX ~ %", []string{"hostbox"}, "hostbox"},
 		{"prompt HOST\n-1 ~ %", []string{"host-1"}, "host-1"},
 		{"prompt me@HO\nST ~ %", []string{"host"}, ""},

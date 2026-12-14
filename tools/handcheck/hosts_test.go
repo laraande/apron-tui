@@ -41,6 +41,24 @@ func TestProblemsHostCutAtRowEnd(t *testing.T) {
 		// A letter whose lower case is shorter (the Kelvin sign) on the
 		// next row doesn't move where the joined host starts.
 		{"dial https://chat.exa\nmple.co\u212A/x: refused", "chat.example.cok"},
+		// A row's end may have tabs in its padding (a pull request's
+		// text keeps them) and a \r before its line break (a step's
+		// quoted "\r").
+		{"dial https://chat.exa\t\nmple.com/x: refused", ""},
+		{"dial https://chat.exa\r\nmple.com/x: refused", ""},
+		{"dial https://chat.exa \t \r\nmple.com/x: refused", ""},
+		{"dial https://intranet.corp-se\t\r\ncret.net/ws: refused", "intranet.corp-secret.net"},
+		// A \r alone is no row's end.
+		{"dial https://chat.exa\rmple.com/x: refused", "chat.exa"},
+		// An email domain cut after a hyphen: its match stops short of
+		// the row's end (the part before the hyphen ends in letters), so
+		// the cut test reads on to the row's end.
+		{"mail admin@chat.scenario-h\nost.net", ""},
+		{"mail admin@chat.scenario-h \t\r\nost.net", ""},
+		{"mail admin@intranet.corp-se\ncret.net", "intranet.corp-secret.net"},
+		// Not at a row's end, or with no longer host joined: read as it is.
+		{"mail admin@chat.scenario-h ost.net", "chat.scenario"},
+		{"mail admin@secret.net-x\n", "secret.net"},
 	} {
 		got := h.problems("the comment", c.text)
 		if c.want == "" {
@@ -51,6 +69,18 @@ func TestProblemsHostCutAtRowEnd(t *testing.T) {
 		}
 		if len(got) != 1 || !strings.HasSuffix(got[0], ": "+c.want) {
 			t.Errorf("%q: %q, want only %s", c.text, got, c.want)
+		}
+	}
+}
+
+// A host from the private-hosts file split at a row's end whose padding
+// holds a tab, or whose line break is \r\n, is found in the joined form.
+func TestProblemsPrivateHostSplitAtRowEndWithTabOrCR(t *testing.T) {
+	h := hostRules{private: []string{"corp-secret.net"}}
+	for _, text := range []string{"see corp-se\t\ncret.net", "see corp-se\r\ncret.net", "see corp-se \t\r\ncret.net"} {
+		got := h.problems("the comment", text)
+		if len(got) == 0 || !strings.Contains(got[0], "a host from") {
+			t.Errorf("%q: %q, want the private host refused", text, got)
 		}
 	}
 }

@@ -336,10 +336,12 @@ Pages is public, like the repository. Before a report leaves the machine:
   live), compared after normalizing (case, zero-width characters,
   wrapped rows, other spellings of an IP address, a port or a colon
   after one); a list file that exists but can't be read refuses both.
-  A host cut at a row's end (`https://chat.exa`, then `mple.com`) is
-  read by its joined host only, unless the cut is next to a dot (the
-  host ends with one, or the joined host goes on with one): then the
-  cut part is read too, on the safe side. Only the joined host at the
+  A host cut at a row's end (`https://chat.exa`, then `mple.com`; an
+  email address too, cut after a hyphen or not) is read by its joined
+  host only, unless the cut is next to a dot (the host ends with one,
+  or the joined host goes on with one): then the cut part is read too,
+  on the safe side. A row's end is spaces or tabs, then a line break
+  (`\r\n` too). Only the joined host at the
   same place counts. The text can't tell such a cut from a whole host
   that ends a row when the next row starts with host characters
   (`secret.net`, then `x.example.com`): that host is read by its joined

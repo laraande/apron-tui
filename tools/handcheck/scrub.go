@@ -545,8 +545,12 @@ func (s *scrubber) privateText() string {
 // without invisible characters.
 func normText(t string) string { return zeroWidth.Replace(strings.ToLower(t)) }
 
-// rowBreak is a row's end in a screen's text, with the padding before it.
-var rowBreak = regexp.MustCompile(` *\n`)
+// rowBreak is a row's end in a screen's text, with the padding before
+// it: spaces and tabs (a pull request's text keeps tabs), then a line
+// break, \r\n too (a step's quoted "\r" can put a \r before one).
+var rowBreak = regexp.MustCompile(rowBreakPattern)
+
+const rowBreakPattern = `[ \t]*\r?\n`
 
 // forms are the ways a text is searched: as it is, and with wrapped rows
 // joined; lower case, without zero-width characters.
