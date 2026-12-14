@@ -59,6 +59,17 @@ func TestProblemsHostCutAtRowEnd(t *testing.T) {
 		// Not at a row's end, or with no longer host joined: read as it is.
 		{"mail admin@chat.scenario-h ost.net", "chat.scenario"},
 		{"mail admin@secret.net-x\n", "secret.net"},
+		// What an email domain is read on through holds no dot and ends
+		// with a host character: secret.net then .- or - (or --,
+		// punctuation) is not taken as cut, and is read as it is.
+		{"mail admin@secret.net.-\nx.example.com", "secret.net"},
+		{"mail admin@secret.net-\nx.example.com", "secret.net"},
+		{"mail admin@secret.net--\nhost.test", "secret.net"},
+		{"mail admin@chat.ex-am.p\nle.example.com", "chat.ex"},
+		{"mail admin@secret.net.\nexample.com", "secret.net"},
+		// A host ending with a dot then hyphens is cut next to a dot too.
+		{"dial https://secret.net.-\nx.example.com/x", "secret.net.-"},
+		{"dial https://chat.\r\nexample.com/x: refused", "chat"},
 	} {
 		got := h.problems("the comment", c.text)
 		if c.want == "" {

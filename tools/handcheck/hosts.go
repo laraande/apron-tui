@@ -52,12 +52,13 @@ func newHostRules(reps []*report) hostRules {
 // domain: through host characters to one) is not read when the joined
 // text names, at the same place, a longer host it starts, the cut not
 // next to a dot: it is that host cut (https://chat.exa, then mple.com on
-// the next row), and the longer host is read in its place. The text alone can't tell that from a whole host
-// at a row's end followed by a row of host characters (secret.net, then
-// x.example.com): such a host is read by its joined host only, so an
-// address that must never be published belongs in the private-hosts
-// file, which is searched in every form. A private-hosts file that could
-// not be read is not reported here: the caller says it.
+// the next row), and the longer host is read in its place. The text
+// alone can't tell that from a whole host at a row's end followed by a
+// row of host characters (secret.net, then x.example.com): such a host
+// is read by its joined host only, so an address that must never be
+// published belongs in the private-hosts file, which is searched in
+// every form. A private-hosts file that could not be read is not
+// reported here: the caller says it.
 func (h hostRules) problems(where, t string) []string {
 	var out []string
 	for _, f := range forms(t) {
@@ -114,8 +115,11 @@ var (
 	// (websocket@v1.8.12) is not one.
 	emailRE = regexp.MustCompile(`(?i)[a-z0-9._%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})\b`)
 	// What cutAtRowEnd reads after an email domain's match: the host
-	// characters it stopped short of, then a row's end.
-	domainToRowEndRE = regexp.MustCompile(`(?i)^([a-z0-9.-]*)` + rowBreakPattern)
+	// characters it stopped short of, then a row's end. They hold no dot
+	// (a dot after the match is a cut next to one) and end with a host
+	// character (a hyphen ending a row may be punctuation after a whole
+	// address).
+	domainToRowEndRE = regexp.MustCompile(`(?i)^(-[a-z0-9-]*[a-z0-9])?` + rowBreakPattern)
 	rowEndRE         = regexp.MustCompile(`^` + rowBreakPattern)
 	ipv4RE           = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 )
@@ -184,15 +188,18 @@ func joinedOffset(breaks [][]int, i int) int {
 // (rowBreak: padding, then a line break), and joined (the hosts of the
 // text with its rows joined) has a host starting at at (where m starts
 // once the rows are joined) that is longer, that m starts and that does
-// not go on with a dot. An email domain is read on through the host
-// characters after its match up to a row's end: its match stops short of
-// one when the cut leaves a last part that does not end in letters
-// (chat.scenario-h, then ost.net, matches as chat.scenario). A host the
-// joined one goes on from with a dot (secret.net, then .example.com on
-// the next row) may be a whole host followed by a row that starts with a
-// dot, so it is not taken as cut, nor is one spelled with a dot at its
-// end (secret.net. ending a sentence, then example.com): a host cut next
-// to a dot is refused by its cut part, on the safe side.
+// not go on with a dot. An email domain is read on to a row's end
+// through a hyphen and the host characters after it: its match stops
+// short of one when the cut leaves a last part that does not end in
+// letters (chat.scenario-h, then ost.net, matches as chat.scenario).
+// What it is read on through holds no dot and ends with a host
+// character (secret.net then - may be a whole address followed by
+// punctuation). A host the joined one goes on from with a dot
+// (secret.net, then .example.com on the next row) may be a whole host
+// followed by a row that starts with a dot, so it is not taken as cut,
+// nor is one spelled with a dot at its end, hyphens after it aside
+// (secret.net. ending a sentence, then example.com; secret.net.-): a
+// host cut next to a dot is refused by its cut part, on the safe side.
 func cutAtRowEnd(rest string, m hostAt, at int, joined []hostAt) bool {
 	sp := m.spelled
 	if m.email {
@@ -201,7 +208,7 @@ func cutAtRowEnd(rest string, m hostAt, at int, joined []hostAt) bool {
 			rest = rest[len(t[1]):]
 		}
 	}
-	if strings.HasSuffix(sp, ".") || !rowEndRE.MatchString(rest) {
+	if strings.HasSuffix(strings.TrimRight(sp, "-"), ".") || !rowEndRE.MatchString(rest) {
 		return false
 	}
 	for _, j := range joined {
