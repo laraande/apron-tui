@@ -665,6 +665,24 @@ the entry itself. An entry is removed in the PR that fixes it.
   stopped run's questions), or stop when a resume finds a missing item
   that misses only its `.hc` check and asks the planner.
 
+### A tap can act on a row that moved under it between press and release
+
+- **Kind:** bug
+- **What goes wrong:** a tap is a left-button press and release in the
+  same cell; the hit test runs at the release (`internal/ui/mouse.go`,
+  `tap`), against the layout at that moment. When the pane moves between
+  the two, say a message arrives in a room followed at the bottom, the
+  release hits the row now in that cell: another message is selected,
+  or a gap row asks for its page.
+- **Where seen:** the code review of slice M2.4g (PR #296, 2026-12-14).
+  Not seen by hand.
+- **Severity:** low: a press and release within one redraw usually, so
+  the window is short; a wrong selection is undone by a second tap, and
+  a stray page load is harmless.
+- **Fix:** the fix lane: resolve the target at the press (item key and
+  part, or the sidebar row) and act at the release only if the same
+  cell still holds it, with a test that moves the pane between the two.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
