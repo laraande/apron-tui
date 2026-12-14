@@ -181,7 +181,7 @@ DESIGN references, so the builder doesn't need to re-derive it.
 | C1 | `Ctrl+R` in input mode opens the popup over the sent messages | UX-12; B1 | test TestHistorySearch; golden TestHistoryGolden/open |
 | C2 | The popup is in the help overlay | row | test TestHelpListsWorkingBindings |
 | C3 | ... | DESIGN §8.3 | hc m2.3e.hc |
-| C4 | The PLAN row is `in review`, with the criteria closed, and its scope matches the Decisions | row | plan |
+| C4 | The PLAN row is `in review`, with the draft PR's number, the criteria closed, and its scope matches the Decisions | row | plan |
 
 ## Stop and ask
 
@@ -251,8 +251,9 @@ Rules for the parts:
     criteria closed, and its scope matching the Decisions as built, a
     decision that narrows, widens or moves part of the scope changing
     the row's text (a part moved to another slice goes into that row
-    too, as docs/PLAN.md, "Keeping it current" says); never the PR: slice-build runs before the PR exists,
-    and pr-ready adds its number; the row becomes done after the merge,
+    too, as docs/PLAN.md, "Keeping it current" says); its PR cell holding
+    the draft PR's number (the claim, step 4), which the builder writes
+    from the run's `pr` argument; the row becomes done after the merge,
     in a later PR; the Status starts with its state, then `; ` and any
     detail, so a slice in parts writes `in review; a1: …; a2: …`, never
     `a1 done; a2 in review`; the detail short, the whole Status at most
@@ -291,12 +292,28 @@ Rules for the parts:
   (M2.4a3's first run stopped on it). Stage the brief alone and run
   `check_brief.py --staged docs/briefs/<row-id>.md` right before the
   commit; it refuses anything else staged.
-- The workflow takes the brief's path and that commit's SHA
-  (`briefCommit`), which the user sees in the arguments they approve (the
-  args object, docs/CHAIN.md, "Starting the workflow": `base` is the
-  branch's merge-base with origin/main, and govulncheck is checked clean
-  right before the start); it stops if the
-  brief changes after that commit (docs/CHAIN.md, Safety).
+- **Claim it** (CONTRIBUTING.md, "Saying you're on it"): push the
+  branch, its commits up to the brief's, without `-u`, and open the
+  draft PR, before the run:
+
+  ```sh
+  git push origin <branch>
+  gh pr create --draft --fill
+  ```
+
+  No `-u`: the workflow's preflight refuses a branch with an upstream
+  (a builder's commits must not follow it to origin; they stay local
+  until pr-ready). The draft PR's number is the run's `pr` argument:
+  the builder writes it in the PLAN row's PR cell, so pr-ready adds no
+  commit for it after the reviews. A claimed branch is rebased with
+  `rebase.py --pushed-brief yes` (docs/CHAIN.md, "Rebasing a branch").
+- The workflow takes the brief's path, that commit's SHA
+  (`briefCommit`) and the draft PR's number (`pr`), which the user sees
+  in the arguments they approve (the args object, docs/CHAIN.md,
+  "Starting the workflow": `base` is the branch's merge-base with
+  origin/main, and govulncheck is checked clean right before the
+  start); it stops if the brief changes after that commit
+  (docs/CHAIN.md, Safety).
   `check_brief.py --json` gives the workflow the checklist as data.
 - To change the brief later (a "needs decision" stop, or at a rebase too:
   a decision reworded, a NOTES number moved), get the user's OK on the

@@ -2055,22 +2055,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the steps, they are required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.
 
-### The slice claim step in a skill
-
-- **Kind:** chore
-- **What:** a slice built by the workflow is claimed by pushing its
-  brief commit (and the PLAN row edit before it) without `-u` and
-  opening a draft PR (CONTRIBUTING.md, "Saying you're on it"), but no
-  skill says to: neither `slice-brief`, where the brief is committed,
-  nor docs/CHAIN.md "Starting the workflow". Add the step to one of
-  them (the other points to it): the push without `-u` and `gh pr
-  create --draft`.
-- **Why later:** found by the code review of `chore/rebase-pushed-brief`
-  (2026-12-13); its own tooling change, queued for the tools sessions.
-- **Done when:** the skill (or CHAIN.md) gives the claim step and its
-  commands, and says why there is no `-u` (the workflow's preflight
-  refuses a branch with an upstream).
-
 ### `tail` shows recorded names, not the kept ones
 
 - **Kind:** enhancement
@@ -2100,31 +2084,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   gates' order, a step of its own beyond that PR's rows.
 - **Done when:** a wrong check a fixer adds stops before the reviews,
   or gets its fix round, and a test pins it.
-
-### A slice's PR number in its PLAN row at the claim
-
-- **Kind:** chore
-- **What:** pr-ready puts a slice's PR number in its PLAN row after the
-  checks and reviews (`.claude/skills/pr-ready/SKILL.md`, "A slice PR"),
-  saying the number doesn't exist yet; slice-brief, the validator's
-  `plan` evidence (`.claude/agents/validator.md`), docs/CHAIN.md (the
-  planner diagram and "the workflow can't") and the fixture in
-  `.claude/skills/slice-brief/test_check_brief.py` say the same. Since
-  a slice is claimed as a draft PR with its brief (CONTRIBUTING.md,
-  "Saying you're on it"), it does. Coming last, the edit is a change
-  after the reviews: a short review, a Reviews line and a second
-  `mark-ready.sh`, which runs the whole `make check` again for two
-  lines of PLAN.md (M2.4f2, #293, 2026-12-14).
-- **Proposal:** the planner puts the number in the PLAN row when it
-  opens the claim's draft PR (the step "The slice claim step in a
-  skill" adds), so the row edit before the brief already holds it, and
-  the builder keeps it when it sets the row to `in review`; pr-ready
-  only checks that it is there.
-- **Why later:** found during M2.4f2's pr-ready (2026-12-14); a change
-  to two skills, the validator and CHAIN.md, queued for the tools
-  sessions.
-- **Done when:** pr-ready has no PLAN commit after the checks for a
-  slice, and every copy named in What says where the number goes.
 
 ### Nothing sets a merged slice's PLAN row to done
 

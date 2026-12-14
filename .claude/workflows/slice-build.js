@@ -1,7 +1,7 @@
 export const meta = {
   name: 'slice-build',
   description: 'Build an agreed apron-tui slice or fix from its brief, then gates, validator, reviews, fixes, re-check and fold (docs/CHAIN.md). Never pushes.',
-  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments: the planner writes them with .claude/chain/approve.py pending, the user types ! make approve, and the preflight refuses any others) once a slice or fix brief is agreed and committed as the branch\'s first commit, after a PLAN row edit if any (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\')} (docs/CHAIN.md, "Starting the workflow").',
+  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments: the planner writes them with .claude/chain/approve.py pending, the user types ! make approve, and the preflight refuses any others) once a slice or fix brief is agreed and committed as the branch\'s first commit, after a PLAN row edit if any (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\'), pr (a slice\'s draft PR number, from its claim; none for a fix)} (docs/CHAIN.md, "Starting the workflow").',
   phases: [
     { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main, a rex terminal if a hand check is due; a fix: its test red at the brief commit; the fold rehearsed onto origin/main (conflicts only)' },
     { title: 'Build', detail: 'builder (Opus; Sonnet for a fix), up to 3 runs' },
@@ -20,7 +20,7 @@ export const meta = {
 // reviews, fixers, re-check) are capped at MAX_AGENTS; runners, which only
 // run one given command, have their own cap.
 //
-// args: {row, worktree, brief, briefCommit, base, out, kind?, from?, draft?, toolsRev?, script?}
+// args: {row, worktree, brief, briefCommit, base, out, pr?, kind?, from?, draft?, toolsRev?, script?}
 //   row          slice row id, e.g. M2.3e; for kind fix, fix-<slug>
 //   worktree     absolute path of the slice's worktree (its branch checked out)
 //   brief        absolute path of docs/briefs/<row>.md in that worktree
@@ -36,6 +36,10 @@ export const meta = {
 //   kind         'slice' (default) or 'fix' (docs/CHAIN.md, "Fixes"): a fix
 //                has no PLAN row, a Sonnet builder and fixer (MODELS), and
 //                the red-test rule (fix_lane.py)
+//   pr           a slice's draft PR number (a whole number): the claim opened
+//                it before the run (slice-brief, "Claim it"), and the builder
+//                writes it in the PLAN row; a fix has none (its PR opens in
+//                pr-ready, fix-brief)
 //   from         'build' (default) or 'gates' for a branch already built
 //   draft        trials only: lets `Agreed: pending` through
 //   toolsRev     where the chain's scripts are read from (default origin/main)
@@ -216,6 +220,8 @@ function checkArgs() {
   need(typeof A.base === 'string' && REVISION.test(A.base), 'base: a revision')
   need(typeof A.out === 'string' && PATH.test(A.out) && !A.out.endsWith('/'), 'out: an absolute path prefix (the run adds -<time>-<random>)')
   need(FROM === 'build' || FROM === 'gates', "from: 'build' or 'gates'")
+  need(FIX ? A.pr === undefined : Number.isInteger(A.pr) && A.pr > 0,
+    FIX ? 'pr: none for a fix (no PLAN row; its PR opens in pr-ready)' : "pr: the number of the slice's draft PR (its claim), a whole number")
   need(REVISION.test(TOOLS_REV), 'toolsRev: a revision')
   // `|| exit`: never run the git that follows anywhere but the worktree.
   CD = 'cd ' + sq(W) + ' || exit 3; '
@@ -552,8 +558,8 @@ const BUILD_WHAT = (i) => (FIX
   : 'Build the slice from its brief: read the brief, its ' +
     'PLAN row (' + A.row + ' in docs/PLAN.md), the mockup if the brief names one, and the code it touches. ' +
     'Follow CLAUDE.md: tests with the code (goldens, fuzz, TestNxx_ tests as it says), a handcheck/*.hc ' +
-    'scenario for what the UI shows, the NOTES.md Tracker, the PLAN row set to `in review` with the ' +
-    'criteria closed and its scope matching the brief\'s decisions as built (the Status cell starts with its state, then "; " and a short detail, a part\'s own state in it, the whole Status at most 200 characters: docs/PLAN.md, "Slice status"), README for a new command or key, the help binding table. Commit layout: one commit ' +
+    'scenario for what the UI shows, the NOTES.md Tracker, the PLAN row set to `in review`, its PR cell holding `#' + A.pr +
+    '` (the slice\'s draft PR; a row in parts keeps the other parts\' numbers there), with the criteria closed and its scope matching the brief\'s decisions as built (the Status cell starts with its state, then "; " and a short detail, a part\'s own state in it, the whole Status at most 200 characters: docs/PLAN.md, "Slice status"), README for a new command or key, the help binding table. Commit layout: one commit ' +
     'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. ') +
   // R66 (M2.4a3: N65's code had neither).
   'For each NOTES.md entry the brief cites (Nxx), name it in your summary, and give the code that implements its ' +
@@ -1038,7 +1044,9 @@ async function validate(tag, head) {
     const label = 'validator ' + tag + attempt
     // A retry gets the same input and the problems check found in the
     // answer before (validator.md, "Input").
-    const prompt = problems === null ? input : Object.assign({}, input, { previous_problems: problems })
+    // A slice's PR number, for the `plan` item (validator.md, "Input").
+    const given = FIX ? input : Object.assign({}, input, { pr: A.pr })
+    const prompt = problems === null ? given : Object.assign({}, given, { previous_problems: problems })
     const text = await work(label, JSON.stringify(prompt, null, 2), { agentType: 'validator' })
     if (typeof text !== 'string') throw new Stop(state.stage, 'validator: no answer')
     const rep = lastJson(text)

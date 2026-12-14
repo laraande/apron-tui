@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -109,25 +110,52 @@ class Base(unittest.TestCase):
 
 
 class PlanItemTexts(unittest.TestCase):
-    """slice-build runs before the PR exists, so neither the template's plan
-    item nor the validator's `plan` evidence may ask for it (pr-ready adds
-    the number after `gh pr create`)."""
+    """The slice's draft PR (its claim) opens before slice-build runs, and
+    the run gets its number (the `pr` argument): the builder writes it in
+    the PLAN row, so the template's plan item and the validator's `plan`
+    evidence ask for it, and no copy says it comes after the PR opens."""
 
-    def test_template_plan_item_asks_for_no_pr(self):
+    COPIES = [
+        os.path.join(HERE, "SKILL.md"),
+        os.path.join(REPO, ".claude", "agents", "validator.md"),
+        os.path.join(REPO, ".claude", "skills", "pr-ready", "SKILL.md"),
+        os.path.join(REPO, "docs", "CHAIN.md"),
+        os.path.join(REPO, "CONTRIBUTING.md"),
+    ]
+
+    def test_template_plan_item_asks_for_the_pr(self):
         with open(os.path.join(HERE, "SKILL.md"), encoding="utf-8") as f:
             rows = [l for l in f if l.startswith("| C") and l.rstrip().endswith("| plan |")]
         self.assertEqual(len(rows), 1, rows)
         self.assertIn("`in review`", rows[0])
-        self.assertNotRegex(rows[0], r"\bPR\b")
+        self.assertIn("draft PR's number", rows[0])
 
-    def test_validator_plan_evidence_asks_for_no_pr(self):
+    def test_validator_plan_evidence_asks_for_the_pr(self):
         with open(os.path.join(REPO, ".claude", "agents", "validator.md"), encoding="utf-8") as f:
-            rows = [l for l in f if l.startswith("| `plan` |")]
+            text = f.read()
+        rows = [l for l in text.splitlines() if l.startswith("| `plan` |")]
         self.assertEqual(len(rows), 1, rows)
         self.assertIn("`in review`", rows[0])
-        # PR may appear only where the row says it comes later.
-        rest = rows[0].replace("in a later PR", "").replace("Not the PR number: the PR doesn't exist yet", "")
-        self.assertNotRegex(rest, r"\bPR\b")
+        self.assertIn("`#<pr>`", rows[0])
+        self.assertRegex(text, r"(?m)^- `pr` ")  # the input names it
+
+    def test_no_copy_says_the_number_comes_later(self):
+        later = re.compile(r"PR (doesn't|does not) exist|pr-ready adds its number|"
+                           r"PR number\s+in the PLAN row|PR number<br/>in the PLAN row|"
+                           r"`docs\(plan\): <row> PR #<n>`", re.S)
+        for path in self.COPIES:
+            with open(path, encoding="utf-8") as f:
+                m = later.search(f.read())
+            self.assertIsNone(m, "%s: %r" % (path, m and m.group(0)))
+
+    def test_claim_step_in_the_skill(self):
+        """The claim, with its commands: pushed without -u (the preflight
+        refuses an upstream), then the draft PR, before the run."""
+        with open(os.path.join(HERE, "SKILL.md"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("git push origin <branch>", text)
+        self.assertIn("gh pr create --draft", text)
+        self.assertRegex(text, r"without\s+`-u`")
 
 
 class GoodBrief(Base):

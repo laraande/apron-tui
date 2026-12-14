@@ -23,7 +23,7 @@ flowchart TD
     planner -->|starts| wf["Workflow slice-build<br/>(next diagram)"]
     wf -->|green with questions| user2(["User answers them<br/>(interim answers on the branch)"])
     user2 --> publish
-    wf -->|green| publish["Planner publishes<br/>mark-ready.sh, push,<br/>gh pr create, PR number<br/>in the PLAN row, watch CI"]
+    wf -->|green| publish["Planner publishes<br/>mark-ready.sh, push,<br/>gh pr ready, watch CI"]
     wf -.->|stopped| stop1(["Stop: tell the user why"])
     publish --> review(["User reviews and merges"])
     review --> watch["Merge watch (stage 3)<br/>gh event listen + 10 min poll"]
@@ -634,9 +634,10 @@ workflow returns green, so `mark-ready.sh` and the PR gate stay the only
 way to a ready PR. First it fixes the run's stale guide claims (the
 builder's `stale_guides` questions, the fixer's "stale guide:"
 deferrals; pr-ready step 0), as a change after the reviews. It
-publishes as pr-ready's step 5 says, which includes
-putting the PR number in the slice's PLAN row once the PR exists (the
-workflow can't: the PR doesn't exist while it runs). Before the push it
+publishes as pr-ready's step 5 says: the slice's draft PR (its claim)
+is marked ready. The PR number is in the PLAN row already: the claim
+opened the draft PR before the run, and the builder wrote its number,
+the run's `pr` argument. Before the push it
 runs the result check with the brief pin (pr-ready step 5; Safety).
 
 ### Seeing and auditing a run
@@ -1215,11 +1216,16 @@ From lightest to heaviest:
     brief: "/Users/<you>/github/laraande/apron-tui-m2.3e/docs/briefs/M2.3e.md",
     briefCommit: "<the brief commit's SHA>",
     base: "<git merge-base origin/main <briefCommit>>",
-    out: "<the session scratchpad>/slice-build-m2.3e" }
+    out: "<the session scratchpad>/slice-build-m2.3e",
+    pr: 300 }
   ```
 
-  A fix adds `kind: "fix"`, with `row: "fix-<slug>"` and its brief
-  (Fixes, above).
+  `pr` is the number of the slice's draft PR, a number, not a string:
+  the planner claims the slice before the run, pushing the brief commit
+  without `-u` and opening the draft PR (slice-brief, "Claim it"), and
+  the builder writes the number in the PLAN row's PR cell. A fix adds
+  `kind: "fix"`, with `row: "fix-<slug>"` and its brief, and no `pr`
+  (Fixes, above): its PR opens in pr-ready.
 
   `base` is the branch's own base, a SHA:
   `git merge-base origin/main <briefCommit>`, or after a `rebase.py`, the
