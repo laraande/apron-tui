@@ -105,15 +105,24 @@ reviews with the draft description's path.
    `go test -cover ./...`. Return: pass/fail per step, the first failure's
    output trimmed to what matters, each conform mode's result line
    (`13 pass, 0 fail, …`), and the coverage of each package.
-2. **Code review** (general-purpose agent): invoke the `code-review` skill
-   at the table's level on the branch diff, with `--include-nits
-   --include-pre-existing` (without them the skill leaves out the nits
-   the nit patterns count and the bugs that become fix PRs). Return
-   its findings verbatim. Then, apart from the skill (a path in the
-   skill's arguments becomes its review target), the agent reads the
-   draft description as an outsider and flags any internal label or
-   unexplained term above "How it was tested", returned after the
-   skill's findings. Tell the skill, for docs, prompts and skills, to
+2. **Code review** (general-purpose agent): first run `git -C <worktree>
+   diff --no-renames --shortstat main...HEAD` and keep its line. Then
+   invoke the `code-review` skill at the table's level, with
+   `--include-nits --include-pre-existing` (without them the skill
+   leaves out the nits the nit patterns count and the bugs that become
+   fix PRs), and with the worktree's absolute path as its target:
+   "review `main...HEAD` in <worktree>, running every git command as
+   `git -C <worktree> ...`". The skill takes its target from its
+   arguments, not from the agent's brief: given none, it reads the
+   agent's working directory, often the main checkout, whose diff is
+   empty. If the skill's shortstat line is empty or differs from the
+   agent's, the agent reviews `main...HEAD` in the worktree itself, at the same
+   depth and with the same criteria, says so, and does not invoke the
+   skill again. Return the findings verbatim. Then, apart from the
+   skill (a path in the skill's arguments becomes its review target),
+   the agent reads the draft description as an outsider and flags any
+   internal label or unexplained term above "How it was tested",
+   returned after the findings. Tell the skill, for docs, prompts and skills, to
    check each list and each general claim against the real set it
    covers: a list in a rule or doc (kinds, prefixes, paths, commands)
    against what the repo uses (grep for each), or worded as examples
@@ -125,8 +134,9 @@ reviews with the draft description's path.
    about a behavior holding in every case, or naming the exception.
    And that each allow-list entry or exception the PR adds is named
    where its rule is stated (the docstring, the table that lists the
-   others). Pass this to the skill with no path or branch name in it:
-   the skill takes one as its review target.
+   others). Pass this to the skill with no path or branch name in it
+   but the worktree's in its target: the skill takes any path as its
+   review target.
 3. **Security review** (`security-reviewer` agent; not the built-in
    `security-review` skill, which reads the diff from the main
    checkout): review `main...HEAD` in the worktree, with its path,
@@ -141,8 +151,8 @@ Tell each review (2–4) to read `docs/review/STANDARDS.md` first and
 cite the rule a finding breaks, and to give, before its findings, the HEAD it
 reviewed (`git -C <worktree> rev-parse HEAD`) and the line `git -C
 <worktree> diff --no-renames --shortstat main...HEAD` printed; for the
-code review, the skill's own (tell it to run its git commands with `git
--C <worktree>` and print both), not the agent's. Before
+code review, the skill's own (tell it to print both), not the agent's,
+unless the agent reviewed the worktree itself (2, above). Before
 you take its findings, compare both with your own: a review whose line
 is empty or differs read another checkout (the built-in skills fill
 their diff from the agent's working directory; docs/CHAIN.md, "Inside
@@ -222,14 +232,22 @@ gap, records, test, nit) and impact, not by the reviewer's label
   conflicts (CONTRIBUTING.md; after a merge that touched
   `docs/BACKLOG.md`, `python3 -I -B .claude/chain/backlog_merge.py
   check` passes); `git log --format=%s origin/main..HEAD`
-  then shows no `fixup!` or `amend!` subject. Then rerun the checks
-  agent from step 2.1 on the result. For a UI change whose fixes changed code, run
-  the hand check (step 1) again too, before the PR opens.
-- When everything is green and the tree is clean, run
-  `.claude/hooks/mark-ready.sh` in the worktree. It runs `make check` (on
-  a docs-only branch, the docs fast path) once more, and on both the
-  check that added `.md` lines fit in 80 columns, and records the
-  commit. The hook refuses `gh pr create` and
+  then shows no `fixup!` or `amend!` subject. The checks agent of step
+  2.1 does not run again: `mark-ready.sh` (below) repeats its checks
+  but two. For a UI change whose fixes changed code, run the hand
+  check (step 1) again, before the PR opens.
+- On the result, with a clean tree, run `.claude/hooks/mark-ready.sh`
+  in the worktree. It runs `make check` and, on a Mac, `GOOS=linux go
+  vet ./...` (on a docs-only branch, the docs fast path instead), on
+  both paths the check that added `.md` lines fit in 80 columns, and
+  records the commit. Beside it, one background agent (model `sonnet`)
+  runs the two it doesn't, `make conform` and `go test -cover ./...`
+  (skipped on the docs fast path), and returns each conform mode's
+  result line and the coverage of each package: the PR gives those
+  from this run, after the fixes, not from step 2.1's. A failure in
+  either is fixed as in step 3 (a fixup, folded again; on a pushed
+  branch, a plain commit), then `mark-ready.sh` and the agent run
+  again on the new HEAD. The hook refuses `gh pr create` and
   `gh pr ready` for a commit without that record; run them as
   `cd <worktree> && gh pr ...` so it checks the right worktree.
 
