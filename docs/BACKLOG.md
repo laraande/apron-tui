@@ -516,8 +516,9 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **What goes wrong:** the server panel (slice M2.4e3) builds and fits
   every row of its page on each draw, the description's rendered lines
   and the capabilities included, and B2 put no cap on the description.
-  A hostile server's 1 MiB `description`, or about 100k capability
-  names, makes each key with the panel open rebuild about 500k rows.
+  A hostile server's 1 MiB `description` makes each key with the panel
+  open rebuild about 500k rows; about 100k capability names make each
+  key sanitize, sort and wrap all of them again.
 - **Where seen:** the M2.4e3 spec review (P1, 2026-12-13), by reading
   `panelRows`; deferred from the slice as a refactor.
 - **Severity:** low: only a hostile server, and only while its panel is
@@ -525,7 +526,8 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** the fix lane (`internal/ui`): bound the work per draw, by
   caching the fitted description rows and the capabilities' text by
   frame and width, or by building only the visible rows, with a test
-  that asserts the work bound (rows built per draw), not time.
+  that asserts the work bound (rows built and names sanitized per draw),
+  not time.
 
 ### The capability log line flaps on a server without `rooms`
 

@@ -6,11 +6,13 @@
 # The runner cannot restart aprond with another --description
 # (docs/BACKLOG.md): a new text after a reconnect is checked by hand
 # (the PR's checkboxes). The capability-change line comes from a server
-# frame that changes them on a live connection, which aprond does not
-# send, or from a reconnect to another set, which needs aprond restarted
-# with flags that change them (`--max-private-rooms` adds ext:settings):
-# the runner cannot do either, so a reconnect to another set is a
-# by-hand check, and tests (TestServerLogCapabilitiesChanged) pin both.
+# frame that changes them on a live connection, which aprond sends only
+# when an extension makes its first link after start-up (none of its
+# bundled ones does), or from a reconnect to another set, which needs
+# aprond restarted with flags that change them (`--max-private-rooms`
+# adds ext:settings): the runner cannot do either, so a reconnect to
+# another set is a by-hand check, and tests
+# (TestServerLogCapabilitiesChanged) pin both.
 
 server --title "Top check" --description "A *test* server for <b>hand</b> checks"
 me     email me@hc.test

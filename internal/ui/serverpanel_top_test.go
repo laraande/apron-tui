@@ -266,8 +266,8 @@ func TestServerPanelAccount(t *testing.T) {
 	}
 }
 
-// B4 (the M2.4e3 code review, C4; interim, docs/BACKLOG.md "The Account
-// row between a sign-out and the next sign-in"): a sign-out forgets the
+// B4 (the M2.4e3 code review, C4; the user, 2026-12-13, DESIGN §8.13):
+// a sign-out forgets the
 // account, so a new sign-in's connection shows `not yet` until it signs
 // in, never the account the server denied.
 func TestServerPanelAccountAfterSignOut(t *testing.T) {

@@ -3455,7 +3455,8 @@ mockup; this is what it must cover.
   connection reads `not yet` until it signs in (the user, 2026-12-13,
   on the M2.4e3 code review). Never a
   name, never a token. `Capabilities` is the latest server frame's, each
-  through `sanitize.Ident` (`?` for one with nothing visible), once,
+  through `sanitize.Name` (`sanitize.Ident`, with `?` for one with
+  nothing visible), once,
   sorted, joined by `, ` and wrapped at its spaces, never cut (`not yet`
   before the first frame, `none` when the frame lists none, both dim).
   `Files` is the server's state directory with `~` for the home directory, in
@@ -3502,7 +3503,7 @@ mockup; this is what it must cover.
   and from an hour on in hours (`1h 05m`). Slice M2.4e3 (brief
   `docs/briefs/M2.4e3.md`) adds two lines. `capabilities: added <a>, <b>;
   removed <c>` (or only `added` or only `removed`), each list sorted and
-  through `sanitize.Ident`, a list over 230 cells cut to the names that
+  through `sanitize.Name`, a list over 230 cells cut to the names that
   fit with the count of the rest, `and 12 more`, in the warning color,
   when a compared set (the names as the frame gives them, so two that are
   drawn alike still
