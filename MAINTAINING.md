@@ -141,18 +141,20 @@ The maintainer merges; nobody merges their own PR.
 ## Standards and proposals
 
 When a nit pattern reaches three sightings, or a retro proposes a chain
-change, the maintainer accepts or declines it. An accepted nit pattern
-becomes a check where one can catch it, and a line in
+change, the maintainer accepts or declines it at the next proposals
+sweep (the `chain-sweep` skill), not in a session of its own: a retro
+asks only about a change without which the next run would stop the
+same way, and writes the answer in the retro for the sweep. An
+accepted nit pattern becomes a check where one can catch it, and a line in
 `docs/review/STANDARDS.md`; an accepted chain proposal is applied in a
-tooling PR. Declined ones are kept, with the reason, so a later sighting
-doesn't propose them again.
+tooling PR, queued as a BACKLOG item by the sweep. Declined ones are
+kept, with the reason, so a later sighting doesn't propose them again.
 
 `make nits` lists every pattern with its sightings; `due` marks an open
 one at three. The decision is written in the pattern file's `Status`
 line (`adopted <date>: <where>`, `R<n>` with the proposals row that
-names `patterns/<slug>`, or `declined <date>: <why>`), in the PR that
-adopts it or in a small `docs(review)` PR; nothing fails while a
-pattern waits.
+names `patterns/<slug>`, or `declined <date>: <why>`), in the sweep's
+PR, or in the PR that adopts it; nothing fails while a pattern waits.
 
 ## Decisions only the maintainer makes
 

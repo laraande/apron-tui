@@ -1715,26 +1715,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   no test reads), and `TestCoupledDocsListed` and `TestCoupledCommands` still
   pass.
 
-### Side work is queued, not pushed
-
-- **Kind:** chore
-- **What:** the chain's sessions keep turning side work into "next":
-  chain-retro step 3 asks which of a retro's proposals to make, and a
-  handoff's next prompt can name a side item ("after this, separately:
-  ..."). It is unclear how that priority is decided. Decided by the
-  user, 2026-12-11.
-- **Proposal:** chain-retro step 3 stops asking which changes to make:
-  the proposals wait for the sweep, and only one that would stop the
-  same slice's next run is raised. chain-sweep is where the user chooses
-  proposals; the chosen ones become ranked tooling items here, the rest
-  stay open or are declined. handoff's next prompt names only the
-  current work's next step or the top of a queue, and queues anything
-  else instead of prompting it.
-- **Why later:** a tooling PR (`.claude/skills/`), outside a slice's
-  PR; the habit applies from now on.
-- **Done when:** the chain-retro, chain-sweep and handoff skills say so,
-  and a retro or a handoff after it asks nothing about side work.
-
 ### Wrap the input at word breaks
 
 - **Kind:** enhancement
@@ -1761,30 +1741,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   across a break; a work-bound test lays out a `maxDraft` draft with and
   without spaces in one pass; and DESIGN's input section says the draft
   wraps at word breaks.
-
-### Nit decisions made and written in the chain sweep
-
-- **Kind:** chore
-- **What:** a due nit pattern (`make nits`, three sightings) costs its
-  own PR and its own session: chain-sweep lists it and asks which to
-  take into a PR, but writes no decision, so accepting T73 took a
-  separate docs PR (#201) and a fresh session for its pr-ready. The
-  handoff skill also sends a small docs PR to a fresh session for
-  pr-ready, a rule meant for code. Decided by the user, 2026-12-11.
-- **Proposal:** chain-sweep asks accept or decline for each due pattern
-  during the sweep, and writes the result on the sweep's branch: the
-  pattern's `Status` line, and for an adoption that is only docs (a
-  `STANDARDS.md` rule and a doc line, like T73) those lines too, in a
-  `docs(review)` commit that goes out with the sweep's PR. An adoption
-  that needs a check, a skill or a prompt change (T43's archtest, T10's
-  builder line) becomes a ledger row or a tooling item here, applied in
-  a later tools PR. handoff runs pr-ready on a docs-only PR in the same
-  session; the fresh session stays for code.
-- **Why later:** a tooling PR (`.claude/skills/chain-sweep`,
-  `.claude/skills/handoff`, MAINTAINING.md "Standards and proposals").
-- **Done when:** a sweep with a due pattern ends with the decision
-  written in its PR and no separate PR or session for it, and a handoff
-  after a docs-only commit runs pr-ready without a new session.
 
 ### The held hint while not connected (the user decides)
 

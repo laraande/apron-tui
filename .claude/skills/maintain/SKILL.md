@@ -37,7 +37,7 @@ what stands out, for example:
   before saying it has none;
 - a pattern due: its choices are in MAINTAINING.md, "Standards and
   proposals" (adopt, a proposals row, or decline; written in the
-  pattern's `Status` line);
+  pattern's `Status` line), decided at the next sweep (`chain-sweep`);
 - a stale branch with a closed or merged PR: it can be deleted, by the
   user.
 - a worktree in list 6: its PR merged and nothing is left in it;
@@ -46,5 +46,5 @@ what stands out, for example:
 ## 3. Stop
 
 End with the report. If the user then picks something (merge #n,
-decide T40, delete a branch), that is a new request: confirm it as one,
-outside this skill.
+delete a branch), that is a new request: confirm it as one, outside
+this skill. A pattern or proposal to decide goes to `/chain-sweep`.

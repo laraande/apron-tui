@@ -755,7 +755,13 @@ proposed it, how many, and its status (`open`, `applied #<PR>`,
 `chain-sweep` skill then reads those retros, adds a row for each new
 proposal and bumps the count of one proposed again, marks the ones a
 merged PR applied without a mark, and lists the open ones ranked by
-count. It never applies one, and only the user declines one. Its rows
+count. It never applies one, and only the user declines one. The user
+decides the open proposals and the due nit patterns there (a retro
+asks only about a change the next run can't do without, and writes the
+answer down for the sweep), and the sweep writes every decision in the
+sweep's PR: a
+decline in the ledger, an accepted proposal queued as a BACKLOG item,
+a pattern's Status line. Its rows
 and Swept line go out in a `docs(chain)` commit on a branch, with the
 next chain PR or as a small docs PR, never on main, from a session not
 running the chain (`docs/chain/` is protected, Safety). A PR that applies a
