@@ -275,16 +275,24 @@ client does not know. `ext` is the exception: a save never sends it (D§1).
 
 ### 4.3 Users and names
 
-One kept object per `user_id` (§3.3.1), separate from the record store:
+One kept object per `user_id` (§3.3.1), of every user, separate from the
+record store. Until something draws its other fields, it holds the
+`user_id` and the name only (slice M2.4f1, `docs/briefs/M2.4f1.md`):
+status, avatar, roles and `ext` are kept with the screen that shows them
+(M3's member list for status). A name cleared shows as the `user_id`, not
+the recorded name.
 
 - A complete object (`you` in a result, `users` in `room_list`/`room_update`)
   replaces the kept object.
-- Any other current object (`user` notification `you`/`new`, `members[]`)
-  merges: a present field replaces, an empty value (`""`, `[]`, `{}`) clears,
-  an absent field stays. `ext` merges one level down (§4.13). A merged `ext`
-  above 64 KiB is dropped for that user (D§4.6).
+- Any other current object (`user` notification `you`/`new`, `room_list`
+  `members[]`, and the `members[]` of `room_update`'s `joined` rooms: N136)
+  merges: a present field replaces, an empty value (`""`, `[]`, `{}`)
+  clears, an absent field stays.
+  `ext` merges one level down (§4.13). A merged `ext` above 64 KiB is
+  dropped for that user (D§4.6).
 - Recorded objects (`from`, a membership's `user`, a reaction's `from`,
-  `activity.from`) never merge. They are the display fallback only.
+  `activity.from`) never merge. They are the display fallback only. One
+  exception, N85's: a live membership that joins gives the joiner's name.
 - The user's own `status` comes only from `you` (§4.5.2).
 - `user` with `old` and `new`: `old.user_id` now stands for `new.user_id`
   (§3.3.3). `new: {}` with `old`: forget that user and remove their messages,
@@ -686,7 +694,7 @@ segment (N37).
 | Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. |
 | Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
-| Kept user objects | 50 000 | Users who are in no kept room and wrote no kept message go first. |
+| Kept user objects | 50 000 | Past it, trimmed to 45 000: users who are in no kept room's member list and wrote no kept message go first, then the least recently changed; your own is never dropped (slice M2.4f1). |
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. |
 | Typing entries per room | 50 | Further ones ignored. |
 | Moved messages remembered by `Trim` (D§4.4) | 10 000 | Oldest forgotten. |
