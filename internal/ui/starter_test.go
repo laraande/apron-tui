@@ -208,6 +208,8 @@ func TestSettingsTableDefaults(t *testing.T) {
 			if want != fmt.Sprint(config.DefaultInputHistoryMiB) {
 				t.Errorf("the UI's default %s MiB, config's %d", want, config.DefaultInputHistoryMiB)
 			}
+		case "crash_reports":
+			want = "false" // opt-in: off unless config.toml turns it on
 		default:
 			t.Fatalf("%s: no default checked here", s.Key)
 		}

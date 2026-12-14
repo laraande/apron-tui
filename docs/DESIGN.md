@@ -95,6 +95,7 @@ internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe)
 internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell grid out
 internal/notify/     everything the client itself writes out of band: bell, OSC 9, OSC 777, OSC 52 copy, passthrough wrapping
 internal/ui/         Bubble Tea models only
+internal/telemetry/  opt-in crash reports to Sentry: Recover, and the allow-list of what a report holds
 internal/testutil/fakeserver/   scripted in-process Apron server (tests only)
 internal/testutil/hostile/      hostile server text (escapes, controls, bidi) and Check, for tests that draw server text
 tools/pages-index/   repo tooling, not part of apron-tui: the GitHub Pages front pages (the journal, the plan from docs/PLAN.md)
@@ -122,6 +123,9 @@ Rules that tests enforce (an import-graph test in `internal/`):
 
 - `proto`, `store`, `auth`, `persist`, `client`, `livetext` import no Charm
   package and nothing from `ui`, `render`, or `vtembed`.
+- `telemetry` imports nothing of this module and no Charm package: `cmd`,
+  `ui`, and `client` defer its `Recover` at the top of their goroutines,
+  outside the arrows above.
 - `proto` imports only the standard library. It defines a `Transport` interface
   (`ReadFrame`, `WriteFrame`, `Close`). The WebSocket implementation lives in
   `client`, so `proto` tests need no network.

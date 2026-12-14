@@ -45,6 +45,7 @@ type Prefs struct {
 	AwayAfter, IdleAfter time.Duration
 	ReturnKey            string // "" when not set (slice M2.3a)
 	InputHistoryMiB      *int   // nil when not set (slice M2.3e)
+	CrashReports         *bool  // nil when not set; read at the start only
 	// Unknown is the keys of config.toml this build does not know
 	// (config.Config.Unknown): ignored, and named (slice M2.2h2).
 	Unknown []string
@@ -426,6 +427,8 @@ func (m *Shell) prefsRows(w int) []line {
 				mib = *p.InputHistoryMiB
 			}
 			setting(s.Key, plain(fmt.Sprint(mib)), src(p.InputHistoryMiB != nil, "default"), s.Does)
+		case "crash_reports":
+			setting(s.Key, plain(fmt.Sprint(p.CrashReports != nil && *p.CrashReports)), src(p.CrashReports != nil, "default"), s.Does)
 		default:
 			// A key added to the table and not drawn here: shown, so the
 			// overlay never leaves one out (TestPrefsListsEverySetting).

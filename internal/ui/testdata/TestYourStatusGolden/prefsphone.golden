@@ -1,14 +1,14 @@
  [1mPreferences[m                        [2m↑ above[m 
                                             
-     [2mterminal that sends Ctrl+J's byte for[m  
-     [2mReturn (some phone keyboards): it[m      
-     [2msends too. /set return lf changes it[m   
-     [2muntil apron-tui quits.[m                 
-   input_history_mib 5              [2mdefault[m 
-     [2mHow much the input history (Ctrl+R)[m    
-     [2mkeeps of what you sent, in MiB across[m  
-     [2mall rooms, in memory only: a whole[m     
      [2mnumber from 0 to 64. 0 keeps none.[m     
+                                            
+ [1mPrivacy[m                                    
+   crash_reports  false             [2mdefault[m 
+     [2mtrue: when apron-tui crashes, send a[m   
+     [2mreport to its developer (Sentry): the[m  
+     [2mcrash's place in the code and the[m      
+     [2mversion, never a server, name, or[m      
+     [2mmessage. Read when apron-tui starts.[m   
                                             
  [1mDisplay[m                                    
    ascii          false              [2mlocale[m 

@@ -45,6 +45,13 @@
 # 64. 0 keeps none.
 # input_history_mib = 5
 
+# --- Privacy ---
+
+# true: when apron-tui crashes, send a report to its developer
+# (Sentry): the crash's place in the code and the version, never
+# a server, name, or message. Read when apron-tui starts.
+# crash_reports = false
+
 # --- Display ---
 
 # true: ASCII glyphs; false: line glyphs. Unset: from the locale

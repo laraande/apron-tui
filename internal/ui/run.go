@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/telemetry"
 )
 
 // RunShell runs the UI on the terminal in and out until the user quits or
@@ -31,12 +32,16 @@ func RunShell(parent context.Context, in *os.File, out io.Writer, servers []Serv
 	m := NewShell(servers, o)
 	// The tap finds a paste in a terminal without bracketed paste
 	// (paste_tap.go; docs/DESIGN.md §8.3, UX-9).
-	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(&pasteTap{File: in}), tea.WithOutput(out),
+	p := tea.NewProgram(reported{m}, tea.WithContext(ctx), tea.WithInput(&pasteTap{File: in}), tea.WithOutput(out),
 		tea.WithoutSignalHandler())
 	var wg sync.WaitGroup
 	run := func(i int, s *client.Session) {
-		wg.Go(func() { _ = s.Run(ctx) }) // how it ended reaches the shell as events
 		wg.Go(func() {
+			defer telemetry.Recover("client.session")
+			_ = s.Run(ctx) // how it ended reaches the shell as events
+		})
+		wg.Go(func() {
+			defer telemetry.Recover("ui.relay")
 			relay(ctx, s.Events(), func(ev client.Event) { p.Send(serverMsg{i, ev}) })
 		})
 	}
@@ -93,6 +98,7 @@ func relay(ctx context.Context, in <-chan client.Event, send func(client.Event))
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		defer telemetry.Recover("ui.relay")
 		for ev := range out {
 			send(ev)
 		}

@@ -792,3 +792,36 @@ func TestLoadInputHistoryMiB(t *testing.T) {
 		t.Errorf("default %d, max %d", DefaultInputHistoryMiB, MaxInputHistoryMiB)
 	}
 }
+
+// crash_reports is opt-in: unset is nil (off), and only a TOML boolean is
+// taken.
+func TestLoadCrashReports(t *testing.T) {
+	dir := cfgDir(t)
+	path := filepath.Join(dir, ConfigFile)
+	for _, tc := range []struct {
+		file string
+		want string // "nil", "true", "false", or "error"
+	}{
+		{"", "nil"},
+		{"crash_reports = true\n", "true"},
+		{"crash_reports = false\n", "false"},
+		{"crash_reports = \"yes\"\n", "error"},
+		{"crash_reports = 1\n", "error"},
+	} {
+		write(t, path, tc.file, 0o600)
+		c, err := LoadSettings(dir)
+		got := "nil"
+		switch {
+		case err != nil:
+			got = "error"
+			if !strings.Contains(err.Error(), "crash_reports must be true or false") {
+				t.Errorf("%q: error %v", tc.file, err)
+			}
+		case c.CrashReports != nil:
+			got = fmt.Sprint(*c.CrashReports)
+		}
+		if got != tc.want {
+			t.Errorf("%q: %s, want %s", tc.file, got, tc.want)
+		}
+	}
+}

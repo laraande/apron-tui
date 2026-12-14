@@ -18,6 +18,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/telemetry"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -63,6 +64,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		o.Printf("apron-tui %s", sanitize.Line(version))
 		return 0
 	}
+	stopReports := startReports(e)
+	defer stopReports()
+	defer telemetry.Recover("main")
 	rest := fs.Args()
 	if len(rest) == 0 {
 		return runUI(ctx, o, e, stdout)

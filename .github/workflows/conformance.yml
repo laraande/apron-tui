@@ -23,6 +23,7 @@ on:
       - "internal/out/**"
       - "internal/debuglog/**"
       - "internal/notify/**"
+      - "internal/telemetry/**"
       - "protocol" # the submodule: a new driver after an update
       - "go.mod"
       - "go.sum"

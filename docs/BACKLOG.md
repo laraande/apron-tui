@@ -2510,9 +2510,9 @@ legacy-safe set (docs/DESIGN.md §8.3).
     gets a context of a second or two and the exporter's retry is off
     or short, so an unreachable Collector never holds up quitting;
     the data is then dropped.
-  - A new `internal/telemetry` *(planned)* package, a no-op by
-    default; `client` and `ui` emit through a small interface. DESIGN
-    §2's import rules and archtest gain a line for it.
+  - In `internal/telemetry` (which holds the Sentry crash reports),
+    a no-op by default; `client` and `ui` emit through a small
+    interface. DESIGN §2's import rules and archtest have its line.
   - The Collector rate-limits, keeps only allow-listed attributes and
     values, and drops the sender's IP address: an open-source client
     holds no secret, so anyone can post to it.
@@ -2570,9 +2570,18 @@ legacy-safe set (docs/DESIGN.md §8.3).
     `ServerName` is set (never the hostname); and file paths are
     stripped from stack frames, since only CI's cross-build uses
     `-trimpath` (README's and the Makefile's builds don't).
-- **To decide:** opt-in or opt-out, as for the metrics; Sentry's hosted
-  service (with "Prevent Storing of IP Addresses" on), its open-source
-  sponsorship, or a self-hosted Sentry-compatible server; whether a
+- **Decided (2026-12-14):** opt-in (`crash_reports = true` in
+  config.toml); Sentry's hosted service, project `apron-tui`, with
+  "Prevent Storing of IP Addresses" on. The first part is built:
+  `internal/telemetry` with the allow-list (`clean`), one report per
+  kind per run, panics in the Bubble Tea model and its commands, in the
+  session, relay and connection goroutines, and in `main`, each passed
+  on after the report, so Bubble Tea still restores the terminal. Still
+  to build: the soft assertions, spec violations, breadcrumbs, the
+  event id printed after a crash, release alerts, and a recover that
+  restores the terminal after a goroutine's panic (today the report is
+  sent and the process ends as before).
+- **To decide:** Sentry's open-source sponsorship; whether a
   report leaving the machine fits `harden` in `cmd/apron-tui`, which
   turns off core dumps (and on Linux, same-user ptrace) because a token
   is in memory during sign-in: a report holds only the stack frames,

@@ -796,6 +796,15 @@ idle_after = "15m"
 - `ascii`: `true` draws ASCII glyphs, `false` line and other symbols,
   whatever the locale. Unset, the locale decides: ASCII when it is not
   UTF-8.
+- `crash_reports`: `true` sends a report to apron-tui's developer, on
+  Sentry (sentry.io), when apron-tui crashes. The default is `false`:
+  nothing is sent unless you turn it on. A report holds the version, the
+  OS and CPU type, the Go version, and where in apron-tui's code the crash
+  happened (package, function, file name and line, never a full path),
+  with the kind of error. It never holds a server's address, a room,
+  a user name, message text, your machine's name, or a token. At most one
+  report is sent per kind of crash each time apron-tui runs. It is read
+  when apron-tui starts.
 
 The times are such as `"30s"` or `"10m"`, at most `"24h"`. A setting this
 version does not know is ignored, and named in the Preferences, in case of

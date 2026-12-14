@@ -22,6 +22,7 @@ import (
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/telemetry"
 )
 
 const tailUsage = `usage: apron-tui tail [flags] [<address>] ['#room']
@@ -261,7 +262,10 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	defer stop()
 	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, titles: map[string]string{}, res: res}
 	done := make(chan error, 1)
-	go func() { done <- s.Run(runCtx) }()
+	go func() {
+		defer telemetry.Recover("client.session")
+		done <- s.Run(runCtx)
+	}()
 	tick := time.NewTicker(saveEvery)
 	defer tick.Stop()
 	for events := s.Events(); events != nil; {

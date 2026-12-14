@@ -12,6 +12,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/telemetry"
 )
 
 // ErrLost is returned by Bare.Auth when the connection ended before the
@@ -126,6 +127,7 @@ func DialBare(ctx context.Context, cfg Config) (*Bare, error) {
 	first := make(chan proto.Frame, 1)
 	b.open(rctx, ws, cfg.Frames, bareHandler{first: first, once: &sync.Once{}, b: b}, cfg.Log)
 	go func() {
+		defer telemetry.Recover("client.bare")
 		b.runErr = b.conn.Run(rctx)
 		if rctx.Err() == nil {
 			// docs/DESIGN.md §9.6: how the connection ended, for --debug.

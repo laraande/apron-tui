@@ -272,6 +272,7 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII,
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnKey: cfg.ReturnKey, Unknown: cfg.Unknown,
 		InputHistoryMiB: cfg.InputHistoryMiB,
+		CrashReports:    cfg.CrashReports,
 		Recheck: func() ui.PrefsChange {
 			ch := config.Recheck(dir, cfg)
 			pc := ui.PrefsChange{Changed: ch.Changed, At: ch.At, Settings: ch.Settings}

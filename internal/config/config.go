@@ -105,6 +105,12 @@ type Config struct {
 	// "Notify me about", the triggers of §4.9.2); nil when the file does
 	// not set it, which is mentions, replies, and private.
 	NotifyAbout []string
+	// CrashReports is config.toml's `crash_reports`: true sends a report
+	// to the project's Sentry when apron-tui crashes (internal/telemetry;
+	// docs/BACKLOG.md, "Crash and invariant reports with Sentry"); nil
+	// when the file does not set it, which is off: reports are opt-in.
+	// Read when apron-tui starts.
+	CrashReports *bool
 	// Unknown is the keys of config.toml this build does not know, sorted:
 	// a typo, or a newer build's setting. They are ignored, and the
 	// Preferences overlay names them (slice M2.2h2): the file has no
@@ -239,6 +245,13 @@ func LoadSettings(dir string) (Config, error) {
 			return c, fmt.Errorf(`%s: notify_about holds one or more of "mentions", "replies", "private", and "joined"; notify = [] turns notifications off`, filepath.Join(dir, ConfigFile))
 		}
 		c.NotifyAbout = n
+	}
+	if v, ok := settings["crash_reports"]; ok {
+		b, isBool := v.(bool)
+		if !isBool {
+			return c, fmt.Errorf("%s: crash_reports must be true or false", filepath.Join(dir, ConfigFile))
+		}
+		c.CrashReports = &b
 	}
 	for k := range settings {
 		if !slices.ContainsFunc(Settings, func(s Setting) bool { return s.Key == k }) {

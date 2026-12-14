@@ -8,7 +8,7 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # A change to any of these needs the sign-in conformance run. The same list is
 # the paths filter of .github/workflows/conformance.yml and in docs/CONFORMANCE.md;
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
-SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
+SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify internal/telemetry protocol go.mod go.sum
 
 .PHONY: help check lint hooktest nits conform handcheck worktree worktree-done worktree-prune merge-drivers approve roi pi
 

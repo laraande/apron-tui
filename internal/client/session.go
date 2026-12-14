@@ -27,6 +27,7 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
+	"github.com/laraande/apron-tui/internal/telemetry"
 )
 
 // Timeouts of docs/DESIGN.md §5.2 and §5.3.
@@ -709,6 +710,7 @@ func (l *loop) run() error {
 	l.open(l.ctx, ws, l.s.cfg.Frames, handler{ch: l.msgs, done: l.ctx.Done()}, l.s.log)
 	defer l.conn.Close()
 	go func() {
+		defer telemetry.Recover("client.conn")
 		err := l.conn.Run(l.ctx)
 		handler{ch: l.msgs, done: l.ctx.Done()}.post(lostMsg{err, time.Now()})
 	}()
@@ -955,6 +957,7 @@ func (l *loop) signIn() error {
 	l.acquire.Add(1)
 	go func() {
 		defer l.acquire.Done()
+		defer telemetry.Recover("client.signin")
 		g, err := l.s.cfg.Credentials.Acquire(l.ctx)
 		if !h.post(grantMsg{g, err}) && g != nil {
 			g.Release()

@@ -40,6 +40,8 @@ var Settings = []Setting{
 		`What Return does: "cr" sends, and Ctrl+J makes a new line. "lf" is for a terminal that sends Ctrl+J's byte for Return (some phone keyboards): it sends too. /set return lf changes it until apron-tui quits.`},
 	{"input_history_mib", "Typing", "5",
 		`How much the input history (Ctrl+R) keeps of what you sent, in MiB across all rooms, in memory only: a whole number from 0 to 64. 0 keeps none.`},
+	{"crash_reports", "Privacy", "false",
+		"true: when apron-tui crashes, send a report to its developer (Sentry): the crash's place in the code and the version, never a server, name, or message. Read when apron-tui starts."},
 	{"ascii", "Display", "true",
 		"true: ASCII glyphs; false: line glyphs. Unset: from the locale (ASCII when it is not UTF-8)."},
 }

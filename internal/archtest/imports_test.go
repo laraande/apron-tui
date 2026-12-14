@@ -123,7 +123,9 @@ func TestImportRules(t *testing.T) {
 		// file rules for the account store (docs/DESIGN.md §7.6, §9.6).
 		// notify writes only its own sequences (docs/DESIGN.md §2: notify ──> sanitize).
 		// render draws only sanitize.Safe text (docs/DESIGN.md §2: render ──> sanitize).
-		leafOf := map[string][]string{"out": {"sanitize"}, "config": nil, "persist": nil, "auth": {"proto", "persist"}, "notify": {"sanitize"}, "render": {"sanitize"}}
+		// telemetry (opt-in crash reports) is a leaf that cmd, ui, and
+		// client defer Recover from (docs/DESIGN.md §2).
+		leafOf := map[string][]string{"telemetry": nil, "out": {"sanitize"}, "config": nil, "persist": nil, "auth": {"proto", "persist"}, "notify": {"sanitize"}, "render": {"sanitize"}}
 		if allowed, ok := leafOf[name]; ok {
 			for _, imp := range p.Imports {
 				if strings.HasPrefix(imp, module+"/") && !slices.Contains(allowed, short(imp)) {
@@ -132,7 +134,7 @@ func TestImportRules(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"proto", "sanitize", "out", "config", "auth", "persist", "debuglog", "client", "notify", "render"} {
+	for _, want := range []string{"proto", "sanitize", "out", "config", "auth", "persist", "debuglog", "client", "notify", "render", "telemetry"} {
 		if !found[want] {
 			t.Errorf("internal/%s not found; the package list is wrong", want)
 		}
