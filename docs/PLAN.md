@@ -80,7 +80,7 @@ and adds something the user can run or check.
 | **M2.1** | Headless reconnect with backoff + per-room recovery + persisted checkpoint (I2–I4, B1/B2); `tail --resume` | With a token: drop wifi / restart `tail --resume`; no lost or doubled messages | done |
 | **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced | Run `apron-tui` in rex and watch rooms | done |
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | done |
-| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | in progress |
+| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | done |
 | **M3.x** | After the M2 review (see Next). One PR each, checkpoints first: checkpoints (saved, not resumed); commands + completion, with rooms not joined and room management; mentions; replies; edit/delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count — sliced | Each feature as it lands | next |
 | **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr` (in M2 instead if OSC 52 doesn't reach the phone); the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
@@ -255,37 +255,36 @@ post waits and resends, and the third in a row fails it (NOTES N113).
 | **e** input history | `Ctrl+R` opens a search popup over the messages sent in this run, as a shell's (DESIGN §8.3, UX-12); `Alt+Up`/`Alt+Down` where they arrive; the history in memory only (DESIGN §4.6) | none of its own (DESIGN §8.3, UX-12, decision 1): the `Ctrl+R` popup and `Alt+Up`/`Alt+Down` walk of DESIGN §8.3's binding; UX-12; decision 1 (`Up` in an empty input stays selection mode, `TestHistoryUpStillSelects`); a new setting, `input_history_mib`; by hand: `Ctrl+R`, and whether `Alt+Up`/`Alt+Down` arrive, in rex (macOS app), Ghostty and LXTerminal on the Pi | done; brief `docs/briefs/M2.3e.md` (B1–B16), no mockup | #142 |
 | **f** add a server | Sign in to a new server while the UI runs (found after d2 and agreed by the user, 2026-12-09: the welcome screen, the only place to type an address, shows only while no server is listed). A client-side command takes the address and runs d2's sign-in with an origin of its own, not the welcome screen's (whose outcome, failure and N79 no go under its field): the N79 question first for a `ws://` address of another machine; on success the server joins the sidebar and its session starts; a failure, a no, or a cancel says why in the status bar, and the room's draft is as it was. An address already listed is that server's, not a second row (decided at the slice's start: sign in again if it is signed out, else say it is listed). The command's name is open: `/login` may clash with a server's command in the shared `/` namespace (NOTES N116), so `/signin` or `/add-server` may be safer; decided at the slice's start. N116's interim answer (only `/set return cr\|lf` run locally, `TestN116_OnlySetReturnIsLocal`) changes to name the new command, with its test and Tracker row. The command is listed in the help (`TestHelpListsWorkingBindings`) | none of its own (builds on d2's [UX-1], [V-UX-11], N79 in the UI) | done; brief `docs/briefs/M2.3f.md`, no mockup; the command is `/add-server <address>`; N116 (`TestN116_SetReturnAndAddServerAreLocal`) | #149 |
 
-### Other work
+### M2.4: paging, gaps, reconnect states, server panel, view, mouse
 
-| PR | What landed |
-|---|---|
-| #1 | DESIGN revision 3 and the PR-based workflow |
-| #2 | NOTES.md Tracker |
-| #3 | CI (Linux, macOS), staticcheck, govulncheck, CodeQL, Go 1.27.4 |
-| #4 | Increment plan, testing standard, Pi 5 target |
-| #9 | CLAUDE.md: UI work in small slices |
-| #16 | `docs/BACKLOG.md` |
-| #17 | `README.md` user guide |
-| #26 | Conventional Commits |
-| #27 | An older build refuses newer files instead of deleting them (DESIGN §7.7) |
-| #30 | Connection state readable in the debug log |
-| #32 | One debug log per server, with a run id |
-| #36 | CLAUDE.md: commit layout, hand check, re-checks, worktrees, PR summary |
-| #37 | `docs/PLAN.md`: done history, design coverage, the M2.2 slices |
-| #38 | CI: pull requests tested on Linux amd64 and arm64, macOS after merge |
-| #39 | CI: a newer run on `main` cancels the older one |
-| #41 | Mockup previews on GitHub Pages; actionlint in CI |
-| #42 | The Pages site's index of the plan; `tools/` standard library only |
-| #43 | The project journal on the Pages site |
-| #44 | CI: macOS tests nightly instead of on each push to `main` |
-| #45 | The Pages site's list of every mockup, at `/mockups/` |
-| #46 | A link to the repository on the Pages site's journal, plan and mockups list |
-| #48 | Pages: a description edit no longer drops a waiting preview build |
-| #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
-| #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
-| #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
+Done 2026-12-14, when #296 (slice g) merged. The hand checks still owed
+from M2.4 are in Next.
 
-## Now: M2.4, paging, gaps, reconnect states, server panel, view, mouse
+| PR | Slice | What landed | §12 criteria closed |
+|---|---|---|---|
+| #155 | (M2.4 fix) | The UI says on exit when its state could not be saved | none |
+| #157 | M2.4a1 | History paging in `internal/client` after a recovery | item 9: the requests from above and below a gap, the tombstone, a capped room sends nothing |
+| #162 | (M2.4 debugging aid) | A read-state log, to trace unread counts | none |
+| #170 | (fix) | `tail --save` keeps the passkey note for the same user | none |
+| #172 | M2.4a2 | The gap and older rows load | item 9: the gap row and `Enter`; [UX-4] the gap row golden |
+| #187 | M2.4a3 | Load ahead while scrolling | item 9: the lazy load ahead; [V-UX-5] the side a move lands on |
+| #195 | M2.4h | A room switch keeps the mode | none in §12 (asked by the user) |
+| #206 | M2.4b | The read cursor held at gaps; `/read` and `/read all` | item 10: `R` at a gap [V-UX-5] |
+| #218 | (fix) | An unopened thread's unread count starts at its watermark | none |
+| #225 | M2.4c | Memory limits and history loss | N92's target; the two deferred §4.4 gaps |
+| #232 | (fix) | The divider after your own newest message past the saved cursor | none |
+| #237 | M2.4d (pre-d1) | `view.go` and the status bar split into named steps | none |
+| #241 | M2.4d (pre-d2) | One wording for a server's wait and text | none |
+| #244 | M2.4d | Reconnect states in the status bar, `/reconnect` | item 21 [UX-23]; item 30 id-less `denied`; item 29 two minutes down |
+| #250 | (fix) | Messages from while the app was closed count as unread | none |
+| #254 | M2.4e1 | The server panel and log | item 21: the panel and log |
+| #260 | M2.4e2 | Notices without a room and server errors in the log | N89; N93 |
+| #269 | M2.4e3 | The panel's description, account, capabilities and files | item 21: the `description` |
+| #286 | M2.4f1 | Authors from the kept user object | N86 |
+| #293 | M2.4f2 | The view overlay, `v` on a selected message | item 21 [UX-4] view golden |
+| #296 | M2.4g | Mouse | item 24 [D2] |
+
+The agreed slice list, kept as it stood when M2.4 was done:
 
 Agreed 2026-12-10, built in the order a1, a2, h, b, c, d, e, f, g (h
 added 2026-12-11, before b), each slice one PR (a in three, a1 the
@@ -317,12 +316,49 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
 | **d** reconnect states | Two refactor PRs first, from the 2026-12-10 repo health review (docs/health/2026-12-10-m2.4.md), after c with no slice branch open on `internal/ui`. **pre-d1** (health #4), no behavior change: `ui/view.go` split into `ui/line.go` (glyphs, styles, `seg`, `line`), `ui/sidebar.go` and `ui/statusbar.go`; `(*Shell).status` split into three steps (what stands on the left, the hints of the mode on top, fitting the parts into the width); `ui/status.go` (the OSC 7501 record) renamed `ui/record.go`; the goldens unchanged byte for byte. **pre-d2** (health #6), one wording for a server's wait and text: `waitText` dropped, and status and mute errors say a `retry_after` wait as `untilWords` does (`errText` a `Shell` method from now plus the wait): `try again in 5s`, `in 2m 00s`, `at 14:52`, where they said `in 5 s`, `in 2 min`, `in 15 min` (agreed 2026-12-10); one function in `ui/servertext.go` cuts a server's message, sanitized first, at 200 characters (199 and `…`) for a failed post, a failed page and now status and mute errors; their goldens and a hand-check scenario. Then d itself: the status bar of DESIGN §5.1: `reconnecting in 12s · <title> · <reason> · Ctrl+T now`, `reconnected 14:02 (1012 service restart)` for a minute; `/reconnect` beside `Ctrl+T`; the reason of a signed out or disconnected server, an id-less `denied` among them; the long cases of `(*Shell).roomEvent` (`RoomsListed`, `SignedIn`, `StateChanged`) a method each, as d adds to `StateChanged` (health review 2026-12-10, #5; docs/BACKLOG.md "Named steps in four long functions") | item 21 [UX-23]; item 30 (id-less `denied`); item 29 by hand: network down for two minutes and a day | done; brief `docs/briefs/M2.4d.md`; closes item 21 [UX-23], item 30 (id-less `denied`), item 29 by hand (the day-long check open) | #244 |
 | **e** server panel and log | DESIGN §8.13: one overlay per server, its top (with the server's `description`, added 2026-12-11) and the server log (local times, connection events, a restart told from a drop). Decided at the start and on the mockup `docs/mockups/m2.4e-server-panel.html` (2026-12-13): `S` (selection mode, the sidebar) and `F3` (anywhere) open it, `Tab` and `Shift+Tab` move between servers, one scrolled page that opens at the log's end; room-less notices and N93's errors go to the log and the status bar, never to a room; warnings and why a room's recovery failed are logged as well. In three PRs: **e1** the log and the panel: the ring of 500 per server, the connection events, warnings and recovery failures, the overlay with a short top (address without its query, title, protocol, state, when it last went live); **e2** room-less notices and N93's errors to the log and the status bar (for a minute; the welcome only on the first connection), replacing N89's and N93's interim placement; **e3** the rest of the top (`description` through `internal/render`, the account, capabilities, files) and the log lines for a capability change and a guest's new identity; the server's section of `config.toml` moved to M5, which adds its first key, `write_origins` (the user, 2026-12-13, at e3's start) | **e1**: item 21 (the panel and log: 1012 and a drop as different lines with their times, a hostile-data test over every line, an address shown without its query). **e2**: N89; N93. **e3**: item 21 (the panel's top shows the `description` as CommonMark through `internal/render`, with no raw HTML; a new `server` frame without it clears it) | done; closes e1's and e3's parts of item 21, N89, N93; e1: brief `docs/briefs/M2.4e1.md`; e2: brief `docs/briefs/M2.4e2.md`; e3: brief `docs/briefs/M2.4e3.md` | #254, #260, #269 |
 | **f** view overlay | `v`: the message as drawn, removed characters as placeholders (`⟨U+202E⟩`, decision 6), who reacted (M2.2d mockup); authors from the kept user object, the room view carrying users (spec 3.3.1). Decided at the start (the user, 2026-12-13), no mockup: in two PRs: **f1** `internal/client` keeps a user object of `user_id` and name for every user (DESIGN §4.3: complete objects replace, other current ones merge, recorded ones never; a live joining membership gives the name; a name cleared shows the `user_id`; up to 50,000, DESIGN §4.6's order, your own kept), the room view carries the names of the users its rows show (authors, quoted authors, reactors), and the pane shows authors and quotes from them, the recorded `from` as the fallback; **f2** the `v` overlay: no frame, from column 0; an escape sequence shows as `⟨ESC⟩` and the rest of it as text, other removed characters as `⟨U+202E⟩`; who reacted under the message. Decided at f2's brief (the user, 2026-12-14): drawn by `render` as in the pane, with no gutter; a first line of the author and the day separator's day words with the time, dim; placeholders for every character removed from the body (an entity too; `\r\n` a line end, a lone `\r` `⟨U+000D⟩`), in reverse video, ASCII `<U+202E>`; who reacted after a blank line, `🎉 bob, sam · 👀 carol`, reactors named as authors, `+3 more` (N37), wrapped at `, ` and ` · `; `v` on a message, notice or tombstone, not an unsent or state row; follows the latest snapshot with its scroll kept, the last copy kept once the message leaves the view; `j`/`k`, `Space`/`b`, `g`/`G` scroll, `Esc`, `q`, `v` close, other keys nothing but `Ctrl+C`, `Ctrl+L`, `Ctrl+T`; it covers the screen above the status bar (`VIEW`, `q close`) | **f1**: N86. **f2**: item 21 [UX-4] view golden | done; f1 (#286): brief `docs/briefs/M2.4f1.md`; f2 (#293): brief `docs/briefs/M2.4f2.md`; closes N86 (f1), item 21 [UX-4] view golden (f2) | #286, #293 |
-| **g** mouse | DESIGN §8.1 and D2: capture on by default (`mouse` in `config.toml`, in Preferences and reloaded), wheel and swipe scroll (`k`/`j` in selection mode, wherever the pointer is); taps on sidebar rooms (the mode kept) and headings (the cursor, a second tap its `Enter`; nothing with no room listed), on pane rows (selected as the user's move; a second tap is `Enter`; a gap row loads from the side the selection was on) and the input; taps on a message's reactions (`v` at the blank line above who reacted), reply quote (`quoted message not loaded` when the pane lacks it) and the newer row; nothing on the welcome screen or under a question, overlay or menu, and on a loading or room-less pane nothing on the pane (the sidebar and the input still take taps); `Ctrl+Y` and `/mouse` toggle it for the session with a notice, the hint follows on the longest hint; the view overlay and the server panel turn capture off. Mockup `docs/mockups/m2.4g-mouse.html`. The `(edited)` tap waits for the earlier versions (docs/BACKLOG.md; DESIGN §8.1 "once they exist") | item 24 [D2]; item 29 by hand: swipe and tap on the phone | in review; brief `docs/briefs/M2.4g.md`; closes item 24 [D2], item 29 by hand (swipe and tap on the phone) | #296 |
+| **g** mouse | DESIGN §8.1 and D2: capture on by default (`mouse` in `config.toml`, in Preferences and reloaded), wheel and swipe scroll (`k`/`j` in selection mode, wherever the pointer is); taps on sidebar rooms (the mode kept) and headings (the cursor, a second tap its `Enter`; nothing with no room listed), on pane rows (selected as the user's move; a second tap is `Enter`; a gap row loads from the side the selection was on) and the input; taps on a message's reactions (`v` at the blank line above who reacted), reply quote (`quoted message not loaded` when the pane lacks it) and the newer row; nothing on the welcome screen or under a question, overlay or menu, and on a loading or room-less pane nothing on the pane (the sidebar and the input still take taps); `Ctrl+Y` and `/mouse` toggle it for the session with a notice, the hint follows on the longest hint; the view overlay and the server panel turn capture off. Mockup `docs/mockups/m2.4g-mouse.html`. The `(edited)` tap waits for the earlier versions (docs/BACKLOG.md; DESIGN §8.1 "once they exist") | item 24 [D2]; item 29 by hand: swipe and tap on the phone | done; brief `docs/briefs/M2.4g.md`; closes item 24 [D2]; owed (Next): item 29 by hand, swipe and tap on the phone | #296 |
+
+### Other work
+
+| PR | What landed |
+|---|---|
+| #1 | DESIGN revision 3 and the PR-based workflow |
+| #2 | NOTES.md Tracker |
+| #3 | CI (Linux, macOS), staticcheck, govulncheck, CodeQL, Go 1.27.4 |
+| #4 | Increment plan, testing standard, Pi 5 target |
+| #9 | CLAUDE.md: UI work in small slices |
+| #16 | `docs/BACKLOG.md` |
+| #17 | `README.md` user guide |
+| #26 | Conventional Commits |
+| #27 | An older build refuses newer files instead of deleting them (DESIGN §7.7) |
+| #30 | Connection state readable in the debug log |
+| #32 | One debug log per server, with a run id |
+| #36 | CLAUDE.md: commit layout, hand check, re-checks, worktrees, PR summary |
+| #37 | `docs/PLAN.md`: done history, design coverage, the M2.2 slices |
+| #38 | CI: pull requests tested on Linux amd64 and arm64, macOS after merge |
+| #39 | CI: a newer run on `main` cancels the older one |
+| #41 | Mockup previews on GitHub Pages; actionlint in CI |
+| #42 | The Pages site's index of the plan; `tools/` standard library only |
+| #43 | The project journal on the Pages site |
+| #44 | CI: macOS tests nightly instead of on each push to `main` |
+| #45 | The Pages site's list of every mockup, at `/mockups/` |
+| #46 | A link to the repository on the Pages site's journal, plan and mockups list |
+| #48 | Pages: a description edit no longer drops a waiting preview build |
+| #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
+| #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
+| #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 
 ## Next
 
 - **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60, resizing a busy room still instant; `g` in a large room quick, #66), with the Pi timing of view builds (#60) and the width-table stand-ins (#56); Terminal.app and the phone (rex app) over the whole M2.2 UI, including the phone boxes left open in #88, #90, #94, #96, #97 and #100. The results go in the M2.2 Done note.
 - **Owed hand checks from M2.3**, before the M2 review: Terminal.app, the whole M2.3 UI on the phone (rex app), including typing on the phone keyboard, and LXTerminal on the Pi for any of slices a, b2, c, d and e whose PR left it open.
+- **Owed hand checks from M2.4**, before the M2 review: the mouse (#296):
+  the wheel, clicks and capture off in rex (macOS app), and swipe and tap
+  on the phone (item 29); the connection down for a day (#244, item 29);
+  Terminal.app and the whole M2.4 UI on the phone (rex app); and each
+  by-hand box left unticked in the descriptions of #155, #157, #162, #170,
+  #172, #187, #195, #206, #218, #225, #232, #250, #254, #260, #269, #286
+  and #293: ticked if it was done, else run.
 - **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
   1. The M2 to M3 repo-health review of docs/health/README.md, by the `repo-health` agent. The later steps start from its numbers and recommendations.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
@@ -441,9 +477,9 @@ places lists each part.
     local aprond); app in the background, room not read: done #70 (its hand
     check, leaving the rex window or app; on the phone itself, with the owed
     phone check, Next); network down for two minutes: done #244 (its hand
-    check); for a day: open (the checkbox in #244); swipe and tap: by hand
-    in #296; sign in and cancel: done #129 (its hand check); phone keyboard:
-    with the phone check owed from M2.3 (Next).
+    check); for a day: open (owed from M2.4, Next); swipe and tap: open
+    (owed from M2.4, Next); sign in and cancel: done #129 (its hand
+    check); phone keyboard: with the phone check owed from M2.3 (Next).
 30. Every server error reaches the user (DESIGN §4.6, §8.5): an error without
     `id` shown by N93: done #68 (`TestN93_ServerErrorsReported`,
     `TestN93_ServerErrorShown`); an unknown code in reply to a `message` post:
