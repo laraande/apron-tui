@@ -66,8 +66,9 @@ func (o Options) url(l sanitize.Link, raw string, a attr) []span {
 // urlText is the URL l, sanitize.URL(raw), as sanitize.URL gives it. With
 // o.Placeholders, a URL that sanitize.URL can give only as text (it cannot
 // open it: it does not parse, or its host has no ASCII form) is raw drawn
-// by o.line, so that what the sanitizer removes from it shows
-// (the view overlay; slice M2.4f2, brief docs/briefs/M2.4f2.md, B3). A URL
+// by o.line, so that what the sanitizer removes from it shows, its kept
+// text sanitize.URL's (the view overlay; slice M2.4f2, brief
+// docs/briefs/M2.4f2.md, B3). A URL
 // it can open, or marks Suspicious, whose host has a character the
 // sanitizer removes (the host's IDNA mapping drops some of them silently,
 // U+FEFF) is drawn as sanitize.URL gives it, its host as punycode as in
@@ -138,18 +139,15 @@ func hostEnd(text, host string) int {
 }
 
 // line is raw text on one line made safe by sanitize.Line, in one span;
-// with o.Placeholders, as o.block shows it, each line break and tab one
-// space as sanitize.Line has them (oneLine).
+// with o.Placeholders, as sanitize.LineShown shows it (shown): Line's
+// text uncut, with what Line removes shown, a ZWJ or ZWNJ it drops at the
+// end too.
 func (o Options) line(raw string, a attr) []span {
 	if !o.Placeholders {
 		return []span{{sanitize.Line(raw).String(), a}}
 	}
-	return o.block(oneLine.Replace(raw), a)
+	return shown(sanitize.LineShown(o.restore(raw), o.ASCII), a, false)
 }
-
-// oneLine is what sanitize.Line does to line breaks and tabs, which
-// sanitize.URL's text follows: each becomes one space.
-var oneLine = strings.NewReplacer("\n", " ", "\t", " ", "\u2028", " ", "\u2029", " ")
 
 func urlAttr(l sanitize.Link, a attr) attr {
 	ua := a &^ attrLink
@@ -169,7 +167,8 @@ func warning(l sanitize.Link, a attr) []span {
 // textURL finds a URL in running text: plain text, and markdown text that
 // goldmark's linkify did not take (it starts only after a space, `*`, `_`,
 // `~` or `(`). Each match is drawn as sanitize.URL gives it, so a look-alike
-// host shows as punycode in every format (design §9.3).
+// host shows as punycode in every format (design §9.3); with
+// o.Placeholders, with the placeholders of what was removed added (urlText).
 var textURL = regexp.MustCompile(`\b(?:(?:https?|ftp)://|www\.)[^\s<>"'` + "`" + `]+`)
 
 // textSpans sanitizes raw text (o.block) and draws each URL in it as

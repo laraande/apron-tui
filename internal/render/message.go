@@ -119,7 +119,8 @@ func Markdown(s string, o Options) []Line {
 
 // bodyText renders a body's text behind prefix: markdown up to
 // MaxMarkdownBytes, otherwise as written, with its URLs drawn as
-// sanitize.URL gives them.
+// sanitize.URL gives them (with o.Placeholders, with the placeholders of
+// what was removed from them added: urlText).
 //
 // With o.Placeholders only \r\n is a line end: a lone \r shows as its
 // placeholder (B3). Plain text keeps its \r\n for sanitize.BlockShown,

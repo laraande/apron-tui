@@ -101,8 +101,8 @@ func cleanTrace(s string, m mode, maxWidth int, t *trace) string {
 	for i := 0; i < len(s); {
 		// Step 2: escape sequences.
 		if n := escapeLen(s, i); n > 0 {
+			t.escape(b.Len(), s[i:i+n]) // Line's without a trace in its text (LineShown)
 			if m == modeBlock {
-				t.escape(b.Len(), s[i:i+n])
 				b.WriteString(escMark)
 			}
 			i += n

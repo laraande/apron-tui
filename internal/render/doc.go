@@ -9,7 +9,9 @@
 // [Options.Placeholders], through [sanitize.BlockShown], which shows what
 // Block removes. Plain text, and markdown
 // over [MaxMarkdownBytes], is shown as written. In both, every URL is drawn
-// as [sanitize.URL] gives it (design §9.3).
+// as [sanitize.URL] gives it (design §9.3); with [Options.Placeholders],
+// with the placeholders of what the sanitizer removed from it added, a
+// host in punycode.
 //
 // Every line of a message starts in a gutter that content cannot reach. The
 // reply quote puts its ↪ in that column, so a reply line written in text

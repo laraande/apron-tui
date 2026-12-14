@@ -260,3 +260,64 @@ func TestViewLinkTextIsURL(t *testing.T) {
 		}
 	}
 }
+
+// TestViewLineJoiner: text the pane draws by sanitize.Line (a code
+// block's info string, a URL it cannot open) loses a ZWJ or ZWNJ at its
+// end there (sanitize step 7, Line mode); the view shows it as a
+// placeholder instead of keeping it invisible (B3).
+func TestViewLineJoiner(t *testing.T) {
+	ph := Options{Width: 60, Placeholders: true}
+	for _, c := range []struct {
+		m          Message
+		body, view string
+	}{
+		{Message{Text: "```go\u200D\nx\n```", Markdown: true}, "▏ ```go|▏ x|▏ ```", "```go[⟨U+200D⟩]|x|```"},
+		{Message{Text: "see ftp://x\u200C y"}, "▏ see ftp://x y", "see ftp://x[⟨U+200C⟩] y"},
+	} {
+		if got := viewText(Body(c.m, Options{Width: 60})); got != c.body {
+			t.Errorf("Body(%q) = %q, want %q", c.m.Text, got, c.body)
+		}
+		if got := viewText(View(c.m, ph)); got != c.view {
+			t.Errorf("View(%q) = %q, want %q", c.m.Text, got, c.view)
+		}
+	}
+}
+
+// keptText is the text of lines as the pane draws it, from the view's
+// lines: without what the view adds (attrShown), a placeholder where
+// sanitize.Block leaves ␛ read as ␛, the lines joined with |.
+func keptText(lines []Line) string {
+	var rows []string
+	for _, l := range lines {
+		rows = append(rows, kept(l.spans))
+	}
+	return strings.Join(rows, "|")
+}
+
+// TestViewKeptTextIsBodys: taking out what the view adds to show what
+// was removed leaves the pane's text, for text, markdown, URLs, links
+// and code (B1, B3).
+func TestViewKeptTextIsBodys(t *testing.T) {
+	ph := Options{Width: 200, Placeholders: true}
+	for _, c := range []Message{
+		{Text: "a\u202Eb\x1b[31mc\x07d"},
+		{Text: "*a\u202Eb* `c\u200Fd`", Markdown: true},
+		{Text: "```go\u200D\nx\x07\n```", Markdown: true},
+		{Text: "```go\x1b[1m\u202E\nx\n```", Markdown: true},
+		{Text: "see ftp://x\u200C y"},
+		{Text: "see https://a\u202Eb.com/\x1b[1m x"},
+		{Text: "see https://\u0430pple\uFEFF.com/login x"},
+		{Text: "[t](http://a&#x202E;b.com\u200D)", Markdown: true},
+		{Text: "[https://a\u202Eb.com](https://a\u202Eb.com)", Markdown: true},
+		{Text: "[a&#27;cb](a&#27;cb)", Markdown: true},
+	} {
+		body := Body(c, Options{Width: 200})
+		var rows []string
+		for _, l := range body {
+			rows = append(rows, strings.TrimPrefix(l.Text(), "▏ "))
+		}
+		if got, want := keptText(View(c, ph)), strings.Join(rows, "|"); got != want {
+			t.Errorf("View(%q) kept = %q, Body = %q", c.Text, got, want)
+		}
+	}
+}

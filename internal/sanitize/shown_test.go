@@ -22,12 +22,18 @@ func shownText(ps []Piece) string {
 
 // blockOf is the text Block gives back from BlockShown's pieces: the kept
 // pieces (not the Base ◌ it adds), with ␛ where an escape sequence starts (C4).
-func blockOf(ps []Piece) string {
+func blockOf(ps []Piece) string { return keptOf(ps, modeBlock) }
+
+// keptOf is the text of BlockShown's (modeBlock) or LineShown's (modeLine)
+// kept pieces, with Block's ␛ where an escape sequence starts.
+func keptOf(ps []Piece, m mode) string {
 	var b strings.Builder
 	for _, p := range ps {
 		switch {
 		case p.Esc:
-			b.WriteString(escMark)
+			if m == modeBlock {
+				b.WriteString(escMark)
+			}
 		case !p.Removed && !p.Base:
 			b.WriteString(p.Text.String())
 		}
@@ -96,38 +102,55 @@ func TestBlockShownASCII(t *testing.T) {
 var placeholder = regexp.MustCompile(`^(⟨(ESC|U\+[0-9A-F]{4,6})⟩|<(ESC|U\+[0-9A-F]{4,6})>)$`)
 
 // FuzzBlockShown: taking the placeholders out of BlockShown's text gives
-// Block's, with ␛ where an escape sequence was (C4); every placeholder
-// has its form; the rest of an escape sequence is printable ASCII; and the
-// whole text is as safe as Block's.
+// Block's, with ␛ where an escape sequence was (C4), and out of
+// LineShown's, Line's uncut; every placeholder has its form; the rest of
+// an escape sequence is printable ASCII; and the whole text is as safe as
+// Block's or Line's.
 func FuzzBlockShown(f *testing.F) {
 	seeds(f)
-	for _, s := range []string{"before\rafter", "a\r\nb\r", "\x1b]0;\u0301\x07\u0301", "a\u0D4E\x07\n"} {
+	for _, s := range []string{"before\rafter", "a\r\nb\r", "\x1b]0;\u0301\x07\u0301", "a\u0D4E\x07\n", "x\u200D", "a\u200C\x1b[1m"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		for _, ascii := range []bool{false, true} {
-			ps := BlockShown(s, ascii)
-			if got, want := blockOf(ps), Block(s).String(); got != want {
-				t.Fatalf("BlockShown(%q) without placeholders = %q, Block = %q", s, got, want)
+		for _, c := range []struct {
+			fn    string
+			m     mode
+			shown func(string, bool) []Piece
+		}{{"BlockShown", modeBlock, BlockShown}, {"LineShown", modeLine, LineShown}} {
+			for _, ascii := range []bool{false, true} {
+				fuzzShown(t, s, ascii, c.fn, c.m, c.shown(s, ascii))
 			}
-			var all strings.Builder
-			for _, p := range ps {
-				txt := p.Text.String()
-				all.WriteString(txt)
-				switch {
-				case p.Hole && !placeholder.MatchString(txt):
-					t.Fatalf("BlockShown(%q): placeholder %q", s, txt)
-				case p.Hole && ascii != strings.HasPrefix(txt, "<"):
-					t.Fatalf("BlockShown(%q, %v): placeholder %q", s, ascii, txt)
-				case p.Removed && !p.Hole && strings.IndexFunc(txt, func(r rune) bool { return r < 0x20 || r >= 0x7f }) >= 0:
-					t.Fatalf("BlockShown(%q): escape text %q", s, txt)
-				case p.Esc && !p.Hole, p.Hole && !p.Removed, p.Base && (p.Removed || p.Text.String() != dottedBase):
-					t.Fatalf("BlockShown(%q): piece %+v", s, p)
-				}
-			}
-			checkSafe(t, "BlockShown", s, all.String(), modeBlock)
 		}
 	})
+}
+
+// fuzzShown checks the pieces ps of fn (BlockShown or LineShown, mode m)
+// for s.
+func fuzzShown(t *testing.T, s string, ascii bool, fn string, m mode, ps []Piece) {
+	t.Helper()
+	if got, want := keptOf(ps, m), clean(s, m, 0); got != want {
+		t.Fatalf("%s(%q) without placeholders = %q, want %q", fn, s, got, want)
+	}
+	var all strings.Builder
+	for _, p := range ps {
+		txt := p.Text.String()
+		all.WriteString(txt)
+		switch {
+		case p.Hole && !placeholder.MatchString(txt):
+			t.Fatalf("%s(%q): placeholder %q", fn, s, txt)
+		case p.Hole && ascii != strings.HasPrefix(txt, "<"):
+			t.Fatalf("%s(%q, %v): placeholder %q", fn, s, ascii, txt)
+		case p.Removed && !p.Hole && strings.IndexFunc(txt, func(r rune) bool { return r < 0x20 || r >= 0x7f }) >= 0:
+			t.Fatalf("%s(%q): escape text %q", fn, s, txt)
+		case p.Esc && !p.Hole, p.Hole && !p.Removed, p.Base && (p.Removed || p.Text.String() != dottedBase):
+			t.Fatalf("%s(%q): piece %+v", fn, s, p)
+		}
+	}
+	// As safe as Block's text; LineShown's on one line too, but uncut.
+	checkSafe(t, fn, s, all.String(), modeBlock)
+	if m == modeLine && strings.ContainsAny(all.String(), "\n\t") {
+		t.Fatalf("%s(%q) = %q: line break", fn, s, all.String())
+	}
 }
 
 // TestBlockShownMarkAfterHole: a mark that follows a removed character or
@@ -146,5 +169,31 @@ func TestBlockShownMarkAfterHole(t *testing.T) {
 		if got, want := blockOf(ps), Block(in).String(); got != want {
 			t.Errorf("BlockShown(%q) without placeholders = %q, Block = %q", in, got, want)
 		}
+	}
+}
+
+// TestLineShown: LineShown shows what Line removes, uncut: an escape
+// sequence as ⟨ESC⟩ and its rest with no ␛ kept, line breaks and tabs as
+// one space, and a ZWJ or ZWNJ that Line drops at the end (step 7) as a
+// placeholder, which BlockShown keeps (B3).
+func TestLineShown(t *testing.T) {
+	for _, c := range []struct{ name, in, want string }{
+		{"line-end ZWJ", "go\u200D", "go[⟨U+200D⟩]"},
+		{"line-end ZWNJ after a removed control", "go\u200C\x07", "go[⟨U+200C⟩][⟨U+0007⟩]"},
+		{"inner ZWJ kept", "a\u200Db", "a\u200Db"},
+		{"escape", "a\x1b[1mb", "a[⟨ESC⟩][1mb"},
+		{"breaks", "a\nb\tc\u2028d", "a b c d"},
+		{"bidi", "a\u202Eb", "a[⟨U+202E⟩]b"},
+	} {
+		ps := LineShown(c.in, false)
+		if got := shownText(ps); got != c.want {
+			t.Errorf("%s: LineShown(%q) = %q, want %q", c.name, c.in, got, c.want)
+		}
+		if got, want := keptOf(ps, modeLine), clean(c.in, modeLine, 0); got != want {
+			t.Errorf("%s: LineShown(%q) without placeholders = %q, Line = %q", c.name, c.in, got, want)
+		}
+	}
+	if got, want := shownText(BlockShown("go\u200D", false)), "go\u200D"; got != want {
+		t.Errorf("BlockShown = %q, want %q", got, want)
 	}
 }

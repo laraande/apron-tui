@@ -18,7 +18,7 @@ type Piece struct {
 	// the same characters typed in a message.
 	Hole bool
 	// Esc is the placeholder that starts an escape sequence, where Block
-	// leaves its ␛.
+	// leaves its ␛ (Line leaves nothing: LineShown).
 	Esc bool
 	// Base is a ◌ that BlockShown adds, not Block, before a mark (an
 	// attaching code point) that follows what it removed, so that the mark
@@ -41,9 +41,21 @@ type Piece struct {
 //
 // The kept pieces (neither Removed nor Base), with ␛ where an Esc piece
 // starts, are Block's text exactly: the removal rules are Block's own (cleanTrace), not a copy.
-func BlockShown(s string, ascii bool) []Piece {
+func BlockShown(s string, ascii bool) []Piece { return shown(s, modeBlock, ascii) }
+
+// LineShown is BlockShown for text the pane draws by Line (a code block's
+// info string, a URL that cannot be opened): Line's rules, without its cut
+// (the view draws the text whole, as sanitize.URL's text is). Line breaks
+// and tabs are one space each, and a ZWJ or ZWNJ that Line drops at the
+// end (step 7) shows as a placeholder. Its kept pieces are Line's text
+// exactly, uncut: an escape sequence leaves nothing in it, so an Esc piece
+// stands for no kept text.
+func LineShown(s string, ascii bool) []Piece { return shown(s, modeLine, ascii) }
+
+// shown is BlockShown in mode m, modeBlock or modeLine.
+func shown(s string, m mode, ascii bool) []Piece {
 	t := &trace{}
-	kept := cleanTrace(s, modeBlock, 0, t)
+	kept := cleanTrace(s, m, 0, t)
 	var out []Piece
 	last := 0
 	keep := func(to int) {
@@ -63,8 +75,10 @@ func BlockShown(s string, ascii bool) []Piece {
 			out = append(out, hole(h.text, ascii))
 			continue
 		}
-		// Block wrote ␛ where the sequence was.
-		last += len(escMark)
+		if m == modeBlock {
+			// Block wrote ␛ where the sequence was.
+			last += len(escMark)
+		}
 		out = append(out, escape(h.text, ascii)...)
 	}
 	keep(len(kept))
