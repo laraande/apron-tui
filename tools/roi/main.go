@@ -22,13 +22,15 @@
 //     number,title,createdAt,mergedAt,state,headRefName,changedFiles,files`.
 //     A merged pull request counts on the day it merged. gh lists at most
 //     100 of a pull request's files: one with more counts on its whole
-//     list from -files, or, without one there, on those 100.
+//     list from -files when that is longer (GitHub lists at most 3000),
+//     or else on those 100. Any pull request still counted on fewer files
+//     than changedFiles is named on stderr.
 //   - -files (optional): a directory holding <number>.json for a pull
-//     request whose gh list is cut (fewer files than changedFiles): `gh
-//     api --paginate repos/{owner}/{repo}/pulls/<number>/files`, each page
-//     a JSON array of {filename, additions, deletions}. A pull request
-//     still counted on fewer files than changedFiles (no such file, or
-//     GitHub's limit of 3000 files) is named on stderr.
+//     request whose gh list is cut (fewer files than changedFiles), as
+//     .github/scripts/roi-files.sh writes it: `gh api --paginate
+//     repos/{owner}/{repo}/pulls/<number>/files`, each page a JSON array
+//     of {filename, additions, deletions}. GitHub lists at most 3000
+//     files, so a bigger pull request stays short even with its list.
 //   - -kinds: the repository's paths and title rules (Kinds; this
 //     repository's is .github/roi-kinds.json). A changed file's area is
 //     product code or product tests (a _test.go file, or under a testdata
