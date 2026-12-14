@@ -477,6 +477,7 @@ for (const [name, a, script, want] of cases) {
       if (!/git fetch -q origin main && B=/.test(c)) probs.push('preflight: no fetch before the revisions')
       if (!c.includes("O=$(mktemp -d '/s/out-'\"$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX\") && echo \"OUT=$O\"")) probs.push('preflight: no new out directory')
       if (!/has an upstream.*git branch --unset-upstream.*make worktree BRANCH=<branch>" >&2; exit 3; \}/.test(c)) probs.push('preflight: the upstream stop does not say what to do')
+      if (!/has an upstream.*draft PR claim pushed without -u/.test(c) || /before the first push/.test(c)) probs.push('preflight: the upstream stop does not name the draft claim pushed without -u')
       if (!c.includes('F=$(git log --no-show-signature --format=%s "$B..HEAD" -- | grep -cE \'^(fixup|amend|squash)! \' || true) && echo "FIXUPS=$F" && ')) probs.push('preflight: no count of the fixups')
       // R102: the begin line first, the end line last.
       if (!c.startsWith("cd '/w/wt' || exit 3; " + 'for v in') || !/; echo "PREFLIGHT=begin"; test -z/.test(c)) probs.push('preflight: no begin line first')
@@ -550,6 +551,11 @@ for (const [name, a, script, want] of cases) {
   const at2 = fc.indexOf(am)
   if (at2 < 0) probs.push('fold: no check of the amend! commits\' trees')
   else if (at2 > fc.indexOf('rebase --autosquash')) probs.push('fold: amend! trees checked after the rebase')
+  // A slice's draft PR claim is pushed without -u: the fold asks origin
+  // which commits it holds and refuses a fixup of one, before the rebase.
+  const pu = /\{ mkdir '([^']+)'.*'\1\/\.claude\/chain\/fold\.py' pushed --worktree '\/w\/wt' --base ([0-9a-f]{40}) \|\| exit 3; /.exec(fc)
+  if (!pu || pu[2] !== B) probs.push('fold: no check of what origin holds: ' + fc)
+  else if (fc.indexOf(' pushed --worktree') > fc.indexOf('rebase --autosquash')) probs.push('fold: origin checked after the rebase')
   const bad1 = await Script(Object.assign({}, base, { from: 'gates', script: S({ 'code review': [revText([F('important')])],
     'fixer reviews': [{ results: [Object.assign(fixed('C1'), { fixup: 'abc1234; touch /tmp/x' })] }] }) }),
   () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})

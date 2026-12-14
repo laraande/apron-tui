@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""The fold's rehearsal (docs/CHAIN.md, "Inside the workflow").
+"""The fold's rehearsal, and its check of what origin holds (docs/CHAIN.md,
+"Inside the workflow").
 
 Usage:
   fold.py rehearse --worktree DIR --base REV --scratch DIR --report FILE
                    [--brief-commit REV --brief docs/briefs/fix-<slug>.md] [--deadline SECONDS]
                    [--conflicts-only yes]
+  fold.py pushed --worktree DIR --base REV
 
 Before the workflow folds the branch's fixups for real, it folds them in
 a scratch worktree at --scratch (under the run's out), on a branch of its
@@ -36,7 +38,21 @@ the tail of its go test output, for the planner. Go runs with GOWORK=off
 and GOFLAGS=-mod=readonly, as gates.py does.
 
 Exit 0 ok, 1 conflict, a commit that fails, or the deadline, 2 a usage error or a
-command that could not run. Standard library only.
+command that could not run.
+
+pushed: run by the fold before its rebase. A slice claimed as a draft PR
+pushes its PLAN edit and brief without -u, so the branch has no upstream
+and origin's branch is asked for fresh (git ls-remote). Refused (exit 1,
+one line saying why): origin's head is not on HEAD, origin holds a
+fixup!, squash! or amend! commit, or one of the branch's after it folds
+into a commit origin holds (the target found as git's autosquash finds
+it: the commit with the whole subject, else the commit the name resolves
+to, else the first earlier commit whose subject starts with it; a fixup of
+a fixup folds where that one does). Either would rewrite a commit origin
+holds. Exit 0 when origin has no such branch or nothing is refused, 2 on a
+usage error, a detached HEAD, or an ls-remote that failed.
+
+Standard library only.
 """
 
 import contextlib
@@ -149,8 +165,110 @@ def rehearse(wt, base, scratch, report, pin=None, brief=None, deadline=540.0, co
         git(wt, "branch", "-q", "-D", branch, check=False)
 
 
+FIXUPISH = ("fixup! ", "squash! ", "amend! ")
+
+
+def stripped(subject):
+    """The subject a fixup names, its fixup!, squash! and amend! prefixes
+    removed (git's skip_fixupish, spaces between them skipped too); None
+    for a commit that is no fixup."""
+    if not subject.startswith(FIXUPISH):
+        return None
+    p = subject
+    while True:
+        p = p.lstrip()
+        for f in FIXUPISH:
+            if p.startswith(f):
+                p = p[len(f):]
+                break
+        else:
+            return p
+
+
+def roots(wt, commits, subjects):
+    """For each fixup in commits (oldest first), the commit it ends up
+    folded into, as git's autosquash (todo_list_rearrange_squash) picks it:
+    {fixup: root}. A fixup with no target folds nowhere and is left out."""
+    index = {c: i for i, c in enumerate(commits)}
+    whole = {}  # the first commit with each subject, fixups that found a target left out
+    root = {}
+    for i, c in enumerate(commits):
+        p = stripped(subjects[i])
+        t = None
+        if p is not None:
+            if p in whole:
+                t = whole[p]
+            elif " " not in p:
+                r = subprocess.run(["git", "-C", wt, "rev-parse", "-q", "--verify", "--end-of-options", p + "^{commit}"],
+                                   capture_output=True, text=True, env=fix_lane.env())
+                if r.returncode == 0 and r.stdout.strip() in index:
+                    t = index[r.stdout.strip()]
+            if t is None:
+                t = next((j for j in range(i) if subjects[j].startswith(p)), None)
+        if t is not None and t != i:
+            root[c] = root.get(commits[t], commits[t])
+        elif subjects[i] not in whole:
+            whole[subjects[i]] = i
+    return root
+
+
+def pushed(wt, base):
+    """The fold's check of what origin holds (the module doc): None when
+    the fold may go on, else why not."""
+    if not REV.match(base):
+        raise UsageError("not a revision")
+    git = fix_lane.git
+    branch = git(wt, "branch", "--show-current").strip()
+    if not branch:
+        raise UsageError("HEAD is detached")
+    r = subprocess.run(["git", "-C", wt, "ls-remote", "--heads", "origin", "refs/heads/" + branch],
+                       capture_output=True, text=True, env=fix_lane.env())
+    if r.returncode != 0:
+        raise UsageError("git ls-remote origin: %s" % (r.stderr.strip() or r.stdout.strip()))
+    if not r.stdout.strip():
+        return None
+    remote = r.stdout.split()[0]
+    base = git(wt, "rev-parse", "--verify", base + "^{commit}").strip()
+    head = git(wt, "rev-parse", "HEAD").strip()
+    if subprocess.run(["git", "-C", wt, "merge-base", "--is-ancestor", remote, head],
+                      capture_output=True, env=fix_lane.env()).returncode != 0:
+        return "origin's %s (%s) is not on this branch: fold by hand" % (branch, remote[:12])
+    held = set(git(wt, "rev-list", "%s..%s" % (base, remote)).split())
+    commits = git(wt, "rev-list", "--reverse", "%s..%s" % (base, head)).split()
+    subjects = [git(wt, "log", "-1", "--no-show-signature", "--format=%s", c).rstrip("\n") for c in commits]
+    why = ["%s %s" % (c[:12], "is a fixup origin holds") for c, s in zip(commits, subjects)
+           if c in held and stripped(s) is not None]
+    why += ["%s folds into %s, which origin holds" % (f[:12], t[:12]) for f, t in roots(wt, commits, subjects).items()
+            if t in held and f not in held]
+    if not why:
+        return None
+    return ("origin's %s holds commits a fold would rewrite (a slice's draft PR claim, pushed without -u): %s; "
+            "fold by hand" % (branch, "; ".join(why)))
+
+
 def main(argv):
     args = argv[1:]
+    if args[:1] == ["pushed"]:
+        it = iter(args[1:])
+        opts = {}
+        for k in it:
+            v = next(it, None)
+            if k not in ("--worktree", "--base") or k in opts or v is None:
+                print("fold.py: pushed takes --worktree DIR --base REV", file=sys.stderr)
+                return 2
+            opts[k] = v
+        if len(opts) != 2:
+            print("fold.py: pushed takes --worktree DIR --base REV", file=sys.stderr)
+            return 2
+        try:
+            why = pushed(opts["--worktree"], opts["--base"])
+        except (UsageError, fix_lane.Refused) as e:
+            print("fold.py: %s" % e, file=sys.stderr)
+            return 2
+        if why:
+            print("fold.py: %s" % why, file=sys.stderr)
+            return 1
+        return 0
     if not args or args[0] != "rehearse":
         print(__doc__, file=sys.stderr)
         return 2

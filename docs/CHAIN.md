@@ -334,7 +334,13 @@ re-checked).
   included, within a 9-minute deadline of its own (under the runner's
   10, so it always cleans up). A commit red once folded, a conflict, or
   the deadline stops the run before the real fold, with the branch as it
-  was; the details are in `<out>/fold-rehearsal.json`.
+  was; the details are in `<out>/fold-rehearsal.json`. **The fold
+  rewrites only unpushed commits**: a slice's draft PR claim is pushed
+  without `-u`, so before its rebase the fold runs `fold.py pushed`,
+  which asks origin for the branch (`git ls-remote`) and stops the run
+  when origin's head is not on the branch, when origin holds a fixup, or
+  when a fixup or `amend!` would fold into a commit origin holds (found
+  as git's autosquash finds it); the planner folds those by hand.
 
 ### Fixes
 
@@ -523,7 +529,7 @@ the same, and main moved 13 commits that day.
 | `fix-brief` skill | `.claude/skills/fix-brief/` | A fix's brief, `docs/briefs/fix-<slug>.md`, and its red reproducing test (Fixes, above); checked by the same `check_brief.py` |
 | Workflow | `.claude/workflows/slice-build.js`, its path tests in `.claude/chain/test_slice_build.mjs` | Preflight, build, gates, validator, reviews, fixes, re-check, fold (table below) |
 | Fix lane | `.claude/chain/fix_lane.py` | A fix run's red-test rule: `red` at the preflight, `move` at the fold (Fixes, above) |
-| Fold rehearsal | `.claude/chain/fold.py` | `rehearse`: the fold in a scratch worktree, `go test` on every folded commit (Triage, above); with `--conflicts-only yes`, the preflight's rehearsal onto `origin/main` (Rebasing a branch, above) |
+| Fold rehearsal | `.claude/chain/fold.py` | `rehearse`: the fold in a scratch worktree, `go test` on every folded commit (Triage, above); with `--conflicts-only yes`, the preflight's rehearsal onto `origin/main` (Rebasing a branch, above); `pushed`: the fold's refusal of a fixup aimed at a commit origin holds (Triage, above) |
 | Rebase | `.claude/chain/rebase.py` | The planner's rebase onto `origin/main`: fold, rebase, each file's changes checked, `go test` on every commit, rerere, the review mark carried over (Rebasing a branch, above) |
 | Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
 | Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |

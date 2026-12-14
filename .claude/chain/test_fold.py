@@ -25,8 +25,8 @@ def sh(cwd, *args, **kw):
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True, **kw).stdout
 
 
-class FoldTest(unittest.TestCase):
-    """base: go.mod, pkg/a.go (Two returns 1); then the commits a test adds."""
+class Repo(unittest.TestCase):
+    """A repository at --worktree. base: go.mod, pkg/a.go (Two returns 1); then the commits a test adds."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -73,6 +73,11 @@ class FoldTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self.out + "/scratch/fold"))
         self.assertEqual(sh(self.wt, "git", "branch", "--list", "chain-fold-rehearsal-*"), "")
         self.assertEqual(len(sh(self.wt, "git", "worktree", "list").splitlines()), 1)
+
+
+
+class FoldTest(Repo):
+    """fold.py rehearse."""
 
     def test_a_clean_fold_passes_every_commit(self):
         a = self.commit("feat: two")
@@ -250,6 +255,157 @@ class FoldTest(unittest.TestCase):
             self.assertEqual(fold.main(["fold.py", "rehearse", "--worktree"]), 2)
             self.assertEqual(fold.main(["fold.py"]), 2)
             self.assertEqual(fold.main(["fold.py", "squash"]), 2)
+
+
+class PushedTest(Repo):
+    """fold.py pushed: a slice claimed as a draft PR pushes its PLAN edit
+    and brief without -u, so the fold asks origin which commits it holds
+    and refuses a fixup or amend! that would fold into one of them. Each
+    case also checks git's own autosquash agrees: origin's head stays on
+    the folded branch exactly when the check lets the fold go on."""
+
+    def setUp(self):
+        super().setUp()
+        self.origin = os.path.join(os.path.dirname(self.wt), "origin.git")
+        sh(os.path.dirname(self.wt), "git", "init", "-q", "--bare", self.origin)
+        sh(self.wt, "git", "remote", "add", "origin", self.origin)
+
+    def claim(self):
+        """The draft PR's claim: push without -u (no upstream)."""
+        sh(self.wt, "git", "push", "-q", "origin", "m2/x")
+        self.assertEqual(subprocess.run(["git", "-C", self.wt, "rev-parse", "-q", "--verify", "@{u}"],
+                                        capture_output=True).returncode, 1)
+        return self.rev("HEAD")
+
+    def pushed(self):
+        so, se = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(so), contextlib.redirect_stderr(se):
+            code = fold.main(["fold.py", "pushed", "--worktree", self.wt, "--base", self.base])
+        return code, so.getvalue() + se.getvalue()
+
+    def git_keeps(self, r):
+        """Whether git's autosquash onto base keeps origin's head r on the
+        branch, folded in a scratch worktree."""
+        scratch = os.path.join(self.out, "agree")
+        sh(self.wt, "git", "worktree", "add", "-q", "--detach", scratch, "HEAD")
+        try:
+            sh(scratch, "git", "-c", "rebase.updateRefs=false", "rebase", "-q", "--autosquash", self.base,
+               env=dict(os.environ, GIT_EDITOR="true", GIT_SEQUENCE_EDITOR="true"))
+            return subprocess.run(["git", "-C", scratch, "merge-base", "--is-ancestor", r, "HEAD"]).returncode == 0
+        finally:
+            sh(self.wt, "git", "worktree", "remove", "--force", scratch)
+
+    def assertPushed(self, r, code, want):
+        got, said = self.pushed()
+        self.assertEqual(got, code, said)
+        self.assertEqual(self.git_keeps(r), code == 0, "git's autosquash disagrees")
+        if want:
+            self.assertIn(want, said)
+        return said
+
+    def plan_and_brief(self):
+        self.write("docs/PLAN.md", "plan\n")
+        plan = self.commit("docs(plan): x")
+        self.write("docs/briefs/M2.x.md", "brief\n")
+        brief = self.commit("docs(briefs): M2.x")
+        return plan, brief
+
+    def test_no_branch_on_origin_goes_on(self):
+        a = self.commit("feat: two")
+        self.commit("", fixup=a)
+        self.assertEqual(self.pushed(), (0, ""))
+
+    def test_a_claim_at_base_holds_nothing(self):
+        r = self.claim()  # pushed before the first commit
+        a = self.commit("feat: two")
+        self.commit("", fixup=a)
+        self.assertPushed(r, 0, None)
+
+    def test_a_fixup_of_a_built_commit_goes_on(self):
+        self.plan_and_brief()
+        r = self.claim()
+        a = self.commit("feat: two")
+        self.commit("", fixup=a)
+        self.assertPushed(r, 0, None)
+
+    def test_a_fixup_of_the_pushed_plan_edit_is_refused(self):
+        plan, _ = self.plan_and_brief()
+        r = self.claim()
+        self.commit("feat: two")
+        self.write("docs/PLAN.md", "plan 2\n")
+        f = self.commit("", fixup=plan)
+        said = self.assertPushed(r, 1, f[:12])
+        self.assertIn(plan[:12], said)
+        self.assertIn("without -u", said)
+
+    def test_an_amend_of_a_pushed_commit_is_refused(self):
+        _, brief = self.plan_and_brief()
+        r = self.claim()
+        # What `git commit --fixup=reword:<sha>` makes, with a new message.
+        sh(self.wt, "git", "commit", "-q", "--allow-empty", "-m", "amend! docs(briefs): M2.x", "-m", "docs(briefs): M2.x, reworded")
+        self.assertPushed(r, 1, brief[:12])
+
+    def test_a_fixup_of_a_fixup_of_a_pushed_commit_is_refused(self):
+        plan, _ = self.plan_and_brief()
+        r = self.claim()
+        a = self.commit("feat: two")
+        self.commit("", fixup=a)
+        self.write("docs/PLAN.md", "plan 2\n")
+        f1 = self.commit("", fixup=plan)
+        self.write("docs/PLAN.md", "plan 3\n")
+        self.commit("", fixup=f1)  # fixup! fixup! docs(plan): x
+        self.assertPushed(r, 1, plan[:12])
+
+    def test_a_fixup_naming_a_pushed_commit_by_sha_is_refused(self):
+        plan, _ = self.plan_and_brief()
+        r = self.claim()
+        self.write("docs/PLAN.md", "plan 2\n")
+        self.commit("fixup! " + plan[:10])
+        self.assertPushed(r, 1, plan[:12])
+
+    def test_a_fixup_naming_a_pushed_subject_by_its_start_is_refused(self):
+        plan, _ = self.plan_and_brief()
+        r = self.claim()
+        self.write("docs/PLAN.md", "plan 2\n")
+        self.commit("fixup! docs(plan)")
+        self.assertPushed(r, 1, plan[:12])
+
+    def test_a_whole_subject_wins_over_an_earlier_one_it_starts(self):
+        # git's autosquash takes a commit whose whole subject matches before
+        # an earlier one the subject only starts: here the built commit.
+        self.write("docs/PLAN.md", "plan\n")
+        self.commit("docs(plan): x, the row")
+        r = self.claim()
+        self.write("docs/PLAN.md", "plan 2\n")
+        self.commit("docs(plan): x")
+        self.write("docs/PLAN.md", "plan 3\n")
+        self.commit("fixup! docs(plan): x")
+        self.assertPushed(r, 0, None)
+
+    def test_origin_holding_a_fixup_is_refused(self):
+        plan, _ = self.plan_and_brief()
+        self.write("docs/PLAN.md", "plan 2\n")
+        f = self.commit("", fixup=plan)
+        r = self.claim()
+        self.assertPushed(r, 1, f[:12])
+
+    def test_origin_ahead_of_the_branch_is_refused(self):
+        self.plan_and_brief()
+        self.claim()
+        sh(self.wt, "git", "commit", "-q", "--amend", "-m", "docs(briefs): M2.x, reworded")
+        code, said = self.pushed()
+        self.assertEqual(code, 1, said)
+        self.assertIn("not on this branch", said)
+
+    def test_usage_and_origin_unreachable(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(fold.main(["fold.py", "pushed", "--worktree", self.wt]), 2)
+            self.assertEqual(fold.main(["fold.py", "pushed", "--worktree", self.wt, "--base", "-x"]), 2)
+        sh(self.wt, "git", "remote", "set-url", "origin", os.path.join(self.out, "missing.git"))
+        self.assertEqual(self.pushed()[0], 2)
+        sh(self.wt, "git", "remote", "set-url", "origin", self.origin)
+        sh(self.wt, "git", "switch", "-q", "--detach")
+        self.assertEqual(self.pushed()[0], 2)
 
 
 if __name__ == "__main__":

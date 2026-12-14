@@ -328,7 +328,7 @@ async function preflight() {
   const cmd = first => CD + CLEAN_GIT + 'echo "' + PRE_BEGIN + '"; ' +
     'test -z "$(git status --porcelain)" || { echo "the worktree has uncommitted changes" >&2; exit 3; }; ' +
     'b=$(git branch --show-current); case "$b" in ""|main) echo "not on a slice branch: $b" >&2; exit 3;; esac; ' +
-    'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream ($(git rev-parse --abbrev-ref "@{u}")): stage 2 runs before the first push; ' +
+    'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream ($(git rev-parse --abbrev-ref "@{u}")): stage 2 runs on a branch not pushed, or on a slice\'s draft PR claim pushed without -u; ' +
     'run git branch --unset-upstream, and make the next worktree with make worktree BRANCH=<branch>" >&2; exit 3; }; ' +
     // origin/main is a ref any worktree can move (git update-ref): fetch it
     // first, so base and the tools come from what GitHub has.
@@ -1329,8 +1329,12 @@ async function fold() {
   // files would fold them into a commit no review aimed them at.
   const amendTrees = 'for c in $(git rev-list ' + BASE + '..HEAD); do case "$(git log -1 --no-show-signature --format=%s "$c" --)" in "amend! "*) ' +
     'git diff --quiet "$c~1" "$c" -- || { echo "an amend! commit that changes files (a reword fixup changes the message only): $c" >&2; exit 3; } ;; esac; done; '
+  // A slice's draft PR claim is pushed without -u, so no upstream says
+  // what origin holds: fold.py asks it, and refuses a fixup that would
+  // fold into a commit origin holds (or one origin holds itself).
   const r = await run('fold', CD + CLEAN_GIT + t.cmd +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream: fold by hand" >&2; exit 3; }; ' +
+    'python3 -I -B ' + sq(t.fold) + ' pushed --worktree ' + sq(W) + ' --base ' + BASE + ' || exit 3; ' +
     'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + markCmd() + checkFixups + briefFixup + amendTrees +
     // rebase.updateRefs off, as in the rehearsal: the user's config must
     // not move other branches. REBASED: the branch is rewritten from here.
