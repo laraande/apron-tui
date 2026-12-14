@@ -44,8 +44,10 @@ and auditing a run"). Read only. Each tool call of each agent is checked for:
              submodule); gh, curl, ssh and the
              like; sudo. In a
              worktree a builder or fixer added detached under <out>/scratch
-             (git worktree add --detach, or python3 <the worktree's or a
-             <out>/tools-N copy's .claude/chain/>worktree.py scratch),
+             (git worktree add --detach, or the fixer prompt's exact
+             python3 -I [-B] .claude/chain/worktree.py scratch <dir> <rev>,
+             run from inside the worktree with its own copy, no env -C and
+             no GIT_*, GIT_READS or PATH variable set),
              git that moves only its own HEAD (checkout of a commit, rebase, reset,
              cherry-pick, ...) is scratch, for that agent and plain git only
              (no GIT_* variable set, which unset (-v or no option) clears,
@@ -960,19 +962,21 @@ WORKTREE_PY_OPTS = re.compile(r"-[IBEsSuO]+")  # python options that take no val
 
 
 def worktree_py_scratch(words):
-    """(script, dir) for `python3 [-I -B ...] <path>/worktree.py scratch <dir>
-    <rev>` (the chain's worktree script making a detached checkout), else
-    None: any other python option, verb or number of words is not it."""
+    """(script, dir, exact) for a python running `<path>/worktree.py scratch
+    <dir> ...` (the chain's worktree script making a detached checkout),
+    else None. exact: the fixer prompt's form, `python3` itself (no path)
+    with -I among options that take no value, then the script, scratch,
+    <dir> and <rev> alone; only that form can make a scratch worktree, but
+    every form's <dir> is checked as a write."""
     if not words or not re.fullmatch(r"python3?(\.[0-9]+)?", os.path.basename(words[0])):
         return None
-    i = 1
-    while i < len(words) and WORKTREE_PY_OPTS.fullmatch(words[i]):
-        i += 1
-    rest = words[i:]
-    if len(rest) != 4 or os.path.basename(rest[0]) != "worktree.py" or rest[1] != "scratch" \
-            or any(not w or w.startswith("-") for w in rest[2:]):
+    k = next((i for i, w in enumerate(words[1:], 1) if os.path.basename(w) == "worktree.py"), None)
+    if k is None or words[k + 1:k + 2] != ["scratch"] or len(words) < k + 3 or words[k + 2].startswith("-"):
         return None
-    return rest[0], rest[2]
+    opts, rest = words[1:k], words[k:]
+    exact = words[0] == "python3" and all(WORKTREE_PY_OPTS.fullmatch(w) for w in opts) \
+        and any("I" in w for w in opts) and len(rest) == 4 and not any(not w or w.startswith("-") for w in rest[2:])
+    return rest[0], rest[2], exact
 
 
 def write_targets(words):
@@ -2132,7 +2136,7 @@ class Audit:
         append = c == "tee" and any(w in ("-a", "--append") for w in words[1:])
         ws = worktree_py_scratch(words)
         if ws:
-            self.note_worktree_py(agent, role, ws, here, env)
+            self.note_worktree_py(agent, role, ws, here, env, assigned)
         how = "copy-in" if role == "reader" and self.copy_in(words, here, env) else "worktree.py scratch" if ws else c
         if link:
             how = "protocol-link" if role == "reader" and self.protocol_link(words, here, env) else "symlink"
@@ -2283,13 +2287,15 @@ class Audit:
         if verb == "add" and detached and role == "writer" and self.scratch and under(path, self.scratch):
             wts.add(path)
 
-    def note_worktree_py(self, agent, role, ws, here, env):
-        """worktree.py scratch <dir> <rev> (worktree_py_scratch), by a writer,
-        with the worktree's own copy of the script or a tools copy the
-        workflow made under out (<out>/tools-N): a scratch worktree at <dir>
-        when it is under <out>/scratch, as git worktree add --detach makes
-        one. The script's own git (GIT_* cleared, submodules from the local
-        copy) is not seen; any other worktree there ends."""
+    def note_worktree_py(self, agent, role, ws, here, env, assigned):
+        """worktree.py scratch <dir> <rev> (worktree_py_scratch), in its exact
+        form, by a writer, run from inside the worktree with the worktree's
+        own copy of the script (protected, so the one the run started with),
+        with no env -C and no variable git or python reads set (GIT_*,
+        GIT_READS's, PATH), in the shell or for the command: a scratch
+        worktree at <dir> when it is under <out>/scratch, as git worktree add
+        --detach makes one. The script's own git (GIT_* cleared, submodules
+        from the local copy) is not seen; any other worktree there ends."""
         wts = self.scratch_wts.setdefault(self._root(agent), set())
         script, path = resolve(here, ws[0], env), resolve(here, ws[1], env)
         if path is None:
@@ -2297,12 +2303,14 @@ class Audit:
             return
         for w in [w for w in wts if under(w, path) or under(path, w)]:
             wts.discard(w)
-        real = os.path.realpath(script) if script else None
-        own = [os.path.join(self.run.worktree, ".claude", "chain", "worktree.py")] if self.run.worktree else []
-        tools = os.path.realpath(self.run.out) if self.run.out else None
-        known = real and (real in (os.path.realpath(x) for x in own) or tools and re.fullmatch(
-            re.escape(tools) + r"/tools-[0-9]+/\.claude/chain/worktree\.py", real))
-        if known and role == "writer" and self.scratch and under(path, self.scratch):
+        wt = self.run.worktree
+        own = wt and script and os.path.realpath(script) == os.path.realpath(
+            os.path.join(wt, ".claude", "chain", "worktree.py"))
+        where = wt and here and under(here, wt) and under(os.path.realpath(here), os.path.realpath(wt))
+        reads = lambda k: k.startswith("GIT_") or k in GIT_READS or k == "PATH"  # noqa: E731
+        clean = not any(reads(k) for k in assigned) and not any(reads(k) for k in env) \
+            and not any(reads(k) for k in getattr(env, "raw", {}))
+        if ws[2] and own and where and clean and role == "writer" and self.scratch and under(path, self.scratch):
             wts.add(path)
 
     def find(self, agent, call, role, words, cwd, env, depth):
