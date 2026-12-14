@@ -382,6 +382,16 @@ class PushedTest(Repo):
         self.commit("fixup! docs(plan): x")
         self.assertPushed(r, 0, None)
 
+    def test_a_branch_whose_name_ends_in_this_ones_is_not_read(self):
+        # ls-remote's pattern matches the end of a name: a/refs/heads/m2/x,
+        # at base, sorts first and must not stand for origin's m2/x.
+        plan, _ = self.plan_and_brief()
+        r = self.claim()
+        sh(self.wt, "git", "push", "-q", "origin", self.base + ":refs/heads/a/refs/heads/m2/x")
+        self.write("docs/PLAN.md", "plan 2\n")
+        self.commit("", fixup=plan)
+        self.assertPushed(r, 1, plan[:12])
+
     def test_origin_holding_a_fixup_is_refused(self):
         plan, _ = self.plan_and_brief()
         self.write("docs/PLAN.md", "plan 2\n")

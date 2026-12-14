@@ -42,15 +42,24 @@ command that could not run.
 
 pushed: run by the fold before its rebase. A slice claimed as a draft PR
 pushes its PLAN edit and brief without -u, so the branch has no upstream
-and origin's branch is asked for fresh (git ls-remote). Refused (exit 1,
-one line saying why): origin's head is not on HEAD, origin holds a
-fixup!, squash! or amend! commit, or one of the branch's after it folds
-into a commit origin holds (the target found as git's autosquash finds
-it: the commit with the whole subject, else the commit the name resolves
-to, else the first earlier commit whose subject starts with it; a fixup of
-a fixup folds where that one does). Either would rewrite a commit origin
-holds. Exit 0 when origin has no such branch or nothing is refused, 2 on a
-usage error, a detached HEAD, or an ls-remote that failed.
+and origin's branch is asked for fresh (git ls-remote). Origin's branch is
+the line for refs/heads/<branch> itself (ls-remote's pattern matches the
+end of a name), read with no prompt and a 30-second bound. Refused (exit
+1, one line saying why and what to do):
+- origin's head is not on HEAD (origin holds commits HEAD doesn't:
+  rebase by hand);
+- origin holds a fixup!, squash! or amend! commit (a fold would squash
+  it away: rebase by hand);
+- a fixup!, squash! or amend! not on origin folds into a commit origin
+  holds (fold with rebase.py --pushed-brief yes, which prints the push
+  for the user's go). The target is found as git's autosquash finds it:
+  the commit with the whole subject, else the commit the name resolves
+  to, else the first earlier commit whose subject starts with it; a
+  fixup of a fixup folds where that one does. An amend! that keeps the
+  message is refused too, though git would keep the commit.
+Exit 0 when origin has no such branch or nothing is refused, 2 on a
+usage error or a git command that failed or timed out (a detached HEAD,
+the ls-remote, a --base that names no commit).
 
 Standard library only.
 """
@@ -166,6 +175,7 @@ def rehearse(wt, base, scratch, report, pin=None, brief=None, deadline=540.0, co
 
 
 FIXUPISH = ("fixup! ", "squash! ", "amend! ")
+LS_REMOTE_TIMEOUT = 30
 
 
 def stripped(subject):
@@ -221,29 +231,44 @@ def pushed(wt, base):
     branch = git(wt, "branch", "--show-current").strip()
     if not branch:
         raise UsageError("HEAD is detached")
-    r = subprocess.run(["git", "-C", wt, "ls-remote", "--heads", "origin", "refs/heads/" + branch],
-                       capture_output=True, text=True, env=fix_lane.env())
+    # As push-gate.py reads origin: no terminal prompt, no SSH question,
+    # not the worktree's remote.origin.uploadpack, and a bound on the wait.
+    env = dict(fix_lane.env(), GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes")
+    ref = "refs/heads/" + branch
+    try:
+        r = subprocess.run(["git", "-C", wt, "ls-remote", "--upload-pack=git-upload-pack", "origin", ref],
+                           capture_output=True, text=True, env=env, timeout=LS_REMOTE_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise UsageError("git ls-remote origin: no answer in %d seconds" % LS_REMOTE_TIMEOUT)
     if r.returncode != 0:
         raise UsageError("git ls-remote origin: %s" % (r.stderr.strip() or r.stdout.strip()))
-    if not r.stdout.strip():
+    # ls-remote's pattern matches the end of a name (a/refs/heads/<branch>
+    # too): take the line for the branch's own ref.
+    remote = next((p[0] for p in (line.split("\t") for line in r.stdout.splitlines()) if len(p) == 2 and p[1] == ref), None)
+    if remote is None:
         return None
-    remote = r.stdout.split()[0]
     base = git(wt, "rev-parse", "--verify", base + "^{commit}").strip()
     head = git(wt, "rev-parse", "HEAD").strip()
     if subprocess.run(["git", "-C", wt, "merge-base", "--is-ancestor", remote, head],
                       capture_output=True, env=fix_lane.env()).returncode != 0:
-        return "origin's %s (%s) is not on this branch: fold by hand" % (branch, remote[:12])
+        return ("origin's %s (%s) is not on this branch: it holds commits HEAD doesn't; rebase by hand"
+                % (branch, remote[:12]))
     held = set(git(wt, "rev-list", "%s..%s" % (base, remote)).split())
     commits = git(wt, "rev-list", "--reverse", "%s..%s" % (base, head)).split()
     subjects = [git(wt, "log", "-1", "--no-show-signature", "--format=%s", c).rstrip("\n") for c in commits]
-    why = ["%s %s" % (c[:12], "is a fixup origin holds") for c, s in zip(commits, subjects)
-           if c in held and stripped(s) is not None]
-    why += ["%s folds into %s, which origin holds" % (f[:12], t[:12]) for f, t in roots(wt, commits, subjects).items()
-            if t in held and f not in held]
+    held_fixups = [c for c, s in zip(commits, subjects) if c in held and stripped(s) is not None]
+    if held_fixups:
+        return ("origin's %s holds a fixup (%s): a fold would squash a pushed commit away; rebase by hand"
+                % (branch, ", ".join(c[:12] for c in held_fixups)))
+    why = ["%s folds into %s" % (f[:12], t[:12]) for f, t in roots(wt, commits, subjects).items()
+           if t in held and f not in held]
     if not why:
         return None
-    return ("origin's %s holds commits a fold would rewrite (a slice's draft PR claim, pushed without -u): %s; "
-            "fold by hand" % (branch, "; ".join(why)))
+    # rebase.py --pushed-brief yes folds them and prints the push that
+    # replaces origin's claim, for the user's go (docs/CHAIN.md).
+    return ("origin's %s holds commits a fold would rewrite (a slice's draft PR claim, pushed without -u): %s, "
+            "which origin holds; fold them with rebase.py --pushed-brief yes (docs/CHAIN.md, "
+            "\"Rebasing a branch\")" % (branch, "; ".join(why)))
 
 
 def main(argv):

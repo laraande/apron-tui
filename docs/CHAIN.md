@@ -334,13 +334,17 @@ re-checked).
   included, within a 9-minute deadline of its own (under the runner's
   10, so it always cleans up). A commit red once folded, a conflict, or
   the deadline stops the run before the real fold, with the branch as it
-  was; the details are in `<out>/fold-rehearsal.json`. **The fold
-  rewrites only unpushed commits**: a slice's draft PR claim is pushed
-  without `-u`, so before its rebase the fold runs `fold.py pushed`,
-  which asks origin for the branch (`git ls-remote`) and stops the run
-  when origin's head is not on the branch, when origin holds a fixup, or
-  when a fixup or `amend!` would fold into a commit origin holds (found
-  as git's autosquash finds it); the planner folds those by hand.
+  was; the details are in `<out>/fold-rehearsal.json`. **A slice's
+  fold squashes nothing into a pushed commit**: its draft PR claim is
+  pushed without `-u`, so before its rebase the fold runs `fold.py
+  pushed`, which asks origin for the branch (`git ls-remote`) and stops
+  the run when origin's head is not on the branch or origin holds a
+  fixup (the planner rebases by hand), or when a `fixup!`, `squash!` or
+  `amend!` would fold into a commit origin holds, found as git's
+  autosquash finds it (the planner folds with `rebase.py --pushed-brief
+  yes`, "Rebasing a branch", below). A fix branch stays unpushed until
+  pr-ready (fix-brief): its fold's test move rewrites the brief commit,
+  which the check doesn't cover.
 
 ### Fixes
 
@@ -515,11 +519,12 @@ the same, and main moved 13 commits that day.
   security finding left, a fixer result the run refused), nor at the
   fold or after it, nor for a fix stopped at its build (the fold would
   move its red test, and the rerun from the build wants it in the brief's
-  commit). A rehearsal that fails there, or a fold whose rebase fails,
-  is logged and leaves the branch as it was. A fold that fails after its
-  rebase (its `prepare`, a fix's test move) has rewritten the branch: the
-  result says `folded_on_stop` and the log says so. The stop keeps its
-  own reason either way.
+  commit). A rehearsal that fails there, a check before the fold's
+  rebase that refuses (`fold.py pushed` among them), or a fold whose
+  rebase fails, is logged and leaves the branch as it was. A fold that
+  fails after its rebase (its `prepare`, a fix's test move) has rewritten
+  the branch: the result says `folded_on_stop` and the log says so. The
+  stop keeps its own reason either way.
 
 ## Pieces
 

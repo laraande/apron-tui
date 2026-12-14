@@ -187,6 +187,8 @@ const cases = [
   ['preflight OUT a path below args.out', { from: 'gates' }, S({ preflight: [ok(preText.replace(OUT, '/s/out/x-20261210T034400Z-Ab3x9Z'))] }), { status: 'stopped', stage: 'Preflight' }],
   ['bad args: out ends in a slash', { out: '/s/out/' }, S({}), { status: 'stopped', stage: 'args' }],
   ['brief changed after pin (prepare in the fold)', { from: 'gates' }, S({ fold: [{ exit_code: 2, stdout: 'abc x\n---\n', stderr: 'a brief changed after --brief-commit' }] }), { status: 'stopped', stage: 'Fold', reason: /brief changed/ }],
+  ['fold refused before its rebase (origin holds the target)', { from: 'gates' }, S({ fold: [{ exit_code: 3, stdout: '', stderr: "fold.py: origin's m2/x holds commits a fold would rewrite" }] }),
+    { status: 'stopped', stage: 'Fold', reason: /^the fold refused before its rebase \(the branch is as it was\): fold\.py: origin's m2\/x holds/ }],
   ['fold prints no prepare output', { from: 'gates' }, S({ fold: [ok('abc feat: x')] }), { status: 'stopped', stage: 'Fold', reason: /no prepare output/ }],
   ['preflight refuses', { from: 'gates' }, S({ preflight: [{ exit_code: 3, stdout: '', stderr: 'the worktree has uncommitted changes' }] }), { status: 'stopped', stage: 'Preflight' }],
   // The arguments the user approved (approve.py check): a difference is a
@@ -1028,7 +1030,8 @@ for (const [name, a, script, want] of cases) {
   // reported as folded; one whose rebase aborted (exit 4) is not (code review).
   x = await go(S({ ...decide, preflight: [fixups2], fold: [{ exit_code: 1, stdout: 'REBASED\nabc feat(ui): x\n', stderr: 'prepare: no' }] }))
   if (!x.r.folded_on_stop || !x.logs.some(l => /^fold on the stop: the branch was rewritten, then: /.test(l))) probs.push('a half-done fold on the stop: not reported')
-  for (const [what, res] of [['an aborted rebase', { exit_code: 4, stdout: '', stderr: 'conflict' }], ['a kill before the rebase', { exit_code: 143, stdout: 'REVIEWED=' + H + '\n', stderr: '' }]]) {
+  for (const [what, res] of [['an aborted rebase', { exit_code: 4, stdout: '', stderr: 'conflict' }], ['a kill before the rebase', { exit_code: 143, stdout: 'REVIEWED=' + H + '\n', stderr: '' }],
+    ['a refusal before the rebase', { exit_code: 3, stdout: '', stderr: "fold.py: origin's m2/x holds commits a fold would rewrite" }]]) {
     x = await go(S({ ...decide, preflight: [fixups2], fold: [res] }))
     if (x.r.folded_on_stop || x.logs.some(l => /rewritten/.test(l))) probs.push(what + ' on the stop: reported as rewritten')
   }

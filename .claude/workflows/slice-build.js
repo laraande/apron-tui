@@ -1354,7 +1354,10 @@ async function fold() {
     report.briefCommit = PIN
   }
   if (r.exit_code !== 0) {
-    throw new Stop('Fold', (FIX ? 'autosquash, the test move or prepare failed: ' : 'autosquash or prepare failed: ') + tail(said(r), 1500) +
+    // exit 3: a check before the rebase refused (fold.py pushed among them).
+    const what = r.exit_code === 3 && !/^REBASED$/m.test(r.stdout || '') ? 'the fold refused before its rebase (the branch is as it was): '
+      : FIX ? 'autosquash, the test move or prepare failed: ' : 'autosquash or prepare failed: '
+    throw new Stop('Fold', what + tail(said(r), 1500) +
       (pinM ? ' (the test has moved: the brief commit is now ' + PIN + '; a rerun from the gates takes it as briefCommit)' : ''))
   }
   const cut = r.stdout.indexOf('\n---\n')
