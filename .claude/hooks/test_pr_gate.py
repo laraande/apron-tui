@@ -324,7 +324,7 @@ class PrGateApiTest(unittest.TestCase):
             "x=1; (( 1 > #x )); gh pr ready 1",
             "x=1; (( (1 > #x) )); gh pr ready 1",
             "echo $((#x)); gh pr ready 1",  # zsh
-            "a=1; (( ##a )); gh pr ready 1",  # zsh
+            "a=1; (( ##a )); gh pr ready 1",
             # a $(( closed by a lone ) is a $( holding a subshell
             'echo "$((true); echo " #")"; gh pr ready 1',
         ):
@@ -432,7 +432,12 @@ class GluedHashTest(unittest.TestCase):
         # each read one way by bash 3.2 and another by zsh: a { in ${...}
         # (zsh counts nested braces, bash closes at the first }) and a '
         # in arithmetic (bash reads a quote, zsh text)
-        for line in ("echo ${x:-{a} #}; gh", "(( 1 ' )); gh; # '", "echo $(( 1 ' )); gh #'"):
+        for line in (
+            "echo ${x:-{a} #}; gh",
+            "(( 1 ' )); gh; # '",
+            "echo $(( 1 ' )); gh #'",
+            "echo \"$(( ${x#'} ))\"; gh; : \"'} ))\"",
+        ):
             with self.subTest(line=line):
                 with self.assertRaises(ValueError):
                     self.pr.glued_hash(line)

@@ -337,10 +337,10 @@ def glued_hash(line):
     comment's start, outside quotes, backquotes, ${...} and arithmetic,
     and not after an escaped \\), has anything but blanks after its own
     word (words_after_glued_hash); and where bash 3.2 and zsh read the
-    rest of the line apart: at a ' in a ${...} directly inside "..."
-    (not inside a "$(...)" there) or in arithmetic, which bash reads as
-    a quote and zsh as text, and at a { in a ${...}, which zsh counts
-    and bash does not.
+    rest of the line apart: at a ' in arithmetic or in a ${...} directly
+    inside "..." or arithmetic (not inside a "$(...)" there), which bash
+    reads as a quote and zsh as text, and at a { in a ${...}, which zsh
+    counts and bash does not.
 
     Not read: a quote or group that runs onto the next line (each line
     is read on its own), zsh's $[...] (docs/BACKLOG.md); a ) that closes
@@ -385,8 +385,8 @@ def glued_hash(line):
         elif c == '"':
             stack.append('"')
         elif c == "'":
-            if top == "${" and next((f for f in reversed(stack) if f != "${"), "") == '"':
-                raise ValueError("a ' in \"${...}\", which bash reads as a quote and zsh as text")
+            if top == "${" and next((f for f in reversed(stack) if f != "${"), "") in ('"',) + ARITHMETIC:
+                raise ValueError("a ' in a quoted ${...} or one in arithmetic, which bash reads as a quote and zsh as text")
             if top in ARITHMETIC:
                 raise ValueError("a ' in arithmetic, which bash reads as a quote and zsh as text")
             stack.append("'")
