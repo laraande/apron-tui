@@ -131,6 +131,8 @@ func (m *Shell) whoReacted(p *paneData, it *item, owners map[string]map[string]b
 	for _, r := range it.row.Reactions {
 		for j, uid := range r.UserIDs {
 			// N86: the kept name, told apart from another user_id's.
+			// N138: a reactor not kept is named by the user_id (B5): the
+			// store keeps a reaction's user_ids, not a recorded object.
 			u := p.shown(&proto.User{UserID: uid})
 			name := sp(authorName(u, len(owners[nameKey(u)]) > 1), stPlain)
 			if j == 0 {

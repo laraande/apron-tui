@@ -234,6 +234,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N135 | A room-less notice without a sender reads as the client's own text | ours | M2 | `TestN135_SenderlessNoticeHasNoPrefix` | open, interim; found in the M2.4e2 spec review, 2026-12-13; (a) decided by the user, 2026-12-13 |
 | N136 | Do a `room_update`'s joined members merge into the kept user objects? | ours | M2 | `TestN136_RoomUpdateMembersMerged` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (b) decided by the user, 2026-12-14 |
 | N137 | A kept name older than a later message's recorded `from` | upstream | M2 | `TestN137_KeptNameStaysAfterLeaving` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (a) decided by the user, 2026-12-14 |
+| N138 | A reactor with no kept user object shows as its `user_id` | ours | M2 | `TestN138_ViewReactorNotKeptShowsUserID` | open, interim; found in the M2.4f2 spec review, 2026-12-14; the brief's B5 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3777,6 +3778,27 @@ the M2.4f1 spec review, 2026-12-14.
 - Code: `internal/client/users.go` (`keptUsers`),
   `internal/client/session.go` (`noteJoiners`).
 - Tests: `TestN137_KeptNameStaysAfterLeaving`.
+
+### N138. A reactor with no kept user object shows as its `user_id` (§3.3.1, §4.7; D§8.6)
+
+§3.3.1 says to show each field from the kept user object, the recorded
+one as the fallback, and §4.7 gives a reaction's `from` as a recorded
+user object. The store keeps a reaction's `user_id`s only
+(`store.Reaction`), so the view overlay's who-reacted line (slice
+M2.4f2, brief `docs/briefs/M2.4f2.md`, B5) has no recorded name for a
+reactor the kept users do not hold. Found in the M2.4f2 spec review,
+2026-12-14.
+
+- Question (ours): show such a reactor by the `user_id`, or keep each
+  reaction's recorded `from` name in the store as the fallback?
+- Interim: the `user_id`, as B5 decided (the user, 2026-12-14).
+- Cost: on a server with opaque `user_id`s the who-reacted line is mostly
+  ids for users not kept; and an author who also reacted reads the
+  recorded name in the header and the `user_id` under the message.
+- What would settle it: the store keeping the recorded reactor's name
+  with each reaction (later; not in M2.4f2's scope).
+- Code: `internal/ui/viewoverlay.go` (`whoReacted`).
+- Tests: `TestN138_ViewReactorNotKeptShowsUserID`.
 
 
 ## Closed

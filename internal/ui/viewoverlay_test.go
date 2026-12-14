@@ -175,7 +175,7 @@ func TestViewWhoReacted(t *testing.T) {
 // N86, B5 (C8): reactors whose kept names match are told apart, also
 // from an author of the same name, and the author in the header and the
 // reply quote from them (the reactors count with the pane's owners for
-// every name the overlay draws); a reactor not kept shows its user_id.
+// every name the overlay draws).
 func TestN86_ViewReactorsToldApart(t *testing.T) {
 	v := viewOf(rec{id: at(0, 9, 15), from: "carol2", name: "Carol", text: "shipped",
 		reactions: map[string][]string{"carol": {"👀"}, "dave": {"👀"}}})
@@ -183,7 +183,7 @@ func TestN86_ViewReactorsToldApart(t *testing.T) {
 	m := paneShell(Options{}, 100, 24)
 	feed(m, serverMsg{0, v})
 	viewOn(t, m, at(0, 9, 15))
-	if s := plainScreen(m); !strings.Contains(s, "👀 Carol (@carol), dave") {
+	if s := plainScreen(m); !strings.Contains(s, "👀 Carol (@carol)") {
 		t.Errorf("reactors not told apart:\n%s", s)
 	}
 	// §3.3.1 MUST: the header's author is told apart from the reactor
@@ -203,6 +203,26 @@ func TestN86_ViewReactorsToldApart(t *testing.T) {
 	viewOn(t, m, at(0, 9, 15))
 	if s := strings.Join(viewText(m), "\n"); !strings.Contains(s, "Carol (@carol2): did it ship?") {
 		t.Errorf("reply quote's author not told apart:\n%s", s)
+	}
+}
+
+// N138, B5 (C8): a reactor whose user object is not kept shows as its
+// user_id, even when a message of theirs records a name: the store keeps
+// a reaction's user_ids only. The header of dave's own message reads the
+// recorded name.
+func TestN138_ViewReactorNotKeptShowsUserID(t *testing.T) {
+	v := viewOf(rec{id: at(0, 9, 15), from: "dave", name: "Dave", text: "shipped",
+		reactions: map[string][]string{"carol": {"👀"}, "dave": {"👀"}}})
+	v.Names = map[string]string{"carol": "Carol"}
+	m := paneShell(Options{}, 100, 24)
+	feed(m, serverMsg{0, v})
+	viewOn(t, m, at(0, 9, 15))
+	got := viewText(m)
+	if !strings.HasPrefix(got[0], "Dave  ") {
+		t.Errorf("header %q, want the recorded Dave", got[0])
+	}
+	if last := got[len(got)-1]; last != "👀 Carol, dave" {
+		t.Errorf("who reacted %q, want 👀 Carol, dave", last)
 	}
 }
 
