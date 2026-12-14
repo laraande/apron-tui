@@ -240,12 +240,13 @@ replies, reactions and commands come in the next versions. What it has:
   once a second overall. Pausing notifications, `dnd`, and mutes silence
   it as they do the record.
 - **Away and idle:** after the terminal loses focus, or after 5 minutes
-  without a key, nothing is marked read, so a phone app left in the
-  background does not read your rooms. The status bar says `away · not
-  marking read · any key` (or `idle · ...`); any key, or coming back to
-  the window, ends it. A room that became current without a key (at start,
-  or when the room you were in went away) is not marked read until you
-  press one.
+  without a key or the mouse, nothing is marked read, so a phone app left
+  in the background does not read your rooms. The status bar says `away ·
+  not marking read · any key` (or `idle · ...`); any key, a tap or the
+  wheel, or coming back to the window, ends it, also where a tap or the
+  wheel does nothing else. A room that became current without a key (at
+  start, or when the room you were in went away) is not marked read until
+  you press one or use the mouse.
 - **Where you were:** apron-tui starts in the room you were in when it
   last quit, and loads that room first. If you have left that room, it
   starts in the first room of the sidebar. A second apron-tui on the same
@@ -312,9 +313,10 @@ replies, reactions and commands come in the next versions. What it has:
   status bar says `? help`.
 - **Preferences:** `F2` (or `,` in selection mode and the sidebar
   cursor) shows every setting of `config.toml` with the value in effect,
-  where it comes from (`config.toml`, `default`, the locale or
-  `NO_COLOR`), what it does and the values it takes; whether the record
-  in Rex's panels is on; and, for each server, what it holds: your
+  where it comes from (`config.toml`, `default`, the locale,
+  `NO_COLOR`, or `/set` or `Ctrl+Y` until quit), what it does and the
+  values it takes; whether the record in Rex's panels is on; and, for
+  each server, what it holds: your
   status, notifications paused, muted rooms. In it, `e` opens
   `config.toml` in your editor (`$VISUAL`, else `$EDITOR`, else `vi`) and
   applies it when the editor exits; when there is no `config.toml`, it
@@ -401,8 +403,9 @@ replies, reactions and commands come in the next versions. What it has:
   with the commands.
 - **Mouse:** the wheel, or a swipe on the phone, scrolls the messages:
   each step up or down is `k` or `j` in selection mode, wherever the
-  pointer is; from the input the first step selects the newest message,
-  as `Shift+Up` does. A tap on a room in the sidebar switches to it; a
+  pointer is on the main screen; from the input the first step selects
+  the newest message, as `Shift+Up` does. A tap on a room in the
+  sidebar switches to it; a
   tap on a server's name puts the sidebar cursor there, and a second tap
   signs in to a signed-out server (with no room listed on any server, a
   tap on its name does nothing: `Enter` in the empty input signs in to
@@ -424,7 +427,12 @@ replies, reactions and commands come in the next versions. What it has:
   `Ctrl+Y select text`, or `mouse off · Ctrl+Y` while it is off (where
   the bar is wide enough). The view (`v`) and the server panel give the
   mouse to the terminal while they are open, and `Ctrl+Y` does nothing
-  there. `mouse = false` in [Settings](#settings) starts with it off.
+  there or while a yes/no question is open. Taps and the wheel do
+  nothing on the welcome screen, on a terminal too small, under a yes/no
+  question, the help, Preferences, the room switcher, the history list or
+  a menu; on a room still loading, or with no room, taps on the messages
+  and the wheel do nothing, while taps on the sidebar and the input
+  work. `mouse = false` in [Settings](#settings) starts with it off.
 - **Other keys:** `Ctrl+C` quits, `Ctrl+T` reconnects at once instead of
   waiting, `Ctrl+L` redraws. `/reconnect` in the input does what
   `Ctrl+T` does; when no server is waiting to reconnect it says so and
@@ -808,9 +816,9 @@ idle_after = "15m"
   you joined). The default is `["mentions", "replies", "private"]`.
 - `away_after`: how long after the terminal loses focus the status bar
   says `away`. The default is `"10s"`.
-- `idle_after`: how long without a key the terminal stays in use; after
-  that, the room on screen is no longer marked read. The default is
-  `"5m"`.
+- `idle_after`: how long without a key or the mouse the terminal stays
+  in use; after that, the room on screen is no longer marked read. The
+  default is `"5m"`.
 - `return_key`: what Return does. `"cr"`, the default: Return sends and
   `Ctrl+J` makes a new line. `"lf"` is for a terminal that sends `Ctrl+J`'s
   byte for Return, as some phone keyboards do: there `Ctrl+J` sends too.
