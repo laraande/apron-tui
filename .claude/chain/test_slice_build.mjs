@@ -269,9 +269,16 @@ const cases = [
   // R94: an item the builder expected to fail as worded, that the validator
   // finds missing, stays the user's question at the end: no fixer guesses at it.
   ['a missing item the builder expected to fail: asked at the end, no fixer', {}, S({ 'builder 1': [c9Fails], 'validator v1': [val('missing', [c9Miss])], 'validator v2': [val('missing', [c9Miss])] }),
-    { status: 'green', questions: q => q.length === 1 && q[0].id === 'C9' && /expected to fail as worded: the popup hides the row it names/.test(q[0].question) && /The validator found it missing too/.test(q[0].question) }],
+    { status: 'green', questions: q => q.length === 1 && q[0].id === 'C9' && /expected to fail as worded: the popup hides the row it names/.test(q[0].question) && /The validator found it missing too: before the PR opens, add its check or change the item in the brief\.$/.test(q[0].question) }],
   ['a missing item expected to fail beside one not: only the other goes to the fixer', {}, S({ ...AT2, 'builder 1': [c9Fails], 'validator v1': [val('missing', [c9Miss, miss[0]])], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('missing', [c9Miss])], 'check v1b': [chk], 'validator v2': [val('missing', [c9Miss])] }),
     { status: 'green', questions: q => q.length === 1 && q[0].id === 'C9' }],
+  // A builder can't take a test item out of validation: only an item missing
+  // nothing but its .hc check is passed over (code review, PR #291).
+  ['a missing test item a builder expected to fail: still a stop', {}, S({ 'builder 1': [Object.assign({}, c9Fails, { expected_to_fail: [{ item: 'C2', why: 'x' }] })], 'validator v1': [val('pass')], 'validator v2': [val('missing', miss)] }),
+    { status: 'stopped', stage: 'Final', reason: /validator after the fold: missing C2/ }],
+  // A padded id from a builder is the validator's id (code review, PR #291).
+  ['an expected-to-fail id with spaces: asked once, matched', {}, S({ 'builder 1': [Object.assign({}, c9Fails, { expected_to_fail: [{ item: 'C9 ', why: 'w' }] })], 'builder 2': [Object.assign({}, c9Fails, { expected_to_fail: [{ item: 'C9', why: 'w' }] })], 'validator v1': [val('missing', [c9Miss])], 'validator v2': [val('missing', [c9Miss])] }),
+    { status: 'green', questions: q => q.length === 1 && q[0].id === 'C9' && /The validator found it missing too/.test(q[0].question) }],
   ['after the fold, an item missing that no builder expected to fail: stop', {}, S({ 'builder 1': [c9Fails], 'validator v1': [val('missing', [c9Miss])], 'validator v2': [val('missing', [c9Miss, miss[0]])] }),
     { status: 'stopped', stage: 'Final', reason: /validator after the fold: missing C2/ }],
   ['fixed without proof', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', fixup: 'a123456' }] }] }), { status: 'stopped', reason: /without a test/ }],

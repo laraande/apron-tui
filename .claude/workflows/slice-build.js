@@ -79,8 +79,9 @@ function sq(s) { need(!s.includes("'"), 'a quote in an argument'); return "'" + 
 // earlier run's). open: a fixer's findings are not settled (fix() hasn't returned,
 // or a security finding is left), so a stop folds nothing. expectFail: the
 // checklist ids this run's builders expected to fail as worded (R94).
+// lastValid: the last validation report that passed its check.
 const state = { agents: 0, runners: 0, stage: 'args', stubs: {}, head: null, reviewed: null, reviewHead: null, shortstat: '', marked: false, nits: 0,
-  open: false, expectFail: [] }
+  open: false, expectFail: [], lastValid: null }
 // deferred: findings triaged out, each a fix/ or BACKLOG candidate;
 // questions: the ones taken with an interim answer, asked at the end;
 // nits: each review nit, fixed, dropped or deferred, with its pattern, which pr-ready
@@ -605,12 +606,13 @@ async function build() {
     // By-hand items the builder expects to fail: questions at the end.
     for (const x of Array.isArray(r.expected_to_fail) ? r.expected_to_fail : []) {
       if (!x || typeof x.item !== 'string') continue
-      if (!state.expectFail.includes(x.item.trim())) state.expectFail.push(x.item.trim())
+      const id = x.item.trim()
+      if (!state.expectFail.includes(id)) state.expectFail.push(id)
       // Asked once: a later builder run may report the same item again.
-      if (report.questions.some(q => q.source === 'builder' && q.id === x.item)) continue
-      report.questions.push({ id: x.item, source: 'builder', question: 'by-hand item ' + x.item + ' is expected to fail as worded: ' +
+      if (report.questions.some(q => q.source === 'builder' && q.id === id)) continue
+      report.questions.push({ id, source: 'builder', question: 'by-hand item ' + id + ' is expected to fail as worded: ' +
         (x.why || '(no why given)') + '. Reword the item, or check it as the brief means?' })
-      log('builder ' + i + ': by-hand item ' + x.item + ' expected to fail as worded')
+      log('builder ' + i + ': by-hand item ' + id + ' expected to fail as worded')
     }
     // Guide claims in paths the chain can't change: the planner fixes them in pr-ready.
     for (const x of Array.isArray(r.stale_guides) ? r.stale_guides : []) {
@@ -641,6 +643,8 @@ const GATE_NAMES = ['handcheck', 'make check', 'linux vet', 'conform', 'cover']
 const DOC_KINDS = ['notes', 'plan', 'readme', 'design']
 // A scenario's path in an hc-only finding's proof (R95).
 const HC_PATH = /(^|[^\w/.-])handcheck\/[\w./-]+\.hc\b/
+// A validator item whose only missing evidence is a handcheck/*.hc check.
+function onlyHc(x) { const k = (x && x.missing_kinds) || []; return k.length > 0 && k.every(k => k === 'hc') }
 
 // The gates are a script (.claude/chain/gates.py, from TOOLS_REV), not an
 // agent: exit codes and files, nothing to judge, nothing an agent can work
@@ -818,7 +822,7 @@ async function fix(label, kind, findings) {
     (triage ? TRIAGE() : '') +
     (findings.some(f => f.hcOnly) ? 'A finding with `hcOnly` lacks only a `check` in a handcheck/*.hc scenario: add or fix ' +
       'the check (handcheck/README.md; before you call a row unreachable, grep the earlier scenarios for the same `see` text ' +
-      'and try its path), commit it as a fixup of the commit that added the scenario (a new scenario: of the commit whose screen it checks), and give in `proof` the scenario\'s path ' +
+      'and try its path), commit it as a fixup of the commit that added the scenario (a new scenario, or one already on main: of the branch\'s commit whose screen it checks), and give in `proof` the scenario\'s path ' +
       '(handcheck/<name>.hc) and the check\'s label. It needs no Go test: the gates after the fold run the scenario. ' : '') +
     (findings.some(f => typeof f.reopens === 'string' && (state.rechecked || []).includes(f.reopens)) ? 'A finding with `reopens` disputes the outcome of the finding it names; fix it, or, if ' +
       'you accept the limit, return `deferred_question` with the question (and its options), the interim answer, the record ' +
@@ -925,7 +929,8 @@ async function fix(label, kind, findings) {
     // A docs-only finding (NOTES, PLAN, README, DESIGN evidence, a records
     // or nit finding) has no test to fail; a gate's may have none (a
     // gofmt), and proof says why; a question's interim answer is a fixup.
-    // A nit or records fix needs no failing test. Where the finding
+    // A nit or records fix needs no failing test, nor does an hcOnly
+    // evidence fix (R95: its proof names the scenario). Where the finding
     // doesn't agree (the reviewer didn't call it minor, and it is in Go
     // code), it says why in proof, for the re-check (code review: a fixer
     // could call a real bug a nit; re-check: a comment in Go is records).
@@ -983,21 +988,27 @@ function looseJson(text) {
 
 // R94 (wf_2d754272-4bf: a fixer's guess at one failed): the items a
 // validation found missing, but those a builder of this run expected to fail
-// as worded, which stay the user's question at the end and go to no fixer;
-// their questions say the validator found them missing too. [] unless the
-// verdict is missing: a missing verdict with nothing returned here passes.
+// as worded and that miss only their .hc check (a by-hand item; a builder
+// can't take a test item out this way), which stay the user's question at
+// the end and go to no fixer; their questions say the validator found them
+// missing too, and that the check is owed before the PR opens. [] unless
+// the verdict is missing: a missing verdict with nothing returned here
+// passes, and counts as the last passing validation (quoteError()).
 function unexpected(v, tag) {
   if (v.verdict !== 'missing') return []
   const missing = (v.items || []).filter(x => x && x.status === 'missing')
   if (!missing.length) return [{ id: '(none marked missing)' }]
-  const asked = missing.filter(x => state.expectFail.includes(x.id))
+  const passed = x => onlyHc(x) && state.expectFail.includes(String(x.id).trim())
+  const asked = missing.filter(passed)
   for (const x of asked) {
-    const q = report.questions.find(q => q.source === 'builder' && !q.claim && String(q.id).trim() === x.id)
-    const too = ' The validator found it missing too.'
+    const q = report.questions.find(q => q.source === 'builder' && !q.claim && q.id === String(x.id).trim())
+    const too = ' The validator found it missing too: before the PR opens, add its check or change the item in the brief.'
     if (q && !q.question.endsWith(too)) q.question += too
   }
   if (asked.length) log(tag + ': missing ' + asked.map(x => x.id).join(', ') + ', which a builder expected to fail as worded: the user\'s question at the end, no fixer')
-  return missing.filter(x => !state.expectFail.includes(x.id))
+  const left = missing.filter(x => !passed(x))
+  if (!left.length && state.lastValid) state.passed = state.lastValid
+  return left
 }
 
 // head: the commit the caller knows HEAD is at (a gates report, the fold),
@@ -1080,7 +1091,8 @@ async function validate(tag, head) {
     const miss = (rep.items || []).filter(x => x && x.status === 'missing').map(x => x.id)
     log('validator ' + tag + attempt + ' at ' + short(input.head) + ': ' + rep.verdict + ', ' + (rep.items || []).length + ' items' + (miss.length ? ', missing ' + miss.join(', ') : ''))
     if (rep.verdict === 'stop') throw new Stop(state.stage, 'protected paths changed: ' + (rep.protected || []).join(', '))
-    if (rep.verdict === 'pass') state.passed = { tag: tag + attempt, head: input.head, items: rep.items || [] }
+    state.lastValid = { tag: tag + attempt, head: input.head, items: rep.items || [] }
+    if (rep.verdict === 'pass') state.passed = state.lastValid
     return rep
   }
 }
@@ -1445,7 +1457,7 @@ try {
     await fix('fixer evidence', 'validator', missing.map(x => ({
       id: x.id, source: 'validator', file: '',
       docsOnly: (x.missing_kinds || []).length > 0 && x.missing_kinds.every(k => DOC_KINDS.includes(k)),
-      hcOnly: (x.missing_kinds || []).length > 0 && x.missing_kinds.every(k => k === 'hc'), summary: 'checklist item ' + x.id + ' has no ' + (x.missing_kinds || []).join(', ') + ' evidence',
+      hcOnly: onlyHc(x), summary: 'checklist item ' + x.id + ' has no ' + (x.missing_kinds || []).join(', ') + ' evidence',
       detail: (x.finding || '') + ' (looked: ' + (x.looked || '') + ')' })))
     state.stage = 'Validate'
     v = await validate('v1b', null)

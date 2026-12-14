@@ -143,8 +143,10 @@ protected paths and "nothing private" hold as they are):
   test, in the PR's `docs(notes)` commit), and the Code section says
   so; no `plan` item (no
   PLAN row: the builder is told never to change PLAN.md); an `hc` item if
-  what the UI shows changes; a hostile-data item for any new path server
-  bytes take to the screen, as in slice-brief.
+  what the UI shows changes (one that sees a row something else may move
+  without a key names the scenario path that shows it, as in
+  slice-brief); a hostile-data item for any new path server bytes take
+  to the screen, as in slice-brief.
 - **A by-hand item says how**: its setup (what is running, in which pane),
   its timing ("after the UI is up": the hand-check runner can't change a
   file's mode mid-run, and a folder made read-only before the start gives
