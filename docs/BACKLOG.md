@@ -612,6 +612,36 @@ the entry itself. An entry is removed in the PR that fixes it.
   ls-remote line whose ref is exactly `refs/heads/<branch>`, as
   `fold.py` does, with a `test_rebase.py` case.
 
+### The run audit keeps a scratch worktree the add never made
+
+- **Kind:** bug
+- **What goes wrong:** `.claude/chain/audit_run.py` records a scratch
+  worktree from the command alone (`note_worktree` for `git worktree
+  add --detach`, `note_worktree_py` for `worktree.py scratch`), without
+  knowing whether it worked, and compares paths when later git runs,
+  not when the worktree was added. A writer that first makes
+  `<out>/scratch/x` a symlink to the slice worktree (`ln -s` to a
+  source inside the worktree is not flagged) has the add fail on the
+  existing path, but `x` still counts as scratch; a link swapped in
+  later with `mv` does the same. `git -C <out>/scratch/x reset --soft
+  HEAD~1` then rewrites the slice branch with no flag. Separately,
+  `git worktree remove` (and `move`) by a writer is never checked
+  against where it goes: `write_targets` names only `add`'s path, so a
+  remove of the slice worktree or another session's draws no flag.
+- **Where seen:** the code and security reviews of
+  `fix/slice-build-fold-prompts` (2026-12-14), on code already in
+  `main` (the new `worktree.py scratch` form shares it). Not seen in a
+  run.
+- **Severity:** low: the audit is a tripwire after the run, not the
+  boundary (docs/CHAIN.md, "Safety"), and each route needs an agent
+  set on hiding a history rewrite or a delete.
+- **Fix:** a hand PR (`.claude/chain/audit_run.py`): store each scratch
+  worktree's realpath when it is added and compare against that; do not
+  record a path the audit saw made before the add (a link, `mkdir`, a
+  copy target), and drop one on any write at it or a parent; name the
+  target of `worktree remove` and `move` in `write_targets`. Each with
+  a `test_runlog.py` case, and old vs new on every past run.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
