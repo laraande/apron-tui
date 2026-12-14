@@ -328,14 +328,16 @@ replies, reactions and commands come in the next versions. What it has:
 - **Server panel:** `F3` (or `S` in selection mode and the sidebar
   cursor; not over the help, the Preferences, the switcher, the input
   history, a y/N question or a menu) shows one server: its address
-  (without the query), title, description when the server sends one (its
-  markdown drawn as in a message, with no HTML), protocol and state, and
+  (without the query), title, description when the server sends one
+  with text to show (its markdown drawn as in a message; an HTML tag
+  shows as its text), protocol and state, and
   since when it is live, the account you are signed in with
   (`token · @you`, `guest · @you`, or
   `guest · @you · new each connection` for a guest the server gave no
   token; `signed out`, or `not yet` until you are signed in; never a
-  token), the server's capabilities, and the directory that holds its
-  files; then its log, newest last, each line with its local time:
+  token), the server's capabilities, and the server's state directory
+  (`servers/<key>/`: its account and saved state; its logs are in
+  `logs/<key>/`); then its log, newest last, each line with its local time:
   connecting, the server's answer, whom you are signed in as, the room
   list, live, and after a reconnect how long it took;
   why a connection ended, in the same words as `--debug`'s `debug.log`
