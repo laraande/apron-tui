@@ -416,7 +416,7 @@ func TestLineSplitProperty(t *testing.T) {
 			got.WriteString(text)
 		}
 		// Only trailing spaces that fill rows of their own are left out.
-		if !strings.HasPrefix(a+b, got.String()) || strings.TrimSpace((a+b)[len(got.String()):]) != "" {
+		if !strings.HasPrefix(a+b, got.String()) || strings.TrimSpace((a + b)[len(got.String()):]) != "" {
 			t.Fatalf("%q at %d: split to %q", a+b, w, got.String())
 		}
 		if tail := len(a+b) - len(strings.TrimRight(a+b, " ")); tail >= 2*w && len(rows) > 1 && got.String() == a+b {
