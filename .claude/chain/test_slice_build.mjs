@@ -727,6 +727,20 @@ for (const [name, a, script, want] of cases) {
   if (!fr.includes('never rebase, amend or `git reset`, nor rewrite or drop commits any other way')) probs.push('context: reset not named')
   if (probs.length) { bad++; console.log('FAIL fixer prompt', probs.join('; ')) } else console.log('ok   fixer prompt')
 }
+// A plan item the validator finds missing: the fixer gets the PR number
+// (a gates rerun of a branch built before the `pr` argument has no builder).
+{
+  let fp = ''
+  const planMiss = [{ id: 'C4', status: 'missing', missing_kinds: ['plan'], finding: 'no PR in the row', looked: 'docs/PLAN.md' }]
+  const script = S({ ...AT2, 'validator v1': [val('missing', planMiss)],
+    'fixer evidence': [g => { fp = g.prompt; return { results: [{ id: 'C4', outcome: 'fixed', fixup: 'abc1234' }] } }],
+    'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] })
+  const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  const probs = []
+  if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
+  if (!fp.includes('PR cell holds `#300`')) probs.push('fixer: not given the PR number for the plan item')
+  if (probs.length) { bad++; console.log('FAIL plan item fixer gets the PR number', probs.join('; ')) } else console.log('ok   plan item fixer gets the PR number')
+}
 // Seeing and auditing a run: the agents that work for long get the trace
 // paragraph, the others don't; the builder's summary and item map, and each
 // step's outcome, reach the log.

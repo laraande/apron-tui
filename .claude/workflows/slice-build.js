@@ -1466,7 +1466,9 @@ try {
       id: x.id, source: 'validator', file: '',
       docsOnly: (x.missing_kinds || []).length > 0 && x.missing_kinds.every(k => DOC_KINDS.includes(k)),
       hcOnly: onlyHc(x), summary: 'checklist item ' + x.id + ' has no ' + (x.missing_kinds || []).join(', ') + ' evidence',
-      detail: (x.finding || '') + ' (looked: ' + (x.looked || '') + ')' })))
+      detail: (x.finding || '') + ' (looked: ' + (x.looked || '') + ')' +
+        // The number the plan item wants, which the validator's finding may not give.
+        (!FIX && (x.missing_kinds || []).includes('plan') ? '; the PLAN row\'s PR cell holds `#' + A.pr + '`, the slice\'s draft PR' : '') })))
     state.stage = 'Validate'
     v = await validate('v1b', null)
     const left = unexpected(v, 'v1b')
