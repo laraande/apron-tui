@@ -293,9 +293,9 @@ func longRecs(text string) rec {
 	return rec{id: at(0, 9, 15), from: "bob", name: "Bob", text: strings.Join(lines, "\n")}
 }
 
-// B7 (C10): an edit, a reaction and a rename while open redraw the
-// overlay and keep its scroll; the message trimmed from the view keeps
-// its last copy.
+// B7 (C10): an edit, a reaction, a rename and a delete while open redraw
+// the overlay and keep its scroll; the message trimmed from the view
+// keeps its last copy.
 func TestViewFollowsSnapshot(t *testing.T) {
 	m := paneShell(Options{}, 80, 12, longRecs("line"))
 	viewOn(t, m, at(0, 9, 15))
@@ -326,11 +326,19 @@ func TestViewFollowsSnapshot(t *testing.T) {
 		t.Errorf("after the message left the view:\n%s", s)
 	}
 	// A shorter snapshot cuts the scroll to its new end.
-	short := rec{id: at(0, 9, 15), log: at(0, 9, 40), from: "bob", name: "Bob", text: "one line"}
+	short := rec{id: at(0, 9, 15), log: at(0, 9, 40), from: "bob", name: "Bob", text: "one line",
+		reactions: map[string][]string{"carol": {"👀"}}}
 	feed(m, serverMsg{0, viewOf(short)})
 	plainScreen(m)
-	if m.viewer.top != 0 || !strings.HasPrefix(plainScreen(m), "Bob  Today 09:15") {
+	if m.viewer.top != 0 || !strings.HasPrefix(plainScreen(m), "Bob  Today 09:15") || !strings.Contains(plainScreen(m), "👀 carol") {
 		t.Errorf("a shorter snapshot (top %d):\n%s", m.viewer.top, plainScreen(m))
+	}
+	// A delete: the tombstone at a higher log_id redraws the overlay as
+	// the deleted message, without who reacted.
+	gone := rec{id: at(0, 9, 15), log: at(0, 9, 50), from: "bob", name: "Bob", extra: map[string]any{"deleted": true}}
+	feed(m, serverMsg{0, viewOf(gone)})
+	if s := strings.Join(viewText(m), "\n"); !strings.Contains(s, "message deleted") || strings.Contains(s, "👀") || strings.Contains(s, "one line") {
+		t.Errorf("after a delete:\n%s", s)
 	}
 }
 
