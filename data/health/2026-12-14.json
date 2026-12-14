@@ -1,22 +1,22 @@
 {
  "date": "2026-12-14",
- "commit": "0965b395d5d2f09dd32b0aca688490f37e905ddf",
+ "commit": "2a6ed235c61fa8c0791fdc5576f29cbc700e7fd5",
  "lines": {
   "ci": 1473,
-  "docs": 27347,
+  "docs": 27959,
   "integration": 427,
-  "production": 30676,
-  "testdata": 10394,
+  "production": 30981,
+  "testdata": 10445,
   "testinfra": 2153,
-  "tests": 49816,
+  "tests": 51077,
   "tooling": 16702,
-  "website": 16347
+  "website": 16782
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 12360,
-   "tests": 18327
+   "code": 12656,
+   "tests": 19544
   },
   {
    "path": "internal/client",
@@ -25,8 +25,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4065,
-   "tests": 6978
+   "code": 4066,
+   "tests": 6991
   },
   {
    "path": "internal/store",
@@ -60,8 +60,8 @@
   },
   {
    "path": "internal/config",
-   "code": 517,
-   "tests": 880
+   "code": 525,
+   "tests": 911
   },
   {
    "path": "internal/persist",
@@ -95,15 +95,15 @@
    "internal/persist/private.go:259,276"
   ],
   [
-   "internal/ui/help.go:535,540",
-   "internal/ui/switcher.go:178,183"
+   "internal/ui/help.go:536,541",
+   "internal/ui/switcher.go:179,184"
   ]
  ],
- "funcs": 1658,
- "avg_cyclo": 5.46,
+ "funcs": 1676,
+ "avg_cyclo": 5.47,
  "hot": [
   {
-   "score": 103,
+   "score": 106,
    "pkg": "ui",
    "func": "(*Shell).prefsRows",
    "at": "internal/ui/prefs.go:233"
@@ -118,7 +118,7 @@
    "score": 63,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:322"
+   "at": "internal/ui/statusbar.go:338"
   },
   {
    "score": 57,
@@ -154,7 +154,7 @@
    "score": 47,
    "pkg": "ui",
    "func": "(*Shell).do",
-   "at": "internal/ui/shell.go:859"
+   "at": "internal/ui/shell.go:873"
   },
   {
    "score": 44,
@@ -166,7 +166,7 @@
    "score": 43,
    "pkg": "ui",
    "func": "(*Shell).panelRows",
-   "at": "internal/ui/serverpanel.go:288"
+   "at": "internal/ui/serverpanel.go:291"
   }
  ],
  "biggest": [
@@ -180,7 +180,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1083
+   "lines": 1103
   },
   {
    "file": "internal/ui/pane.go",
