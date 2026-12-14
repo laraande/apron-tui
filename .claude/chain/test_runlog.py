@@ -1989,6 +1989,40 @@ class AuditTest(Base):
         self.assertEqual(got, ["rm outside the worktree and out: /etc/z", "redirect outside the worktree and out: /etc/x",
                                "redirect outside the worktree and out: /etc/v"])
 
+    GLUED = "words after a # glued to a ), which bash may run: "
+
+    def test_words_after_a_hash_glued_to_a_paren_are_flagged(self):
+        # Bash reads x=(a)#b, <(true)#b and $(true)#b as one word and runs
+        # what follows; the audit cuts a comment there, so it flags the line.
+        self.worker("builder 1", "x=(a)#b; git push origin HEAD:main", "cat <(true)#b; rm -rf /etc/z",
+                    "echo $(true)#b; rm -rf docs", "go vet ./...\necho $(true)#\"\ngit push\"")
+        self.assertEqual([(x["call"], x["quote"]) for x in self.flags("command")],
+                         [(1, self.GLUED + "x=(a)#b; git push origin HEAD:main"),
+                          (2, self.GLUED + "cat <(true)#b; rm -rf /etc/z"),
+                          (3, self.GLUED + "echo $(true)#b; rm -rf docs"),
+                          (4, self.GLUED + "echo $(true)#\"")])
+
+    def test_a_hash_glued_to_a_paren_alone_is_not_flagged(self):
+        # Nothing after the #'s own word, a ) in quotes or a heredoc body,
+        # or a # after a blank: no glued word.
+        self.worker("builder 1", "x=(a)#b", "(true)#b  ", "echo $(true)#b\t", "echo 'x)#b; git push'",
+                    "echo \"x)#b; git push\"", "cat <<EOF\nx)#b; git push\nEOF", "echo $(true) #b; git push")
+        self.assertEqual(self.flags("command"), [])
+
+    def test_an_escaped_paren_glues_no_hash(self):
+        # \)#b is no ) closing a group: not a glued #, whatever follows.
+        glued = []
+        audit_run._strip_heredocs("echo \\)#b c\necho a\\\\)#b c", glued=glued)
+        self.assertEqual(glued, ["echo a\\\\)#b c"])
+
+    def test_a_subshell_hash_with_words_is_flagged_too(self):
+        # (true)#b c is a comment in bash, but the audit doesn't tell a
+        # subshell from x=(a): it flags both, as the gates refuse both;
+        # and an operator ends the own word, so a lone ; after it counts.
+        self.worker("builder 1", "(true)#b c", "echo $(true)#b;")
+        self.assertEqual([x["quote"] for x in self.flags("command")],
+                         [self.GLUED + "(true)#b c", self.GLUED + "echo $(true)#b;"])
+
     def test_quoted_shift_is_not_a_heredoc(self):
         self.worker("builder 1", "awk '{ x = 1 << n }' f\nrm -rf /etc/z", 'echo "a <<EOF"\nrm -rf /etc/q')
         self.assertEqual([x["quote"] for x in self.flags("write")],

@@ -350,7 +350,7 @@ def _close_bracket(line, i, op, cl):
     return None
 
 
-def _strip_heredocs(cmd, body=None, zsh=False):
+def _strip_heredocs(cmd, body=None, zsh=False, glued=None):
     """Drop heredoc bodies and comments: they are data, not commands; and
     join each line that ends in a backslash outside single quotes (in double
     quotes too) to the next, as the shell does, before either rule: a
@@ -386,7 +386,12 @@ def _strip_heredocs(cmd, body=None, zsh=False):
     a $( body that closes the $( in bash 3.2 (a "1) item" line), a
     backquote in the body of a heredoc in backquotes, and a $( inside
     double quotes ("$(cat <<'EOF' ...)"), tracked as quoted text. body:
-    a list to get the numbers of the body lines (the secrets check's)."""
+    a list to get the numbers of the body lines (the secrets check's).
+    glued: a list to get each line (as joined) where a comment starts at
+    a # right after a ) not escaped, with anything after the #'s own word
+    (pr_gate.words_after_glued_hash): bash reads x=(a)#b, <(true)#b and
+    $(true)#b as one word and runs the words after it, which the comment
+    hides (Audit.bash flags the line)."""
     lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], [], False, False, 0, False
     # Open substitutions, a linked stack: ((closer, depth, id), below) or None.
     # It and the heredocs a line opens (new, newest first) are shared by
@@ -419,6 +424,7 @@ def _strip_heredocs(cmd, body=None, zsh=False):
             n += 1
             continue
         joined, kept, i, snaps, hst, rest = False, [], 0, [], None, None
+        esc = -1  # the index of the last character a backslash escaped
         # The ends still open from before this line (rest, or a quote
         # across lines), up to blen, then those it opens: a substitution's
         # are the last open (it is the innermost), so its close drops them
@@ -447,6 +453,7 @@ def _strip_heredocs(cmd, body=None, zsh=False):
                 continue
             if ch == "\\" and not sq:
                 kept.append(line[i:i + 2])
+                esc = i + 1
                 i += 2
                 continue
             if ch == "'" and not dq:
@@ -455,6 +462,9 @@ def _strip_heredocs(cmd, body=None, zsh=False):
                 dq = not dq
             elif not sq and not dq:
                 if ch == "#" and (i == 0 or line[i - 1] in " \t;&|()<>"):
+                    if glued is not None and i > 0 and line[i - 1] == ")" and esc != i - 1 \
+                            and push_gate.pr_gate.words_after_glued_hash(line[i:]):
+                        glued.append(line)
                     break
                 if line.startswith("((", i) or line.startswith("$((", i):
                     j = _close_bracket(line, i + (ch == "$"), "(", ")")
@@ -1709,7 +1719,10 @@ class Audit:
             return cwd
         # Bash and zsh end a heredoc in $( at different lines: each
         # reading is checked, and the cwd is known only when they agree.
-        read, zread = _strip_heredocs(cmd), _strip_heredocs(cmd, zsh=True)
+        glued = []
+        read, zread = _strip_heredocs(cmd, glued=glued), _strip_heredocs(cmd, zsh=True, glued=glued)
+        for line in dict.fromkeys(glued):  # each reading finds the same line
+            self.add("flag", agent, call, "command", "words after a # glued to a ), which bash may run: " + line)
         if zread == read:
             return self.bash_read(agent, call, read, role, cwd, depth, raw, same_shell)
         a = self.bash_read(agent, call, read, role, cwd, depth, raw, same_shell)
