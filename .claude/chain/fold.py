@@ -53,10 +53,13 @@ end of a name), read with no prompt and a 30-second bound. Refused (exit
 - a fixup!, squash! or amend! not on origin folds into a commit origin
   holds (fold with rebase.py --pushed-brief yes, which prints the push
   for the user's go). The target is found as git's autosquash finds it:
-  the commit with the whole subject, else the commit the name resolves
-  to, else the first earlier commit whose subject starts with it; a
-  fixup of a fixup folds where that one does. An amend! that keeps the
-  message is refused too, though git would keep the commit.
+  the commit with the whole subject, else an earlier commit the name
+  resolves to, else the first earlier commit whose subject starts with
+  it; a fixup of a fixup folds where that one does. An amend! that keeps
+  the message is refused too, though git would keep the commit;
+- origin holds a merge, or origin's commits after --base aren't on
+  --base's line (the rebase drops merges and would give them a new
+  parent: rebase or merge by hand).
 Exit 0 when origin has no such branch or nothing is refused, 2 on a
 usage error or a git command that failed or timed out (a detached HEAD,
 the ls-remote, a --base that names no commit).
@@ -186,7 +189,7 @@ def stripped(subject):
         return None
     p = subject
     while True:
-        p = p.lstrip()
+        p = p.lstrip(" \t\n\r")  # git's isspace, not Unicode's
         for f in FIXUPISH:
             if p.startswith(f):
                 p = p[len(f):]
@@ -209,9 +212,16 @@ def roots(wt, commits, subjects):
             if p in whole:
                 t = whole[p]
             elif " " not in p:
-                r = subprocess.run(["git", "-C", wt, "rev-parse", "-q", "--verify", "--end-of-options", p + "^{commit}"],
+                # git resolves the name whole (a :/<regex> takes the rest
+                # as its regex), then peels it to a commit.
+                r = subprocess.run(["git", "-C", wt, "rev-parse", "-q", "--verify", "--end-of-options", p],
                                    capture_output=True, text=True, env=fix_lane.env())
-                if r.returncode == 0 and r.stdout.strip() in index:
+                if r.returncode == 0:
+                    r = subprocess.run(["git", "-C", wt, "rev-parse", "-q", "--verify", r.stdout.strip() + "^{commit}"],
+                                       capture_output=True, text=True, env=fix_lane.env())
+                # git's todo list knows a commit by name only once it has
+                # passed it: an earlier commit, never a later one.
+                if r.returncode == 0 and index.get(r.stdout.strip(), i) < i:
                     t = index[r.stdout.strip()]
             if t is None:
                 t = next((j for j in range(i) if subjects[j].startswith(p)), None)
@@ -231,6 +241,7 @@ def pushed(wt, base):
     branch = git(wt, "branch", "--show-current").strip()
     if not branch:
         raise UsageError("HEAD is detached")
+    base = git(wt, "rev-parse", "--verify", "--end-of-options", base + "^{commit}").strip()
     # As push-gate.py reads origin: no terminal prompt, no SSH question,
     # not the worktree's remote.origin.uploadpack, and a bound on the wait.
     env = dict(fix_lane.env(), GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes")
@@ -247,13 +258,27 @@ def pushed(wt, base):
     remote = next((p[0] for p in (line.split("\t") for line in r.stdout.splitlines()) if len(p) == 2 and p[1] == ref), None)
     if remote is None:
         return None
-    base = git(wt, "rev-parse", "--verify", base + "^{commit}").strip()
     head = git(wt, "rev-parse", "HEAD").strip()
-    if subprocess.run(["git", "-C", wt, "merge-base", "--is-ancestor", remote, head],
-                      capture_output=True, env=fix_lane.env()).returncode != 0:
+
+    def ancestor(a, b):
+        return subprocess.run(["git", "-C", wt, "merge-base", "--is-ancestor", a, b],
+                              capture_output=True, env=fix_lane.env()).returncode == 0
+
+    if not ancestor(remote, head):
         return ("origin's %s (%s) is not on this branch: it holds commits HEAD doesn't; rebase by hand"
                 % (branch, remote[:12]))
     held = set(git(wt, "rev-list", "%s..%s" % (base, remote)).split())
+    if not held:
+        return None
+    # The fold's rebase replays base..HEAD onto base without merges: a
+    # merge origin holds is dropped, and pushed commits off base's line
+    # get a new parent. Neither needs a fixup to rewrite origin's branch.
+    if git(wt, "rev-list", "--merges", "%s..%s" % (base, remote)).strip():
+        return ("origin's %s holds a merge: the fold's rebase would drop it; merge main in by hand instead of folding"
+                % branch)
+    if not ancestor(base, remote):
+        return ("origin's %s is not on origin's line from --base %s: the fold's rebase would give its commits a new "
+                "parent; rebase by hand" % (branch, base[:12]))
     commits = git(wt, "rev-list", "--reverse", "%s..%s" % (base, head)).split()
     subjects = [git(wt, "log", "-1", "--no-show-signature", "--format=%s", c).rstrip("\n") for c in commits]
     held_fixups = [c for c, s in zip(commits, subjects) if c in held and stripped(s) is not None]
@@ -267,8 +292,8 @@ def pushed(wt, base):
     # rebase.py --pushed-brief yes folds them and prints the push that
     # replaces origin's claim, for the user's go (docs/CHAIN.md).
     return ("origin's %s holds commits a fold would rewrite (a slice's draft PR claim, pushed without -u): %s, "
-            "which origin holds; fold them with rebase.py --pushed-brief yes (docs/CHAIN.md, "
-            "\"Rebasing a branch\")" % (branch, "; ".join(why)))
+            "which origin holds; when origin holds only the PLAN edit and brief, fold them with rebase.py "
+            "--pushed-brief yes (docs/CHAIN.md, \"Rebasing a branch\"), else rebase by hand" % (branch, "; ".join(why)))
 
 
 def main(argv):

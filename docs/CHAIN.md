@@ -338,11 +338,13 @@ re-checked).
   fold squashes nothing into a pushed commit**: its draft PR claim is
   pushed without `-u`, so before its rebase the fold runs `fold.py
   pushed`, which asks origin for the branch (`git ls-remote`) and stops
-  the run when origin's head is not on the branch or origin holds a
-  fixup (the planner rebases by hand), or when a `fixup!`, `squash!` or
+  the run when origin's head is not on the branch, origin holds a fixup
+  or a merge, or origin's commits are not on the base's line (the
+  planner rebases by hand), or when a `fixup!`, `squash!` or
   `amend!` would fold into a commit origin holds, found as git's
   autosquash finds it (the planner folds with `rebase.py --pushed-brief
-  yes`, "Rebasing a branch", below). A fix branch stays unpushed until
+  yes`, "Rebasing a branch", below, when origin holds only the PLAN edit
+  and brief, and by hand otherwise). A fix branch stays unpushed until
   pr-ready (fix-brief): its fold's test move rewrites the brief commit,
   which the check doesn't cover.
 
@@ -431,7 +433,9 @@ the same, and main moved 13 commits that day.
 - **A slice claimed as a draft PR** (pushed without `-u` after its brief
   commit) is rebased with `--pushed-brief yes` when its fold conflicts
   onto `origin/main` in one of the commits origin holds (M2.4e3 run 2:
-  the PLAN row edit against a PLAN docs PR). Merging main in can't help
+  the PLAN row edit against a PLAN docs PR), or when the workflow's fold
+  stopped on a fixup aimed at one of them (`fold.py pushed`, "Inside the
+  workflow"). Merging main in can't help
   there: the preflight's rehearsal replays the branch's own commits onto
   `origin/main`. `rebase.py` asks origin fresh and goes on only when
   origin holds nothing but the branch's leading pre-build commits (each

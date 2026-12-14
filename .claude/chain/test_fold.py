@@ -407,6 +407,76 @@ class PushedTest(Repo):
         self.assertEqual(code, 1, said)
         self.assertIn("not on this branch", said)
 
+    def main_moves(self):
+        """A commit on main after base, merged into the branch."""
+        sh(self.wt, "git", "switch", "-q", "main")
+        self.write("m.txt", "m\n")
+        m = self.commit("chore: main moves")
+        sh(self.wt, "git", "switch", "-q", "m2/x")
+        sh(self.wt, "git", "merge", "-q", "--no-ff", "-m", "Merge main into m2/x", "main")
+        return m
+
+    def test_origin_holding_a_merge_is_refused(self):
+        # The fold's rebase drops merges: one origin holds would leave
+        # origin's head off the branch, though no fixup aims at it.
+        self.plan_and_brief()
+        self.main_moves()
+        r = self.claim()
+        a = self.commit("feat: two")
+        self.commit("", fixup=a)
+        self.assertPushed(r, 1, "merge")
+
+    def test_a_base_off_origins_line_is_refused(self):
+        # Origin's claim sits on an older base: the rebase onto --base
+        # replays the pushed commits onto a new parent.
+        self.plan_and_brief()
+        r = self.claim()
+        self.base = self.main_moves()
+        a = self.commit("feat: two")
+        self.commit("", fixup=a)
+        self.assertPushed(r, 1, "not on origin's line")
+
+    def test_a_fixup_naming_a_pushed_commit_by_message_search_is_refused(self):
+        # :/<regex> names the youngest commit whose message matches: git
+        # resolves the name whole, before any ^{commit}.
+        self.plan_and_brief()
+        r = self.claim()
+        self.commit("feat: two")
+        self.write("docs/PLAN.md", "plan 2\n")
+        self.commit("fixup! :/^docs")
+        self.assertPushed(r, 1, None)
+
+    def test_a_squash_of_a_pushed_commit_is_refused(self):
+        plan, _ = self.plan_and_brief()
+        r = self.claim()
+        self.write("docs/PLAN.md", "plan 2\n")
+        sh(self.wt, "git", "add", "-A")
+        sh(self.wt, "git", "commit", "-q", "-m", "squash! docs(plan): x", "-m", "more")
+        self.assertPushed(r, 1, plan[:12])
+
+    def test_unicode_space_after_the_prefix_is_no_target(self):
+        # git skips only ' \t\n\r' after fixup!: an NBSP keeps the subject
+        # from matching, so git leaves the commit a pick.
+        self.plan_and_brief()
+        r = self.claim()
+        self.write("docs/PLAN.md", "plan 2\n")
+        self.commit("fixup!  docs(plan): x")
+        self.assertPushed(r, 0, None)
+
+    def test_a_name_resolving_to_a_later_commit_is_no_target(self):
+        # git's todo list finds a name only among the commits before it.
+        a = self.commit("feat: two")
+        self.commit("fixup! m2/x")
+        c = self.commit("feat: three")
+        commits = [a, self.rev("HEAD~1"), c]
+        subjects = ["feat: two", "fixup! m2/x", "feat: three"]
+        self.assertEqual(fold.roots(self.wt, commits, subjects), {})
+
+    def test_a_base_naming_no_commit_is_a_usage_error(self):
+        # Even with no branch on origin to compare it with.
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(fold.main(["fold.py", "pushed", "--worktree", self.wt, "--base", "nosuchref"]), 2)
+
     def test_usage_and_origin_unreachable(self):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(fold.main(["fold.py", "pushed", "--worktree", self.wt]), 2)
