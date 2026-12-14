@@ -9,3 +9,6 @@
 - 7 fixed [exception-not-named-with-rule]: DESIGN's "the welcome screen has no help" left out Ctrl+Y
 - 8 fixed [regression-test-comment-names-case]: the room-less pane tests' ROOMS case never opened ROOMS
 - 9 fixed [new-screen-state-without-golden]: the welcome notice and the view at who reacted had no goldens
+- 10 fixed [user-doc-keeps-claim-change]: README's Preferences sources named Ctrl+Y but not /mouse
+- 11 fixed [edited-docstring-left-unwrapped]: the welcome screen's key comment ran to 109 columns
+- 12 dropped [test-condition-cannot-fail]: at 100 columns TestMouseTapStartsLoadAhead's near case passes without the tap's load ahead
