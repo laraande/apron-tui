@@ -150,6 +150,14 @@ const cases = [
       'check v2 retry': [saving('C22: evidence 1: where \'NOTES.md:3067\': the quote is not on lines 3064-3070', 'C22: evidenced, but no valid evidence of kind [\'notes\']')],
       'files since v1': [({ command }) => command.includes('git diff --no-renames --name-only ' + H + ' HEAD -- \'NOTES.md\'') ? ok(since) : fail('wrong command: ' + command)] }),
     { status: 'stopped', stage: 'Final', reason }]),
+  // A v1 that passes only by an item a builder expected to fail counts as
+  // passed for R82 (code review, PR #291).
+  ['v2 fails an item a missing-but-expected v1 passed: the quote-error stop', {}, S({ 'builder 1': [c9Fails],
+    'validator v1': [val('missing', [c9Miss, { id: 'C22', status: 'evidenced', evidence: [{ kind: 'notes', where: 'NOTES.md:3067', quote: 'x' }] }])],
+    'check v2': [saving('C22: evidence 1: where \'NOTES.md:3067\': the quote is not on lines 3064-3070')], 'validator v2 retry': [val('pass')],
+    'check v2 retry': [saving('C22: evidence 1: where \'NOTES.md:3067\': the quote is not on lines 3064-3070')],
+    'files since v1': [ok('')] }),
+    { status: 'stopped', stage: 'Final', reason: /validator quote error: v2 fails C22, which v1 passed/ }],
   ['v2 fails a check no item names: the plain stop, no runner', { from: 'gates' }, S({
     'validator v1': [val('pass', [{ id: 'C22', status: 'evidenced', evidence: [{ kind: 'notes', where: 'NOTES.md:3067', quote: 'x' }] }])],
     'check v2': [fail('protected is []; the changed protected paths are [\'Makefile\']')], 'validator v2 retry': [val('pass')],

@@ -1007,7 +1007,7 @@ function unexpected(v, tag) {
   }
   if (asked.length) log(tag + ': missing ' + asked.map(x => x.id).join(', ') + ', which a builder expected to fail as worded: the user\'s question at the end, no fixer')
   const left = missing.filter(x => !passed(x))
-  if (!left.length && state.lastValid) state.passed = state.lastValid
+  if (!left.length && state.lastValid && state.lastValid.items === v.items) state.passed = state.lastValid
   return left
 }
 
