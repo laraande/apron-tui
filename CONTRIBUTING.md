@@ -83,10 +83,16 @@ pushes the new commits to it.
 
 Once pushed, the branch counts as opened: later changes are new commits,
 and `main` is merged in only on a conflict (below, "Pull requests and
-CI"). `.claude/chain/rebase.py` refuses a pushed branch, and the build
-chain's preflight refuses a branch with an upstream, so a fix-lane bug
-or a slice built by the chain stays unpushed until `pr-ready` opens its
-PR; its claim is its worktree and its PLAN row or brief.
+CI"), except for a slice's claim (below). `.claude/chain/rebase.py`
+refuses a pushed branch, and the build chain's preflight refuses a
+branch with an upstream. A fix-lane bug
+stays unpushed until `pr-ready` opens its PR (fix-brief); its claim is
+its worktree and its brief. A slice built by the chain is claimed by
+pushing its brief commit (and the PLAN row edit before it, if any)
+**without `-u`**, as a draft PR; its built commits stay unpushed until
+`pr-ready`. While origin holds only those commits, `rebase.py
+--pushed-brief yes` can still rebase it (docs/CHAIN.md, "Rebasing a
+branch").
 
 If you drop the work, close the draft PR with a comment saying why. An
 agent leaves deleting the remote branch to a person (the push hook

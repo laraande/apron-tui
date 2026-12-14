@@ -4,15 +4,35 @@
 
 Usage:
   rebase.py --worktree DIR --scratch DIR [--onto REV] [--no-fetch yes]
-            [--accept-changed yes] [--dry-run yes]
+            [--accept-changed yes] [--dry-run yes] [--pushed-brief yes]
 
 Only the planner runs it, by hand: before a slice-build run that
 can't go on against its base (a fold conflict onto origin/main, or a
 check red on base that main has fixed: docs/CHAIN.md, "Starting the
 workflow"), and once before
 pr-ready; never during a run, never an agent. A branch with an
-upstream (pushed: a claim, a draft or an open PR) is refused: once
-pushed, merge main in, and only if it conflicts (CONTRIBUTING.md).
+upstream, or on origin (pushed: a claim, a draft or an open PR), is
+refused: once pushed, merge main in, and only if it conflicts
+(CONTRIBUTING.md).
+
+The one exception, with --pushed-brief yes: a slice claimed as a draft
+PR (pushed without -u), whose origin head, fetched fresh, holds only
+the branch's leading pre-build commits: each changes docs/PLAN.md or
+slice briefs and nothing else, and none is a merge or a fixup!,
+squash! or amend! commit. Merging main in can't get past a conflict in
+one of those: the preflight's rehearsal replays them onto origin/main
+(M2.4e3). The rebase runs as below, and once it has moved the branch,
+the JSON's push is the command that puts the rebased counterparts of
+origin's commits there with --force-with-lease (built commits stay
+local). rebase.py never pushes: the planner runs the push after the
+user's go, right after the run; a declined push is undone with `git
+reset --keep <old_head>`, before anything else is committed. Refused:
+a fix branch (it stays unpushed until its fold, fix-brief); origin
+holding a built commit, a merge, a fixup or a commit HEAD doesn't
+have; --no-fetch; and a rebase whose counterparts of origin's commits
+are not all pre-build (a fixup the fold squashed into one brought
+other files) or that drops or merges one (main made the same change),
+since which commit stands for origin's head is then unclear.
 
 Everything happens in a scratch worktree at --scratch (a path that must
 not exist yet), detached at HEAD, with git rerere on (a conflict resolved
@@ -53,8 +73,10 @@ Prints one JSON object: verdict (ok, conflict, changed, fail, not_red), applied,
 old_base, old_head, onto, new_head, commits (short SHA, subject, go_test),
 changed (files), rerere (files rerere resolved), range_diff (same,
 differs), mark (carried, none, or kept: why), brief_commit and red (a
-fix: each test's verdict, or "moved" once the fold moved it), and on a
-conflict its step and files. On a fail, the failing commit's go test output tail. Undo an
+fix: each test's verdict, or "moved" once the fold moved it), with
+--pushed-brief yes remote_head (null when origin has no such branch)
+and push (null unless the run moved the branch and origin holds some
+of its commits), and on a conflict its step and files. On a fail, the failing commit's go test output tail. Undo an
 applied rebase with `git reset --keep <old_head>`.
 
 Exit 0 ok, 1 conflict, changed, fail or not_red, 2 a usage error or a command that
@@ -64,6 +86,7 @@ could not run. Standard library only.
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -72,6 +95,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fix_lane  # noqa: E402
 import fold  # noqa: E402
 
+PLAN = "docs/PLAN.md"
 FIX_BRIEF = re.compile(r"^docs/briefs/fix-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 BRIEF = re.compile(r"^docs/briefs/[^/]+\.md$")
 CHECK_BRIEF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "slice-brief", "check_brief.py")
@@ -214,7 +238,64 @@ def carry_mark(wt, scratch, branch, old_base, old_head, onto, new_head):
     return git(scratch, "rev-parse", "HEAD").strip(), "carried"
 
 
-def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False):
+def names_in(wt, commit):
+    return [n for n in git(wt, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", "--root",
+                           commit).split("\0") if n]
+
+
+def pre_build(wt, commit):
+    """Whether a commit is one the planner makes before a slice's build:
+    it changes docs/PLAN.md or slice briefs and nothing else. Not a merge,
+    not an empty commit, and not a fix brief (whose commit carries code,
+    its red test)."""
+    if len(git(wt, "rev-list", "--parents", "-n", "1", commit).split()) > 2:
+        return False
+    names = names_in(wt, commit)
+    return bool(names) and all(n == PLAN or (BRIEF.match(n) and not FIX_BRIEF.match(n)) for n in names)
+
+
+def leading_pre_build(wt, commits):
+    """The commits before the first one that is not pre_build."""
+    for i, c in enumerate(commits):
+        if not pre_build(wt, c):
+            return commits[:i]
+    return list(commits)
+
+
+def pushed_part(wt, branch, head, onto):
+    """With --pushed-brief yes: origin's head of the branch, fetched fresh,
+    and how many of the branch's commits it holds. Refused on a fix branch,
+    and unless they are all of the branch's leading pre-build commits
+    (pre_build), none of them a fixup: the draft PR's claim, nothing built.
+    (None, 0) when origin has no such branch; (head, 0) when it holds none
+    of the branch's commits (a claim pushed before the first commit)."""
+    remote = "refs/remotes/origin/" + branch
+    if not git(wt, "ls-remote", "--heads", "origin", "refs/heads/" + branch).strip():
+        return None, 0
+    git(wt, "fetch", "-q", "origin", "+refs/heads/%s:%s" % (branch, remote))
+    r = git(wt, "rev-parse", "--verify", remote + "^{commit}").strip()
+    if run_git(wt, "merge-base", "--is-ancestor", r, head).returncode != 0:
+        raise fix_lane.Refused("origin's %s (%s) is not on this branch: it holds commits HEAD doesn't; "
+                               "rebase by hand" % (branch, r[:12]))
+    base = git(wt, "merge-base", head, onto).strip()
+    if any(FIX_BRIEF.match(n) for c in git(wt, "rev-list", "%s..%s" % (base, head)).split() for n in names_in(wt, c)):
+        raise fix_lane.Refused("a fix branch stays unpushed until its fold (fix-brief): --pushed-brief yes is for "
+                               "a slice's draft PR claim; rebase by hand")
+    public = git(wt, "rev-list", "--reverse", "--topo-order", "%s..%s" % (base, r)).split()
+    if git(wt, "rev-list", "--merges", "%s..%s" % (base, r)).strip():
+        raise fix_lane.Refused("origin's %s holds a merge: merge main in only if it conflicts" % branch)
+    for c in public:
+        if re.match(r"(fixup|squash|amend)! ", git(wt, "log", "-1", "--no-show-signature", "--format=%s", c)):
+            raise fix_lane.Refused("origin's %s holds a fixup (%s): the fold would squash a pushed commit away; "
+                                   "rebase by hand" % (branch, c[:12]))
+    pre = leading_pre_build(wt, git(wt, "rev-list", "--reverse", "%s..%s" % (base, head)).split())
+    if len(public) > len(pre):
+        raise fix_lane.Refused("origin's %s holds a built commit (%s), not only the PLAN edit and the brief: "
+                               "merge main in only if it conflicts" % (branch, public[len(pre)][:12]))
+    return r, len(public)
+
+
+def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushed_brief=False):
     if os.path.lexists(scratch):
         raise UsageError("%s exists" % scratch)
     if not REV.match(onto):
@@ -227,11 +308,16 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False):
     pushed = ("the branch was pushed (claimed, or its PR open): merge main in only if it conflicts "
               "(git merge origin/main; after one that touched docs/BACKLOG.md, "
               "python3 -I -B .claude/chain/backlog_merge.py check)")
+    pushed_hint = ("; if origin holds only its PLAN edit and brief (a slice claimed as a draft PR, nothing "
+                   "built pushed), --pushed-brief yes")
+    if pushed_brief and not fetch:
+        raise UsageError("--pushed-brief yes asks origin fresh: not with --no-fetch")
     # An upstream of main (a worktree added from origin/main without
     # --no-track) is not the branch pushed; any other upstream is.
     u = run_git(wt, "rev-parse", "-q", "--verify", "--symbolic-full-name", "@{u}")
     if u.returncode == 0 and u.stdout.strip() not in ("refs/remotes/origin/main", "refs/heads/main"):
-        raise fix_lane.Refused(pushed)
+        raise fix_lane.Refused("the branch has an upstream (%s): %s; a slice's claim pushed with -u by mistake: "
+                               "git branch --unset-upstream, then --pushed-brief yes" % (u.stdout.strip(), pushed))
     # Without a fetch, the remote-tracking ref is all there is to go on (it
     # may be stale: `git fetch --prune` drops one GitHub deleted).
     if not fetch and run_git(wt, "rev-parse", "-q", "--verify", "refs/remotes/origin/" + branch).returncode == 0:
@@ -239,13 +325,16 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False):
     if fetch:
         git(wt, "fetch", "-q", "origin", "main")
         # An upstream unset (as the slice-build preflight asks) doesn't unpush it.
-        if git(wt, "ls-remote", "--heads", "origin", "refs/heads/" + branch).strip():
-            raise fix_lane.Refused(pushed)
+        if not pushed_brief and git(wt, "ls-remote", "--heads", "origin", "refs/heads/" + branch).strip():
+            raise fix_lane.Refused(pushed + pushed_hint)
     onto = git(wt, "rev-parse", "--verify", onto + "^{commit}").strip()
     head = git(wt, "rev-parse", "HEAD").strip()
     old_base = git(wt, "merge-base", head, onto).strip()
+    remote_head, n_public = pushed_part(wt, branch, head, onto) if pushed_brief else (None, 0)
     out = {"verdict": "ok", "applied": False, "old_base": old_base, "old_head": head, "onto": onto, "new_head": None,
            "commits": [], "changed": [], "rerere": [], "range_diff": None, "mark": None}
+    if pushed_brief:
+        out.update(remote_head=remote_head, push=None)
     os.makedirs(os.path.dirname(os.path.abspath(scratch)), exist_ok=True)
     git(wt, "worktree", "add", "-q", "--detach", scratch, head)
     resolved = set()
@@ -269,6 +358,22 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False):
         marks = [m.group(1) for m in map(RANGE_LINE.match, rd.splitlines()) if m]
         out["range_diff"] = "same" if marks and all(m == "=" for m in marks) else "differs"
         commits = git(scratch, "rev-list", "--reverse", "%s..%s" % (onto, new)).split()
+        push = None
+        if n_public:
+            # The pushed commits' rebased counterparts, by position: only
+            # while the fold and the rebase kept each of them pre-build (a
+            # fixup squashed into one may bring code) and kept every
+            # leading pre-build commit (one main already made is dropped,
+            # and the position means nothing).
+            before_pre = leading_pre_build(scratch, git(scratch, "rev-list", "--reverse", "%s..%s" % (old_base, folded)).split())
+            if len(leading_pre_build(scratch, commits)) != len(before_pre):
+                raise fix_lane.Refused("the rebase dropped or merged a pushed pre-build commit (main made the same "
+                                       "change?): which commit stands for origin's head is unclear; rebase by hand")
+            if len(commits) < n_public or not all(pre_build(scratch, c) for c in commits[:n_public]):
+                raise fix_lane.Refused("after the fold, origin's commits are not only the PLAN edit and the brief "
+                                       "(a fixup brought other files into one): rebase by hand")
+            push = "git push --force-with-lease=%s:%s origin %s:%s" % (
+                shlex.quote("refs/heads/" + branch), remote_head, commits[n_public - 1], shlex.quote("refs/heads/" + branch))
         # The pin, the next run's briefCommit: the last commit that changes a
         # brief. A PLAN row edit may come first, in a commit of its own.
         touch = [c for c in commits if any(BRIEF.match(f) for f in git(
@@ -316,6 +421,8 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False):
         git(wt, "reset", "-q", "--keep", new)
         git(wt, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")  # the real worktree: its own config, no local override
         out["applied"] = True
+        if pushed_brief:
+            out["push"] = push  # only now: an unapplied run's commits are not the branch's
         if mark:
             git(wt, "update-ref", "refs/chain/reviewed/" + branch, mark)
             out["mark"] = "carried " + mark[:12]
@@ -330,7 +437,8 @@ def main(argv):
     opts = {}
     it = iter(argv[1:])
     for k in it:
-        if k not in ("--worktree", "--scratch", "--onto", "--no-fetch", "--accept-changed", "--dry-run") or k in opts:
+        if k not in ("--worktree", "--scratch", "--onto", "--no-fetch", "--accept-changed", "--dry-run",
+                     "--pushed-brief") or k in opts:
             print("rebase.py: unknown or repeated option %s" % k, file=sys.stderr)
             print(__doc__, file=sys.stderr)
             return 2
@@ -342,13 +450,13 @@ def main(argv):
     if any(k not in opts for k in ("--worktree", "--scratch")):
         print("rebase.py: --worktree and --scratch are required", file=sys.stderr)
         return 2
-    for k in ("--no-fetch", "--accept-changed", "--dry-run"):
+    for k in ("--no-fetch", "--accept-changed", "--dry-run", "--pushed-brief"):
         if opts.get(k, "yes") != "yes":
             print("rebase.py: %s takes yes" % k, file=sys.stderr)
             return 2
     try:
         out = do(opts["--worktree"], opts["--scratch"], opts.get("--onto", "origin/main"), "--no-fetch" not in opts,
-                 "--accept-changed" in opts, "--dry-run" in opts)
+                 "--accept-changed" in opts, "--dry-run" in opts, "--pushed-brief" in opts)
     except (UsageError, fix_lane.UsageError, fix_lane.Refused) as e:
         print("rebase.py: %s" % e, file=sys.stderr)
         return 2
