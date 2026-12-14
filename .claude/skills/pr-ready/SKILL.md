@@ -104,7 +104,8 @@ reviews with the draft description's path.
    a Mac `GOOS=linux go vet ./...`, `make conform`, and
    `go test -cover ./...`. Return: pass/fail per step, the first failure's
    output trimmed to what matters, each conform mode's result line
-   (`13 pass, 0 fail, …`), and the coverage of each package.
+   (`13 pass, 0 fail, …`), the coverage of each package, and the HEAD
+   it ran on (step 4 compares it).
 2. **Code review** (general-purpose agent): first run `git -C <worktree>
    rev-parse HEAD` and `git -C <worktree> diff --no-renames --shortstat
    main...HEAD`, and keep both lines. Then invoke the `code-review`
@@ -121,7 +122,10 @@ reviews with the draft description's path.
    "no findings" because nothing came back yet. A line missing from
    the result is not an empty one: the agent looks for it in the
    skill's earlier output, or asks the agent that ran the skill once
-   more for those two lines only. If a line is empty or differs from
+   more for those two lines only (never runs the review again for
+   them). If a line is still missing after that, the agent leaves it
+   empty in its answer, keeps the findings, checks each against the
+   worktree's diff itself, and says so. If a line is empty or differs from
    the agent's, the agent reviews `main...HEAD` in the worktree
    itself, at the table's level, with the claims list below and
    docs/review/STANDARDS.md, says so, and does not invoke the skill
@@ -141,11 +145,12 @@ reviews with the draft description's path.
    only one); a user-guide sentence about a behavior holding in every
    case, or naming the exception. And that each allow-list entry or
    exception the PR adds is named where its rule is stated (the
-   docstring, the table that lists the others). This list restates
-   `CLAIMS` in `.claude/workflows/slice-build.js`: a change to either
-   changes both. Pass it to the skill with no path or branch name in
-   it but the worktree's in its target: the skill takes any path as
-   its review target.
+   docstring, the table that lists the others). This list adapts
+   `CLAIMS` in `.claude/workflows/slice-build.js` (pr-ready has no
+   brief, so "every case", not "every case the brief gives it"): a
+   change to either changes both. Pass it to the skill with no path or
+   branch name in it but the worktree's in its target: the skill takes
+   any path as its review target.
 3. **Security review** (`security-reviewer` agent; not the built-in
    `security-review` skill, which reads the diff from the main
    checkout): review `main...HEAD` in the worktree, with its path,
@@ -258,8 +263,9 @@ gap, records, test, nit) and impact, not by the reviewer's label
   runs don't compete in one worktree. It doesn't run when HEAD is
   still the commit step 2.1 checked (nothing fixed, folded or
   rebased): the PR gives step 2.1's results. Nor on the docs fast
-  path, where step 2.1 runs neither (the review table). The PR waits
-  for the agent to come back green, as it waits for the hook: the
+  path, where `make conform` runs nothing and coverage is skipped (the
+  review table). The PR waits for the agent to come back green, as it
+  waits for the hook: the
   hook's record doesn't cover these two. A failure in either is fixed
   as in step 3 (a fixup, folded again; on a pushed branch, a plain
   commit) and gets a short review of its own and a line in Reviews

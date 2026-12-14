@@ -503,6 +503,7 @@ const GUIDES = 'If you change how something behaves (a command, flag, key, messa
 // writers (builder, fixer) and the code review get the same line. R90: each
 // exception named where its rule is stated. No path or branch name in it: the
 // code review passes it to the code-review skill, which takes one as its target.
+// pr-ready's step 2.2 adapts it (.claude/skills/pr-ready/SKILL.md): change both.
 const CLAIMS = 'Check each list and each general claim against the real set it covers: a list in a rule or doc (kinds, ' +
   'prefixes, paths, commands) against what the repo uses (grep for each), or worded as examples ("e.g."); a kind added ' +
   'to one rule against every other rule that lists kinds (grep for the kinds it names); each "each", "every", "all", ' +
