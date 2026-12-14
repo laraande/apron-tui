@@ -678,3 +678,31 @@ func TestMouseTapHeadingNoRooms(t *testing.T) {
 		}
 	}
 }
+
+// N25, B8: a reply whose target arrived only embedded in it, as a
+// snapshot, shows the target in its quote, but the target is not a row of
+// the pane; a tap on the quote selects the reply, asks for no page and
+// says `quoted message not loaded`, as for a target never loaded (or in
+// another room, which a page of this one never brings).
+func TestN25_QuoteTapOnSnapshotSelectsReply(t *testing.T) {
+	old := at(-3, 9, 0)
+	reply := rec{id: at(0, 9, 55), from: "ada", name: "Ada", text: "replying to an old one",
+		extra: map[string]any{"reply_to": map[string]any{"message_id": fmt.Sprint(old), "log_id": fmt.Sprint(old),
+			"room_id": "g", "from": map[string]any{"user_id": "carol", "name": "Carol"},
+			"body": map[string]any{"text": "the old plan"}}}}
+	for _, w := range []int{100, 72, 44} {
+		m := paneShell(Options{}, w, 40, append(sampleRecs(), reply)...)
+		var asks []loadAsk
+		m.loadPage = func(_ int, a loadAsk) { asks = append(asks, a) }
+		if !strings.Contains(plainScreen(m), "Carol: the old plan") {
+			t.Fatalf("%d: the quote does not show the snapshot:\n%s", w, plainScreen(m))
+		}
+		tapText(t, m, "Carol: the old plan")
+		if m.top() != modeSelection || selText(m) != "replying to an old one" || len(asks) != 0 {
+			t.Errorf("%d: top %v, selected %q, asks %+v", w, m.top(), selText(m), asks)
+		}
+		if bar := statusBar(m); !strings.Contains(bar, "quoted message not loaded") {
+			t.Errorf("%d: bar %q", w, bar)
+		}
+	}
+}

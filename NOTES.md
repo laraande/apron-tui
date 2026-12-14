@@ -121,7 +121,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N22 | `~server` notice for an unjoined room | observe | M2 | `TestN22_UnlistedServerNoticeLogged` | open, interim |
 | N23 | Is `write_url` always same-origin? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
 | N24 | When a backward history page is invalid | upstream | M0 | `TestN24_BackwardNewestPageWithMoreIsValid`, `TestN24_BackwardPagePastBeforeIsInvalid`, `TestN24_ForwardLastPagePastBeforeAccepted` | open, interim |
-| N25 | `reply_to` snapshot as a pane message? | ours | M0 | `TestN25_EmbeddedSnapshotIsNotDelivered`, `TestN25_EmbeddedSnapshotIsNotARow` | open, interim |
+| N25 | `reply_to` snapshot as a pane message? | ours | M0 | `TestN25_EmbeddedSnapshotIsNotDelivered`, `TestN25_EmbeddedSnapshotIsNotARow`, `TestN25_QuoteTapOnSnapshotSelectsReply` | open, interim |
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
 | N27 | Server frames with `method` + `id`, `"id": null`, or a bad `result` | ours | M0 | `TestN27_MethodWithIDIsNotification`, `TestN27_NullIDIsAbsent`, `TestN27_InvalidReplyFailsPendingCall` | open, interim |
 | N28 | Leading zeros in `log_id` | ours | M0 | `TestN28_LeadingZeroRejected` | open, interim |
@@ -800,9 +800,14 @@ as unread.
 - Interim: the first. A message is a row only once it was delivered as a
   record of its own (a `message` notification or a `history` record). An
   embedded snapshot still wins or loses under the replay rule, and is what a
-  reply quote shows. Design §4.4.
+  reply quote shows. Design §4.4. So a tap on a reply's quote (slice
+  M2.4g) goes to the target only when it is a row of the pane: when the
+  target is held only as an embedded snapshot, or is in another room
+  (§3.5.4: it MAY be), the tap selects the reply, asks for no page and
+  says `quoted message not loaded`, as for a target never loaded.
 - Tests: `TestN25_EmbeddedSnapshotIsNotDelivered` (store),
-  `TestN25_EmbeddedSnapshotIsNotARow` (pane rows).
+  `TestN25_EmbeddedSnapshotIsNotARow` (pane rows),
+  `TestN25_QuoteTapOnSnapshotSelectsReply` (the quote tap).
 
 ### N26. May a client bound the counts of control functions in terminal output? (§4.8.6, §5.6)
 

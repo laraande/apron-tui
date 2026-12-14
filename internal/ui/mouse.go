@@ -243,6 +243,8 @@ func (m *Shell) tapPane(y int) tea.Cmd {
 			m.tapSelect(k, false)
 			return nil
 		}
+		// N25: a target held only as an embedded snapshot, or in another
+		// room, is no row of the pane: the reply is selected, no page asked.
 		m.tapSelect(pr.item, false)
 		return m.say("quoted message not loaded", stPlain)
 	case pr.part == partReactions:
