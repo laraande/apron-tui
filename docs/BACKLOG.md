@@ -483,28 +483,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   for each shape above; an intranet URL on that domain is the address
   check's, not this one's. A hand PR (`tools/`).
 
-### slice-build's fold can rewrite a slice's pushed claim commits
-
-- **Kind:** bug
-- **What goes wrong:** the workflow's fold (`.claude/workflows/slice-build.js`,
-  "Autosquash unpushed commits only" in docs/CHAIN.md) decides what was
-  pushed from the upstream alone. A slice claimed as a draft PR pushes
-  its PLAN edit and brief without `-u`, so a fixer's `fixup!` of the
-  pushed PLAN commit is folded in and rewrites a commit origin holds.
-  Origin's head is then no longer on the branch: `rebase.py
-  --pushed-brief yes` refuses it ("not on this branch"), and pr-ready's
-  `git push -u` is rejected as not a fast-forward. The preflight's
-  refusal text ("stage 2 runs before the first push") is stale the same
-  way.
-- **Where seen:** the code review of `chore/rebase-pushed-brief`
-  (2026-12-13, finding 5), on code already in `main`.
-- **Severity:** low: it needs a review finding blamed on the PLAN row
-  edit, and the recovery is a merge by hand.
-- **Fix:** a hand PR (`.claude/workflows/slice-build.js`): the fold
-  also reads origin's branch (`git ls-remote`), refuses a `fixup!` or
-  `amend!` of any commit origin holds, and the preflight's text names
-  the draft claim pushed without `-u`.
-
 ### The run audit misreads some `$(` forms the shells run
 
 - **Kind:** bug
@@ -613,6 +591,26 @@ the entry itself. An entry is removed in the PR that fixes it.
   and only until your message is delivered.
 - **Fix:** the fix lane (`internal/ui`): the outbox rows use the pane's
   twin check (`p.twin`), with a test where another author has your name.
+
+### rebase.py reads another branch's ref as the branch on origin
+
+- **Kind:** bug
+- **What goes wrong:** `.claude/chain/rebase.py` asks
+  `git ls-remote --heads origin refs/heads/<branch>` whether the branch
+  was pushed, and takes any output as yes (its pushed check and
+  `pushed_part`). ls-remote's pattern matches the end of a name, so a
+  branch `a/refs/heads/m2/x` on origin counts as `m2/x`: an unpushed
+  branch is refused as pushed, and `--pushed-brief yes` then fails to
+  fetch a ref origin doesn't have. `fold.py pushed` takes only the line
+  for the branch's own ref.
+- **Where seen:** the code review of `fix/fold-pushed-claim`
+  (2026-12-13, finding 3), on code already in `main`. Not seen in a
+  run.
+- **Severity:** low: it needs a branch on origin whose name ends in
+  `refs/heads/<branch>`, and the result is a refusal, not a rewrite.
+- **Fix:** a hand PR (`.claude/chain/rebase.py`): keep only the
+  ls-remote line whose ref is exactly `refs/heads/<branch>`, as
+  `fold.py` does, with a `test_rebase.py` case.
 
 ## Before the first release
 
