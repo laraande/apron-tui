@@ -359,31 +359,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `mentions(raw) or mentions(<raw with every line break joined>)`, as
   `command_approves` does after a parse failure.
 
-### The run audit misreads `$'...'` quoting
-
-- **Kind:** bug
-- **What goes wrong:** `segments()` in `.claude/chain/audit_run.py`
-  splits with shlex, which reads `$'\''` as `$` and a `'...'` quote
-  that closes at `\'`, so the rest of the line is one word: in
-  `echo $'\''; git push origin HEAD:main #'` the audit sees only the
-  `echo`. The gates read `$'...'` since `fix/gates-dollar-quote`.
-  The heredoc reader (`_strip_heredocs`, its bash 3.2 `_body_close`
-  scan of a body inside `$(`) and `lift_substitutions` read it the
-  same way: `x=$(cat <<EOF`, `$'a\'b' ) ; git push origin HEAD`,
-  `EOF`, ... runs the push in bash 3.2, and the audit's bash reading
-  leaves a `'` open.
-- **Where seen:** the code review of `fix/gates-dollar-quote`
-  (2026-12-13); on code already in `main`. Not seen in a run. Again
-  in the code review of `fix/audit-heredoc-frames` (2026-12-13,
-  findings 3 and 7), in a heredoc body.
-- **Severity:** low: the audit is a tripwire after the run, and the
-  push gate refuses these lines during it.
-- **Fix:** a hand PR (`.claude/chain/audit_run.py`): split
-  `pr_gate.ansi_c_quotes(cmd)` as well when the line holds `$'`, and
-  flag a line it can't read (a `ValueError`), with `test_runlog.py`
-  cases; in `_strip_heredocs`, `_body_close` and `lift_substitutions`,
-  let a backslash escape the next character inside `$'...'`.
-
 ### The gates miss a word with quotes or escapes in it
 
 - **Kind:** bug

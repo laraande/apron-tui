@@ -1809,6 +1809,47 @@ class AuditTest(Base):
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), [push], c)
 
+    def test_dollar_quote_escapes_its_quote(self):
+        # In $'...' a backslash escapes the next character, so $'\'' is
+        # one quoted ': the rest of the line is commands, not a quote that
+        # shlex or the heredoc reader leaves open. Each run by bash 3.2 and
+        # zsh: both run the push.
+        push = "git push origin HEAD"
+        for c, want in [("echo $'\\''; %s:main #'" % push, push + ":main"),
+                        # the heredoc reader: the heredoc starts, and its
+                        # it's is body, not a quote that hides the push
+                        ("echo $'\\''\ncat <<EOF\nit's\nEOF\n" + push, push),
+                        # a comment after it is a comment
+                        ("echo $'it\\'s' # x\n" + push, push),
+                        ("echo $'a\\'b' $(%s)" % push, push)]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [want], c)
+
+    def test_dollar_quote_in_a_heredoc_body_in_a_substitution(self):
+        # Bash 3.2's scan of a $( reads $'...' too: its \' hides no ), so
+        # the ) after it closes the $( (run by bash 3.2: the push runs;
+        # zsh reads the line as body).
+        push = "git push origin HEAD"
+        c = "x=$(cat <<EOF\n$'a\\'b' ) ; %s\nEOF\n: <<ZZZ\n)\nZZZ" % push
+        self.assertEqual(self.command_flags("builder 1", c), [push])
+
+    def test_lift_substitutions_reads_dollar_quote(self):
+        # $'a\'b' is one word (bash 3.2 and zsh): the $( after it is lifted.
+        _, bodies = audit_run.lift_substitutions("echo $'a\\'b' $(git push origin HEAD)")
+        self.assertEqual(bodies, ["git push origin HEAD"])
+        # an escaped $ starts no $'...': '\$'a\'' is \, $, a '...' quote
+        # and an escaped '
+        _, bodies = audit_run.lift_substitutions("echo \\$'a\\' $(git push origin HEAD)")
+        self.assertEqual(bodies, ["git push origin HEAD"])
+
+    def test_dollar_quote_not_read_is_flagged(self):
+        # A $' the rewrite can't follow (in a "$(...)", in backquotes, or
+        # after $$) is flagged, not read one way only.
+        for c in ["echo \"$(echo $'x')\"", "echo `echo $'x'`", "echo $$'x'"]:
+            with self.subTest(c):
+                got = self.command_flags("builder 1", c)
+                self.assertTrue(any(q.startswith("a $'...' quote not read") for q in got), (c, got))
+
     def test_heredoc_reading_is_linear(self):
         # Many heredocs or substitutions in one command: a step copied the
         # open ones, so 4x the input cost about 16x the time. Linear: ~4x
