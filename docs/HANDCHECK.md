@@ -351,7 +351,9 @@ Pages is public, like the repository. Before a report leaves the machine:
   next row starts with host characters (`secret.net`, then
   `x.example.com`): that host is read by its joined host only and can
   pass, so an address that must never be published belongs in the list
-  file, which is searched in every form.
+  file, which is searched in every form. An address in markdown
+  emphasis (`_admin@chat.example.com_`, `**https://chat.example.com**`)
+  is read without the marks.
 - **The server log**: kept in full locally; published as `log.txt` (up to
   1 MiB) with sign-in codes and tokens replaced by `…`.
 - **Screens** show whatever the pull request's client draws, so the

@@ -598,26 +598,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `amend!` of any commit origin holds, and the preflight's text names
   the draft claim pushed without `-u`.
 
-### The hand check misreads an address in markdown emphasis
-
-- **Kind:** bug
-- **What goes wrong:** the address check in `tools/handcheck`
-  (`emailRE` and `urlHostRE` in `hosts.go`) reads emphasis marks
-  around an address wrongly. An email address followed by `_` is
-  never matched (`_admin@secret.net_`: the closing `\b` finds no
-  word boundary after `net`), so a host that is not allowed passes
-  the leak check and can reach the published report or the pull
-  request comment; only the private-hosts file catches it. A URL's
-  host takes in a closing `**` (`**https://chat.example.com**` reads
-  as `chat.example.com**`), so an allowed host in bold is refused.
-- **Where seen:** the re-check of #279's fixes, 2026-12-13; not seen
-  in a real run.
-- **Severity:** medium for the email case (a private host can be
-  published); low for the URL case (a false refusal).
-- **Fix:** a hand PR (`tools/`): end the email domain on a lookahead
-  for a non-host character instead of `\b`, and stop a URL's host at
-  `*`, `_` and `~`, with a test each.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

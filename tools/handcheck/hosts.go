@@ -109,11 +109,15 @@ var privateHostsFile = func() string {
 var (
 	// The host after scheme:// and any user info; punctuation, \ and `
 	// end it (a \ before @ is not user info, as a browser reads it; a
-	// comment's code span or fence puts a ` after a host).
+	// comment's code span or fence puts a ` after a host). Markdown
+	// emphasis after a host (** _ ~~) is taken in, and hostsAt trims it
+	// from the host's end; a _ inside a host stays.
 	urlHostRE = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://(?:[^\s/@"'<>\\()\[\],;!]*@)?(\[[0-9a-f:.]+\]|[^\s/:"'<>?#\[\]\\(),;!` + "`" + `]+)`)
 	// An address's domain ends in letters: a module version
-	// (websocket@v1.8.12) is not one.
-	emailRE = regexp.MustCompile(`(?i)[a-z0-9._%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})\b`)
+	// (websocket@v1.8.12) is not one. What follows is no letter or
+	// digit, a _ included (the emphasis of _admin@secret.net_), where a
+	// word boundary would refuse the _ as a word character.
+	emailRE = regexp.MustCompile(`(?i)[a-z0-9._%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})(?:\W|_|$)`)
 	// What cutAtRowEnd reads after an email domain's match: the host
 	// characters it stopped short of, then a row's end. They hold no dot
 	// (a dot after the match is a cut next to one) and end with a host
@@ -152,24 +156,26 @@ type hostAt struct {
 // is named.
 func hostsAt(t string) []hostAt {
 	var out []hostAt
-	add := func(m []int, trim string, email bool) {
+	add := func(m []int, trim, trimEnd string, email bool) {
 		// start counts in t, not in the lower case, which may be longer
-		// or shorter (the Kelvin sign); trim is ASCII.
+		// or shorter (the Kelvin sign); trim and trimEnd are ASCII.
 		raw := t[m[0]:m[1]]
 		start := m[1] - len(strings.TrimLeft(raw, trim))
 		sp := strings.TrimLeft(strings.ToLower(raw), trim)
-		if h := strings.TrimRight(sp, trim); h != "" {
+		if h := strings.TrimRight(sp, trimEnd); h != "" {
 			out = append(out, hostAt{h, sp, start, m[1], email})
 		}
 	}
 	for _, m := range urlHostRE.FindAllStringSubmatchIndex(t, -1) {
-		add(m[2:4], "[].", false)
+		// A URL's host ends without markdown emphasis
+		// (**https://chat.example.com**).
+		add(m[2:4], "[].", "[].*_~", false)
 	}
 	for _, m := range emailRE.FindAllStringSubmatchIndex(t, -1) {
-		add(m[2:4], ".", true)
+		add(m[2:4], ".", ".", true)
 	}
 	for _, m := range ipv4RE.FindAllStringIndex(t, -1) {
-		add(m, "", false)
+		add(m, "", "", false)
 	}
 	return out
 }
