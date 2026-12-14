@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/getsentry/sentry-go"
+
+	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/telemetry"
 )
@@ -48,5 +51,25 @@ func TestStartReportsOptIn(t *testing.T) {
 				t.Errorf("wrote %q", errs.String())
 			}
 		})
+	}
+}
+
+// The Preferences show whether reports are on in this run, at the start
+// and after a reload, whatever config.toml says by then: it is read at
+// the start only (the code review).
+func TestUIPrefsCrashReportsOn(t *testing.T) {
+	env := uiEnv{getenv: func(string) string { return "" }}
+	dir := t.TempDir()
+	yes := true
+	if p := uiOptions(env, dir, config.Config{CrashReports: &yes}).Prefs; p.CrashReportsOn {
+		t.Error("on before reporting started")
+	}
+	stop, err := telemetry.Start(telemetry.Options{DSN: "https://public@sentry.invalid/1", Transport: &sentry.MockTransport{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	if p := uiOptions(env, dir, config.Config{}).Prefs; !p.CrashReportsOn {
+		t.Error("off while reporting is on")
 	}
 }

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"os/exec"
 	"slices"
 	"strings"
@@ -431,5 +432,43 @@ func TestN107_EditorReturnIsInputButReadsNothing(t *testing.T) {
 	keys(m, "esc")
 	if !m.inView() {
 		t.Error("the room is not in view after the key that closes them")
+	}
+}
+
+// crash_reports is read at the start only: a reload that changes it in
+// config.toml leaves the row at what is in effect (reports on or off in
+// this run), says a restart applies it, and marks nothing as applied.
+func TestPrefsReloadCrashReportsAtRestart(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		_, o := samplePrefs()
+		file := !on
+		next := o
+		cp := *o.Prefs
+		cp.CrashReports, cp.CrashReportsOn = &file, on
+		next.Prefs = &cp
+		rel := reloadable(func() PrefsReload { return PrefsReload{Opts: next} })
+		rel.Prefs.CrashReportsOn = on
+		m := prefsShell(rel, 100, 26)
+		run(m, keys(m, "f2", "r"))
+		s := prose(m)
+		if want := fmt.Sprintf("crash_reports %v restart to apply", on); !strings.Contains(s, want) {
+			t.Errorf("on %v: no %q:\n%s", on, want, s)
+		}
+		if !strings.Contains(s, "! Read again at 09:00: crash_reports changes when apron-tui restarts.") || strings.Contains(s, "no setting changed") {
+			t.Errorf("on %v: notice:\n%s", on, s)
+		}
+		if slices.Contains(m.prefsApplied, "crash_reports") {
+			t.Errorf("on %v: marked applied: %q", on, m.prefsApplied)
+		}
+	}
+	// With another setting applied, the restart is a notice of its own
+	// (edited() turns ASCII glyphs on).
+	next := edited()
+	yes := true
+	next.Prefs.CrashReports = &yes
+	m := prefsShell(reloadable(func() PrefsReload { return PrefsReload{Opts: next} }), 100, 30)
+	run(m, keys(m, "f2", "r"))
+	if s := prose(m); !strings.Contains(s, "* Applied at 09:55: notify, ascii. ! crash_reports changes when apron-tui restarts.") {
+		t.Errorf("with others:\n%s", s)
 	}
 }

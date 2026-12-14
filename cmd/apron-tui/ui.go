@@ -21,6 +21,7 @@ import (
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	apronstore "github.com/laraande/apron-tui/internal/store"
+	"github.com/laraande/apron-tui/internal/telemetry"
 	"github.com/laraande/apron-tui/internal/ui"
 )
 
@@ -273,6 +274,8 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnKey: cfg.ReturnKey, Unknown: cfg.Unknown,
 		InputHistoryMiB: cfg.InputHistoryMiB,
 		CrashReports:    cfg.CrashReports,
+		// In effect: config.toml's crash_reports is read at the start only.
+		CrashReportsOn: telemetry.On(),
 		Recheck: func() ui.PrefsChange {
 			ch := config.Recheck(dir, cfg)
 			pc := ui.PrefsChange{Changed: ch.Changed, At: ch.At, Settings: ch.Settings}

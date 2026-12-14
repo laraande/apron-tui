@@ -171,6 +171,10 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 		now = m.when(p.ReadAt)
 	}
 	changed := prefsDiff(was, m.opts.Prefs)
+	// crash_reports is read at the start only: never applied here, and
+	// said so (the code review).
+	restart := slices.Contains(changed, "crash_reports")
+	changed = slices.DeleteFunc(changed, func(s string) bool { return s == "crash_reports" })
 	quick := func() prefsNotice {
 		editor := "Your editor"
 		if p := m.opts.Prefs; p != nil && p.Editor != "" {
@@ -195,11 +199,17 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 		}
 	case r.Same:
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Read again at " + now + ": nothing has changed."}}
+	case len(changed) == 0 && restart:
+		m.prefsNotices = []prefsNotice{{kind: noticeWarn, text: "Read again at " + now + ": crash_reports changes when apron-tui restarts."}}
+		restart = false
 	case len(changed) == 0:
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Read again at " + now + ": no setting changed."}}
 	default:
 		m.prefsApplied = changed
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Applied at " + now + ": " + strings.Join(changed, ", ") + "."}}
+	}
+	if restart {
+		m.prefsNotices = append(m.prefsNotices, prefsNotice{kind: noticeWarn, text: "crash_reports changes when apron-tui restarts."})
 	}
 	if n := m.opts.Note; n != "" && m.opts.Prefs != nil && (was == nil || !slices.Equal(was.Notify, m.opts.Prefs.Notify)) {
 		// What notify asks for that this build cannot do yet (osc9, osc777).
@@ -292,6 +302,7 @@ func prefsDiff(a, b *Prefs) []string {
 		{"ascii", ascii(a.ASCII), ascii(b.ASCII)},
 		{"return_key", a.ReturnKey, b.ReturnKey},
 		{"input_history_mib", mib(a.InputHistoryMiB), mib(b.InputHistoryMiB)},
+		{"crash_reports", ascii(a.CrashReports), ascii(b.CrashReports)},
 	} {
 		if d.x != d.y {
 			out = append(out, d.name)

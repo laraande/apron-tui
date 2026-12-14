@@ -45,7 +45,11 @@ type Prefs struct {
 	AwayAfter, IdleAfter time.Duration
 	ReturnKey            string // "" when not set (slice M2.3a)
 	InputHistoryMiB      *int   // nil when not set (slice M2.3e)
-	CrashReports         *bool  // nil when not set; read at the start only
+	CrashReports         *bool  // as config.toml sets it; nil when not set
+	// CrashReportsOn: crash reports are on in this run (telemetry.On).
+	// config.toml's crash_reports is read at the start only, so a reload
+	// that changes it leaves this as it is.
+	CrashReportsOn bool
 	// Unknown is the keys of config.toml this build does not know
 	// (config.Config.Unknown): ignored, and named (slice M2.2h2).
 	Unknown []string
@@ -428,7 +432,13 @@ func (m *Shell) prefsRows(w int) []line {
 			}
 			setting(s.Key, plain(fmt.Sprint(mib)), src(p.InputHistoryMiB != nil, "default"), s.Does)
 		case "crash_reports":
-			setting(s.Key, plain(fmt.Sprint(p.CrashReports != nil && *p.CrashReports)), src(p.CrashReports != nil, "default"), s.Does)
+			// Read at the start only: the row shows what is in effect, and
+			// a file that now says otherwise waits for a restart.
+			from := src(p.CrashReports != nil, "default")
+			if file := p.CrashReports != nil && *p.CrashReports; file != p.CrashReportsOn {
+				from = "restart to apply"
+			}
+			setting(s.Key, plain(fmt.Sprint(p.CrashReportsOn)), from, s.Does)
 		default:
 			// A key added to the table and not drawn here: shown, so the
 			// overlay never leaves one out (TestPrefsListsEverySetting).
