@@ -336,15 +336,24 @@ Pages is public, like the repository. Before a report leaves the machine:
   live), compared after normalizing (case, zero-width characters,
   wrapped rows, other spellings of an IP address, a port or a colon
   after one); a list file that exists but can't be read refuses both.
-  A host cut at a row's end (`https://chat.exa`, then `mple.com`) is
-  read by its joined host only, unless the cut is next to a dot (the
-  host ends with one, or the joined host goes on with one): then the
-  cut part is read too, on the safe side. Only the joined host at the
-  same place counts. The text can't tell such a cut from a whole host
-  that ends a row when the next row starts with host characters
-  (`secret.net`, then `x.example.com`): that host is read by its joined
-  host only and can pass, so an address that must never be published
-  belongs in the list file, which is searched in every form.
+  A host cut at a row's end (`https://chat.exa`, then `mple.com`; an
+  email address too, `admin@chat.scenario-h`, then `ost.net`) is read by
+  its joined host only, unless the cut is next to a dot (the host ends
+  with one, hyphens after it aside, or the joined host goes on with
+  one), the host holds a character other than the letters a to z,
+  digits, dots and hyphens (`*`, `_`, `é`), or an email domain is cut
+  right after a hyphen or with a dot past where its address would end:
+  then the cut part is read too, on the safe side (an email address cut
+  next to a dot has no cut part a host can be read from, when that part
+  has no dot of its own). A row's end is spaces or tabs, then a line
+  break (`\r\n` too). Only the joined host at the same place counts. The
+  text can't tell such a cut from a whole host that ends a row when the
+  next row starts with host characters (`secret.net`, then
+  `x.example.com`): that host is read by its joined host only and can
+  pass, so an address that must never be published belongs in the list
+  file, which is searched in every form. An address in markdown
+  emphasis (`_admin@chat.example.com_`, `**https://chat.example.com**`)
+  is read without the marks.
 - **The server log**: kept in full locally; published as `log.txt` (up to
   1 MiB) with sign-in codes and tokens replaced by `…`.
 - **Screens** show whatever the pull request's client draws, so the

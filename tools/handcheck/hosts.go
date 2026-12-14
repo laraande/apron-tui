@@ -48,16 +48,17 @@ func newHostRules(reps []*report) hostRules {
 // that is not allowed (allowedHost, or named by a scenario). Each is
 // looked for in t as it is and with wrapped rows joined (a URL cut at a
 // row's end), without zero-width characters (such as the one a comment
-// puts after @). A host in t as it is that runs to a row's end is not
-// read when the joined text names, at the same place, a longer host it
-// starts, the cut not next to a dot: it is that host cut
-// (https://chat.exa, then mple.com on the next row), and the longer host
-// is read in its place. The text alone can't tell that from a whole host
-// at a row's end followed by a row of host characters (secret.net, then
-// x.example.com): such a host is read by its joined host only, so an
-// address that must never be published belongs in the private-hosts
-// file, which is searched in every form. A private-hosts file that could
-// not be read is not reported here: the caller says it.
+// puts after @). A host in t as it is that runs to a row's end (an email
+// domain: through host characters to one) is not read when the joined
+// text names, at the same place, a longer host it starts, the cut not
+// next to a dot: it is that host cut (https://chat.exa, then mple.com on
+// the next row), and the longer host is read in its place. The text
+// alone can't tell that from a whole host at a row's end followed by a
+// row of host characters (secret.net, then x.example.com): such a host
+// is read by its joined host only, so an address that must never be
+// published belongs in the private-hosts file, which is searched in
+// every form. A private-hosts file that could not be read is not
+// reported here: the caller says it.
 func (h hostRules) problems(where, t string) []string {
 	var out []string
 	for _, f := range forms(t) {
@@ -108,12 +109,28 @@ var privateHostsFile = func() string {
 var (
 	// The host after scheme:// and any user info; punctuation, \ and `
 	// end it (a \ before @ is not user info, as a browser reads it; a
-	// comment's code span or fence puts a ` after a host).
+	// comment's code span or fence puts a ` after a host). Markdown
+	// emphasis after a host (** _ ~~) is taken in, and hostsAt trims it
+	// from the host's end; a _ inside a host stays.
 	urlHostRE = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://(?:[^\s/@"'<>\\()\[\],;!]*@)?(\[[0-9a-f:.]+\]|[^\s/:"'<>?#\[\]\\(),;!` + "`" + `]+)`)
 	// An address's domain ends in letters: a module version
-	// (websocket@v1.8.12) is not one.
-	emailRE = regexp.MustCompile(`(?i)[a-z0-9._%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})\b`)
-	ipv4RE  = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
+	// (websocket@v1.8.12) is not one. What follows is no letter or
+	// digit, a _ included (the emphasis of _admin@secret.net_), where a
+	// word boundary would refuse the _ as a word character; hostsAt
+	// starts each search at the last domain's end.
+	emailRE = regexp.MustCompile(`(?i)[a-z0-9._%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})(?:\W|_|$)`)
+	// What cutAtRowEnd reads after an email domain's match: the host
+	// characters it stopped short of, then a row's end. They hold no dot
+	// (a dot after the match is a cut next to one) and end with a host
+	// character (a hyphen ending a row may be punctuation after a whole
+	// address).
+	domainToRowEndRE = regexp.MustCompile(`(?i)^(-[a-z0-9-]*[a-z0-9])?` + rowBreakPattern)
+	rowEndRE         = regexp.MustCompile(`^` + rowBreakPattern)
+	// A host's spelling that cutAtRowEnd can take as cut: one holding any
+	// other character (secret.net.* ending a sentence in emphasis) is
+	// read as it is.
+	hostChars = regexp.MustCompile(`^[a-z0-9.-]*`)
+	ipv4RE    = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 )
 
 // hostsIn are the hosts a text names: in URLs, email addresses and IPv4
@@ -132,6 +149,7 @@ type hostAt struct {
 	spelled string // as the text spells it, lower case, trailing dots kept
 	start   int    // where spelled starts in the text
 	end     int    // where spelled ends in the text
+	email   bool   // an email address's domain
 }
 
 // hostsAt are the hosts a text names, as hostsIn, in the order of their
@@ -139,24 +157,34 @@ type hostAt struct {
 // is named.
 func hostsAt(t string) []hostAt {
 	var out []hostAt
-	add := func(m []int, trim string) {
+	add := func(m []int, trim, trimEnd string, email bool) {
 		// start counts in t, not in the lower case, which may be longer
-		// or shorter (the Kelvin sign); trim is ASCII.
+		// or shorter (the Kelvin sign); trim and trimEnd are ASCII.
 		raw := t[m[0]:m[1]]
 		start := m[1] - len(strings.TrimLeft(raw, trim))
 		sp := strings.TrimLeft(strings.ToLower(raw), trim)
-		if h := strings.TrimRight(sp, trim); h != "" {
-			out = append(out, hostAt{h, sp, start, m[1]})
+		if h := strings.TrimRight(sp, trimEnd); h != "" {
+			out = append(out, hostAt{h, sp, start, m[1], email})
 		}
 	}
 	for _, m := range urlHostRE.FindAllStringSubmatchIndex(t, -1) {
-		add(m[2:4], "[].")
+		// A URL's host ends without markdown emphasis
+		// (**https://chat.example.com**).
+		add(m[2:4], "[].", "[].*_~", false)
 	}
-	for _, m := range emailRE.FindAllStringSubmatchIndex(t, -1) {
-		add(m[2:4], ".")
+	// Each search starts where the last domain ended, not after the
+	// character emailRE reads past it: that character may be the next
+	// address's whole local part (x@chat.example.com.@secret.net).
+	for i := 0; i < len(t); {
+		m := emailRE.FindStringSubmatchIndex(t[i:])
+		if m == nil {
+			break
+		}
+		add([]int{i + m[2], i + m[3]}, ".", ".", true)
+		i += m[3]
 	}
 	for _, m := range ipv4RE.FindAllStringIndex(t, -1) {
-		add(m, "")
+		add(m, "", "", false)
 	}
 	return out
 }
@@ -176,18 +204,35 @@ func joinedOffset(breaks [][]int, i int) int {
 
 // cutAtRowEnd reports whether the host m, followed in the text by rest,
 // is a longer host cut at a row's end: rest starts with a row's end
-// (padding, then a line break), and joined (the hosts of the text with
-// its rows joined) has a host starting at at (where m starts once the
-// rows are joined) that is longer, that m starts and that does not go on
-// with a dot. A host that does (secret.net, then
-// .example.com on the next row) may be a whole host followed by a row
-// that starts with a dot, so it is not taken as cut, nor is one spelled
-// with a dot at its end (secret.net. ending a sentence, then
-// example.com): a host cut next to a dot is refused by its cut part, on
-// the safe side.
+// (rowBreak: padding, then a line break), and joined (the hosts of the
+// text with its rows joined) has a host starting at at (where m starts
+// once the rows are joined) that is longer, that m starts and that does
+// not go on with a dot. An email domain is read on to a row's end
+// through a hyphen and the host characters after it: its match stops
+// short of one when the cut leaves a last part that does not end in
+// letters (chat.scenario-h, then ost.net, matches as chat.scenario).
+// What it is read on through holds no dot and ends with a host
+// character (secret.net then - may be a whole address followed by
+// punctuation). A host the joined one goes on from with a dot
+// (secret.net, then .example.com on the next row) may be a whole host
+// followed by a row that starts with a dot, so it is not taken as cut,
+// nor is one spelled with a dot at its end, hyphens after it aside
+// (secret.net. ending a sentence, then example.com; secret.net.-): a
+// host cut next to a dot is refused by its cut part, on the safe side.
+// Nor is a host spelled with a character outside the letters a to z,
+// digits, dots and hyphens (a URL's host may take in punctuation after
+// it, such as the * of secret.net.* in emphasis); an internationalized
+// host cut that way (café.exa) is read by its cut part too, on the safe
+// side.
 func cutAtRowEnd(rest string, m hostAt, at int, joined []hostAt) bool {
 	sp := m.spelled
-	if strings.HasSuffix(sp, ".") || !strings.HasPrefix(strings.TrimLeft(rest, " "), "\n") {
+	if m.email {
+		if t := domainToRowEndRE.FindStringSubmatch(rest); t != nil {
+			sp += strings.ToLower(t[1])
+			rest = rest[len(t[1]):]
+		}
+	}
+	if hostChars.FindString(sp) != sp || strings.HasSuffix(strings.TrimRight(sp, "-"), ".") || !rowEndRE.MatchString(rest) {
 		return false
 	}
 	for _, j := range joined {
