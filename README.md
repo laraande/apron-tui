@@ -402,9 +402,22 @@ replies, reactions and commands come in the next versions. What it has:
 - **Mouse:** the wheel, or a swipe on the phone, scrolls the messages:
   each step up or down is `k` or `j` in selection mode, wherever the
   pointer is; from the input the first step selects the newest message,
-  as `Shift+Up` does. A tap on the input goes back to it. apron-tui takes
-  the mouse, so the terminal's own text selection does not work while it
-  does. `Ctrl+Y` (or `/mouse` in the
+  as `Shift+Up` does. A tap on a room in the sidebar switches to it; a
+  tap on a server's name puts the sidebar cursor there, and a second tap
+  signs in to a signed-out server (with no room listed on any server, a
+  tap on its name does nothing: `Enter` in the empty input signs in to
+  the first signed-out server). A tap on a message or an unsent message
+  selects it, and a second tap acts as `Enter`. A tap on a gap
+  row or the earlier-messages row selects it and asks for its messages,
+  and a second tap asks again, as `Enter` does, while the row can load
+  (not at the memory limit, nor once it says `not available`). A tap on
+  a failure row (`history unavailable`) selects it, for `R` where it
+  offers `R retry`. A tap on a message's
+  reactions shows who reacted (the `v` view), a tap on a reply's `↪`
+  quote goes to the quoted message, and a tap on `↓ N newer messages`
+  goes to the newest. A tap on the input goes back to it. A tap never
+  opens a link. apron-tui takes the mouse, so the terminal's own text
+  selection does not work while it does. `Ctrl+Y` (or `/mouse` in the
   input) gives the mouse back to the terminal, to select and copy text,
   until you press it again or quit; the status bar says `mouse off ·
   Ctrl+Y turns it back on`, then `mouse on`, and its hint ends with

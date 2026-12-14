@@ -920,7 +920,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actServerStep:
 		// Tab and Shift+Tab in the panel (serverKey); nothing elsewhere.
 	case actView:
-		m.openView()
+		m.openView(false)
 	case actPause:
 		return m.openPause(), true
 	case actMute:

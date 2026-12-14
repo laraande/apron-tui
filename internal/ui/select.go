@@ -506,10 +506,8 @@ func (m *Shell) paneLines(w, n int) []line {
 	if m.loadingPane() {
 		return m.loadingLines(w, n)
 	}
-	c := m.viewLayout(w, n)
-	top := m.paneTop(c, n)
+	c, top, pad, newer := m.paneWindow(w, n)
 	vis := c.rows[top:min(top+n, len(c.rows))]
-	pad := n - len(vis)
 	selIdx := -1
 	if items := m.items(); m.selecting() && m.pv.hasSel && len(items) > 0 {
 		selIdx = index(items, m.pv.sel)
@@ -525,12 +523,24 @@ func (m *Shell) paneLines(w, n int) []line {
 		}
 		out[pad+i] = l
 	}
-	// The row covers the pane's last row: a message there counts as
-	// below (found by the hand check).
-	if k := m.newer(c, top+n-1); k > 0 {
-		out[n-1] = m.newerRow(k, w)
+	if newer > 0 {
+		out[n-1] = m.newerRow(newer, w)
 	}
 	return out
+}
+
+// paneWindow is where paneLines draws the pane's rows in w×n cells: the
+// layout c, its first row in view (top), the blank rows above them (pad:
+// the rows are bottom-aligned), and how many messages the newer row on
+// the last row counts (0: no newer row). A tap reads the same (mouse.go,
+// slice M2.4g; docs/DESIGN.md §8.1: no second layout).
+func (m *Shell) paneWindow(w, n int) (c *paneLayout, top, pad, newer int) {
+	c = m.viewLayout(w, n)
+	top = m.paneTop(c, n)
+	pad = n - (min(top+n, len(c.rows)) - top)
+	// The row covers the pane's last row: a message there counts as
+	// below (found by the hand check).
+	return c, top, pad, m.newer(c, top+n-1)
 }
 
 // newer counts the items below row end that came since the newest was last

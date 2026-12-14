@@ -526,14 +526,7 @@ func TestMouseNoPaneWheelInputTap(t *testing.T) {
 // sign-in ended, so opening it did not end the wait). Found by the M2.4g
 // code review (C1).
 func TestMouseWheelLeavingCursorEndsFollow(t *testing.T) {
-	m := addedShell(t)
-	m.enterSelect()
-	m.push(modeRooms)
-	m.cursor, m.cursorHead = roomRef{0, "general"}, false
-	feed(m, newRooms()...)
-	if m.cur != (roomRef{0, "general"}) || !m.following {
-		t.Fatalf("current %+v, following %v", m.cur, m.following)
-	}
+	m := followCursor(t)
 	feed(m, wheelAt(tea.MouseWheelUp, m.width-1, 2))
 	if m.top() != modeSelection {
 		t.Fatalf("top %v", m.top())

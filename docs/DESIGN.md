@@ -2407,9 +2407,58 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   On a phone this is the path to the selection keys (`r`, `e`, `+`, `y`,
   `R`), which are plain letters that a phone keyboard has.
   **`Ctrl+Y`, or `/mouse`, toggles capture for the session**, so that the
-  terminal's own selection and copy work. The status-bar hint always names
-  it: `Ctrl+Y select text` while capture is on, `mouse off · Ctrl+Y` while it
-  is off. The view overlays (`v`, `o`) turn capture off while they are open.
+  terminal's own selection and copy work. The status-bar hint names it:
+  `Ctrl+Y select text` while capture is on, `mouse off · Ctrl+Y` while it
+  is off. The view overlays (`v`, `o`) and the server panel turn capture
+  off while they are open.
+
+  As built in slice M2.4g (docs/briefs/M2.4g.md):
+  - The wheel: each event is `k` (up) or `j` (down) in selection mode,
+    with all those keys do (the load ahead, a gap or older row asking for
+    its page), wherever the pointer is. From the input the first event
+    selects the newest message and moves no further, as `Shift+Up` does;
+    from the sidebar cursor it leaves the cursor, then moves.
+  - A tap is a release of the left button in the cell of its press, with
+    no movement between. Middle and right buttons, the horizontal wheel,
+    and a click or wheel with Shift, Ctrl or Alt do nothing.
+  - Sidebar: a tap on a room switches to it and keeps the mode, as the
+    number keys do (from the cursor, selection mode). A heading, its host
+    row and its state row count as the heading: a tap puts the cursor on
+    it (over selection mode), and a tap on the heading the cursor is on
+    acts as its `Enter` (a signed-out server signs in). With no room
+    listed on any server the cursor can't open, so a tap there does
+    nothing, as `h` does (B6); `Enter` in the empty input signs in to
+    the first signed-out server. The `↑ N more` and `↓ N more` rows and
+    blank rows do nothing.
+  - Pane: from the sidebar cursor a tap leaves the cursor first. A tap
+    that selects counts as the user's move (M2.4h), so opening the room
+    again leaves the selection where it was put. A gap row tapped asks
+    for its page from below when the selection was below it or there was
+    none, from above when it was above (B2). The reactions row opens the
+    `v` view with the blank line above who reacted as its first row, or
+    its last page when what follows is shorter (B3). A quote whose message
+    the pane does not hold selects the reply and says `quoted message not
+    loaded`, asking for nothing. The divider and blank rows do nothing,
+    as do the rule, the status bar and the header without a sidebar. A
+    state row the selection does not stop on is left alone.
+  - Taps and the wheel do nothing on the welcome screen, a terminal too
+    small, under a question, and under help, Preferences, the switcher,
+    the history popup or a menu; capture still follows the setting
+    there. On a pane with no room or still loading, taps on the pane and
+    the wheel do nothing, and taps on the sidebar and the input work
+    (B7). A loaded room with nothing in its pane takes taps (the
+    sidebar, the input) and the wheel, which enters selection mode there
+    as `Shift+Up` does.
+  - `Ctrl+Y` and `/mouse` say `mouse off · Ctrl+Y turns it back on` or
+    `mouse on` (B4); `/mouse` with a word after it says `/mouse takes
+    nothing after it`. The toggle lasts until apron-tui quits and is never
+    written to config.toml; a reload that changes `mouse` replaces it.
+    `Ctrl+Y` works wherever it does in the input, also in help,
+    Preferences, the switcher, the history popup, a menu and on the
+    welcome screen, and does nothing in the view, the server panel and a
+    question. The hint ends the mode's
+    longest hint in INSERT, SELECT and ROOMS, so a narrow bar drops it
+    first (B5).
 - **Time:** `HH:MM`, 24-hour, local time zone (`time_format` in the config). A
   separator row at each day boundary: a rule across the pane with the day in
   the middle, `── Today ──` (ASCII `-`): Today, Yesterday, then "Wednesday 2
