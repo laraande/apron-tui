@@ -134,9 +134,10 @@ func TestViewURLPlaceholders(t *testing.T) {
 // TestViewURLHostPlaceholders: a URL that sanitize.URL can open, or marks
 // Suspicious, whose host has a character the sanitizer removes (IDNA
 // mapping drops U+FEFF silently, so the host still has an ASCII form)
-// shows it too, as a URL it cannot open does: raw, by o.line, as plain
-// text, not in the URL style (B3). With nothing removed from its host,
-// it is drawn as sanitize.URL gives it.
+// shows it too: drawn as sanitize.URL gives it, with the placeholder
+// after the host, before a port, as plain text, not in the URL style (B3).
+// With nothing removed from its host, it is drawn as sanitize.URL gives
+// it, in the URL style.
 func TestViewURLHostPlaceholders(t *testing.T) {
 	ph := Options{Width: 60, Placeholders: true}
 	for _, c := range []struct {
@@ -144,10 +145,11 @@ func TestViewURLHostPlaceholders(t *testing.T) {
 		m    Message
 		want string
 	}{
-		{"plain", Message{Text: "see https://exa\uFEFFmple.com x"}, "see https://exa[⟨U+FEFF⟩]mple.com x"},
-		{"suspicious", Message{Text: "see https://u@exa\uFEFFmple.com x"}, "see https://u@exa[⟨U+FEFF⟩]mple.com [suspicious link] x"},
-		{"link destination", Message{Text: "[t](https://exa&#xFEFF;mple.com)", Markdown: true}, "t <https://exa[⟨U+FEFF⟩]mple.com>"},
-		{"autolink", Message{Text: "<https://exa\uFEFFmple.com>", Markdown: true}, "https://exa[⟨U+FEFF⟩]mple.com"},
+		{"plain", Message{Text: "see https://exa\uFEFFmple.com x"}, "see https://example.com[⟨U+FEFF⟩] x"},
+		{"suspicious", Message{Text: "see https://u@exa\uFEFFmple.com x"}, "see https://u@example.com[⟨U+FEFF⟩] [suspicious link] x"},
+		{"port", Message{Text: "see https://exa\uFEFFmple.com:8080/p x"}, "see https://example.com[⟨U+FEFF⟩]:8080/p x"},
+		{"link destination", Message{Text: "[t](https://exa&#xFEFF;mple.com)", Markdown: true}, "t <https://example.com[⟨U+FEFF⟩]>"},
+		{"autolink", Message{Text: "<https://exa\uFEFFmple.com>", Markdown: true}, "https://example.com[⟨U+FEFF⟩]"},
 		{"nothing removed", Message{Text: "see https://EXAMPLE.com/\u202E x"}, "see https://example.com/%E2%80%AE x"},
 	} {
 		if got := viewText(View(c.m, ph)); got != c.want {
@@ -215,5 +217,25 @@ func TestViewMarkdownCRAndNUL(t *testing.T) {
 		if got := viewText(View(Message{Text: in, Markdown: true}, ph)); got != want {
 			t.Errorf("View(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// TestViewURLHostPunycode: a URL whose host holds a character the
+// sanitizer removes (U+FEFF, which the host's IDNA mapping drops) shows
+// its host as the pane does, as punycode, never as the raw look-alike
+// host, with the removed character's placeholder after the host
+// (design §9.3; B3). Here the first letter is Cyrillic.
+func TestViewURLHostPunycode(t *testing.T) {
+	ph := Options{Width: 60, Placeholders: true}
+	m := Message{Text: "see https://\u0430pple\uFEFF.com/login x"}
+	got := viewText(View(m, ph))
+	if want := "see https://xn--pple-43d.com[⟨U+FEFF⟩]/login x"; got != want {
+		t.Errorf("View = %q, want %q", got, want)
+	}
+	if strings.Contains(got, "\u0430pple") {
+		t.Errorf("View = %q shows the look-alike host", got)
+	}
+	if got, want := viewText(Body(m, Options{Width: 60})), "▏ see https://xn--pple-43d.com/login x"; got != want {
+		t.Errorf("Body = %q, want %q", got, want)
 	}
 }

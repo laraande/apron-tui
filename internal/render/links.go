@@ -51,36 +51,74 @@ func (o Options) url(l sanitize.Link, raw string, a attr) []span {
 // o.Placeholders, a URL that sanitize.URL can give only as text (it cannot
 // open it: it does not parse, or its host has no ASCII form) is raw drawn
 // by o.line, so that what the sanitizer removes from it shows
-// (the view overlay; slice M2.4f2, brief docs/briefs/M2.4f2.md, B3). So is
-// a URL it can open, or marks Suspicious, whose host has a character the
-// sanitizer removes: the host's IDNA mapping drops some of them silently
-// (U+FEFF), so its ASCII form hides them. That one is drawn as plain text,
-// not in the URL style, as a URL that cannot be opened is. The rest of such
-// a URL is printable ASCII, every other byte percent-encoded: it has
-// nothing removed to show.
+// (the view overlay; slice M2.4f2, brief docs/briefs/M2.4f2.md, B3). A URL
+// it can open, or marks Suspicious, whose host has a character the
+// sanitizer removes (the host's IDNA mapping drops some of them silently,
+// U+FEFF) is drawn as sanitize.URL gives it, its host as punycode as in
+// the pane (design §9.3), with the placeholders of what was removed from
+// the host right after the host (hostHoles); as plain text, not in the URL
+// style, since what is drawn is not what would open. The rest of such a
+// URL is printable ASCII, every other byte percent-encoded: it has nothing
+// removed to show.
 func (o Options) urlText(l sanitize.Link, raw string, a attr) []span {
 	if o.Placeholders && !l.CanOpen() && !l.Suspicious() {
 		return o.line(raw, urlAttr(l, a))
 	}
-	if o.Placeholders && hostRemoves(raw) {
-		return o.line(raw, a&^attrLink)
-	}
-	return []span{{l.Text().String(), urlAttr(l, a)}}
-}
-
-// hostRemoves reports whether the host of the URL raw has a character the
-// sanitizer removes, one sanitize.BlockShown shows as a placeholder.
-func hostRemoves(raw string) bool {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return false
-	}
-	for _, p := range sanitize.BlockShown(u.Hostname(), false) {
-		if p.Hole {
-			return true
+	text := l.Text().String()
+	if o.Placeholders {
+		if holes := o.hostHoles(raw, a&^attrLink); len(holes) > 0 {
+			at := hostEnd(text, l.Host().String())
+			out := []span{{text[:at], a &^ attrLink}}
+			out = append(out, holes...)
+			if at < len(text) {
+				out = append(out, span{text[at:], a &^ attrLink})
+			}
+			return out
 		}
 	}
-	return false
+	return []span{{text, urlAttr(l, a)}}
+}
+
+// hostHoles is what the sanitizer removes from the host of the URL raw,
+// as o.block shows it, without the kept text: nil when it removes nothing.
+func (o Options) hostHoles(raw string, a attr) []span {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return nil
+	}
+	var out []span
+	for _, s := range o.block(u.Hostname(), a) {
+		if s.attr&attrHole != 0 {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// hostEnd is where the host name ends in text, a URL as sanitize.URL gives
+// it whose host (with its port, if any) is host: before the port. It is
+// the end of text if the host is not found where it should be.
+func hostEnd(text, host string) int {
+	i := strings.Index(text, "://")
+	if i < 0 {
+		return len(text)
+	}
+	i += len("://")
+	end := len(text)
+	if e := strings.IndexAny(text[i:], "/?#"); e >= 0 {
+		end = i + e
+	}
+	if at := strings.LastIndexByte(text[i:end], '@'); at >= 0 {
+		i += at + 1
+	}
+	if !strings.HasPrefix(text[i:], host) {
+		return len(text)
+	}
+	name := host
+	if c := strings.LastIndexByte(host, ':'); c >= 0 && !strings.HasSuffix(host, "]") {
+		name = host[:c]
+	}
+	return i + len(name)
 }
 
 // line is raw text on one line made safe by sanitize.Line, in one span;
