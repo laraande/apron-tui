@@ -1,7 +1,7 @@
 // Package telemetry sends crash reports to Sentry, only for a user who
 // turned them on (config.toml's crash_reports; docs/BACKLOG.md, "Crash and
 // invariant reports with Sentry"). Until Start runs it sends nothing, and
-// Recover only passes the panic on.
+// Recover leaves a panic alone: it does not even recover it.
 //
 // A report holds no content: no server address, room or user id, message
 // text, hostname, file path, or token. The exception's value is the panic
@@ -15,7 +15,10 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"reflect"
 	"runtime"
+	"runtime/debug"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -39,8 +42,9 @@ type Options struct {
 	// DSN is where reports go; "" is DSN.
 	DSN string
 	// Version is the build's version (main.version): the release is
-	// apron-tui@<Version>, and "dev" reports to the development
-	// environment.
+	// apron-tui@<Version>. "dev" (no -X main.version) takes the module's
+	// version from the build info; with none, or a dirty checkout's, it
+	// reports to the development environment.
 	Version string
 	// Transport replaces the HTTP transport, for tests.
 	Transport sentry.Transport
@@ -51,20 +55,18 @@ var (
 	sent sync.Map // kind -> struct{}: one report per kind per process
 )
 
-// Start turns reporting on. The returned stop sends what is left, for up
-// to FlushTimeout, and turns reporting off again.
+// Start turns reporting on. The returned stop turns it off again; each
+// report has left (or given up, after FlushTimeout) before Recover
+// returns, so stop waits for nothing.
 func Start(o Options) (stop func(), err error) {
 	dsn := o.DSN
 	if dsn == "" {
 		dsn = DSN
 	}
-	env := "production"
-	if o.Version == "" || o.Version == "dev" {
-		env = "development"
-	}
+	version, env := release(o.Version, debug.ReadBuildInfo)
 	c, err := sentry.NewClient(sentry.ClientOptions{
 		Dsn:         dsn,
-		Release:     "apron-tui@" + o.Version,
+		Release:     "apron-tui@" + version,
 		Environment: env,
 		ServerName:  serverName,
 		// No integration: the default ones add the module list, the
@@ -73,6 +75,10 @@ func Start(o Options) (stop func(), err error) {
 		MaxBreadcrumbs: -1,
 		BeforeSend:     func(e *sentry.Event, _ *sentry.EventHint) *sentry.Event { return clean(e) },
 		Transport:      o.Transport,
+		// The plain HTTP transport: its Close returns at once. The
+		// telemetry buffer's Close waits on a report that can't leave,
+		// a minute with the network gone (TestCrashWithoutNetworkIsQuick).
+		DisableTelemetryBuffer: true,
 	})
 	if err != nil {
 		return func() {}, fmt.Errorf("crash reports: %w", err)
@@ -81,10 +87,25 @@ func Start(o Options) (stop func(), err error) {
 	hub.Store(h)
 	return func() {
 		if hub.CompareAndSwap(h, nil) {
-			c.Flush(FlushTimeout)
+			// report waited for its event already: nothing to flush.
 			c.Close()
 		}
 	}, nil
+}
+
+// release is the version a report names, and its environment: v, else
+// the module's version from the build info (go install, or go build of
+// a clean checkout), else "dev" in development.
+func release(v string, info func() (*debug.BuildInfo, bool)) (version, env string) {
+	if v != "" && v != "dev" {
+		return v, "production"
+	}
+	if bi, ok := info(); ok && bi != nil {
+		if m := bi.Main.Version; m != "" && m != "(devel)" && !strings.HasSuffix(m, "+dirty") {
+			return m, "production"
+		}
+	}
+	return "dev", "development"
 }
 
 // On reports whether reporting is on: Start ran and its stop did not.
@@ -93,9 +114,14 @@ func On() bool { return hub.Load() != nil }
 // Recover, deferred at the top of a goroutine, reports a panic there as
 // kind (a fixed name such as "ui.update", one report per kind per
 // process) and panics again with the same value, so what happens next is
-// as without it: Bubble Tea's own recovery, or the crash. It must be the
-// deferred function itself, as recover works only there.
+// as without it: Bubble Tea's own recovery, or the crash. While reporting
+// is off it does not recover at all, so a crash prints exactly as
+// without it. It must be the deferred function itself, as recover works
+// only there.
 func Recover(kind string) {
+	if hub.Load() == nil {
+		return
+	}
 	r := recover()
 	if r == nil {
 		return
@@ -134,12 +160,23 @@ func report(kind string, r any) {
 
 // value is the exception's value: a runtime error's message, which the Go
 // runtime writes from types and numbers only, else the panic value's type.
+// Only the runtime's own types count: any type can have a RuntimeError
+// method, and its text could be anything.
 func value(r any) string {
 	var re runtime.Error
-	if err, ok := r.(error); ok && errors.As(err, &re) {
+	if err, ok := r.(error); ok && errors.As(err, &re) && fromRuntime(re) {
 		return re.Error()
 	}
 	return fmt.Sprintf("panic of type %T", r)
+}
+
+// fromRuntime reports whether err's type is the runtime package's.
+func fromRuntime(err error) bool {
+	t := reflect.TypeOf(err)
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	return t.PkgPath() == "runtime"
 }
 
 func tags(kind string) map[string]string {
