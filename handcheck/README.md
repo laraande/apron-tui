@@ -237,7 +237,9 @@ asked again: the runner says so, waits the time aprond gives
 (`retry_after`, 30 s when it gives none) and tries up to 3 times in all.
 A wait over a minute (aprond's hourly limit) fails at once. For a
 message of your own from another client, use `post me` rather than a
-second sign-in to your address, which waits out those 30 s.
+second sign-in to your address. A scenario whose `me email` and
+`user NAME email` lines use one address twice (case apart, includes
+too) is refused when it is read, before anything starts.
 
 ## Writing one for a pull request
 

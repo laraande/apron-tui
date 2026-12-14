@@ -646,6 +646,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   target of `worktree remove` and `move` in `write_targets`. Each with
   a `test_runlog.py` case, and old vs new on every past run.
 
+### A resumed slice-build run sends an expected-to-fail item to a fixer
+
+- **Kind:** bug
+- **What goes wrong:** slice-build (`.claude/workflows/slice-build.js`)
+  learns which by-hand items a builder expects to fail as worded only
+  inside `build()`, which a run resumed with `from: 'gates'` skips. On
+  the resume, such an item the validator finds missing goes to the
+  evidence fixer again, whose guess can fail: the stop the rule was
+  added to prevent (wf_2d754272-4bf).
+- **Where seen:** the code review of `chore/slice-build-hc-evidence`
+  (PR #291, 2026-12-14). Not seen in a run.
+- **Severity:** low: only a resume after a builder returned an
+  expected-to-fail item; the cost is one fix round and a stop, as
+  before the rule.
+- **Fix:** a hand PR (`.claude/workflows/`, `.claude/chain/approve.py`):
+  carry the ids into a resume (an argument the planner copies from the
+  stopped run's questions), or stop when a resume finds a missing item
+  that misses only its `.hc` check and asks the planner.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1961,41 +1980,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   their rows. A PR that applies only some of them marks those rows and
   trims this entry to the rest.
 
-### slice-build: reliable hand-check evidence
-
-- **Kind:** chore
-- **What:** three of the nine runs swept on 2026-12-13 stopped on hand
-  checks, the costliest stops: each took a decision and a rerun from the
-  gates, two of them a brief change. In wf_8e39382f-d18 the builder
-  wrote off a scenario check as unreachable when an earlier scenario had
-  the path, and the fixer was asked for a test for an `hc`-only finding;
-  in wf_2d754272-4bf an item the builder expected to fail went to a
-  fixer, whose guess failed; in wf_431dcc16-56c a new scenario signed in
-  twice with one email, which aprond refuses.
-- **Proposal:** the ledger rows:
-  - R94: an item the builder returned as expected to fail, that the
-    validator finds missing, goes to the planner, not to a fixer;
-  - R95: an `hc`-only finding needs a fixup SHA and a proof, and the
-    next gates run checks it;
-  - R96: the builder greps earlier `handcheck/*.hc` for the same `see`
-    text before writing a check off;
-  - R98: a brief's `hc` item that sees a row an earlier slice's
-    automatic behavior may change names the scenario path that shows
-    it;
-  - R108: `tools/handcheck` refuses at parse time a second `me` or
-    `user` line with an email already used, naming aprond's resend
-    limit and how to post as me;
-  - R110: a new `.hc` a brief names is parsed, and its setup run once
-    against a local aprond, before the brief is committed.
-  R94, R98 and R110 are decisions for the user at the start.
-- **Why later:** a tooling PR (`.claude/workflows/slice-build.js`, the
-  slice-brief and fix-brief skills, `tools/handcheck`); ranked second,
-  after the preflight item, 2026-12-13.
-- **Done when:** rows R94, R95, R96, R98, R108 and R110 say
-  `applied #<PR>` or are declined, each applied one with a test or a
-  skill line, and the next UI slice's run has no stop of these kinds
-  (or a retro says why).
-
 ### slice-build: less repeated work inside a run
 
 - **Kind:** chore
@@ -2101,6 +2085,21 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   kept names passed from the session.
 - **Done when:** `tail` prints each author from the kept user object,
   with the recorded `from` as the fallback, and a test covers a rename.
+
+### slice-build: run a scenario check a fixer adds before the reviews
+
+- **Kind:** chore
+- **What:** an evidence finding that lacks only a `.hc` check is fixed
+  by adding the check (PR #291), and the scenario first runs at the
+  gates after the fold. A check written wrong then stops the run at
+  Final, after the reviews, with no fix round.
+- **Proposal:** run the handcheck gate on the scenarios such a fixup
+  changed before the next validation, or give the gates after the
+  fold one fix round for a handcheck only such a fixup touched.
+- **Why later:** the code review of PR #291 found it; it changes the
+  gates' order, a step of its own beyond that PR's rows.
+- **Done when:** a wrong check a fixer adds stops before the reviews,
+  or gets its fix round, and a test pins it.
 
 ## When the phone can reach the Pi
 

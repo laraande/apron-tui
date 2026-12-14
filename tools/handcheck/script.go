@@ -50,7 +50,8 @@ var clientCmds = map[string]bool{
 // includes it. One that would leave is refused before it is read, so an
 // error never quotes a word of a file outside. A scenario named outside
 // the scenarios folder (on the command line) is the user's own: its own
-// folder is the root.
+// folder is the root. An email address two sign-in lines use is refused
+// (emailsOnce).
 func parseFile(path, scenarios string) ([]step, error) {
 	steps, _, err := parseScenario(path, scenarios)
 	return steps, err
@@ -83,7 +84,37 @@ func parseScenario(path, scenarios string) ([]step, []byte, error) {
 		return nil, nil, fmt.Errorf("%s: %w", path, err)
 	}
 	steps, err := parseFileDepth(root, path, name, data, 0)
+	if err == nil {
+		err = emailsOnce(steps)
+	}
 	return steps, data, err
+}
+
+// emailsOnce refuses a second `me email` or `user NAME email` line with an
+// address an earlier one used (case apart, includes too): aprond refuses a
+// second sign-in email to one address within 30 s, so the scenario would
+// wait or fail there (R108). Posting as me from another client is `post me`.
+func emailsOnce(steps []step) error {
+	first := map[string]string{}
+	for _, s := range steps {
+		var addr string
+		switch {
+		case s.cmd == "me" && s.args[0] == "email":
+			addr = s.args[1]
+		case s.cmd == "user" && s.args[1] == "email":
+			addr = s.args[2]
+		default:
+			continue
+		}
+		key := strings.ToLower(addr)
+		if at, ok := first[key]; ok {
+			return fmt.Errorf("%s: %s: email %s already signs in at %s; aprond refuses a second sign-in "+
+				"email to one address within 30 s: give each user its own address, and use `post me` to post as me "+
+				"from another client", s.pos, s.cmd, addr, at)
+		}
+		first[key] = s.pos
+	}
+	return nil
 }
 
 // parseFileDepth parses data, the file name (a path inside root), shown

@@ -131,11 +131,39 @@ func TestParseFileErrors(t *testing.T) {
 	}
 }
 
+// A second `me` or `user` line with an email address already used (case
+// apart, through an include too) is refused at parse time: aprond limits a
+// sign-in email to one address within 30 s, and `post me` posts as me
+// (R108, wf_431dcc16-56c).
+func TestParseFileRefusesAnEmailTwice(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "who.hc", "me email Ann@X.test\n")
+	for _, c := range []struct{ body, line, first string }{
+		{"me email ann@x.test\nuser bob email ann@x.test\n", "s.hc:2", "s.hc:1"},
+		{"user bob email bob@x.test\nuser carol email BOB@x.test\n", "s.hc:2", "s.hc:1"},
+		{"me email me@x.test\nme email me@x.test\n", "s.hc:2", "s.hc:1"},
+		{"include who.hc\nuser bob email ann@x.TEST\n", "s.hc:2", "who.hc:1"},
+	} {
+		p := write(t, dir, "s.hc", c.body)
+		_, err := parseFile(p, "")
+		if err == nil {
+			t.Errorf("%q: no error", c.body)
+			continue
+		}
+		for _, w := range []string{c.line + ": ", "already signs in at", c.first, "30 s", "post me"} {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("%q: error %q, want it to say %q", c.body, err, w)
+			}
+		}
+	}
+}
+
 func TestParseFileAccepts(t *testing.T) {
 	dir := t.TempDir()
 	p := write(t, dir, "s.hc", `server --title "Demo" --disable-guests
 me guest
 me guest Ann
+me email me@x.test
 user bob email bob@x.test
 room ops by bob
 room ops by bob with me carol
