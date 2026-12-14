@@ -35,6 +35,12 @@ type RoomView struct {
 	// its older row reads `memory limit reached` and asks nothing, as
 	// LoadOlder would drop the ask (slice M2.4c B5).
 	OlderLimit bool
+	// Names are the kept names (users.go) of the users its rows show: the
+	// messages' authors, the authors their quotes show, and the reactors
+	// (§3.3.1, slice M2.4f1). A user not kept is absent, and shows the
+	// recorded from; one kept with "" had the name cleared and shows the
+	// user_id (B3).
+	Names map[string]string
 }
 
 // ViewRow is a row of a RoomView: a store row, and for a message what its
@@ -158,6 +164,7 @@ func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 		v = roomView(st.store, room, st.userID)
 		v.Load = st.loadView(room, v.Rows)
 		v.OlderLimit = !st.store.CanLoadOlder(room)
+		v.Names = st.users.namesOf(v.Rows)
 	}
 	if st.view.seed == (maphash.Seed{}) {
 		st.view.seed = maphash.MakeSeed()
@@ -283,6 +290,19 @@ func viewSum(seed maphash.Seed, v RoomView) uint64 {
 			msg(*r.Reply)
 		}
 	}
+	// Names in no order: each entry's hash is added, which the order does
+	// not change.
+	n(uint64(len(v.Names)))
+	var names uint64
+	for uid, name := range v.Names {
+		var e maphash.Hash
+		e.SetSeed(seed)
+		e.WriteString(uid)
+		e.WriteByte(0)
+		e.WriteString(name)
+		names += e.Sum64()
+	}
+	n(names)
 	flag(v.Load != nil)
 	if p := v.Load; p != nil {
 		n(uint64(p.Row))

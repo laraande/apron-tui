@@ -231,6 +231,20 @@ def _cut_start(line, cut):
     return j
 
 
+def _dollar_quote(line, i, esc=-1):
+    """Whether the ' at line[i] opens a $'...' quote, in which a backslash
+    escapes the next character ($'\\'' is one quoted '), as bash reads it
+    outside a $( body's scan (_body_close): after an odd run of $ none of
+    which a backslash escapes (esc: the index of the last character one
+    escaped). $$ is the pid, so $$'x' is a '...' quote and $$$'x' a $'...'
+    one (bash 3.2); zsh reads $$'x' as the pid and a $'...' quote, which
+    this rule doesn't follow (Audit.bash_read flags a quote after $$)."""
+    k = i
+    while k > 0 and line[k - 1] == "$" and k - 1 != esc:
+        k -= 1
+    return (i - k) % 2 == 1
+
+
 def _dq_end(line, j):
     """The index of the " that closes a double-quoted part whose text starts
     at j (a backslash escapes the next character), CUT if a lone backslash
@@ -324,9 +338,11 @@ def _body_close(line, st, closer):
     by scanning the substitution's text, heredoc bodies and end lines
     too): a ) outside quotes at depth 0, a ( counting one up and a ) one
     down; a ', " or backquote opening a quote (a backquote in "..." nests;
-    in '...' nothing is special), a backslash escaping the next character
-    outside '...', and a # at the line's start or after a blank starting
-    a comment to the line's end."""
+    in '...' nothing is special; a ' after a $ no backslash escapes opens
+    a $'...', in which a backslash escapes, after $$ too: bash 3.2's scan
+    counts no run of $), a
+    backslash escaping the next character outside '...', and a # at the
+    line's start or after a blank starting a comment to the line's end."""
     j = 0
     if closer == "`":
         while j < len(line):
@@ -337,13 +353,20 @@ def _body_close(line, st, closer):
                 return j
             j += 1
         return None
-    quotes = st[0]
+    quotes, esc = st[0], -1
     while j < len(line):
         ch, q = line[j], st[0][-1] if st[0] else None
         if q == "'":
             if ch == "'":
                 quotes.pop()
+        elif q == "$'":
+            if ch == "\\":
+                j += 2
+                continue
+            if ch == "'":
+                quotes.pop()
         elif ch == "\\":
+            esc = j + 1
             j += 2
             continue
         elif q == '"':
@@ -355,7 +378,8 @@ def _body_close(line, st, closer):
             if ch == "`":
                 quotes.pop()
         elif ch in "'\"`":
-            quotes.append(ch)
+            dollar = ch == "'" and j > 0 and line[j - 1] == "$" and j - 1 != esc
+            quotes.append("$'" if dollar else ch)
         elif ch == "#" and (j == 0 or line[j - 1] in " \t"):
             break
         elif ch == "(":
@@ -371,15 +395,22 @@ def _body_close(line, st, closer):
 def _close_bracket(line, i, op, cl):
     """The index just past the cl that closes the op at line[i], or None if
     the line ends first: nested pairs counted, and none inside quotes ('...',
-    "..." or `...`, a backslash escaping the next character outside single
-    quotes)."""
-    depth, j = 0, i
+    $'...' (_dollar_quote), "..." or `...`, a backslash escaping the next
+    character outside single quotes)."""
+    depth, j, esc = 0, i, -1
     while j < len(line):
         ch = line[j]
         if ch == "\\":
+            esc = j + 1
             j += 2
             continue
-        if ch in "'`":
+        if ch == "'" and _dollar_quote(line, j, esc):
+            j += 1
+            while j < len(line) and line[j] != "'":
+                j += 2 if line[j] == "\\" else 1
+            if j >= len(line):
+                return None
+        elif ch in "'`":
             j = line.find(ch, j + 1)
             if j < 0:
                 return None
@@ -411,7 +442,8 @@ def _strip_heredocs(cmd, body=None, zsh=False, glued=None):
     (<<'EOF', <<E"OF", <<\\EOF), a backslash continues nothing; in an
     unquoted one's body it joins too, so the line after it is no end. A
     lone backslash at the end of input is dropped. Quotes carry from line
-    to line; a heredoc starts at << outside quotes, not at a here-string
+    to line, a $'...' too (_dollar_quote: a backslash escapes in it, and
+    joins nothing); a heredoc starts at << outside quotes, not at a here-string
     (<<<), a shift in arithmetic ($((1<<X)), ((x<<X)) and $[1<<X], to
     their close, nested parentheses and quotes counted; or to the line's
     end, but a $[ that doesn't close on its line), or in a parameter
@@ -440,11 +472,12 @@ def _strip_heredocs(cmd, body=None, zsh=False, glued=None):
     read them: a heredoc in a substitution that is not the innermost open
     one, scanned for no quotes or parentheses; in _body_close (bash 3.2),
     a $(, ${ or $[ inside "..." in a body (its quotes taken as the
-    "..."'s), a $'...' (its \\' taken as the quote's end) and a # at the
-    start of a line a backslash joined (taken as a comment); in $'...'
-    anywhere, the same \\'; inside $(, a # right after ;, |, &, (, < or
+    "..."'s) and a # at the start of a line a backslash joined (taken as
+    a comment); inside $(, a # right after ;, |, &, (, < or
     > taken as a comment's start (bash 3.2 starts one only after a blank,
-    x=$(cat <<EOF ;#)); every $(( inside "..." taken as arithmetic, where
+    x=$(cat <<EOF ;#)); in the zsh reading, a $$'...' taken as $$ and a
+    '...' quote (_dollar_quote; zsh reads a $'...'); every $(( inside
+    "..." taken as arithmetic, where
     one with no )) to close it is a substitution ("$((cd x); y)"); and,
     declined
     (docs/CHAIN.md), a # after an escaped blank or operator (a\\ #x,
@@ -540,13 +573,14 @@ def _strip_heredocs(cmd, body=None, zsh=False, glued=None):
                 del kept[k:], snaps[max(at, 0):]
                 line = line[:-1] + (lines[n] if n < len(lines) else "")
                 continue
-            if ch == "\\" and not sq:
+            if ch == "\\" and sq is not True:
                 kept.append(line[i:i + 2])
                 esc = i + 1
                 i += 2
                 continue
             if ch == "'" and not dq:
-                sq = not sq
+                # sq: False, True in '...', "$" in $'...' (a backslash escapes)
+                sq = False if sq else "$" if _dollar_quote(line, i, esc) else True
             elif ch == '"' and not sq:
                 dq = not dq
             elif dq and not sq and line.startswith("$(", i) and not line.startswith("$((", i):
@@ -636,15 +670,17 @@ def _strip_heredocs(cmd, body=None, zsh=False, glued=None):
 
 def _close(cmd, j):
     """The index just past the ) that closes a $( whose body starts at j:
-    quotes in the body are its own, and a ( in them doesn't count."""
-    depth, sq, dq = 1, False, False
+    quotes in the body are its own ($'...' read as _dollar_quote says), and
+    a ( in them doesn't count."""
+    depth, sq, dq, esc = 1, False, False, -1
     while j < len(cmd):
         ch = cmd[j]
-        if ch == "\\" and not sq:
+        if ch == "\\" and sq is not True:
+            esc = j + 1
             j += 2
             continue
         if ch == "'" and not dq:
-            sq = not sq
+            sq = False if sq else "$" if _dollar_quote(cmd, j, esc) else True
         elif ch == '"' and not sq:
             dq = not dq
         elif not sq and not dq and ch in "()":
@@ -664,16 +700,19 @@ SUB = "$__sub%d__"  # a placeholder: resolve() sees a variable
 def lift_substitutions(cmd):
     """cmd with each $(...) and `...` outside single quotes replaced by a
     placeholder, and their bodies: commands the shell runs even inside a
-    double-quoted word, checked where the command that holds them runs."""
-    out, bodies, i, sq, dq = [], [], 0, False, False
+    double-quoted word, checked where the command that holds them runs. A
+    $'...' is a single-quoted part in which a backslash escapes
+    (_dollar_quote)."""
+    out, bodies, i, sq, dq, esc = [], [], 0, False, False, -1
     while i < len(cmd):
         ch = cmd[i]
-        if ch == "\\" and not sq:
+        if ch == "\\" and sq is not True:
             out.append(cmd[i:i + 2])
+            esc = i + 1
             i += 2
             continue
         if ch == "'" and not dq:
-            sq = not sq
+            sq = False if sq else "$" if _dollar_quote(cmd, i, esc) else True
         elif ch == '"' and not sq:
             dq = not dq
         elif not sq and cmd.startswith("$(", i) and not cmd.startswith("$((", i):
@@ -1854,7 +1893,30 @@ class Audit:
         return a if a == b else None
 
     def bash_read(self, agent, call, cmd, role, cwd, depth, raw, same_shell):
-        """bash(), on cmd with its heredoc bodies and comments out."""
+        """bash(), on cmd with its heredoc bodies and comments out. When cmd
+        holds a $', it is checked again with each $'...' written as a '...'
+        quote (pr_gate.ansi_c_quotes), which shlex can split: shlex reads
+        $'\\'' as a quote that closes at \\' and hides the rest of the line.
+        The cwd is known only when the readings agree, and what the
+        rewrite's reading sets stays (eval). A $' the rewrite can't follow
+        (ansi_c_quotes' ValueError: left open, after $$, in a "$(...)" or
+        backquotes, among others) is flagged."""
+        if "$'" not in cmd:
+            return self.bash_read_one(agent, call, cmd, role, cwd, depth, raw, same_shell)
+        try:
+            ansi = push_gate.pr_gate.ansi_c_quotes(cmd)
+        except ValueError as e:
+            self.add("flag", agent, call, "command", "a $'...' quote not read (%s): %s" % (e, cmd))
+            ansi = cmd
+        if ansi == cmd:
+            return self.bash_read_one(agent, call, cmd, role, cwd, depth, raw, same_shell)
+        # what the rewrite's reading sets stays (eval): shlex misreads cmd
+        a = self.bash_read_one(agent, call, cmd, role, cwd, depth, dict(raw or {}), same_shell)
+        b = self.bash_read_one(agent, call, ansi, role, cwd, depth, raw, same_shell)
+        return a if a == b else None
+
+    def bash_read_one(self, agent, call, cmd, role, cwd, depth, raw, same_shell):
+        """bash_read(), in one reading of cmd."""
         cmd, bodies = lift_substitutions(cmd)
         segs = segments(cmd, stripped=True)
         env, outer = Env(), []

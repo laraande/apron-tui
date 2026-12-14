@@ -1354,7 +1354,9 @@ func (l *loop) untrackAll() {
 // recovery, compared after the frame's own records counted (V-P-7).
 func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	l.store.ApplyRoomUpdate(u)
-	renamed := slices.Concat(l.noteNames(u.Users, false), l.noteJoiners(u.Memberships))
+	// N136: the joined rooms' members merge before the frame's users.
+	renamed := slices.Concat(l.noteMembers(u.Joined), l.noteNames(u.Users), l.noteJoiners(u.Memberships))
+	l.capUsers()
 	l.noteHeads(slices.Concat(u.Joined, u.Updated))
 	recs := slices.Concat(u.Joined, u.Updated, u.Memberships)
 	for _, raw := range recs {

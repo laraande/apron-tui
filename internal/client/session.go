@@ -292,10 +292,10 @@ type sessionState struct {
 	// were not listed for it yet. The watched room shows no rows until
 	// then: they may be the previous identity's (§3.3.3, N84).
 	unlisted bool
-	// names holds the kept current names of the members of top-level
-	// private rooms, which the UI names after them when untitled (N85).
-	// Only these users' names are kept.
-	names map[string]string
+	// users are the kept user objects of every user (users.go, slice
+	// M2.4f1 B1): the rooms named after their people (N85) and the room
+	// view take names from them.
+	users keptUsers
 	// opened are the rooms the UI watched, until the room is left or
 	// reset, or the account changes: a joined thread among them is
 	// tracked and recovers like a top-level room (docs/DESIGN.md §6.3;
@@ -1180,6 +1180,8 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		}
 	}
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
+	l.st.users.replace(*ar.You) // §3.3.1: complete (slice M2.4f1 B2)
+	l.capUsers()
 	l.outboxSignedIn(ar.You.UserID)
 	// §4.5.4: at each sign-in, the mutes kept go; the server sends those in
 	// effect. The chosen status comes only from you (§4.5.2).
@@ -1263,7 +1265,9 @@ func (l *loop) applyList(res jsontext.Value) error {
 	// goes, joined or not (docs/DESIGN.md §5.7 step 4).
 	before := l.store.RoomIDs(!l.newIdentity)
 	l.store.ApplyRoomList(rl)
-	l.noteNames(rl.Users, true)
+	l.noteMembers(rl.Joined, rl.NotJoined)
+	l.noteNames(rl.Users)
+	l.capUsers()
 	l.noteHeads(rl.Joined)
 	// docs/DESIGN.md §5.2 step 6: the listing is full. A room kept from an
 	// earlier connection that is not in joined goes, with its messages: a
@@ -1472,11 +1476,10 @@ func (l *loop) roomOf(id string, raw jsontext.Value) Room {
 // §4.2); the session cannot tell, as only sanitize can.
 func namedByPeople(r Room) bool { return r.Private && r.Parent == "" }
 
-// nameOf is a member's name: the kept current one, from the users of a
-// listing, a room_update, or a user notification, else the member's
-// recorded object (§3.3.1); "" when neither has one.
+// nameOf is a member's name: the kept current one (users.go), else the
+// member's recorded object (§3.3.1); "" when neither has one.
 func (l *loop) nameOf(m store.Member) string {
-	if n, ok := l.st.names[m.UserID]; ok {
+	if n, ok := l.st.users.name(m.UserID); ok {
 		return n
 	}
 	var u struct {
@@ -1488,71 +1491,76 @@ func (l *loop) nameOf(m store.Member) string {
 	return ""
 }
 
-// peopleMembers is the members of the rooms named after their people
-// (N85), and the rooms of each.
-func (l *loop) peopleMembers() map[string][]string {
-	out := map[string][]string{}
+// peopleRooms is the rooms named after their people (N85) that have one of
+// uids as a member: those to send again when their names changed.
+func (l *loop) peopleRooms(uids []string) []string {
+	if len(uids) == 0 {
+		return nil
+	}
+	want := map[string]bool{}
+	for _, uid := range uids {
+		want[uid] = true
+	}
+	var out []string
 	for _, id := range l.store.RoomIDs(true) {
 		if namedByPeople(l.roomOf(id, nil)) {
 			ms, _ := l.store.Members(id)
-			for _, m := range ms {
-				out[m.UserID] = append(out[m.UserID], id)
+			if slices.ContainsFunc(ms, func(m store.Member) bool { return want[m.UserID] }) {
+				out = append(out, id)
 			}
 		}
 	}
 	return out
 }
 
-// noteNames keeps the names that users gives for the members of the rooms
-// named after their people (N85). A listing (prune) also forgets the
-// others. A users object is complete (§4.2.1; N85 for room_update's): one
-// without name clears it. It returns the rooms whose names changed, for a
+// noteNames applies the complete objects of a listing's or a room_update's
+// users to the kept users (slice M2.4f1 B2): one without name clears it
+// (N85: room_update's users are taken as complete as the listing's). It
+// returns the rooms named after their people whose names changed, for a
 // room_update to send again. A frame without users costs nothing.
-func (l *loop) noteNames(users []jsontext.Value, prune bool) (changed []string) {
-	if len(users) == 0 && !prune {
-		return
+func (l *loop) noteNames(users []jsontext.Value) (changed []string) {
+	var uids []string
+	for _, u := range decodeUsers(users) {
+		if l.st.users.replace(u) {
+			uids = append(uids, l.st.users.withOlds(u.UserID)...)
+		}
 	}
-	want := l.peopleMembers()
-	if l.st.names == nil {
-		l.st.names = map[string]string{}
-	}
-	if prune {
-		for uid := range l.st.names {
-			if want[uid] == nil {
-				delete(l.st.names, uid)
+	return l.peopleRooms(uids)
+}
+
+// noteMembers merges the current objects of the members[] of rooms (a
+// listing's rooms, or a room_update's joined ones, "as in room_list",
+// §4.2.1, §4.2.3) into the kept users (slice M2.4f1 B2), before the
+// frame's users replace them (N136: answered, merged). It returns the
+// rooms named after their people whose names changed, for a room_update
+// to send again.
+func (l *loop) noteMembers(rooms ...[]jsontext.Value) (changed []string) {
+	var uids []string
+	for _, raw := range slices.Concat(rooms...) {
+		var r struct {
+			Members []jsontext.Value `json:"members"`
+		}
+		if raw.Kind() == '{' && proto.Unmarshal(raw, &r) == nil {
+			for _, u := range decodeUsers(r.Members) {
+				if l.st.users.merge(u) {
+					uids = append(uids, l.st.users.withOlds(u.UserID)...)
+				}
 			}
 		}
 	}
-	for _, raw := range users {
-		var u struct {
-			UserID string  `json:"user_id"`
-			Name   *string `json:"name"`
-		}
-		if proto.Unmarshal(raw, &u) != nil || want[u.UserID] == nil {
-			continue
-		}
-		name := ""
-		if u.Name != nil {
-			name = *u.Name
-		}
-		if old, ok := l.st.names[u.UserID]; !ok || old != name {
-			l.st.names[u.UserID] = name
-			changed = append(changed, want[u.UserID]...)
-		}
-	}
-	return changed
+	return l.peopleRooms(uids)
 }
 
 // noteJoiners takes the names that live memberships give for joining
-// members of rooms named after their people (N85): a member who left,
+// members, of every user (N85, slice M2.4f1 B4): a member who left,
 // renamed while you shared no room (§3.3.3 sent you nothing), and joined
 // again shows the new name (found by the re-check of the review fixes).
-// It returns the rooms whose names changed.
+// It returns the rooms named after their people whose names changed.
 func (l *loop) noteJoiners(memberships []jsontext.Value) (changed []string) {
 	if len(memberships) == 0 {
 		return nil
 	}
-	want := l.peopleMembers()
+	var uids []string
 	for _, raw := range memberships {
 		var ms struct {
 			Members []struct {
@@ -1564,43 +1572,27 @@ func (l *loop) noteJoiners(memberships []jsontext.Value) (changed []string) {
 			continue
 		}
 		for _, m := range ms.Members {
-			name, ok := m.User.Name.Get()
-			if !m.Joined || !ok || want[m.User.UserID] == nil {
-				continue
-			}
-			if l.st.names == nil {
-				l.st.names = map[string]string{}
-			}
-			if old, kept := l.st.names[m.User.UserID]; !kept || old != name {
-				l.st.names[m.User.UserID] = name
-				changed = append(changed, want[m.User.UserID]...)
+			if m.Joined && l.st.users.merge(m.User) {
+				uids = append(uids, l.st.users.withOlds(m.User.UserID)...)
 			}
 		}
 	}
-	return changed
+	return l.peopleRooms(uids)
 }
 
-// otherUser takes a user notification about someone else (§3.3.3): a new
-// name, or a new user_id, renames the rooms named after them (N85; found
-// by the code review). Logged records keep the old user_id, so a member
-// listed under it takes the new name too.
-func (l *loop) otherUser(nu, old *proto.User) {
-	name, ok := nu.Name.Get()
-	if !ok {
-		return
+// otherUser takes a user notification about someone else (§3.3.3), whose
+// new the caller merged (changed: its name changed): a new user_id with
+// old makes old stand for it, so old keeps its name now and after each
+// later rename (N87, slice M2.4f1 B8), as logged records keep the old
+// user_id, and a member listed under it takes the new name too. The rooms
+// named after them are sent again (N85; found by the code review).
+func (l *loop) otherUser(nu, old *proto.User, changed bool) {
+	var uids []string
+	if changed {
+		uids = l.st.users.withOlds(nu.UserID)
 	}
-	want := l.peopleMembers()
-	var rooms []string
-	for _, uid := range []string{nu.UserID, oldID(old)} {
-		if uid != "" && want[uid] != nil {
-			if l.st.names == nil {
-				l.st.names = map[string]string{}
-			}
-			l.st.names[uid] = name
-			rooms = append(rooms, want[uid]...)
-		}
-	}
-	l.resendPeople(rooms)
+	uids = append(uids, l.st.users.renamed(oldID(old), nu.UserID)...)
+	l.resendPeople(l.peopleRooms(uids))
 }
 
 func oldID(u *proto.User) string {

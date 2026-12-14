@@ -14,12 +14,14 @@ exit 2:
     inside `sh -c`, `bash -c`, `zsh -c`, `dash -c` (options with a value,
     such as `-o pipefail`, before it), `eval`, `$(...)` or
     backquotes, after shell keywords (`if ...; then make approve; fi`,
-    `{ make approve; }`), with quotes inside a word (`make ap""prove`)
+    `{ make approve; }`), with quotes inside a word (`make ap""prove`),
+    `$'...'` escapes as bash and zsh decode them (`make $'appr\\x6fve'`)
     or a backslash line break; a shell reading its script from a pipe
     or a heredoc, when the command mentions approve beside make or
     approve.py; `xargs make` (or approve.py) in a command with the word
     approve anywhere; and any command whose text names the approved file
-    (chain-args-approved);
+    (chain-args-approved); each of these words, the file's name too, as
+    written and as the shell reads it (pr_gate.mentions);
   - Write, Edit, MultiEdit and NotebookEdit on a file of that name.
 The pending file, `approve.py pending` and `approve.py check` (the
 preflight's) pass.
@@ -54,6 +56,8 @@ pr_gate = push_gate.pr_gate
 
 APPROVED = "chain-args-approved"  # approve.py's APPROVED, without .json
 MENTION = re.compile(r"\b(g?make|approve\.py)\b[\s\S]*\bapprove\b")
+WORD = re.compile(r"\bapprove\b")
+NAMES_APPROVED = re.compile(re.escape(APPROVED))
 SHELLS = ("sh", "bash", "zsh", "dash")
 # Commands whose words are text, not a command to run.
 PRINTERS = ("echo", "printf", "grep", "egrep", "fgrep", "rg", "git", "gh")
@@ -66,8 +70,10 @@ def block(msg):
 
 
 def mentions(cmd):
-    """MENTION, also with the quotes inside words taken out (make ap""prove)."""
-    return bool(MENTION.search(cmd) or MENTION.search(re.sub(r"[\"']", "", cmd)))
+    """MENTION, as written and as the shell reads its words
+    (pr_gate.mentions): quotes and backslashes inside words taken out
+    (make ap""prove), $'...' escapes decoded (make $'appr\\x6fve')."""
+    return pr_gate.mentions(MENTION, cmd)
 
 
 def script_of(words):
@@ -100,7 +106,7 @@ def approves(words, raw, depth):
     if names[0] in PRINTERS:  # echo make approve, grep -e make -e approve
         return False
     # xargs make: the target comes from stdin, so any approve in the command
-    if piped and names[0] in ("make", "gmake", "approve.py") and re.search(r"\bapprove\b", raw):
+    if piped and names[0] in ("make", "gmake", "approve.py") and pr_gate.mentions(WORD, raw):
         return True
     for i, n in enumerate(names):
         if n in ("make", "gmake", "approve.py") and "approve" in words[i + 1:]:
@@ -127,7 +133,7 @@ def command_approves(cmd, depth=0):
     try:
         cmd = pr_gate.strip_heredocs(cmd)
         cmds = [w for r in push_gate.readings(cmd, inner) for w in r]
-    except ValueError:
+    except Exception:  # a bug in the reading too: refused here, not passed on
         joined = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", raw)
         if mentions(raw) or mentions(joined):  # joined: every line break
             block("could not parse the command")
@@ -143,7 +149,7 @@ def main(raw):
         tool = data.get("tool_name", "")
         given = data.get("tool_input", {}) or {}
     except Exception:
-        if APPROVED in raw or mentions(raw):
+        if pr_gate.mentions(NAMES_APPROVED, raw) or mentions(raw):
             block("could not read the hook input")
         return
     if tool in WRITERS:
@@ -154,7 +160,9 @@ def main(raw):
     if tool != "Bash":
         return
     cmd = given.get("command", "") or ""
-    if APPROVED in cmd.replace("\\\n", ""):
+    # as written and as the shell reads its words (a line break joined,
+    # appro''ved, $'\x61pproved')
+    if pr_gate.mentions(NAMES_APPROVED, cmd):
         block("a command that names the approved arguments")
     if command_approves(cmd):
         block("a command that approves slice-build's arguments")
@@ -168,5 +176,5 @@ if __name__ == "__main__":
         raise
     except Exception as e:
         # A broken gate refuses only what it guards, not every call.
-        if APPROVED in raw or mentions(raw):
+        if pr_gate.mentions(NAMES_APPROVED, raw) or mentions(raw):
             block("internal error (%s)" % e)
