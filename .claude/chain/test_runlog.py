@@ -1797,6 +1797,15 @@ class AuditTest(Base):
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), [push], c)
 
+    def test_assignment_with_a_quoted_newline_is_a_prefix(self):
+        # A newline kept inside quotes stays in its word: an assignment
+        # holding one is still a prefix, and the command after it is seen
+        # (bash 3.2 and zsh run the push).
+        push = "git push origin HEAD"
+        for c in ["FOO='x\ny' %s" % push, 'FOO="x\ny" %s' % push, "FOO='x\ny' BAR=1 %s" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c)
+
     def test_heredoc_reading_is_linear(self):
         # Many heredocs or substitutions in one command: a step copied the
         # open ones, so 4x the input cost about 16x the time. Linear: ~4x

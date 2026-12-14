@@ -168,7 +168,7 @@ INTERPRETERS = {"python": ("-c",), "perl": ("-e", "-E"), "ruby": ("-e",), "node"
 # and zsh (} always { git push: zsh's always block); repeat takes a count,
 # function a name. for, case and select start a header, which is no command.
 KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "{", "}", "always", "!", "time", "coproc"}
-ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*")
+ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*", re.S)  # a value may hold a quoted newline
 DEPTH = 5  # nested sh -c, eval and $(...) followed this deep
 # Credentials paths and commands. A .env file, not .env.example and the like.
 SECRETS = re.compile(r"\.local/state/apron|\.config/gh\b|(?<![\w.])\.ssh(?![\w-])|\.netrc|\.git-credentials"
