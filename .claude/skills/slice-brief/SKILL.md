@@ -292,9 +292,11 @@ Rules for the parts:
   (M2.4a3's first run stopped on it). Stage the brief alone and run
   `check_brief.py --staged docs/briefs/<row-id>.md` right before the
   commit; it refuses anything else staged.
-- **Claim it** (CONTRIBUTING.md, "Saying you're on it"): push the
-  branch, its commits up to the brief's, without `-u`, and open the
-  draft PR, before the run:
+- **Claim it** (CONTRIBUTING.md, "Saying you're on it"): right after
+  the brief commit, while it is the branch's last commit, push the
+  branch without `-u` and open the draft PR, before the run (the push
+  sends every commit on the branch: a builder's commit sent with it
+  could no longer be folded):
 
   ```sh
   git push origin <branch>
@@ -307,6 +309,9 @@ Rules for the parts:
   the builder writes it in the PLAN row's PR cell, so pr-ready adds no
   commit for it after the reviews. A claimed branch is rebased with
   `rebase.py --pushed-brief yes` (docs/CHAIN.md, "Rebasing a branch").
+  A branch whose mockup is already a draft PR is claimed by that PR:
+  push the branch the same way and skip `gh pr create`; the mockup PR's
+  number is `pr`.
 - The workflow takes the brief's path, that commit's SHA
   (`briefCommit`) and the draft PR's number (`pr`), which the user sees
   in the arguments they approve (the args object, docs/CHAIN.md,

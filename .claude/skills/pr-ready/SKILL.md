@@ -40,18 +40,20 @@ result lines and findings.
   slice-build built also brings the claims its run couldn't fix (in
   protected paths): its `stale guide claim` questions and its
   `deferred` findings whose why starts "stale guide:"; fix them here.
-- A slice PR: check that its PLAN row's PR cell holds the draft PR's
-  number (the claim, slice-brief step 4; the builder writes it from the
-  run's `pr` argument, and the validator checks it). If it doesn't (a
-  slice built by hand), add it now, before the checks: a fixup of the
-  commit that set the row to `in review`, or a plain commit on a pushed
-  branch, never a commit after the reviews.
 - Pick the PR's row in the review table below. A PR (or a file) that
   matches more than one row takes, in each column, the strictest value of
   the rows it matches.
 - For an increment or slice (or any PR that changes a NOTES.md answer):
   update the NOTES.md Tracker and the docs/PLAN.md row now, as their own
   commits, so the reviews in step 2 cover them.
+- A slice PR: check that its PLAN row's PR cell holds the draft PR's
+  number (the claim, slice-brief's "Claim it" step; the builder writes
+  it from the run's `pr` argument, and the validator checks it). If it
+  doesn't (a slice built by hand), add it now, before the checks: with
+  no draft PR yet, open one first (`git push -u origin <branch>`, then
+  `gh pr create --draft --fill`); then write its number in the row, as
+  a fixup of the commit that set the row to `in review`, or a plain
+  commit on a pushed branch, never a commit after the reviews.
 - A PR that applies rows of the chain's proposals ledger
   (`docs/chain/proposals.md`, wholly or in part): note their ids now;
   step 5 marks them.

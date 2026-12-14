@@ -20,10 +20,11 @@ flowchart TD
     planner["Planner session (Opus, interactive)<br/>check-in on the merged slice<br/>writes docs/briefs/#lt;slice#gt;.md"]
     planner -->|UX decision, slice list change,<br/>increment boundary| user1(["User decides"])
     user1 --> planner
-    planner -->|starts| wf["Workflow slice-build<br/>(next diagram)"]
+    planner -->|claims| claim["Planner pushes the brief<br/>without -u,<br/>gh pr create --draft"]
+    claim -->|starts, pr = its number| wf["Workflow slice-build<br/>(next diagram)"]
     wf -->|green with questions| user2(["User answers them<br/>(interim answers on the branch)"])
     user2 --> publish
-    wf -->|green| publish["Planner publishes<br/>mark-ready.sh, push,<br/>gh pr ready, watch CI"]
+    wf -->|green| publish["Planner publishes<br/>mark-ready.sh, push,<br/>gh pr edit, gh pr ready,<br/>watch CI"]
     wf -.->|stopped| stop1(["Stop: tell the user why"])
     publish --> review(["User reviews and merges"])
     review --> watch["Merge watch (stage 3)<br/>gh event listen + 10 min poll"]
@@ -1222,8 +1223,11 @@ From lightest to heaviest:
 
   `pr` is the number of the slice's draft PR, a number, not a string:
   the planner claims the slice before the run, pushing the brief commit
-  without `-u` and opening the draft PR (slice-brief, "Claim it"), and
-  the builder writes the number in the PLAN row's PR cell. A fix adds
+  (and the PLAN row edit before it, if any) without `-u` and opening the
+  draft PR (slice-brief, "Claim it"), and the builder writes the number
+  in the PLAN row's PR cell. Every slice run takes it, a `from: "gates"`
+  rerun too: arguments written before `pr` existed are written again
+  with it, and approved again. A fix adds
   `kind: "fix"`, with `row: "fix-<slug>"` and its brief, and no `pr`
   (Fixes, above): its PR opens in pr-ready.
 
