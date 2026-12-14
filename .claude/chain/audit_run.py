@@ -438,7 +438,11 @@ def _strip_heredocs(cmd, body=None, zsh=False, glued=None):
     so that a nested check of a substitution's text (lift_substitutions)
     reads the commands after the body as commands. Not read as the shells
     read them: a heredoc in a substitution that is not the innermost open
-    one, scanned for no quotes or parentheses; and, declined
+    one, scanned for no quotes or parentheses; in _body_close (bash 3.2),
+    a $(, ${ or $[ inside "..." in a body (its quotes taken as the
+    "..."'s), a $'...' (its \\' taken as the quote's end) and a # at the
+    start of a line a backslash joined (taken as a comment); in $'...'
+    anywhere, the same \\'; and, declined
     (docs/CHAIN.md), a # after an escaped blank or operator (a\\ #x,
     \\)#x), taken as a comment's start where the shells read a word.
     body:
