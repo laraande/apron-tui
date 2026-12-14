@@ -72,6 +72,11 @@ const answers = {}
 const valText = (verdict, items = [], extra = {}, before = 'notes') => before + '\n```json\n' + JSON.stringify(Object.assign({ verdict, items, by_hand: [{ id: 'C9', what: 'look' }], protected: [] }, extra)) + '\n```'
 const val = (...a) => ({ prompt }) => { const t = valText(...a); answers.last = t; answers.prompts = (answers.prompts || []).concat([prompt]); return t }
 const miss = [{ id: 'C2', status: 'missing', missing_kinds: ['test'], finding: 'no test', looked: 'x' }]
+// R95: an item whose only missing evidence is a hand-check scenario's check.
+const hcMiss = [{ id: 'C5', status: 'missing', missing_kinds: ['hc'], finding: 'no check', looked: 'x' }]
+// R94: a by-hand item the builder expected to fail as worded, found missing.
+const c9Miss = { id: 'C9', status: 'missing', missing_kinds: ['hc'], finding: 'no check', looked: 'x' }
+const c9Fails = { status: 'done', commits: ['a'], expected_to_fail: [{ item: 'C9', why: 'the popup hides the row it names' }] }
 // A review reports the head and the shortstat it saw: by default, what the
 // reviews' validation prepared (H, SS).
 const rev = (findings = [], got = true, head = H, ss = SS) => ({ skill_result_received: got, reviewed_head: head, reviewed_shortstat: ss, findings })
@@ -255,6 +260,20 @@ const cases = [
   ['fixer skips a finding', { from: 'gates' }, S({ 'code review': [revText([F('important'), F('nit')])], 'fixer reviews': [{ results: [fixed('C1')] }] }), { status: 'stopped', reason: /no result for finding C2/ }],
   ['docs-only evidence fixed without a test', { from: 'gates' }, S({ ...AT2, 'validator v1': [val('missing', [{ id: 'C27', status: 'missing', missing_kinds: ['design'], finding: 'no DESIGN text' }])], 'fixer evidence': [{ results: [{ id: 'C27', outcome: 'fixed', fixup: 'abc1234' }] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] }), { status: 'green' }],
   ['test evidence fixed without a test', { from: 'gates' }, S({ 'validator v1': [val('missing', [{ id: 'C24', status: 'missing', missing_kinds: ['test', 'notes'], finding: 'no test' }])], 'fixer evidence': [{ results: [{ id: 'C24', outcome: 'fixed', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C24 fixed without a test/ }],
+  // R95: an hc-only finding is a scenario's check: a proof naming the .hc and a
+  // fixup, no Go test; the gates after the fold run the scenario it changed.
+  ['hc-only evidence fixed with a proof naming the scenario, no test', { from: 'gates' }, S({ ...AT2, 'validator v1': [val('missing', hcMiss)], 'fixer evidence': [{ results: [{ id: 'C5', outcome: 'fixed', proof: 'check C5 added to handcheck/m2.3e.hc', fixup: 'abc1234' }] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] }), { status: 'green' }],
+  ['hc-only evidence fixed without a proof: stop', { from: 'gates' }, S({ 'validator v1': [val('missing', hcMiss)], 'fixer evidence': [{ results: [{ id: 'C5', outcome: 'fixed', fixup: 'abc1234' }] }] }), { status: 'stopped', stage: 'Fix', reason: /C5 fixed without a proof naming its handcheck\/\*\.hc scenario, and a fixup SHA/ }],
+  ['hc-only evidence whose proof names no scenario: stop', { from: 'gates' }, S({ 'validator v1': [val('missing', hcMiss)], 'fixer evidence': [{ results: [{ id: 'C5', outcome: 'fixed', proof: 'added the check', fixup: 'abc1234' }] }] }), { status: 'stopped', stage: 'Fix', reason: /C5 fixed without a proof naming its handcheck/ }],
+  ['hc and test evidence missing: a test still needed', { from: 'gates' }, S({ 'validator v1': [val('missing', [Object.assign({}, hcMiss[0], { missing_kinds: ['hc', 'test'] })])], 'fixer evidence': [{ results: [{ id: 'C5', outcome: 'fixed', proof: 'handcheck/m2.3e.hc', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C5 fixed without a test, proof and fixup SHA/ }],
+  // R94: an item the builder expected to fail as worded, that the validator
+  // finds missing, stays the user's question at the end: no fixer guesses at it.
+  ['a missing item the builder expected to fail: asked at the end, no fixer', {}, S({ 'builder 1': [c9Fails], 'validator v1': [val('missing', [c9Miss])], 'validator v2': [val('missing', [c9Miss])] }),
+    { status: 'green', questions: q => q.length === 1 && q[0].id === 'C9' && /expected to fail as worded: the popup hides the row it names/.test(q[0].question) && /The validator found it missing too/.test(q[0].question) }],
+  ['a missing item expected to fail beside one not: only the other goes to the fixer', {}, S({ ...AT2, 'builder 1': [c9Fails], 'validator v1': [val('missing', [c9Miss, miss[0]])], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('missing', [c9Miss])], 'check v1b': [chk], 'validator v2': [val('missing', [c9Miss])] }),
+    { status: 'green', questions: q => q.length === 1 && q[0].id === 'C9' }],
+  ['after the fold, an item missing that no builder expected to fail: stop', {}, S({ 'builder 1': [c9Fails], 'validator v1': [val('missing', [c9Miss])], 'validator v2': [val('missing', [c9Miss, miss[0]])] }),
+    { status: 'stopped', stage: 'Final', reason: /validator after the fold: missing C2/ }],
   ['fixed without proof', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', fixup: 'a123456' }] }] }), { status: 'stopped', reason: /without a test/ }],
   ['fixups left after fold', { from: 'gates' }, S({ fold: [ok('abc fixup! feat: x\n---\n' + input(H2))] }), { status: 'stopped', stage: 'Fold' }],
   ['gates red after fold', { from: 'gates' }, S({ 'gates post': [gates(['cover'], H2)] }), { status: 'stopped', stage: 'Final', reason: /^gates red after the fold: cover$/ }],
@@ -516,6 +535,19 @@ for (const [name, a, script, want] of cases) {
   }
   if (probs.length) { bad++; console.log('FAIL runner commands', probs.join('; ')) } else console.log('ok   runner commands', cmds.length)
 }
+// R95: the evidence fixer is told how an hc-only finding is fixed and
+// proved; the finding carries its mark.
+{
+  let fp = ''
+  const script = S({ ...AT2, 'validator v1': [val('missing', hcMiss)], 'fixer evidence': [g => { fp = g.prompt; return { results: [{ id: 'C5', outcome: 'fixed', proof: 'handcheck/m2.3e.hc: check C5', fixup: 'abc1234' }] } }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] })
+  const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  const probs = []
+  if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
+  if (!fp.includes('"hcOnly": true')) probs.push('the finding has no hcOnly mark')
+  for (const w of ['A finding with `hcOnly` lacks only a `check` in a handcheck/*.hc scenario', 'needs no Go test', 'give in `proof` the scenario\'s path (handcheck/<name>.hc)', 'the gates after the fold run the scenario'])
+    if (!fp.includes(w)) probs.push('fixer evidence: no "' + w + '"')
+  if (probs.length) { bad++; console.log('FAIL hc-only evidence fixer prompt', probs.join('; ')) } else console.log('ok   hc-only evidence fixer prompt')
+}
 // The base re-run gets only the failing checks it can run again, in a
 // scratch worktree under out.
 {
@@ -731,6 +763,8 @@ for (const [name, a, script, want] of cases) {
   // DESIGN cites the slice and its brief, never a range of decision ids.
   if (!bp.includes('When you write docs/DESIGN.md, name the slice and its brief (' + A_BRIEF + '), never a range of the brief\'s decision ids (never "B1–B11")')) probs.push('builder: DESIGN cites')
   if (!bp.includes('`expected_to_fail`')) probs.push('builder: no expected_to_fail')
+  // R96: a check written off as unreachable only after the earlier scenarios' paths were tried.
+  if (!bp.includes('grep the earlier handcheck/*.hc scenarios for the same `see` text') || !bp.includes('try its path')) probs.push('builder: no R96 grep before an unreachable hc check')
   // M2.4e1 retro, proposal 5: the count, every time, by one command.
   if (!bp.includes('`nontest_lines`, the sum of the first column `git diff --no-renames --numstat ' + B + "...HEAD -- . ':!*_test.go' ':!*/testdata/*' ':!docs/*' ':!*.md'` prints")) probs.push('builder: no non-test line count')
   // Briefs word the stop in several ways (M2.4e1: "Stop at about 500 non-test lines"): the prompt names them.

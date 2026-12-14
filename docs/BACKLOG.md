@@ -2005,41 +2005,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   their rows. A PR that applies only some of them marks those rows and
   trims this entry to the rest.
 
-### slice-build: reliable hand-check evidence
-
-- **Kind:** chore
-- **What:** three of the nine runs swept on 2026-12-13 stopped on hand
-  checks, the costliest stops: each took a decision and a rerun from the
-  gates, two of them a brief change. In wf_8e39382f-d18 the builder
-  wrote off a scenario check as unreachable when an earlier scenario had
-  the path, and the fixer was asked for a test for an `hc`-only finding;
-  in wf_2d754272-4bf an item the builder expected to fail went to a
-  fixer, whose guess failed; in wf_431dcc16-56c a new scenario signed in
-  twice with one email, which aprond refuses.
-- **Proposal:** the ledger rows:
-  - R94: an item the builder returned as expected to fail, that the
-    validator finds missing, goes to the planner, not to a fixer;
-  - R95: an `hc`-only finding needs a fixup SHA and a proof, and the
-    next gates run checks it;
-  - R96: the builder greps earlier `handcheck/*.hc` for the same `see`
-    text before writing a check off;
-  - R98: a brief's `hc` item that sees a row an earlier slice's
-    automatic behavior may change names the scenario path that shows
-    it;
-  - R108: `tools/handcheck` refuses at parse time a second `me` or
-    `user` line with an email already used, naming aprond's resend
-    limit and how to post as me;
-  - R110: a new `.hc` a brief names is parsed, and its setup run once
-    against a local aprond, before the brief is committed.
-  R94, R98 and R110 are decisions for the user at the start.
-- **Why later:** a tooling PR (`.claude/workflows/slice-build.js`, the
-  slice-brief and fix-brief skills, `tools/handcheck`); ranked second,
-  after the preflight item, 2026-12-13.
-- **Done when:** rows R94, R95, R96, R98, R108 and R110 say
-  `applied #<PR>` or are declined, each applied one with a test or a
-  skill line, and the next UI slice's run has no stop of these kinds
-  (or a retro says why).
-
 ### slice-build: less repeated work inside a run
 
 - **Kind:** chore

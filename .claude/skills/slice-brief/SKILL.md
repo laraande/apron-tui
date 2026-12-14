@@ -239,6 +239,11 @@ Rules for the parts:
     exists or the name is decided; a prefix only when no test on main
     already matches it (`TestN79_*` would match old pins and prove
     nothing); otherwise the kind alone.
+  - An `hc` item that sees a row an earlier slice's automatic behavior
+    may change (a mark, a divider or a status that something else moves
+    without a key, such as a read cursor set on open) names the scenario
+    path that shows it: the steps that reach the row, checked against
+    the newest scenario of that area in `handcheck/`.
   - A `design` item's text names the slice and its brief; DESIGN never
     cites a range of the brief's decisions (`B1–B11` goes stale when B12
     is added). A single id next to the rule it set is fine.
