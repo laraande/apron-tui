@@ -624,7 +624,10 @@ the entry itself. An entry is removed in the PR that fixes it.
   source inside the worktree is not flagged) has the add fail on the
   existing path, but `x` still counts as scratch; a link swapped in
   later with `mv` does the same. `git -C <out>/scratch/x reset --soft
-  HEAD~1` then rewrites the slice branch with no flag. Separately,
+  HEAD~1` then rewrites the slice branch with no flag. A shell function
+  named `python3`, defined earlier in the command, passes as the bare
+  `python3` of `worktree.py scratch`'s exact form, and can make that
+  link itself. Separately,
   `git worktree remove` (and `move`) by a writer is never checked
   against where it goes: `write_targets` names only `add`'s path, so a
   remove of the slice worktree or another session's draws no flag.
@@ -638,7 +641,8 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** a hand PR (`.claude/chain/audit_run.py`): store each scratch
   worktree's realpath when it is added and compare against that; do not
   record a path the audit saw made before the add (a link, `mkdir`, a
-  copy target), and drop one on any write at it or a parent; name the
+  copy target), and drop one on any write at it or a parent; refuse the
+  exact form after a function or alias named `python3`; name the
   target of `worktree remove` and `move` in `write_targets`. Each with
   a `test_runlog.py` case, and old vs new on every past run.
 
