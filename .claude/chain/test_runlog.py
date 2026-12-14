@@ -2016,12 +2016,15 @@ class AuditTest(Base):
         self.assertEqual(glued, ["echo a\\\\)#b c"])
 
     def test_a_subshell_hash_with_words_is_flagged_too(self):
-        # (true)#b c is a comment in bash, but the audit doesn't tell a
-        # subshell from x=(a): it flags both, as the gates refuse both;
-        # and an operator ends the own word, so a lone ; after it counts.
-        self.worker("builder 1", "(true)#b c", "echo $(true)#b;")
+        # (true)#b c, a case arm's a)# note and ((i++))#b c are comments
+        # in bash, but the audit doesn't tell them from x=(a): it flags
+        # them all, as the gates refuse them all; and an operator ends
+        # the own word, so a lone ; after it counts.
+        self.worker("builder 1", "(true)#b c", "echo $(true)#b;", "case $x in\n  a)# pick a\n  *) true;;\nesac",
+                    "((i++))#b c")
         self.assertEqual([x["quote"] for x in self.flags("command")],
-                         [self.GLUED + "(true)#b c", self.GLUED + "echo $(true)#b;"])
+                         [self.GLUED + "(true)#b c", self.GLUED + "echo $(true)#b;", self.GLUED + "  a)# pick a",
+                          self.GLUED + "((i++))#b c"])
 
     def test_quoted_shift_is_not_a_heredoc(self):
         self.worker("builder 1", "awk '{ x = 1 << n }' f\nrm -rf /etc/z", 'echo "a <<EOF"\nrm -rf /etc/q')

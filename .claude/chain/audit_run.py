@@ -385,13 +385,18 @@ def _strip_heredocs(cmd, body=None, zsh=False, glued=None):
     readings. Not read as the shells read them (docs/BACKLOG.md): a ) in
     a $( body that closes the $( in bash 3.2 (a "1) item" line), a
     backquote in the body of a heredoc in backquotes, and a $( inside
-    double quotes ("$(cat <<'EOF' ...)"), tracked as quoted text. body:
+    double quotes ("$(cat <<'EOF' ...)"), tracked as quoted text, and a #
+    after an escaped blank or operator (a\\ #x, \\)#x), taken as a
+    comment's start where the shells read a word. body:
     a list to get the numbers of the body lines (the secrets check's).
     glued: a list to get each line (as joined) where a comment starts at
     a # right after a ) not escaped, with anything after the #'s own word
     (pr_gate.words_after_glued_hash): bash reads x=(a)#b, <(true)#b and
     $(true)#b as one word and runs the words after it, which the comment
-    hides (Audit.bash flags the line)."""
+    hides (Audit.bash flags the line). Every such ) counts, as in the
+    gates (pr_gate.glued_hash): a subshell's (true)#b c, a case arm's
+    a)# note and ((i++))#b c, where bash reads a comment, are flagged
+    too."""
     lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], [], False, False, 0, False
     # Open substitutions, a linked stack: ((closer, depth, id), below) or None.
     # It and the heredocs a line opens (new, newest first) are shared by
