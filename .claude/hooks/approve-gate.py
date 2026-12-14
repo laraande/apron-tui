@@ -14,7 +14,8 @@ exit 2:
     inside `sh -c`, `bash -c`, `zsh -c`, `dash -c` (options with a value,
     such as `-o pipefail`, before it), `eval`, `$(...)` or
     backquotes, after shell keywords (`if ...; then make approve; fi`,
-    `{ make approve; }`), with quotes inside a word (`make ap""prove`)
+    `{ make approve; }`), with quotes inside a word (`make ap""prove`),
+    `$'...'` escapes as bash and zsh decode them (`make $'appr\\x6fve'`)
     or a backslash line break; a shell reading its script from a pipe
     or a heredoc, when the command mentions approve beside make or
     approve.py; `xargs make` (or approve.py) in a command with the word
@@ -66,8 +67,10 @@ def block(msg):
 
 
 def mentions(cmd):
-    """MENTION, also with the quotes inside words taken out (make ap""prove)."""
-    return bool(MENTION.search(cmd) or MENTION.search(re.sub(r"[\"']", "", cmd)))
+    """MENTION, as written and as the shell reads its words
+    (pr_gate.mentions): quotes and backslashes inside words taken out
+    (make ap""prove), $'...' escapes decoded (make $'appr\\x6fve')."""
+    return pr_gate.mentions(MENTION, cmd)
 
 
 def script_of(words):

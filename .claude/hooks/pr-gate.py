@@ -13,7 +13,10 @@ tracked files:
 The command is split into its simple commands, and `cd <dir>` before a
 gh command moves the checkout the gate looks at. Only gh as a command
 word counts, so text that mentions gh (echo, grep, a commit message,
-a heredoc body) passes. A command it cannot parse that mentions those gh
+a heredoc body) passes. Each word counts as the shell reads it, with
+its quotes and backslashes taken out and the escapes of $'...' decoded
+as bash and as zsh decode them: g''h pr rea''dy and gh pr $'\\x72eady'
+are gh pr ready. A command it cannot parse that mentions those gh
 commands is refused, also when it fails only at a heredoc whose body
 can't be found exactly (strip_heredocs). gh pr create also needs the
 commit pushed, since the PR is made from the pushed branch.
@@ -455,24 +458,95 @@ def glued_hash(line, stack=None):
     return n
 
 
-def ansi_c_quotes(cmd):
+# The one-letter escapes of $'...' that bash and zsh both decode.
+ANSI_C_LETTERS = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n",
+                  "r": "\r", "t": "\t", "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?"}
+# \x, \u and \U: the most hex digits each takes.
+ANSI_C_HEX = {"x": 2, "u": 4, "U": 8}
+
+
+def ansi_c_unit(text, i, zsh, nul=None):
+    r"""Decodes the escape or character of a $'...' quote's text (between
+    its quotes) at i, as bash (bash 5: \U decoded) or zsh decodes it;
+    returns (decoded, next index). Both: the one-letter escapes
+    (ANSI_C_LETTERS), \NNN (1 to 3 octal digits, the value cut to 8
+    bits), \xHH, \uHHHH and \UHHHHHHHH (1 to 2, 4 or 8 hex digits).
+    bash: \cX is the control character of X (a \\ after it is one \);
+    any other escape, and \x, \u or \U with no digit, keeps its \. zsh:
+    \C-X or \CX the control character of X, \M-X or \MX X with its top
+    bit set (X a character or an escape, nothing at the end); any other
+    escape is the character without its \, and \x, \u or \U with no
+    digit a NUL. Raises ValueError at a decoded NUL (bash ends the quote's
+    text there, zsh keeps it and a program it runs gets the word cut at
+    it), or with nul given returns nul for it; and past Unicode's last
+    code point."""
+    n = len(text)
+    if text[i] != "\\" or i + 1 == n:
+        return text[i], i + 1
+    c, j = text[i + 1], i + 2
+    if c in ANSI_C_LETTERS:
+        return ANSI_C_LETTERS[c], j
+    if c in "01234567":
+        k = j
+        while k < n and k < j + 2 and text[k] in "01234567":
+            k += 1
+        v = int(text[i + 1:k], 8) & 0xFF
+    elif c in ANSI_C_HEX:
+        k = j
+        while k < n and k < j + ANSI_C_HEX[c] and text[k] in "0123456789abcdefABCDEF":
+            k += 1
+        if k == j and not zsh:
+            return "\\" + c, j
+        v = int(text[j:k], 16) if k > j else 0
+        if v > 0x10FFFF:
+            raise ValueError("a $'...' escape past Unicode")
+    elif not zsh and c == "c" and j < n:
+        k = j + 2 if text.startswith("\\\\", j) else j + 1
+        v = 0x7F if text[j] == "?" else ord(text[j].upper()) & 0x1F
+    elif zsh and c in "CM":
+        if text.startswith("-", j):
+            j += 1
+        if j == n:
+            return "", j
+        x, k = ansi_c_unit(text, j, zsh, nul)
+        if x == nul:
+            return nul, k
+        if c == "M":
+            v = ord(x) | 0x80
+        else:
+            v = 0x7F if x == "?" else ord(x) & 0x1F
+    else:
+        return (c if zsh else "\\" + c), j
+    if v == 0:
+        if nul is not None:
+            return nul, k
+        raise ValueError("a NUL in $'...', where bash ends the quote and zsh the word")
+    return chr(v), k
+
+
+def ansi_c_quotes(cmd, zsh=False, nul=None):
     """cmd with each $'...' outside other quotes and comments written as
     a '...' quote of the same text, read as bash and zsh read it: in
     $'...' a backslash escapes the next character, so $'\\'' is one quoted
     '. glued_hash, shlex and push-gate's clean() read only '...' and
     "...", where $'\\'' closes at \\' and opens a new quote at the next ',
     hiding the rest of the line; the gates read cmd both ways (gh_calls,
-    push-gate's readings). The escapes are not decoded: $'\\x41' reads as
-    x41. A # that starts a word outside quotes (after a blank, an operator
-    or the start, not after an escaped one) starts a comment, to the end
-    of its line, whose text is kept as it is.
+    push-gate's readings). The escapes are decoded as bash decodes them,
+    or with zsh as zsh does (ansi_c_unit), so $'\\x67it' reads as git; a
+    decoded line break is written as a blank, which is part of the word
+    as the line break is, since commands() reads line by line. A # that
+    starts a word outside quotes (after a blank, an operator or the
+    start, not after an escaped one) starts a comment, to the end of its
+    line, whose text is kept as it is.
 
     Raises ValueError at a $'...' left open; at a quote after $$ or a
     longer run of $, which bash reads as the pid $$ and a '...' quote and
-    zsh as the pid and a $'...' quote; and at a $' after a $( in "...",
+    zsh as the pid and a $'...' quote; at a $' after a $( in "...",
     or in backquotes, which this reading doesn't follow: a "$(...)"
     starts new quoting (with no $( before it, a $' in "..." is text, kept
-    as it is), and in backquotes \\\\ and \\$ lose their \\ first."""
+    as it is), and in backquotes \\\\ and \\$ lose their \\ first; and where
+    ansi_c_unit raises (with nul given, a decoded NUL is written as nul
+    instead)."""
     out, i, n, quote, escaped, opened = [], 0, len(cmd), None, -1, 0
     while i < n:
         c = cmd[i]
@@ -513,17 +587,17 @@ def ansi_c_quotes(cmd):
             if j < n and cmd[j] == "'":
                 if j - i > 1:
                     raise ValueError("a quote after $$, which bash and zsh read differently")
-                text, j = [], j + 1
+                start, j = j + 1, j + 1
                 while j < n and cmd[j] != "'":
-                    if cmd[j] == "\\":
-                        j += 1
-                        if j == n:
-                            break
-                    text.append(cmd[j])
-                    j += 1
+                    j += 2 if cmd[j] == "\\" else 1
                 if j >= n:
                     raise ValueError("a $'...' quote left open")
-                out.append("'" + "".join(text).replace("'", "'\\''") + "'")
+                raw, text, k = cmd[start:j], [], 0
+                while k < len(raw):
+                    unit, k = ansi_c_unit(raw, k, zsh, nul)
+                    text.append(unit)
+                text = "".join(text).replace("\n", " ")
+                out.append("'" + text.replace("'", "'\\''") + "'")
                 i = j + 1
                 continue
             out.append(cmd[i:j])
@@ -532,6 +606,33 @@ def ansi_c_quotes(cmd):
         out.append(c)
         i += 1
     return "".join(out)
+
+
+def unquoted(cmd):
+    """cmd's texts as the shell reads its words, for a gate's look for the
+    words it guards (mentions): once with each $'...' decoded as bash
+    decodes it and once as zsh does (ansi_c_quotes; cmd as it is where
+    that fails), with backslash line breaks joined, the $ before a quote
+    and then every quote and backslash taken out, so gi''t, g\\it,
+    $'\\x67it' and $'\\g\\i't (zsh) each read as git, and a decoded NUL,
+    where the word's text ends for a program it runs, as a blank. Wider
+    than the shell, never narrower: a quote or backslash that the shell
+    keeps is taken out too."""
+    joined = cmd.replace("\\\n", "")
+    out = []
+    for zsh in (False, True):
+        try:
+            text = ansi_c_quotes(joined, zsh, nul=" ")
+        except Exception:  # also a bug: the gates' fallbacks call this
+            text = joined
+        out.append(re.sub(r"[\"'\\]", "", re.sub(r"\$+(?=[\"'])", "", text)))
+    return list(dict.fromkeys(out))
+
+
+def mentions(pattern, cmd):
+    """Whether pattern matches cmd as written or as the shell reads its
+    words (unquoted)."""
+    return any(pattern.search(t) for t in (cmd, *unquoted(cmd)))
 
 
 def shell_words(line):
@@ -724,14 +825,15 @@ def gh_calls(cmd, start):
     """Yields (directory, args) for each gh command in cmd, walking its
     cd commands from start, in each of commands()' three readings (cut
     with the stack carried, cut line by line, whole), and when cmd holds
-    a $', in each again of cmd with its $'...' quotes read
-    (ansi_c_quotes): each reading on its own, so a cd runs once in each.
+    a $', in each again of cmd with its $'...' quotes read, as bash
+    and as zsh decode them where the two differ (ansi_c_quotes): each
+    reading on its own, so a cd runs once in each.
     Raises ValueError, before yielding anything, when any reading can't
     split cmd."""
     readings = [commands(cmd, True), commands(cmd, True, False), commands(cmd, False)]
     if "$'" in cmd:
-        ansi = ansi_c_quotes(cmd)
-        readings += [commands(ansi, True), commands(ansi, True, False), commands(ansi, False)]
+        for ansi in dict.fromkeys(ansi_c_quotes(cmd, zsh) for zsh in (False, True)):
+            readings += [commands(ansi, True), commands(ansi, True, False), commands(ansi, False)]
     seen = set()
     for cmds in readings:
         d = start
@@ -754,7 +856,7 @@ def main():
         cmd = data.get("tool_input", {}).get("command", "") or ""
         d = data.get("cwd") or os.getcwd()
     except Exception:
-        if MENTION.search(raw):
+        if mentions(MENTION, raw):
             block("could not read the hook input; refusing a command that may open or ready a PR.")
         return
     # sh joins a backslash-newline with nothing between, even inside a word.
@@ -767,10 +869,12 @@ def main():
         # then `dy`), the raw text a line after a comment's `\`, which joins
         # nothing (`# x\` then `gh pr ready` would read `xgh`)
         joined = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
-        if MENTION.search(cmd) or MENTION.search(joined):
+        if mentions(MENTION, cmd) or mentions(MENTION, joined):
             block("could not parse the command (%s); refusing a command that may open or ready a PR." % e)
         return
-    if not MENTION.search(cmd):
+    # as written and as the shell reads its words: g''h, gh pr rea''dy and
+    # gh pr $'\x72eady' are gh pr ready
+    if not mentions(MENTION, cmd):
         return
     try:
         calls = list(gh_calls(cmd, d))

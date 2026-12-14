@@ -50,6 +50,16 @@ class ApproveGateTest(unittest.TestCase):
                     "zsh +o nomatch -c 'make approve'"):
             self.assertRefused(cmd)
 
+    def test_refuses_a_word_with_escapes_in_it(self):
+        # $'...' escapes, as bash and as zsh (the Bash tool's shell)
+        # decode them, and a shell reading a script that names them
+        for cmd in ("make $'appr\\x6fve'", "$'\\x6dake' approve", "make $'\\141pprove'",
+                    "make $'\\u0061pprove'", "make $'a\\p\\pr\\ove'",
+                    "echo $'m\\x61ke approve' | sh"):
+            self.assertRefused(cmd)
+        for cmd in ("echo $'make\\x20approve'", "make $'\\x61ll'"):
+            self.assertAllowed(cmd)
+
     def test_refuses_look_alike_forms(self):
         # STANDARDS.md, Scripts and hooks: the forms a shell runs the same.
         for cmd in ("{ make approve; }", "if true; then make approve; fi", "for i in 1; do make approve; done",

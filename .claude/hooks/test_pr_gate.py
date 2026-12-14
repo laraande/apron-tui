@@ -245,6 +245,38 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertAllowed(cmd)
 
+    def test_reads_a_word_with_quotes_or_escapes_in_it(self):
+        # the shell takes the quotes and backslashes out of a word and
+        # decodes the escapes of $'...': the gate looks for gh pr create,
+        # gh pr ready and gh api in that reading too, not only as written
+        for cmd in (
+            "g''h pr create --fill",
+            "gh pr cre\"\"ate --fill",
+            "g\\h pr create --fill",
+            "gh pr rea''dy",
+            "gh a''pi -X PATCH repos/o/r/pulls/1 -f ready_for_review=true",
+            "$'\\x67h' pr create --fill",
+            "gh pr $'cre\\x61te' --fill",
+            "gh pr $'\\162eady'",
+            "gh $'\\u0061pi' -X PATCH repos/o/r/pulls/1 -f ready_for_review=true",
+            "gh pr $'\\U00000063reate' --fill",
+            # zsh, the Bash tool's shell, drops the \ of an escape it
+            # doesn't know: $'\\g'h is gh there, \\gh in bash
+            "$'\\g'h pr create --fill",
+            "gh pr $'\\x72ea\\dy'",
+            # a decoded NUL: refused as unparsed
+            "gh pr $'create\\0x' --fill",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        for cmd in (
+            "g''h pr view 5",
+            "gh pr $'vi\\x65w' 5",
+            "gh api repos/o/r/pulls/1 -q $'.title\\n.body'",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
     def test_reads_a_quoted_or_escaped_hash_as_part_of_a_word(self):
         # shlex takes the quotes and escapes out, leaving a word that
         # starts with #; bash and zsh read each as the word #x and run
@@ -531,7 +563,18 @@ class AnsiCQuotesTest(unittest.TestCase):
         pr = load("pr_gate", "pr-gate.py")
         for cmd, want in (
             ("echo $'\\''; gh #'", "echo ''\\'''; gh #'"),
-            ("echo $'a\\tb'", "echo 'atb'"),
+            # the escapes are decoded as bash decodes them
+            ("echo $'a\\tb'", "echo 'a\tb'"),
+            ("echo $'\\x67it \\x6' $'\\147\\0151t'", "echo 'git \x06' 'g\r1t'"),
+            ("echo $'\\u0067\\U00000069\\u00e9t'", "echo 'giét'"),
+            ("echo $'\\a\\b\\e\\E\\f\\r\\v\\cA\\ca'", "echo '\a\b\x1b\x1b\f\r\v\x01\x01'"),
+            ("echo $'\\\"\\?\\\\'", "echo '\"?\\'"),
+            # an escape bash does not know keeps its \, as does \x, \u or
+            # \U with no digit after it
+            ("echo $'\\q\\x\\uz\\U'", "echo '\\q\\x\\uz\\U'"),
+            # a line break is read as a blank in the quote (commands()
+            # reads line by line): it is part of the word either way
+            ("echo $'a\\nb'", "echo 'a b'"),
             ("echo x$'\\\\'y", "echo x'\\'y"),
             # in '...' and a comment, and after an escaped $, a $' is left
             # as it is
@@ -550,7 +593,10 @@ class AnsiCQuotesTest(unittest.TestCase):
     def test_refuses(self):
         pr = load("pr_gate", "pr-gate.py")
         for cmd in ("echo $'abc", "echo $'\\'", "echo $'\\", "echo $$'x'", "echo $$$'x'",
-                    "echo \"$(echo $'x')\"", "echo `echo $'x'`", "echo `echo \\$'x'`"):
+                    "echo \"$(echo $'x')\"", "echo `echo $'x'`", "echo `echo \\$'x'`",
+                    # a decoded NUL: bash ends the quote's text there, zsh
+                    # keeps it and a program gets the word cut at it
+                    "echo $'ab\\0cd'", "echo $'x\\x00y'", "echo $'\\c@z'", "echo $'\\400'"):
             with self.subTest(cmd=cmd):
                 with self.assertRaises(ValueError):
                     pr.ansi_c_quotes(cmd)

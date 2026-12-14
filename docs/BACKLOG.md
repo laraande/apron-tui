@@ -454,34 +454,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   flag a line it can't read (a `ValueError`), with `test_runlog.py`
   cases.
 
-### The gates miss a word with quotes or escapes in it
-
-- **Kind:** bug
-- **What goes wrong:** push-gate looks for the words `git` or `gh`
-  (`MENTION`) before it reads a command, and pr-gate for `gh` followed
-  by `pr create`, `pr ready` or `api`, both in the text as written. A
-  quote or backslash inside a word hides it from that look, while the
-  shell takes it out: `gi''t push origin HEAD:main` passes the push
-  gate, `g''h pr ready 5` and `gh pr rea''dy 5` the PR gate. The
-  approve gate has no such look before it splits the command (shlex
-  takes the quotes out), so `ma''ke approve` is refused. And no gate
-  decodes the escapes in `$'...'` (`pr_gate.ansi_c_quotes` drops the
-  backslash), so a name built from them passes every gate:
-  `$'\x67it' push origin HEAD:main`, `gh pr $'\x72eady' 5`,
-  `make $'appr\x6fve'`.
-- **Where seen:** `fix/gates-dollar-quote` (2026-12-13), by hand with
-  each gate and in its code review; on code already in `main`. Not
-  seen in a run.
-- **Severity:** medium: a gate that should refuse lets the command
-  through, but only with a quote, backslash or escape written into a
-  word.
-- **Fix:** a hand PR (`.claude/hooks/`): decode the escapes of `$'...'`
-  in `ansi_c_quotes` (`\xHH`, `\NNN`, `\uHHHH`, `\cX` and the
-  one-letter ones), keeping its re-quoting of `'`; look for `MENTION`
-  (and pr-gate's words) in the text as written and in the decoded,
-  unquoted reading; and read each word with its quotes taken out
-  (shlex does). A test per gate.
-
 ### The gates take a `#` in a `[[ =~ ]]` group for a comment
 
 - **Kind:** bug
