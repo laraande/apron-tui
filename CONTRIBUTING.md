@@ -89,10 +89,11 @@ branch with an upstream. A fix-lane bug
 stays unpushed until `pr-ready` opens its PR (fix-brief); its claim is
 its worktree and its brief. A slice built by the chain is claimed by
 pushing its brief commit (and the PLAN row edit before it, if any)
-**without `-u`**, as a draft PR; its built commits stay unpushed until
-`pr-ready`. While origin holds only those commits, `rebase.py
---pushed-brief yes` can still rebase it (docs/CHAIN.md, "Rebasing a
-branch").
+**without `-u`**, as a draft PR, before its run (slice-brief, "Claim
+it"); the run gets the draft PR's number and writes it in the slice's
+PLAN row. Its built commits stay unpushed until `pr-ready`. While
+origin holds only those commits, `rebase.py --pushed-brief yes` can
+still rebase it (docs/CHAIN.md, "Rebasing a branch").
 
 If you drop the work, close the draft PR with a comment saying why. An
 agent leaves deleting the remote branch to a person (the push hook

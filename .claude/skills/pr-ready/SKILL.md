@@ -46,6 +46,16 @@ result lines and findings.
 - For an increment or slice (or any PR that changes a NOTES.md answer):
   update the NOTES.md Tracker and the docs/PLAN.md row now, as their own
   commits, so the reviews in step 2 cover them.
+- A slice PR: check that its PLAN row's PR cell holds the draft PR's
+  number (the claim, slice-brief's "Claim it" step; the builder writes
+  it from the run's `pr` argument, and the validator checks it). If it
+  doesn't (a slice built by hand), add it now, before the checks, never
+  as a commit after the reviews: on a branch with a draft PR, as a
+  fixup of the commit that set the row to `in review` (a plain commit
+  if that commit is pushed); with no draft PR yet, open one first
+  (`git push -u origin <branch>`, then `gh pr create --draft --fill`),
+  which pushes every commit, so the number and the review fixes are
+  plain commits from then on (step 3).
 - A PR that applies rows of the chain's proposals ledger
   (`docs/chain/proposals.md`, wholly or in part): note their ids now;
   step 5 marks them.
@@ -350,18 +360,12 @@ gap, records, test, nit) and impact, not by the reviewer's label
   and `gh pr ready`: a draft opened with `--fill` may carry the branch
   name as its title). For a mockup
   or Pages PR, add the direct preview links with `gh pr edit`.
-- A slice PR: put the PR number in the slice's PLAN row (it is
-  `in review` already; slice-build can't write a number that doesn't
-  exist yet) in a commit `docs(plan): <row> PR #<n>`, and push it. As a
-  change after the reviews, it gets a short review of its own, a line in
-  Reviews, and `make check` again (CLAUDE.md, "Git workflow").
 - A PR that applies ledger rows: set each row's Status to
   `applied #<n>` in `docs/chain/proposals.md`, run
   `python3 -I -B .claude/chain/proposals.py check` (it prints nothing),
   and commit `docs(chain): R<x>, R<y> applied #<n>`, then push. The status
-  then merges with the change it records. Like the PLAN row's number, it
-  is a change after the reviews: a short review, a line in Reviews,
-  `make check` again. Both may share the commit's review and check run.
+  then merges with the change it records. It is a change after the
+  reviews: a short review, a line in Reviews, `make check` again.
 - Standalone mockup: open it with `gh pr create --draft`, since its Pages
   preview exists only once the PR does. Add the preview links, then do
   the browser check: open the preview in Chrome, check the console for
