@@ -114,7 +114,8 @@ type row struct {
 	help  string // the help's name for it, when not name
 	// cmdWorks marks a row whose commands work before M3's commands
 	// (commandsWork): /set return, slice M2.3a; /add-server, slice M2.3f;
-	// /read and /read all, slice M2.4b; /reconnect, slice M2.4d.
+	// /read and /read all, slice M2.4b; /reconnect, slice M2.4d; /mouse,
+	// slice M2.4g.
 	cmdWorks bool
 }
 
@@ -210,7 +211,9 @@ var bindings = []row{
 	// notice or tombstone; its keys are its own (viewKey).
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true, cmdWorks: true},
-	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
+	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
+	// session; nothing in the view overlay, the server panel or a question.
+	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, works: true, cmdWorks: true},
 	// Enter loads a selected gap or older row, and tries again after a
 	// failure (slice M2.4a2 B4); on other rows it does nothing yet.
 	{act: actLoad, name: "Load the gap or earlier messages", keys: []binding{always("enter", inSelection)}, works: true},

@@ -27,5 +27,5 @@
 [1m› [mline a of the release notes                                                                       
   line b of the release notes                                                                       
   line c of the release notes                                                                       
-[1;44;30m INSERT [m live[2m · [mExample Chat                                               [2mEsc select · Ctrl+K rooms[m
+[1;44;30m INSERT [m live[2m · [mExample Chat                          [2mEsc select · Ctrl+K rooms · Ctrl+Y select text[m
 -- cursor 29,28

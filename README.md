@@ -139,7 +139,8 @@ replies, reactions and commands come in the next versions. What it has:
   so; start it with `//` to send a message that starts with `/`. The
   commands so far are `/add-server <address>` (above), `/read` and
   `/read all` (under "Unread messages", below), `/reconnect` (as
-  `Ctrl+T`, under "Other keys"), and `/set return
+  `Ctrl+T`, under "Other keys"), `/mouse` (as `Ctrl+Y`, under "Mouse"),
+  and `/set return
   lf` (and `/set return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
@@ -398,6 +399,15 @@ replies, reactions and commands come in the next versions. What it has:
   a server that keeps another value is shown as it is, and the status
   bar says so. Under 60 columns there is no sidebar: `/status` comes
   with the commands.
+- **Mouse:** apron-tui takes the mouse, so the terminal's own text
+  selection does not work while it does. `Ctrl+Y` (or `/mouse` in the
+  input) gives the mouse back to the terminal, to select and copy text,
+  until you press it again or quit; the status bar says `mouse off ·
+  Ctrl+Y turns it back on`, then `mouse on`, and its hint ends with
+  `Ctrl+Y select text`, or `mouse off · Ctrl+Y` while it is off (where
+  the bar is wide enough). The view (`v`) and the server panel give the
+  mouse to the terminal while they are open, and `Ctrl+Y` does nothing
+  there.
 - **Other keys:** `Ctrl+C` quits, `Ctrl+T` reconnects at once instead of
   waiting, `Ctrl+L` redraws. `/reconnect` in the input does what
   `Ctrl+T` does; when no server is waiting to reconnect it says so and

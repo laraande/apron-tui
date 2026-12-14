@@ -5,6 +5,7 @@
    [1mCtrl+N[m                        Next room                 
    [1mCtrl+P[m                        Previous room             
    [1mCtrl+T[m                        Reconnect now             
+   [1mCtrl+Y[m                        Mouse capture on/off      
    [1mCtrl+L[m                        Redraw the screen         
    [1mCtrl+C[m                        Quit                      
    [2mAlt+1-9[m                       Room by number            
@@ -17,7 +18,6 @@
    [2mF3[m                            Server panel              
                                                            
  [1mWhile typing[m                                              
-   [1mEnter[m                         Send                      
  [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                    
 [1;45;30m HELP [m live[2m · [mExample Chat                        [2mEsc close[m
 -- no cursor
