@@ -330,7 +330,9 @@ func TestCheckPublicHostName(t *testing.T) {
 }
 
 // The comment's check finds a full name wrapped at a row's end, whose
-// short name alone became HOST: the domain after it is refused.
+// short name alone became HOST: the domain after it is refused, and so
+// is a leading part of it, left when the name was cut short or its
+// halves split.
 func TestCheckPublicHostDomainWrapped(t *testing.T) {
 	orig, origUser := hostName, userName
 	t.Cleanup(func() { hostName, userName = orig, origUser })
@@ -338,6 +340,11 @@ func TestCheckPublicHostDomainWrapped(t *testing.T) {
 	hostName = func() (string, error) { return "build-box.corp-secret.net", nil }
 	if err := checkPublic(scrubText("[build-box.corp-\nsecret.net] ~ %"), hostRules{}); err == nil || !strings.Contains(err.Error(), "names this machine") {
 		t.Errorf("checkPublic: %v", err)
+	}
+	for _, in := range []string{"me@build-box.corp-sec… ~ %", "[build-box.corp-  │ room\n│ secret.net] ~ %"} {
+		if err := checkPublic(scrubText(in), hostRules{}); err == nil || !strings.Contains(err.Error(), "names this machine") {
+			t.Errorf("checkPublic(%q): %v", in, err)
+		}
 	}
 	if err := checkPublic(scrubText("me@build-box.corp-secret.net ~ %, me@build-box ~ %"), hostRules{}); err != nil {
 		t.Errorf("checkPublic of the placeholder: %v", err)

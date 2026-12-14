@@ -208,8 +208,13 @@ func hostIndex(s, h string, i int) int {
 // placeholder (HOST.corp- then secret.net). So each form is also read
 // with every placeholder put back as the short name, and the full name
 // found there is a leak: the whole domain is refused, not published. A
-// domain cut short (HOST.corp-sec…) is not found this way, and a generic
-// one (fullHost) is no leak.
+// domain cut short (HOST.corp-sec…, at the pane's edge) or split with
+// something between its halves (a pane border, a sidebar column, an
+// indent, the next screen) is not found that way, so a placeholder
+// followed by a dot and a leading part of the domain (domainCut) is a
+// leak too, and so is a short name the redaction leaves followed by one.
+// A generic domain (fullHost) is no leak. A name split right at its dot
+// (HOST, then .corp-secret.net elsewhere) is not found (docs/BACKLOG.md).
 func hostLeak(t string, hosts []string) string {
 	t = zeroWidth.Replace(t)
 	full, short := fullHost(hosts)
@@ -220,11 +225,53 @@ func hostLeak(t string, hosts []string) string {
 				return h
 			}
 		}
-		if full != "" && hostIndex(strings.ToLower(placeholderTo(f, short)), full, 0) >= 0 {
+		if full != "" && (hostIndex(strings.ToLower(placeholderTo(f, short)), full, 0) >= 0 || domainCut(f, "HOST", full[len(short)+1:])) {
 			return full
+		}
+		// A short name the redaction leaves (a stock one, or one under 3
+		// characters: not in hosts) stays on the screen, in any case,
+		// before its domain.
+		for _, h := range hosts {
+			if s, d, ok := strings.Cut(h, "."); ok && !genericDomains[d] && !slices.Contains(hosts, s) && domainCut(strings.ToLower(f), s, d) {
+				return h
+			}
 		}
 	}
 	return ""
+}
+
+// domainCut reports whether t holds name (as a whole name: the HOST
+// placeholder in capitals, or a short name in a lower-cased t) followed
+// by a dot and a leading part of domain (lower case): the name
+// characters after the dot, in any case and without the dots that end
+// them (a cut with ..., a full stop), are not empty and start domain.
+// Another domain, even one that starts the same (HOST.corp-other), is
+// not, and nor is a part that is a generic domain on its own (HOST.home
+// for home.example.com): it says nothing private. A cut of a generic
+// label (HOST.hom…) is still refused, as one letter is, and a short name
+// under 3 characters can refuse plain text (on the Pi. at a row's end,
+// then E for pi.example.com): rare, and the refusal names the host.
+func domainCut(t, name, domain string) bool {
+	for k := 0; ; {
+		i := hostIndex(t, name, k)
+		if i < 0 {
+			return false
+		}
+		k = i + len(name)
+		rest, ok := strings.CutPrefix(t[k:], ".")
+		if !ok {
+			continue
+		}
+		n := strings.IndexFunc(rest, func(r rune) bool {
+			return r != '-' && r != '.' && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+		})
+		if n < 0 {
+			n = len(rest)
+		}
+		if part := strings.TrimRight(strings.ToLower(rest[:n]), "."); part != "" && !genericDomains[part] && strings.HasPrefix(domain, part) {
+			return true
+		}
+	}
 }
 
 // genericDomains say nothing private after a host's short name: macOS
