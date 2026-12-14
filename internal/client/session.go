@@ -1190,7 +1190,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	// N84: another account; its rows come with its listing.
 	l.st.unlisted = l.st.unlisted || l.newIdentity && l.server.HasCapability("rooms")
 	l.st.noRooms = !l.server.HasCapability("rooms")
-	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: ar.Token != "" && offers(l.server, "token"), Previous: prev})
+	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: ar.Token != "" && offers(l.server, "token"), Previous: prev, Scheme: scheme})
 	l.seed()
 	if l.server.HasCapability("rooms") {
 		return l.list()

@@ -80,6 +80,10 @@ type SignedIn struct {
 	// the first. A different one is an identity change (docs/DESIGN.md
 	// §5.7).
 	Previous string
+	// Scheme is the stored account's scheme this sign-in used
+	// (auth.Account.Scheme): "token", or "guest" (the server panel's
+	// Account row, slice M2.4e3).
+	Scheme string
 }
 
 // YouUpdated reports a change to your own user object with the same

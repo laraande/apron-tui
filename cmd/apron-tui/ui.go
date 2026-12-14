@@ -18,6 +18,7 @@ import (
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	apronstore "github.com/laraande/apron-tui/internal/store"
 	"github.com/laraande/apron-tui/internal/ui"
@@ -116,7 +117,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 				continue
 			}
 			seen[addr] = true
-			srv := uiServer(env, store, addr, false, acc.readLog(sd, addr),
+			srv := uiServer(env, sd, store, addr, false, acc.readLog(sd, addr),
 				func() (ui.State, string) { return acc.open(sd, addr) })
 			servers = append(servers, srv)
 		}
@@ -141,14 +142,16 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 // is listed with why, and the UI opens for the others (N79). insecure: the
 // user said yes to a ws:// address of another machine.
 //
-// rl is the server's read-state log (reads.log), nil for none.
+// rl is the server's read-state log (reads.log), nil for none. sd is the
+// state directory: the server panel shows the server's directory in it,
+// with ~ for the home directory, in every case (slice M2.4e3, B5).
 //
 // open gives its saved state (docs/DESIGN.md §6.2, slice M2.2f3: the last
 // run's room and read cursors), once its session is made; the session
 // takes the cursors from it at each first recovery (Config.SavedReads,
 // N96).
-func uiServer(env uiEnv, store *auth.Store, addr string, insecure bool, rl *debuglog.Log, open func() (ui.State, string)) ui.Server {
-	srv := ui.Server{Address: addr}
+func uiServer(env uiEnv, sd string, store *auth.Store, addr string, insecure bool, rl *debuglog.Log, open func() (ui.State, string)) ui.Server {
+	srv := ui.Server{Address: addr, Files: tilde(env.home, persist.ServerDir(sd, addr))}
 	// docs/DESIGN.md §7.7: a newer account file is refused before
 	// connecting; for that server only.
 	_, ok, err := store.Load(addr)

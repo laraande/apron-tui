@@ -1,0 +1,41 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m┌──────────────────────────────────────────────────────────────────────────┐            
+[7m1 [m[7m#general[m[7m  [m│ [1mExample Chat[m[2m · [mlive[2m · [m[2mserver 1 of 2[m                                      │            
+[2m2 [m#ops      │                                                                          │            
+            │ [2mAddress       [mwss://chat.example/ws                                      │            
+[1mhome.example[m│ [2mTitle         [mExample Chat                                               │            
+[2msigned out[m  │ [2mDescription   [mA [3mfriendly[m place for [1mexamples[m; <b>tags</b> show as text.   │            
+[2m3 [m#lab      │ [2mProtocol      [mapron 11 (apron-go/11)                                     │            
+            │ [2mState         [mlive since 09:45:04                                        │            
+            │ [2mAccount       [mtoken · @alice                                             │            
+            │ [2mCapabilities  [medit, reactions, typing, upload                            │            
+            │ [2mFiles         [m~/.local/state/apron-tui/servers/1a2b3c4d5e6f7a8b          │            
+            │                                                                          │            
+            │ [1mLog[m                                                                      │            
+            │ [2m09:20:00  [mconnecting                                                     │            
+            │ [2m09:20:01  [mserver: Example Chat, apron 11                                 │            
+            │ [2m09:20:01  [msigned in as @alice                                            │            
+            │ [2m09:20:01  [mrooms listed: 2 joined                                         │            
+            │ [2m09:20:02  [mlive                                                           │            
+            │ [2m09:30:00  [m[33mthe server closed the connection (1012 service restart:[m        │            
+            │           [33m"deploy")[m                                                      │            
+            │ [2m09:30:00  [m[2mnext try in 1s (09:30:01)[m                                      │            
+            │ [2m09:30:01  [mconnecting                                                     │            
+            │ [2m09:30:02  [mserver: Example Chat, apron 11                                 │            
+            │ [2m09:30:02  [msigned in as @alice                                            │            
+            │ [2m09:30:02  [mrooms listed: 2 joined                                         │            
+            │ [2m09:30:03  [m[32mlive · reconnected after 3s[m                                    │            
+            │ [2m09:45:00  [m[33mconnection lost (reset)[m                                        │            
+            │ [2m09:45:00  [m[2mnext try in 2s (09:45:02)[m                                      │            
+            │ [2m09:45:02  [mconnecting                                                     │            
+            │ [2m09:45:03  [mserver: Example Chat, apron 11                                 │            
+            │ [2m09:45:03  [msigned in as @alice                                            │            
+            │ [2m09:45:03  [mrooms listed: 2 joined                                         │            
+            │ [2m09:45:04  [m[32mlive · reconnected after 4s[m                                    │[2m────────────[m
+            │ [2m09:49:00  [mwarning: the token for chat.example was not saved: the state   │            
+            │           directory is read-only                                         │[3;36my is read-[m  
+            │ [2mj/k scroll · g top · G end · Tab next · Esc close[m                        │            
+[2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
+[2m› [m                                                                                                  
+[1;47;30m SERVER [m live[2m · [mExample Chat                                             [2mTab next server · Esc close[m
+-- no cursor

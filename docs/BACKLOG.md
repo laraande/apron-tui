@@ -325,23 +325,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `pr_gate.words_after_glued_hash` reads it), with `test_runlog.py`
   cases for the `x=(a)#b`, `<(true)#b` and `$(true)#b` forms.
 
-### The run audit misreads `$'...'` quoting
-
-- **Kind:** bug
-- **What goes wrong:** `segments()` in `.claude/chain/audit_run.py`
-  splits with shlex, which reads `$'\''` as `$` and a `'...'` quote
-  that closes at `\'`, so the rest of the line is one word: in
-  `echo $'\''; git push origin HEAD:main #'` the audit sees only the
-  `echo`. The gates read `$'...'` since `fix/gates-dollar-quote`.
-- **Where seen:** the code review of `fix/gates-dollar-quote`
-  (2026-12-13); on code already in `main`. Not seen in a run.
-- **Severity:** low: the audit is a tripwire after the run, and the
-  push gate refuses these lines during it.
-- **Fix:** a hand PR (`.claude/chain/audit_run.py`): split
-  `pr_gate.ansi_c_quotes(cmd)` as well when the line holds `$'`, and
-  flag a line it can't read (a `ValueError`), with `test_runlog.py`
-  cases.
-
 ### The run audit misreads some heredoc forms in a substitution
 
 - **Kind:** bug
@@ -507,6 +490,23 @@ the entry itself. An entry is removed in the PR that fixes it.
   the whole list (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/files`)
   and the tool reads it in place of gh's.
 
+### The run audit misreads `$'...'` quoting
+
+- **Kind:** bug
+- **What goes wrong:** `segments()` in `.claude/chain/audit_run.py`
+  splits with shlex, which reads `$'\''` as `$` and a `'...'` quote
+  that closes at `\'`, so the rest of the line is one word: in
+  `echo $'\''; git push origin HEAD:main #'` the audit sees only the
+  `echo`. The gates read `$'...'` since `fix/gates-dollar-quote`.
+- **Where seen:** the code review of `fix/gates-dollar-quote`
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** low: the audit is a tripwire after the run, and the
+  push gate refuses these lines during it.
+- **Fix:** a hand PR (`.claude/chain/audit_run.py`): split
+  `pr_gate.ansi_c_quotes(cmd)` as well when the line holds `$'`, and
+  flag a line it can't read (a `ValueError`), with `test_runlog.py`
+  cases.
+
 ### The gates miss a word with quotes or escapes in it
 
 - **Kind:** bug
@@ -552,6 +552,45 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** a hand PR (`.claude/hooks/`): refuse as unparsed a line
   holding `=~` whose readings cut a comment inside the `[[ ]]`, or read
   a `#` after `(` inside `[[ ]]` as a word. A test per gate.
+
+### The server panel's work per draw grows with a hostile server's data
+
+- **Kind:** bug
+- **What goes wrong:** the server panel (slice M2.4e3) builds and fits
+  every row of its page on each draw, the description's rendered lines
+  and the capabilities included, and B2 put no cap on the description.
+  A hostile server's 1 MiB `description` makes each key with the panel
+  open rebuild about 500k rows; about 100k capability names make each
+  key sanitize, sort and wrap all of them again.
+- **Where seen:** the M2.4e3 spec review (P1, 2026-12-13), by reading
+  `panelRows`; deferred from the slice as a refactor.
+- **Severity:** low: only a hostile server, and only while its panel is
+  open; likely over a second per key on the Pi.
+- **Fix:** the fix lane (`internal/ui`): bound the work per draw, by
+  caching the fitted description rows and the capabilities' text by
+  frame and width, or by building only the visible rows, with a test
+  that asserts the work bound (rows built and names sanitized per draw),
+  not time.
+
+### The capability log line flaps on a server without `rooms`
+
+- **Kind:** bug
+- **What goes wrong:** the server log compares the capability set when a
+  connection goes live and on each server frame while live (NOTES N19).
+  A server without `rooms` goes live at the `auth` result, so if its
+  frame before sign-in is reduced, its whole frame comes while live: the
+  first connection logs `capabilities: added …`, and each reconnect logs
+  `removed …` at going live and `added …` again after it.
+- **Where seen:** the M2.4e3 spec review (S1, 2026-12-13), by reading
+  the code; pinned as a known limit by
+  `TestN19_RoomlessReducedFrameLogsEachConnection`. aprond and the demo
+  don't do this (aprond's reduced frame keeps `rooms`).
+- **Severity:** low: no server known to us sends such frames; two
+  warning lines per connection when one does.
+- **Fix:** the fix lane (`internal/ui`), once a server is seen doing it:
+  a rule that compares like with like across connections, so that a
+  change seen while live is not logged again after a reconnect; NOTES
+  N19 and DESIGN 8.13 updated.
 
 ## Before the first release
 

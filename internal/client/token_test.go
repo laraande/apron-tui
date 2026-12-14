@@ -76,6 +76,9 @@ func TestTokenSignInSavesRotation(t *testing.T) {
 	if si.NewIdentity {
 		t.Error("a token sign-in is a new identity")
 	}
+	if si.Scheme != "token" {
+		t.Errorf("the scheme is %q, want token", si.Scheme)
+	}
 	if got, _, _ := st.Load(srv.URL); got.Token != "t2" {
 		t.Errorf("at SignedIn the store holds %q, want t2", got.Token)
 	}

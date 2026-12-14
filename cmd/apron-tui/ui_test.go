@@ -129,6 +129,29 @@ func TestUIServers(t *testing.T) {
 	}
 }
 
+// C8, B5 (slice M2.4e3): each server's state directory, with ~ for the
+// home directory, goes to the server panel, with an account stored or
+// not; as for one the UI's sign-in connects (uiAccounts.connect).
+func TestUIServerFiles(t *testing.T) {
+	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
+	var r uiRun
+	env := uiTestEnv(t, "[[server]]\naddress = \"a.example\"\n[[server]]\naddress = \"b.example\"\n", "", sd, nil, &r, nil)
+	env.home = func() (string, error) { return filepath.Dir(sd), nil }
+	if code, stderr := uiTest(t, env); code != 0 {
+		t.Fatalf("code %d, stderr %q", code, stderr)
+	}
+	base := filepath.Join("~", filepath.Base(sd), persist.ServersDir)
+	for i, addr := range []string{"wss://a.example/", "wss://b.example/"} {
+		if want := filepath.Join(base, persist.ServerKey(addr)); len(r.servers) != 2 || r.servers[i].Files != want {
+			t.Errorf("%s: files %q, want %q", addr, r.servers[i].Files, want)
+		}
+	}
+	a, _, sd2 := uiSignInAccounts(t, false)
+	if got, want := a.connect("wss://c.example/", false).Files, persist.ServerDir(sd2, "wss://c.example/"); got != want {
+		t.Errorf("connect: files %q, want %q", got, want)
+	}
+}
+
 // N79: one server that cannot connect does not stop the UI. A ws://
 // address of another machine (saved by login --insecure) waits for the
 // UI's question (slice M2.3d2), a newer account file is refused
