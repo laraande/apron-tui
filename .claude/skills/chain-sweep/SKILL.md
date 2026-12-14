@@ -120,19 +120,19 @@ Then the nit patterns close to a decision, as
 at 2 sightings or more, `due` at 3), with what could prevent each.
 
 Then ask for the decisions here, not in a later session, with
-AskUserQuestion, at most 4 items per question: for each due pattern
-(and one at 2 the user asks to decide early), accept or decline; for
-each open proposal still undecided, accept, decline or leave open. Not
-asked again: a row a BACKLOG entry already names (`grep -n 'R<n>\b'
-docs/BACKLOG.md`: accepted at an earlier sweep, waiting for its PR), a
-row whose Runs is `patterns/<slug>` (decided with its pattern), and a
-proposal the retro records the user's answer to (below); list those
-as decided. Ask a reason with each decline. Retros ask about nothing
-but one change that can't wait (`chain-retro`, step 3), and write the
-answer in the retro; this is the one place everything else is decided.
-Apply none:
-a change to `.claude/` or CLAUDE.md is a PR like any other, in a
-session that is not running the chain.
+AskUserQuestion, at most 4 items per question: for each due pattern (and
+one at 2 the user asks to decide early), accept or decline; for each
+open proposal still undecided, accept, decline or leave open. Not asked
+again: a row a BACKLOG entry already names (`grep -n 'R<n>\b'
+docs/BACKLOG.md`, or a range such as `R118–R120` that spans it: accepted
+at an earlier sweep, waiting for its PR), a row whose Runs is
+`patterns/<slug>` (decided with its pattern), and a proposal the retro
+records the user's answer to (below); list those as decided. Ask a
+reason with each decline. Retros ask about nothing but one change that
+can't wait (`chain-retro`, step 3), and write the answer in the retro;
+this is the one place everything else is decided. Apply none: a change
+to `.claude/` or CLAUDE.md is a PR like any other, in a session that is
+not running the chain.
 
 ## 4b. Write the decisions
 

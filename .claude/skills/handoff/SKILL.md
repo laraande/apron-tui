@@ -66,7 +66,8 @@ fresh session costs more than it saves.
    ranks first, a sweep that is due). Side work found this session is
    queued, never put in the prompt ("after this, separately: ..."):
    - a bug: the `bug-report` skill drafts its BACKLOG entry for the
-     user to accept, in its own `docs(backlog)` PR;
+     user to accept, in its own `docs(backlog)` PR (a bug a review
+     found goes straight into a Bugs entry, as pr-ready step 3 says);
    - a follow-up or a change to the tooling or the chain: a `chore`
      entry in BACKLOG, on this branch if its PR hasn't merged, or else
      in a `docs(backlog)` PR;
