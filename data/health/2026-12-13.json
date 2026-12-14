@@ -1,32 +1,32 @@
 {
  "date": "2026-12-13",
- "commit": "99f837bcbfa03d6ab1e07556ca7c507d12cc2cf9",
+ "commit": "40bebd7ff37ae93e693760d2c9094b5b3bb0fbd9",
  "lines": {
   "ci": 1444,
-  "docs": 25997,
+  "docs": 26432,
   "integration": 427,
-  "production": 29625,
-  "testdata": 9978,
+  "production": 29839,
+  "testdata": 10285,
   "testinfra": 2153,
-  "tests": 47639,
+  "tests": 48391,
   "tooling": 16307,
   "website": 16347
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 11913,
-   "tests": 17104
+   "code": 12115,
+   "tests": 17745
   },
   {
    "path": "internal/client",
-   "code": 5852,
-   "tests": 12953
+   "code": 5853,
+   "tests": 12956
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4064,
-   "tests": 6959
+   "code": 4065,
+   "tests": 6978
   },
   {
    "path": "internal/store",
@@ -40,8 +40,8 @@
   },
   {
    "path": "internal/render",
-   "code": 1138,
-   "tests": 794
+   "code": 1148,
+   "tests": 883
   },
   {
    "path": "internal/proto",
@@ -99,8 +99,8 @@
    "internal/ui/switcher.go:178,183"
   ]
  ],
- "funcs": 1594,
- "avg_cyclo": 5.49,
+ "funcs": 1603,
+ "avg_cyclo": 5.5,
  "hot": [
   {
    "score": 103,
@@ -154,13 +154,19 @@
    "score": 47,
    "pkg": "ui",
    "func": "(*Shell).do",
-   "at": "internal/ui/shell.go:825"
+   "at": "internal/ui/shell.go:853"
   },
   {
    "score": 44,
    "pkg": "store",
    "func": "(*Store).evictSteps",
    "at": "internal/store/limits.go:322"
+  },
+  {
+   "score": 43,
+   "pkg": "ui",
+   "func": "(*Shell).panelRows",
+   "at": "internal/ui/serverpanel.go:288"
   }
  ],
  "biggest": [
@@ -174,7 +180,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1048
+   "lines": 1076
   },
   {
    "file": "internal/ui/pane.go",
