@@ -100,7 +100,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 
 | ID | Question (short) | How | Matters in | Test | Status |
 |---|---|---|---|---|---|
-| N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved`, `TestN1_ViewShowsPlaceholders` | open, interim; the view overlay's placeholders done (M2.4f2) |
+| N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved`, `TestN1_ViewShowsPlaceholders` | open, interim; the view overlay's placeholders done for the message's text (M2.4f2) |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent` | open, interim; a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
@@ -261,7 +261,10 @@ bidirectional algorithm.
   `Outgoing`, and `Key`). The view overlay's placeholders are done (slice
   M2.4f2, D§8.6): `sanitize.BlockShown` shows each removed character as
   `⟨U+202E⟩`, drawn in reverse video in `v`'s overlay
-  (`TestN1_ViewShowsPlaceholders`).
+  (`TestN1_ViewShowsPlaceholders`). The placeholders are for the
+  message's body (its text) only: names, the reply quote, the embed
+  labels and the reaction keys are drawn without them (brief
+  `docs/briefs/M2.4f2.md`, B3; out of the slice's scope).
 - Known cost: removing U+200E/U+200F from outgoing text can change how a
   mixed-direction message from this client looks in clients that do isolate.
 
@@ -2262,6 +2265,12 @@ outside message rows.
   counts, with their kept names, and a rename draws earlier messages
   under the new name. Telling apart against every kept user of the
   server stays open, with the question.
+- The view overlay (M2.4f2, brief `docs/briefs/M2.4f2.md`, B5): the
+  message's reactors count with the pane's owners, for the reactors'
+  names and for the header's author (and the reply quote's), so an
+  author and a reactor of one name are told apart there (found by the
+  M2.4f2 spec review). The pane's own headers don't count reactors. A
+  reactor with no kept user object shows as its `user_id` (N138).
 - Tests: `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`,
   `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`,
   `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`,
