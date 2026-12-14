@@ -804,7 +804,9 @@ idle_after = "15m"
   program's start. The default is `false`: nothing is sent unless you
   turn it on. Not reported yet: a crash the Go runtime can't recover
   from (out of memory, a stack overflow, concurrent map writes), and a
-  panic in `apron-tui keys` or in a few helper goroutines. A report
+  panic in the screens of `apron-tui keys`, in the screen's commands
+  that run one after another (`tea.Sequence`), or in a few helper
+  goroutines. A report
   holds the version, the OS and CPU type, the Go version, the stack
   where the crash happened (package, function, file name and line, of
   apron-tui and the libraries it uses; never a full path), and the kind
