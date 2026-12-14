@@ -727,3 +727,44 @@ func TestMouseTapStartsLoadAhead(t *testing.T) {
 		}
 	}
 }
+
+// B8 (found by the code review): a tap from the input on a pane held
+// where open put it, with a post of yours unsent in the room, selects the
+// row under the finger and leaves the view where it was drawn, so a second
+// tap on the same cell acts as Enter on that row.
+func TestMouseTapKeepsHeldView(t *testing.T) {
+	recs := make([]rec, 60)
+	for i := range recs {
+		recs[i] = rec{id: at(0, 8, 0) + int64(i)*1000, from: "bob", name: "Bob", text: fmt.Sprintf("message %02d", i)}
+	}
+	for _, w := range []int{100, 72, 44} {
+		m, _ := pagingShell(w, 24, segView([][2]int64{{at(0, 7, 0), at(0, 9, 45)}}, nil, recs))
+		p := post(1, "waits", client.Queued)
+		p.Post.RoomID = "g"
+		feed(m, outboxOf(p))
+		// Held as open holds a room opened at its divider (unread.go,
+		// hold): message 25 on top.
+		m.pv.anchor, m.pv.delta, m.pv.anchored = m.items()[26].key, 0, true
+		m.pv.opened, m.pv.held, m.pv.bottom = true, true, false
+		m.settle()
+		if _, _, ok := paneCell(m, "waits"); ok || !m.pv.anchored {
+			t.Fatalf("%d: the pane is not held above the bottom:\n%s", w, plainScreen(m))
+		}
+		_, _, ok := paneCell(m, "message 30")
+		if !ok {
+			t.Fatalf("%d: message 30 not in view:\n%s", w, plainScreen(m))
+		}
+		x, y, _ := paneCell(m, "message 30")
+		feed(m, tapAt(x, y)...)
+		if m.top() != modeSelection || selText(m) != "message 30" {
+			t.Fatalf("%d: top %v, selected %q", w, m.top(), selText(m))
+		}
+		if _, y2, _ := paneCell(m, "message 30"); y2 != y {
+			t.Errorf("%d: the tapped row moved from screen row %d to %d:\n%s", w, y, y2, plainScreen(m))
+		}
+		feed(m, tapAt(x, y)...)
+		if selText(m) != "message 30" {
+			t.Errorf("%d: the second tap selected %q", w, selText(m))
+		}
+	}
+}

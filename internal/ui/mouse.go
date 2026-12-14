@@ -276,7 +276,15 @@ func (m *Shell) tapSelect(k int, enter bool) tea.Cmd {
 		return nil
 	}
 	if !m.selecting() {
+		// B8: the row under the finger is selected where it was drawn.
+		// enterSelect moves a pane held where open put it to the bottom
+		// when it has posts of yours unsent, so the view it had is kept
+		// (found by the code review: a second tap hit another row).
+		anchor, delta, anchored := m.pv.anchor, m.pv.delta, m.pv.anchored
 		m.enterSelect()
+		if anchored {
+			m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = anchor, delta, true, false
+		}
 		items = m.items()
 		k = index(items, key)
 	}
