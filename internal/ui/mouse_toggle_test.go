@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/exp/golden"
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
@@ -57,4 +58,25 @@ func TestMouseToggleWelcomeSays(t *testing.T) {
 	if s := plainScreen(m); m.notice != nil || strings.Contains(s, "mouse on") || !strings.Contains(s, "no servers") {
 		t.Errorf("notice stays:\n%s", s)
 	}
+}
+
+// The screen states this slice adds, as goldens: the welcome screen with
+// Ctrl+Y's notice in its status bar (B4), and the view a tap on the
+// reactions opens, at who reacted (B3).
+func TestMouseScreenGolden(t *testing.T) {
+	t.Run("welcome-notice", func(t *testing.T) {
+		m := shellWith(Options{}, 72, 24, nil)
+		keys(m, "ctrl+y")
+		checkGrid(t, m, 72, 24)
+		golden.RequireEqual(t, screen(m))
+	})
+	t.Run("view-who", func(t *testing.T) {
+		m := paneShell(Options{}, 72, 10, reactedRecs(30, 60)...)
+		tapText(t, m, "👍")
+		if m.top() != modeView {
+			t.Fatalf("top %v", m.top())
+		}
+		checkGrid(t, m, 72, 10)
+		golden.RequireEqual(t, screen(m))
+	})
 }

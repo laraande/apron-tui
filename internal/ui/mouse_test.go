@@ -505,6 +505,13 @@ func TestMouseNoPaneWheelInputTap(t *testing.T) {
 					t.Fatalf("%s: the pane has a room, loaded", name)
 				}
 				keys(m, ks...)
+				if len(ks) == 2 && m.top() != modeRooms {
+					// h opens no cursor with no room: a heading tap does.
+					tapSideText(t, m, "Example Chat")
+				}
+				if len(ks) == 2 && m.top() != modeRooms {
+					t.Fatalf("%s at %d: ROOMS not open: top %v", name, w, m.top())
+				}
 				top := m.top()
 				feed(m, wheelAt(tea.MouseWheelUp, w-1, 3))
 				feed(m, wheelAt(tea.MouseWheelDown, w-1, 3))

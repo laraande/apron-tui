@@ -511,6 +511,8 @@ func TestMouseTapWhereNothing(t *testing.T) {
 
 // C17, B7: on a pane still loading, or with no room, a tap on the pane does
 // nothing, from every mode, and a tap on a sidebar room switches to it.
+// With no room, h opens no sidebar cursor, so ROOMS is opened with a tap
+// on a heading.
 // (The wheel and the input: TestMouseNoPaneWheelInputTap.)
 func TestMouseTapNoPane(t *testing.T) {
 	for name, set := range map[string]func(m *Shell){
@@ -526,6 +528,13 @@ func TestMouseTapNoPane(t *testing.T) {
 				_, y, _ := paneCell(m, "rollout notes")
 				set(m)
 				keys(m, ks...)
+				if from == "ROOMS" && m.top() != modeRooms {
+					// h opens no cursor with no room: a heading tap does.
+					tapSideText(t, m, "Example Chat")
+				}
+				if from == "ROOMS" && m.top() != modeRooms {
+					t.Fatalf("%s at %d: ROOMS not open: top %v", name, w, m.top())
+				}
 				top, cur, sel, has := m.top(), m.cur, m.pv.sel, m.pv.hasSel
 				for _, py := range []int{0, 1, y, m.bodyHeight() - 1} {
 					feed(m, tapAt(m.width-1, py)...)
