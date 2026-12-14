@@ -3513,7 +3513,10 @@ mockup; this is what it must cover.
   line and its `warning:`, if any). A frame before the connection is live
   is not compared, since aprond without guests sends a reduced frame
   before sign-in and the whole one after it (spec 3.1); the run's first
-  compared set and a set that is the same log nothing. `new guest
+  compared set and a set that is the same log nothing. A known limit
+  (NOTES N19): a server without `rooms` goes live at the `auth` result,
+  so a reduced frame before sign-in logs `removed` at each reconnect's
+  live and `added` when its whole frame follows. `new guest
   identity: @<new> (was @<old>)`, plain, right after `signed in as` when a
   guest whose sign-in got no token signs in with another `user_id` than
   the connection's before; `identity changed:` is not logged for it.

@@ -115,7 +115,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
-| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom`, `TestServerLogCapabilitiesChanged`, `TestServerLogCapabilitiesBeforeLive`, `TestServerLogCapabilitiesComparedRaw` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet; documented, not observed: aprond's SERVER.md (apron-server-go `3b08304`) says a server without guests (`--disable-guests`, or a sign-in allowlist) sends a reduced frame before sign-in and the whole one after it |
+| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom`, `TestServerLogCapabilitiesChanged`, `TestN19_CapabilitiesNotComparedBeforeLive`, `TestN19_RoomlessReducedFrameLogsEachConnection`, `TestServerLogCapabilitiesComparedRaw` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet; documented, not observed: aprond's SERVER.md (apron-server-go `3b08304`) says a server without guests (`--disable-guests`, or a sign-in allowlist) sends a reduced frame before sign-in and the whole one after it |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
 | N22 | `~server` notice for an unjoined room | observe | M2 | `TestN22_UnlistedServerNoticeLogged` | open, interim |
@@ -676,8 +676,17 @@ whether any server does it.
   live, never on a frame before live: aprond's SERVER.md (apron-server-go
   `3b08304`) documents a reduced frame before sign-in and the whole frame
   after it on a server without guests, which is the second frame this
-  entry asks about, not yet observed. Tests:
-  `TestServerLogCapabilitiesChanged`, `TestServerLogCapabilitiesBeforeLive`,
+  entry asks about, not yet observed. A known limit (the M2.4e3 spec
+  review, S1; the user, 2026-12-13): a server without `rooms` goes live
+  at the `auth` result (§3.2.2), so if its frame before sign-in is
+  reduced, the whole one comes while live, and each connection logs the
+  difference: `added` on the first, `removed` at going live and `added`
+  again on each reconnect. aprond's reduced frame keeps `rooms`, and its
+  whole frame comes during the room listing, before live, so it logs
+  nothing; a fix waits for a server that does this (docs/BACKLOG.md).
+  Tests: `TestServerLogCapabilitiesChanged`,
+  `TestN19_CapabilitiesNotComparedBeforeLive`,
+  `TestN19_RoomlessReducedFrameLogsEachConnection`,
   `TestServerLogCapabilitiesComparedRaw`.
 
 ### N20. "It then starts again from that bound" (§4.3.5)

@@ -107,8 +107,8 @@ func (m *Shell) logEvent(i int, ev client.Event) {
 			m.logLine(i, "warning: "+versionNote(*s, ev), stPlain)
 		}
 		if s.conn.liveConn {
-			// B6: a frame before the connection is live is compared when
-			// it goes live (logState).
+			// N19: (B6) a frame before the connection is live is
+			// compared when it goes live (logState), never on its own.
 			m.logCaps(i, ev.Server.Capabilities)
 		}
 	case client.SignedIn:
@@ -239,7 +239,9 @@ func (m *Shell) logState(i int, ev client.StateChanged) {
 		m.logLine(i, "connecting", stPlain)
 	case client.Live:
 		if !s.conn.liveConn && s.hasStatusKnown {
-			// B6: going live compares the latest server frame's set.
+			// N19: (B6) going live compares the latest server frame's
+			// set; a server without `rooms` that sends its whole frame
+			// after live logs it each connection (a known limit).
 			m.logCaps(i, s.caps)
 		}
 		switch {

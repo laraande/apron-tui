@@ -84,17 +84,20 @@ func TestServerLogCapabilitiesChanged(t *testing.T) {
 	}
 }
 
-// C11 (slice M2.4e3, B6): the run's first compared set and a set that is
-// the same log no capability line; nor does a frame before the connection
-// is live, as aprond without guests sends a reduced frame before sign-in
-// and the whole one after it, on each connection. A re-list's live is not
+// N19: (C11, slice M2.4e3, B6) the run's first compared set and a set
+// that is the same log no capability line; nor does a frame before the
+// connection is live. aprond without guests sends a reduced frame before
+// sign-in and the whole one after the auth result, during the room
+// listing (spec 3.2.2), so each connection goes SigningIn, SignedIn,
+// Listing, the whole frame, RoomsListed, Live. A re-list's live is not
 // going live.
-func TestServerLogCapabilitiesBeforeLive(t *testing.T) {
+func TestN19_CapabilitiesNotComparedBeforeLive(t *testing.T) {
 	m, _ := logShell()
 	connect := func() {
 		feed(m, st(client.Connecting), st(client.AwaitServer), capsFrame("auth"),
-			st(client.SigningIn), capsFrame("rooms", "history", "auth"),
-			serverMsg{0, client.SignedIn{You: proto.User{UserID: "alice"}}}, st(client.Live))
+			st(client.SigningIn), serverMsg{0, client.SignedIn{You: proto.User{UserID: "alice"}}},
+			st(client.Listing), capsFrame("rooms", "history", "auth"),
+			serverMsg{0, client.RoomsListed{}}, st(client.Live))
 	}
 	connect()
 	feed(m, capsFrame("history", "rooms", "auth", "rooms")) // the same set, a duplicate
@@ -112,6 +115,36 @@ func TestServerLogCapabilitiesBeforeLive(t *testing.T) {
 		capsFrame("rooms", "history", "auth"), st(client.Live))
 	if got := logTexts(m, 0); strings.Contains(strings.Join(got, "\n"), "capabilities") {
 		t.Errorf("logged:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// N19: (the M2.4e3 pr-ready spec review, S1; a known limit, the user
+// 2026-12-13) a server without `rooms` goes live at the auth result
+// (spec 3.2.2), so when its frame before sign-in is reduced, the whole
+// one comes while live: the first connection logs `added`, and each
+// reconnect `removed` when it goes live and `added` again after.
+// aprond's reduced frame keeps `rooms`, so it does not do this. The bug
+// that a fix would close: docs/BACKLOG.md "The capability log line flaps
+// on a server without `rooms`".
+func TestN19_RoomlessReducedFrameLogsEachConnection(t *testing.T) {
+	m, _ := logShell()
+	connect := func() {
+		feed(m, st(client.Connecting), st(client.AwaitServer), capsFrame("auth"),
+			st(client.SigningIn), serverMsg{0, client.SignedIn{You: proto.User{UserID: "alice"}}},
+			st(client.Live), capsFrame("auth", "typing"))
+	}
+	connect()
+	feed(m, backoffWhy(reasonReset, 0))
+	connect()
+	var got []string
+	for _, l := range logTexts(m, 0) {
+		if _, text, ok := strings.Cut(l, "  "); ok && strings.HasPrefix(text, "capabilities") {
+			got = append(got, text)
+		}
+	}
+	want := []string{"capabilities: added typing", "capabilities: removed typing", "capabilities: added typing"}
+	if !slices.Equal(got, want) {
+		t.Errorf("capability lines:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
