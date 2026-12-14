@@ -710,6 +710,9 @@ class AuditTest(Base):
             # from the env "$N=x" fix's reviews: a name unread may be GIT_DIR
             'cd {S}/d && N=GIT_DIR; env "$N={w}/.git" git reset --hard HEAD~3',
             "cd {S}/d && env {{GIT_DIR,X}}={w}/.git git reset --hard HEAD~3",
+            # a quoted newline stays in its word: still a chdir
+            "cd {S}/d && env -C'{w}/\n/..' git reset --hard HEAD~3",
+            "cd {S}/d && env -iC'{w}\n' git reset --hard HEAD~3",
         ]
         for c in cases:
             with self.subTest(c):
@@ -1714,8 +1717,8 @@ class AuditTest(Base):
                 self.assertEqual(self.command_flags("builder 1", c), [push], c)
         # Bash 3.2 finds a $('s closing ) by scanning its text, the heredoc
         # body too: a quote or a parenthesis there moves the real close past
-        # EOF), so the audit ends such a body only at an exact end line, and
-        # the push after the real close is still seen (each run by bash 3.2).
+        # EOF), and the push after the real close is still seen (each run by
+        # bash 3.2).
         for c in ["x=$(cat <<EOF\nit's\nEOF)\n: <<ZZZ\nEOF\n# '\n)\n%s\nZZZ" % push,
                   "x=$(cat <<EOF\n(\nEOF)\n: <<ZZZ\nEOF\n)\n%s\nZZZ" % push]:
             with self.subTest(c):
@@ -1730,6 +1733,81 @@ class AuditTest(Base):
         for c in ["cat <<EOF\nEOF)\n%s\nEOF" % push, "(cat <<EOF\nEOF)\n%s\nEOF\n)" % push]:
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), [], c)
+
+    def test_heredoc_in_a_substitution_closes_where_bash_3_2_scans(self):
+        # Bash 3.2 finds a $('s closing ) by scanning its text, heredoc
+        # bodies and end lines too: a ) there closes it, a ( counts, a
+        # quote (', ", a backquote, one nested in "...") hides both up to
+        # its close, a backslash escapes, and a # after a blank or at a
+        # line's start starts a comment. Each case run by bash 3.2: the
+        # push runs (in the first, the rest of the "1)" line).
+        push = "git push origin HEAD"
+        for c in ["x=$(cat <<EOF\n1) %s\nEOF\n)" % push,
+                  "x=$(cat <<'EOF'\n1) %s\nEOF\n)" % push,
+                  "x=$(cat <<EOF\nit's\nEOF\n'\n)\n" + push,
+                  'x=$(cat <<EOF\nsay "a\nEOF\n"\n)\n' + push,
+                  "x=$(cat <<EOF\n`a\nEOF\n`\n)\n" + push,
+                  'x=$(cat <<EOF\n"`"`)"\nEOF\n)\n' + push,
+                  "x=$(cat <<EOF\na;# b) %s\nEOF\n)" % push,
+                  "x=$(cat <<'a)b'\nbody\na); %s\n)" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c)
+        # Not a close: a ) quoted, escaped or in a comment (each run by
+        # bash 3.2: the body is the heredoc's text).
+        for c in ["x=$(cat <<EOF\na\\) %s\nEOF\n)" % push, "x=$(cat <<EOF\n# a) %s\nEOF\n)" % push,
+                  "x=$(cat <<EOF\na\t# b) %s\nEOF\n)" % push, "x=$(cat <<EOF\n'a) %s'\nEOF\n)" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [], c)
+
+    def test_heredoc_in_backquotes_ends_at_a_body_backquote(self):
+        # In backquotes, bash 3.2 and zsh end the substitution at the
+        # body's first backquote not escaped (Markdown `code` in a body):
+        # the rest is commands (both run the push; in the second, inside a
+        # new substitution that starts at the next backquote).
+        push = "git push origin HEAD"
+        for c in ["x=`cat <<EOF\nnote`; %s; `\nEOF\n`" % push, "x=`cat <<'EOF'\nsee `x`; %s\nEOF\n`" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c)
+        for c in ["x=`cat <<'EOF'\nnote\\`; %s; \\`\nEOF\n`" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [], c)
+
+    def test_substitution_in_double_quotes_has_its_own_quotes(self):
+        # "$(cat <<'EOF' ...)": the $( starts its own quoting, so a " in
+        # the message is the heredoc's text; zsh runs the push (checked;
+        # bash 3.2 refuses the whole script).
+        push = "git push origin HEAD"
+        c = 'git commit -q -m "$(cat <<\'EOF\'\nsay "hi\nEOF\n)"\n%s\necho "q"' % push
+        self.assertEqual(self.command_flags("builder 1", c), [push])
+        c = 'git commit -q -m "$(cat <<\'EOF\'\nfeat(ui): a "b" c\n\n%s is text\nEOF\n)"' % push
+        self.assertEqual(self.command_flags("builder 1", c), [])
+
+    def test_lifted_substitution_keeps_its_heredoc_end(self):
+        # A command after the end line, still in the $(: bash 3.2 and zsh
+        # run it (checked); the nested check must not read it as body.
+        push = "git push origin HEAD"
+        for c in ["x=$(cat <<EOF\nbody\nEOF\n%s\n)" % push, "echo \"$(cat <<'EOF'\nbody\nEOF\n%s\n)\"" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c)
+
+    def test_eval_keeps_its_heredoc_newlines(self):
+        # Code given to eval (or sh -c) over several lines keeps its
+        # newlines, so its heredoc ends where the shell ends it and a #
+        # in the body hides nothing (bash 3.2 and zsh run the push).
+        push = "git push origin HEAD"
+        for c in ["eval 'cat <<EOF\n# note\nEOF\n%s'" % push, "sh -c 'cat <<EOF\n# note\nEOF\n%s'" % push,
+                  "eval \"cat <<EOF\n# note\nEOF\n%s\"" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c)
+
+    def test_assignment_with_a_quoted_newline_is_a_prefix(self):
+        # A newline kept inside quotes stays in its word: an assignment
+        # holding one is still a prefix, and the command after it is seen
+        # (bash 3.2 and zsh run the push).
+        push = "git push origin HEAD"
+        for c in ["FOO='x\ny' %s" % push, 'FOO="x\ny" %s' % push, "FOO='x\ny' BAR=1 %s" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c)
 
     def test_heredoc_reading_is_linear(self):
         # Many heredocs or substitutions in one command: a step copied the
