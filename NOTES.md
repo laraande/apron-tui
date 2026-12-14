@@ -181,9 +181,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
 | N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows`, `TestSignInOtherUserDropsPanes` | open, interim; a UI sign-in as another user drops the old user's panes (2026-12-09) |
-| N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople` | open, interim; clarification needed, the user raises it |
-| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart` | open, interim |
-| N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename) | open, interim |
+| N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople`, `TestN85_JoinerNameForEveryUser`, `TestN85_NullNameClears` | open, interim; clarification needed, the user raises it |
+| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName` | open, interim; authors from the kept user object (M2.4f1) |
+| N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename), `TestN87_NewUserIDAndRemovedAccount`, `TestN87_RenameAfterNewUserID`, `TestN87_NewUserIDWithoutName`, `TestN87_YourNewUserID`, `TestN87_NewUserIDLinkedBeforeNamed` | open, interim |
 | N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
 | N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_RoomlessNoticeLogged`, `TestN89_WelcomeReplacedInLog`, `TestN89_WelcomeBarFirstConnection`, `TestN17_NoticePlacement` | open, interim |
 | N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
@@ -232,6 +232,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N133 | A notice that comes while its server's panel is open | ours | M2 | `TestN133_NoticeWhilePanelOpenSeen` | open, interim; found in the M2.4e2 reviews, 2026-12-13; (b) decided by the user, 2026-12-13 |
 | N134 | A first dial that fails, and the welcome in the status bar | ours | M2 | `TestN134_FirstAnsweredConnectionShowsWelcome`, `TestN134_ServerFrameAnswers` | open, interim; found in the M2.4e2 reviews, 2026-12-13; (b) decided by the user, 2026-12-13 |
 | N135 | A room-less notice without a sender reads as the client's own text | ours | M2 | `TestN135_SenderlessNoticeHasNoPrefix` | open, interim; found in the M2.4e2 spec review, 2026-12-13; (a) decided by the user, 2026-12-13 |
+| N136 | Do a `room_update`'s joined members merge into the kept user objects? | ours | M2 | `TestN136_RoomUpdateMembersMerged` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (b) decided by the user, 2026-12-14 |
+| N137 | A kept name older than a later message's recorded `from` | upstream | M2 | `TestN137_KeptNameStaysAfterLeaving` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (a) decided by the user, 2026-12-14 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2206,11 +2208,19 @@ rule as `private_1796…`.
     `(@user_id)`, as it could pass for an id or a room; so does a name
     shared with another user (N86).
   - Names: the kept current one first (the `users` of `room_list` and
-    `room_update`, a `user` notification, and the user object of a live
-    membership that joins), else the member's recorded object (§3.3.1). A `users` object without `name` clears it:
+    `room_update`, a `user` notification, the user object of a live
+    membership that joins, and since M2.4f1 the `members[]` of
+    `room_list` and of `room_update`'s `joined` rooms, merged (N136), and the
+    `you` of the `auth` and `me` results, complete; design §4.3), else the
+    member's recorded object (§3.3.1). A `users` object without `name`
+    clears it:
     `room_update`'s `users` are taken as complete as the listing's
-    (§4.2.3 does not say). Only the names of these rooms' members are
-    kept.
+    (§4.2.3 does not say). Since M2.4f1 (brief `docs/briefs/M2.4f1.md`)
+    every user's name is kept (design §4.3), and the name a live
+    membership that joins gives is taken for every user, not only these
+    rooms' members. A `name` of `null` (off-schema for a string) is a
+    value, as §3.3.1 has it, and clears the kept name as `""` does, in a
+    `user` notification and a joining membership too.
   - A membership, a changed name in `users`, a rename in a `user`
     notification, or memberships in a catch-up page send the room again,
     so the name follows.
@@ -2222,7 +2232,8 @@ rule as `private_1796…`.
 - Tests: `TestN85_PeopleOfUntitledPrivateRoom`,
   `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`,
   `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`,
-  `TestN85_UntitledPrivateRoomNamedByPeople`.
+  `TestN85_UntitledPrivateRoomNamedByPeople`,
+  `TestN85_JoinerNameForEveryUser`, `TestN85_NullNameClears`.
 
 ### N86. Which users count for `Name (@user_id)` (§3.3.1)
 
@@ -2240,11 +2251,16 @@ outside message rows.
 - The message pane (M2.2d2): the authors of the room's view, the authors
   it quotes, and you count, so two authors with one name show
   `Name (@user_id)` in headers and quotes (found by the M2.2d2 spec
-  review). Authors are shown from the recorded `from`, not yet from the
-  kept user object (§3.3.1): the room view carries no users. That comes
-  with M2.4 (PLAN).
+  review). Since M2.4f1 (brief `docs/briefs/M2.4f1.md`), authors and
+  quoted authors are shown from the kept user object (§3.3.1), which the
+  room view carries for the users its rows show, the recorded `from` as
+  the fallback; a name cleared shows the `user_id`. The same set of users
+  counts, with their kept names, and a rename draws earlier messages
+  under the new name. Telling apart against every kept user of the
+  server stays open, with the question.
 - Tests: `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`,
-  `TestN86_PaneAuthorsToldApart`.
+  `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`,
+  `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`.
 
 ### N87. Another user's new `user_id` or removed account, and member lists (§3.3.3, §4.2.2)
 
@@ -2257,8 +2273,23 @@ membership records, or whether a client rewrites its member lists.
   named after its people (N85) gives the member its new name, kept under
   both ids; the member list stays as the server last gave it, under the
   old `user_id`, until the next listing. A removed account stays in the
-  list until then.
-- Test: `TestN85_NamesFollowUsers`.
+  list until then. Since M2.4f1 (brief `docs/briefs/M2.4f1.md`) the name
+  is kept under both ids for every user, yours too (`you` or `new` with
+  `old`, N70): the old id stands for the new one from then on (design
+  §4.3), so each later rename reaches it, and a `new` that leaves the name
+  out takes the old id's kept one. When neither id has a kept name yet,
+  the link is still kept, and the new id's first name reaches the old
+  one; at 50,000 such ids the earlier ones are let go. An id stands for
+  one account only, the latest that named it `old`, and an account keeps
+  at most 64 earlier ids linked: past that, an old id keeps the name it
+  has, so a hostile server cannot make each notification slower (§5.6).
+  A removed account's kept user object is forgotten, under every id it
+  had.
+- Tests: `TestN85_NamesFollowUsers`, `TestN87_NewUserIDAndRemovedAccount`,
+  `TestN87_RenameAfterNewUserID`, `TestN87_NewUserIDWithoutName`,
+  `TestN87_YourNewUserID`, `TestN87_NewUserIDLinkedBeforeNamed`;
+  the bounds: `TestKeptUsersOldIDsBounded`,
+  `TestKeptUsersUnnamedLinksBounded`.
 
 ### N88. Is a `~` `user_id` a system identity a client may trust for styling? (A.1, A.3)
 
@@ -3698,6 +3729,50 @@ spec review, 2026-12-13.
 - Interim (a), B2 as written, decided by the user, 2026-12-13.
 - Code: `internal/ui/notices.go` (`logNoticeText`).
 - Tests: `TestN135_SenderlessNoticeHasNoPrefix`.
+
+### N136. Do a `room_update`'s joined members merge into the kept user objects? (§4.2.1, §4.2.3; D§4.3)
+
+§4.2.3 gives a `room_update`'s `joined` rooms "as in room_list", and
+§4.2.1 calls a listing's `members[]` current user objects, which merge
+into the kept ones (§3.3.1). Slice M2.4f1's B2 (brief
+`docs/briefs/M2.4f1.md`) names a listing's `members[]` as a source and
+not a `room_update`'s, and the brief stops on a source B2 does not name.
+Found in the M2.4f1 spec review, 2026-12-14.
+
+- Question (ours, for the user): (a) keep B2 as agreed: a `room_update`'s
+  joined members change no kept name, and the frame's `users` carry the
+  joined rooms' people; (b) merge them too, before the frame's `users`, as
+  a listing's are, so a joined room's members can rename a kept user and
+  the rooms named after their people.
+- Answered (b), merged, decided by the user, 2026-12-14 (on run 2's
+  question R1); B2 of the brief names these members as a source.
+- Code: `internal/client/session.go` (`noteMembers`),
+  `internal/client/recover.go` (`liveRoomUpdate`).
+- Tests: `TestN136_RoomUpdateMembersMerged`.
+
+### N137. A kept name older than a later message's recorded `from` (§3.3.1, §3.3.3, §4.2.2; D§4.3)
+
+§3.3.1 says to show each field from the kept user object, the recorded
+one only as the fallback, and §3.3.3 sends a `user` notification only as
+a MAY, and only to connections that share a room with the user. Since
+slice M2.4f1 (brief `docs/briefs/M2.4f1.md`) every user is kept until
+the 50,000 cap (B5), and a listing no longer drops anyone. A user who
+leaves the last room you share and renames reaches you by no current
+object; his later messages (posted without joining, §4.2.2, or in a
+history page) carry the new name in `from`, and the pane shows the old
+kept one for the rest of the session, after a reconnect too. Found in
+the M2.4f1 spec review, 2026-12-14.
+
+- Question (upstream, and for the user): (a) keep it as is, the spec's
+  rule read literally; (b) a kept user absent from a full listing's
+  `users` and from every kept member list falls back to the recorded
+  `from` (stops being kept, or is marked stale); (c) a membership that
+  leaves the last shared room does the same.
+- Interim (a): the kept name stays; recorded objects never merge.
+  Decided by the user, 2026-12-14 (rare: it needs no shared room).
+- Code: `internal/client/users.go` (`keptUsers`),
+  `internal/client/session.go` (`noteJoiners`).
+- Tests: `TestN137_KeptNameStaysAfterLeaving`.
 
 
 ## Closed

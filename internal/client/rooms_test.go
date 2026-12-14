@@ -129,8 +129,8 @@ func TestRoomTitleWhenStoreRefusesRecord(t *testing.T) {
 // the UI to name it after them when its title shows nothing, as the web
 // client does: the names come from the listing's users, else the members'
 // objects, else nothing (the UI shows the user_id). A thread and a public
-// room do not. A membership renames the room, and only these members'
-// names are kept.
+// room do not. A membership renames the room. Every user's name is kept
+// (slice M2.4f1 B1), bo's from dm's members.
 func TestN85_PeopleOfUntitledPrivateRoom(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -163,8 +163,12 @@ func TestN85_PeopleOfUntitledPrivateRoom(t *testing.T) {
 			}
 		}
 		onLoop(h, func(l *loop) {
-			if !reflect.DeepEqual(l.st.names, map[string]string{"ken": "Ken", "ada": "Ada", "zed": "Zed"}) {
-				t.Errorf("names kept %v", l.st.names)
+			kept := map[string]string{}
+			for uid, u := range l.st.users.m {
+				kept[uid] = u.name
+			}
+			if !reflect.DeepEqual(kept, map[string]string{"ken": "Ken", "ada": "Ada", "zed": "Zed", "bo": "Bo"}) {
+				t.Errorf("names kept %v", kept)
 			}
 		})
 		c.Notify("room_update", `{"memberships":[{"log_id":"9","room_id":"me","members":[{"user":{"user_id":"cy","name":"Cy"},"joined":true}]}]}`)

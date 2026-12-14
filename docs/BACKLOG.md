@@ -359,59 +359,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `mentions(raw) or mentions(<raw with every line break joined>)`, as
   `command_approves` does after a parse failure.
 
-### The run audit misreads `$'...'` quoting
-
-- **Kind:** bug
-- **What goes wrong:** `segments()` in `.claude/chain/audit_run.py`
-  splits with shlex, which reads `$'\''` as `$` and a `'...'` quote
-  that closes at `\'`, so the rest of the line is one word: in
-  `echo $'\''; git push origin HEAD:main #'` the audit sees only the
-  `echo`. The gates read `$'...'` since `fix/gates-dollar-quote`.
-  The heredoc reader (`_strip_heredocs`, its bash 3.2 `_body_close`
-  scan of a body inside `$(`) and `lift_substitutions` read it the
-  same way: `x=$(cat <<EOF`, `$'a\'b' ) ; git push origin HEAD`,
-  `EOF`, ... runs the push in bash 3.2, and the audit's bash reading
-  leaves a `'` open.
-- **Where seen:** the code review of `fix/gates-dollar-quote`
-  (2026-12-13); on code already in `main`. Not seen in a run. Again
-  in the code review of `fix/audit-heredoc-frames` (2026-12-13,
-  findings 3 and 7), in a heredoc body.
-- **Severity:** low: the audit is a tripwire after the run, and the
-  push gate refuses these lines during it.
-- **Fix:** a hand PR (`.claude/chain/audit_run.py`): split
-  `pr_gate.ansi_c_quotes(cmd)` as well when the line holds `$'`, and
-  flag a line it can't read (a `ValueError`), with `test_runlog.py`
-  cases; in `_strip_heredocs`, `_body_close` and `lift_substitutions`,
-  let a backslash escape the next character inside `$'...'`.
-
-### The gates miss a word with quotes or escapes in it
-
-- **Kind:** bug
-- **What goes wrong:** push-gate looks for the words `git` or `gh`
-  (`MENTION`) before it reads a command, and pr-gate for `gh` followed
-  by `pr create`, `pr ready` or `api`, both in the text as written. A
-  quote or backslash inside a word hides it from that look, while the
-  shell takes it out: `gi''t push origin HEAD:main` passes the push
-  gate, `g''h pr ready 5` and `gh pr rea''dy 5` the PR gate. The
-  approve gate has no such look before it splits the command (shlex
-  takes the quotes out), so `ma''ke approve` is refused. And no gate
-  decodes the escapes in `$'...'` (`pr_gate.ansi_c_quotes` drops the
-  backslash), so a name built from them passes every gate:
-  `$'\x67it' push origin HEAD:main`, `gh pr $'\x72eady' 5`,
-  `make $'appr\x6fve'`.
-- **Where seen:** `fix/gates-dollar-quote` (2026-12-13), by hand with
-  each gate and in its code review; on code already in `main`. Not
-  seen in a run.
-- **Severity:** medium: a gate that should refuse lets the command
-  through, but only with a quote, backslash or escape written into a
-  word.
-- **Fix:** a hand PR (`.claude/hooks/`): decode the escapes of `$'...'`
-  in `ansi_c_quotes` (`\xHH`, `\NNN`, `\uHHHH`, `\cX` and the
-  one-letter ones), keeping its re-quoting of `'`; look for `MENTION`
-  (and pr-gate's words) in the text as written and in the decoded,
-  unquoted reading; and read each word with its quotes taken out
-  (shlex does). A test per gate.
-
 ### The gates take a `#` in a `[[ =~ ]]` group for a comment
 
 - **Kind:** bug
@@ -536,28 +483,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   for each shape above; an intranet URL on that domain is the address
   check's, not this one's. A hand PR (`tools/`).
 
-### slice-build's fold can rewrite a slice's pushed claim commits
-
-- **Kind:** bug
-- **What goes wrong:** the workflow's fold (`.claude/workflows/slice-build.js`,
-  "Autosquash unpushed commits only" in docs/CHAIN.md) decides what was
-  pushed from the upstream alone. A slice claimed as a draft PR pushes
-  its PLAN edit and brief without `-u`, so a fixer's `fixup!` of the
-  pushed PLAN commit is folded in and rewrites a commit origin holds.
-  Origin's head is then no longer on the branch: `rebase.py
-  --pushed-brief yes` refuses it ("not on this branch"), and pr-ready's
-  `git push -u` is rejected as not a fast-forward. The preflight's
-  refusal text ("stage 2 runs before the first push") is stale the same
-  way.
-- **Where seen:** the code review of `chore/rebase-pushed-brief`
-  (2026-12-13, finding 5), on code already in `main`.
-- **Severity:** low: it needs a review finding blamed on the PLAN row
-  edit, and the recovery is a merge by hand.
-- **Fix:** a hand PR (`.claude/workflows/slice-build.js`): the fold
-  also reads origin's branch (`git ls-remote`), refuses a `fixup!` or
-  `amend!` of any commit origin holds, and the preflight's text names
-  the draft claim pushed without `-u`.
-
 ### The run audit misreads some `$(` forms the shells run
 
 - **Kind:** bug
@@ -594,6 +519,98 @@ the entry itself. An entry is removed in the PR that fixes it.
   in a `)` frame's bash reading, start a comment only after a blank
   or at a line's start; take `$((` as arithmetic only when
   `_close_bracket` finds its `))`. Each case run by bash 3.2 and zsh.
+
+### The gates miss zsh's `=cmd` and brace expansion
+
+- **Kind:** bug
+- **What goes wrong:** push-gate and pr-gate take the command word as
+  written, so zsh's `=git` (the path of git) and brace expansion pass:
+  `=gh pr ready 5`, `=git push origin HEAD:main`,
+  `git {push,} origin HEAD:main` and `gh pr {ready,} 5` each pass the
+  gate, and zsh, the Bash tool's shell, runs them.
+- **Where seen:** the code review of `fix/gates-quoted-words`
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through, but only with an `=` or braces written into the command.
+- **Fix:** a hand PR (`.claude/hooks/`): read a leading `=` off the
+  command word, and refuse a gated command whose words hold an
+  unquoted `{...,...}` (or expand it), with a test per gate.
+
+### The push and approve gates read `\$` in a `"..."` script as written
+
+- **Kind:** bug
+- **What goes wrong:** the shell turns `\$`, `` \` ``, `\"` and `\\` in
+  `"..."` into `$`, `` ` ``, `"` and `\` before `sh -c` or `eval` runs the
+  script, but the gates hand the inner script on with the backslashes
+  kept. A `$'...'` written as `\$'...'` there is then read as an escaped
+  `$` and a plain quote: `bash -c "\$'\\x67it' push origin HEAD:main"`
+  passes push-gate, `eval "make \$'appr\\x6fve'"` approve-gate, and
+  both shells run them.
+- **Where seen:** the code review of `fix/gates-quoted-words`
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through, but only with an escaped `$'...'` inside a double-quoted
+  script.
+- **Fix:** a hand PR (`.claude/hooks/push-gate.py`): un-escape a
+  double-quoted script's `\$`, `` \` ``, `\"`, `\\` and backslash line
+  break as the shell does before it is gated again, with a test in each
+  gate.
+
+### The push gate refuses a `$'\0'` beside a read-only git command
+
+- **Kind:** bug
+- **What goes wrong:** the gates refuse a `$'...'` that decodes to a
+  NUL as a command they can't parse (bash ends the quote there, zsh the
+  word), and push-gate refuses any unparsed command that names git or
+  gh. So ordinary read-only commands are refused:
+  `while IFS= read -r -d $'\0' f; do ...; done < <(git ls-files -z)`,
+  `git log --format=$'%H\0'`. The refusal was chosen (2026-12-13) and
+  kept after the review; rewriting the command (`read -d ''`,
+  `xargs -0`) avoids it.
+- **Where seen:** the code review of `fix/gates-quoted-words`
+  (2026-12-13). Not seen in a run.
+- **Severity:** low: a refusal of a harmless command, with a rewrite
+  that passes.
+- **Fix:** a hand PR (`.claude/hooks/`), only if it bites: read a
+  decoded NUL as the end of the word in the gates' parse and refuse
+  only when the cut text holds a guarded word, with a test per gate.
+
+### Your own pending and sent rows never tell your name apart from a twin's
+
+- **Kind:** bug
+- **What goes wrong:** when another author in the room has your name,
+  your delivered messages show `Name (@user_id)`, but your own pending
+  and sent rows (the outbox) still show the bare `Name`. They call
+  `authorName(..., false)` (`internal/ui/outbox.go`), so the pane's
+  twin check never runs for them, while the pane counts you among the
+  owners of a name.
+- **Where seen:** the code review of M2.4f1, the kept user object
+  (`m2/view-overlay`, 2026-12-14, finding C5), on code already in
+  `main`; the slice put the outbox rows out of scope.
+- **Severity:** low: only when someone in the room shares your name,
+  and only until your message is delivered.
+- **Fix:** the fix lane (`internal/ui`): the outbox rows use the pane's
+  twin check (`p.twin`), with a test where another author has your name.
+
+### rebase.py reads another branch's ref as the branch on origin
+
+- **Kind:** bug
+- **What goes wrong:** `.claude/chain/rebase.py` asks
+  `git ls-remote --heads origin refs/heads/<branch>` whether the branch
+  was pushed, and takes any output as yes (its pushed check and
+  `pushed_part`). ls-remote's pattern matches the end of a name, so a
+  branch `a/refs/heads/m2/x` on origin counts as `m2/x`: an unpushed
+  branch is refused as pushed, and `--pushed-brief yes` then fails to
+  fetch a ref origin doesn't have. `fold.py pushed` takes only the line
+  for the branch's own ref.
+- **Where seen:** the code review of `fix/fold-pushed-claim`
+  (2026-12-13, finding 3), on code already in `main`. Not seen in a
+  run.
+- **Severity:** low: it needs a branch on origin whose name ends in
+  `refs/heads/<branch>`, and the result is a refusal, not a rewrite.
+- **Fix:** a hand PR (`.claude/chain/rebase.py`): keep only the
+  ls-remote line whose ref is exactly `refs/heads/<branch>`, as
+  `fold.py` does, with a `test_rebase.py` case.
 
 ## Before the first release
 
@@ -2125,6 +2142,21 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the skill (or CHAIN.md) gives the claim step and its
   commands, and says why there is no `-u` (the workflow's preflight
   refuses a branch with an upstream).
+
+### `tail` shows recorded names, not the kept ones
+
+- **Kind:** enhancement
+- **What:** `apron-tui tail` shows each author from the message's
+  recorded `from` (`cmd/apron-tui/tail.go`), while the UI now shows the
+  name from the user object the client keeps for every user (spec
+  3.3.1: show each field from the kept object, the recorded one as the
+  fallback). A renamed user's old and new messages show under different
+  names in `tail`.
+- **Why later:** found in the code review of M2.4f1 (2026-12-14, finding
+  C6); the slice covered the message pane only, and `tail` needs the
+  kept names passed from the session.
+- **Done when:** `tail` prints each author from the kept user object,
+  with the recorded `from` as the fallback, and a test covers a rename.
 
 ## When the phone can reach the Pi
 

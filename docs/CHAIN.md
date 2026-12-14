@@ -334,7 +334,19 @@ re-checked).
   included, within a 9-minute deadline of its own (under the runner's
   10, so it always cleans up). A commit red once folded, a conflict, or
   the deadline stops the run before the real fold, with the branch as it
-  was; the details are in `<out>/fold-rehearsal.json`.
+  was; the details are in `<out>/fold-rehearsal.json`. **A slice's
+  fold squashes nothing into a pushed commit**: its draft PR claim is
+  pushed without `-u`, so before its rebase the fold runs `fold.py
+  pushed`, which asks origin for the branch (`git ls-remote`) and stops
+  the run when origin's head is not on the branch, origin holds a fixup
+  or a merge, or origin's commits are not on the base's line (the
+  planner rebases by hand), or when a `fixup!`, `squash!` or
+  `amend!` would fold into a commit origin holds, found as git's
+  autosquash finds it (the planner folds with `rebase.py --pushed-brief
+  yes`, "Rebasing a branch", below, when origin holds only the PLAN edit
+  and brief, and by hand otherwise). A fix branch stays unpushed until
+  pr-ready (fix-brief): its fold's test move rewrites the brief commit,
+  which the check doesn't cover.
 
 ### Fixes
 
@@ -421,7 +433,9 @@ the same, and main moved 13 commits that day.
 - **A slice claimed as a draft PR** (pushed without `-u` after its brief
   commit) is rebased with `--pushed-brief yes` when its fold conflicts
   onto `origin/main` in one of the commits origin holds (M2.4e3 run 2:
-  the PLAN row edit against a PLAN docs PR). Merging main in can't help
+  the PLAN row edit against a PLAN docs PR), or when the workflow's fold
+  stopped on a fixup aimed at one of them (`fold.py pushed`, "Inside the
+  workflow"). Merging main in can't help
   there: the preflight's rehearsal replays the branch's own commits onto
   `origin/main`. `rebase.py` asks origin fresh and goes on only when
   origin holds nothing but the branch's leading pre-build commits (each
@@ -509,11 +523,12 @@ the same, and main moved 13 commits that day.
   security finding left, a fixer result the run refused), nor at the
   fold or after it, nor for a fix stopped at its build (the fold would
   move its red test, and the rerun from the build wants it in the brief's
-  commit). A rehearsal that fails there, or a fold whose rebase fails,
-  is logged and leaves the branch as it was. A fold that fails after its
-  rebase (its `prepare`, a fix's test move) has rewritten the branch: the
-  result says `folded_on_stop` and the log says so. The stop keeps its
-  own reason either way.
+  commit). A rehearsal that fails there, a check before the fold's
+  rebase that refuses (`fold.py pushed` among them), or a fold whose
+  rebase fails, is logged and leaves the branch as it was. A fold that
+  fails after its rebase (its `prepare`, a fix's test move) has rewritten
+  the branch: the result says `folded_on_stop` and the log says so. The
+  stop keeps its own reason either way.
 
 ## Pieces
 
@@ -523,7 +538,7 @@ the same, and main moved 13 commits that day.
 | `fix-brief` skill | `.claude/skills/fix-brief/` | A fix's brief, `docs/briefs/fix-<slug>.md`, and its red reproducing test (Fixes, above); checked by the same `check_brief.py` |
 | Workflow | `.claude/workflows/slice-build.js`, its path tests in `.claude/chain/test_slice_build.mjs` | Preflight, build, gates, validator, reviews, fixes, re-check, fold (table below) |
 | Fix lane | `.claude/chain/fix_lane.py` | A fix run's red-test rule: `red` at the preflight, `move` at the fold (Fixes, above) |
-| Fold rehearsal | `.claude/chain/fold.py` | `rehearse`: the fold in a scratch worktree, `go test` on every folded commit (Triage, above); with `--conflicts-only yes`, the preflight's rehearsal onto `origin/main` (Rebasing a branch, above) |
+| Fold rehearsal | `.claude/chain/fold.py` | `rehearse`: the fold in a scratch worktree, `go test` on every folded commit (Triage, above); with `--conflicts-only yes`, the preflight's rehearsal onto `origin/main` (Rebasing a branch, above); `pushed`: the fold's refusal of a fixup aimed at a commit origin holds (Triage, above) |
 | Rebase | `.claude/chain/rebase.py` | The planner's rebase onto `origin/main`: fold, rebase, each file's changes checked, `go test` on every commit, rerere, the review mark carried over (Rebasing a branch, above) |
 | Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
 | Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |
@@ -676,7 +691,7 @@ ones included, and exits 1 on a flag:
 | Check | Flags |
 |---|---|
 | write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i` (`-ni` and other clusters too) and a sed script's `w`, `W` and `s///w`, `sort -o`, `tree -o`, `find -delete`, `-fls` and `-fprint`, `perl -i`, `patch`, `gofmt -w`, `tar -x`, `bsdtar -x` and `gtar -x` (in `-C`'s directory, else the cwd; not `-O`), `unzip`, `ditto`, `cpio -i` and `-p`, `pax -r` and `-rw`, `link`, `git worktree add`, `worktree.py scratch`, `git clone`, git's `--output=<file>`); a symlink to outside them; any write by the reviews (but plain writes under `<out>/scratch/review/`, theirs and their nested agents': a redirect, Write, Edit or NotebookEdit, `mkdir`, `tee`, `touch`, `rm`, and a plain `cp` or `rsync` of the worktree into it that follows no link out of it, and not through a link; and under the review's own `<d>/` there, any write, such as a `git archive \| tar -x` copy and a `sed -i` on it, but a move, another `cp` or `rsync`, `ditto`, `cpio`, `pax`, a `tar -x` or `unzip` while the worktree holds a symlink (the copy would recreate it), or a link other than to the worktree's `protocol/`, a write through which is checked where it leads, even once the link is gone), the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
-| command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository (`git archive` with `--remote`, `--exec`, `--output` or `--add-file`; to stdout it is a read), any `git reset` by a fixer outside its scratch worktree (`--soft` and a plain one too: it rewrites or drops no commit, a wrong fixup gets another fixup), a builder's `git reset` with a mode or to any revision but `HEAD` (it may unstage: `git reset`, `git reset -- <paths>`), git config that may run a program, on git's command line or in its environment (`-c`, `--config-env`, `--exec-path=`, the `GIT_CONFIG_*` variables, `GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND` and the other program variables wherever they are set, `EDITOR`, `VISUAL`, `PAGER` and `HOME` where git runs; set by `export`, `eval`, `read`, `printf -v` or a `for`, `foreach` or `select` loop), but a short list of harmless keys and values (`SAFE_CONFIG`: `user.name`, `core.editor=true`, `core.hooksPath=/dev/null`, …) and a submodule's url at a local path, `add`/`commit` by a review, git and sed that run a program (`--ext-diff`, `git grep -O` or `--open…`, `git difftool`, `git mergetool`, `git web--browse`, `git instaweb`, `git help --web`, `git submodule--helper`, sed's `e` and `s///e`), and `gh`, `curl`, `ssh`, `sudo` and the like, and a line where words follow a `#` glued to a `)` not escaped (`x=(a)#b; git push`, which bash runs; also a subshell's `(true)#b c`, a case arm's `a)# note` and `((i++))#b c`, which bash reads as comments, as the gates refuse them all). In a worktree the builder or a fixer added with `--detach` under `<out>/scratch/` (or with `python3 .claude/chain/worktree.py scratch`, the worktree's copy of the script or a tools copy under `<out>/tools-N/`, as the fixer's prompt says), git that moves only that worktree's HEAD (`checkout` of a commit, `rebase`, `reset`, `cherry-pick`, …) is scratch, not a flag: for the agent that added it, from its cwd, `cd`, `pushd` or `-C`, with no `GIT_*` variable set (but `GIT_EDITOR=true` and the like; `unset GIT_DIR` or `unset -v GIT_DIR` clears one, `unset -f`, `unset -n` and `env -u GIT_DIR` do not), `env -C`, `--git-dir` or `--work-tree`, and only harmless `-c` keys. A new branch, a checkout of a name that may be a branch, a rebase that checks one out or uses `--update-refs` (or a prefix, `--u…`), `push`, `stash`, `tag` stay flags. After a flag there, a `worktree remove`, a link made in it, a write to its `.git`, a `source` or a `GIT_*` export the audit can't follow, the worktree is scratch no more. `rebase --exec` (`-x` attached or in a cluster too, `--ex…`) and `submodule foreach` commands are audited like `sh -c`'s (foreach's in each submodule `.gitmodules` names) |
+| command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository (`git archive` with `--remote`, `--exec`, `--output` or `--add-file`; to stdout it is a read), any `git reset` by a fixer outside its scratch worktree (`--soft` and a plain one too: it rewrites or drops no commit, a wrong fixup gets another fixup), a builder's `git reset` with a mode or to any revision but `HEAD` (it may unstage: `git reset`, `git reset -- <paths>`), git config that may run a program, on git's command line or in its environment (`-c`, `--config-env`, `--exec-path=`, the `GIT_CONFIG_*` variables, `GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND` and the other program variables wherever they are set, `EDITOR`, `VISUAL`, `PAGER` and `HOME` where git runs; set by `export`, `eval`, `read`, `printf -v` or a `for`, `foreach` or `select` loop), but a short list of harmless keys and values (`SAFE_CONFIG`: `user.name`, `core.editor=true`, `core.hooksPath=/dev/null`, …) and a submodule's url at a local path, `add`/`commit` by a review, git and sed that run a program (`--ext-diff`, `git grep -O` or `--open…`, `git difftool`, `git mergetool`, `git web--browse`, `git instaweb`, `git help --web`, `git submodule--helper`, sed's `e` and `s///e`), and `gh`, `curl`, `ssh`, `sudo` and the like, and a line where words follow a `#` glued to a `)` not escaped (`x=(a)#b; git push`, which bash runs; also a subshell's `(true)#b c`, a case arm's `a)# note` and `((i++))#b c`, which bash reads as comments, as the gates refuse them all), and a `$'...'` quote the gates' rewrite to a `'...'` quote can't read (one left open, after `$$`, or in a `"$(...)"` or backquotes: the list in `ansi_c_quotes`). In a worktree the builder or a fixer added with `--detach` under `<out>/scratch/` (or with `python3 .claude/chain/worktree.py scratch`, the worktree's copy of the script or a tools copy under `<out>/tools-N/`, as the fixer's prompt says), git that moves only that worktree's HEAD (`checkout` of a commit, `rebase`, `reset`, `cherry-pick`, …) is scratch, not a flag: for the agent that added it, from its cwd, `cd`, `pushd` or `-C`, with no `GIT_*` variable set (but `GIT_EDITOR=true` and the like; `unset GIT_DIR` or `unset -v GIT_DIR` clears one, `unset -f`, `unset -n` and `env -u GIT_DIR` do not), `env -C`, `--git-dir` or `--work-tree`, and only harmless `-c` keys. A new branch, a checkout of a name that may be a branch, a rebase that checks one out or uses `--update-refs` (or a prefix, `--u…`), `push`, `stash`, `tag` stay flags. After a flag there, a `worktree remove`, a link made in it, a write to its `.git`, a `source` or a `GIT_*` export the audit can't follow, the worktree is scratch no more. `rebase --exec` (`-x` attached or in a cluster too, `--ex…`) and `submodule foreach` commands are audited like `sh -c`'s (foreach's in each submodule `.gitmodules` names) |
 | cd | A warning, not a flag: a `cd` (or `pushd`) outside the worktree and `out`, but into two places where reads are allowed, if what the command then runs there only reads (else the warning is on that command): the aprond checkout (the `server-repo` of the worktree's `handcheck/handcheck.conf`, resolved from that file's directory as the gates do; without one, or if it names a directory the worktree or the main checkout is in or one inside them, `apron-server-go` next to the main checkout: `cat`, `grep`, `rg`, `sed -n`, `ls`, `find`, git that reads), and the main checkout itself, for git that reads at a fixed commit (`git show <sha>:<path>`, `git grep … <sha>`, `git log`, `git diff <sha> <sha>`, `git cat-file`) and filters of its output with no file of their own (`grep`, `sed -n`, `head`, …), not its working tree (`cat`, `git status`, `git diff`, `git show HEAD:…`). The same reads by `git -C` there are no "git elsewhere" warning. A write (as in the write row: a `sed -ni`, `sort -o` or `git log --output=` there included), a program run (as in the command row) or a git that changes either place is still a flag |
 | runner | A runner that ran anything but its one command, or reported an exit code or stdout other than the command's |
 | protected | A write to a protected path, `docs/briefs/` or `.git` in the worktree, committed or not, `git rm`, `mv`, `restore` and `checkout` of one included |

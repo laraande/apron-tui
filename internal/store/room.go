@@ -347,6 +347,19 @@ func (s *Store) Members(roomID string) ([]Member, bool) {
 	if r == nil || !r.listSet && len(r.mships) == 0 {
 		return nil, false
 	}
+	cur := r.members()
+	out := make([]Member, 0, len(cur))
+	for uid, u := range cur {
+		out = append(out, Member{UserID: uid, User: u})
+	}
+	slices.SortFunc(out, func(a, b Member) int { return strings.Compare(a.UserID, b.UserID) })
+	return out, true
+}
+
+// members is the room's members by user_id, each with the object the
+// list or the winning membership gave: the complete list as of its
+// position, the memberships above it on top (§4.2.2).
+func (r *room) members() map[string]jsontext.Value {
 	cur := make(map[string]jsontext.Value, len(r.list))
 	for uid, u := range r.list {
 		cur[uid] = u
@@ -361,12 +374,7 @@ func (s *Store) Members(roomID string) ([]Member, bool) {
 			delete(cur, uid)
 		}
 	}
-	out := make([]Member, 0, len(cur))
-	for uid, u := range cur {
-		out = append(out, Member{UserID: uid, User: u})
-	}
-	slices.SortFunc(out, func(a, b Member) int { return strings.Compare(a.UserID, b.UserID) })
-	return out, true
+	return cur
 }
 
 // MembersListed reports whether a complete member list of the room was
@@ -375,6 +383,26 @@ func (s *Store) Members(roomID string) ([]Member, bool) {
 func (s *Store) MembersListed(roomID string) bool {
 	r := s.rooms[roomID]
 	return r != nil && r.listSet
+}
+
+// UsersHeld is the user_ids that are in a kept room's member list (as
+// Members merges it: the complete list, then the memberships above its
+// position, so one who left is not held) or wrote a kept message: the
+// session's kept user objects drop these last past their count limit
+// (docs/DESIGN.md §4.6).
+func (s *Store) UsersHeld() map[string]bool {
+	out := map[string]bool{}
+	for _, r := range s.rooms {
+		for uid := range r.members() {
+			out[uid] = true
+		}
+	}
+	for _, m := range s.msgs {
+		if m.From != "" {
+			out[m.From] = true
+		}
+	}
+	return out
 }
 
 // RoomInfo is a room's record and delivery state.
