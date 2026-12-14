@@ -2684,7 +2684,9 @@ A test walks the binding table and fails if an action has only extras.
   the list; while it is typed, the help's last line reads `filter: <text>`,
   as when it is kept, so it is not taken for a slash command. Esc clears a
   filter first, then closes the help (§8.2, rule 1).
-  The welcome screen has no help: its few keys are on the screen.
+  The welcome screen has no help: its few keys are on the screen, but
+  for `Ctrl+Y` (slice M2.4g, B5), which works there too and says what it
+  did in the status bar.
 - **`apron-tui keys`** is a diagnostic: it prints each key event as received,
   and the granted enhancements, focus events, mouse events, and paste events.
   It asks the user to press Return and says which byte arrived. It is how rex
