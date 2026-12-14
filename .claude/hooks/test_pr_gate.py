@@ -338,8 +338,8 @@ class PrGateApiTest(unittest.TestCase):
         for cmd in (
             'echo "$(echo "\n#")"; gh pr ready 1',
             "x=1; (( 1 >\n#x )); gh pr ready 1",
-            "echo `true\n#x`; gh pr ready 1",
-            'echo "${x:-\n#}"; gh pr ready 1',
+            "echo `true\n #x`; gh pr ready 1",
+            "echo ${x:-\n#}; gh pr ready 1",
         ):
             with self.subTest(cmd=cmd):
                 self.assertRefused(cmd)
@@ -355,13 +355,17 @@ class PrGateApiTest(unittest.TestCase):
         self.assertRefused('echo "$(case a in a) echo "`\n'
                            "` #'\"\\'; gh pr ready 1;; esac)'\"\\'")
 
-    def test_reads_zsh_dollar_bracket_as_arithmetic(self):
-        # zsh reads $[...] as arithmetic, to its ], also across lines and
-        # around [...] in it: a # in it is no comment, and the gh runs
+    def test_reads_dollar_bracket_as_arithmetic(self):
+        # bash and zsh read $[...] as arithmetic, to its ], also across
+        # lines and around [...] in it: a # in it is no comment, and zsh
+        # runs the gh (bash stops at the # with an arithmetic error)
         for cmd in (
             "x=1; echo $[ #x ]; gh pr ready 1",
             "x=1; echo $[\n#x ]; gh pr ready 1",
             "a=(1 2); echo $[ a[#a] ]; gh pr ready 1",
+            # zsh reads $$[...] as a subscript of $$, where a # is no
+            # comment either, and runs the gh; bash reads $$ and a [
+            "echo $$[ 1 + #x ]; gh pr ready 1",
         ):
             with self.subTest(cmd=cmd):
                 self.assertRefused(cmd)
@@ -476,6 +480,7 @@ class GluedHashTest(unittest.TestCase):
             (["echo `true", "#x`; gh #c"], [None, 8]),
             (["echo $(true", "#c ); gh", "); gh"], [None, 0, None]),
             (["echo $[", "#x ] #c"], [None, 5]),
+            (["echo ${x:-", "#}; gh #c"], [None, 7]),
         ):
             with self.subTest(lines=lines):
                 stack = []
@@ -489,6 +494,8 @@ class GluedHashTest(unittest.TestCase):
             ("echo $[ #x ]; gh", None),
             ("echo $[ a[#a] ]; gh", None),
             ("echo $[ (1) #x ]; gh", None),
+            ("echo $[ a[1] #x ]; gh", None),
+            ("echo $[ (1) ] #c", 14),
             ("echo $[ 1 ] #c", 12),
         ):
             with self.subTest(line=line):

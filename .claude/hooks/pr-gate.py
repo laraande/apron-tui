@@ -329,8 +329,9 @@ def glued_hash(line, stack=None):
       text, so it is no comment of the line;
     - in ${...} and in arithmetic, ((...)), $((...)) and $[...] (to
       its ], counting the [...] in it), also inside its parentheses, a
-      # is no comment (`${#x}`, `(( (1 > #x) ))`, zsh's `$((#x))` and
-      `$[ #x ]`);
+      # is no comment (`${#x}`, `(( (1 > #x) ))`, zsh's `$((#x))`, and
+      `$[ #x ]`, old arithmetic that bash and zsh read; zsh reads
+      `$$[...]` as a subscript of $$, with no comment in it either);
     - a (( or $(( closed by a lone ) is two groups, a ( or $( with a
       subshell in it, and the outer one is still open;
     - in $(...) a comment runs to the line's end, so it is the line's.
@@ -347,10 +348,11 @@ def glued_hash(line, stack=None):
     reads as a quote and zsh as text, and at a { in a ${...}, which zsh
     counts and bash does not.
 
-    Not read: a ) that closes no group, as in a case pattern inside $(...), which still closes
-    one, as in strip_heredocs (docs/BACKLOG.md); gh_calls also walks
-    commands()' whole reading. Nor is $'...': gh_calls reads it in a
-    reading of its own (ansi_c_quotes)."""
+    Not read: a ) that closes no group, as in a case pattern inside
+    $(...), which still closes one, as in strip_heredocs
+    (docs/BACKLOG.md); gh_calls also walks commands()' whole reading,
+    and its reading with no stack carried. Nor is $'...': gh_calls
+    reads it in a reading of its own (ansi_c_quotes)."""
     # stack: the open quotes and groups, innermost last: ' and " (quotes),
     # ` (backquotes), $( (command substitution), ( (any other group), ${
     # (parameter expansion), ((, $(( and $[ (arithmetic), a( and a[ (a
