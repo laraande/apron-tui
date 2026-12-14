@@ -5,6 +5,8 @@
 //   - [Line]: single-line text (errors, status values, labels, file titles);
 //   - [Ident]: identity fields (names, titles, user_id, room_id);
 //   - [Block]: multi-line text (message text, descriptions, welcome);
+//   - [BlockShown]: message text as [Block] makes it, with what Block
+//     removes shown as placeholders (the view overlay, §8.6);
 //   - [URL]: every URL that is shown, opened, or copied (§9.3).
 //
 // They return [Safe], a type that only this package can construct, so an
