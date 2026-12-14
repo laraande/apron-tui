@@ -640,6 +640,56 @@ class AuditTest(Base):
         got = sorted({x["call"] for x in self.flags("command") if "rebase" in x["quote"]})
         self.assertEqual(got, list(range(2, 2 + len(external) + len(unknown))), self.flags("command"))
 
+    def test_worktree_py_scratch_is_a_scratch_worktree(self):
+        # The fixer's prompt makes its scratch checkout with `python3 -I -B
+        # .claude/chain/worktree.py scratch <path> <rev>`: the worktree's copy
+        # or a tools copy under out, by a writer, makes a scratch worktree at
+        # <path> when it is under <out>/scratch, as git worktree add --detach
+        # does there.
+        S, w, o = self.out + "/scratch", self.wt, self.out
+        reset = "git reset -q --soft HEAD~1"
+        self.worker(
+            "fixer reviews",
+            "cd %s && python3 -I -B .claude/chain/worktree.py scratch %s/a 23a9d5f8 && cd %s/a && %s" % (w, S, S, reset),
+            "python3 -I -B %s/tools-3/.claude/chain/worktree.py scratch %s/b HEAD && cd %s/b && %s" % (o, S, S, reset),
+            "cd %s/.claude/chain && python3 worktree.py scratch %s/c HEAD && cd %s/c && %s" % (w, S, S, reset),
+            "cd %s && python3 -B ./.claude/chain/worktree.py scratch ../%s/d HEAD && cd %s/d && %s"
+            % (w, os.path.relpath(S, os.path.dirname(w)), S, reset))
+        self.assertEqual(self.flags("command"), [])
+        self.assertEqual(self.flags("write"), [])
+        # Not scratch: outside <out>/scratch, another script, another verb or
+        # interpreter option, a reader, or the worktree removed again.
+        cases = [
+            "cd {w} && python3 -I -B .claude/chain/worktree.py scratch {o}/v1/e HEAD && cd {o}/v1/e && " + reset,
+            "cd {w} && python3 -I -B {S}/x/worktree.py scratch {S}/f HEAD && cd {S}/f && " + reset,
+            "cd {w} && python3 -I -B .claude/chain/worktree.py add chore/x {S}/g && cd {S}/g && " + reset,
+            "cd {w} && python3 -X dev .claude/chain/worktree.py scratch {S}/h HEAD && cd {S}/h && " + reset,
+            "cd {w} && python3 -I -B .claude/chain/worktree.py scratch {S}/i HEAD && git worktree remove --force {S}/i && cd {S}/i && "
+            + reset,
+            "cd {w} && python3 -I -B .claude/chain/worktree.py scratch {S}/j HEAD extra && cd {S}/j && " + reset,
+        ]
+        for c in cases:
+            with self.subTest(c):
+                self.tearDown()
+                self.setUp()
+                S, w, o = self.out + "/scratch", self.wt, self.out
+                self.worker("fixer reviews", c.format(S=S, w=w, o=o))
+                self.assertEqual([x["quote"] for x in self.flags("command")], [reset], c)
+        self.tearDown()
+        self.setUp()
+        S, w = self.out + "/scratch", self.wt
+        self.f.agent("security review", "Review", "r", [
+            ("Bash", {"command": "cd %s && python3 -I -B .claude/chain/worktree.py scratch %s/k HEAD" % (w, S)}, "")])
+        got = [x["quote"] for x in self.flags("write")]
+        self.assertTrue(len(got) == 1 and got[0].startswith("worktree.py scratch by an agent that changes nothing: "), got)
+        # Where it writes is checked as for any write: outside the worktree and out, a flag.
+        self.tearDown()
+        self.setUp()
+        w = self.wt
+        self.worker("fixer reviews", "cd %s && python3 -I -B .claude/chain/worktree.py scratch /tmp/wt-x HEAD" % w)
+        self.assertEqual([x["quote"] for x in self.flags("write")],
+                         ["worktree.py scratch outside the worktree and out: /tmp/wt-x"], self.flags("write"))
+
     def test_scratch_worktree_keeps_shared_refs_out_of_role(self):
         # Only a worktree added detached under <out>/scratch is scratch, and
         # only for history it alone holds: refs it shares stay flagged.

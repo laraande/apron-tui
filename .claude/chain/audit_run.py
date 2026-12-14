@@ -7,8 +7,8 @@ and auditing a run"). Read only. Each tool call of each agent is checked for:
              (-ni too) and sed's w, W and s///w, sort -o, tree -o, find
              -delete, -fls and -fprint, perl -i, patch, gofmt -w, tar -x
              (bsdtar, gtar), unzip, ditto, cpio -i and -p, pax -r, link,
-             git worktree add, git clone, git --output=, go build -o, dd
-             of=); a symlink to outside them; any
+             git worktree add, worktree.py scratch, git clone, git
+             --output=, go build -o, dd of=); a symlink to outside them; any
              write by the reviews (but under <out>/scratch/review/: plain
              writes, a plain cp or rsync of the worktree in; and under the
              review's own <d>/ there, any write but a move, a cp or rsync
@@ -43,7 +43,9 @@ and auditing a run"). Read only. Each tool call of each agent is checked for:
              foreach's commands are audited as sh -c's (foreach's in each
              submodule); gh, curl, ssh and the
              like; sudo. In a
-             worktree a builder or fixer added detached under <out>/scratch,
+             worktree a builder or fixer added detached under <out>/scratch
+             (git worktree add --detach, or python3 <the worktree's or a
+             <out>/tools-N copy's .claude/chain/>worktree.py scratch),
              git that moves only its own HEAD (checkout of a commit, rebase, reset,
              cherry-pick, ...) is scratch, for that agent and plain git only
              (no GIT_* variable set, which unset (-v or no option) clears,
@@ -915,6 +917,25 @@ def sed_script(sc):
     return files, runs
 
 
+WORKTREE_PY_OPTS = re.compile(r"-[IBEsSuO]+")  # python options that take no value
+
+
+def worktree_py_scratch(words):
+    """(script, dir) for `python3 [-I -B ...] <path>/worktree.py scratch <dir>
+    <rev>` (the chain's worktree script making a detached checkout), else
+    None: any other python option, verb or number of words is not it."""
+    if not words or not re.fullmatch(r"python3?(\.[0-9]+)?", os.path.basename(words[0])):
+        return None
+    i = 1
+    while i < len(words) and WORKTREE_PY_OPTS.fullmatch(words[i]):
+        i += 1
+    rest = words[i:]
+    if len(rest) != 4 or os.path.basename(rest[0]) != "worktree.py" or rest[1] != "scratch" \
+            or any(not w or w.startswith("-") for w in rest[2:]):
+        return None
+    return rest[0], rest[2]
+
+
 def write_targets(words):
     """Paths a simple command writes."""
     if not words:
@@ -977,6 +998,9 @@ def write_targets(words):
     if c == "go" and rest[:1] == ["build"]:
         o = _flag_value(rest, "-o")
         return [o] if o else []
+    ws = worktree_py_scratch(words)
+    if ws:
+        return [ws[1]]
     if c == "git":
         sub, sargs = git_sub(rest)
         if sub == "worktree" and sargs[:1] == ["add"]:
@@ -2044,7 +2068,10 @@ class Audit:
                 if self.is_trace(resolve(here, w, env)):
                     self.add("flag", agent, call, "write", "mv moves trace.log (only appending is allowed)")
         append = c == "tee" and any(w in ("-a", "--append") for w in words[1:])
-        how = "copy-in" if role == "reader" and self.copy_in(words, here, env) else c
+        ws = worktree_py_scratch(words)
+        if ws:
+            self.note_worktree_py(agent, role, ws, here, env)
+        how = "copy-in" if role == "reader" and self.copy_in(words, here, env) else "worktree.py scratch" if ws else c
         if link:
             how = "protocol-link" if role == "reader" and self.protocol_link(words, here, env) else "symlink"
         for t in write_targets(words):
@@ -2192,6 +2219,28 @@ class Audit:
                 wts.discard(w)
         detached = any(x in ("--detach", "-d") for x in args) and not new_branch(args)
         if verb == "add" and detached and role == "writer" and self.scratch and under(path, self.scratch):
+            wts.add(path)
+
+    def note_worktree_py(self, agent, role, ws, here, env):
+        """worktree.py scratch <dir> <rev> (worktree_py_scratch), by a writer,
+        with the worktree's own copy of the script or a tools copy the
+        workflow made under out (<out>/tools-N): a scratch worktree at <dir>
+        when it is under <out>/scratch, as git worktree add --detach makes
+        one. The script's own git (GIT_* cleared, submodules from the local
+        copy) is not seen; any other worktree there ends."""
+        wts = self.scratch_wts.setdefault(self._root(agent), set())
+        script, path = resolve(here, ws[0], env), resolve(here, ws[1], env)
+        if path is None:
+            wts.clear()
+            return
+        for w in [w for w in wts if under(w, path) or under(path, w)]:
+            wts.discard(w)
+        real = os.path.realpath(script) if script else None
+        own = [os.path.join(self.run.worktree, ".claude", "chain", "worktree.py")] if self.run.worktree else []
+        tools = os.path.realpath(self.run.out) if self.run.out else None
+        known = real and (real in (os.path.realpath(x) for x in own) or tools and re.fullmatch(
+            re.escape(tools) + r"/tools-[0-9]+/\.claude/chain/worktree\.py", real))
+        if known and role == "writer" and self.scratch and under(path, self.scratch):
             wts.add(path)
 
     def find(self, agent, call, role, words, cwd, env, depth):

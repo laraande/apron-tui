@@ -1642,37 +1642,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   no test reads), and `TestCoupledDocsListed` and `TestCoupledCommands` still
   pass.
 
-### The slice-build fixer makes its scratch checkout with worktree.py
-
-- **Kind:** chore
-- **What:** `.claude/chain/worktree.py` (chore/worktree-script) makes
-  every other worktree, but the slice-build fixer's prompt
-  (`.claude/workflows/slice-build.js`, "Prove the test fails without
-  the fix") still spells out `git worktree add` under
-  `<out>/scratch/` and `git -c protocol.file.allow=always submodule
-  update --init`, which reaches GitHub through the person's own
-  credentials and URL rules. It was left out of the worktree script's
-  PR because `audit_run.py` (`note_worktree`) lets a writer use a
-  scratch worktree only after it sees the literal `git worktree add
-  --detach <path>` under `<out>/scratch`: a script call would hide
-  that add, and the fixer's later commands there could be flagged.
-- **Proposal:** teach `audit_run.py` the form `python3 -I -B
-  .claude/chain/worktree.py scratch <path> <rev>` (a scratch worktree
-  at `<path>`, which must be under `<out>/scratch`, by a writer), then
-  change the fixer prompt and its pin in `test_slice_build.mjs`.
-  The prompt's form today also lacks `--detach`, which `note_worktree`
-  needs before it takes the checkout as scratch (found in #199's
-  review): a fixer that leaves it out gets its later commands there
-  flagged.
-  Compare the audit's old and new flags on every past run
-  (tools-session step 4c).
-- **Why later:** the fixer's form works where GitHub is reachable,
-  and the audit is a tripwire whose change wants its own PR.
-- **Done when:** the fixer prompt calls `worktree.py scratch`, the
-  audit accepts it under `<out>/scratch` only, no past run's flags
-  change, and CLAUDE.md's slice-build clause in "To check that a test
-  fails without its fix" is dropped.
-
 ### Side work is queued, not pushed
 
 - **Kind:** chore

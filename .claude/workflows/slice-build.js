@@ -825,10 +825,11 @@ async function fix(label, kind, findings) {
     'earlier run\'s fixups, or a later commit that edits the lines a fixup changes), don\'t work around it: touch no commit ' +
     'you did not make, and return `needs_decision` with reason `fold_conflict`, the conflicting commits\' SHAs in ' +
     '`conflicting`, and why; the run stops there. ' +
-    'Prove the test fails without the fix as CLAUDE.md says (a scratch `git worktree add` under ' + OUT + '/scratch/ at the commit ' +
-    'before the fix; in it, with GIT_* unset (`unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR`), ' +
-    '`git -c protocol.file.allow=always submodule update --init`; copy only the test in, run it, `git worktree remove ' +
-    '--force`; any backup copy of a file also goes under ' + OUT + '/scratch/; never git stash). A gate failure ' +
+    'Prove the test fails without the fix as CLAUDE.md says: from the worktree, ' +
+    '`python3 -I -B .claude/chain/worktree.py scratch ' + OUT + '/scratch/<name> <the commit before the fix>` (a new <name> ' +
+    'each time; it makes a detached checkout with the protocol submodule, without the network, and prints its path; ' +
+    'exactly this form, which the run\'s audit reads), copy only the test in, run it, then `git worktree remove --force ' +
+    OUT + '/scratch/<name>`; any backup copy of a file also goes under ' + OUT + '/scratch/; never git stash. A gate failure ' +
     'that is not a bug in the code (a gofmt, a missing Tracker row) needs no failing test: say why in proof. ' +
     'Nor does a nit or records fix (wording, a comment, NOTES, a Tracker row); give it kind nit or records, and in Go ' +
     'code, unless the reviewer called it minor, say in proof why it has no test. ' +

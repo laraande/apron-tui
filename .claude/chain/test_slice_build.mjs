@@ -691,7 +691,10 @@ for (const [name, a, script, want] of cases) {
   for (const l of ['code review', 'security review', 'spec review', 'validator v1']) {
     if ((prompts[l] || '').includes('trace.log')) probs.push(l + ': has the trace paragraph')
   }
-  if (!(prompts['fixer reviews'] || '').includes('`git worktree add` under ' + OUT + '/scratch/')) probs.push('fixer: scratch worktree not under out')
+  // The scratch checkout comes from the worktree script (no network, the
+  // audit reads its form), at a path under out/scratch, never by git worktree add.
+  if (!(prompts['fixer reviews'] || '').includes('`python3 -I -B .claude/chain/worktree.py scratch ' + OUT + '/scratch/<name> <the commit before the fix>`')) probs.push('fixer: scratch worktree not made by worktree.py under out')
+  if (/git worktree add|protocol\.file\.allow|submodule update/.test(prompts['fixer reviews'] || '')) probs.push('fixer: still told git worktree add or a submodule update')
   // What a fixer may write outside the worktree is said once, the same way
   // everywhere in its prompt: trace.log and its scratch worktrees.
   const fp = prompts['fixer reviews'] || ''
@@ -702,7 +705,6 @@ for (const [name, a, script, want] of cases) {
   const scratchOk = 'trace.log, and your scratch files and worktrees under ' + OUT + '/scratch/, are the only things outside the worktree you may write'
   if (!fp.includes(scratchOk)) probs.push('fixer: scratch not allowed where trace.log is')
   if (fp.includes('the one file outside the worktree')) probs.push('fixer: told trace.log is the one file outside')
-  if (!fp.includes('git -c protocol.file.allow=always submodule update --init')) probs.push('fixer: no submodule step for the scratch worktree')
   if (!/backups?[^.]*under \/s\/out-20261210T034400Z-Ab3x9Z\/scratch\//.test(fp)) probs.push('fixer: backups not under scratch')
   // The builder: scratch files under out, never a probe in a protected
   // path (M2.3e run 5), .hc from its README, and the popup see-not trap.
