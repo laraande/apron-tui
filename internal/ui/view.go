@@ -37,6 +37,8 @@ func (m *Shell) View() tea.View {
 	v.Cursor = cursor
 	// FocusIn and FocusOut, for the attended rule (docs/DESIGN.md §4.5).
 	v.ReportFocus = true
+	// Taps and the wheel while capture is on (mouse.go, slice M2.4g).
+	v.MouseMode = m.mouseMode()
 	// The record of what is unread (record.go); nil until the terminal
 	// answered the query.
 	v.ProgramStatus = m.record.shown

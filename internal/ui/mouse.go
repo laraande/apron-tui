@@ -1,0 +1,361 @@
+package ui
+
+import (
+	"slices"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// The mouse (docs/DESIGN.md §8.1 "Mouse", decision D2; slice M2.4g,
+// docs/briefs/M2.4g.md): capture is on by default (config.toml's mouse),
+// and Ctrl+Y or /mouse turns it off and on until apron-tui quits, so that
+// the terminal's own text selection works. The view overlay and the
+// server panel turn it off while they are open: they hold text worth
+// copying.
+//
+// The wheel (B1) acts as k or j in selection mode, wherever the pointer
+// is. A tap (B8) is a release of the left button, with no movement since
+// its press, in the cell of the press: on a sidebar room it switches
+// there, on a heading it puts the cursor there (B6); on a pane row it
+// selects (a gap or older row asks for its page, B2), a second tap acts
+// as Enter, the reactions open the view at who reacted (B3), a quote goes
+// to the quoted message, the newer row acts as G; a tap on the input goes
+// back to it. Hit tests read the rows shellLines draws (sideLayout,
+// paneWindow; DESIGN §8.1: no second layout). Taps and the wheel do
+// nothing where B7 says (mouseTakes), and the pane takes neither while
+// it has no room or is still loading (paneIdle).
+
+// mousePress is the left button's press a tap may end, kept from the press to
+// its release (B8).
+type mousePress struct {
+	x, y  int
+	moved bool // the pointer left the cell since the press
+}
+
+// mouse handles a mouse message: the wheel at once, a tap at its
+// release. Taps and the wheel go to apron-tui only while capturing; a
+// terminal may still send one after capture went off.
+func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
+	mo := msg.Mouse()
+	plain := mo.Mod&(tea.ModShift|tea.ModCtrl|tea.ModAlt) == 0
+	switch msg.(type) {
+	case tea.MouseClickMsg:
+		m.pressed = nil
+		if mo.Button == tea.MouseLeft && plain {
+			m.pressed = &mousePress{x: mo.X, y: mo.Y}
+		}
+	case tea.MouseMotionMsg:
+		if p := m.pressed; p != nil && (mo.X != p.x || mo.Y != p.y) {
+			p.moved = true
+		}
+	case tea.MouseReleaseMsg:
+		// The release's button is not always known (X10 reports none):
+		// the press says which it was.
+		p := m.pressed
+		m.pressed = nil
+		if p != nil && !p.moved && mo.X == p.x && mo.Y == p.y && plain && m.capturing() && m.mouseTakes() {
+			return m.tap(mo.X, mo.Y)
+		}
+	case tea.MouseWheelMsg:
+		if plain && m.capturing() && m.mouseTakes() {
+			switch mo.Button {
+			case tea.MouseWheelUp:
+				m.wheel(actScrollUp)
+			case tea.MouseWheelDown:
+				m.wheel(actScrollDown)
+			}
+		}
+	}
+	return nil
+}
+
+// mouseTakes reports whether taps and the wheel do anything now (B7): not
+// on the welcome screen, a terminal too small to draw, while a question
+// is open, or while an overlay or a menu is open; only in INSERT, SELECT
+// and ROOMS. On a pane with no room or still loading, only the pane
+// ignores them (wheel, tap): taps on the sidebar and the input work.
+func (m *Shell) mouseTakes() bool {
+	if m.welcome || m.width < minWidth || m.height < minHeight || m.menu != nil || m.asking() {
+		return false
+	}
+	switch m.top() {
+	case modeInput, modeSelection, modeRooms:
+		return true
+	}
+	return false
+}
+
+// paneIdle reports whether the pane has no room or is still loading: its
+// rows take no taps and the wheel does nothing (B7).
+func (m *Shell) paneIdle() bool {
+	return !m.hasPane() || m.loadingPane()
+}
+
+// wheel is one wheel event (B1): a in selection mode, with all that a
+// key does there; from the input it enters selection mode on the newest
+// message and moves no further, as Shift+Up does; from the sidebar cursor
+// it leaves the cursor for selection mode, then moves. Leaving the cursor
+// is the user moving, as its Right is: a server /add-server added no
+// longer takes the view (B8 of M2.3f; do). On a pane with no room or
+// still loading (B7) it does nothing; in a loaded room with no rows it
+// still enters selection mode, as Shift+Up does.
+func (m *Shell) wheel(a action) {
+	if m.paneIdle() {
+		return // nothing to select
+	}
+	switch m.top() {
+	case modeInput:
+		m.enterSelect()
+		return
+	case modeRooms:
+		m.pop() // the cursor's Right: the selection where it was
+		m.following = false
+	}
+	m.scroll(a)
+}
+
+// tap is a tap at cell x, y (B8), on the rows shellLines draws: the input's
+// rows go back to the input; a sidebar row and a pane row as tapSide and
+// tapPane say. The rule, the status bar, the narrow layout's header, the
+// sidebar's rule and the space after it do nothing, and so does the pane
+// while it has no room or is still loading (B7).
+func (m *Shell) tap(x, y int) tea.Cmd {
+	body := m.bodyHeight()
+	switch {
+	case y >= body+1 && y < m.height-1:
+		m.toInput()
+		return nil
+	case y >= body:
+		return nil
+	}
+	side := sidebarWidth(m.width)
+	switch {
+	case side > 0 && x < side:
+		return m.tapSide(y)
+	case side > 0 && x < side+2:
+		return nil
+	case side == 0 && y == 0:
+		return nil
+	case m.paneIdle():
+		return nil
+	case side == 0:
+		y-- // under the header
+	}
+	return m.tapPane(y)
+}
+
+// tapSide is a tap on row y of the sidebar (B6), read from the rows
+// sidebar draws (sideLayout, sideWindow): a room switches to it, keeping
+// the mode (cursorGo: from the cursor, selection mode), and is the user
+// moving when it changed the room or the mode, as the keys (do): a server
+// /add-server added no longer takes the view (B8 of M2.3f); a tap on the
+// room in view from the input or selection mode changes nothing and keeps
+// it, as that room's number key does; a heading, its
+// host or its state row puts the cursor on the heading, and a second tap
+// there acts as the cursor's Enter; with no room listed on any server a
+// heading tap does nothing (the cursor cannot open). The more rows and
+// blank rows do nothing.
+func (m *Shell) tapSide(y int) tea.Cmd {
+	n := m.bodyHeight()
+	_, room, at, focus := m.sideLayout(sidebarWidth(m.width))
+	first, up, down := sideWindow(room, n, focus, m.sideTop)
+	if (y == 0 && up) || (y == n-1 && down) || first+y >= len(at) {
+		return nil
+	}
+	a := at[first+y]
+	switch {
+	case a.srv < 0:
+		return nil
+	case a.k >= 0:
+		cur, top := m.cur, m.top()
+		m.cursorGo(m.order[a.k].ref)
+		if m.cur != cur || m.top() != top {
+			// From the cursor also on the room already open (goTo keeps
+			// it): leaving the cursor is the user moving, as in do.
+			m.following = false
+		}
+		return nil
+	case m.top() == modeRooms && m.cursorHead && m.cursor.srv == a.srv:
+		return m.cursorKey(actCursorGo)
+	case len(m.order) == 0:
+		// B6: the cursor cannot open with no room listed (settleRooms, as
+		// h), so the mode stays, and the input's Enter signs in as the
+		// pane says.
+		return nil
+	}
+	// The cursor sits over selection mode, as Left puts it there.
+	if m.top() == modeInput {
+		m.enterSelect()
+	}
+	if m.top() != modeRooms {
+		m.push(modeRooms)
+	}
+	m.cursor, m.cursorHead = roomRef{srv: a.srv}, true
+	m.following = false // the user moved (B8 of M2.4e1, as the keys)
+	return nil
+}
+
+// tapPane is a tap on row y of the pane, read from the rows paneLines
+// draws (paneWindow). From the sidebar cursor it leaves the cursor first,
+// as from selection mode (B8), and as the cursor's Right that is the user
+// moving: a server /add-server added no longer takes the view (B8 of
+// M2.3f; do). The newer row acts as G; a message's
+// reactions select it and open the view at who reacted (B3); a reply's
+// quote goes to the quoted message (B8); any other row of an item selects
+// it (tapSelect). A day separator, the divider, a blank row and a state row
+// the selection does not stop on do nothing, in every mode.
+func (m *Shell) tapPane(y int) tea.Cmd {
+	w, n := m.paneSize()
+	c, top, pad, newer := m.paneWindow(w, n)
+	r := top + y - pad
+	var pr prow
+	switch {
+	case y == n-1 && newer > 0:
+	case y < pad || r >= len(c.rows) || c.rows[r].item < 0:
+		return nil
+	case !m.items()[c.rows[r].item].selectable():
+		// A state row the selection does not stop on: left alone, the
+		// sidebar cursor too.
+		return nil
+	default:
+		pr = c.rows[r]
+	}
+	if m.top() == modeRooms {
+		m.pop() // the cursor's Right: selection mode under it
+		m.following = false
+	}
+	items := m.items()
+	switch {
+	case y == n-1 && newer > 0:
+		// G: the newest message.
+		if !m.selecting() {
+			m.enterSelect()
+		}
+		m.scroll(actBottom)
+		return nil
+	case pr.part == partQuote:
+		it := &items[pr.item]
+		want := itemKey{id: store.LogID(it.row.Msg.ReplyTo)}
+		if k := index(items, want); items[k].key == want {
+			m.tapSelect(k, false)
+			return nil
+		}
+		// N25: a target held only as an embedded snapshot, or in another
+		// room, is no row of the pane: the reply is selected, no page asked.
+		m.tapSelect(pr.item, false)
+		return m.say("quoted message not loaded", stPlain)
+	case pr.part == partReactions:
+		m.tapSelect(pr.item, false)
+		m.openView(true)
+		return nil
+	}
+	return m.tapSelect(pr.item, true)
+}
+
+// tapSelect selects item k, entering selection mode from the input, and
+// counts as the user's move (B8; M2.4h's moved). A gap or older row asks
+// for its page, as moving onto it does (B2): from below when the selection
+// was below it or there was none, from above when it was above. With
+// enter set, a tap on the selected item acts as Enter. An item the
+// selection does not stop on (a state row other than a failure, gap or
+// older row) is left alone.
+func (m *Shell) tapSelect(k int, enter bool) tea.Cmd {
+	items := m.items()
+	if k < 0 || k >= len(items) || !items[k].selectable() {
+		return nil
+	}
+	key := items[k].key
+	was, had := m.pv.sel, m.selecting() && m.pv.hasSel
+	if had && was == key {
+		if enter {
+			m.loadSelected()
+		}
+		return nil
+	}
+	if !m.selecting() {
+		// B8: the row under the finger is selected where it was drawn.
+		// enterSelect moves a pane held where open put it to the bottom
+		// when it has posts of yours unsent, so the view it had is kept
+		// (found by the code review: a second tap hit another row).
+		anchor, delta, anchored := m.pv.anchor, m.pv.delta, m.pv.anchored
+		m.enterSelect()
+		if anchored {
+			m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = anchor, delta, true, false
+		}
+		items = m.items()
+		k = index(items, key)
+	}
+	m.pv.sel, m.pv.hasSel, m.pv.moved = key, true, true
+	// B2: as k from below, as j from above.
+	m.pv.up = !had || key.cmp(was) < 0
+	m.pv.side = client.FromAbove
+	if m.pv.up {
+		m.pv.side = client.FromBelow
+	}
+	m.pv.ahead.pend = aheadMove
+	if it := &items[k]; it.loadable() {
+		m.forget(it.local)
+		m.askPage(it.local, m.pv.side)
+		m.keepUp(it.local)
+	}
+	return nil
+}
+
+// loadingPane reports whether the pane shows `loading…` alone: the room's
+// view is still loading and holds no rows, and no post of yours waits
+// in it.
+func (m *Shell) loadingPane() bool {
+	p := m.panes[m.cur]
+	return p != nil && p.view != nil && p.view.Mode == store.Loading && len(p.view.Rows) == 0 && len(m.postsAt(m.cur)) == 0
+}
+
+// capturing reports whether the View asks for mouse events: the session's
+// setting, unless the view overlay or the server panel is on the stack.
+func (m *Shell) capturing() bool {
+	return !m.mouseOff && !slices.Contains(m.stack, modeView) && !slices.Contains(m.stack, modeServer)
+}
+
+// mouseMode is the View's mouse mode (capturing).
+func (m *Shell) mouseMode() tea.MouseMode {
+	if m.capturing() {
+		return tea.MouseModeCellMotion
+	}
+	return tea.MouseModeNone
+}
+
+// toggleMouse is Ctrl+Y (B4): capture off or on for the session, never
+// written to config.toml, and a notice that says which.
+func (m *Shell) toggleMouse() tea.Cmd {
+	m.mouseOff = !m.mouseOff
+	if m.mouseOff {
+		return m.say("mouse off"+m.glyphs().sep+"Ctrl+Y turns it back on", stPlain)
+	}
+	return m.say("mouse on", stPlain)
+}
+
+// mouseLine is /mouse (B4): a local command, never sent as a command, now
+// or after M3 (N116). It toggles as Ctrl+Y does, saved to the input
+// history and the draft cleared; with a word after it, it says it takes
+// none, and changes nothing.
+func (m *Shell) mouseLine(text string, f []string) tea.Cmd {
+	if len(f) != 1 {
+		return m.say("/mouse takes nothing after it", stWarn)
+	}
+	m.remember(text) // it ran: saved (history.go, B1 of M2.3e)
+	m.draft, m.back, m.inTop = nil, 0, 0
+	return m.toggleMouse()
+}
+
+// mouseHint is what the mode's longest hint ends with in INSERT, SELECT
+// and ROOMS (B5): how to select text while capture is on, and that it is
+// off while it is off.
+func (m *Shell) mouseHint() string {
+	g := m.glyphs()
+	if m.mouseOff {
+		return g.sep + "mouse off" + g.sep + "Ctrl+Y"
+	}
+	return g.sep + "Ctrl+Y select text"
+}

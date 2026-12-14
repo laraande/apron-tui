@@ -54,21 +54,37 @@ func (m *Shell) sidebar(w, n int) []line {
 // rows, which of them are rooms, and the focus row, the cursor's in ROOMS
 // and else the current room's (-1: none).
 func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
+	rows, room, _, focus = m.sideLayout(w)
+	return rows, room, focus
+}
+
+// sideAt is what a sidebar row belongs to, for a tap (mouse.go, slice
+// M2.4g B6): server srv's heading (k = -1: its name, host and state rows)
+// or row k of m.order; srv = -1 for a blank row.
+type sideAt struct{ srv, k int }
+
+// sideLayout is sideRows with what each row belongs to (sideAt): the taps
+// read the rows the sidebar draws (docs/DESIGN.md §8.1: no second layout).
+func (m *Shell) sideLayout(w int) (rows []line, room []bool, at []sideAt, focus int) {
 	focus = -1
 	want := m.cur
 	if m.inRooms() {
 		want = m.cursor
 	}
 	head := m.inRooms() && m.cursorHead // the focus is a heading (M2.2h5)
+	cur := sideAt{-1, -1}               // what the next row added belongs to
 	add := func(l line, isRoom bool) {
 		rows = append(rows, l)
 		room = append(room, isRoom)
+		at = append(at, cur)
 	}
 	k := 0 // the next row of m.order
 	for i, s := range m.servers {
 		if i > 0 {
+			cur = sideAt{-1, -1}
 			add(line{}, false)
 		}
+		cur = sideAt{i, -1}
 		if head && want.srv == i {
 			focus = len(rows)
 		}
@@ -118,10 +134,11 @@ func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
 			if !head && m.order[k].ref == want {
 				focus = len(rows)
 			}
+			cur = sideAt{i, k}
 			add(m.roomRow(k, w-1), true)
 		}
 	}
-	return rows, room, focus
+	return rows, room, at, focus
 }
 
 // sideShape is sideRows without drawing: which rows are rooms, and the

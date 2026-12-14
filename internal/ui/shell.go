@@ -76,6 +76,9 @@ type Options struct {
 	// NoColor draws with attributes but no color (NO_COLOR): the mode
 	// badge is reverse video.
 	NoColor bool
+	// MouseOff starts the UI with mouse capture off (`mouse = false`;
+	// mouse.go, slice M2.4g): the zero value is capture on, the default.
+	MouseOff bool
 	// AwayAfter is how long focus must be out before the status bar says
 	// "away"; IdleAfter how long without input the terminal stays
 	// attended (config.toml's away_after and idle_after; unread.go).
@@ -441,6 +444,12 @@ type Shell struct {
 	// tests (yourstatus.go, slice M2.2h5).
 	setStatus func(i int, v string) bool
 
+	// mouseOff: mouse capture is off for the session, by config.toml's
+	// mouse or Ctrl+Y and /mouse; pressed: the left button's press a tap
+	// may end (mouse.go, slice M2.4g).
+	mouseOff bool
+	pressed  *mousePress
+
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
 	addr    []rune // the address typed on the welcome screen
@@ -473,7 +482,7 @@ type Shell struct {
 // NewShell returns the shell for servers; with none, it opens on the
 // welcome screen (docs/DESIGN.md §7.1, UX-1).
 func NewShell(servers []Server, o Options) *Shell {
-	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0}
+	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0, mouseOff: o.MouseOff}
 	for _, s := range servers {
 		m.addServer(s)
 	}
@@ -577,6 +586,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 	case tea.KeyPressMsg:
 		return m.key(msg)
+	case tea.MouseClickMsg, tea.MouseReleaseMsg, tea.MouseMotionMsg, tea.MouseWheelMsg:
+		return m.mouse(msg.(tea.MouseMsg)) // mouse.go, slice M2.4g
 	case signInDone:
 		return m.signedIn(msg)
 	case tea.PasteMsg:
@@ -778,8 +789,11 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	k := msg.String()
 	if m.welcome && m.top() != modeConfirm {
-		// No help here: the welcome screen's few keys are on it
-		// (docs/DESIGN.md §8.3). Its question (N79) has the keys first.
+		// No help here: the welcome screen's few keys are on it, but
+		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md
+		// §8.3). Its question (N79) has the keys first.
+		// A notice (Ctrl+Y's) goes at the next key, as below.
+		m.notice = nil
 		return m.welcomeKey(msg, k)
 	}
 	m.afterCR, m.justCR = m.justCR, false
@@ -907,7 +921,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actServerStep:
 		// Tab and Shift+Tab in the panel (serverKey); nothing elsewhere.
 	case actView:
-		m.openView()
+		m.openView(false)
 	case actPause:
 		return m.openPause(), true
 	case actMute:
@@ -994,6 +1008,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		}
 	case actReconnect:
 		m.reconnectNow() // silent when no server waits (B10 of M2.4d)
+	case actMouse:
+		return m.toggleMouse(), true // mouse.go, slice M2.4g B4
 	case actDeleteBack:
 		m.deleteBack()
 	case actHistory:
@@ -1055,10 +1071,14 @@ func (m *Shell) toInput() {
 
 // welcomeKey handles the welcome screen's keys: the address field. Esc does
 // nothing: there is nothing to select (agreed on the M2.2b mockup).
+// Ctrl+Y turns mouse capture off and on, as anywhere but VIEW, SERVER and
+// a question (B5 of M2.4g).
 func (m *Shell) welcomeKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	switch k {
 	case "ctrl+c":
 		return tea.Quit
+	case "ctrl+y":
+		return m.toggleMouse()
 	case "ctrl+l":
 		return tea.ClearScreen
 	case "enter":

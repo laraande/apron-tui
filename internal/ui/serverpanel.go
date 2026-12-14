@@ -82,7 +82,8 @@ func (m *Shell) barServer() *server {
 // the scroll keys scroll it, never the pane under it; Esc or q closes it.
 // F1, F2, F3, the room keys, , and S do nothing; Ctrl+K swaps it for the
 // switcher, as in the Preferences; Ctrl+C, Ctrl+L and Ctrl+T work as
-// anywhere.
+// anywhere, and Ctrl+Y does nothing: capture is off while it is open
+// (slice M2.4g, B5).
 func (m *Shell) serverKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	if lookup(k, modeServer, false) == actServerStep {
 		if n := len(m.servers); n > 1 {
@@ -96,8 +97,10 @@ func (m *Shell) serverKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	page := max(g.rows-3, 1)
 	scroll := 0
 	switch a := lookupAnywhere(k); a {
-	case 0, actHelp, actPrefs, actServerPanel, actNextRoom, actPrevRoom, actRoomByNumber:
+	case 0, actHelp, actPrefs, actServerPanel, actNextRoom, actPrevRoom, actRoomByNumber, actMouse:
 		// Rooms do not change behind it; no overlay opens over it.
+		// Capture is off while it is open, and Ctrl+Y does nothing
+		// (slice M2.4g, B5).
 	case actScrollUp, actScrollDown, actPageUp, actPageDown:
 		scroll = map[action]int{actScrollUp: -1, actScrollDown: 1, actPageUp: -page, actPageDown: page}[a]
 	case actSwitcher:

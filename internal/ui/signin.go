@@ -155,7 +155,7 @@ func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.C
 	if a == nil || a.SignIn == nil || a.Connect == nil {
 		why := "signing in from here is not available: run apron-tui login " + addr
 		if fromWelcome(i, add) {
-			m.welcomeSays = []string{why} // the welcome screen has no notices
+			m.welcomeSays = []string{why} // under the field: only Ctrl+Y's notice shows on the welcome screen
 			return nil
 		}
 		return m.sayErr(why)

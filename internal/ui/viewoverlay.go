@@ -50,8 +50,11 @@ type viewPiece struct {
 }
 
 // openView opens the overlay on the selected message, notice or
-// tombstone; on an unsent or state row it does nothing (B6).
-func (m *Shell) openView() {
+// tombstone; on an unsent or state row it does nothing (B6). It opens at
+// the first line, or with who set at who reacted (a tap on the reactions,
+// slice M2.4g B3): the blank line above them first, or the last page when
+// what follows that line is shorter than the overlay.
+func (m *Shell) openView(who bool) {
 	it := m.selItem()
 	if it == nil || it.block() {
 		return
@@ -59,6 +62,11 @@ func (m *Shell) openView() {
 	m.viewer = viewState{ref: m.cur, key: it.key}
 	m.snapView(m.panes[m.cur], it)
 	m.push(modeView)
+	if who && len(m.viewer.who) > 0 {
+		lines := m.viewLines(m.width)
+		blank := len(lines) - len(wrapPieces(m.viewer.who, m.width)) - 1
+		m.viewer.top = min(blank, max(len(lines)-max(m.height-1, 1), 0))
+	}
 }
 
 // snapView keeps what the overlay draws of item it of pane p (B7). The

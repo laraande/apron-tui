@@ -9,5 +9,5 @@
 [2m↓ 6 more[m                [2m│[m [2m▏ [mall quiet on #ops                                                       
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [1m› [m/add-server chat2.example                                                                         
-[1;44;30m INSERT [m [2msign-in cancelled[m                                                 [2mEsc select · Ctrl+K rooms[m
+[1;44;30m INSERT [m [2msign-in cancelled[m                            [2mEsc select · Ctrl+K rooms · Ctrl+Y select text[m
 -- cursor 27,10

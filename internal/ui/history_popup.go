@@ -130,8 +130,8 @@ func (m *Shell) openHistory() {
 }
 
 // historyKey handles a key while the popup is open (B8). Ctrl+C,
-// Ctrl+L and Ctrl+T work as anywhere: Ctrl+C quits, asking when the
-// outbox is not empty.
+// Ctrl+L, Ctrl+T and Ctrl+Y (slice M2.4g) work as anywhere: Ctrl+C
+// quits, asking when the outbox is not empty.
 func (m *Shell) historyKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	switch k {
 	case "esc":
@@ -158,7 +158,7 @@ func (m *Shell) historyKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return nil
 	}
 	switch a := lookupAnywhere(k); a {
-	case actQuit, actRedraw, actReconnect:
+	case actQuit, actRedraw, actReconnect, actMouse:
 		cmd, _ := m.do(a, k, msg)
 		return cmd
 	}

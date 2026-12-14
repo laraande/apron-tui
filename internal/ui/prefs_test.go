@@ -80,7 +80,7 @@ func TestPrefsGolden(t *testing.T) {
 		{"box72", sample(), 72, 24, nil, []string{"f2"}},
 		{"full59", sample(), 59, 24, nil, []string{"f2"}},
 		{"phone", sample(), 44, 26, nil, []string{"f2"}},
-		{"phonemuted", sample(), 44, 74, muted(), []string{"f2"}},
+		{"phonemuted", sample(), 44, 80, muted(), []string{"f2"}},
 		{"nocolor", nocolor, 72, 24, nil, []string{"f2"}},
 		{"ascii", ascii, 72, 24, nil, []string{"f2"}},
 		{"scrolled", sample(), 72, 14, nil, []string{"f2", "j", "j", "j", "j", "j", "j", "j", "j"}},

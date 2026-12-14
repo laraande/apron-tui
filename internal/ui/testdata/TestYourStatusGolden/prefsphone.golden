@@ -1,10 +1,5 @@
  [1mPreferences[m                        [2m↑ above[m 
                                             
-     [2mnumber from 0 to 64. 0 keeps none.[m     
-                                            
- [1mPrivacy[m                                    
-   crash_reports  false             [2mdefault[m 
-     [2mtrue: when apron-tui crashes, send a[m   
      [2mreport to its developer (Sentry): the[m  
      [2mcrash's place in the code and the[m      
      [2mversion, never a server, name, or[m      
@@ -15,6 +10,11 @@
      [2mtrue: ASCII glyphs; false: line[m        
      [2mglyphs. Unset: from the locale (ASCII[m  
      [2mwhen it is not UTF-8).[m                 
+   mouse          true              [2mdefault[m 
+     [2mtrue: taps and the wheel go to[m         
+     [2mapron-tui. false: the terminal's own[m   
+     [2mtext selection works. Ctrl+Y or /mouse[m 
+     [2mchanges it until apron-tui quits.[m      
    colour         on                [2mdefault[m 
      [2mOff when NO_COLOR is set in the[m        
      [2menvironment.[m                           

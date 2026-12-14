@@ -220,3 +220,20 @@ func TestUIOptionsInputHistory(t *testing.T) {
 		}
 	}
 }
+
+// mouse (slice M2.4g, B9) as the UI's Options: unset and true are capture
+// on, false starts it off; the Preferences get the value as the file set
+// it.
+func TestUIOptionsMouse(t *testing.T) {
+	env := uiEnv{getenv: func(string) string { return "" }}
+	dir := t.TempDir()
+	if o := uiOptions(env, dir, config.Config{}); o.MouseOff || o.Prefs.Mouse != nil {
+		t.Errorf("unset: off %v", o.MouseOff)
+	}
+	for _, v := range []bool{true, false} {
+		o := uiOptions(env, dir, config.Config{Mouse: &v})
+		if o.MouseOff != !v || o.Prefs.Mouse == nil || *o.Prefs.Mouse != v {
+			t.Errorf("mouse = %v: off %v", v, o.MouseOff)
+		}
+	}
+}
