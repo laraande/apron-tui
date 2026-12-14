@@ -59,7 +59,7 @@ end of a name), read with no prompt and a 30-second bound. Refused (exit
   the message is refused too, though git would keep the commit;
 - origin holds a merge, or origin's commits after --base aren't on
   --base's line (the rebase drops merges and would give them a new
-  parent: rebase or merge by hand).
+  parent: rebase by hand).
 Exit 0 when origin has no such branch or nothing is refused, 2 on a
 usage error or a git command that failed or timed out (a detached HEAD,
 the ls-remote, a --base that names no commit).
@@ -213,8 +213,10 @@ def roots(wt, commits, subjects):
                 t = whole[p]
             elif " " not in p:
                 # git resolves the name whole (a :/<regex> takes the rest
-                # as its regex), then peels it to a commit.
-                r = subprocess.run(["git", "-C", wt, "rev-parse", "-q", "--verify", "--end-of-options", p],
+                # as its regex), preferring a commit when a short id is
+                # ambiguous, then peels it to a commit.
+                r = subprocess.run(["git", "-C", wt, "-c", "core.disambiguate=committish", "rev-parse", "-q", "--verify",
+                                    "--end-of-options", p],
                                    capture_output=True, text=True, env=fix_lane.env())
                 if r.returncode == 0:
                     r = subprocess.run(["git", "-C", wt, "rev-parse", "-q", "--verify", r.stdout.strip() + "^{commit}"],
@@ -274,8 +276,8 @@ def pushed(wt, base):
     # merge origin holds is dropped, and pushed commits off base's line
     # get a new parent. Neither needs a fixup to rewrite origin's branch.
     if git(wt, "rev-list", "--merges", "%s..%s" % (base, remote)).strip():
-        return ("origin's %s holds a merge: the fold's rebase would drop it; merge main in by hand instead of folding"
-                % branch)
+        return ("origin's %s has a merge after --base %s: the fold's rebase would drop it; rebase by hand"
+                % (branch, base[:12]))
     if not ancestor(base, remote):
         return ("origin's %s is not on origin's line from --base %s: the fold's rebase would give its commits a new "
                 "parent; rebase by hand" % (branch, base[:12]))

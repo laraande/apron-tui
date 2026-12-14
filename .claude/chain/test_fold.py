@@ -1,6 +1,7 @@
 """Tests for fold.py. Run by `make check` (make hooktest)."""
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -445,6 +446,21 @@ class PushedTest(Repo):
         self.write("docs/PLAN.md", "plan 2\n")
         self.commit("fixup! :/^docs")
         self.assertPushed(r, 1, None)
+
+    def test_a_short_sha_shared_with_a_blob_names_the_commit(self):
+        # git's autosquash prefers the commit when a short name also
+        # starts another object's id (core.disambiguate=committish).
+        plan, _ = self.plan_and_brief()
+        r = self.claim()
+        n = 0
+        while not hashlib.sha1(b"blob %d\0" % len(str(n)) + str(n).encode()).hexdigest().startswith(plan[:4]):
+            n += 1
+        blob = subprocess.run(["git", "-C", self.wt, "hash-object", "-w", "--stdin"], input=str(n), capture_output=True,
+                              text=True, check=True).stdout.strip()
+        self.assertTrue(blob.startswith(plan[:4]))
+        self.write("docs/PLAN.md", "plan 2\n")
+        self.commit("fixup! " + plan[:4])
+        self.assertPushed(r, 1, plan[:12])
 
     def test_a_squash_of_a_pushed_commit_is_refused(self):
         plan, _ = self.plan_and_brief()
