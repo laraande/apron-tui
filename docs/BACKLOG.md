@@ -573,6 +573,28 @@ the entry itself. An entry is removed in the PR that fixes it.
   or at a line's start; take `$((` as arithmetic only when
   `_close_bracket` finds its `))`. Each case run by bash 3.2 and zsh.
 
+### slice-build's fold can rewrite a slice's pushed claim commits
+
+- **Kind:** bug
+- **What goes wrong:** the workflow's fold (`.claude/workflows/slice-build.js`,
+  "Autosquash unpushed commits only" in docs/CHAIN.md) decides what was
+  pushed from the upstream alone. A slice claimed as a draft PR pushes
+  its PLAN edit and brief without `-u`, so a fixer's `fixup!` of the
+  pushed PLAN commit is folded in and rewrites a commit origin holds.
+  Origin's head is then no longer on the branch: `rebase.py
+  --pushed-brief yes` refuses it ("not on this branch"), and pr-ready's
+  `git push -u` is rejected as not a fast-forward. The preflight's
+  refusal text ("stage 2 runs before the first push") is stale the same
+  way.
+- **Where seen:** the code review of `chore/rebase-pushed-brief`
+  (2026-12-13, finding 5), on code already in `main`.
+- **Severity:** low: it needs a review finding blamed on the PLAN row
+  edit, and the recovery is a merge by hand.
+- **Fix:** a hand PR (`.claude/workflows/slice-build.js`): the fold
+  also reads origin's branch (`git ls-remote`), refuses a `fixup!` or
+  `amend!` of any commit origin holds, and the preflight's text names
+  the draft claim pushed without `-u`.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
