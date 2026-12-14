@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 296,
+  "head": "9430468e46ce93b6e87f1b33d7901a122a9823eb",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "7720618778882a8769109ad9352408442d2eea85",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-14T15:13:52-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.4g.hc",
+      "sha256": "878726bf83fc197a619d5dab88d2aac558c54d1472a9c006eb4f3c07c50094cb",
+      "checks": [
+        {
+          "label": "Ctrl+Y shows the notice and mouse off · Ctrl+Y in INSERT",
+          "result": "pass"
+        },
+        {
+          "label": "/mouse brings Ctrl+Y select text back",
+          "result": "pass"
+        },
+        {
+          "label": "/mouse with a word after it says it takes none",
+          "result": "pass"
+        },
+        {
+          "label": "in SELECT the mode's keys show, the mouse's hint dropped first at 100 columns",
+          "result": "pass"
+        },
+        {
+          "label": "VIEW's bar has q close and no hint",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=296",
+  "published_by": "laraande"
+}
