@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 286,
+  "head": "27b3909265cd6e41c0985a2eda73acf7b8d91868",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "316d12aa8ee11bd69d9cd4860e7aad3959a4cbbb",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-13T22:45:15-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.4f1.hc",
+      "sha256": "fffc94138bfd6e31902111d0f9da3f3a8c2b481db114382736c069e5a9424dee",
+      "checks": [
+        {
+          "label": "Two guests named Sam posting in a room show as Sam (@…) each",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=286",
+  "published_by": "laraande"
+}
