@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
 // The rest of the server panel's top (slice M2.4e3, brief
@@ -347,6 +349,78 @@ func TestServerPanelCapabilitiesLongList(t *testing.T) {
 	for _, c := range many {
 		if !strings.Contains(all.String(), c) {
 			t.Errorf("%s missing", c)
+		}
+	}
+}
+
+// B2 (the M2.4e3 pr-ready code review): in a panel too narrow for
+// render.Markdown's least width, 8, the description's lines go on
+// under each other instead of losing their last cells.
+func TestServerPanelDescriptionNarrow(t *testing.T) {
+	m, _ := logShell()
+	keys(m, "f3")
+	feed(m, serverMsg{0, client.ServerChanged{Server: proto.Server{Apron: 11, Description: "abcdefgh ijklmnop"}}})
+	rows, _ := m.panelRows(9)
+	var all strings.Builder
+	for _, r := range rows {
+		all.WriteString(strings.ReplaceAll(ansi.Strip(r.styled(true, false)), " ", ""))
+	}
+	for _, want := range []string{"abcdefg", "ijklmno"} {
+		if !strings.Contains(all.String(), want) {
+			t.Errorf("%q missing from %q", want, all.String())
+		}
+	}
+	for _, c := range "abcdefghijklmnop" {
+		if !strings.ContainsRune(all.String(), c) {
+			t.Errorf("%c missing from %q", c, all.String())
+		}
+	}
+}
+
+// B2 (the M2.4e3 pr-ready re-check): splitting a rendered line to a
+// narrow width keeps every cluster, wide ones whole on the next row,
+// with no row past the width (but a lone cluster wider than it) and no
+// blank last row (a run of spaces inside the text may fill a row).
+func TestLineSplitProperty(t *testing.T) {
+	parts := []string{"a", "b", " ", "日", "本", "語", "e\u0301", "x"}
+	r := rand.New(rand.NewPCG(1, 2))
+	gen := func() string {
+		var b strings.Builder
+		for range r.IntN(15) + 1 {
+			b.WriteString(parts[r.IntN(len(parts))])
+		}
+		return b.String()
+	}
+	clusters := func(s string) int {
+		n := 0
+		sanitize.Clusters(s, func(string, int) bool { n++; return true })
+		return n
+	}
+	for range 2000 {
+		a, b := gen(), gen()
+		if strings.TrimSpace(a+b) == "" {
+			continue
+		}
+		w := r.IntN(9) + 1
+		l := line{sp(sanitize.Line(a), stBold), sp(sanitize.Line(b), stPlain)}
+		var got strings.Builder
+		rows := l.split(w)
+		for k, row := range rows {
+			text := ansi.Strip(row.styled(true, false))
+			if rw := row.width(); rw > w && clusters(text) != 1 {
+				t.Fatalf("%q at %d: row %q is %d wide", a+b, w, text, rw)
+			}
+			if k == len(rows)-1 && strings.TrimSpace(text) == "" {
+				t.Fatalf("%q at %d: a blank last row", a+b, w)
+			}
+			got.WriteString(text)
+		}
+		// Only trailing spaces that fill rows of their own are left out.
+		if !strings.HasPrefix(a+b, got.String()) || strings.TrimSpace((a+b)[len(got.String()):]) != "" {
+			t.Fatalf("%q at %d: split to %q", a+b, w, got.String())
+		}
+		if tail := len(a+b) - len(strings.TrimRight(a+b, " ")); tail >= 2*w && len(rows) > 1 && got.String() == a+b {
+			t.Fatalf("%q at %d: %d trailing spaces kept as rows", a+b, w, tail)
 		}
 	}
 }

@@ -332,7 +332,11 @@ func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 			add(line{glyph("Description", stFaint)}, top)
 			fallthrough
 		case w < panelNarrow:
-			add(line{glyph("  ", stPlain)}.cat(l), top)
+			// render.Markdown draws at least 8 cells wide: a line wider
+			// than the value column goes on under itself, never cut.
+			for _, r := range l.split(valueW) {
+				add(line{glyph("  ", stPlain)}.cat(r), top)
+			}
 		default:
 			lead := ""
 			if k == 0 {
@@ -499,6 +503,52 @@ func wrapSafe(t sanitize.Safe, w int) []sanitize.Safe {
 		out = append(out, sanitize.Line(b.String()))
 	}
 	return out
+}
+
+// split is l in rows of at most w cells (w below 1 counts as 1), broken
+// between its clusters with each segment's style kept, a wide cluster
+// whole on the next row; only a single cluster wider than w makes a row
+// wider than w, alone on it. Trailing rows of spaces alone are left out.
+func (l line) split(w int) []line {
+	w = max(w, 1)
+	var out []line
+	var cur line
+	n := 0
+	for _, s := range l {
+		var b strings.Builder
+		flush := func() {
+			if b.Len() > 0 {
+				// A run of whole clusters of safe text is safe text.
+				cur = append(cur, s.with(sanitize.Line(b.String())))
+				b.Reset()
+			}
+		}
+		sanitize.Clusters(s.text.String(), func(c string, cw int) bool {
+			if n > 0 && n+cw > w {
+				flush()
+				out, cur, n = append(out, cur), nil, 0
+			}
+			b.WriteString(c)
+			n += cw
+			return true
+		})
+		flush()
+	}
+	out = append(out, cur)
+	for len(out) > 1 && blank(out[len(out)-1]) {
+		out = out[:len(out)-1]
+	}
+	return out
+}
+
+// blank says whether l has nothing but spaces.
+func blank(l line) bool {
+	for _, s := range l {
+		if strings.TrimSpace(s.text.String()) != "" {
+			return false
+		}
+	}
+	return true
 }
 
 // panelStamp is a time of the panel's top: `15:04:05` today, with the
