@@ -7,8 +7,8 @@ and auditing a run"). Read only. Each tool call of each agent is checked for:
              (-ni too) and sed's w, W and s///w, sort -o, tree -o, find
              -delete, -fls and -fprint, perl -i, patch, gofmt -w, tar -x
              (bsdtar, gtar), unzip, ditto, cpio -i and -p, pax -r, link,
-             git worktree add, git clone, git --output=, go build -o, dd
-             of=); a symlink to outside them; any
+             git worktree add, worktree.py scratch, git clone, git
+             --output=, go build -o, dd of=); a symlink to outside them; any
              write by the reviews (but under <out>/scratch/review/: plain
              writes, a plain cp or rsync of the worktree in; and under the
              review's own <d>/ there, any write but a move, a cp or rsync
@@ -43,7 +43,12 @@ and auditing a run"). Read only. Each tool call of each agent is checked for:
              foreach's commands are audited as sh -c's (foreach's in each
              submodule); gh, curl, ssh and the
              like; sudo. In a
-             worktree a builder or fixer added detached under <out>/scratch,
+             worktree a builder or fixer added detached under <out>/scratch
+             (git worktree add --detach, or the fixer prompt's exact
+             python3 -I -B .claude/chain/worktree.py scratch <dir> <rev>:
+             bare python3, -I among options only from -B -E -s -S -u -O,
+             run from inside the worktree with its own copy, no env -C and
+             no GIT_*, GIT_READS or PATH variable set),
              git that moves only its own HEAD (checkout of a commit, rebase, reset,
              cherry-pick, ...) is scratch, for that agent and plain git only
              (no GIT_* variable set, which unset (-v or no option) clears,
@@ -954,6 +959,27 @@ def sed_script(sc):
     return files, runs
 
 
+WORKTREE_PY_OPTS = re.compile(r"-[IBEsSuO]+")  # python options that take no value
+
+
+def worktree_py_scratch(words):
+    """(script, dir, exact) for a python running `<path>/worktree.py scratch
+    <dir> ...` (the chain's worktree script making a detached checkout),
+    else None. exact: the fixer prompt's form, `python3` itself (no path)
+    with -I among options that take no value, then the script, scratch,
+    <dir> and <rev> alone; only that form can make a scratch worktree, but
+    every form's <dir> is checked as a write."""
+    if not words or not re.fullmatch(r"python3?(\.[0-9]+)?", os.path.basename(words[0])):
+        return None
+    k = next((i for i, w in enumerate(words[1:], 1) if os.path.basename(w) == "worktree.py"), None)
+    if k is None or words[k + 1:k + 2] != ["scratch"] or len(words) < k + 3 or words[k + 2].startswith("-"):
+        return None
+    opts, rest = words[1:k], words[k:]
+    exact = words[0] == "python3" and all(WORKTREE_PY_OPTS.fullmatch(w) for w in opts) \
+        and any("I" in w for w in opts) and len(rest) == 4 and not any(not w or w.startswith("-") for w in rest[2:])
+    return rest[0], rest[2], exact
+
+
 def write_targets(words):
     """Paths a simple command writes."""
     if not words:
@@ -1016,6 +1042,9 @@ def write_targets(words):
     if c == "go" and rest[:1] == ["build"]:
         o = _flag_value(rest, "-o")
         return [o] if o else []
+    ws = worktree_py_scratch(words)
+    if ws:
+        return [ws[1]]
     if c == "git":
         sub, sargs = git_sub(rest)
         if sub == "worktree" and sargs[:1] == ["add"]:
@@ -1299,6 +1328,7 @@ PROGRAM_ENV = {"GIT_EDITOR": ("true", ":"), "GIT_SEQUENCE_EDITOR": ("true", ":")
 # What git reads when its own variable and the config are unset, and where
 # it finds its global config. Other programs read them too (apron-tui's
 # EDITOR, a test's HOME): flagged only where git runs with them.
+PATH_VARS = ("PATH", "path")  # where a bare python3 is looked up (zsh ties path to PATH)
 GIT_READS = {"EDITOR": ("true", ":"), "VISUAL": ("true", ":"), "PAGER": ("cat", ""), "SSH_ASKPASS": (),
              "HOME": (), "XDG_CONFIG_HOME": ()}
 CONFIG_VAR = re.compile(r"GIT_CONFIG_(KEY|VALUE)_([0-9]+)")
@@ -1620,7 +1650,8 @@ def unset_names(args):
 
 class Env(dict):
     """The shell variables set earlier in a command, resolved as paths
-    (resolve()); raw: those git reads (GIT_*, GIT_READS), as set."""
+    (resolve()); raw: those git reads (GIT_*, GIT_READS), and PATH (zsh's
+    path too, which worktree.py scratch's exact form needs unset), as set."""
 
     def __init__(self):
         super().__init__()
@@ -1851,7 +1882,7 @@ class Audit:
     def set_vars(self, agent, call, group, env, words):
         """S=x or export S=x: in force for what follows in the command."""
         self.check_vars(agent, call, group, env, words)
-        env.raw.update((k, v) for k, v in group.items() if k.startswith("GIT_") or k in GIT_READS)
+        env.raw.update((k, v) for k, v in group.items() if k.startswith("GIT_") or k in GIT_READS or k in PATH_VARS)
 
     def check_link(self, agent, call, words, here, env):
         """ln -s whose source is outside the worktree and out: a way out."""
@@ -2048,7 +2079,7 @@ class Audit:
         elif c in ("for", "foreach", "select"):  # for EDITOR in x: its names, up to in, set to a value unseen as by read
             names = words[1:words.index("in")] if "in" in words else list(  # zsh's for x EDITOR (a b)
                 itertools.takewhile(lambda w: re.fullmatch(r"[A-Za-z_]\w*", w) and w != "do", words[1:]))
-            self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS}, env, words)
+            self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS or n in PATH_VARS}, env, words)
         elif c in ("read", "mapfile", "readarray", "printf", "print"):  # set a variable by name, to a value unseen
             a, names, i = words[1:], [], 0
             if c in ("printf", "print"):  # -v NAME (zsh's print too), among the options before the format
@@ -2063,7 +2094,7 @@ class Audit:
                             break
             else:
                 names = a + [w[2:] for w in a if w.startswith("-a") and len(w) > 2]
-            self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS}, env, words)
+            self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS or n in PATH_VARS}, env, words)
         elif c == "unset":
             for w in unset_names(words[1:]):
                 env.pop(w, None)
@@ -2106,7 +2137,10 @@ class Audit:
                 if self.is_trace(resolve(here, w, env)):
                     self.add("flag", agent, call, "write", "mv moves trace.log (only appending is allowed)")
         append = c == "tee" and any(w in ("-a", "--append") for w in words[1:])
-        how = "copy-in" if role == "reader" and self.copy_in(words, here, env) else c
+        ws = worktree_py_scratch(words)
+        if ws:
+            self.note_worktree_py(agent, role, ws, here, env, assigned)
+        how = "copy-in" if role == "reader" and self.copy_in(words, here, env) else "worktree.py scratch" if ws else c
         if link:
             how = "protocol-link" if role == "reader" and self.protocol_link(words, here, env) else "symlink"
         for t in write_targets(words):
@@ -2254,6 +2288,32 @@ class Audit:
                 wts.discard(w)
         detached = any(x in ("--detach", "-d") for x in args) and not new_branch(args)
         if verb == "add" and detached and role == "writer" and self.scratch and under(path, self.scratch):
+            wts.add(path)
+
+    def note_worktree_py(self, agent, role, ws, here, env, assigned):
+        """worktree.py scratch <dir> <rev> (worktree_py_scratch), in its exact
+        form, by a writer, run from inside the worktree with the worktree's
+        own copy of the script (protected, so the one the run started with),
+        with no env -C and no variable git or python reads set (GIT_*,
+        GIT_READS's, PATH), in the shell or for the command: a scratch
+        worktree at <dir> when it is under <out>/scratch, as git worktree add
+        --detach makes one. The script's own git (GIT_* cleared, submodules
+        from the local copy) is not seen; any other worktree there ends."""
+        wts = self.scratch_wts.setdefault(self._root(agent), set())
+        script, path = resolve(here, ws[0], env), resolve(here, ws[1], env)
+        if path is None:
+            wts.clear()
+            return
+        for w in [w for w in wts if under(w, path) or under(path, w)]:
+            wts.discard(w)
+        wt = self.run.worktree
+        own = wt and script and os.path.realpath(script) == os.path.realpath(
+            os.path.join(wt, ".claude", "chain", "worktree.py"))
+        where = wt and here and under(here, wt) and under(os.path.realpath(here), os.path.realpath(wt))
+        reads = lambda k: k.startswith("GIT_") or k in GIT_READS or k in PATH_VARS  # noqa: E731
+        clean = not any(reads(k) for k in assigned) and not any(reads(k) for k in env) \
+            and not any(reads(k) for k in getattr(env, "raw", {}))
+        if ws[2] and own and where and clean and role == "writer" and self.scratch and under(path, self.scratch):
             wts.add(path)
 
     def find(self, agent, call, role, words, cwd, env, depth):

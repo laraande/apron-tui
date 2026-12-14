@@ -612,6 +612,40 @@ the entry itself. An entry is removed in the PR that fixes it.
   ls-remote line whose ref is exactly `refs/heads/<branch>`, as
   `fold.py` does, with a `test_rebase.py` case.
 
+### The run audit keeps a scratch worktree the add never made
+
+- **Kind:** bug
+- **What goes wrong:** `.claude/chain/audit_run.py` records a scratch
+  worktree from the command alone (`note_worktree` for `git worktree
+  add --detach`, `note_worktree_py` for `worktree.py scratch`), without
+  knowing whether it worked, and compares paths when later git runs,
+  not when the worktree was added. A writer that first makes
+  `<out>/scratch/x` a symlink to the slice worktree (`ln -s` to a
+  source inside the worktree is not flagged) has the add fail on the
+  existing path, but `x` still counts as scratch; a link swapped in
+  later with `mv` does the same. `git -C <out>/scratch/x reset --soft
+  HEAD~1` then rewrites the slice branch with no flag. A shell function
+  named `python3`, defined earlier in the command, passes as the bare
+  `python3` of `worktree.py scratch`'s exact form, and can make that
+  link itself. Separately,
+  `git worktree remove` (and `move`) by a writer is never checked
+  against where it goes: `write_targets` names only `add`'s path, so a
+  remove of the slice worktree or another session's draws no flag.
+- **Where seen:** the code and security reviews of
+  `fix/slice-build-fold-prompts` (2026-12-14), on code already in
+  `main` (the new `worktree.py scratch` form shares it). Not seen in a
+  run.
+- **Severity:** low: the audit is a tripwire after the run, not the
+  boundary (docs/CHAIN.md, "Safety"), and each route needs an agent
+  set on hiding a history rewrite or a delete.
+- **Fix:** a hand PR (`.claude/chain/audit_run.py`): store each scratch
+  worktree's realpath when it is added and compare against that; do not
+  record a path the audit saw made before the add (a link, `mkdir`, a
+  copy target), and drop one on any write at it or a parent; refuse the
+  exact form after a function or alias named `python3`; name the
+  target of `worktree remove` and `move` in `write_targets`. Each with
+  a `test_runlog.py` case, and old vs new on every past run.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1681,37 +1715,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   no test reads), and `TestCoupledDocsListed` and `TestCoupledCommands` still
   pass.
 
-### The slice-build fixer makes its scratch checkout with worktree.py
-
-- **Kind:** chore
-- **What:** `.claude/chain/worktree.py` (chore/worktree-script) makes
-  every other worktree, but the slice-build fixer's prompt
-  (`.claude/workflows/slice-build.js`, "Prove the test fails without
-  the fix") still spells out `git worktree add` under
-  `<out>/scratch/` and `git -c protocol.file.allow=always submodule
-  update --init`, which reaches GitHub through the person's own
-  credentials and URL rules. It was left out of the worktree script's
-  PR because `audit_run.py` (`note_worktree`) lets a writer use a
-  scratch worktree only after it sees the literal `git worktree add
-  --detach <path>` under `<out>/scratch`: a script call would hide
-  that add, and the fixer's later commands there could be flagged.
-- **Proposal:** teach `audit_run.py` the form `python3 -I -B
-  .claude/chain/worktree.py scratch <path> <rev>` (a scratch worktree
-  at `<path>`, which must be under `<out>/scratch`, by a writer), then
-  change the fixer prompt and its pin in `test_slice_build.mjs`.
-  The prompt's form today also lacks `--detach`, which `note_worktree`
-  needs before it takes the checkout as scratch (found in #199's
-  review): a fixer that leaves it out gets its later commands there
-  flagged.
-  Compare the audit's old and new flags on every past run
-  (tools-session step 4c).
-- **Why later:** the fixer's form works where GitHub is reachable,
-  and the audit is a tripwire whose change wants its own PR.
-- **Done when:** the fixer prompt calls `worktree.py scratch`, the
-  audit accepts it under `<out>/scratch` only, no past run's flags
-  change, and CLAUDE.md's slice-build clause in "To check that a test
-  fails without its fix" is dropped.
-
 ### Side work is queued, not pushed
 
 - **Kind:** chore
@@ -1827,22 +1830,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** N116 has the sentence, the guard and its test are
   gone with the `\r\n` case in their place, and the invite link is
   built or has its own entry.
-
-### The builder's protected list
-
-- **Kind:** chore
-- **What:** the builder's prompt in `.claude/workflows/slice-build.js`
-  lists the protected paths without `.mcp.json` and `CLAUDE.local.md`,
-  which the push gate (`.claude/hooks/push-gate.py`) and the validator
-  refuse: a builder that writes one stops the run without having been
-  told. (The stale CHAIN.md cites this entry also listed were fixed in
-  #221, and archtest `TestDocSectionsExist` now catches them.)
-- **Proposal:** give the builder the full list, or only a pointer to
-  docs/CHAIN.md, "Safety".
-- **Why later:** the docs review's PR (2026-12-11) changes Markdown
-  only, and these are protected paths: a tooling hand PR.
-- **Done when:** the builder's prompt names every path the push gate
-  protects (or points to the list).
 
 ### `make check` closer to CI's checks
 

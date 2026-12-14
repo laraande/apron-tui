@@ -699,7 +699,10 @@ for (const [name, a, script, want] of cases) {
   for (const l of ['code review', 'security review', 'spec review', 'validator v1']) {
     if ((prompts[l] || '').includes('trace.log')) probs.push(l + ': has the trace paragraph')
   }
-  if (!(prompts['fixer reviews'] || '').includes('`git worktree add` under ' + OUT + '/scratch/')) probs.push('fixer: scratch worktree not under out')
+  // The scratch checkout comes from the worktree script (no network, the
+  // audit reads its form), at a path under out/scratch, never by git worktree add.
+  if (!(prompts['fixer reviews'] || '').includes('`python3 -I -B .claude/chain/worktree.py scratch ' + OUT + '/scratch/<name> <the commit before the fix>`')) probs.push('fixer: scratch worktree not made by worktree.py under out')
+  if (/git worktree add|protocol\.file\.allow|submodule update/.test(prompts['fixer reviews'] || '')) probs.push('fixer: still told git worktree add or a submodule update')
   // What a fixer may write outside the worktree is said once, the same way
   // everywhere in its prompt: trace.log and its scratch worktrees.
   const fp = prompts['fixer reviews'] || ''
@@ -710,7 +713,6 @@ for (const [name, a, script, want] of cases) {
   const scratchOk = 'trace.log, and your scratch files and worktrees under ' + OUT + '/scratch/, are the only things outside the worktree you may write'
   if (!fp.includes(scratchOk)) probs.push('fixer: scratch not allowed where trace.log is')
   if (fp.includes('the one file outside the worktree')) probs.push('fixer: told trace.log is the one file outside')
-  if (!fp.includes('git -c protocol.file.allow=always submodule update --init')) probs.push('fixer: no submodule step for the scratch worktree')
   if (!/backups?[^.]*under \/s\/out-20261210T034400Z-Ab3x9Z\/scratch\//.test(fp)) probs.push('fixer: backups not under scratch')
   // The builder: scratch files under out, never a probe in a protected
   // path (M2.3e run 5), .hc from its README, and the popup see-not trap.
@@ -1045,6 +1047,29 @@ for (const [name, a, script, want] of cases) {
     if (!p.includes('not even a throwaway file in /tmp or $TMPDIR')) probs.push(l + ': no /tmp rule')
   }
   if (probs.length) { bad++; console.log('FAIL rebase process', probs.join('; ')) } else console.log('ok   rebase process')
+}
+// The builder is told every path the push gate protects (its sets, read
+// from push-gate.py), so a builder that writes one is never stopped untold.
+{
+  const probs = []
+  const py = spawnSync('python3', ['-I', '-B', '-c', 'import importlib.util, json, sys\n' +
+    's = importlib.util.spec_from_file_location("pg", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n' +
+    'print(json.dumps(sorted(m.PROTECTED_FILES) + list(m.PROTECTED_DIRS)))', path.join(here, '..', 'hooks', 'push-gate.py')], { encoding: 'utf8' })
+  if (py.status !== 0) probs.push('push-gate.py did not load: ' + py.stderr)
+  const names = py.status === 0 ? JSON.parse(py.stdout).concat(['CLAUDE.md', 'CLAUDE.local.md']) : []
+  const prompts = {}
+  const script = S({ 'builder 1': [{ status: 'done', commits: ['a'] }] })
+  script['builder 1'] = script['builder 1'].map(r => g => { prompts.builder = g.prompt; return r })
+  await Script(Object.assign({}, base, { script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  const p = prompts.builder || ''
+  const m = /a protected path \(docs\/CHAIN\.md, Safety: ([^)]*)\)/.exec(p)
+  if (!m) probs.push('builder prompt: no protected list')
+  else {
+    // "the protocol submodule" names the path protocol; CLAUDE files count in any folder.
+    const listed = m[1].split(/, (?:and )?/).map(x => x.replace(/^the protocol submodule$/, 'protocol').replace(/ in any folder$/, ''))
+    for (const n of names) if (!listed.includes(n)) probs.push('builder prompt: does not name ' + n)
+  }
+  if (probs.length) { bad++; console.log('FAIL builder told every protected path', probs.join('; ')) } else console.log('ok   builder told every protected path', names.length)
 }
 { // The skill listing's invoke text comes from meta.whenToUse: it must say args is an object.
   const m = new Function(src.replace(/^[\s\S]*?(const meta = \{[\s\S]*?\n\})[\s\S]*$/, '$1') + '\nreturn meta')()
