@@ -710,6 +710,9 @@ class AuditTest(Base):
             # from the env "$N=x" fix's reviews: a name unread may be GIT_DIR
             'cd {S}/d && N=GIT_DIR; env "$N={w}/.git" git reset --hard HEAD~3',
             "cd {S}/d && env {{GIT_DIR,X}}={w}/.git git reset --hard HEAD~3",
+            # a quoted newline stays in its word: still a chdir
+            "cd {S}/d && env -C'{w}/\n/..' git reset --hard HEAD~3",
+            "cd {S}/d && env -iC'{w}\n' git reset --hard HEAD~3",
         ]
         for c in cases:
             with self.subTest(c):

@@ -1540,7 +1540,7 @@ def env_chdir(words):
         b = os.path.basename(w)
         if b == "env":
             seen = True
-        elif seen and (w == "--chdir" or w.startswith("--chdir=") or re.fullmatch(r"-[A-Za-z]*C\S*", w)):
+        elif seen and (w == "--chdir" or w.startswith("--chdir=") or re.fullmatch(r"-[A-Za-z]*C.*", w, re.S)):
             return True
         elif b == "git":
             return False
