@@ -52,11 +52,7 @@ func TestArea(t *testing.T) {
 func pr(title string, files ...any) *PR {
 	p := &PR{Title: title}
 	for i := 0; i < len(files); i += 2 {
-		p.Files = append(p.Files, struct {
-			Path      string `json:"path"`
-			Additions int    `json:"additions"`
-			Deletions int    `json:"deletions"`
-		}{files[i].(string), files[i+1].(int), 0})
+		p.Files = append(p.Files, File{Path: files[i].(string), Additions: files[i+1].(int)})
 	}
 	return p
 }

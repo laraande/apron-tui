@@ -133,12 +133,15 @@ approve:
 # The site's tooling ROI page (roi.html): tools/roi measures the last 28
 # days (today and the 27 before) from what only the maintainer's machine
 # has (Claude Code's session transcripts, the chain's retros) and the pull
-# requests, and
+# requests (gh pr list lists at most 100 files of each:
+# .github/scripts/roi-files.sh fetches the whole list of a bigger one, up
+# to GitHub's 3000, and a pull request still counted on fewer files than
+# it has is named on stderr), and
 # .github/scripts/roi-push.sh puts the days on gh-pages under data/roi
 # (dates and numbers only). Then the Pages workflow runs on main to redraw
 # the page; if it cannot start, the page redraws on its next run. gh runs
 # without GH_TOKEN, so it uses the keyring's sign-in. The temp directory
-# is left in $TMPDIR: it holds only the public pull request list and the
+# is left in $TMPDIR: it holds only the public pull request lists and the
 # numbers pushed.
 ROI_ZONE := America/Los_Angeles
 roi:
@@ -146,8 +149,9 @@ roi:
 	@tmp=$$(mktemp -d) && \
 	since=$$(TZ=$(ROI_ZONE) date -v-27d +%F 2>/dev/null || TZ=$(ROI_ZONE) date -d '27 days ago' +%F) && \
 	env -u GH_TOKEN gh pr list --state all --limit 1000 --json number,title,createdAt,mergedAt,state,headRefName,changedFiles,files > "$$tmp/prs.json" && \
+	.github/scripts/roi-files.sh "$$tmp/prs.json" "$$tmp/files" && \
 	go run ./tools/roi -projects "$$HOME/.claude/projects" -match apron-tui -runs "$$HOME/.local/state/apron-tui/chain/runs" \
-		-prs "$$tmp/prs.json" -kinds .github/roi-kinds.json -since "$$since" -zone $(ROI_ZONE) -out "$$tmp/roi" && \
+		-prs "$$tmp/prs.json" -files "$$tmp/files" -kinds .github/roi-kinds.json -since "$$since" -zone $(ROI_ZONE) -out "$$tmp/roi" && \
 	.github/scripts/roi-push.sh "$$tmp/roi" && \
 	{ env -u GH_TOKEN gh workflow run pages.yml --ref main || echo "make roi: warning: could not start the Pages workflow; roi.html redraws on its next run" >&2; }
 

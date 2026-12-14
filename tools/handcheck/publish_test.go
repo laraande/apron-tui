@@ -463,8 +463,9 @@ func TestScrubberHostDomainWrapped(t *testing.T) {
 	if l := s.leaks(s.screens[0].where, s.screens[0].text); len(l) != 1 || !strings.Contains(l[0], "machine's name") {
 		t.Errorf("leaks of the wrapped name: %q", l)
 	}
-	// Cut anywhere in the domain, in any case, or after the dot.
-	for _, in := range []string{"HOST.corp-secret.\nnet", "HOST.Corp-\nSecret.NET ~", "HOST.\ncorp-secret.net"} {
+	// Cut anywhere in the domain, in any case, or after the dot, and at a
+	// row's end with a tab and \r\n.
+	for _, in := range []string{"HOST.corp-secret.\nnet", "HOST.Corp-\nSecret.NET ~", "HOST.\ncorp-secret.net", "HOST.corp-\t\r\nsecret.net"} {
 		if l := s.leaks("log.txt", in); len(l) != 1 || !strings.Contains(l[0], "machine's name") {
 			t.Errorf("leaks(%q): %q", in, l)
 		}
@@ -922,6 +923,7 @@ func TestHostLeakJoinsBeforeSkippingPlaceholder(t *testing.T) {
 	}{
 		{"prompt MY\nHOST ~ %", []string{"myhost"}, "myhost"},
 		{"prompt MY\u200bHOST ~ %", []string{"myhost"}, "myhost"},
+		{"prompt MY\t\r\nHOST ~ %", []string{"myhost"}, "myhost"}, // tab and \r at the row's end
 		{"prompt HOST\nBOX ~ %", []string{"hostbox"}, "hostbox"},
 		{"prompt HOST\n-1 ~ %", []string{"host-1"}, "host-1"},
 		{"prompt me@HO\nST ~ %", []string{"host"}, ""},
