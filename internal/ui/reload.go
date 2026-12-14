@@ -15,12 +15,13 @@ import (
 // the M2.2h2 mockup's agreed options): r reads config.toml again and
 // applies it, and e runs the editor on it and applies it when the editor
 // exits with status 0 (decision 1A). Every setting of config.toml but
-// crash_reports (read at the start only) applies at once; a file that does not load keeps every setting and says why.
-// The overlay stays open and marks the settings that changed (3A); a file
-// changed since it was read is applied only by r, never by opening the
-// overlay (4A). Without a config.toml, e first creates the starter file,
-// every setting commented out (slice M2.2h6); the program never rewrites
-// it (docs/DESIGN.md §7.1).
+// crash_reports (read at the start only) applies at once; a file that
+// does not load keeps every setting and says why. The overlay stays open
+// and marks the settings that changed (3A); a file changed since it was
+// read is applied only by r, never by opening the overlay (4A). Without
+// a config.toml, e first creates the starter file, every setting
+// commented out (slice M2.2h6); the program never rewrites it
+// (docs/DESIGN.md §7.1).
 
 // quickEditor is how soon an editor that exits leaves the file unchanged
 // before the Preferences say it may not wait (EDITOR=code, without -w).
@@ -172,9 +173,14 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	}
 	changed := prefsDiff(was, m.opts.Prefs)
 	// crash_reports is read at the start only: never applied here, and
-	// said so (the code review).
-	restart := slices.Contains(changed, "crash_reports")
+	// said so when the file now differs from what is in effect (the code
+	// review; set back, nothing waits for a restart).
+	restart := false
+	if p := m.opts.Prefs; p != nil && slices.Contains(changed, "crash_reports") {
+		restart = (p.CrashReports != nil && *p.CrashReports) != p.CrashReportsOn
+	}
 	changed = slices.DeleteFunc(changed, func(s string) bool { return s == "crash_reports" })
+	const atRestart = ": crash_reports changes when apron-tui restarts."
 	quick := func() prefsNotice {
 		editor := "Your editor"
 		if p := m.opts.Prefs; p != nil && p.Editor != "" {
@@ -184,8 +190,13 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	}
 	switch {
 	case created && len(changed) == 0:
-		// The starter file, as made (slice M2.2h6).
+		// The starter file, as made (slice M2.2h6), or with only
+		// crash_reports set.
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Created at " + now + ": no setting changed."}}
+		if restart {
+			m.prefsNotices[0] = prefsNotice{kind: noticeWarn, text: "Created at " + now + atRestart}
+			restart = false
+		}
 		if msg.quick {
 			m.prefsNotices = append(m.prefsNotices, quick())
 		}
@@ -200,7 +211,7 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	case r.Same:
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Read again at " + now + ": nothing has changed."}}
 	case len(changed) == 0 && restart:
-		m.prefsNotices = []prefsNotice{{kind: noticeWarn, text: "Read again at " + now + ": crash_reports changes when apron-tui restarts."}}
+		m.prefsNotices = []prefsNotice{{kind: noticeWarn, text: "Read again at " + now + atRestart}}
 		restart = false
 	case len(changed) == 0:
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Read again at " + now + ": no setting changed."}}

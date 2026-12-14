@@ -62,6 +62,15 @@ func TestPrefsEditCreates(t *testing.T) {
 		t.Errorf("no hint:\n%s", s)
 	}
 	applied := func() PrefsReload { r := starter(); r.Opts = edited(); return r }
+	// crash_reports uncommented: read at the start only (the re-check).
+	crash := func() PrefsReload {
+		r := starter()
+		p := *r.Opts.Prefs
+		yes := true
+		p.CrashReports = &yes
+		r.Opts.Prefs = &p
+		return r
+	}
 	for _, tc := range []struct {
 		name    string
 		created bool
@@ -75,6 +84,10 @@ func TestPrefsEditCreates(t *testing.T) {
 			[]string{"Created at 09:55: no setting changed.", "To change: e edits it in nano;"}, []string{"returned at once"}},
 		{"quick", true, starter, nil, 200 * time.Millisecond,
 			[]string{"Created at 09:55: no setting changed.", "Your editor (nano) returned at once."}, nil},
+		{"crash", true, crash, nil, time.Minute,
+			[]string{"! Created at 09:55: crash_reports changes when apron-tui restarts."}, []string{"no setting changed"}},
+		{"crashquick", true, crash, nil, 200 * time.Millisecond,
+			[]string{"! Created at 09:55: crash_reports changes when apron-tui restarts.", "Your editor (nano) returned at once."}, []string{"no setting changed"}},
 		{"applied", true, applied, nil, time.Minute,
 			[]string{"Created at 09:55 and applied: notify, notify_about, idle_after, ascii."}, nil},
 		{"cq", true, starter, exec.Command("/bin/sh", "-c", "exit 1").Run(), time.Minute,

@@ -461,12 +461,27 @@ func TestPrefsReloadCrashReportsAtRestart(t *testing.T) {
 			t.Errorf("on %v: marked applied: %q", on, m.prefsApplied)
 		}
 	}
+	// Set back to what is in effect: nothing waits for a restart.
+	_, o := samplePrefs()
+	yes := true
+	files := []*bool{&yes, nil}
+	m := prefsShell(reloadable(func() PrefsReload {
+		n := o
+		p := *o.Prefs
+		p.CrashReports, files = files[0], files[1:]
+		n.Prefs = &p
+		return PrefsReload{Opts: n}
+	}), 100, 26)
+	run(m, keys(m, "f2", "r"))
+	run(m, keys(m, "r"))
+	if s := prose(m); !strings.Contains(s, "Read again at 09:00: no setting changed.") || strings.Contains(s, "restart") {
+		t.Errorf("set back:\n%s", s)
+	}
 	// With another setting applied, the restart is a notice of its own
 	// (edited() turns ASCII glyphs on).
 	next := edited()
-	yes := true
 	next.Prefs.CrashReports = &yes
-	m := prefsShell(reloadable(func() PrefsReload { return PrefsReload{Opts: next} }), 100, 30)
+	m = prefsShell(reloadable(func() PrefsReload { return PrefsReload{Opts: next} }), 100, 30)
 	run(m, keys(m, "f2", "r"))
 	if s := prose(m); !strings.Contains(s, "* Applied at 09:55: notify, ascii. ! crash_reports changes when apron-tui restarts.") {
 		t.Errorf("with others:\n%s", s)
