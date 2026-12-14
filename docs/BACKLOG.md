@@ -301,20 +301,24 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **What goes wrong:** the heredoc reader the push, PR and approve
   gates share (`pr_gate.strip_heredocs`, `.claude/hooks/pr-gate.py`)
   ends a body only at a line equal to its word. Inside `$(...)` or
-  backquotes, bash 3.2 ends it earlier, at a line that starts with the
-  word and the closer (`EOF)`), so in `x=$(cat <<EOF`, `body`, `EOF)`,
-  `git push origin HEAD`, `EOF`, `)` the gate drops the push as body
-  and bash runs it. zsh reads it as the gate does (and runs no push).
+  backquotes, bash 3.2 ends it earlier: in `$(`, at any `)` its scan of
+  the text (quotes and parentheses counted, bodies and end lines too)
+  leaves closing the `$(`, such as `EOF)` or a body line `1) item`; in
+  backquotes (bash and zsh), at a body's first unescaped backquote. So
+  in `x=$(cat <<EOF`, `body`, `EOF)`, `git push origin HEAD`, `EOF`,
+  `)`, or `x=$(cat <<EOF`, `1) git push origin HEAD`, `EOF`, `)`, the
+  gate drops the push as body and bash runs it. zsh reads a `$(` as
+  the gate does (and runs no push).
 - **Where seen:** merging main into `fix/audit-heredoc-substitution`
   (2026-12-13), which fixes the same reading in the run audit; checked
   with bash 3.2, not seen in a run.
 - **Severity:** low while agents' commands run in zsh (the Bash tool's
   shell on macOS); medium under bash, since the gates enforce.
 - **Fix:** a hand PR (`.claude/hooks/`): read both ways as the audit
-  does since that branch (its `_strip_heredocs` with `zsh=True` and
-  without), and refuse a command when either reading shows what the
-  gate guards; or refuse (as unparsed) a heredoc opened inside `$(` or
-  a backquote whose body has a line that starts with its word and the
+  does since `fix/audit-heredoc-frames` (its `_strip_heredocs` with
+  `zsh=True` and without, `_body_close`), and refuse a command when
+  either reading shows what the gate guards; or refuse (as unparsed) a
+  heredoc opened inside `$(` or a backquote whose body holds the
   closer.
 
 ### The hand check refuses an allowed URL cut next to a dot at a row's end
@@ -403,14 +407,22 @@ the entry itself. An entry is removed in the PR that fixes it.
   that closes at `\'`, so the rest of the line is one word: in
   `echo $'\''; git push origin HEAD:main #'` the audit sees only the
   `echo`. The gates read `$'...'` since `fix/gates-dollar-quote`.
+  The heredoc reader (`_strip_heredocs`, its bash 3.2 `_body_close`
+  scan of a body inside `$(`) and `lift_substitutions` read it the
+  same way: `x=$(cat <<EOF`, `$'a\'b' ) ; git push origin HEAD`,
+  `EOF`, ... runs the push in bash 3.2, and the audit's bash reading
+  leaves a `'` open.
 - **Where seen:** the code review of `fix/gates-dollar-quote`
-  (2026-12-13); on code already in `main`. Not seen in a run.
+  (2026-12-13); on code already in `main`. Not seen in a run. Again
+  in the code review of `fix/audit-heredoc-frames` (2026-12-13,
+  findings 3 and 7), in a heredoc body.
 - **Severity:** low: the audit is a tripwire after the run, and the
   push gate refuses these lines during it.
 - **Fix:** a hand PR (`.claude/chain/audit_run.py`): split
   `pr_gate.ansi_c_quotes(cmd)` as well when the line holds `$'`, and
   flag a line it can't read (a `ValueError`), with `test_runlog.py`
-  cases.
+  cases; in `_strip_heredocs`, `_body_close` and `lift_substitutions`,
+  let a backslash escape the next character inside `$'...'`.
 
 ### The gates miss a word with quotes or escapes in it
 
@@ -584,6 +596,42 @@ the entry itself. An entry is removed in the PR that fixes it.
   also reads origin's branch (`git ls-remote`), refuses a `fixup!` or
   `amend!` of any commit origin holds, and the preflight's text names
   the draft claim pushed without `-u`.
+
+### The run audit closes some `$(` later than bash 3.2's scan
+
+- **Kind:** bug
+- **What goes wrong:** `.claude/chain/audit_run.py` reads where bash
+  3.2 closes a `$(` that holds a heredoc (`_body_close`, and the main
+  scan of `_strip_heredocs`), but in these forms bash closes it
+  earlier, and a command after the real close goes unseen:
+  - a `$(`, `${` or `$[` inside `"..."` in a body: bash scans the
+    nested pair with its own quotes, the audit takes its inner `"` as
+    the end of the `"..."` (`"$(echo "(")"`, then a line
+    `) ; git push origin HEAD`);
+  - a `#` at the start of a body line that a backslash joined to the
+    line before: bash reads it inside a word, the audit as a comment
+    that hides a `)`;
+  - on a heredoc's opener line inside `$(`, a `#` right after `;`,
+    `|`, `&`, `(`, `<` or `>` (`x=$(cat <<EOF ;#)`): bash 3.2's scan
+    starts a comment only after a blank, the audit's main scan reads a
+    comment and takes the next lines as body;
+  - `"$((cd /tmp); git push origin HEAD)"`: with no `))` to close it,
+    bash and zsh run it as a command substitution, the audit skips
+    every `$((` inside `"..."` as arithmetic (`lift_substitutions`
+    too).
+- **Where seen:** the code review of `fix/audit-heredoc-frames`
+  (2026-12-13, findings 2, 4, 5 and 6); the first two in that branch's
+  new scan, the last two on code already in `main`. Each checked with
+  bash 3.2 or zsh, not seen in a run.
+- **Severity:** low: the audit is a tripwire after the run, not the
+  boundary (docs/CHAIN.md, "Safety"); the first three need bash (the
+  agents' shell is zsh) and a body written to hide a command.
+- **Fix:** a hand PR: in `_body_close`'s `"..."` branch, scan a
+  nested `$(`, `${` or `$[` with its own quotes; carry the joined
+  state into `_body_close` so a joined line's `#` starts no comment;
+  in a `)` frame's bash reading, start a comment only after a blank
+  or at a line's start; take `$((` as arithmetic only when
+  `_close_bracket` finds its `))`. Each case run by bash 3.2 and zsh.
 
 ## Before the first release
 
