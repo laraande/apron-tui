@@ -129,6 +129,19 @@ class ApproveGateTest(unittest.TestCase):
         r = subprocess.run([HOOK], input='{"tool_name": "Bash", "tool_input": {"command": "make approve"', capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
 
+    def test_reads_an_ansi_c_quote(self):
+        # in $'...' a backslash escapes the next character, so $'\'' is one
+        # quoted ': a reader that closes it at \' hides the rest of the line
+        for cmd in ("echo $'\\''; make approve #'", "echo $(echo $'\\'' ); make approve #')",
+                    "echo $$'\\''; make approve #'", "echo hi >$'\\''; make approve #'",
+                    # in "$(...)" a $' is refused as unparsed
+                    "x=\"$(echo $'\\'' ')' ; make approve)\""):
+            self.assertRefused(cmd)
+        # in "..." with no $( before it, a $' is text
+        for cmd in ("make test MSG=$'approve\\t'", "git commit -m \"approve a $' in quotes\"",
+                    "echo \"$'\" '; make approve #'"):
+            self.assertAllowed(cmd)
+
     def test_refuses_words_after_a_hash_glued_to_a_paren(self):
         # bash reads x=(a)#b as one word, and a quote in it runs on to the
         # next line, so the words after it run
