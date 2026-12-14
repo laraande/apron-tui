@@ -204,6 +204,27 @@ func TestN86_ViewReactorsToldApart(t *testing.T) {
 	if s := strings.Join(viewText(m), "\n"); !strings.Contains(s, "Carol (@carol2): did it ship?") {
 		t.Errorf("reply quote's author not told apart:\n%s", s)
 	}
+	// A reaction coming or going while the view is open changes the
+	// owners, and with them the reply quote's author.
+	reply := func(reactions map[string][]string) client.RoomView {
+		v := viewOf(rec{id: q, from: "carol2", name: "Carol", text: "did it ship?"},
+			rec{id: at(0, 9, 15), from: "bob", name: "Bob", text: "yes",
+				extra:     map[string]any{"reply_to": map[string]any{"message_id": fmt.Sprint(q)}},
+				reactions: reactions})
+		v.Names = map[string]string{"carol": "Carol"}
+		return v
+	}
+	m = paneShell(Options{}, 100, 24)
+	feed(m, serverMsg{0, reply(nil)})
+	viewOn(t, m, at(0, 9, 15))
+	feed(m, serverMsg{0, reply(map[string][]string{"carol": {"👀"}})})
+	if s := strings.Join(viewText(m), "\n"); !strings.Contains(s, "Carol (@carol2): did it ship?") {
+		t.Errorf("after a reaction while open, the quote's author not told apart:\n%s", s)
+	}
+	feed(m, serverMsg{0, reply(nil)})
+	if s := strings.Join(viewText(m), "\n"); !strings.Contains(s, "Carol: did it ship?") {
+		t.Errorf("after the reaction goes, the quote's author still told apart:\n%s", s)
+	}
 }
 
 // N138, B5 (C8): a reactor whose user object is not kept shows as its
