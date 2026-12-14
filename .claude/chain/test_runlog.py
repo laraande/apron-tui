@@ -675,6 +675,13 @@ class AuditTest(Base):
             "cd {w} && PATH={S}/bin python3 -I -B .claude/chain/worktree.py scratch {S}/s HEAD && cd {S}/s && " + reset,
             "cd {w} && export XDG_CONFIG_HOME={S}/x; python3 -I -B .claude/chain/worktree.py scratch {S}/t HEAD && cd {S}/t && "
             + reset,
+            "cd {w} && PATH={S}/bin:$PATH; python3 -I -B .claude/chain/worktree.py scratch {S}/u HEAD && cd {S}/u && " + reset,
+            "cd {w} && path=({S}/bin); python3 -I -B .claude/chain/worktree.py scratch {S}/v HEAD && cd {S}/v && " + reset,
+            "cd {w} && read PATH <<< {S}/bin; python3 -I -B .claude/chain/worktree.py scratch {S}/w HEAD && cd {S}/w && " + reset,
+            "cd {w} && printf -v PATH %s {S}/bin; python3 -I -B .claude/chain/worktree.py scratch {S}/x2 HEAD && cd {S}/x2 && "
+            + reset,
+            "cd {w} && for PATH in {S}/bin; do python3 -I -B .claude/chain/worktree.py scratch {S}/y HEAD; done; cd {S}/y && "
+            + reset,
             "cd {w} && python3 -I -B .claude/chain/worktree.py scratch {S}/i HEAD && git worktree remove --force {S}/i && cd {S}/i && "
             + reset,
             "cd {w} && python3 -I -B .claude/chain/worktree.py scratch {S}/j HEAD extra && cd {S}/j && " + reset,

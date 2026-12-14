@@ -45,7 +45,8 @@ and auditing a run"). Read only. Each tool call of each agent is checked for:
              like; sudo. In a
              worktree a builder or fixer added detached under <out>/scratch
              (git worktree add --detach, or the fixer prompt's exact
-             python3 -I [-B] .claude/chain/worktree.py scratch <dir> <rev>,
+             python3 -I -B .claude/chain/worktree.py scratch <dir> <rev>:
+             bare python3, -I among options only from -B -E -s -S -u -O,
              run from inside the worktree with its own copy, no env -C and
              no GIT_*, GIT_READS or PATH variable set),
              git that moves only its own HEAD (checkout of a commit, rebase, reset,
@@ -1327,6 +1328,7 @@ PROGRAM_ENV = {"GIT_EDITOR": ("true", ":"), "GIT_SEQUENCE_EDITOR": ("true", ":")
 # What git reads when its own variable and the config are unset, and where
 # it finds its global config. Other programs read them too (apron-tui's
 # EDITOR, a test's HOME): flagged only where git runs with them.
+PATH_VARS = ("PATH", "path")  # where a bare python3 is looked up (zsh ties path to PATH)
 GIT_READS = {"EDITOR": ("true", ":"), "VISUAL": ("true", ":"), "PAGER": ("cat", ""), "SSH_ASKPASS": (),
              "HOME": (), "XDG_CONFIG_HOME": ()}
 CONFIG_VAR = re.compile(r"GIT_CONFIG_(KEY|VALUE)_([0-9]+)")
@@ -1648,7 +1650,8 @@ def unset_names(args):
 
 class Env(dict):
     """The shell variables set earlier in a command, resolved as paths
-    (resolve()); raw: those git reads (GIT_*, GIT_READS), as set."""
+    (resolve()); raw: those git reads (GIT_*, GIT_READS), and PATH (zsh's
+    path too, which worktree.py scratch's exact form needs unset), as set."""
 
     def __init__(self):
         super().__init__()
@@ -1879,7 +1882,7 @@ class Audit:
     def set_vars(self, agent, call, group, env, words):
         """S=x or export S=x: in force for what follows in the command."""
         self.check_vars(agent, call, group, env, words)
-        env.raw.update((k, v) for k, v in group.items() if k.startswith("GIT_") or k in GIT_READS)
+        env.raw.update((k, v) for k, v in group.items() if k.startswith("GIT_") or k in GIT_READS or k in PATH_VARS)
 
     def check_link(self, agent, call, words, here, env):
         """ln -s whose source is outside the worktree and out: a way out."""
@@ -2076,7 +2079,7 @@ class Audit:
         elif c in ("for", "foreach", "select"):  # for EDITOR in x: its names, up to in, set to a value unseen as by read
             names = words[1:words.index("in")] if "in" in words else list(  # zsh's for x EDITOR (a b)
                 itertools.takewhile(lambda w: re.fullmatch(r"[A-Za-z_]\w*", w) and w != "do", words[1:]))
-            self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS}, env, words)
+            self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS or n in PATH_VARS}, env, words)
         elif c in ("read", "mapfile", "readarray", "printf", "print"):  # set a variable by name, to a value unseen
             a, names, i = words[1:], [], 0
             if c in ("printf", "print"):  # -v NAME (zsh's print too), among the options before the format
@@ -2091,7 +2094,7 @@ class Audit:
                             break
             else:
                 names = a + [w[2:] for w in a if w.startswith("-a") and len(w) > 2]
-            self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS}, env, words)
+            self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS or n in PATH_VARS}, env, words)
         elif c == "unset":
             for w in unset_names(words[1:]):
                 env.pop(w, None)
@@ -2307,7 +2310,7 @@ class Audit:
         own = wt and script and os.path.realpath(script) == os.path.realpath(
             os.path.join(wt, ".claude", "chain", "worktree.py"))
         where = wt and here and under(here, wt) and under(os.path.realpath(here), os.path.realpath(wt))
-        reads = lambda k: k.startswith("GIT_") or k in GIT_READS or k == "PATH"  # noqa: E731
+        reads = lambda k: k.startswith("GIT_") or k in GIT_READS or k in PATH_VARS  # noqa: E731
         clean = not any(reads(k) for k in assigned) and not any(reads(k) for k in env) \
             and not any(reads(k) for k in getattr(env, "raw", {}))
         if ws[2] and own and where and clean and role == "writer" and self.scratch and under(path, self.scratch):
