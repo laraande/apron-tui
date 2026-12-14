@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """What waits on the maintainer, in one view (MAINTAINING.md): the
 `maintain` skill's report. Read only: it runs `gh pr list`, `gh api` GETs,
-`git for-each-ref`, `git show` and `git archive`, and changes nothing,
-here or on GitHub.
+`git for-each-ref`, `git show`, `git archive`, and, through
+worktree.survey, `git worktree list`, `git status` and `git config`, and
+changes nothing, here or on GitHub.
 
     maintain.py report [--stale-days N] [--rev R]
 
-Five lists:
+Six lists:
 
 1. Pull requests ready to merge, in a suggested order: docs-only first
    (only Markdown no line of docs-coupled.txt lists), then by lines changed. Each
@@ -29,6 +30,9 @@ Five lists:
    activity, asked per branch for the branches old by their last
    commit (a push is never older than the commit it pushed); a branch
    it doesn't show falls back to its last commit's date.
+6. Worktrees `make worktree-prune` would offer (worktree.survey): this
+   machine's branch worktrees whose PR has merged with nothing left in
+   them; the others are counted, not listed.
 
 The repo files (BACKLOG, the review files, the ledger, docs-coupled.txt)
 are read from --rev (origin/main), not the checkout: fetch first.
@@ -55,6 +59,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nits  # noqa: E402
 import proposals  # noqa: E402
 import runlog  # noqa: E402
+import worktree  # noqa: E402
 
 REPO = proposals.REPO
 STALE_DAYS = 3  # MAINTAINING.md: "no push for a few days"
@@ -279,9 +284,10 @@ def _read(snap, rel):
         return None
 
 
-def report(run, snap, now, days):
-    """Print the five lists. `run(argv)` returns a command's stdout, or None on failure;
-    `snap` holds the repo files (SNAPSHOT) as --rev has them."""
+def report(run, snap, now, days, worktrees=None):
+    """Print the six lists. `run(argv)` returns a command's stdout, or None on failure;
+    `snap` holds the repo files (SNAPSHOT) as --rev has them; `worktrees()`
+    returns worktree.survey's list, or None on failure (no list 6 when not given)."""
     failed = False
     c = runlog.clean
     backlog = _read(snap, "docs/BACKLOG.md") or ""
@@ -431,6 +437,26 @@ def report(run, snap, now, days):
             print("   none")
         for b, age, what, src in rows5:
             print("   %s: %dd since its last %s, %s" % (c(b, 60), age, src, what))
+    if worktrees is not None:
+        print()
+        print("6. Worktrees make worktree-prune would offer (PR merged, nothing left)")
+        got = worktrees()
+        if got is None:
+            failed = True
+            print("   incomplete: git worktree list failed")
+        else:
+            offer = [w for w in got if not w["reasons"]]
+            if not offer:
+                print("   none")
+            for w in offer:
+                print("   %s: %s, #%d merged" % (c(w["path"], 80), c(w["branch"], 60), w["pr"]))
+            gh_failed = [w for w in got if any(r.startswith("gh ") for r in w["reasons"])]
+            if gh_failed:
+                failed = True
+                print("   incomplete: gh failed for %d worktree(s)" % len(gh_failed))
+            kept = len(got) - len(offer) - len(gh_failed)
+            if kept:
+                print("   (%d other branch worktree(s) kept: make worktree-prune says why)" % kept)
     if failed:
         print()
         print("Some sources failed: the lists marked incomplete are partial.")
@@ -443,6 +469,13 @@ def _run(argv):
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout if r.returncode == 0 else None
+
+
+def _worktrees():
+    try:
+        return worktree.survey(REPO)
+    except worktree.Refused:
+        return None
 
 
 def snapshot(rev, into):
@@ -473,7 +506,7 @@ def main(argv=None):
         if not snapshot(a.rev, snap):
             print("can't read %s's files: run `git fetch origin` first" % runlog.clean(a.rev, 60))
             return 2
-        return report(_run, snap, datetime.now(timezone.utc), a.stale_days)
+        return report(_run, snap, datetime.now(timezone.utc), a.stale_days, _worktrees)
 
 
 if __name__ == "__main__":
