@@ -120,7 +120,7 @@ func (k *Kinds) productTitle(title string) bool {
 // number,title,createdAt,mergedAt,state,headRefName,changedFiles,files`
 // writes it. gh lists at most 100 of its files; ChangedFiles (0 when not
 // asked for) says how many it has, and run replaces a cut list with the
-// whole one from -files when it has it (readFiles).
+// whole one from -files when it has a longer one (readFiles).
 type PR struct {
 	Number       int    `json:"number"`
 	Title        string `json:"title"`

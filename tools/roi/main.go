@@ -237,7 +237,9 @@ func run(args []string, now time.Time) error {
 			if err != nil && !errors.Is(err, os.ErrNotExist) {
 				return fmt.Errorf("pull request %d: %w", pr.Number, err)
 			}
-			if err == nil {
+			// A list no longer than gh's (an empty page, or one fetched
+			// after a push dropped files) would count less: keep gh's.
+			if err == nil && len(whole) > len(pr.Files) {
 				pr.Files = whole
 			}
 		}
@@ -339,7 +341,8 @@ func run(args []string, now time.Time) error {
 // readFiles reads a pull request's whole file list: what `gh api
 // --paginate repos/{owner}/{repo}/pulls/<number>/files` writes, one JSON
 // array of files a page, the pages one after another. A file without a
-// filename, or anything but arrays, is an error.
+// filename, anything but arrays (null included), or no page at all is an
+// error.
 func readFiles(file string) ([]File, error) {
 	f, err := os.Open(file)
 	if err != nil {
@@ -348,15 +351,25 @@ func readFiles(file string) ([]File, error) {
 	defer f.Close()
 	var out []File
 	dec := json.NewDecoder(f)
-	for {
+	for pages := 0; ; pages++ {
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err == io.EOF {
+			if pages == 0 {
+				return nil, fmt.Errorf("%s: no page", file)
+			}
+			return out, nil
+		} else if err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
+		}
+		if raw[0] != '[' {
+			return nil, fmt.Errorf("%s: a page that is not an array", file)
+		}
 		var page []struct {
 			Filename  string `json:"filename"`
 			Additions int    `json:"additions"`
 			Deletions int    `json:"deletions"`
 		}
-		if err := dec.Decode(&page); err == io.EOF {
-			return out, nil
-		} else if err != nil {
+		if err := json.Unmarshal(raw, &page); err != nil {
 			return nil, fmt.Errorf("%s: %w", file, err)
 		}
 		for _, p := range page {

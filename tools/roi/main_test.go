@@ -324,13 +324,41 @@ func TestRunKeepsWholeGhLists(t *testing.T) {
 	}
 }
 
+func TestRunKeepsLongerGhList(t *testing.T) {
+	// A whole list no longer than gh's (an empty page, or one fetched after
+	// a push dropped files) never replaces it: gh's list is counted, and
+	// the cut is said.
+	gh := `[{"number":7,"title":"chore: big","mergedAt":"2026-12-10T20:00:00Z","headRefName":"m2/big",
+	  "changedFiles":3,"files":[{"path":"internal/ui/a.go","additions":1,"deletions":0},
+	  {"path":"internal/ui/b.go","additions":4,"deletions":0}]}]`
+	for name, body := range map[string]string{
+		"empty page": `[]`,
+		"shorter":    `[{"filename":"internal/ui/a.go","additions":1,"deletions":0}]`,
+		"as long":    `[{"filename":"tools/x.go","additions":9,"deletions":0},{"filename":"tools/y.go","additions":9,"deletions":0}]`,
+	} {
+		d, warned, err := runCut(t, gh, writeFiles(t, map[string]string{"7.json": body}))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if want := "roi: pull request #7 lists 2 of its 3 files; its kind and lines count only those\n"; warned != want {
+			t.Errorf("%s: warnings %q, want %q", name, warned, want)
+		}
+		if d.Lines != (Lines{ProductCode: 5}) {
+			t.Errorf("%s: lines %+v, want gh's", name, d.Lines)
+		}
+	}
+}
+
 func TestRunRefusesBadWholeLists(t *testing.T) {
 	for name, body := range map[string]string{
-		"not json":       `not json`,
-		"not an array":   `{"filename":"a.go"}`,
-		"cut short":      `[{"filename":"a.go","additions":1}`,
-		"no name":        `[{"additions":1,"deletions":0}]`,
-		"page then junk": `[{"filename":"a.go","additions":1,"deletions":0}] x`,
+		"not json":        `not json`,
+		"not an array":    `{"filename":"a.go"}`,
+		"cut short":       `[{"filename":"a.go","additions":1}`,
+		"no name":         `[{"additions":1,"deletions":0}]`,
+		"page then junk":  `[{"filename":"a.go","additions":1,"deletions":0}] x`,
+		"null page":       `null`,
+		"array then null": `[{"filename":"a.go","additions":1,"deletions":0}] null`,
+		"empty file":      ``,
 	} {
 		if _, _, err := runCut(t, cutPR, writeFiles(t, map[string]string{"7.json": body})); err == nil {
 			t.Errorf("%s: no error", name)
