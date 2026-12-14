@@ -2114,6 +2114,58 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the validator and CLAUDE.md agree on it, and a check (a test or
   `/maintain`) finds a merged row left `in review`.
 
+### One way to push a branch's claim
+
+- **Kind:** chore
+- **What:** the push that claims a branch takes a different form for
+  each kind of branch, and a session finds it only in the copy of a
+  skill it happened to read. On 2026-12-14 (slice M2.4g, draft PR
+  #296) the slice branch `m2/mouse` was pushed with `git push -u`
+  (CLAUDE.md's general advice), and slice-build's preflight stopped
+  run `wf_dc4d16c1-397`: "the branch has an upstream". The rule was
+  already written, in origin/main's slice-brief ("Claim it": push
+  without `-u`; a mockup's draft PR branch gets `git branch
+  --unset-upstream`) and in CONTRIBUTING.md ("Saying you're on it").
+  But the session loaded its skills from the main checkout, at
+  `bc7f9920`, behind origin/main, and that copy had no "Claim it"
+  step.
+- **Proposal:**
+  1. `push-gate.py` (`.claude/hooks/`, tests in `test_push_gate.py`)
+     refuses, in every session and not only while the chain runs,
+     `git push -u` or `--set-upstream` of an `m<N>/` slice branch,
+     and any push of a fix-lane branch before `pr-ready` opens its
+     PR. It catches the mistake however the push was typed. A
+     fix-lane branch is named `fix/<slug>` like a tools fix: the
+     gate tells them apart by `docs/briefs/fix-<slug>.md` on the
+     branch.
+  2. `.claude/chain/claim.py` *(planned)* behind `make claim` picks
+     the form from the branch kind:
+     - `fix/`, `chore/` and `docs/` tools branches: `push -u`, then a
+       draft PR after the first commit;
+     - `m<N>/` slices: push without `-u`, refused if a commit other
+       than the brief, a PLAN row edit or a mockup would go with it;
+       a leftover upstream is removed; the mockup's draft PR is
+       reused, else `gh pr create --draft --fill`; it prints the PR
+       number for the run's `pr` argument;
+     - fix-lane bugs (a `fix/` branch with its fix brief): refused,
+       they stay unpushed until `pr-ready`.
+
+     It could also re-check open PRs and branches for a collision
+     right before the push, which is now done by hand. slice-brief's
+     "Claim it", tools-session and CONTRIBUTING.md then say `make
+     claim` in place of the commands.
+  3. The stale main checkout: skills load from the main checkout,
+     which falls behind origin/main, since agents never pull there
+     (parallel sessions use it). At least a warning, from a
+     SessionStart hook or a make step, when the main checkout is
+     behind origin/main.
+- **Why later:** found in a slice session (2026-12-14) that only adds
+  this entry; building it is a tools session of its own.
+- **Done when:** the hook refuses those pushes, with tests; `make
+  claim` does each branch kind's form, with tests; slice-brief,
+  tools-session and CONTRIBUTING.md point to it; the stale-checkout
+  warning exists.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
