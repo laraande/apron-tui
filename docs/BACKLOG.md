@@ -1789,22 +1789,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   gone with the `\r\n` case in their place, and the invite link is
   built or has its own entry.
 
-### The builder's protected list
-
-- **Kind:** chore
-- **What:** the builder's prompt in `.claude/workflows/slice-build.js`
-  lists the protected paths without `.mcp.json` and `CLAUDE.local.md`,
-  which the push gate (`.claude/hooks/push-gate.py`) and the validator
-  refuse: a builder that writes one stops the run without having been
-  told. (The stale CHAIN.md cites this entry also listed were fixed in
-  #221, and archtest `TestDocSectionsExist` now catches them.)
-- **Proposal:** give the builder the full list, or only a pointer to
-  docs/CHAIN.md, "Safety".
-- **Why later:** the docs review's PR (2026-12-11) changes Markdown
-  only, and these are protected paths: a tooling hand PR.
-- **Done when:** the builder's prompt names every path the push gate
-  protects (or points to the list).
-
 ### `make check` closer to CI's checks
 
 - **Kind:** chore

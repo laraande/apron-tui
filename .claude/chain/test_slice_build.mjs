@@ -1128,6 +1128,29 @@ for (const [name, a, script, want] of cases) {
   }
   if (probs.length) { bad++; console.log('FAIL fold refuses fixups of pushed commits', probs.join('; ')) } else console.log('ok   fold refuses fixups of pushed commits', shells.join(','))
 }
+// The builder is told every path the push gate protects (its sets, read
+// from push-gate.py), so a builder that writes one is never stopped untold.
+{
+  const probs = []
+  const py = spawnSync('python3', ['-I', '-B', '-c', 'import importlib.util, json, sys\n' +
+    's = importlib.util.spec_from_file_location("pg", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n' +
+    'print(json.dumps(sorted(m.PROTECTED_FILES) + list(m.PROTECTED_DIRS)))', path.join(here, '..', 'hooks', 'push-gate.py')], { encoding: 'utf8' })
+  if (py.status !== 0) probs.push('push-gate.py did not load: ' + py.stderr)
+  const names = py.status === 0 ? JSON.parse(py.stdout).concat(['CLAUDE.md', 'CLAUDE.local.md']) : []
+  const prompts = {}
+  const script = S({ 'builder 1': [{ status: 'done', commits: ['a'] }] })
+  script['builder 1'] = script['builder 1'].map(r => g => { prompts.builder = g.prompt; return r })
+  await Script(Object.assign({}, base, { script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  const p = prompts.builder || ''
+  const m = /a protected path \(docs\/CHAIN\.md, Safety: ([^)]*)\)/.exec(p)
+  if (!m) probs.push('builder prompt: no protected list')
+  else {
+    // "the protocol submodule" names the path protocol; CLAUDE files count in any folder.
+    const listed = m[1].split(/, (?:and )?/).map(x => x.replace(/^the protocol submodule$/, 'protocol').replace(/ in any folder$/, ''))
+    for (const n of names) if (!listed.includes(n)) probs.push('builder prompt: does not name ' + n)
+  }
+  if (probs.length) { bad++; console.log('FAIL builder told every protected path', probs.join('; ')) } else console.log('ok   builder told every protected path', names.length)
+}
 { // The skill listing's invoke text comes from meta.whenToUse: it must say args is an object.
   const m = new Function(src.replace(/^[\s\S]*?(const meta = \{[\s\S]*?\n\})[\s\S]*$/, '$1') + '\nreturn meta')()
   const w = m.whenToUse || ''
