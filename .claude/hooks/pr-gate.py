@@ -561,7 +561,7 @@ def line_commands(line, stop_at_hash):
     return out
 
 
-def commands(cmd, cut=True):
+def commands(cmd, cut=True, carry=True):
     """Splits cmd into simple commands (lists of words). A # at the start
     of a word, outside quotes and not escaped, starts a comment, to the
     end of its line, as in sh: the line is cut there (glued_hash) before
@@ -570,17 +570,21 @@ def commands(cmd, cut=True):
     read whole instead, ending at a token starting with #, as before the
     cut: glued_hash misreads $'...' (which gh_calls also reads through
     ansi_c_quotes) and a ) that closes no group, where the whole reading
-    may read on (gh_calls walks both). The cut reading carries
+    may read on (gh_calls walks it too). The cut reading carries
     glued_hash's stack from one line to the next, so a quote, group or
     arithmetic that runs onto the next line ("$(..., ((..., `..., $[...)
     keeps a # at that line's start out of the comment; cmd comes with
     its heredoc bodies dropped (normalize), so their text opens nothing.
-    Raises ValueError for a line with words after a # glued to a ), or a
-    ' or { that bash and zsh read apart (glued_hash), or one shlex can't
+    With carry false, each line is cut from an empty stack instead, as
+    before the carry: in the carried reading, what glued_hash misreads
+    on one line (a ) that closes no group) is carried on and can cut a
+    later line where the shell reads text, so gh_calls walks both. Raises
+    ValueError for a line with words after a # glued to a ), or a ' or {
+    that bash and zsh read apart (glued_hash), or one shlex can't
     split."""
     out, stack = [], []
     for line in cmd.split("\n"):
-        end = glued_hash(line, stack)
+        end = glued_hash(line, stack if carry else [])
         out += line_commands(line[:end], False) if cut else line_commands(line, True)
     return out
 
@@ -718,15 +722,16 @@ def gate_gh(d, args, mutation_in_command=False):
 
 def gh_calls(cmd, start):
     """Yields (directory, args) for each gh command in cmd, walking its
-    cd commands from start, in each of commands()' two readings, and when
-    cmd holds a $', in both again of cmd with its $'...' quotes read
+    cd commands from start, in each of commands()' three readings (cut
+    with the stack carried, cut line by line, whole), and when cmd holds
+    a $', in each again of cmd with its $'...' quotes read
     (ansi_c_quotes): each reading on its own, so a cd runs once in each.
     Raises ValueError, before yielding anything, when any reading can't
     split cmd."""
-    readings = [commands(cmd, True), commands(cmd, False)]
+    readings = [commands(cmd, True), commands(cmd, True, False), commands(cmd, False)]
     if "$'" in cmd:
         ansi = ansi_c_quotes(cmd)
-        readings += [commands(ansi, True), commands(ansi, False)]
+        readings += [commands(ansi, True), commands(ansi, True, False), commands(ansi, False)]
     seen = set()
     for cmds in readings:
         d = start

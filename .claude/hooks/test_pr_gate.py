@@ -346,6 +346,15 @@ class PrGateApiTest(unittest.TestCase):
         # once the forms close, a # that starts a word is a comment again
         self.assertAllowed('echo "$(echo "\n")"\n# gh pr ready 1')
 
+    def test_keeps_the_per_line_reading(self):
+        # glued_hash closes the $( at the case pattern's ), so the stack
+        # it carries holds a backquote where zsh is in a "..."; the
+        # carried reading cuts line 2 at its " #", which zsh reads as
+        # text, and zsh runs the gh: the per-line reading, which main
+        # had, still finds it
+        self.assertRefused('echo "$(case a in a) echo "`\n'
+                           "` #'\"\\'; gh pr ready 1;; esac)'\"\\'")
+
     def test_reads_zsh_dollar_bracket_as_arithmetic(self):
         # zsh reads $[...] as arithmetic, to its ], also across lines and
         # around [...] in it: a # in it is no comment, and the gh runs
