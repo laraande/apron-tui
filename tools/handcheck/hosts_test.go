@@ -72,6 +72,12 @@ func TestProblemsHostCutAtRowEnd(t *testing.T) {
 		// A host ending with a dot then hyphens is cut next to a dot too.
 		{"dial https://secret.net.-\nx.example.com/x", "secret.net.-"},
 		{"dial https://chat.\r\nexample.com/x: refused", "chat"},
+		// A URL host holding a character no host has (markdown emphasis
+		// after a whole host ending a sentence) is not taken as cut.
+		{"dial https://secret.net.*\nx.example.com/x", "secret.net.*"},
+		{"see https://secret.net._\nx.example.com", "secret.net._"},
+		{"see https://secret.net.~~\nx.example.com", "secret.net.~~"},
+		{"see https://secret.net*\nx.example.com", "secret.net*"},
 	} {
 		got := h.problems("the comment", c.text)
 		if c.want == "" {
