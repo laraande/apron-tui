@@ -309,43 +309,135 @@ def words_after_glued_hash(tail):
     return bool(tail[GLUED_WORD.match(tail).end():].strip())
 
 
+ARITHMETIC = ("((", "$((", "a(")
+
+
 def glued_hash(line):
-    """Returns where line's comment starts: the first # outside quotes,
-    not escaped, at the start of a word (after a blank, an operator or
-    the line's start, but not after an escaped blank or operator, as in
-    a\\ #x); len(line) when it has none. Every ) counts as an operator,
-    also the one closing $(...) or x=(a), where bash reads a # right
-    after it as part of the word: cutting there is harmless, since a #
-    glued to a ) with words after it raises first. Raises ValueError
-    when a # right after a ), at or before the comment's start, outside
-    quotes and not after an escaped \\), has anything but blanks after
-    its own word (words_after_glued_hash). Backquotes and the quotes
-    inside "$(...)" and "${...}" are not read (gh_calls also walks
-    commands()' whole reading; docs/BACKLOG.md), nor is $'...': gh_calls
-    reads it in a reading of its own (ansi_c_quotes)."""
-    quote, escaped, i = None, -1, 0
-    while i < len(line):
-        c = line[i]
-        if quote == "'":
+    """Returns where line's comment starts: the first # that starts a
+    word (after a blank, an operator or the line's start, but not after
+    an escaped blank or operator, as in a\\ #x), outside quotes,
+    backquotes, ${...} and arithmetic, not escaped; len(line) when it
+    has none. Read as bash 3.2 and zsh read it:
+
+    - a "$(...)", "${...}" or "`...`" starts new quoting inside the "...";
+    - in backquotes a comment (also a # right after the opening
+      backquote) ends at the closing backquote, and its quotes are
+      text, so it is no comment of the line;
+    - in ${...} and in arithmetic, ((...)) and $((...)), also inside
+      its parentheses, a # is no comment (`${#x}`, `(( (1 > #x) ))`,
+      zsh's `$((#x))`);
+    - a (( or $(( closed by a lone ) is two groups, a ( or $( with a
+      subshell in it, and the outer one is still open;
+    - in $(...) a comment runs to the line's end, so it is the line's.
+
+    Every ) counts as an operator, also the one closing $(...) or x=(a),
+    where bash reads a # right after it as part of the word: cutting
+    there is harmless, since a # glued to a ) with words after it raises
+    first. Raises ValueError when a # right after a ), at or before the
+    comment's start, outside quotes, backquotes, ${...} and arithmetic,
+    and not after an escaped \\), has anything but blanks after its own
+    word (words_after_glued_hash); and where bash 3.2 and zsh read the
+    rest of the line apart: at a ' in arithmetic or in a ${...} directly
+    inside "..." or arithmetic (not inside a "$(...)" there), which bash
+    reads as a quote and zsh as text, and at a { in a ${...}, which zsh
+    counts and bash does not.
+
+    Not read: a quote or group that runs onto the next line (each line
+    is read on its own), zsh's $[...] (docs/BACKLOG.md); a ) that closes
+    no group, as in a case pattern inside $(...), which still closes
+    one, as in strip_heredocs (docs/BACKLOG.md); gh_calls also walks
+    commands()' whole reading. Nor is $'...': gh_calls reads it in a
+    reading of its own (ansi_c_quotes)."""
+    # stack: the open quotes and groups, innermost last: ' and " (quotes),
+    # ` (backquotes), $( (command substitution), ( (any other group), ${
+    # (parameter expansion), (( and $(( (arithmetic), a( (a group inside
+    # arithmetic)
+    stack, escaped, i, n = [], -1, 0, len(line)
+    while i < n:
+        c, top = line[i], stack[-1] if stack else ""
+        if top == "'":
             if c == "'":
-                quote = None
+                stack.pop()
         elif c == "\\":
             escaped = i + 1
             i += 2
             continue
-        elif quote == '"':
+        elif line.startswith("$((", i):
+            stack.append("$((")
+            i += 3
+            continue
+        elif line.startswith("$(", i):
+            stack.append("$(")
+            i += 2
+            continue
+        elif line.startswith("${", i):
+            stack.append("${")
+            i += 2
+            continue
+        elif c == "`":
+            if top == "`":
+                stack.pop()
+            else:
+                stack.append("`")
+        elif top == '"':
             if c == '"':
-                quote = None
-        elif c in "'\"":
-            quote = c
+                stack.pop()
+        elif c == '"':
+            stack.append('"')
+        elif c == "'":
+            if top == "${" and next((f for f in reversed(stack) if f != "${"), "") in ('"',) + ARITHMETIC:
+                raise ValueError("a ' in a quoted ${...} or one in arithmetic, which bash reads as a quote and zsh as text")
+            if top in ARITHMETIC:
+                raise ValueError("a ' in arithmetic, which bash reads as a quote and zsh as text")
+            stack.append("'")
+        elif top == "${":
+            if c == "}":
+                stack.pop()
+            elif c == "{":
+                raise ValueError("a { in ${...}, which zsh counts and bash does not")
+        elif top in ARITHMETIC:
+            if c == "(":
+                stack.append("a(")
+            elif top == "a(":
+                if c == ")":
+                    stack.pop()
+            elif line.startswith("))", i):
+                stack.pop()
+                i += 2
+                continue
+            elif c == ")":
+                # a lone ): bash and zsh read the (( as two groups, and
+                # the outer one is still open
+                stack[-1] = top[:-1]
+        elif line.startswith("((", i):
+            stack.append("((")
+            i += 2
+            continue
+        elif c == "(":
+            stack.append("(")
+        elif c == ")":
+            if top in ("$(", "("):
+                stack.pop()
         elif c == "#":
-            glued = i > 0 and line[i - 1] == ")" and escaped != i - 1
-            if glued and words_after_glued_hash(line[i:]):
-                raise ValueError("words after a # glued to a ), which bash may run")
-            if i == 0 or line[i - 1] in " \t;&|()<>" and escaped != i - 1:
-                return i  # a comment
+            word_start = i == 0 or line[i - 1] in " \t;&|()<>" and escaped != i - 1
+            # right after the opening backquote, a # starts a comment too
+            word_start = word_start or top == "`" and line[i - 1] == "`" and escaped != i - 1
+            if top == "`":
+                if word_start:
+                    # a comment in backquotes: to the closing backquote
+                    j = i
+                    while j < n and line[j] != "`":
+                        j += 2 if line[j] == "\\" else 1
+                    i = j
+                    continue
+            else:
+                glued = i > 0 and line[i - 1] == ")" and escaped != i - 1
+                if glued and words_after_glued_hash(line[i:]):
+                    raise ValueError("words after a # glued to a ), which bash may run")
+                if word_start:
+                    return i  # a comment
         i += 1
-    return len(line)
+    return n
 
 
 def ansi_c_quotes(cmd):
@@ -461,12 +553,11 @@ def commands(cmd, cut=True):
     shlex, which takes the quotes and escapes out of \\#x and ""#x and
     can't tell those words from a comment. With cut false, each line is
     read whole instead, ending at a token starting with #, as before the
-    cut: glued_hash misreads some quoting ($'...', which gh_calls also
-    reads through ansi_c_quotes; backquotes, the quotes
-    inside "$(...)" and "${...}") and takes a # after < or > in (( ))
-    for a comment, where the whole reading reads on (gh_calls walks
-    both). Raises ValueError for a line with words after a # glued to a
-    ) (glued_hash), or one shlex can't split."""
+    cut: glued_hash misreads $'...' (which gh_calls also reads through
+    ansi_c_quotes) and a ) that closes no group, where the whole reading
+    may read on (gh_calls walks both). Raises ValueError for a line with
+    words after a # glued to a ), or a ' or { that bash and zsh read
+    apart (glued_hash), or one shlex can't split."""
     out = []
     for line in cmd.split("\n"):
         end = glued_hash(line)
