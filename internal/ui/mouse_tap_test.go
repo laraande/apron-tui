@@ -279,6 +279,43 @@ func TestMouseTapGap(t *testing.T) {
 	}
 }
 
+// B2, B8: a tap on a gap or older row that cannot load selects it and
+// asks for nothing, on the first tap and the second (Enter): a gap in an
+// untracked room, the older row at the memory limit, and the rows of a
+// room whose last recovery failed. The README says a tap loads only
+// while the row can load.
+func TestMouseTapCannotLoad(t *testing.T) {
+	failed := stateView(true, func(st *store.Store) {
+		st.SetTracked("g", true)
+		st.Cover("g", store.LogID(at(0, 7, 0)), gapFrom-1)
+		st.Cover("g", gapTo+1, store.LogID(at(0, 9, 45)))
+		st.SetFailed("g", true)
+	}, gapRecs()...)
+	for _, w := range []int{100, 72, 44} {
+		for _, tc := range []struct {
+			name, tap string
+			view      client.RoomView
+			kind      store.RowKind
+		}{
+			{"untracked gap", "08:02", gapView(false, nil), store.RowGap},
+			{"older row at the limit", "memory limit reached", limited(olderView()), store.RowOlder},
+			{"failed room's gap", "08:02", failed, store.RowGap},
+			{"failed room's older row", "earlier messages", failed, store.RowOlder},
+		} {
+			m, asks := pagingShell(w, 40, tc.view)
+			*asks = nil
+			tapText(t, m, tc.tap)
+			if selKind(m) != tc.kind {
+				t.Fatalf("%d, %s: selected %v, want %v", w, tc.name, selKind(m), tc.kind)
+			}
+			tapText(t, m, tc.tap)
+			if selKind(m) != tc.kind || len(*asks) != 0 {
+				t.Errorf("%d, %s: selected %v, asks %+v", w, tc.name, selKind(m), *asks)
+			}
+		}
+	}
+}
+
 // reactedRecs is a message of body lines, the newest, with reactors users
 // reacting 👍 (named long enough to wrap the who-reacted lines).
 func reactedRecs(body, reactors int) []rec {
