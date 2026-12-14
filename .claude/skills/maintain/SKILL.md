@@ -46,5 +46,5 @@ what stands out, for example:
 ## 3. Stop
 
 End with the report. If the user then picks something (merge #n,
-decide T40, delete a branch), that is a new request: confirm it as one,
-outside this skill.
+delete a branch), that is a new request: confirm it as one, outside
+this skill. A pattern or proposal to decide goes to `/chain-sweep`.

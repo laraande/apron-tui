@@ -104,9 +104,11 @@ changes as a short numbered list, with the retro's path. Don't ask
 which to make: they wait for the sweep (`chain-sweep`), where the user
 chooses. The one exception is a change without which the same slice's
 next run would stop the same way: raise only that one, as a question,
-and say why it can't wait. A change to a protected path (`.claude/`,
-CLAUDE.md) is a PR like any other, in a session that is not running the
-chain.
+and say why it can't wait. Write the answer beside it in the retro's
+Proposed changes (`accepted <date>`, or `declined <date>: <why>`): the
+sweep records it and doesn't ask again. A change to a protected path
+(`.claude/`, CLAUDE.md) is a PR like any other, in a session that is
+not running the chain.
 
 Then, from the main checkout's root (its ledger is main's, up to date
 after `git pull`; the retros it counts are the local ones):

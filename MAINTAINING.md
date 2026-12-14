@@ -143,8 +143,9 @@ The maintainer merges; nobody merges their own PR.
 When a nit pattern reaches three sightings, or a retro proposes a chain
 change, the maintainer accepts or declines it at the next proposals
 sweep (the `chain-sweep` skill), not in a session of its own: a retro
-asks nothing about its proposals. An accepted nit pattern
-becomes a check where one can catch it, and a line in
+asks only about a change without which the next run would stop the
+same way, and writes the answer in the retro for the sweep. An
+accepted nit pattern becomes a check where one can catch it, and a line in
 `docs/review/STANDARDS.md`; an accepted chain proposal is applied in a
 tooling PR, queued as a BACKLOG item by the sweep. Declined ones are
 kept, with the reason, so a later sighting doesn't propose them again.

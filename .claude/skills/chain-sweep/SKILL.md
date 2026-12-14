@@ -1,6 +1,6 @@
 ---
 name: chain-sweep
-description: Sweep the slice-build retros written since the last sweep into the proposals ledger (docs/chain/proposals.md, a repo file changed only on a branch), adding a row per new proposed change and bumping the count of one proposed again, then list the open proposals ranked by how many runs proposed them. Run when chain-retro says a sweep is due (every 5 runs), in a session not running the chain (it pushes docs/chain/, a protected path), or when the user types /chain-sweep. Never applies a proposal.
+description: Sweep the slice-build retros written since the last sweep into the proposals ledger (docs/chain/proposals.md, a repo file changed only on a branch), adding a row per new proposed change and bumping the count of one proposed again, then list the open proposals ranked by how many runs proposed them. It is where the user accepts or declines open proposals and due nit patterns: the sweep writes each decision in its own PR (Status and STANDARDS lines, accepted proposals queued in BACKLOG). Run when chain-retro says a sweep is due (every 5 runs), in a session not running the chain (it pushes docs/chain/, a protected path), or when the user types /chain-sweep. Never applies a proposal.
 ---
 
 # chain-sweep: which proposed changes keep coming back
@@ -117,15 +117,20 @@ an apply; then the open proposals ranked by count, as `open` prints
 them, each marked `small` or `needs a decision` as the retros did.
 Then the nit patterns close to a decision, as
 `python3 -I -B .claude/chain/nits.py watch` prints them (open patterns
-at 2 sightings or more, `due` at 3), with what could prevent each: the
-user decides a due one, and may take one into a PR before its third
-sighting.
+at 2 sightings or more, `due` at 3), with what could prevent each.
 
 Then ask for the decisions here, not in a later session, with
-AskUserQuestion, at most 4 items per question: for each due pattern,
-accept or decline; for each open proposal, accept, decline or leave
-open. Ask a reason with each decline. Retro sessions don't ask
-(`chain-retro`), so this is the one place they are decided. Apply none:
+AskUserQuestion, at most 4 items per question: for each due pattern
+(and one at 2 the user asks to decide early), accept or decline; for
+each open proposal still undecided, accept, decline or leave open. Not
+asked again: a row a BACKLOG entry already names (`grep -n 'R<n>\b'
+docs/BACKLOG.md`: accepted at an earlier sweep, waiting for its PR), a
+row whose Runs is `patterns/<slug>` (decided with its pattern), and a
+proposal the retro records the user's answer to (below); list those
+as decided. Ask a reason with each decline. Retros ask about nothing
+but one change that can't wait (`chain-retro`, step 3), and write the
+answer in the retro; this is the one place everything else is decided.
+Apply none:
 a change to `.claude/` or CLAUDE.md is a PR like any other, in a
 session that is not running the chain.
 
@@ -141,6 +146,9 @@ On the sweep's branch, in the same PR:
   `open`) and write `Status: R<n>`; the row is queued with the
   accepted proposals below. If you route it otherwise, say why in the
   report.
+- **A proposal the retro records an answer to** (`accepted <date>` or
+  `declined <date>: <why>` beside it, from chain-retro step 3): written
+  as if decided here, unless step 3 found it applied.
 - **A pattern or a proposal declined**: `declined <today>: <why>`, the
   user's reason, in the pattern's Status or the row's status.
 - **An accepted proposal** is queued in `docs/BACKLOG.md`, "Any time":
@@ -151,18 +159,27 @@ On the sweep's branch, in the same PR:
   says `applied #<PR>` or is declined). The ledger row stays `open`
   until a PR applies it. A tools session picks it up from there.
 
-Run `proposals.py check` and `nits.py check` until both print nothing,
-and `go test ./internal/archtest` for the BACKLOG entry.
+After each commit of step 5, run `proposals.py check` and `nits.py
+check` (both print nothing), and after the BACKLOG one `go test
+-count=1 ./internal/archtest`: each commit passes on its own.
 
 ## 5. Commit, and who marks a row applied
 
-Commit the ledger alone: `docs(chain): sweep <n> retros into the
-proposals ledger`, on the branch from step 1, never on main, with the
-declines and new pattern rows of step 4b; any nits files from step 2
-go in their own commit, `docs(review): nits of #<n>, #<m>`, after
-`nits.py check` prints nothing; the pattern decisions of step 4b (Status
-lines and STANDARDS lines) in `docs(review): decide <slug>, <slug>`; the
-BACKLOG entries in `docs(backlog): queue R<n>, R<m> from the sweep`.
+On the branch from step 1, never on main, in this order:
+
+1. `docs(chain): sweep <n> retros into the proposals ledger`: the
+   ledger's new and bumped rows, the Swept line, and the proposals'
+   declines.
+2. `docs(review): nits of #<n>, #<m>`: any nits files from step 2.
+3. `docs(review): decide <slug>, <slug>`: every pattern decision of
+   step 4b together: each pattern's Status line (adopted, `R<n>` or
+   declined), the `STANDARDS.md` lines, the line in the doc a docs-only
+   adoption names (any guide), and the proposals row of a pattern
+   routed to one, so a row and its pattern's `Status: R<n>` land in one
+   commit.
+4. `docs(backlog): queue R<n>, R<m> from the sweep`: the BACKLOG
+   entries.
+
 `docs/review/` is protected like `docs/chain/`. It goes out
 with that chain PR, or as its own small docs PR (pr-ready, docs-only
 row, in this session: `handoff`). Say which in the report. No decision

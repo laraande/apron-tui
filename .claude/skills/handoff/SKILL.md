@@ -15,10 +15,12 @@ doesn't apply then, but for its unlock: the branch, its worktree and any
 draft PR stay.
 
 A docs-only branch (`.github/scripts/docs-only.sh origin/main HEAD`
-prints `true`) is the exception: run `pr-ready` in this session before
-handing off, unless the main context is already past about 150k
-tokens. Its checks are the docs fast path and its reviews are light, so
-a fresh session costs more than it saves.
+prints `true`) whose PR pr-ready has not readied yet (no PR, or still a
+draft) is the exception: run `pr-ready` in this session before handing
+off, unless the main context is already past about 150k tokens. A
+handoff that pr-ready started (after a merge) never runs it again.
+Its checks are the docs fast path and its reviews are light, so a
+fresh session costs more than it saves.
 
 1. **Finish what a merge leaves.** First, whatever the PR's state,
    unlock the worktree (`git worktree unlock <worktree>`): `make
@@ -61,11 +63,15 @@ a fresh session costs more than it saves.
 4. **Write the next prompt.** One message the user can paste after
    clearing. It names one task: the current work's next step, or else
    the top of a queue (the PLAN row, the BACKLOG item `tools-session`
-   ranks first, a sweep that is due). Side work found this session (a
-   new bug, a follow-up, a retro's proposal) is queued, never put in
-   the prompt ("after this, separately: ..."): a BACKLOG entry for a
-   bug or a follow-up, the next sweep for a proposal. Say in step 5
-   where each went. In a tools session (the `session-scope-tools`
+   ranks first, a sweep that is due). Side work found this session is
+   queued, never put in the prompt ("after this, separately: ..."):
+   - a bug: the `bug-report` skill drafts its BACKLOG entry for the
+     user to accept, in its own `docs(backlog)` PR;
+   - a follow-up or a change to the tooling or the chain: a `chore`
+     entry in BACKLOG, on this branch if its PR hasn't merged, or else
+     in a `docs(backlog)` PR;
+   - a retro's proposal: nothing more; the next sweep reads the retro.
+   Say in step 5 where each went. In a tools session (the `session-scope-tools`
    memory) whose
    next item is a new BACKLOG item, the prompt is
    `/tools-session <item>` (or a bare `/tools-session` to choose), plus
