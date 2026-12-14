@@ -790,7 +790,8 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	k := msg.String()
 	if m.welcome && m.top() != modeConfirm {
 		// No help here: the welcome screen's few keys are on it, but
-		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md §8.3). Its question (N79) has the keys first.
+		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md
+		// §8.3). Its question (N79) has the keys first.
 		// A notice (Ctrl+Y's) goes at the next key, as below.
 		m.notice = nil
 		return m.welcomeKey(msg, k)

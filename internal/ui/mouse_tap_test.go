@@ -777,3 +777,30 @@ func TestMouseTapKeepsHeldView(t *testing.T) {
 		}
 	}
 }
+
+// B8: a tap from the input on a pane held at its divider, with no post of
+// yours unsent, keeps the view too (the case the fix of
+// TestMouseTapKeepsHeldView newly reaches): the divider stays on its
+// screen row, and a second tap on the same cell keeps the selection.
+func TestMouseTapKeepsDividerView(t *testing.T) {
+	for _, w := range []int{100, 72, 44} {
+		var now time.Time
+		m, _ := unreadShell(t, w, 24, 60, 20, &now)
+		_, dy, ok := paneCell(m, "new messages")
+		if !ok || m.selecting() {
+			t.Fatalf("%d: not held at the divider:\n%s", w, plainScreen(m))
+		}
+		feed(m, tapAt(w-1, dy+4)...)
+		if m.top() != modeSelection || !m.pv.hasSel {
+			t.Fatalf("%d: top %v", w, m.top())
+		}
+		sel := m.pv.sel
+		if _, y, _ := paneCell(m, "new messages"); y != dy {
+			t.Errorf("%d: the divider moved from screen row %d to %d:\n%s", w, dy, y, plainScreen(m))
+		}
+		feed(m, tapAt(w-1, dy+4)...)
+		if m.pv.sel != sel {
+			t.Errorf("%d: the second tap selected %+v, want %+v", w, m.pv.sel, sel)
+		}
+	}
+}
