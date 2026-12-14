@@ -597,13 +597,14 @@ the entry itself. An entry is removed in the PR that fixes it.
   `amend!` of any commit origin holds, and the preflight's text names
   the draft claim pushed without `-u`.
 
-### The run audit closes some `$(` later than bash 3.2's scan
+### The run audit misreads some `$(` forms the shells run
 
 - **Kind:** bug
 - **What goes wrong:** `.claude/chain/audit_run.py` reads where bash
   3.2 closes a `$(` that holds a heredoc (`_body_close`, and the main
-  scan of `_strip_heredocs`), but in these forms bash closes it
-  earlier, and a command after the real close goes unseen:
+  scan of `_strip_heredocs`), but in the first three forms below bash
+  closes it earlier, and in the last both shells run a substitution
+  the audit doesn't see; a command there goes unseen:
   - a `$(`, `${` or `$[` inside `"..."` in a body: bash scans the
     nested pair with its own quotes, the audit takes its inner `"` as
     the end of the `"..."` (`"$(echo "(")"`, then a line
