@@ -410,8 +410,6 @@ def glued_hash(line, stack=None):
                 stack.append("a[")
             elif c == "]":
                 stack.pop()
-            elif c == "(":
-                stack.append("a(")
         elif top in ARITHMETIC:
             if c == "(":
                 stack.append("a(")
