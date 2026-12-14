@@ -295,24 +295,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   tracks `${...}`), or refuse (as unparsed) a heredoc or a comment on
   a line where a `)` closes a `$(` that holds `case`.
 
-### The run audit drops the words after a `#` glued to a `)`
-
-- **Kind:** bug
-- **What goes wrong:** `_strip_heredocs` in `.claude/chain/audit_run.py`
-  takes a `#` right after a `)` as a comment's start, so `segments()`
-  never sees the words after it: in `x=(a)#b; git push origin
-  HEAD:main` or `echo $(true)#b; rm -rf docs`, bash runs the second
-  command and the audit misses it. The gates refuse such lines since
-  `fix/gates-glued-hash`.
-- **Where seen:** the code review of `fix/gates-glued-hash`
-  (2026-12-13); on code already in `main`. Not seen in a run.
-- **Severity:** low: the audit is a tripwire after the run, and the
-  push gate refuses these lines during it.
-- **Fix:** a hand PR (`.claude/chain/audit_run.py`): flag a line where
-  a `#` glued to a `)` has anything after its own word (as
-  `pr_gate.words_after_glued_hash` reads it), with `test_runlog.py`
-  cases for the `x=(a)#b`, `<(true)#b` and `$(true)#b` forms.
-
 ### The run audit misreads some heredoc forms in a substitution
 
 - **Kind:** bug
