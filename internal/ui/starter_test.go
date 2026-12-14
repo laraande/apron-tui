@@ -200,6 +200,8 @@ func TestSettingsTableDefaults(t *testing.T) {
 			want = `"` + duration(defaultIdleAfter) + `"`
 		case "ascii":
 			continue
+		case "mouse":
+			want = "true" // Options.MouseOff false (slice M2.4g)
 		case "return_key":
 			want = `"cr"` // Options.ReturnLF false (slice M2.3a)
 		case "input_history_mib":

@@ -96,12 +96,17 @@ func heldShortHint(g glyphs) sanitize.Safe {
 // the current server, or of the server panel's while it is open (slice
 // M2.4e1, B3); a
 // notice or the held hint in their place; and the outbox's count, dnd
-// and the pause. On the welcome screen, only "no servers".
+// and the pause. On the welcome screen, only "no servers", or a notice
+// (Ctrl+Y's) in its place.
 func (m *Shell) statusLeft(w int, top mode) statusParts {
 	g := m.glyphs()
 	left := statusParts{itemSt: stPlain}
 	if m.welcome {
 		left.items = []sanitize.Safe{sanitize.Line("no servers")}
+		if n := m.notice; n != nil {
+			// Ctrl+Y's (B4 of M2.4g), in its place.
+			left.items, left.itemSt, left.cut = []sanitize.Safe{n.text}, n.st, true
+		}
 		return left
 	}
 	if s := m.barServer(); s != nil {
@@ -196,6 +201,8 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 
 // modeHints is the key hint of mode top, longest first; with note, the
 // hint of the status bar's notice (slice M2.4e2, B8) where top has one.
+// INSERT's, SELECT's and ROOMS' own keys come with the mouse's hint first
+// (withMouse, slice M2.4g).
 func (m *Shell) modeHints(top mode, note bool) []string {
 	g := m.glyphs()
 	rooms := len(m.order) > 0
@@ -231,9 +238,18 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		return []string{"F3 log" + g.sep + "Esc select", "F3 log"}
 	}
 	if rooms {
-		return []string{"Esc select" + g.sep + "Ctrl+K rooms"}
+		return m.withMouse([]string{"Esc select" + g.sep + "Ctrl+K rooms"})
 	}
-	return []string{"Esc select" + g.sep + "Ctrl+C quits"}
+	return m.withMouse([]string{"Esc select" + g.sep + "Ctrl+C quits"})
+}
+
+// withMouse is a mode's hints, longest first, with a longer form first:
+// the longest with the mouse's hint after it (slice M2.4g, B5), so that a
+// narrow bar drops it first. INSERT, SELECT and ROOMS have it on their
+// own keys; a notice's, a selected row's and the warnings in their place
+// do not.
+func (m *Shell) withMouse(hints []string) []string {
+	return append([]string{hints[0] + m.mouseHint()}, hints...)
 }
 
 // selectionHints is the selection mode's key hint, longest first; with
@@ -263,11 +279,11 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	if rooms {
 		left = g.left + " rooms" + g.sep
 	}
-	return []string{
+	return m.withMouse([]string{
 		"j/k move" + g.sep + "g/G ends" + g.sep + "Space/b page" + g.sep + left + "? help" + g.sep + "i back",
 		"j/k move" + g.sep + left + "? help" + g.sep + "i back",
 		"? help" + g.sep + "i back",
-	}
+	})
 }
 
 // roomsHints is the ROOMS mode's key hint: the M2.2d4 mockup's hints,
@@ -294,12 +310,12 @@ func (m *Shell) roomsHints(g glyphs, note bool) []string {
 	if m.cursorHead {
 		goHint = ""
 	}
-	return []string{
+	return m.withMouse([]string{
 		"j/k move" + g.sep + goHint + mute + g.right + " messages" + g.sep + "? help" + g.sep + "i back",
 		"j/k move" + g.sep + goHint + mute + "i back",
 		mute + "i back",
 		"i back",
-	}
+	})
 }
 
 // fitStatus fits the badge, the left's parts and a hint into width w:

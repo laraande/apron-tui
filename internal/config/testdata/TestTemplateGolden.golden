@@ -28,8 +28,8 @@
 # A time such as "30s", at most "24h".
 # away_after = "10s"
 
-# Without a key for this long, the room on screen is no longer
-# marked read. A time such as "5m", at most "24h".
+# Without a key or the mouse for this long, the room on screen
+# is no longer marked read. A time such as "5m", at most "24h".
 # idle_after = "5m"
 
 # --- Typing ---
@@ -50,3 +50,8 @@
 # true: ASCII glyphs; false: line glyphs. Unset: from the locale
 # (ASCII when it is not UTF-8).
 # ascii = true
+
+# true: taps and the wheel go to apron-tui. false: the
+# terminal's own text selection works. Ctrl+Y or /mouse changes
+# it until apron-tui quits.
+# mouse = true

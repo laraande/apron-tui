@@ -2407,9 +2407,59 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   On a phone this is the path to the selection keys (`r`, `e`, `+`, `y`,
   `R`), which are plain letters that a phone keyboard has.
   **`Ctrl+Y`, or `/mouse`, toggles capture for the session**, so that the
-  terminal's own selection and copy work. The status-bar hint always names
-  it: `Ctrl+Y select text` while capture is on, `mouse off · Ctrl+Y` while it
-  is off. The view overlays (`v`, `o`) turn capture off while they are open.
+  terminal's own selection and copy work. The status-bar hint names it:
+  `Ctrl+Y select text` while capture is on, `mouse off · Ctrl+Y` while it
+  is off. The view overlays (`v`, `o`) and the server panel turn capture
+  off while they are open.
+
+  As built in slice M2.4g (docs/briefs/M2.4g.md):
+  - The wheel: each event is `k` (up) or `j` (down) in selection mode,
+    with all those keys do (the load ahead, a gap or older row asking for
+    its page), wherever the pointer is. From the input the first event
+    selects the newest message and moves no further, as `Shift+Up` does;
+    from the sidebar cursor it leaves the cursor, then moves.
+  - A tap is a release of the left button in the cell of its press, with
+    no movement between. Middle and right buttons, the horizontal wheel,
+    and a click or wheel with Shift, Ctrl or Alt do nothing.
+  - Sidebar: a tap on a room switches to it and keeps the mode, as the
+    number keys do (from the cursor, selection mode). A heading, its host
+    row and its state row count as the heading: a tap puts the cursor on
+    it (over selection mode), and a tap on the heading the cursor is on
+    acts as its `Enter` (a signed-out server signs in). With no room
+    listed on any server the cursor can't open, so a tap there does
+    nothing, as `h` does (B6); `Enter` in the empty input signs in to
+    the first signed-out server. The `↑ N more` and `↓ N more` rows and
+    blank rows do nothing.
+  - Pane: from the sidebar cursor a tap leaves the cursor first. A tap that
+    selects counts as the user's move (M2.4h), so opening the room again leaves
+    the selection where it was put, and it starts the load ahead as a move onto
+    that row does: with the older or a gap row within one pane height of the
+    view, its page is asked for. A gap row tapped asks for its page from below
+    when the selection was below it or there was none, from above when it was
+    above (B2). The reactions row opens the `v` view with the blank line above
+    who reacted as its first row, or its last page when what follows is shorter
+    (B3). A quote whose message the pane does not hold selects the reply and
+    says `quoted message not loaded`, asking for nothing. The divider and blank
+    rows do nothing, as do the rule, the status bar and the header without a
+    sidebar. A state row the selection does not stop on is left alone.
+  - Taps and the wheel do nothing on the welcome screen, a terminal too
+    small, under a question, and under help, Preferences, the switcher,
+    the history popup or a menu; capture still follows the setting
+    there. On a pane with no room or still loading, taps on the pane and
+    the wheel do nothing, and taps on the sidebar and the input work
+    (B7). A loaded room with nothing in its pane takes taps (the
+    sidebar, the input) and the wheel, which enters selection mode there
+    as `Shift+Up` does.
+  - `Ctrl+Y` and `/mouse` say `mouse off · Ctrl+Y turns it back on` or
+    `mouse on` (B4); `/mouse` with a word after it says `/mouse takes
+    nothing after it`. The toggle lasts until apron-tui quits and is never
+    written to config.toml; a reload that changes `mouse` replaces it.
+    `Ctrl+Y` works wherever it does in the input, also in help,
+    Preferences, the switcher, the history popup, a menu and on the
+    welcome screen, and does nothing in the view, the server panel and a
+    question. The hint ends the mode's
+    longest hint in INSERT, SELECT and ROOMS, so a narrow bar drops it
+    first (B5).
 - **Time:** `HH:MM`, 24-hour, local time zone (`time_format` in the config). A
   separator row at each day boundary: a rule across the pane with the day in
   the middle, `── Today ──` (ASCII `-`): Today, Yesterday, then "Wednesday 2
@@ -2538,9 +2588,10 @@ A test walks the binding table and fails if an action has only extras.
   a draft of spaces and line breaks sends nothing. A line that starts
   with one `/` is a command: until M3 only `/set return cr|lf`,
   `/add-server <address>` (D§7.1, slice M2.3f), `/read` and `/read all`
-  (D§4.5, slice M2.4b) and `/reconnect` (D§8.7, slice M2.4d) run, and
-  any other is not sent, the status bar saying `/topic not sent: commands
-  come with M3 (// sends it)` with the draft kept (6A); `//` sends the
+  (D§4.5, slice M2.4b), `/reconnect` (D§8.7, slice M2.4d) and `/mouse`
+  (D§8.1, slice M2.4g) run, and any other is not sent, the status bar
+  saying `/topic not sent: commands come with M3 (// sends it)` with the
+  draft kept (6A); `//` sends the
   line without its first `/`. A paste only inserts (Paste, below).
   Rooms with a draft have no mark in the sidebar (7A).
 - **`Up` in an empty input** (decision 1) enters selection mode on the newest
@@ -2549,7 +2600,7 @@ A test walks the binding table and fails if an action has only extras.
 - **Input history** (slice M2.3e, its brief's decisions; no mockup). What
   Enter accepted in this run is saved, as typed: a post handed to the
   outbox (`//topic` as `//topic`), `/set return cr|lf`, `/read
-  [all]` and `/reconnect` when they ran, and
+  [all]`, `/reconnect` and `/mouse` when they ran, and
   `/add-server <address>` when it succeeded (D§7.1, slice M2.3f).
   A line Enter refused (a command not sent, too long, no room, not
   signed in) is not; a post that later fails, or is discarded with `x`,
@@ -2633,7 +2684,9 @@ A test walks the binding table and fails if an action has only extras.
   the list; while it is typed, the help's last line reads `filter: <text>`,
   as when it is kept, so it is not taken for a slash command. Esc clears a
   filter first, then closes the help (§8.2, rule 1).
-  The welcome screen has no help: its few keys are on the screen.
+  The welcome screen has no help: its few keys are on the screen, but
+  for `Ctrl+Y` (slice M2.4g, B5), which works there too and says what it
+  did in the status bar.
 - **`apron-tui keys`** is a diagnostic: it prints each key event as received,
   and the granted enhancements, focus events, mouse events, and paste events.
   It asks the user to press Return and says which byte arrived. It is how rex
@@ -2997,7 +3050,8 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/status <value>` | `me {status}`; only `online`, `""`, and the values in `server.status` are offered (§4.5.1) | `status` | as above |
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
 | `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
-| `/members`, `/keys`, `/quit`, `/mouse`, `/set return cr\|lf` | Local | - | - |
+| `/members`, `/keys`, `/quit`, `/set return cr\|lf` | Local | - | - |
+| `/mouse` | Local: what `Ctrl+Y` does, mouse capture off or on until apron-tui quits, with a notice (D§8.1; slice M2.4g, brief docs/briefs/M2.4g.md) | - | **Never sent as a `command`**, now or after M3 (N116): so a server's own `/mouse` cannot be reached from the input; `//mouse` sends a message. It is saved to the input history, the draft cleared. With anything after it, it says `/mouse takes nothing after it`, the draft kept. |
 | `/reconnect` | Local: what `Ctrl+T` does, every server that waits to reconnect connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
 | `/read`, `/read all` | Local: mark the current room read, or every room of its server (D§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
@@ -3008,7 +3062,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 **Commands from a server.** The tables above are for what the user
 types. A command that comes from a server, as a button of an `actions`
 embed (C.3), never runs a client-side command (such as `/add-server`,
-`/set return`, `/read`, `/reconnect` or `/upload`): it goes to the
+`/set return`, `/read`, `/reconnect`, `/mouse` or `/upload`): it goes to the
 server as a `command` request, where it reaches the server's own
 command of that name. One
 that matches a spec request (`/join`, `/leave`, ...) still goes as that
@@ -3611,12 +3665,14 @@ it (D§7.1).
   the file has no version (D§7.7), so they are never an error.
 - **Each setting** (decision 4A): `notify`, `notify_about`, the status
   record, `away_after`, `idle_after`, `return_key` and `input_history_mib`
-  (Typing; slices M2.3a and M2.3e), `ascii`, and colour, in sections.
+  (Typing; slices M2.3a and M2.3e), `ascii`, `mouse` (Display; slice
+  M2.4g, `docs/briefs/M2.4g.md`), and colour, in sections.
   Name, value and source on one row (a name longer than its column,
   `input_history_mib`, followed by one space), the source at the right
-  (`config.toml` in bold, `default`, `locale`, `NO_COLOR`), or before what
-  it does where it does not fit; what it does and the values it takes
-  below, dim. A value set to its default in the file still says
+  (`config.toml` in bold, `default`, `locale`, `NO_COLOR`, `/set, until
+  quit` for `return_key`, `Ctrl+Y or /mouse, until quit` for `mouse`), or
+  before what it does where it does not fit; what it does and the values
+  it takes below, dim. A value set to its default in the file still says
   `config.toml`. The status record row says `on`, `asking the terminal`,
   or `off` and why (the terminal did not answer, or `notify` leaves it
   out).
@@ -3641,7 +3697,9 @@ it (D§7.1).
   `notify_about` (the record counts again), `away_after` and
   `idle_after` (measured again from the last input or focus change; as
   `r` and the editor's return are input, a new time starts from them),
-  `return_key` (winning over `/set return`), `input_history_mib` (a
+  `return_key` (winning over `/set return`), `mouse` (when it changed,
+  winning over `Ctrl+Y` and `/mouse`; one that did not keeps their
+  toggle), `input_history_mib` (a
   lower limit drops the oldest entries at once, D§8.3), and `ascii`
   (everything is drawn again). `servers.toml`, the locale and `NO_COLOR`
   need a restart; the overlay says so. The overlay stays open and marks

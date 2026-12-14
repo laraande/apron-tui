@@ -665,6 +665,24 @@ the entry itself. An entry is removed in the PR that fixes it.
   stopped run's questions), or stop when a resume finds a missing item
   that misses only its `.hc` check and asks the planner.
 
+### A tap can act on a row that moved under it between press and release
+
+- **Kind:** bug
+- **What goes wrong:** a tap is a left-button press and release in the
+  same cell; the hit test runs at the release (`internal/ui/mouse.go`,
+  `tap`), against the layout at that moment. When the pane moves between
+  the two, say a message arrives in a room followed at the bottom, the
+  release hits the row now in that cell: another message is selected,
+  or a gap row asks for its page.
+- **Where seen:** the code review of slice M2.4g (PR #296, 2026-12-14).
+  Not seen by hand.
+- **Severity:** low: a press and release within one redraw usually, so
+  the window is short; a wrong selection is undone by a second tap, and
+  a stray page load is harmless.
+- **Fix:** the fix lane: resolve the target at the press (item key and
+  part, or the sidebar row) and act at the release only if the same
+  cell still holds it, with a test that moves the pane between the two.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -2180,6 +2198,39 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   pass, with tests; `make claim` does each branch kind's form, with
   tests; slice-brief, tools-session, pr-ready, fix-brief and
   CONTRIBUTING.md agree with it; the stale-checkout warning exists.
+
+### Taps in the room switcher
+
+- **Kind:** enhancement
+- **What:** a tap on a row of the room switcher (`Ctrl+K`) goes to that
+  room, as `Enter` on it does; the wheel moves the switcher's selection.
+  Today taps and the wheel do nothing while the switcher is open (slice
+  M2.4g, docs/briefs/M2.4g.md, B7), as in the help, Preferences and the
+  history popup.
+- **Why later:** out of scope for M2.4g, which took the taps on the
+  sidebar, the pane and the input (2026-12-14). Under 60 columns there
+  is no sidebar, so on the phone the switcher is the only way to tap a
+  room.
+- **Proposal:** a hit test from the switcher's drawn rows, as the
+  sidebar's reads the rows it draws (DESIGN §8.1: no second layout).
+- **Done when:** a tap on a switcher row switches to its room and keeps
+  the mode the switcher came from, the wheel moves its selection, and
+  tests at 100, 72 and 44 columns pin both.
+
+### A tap in the input puts the cursor at the tapped column
+
+- **Kind:** enhancement
+- **What:** a tap on a draft's text moves the input's cursor to the
+  tapped column and row. Today a tap on the input only goes back to it
+  (slice M2.4g), and the cursor stays where it was.
+- **Why later:** out of scope for M2.4g (2026-12-14). A draft's wrapped
+  rows, wide characters and the rows out of view make the column a
+  mapping of its own.
+- **Proposal:** map the cell through the rows the input draws
+  (`inputLines`), never a second wrap; a tap past a row's end puts the
+  cursor at its end.
+- **Done when:** a tap on any visible row of a draft, wrapped or with
+  wide characters, puts the cursor at the tapped place, pinned by tests.
 
 ## When the phone can reach the Pi
 

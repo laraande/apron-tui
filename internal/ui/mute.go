@@ -271,13 +271,16 @@ func (m *Shell) openMute() tea.Cmd {
 
 // menuKey handles a key while a menu is open: a digit or Enter chooses,
 // j/k and the arrows move, Esc or q closes it and sends nothing.
-// Ctrl+C quits, as anywhere: first warning of unsent posts.
+// Ctrl+C quits, as anywhere: first warning of unsent posts. Ctrl+Y turns
+// mouse capture off and on, the menu staying open (B5 of M2.4g).
 func (m *Shell) menuKey(k string) tea.Cmd {
 	mn := m.menu
 	switch k {
 	case "ctrl+c":
 		c, _ := m.do(actQuit, k, tea.KeyPressMsg{})
 		return c
+	case "ctrl+y":
+		return m.toggleMouse()
 	case "esc", "q":
 		m.menu = nil
 	case "down", "j":

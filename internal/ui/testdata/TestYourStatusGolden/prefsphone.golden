@@ -1,10 +1,5 @@
  [1mPreferences[m                        [2m↑ above[m 
                                             
-     [2mterminal that sends Ctrl+J's byte for[m  
-     [2mReturn (some phone keyboards): it[m      
-     [2msends too. /set return lf changes it[m   
-     [2muntil apron-tui quits.[m                 
-   input_history_mib 5              [2mdefault[m 
      [2mHow much the input history (Ctrl+R)[m    
      [2mkeeps of what you sent, in MiB across[m  
      [2mall rooms, in memory only: a whole[m     
@@ -15,6 +10,11 @@
      [2mtrue: ASCII glyphs; false: line[m        
      [2mglyphs. Unset: from the locale (ASCII[m  
      [2mwhen it is not UTF-8).[m                 
+   mouse          true              [2mdefault[m 
+     [2mtrue: taps and the wheel go to[m         
+     [2mapron-tui. false: the terminal's own[m   
+     [2mtext selection works. Ctrl+Y or /mouse[m 
+     [2mchanges it until apron-tui quits.[m      
    colour         on                [2mdefault[m 
      [2mOff when NO_COLOR is set in the[m        
      [2menvironment.[m                           

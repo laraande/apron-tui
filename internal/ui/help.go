@@ -471,8 +471,9 @@ func (m *Shell) openHelp() {
 	m.filter, m.filtering, m.helpScroll = nil, false, 0
 }
 
-// helpKey handles a key while the help is open. Ctrl+C, Ctrl+L and
-// Ctrl+T work as anywhere; ? and F1 do nothing (agreed on the mockup).
+// helpKey handles a key while the help is open. Ctrl+C, Ctrl+L, Ctrl+T
+// and Ctrl+Y (slice M2.4g) work as anywhere; ? and F1 do nothing (agreed
+// on the mockup).
 func (m *Shell) helpKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	switch a := lookupAnywhere(k); a {
 	case 0, actHelp, actPrefs, actServerPanel, actNextRoom, actPrevRoom, actRoomByNumber:

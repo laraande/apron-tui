@@ -27,5 +27,5 @@
                         [2m│[m [2m▏ [m[3;36m/topic needs the ops role in #general.[m                                  
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [1m› [m                                                                                                  
-[1;44;30m INSERT [m live[2m · [mExample Chat                                               [2mEsc select · Ctrl+K rooms[m
+[1;44;30m INSERT [m live[2m · [mExample Chat                          [2mEsc select · Ctrl+K rooms · Ctrl+Y select text[m
 -- cursor 2,28

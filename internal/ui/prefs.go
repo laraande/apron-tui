@@ -41,7 +41,7 @@ type Prefs struct {
 	ReadAt time.Time
 	// The settings as config.toml set them: nil, or 0, when it did not.
 	Notify, NotifyAbout  []string
-	ASCII                *bool
+	ASCII, Mouse         *bool // Mouse: slice M2.4g
 	AwayAfter, IdleAfter time.Duration
 	ReturnKey            string // "" when not set (slice M2.3a)
 	InputHistoryMiB      *int   // nil when not set (slice M2.3e)
@@ -413,6 +413,13 @@ func (m *Shell) prefsRows(w int) []line {
 			setting(s.Key, plain(duration(m.idleAfter())), src(p.IdleAfter > 0, "default"), s.Does)
 		case "ascii":
 			setting(s.Key, plain(fmt.Sprint(m.opts.ASCII)), src(p.ASCII != nil, "locale"), s.Does)
+		case "mouse":
+			// Ctrl+Y and /mouse change it until quit (slice M2.4g, B4).
+			from := src(p.Mouse != nil, "default")
+			if m.mouseOff != m.opts.MouseOff {
+				from = "Ctrl+Y or /mouse, until quit"
+			}
+			setting(s.Key, plain(fmt.Sprint(!m.mouseOff)), from, s.Does)
 		case "return_key":
 			// /set return changes it until quit (slice M2.3a).
 			from := src(p.ReturnKey != "", "default")

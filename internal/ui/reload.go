@@ -218,8 +218,8 @@ func (m *Shell) editAgain() string {
 }
 
 // applyOptions puts in effect what config.toml sets in n: the glyphs, the
-// attended times, the outputs and what rings, return_key, and the input
-// history's limit; the environment's
+// attended times, the outputs and what rings, return_key, mouse, and the
+// input history's limit; the environment's
 // (NO_COLOR) stays. The status record goes when notify leaves "status"
 // out, and the terminal is asked again when it is put back. The timers
 // and the counts follow on their own: the update that ends here sets the
@@ -234,6 +234,11 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 		// A lower limit drops the oldest entries at once (history.go, B4).
 		m.opts.InputHistory = n.InputHistory
 		m.history.trim(m.historyLimit())
+	}
+	if n.MouseOff != was.MouseOff || prefMouse(n) != prefMouse(was) {
+		// B9 of slice M2.4g: the file changed mouse: it wins over Ctrl+Y
+		// and /mouse; a reload that leaves it keeps their toggle.
+		m.opts.MouseOff, m.mouseOff = n.MouseOff, n.MouseOff
 	}
 	if n.ReturnLF != was.ReturnLF || prefReturn(n) != prefReturn(was) {
 		// The file changed return_key: it wins over /set return (input.go).
@@ -290,6 +295,7 @@ func prefsDiff(a, b *Prefs) []string {
 		{"away_after", a.AwayAfter.String(), b.AwayAfter.String()},
 		{"idle_after", a.IdleAfter.String(), b.IdleAfter.String()},
 		{"ascii", ascii(a.ASCII), ascii(b.ASCII)},
+		{"mouse", ascii(a.Mouse), ascii(b.Mouse)},
 		{"return_key", a.ReturnKey, b.ReturnKey},
 		{"input_history_mib", mib(a.InputHistoryMiB), mib(b.InputHistoryMiB)},
 	} {
@@ -298,6 +304,15 @@ func prefsDiff(a, b *Prefs) []string {
 		}
 	}
 	return out
+}
+
+// prefMouse is mouse as config.toml sets it: "" when unset, so that a
+// file that comes to set true wins over Ctrl+Y too (slice M2.4g, B9).
+func prefMouse(o Options) string {
+	if o.Prefs == nil || o.Prefs.Mouse == nil {
+		return ""
+	}
+	return fmt.Sprint(*o.Prefs.Mouse)
 }
 
 // prefReturn is return_key as config.toml sets it: "" when unset, so that
