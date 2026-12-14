@@ -407,7 +407,7 @@ replies, reactions and commands come in the next versions. What it has:
   `Ctrl+Y select text`, or `mouse off · Ctrl+Y` while it is off (where
   the bar is wide enough). The view (`v`) and the server panel give the
   mouse to the terminal while they are open, and `Ctrl+Y` does nothing
-  there.
+  there. `mouse = false` in [Settings](#settings) starts with it off.
 - **Other keys:** `Ctrl+C` quits, `Ctrl+T` reconnects at once instead of
   waiting, `Ctrl+L` redraws. `/reconnect` in the input does what
   `Ctrl+T` does; when no server is waiting to reconnect it says so and
@@ -806,6 +806,11 @@ idle_after = "15m"
 - `ascii`: `true` draws ASCII glyphs, `false` line and other symbols,
   whatever the locale. Unset, the locale decides: ASCII when it is not
   UTF-8.
+- `mouse`: `true`, the default: taps and the wheel go to apron-tui.
+  `false`: the terminal's own text selection works, and apron-tui starts
+  with the mouse off. `Ctrl+Y` or `/mouse` changes it until apron-tui
+  quits; `r` in the Preferences applies a `mouse` that changed in the
+  file, in place of that.
 
 The times are such as `"30s"` or `"10m"`, at most `"24h"`. A setting this
 version does not know is ignored, and named in the Preferences, in case of

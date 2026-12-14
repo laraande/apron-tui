@@ -792,3 +792,37 @@ func TestLoadInputHistoryMiB(t *testing.T) {
 		t.Errorf("default %d, max %d", DefaultInputHistoryMiB, MaxInputHistoryMiB)
 	}
 }
+
+// mouse (slice M2.4g, B9): true or false; unset is nil (capture on), and
+// another value is refused with its key.
+func TestLoadMouse(t *testing.T) {
+	dir := cfgDir(t)
+	path := filepath.Join(dir, ConfigFile)
+	for _, tc := range []struct {
+		file string
+		want string // "nil", "true" or "false"
+		bad  bool
+	}{
+		{"", "nil", false},
+		{"mouse = true\n", "true", false},
+		{"mouse = false\n", "false", false},
+		{"mouse = \"off\"\n", "", true},
+		{"mouse = 0\n", "", true},
+	} {
+		write(t, path, tc.file, 0o600)
+		c, err := LoadSettings(dir)
+		if tc.bad {
+			if err == nil || !strings.Contains(err.Error(), "mouse must be true or false") {
+				t.Errorf("%q: %v", tc.file, err)
+			}
+			continue
+		}
+		got := "nil"
+		if c.Mouse != nil {
+			got = fmt.Sprint(*c.Mouse)
+		}
+		if err != nil || got != tc.want || len(c.Unknown) > 0 {
+			t.Errorf("%q: Mouse %s, Unknown %q, %v", tc.file, got, c.Unknown, err)
+		}
+	}
+}

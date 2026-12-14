@@ -79,6 +79,10 @@ type Config struct {
 	// false the line glyphs, whatever the locale (docs/DESIGN.md §8.1);
 	// nil when the file does not set it, and the locale decides.
 	ASCII *bool
+	// Mouse is config.toml's `mouse` (docs/DESIGN.md §8.1, slice M2.4g):
+	// false starts the UI with mouse capture off; nil when the file does
+	// not set it, which is on.
+	Mouse *bool
 	// AwayAfter and IdleAfter are config.toml's `away_after` and
 	// `idle_after` (docs/DESIGN.md §4.5, §8.1): how long focus is out
 	// before the status bar says "away", and how long without input the
@@ -185,12 +189,17 @@ func LoadSettings(dir string) (Config, error) {
 		return c, err
 	}
 	c.Found, c.raw = found, raw
-	if v, ok := settings["ascii"]; ok {
-		b, isBool := v.(bool)
-		if !isBool {
-			return c, fmt.Errorf("%s: ascii must be true or false", filepath.Join(dir, ConfigFile))
+	for _, d := range []struct {
+		key string
+		to  **bool
+	}{{"ascii", &c.ASCII}, {"mouse", &c.Mouse}} {
+		if v, ok := settings[d.key]; ok {
+			b, isBool := v.(bool)
+			if !isBool {
+				return c, fmt.Errorf("%s: %s must be true or false", filepath.Join(dir, ConfigFile), d.key)
+			}
+			*d.to = &b
 		}
-		c.ASCII = &b
 	}
 	for _, d := range []struct {
 		key string

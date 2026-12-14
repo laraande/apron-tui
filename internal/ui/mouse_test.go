@@ -228,3 +228,87 @@ func TestMouseGolden(t *testing.T) {
 		})
 	}
 }
+
+// C1: with mouse = false the UI starts with capture off.
+func TestMouseOffAtStart(t *testing.T) {
+	m := mouseShell(Options{MouseOff: true}, 100, 24)
+	if got := m.View().MouseMode; got != tea.MouseModeNone {
+		t.Errorf("MouseMode %v, want none", got)
+	}
+	if bar := statusBar(m); !strings.Contains(bar, "mouse off · Ctrl+Y") {
+		t.Errorf("%q", bar)
+	}
+}
+
+// C6, B9: the Preferences show mouse in effect and where it comes from:
+// the default, config.toml, or Ctrl+Y or /mouse until quit.
+func TestPrefsMouseRow(t *testing.T) {
+	f := false
+	for _, tc := range []struct {
+		name   string
+		file   *bool
+		toggle bool
+		want   string
+	}{
+		{"default", nil, false, "mouse true default"},
+		{"file", &f, false, "mouse false config.toml"},
+		{"ctrl+y", nil, true, "mouse false Ctrl+Y or /mouse, until quit"},
+		{"file then ctrl+y", &f, true, "mouse true Ctrl+Y or /mouse, until quit"},
+	} {
+		p, o := samplePrefs()
+		p.Mouse, o.MouseOff = tc.file, tc.file != nil && !*tc.file
+		m := prefsShell(o, 100, 60)
+		if tc.toggle {
+			keys(m, "ctrl+y")
+		}
+		keys(m, "f2")
+		if s := strings.Join(strings.Fields(prose(m)), " "); !strings.Contains(s, tc.want) {
+			t.Errorf("%s: no %q in\n%s", tc.name, tc.want, prose(m))
+		}
+	}
+}
+
+// C7, B9: a reload that changes mouse sets capture to it, replacing a
+// Ctrl+Y toggle; one that leaves it keeps the toggle.
+func TestPrefsReloadMouse(t *testing.T) {
+	off, on := false, true
+	reloadTo := func(v *bool) func() PrefsReload {
+		return func() PrefsReload {
+			p, o := samplePrefs()
+			p.Mouse, o.MouseOff = v, v != nil && !*v
+			return PrefsReload{Opts: o}
+		}
+	}
+	for _, tc := range []struct {
+		name    string
+		to      *bool
+		toggle  bool
+		wantOff bool
+	}{
+		{"unchanged keeps the toggle", nil, true, true},
+		{"unchanged, no toggle", nil, false, false},
+		{"false turns it off", &off, false, true},
+		{"true replaces the toggle", &on, true, false},
+		{"false replaces a toggle back on", &off, true, true},
+	} {
+		m := prefsShell(reloadable(reloadTo(tc.to)), 100, 30)
+		if tc.toggle {
+			keys(m, "ctrl+y")
+		}
+		if tc.name == "false replaces a toggle back on" {
+			keys(m, "ctrl+y") // off, then on again: as the file said
+		}
+		run(m, keys(m, "f2", "r"))
+		if m.mouseOff != tc.wantOff {
+			t.Errorf("%s: off %v", tc.name, m.mouseOff)
+		}
+		changed := slices.Contains(m.prefsApplied, "mouse")
+		if changed != (tc.to != nil) {
+			t.Errorf("%s: applied %q", tc.name, m.prefsApplied)
+		}
+		keys(m, "esc")
+		if want := map[bool]tea.MouseMode{false: tea.MouseModeCellMotion, true: tea.MouseModeNone}[tc.wantOff]; m.View().MouseMode != want {
+			t.Errorf("%s: MouseMode %v", tc.name, m.View().MouseMode)
+		}
+	}
+}

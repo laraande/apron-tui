@@ -76,6 +76,9 @@ type Options struct {
 	// NoColor draws with attributes but no color (NO_COLOR): the mode
 	// badge is reverse video.
 	NoColor bool
+	// MouseOff starts the UI with mouse capture off (`mouse = false`;
+	// mouse.go, slice M2.4g): the zero value is capture on, the default.
+	MouseOff bool
 	// AwayAfter is how long focus must be out before the status bar says
 	// "away"; IdleAfter how long without input the terminal stays
 	// attended (config.toml's away_after and idle_after; unread.go).
@@ -477,7 +480,7 @@ type Shell struct {
 // NewShell returns the shell for servers; with none, it opens on the
 // welcome screen (docs/DESIGN.md §7.1, UX-1).
 func NewShell(servers []Server, o Options) *Shell {
-	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0}
+	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0, mouseOff: o.MouseOff}
 	for _, s := range servers {
 		m.addServer(s)
 	}

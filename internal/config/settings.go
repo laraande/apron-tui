@@ -42,6 +42,9 @@ var Settings = []Setting{
 		`How much the input history (Ctrl+R) keeps of what you sent, in MiB across all rooms, in memory only: a whole number from 0 to 64. 0 keeps none.`},
 	{"ascii", "Display", "true",
 		"true: ASCII glyphs; false: line glyphs. Unset: from the locale (ASCII when it is not UTF-8)."},
+	// Slice M2.4g, B9.
+	{"mouse", "Display", "true",
+		"true: taps and the wheel go to apron-tui. false: the terminal's own text selection works. Ctrl+Y or /mouse changes it until apron-tui quits."},
 }
 
 // SettingsURL is where each setting is explained: README.md's Settings

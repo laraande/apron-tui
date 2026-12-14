@@ -50,3 +50,8 @@
 # true: ASCII glyphs; false: line glyphs. Unset: from the locale
 # (ASCII when it is not UTF-8).
 # ascii = true
+
+# true: taps and the wheel go to apron-tui. false: the
+# terminal's own text selection works. Ctrl+Y or /mouse changes
+# it until apron-tui quits.
+# mouse = true

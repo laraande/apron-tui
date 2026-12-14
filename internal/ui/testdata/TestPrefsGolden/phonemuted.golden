@@ -49,13 +49,13 @@
      [2mtrue: ASCII glyphs; false: line[m        
      [2mglyphs. Unset: from the locale (ASCII[m  
      [2mwhen it is not UTF-8).[m                 
+   mouse          true              [2mdefault[m 
+     [2mtrue: taps and the wheel go to[m         
+     [2mapron-tui. false: the terminal's own[m   
+     [2mtext selection works. Ctrl+Y or /mouse[m 
+     [2mchanges it until apron-tui quits.[m      
    colour         on                [2mdefault[m 
      [2mOff when NO_COLOR is set in the[m        
-     [2menvironment.[m                           
-                                            
- [1mExample Chat[m[2m · on the server[m               
-   status         [2mnot known[m                 
-     [2mThe server did not say.[m                
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [m[33mpaused until 18:00[m           
 -- no cursor
