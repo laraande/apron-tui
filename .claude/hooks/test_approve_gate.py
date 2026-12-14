@@ -60,6 +60,46 @@ class ApproveGateTest(unittest.TestCase):
         for cmd in ("echo $'make\\x20approve'", "make $'\\x61ll'"):
             self.assertAllowed(cmd)
 
+    def test_refuses_an_escape_beside_one_it_cannot_decode(self):
+        # a $'...' the look can't decode (past Unicode, \c of a letter
+        # that upper-cases to two, \C or \M with nothing after it in zsh)
+        # must not hide a decoded word elsewhere in the command
+        for cmd in ("echo $'\\U00110000'; make $'appr\\x6fve'",
+                    "echo $'\\U00110000'; $'m\\x61ke' $'appr\\x6fve'",
+                    "echo $'\\c\u00df' $'\\C\\C'; make $'appr\\x6fve'",
+                    "echo $$'x'; make $'appr\\x6fve'"):
+            self.assertRefused(cmd)
+
+    def test_reads_escapes_in_a_script_and_beside_xargs(self):
+        # a $'...' in "..." that a shell or eval runs, an escaped
+        # backslash before a line break (the next line is its own), and
+        # xargs make with an escaped approve anywhere
+        for cmd in ("bash -c \"make $'appr\\x6fve'\"", "eval \"make $'appr\\x6fve'\"",
+                    "echo \"make $'appr\\x6fve'\" | sh", "echo \\\\\nmake $'appr\\x6fve'",
+                    "echo $'appr\\x6fve' | xargs make", "echo ap''prove | xargs make"):
+            self.assertRefused(cmd)
+        for cmd in ("echo $'appr\\x6fve'", "echo \"make $'\\x61ll'\" | sh"):
+            self.assertAllowed(cmd)
+
+    def test_reads_an_escaped_word_where_a_quote_reads_as_dollar_quote(self):
+        # where the quoted reading fails ($$'), a '$' quote read as the
+        # start of a $'...' must not hide a plain backslash in a word
+        for cmd in ("echo $$'a'; echo '$'; make appro\\ve; echo 'b'",
+                    "echo $$'a'; echo '$'; m\\ake approve; echo 'b'"):
+            self.assertRefused(cmd)
+
+    def test_refuses_the_approved_file_with_quotes_or_escapes_in_its_name(self):
+        pending = ".claude/chain/chain-args-pending.json"
+        for name in ("chain-args-appro''ved.json", "chain-args-$'appr\\x6fved'.json",
+                     "chain-args-appro\\\nved.json"):
+            self.assertRefused("cp %s .claude/chain/%s" % (pending, name))
+
+    def test_refuses_input_it_cannot_read_that_names_an_escaped_approve(self):
+        # not JSON: the command's backslashes are doubled in it
+        for raw in ('{"tool_input": {"command": "make $\'appr\\\\x6fve\'"', "make ap''prove {"):
+            r = subprocess.run([HOOK], input=raw, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, "%r passed: %s" % (raw, r.stderr))
+
     def test_refuses_look_alike_forms(self):
         # STANDARDS.md, Scripts and hooks: the forms a shell runs the same.
         for cmd in ("{ make approve; }", "if true; then make approve; fi", "for i in 1; do make approve; done",

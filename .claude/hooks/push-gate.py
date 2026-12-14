@@ -55,7 +55,8 @@ error, or push-gate.sh finding no python3 or this file failing), it
 refuses the call only if it is a Bash command that mentions push or
 merge as a word, or an MCP tool that may merge, push or delete a branch;
 a Bash command it can't split (a quote left open, a quote after $$, a
-$' after a $( in "..." or in backquotes) is refused if it names git or
+$' after a $( in "..." or in backquotes, a $'...' that decodes to a NUL
+or past Unicode's last code point) is refused if it names git or
 gh, also with quotes, backslashes or $'...' escapes in the word (gi''t,
 $'\\x67it': the shell's reading, pr_gate.mentions);
 a heredoc whose body it can't find exactly, or a << it takes for one
@@ -756,7 +757,7 @@ def gate_bash(cmd, d, depth=0):
     inner = []
     try:
         cmd_readings = readings(cmd, inner)
-    except ValueError:
+    except Exception:  # a bug in the reading too: refused here, not passed on
         # any git or gh command (MENTION matched above): the gate also
         # guards gh api ref writes and deletes, which name neither push
         # nor merge

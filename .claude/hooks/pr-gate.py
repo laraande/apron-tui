@@ -458,7 +458,8 @@ def glued_hash(line, stack=None):
     return n
 
 
-# The one-letter escapes of $'...' that bash and zsh both decode.
+# The escapes of one character after the \ (a letter, \, ', " or ?) that
+# bash and zsh both decode in $'...'.
 ANSI_C_LETTERS = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n",
                   "r": "\r", "t": "\t", "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?"}
 # \x, \u and \U: the most hex digits each takes.
@@ -473,13 +474,16 @@ def ansi_c_unit(text, i, zsh, nul=None):
     bits), \xHH, \uHHHH and \UHHHHHHHH (1 to 2, 4 or 8 hex digits).
     bash: \cX is the control character of X (a \\ after it is one \);
     any other escape, and \x, \u or \U with no digit, keeps its \. zsh:
-    \C-X or \CX the control character of X, \M-X or \MX X with its top
-    bit set (X a character or an escape, nothing at the end); any other
+    \C-X or \CX the control character of X (its meta bit kept), \M-X or
+    \MX X with its top bit set (X a character or an escape, nothing at
+    the end, or after another \C or \M nothing); any other
     escape is the character without its \, and \x, \u or \U with no
     digit a NUL. Raises ValueError at a decoded NUL (bash ends the quote's
     text there, zsh keeps it and a program it runs gets the word cut at
     it), or with nul given returns nul for it; and past Unicode's last
-    code point."""
+    code point, or with nul given returns nul there too. Raises nothing
+    else, and with nul given nothing at all: a gate's look (unquoted)
+    must read every quote."""
     n = len(text)
     if text[i] != "\\" or i + 1 == n:
         return text[i], i + 1
@@ -499,22 +503,26 @@ def ansi_c_unit(text, i, zsh, nul=None):
             return "\\" + c, j
         v = int(text[j:k], 16) if k > j else 0
         if v > 0x10FFFF:
+            if nul is not None:
+                return nul, k
             raise ValueError("a $'...' escape past Unicode")
     elif not zsh and c == "c" and j < n:
         k = j + 2 if text.startswith("\\\\", j) else j + 1
-        v = 0x7F if text[j] == "?" else ord(text[j].upper()) & 0x1F
+        # one character: an upper-cased ß is SS
+        x = text[j].upper() if text[j].isascii() else text[j]
+        v = 0x7F if x == "?" else ord(x) & 0x1F
     elif zsh and c in "CM":
         if text.startswith("-", j):
             j += 1
         if j == n:
             return "", j
         x, k = ansi_c_unit(text, j, zsh, nul)
-        if x == nul:
-            return nul, k
+        if x == nul or not x:  # a NUL, or \C or \M at the end
+            return x, k
         if c == "M":
             v = ord(x) | 0x80
-        else:
-            v = 0x7F if x == "?" else ord(x) & 0x1F
+        else:  # the meta bit kept: \C-\M-a is 0x81
+            v = 0x7F if x == "?" else ord(x) & 0x9F
     else:
         return (c if zsh else "\\" + c), j
     if v == 0:
@@ -608,31 +616,61 @@ def ansi_c_quotes(cmd, zsh=False, nul=None):
     return "".join(out)
 
 
+# A $'...' quote wherever it stands, for unquoted's reading that ignores
+# the quoting around it.
+ANSI_C_ANYWHERE = re.compile(r"\$'((?:\\[\s\S]|[^'\\])*)'")
+
+
+def ansi_c_text(text, zsh, nul):
+    """The text of a $'...' quote (between its quotes) decoded
+    (ansi_c_unit)."""
+    out, k = [], 0
+    while k < len(text):
+        unit, k = ansi_c_unit(text, k, zsh, nul)
+        out.append(unit)
+    return "".join(out)
+
+
 def unquoted(cmd):
     """cmd's texts as the shell reads its words, for a gate's look for the
-    words it guards (mentions): once with each $'...' decoded as bash
-    decodes it and once as zsh does (ansi_c_quotes; cmd as it is where
-    that fails), with backslash line breaks joined, the $ before a quote
-    and then every quote and backslash taken out, so gi''t, g\\it,
-    $'\\x67it' and $'\\g\\i't (zsh) each read as git, and a decoded NUL,
-    where the word's text ends for a program it runs, as a blank. Wider
-    than the shell, never narrower: a quote or backslash that the shell
-    keeps is taken out too."""
-    joined = cmd.replace("\\\n", "")
-    out = []
+    words it guards (mentions). Backslash line breaks are joined (an
+    escaped backslash before one is kept). Then, as bash and as zsh decode
+    $'...': cmd with its quotes read (ansi_c_quotes); and, since that
+    reading follows the quoting around a $'...' and fails at some forms
+    the shells run ($$', a $' in backquotes), cmd with every $'...'
+    decoded wherever it stands, once as written and once with \\ read as
+    \\: a script in "..." for sh -c or eval holds a $'...' its own shell
+    decodes, and hook input that isn't JSON holds the command with its
+    backslashes doubled; and cmd undecoded, also once as written and once
+    with \\\\ read as \\, since the reading that ignores quoting takes a
+    '$' quote for the start of a $'...' and would decode a plain gi\\t
+    there as gi and a tab. In each, the $ before a quote and then every
+    quote and backslash are taken out, so gi''t, g\\it, $'\\x67it' and
+    $'\\g\\i't (zsh) each read as git, and a decoded NUL, where the word's
+    text ends for a program it runs, or an escape past Unicode, as a
+    blank. Wider than the shell, never narrower: a quote or backslash
+    that the shell keeps is taken out too."""
+    joined = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
+    texts = [joined, joined.replace("\\\\", "\\")]
     for zsh in (False, True):
         try:
-            text = ansi_c_quotes(joined, zsh, nul=" ")
-        except Exception:  # also a bug: the gates' fallbacks call this
-            text = joined
-        out.append(re.sub(r"[\"'\\]", "", re.sub(r"\$+(?=[\"'])", "", text)))
-    return list(dict.fromkeys(out))
+            texts.append(ansi_c_quotes(joined, zsh, nul=" "))
+        except ValueError:
+            pass  # the reading below decodes each $'...' all the same
+        for t in (joined, joined.replace("\\\\", "\\")):
+            texts.append(ANSI_C_ANYWHERE.sub(lambda m: ansi_c_text(m.group(1), zsh, " "), t))
+    return list(dict.fromkeys(re.sub(r"[\"'\\]", "", re.sub(r"\$+(?=[\"'])", "", t)) for t in texts))
 
 
 def mentions(pattern, cmd):
     """Whether pattern matches cmd as written or as the shell reads its
-    words (unquoted)."""
-    return any(pattern.search(t) for t in (cmd, *unquoted(cmd)))
+    words (unquoted). A bug in that reading counts as a match: the gates'
+    fallbacks call this, and a gate fails closed for what it guards."""
+    try:
+        texts = unquoted(cmd)
+    except Exception:
+        return True
+    return any(pattern.search(t) for t in (cmd, *texts))
 
 
 def shell_words(line):
@@ -859,8 +897,10 @@ def main():
         if mentions(MENTION, raw):
             block("could not read the hook input; refusing a command that may open or ready a PR.")
         return
-    # sh joins a backslash-newline with nothing between, even inside a word.
-    mutation_in_command = READY_MUTATION in cmd.replace("\\\n", "").lower()
+    # as written and as the shell reads its words: a backslash line break
+    # joined, Rea''dy, \x46orReview in $'...'
+
+    mutation_in_command = mentions(re.compile(READY_MUTATION, re.IGNORECASE), cmd)
     try:
         cmd = normalize(cmd)
     except ValueError as e:

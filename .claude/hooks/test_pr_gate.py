@@ -277,6 +277,46 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertAllowed(cmd)
 
+    def test_refuses_an_escape_beside_one_it_cannot_decode(self):
+        # a $'...' the look can't decode must not hide a decoded word
+        # elsewhere in the command
+        for cmd in ("echo $'\\U00110000'; gh pr $'\\x72eady' 5",
+                    "echo $'\\c\u00df' $'\\C\\C'; gh pr $'\\x72eady' 5",
+                    "echo $'\\M\\M'; $'\\x67h' pr create --fill",
+                    "echo $$'x'; gh pr $'\\x72eady' 5"):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+
+    def test_reads_escapes_after_an_escaped_backslash_and_in_the_mutation(self):
+        # an escaped backslash before a line break, which joins nothing;
+        # the ready mutation spelled with quotes or escapes, in a variable
+        # (gh in sh -c or eval is not looked at: the docstring)
+        for cmd in (
+            "echo \\\\\n$'\\x67h' pr create --fill",
+            "q=$'mutation{markPullRequestReady\\x46orReview(input:{pullRequestId:\"x\"}){clientMutationId}}';"
+            " gh api graphql -f query=\"$q\"",
+            "q='mutation{markPullRequestRea''dyForReview}'; gh api graphql -f query=\"$q\"",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        self.assertAllowed("echo \\\\\n$'\\x67h' pr view 5")
+
+    def test_reads_an_escaped_word_where_a_quote_reads_as_dollar_quote(self):
+        # where the quoted reading fails ($$'), a '$' quote read as the
+        # start of a $'...' must not hide a plain backslash in a word
+        for cmd in ("echo $$'a'; echo '$'; gh pr cr\\eate; echo 'b'",
+                    "echo $$'a'; echo '$'; gh p\\r create; echo 'b'",
+                    "echo $$'a'; echo '$'; gh pr \\ready 5; echo 'b'"):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+
+    def test_refuses_input_it_cannot_read_that_names_an_escaped_gh(self):
+        # not JSON: the command's backslashes are doubled in it
+        for raw in ('{"tool_input": {"command": "gh pr $\'\\\\x72eady\' 5"', "g''h pr ready {"):
+            with self.subTest(raw=raw):
+                r = subprocess.run([HOOK], input=raw, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2, "%r passed: %s" % (raw, r.stderr))
+
     def test_reads_a_quoted_or_escaped_hash_as_part_of_a_word(self):
         # shlex takes the quotes and escapes out, leaving a word that
         # starts with #; bash and zsh read each as the word #x and run
@@ -589,6 +629,19 @@ class AnsiCQuotesTest(unittest.TestCase):
         ):
             with self.subTest(cmd=cmd):
                 self.assertEqual(pr.ansi_c_quotes(cmd), want)
+
+    def test_raises_only_value_error(self):
+        # a gate's fallbacks catch ValueError: \c of a letter that
+        # upper-cases to two (bash) and \C or \M with nothing after it
+        # (zsh) are decoded, never a TypeError
+        pr = load("pr_gate", "pr-gate.py")
+        for cmd in ("echo $'\\c\u00df'", "echo $'\\C\\C'", "echo $'\\M\\M'", "echo $'\\M-\\C-'"):
+            for zsh in (False, True):
+                with self.subTest(cmd=cmd, zsh=zsh):
+                    try:
+                        pr.ansi_c_quotes(cmd, zsh)
+                    except ValueError:
+                        pass
 
     def test_refuses(self):
         pr = load("pr_gate", "pr-gate.py")
