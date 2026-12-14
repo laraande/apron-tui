@@ -21,6 +21,7 @@ reach the chain's builder as a prompt line, named in its "Checked by".
 ## Go
 
 - A function that wraps or breaks text to a width has a property test over random text and widths: no line wider than the width, except what its doc comment allows (a word longer than the width alone on its line), with words longer than the width, the smallest width it takes and wide runes among the inputs. Checked by: none (the slice-build builder prompt says it; a reviewer looks for it). (patterns/wrap-edge-case-overflows, adopted 2026-12-12)
+- Two functions that decide the same thing (who is you, a path) call one shared helper, never each from its own source (the view's You in one, the server's user id in the other). Checked by: none (a reviewer greps for another place that decides the same thing). (patterns/same-decision-two-sources, adopted 2026-12-14)
 
 ## Tests
 
@@ -35,6 +36,9 @@ reach the chain's builder as a prompt line, named in its "Checked by".
 - A script or hook that parses a shell builtin (the run audit, the push and PR gates) has test cases for its look-alike forms: clustered and valued options, its printing and unsetting forms, and an option-like word after an operand (`printf`'s `-v` after the format, which sets nothing). Checked by: none (`.claude/chain/audit_run.py`'s docstring says it; the gates' docstrings don't, so a reviewer looks for it there). (patterns/audit-check-misreads-shell-builtin, adopted 2026-12-12)
 - A checker reports every subprocess failure the same way, as a problem line, never as a traceback beside sibling calls that return one (no `check=True` whose `CalledProcessError` reaches the top uncaught). Checked by: none (a reviewer reads each subprocess call of a changed checker). (patterns/script-subprocess-failure-raises-traceback, adopted 2026-12-12)
 - A refusal that names a way past it (a command to run, a flag to add) names a step that gets past this case, never one that refuses the same case (`rebase.py --pushed-brief yes` for a branch it also refuses); and when the refusal reaches more than one kind of caller (the planner, a person, a build run's agents), it says which of them takes that step, since a run's agents may not run what the run's audit flags (`GIT_NEVER` in `.claude/chain/audit_run.py`: fetch, push, rebase, stash, ...). Checked by: none (a reviewer reads each changed refusal against the step it names and who can get the refusal). (patterns/refusal-way-past-caller-may-not-take, adopted 2026-12-14)
+- A refusal message names the word or form that matched, so a harmless call refused by a broad guard shows what to change. Checked by: none (a reviewer reads each changed refusal). (patterns/broad-guard-refuses-harmless-call, adopted 2026-12-14)
+- A doc or comment that says how bash or zsh reads a form has a test that runs the form in that shell (both, when it names both), not a reading from memory. Checked by: none (a reviewer looks for the test beside each such sentence). (patterns/doc-states-shell-reading-untested, adopted 2026-12-14)
+- Each refusal or fallback exit a script or hook documents has a test that reaches it (a missing or failing helper, an option bundle). Checked by: none (a reviewer matches the documented exits to the tests). (patterns/refusal-path-untested, adopted 2026-12-14)
 
 ## Docs
 

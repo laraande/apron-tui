@@ -177,6 +177,11 @@
 | R174 | Builder: an item built against its own text (checking the opposite) returns needs_decision for it instead of a logged decision (extends R36) (accepted 2026-12-14) | `.claude/workflows/slice-build.js` builder | wf_99306d9b-e69 | 1 | open |
 | R175 | The claim push: push-gate refuses `git push -u` on an `m<N>/` branch, a `make claim` picks the push form by branch kind, and a warning when the main checkout is behind origin/main (the BACKLOG entry "One way to push a branch's claim" plans the same work) | `.claude/hooks/push-gate.py`, `.claude/chain/` | wf_99306d9b-e69 | 1 | open |
 | R176 | The Final validator gets v1's verdict and evidence for items whose cited files did not change; a flip is reported as "validator disagrees with v1", not missing (related R82) | `.claude/workflows/slice-build.js` Final validator | wf_99306d9b-e69 | 1 | open |
+| R177 | A proposal line (chain-retro, the sweep): a proposal to change a shared step greps for the step's command or skill name and names each caller | `.claude/skills/chain-retro/SKILL.md`, `.claude/skills/chain-sweep/SKILL.md` | patterns/proposal-names-one-caller-of-shared-step | 6 | open |
+| R178 | A review line: a prompt paragraph shared by several agents is checked against each receiver: it holds what the line acts on, and no line of its own prompt says the opposite | the review prompts, `.claude/workflows/slice-build.js` | patterns/prompt-line-sent-agent-lacks-input | 3 | open |
+| R179 | A validator check: a test whose comment cites an Nxx is named `TestNxx_` and listed in its Tracker row | `.claude/chain/check_validation.py`, `.claude/workflows/slice-build.js` validator | patterns/test-pins-notes-answer-unnamed | 3 | open |
+| R180 | A test is seen to fail with its guard removed before it is committed, so its condition cannot hold either way (one instruction with R113) | `.claude/workflows/slice-build.js` builder, `.claude/skills/fix-brief/SKILL.md` | patterns/test-condition-cannot-fail | 5 | open |
+| R181 | Each new case or branch of the code is removed once before the commit and a test seen to fail (one instruction with R113) | `.claude/workflows/slice-build.js` builder, `.claude/skills/fix-brief/SKILL.md` | patterns/code-branch-no-test-fails-without | 3 | open |
 
 ## Swept
 
