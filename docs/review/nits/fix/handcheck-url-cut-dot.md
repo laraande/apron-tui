@@ -7,3 +7,4 @@
 - 5 fixed [reflowed-paragraph-left-over-long]: the Addresses paragraph and the problems docstring were reflowed only in part
 - 6 fixed [regression-test-comment-names-case]: TestProblemsHostCutAtRowEnd's comment named URL cuts only, while the table also pins email domains and row ends with tabs and \r
 - 7 dropped [tracked-items-removed-without-revisit]: the BACKLOG entry is removed whole while a cut next to a dot is still refused; the entry kept that case on purpose and HANDCHECK.md states it
+- 8 fixed [case-fix-newly-reaches-test]: no test for a bracketed IPv6 host, an internationalized host or a Kelvin sign in the cut part at a row's end, which the punctuation check newly reaches
