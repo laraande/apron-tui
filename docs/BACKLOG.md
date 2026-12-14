@@ -359,34 +359,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `mentions(raw) or mentions(<raw with every line break joined>)`, as
   `command_approves` does after a parse failure.
 
-### The gates miss a word with quotes or escapes in it
-
-- **Kind:** bug
-- **What goes wrong:** push-gate looks for the words `git` or `gh`
-  (`MENTION`) before it reads a command, and pr-gate for `gh` followed
-  by `pr create`, `pr ready` or `api`, both in the text as written. A
-  quote or backslash inside a word hides it from that look, while the
-  shell takes it out: `gi''t push origin HEAD:main` passes the push
-  gate, `g''h pr ready 5` and `gh pr rea''dy 5` the PR gate. The
-  approve gate has no such look before it splits the command (shlex
-  takes the quotes out), so `ma''ke approve` is refused. And no gate
-  decodes the escapes in `$'...'` (`pr_gate.ansi_c_quotes` drops the
-  backslash), so a name built from them passes every gate:
-  `$'\x67it' push origin HEAD:main`, `gh pr $'\x72eady' 5`,
-  `make $'appr\x6fve'`.
-- **Where seen:** `fix/gates-dollar-quote` (2026-12-13), by hand with
-  each gate and in its code review; on code already in `main`. Not
-  seen in a run.
-- **Severity:** medium: a gate that should refuse lets the command
-  through, but only with a quote, backslash or escape written into a
-  word.
-- **Fix:** a hand PR (`.claude/hooks/`): decode the escapes of `$'...'`
-  in `ansi_c_quotes` (`\xHH`, `\NNN`, `\uHHHH`, `\cX` and the
-  one-letter ones), keeping its re-quoting of `'`; look for `MENTION`
-  (and pr-gate's words) in the text as written and in the decoded,
-  unquoted reading; and read each word with its quotes taken out
-  (shlex does). A test per gate.
-
 ### The gates take a `#` in a `[[ =~ ]]` group for a comment
 
 - **Kind:** bug
@@ -569,6 +541,61 @@ the entry itself. An entry is removed in the PR that fixes it.
   in a `)` frame's bash reading, start a comment only after a blank
   or at a line's start; take `$((` as arithmetic only when
   `_close_bracket` finds its `))`. Each case run by bash 3.2 and zsh.
+
+### The gates miss zsh's `=cmd` and brace expansion
+
+- **Kind:** bug
+- **What goes wrong:** push-gate and pr-gate take the command word as
+  written, so zsh's `=git` (the path of git) and brace expansion pass:
+  `=gh pr ready 5`, `=git push origin HEAD:main`,
+  `git {push,} origin HEAD:main` and `gh pr {ready,} 5` each pass the
+  gate, and zsh, the Bash tool's shell, runs them.
+- **Where seen:** the code review of `fix/gates-quoted-words`
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through, but only with an `=` or braces written into the command.
+- **Fix:** a hand PR (`.claude/hooks/`): read a leading `=` off the
+  command word, and refuse a gated command whose words hold an
+  unquoted `{...,...}` (or expand it), with a test per gate.
+
+### The push and approve gates read `\$` in a `"..."` script as written
+
+- **Kind:** bug
+- **What goes wrong:** the shell turns `\$`, `` \` ``, `\"` and `\\` in
+  `"..."` into `$`, `` ` ``, `"` and `\` before `sh -c` or `eval` runs the
+  script, but the gates hand the inner script on with the backslashes
+  kept. A `$'...'` written as `\$'...'` there is then read as an escaped
+  `$` and a plain quote: `bash -c "\$'\\x67it' push origin HEAD:main"`
+  passes push-gate, `eval "make \$'appr\\x6fve'"` approve-gate, and
+  both shells run them.
+- **Where seen:** the code review of `fix/gates-quoted-words`
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through, but only with an escaped `$'...'` inside a double-quoted
+  script.
+- **Fix:** a hand PR (`.claude/hooks/push-gate.py`): un-escape a
+  double-quoted script's `\$`, `` \` ``, `\"`, `\\` and backslash line
+  break as the shell does before it is gated again, with a test in each
+  gate.
+
+### The push gate refuses a `$'\0'` beside a read-only git command
+
+- **Kind:** bug
+- **What goes wrong:** the gates refuse a `$'...'` that decodes to a
+  NUL as a command they can't parse (bash ends the quote there, zsh the
+  word), and push-gate refuses any unparsed command that names git or
+  gh. So ordinary read-only commands are refused:
+  `while IFS= read -r -d $'\0' f; do ...; done < <(git ls-files -z)`,
+  `git log --format=$'%H\0'`. The refusal was chosen (2026-12-13) and
+  kept after the review; rewriting the command (`read -d ''`,
+  `xargs -0`) avoids it.
+- **Where seen:** the code review of `fix/gates-quoted-words`
+  (2026-12-13). Not seen in a run.
+- **Severity:** low: a refusal of a harmless command, with a rewrite
+  that passes.
+- **Fix:** a hand PR (`.claude/hooks/`), only if it bites: read a
+  decoded NUL as the end of the word in the gates' parse and refuse
+  only when the cut text holds a guarded word, with a test per gate.
 
 ## Before the first release
 

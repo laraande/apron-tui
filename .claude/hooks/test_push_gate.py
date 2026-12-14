@@ -355,6 +355,64 @@ class PushGateTest(unittest.TestCase):
         ):
             self.assertAllowed(self.bash(cmd), cmd)
 
+    def test_reads_a_word_with_quotes_or_escapes_in_it(self):
+        # the shell takes the quotes and backslashes out of a word and
+        # decodes the escapes of $'...' (as bash, and as zsh, the Bash
+        # tool's shell, which drops the \ of an escape it doesn't know)
+        for cmd in (
+            "gi''t push origin HEAD:main",
+            "g\\it push origin HEAD:main",
+            "\"git\" pu''sh origin HEAD:main",
+            "$'\\x67it' push origin HEAD:main",
+            "git $'pu\\x73h' origin HEAD:main",
+            "$'\\147\\151t' push origin HEAD:main",
+            "$'\\g\\i't push origin HEAD:main",
+            "git push origin $'HEAD:\\u006dain'",
+            "$'\\x67h' pr merge 5",
+            # a NUL: bash ends the quote there, zsh the word
+            "git push origin $'HEAD:main\\0x'",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        for cmd in (
+            "gi''t status",
+            "$'\\x67it' log -1 --format=$'%h\\t%s'",
+            "echo $'\\x67it push origin HEAD:main'",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+
+    def test_refuses_an_escape_beside_one_it_cannot_decode(self):
+        # a $'...' the look can't decode must not hide a decoded word
+        # elsewhere in the command, nor send a crash to the last-resort
+        # check that reads only the text as written
+        for cmd in ("echo $'\\U00110000'; $'\\x67it' push origin HEAD:main",
+                    "echo $'\\c\u00df' $'\\C\\C'; $'\\x67it' push origin HEAD:main",
+                    "echo $'\\c\u00df' $'\\C\\C'; git $'pu\\x73h' origin HEAD:main",
+                    "echo $$'x'; $'\\x67it' push origin HEAD:main"):
+            self.assertRefused(self.bash(cmd), cmd)
+
+    def test_reads_escapes_in_a_script_and_after_an_escaped_backslash(self):
+        # a $'...' in "..." that a shell or eval runs, and an escaped
+        # backslash before a line break, which joins nothing
+        for cmd in ("zsh -c \"$'\\x67it' push origin HEAD:main\"",
+                    "eval \"$'\\x67it' push origin HEAD:main\"",
+                    "echo \\\\\n$'\\x67it' push origin HEAD:main"):
+            self.assertRefused(self.bash(cmd), cmd)
+        self.assertAllowed(self.bash("zsh -c \"$'\\x67it' status\""), "zsh -c git status")
+
+    def test_reads_an_escaped_word_where_a_quote_reads_as_dollar_quote(self):
+        # where the quoted reading fails ($$', backquotes), a '$' quote
+        # read as the start of a $'...' must not hide a plain gi\t
+        for cmd in ("echo $$'a'; echo '$'; gi\\t push origin main; echo 'b'",
+                    "echo `echo $'x'` '$' ; gi\\t push; : 'x'"):
+            self.assertRefused(self.bash(cmd), cmd)
+
+    def test_refuses_input_it_cannot_read_that_names_an_escaped_git(self):
+        # not JSON: the command's backslashes are doubled in it; push is
+        # not a word there, so the escaped git must be seen
+        raw = '{"tool_input": {"command": "$\'\\\\x67it\' $\'pu\\\\x73h\' origin HEAD:main"'
+        r = subprocess.run([HOOK], input=raw, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, "%r passed: %s" % (raw, r.stderr))
+
     def test_refuses_words_after_a_hash_glued_to_a_paren(self):
         # bash reads x=(a)#b and <(true)#b as one word, so the words after
         # it run; a reader that takes the # as a comment would skip them

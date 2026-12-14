@@ -55,8 +55,10 @@ error, or push-gate.sh finding no python3 or this file failing), it
 refuses the call only if it is a Bash command that mentions push or
 merge as a word, or an MCP tool that may merge, push or delete a branch;
 a Bash command it can't split (a quote left open, a quote after $$, a
-$' after a $( in "..." or in backquotes) is refused if it names git or
-gh;
+$' after a $( in "..." or in backquotes, a $'...' that decodes to a NUL
+or past Unicode's last code point) is refused if it names git or
+gh, also with quotes, backslashes or $'...' escapes in the word (gi''t,
+$'\\x67it': the shell's reading, pr_gate.mentions);
 a heredoc whose body it can't find exactly, or a << it takes for one
 (`$((1<<4))`, pr_gate.strip_heredocs), also refuses one that names git
 or gh. Every other call passes, so a
@@ -80,6 +82,7 @@ pr_gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pr_gate)
 
 MENTION = re.compile(r"\b(git|gh)\b", re.IGNORECASE)
+PUSH_OR_MERGE = re.compile(r"\b(push|merge)\b", re.IGNORECASE)
 # Protected paths (docs/CHAIN.md, Safety): no branch the chain pushes may
 # change them. CLAUDE.md and CLAUDE.local.md count anywhere; the protocol
 # submodule pointer shows as the path "protocol". make reads GNUmakefile
@@ -265,13 +268,16 @@ def split(cmd):
 
 def readings(cmd, inner):
     """cmd's simple commands, split(clean(cmd)), as one reading; when cmd
-    holds a $', a second one of cmd with its $'...' quotes read
-    (pr_gate.ansi_c_quotes), which clean() reads only as '...', so that
-    $'\\'' would hide the rest of the line. A gate checks every reading.
+    holds a $', one more of cmd with its $'...' quotes read and their
+    escapes decoded (pr_gate.ansi_c_quotes), or two where bash and zsh
+    decode them apart: clean() reads $'...' only as '...', so that
+    $'\\'' would hide the rest of the line and $'\\x67it' read as x67it.
+    A gate checks every reading.
     Raises ValueError when either can't be read."""
     out = [split(clean(cmd, inner))]
     if "$'" in cmd:
-        out.append(split(clean(pr_gate.ansi_c_quotes(cmd), inner)))
+        for ansi in dict.fromkeys(pr_gate.ansi_c_quotes(cmd, zsh) for zsh in (False, True)):
+            out.append(split(clean(ansi, inner)))
     return out
 
 
@@ -742,15 +748,16 @@ def gate_bash(cmd, d, depth=0):
         # one is seen, and so is a line after a comment's `\`, which joins
         # nothing (`# x\` then `gh api ...` would read `xgh`)
         joined = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
-        if any(MENTION.search(t) or re.search(r"\b(push|merge)\b", t, re.IGNORECASE) for t in (cmd, joined)):
+        if any(pr_gate.mentions(MENTION, t) or pr_gate.mentions(PUSH_OR_MERGE, t) for t in (cmd, joined)):
             block("could not parse the command (%s); refusing a command that may push or merge." % e)
         return
-    if not MENTION.search(cmd):
+    # as written and as the shell reads its words (gi''t, $'\x67it')
+    if not pr_gate.mentions(MENTION, cmd):
         return
     inner = []
     try:
         cmd_readings = readings(cmd, inner)
-    except ValueError:
+    except Exception:  # a bug in the reading too: refused here, not passed on
         # any git or gh command (MENTION matched above): the gate also
         # guards gh api ref writes and deletes, which name neither push
         # nor merge
@@ -793,12 +800,12 @@ def gate_bash(cmd, d, depth=0):
 def risky(data):
     """Whether a call the gate could not judge may push or merge."""
     if not isinstance(data, dict):
-        return bool(RISKY.search(data))
+        return pr_gate.mentions(RISKY, data)
     tool = str(data.get("tool_name", ""))
     if tool.startswith("mcp__"):
         return bool(re.search(r"merge|push|delete_branch|_ref", tool, re.IGNORECASE))
     inp = data.get("tool_input")
-    return tool == "Bash" and isinstance(inp, dict) and bool(RISKY.search(str(inp.get("command", ""))))
+    return tool == "Bash" and isinstance(inp, dict) and pr_gate.mentions(RISKY, str(inp.get("command", "")))
 
 
 def main(raw):
