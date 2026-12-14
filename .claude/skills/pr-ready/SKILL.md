@@ -49,11 +49,13 @@ result lines and findings.
 - A slice PR: check that its PLAN row's PR cell holds the draft PR's
   number (the claim, slice-brief's "Claim it" step; the builder writes
   it from the run's `pr` argument, and the validator checks it). If it
-  doesn't (a slice built by hand), add it now, before the checks: with
-  no draft PR yet, open one first (`git push -u origin <branch>`, then
-  `gh pr create --draft --fill`); then write its number in the row, as
-  a fixup of the commit that set the row to `in review`, or a plain
-  commit on a pushed branch, never a commit after the reviews.
+  doesn't (a slice built by hand), add it now, before the checks, never
+  as a commit after the reviews: on a branch with a draft PR, as a
+  fixup of the commit that set the row to `in review` (a plain commit
+  if that commit is pushed); with no draft PR yet, open one first
+  (`git push -u origin <branch>`, then `gh pr create --draft --fill`),
+  which pushes every commit, so the number and the review fixes are
+  plain commits from then on (step 3).
 - A PR that applies rows of the chain's proposals ledger
   (`docs/chain/proposals.md`, wholly or in part): note their ids now;
   step 5 marks them.

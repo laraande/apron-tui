@@ -310,8 +310,11 @@ Rules for the parts:
   commit for it after the reviews. A claimed branch is rebased with
   `rebase.py --pushed-brief yes` (docs/CHAIN.md, "Rebasing a branch").
   A branch whose mockup is already a draft PR is claimed by that PR:
-  push the branch the same way and skip `gh pr create`; the mockup PR's
-  number is `pr`.
+  skip `gh pr create` (the mockup PR's number is `pr`), run `git branch
+  --unset-upstream` if the branch tracks origin's (the preflight refuses
+  it), and push the same way. Origin then holds the mockup's commits, so
+  `--pushed-brief` refuses the branch: it follows main by merging main
+  in, only on a conflict.
 - The workflow takes the brief's path, that commit's SHA
   (`briefCommit`) and the draft PR's number (`pr`), which the user sees
   in the arguments they approve (the args object, docs/CHAIN.md,
