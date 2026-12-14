@@ -331,6 +331,42 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertRefused(cmd)
 
+    def test_reads_quotes_and_groups_across_lines(self):
+        # each checked with bash 3.2 and zsh: a quote, group or arithmetic
+        # that runs onto the next line leaves that line's # inside it, no
+        # comment, so the gh after it runs
+        for cmd in (
+            'echo "$(echo "\n#")"; gh pr ready 1',
+            "x=1; (( 1 >\n#x )); gh pr ready 1",
+            "echo `true\n#x`; gh pr ready 1",
+            'echo "${x:-\n#}"; gh pr ready 1',
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        # once the forms close, a # that starts a word is a comment again
+        self.assertAllowed('echo "$(echo "\n")"\n# gh pr ready 1')
+
+    def test_reads_zsh_dollar_bracket_as_arithmetic(self):
+        # zsh reads $[...] as arithmetic, to its ], also across lines and
+        # around [...] in it: a # in it is no comment, and the gh runs
+        for cmd in (
+            "x=1; echo $[ #x ]; gh pr ready 1",
+            "x=1; echo $[\n#x ]; gh pr ready 1",
+            "a=(1 2); echo $[ a[#a] ]; gh pr ready 1",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        # after its ], a # that starts a word is a comment
+        self.assertAllowed("echo $[ 1 ] # gh pr ready 1")
+
+    def test_carries_no_quote_from_a_heredoc_body(self):
+        # the bodies are dropped before the lines are read, so a quote or
+        # $( in one opens nothing: the # line after the end is a comment
+        pr = load("pr_gate", "pr-gate.py")
+        cmd = pr.normalize("cat <<'EOF'\n\"$(\nEOF\n#x; gh pr ready 1")
+        self.assertEqual(list(pr.gh_calls(cmd, "/r")), [])
+        self.assertAllowed("cat <<'EOF'\n\"$( `\nEOF\n#x; gh pr ready 1")
+
     def test_refuses_a_quote_in_a_quoted_parameter_expansion(self):
         # in "${x#'...'}" bash reads the ' as a quote and zsh as text, so
         # the two close the expansion in different places
@@ -421,6 +457,35 @@ class GluedHashTest(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual(self.pr.glued_hash(line), want)
+
+    def test_carries_the_stack_to_the_next_line(self):
+        # stack holds what is open at the line's end, and the next line is
+        # read from it (want: where the comment starts, None for none)
+        for lines, want in (
+            (['echo "$(echo "', '#")"; gh'], [None, None]),
+            (["(( 1 >", "#x )) #c"], [None, 6]),
+            (["echo `true", "#x`; gh #c"], [None, 8]),
+            (["echo $(true", "#c ); gh", "); gh"], [None, 0, None]),
+            (["echo $[", "#x ] #c"], [None, 5]),
+        ):
+            with self.subTest(lines=lines):
+                stack = []
+                for line, end in zip(lines, want):
+                    got = self.pr.glued_hash(line, stack)
+                    self.assertEqual(got, len(line) if end is None else end)
+                self.assertEqual(stack, [])
+
+    def test_dollar_bracket_is_arithmetic(self):
+        for line, want in (
+            ("echo $[ #x ]; gh", None),
+            ("echo $[ a[#a] ]; gh", None),
+            ("echo $[ (1) #x ]; gh", None),
+            ("echo $[ 1 ] #c", 12),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(self.pr.glued_hash(line), len(line) if want is None else want)
+        with self.assertRaises(ValueError):
+            self.pr.glued_hash("echo $[ ' ]; gh #'")
 
     def test_refuses_a_quote_in_quoted_braces(self):
         for line in ("echo \"${x#'} #'}\"; gh", "echo \"$(echo \"${x#'a'}\")\""):

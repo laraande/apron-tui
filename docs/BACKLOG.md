@@ -572,31 +572,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   change seen while live is not logged again after a reconnect; NOTES
   N19 and DESIGN 8.13 updated.
 
-### The PR gate's comment rule reads each line on its own
-
-- **Kind:** bug
-- **What goes wrong:** pr-gate's `glued_hash`
-  (`.claude/hooks/pr-gate.py`) finds each line's comment with no
-  quotes or groups open, so a `"$(...)"`, backquote or arithmetic
-  that runs onto the next line leaves a `#` at that line's start read
-  as a comment, and the rest of the line is dropped: `echo "$(echo "`,
-  then `#")"; gh pr ready 1` passes the gate, and bash and zsh run the
-  `gh` (also `(( 1 >`, then `#x )); gh pr ready 1`). A plain quote
-  left open is refused, since shlex can't split the line. zsh's
-  `$[...]` arithmetic is not
-  tracked either: `echo $[ #x ]; gh pr ready 1` passes, and zsh runs
-  the `gh`.
-- **Where seen:** the code review of `fix/pr-gate-comment-forms`
-  (2026-12-13), with bash 3.2 and zsh; on code already in `main`. Not
-  seen in a run.
-- **Severity:** medium: a gate that should refuse lets the command
-  through, after a substitution or arithmetic that spans lines with a
-  `#` at the start of a later line.
-- **Fix:** a hand PR (`.claude/hooks/`): carry `glued_hash`'s stack
-  from one line to the next in `commands()` (after `strip_heredocs`
-  has taken the bodies out, so `--body "$(cat <<'EOF'` still reads),
-  and read `$[` as arithmetic up to its `]`. A test per form.
-
 ### The push and approve gates take a `#` in a quoted `${...}` for a comment
 
 - **Kind:** bug
