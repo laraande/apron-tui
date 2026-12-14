@@ -78,6 +78,12 @@ func TestProblemsHostCutAtRowEnd(t *testing.T) {
 		{"see https://secret.net._\nx.example.com", "secret.net._"},
 		{"see https://secret.net.~~\nx.example.com", "secret.net.~~"},
 		{"see https://secret.net*\nx.example.com", "secret.net*"},
+		// So is a bracketed IPv6 host, and an internationalized one (on
+		// the safe side); a Kelvin sign in the cut part lower-cases to k
+		// and is cut as before.
+		{"dial https://[fe80::1]\nx.example.com/x", "fe80::1"},
+		{"dial https://caf\u00e9.exa\nmple.com/x", "caf\u00e9.exa"},
+		{"dial https://\u212Achat.exa\nmple.com/x", ""},
 	} {
 		got := h.problems("the comment", c.text)
 		if c.want == "" {

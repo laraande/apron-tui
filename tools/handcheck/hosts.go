@@ -122,8 +122,8 @@ var (
 	domainToRowEndRE = regexp.MustCompile(`(?i)^(-[a-z0-9-]*[a-z0-9])?` + rowBreakPattern)
 	rowEndRE         = regexp.MustCompile(`^` + rowBreakPattern)
 	// A host's spelling that cutAtRowEnd can take as cut: one holding any
-	// other character (secret.net.* ending a sentence in emphasis) is no
-	// host's first part.
+	// other character (secret.net.* ending a sentence in emphasis) is
+	// read as it is.
 	hostChars = regexp.MustCompile(`^[a-z0-9.-]*`)
 	ipv4RE    = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 )
@@ -204,9 +204,11 @@ func joinedOffset(breaks [][]int, i int) int {
 // nor is one spelled with a dot at its end, hyphens after it aside
 // (secret.net. ending a sentence, then example.com; secret.net.-): a
 // host cut next to a dot is refused by its cut part, on the safe side.
-// Nor is a host spelled with a character outside letters, digits, dots
-// and hyphens (a URL's host may take in punctuation after it, such as
-// the * of secret.net.* in emphasis): no allowed host holds one.
+// Nor is a host spelled with a character outside the letters a to z,
+// digits, dots and hyphens (a URL's host may take in punctuation after
+// it, such as the * of secret.net.* in emphasis); an internationalized
+// host cut that way (café.exa) is read by its cut part too, on the safe
+// side.
 func cutAtRowEnd(rest string, m hostAt, at int, joined []hostAt) bool {
 	sp := m.spelled
 	if m.email {
