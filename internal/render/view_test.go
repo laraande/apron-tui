@@ -239,3 +239,24 @@ func TestViewURLHostPunycode(t *testing.T) {
 		t.Errorf("Body = %q, want %q", got, want)
 	}
 }
+
+// TestViewLinkTextIsURL: a link whose text equals its URL is drawn once in
+// the view, as in the pane, when the URL holds a character the sanitizer
+// removes: the text is compared without its placeholders, an escape
+// sequence's read as the pane's ␛ (design §9.3; B1, B3).
+func TestViewLinkTextIsURL(t *testing.T) {
+	ph := Options{Width: 60, Placeholders: true}
+	for _, c := range []struct{ in, body, view string }{
+		{"[https://a\u202Eb.com](https://a\u202Eb.com)", "▏ https://ab.com", "https://a[⟨U+202E⟩]b.com"},
+		{"[a\u202Eb](a\u202Eb)", "▏ ab", "a[⟨U+202E⟩]b"},
+		{"[a&#27;cb](a&#27;cb)", "▏ ab", "a[⟨ESC⟩]cb"},
+	} {
+		m := Message{Text: c.in, Markdown: true}
+		if got := viewText(Body(m, Options{Width: 60})); got != c.body {
+			t.Errorf("Body(%q) = %q, want %q", c.in, got, c.body)
+		}
+		if got := viewText(View(m, ph)); got != c.view {
+			t.Errorf("View(%q) = %q, want %q", c.in, got, c.view)
+		}
+	}
+}

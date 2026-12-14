@@ -24,6 +24,8 @@ const (
 	attrHeading                  // heading text
 	attrNotice                   // a notice's text (design §8.5)
 	attrHole                     // a placeholder for what sanitize removed (Options.Placeholders)
+	attrShown                    // shown, not kept: a placeholder, an escape's rest, an added ◌ (Options.Placeholders)
+	attrEsc                      // a placeholder where sanitize.Block leaves ␛ (Options.Placeholders)
 )
 
 // span is a run of text with one set of attributes. Its text is either

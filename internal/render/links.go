@@ -16,14 +16,7 @@ func link(text []span, dest string, a attr, o Options) []span {
 	}
 	dest = o.restore(dest)
 	l := sanitize.URL(dest)
-	var plain strings.Builder
-	for _, s := range text {
-		// A warning that textSpans drew in the label is not part of it.
-		if s.attr&attrWarn == 0 {
-			plain.WriteString(s.text)
-		}
-	}
-	p := strings.TrimRight(plain.String(), " ")
+	p := strings.TrimRight(kept(text), " ")
 	if p == l.Text().String() || p == sanitize.Block(dest).String() {
 		return o.url(l, dest, a)
 	}
@@ -32,6 +25,29 @@ func link(text []span, dest string, a attr, o Options) []span {
 	}
 	return append(append(text, span{" ", a}), o.bracketURL(l, dest, a)...)
 }
+
+// kept is the text of spans as the pane draws it: without a warning that
+// textSpans drew in a link's label, which is not part of the label, and
+// with o.Placeholders without what the view adds to show what sanitize
+// removed, a placeholder where sanitize.Block leaves ␛ read as ␛. So a
+// link whose text equals its URL is drawn once in the view as in the pane.
+func kept(spans []span) string {
+	var b strings.Builder
+	for _, s := range spans {
+		switch {
+		case s.attr&attrWarn != 0:
+		case s.attr&attrEsc != 0:
+			b.WriteString(escMark)
+		case s.attr&attrShown == 0:
+			b.WriteString(s.text)
+		}
+	}
+	return b.String()
+}
+
+// escMark is the ␛ that sanitize.Block leaves where it removed an escape
+// sequence.
+const escMark = "\u241B"
 
 // bracketURL is `<url>`, with a warning after it for a suspicious URL. l
 // is sanitize.URL(raw).
@@ -187,17 +203,31 @@ func textSpans(raw string, a attr, o Options) []span {
 }
 
 // block is raw text made safe by sanitize.Block, in one span; with
-// o.Placeholders, as sanitize.BlockShown shows it, each placeholder in a
-// span of its own in reverse video (attrHole).
+// o.Placeholders, as sanitize.BlockShown shows it (shown).
 func (o Options) block(raw string, a attr) []span {
 	if !o.Placeholders {
 		return []span{{sanitize.Block(raw).String(), a}}
 	}
-	var out []span
-	for _, p := range sanitize.BlockShown(o.restore(raw), o.ASCII) {
+	return shown(sanitize.BlockShown(o.restore(raw), o.ASCII), a, true)
+}
+
+// shown is the pieces of sanitize.BlockShown's kind in spans: each
+// placeholder in a span of its own in reverse video (attrHole), and every
+// piece that is not kept text marked attrShown. With block, the pieces are
+// Block's, and the placeholder of an escape sequence, where Block leaves
+// ␛, is marked attrEsc.
+func shown(ps []sanitize.Piece, a attr, block bool) []span {
+	out := make([]span, 0, len(ps))
+	for _, p := range ps {
 		pa := a
 		if p.Hole {
 			pa |= attrHole
+		}
+		if p.Removed || p.Base {
+			pa |= attrShown
+		}
+		if p.Esc && block {
+			pa |= attrEsc
 		}
 		out = append(out, span{p.Text.String(), pa})
 	}
