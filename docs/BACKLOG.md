@@ -2101,6 +2101,60 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a wrong check a fixer adds stops before the reviews,
   or gets its fix round, and a test pins it.
 
+### A slice's PR number in its PLAN row at the claim
+
+- **Kind:** chore
+- **What:** pr-ready puts a slice's PR number in its PLAN row after the
+  checks and reviews (`.claude/skills/pr-ready/SKILL.md`, "A slice PR"),
+  saying the number doesn't exist yet; slice-brief, the validator's
+  `plan` evidence (`.claude/agents/validator.md`), docs/CHAIN.md (the
+  planner diagram and "the workflow can't") and the fixture in
+  `.claude/skills/slice-brief/test_check_brief.py` say the same. Since
+  a slice is claimed as a draft PR with its brief (CONTRIBUTING.md,
+  "Saying you're on it"), it does. Coming last, the edit is a change
+  after the reviews: a short review, a Reviews line and a second
+  `mark-ready.sh`, which runs the whole `make check` again for two
+  lines of PLAN.md (M2.4f2, #293, 2026-12-14).
+- **Proposal:** the planner puts the number in the PLAN row when it
+  opens the claim's draft PR (the step "The slice claim step in a
+  skill" adds), so the row edit before the brief already holds it, and
+  the builder keeps it when it sets the row to `in review`; pr-ready
+  only checks that it is there.
+- **Why later:** found during M2.4f2's pr-ready (2026-12-14); a change
+  to two skills, the validator and CHAIN.md, queued for the tools
+  sessions.
+- **Done when:** pr-ready has no PLAN commit after the checks for a
+  slice, and every copy named in What says where the number goes.
+
+### Nothing sets a merged slice's PLAN row to done
+
+- **Kind:** chore
+- **What:** slice-brief and the validator's `plan` evidence
+  (`.claude/agents/validator.md`) say a slice's row "becomes done after
+  the merge, in a later PR", but no skill does it. M2.4c, d, e1–e3 and
+  f stayed `in review` on the plan page after their PRs merged (#225 to
+  #293) until a plan PR set them by hand; the last such change before
+  was commit `f9be1a24` (2026-12-11, through #209), also by hand.
+  Separately, the slices skipped a rule that exists: docs/PLAN.md,
+  "Keeping it current", has each slice PR update the Design coverage
+  lines of the criteria it closes, and #244 left its lines at `open
+  (M2.4d)`.
+- **Proposal:** the next slice's start does it: slice-brief's PLAN row
+  edit (the commit before the brief) also sets every slice row whose
+  PR has merged to `done`. The last slice of an increment has no next
+  slice, so the increment's move to Done (docs/PLAN.md) does the same.
+  This puts other slices' rows in a slice's PR, which CLAUDE.md's "in
+  that slice's PR or in a plan PR the maintainer asks for" doesn't
+  allow: that line changes too, with the user's OK on its text. The
+  validator's `plan` item checks the Design coverage lines of the
+  criteria closed; `/maintain` could list a merged row still `in
+  review`.
+- **Why later:** seen on the plan page (2026-12-14); the rows were set
+  by hand in a plan PR, and the skill step is its own tooling change.
+- **Done when:** a skill step sets merged rows to done, slice-brief,
+  the validator and CLAUDE.md agree on it, and a check (a test or
+  `/maintain`) finds a merged row left `in review`.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
