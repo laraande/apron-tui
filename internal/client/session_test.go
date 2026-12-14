@@ -202,7 +202,7 @@ func TestGuestSignInAndLive(t *testing.T) {
 	if m := waitFor[MessageApplied](h); m.Change != ChangeNotice {
 		t.Errorf("welcome %+v", m)
 	}
-	if si := waitFor[SignedIn](h); si.You.UserID != "guest_1" || !si.NewIdentity {
+	if si := waitFor[SignedIn](h); si.You.UserID != "guest_1" || !si.NewIdentity || si.Scheme != "guest" {
 		t.Errorf("signed in %+v", si)
 	}
 	if rs := waitFor[RoomsListed](h); len(rs.Joined) != 1 || rs.Joined[0] != (Room{ID: "general", Title: "General", Tracked: true}) {

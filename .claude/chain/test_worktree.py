@@ -3,6 +3,7 @@ checkout, each with its submodule from the repository's own copy."""
 
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -250,9 +251,423 @@ class TestFallback(unittest.TestCase):
             self.assertIn("could not remove %s and branch chore/x" % wt, err)
 
 
+def gh_says(prs=None, error=None):
+    """A stand-in for worktree.gh: the PR list as GitHub would give it, or
+    gh failing with `error`. prs: branch -> [(number, state, head sha)]."""
+    calls = []
+
+    def fake(here, *args):
+        calls.append(args)
+        if error:
+            raise worktree.Refused("gh %s: %s" % (args[0], error))
+        head = [a for a in args if a.startswith("--head=")][0][len("--head="):]
+        return json.dumps([{"number": n, "state": st, "headRefOid": sha, "isCrossRepository": False}
+                           for n, st, sha in (prs or {}).get(head, [])])
+    fake.calls = calls
+    return fake
+
+
+class Done(unittest.TestCase):
+    """worktree.py done <branch>: the checks before a remove, and the remove."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.r = Repo(os.path.realpath(self.tmp.name))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def branch(self, name="chore/x", pushed=True, unlock=True):
+        """A worktree made by add, with one commit, pushed; unlocked as
+        handoff does before done."""
+        wt = os.path.join(self.r.d, name.replace("/", "-"))
+        code, _, err = self.r.main("add", name, wt)
+        self.assertEqual(code, 0, err)
+        with open(os.path.join(wt, "file with space"), "w") as f:
+            f.write("x\n")
+        run(wt, "git", "add", "file with space")
+        run(wt, "git", *C, "commit", "-q", "-m", "work")
+        if pushed:
+            run(wt, "git", "push", "-q", "origin", name)
+        if unlock:
+            run(self.r.top, "git", "worktree", "unlock", wt)
+        return wt, run(wt, "git", "rev-parse", "HEAD").strip()
+
+    def done(self, branch, gh, cwd=None):
+        with unittest.mock.patch.object(worktree, "gh", gh):
+            if cwd is None:
+                return self.r.main("done", branch)
+            out, err = io.StringIO(), io.StringIO()
+            old = os.getcwd()
+            os.chdir(cwd)
+            try:
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = worktree.main(["done", branch])
+            finally:
+                os.chdir(old)
+            return code, out.getvalue(), err.getvalue()
+
+    def assertKept(self, wt, branch="chore/x"):
+        self.assertTrue(os.path.isdir(wt))
+        self.assertNotEqual(run(self.r.top, "git", "branch", "--list", branch), "")
+
+    def test_a_merged_clean_branch_is_removed_with_its_branch_and_a_pull_line(self):
+        wt, tip = self.branch()
+        code, out, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+        self.assertEqual(code, 0, err)
+        self.assertFalse(os.path.exists(wt))
+        self.assertEqual(run(self.r.top, "git", "branch", "--list", "chore/x"), "")
+        self.assertNotIn(wt, run(self.r.top, "git", "worktree", "list"))
+        self.assertIn("git -C %s pull --ff-only" % self.r.top, out)
+
+    def test_the_newest_pr_decides(self):
+        # a dropped claim's closed PR, then a merged one; and the other way round
+        wt, tip = self.branch()
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(9, "CLOSED", tip), (3, "MERGED", tip)]}))
+        self.assertEqual(code, 1)
+        self.assertIn("#9 is closed", err)
+        self.assertKept(wt)
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(3, "CLOSED", tip), (9, "MERGED", tip)]}))
+        self.assertEqual(code, 0, err)
+
+    def test_an_open_closed_or_missing_pr_is_refused(self):
+        wt, tip = self.branch()
+        for prs, want in (([(7, "OPEN", tip)], "#7 is open"), ([(7, "CLOSED", tip)], "#7 is closed"),
+                          ([], "no pull request")):
+            code, _, err = self.done("chore/x", gh_says({"chore/x": prs}))
+            self.assertEqual(code, 1, prs)
+            self.assertIn(want, err)
+            self.assertKept(wt)
+
+    def test_a_pr_from_a_fork_with_the_same_branch_name_does_not_count(self):
+        wt, tip = self.branch()
+
+        def fork(here, *args):
+            return json.dumps([{"number": 7, "state": "MERGED", "headRefOid": tip, "isCrossRepository": True}])
+        code, _, err = self.done("chore/x", fork)
+        self.assertEqual(code, 1)
+        self.assertIn("no pull request", err)
+        self.assertKept(wt)
+
+    def test_gh_failing_is_refused_and_named(self):
+        wt, _ = self.branch()
+        code, _, err = self.done("chore/x", gh_says(error="HTTP 401: Bad credentials"))
+        self.assertEqual(code, 1)
+        self.assertIn("HTTP 401: Bad credentials", err)
+        self.assertKept(wt)
+
+    def test_an_unpushed_commit_is_refused(self):
+        wt, tip = self.branch()
+        run(wt, "git", *C, "commit", "-q", "--allow-empty", "-m", "after the merge")
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+        self.assertEqual(code, 1)
+        self.assertIn("not the head of #7", err)
+        self.assertKept(wt)
+
+    def test_a_dirty_tree_is_refused(self):
+        wt, tip = self.branch()
+        with open(os.path.join(wt, "file with space"), "a") as f:
+            f.write("more\n")
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+        self.assertEqual(code, 1)
+        self.assertIn("file with space", err)
+        self.assertKept(wt)
+
+    def test_an_untracked_file_is_refused(self):
+        wt, tip = self.branch()
+        with open(os.path.join(wt, "new.txt"), "w") as f:
+            f.write("x\n")
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+        self.assertEqual(code, 1)
+        self.assertIn("new.txt", err)
+        self.assertKept(wt)
+
+    def test_a_dirty_submodule_is_refused(self):
+        wt, tip = self.branch()
+        with open(os.path.join(wt, "protocol", "draft.md"), "w") as f:
+            f.write("x\n")
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+        self.assertEqual(code, 1)
+        self.assertIn(os.path.join("protocol", "draft.md"), err)
+        self.assertKept(wt)
+
+    def test_a_submodule_commit_is_refused(self):
+        wt, tip = self.branch()
+        run(os.path.join(wt, "protocol"), "git", *C, "commit", "-q", "--allow-empty", "-m", "local spec edit")
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+        self.assertEqual(code, 1)
+        self.assertIn("protocol", err)
+        self.assertKept(wt)
+
+    def test_a_locked_worktree_is_refused(self):
+        wt, tip = self.branch(unlock=False)
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+        self.assertEqual(code, 1)
+        self.assertIn("locked", err)
+        self.assertKept(wt)
+
+    def test_a_run_from_inside_the_target_is_refused(self):
+        wt, tip = self.branch()
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}), cwd=wt)
+        self.assertEqual(code, 1)
+        self.assertIn("main checkout", err)
+        self.assertKept(wt)
+        sub = os.path.join(wt, "protocol")
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}), cwd=sub)
+        self.assertEqual(code, 1)
+        self.assertIn("main checkout", err)
+        self.assertKept(wt)
+
+    def test_a_run_from_the_main_checkouts_submodule_is_refused(self):
+        wt, tip = self.branch()
+        code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}),
+                                 cwd=os.path.join(self.r.top, "protocol"))
+        self.assertEqual(code, 1)
+        self.assertIn("main checkout", err)
+        self.assertKept(wt)
+
+    def test_a_rename_in_the_work_tree_column_names_both_paths_whole(self):
+        wt, _ = self.branch()
+        real = worktree.git
+
+        def git(cwd, *args, check=True):
+            if "status" in args and cwd == wt:  # porcelain v1 may put R in the work-tree column (an intent-to-add file)
+                return subprocess.CompletedProcess(args, 0, " R new name\0old name\0?? other\0", "")
+            return real(cwd, *args, check=check)
+        with unittest.mock.patch.object(worktree, "git", git):
+            changed, _ = worktree.changes(wt)
+        self.assertEqual(changed, ["new name", "other"])
+
+    def test_the_script_inside_the_target_is_refused(self):
+        wt, tip = self.branch()
+        with unittest.mock.patch.object(worktree, "__file__", os.path.join(wt, ".claude", "chain", "worktree.py")):
+            code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+        self.assertEqual(code, 1)
+        self.assertIn("own copy", err)
+        self.assertKept(wt)
+
+    def test_the_main_checkout_or_no_worktree_is_refused(self):
+        code, _, err = self.done("main", gh_says({"main": [(1, "MERGED", "0" * 40)]}))
+        self.assertEqual(code, 1)
+        self.assertTrue(os.path.isdir(self.r.top))
+        run(self.r.top, "git", "branch", "chore/bare")
+        code, _, err = self.done("chore/bare", gh_says())
+        self.assertEqual(code, 1)
+        self.assertIn("no worktree", err)
+
+    def test_ignored_files_are_listed_before_the_remove(self):
+        wt, tip = self.branch()
+        common = run(self.r.top, "git", "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+        with open(os.path.join(common, "info", "exclude"), "a") as f:
+            f.write("*.log\n")
+        with open(os.path.join(wt, "build out.log"), "w") as f:
+            f.write("x\n")
+        code, out, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+        self.assertEqual(code, 0, err)
+        self.assertIn("build out.log", out)
+        self.assertFalse(os.path.exists(wt))
+
+    def test_main_checkout_off_main_or_dirty_still_removes_without_a_pull_line(self):
+        for setup, why in ((lambda: run(self.r.top, "git", "switch", "-q", "-c", "elsewhere"), "on elsewhere"),
+                           (lambda: open(os.path.join(self.r.top, "scratch.txt"), "w").close(), "has changes")):
+            with tempfile.TemporaryDirectory() as d:
+                self.r = Repo(os.path.realpath(d))
+                wt, tip = self.branch()
+                setup()
+                code, out, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+                self.assertEqual(code, 0, err)
+                self.assertFalse(os.path.exists(wt))
+                self.assertNotIn("pull --ff-only", out)
+                self.assertIn(why, out)
+
+    def test_a_failure_after_the_remove_names_what_is_left(self):
+        wt, tip = self.branch()
+        real = worktree.git
+
+        def no_delete(cwd, *args, check=True):
+            if args[:2] == ("branch", "-D"):
+                if check:
+                    raise worktree.Refused("git branch: refused")
+                return subprocess.CompletedProcess(args, 1, "", "refused")
+            return real(cwd, *args, check=check)
+        with unittest.mock.patch.object(worktree, "git", no_delete):
+            code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
+        self.assertEqual(code, 1)
+        self.assertFalse(os.path.exists(wt))
+        self.assertIn("removed %s" % wt, err)
+        self.assertIn("branch chore/x is left", err)
+
+
+class Lock(unittest.TestCase):
+    def test_add_locks_the_new_worktree_and_scratch_does_not(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = Repo(os.path.realpath(d))
+            wt = os.path.join(r.d, "wt")
+            self.assertEqual(r.main("add", "chore/x", wt, env={"CLAUDE_CODE_SESSION_ID": "abc-123"})[0], 0)
+            old = os.path.join(r.d, "old")
+            self.assertEqual(r.main("scratch", old, "HEAD")[0], 0)
+            listing = run(r.top, "git", "worktree", "list", "--porcelain")
+            entries = {e.splitlines()[0][len("worktree "):]: e for e in listing.strip().split("\n\n")}
+            self.assertIn("locked", entries[wt])
+            self.assertIn("abc-123", entries[wt])
+            self.assertNotIn("locked", entries[old])
+
+
+class Prune(unittest.TestCase):
+    """worktree.py prune: offers the worktrees done would remove, one by one."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.r = Repo(os.path.realpath(self.tmp.name))
+        mk = Done.branch.__get__(self)
+        self.assertEqual = unittest.TestCase.assertEqual.__get__(self)
+        self.merged, self.mtip = mk("chore/merged")
+        self.open, self.otip = mk("chore/open")
+        self.locked, self.ltip = mk("chore/locked", unlock=False)
+        self.scratch = os.path.join(self.r.d, "scratch")
+        self.assertEqual(self.r.main("scratch", self.scratch, "HEAD")[0], 0)
+        self.gh = gh_says({"chore/merged": [(1, "MERGED", self.mtip)], "chore/open": [(2, "OPEN", self.otip)],
+                           "chore/locked": [(3, "MERGED", self.ltip)]})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def prune(self, answers, *args):
+        asked = []
+
+        def ask(q):
+            asked.append(q)
+            return answers.pop(0) if answers else None
+        with unittest.mock.patch.object(worktree, "gh", self.gh), unittest.mock.patch.object(worktree, "ask", ask):
+            code, out, err = self.r.main("prune", *args)
+        return code, out, err, asked
+
+    def test_only_merged_clean_unlocked_branches_are_offered_and_each_is_confirmed(self):
+        code, out, err, asked = self.prune(["y"])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(len(asked), 1)
+        self.assertIn(self.merged, asked[0])
+        self.assertFalse(os.path.exists(self.merged))
+        self.assertEqual(run(self.r.top, "git", "branch", "--list", "chore/merged"), "")
+        for wt in (self.open, self.locked, self.scratch):
+            self.assertTrue(os.path.isdir(wt))
+        self.assertIn("kept %s" % self.open, out)
+        self.assertIn("#2 is open", out)
+        self.assertIn("kept %s" % self.locked, out)
+        self.assertIn("locked", out)
+        self.assertNotIn(self.scratch, out + "".join(asked))
+        self.assertNotIn("kept %s:" % self.r.top, out)
+
+    def test_no_or_no_terminal_removes_nothing(self):
+        for answers in (["n"], []):
+            code, out, err, asked = self.prune(list(answers))
+            self.assertEqual(code, 0, err)
+            self.assertEqual(len(asked), 1)
+            self.assertTrue(os.path.isdir(self.merged))
+
+    def test_list_only_asks_nothing_and_removes_nothing(self):
+        code, out, err, asked = self.prune([], "--list")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(asked, [])
+        self.assertIn("would offer %s" % self.merged, out)
+        self.assertTrue(os.path.isdir(self.merged))
+
+    def test_the_question_names_the_ignored_files_it_deletes(self):
+        common = run(self.r.top, "git", "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+        with open(os.path.join(common, "info", "exclude"), "a") as f:
+            f.write("*.log\n")
+        with open(os.path.join(self.merged, "build out.log"), "w") as f:
+            f.write("x\n")
+        code, out, err, asked = self.prune(["n"])
+        self.assertEqual(code, 0, err)
+        self.assertIn("build out.log", asked[0])
+        self.assertTrue(os.path.isdir(self.merged))
+
+    def test_a_change_made_while_asking_is_checked_again_and_kept(self):
+        def ask(q):
+            with open(os.path.join(self.merged, "new work"), "w") as f:
+                f.write("x\n")
+            return "y"
+        with unittest.mock.patch.object(worktree, "gh", self.gh), unittest.mock.patch.object(worktree, "ask", ask):
+            code, out, err = self.r.main("prune")
+        self.assertTrue(os.path.isdir(self.merged))
+        self.assertIn("new work", out + err)
+        self.assertNotEqual(run(self.r.top, "git", "branch", "--list", "chore/merged"), "")
+
+    def test_an_ignored_file_made_while_asking_is_not_deleted_unnamed(self):
+        common = run(self.r.top, "git", "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+        with open(os.path.join(common, "info", "exclude"), "a") as f:
+            f.write("*.log\n")
+
+        def ask(q):
+            with open(os.path.join(self.merged, "late.log"), "w") as f:
+                f.write("x\n")
+            return "y"
+        with unittest.mock.patch.object(worktree, "gh", self.gh), unittest.mock.patch.object(worktree, "ask", ask):
+            code, out, err = self.r.main("prune")
+        self.assertTrue(os.path.exists(os.path.join(self.merged, "late.log")))
+        self.assertIn("late.log", out + err)
+
+    def test_status_takes_no_optional_locks_and_a_locked_worktree_is_not_probed(self):
+        calls = []
+        real = worktree.git
+
+        def git(cwd, *args, check=True):
+            calls.append(args)
+            return real(cwd, *args, check=check)
+        with unittest.mock.patch.object(worktree, "gh", self.gh), unittest.mock.patch.object(worktree, "git", git):
+            got = {w["path"]: w for w in worktree.survey(self.r.top)}
+            worktree.pull_line(self.r.top)
+        status = [a for a in calls if "status" in a]
+        self.assertTrue(status)
+        for a in status:
+            self.assertEqual(a[0], "--no-optional-locks", a)
+        self.assertFalse([a for a in self.gh.calls if "--head=chore/locked" in a])
+        self.assertEqual(len(got[self.locked]["reasons"]), 1)
+        self.assertIn("locked", got[self.locked]["reasons"][0])
+
+    def test_survey_gives_each_branch_worktree_with_its_reasons(self):
+        with unittest.mock.patch.object(worktree, "gh", self.gh):
+            got = {w["path"]: w for w in worktree.survey(self.r.top)}
+        self.assertEqual(set(got), {self.merged, self.open, self.locked})
+        self.assertEqual(got[self.merged]["reasons"], [])
+        self.assertEqual(got[self.merged]["pr"], 1)
+        self.assertTrue(got[self.open]["reasons"])
+        self.assertTrue(got[self.locked]["reasons"])
+
+    def test_prune_from_a_linked_worktree_is_refused(self):
+        with unittest.mock.patch.object(worktree, "gh", self.gh):
+            out, err = io.StringIO(), io.StringIO()
+            old = os.getcwd()
+            os.chdir(self.open)
+            try:
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = worktree.main(["prune"])
+            finally:
+                os.chdir(old)
+        self.assertEqual(code, 1)
+        self.assertIn("main checkout", err.getvalue())
+        self.assertTrue(os.path.isdir(self.merged))
+
+
+class Gh(unittest.TestCase):
+    def test_gh_runs_without_gh_token(self):
+        seen = {}
+
+        def fake_run(argv, **kw):
+            seen.update(kw.get("env") or {})
+            return subprocess.CompletedProcess(argv, 0, "[]", "")
+        with unittest.mock.patch.dict(os.environ, {"GH_TOKEN": "t"}), \
+                unittest.mock.patch.object(worktree.subprocess, "run", fake_run):
+            worktree.gh(".", "pr", "list")
+        self.assertNotIn("GH_TOKEN", seen)
+        self.assertIn("PATH", seen)
+
+
 class TestUsage(unittest.TestCase):
     def test_usage_errors_exit_2(self):
-        for args in ([], ["add", "x"], ["scratch"], ["remove", "a", "b"], ["add", "a", "b", "c"]):
+        for args in ([], ["add", "x"], ["scratch"], ["remove", "a", "b"], ["add", "a", "b", "c"],
+                     ["done"], ["done", "a", "b"], ["done", "-x"], ["prune", "x"]):
             err = io.StringIO()
             with contextlib.redirect_stderr(err):
                 self.assertEqual(worktree.main(args), 2, args)

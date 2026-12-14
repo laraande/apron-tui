@@ -83,7 +83,7 @@ func (a *uiAccounts) connect(addr string, insecure bool) ui.Server {
 	if err != nil {
 		return ui.Server{Address: addr, Problem: err.Error()}
 	}
-	return uiServer(a.env, auth.NewStore(sd), addr, insecure, a.readLog(sd, addr),
+	return uiServer(a.env, sd, auth.NewStore(sd), addr, insecure, a.readLog(sd, addr),
 		func() (ui.State, string) { return a.open(sd, addr) })
 }
 

@@ -1,11 +1,13 @@
 [1mExample Chat[m  [2m│[m                                                         
 [2mcha[m┌────────────────────────────────────────────────────────────────┐   
-[7m1 [m[7m#[m│ [1mExample Chat[m[2m · [mlive[2m · [m[2mserver 1 of 2[m                     [2m↑ more[m │   
+[7m1 [m[7m#[m│ [1mExample Chat[m[2m · [mlive[2m · [m[2mserver 1 of 2[m                    [2m↑↓ more[m │   
 [2m2 [m#│                                                                │   
-   │           [33mrestart: "deploy")[m                                   │   
-[1m…ex[m│ [2m09:30:00  [m[2mnext try in 1s (09:30:01)[m                            │   
-[2msig[m│ [2m09:30:01  [mconnecting                                           │   
-[2m3 [m#│ [2m09:30:02  [mserver: Example Chat, apron 11                       │   
+   │ [2m09:20:02  [mlive                                                 │   
+[1m…ex[m│ [2m09:30:00  [m[33mthe server closed the connection (1012 service[m       │   
+[2msig[m│           [33mrestart: "deploy")[m                                   │   
+[2m3 [m#│ [2m09:30:00  [m[2mnext try in 1s (09:30:01)[m                            │   
+   │ [2m09:30:01  [mconnecting                                           │   
+   │ [2m09:30:02  [mserver: Example Chat, apron 11                       │   
    │ [2m09:30:02  [msigned in as @alice                                  │   
    │ [2m09:30:02  [mrooms listed: 2 joined                               │   
    │ [2m09:30:03  [m[32mlive · reconnected after 3s[m                          │   
@@ -13,11 +15,9 @@
    │ [2m09:45:00  [m[2mnext try in 2s (09:45:02)[m                            │   
    │ [2m09:45:02  [mconnecting                                           │   
    │ [2m09:45:03  [mserver: Example Chat, apron 11                       │   
-   │ [2m09:45:03  [msigned in as @alice                                  │   
+   │ [2m09:45:03  [msigned in as @alice                                  │[2m───[m
    │ [2m09:45:03  [mrooms listed: 2 joined                               │   
-   │ [2m09:45:04  [m[32mlive · reconnected after 4s[m                          │[2m───[m
-   │ [2m09:49:00  [mwarning: the token for chat.example was not saved:   │   
-   │           the state directory is read-only                     │   
+   │ [2m09:45:04  [m[32mlive · reconnected after 4s[m                          │   
    │ [2mj/k scroll · g top · G end · Tab next · Esc close[m              │   
 [2m───[m└────────────────────────────────────────────────────────────────┘[2m───[m
 [2m› [m                                                                      

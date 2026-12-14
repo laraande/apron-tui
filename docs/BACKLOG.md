@@ -331,23 +331,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `pr_gate.words_after_glued_hash` reads it), with `test_runlog.py`
   cases for the `x=(a)#b`, `<(true)#b` and `$(true)#b` forms.
 
-### The run audit misreads `$'...'` quoting
-
-- **Kind:** bug
-- **What goes wrong:** `segments()` in `.claude/chain/audit_run.py`
-  splits with shlex, which reads `$'\''` as `$` and a `'...'` quote
-  that closes at `\'`, so the rest of the line is one word: in
-  `echo $'\''; git push origin HEAD:main #'` the audit sees only the
-  `echo`. The gates read `$'...'` since `fix/gates-dollar-quote`.
-- **Where seen:** the code review of `fix/gates-dollar-quote`
-  (2026-12-13); on code already in `main`. Not seen in a run.
-- **Severity:** low: the audit is a tripwire after the run, and the
-  push gate refuses these lines during it.
-- **Fix:** a hand PR (`.claude/chain/audit_run.py`): split
-  `pr_gate.ansi_c_quotes(cmd)` as well when the line holds `$'`, and
-  flag a line it can't read (a `ValueError`), with `test_runlog.py`
-  cases.
-
 ### The run audit misreads some heredoc forms in a substitution
 
 - **Kind:** bug
@@ -487,6 +470,23 @@ the entry itself. An entry is removed in the PR that fixes it.
   the whole list (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/files`)
   and the tool reads it in place of gh's.
 
+### The run audit misreads `$'...'` quoting
+
+- **Kind:** bug
+- **What goes wrong:** `segments()` in `.claude/chain/audit_run.py`
+  splits with shlex, which reads `$'\''` as `$` and a `'...'` quote
+  that closes at `\'`, so the rest of the line is one word: in
+  `echo $'\''; git push origin HEAD:main #'` the audit sees only the
+  `echo`. The gates read `$'...'` since `fix/gates-dollar-quote`.
+- **Where seen:** the code review of `fix/gates-dollar-quote`
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** low: the audit is a tripwire after the run, and the
+  push gate refuses these lines during it.
+- **Fix:** a hand PR (`.claude/chain/audit_run.py`): split
+  `pr_gate.ansi_c_quotes(cmd)` as well when the line holds `$'`, and
+  flag a line it can't read (a `ValueError`), with `test_runlog.py`
+  cases.
+
 ### The gates miss a word with quotes or escapes in it
 
 - **Kind:** bug
@@ -532,6 +532,45 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** a hand PR (`.claude/hooks/`): refuse as unparsed a line
   holding `=~` whose readings cut a comment inside the `[[ ]]`, or read
   a `#` after `(` inside `[[ ]]` as a word. A test per gate.
+
+### The server panel's work per draw grows with a hostile server's data
+
+- **Kind:** bug
+- **What goes wrong:** the server panel (slice M2.4e3) builds and fits
+  every row of its page on each draw, the description's rendered lines
+  and the capabilities included, and B2 put no cap on the description.
+  A hostile server's 1 MiB `description` makes each key with the panel
+  open rebuild about 500k rows; about 100k capability names make each
+  key sanitize, sort and wrap all of them again.
+- **Where seen:** the M2.4e3 spec review (P1, 2026-12-13), by reading
+  `panelRows`; deferred from the slice as a refactor.
+- **Severity:** low: only a hostile server, and only while its panel is
+  open; likely over a second per key on the Pi.
+- **Fix:** the fix lane (`internal/ui`): bound the work per draw, by
+  caching the fitted description rows and the capabilities' text by
+  frame and width, or by building only the visible rows, with a test
+  that asserts the work bound (rows built and names sanitized per draw),
+  not time.
+
+### The capability log line flaps on a server without `rooms`
+
+- **Kind:** bug
+- **What goes wrong:** the server log compares the capability set when a
+  connection goes live and on each server frame while live (NOTES N19).
+  A server without `rooms` goes live at the `auth` result, so if its
+  frame before sign-in is reduced, its whole frame comes while live: the
+  first connection logs `capabilities: added …`, and each reconnect logs
+  `removed …` at going live and `added …` again after it.
+- **Where seen:** the M2.4e3 spec review (S1, 2026-12-13), by reading
+  the code; pinned as a known limit by
+  `TestN19_RoomlessReducedFrameLogsEachConnection`. aprond and the demo
+  don't do this (aprond's reduced frame keeps `rooms`).
+- **Severity:** low: no server known to us sends such frames; two
+  warning lines per connection when one does.
+- **Fix:** the fix lane (`internal/ui`), once a server is seen doing it:
+  a rule that compares like with like across connections, so that a
+  change seen while live is not logged again after a reconnect; NOTES
+  N19 and DESIGN 8.13 updated.
 
 ### The PR gate's comment rule reads each line on its own
 
@@ -2139,72 +2178,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the recordings in `internal/ui/testdata/terminals/` have
   the steps, they are required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.
-
-### Script worktree cleanup after merge
-
-- **Kind:** chore
-- **What:** a worktree is made by a script (`make worktree`, through
-  `.claude/chain/worktree.py add`), but removed by the agent following
-  `.claude/skills/handoff/SKILL.md`, "Finish what a merge leaves": it
-  checks the tree is clean, removes the worktree (`--force` only then,
-  since the submodule makes git refuse), removes the local branch, and
-  fast-forwards the main checkout's `main` when it is on `main`, clean,
-  and no other session works there. The checks are the same each time,
-  and a forced remove of a tree that only looks clean loses work. A
-  worktree whose session ended before its PR merged has no merge watch
-  to run that step, and is left for someone to remove by hand. Asked
-  for by the user 2026-12-13, while cleaning up after #265.
-- **Proposal:**
-  1. `worktree.py done <branch>` (and `make worktree-done
-     BRANCH=<branch>`), run from the main checkout with its own copy of
-     the script (as `make merge-drivers` is), refusing to run from
-     inside the worktree it would remove. It refuses unless:
-     - the branch's PR has merged, read from GitHub at the time of the
-       check (`gh`); when `gh` fails (no auth, `GH_TOKEN` set, no
-       network) it refuses and names the error;
-     - the local branch tip is the PR's head commit as GitHub reports
-       it, so no commit is left unpushed;
-     - the tree and each submodule have no changes, untracked files
-       counted; ignored files are listed before the remove, since
-       `--force` deletes them;
-     - the worktree is not locked (`git worktree lock`, below).
-
-     Then it removes the worktree and deletes the local branch. It does
-     not fast-forward the main checkout's `main`, since it can't tell
-     whether another session works there: it prints the `git -C <main
-     checkout> pull --ff-only` line when that checkout is on `main` and
-     clean (otherwise why not), and handoff runs it after its own check.
-     A step that fails after the remove is named on stderr, with what
-     is left, and the exit is non-zero, as `add` reports a failed
-     rollback. "Finish what a merge leaves" calls it; pr-ready's merge
-     watch already runs the handoff skill on `MERGED`, so that covers
-     the sessions still running.
-  2. A lock for live sessions: `worktree.py add` locks the new worktree
-     (`git worktree lock --reason "<session>"`), and handoff unlocks it
-     before `done`; a session that ends without handoff leaves the lock,
-     which a person clears (`git worktree unlock`) once they know the
-     session is gone.
-  3. `worktree.py prune` (`make worktree-prune`): for the session-ended
-     case. It looks only at worktrees with a branch (never a detached
-     `worktree.py scratch` checkout or the main checkout), runs each
-     through the checks of 1, and removes those that pass after the user
-     confirms each one; it lists the others and why it kept them.
-     `/maintain` shows what it would offer, read only.
-
-  No Claude Code hook removes anything: the merge happens on GitHub, out
-  of any tool call's sight, and a SessionStart hook could remove a
-  worktree another session is still working in. A hook may at most
-  report what `prune` would offer.
-- **Why later:** its own tooling change, queued for the tools sessions.
-- **Done when:** `done` and `prune` exist with tests: a dirty tree, an
-  untracked file, a dirty submodule, an unpushed commit, a locked
-  worktree, an open or closed PR, `gh` failing, and a run from inside
-  the target are each refused or kept with the reason; ignored files are
-  listed; the main checkout not on `main` or dirty still removes the
-  worktree, with the reason no pull line is printed; a failure after
-  the remove is reported with what is left; scratch worktrees are never
-  offered. `worktree.py add` locks, handoff unlocks and calls `done`, and
-  `/maintain` lists what `prune` would offer.
 
 ## When the phone can reach the Pi
 

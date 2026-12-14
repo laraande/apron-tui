@@ -328,14 +328,24 @@ replies, reactions and commands come in the next versions. What it has:
 - **Server panel:** `F3` (or `S` in selection mode and the sidebar
   cursor; not over the help, the Preferences, the switcher, the input
   history, a y/N question or a menu) shows one server: its address
-  (without the query), title, protocol and state, and since when it is
-  live, then its log, newest last, each line with its local time:
+  (without the query), title, description when the server sends one
+  with text to show (its markdown drawn as in a message; an HTML tag
+  shows as its text), protocol and state, and
+  since when it is live, the account you are signed in with
+  (`token · @you`, `guest · @you`, or
+  `guest · @you · new each connection` for a guest the server gave no
+  token; `signed out`, or `not yet` until you are signed in; never a
+  token), the server's capabilities, and the server's state directory
+  (`servers/<key>/`: its account and saved state; its logs are in
+  `logs/<key>/`); then its log, newest last, each line with its local time:
   connecting, the server's answer, whom you are signed in as, the room
   list, live, and after a reconnect how long it took;
   why a connection ended, in the same words as `--debug`'s `debug.log`
   (`the server closed the connection (1012 service restart …)` for a
   restart, `connection lost (reset)` for a drop) and when the next try
-  comes; a sign-out or disconnect and why; a change of account; warnings;
+  comes; a sign-out or disconnect and why; a change of account, and a
+  guest's new identity on a new connection; the capabilities the server
+  added or removed; warnings;
   a room whose history could not be recovered; the server's notices
   without a room; and its errors, `server error: <message>`. The log keeps a
   server's last 500 lines while apron-tui runs, in memory only. It opens
