@@ -198,7 +198,7 @@ flowchart TD
     build["1 Builder (Opus)<br/>code, tests, .hc,<br/>Tracker, PLAN row"] --> gates1["2 Gates (gates.py)<br/>handcheck, make check,<br/>linux vet, conform, cover"]
     gates1 -->|red| onbase{"red on base too?<br/>(gates.py --on-base)"}
     onbase -->|no| fixG["7 Fixer (Opus)"] --> gates1
-    gates1 -->|green| val1{"3 Validator (Sonnet)<br/>evidence for every<br/>checklist item?"}
+    gates1 -->|green| val1{"3 Validator (Sonnet)<br/>evidence for every<br/>checklist item not<br/>expected to fail?"}
     val1 -->|missing evidence| fixA["7 Fixer (Opus)"] --> val1
     val1 -->|yes| reviews["4–6 Reviews, in parallel<br/>code: Opus, high<br/>security: Opus<br/>spec: spec-architect, Fable"]
     reviews --> fix["7 Fixer (Opus)<br/>triage: fix, defer, or<br/>an interim answer"]
@@ -206,7 +206,7 @@ flowchart TD
     recheck -->|findings| fixR["7 Fixer (Opus)"] --> rehearse
     recheck -->|none| rehearse["Fold rehearsal (fold.py)<br/>in out/scratch/fold:<br/>go test on each commit"]
     rehearse --> fold["Autosquash<br/>unpushed commits only"]
-    fold --> val2{"3 Validator again:<br/>all evidenced?"}
+    fold --> val2{"3 Validator again:<br/>all evidenced but those<br/>expected to fail?"}
     val2 -->|yes| gates2{"2 Gates again:<br/>all green?"}
     gates2 -->|yes| done(["Return green to the planner,<br/>with the deferred findings<br/>and the questions"])
 
