@@ -391,7 +391,10 @@ the entry itself. An entry is removed in the PR that fixes it.
   quote is refused as "a # after a )": `# it's checked` followed by a
   `gh pr ready 1` line is refused even after the ready check passed.
 - **Where seen:** the re-check of `fix/pr-gate-shlex-hash`'s review fixes
-  (2026-12-13); on code already in `main`. Not seen in a run.
+  (2026-12-13); on code already in `main`. Not seen in a run. Again in
+  the code review of `fix/pr-gate-comment-lines` (2026-12-13): `# don't
+  forget` before a `gh pr create --draft` line is refused, and a
+  backquote in a first-column `#` line too.
 - **Severity:** low: it fails closed, and the command can be run without
   the comment.
 - **Fix:** a hand PR (`.claude/hooks/`): start each line with `closed`
@@ -536,30 +539,23 @@ the entry itself. An entry is removed in the PR that fixes it.
   change seen while live is not logged again after a reconnect; NOTES
   N19 and DESIGN 8.13 updated.
 
-### The PR gate's comment rule reads each line on its own
+### The PR gate refuses a double quote that spans lines
 
 - **Kind:** bug
-- **What goes wrong:** pr-gate's `glued_hash`
-  (`.claude/hooks/pr-gate.py`) finds each line's comment with no
-  quotes or groups open, so a `"$(...)"`, backquote or arithmetic
-  that runs onto the next line leaves a `#` at that line's start read
-  as a comment, and the rest of the line is dropped: `echo "$(echo "`,
-  then `#")"; gh pr ready 1` passes the gate, and bash and zsh run the
-  `gh` (also `(( 1 >`, then `#x )); gh pr ready 1`). A plain quote
-  left open is refused, since shlex can't split the line. zsh's
-  `$[...]` arithmetic is not
-  tracked either: `echo $[ #x ]; gh pr ready 1` passes, and zsh runs
-  the `gh`.
-- **Where seen:** the code review of `fix/pr-gate-comment-forms`
-  (2026-12-13), with bash 3.2 and zsh; on code already in `main`. Not
-  seen in a run.
-- **Severity:** medium: a gate that should refuse lets the command
-  through, after a substitution or arithmetic that spans lines with a
-  `#` at the start of a later line.
-- **Fix:** a hand PR (`.claude/hooks/`): carry `glued_hash`'s stack
-  from one line to the next in `commands()` (after `strip_heredocs`
-  has taken the bodies out, so `--body "$(cat <<'EOF'` still reads),
-  and read `$[` as arithmetic up to its `]`. A test per form.
+- **What goes wrong:** pr-gate's `commands()`
+  (`.claude/hooks/pr-gate.py`) hands each line to shlex on its own, so
+  a `"..."` that runs onto the next line can't be split and the
+  command is refused as unparsed, even a draft: the usual
+  `gh pr create --draft --body "$(cat <<'EOF'`, body, `EOF`, `)"` form
+  is refused, though a draft needs no ready check.
+- **Where seen:** the code review of `fix/pr-gate-comment-lines`
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** low: it fails closed; the body can go in a file
+  (`--body-file`).
+- **Fix:** a hand PR (`.claude/hooks/`): join a line whose quote is
+  still open with the next before shlex (glued_hash's carried stack
+  says which), keeping the per-line cut for the comment rule. A test
+  with the heredoc form.
 
 ### The push and approve gates take a `#` in a quoted `${...}` for a comment
 
@@ -570,12 +566,20 @@ the entry itself. An entry is removed in the PR that fixes it.
   the outer quote, the ` #` is cut as a comment, and the push gate
   passes a push bash and zsh run; `make approve` passes the approve
   gate the same way. The PR gate reads these forms since
-  `fix/pr-gate-comment-forms`.
+  `fix/pr-gate-comment-forms`. push-gate's `clean()` doesn't read
+  arithmetic either: in `x=1; (( 1 + #x )); git push origin HEAD:main`
+  (bash and zsh) and `echo $[ 1 + #x ]; git push origin HEAD:main`
+  (zsh) the ` #` is cut as a comment, and the gate passes a push the
+  shell runs; the PR gate reads `((`, `$((` and `$[` since
+  `fix/pr-gate-comment-lines`.
 - **Where seen:** the code review of `fix/pr-gate-comment-forms`
   (2026-12-13), with push-gate.sh, approve-gate.sh, bash 3.2 and zsh;
-  on code already in `main`. Not seen in a run.
+  on code already in `main`. Not seen in a run. The arithmetic forms:
+  the code review of `fix/pr-gate-comment-lines` (2026-12-13), with
+  push-gate's `readings`, bash and zsh.
 - **Severity:** medium: a gate that should refuse lets the command
-  through, after a quoted `${...}` that holds a `"` and a `#`.
+  through, after a quoted `${...}` that holds a `"` and a `#`, or a `#`
+  in arithmetic.
 - **Fix:** a hand PR (`.claude/hooks/`): read `"${...}"` (and
   arithmetic) in both gates as pr-gate's `glued_hash` does, or refuse
   as unparsed a line where a `${` inside `"..."` holds a `"`. A test
