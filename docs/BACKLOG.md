@@ -2253,8 +2253,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   re-check stays an agent. Only a fix that needs a user decision comes
   back to the main thread.
 - **Done when:** pr-ready's step 3 says so, and the next slice's
-  pr-ready session stays under the 194k median of
-  `session-usage-trend`.
+  pr-ready session, measured with the `session-usage` skill, stays
+  under the 194k baseline (docs/CHAIN.md, "Decide after stage 2").
 
 ### slice-brief asks where each new behavior does nothing
 
@@ -2267,37 +2267,41 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   columns. Each was found by a run, and each cost a brief change, a new
   run and a retro.
 - **Why later:** a change to the slice-brief skill, a tooling PR.
-- **Proposal:** slice-brief's start-of-slice decisions get one more
-  question for each new input or behavior: where does it do nothing,
+- **Proposal:** slice-brief's step 2, "Decide with the user", gets a
+  bullet: for each new input or behavior, where does it do nothing,
   and is that the whole screen or one part of it? The answer goes into
-  the brief as its own decision, and each checklist item that names a
-  width or a mode is checked against the decisions at that width (a
-  hint that drops when narrow).
-- **Done when:** slice-brief's steps ask it, with M2.4g's B7 as the
-  example, and its check of the checklist against the decisions names
-  widths and modes.
+  the brief as its own decision. Step 4, which shows the user the
+  Decisions and the Checklist, adds: each checklist item that names a
+  width or a mode is read against the decisions at that width (a hint
+  that drops when narrow).
+- **Done when:** step 2 has the bullet, with M2.4g's B7 as the example,
+  and step 4 asks for the width and mode reading before the user's OK.
 
 ### The chain's review checks guide claims a branch makes false indirectly
 
 - **Kind:** chore
 - **What:** slice-build's builder greps the guides for the old wording
   of what it changes (`GUIDES` in `.claude/workflows/slice-build.js`),
-  and its code review gets the claims check (`CLAIMS`). On M2.4g both
-  missed five guide sentences that pr-ready's code review then found
-  (#296): README said only a key ends away and idle, which became false
-  because turning mouse capture on made an existing path reachable
-  (`attend` counts mouse events); its Preferences sources and Mouse
-  paragraph named no exception; DESIGN said the welcome screen's keys
-  are all on it. The fixes landed in pr-ready, the costlier session.
+  and the claims check (`CLAIMS`) goes to the builder, the fixer and
+  the code review. On M2.4g they all missed five guide sentences that
+  pr-ready's code review then found (#296): README said only a key ends
+  away and idle, which became false because turning mouse capture on
+  made an existing path reachable (`attend` counts mouse events); its
+  Preferences sources and Mouse paragraph named no exception; DESIGN
+  said the welcome screen's keys are all on it. The fixes landed in
+  pr-ready, the costlier session.
 - **Why later:** a change to the workflow's prompts, a tooling PR (and
   pr-ready's copy of `CLAIMS` changes with it).
-- **Proposal:** the code review's prompt adds: for each behavior the
-  branch turns on or makes reachable (a setting, a capability, an input
-  the program now receives), read the user-guide and DESIGN paragraphs
-  about the behaviors it reaches, not only those whose wording the
-  branch changed, and check each sentence still holds.
-- **Done when:** `CLAIMS` (and pr-ready's copy) say so, and a hooktest
-  or prompt test pins the line.
+- **Proposal:** `CLAIMS` adds, so the builder, the fixer and the code
+  review all get it: for each behavior the branch turns on or makes
+  reachable (a setting, a capability, an input the program now
+  receives), read the user-guide and DESIGN paragraphs about the
+  behaviors it reaches, not only those whose wording the branch
+  changed, and check each sentence still holds.
+- **Done when:** `CLAIMS` and pr-ready's copy of it (step 2's code
+  review, which says a change to either changes both) say so, and a
+  new assertion on `CLAIMS` in `.claude/chain/test_slice_build.mjs`
+  pins the line.
 
 ## When the phone can reach the Pi
 
