@@ -679,8 +679,10 @@ or after an option such as `time -p`, ends is not followed: zsh runs
 `/usr/bin/cd`, or the option as the command), but not zsh's short-form
 conditions (`if [[ … ]] git push`), a `{` glued to a command, `env
 -S` with its code glued on (`env -S'git push'`, `--split-string=`,
-`env -iS`), `time -o <file>` (the command and the write), or what `GIT_TRACE=<path>`
-appends to any file (all declined, CHAIN-ISOLATION.md I6); code handed to `python -c`, `perl -e`,
+`env -iS`), `time -o <file>` (the command and the write), what
+`GIT_TRACE=<path>` appends to any file, or a `#` after an escaped
+blank or operator (`echo a\ #x; git push`, read as a comment; all
+declined, CHAIN-ISOLATION.md I6); code handed to `python -c`, `perl -e`,
 `node -e` or `ruby -e` is a warning, its content unread, and so is a
 variable set by a name it can't read (`export "$N=x"`, `env "$A" git
 push`, whose `git push` is still audited; after `export "$N=x"` or

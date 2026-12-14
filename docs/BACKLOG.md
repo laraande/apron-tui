@@ -574,27 +574,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   change seen while live is not logged again after a reconnect; NOTES
   N19 and DESIGN 8.13 updated.
 
-### The run audit starts a comment at a `#` after an escaped character
-
-- **Kind:** bug
-- **What goes wrong:** `_strip_heredocs` in `.claude/chain/audit_run.py`
-  takes a `#` right after a blank or an operator as a comment's start,
-  also when a backslash escaped that blank or operator, so
-  `segments()` never sees the words after it: in `echo a\ #x; git push
-  origin HEAD:main` or `echo \)#x; git push origin HEAD:main`, bash and
-  zsh read `a #x` and `)#x` as words and run the push, and the audit
-  misses it. pr-gate's `glued_hash` and push-gate's `clean` start no
-  comment there.
-- **Where seen:** the tools session of `fix/audit-glued-hash`
-  (2026-12-13), probing bash and zsh; on code already in `main`. Not
-  seen in a run.
-- **Severity:** low: the audit is a tripwire after the run, and the
-  push gate reads these lines as the shell does.
-- **Fix:** a hand PR (`.claude/chain/audit_run.py`): start no comment
-  at a `#` whose previous character a backslash escaped (the `esc`
-  index `_strip_heredocs` keeps since `fix/audit-glued-hash`), with
-  `test_runlog.py` cases for an escaped blank, `;` and `)`.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
