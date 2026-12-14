@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-i1AT7cJE9Lek1TNMsy3GS+wZp+ctdaE6KEyw0zRkv5Q='; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>handcheck: handcheck/m2.4e3.hc</title>
+<style>
+:root{--vt-palette-0:#000;--vt-palette-1:#c91b00;--vt-palette-2:#00c200;--vt-palette-3:#c7c400;--vt-palette-4:#2a5bd7;--vt-palette-5:#c930c7;--vt-palette-6:#00c5c7;--vt-palette-7:#c7c7c7;--vt-palette-8:#686868;--vt-palette-9:#ff6e67;--vt-palette-10:#5ffa68;--vt-palette-11:#fffc67;--vt-palette-12:#6871ff;--vt-palette-13:#ff77ff;--vt-palette-14:#60fdff;--vt-palette-15:#fff}
+body{font:15px/1.45 system-ui,sans-serif;margin:24px;color:#222;max-width:1500px}
+h1{font-size:20px}h2{font-size:17px;margin-top:28px}
+.pass{color:#1a7f37}.fail{color:#cf222e}.notrun{color:#777}
+.step{margin:10px 0 4px;font-family:ui-monospace,monospace;font-size:13px}
+.err{white-space:pre-wrap;color:#cf222e;font-family:ui-monospace,monospace;font-size:13px}
+pre.screen{background:#1e1e1e;color:#ddd;padding:8px 10px;border-radius:6px;overflow-x:auto;font:13px/1.25 ui-monospace,Menlo,monospace;margin:4px 0 12px;max-width:1100px}
+details pre{background:#f6f8fa;padding:8px;overflow-x:auto;font-size:12px}
+.meta{color:#555;font-size:13px}
+.crumbs{font-size:14px;color:#555;margin:0 0 14px}.crumbs .sep{margin:0 8px}.crumbs [aria-current]{color:#222;font-weight:600}
+.pub{background:#fff8f2;border:1px solid #f3c9a8;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+label.jump{text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px;cursor:pointer;font-family:system-ui,sans-serif;font-size:13px;color:#222}
+.rec{position:relative;margin:12px 0 24px}
+.rec>input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.rec .g{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+@media(max-width:1000px){.rec .g{grid-template-columns:1fr}}
+.fr{display:none}
+.frnav,.play{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+.frnav label,.frnav .off,.play button{font:13px ui-monospace,monospace;min-height:34px;min-width:44px;padding:0 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#222;display:inline-flex;align-items:center;cursor:pointer;user-select:none}
+.frnav .off{opacity:.4;cursor:default}
+.play .pp{min-width:104px;border-color:#ff4f00}.play .pp[aria-pressed=true]{background:#ff4f00;color:#fff}
+.play .sp{display:inline-flex}.play .sp button{border-radius:0}.play .sp button:first-child{border-radius:8px 0 0 8px}.play .sp button:last-child{border-radius:0 8px 8px 0}.play .sp button+button{border-left:0}
+.play .sp button[aria-pressed=true]{background:#222;color:#fff}
+.frhead{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-size:14px}
+.num{font:13px ui-monospace,monospace;color:#555}
+.frhead code{font-weight:bold}
+.frcheck{font-size:13px;color:#555;margin:0 0 6px}
+.jm,.fm{font-size:12px;font-weight:bold;color:#fff;background:#ff4f00;border-radius:99px;padding:1px 8px}.fm{background:#cf222e}
+.gap{font-size:13px;color:#555;border-left:3px solid #ccc;padding:2px 8px;margin:0 0 6px}
+.screens{display:flex;flex-wrap:wrap;gap:10px;cursor:pointer;border:2px solid transparent;border-radius:10px;padding:2px;overflow-x:auto}
+.fr.judged .screens{border-color:#ff4f00}.fr.failed .screens{border-color:#cf222e}
+.rec:has(>input:focus-visible) .screens{outline:2px dashed #ff4f00;outline-offset:3px}
+.scr{background:#1e1e1e;color:#ddd;border-radius:7px;padding:6px 10px 8px;border:1px solid transparent}
+.scr.act{border-color:#777}
+.scr pre{margin:0;font:12px/1.25 ui-monospace,Menlo,monospace;white-space:pre}
+.scr .pl{display:block;font:11px ui-monospace,monospace;color:#8b8f96;margin-bottom:3px}
+.side{border:1px solid #ccc;border-radius:10px;max-height:600px;overflow-y:auto}
+.side .h{font-size:14px;font-weight:500;padding:8px 12px;border-bottom:1px solid #ccc;position:sticky;top:0;background:#fff}
+ol.steps{list-style:none;margin:0;padding:4px 0}
+ol.steps li.ck{font-size:13px;font-weight:500;padding:8px 12px 2px}
+ol.steps li.cap{font-size:12px;color:#555;padding:2px 12px 2px 22px}
+ol.steps label{display:block;padding:3px 12px 3px 20px;font:12px ui-monospace,monospace;cursor:pointer}
+ol.steps label:hover{background:#f3f3f3}
+ol.steps .m{color:#ff4f00}ol.steps .x{color:#cf222e}
+.sub{color:#777;font-family:system-ui,sans-serif;font-size:11px}
+</style><style>#f1:checked~.g .f1{display:block}#f1:checked~.g .s0{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f2:checked~.g .f2{display:block}#f2:checked~.g .s1{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f3:checked~.g .f3{display:block}#f3:checked~.g .s2{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f4:checked~.g .f4{display:block}#f4:checked~.g .s3{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f5:checked~.g .f5{display:block}#f5:checked~.g .s4{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f6:checked~.g .f6{display:block}#f6:checked~.g .s5{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f7:checked~.g .f7{display:block}#f7:checked~.g .s6{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f8:checked~.g .f8{display:block}#f8:checked~.g .s7{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f9:checked~.g .f9{display:block}#f9:checked~.g .s8{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f10:checked~.g .f10{display:block}#f10:checked~.g .s9{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f11:checked~.g .f11{display:block}#f11:checked~.g .s10{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f12:checked~.g .f12{display:block}#f12:checked~.g .s11{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f13:checked~.g .f13{display:block}#f13:checked~.g .s12{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f14:checked~.g .f14{display:block}#f14:checked~.g .s13{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f15:checked~.g .f15{display:block}#f15:checked~.g .s14{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f16:checked~.g .f16{display:block}#f16:checked~.g .s15{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f17:checked~.g .f17{display:block}#f17:checked~.g .s16{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f18:checked~.g .f18{display:block}#f18:checked~.g .s17{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f19:checked~.g .f19{display:block}#f19:checked~.g .s18{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f20:checked~.g .f20{display:block}#f20:checked~.g .s19{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f21:checked~.g .f21{display:block}#f21:checked~.g .s20{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}</style></head><body>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">apron-tui</a><span class="sep" aria-hidden="true">›</span><a href="../../../">Hand checks</a><span class="sep" aria-hidden="true">›</span><a href="../../">#269</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">run at ded5a1993866</span></nav>
+<h1>handcheck/m2.4e3.hc</h1>
+<div class="pub">Published hand check of <b>pull request #269</b> at <code>ded5a1993866</code> · runner <b>mac</b> (<code>tools/handcheck</code> at <code>f51ebf0961bf</code>, on main) · aprond <code>3b08304</code><br>
+<span id="handcheck-published-by">Published by <b>@laraande</b> · </span>Redacted: 1 sign-in code or token, 1 path<br>
+<a href="run.json">run.json</a> · <a href="log.txt">server log (log.txt)</a> · <a href="../../">all runs of #269</a><br>
+Again: <code>make handcheck PR=269</code> <span class="meta">(it builds the pull request's head, which may have moved since ded5a1993866)</span></div>
+<p class="meta">Started 2026-12-13 18:44:51 PST · client from pull request 269 at ded5a1993866 · server 3b08304<br>
+2 passed, 0 failed, 0 not run. Each check shows its steps and the screen each step was judged on.</p>
+<h2>Recording</h2>
+<p class="meta">21 frames over 5.3 s. Click a frame or a step, then ← → step through it; ▶ plays it. ◆ marks a frame a check was judged on.</p>
+<section class="rec" aria-label="the run's recording">
+<input type="radio" name="frames" id="f1" checked aria-label="frame 1: start">
+<input type="radio" name="frames" id="f2" aria-label="frame 2: see &#34;#General&#34;">
+<input type="radio" name="frames" id="f3" aria-label="frame 3: key f3">
+<input type="radio" name="frames" id="f4" aria-label="frame 4: see SERVER in bold">
+<input type="radio" name="frames" id="f5" aria-label="frame 5: see &#34;Top check · live&#34;">
+<input type="radio" name="frames" id="f6" aria-label="frame 6: see &#34;Address       ws://127.0.0.1:&#34;">
+<input type="radio" name="frames" id="f7" aria-label="frame 7: see &#34;Title         Top check&#34;">
+<input type="radio" name="frames" id="f8" aria-label="frame 8: see &#34;Description   A test server for &lt;b&gt;hand&lt;/b&gt; checks&#34;">
+<input type="radio" name="frames" id="f9" aria-label="frame 9: see-not *test*">
+<input type="radio" name="frames" id="f10" aria-label="frame 10: see &#34;Description   A test&#34; above &#34;Protocol      apron 1&#34;">
+<input type="radio" name="frames" id="f11" aria-label="frame 11: see &#34;State         live since&#34;">
+<input type="radio" name="frames" id="f12" aria-label="frame 12: see &#34;Account       token · @&#34;">
+<input type="radio" name="frames" id="f13" aria-label="frame 13: see &#34;Capabilities  &#34;">
+<input type="radio" name="frames" id="f14" aria-label="frame 14: see-not &#34;Capabilities  not yet&#34;">
+<input type="radio" name="frames" id="f15" aria-label="frame 15: see-not &#34;Capabilities  none&#34;">
+<input type="radio" name="frames" id="f16" aria-label="frame 16: see &#34;Files         &#34;">
+<input type="radio" name="frames" id="f17" aria-label="frame 17: see &#34;Account       token&#34; above &#34;Capabilities  &#34;">
+<input type="radio" name="frames" id="f18" aria-label="frame 18: see &#34;Capabilities  &#34; above &#34;Files         &#34;">
+<input type="radio" name="frames" id="f19" aria-label="frame 19: key esc">
+<input type="radio" name="frames" id="f20" aria-label="frame 20: see-not &#34;Account       token&#34;">
+<input type="radio" name="frames" id="f21" aria-label="frame 21: see INSERT">
+<div class="g"><div class="view">
+<div class="fr f1">
+<div class="frnav"><span class="off">⏮ first</span><span class="off">‹ prev</span><label for="f2">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 1 of 21</span><span class="num">&#43;0.4 s</span><span><code>start</code> <span class="num">m2.4e3.hc:21</span></span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f1" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Top check                                                  <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f2 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f1">‹ prev</label><label for="f3">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 2 of 21</span><span class="num">&#43;0.4 s</span><span><code>see &#34;#General&#34;</code> <span class="num">m2.4e3.hc:22</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f2" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Top check                                                  <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f3">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f2">‹ prev</label><label for="f4">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 3 of 21</span><span class="num">&#43;0.4 s</span><span><code>key f3</code> <span class="num">m2.4e3.hc:23</span></span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f3" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f4 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f3">‹ prev</label><label for="f5">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 4 of 21</span><span class="num">&#43;0.5 s</span><span><code>see SERVER in bold</code> <span class="num">m2.4e3.hc:24</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f4" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f5 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f4">‹ prev</label><label for="f6">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 5 of 21</span><span class="num">&#43;0.5 s</span><span><code>see &#34;Top check · live&#34;</code> <span class="num">m2.4e3.hc:25</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f5" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f6 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f5">‹ prev</label><label for="f7">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 6 of 21</span><span class="num">&#43;0.5 s</span><span><code>see &#34;Address       ws://127.0.0.1:&#34;</code> <span class="num">m2.4e3.hc:26</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f6" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f7 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f6">‹ prev</label><label for="f8">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 7 of 21</span><span class="num">&#43;0.5 s</span><span><code>see &#34;Title         Top check&#34;</code> <span class="num">m2.4e3.hc:27</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f7" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f8 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f7">‹ prev</label><label for="f9">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 8 of 21</span><span class="num">&#43;0.6 s</span><span><code>see &#34;Description   A test server for &lt;b&gt;hand&lt;/b&gt; checks&#34;</code> <span class="num">m2.4e3.hc:28</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f8" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f9 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f8">‹ prev</label><label for="f10">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 9 of 21</span><span class="num">&#43;1.8 s</span><span><code>see-not *test*</code> <span class="num">m2.4e3.hc:29</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f9" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f10 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f9">‹ prev</label><label for="f11">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 10 of 21</span><span class="num">&#43;1.8 s</span><span><code>see &#34;Description   A test&#34; above &#34;Protocol      apron 1&#34;</code> <span class="num">m2.4e3.hc:30</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f10" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f11 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f10">‹ prev</label><label for="f12">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 11 of 21</span><span class="num">&#43;1.8 s</span><span><code>see &#34;State         live since&#34;</code> <span class="num">m2.4e3.hc:31</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f11" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f12 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f11">‹ prev</label><label for="f13">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 12 of 21</span><span class="num">&#43;1.9 s</span><span><code>see &#34;Account       token · @&#34;</code> <span class="num">m2.4e3.hc:32</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f12" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f13 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f12">‹ prev</label><label for="f14">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 13 of 21</span><span class="num">&#43;1.9 s</span><span><code>see &#34;Capabilities  &#34;</code> <span class="num">m2.4e3.hc:33</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f13" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f14 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f13">‹ prev</label><label for="f15">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 14 of 21</span><span class="num">&#43;3.1 s</span><span><code>see-not &#34;Capabilities  not yet&#34;</code> <span class="num">m2.4e3.hc:34</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f14" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f15 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f14">‹ prev</label><label for="f16">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 15 of 21</span><span class="num">&#43;4.1 s</span><span><code>see-not &#34;Capabilities  none&#34;</code> <span class="num">m2.4e3.hc:35</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f15" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f16 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f15">‹ prev</label><label for="f17">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 16 of 21</span><span class="num">&#43;4.2 s</span><span><code>see &#34;Files         &#34;</code> <span class="num">m2.4e3.hc:36</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f16" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f17 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f16">‹ prev</label><label for="f18">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 17 of 21</span><span class="num">&#43;4.2 s</span><span><code>see &#34;Account       token&#34; above &#34;Capabilities  &#34;</code> <span class="num">m2.4e3.hc:37</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f17" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f18 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f17">‹ prev</label><label for="f19">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 18 of 21</span><span class="num">&#43;4.2 s</span><span><code>see &#34;Capabilities  &#34; above &#34;Files         &#34;</code> <span class="num">m2.4e3.hc:38</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">F3&#39;s top shows the description, the account, the capabilities and the files</div>
+
+
+<label for="f18" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f19">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f18">‹ prev</label><label for="f20">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 19 of 21</span><span class="num">&#43;4.3 s</span><span><code>key esc</code> <span class="num">m2.4e3.hc:41</span></span></div>
+<div class="frcheck">Esc closes it</div>
+
+
+<label for="f19" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Top check                                                  <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f20 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f19">‹ prev</label><label for="f21">next ›</label><label for="f21">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 20 of 21</span><span class="num">&#43;5.3 s</span><span><code>see-not &#34;Account       token&#34;</code> <span class="num">m2.4e3.hc:42</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">Esc closes it</div>
+
+
+<label for="f20" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Top check                                                  <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f21 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f20">‹ prev</label><span class="off">next ›</span><span class="off">last ⏭</span></div>
+<div class="frhead"><span class="num">frame 21 of 21</span><span class="num">&#43;5.3 s</span><span><code>see INSERT</code> <span class="num">m2.4e3.hc:43</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">Esc closes it</div>
+
+
+<label for="f21" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Top check                                                  <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+</div>
+<div class="side"><div class="h">Steps</div><ol class="steps">
+<li class="ck"><span class="pass">✓</span> F3&#39;s top shows the description, the account, the capabilities and the files</li>
+<li><label for="f1" class="s0">start <span class="sub">:21</span></label></li>
+<li><label for="f2" class="s1">see &#34;#General&#34; <span class="m">◆</span> <span class="sub">:22</span></label></li>
+<li><label for="f3" class="s2">key f3 <span class="sub">:23</span></label></li>
+<li><label for="f4" class="s3">see SERVER in bold <span class="m">◆</span> <span class="sub">:24</span></label></li>
+<li><label for="f5" class="s4">see &#34;Top check · live&#34; <span class="m">◆</span> <span class="sub">:25</span></label></li>
+<li><label for="f6" class="s5">see &#34;Address       ws://127.0.0.1:&#34; <span class="m">◆</span> <span class="sub">:26</span></label></li>
+<li><label for="f7" class="s6">see &#34;Title         Top check&#34; <span class="m">◆</span> <span class="sub">:27</span></label></li>
+<li><label for="f8" class="s7">see &#34;Description   A test server for &lt;b&gt;hand&lt;/b&gt; checks&#34; <span class="m">◆</span> <span class="sub">:28</span></label></li>
+<li><label for="f9" class="s8">see-not *test* <span class="m">◆</span> <span class="sub">:29</span></label></li>
+<li><label for="f10" class="s9">see &#34;Description   A test&#34; above &#34;Protocol      apron 1&#34; <span class="m">◆</span> <span class="sub">:30</span></label></li>
+<li><label for="f11" class="s10">see &#34;State         live since&#34; <span class="m">◆</span> <span class="sub">:31</span></label></li>
+<li><label for="f12" class="s11">see &#34;Account       token · @&#34; <span class="m">◆</span> <span class="sub">:32</span></label></li>
+<li><label for="f13" class="s12">see &#34;Capabilities  &#34; <span class="m">◆</span> <span class="sub">:33</span></label></li>
+<li><label for="f14" class="s13">see-not &#34;Capabilities  not yet&#34; <span class="m">◆</span> <span class="sub">:34</span></label></li>
+<li><label for="f15" class="s14">see-not &#34;Capabilities  none&#34; <span class="m">◆</span> <span class="sub">:35</span></label></li>
+<li><label for="f16" class="s15">see &#34;Files         &#34; <span class="m">◆</span> <span class="sub">:36</span></label></li>
+<li><label for="f17" class="s16">see &#34;Account       token&#34; above &#34;Capabilities  &#34; <span class="m">◆</span> <span class="sub">:37</span></label></li>
+<li><label for="f18" class="s17">see &#34;Capabilities  &#34; above &#34;Files         &#34; <span class="m">◆</span> <span class="sub">:38</span></label></li>
+<li class="ck"><span class="pass">✓</span> Esc closes it</li>
+<li><label for="f19" class="s18">key esc <span class="sub">:41</span></label></li>
+<li><label for="f20" class="s19">see-not &#34;Account       token&#34; <span class="m">◆</span> <span class="sub">:42</span></label></li>
+<li><label for="f21" class="s20">see INSERT <span class="m">◆</span> <span class="sub">:43</span></label></li>
+</ol></div></div>
+</section>
+<h2 class="pass">✓ setup</h2>
+<div class="step">me email me@hc.test <span class="meta">(handcheck/m2.4e3.hc:18)</span></div>
+
+
+<h2 class="pass">✓ F3&#39;s top shows the description, the account, the capabilities and the files <label for="f1" class="jump">in the recording</label></h2>
+<div class="step">start <span class="meta">(handcheck/m2.4e3.hc:21)</span></div>
+
+
+<div class="step">see &#34;#General&#34; <span class="meta">(handcheck/m2.4e3.hc:22)</span> <label for="f2" class="jump">frame 2</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Top check                                                  <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+<div class="step">key f3 <span class="meta">(handcheck/m2.4e3.hc:23)</span></div>
+
+
+<div class="step">see SERVER in bold <span class="meta">(handcheck/m2.4e3.hc:24)</span> <label for="f4" class="jump">frame 4</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;Top check · live&#34; <span class="meta">(handcheck/m2.4e3.hc:25)</span> <label for="f5" class="jump">frame 5</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;Address       ws://127.0.0.1:&#34; <span class="meta">(handcheck/m2.4e3.hc:26)</span> <label for="f6" class="jump">frame 6</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;Title         Top check&#34; <span class="meta">(handcheck/m2.4e3.hc:27)</span> <label for="f7" class="jump">frame 7</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;Description   A test server for &lt;b&gt;hand&lt;/b&gt; checks&#34; <span class="meta">(handcheck/m2.4e3.hc:28)</span> <label for="f8" class="jump">frame 8</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see-not *test* <span class="meta">(handcheck/m2.4e3.hc:29)</span> <label for="f9" class="jump">frame 9</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;Description   A test&#34; above &#34;Protocol      apron 1&#34; <span class="meta">(handcheck/m2.4e3.hc:30)</span> <label for="f10" class="jump">frame 10</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;State         live since&#34; <span class="meta">(handcheck/m2.4e3.hc:31)</span> <label for="f11" class="jump">frame 11</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;Account       token · @&#34; <span class="meta">(handcheck/m2.4e3.hc:32)</span> <label for="f12" class="jump">frame 12</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;Capabilities  &#34; <span class="meta">(handcheck/m2.4e3.hc:33)</span> <label for="f13" class="jump">frame 13</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see-not &#34;Capabilities  not yet&#34; <span class="meta">(handcheck/m2.4e3.hc:34)</span> <label for="f14" class="jump">frame 14</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see-not &#34;Capabilities  none&#34; <span class="meta">(handcheck/m2.4e3.hc:35)</span> <label for="f15" class="jump">frame 15</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;Files         &#34; <span class="meta">(handcheck/m2.4e3.hc:36)</span> <label for="f16" class="jump">frame 16</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;Account       token&#34; above &#34;Capabilities  &#34; <span class="meta">(handcheck/m2.4e3.hc:37)</span> <label for="f17" class="jump">frame 17</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<div class="step">see &#34;Capabilities  &#34; above &#34;Files         &#34; <span class="meta">(handcheck/m2.4e3.hc:38)</span> <label for="f18" class="jump">frame 18</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+            ┌──────────────────────────────────────────────────────────────────────────┐
+            │ <span style="font-weight: bold">Top check</span><span style="opacity: 0.5"> · </span>live                                                         │
+            │                                                                          │
+            │ <span style="opacity: 0.5">Address       </span>ws://127.0.0.1:58937/ws                                    │
+            │ <span style="opacity: 0.5">Title         </span>Top check                                                  │
+            │ <span style="opacity: 0.5">Description   </span>A <span style="font-style: italic">test</span> server for &lt;b&gt;hand&lt;/b&gt; checks                       │
+            │ <span style="opacity: 0.5">Protocol      </span>apron 11 (apron-go/11)                                     │
+            │ <span style="opacity: 0.5">State         </span>live since 18:44:51                                        │
+            │ <span style="opacity: 0.5">Account       </span>token · @user_1                                            │
+            │ <span style="opacity: 0.5">Capabilities  </span>activity, command, edit, embed:append, embed:terminal,     │
+            │               embed:upload, ext, ext:account, ext:command_list,          │
+            │               ext:editors, ext:emoji, history, reactions, rooms, status  │
+            │ <span style="opacity: 0.5">Files         </span>~/Library/Caches/handcheck/run/state/apron-tui/servers/f59 │
+            │               5ab8139ce184d                                              │
+            │                                                                          │
+            │ <span style="font-weight: bold">Log                                                                      </span>│
+            │ <span style="opacity: 0.5">18:44:51  </span>connecting                                                     │
+            │ <span style="opacity: 0.5">18:44:51  </span>server: Top check, apron 11                                    │
+            │ <span style="opacity: 0.5">18:44:51  </span>signed in as @user_1                                           │
+            │ <span style="opacity: 0.5">18:44:51  </span>rooms listed: 1 joined                                         │
+            │ <span style="opacity: 0.5">18:44:51  </span>live                                                           │
+            │ <span style="opacity: 0.5">j/k scroll · g top · G end · Tab next · Esc close                        </span>│
+            └──────────────────────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-7);font-weight: bold"> SERVER </span> live<span style="opacity: 0.5"> · </span>Top check                                                <span style="opacity: 0.5">Tab next server · Esc close</span>
+</pre>
+<h2 class="pass">✓ Esc closes it <label for="f19" class="jump">in the recording</label></h2>
+<div class="step">key esc <span class="meta">(handcheck/m2.4e3.hc:41)</span></div>
+
+
+<div class="step">see-not &#34;Account       token&#34; <span class="meta">(handcheck/m2.4e3.hc:42)</span> <label for="f20" class="jump">frame 20</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Top check                                                  <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+<div class="step">see INSERT <span class="meta">(handcheck/m2.4e3.hc:43)</span> <label for="f21" class="jump">frame 21</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Top check               </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:58937</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Top check                                                  <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+
+
+<script>(()=>{for(const rec of document.querySelectorAll(".rec")){
+const rs=[...rec.querySelectorAll(":scope>input[type=radio]")];if(rs.length<2)continue;
+const bar=document.createElement("div");bar.className="play";
+const pp=document.createElement("button");pp.type="button";pp.className="pp";
+const sp=document.createElement("span");sp.className="sp";sp.setAttribute("role","group");sp.setAttribute("aria-label","speed");
+for(const[l,f]of[["0.5×",2],["1×",1],["2×",.5]]){const b=document.createElement("button");b.type="button";b.textContent=l;b.dataset.f=f;b.setAttribute("aria-pressed",f===1);sp.append(b)}
+bar.append(pp,sp);rec.insertBefore(bar,rec.querySelector(".g"));
+let timer=null,ms=1000;
+const cur=()=>rs.findIndex(r=>r.checked);
+const go=i=>{rs[i].checked=true};
+const show=()=>{pp.textContent=timer?"⏸ pause":"▶ play";pp.setAttribute("aria-pressed",!!timer)};
+const stop=()=>{clearInterval(timer);timer=null;show()};
+const tick=()=>{const i=cur();if(i>=rs.length-1)stop();else go(i+1)};
+const start=()=>{if(cur()>=rs.length-1)go(0);timer=setInterval(tick,ms);show()};
+pp.addEventListener("click",()=>timer?stop():start());
+sp.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;ms=1000*b.dataset.f;for(const x of sp.children)x.setAttribute("aria-pressed",x===b);if(timer){clearInterval(timer);timer=setInterval(tick,ms)}});
+document.addEventListener("click",e=>{const l=e.target.closest("label[for]");const r=l&&document.getElementById(l.htmlFor);if(!r||!rs.includes(r))return;stop();setTimeout(()=>r.focus({preventScroll:true}))});
+rs.forEach(r=>r.addEventListener("keydown",e=>{
+if(e.key==="Home"||e.key==="End"){stop();const t=rs[e.key==="Home"?0:rs.length-1];t.checked=true;t.focus();e.preventDefault()}
+else if(e.key===" "){pp.click();e.preventDefault()}
+else if(e.key.startsWith("Arrow")&&timer)stop()}));
+show()}})();</script>
+</body></html>
