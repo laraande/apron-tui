@@ -305,8 +305,9 @@ class PrGateApiTest(unittest.TestCase):
         self.assertAllowed("echo hi # 'quoted' #" + api)
 
     def test_reads_comments_in_backquotes_substitutions_and_arithmetic(self):
-        # each checked with bash 3.2 and zsh: the gh after the # runs, and
-        # neither reading of the line saw it before glued_hash read these
+        # each checked with bash 3.2 and zsh: the gh after the # runs (in
+        # zsh only where marked), and neither reading of the line saw it
+        # before glued_hash read these
         for cmd in (
             # a comment in backquotes ends at the closing backquote
             "echo `true #x`; gh pr ready 1",
@@ -317,11 +318,15 @@ class PrGateApiTest(unittest.TestCase):
             'echo "${x#"} #"}"; gh pr ready 1',
             'echo "`echo " #"`"; gh pr ready 1',
             'echo "$(echo "$(echo " #")")"; gh pr ready 1',
-            # in arithmetic a # is no comment
+            # a # right after the opening backquote starts a comment too
+            "echo `#it's`; gh pr ready 1 #'",
+            # in arithmetic a # is no comment, also inside its parentheses
             "x=1; (( 1 > #x )); gh pr ready 1",
-            "echo $((#x)); gh pr ready 1",
-            "a=1; (( ##a )); gh pr ready 1",
-            "echo $(( (1)#2 )); gh pr ready 1",
+            "x=1; (( (1 > #x) )); gh pr ready 1",
+            "echo $((#x)); gh pr ready 1",  # zsh
+            "a=1; (( ##a )); gh pr ready 1",  # zsh
+            # a $(( closed by a lone ) is a $( holding a subshell
+            'echo "$((true); echo " #")"; gh pr ready 1',
         ):
             with self.subTest(cmd=cmd):
                 self.assertRefused(cmd)
@@ -386,7 +391,14 @@ class GluedHashTest(unittest.TestCase):
             "echo $((#x)); gh",
             "a=1; (( ##a )); gh",
             "echo $(( (1)#2 )); gh",
+            "x=1; (( (1 > #x) )); gh",
+            "echo $(( (#x) )); gh",
+            'echo "$((true); echo " #")"; gh',
             "echo ${x#y} ${#x}; gh",
+            # "$(...)" starts new quoting: a ' in its ${...} is a quote in
+            # both shells
+            "echo \"$(echo ${x#'a'})\"; gh",
+            "echo \"$(echo ${y:-${x#'a'}})\"; gh",
         ):
             with self.subTest(line=line):
                 self.assertEqual(self.pr.glued_hash(line), len(line))
@@ -402,12 +414,25 @@ class GluedHashTest(unittest.TestCase):
             ("echo $(true #c); gh", 12),
             ('echo "$(true #c )"; gh', 13),
             ("( true #c ); gh", 7),
+            # a # right after the opening backquote starts its comment
+            ("echo `#it's`; gh #'", 17),
+            # a (( closed by a lone ) is two groups; in them # starts one
+            ("((true); echo #c); gh", 14),
         ):
             with self.subTest(line=line):
                 self.assertEqual(self.pr.glued_hash(line), want)
 
     def test_refuses_a_quote_in_quoted_braces(self):
         for line in ("echo \"${x#'} #'}\"; gh", "echo \"$(echo \"${x#'a'}\")\""):
+            with self.subTest(line=line):
+                with self.assertRaises(ValueError):
+                    self.pr.glued_hash(line)
+
+    def test_refuses_where_bash_and_zsh_part(self):
+        # each read one way by bash 3.2 and another by zsh: a { in ${...}
+        # (zsh counts nested braces, bash closes at the first }) and a '
+        # in arithmetic (bash reads a quote, zsh text)
+        for line in ("echo ${x:-{a} #}; gh", "(( 1 ' )); gh; # '", "echo $(( 1 ' )); gh #'"):
             with self.subTest(line=line):
                 with self.assertRaises(ValueError):
                     self.pr.glued_hash(line)
