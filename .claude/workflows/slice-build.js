@@ -827,7 +827,7 @@ async function fix(label, kind, findings) {
     '`conflicting`, and why; the run stops there. ' +
     'Prove the test fails without the fix as CLAUDE.md says: from the worktree, ' +
     '`python3 -I -B .claude/chain/worktree.py scratch ' + OUT + '/scratch/<name> <the commit before the fix>` (a new <name> ' +
-    'each time; it makes a detached checkout with the protocol submodule from the repository's own copy (the network only for a submodule commit that copy lacks) and prints its path; ' +
+    'each time; it makes a detached checkout with the protocol submodule from the repository\'s own copy (the network only for a submodule commit that copy lacks) and prints its path; ' +
     'exactly this form, which the run\'s audit reads), copy only the test in, run it, then `git worktree remove --force ' +
     OUT + '/scratch/<name>`; any backup copy of a file also goes under ' + OUT + '/scratch/; never git stash. A gate failure ' +
     'that is not a bug in the code (a gofmt, a missing Tracker row) needs no failing test: say why in proof. ' +
