@@ -314,10 +314,10 @@ replies, reactions and commands come in the next versions. What it has:
 - **Preferences:** `F2` (or `,` in selection mode and the sidebar
   cursor) shows every setting of `config.toml` with the value in effect,
   where it comes from (`config.toml`, `default`, the locale,
-  `NO_COLOR`, or `/set` or `Ctrl+Y` until quit), what it does and the
-  values it takes; whether the record in Rex's panels is on; and, for
-  each server, what it holds: your
-  status, notifications paused, muted rooms. In it, `e` opens
+  `NO_COLOR`, or `/set`, `Ctrl+Y` or `/mouse` until quit), what it does
+  and the values it takes; whether the record in Rex's panels is on;
+  and, for each server, what it holds: your status, notifications
+  paused, muted rooms. In it, `e` opens
   `config.toml` in your editor (`$VISUAL`, else `$EDITOR`, else `vi`) and
   applies it when the editor exits; when there is no `config.toml`, it
   first creates one with every setting commented out (as
