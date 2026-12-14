@@ -116,7 +116,8 @@ var (
 	// An address's domain ends in letters: a module version
 	// (websocket@v1.8.12) is not one. What follows is no letter or
 	// digit, a _ included (the emphasis of _admin@secret.net_), where a
-	// word boundary would refuse the _ as a word character.
+	// word boundary would refuse the _ as a word character; hostsAt
+	// starts each search at the last domain's end.
 	emailRE = regexp.MustCompile(`(?i)[a-z0-9._%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})(?:\W|_|$)`)
 	// What cutAtRowEnd reads after an email domain's match: the host
 	// characters it stopped short of, then a row's end. They hold no dot
@@ -171,8 +172,16 @@ func hostsAt(t string) []hostAt {
 		// (**https://chat.example.com**).
 		add(m[2:4], "[].", "[].*_~", false)
 	}
-	for _, m := range emailRE.FindAllStringSubmatchIndex(t, -1) {
-		add(m[2:4], ".", ".", true)
+	// Each search starts where the last domain ended, not after the
+	// character emailRE reads past it: that character may be the next
+	// address's whole local part (x@chat.example.com.@secret.net).
+	for i := 0; i < len(t); {
+		m := emailRE.FindStringSubmatchIndex(t[i:])
+		if m == nil {
+			break
+		}
+		add([]int{i + m[2], i + m[3]}, ".", ".", true)
+		i += m[3]
 	}
 	for _, m := range ipv4RE.FindAllStringIndex(t, -1) {
 		add(m, "", "", false)

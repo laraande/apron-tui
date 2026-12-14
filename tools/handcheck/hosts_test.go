@@ -126,12 +126,19 @@ func TestProblemsAddressInEmphasis(t *testing.T) {
 		{"mail __admin@secret.net__", "secret.net"},
 		{"mail _admin@chat.example.com_ now", ""},
 		{"see **https://chat.example.com** now", ""},
-		{"see _https://chat.example.com/x_ now", ""},
+		{"see _https://chat.example.com_ now", ""},
 		{"see ~~https://chat.example.com~~", ""},
 		{"see ~~https://secret.net~~", "secret.net"},
 		{"see **https://secret.net.**", "secret.net"},
 		{"see https://example.com_secret.net/x", "example.com_secret.net"},
 		{"see https://example.com*secret.net/x", "example.com*secret.net"},
+		// The character after a domain may be the next address's whole
+		// local part: that address is read too.
+		{"x@chat.example.com.@secret.net", "secret.net"},
+		{"x@chat.example.com-@secret.net", "secret.net"},
+		{"x@chat.example.com_@secret.net", "secret.net"},
+		{"x@chat.example.com+@secret.net", "secret.net"},
+		{"x@chat.example.com%@secret.net", "secret.net"},
 		// A module version is still no address.
 		{"websocket@v1.8.12_x", ""},
 	} {
