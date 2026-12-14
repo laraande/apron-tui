@@ -50,6 +50,10 @@ type Server struct {
 	// account: the shell asks before it connects (N79), and connects it
 	// with Accounts.Connect on a yes. Session and Problem are empty.
 	Ask bool
+	// Files is the server's state directory as the server panel shows it,
+	// with ~ for the home directory (slice M2.4e3, B5); "" when the state
+	// directory is not known, which leaves the panel's Files row out.
+	Files string
 }
 
 // State is a server's saved state (state.json, docs/DESIGN.md §6.2), by
@@ -183,6 +187,20 @@ type server struct {
 	liveEnd time.Time
 	apron   int
 	agent   string
+	// The rest of the panel's top (slice M2.4e3): desc and caps are the
+	// latest server frame's description and capabilities, raw, and
+	// descR the description as last drawn; acct is the latest sign-in
+	// of this run; files is Server.Files.
+	desc  string
+	caps  []string
+	descR descCache
+	acct  account
+	files string
+	// capsLogged is the capability set the log last compared (serverlog.go,
+	// slice M2.4e3, B6), raw, sorted and once each; capsLoggedSeen once the
+	// run compared one on this server.
+	capsLogged     []string
+	capsLoggedSeen bool
 
 	// watching is the room its session watches (pane.go); "" for none.
 	// keep, hi and up are where its pane was last said to be scrolled
@@ -704,6 +722,9 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	switch ev := msg.ev.(type) {
 	case client.SignedIn:
 		s.scopesKnown = false
+		s.acct = account{scheme: ev.Scheme, id: ev.You.UserID, tokenless: ev.NewIdentity && !ev.TokenIssued, known: true}
+	case client.IdentityChanged:
+		s.acct.id = ev.You.UserID // B4: the scheme stays
 	case client.StateChanged:
 		wasLive := s.conn.liveConn
 		if ev.State == client.Live && !wasLive {
@@ -715,12 +736,19 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		}
 		s.state = ev.State
 		s.signedOut = ev.State == client.SignedOut
+		if s.signedOut {
+			// B4 (the user, 2026-12-13, on the M2.4e3 code review): the
+			// denied account is forgotten, so the next sign-in's
+			// connection reads `not yet`.
+			s.acct = account{}
+		}
 		if ev.State == client.Live {
 			s.scopesKnown = true
 		}
 	case client.ServerChanged:
 		s.title = ev.Server.Title
 		s.apron, s.agent = ev.Server.Apron, ev.Server.Agent
+		s.desc, s.caps = ev.Server.Description, slices.Clone(ev.Server.Capabilities)
 		s.hasStatus, s.hasStatusKnown = ev.Server.HasCapability("status"), true
 		s.statusList = slices.Clone(ev.Server.Status)
 	case client.YourStatus:

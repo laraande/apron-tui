@@ -1,0 +1,27 @@
+ [1mExample Chat[m[2m - [mlive[2m - [m[2m1/2[m           [2mv more[m 
+                                            
+ [2mAddress[m                                    
+   wss://chat.example/ws                    
+ [2mTitle[m                                      
+   Example Chat                             
+ [2mDescription[m                                
+   A [3mfriendly[m place for [1mexamples[m; <b>tags</ 
+   b> show as text.                         
+ [2mProtocol[m                                   
+   apron 11 (apron-go/11)                   
+ [2mState[m                                      
+   live since 09:45:04                      
+ [2mAccount[m                                    
+   token - @alice                           
+ [2mCapabilities[m                               
+   edit, reactions, typing, upload          
+ [2mFiles[m                                      
+   ~/.local/state/apron-tui/servers/1a2b3c4 
+   d5e6f7a8b                                
+                                            
+ [1mLog[m                                        
+ [2m09:20:00  [mconnecting                       
+ [2m09:20:01  [mserver: Example Chat, apron 11   
+ [2mg top - G end - Tab next - Esc close[m       
+[1;47;30m SERVER [m live[2m - [mExample Chat       [2mEsc close[m
+-- no cursor

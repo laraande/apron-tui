@@ -11,16 +11,26 @@ session, started by this skill's prompt. The M2.3 slices that built
 and ran `pr-ready` in one session (b1, a, c, and b2's code) ran a
 median main context of 178k to 257k per call (`session-usage-trend`
 in memory); the reviews' fixes on top of the build cost the most. Step 1
-doesn't apply then: the branch, its worktree and any draft PR stay.
+doesn't apply then, but for its unlock: the branch, its worktree and any
+draft PR stay.
 
-1. **Finish what a merge leaves.** If the branch's PR has merged:
-   - remove the worktree and the local branch (`git worktree remove`; use
-     `--force` only after checking the tree is clean, since the submodule
-     makes git refuse). Never delete a branch whose PR is still open.
-   - Move the main checkout's `main` forward (`git -C <main checkout>
-     pull --ff-only`) only if it is on `main` (`branch --show-current`),
-     its tree is clean, and no other session is working there; otherwise
-     leave it and say so.
+1. **Finish what a merge leaves.** First, whatever the PR's state,
+   unlock the worktree (`git worktree unlock <worktree>`): `make
+   worktree` locked it for its session, which ends here. Unlocked,
+   `worktree-done` and `worktree-prune` still keep a worktree whose PR
+   hasn't merged or that holds unpushed or uncommitted work.
+   If the branch's PR has merged:
+   - remove the worktree and the local branch from the main checkout:
+     `make -C <main checkout> worktree-done BRANCH=<branch>`. It
+     checks GitHub for the merge, that nothing is unpushed or left in
+     the tree or its submodules, and lists the ignored files it deletes
+     (`.claude/chain/worktree.py`).
+     If it refuses, it names why: fix that or say so, and never remove
+     the worktree by hand.
+   - If it printed a `git -C <main checkout> pull --ff-only` line, run
+     it only if no other session is working in the main checkout;
+     otherwise leave `main` and say so. If it printed why there is no
+     pull line, say that.
    If it hasn't merged and the branch is pushed (a tooling or docs
    item's claim, CONTRIBUTING.md "Saying you're on it"):
    - push the session's new commits (`git push`), so its draft PR shows

@@ -69,7 +69,7 @@ func TestN89_WelcomeBarFirstConnection(t *testing.T) {
 		if bar := statusBar(m); strings.Contains(bar, "welcome") {
 			t.Errorf("%s: %q", step.name, bar)
 		}
-		if got := logTexts(m, 0); !strings.Contains(got[len(got)-1]+got[len(got)-2]+got[len(got)-3], "welcome again ("+step.name+")") {
+		if got := logTexts(m, 0); !strings.Contains(got[len(got)-1]+got[len(got)-2]+got[len(got)-3]+got[len(got)-4], "welcome again ("+step.name+")") {
 			t.Errorf("%s: not logged:\n%s", step.name, strings.Join(got, "\n"))
 		}
 	}

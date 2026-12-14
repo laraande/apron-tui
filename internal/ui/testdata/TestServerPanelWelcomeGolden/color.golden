@@ -1,6 +1,5 @@
 [1mchat.example/ws[m         [2m│[m                                                                           
 [7m1 [m[7m#general[m[7m             [m [2m│[m                                                                           
-                        [2m│[m                                                                           
             ┌──────────────────────────────────────────────────────────────────────────┐            
             │ [1mchat.example/ws[m[2m · [mreconnected 09:51                                      │            
             │                                                                          │            
@@ -8,6 +7,8 @@
             │ [2mTitle         [m[2mnot yet[m                                                    │            
             │ [2mProtocol      [m[2mnot yet[m                                                    │            
             │ [2mState         [mlive since 09:51:01                                        │            
+            │ [2mAccount       [m@ada                                                       │            
+            │ [2mCapabilities  [m[2mnot yet[m                                                    │            
             │                                                                          │            
             │ [1mLog[m                                                                      │            
             │ [2m09:50:00  [mconnecting                                                     │            
@@ -23,7 +24,6 @@
             │ [2m09:51:01  [m[32mlive · reconnected after 1s[m                                    │            
             │ [2mj/k scroll · g top · G end · Tab next · Esc close[m                        │            
             └──────────────────────────────────────────────────────────────────────────┘            
-                        [2m│[m                                                                           
                         [2m│[m                                                                           
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [2m› [m                                                                                                  

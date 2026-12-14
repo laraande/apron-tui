@@ -12,7 +12,8 @@
 // Every line of a message starts in a gutter that content cannot reach. The
 // reply quote puts its ↪ in that column, so a reply line written in text
 // cannot pass for one, and a block quote is drawn with │ behind the gutter
-// (design §9.2, S-M3).
+// (design §9.2, S-M3). [Markdown] renders text that is not a message, such
+// as the server's description, by the same rules without the gutter.
 //
 // A [Line] is built only here, from [sanitize.Safe] text and this package's
 // own glyphs, so the only escape sequences in [Line.Styled] are our own SGR.
