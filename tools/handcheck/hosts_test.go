@@ -11,7 +11,9 @@ import (
 // A host that ends at a row's end with nothing joined to it is read as
 // it is, and so is one the joined host goes on from with a dot (a whole
 // host, the next row starting with .example.com), or that the cut ends
-// with a dot (a whole host ending a sentence).
+// with a dot (a whole host ending a sentence). An email domain is read
+// on through a hyphen to a row's end, and a row's end may hold tabs and
+// a \r before its line break.
 func TestProblemsHostCutAtRowEnd(t *testing.T) {
 	h := hostRules{allowed: map[string]bool{"chat.scenario-host.net": true}}
 	for _, c := range []struct {
@@ -42,8 +44,8 @@ func TestProblemsHostCutAtRowEnd(t *testing.T) {
 		// next row doesn't move where the joined host starts.
 		{"dial https://chat.exa\nmple.co\u212A/x: refused", "chat.example.cok"},
 		// A row's end may have tabs in its padding (a pull request's
-		// text keeps them) and a \r before its line break (a step's
-		// quoted "\r").
+		// text keeps them) and a \r before its line break (Windows line
+		// ends, should a text keep them).
 		{"dial https://chat.exa\t\nmple.com/x: refused", ""},
 		{"dial https://chat.exa\r\nmple.com/x: refused", ""},
 		{"dial https://chat.exa \t \r\nmple.com/x: refused", ""},

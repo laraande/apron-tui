@@ -339,14 +339,16 @@ Pages is public, like the repository. Before a report leaves the machine:
   A host cut at a row's end (`https://chat.exa`, then `mple.com`; an
   email address too, cut after a hyphen or not) is read by its joined
   host only, unless the cut is next to a dot (the host ends with one,
-  or the joined host goes on with one): then the cut part is read too,
-  on the safe side. A row's end is spaces or tabs, then a line break
-  (`\r\n` too). Only the joined host at the
-  same place counts. The text can't tell such a cut from a whole host
-  that ends a row when the next row starts with host characters
-  (`secret.net`, then `x.example.com`): that host is read by its joined
-  host only and can pass, so an address that must never be published
-  belongs in the list file, which is searched in every form.
+  hyphens after it aside, or the joined host goes on with one): then
+  the cut part is read too, on the safe side (an email address cut
+  next to a dot has no cut part a host can be read from, when that
+  part has no dot of its own). A row's end is spaces or tabs, then a
+  line break (`\r\n` too). Only the joined host at the same place
+  counts. The text can't tell such a cut from a whole host that ends a
+  row when the next row starts with host characters (`secret.net`,
+  then `x.example.com`): that host is read by its joined host only and
+  can pass, so an address that must never be published belongs in the
+  list file, which is searched in every form.
 - **The server log**: kept in full locally; published as `log.txt` (up to
   1 MiB) with sign-in codes and tokens replaced by `…`.
 - **Screens** show whatever the pull request's client draws, so the
