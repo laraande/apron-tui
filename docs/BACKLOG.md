@@ -2114,6 +2114,73 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the validator and CLAUDE.md agree on it, and a check (a test or
   `/maintain`) finds a merged row left `in review`.
 
+### One way to push a branch's claim
+
+- **Kind:** chore
+- **What:** the push that claims a branch takes a different form for
+  each kind of branch, and a session finds it only in the copy of a
+  skill it happened to read. On 2026-12-14 (slice M2.4g, draft PR
+  #296) the slice branch `m2/mouse` was pushed with `git push -u` (the
+  form CONTRIBUTING.md and tools-session give a tools branch, and
+  pr-ready's push), and slice-build's preflight stopped run
+  `wf_dc4d16c1-397`: "the branch has an upstream". The rule was
+  already written, in origin/main's slice-brief ("Claim it": push
+  without `-u`; a mockup's draft PR branch gets `git branch
+  --unset-upstream`) and in CONTRIBUTING.md ("Saying you're on it").
+  But the session loaded its skills from the main checkout, at
+  `bc7f9920`, behind origin/main, and that copy had no "Claim it"
+  step.
+- **Proposal:**
+  1. `push-gate.py` (`.claude/hooks/`, tests in `test_push_gate.py`)
+     adds a rule, in every session, against the two wrong claims. It
+     refuses `git push -u` or `--set-upstream` of a slice branch (an
+     `m<N>/` branch with a brief, `docs/briefs/<row-id>.md`, in its
+     commits; not a plan or docs branch such as `m2/plan-done`) while
+     the branch has no PR. And it refuses a push of a fix-lane branch
+     (a `fix/<slug>` branch whose commits add
+     `docs/briefs/fix-<slug>.md`, the brief its slug names; a tools
+     `fix/` branch that edits another fix brief is not one) until
+     `.claude/hooks/mark-ready.sh` has passed on HEAD. pr-ready's own
+     pushes come after that record (its step 4), so they pass; its
+     step 0 push of a hand-built slice's draft drops `-u` in the same
+     change. The gate sees the push however it is spelled on the
+     command line (flags, `git -C`, `sh -c`), not inside a script or
+     an alias (its docstring).
+  2. `.claude/chain/claim.py` *(planned)* behind `make claim` picks
+     the form from the branch kind:
+     - `fix/`, `chore/`, `docs/` and `design/` branches: `push -u`,
+       then a draft PR after the first commit;
+     - `m<N>/` slices: push without `-u`, refused if a commit other
+       than the brief, a PLAN row edit or a mockup would go with it;
+       a leftover upstream is removed; the mockup's draft PR is
+       reused, else `gh pr create --draft --fill`; it prints the PR
+       number for the run's `pr` argument;
+     - fix-lane bugs: refused (they stay unpushed until `pr-ready`).
+       A new `fix/` branch has no brief yet, so `make claim` on a
+       `fix/` branch with no commits asks which lane it is in before
+       it pushes;
+     - any other prefix: refused, naming the kinds it knows.
+
+     Before the push it re-checks open PRs and branches for a
+     collision, now done by hand, from a fresh read (`git fetch
+     --prune`, `gh pr list`). slice-brief's "Claim it", tools-session,
+     pr-ready's step 0 and CONTRIBUTING.md then say `make claim` in
+     place of the commands; fix-brief's "Never push the branch before
+     the run's fold" is checked against the gate's rule.
+  3. The stale main checkout: skills load from the main checkout,
+     which falls behind origin/main, since agents never pull there
+     (parallel sessions use it). At least a warning, from a
+     SessionStart hook or a make step, when the main checkout is
+     behind origin/main as `git ls-remote` reads it (the local
+     `origin/main` ref is as stale as the checkout when nobody
+     fetches there).
+- **Why later:** found in a slice session (2026-12-14) that only adds
+  this entry; building it is a tools session of its own.
+- **Done when:** the hook refuses those pushes and lets pr-ready's
+  pass, with tests; `make claim` does each branch kind's form, with
+  tests; slice-brief, tools-session, pr-ready, fix-brief and
+  CONTRIBUTING.md agree with it; the stale-checkout warning exists.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
