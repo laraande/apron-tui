@@ -573,6 +573,26 @@ the entry itself. An entry is removed in the PR that fixes it.
   or at a line's start; take `$((` as arithmetic only when
   `_close_bracket` finds its `))`. Each case run by bash 3.2 and zsh.
 
+### rebase.py reads another branch's ref as the branch on origin
+
+- **Kind:** bug
+- **What goes wrong:** `.claude/chain/rebase.py` asks
+  `git ls-remote --heads origin refs/heads/<branch>` whether the branch
+  was pushed, and takes any output as yes (its pushed check and
+  `pushed_part`). ls-remote's pattern matches the end of a name, so a
+  branch `a/refs/heads/m2/x` on origin counts as `m2/x`: an unpushed
+  branch is refused as pushed, and `--pushed-brief yes` then fails to
+  fetch a ref origin doesn't have. `fold.py pushed` takes only the line
+  for the branch's own ref.
+- **Where seen:** the code review of `fix/fold-pushed-claim`
+  (2026-12-13, finding 3), on code already in `main`. Not seen in a
+  run.
+- **Severity:** low: it needs a branch on origin whose name ends in
+  `refs/heads/<branch>`, and the result is a refusal, not a rewrite.
+- **Fix:** a hand PR (`.claude/chain/rebase.py`): keep only the
+  ls-remote line whose ref is exactly `refs/heads/<branch>`, as
+  `fold.py` does, with a `test_rebase.py` case.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
