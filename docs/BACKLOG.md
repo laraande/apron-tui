@@ -296,16 +296,22 @@ the entry itself. An entry is removed in the PR that fixes it.
   pattern's `)` or one in `${x%)}` inside `$(...)` closes the `$(`
   early. In `echo "$(case a in a) echo " <<EOF ";; esac)"`, then
   `git push origin HEAD:main`, then `EOF`, the gate sees a heredoc
-  and drops the push; zsh (and bash 5) run it.
+  and drops the push; zsh (and bash 5) run it. pr-gate's comment
+  rule (`glued_hash`) reads the `)` the same way, and there a quoted
+  `#` is enough: `echo "$(case a in a) echo " #";; esac)"; gh pr
+  ready 1` passes the PR gate, and zsh runs the `gh`.
 - **Where seen:** the re-check of `fix/gates-heredoc-ends`
   (2026-12-13), with push-gate.sh and zsh; the old pattern dropped it
-  too. Not seen in a run.
-- **Severity:** low: a gate that should refuse a push lets it through,
-  but only for a case statement inside `$(...)` with a quoted `<<` in
-  it, which agents don't write.
-- **Fix:** a hand PR (`.claude/hooks/`): track `case` … `esac` and
-  `${...}` in the reader's stack, or refuse (as unparsed) a heredoc on
-  a line where a `)` closes a `$(` that holds `case` or `${`.
+  too. The `glued_hash` form: the code review of
+  `fix/pr-gate-comment-forms` (2026-12-13), with zsh. Not seen in a
+  run.
+- **Severity:** low: a gate that should refuse lets the command
+  through, but only for a case statement inside `$(...)` with a quoted
+  `<<` or `#` in it, which agents don't write.
+- **Fix:** a hand PR (`.claude/hooks/`): track `case` … `esac` in the
+  stacks of `strip_heredocs` and `glued_hash` (`glued_hash` already
+  tracks `${...}`), or refuse (as unparsed) a heredoc or a comment on
+  a line where a `)` closes a `$(` that holds `case`.
 
 ### The run audit drops the words after a `#` glued to a `)`
 
@@ -526,6 +532,51 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** a hand PR (`.claude/hooks/`): refuse as unparsed a line
   holding `=~` whose readings cut a comment inside the `[[ ]]`, or read
   a `#` after `(` inside `[[ ]]` as a word. A test per gate.
+
+### The PR gate's comment rule reads each line on its own
+
+- **Kind:** bug
+- **What goes wrong:** pr-gate's `glued_hash`
+  (`.claude/hooks/pr-gate.py`) finds each line's comment with no
+  quotes or groups open, so a `"$(...)"`, backquote or arithmetic
+  that runs onto the next line leaves a `#` at that line's start read
+  as a comment, and the rest of the line is dropped: `echo "$(echo "`,
+  then `#")"; gh pr ready 1` passes the gate, and bash and zsh run the
+  `gh` (also `(( 1 >`, then `#x )); gh pr ready 1`). A plain quote
+  left open is refused, since shlex can't split the line. zsh's
+  `$[...]` arithmetic is not
+  tracked either: `echo $[ #x ]; gh pr ready 1` passes, and zsh runs
+  the `gh`.
+- **Where seen:** the code review of `fix/pr-gate-comment-forms`
+  (2026-12-13), with bash 3.2 and zsh; on code already in `main`. Not
+  seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through, after a substitution or arithmetic that spans lines with a
+  `#` at the start of a later line.
+- **Fix:** a hand PR (`.claude/hooks/`): carry `glued_hash`'s stack
+  from one line to the next in `commands()` (after `strip_heredocs`
+  has taken the bodies out, so `--body "$(cat <<'EOF'` still reads),
+  and read `$[` as arithmetic up to its `]`. A test per form.
+
+### The push and approve gates take a `#` in a quoted `${...}` for a comment
+
+- **Kind:** bug
+- **What goes wrong:** push-gate's `clean()` and approve-gate's reader
+  (`.claude/hooks/`) don't read `"${...}"` as new quoting, so in
+  `echo "${x#"} #"}"; git push origin HEAD:main` the inner `"` closes
+  the outer quote, the ` #` is cut as a comment, and the push gate
+  passes a push bash and zsh run; `make approve` passes the approve
+  gate the same way. The PR gate reads these forms since
+  `fix/pr-gate-comment-forms`.
+- **Where seen:** the code review of `fix/pr-gate-comment-forms`
+  (2026-12-13), with push-gate.sh, approve-gate.sh, bash 3.2 and zsh;
+  on code already in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through, after a quoted `${...}` that holds a `"` and a `#`.
+- **Fix:** a hand PR (`.claude/hooks/`): read `"${...}"` (and
+  arithmetic) in both gates as pr-gate's `glued_hash` does, or refuse
+  as unparsed a line where a `${` inside `"..."` holds a `"`. A test
+  per gate.
 
 ## Before the first release
 
