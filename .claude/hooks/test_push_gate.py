@@ -49,9 +49,6 @@ class PushGateTest(unittest.TestCase):
         sh(r, "git", "switch", "-q", "-c", "main")
         with open(os.path.join(r, "README.md"), "w") as f:
             f.write("x\n")
-        os.makedirs(os.path.join(r, ".claude"))
-        with open(os.path.join(r, ".claude", "keep.json"), "w") as f:
-            f.write("{}\n")
         sh(r, "git", "add", ".")
         sh(r, "git", "commit", "-q", "-m", "init")
         sh(r, "git", "push", "-q", "origin", "main")
@@ -94,6 +91,16 @@ class PushGateTest(unittest.TestCase):
             "git -C %s push origin main" % self.repo,
             "cd %s && git push origin main" % self.repo,
             "GIT_TRACE=0 git push origin main",
+            # a git option with a value before `push` is not the subcommand
+            "git -c a=b push origin main",
+            "git --config-env=a=B push origin main",
+            "git --git-dir=.git push origin main",
+            "git --work-tree . push origin main",
+            "env X=1 git push origin main",
+            # git reads heads/main as refs/heads/main, and a * as every branch
+            "git push origin heads/main",
+            "git push origin HEAD:heads/main",
+            "git push origin 'refs/heads/*:refs/heads/*'",
         ):
             self.assertRefused(self.bash(cmd), cmd)
         self.assertRefused(self.bash("git push", branch="main"), "git push on main")
@@ -646,7 +653,7 @@ class IsProtectedTest(unittest.TestCase):
                   # the proposals ledger: only the user declines a row
                   "docs/chain/proposals.md", "Docs/Chain/x.md",
                   # the review standards, nits and patterns, and the guides
-                  # that say how they change: no chain run edits what it is
+                  # that say how they change: no builder edits what it is
                   # reviewed against
                   "docs/review/STANDARDS.md", "Docs/Review/nits/fix/x.md", "docs/review/patterns/a.md",
                   "CONTRIBUTING.md", "contributing.md", "MAINTAINING.md",

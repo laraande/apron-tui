@@ -1,8 +1,9 @@
 """PreToolUse hook (every tool): the gate on what reaches GitHub.
 
 Refuses, with exit 2, in every session:
-  - git push to main: a refspec whose destination is main, a push with no
-    refspec from the main branch, and --all and --mirror;
+  - git push to main: a refspec whose destination is main (main,
+    heads/main, refs/heads/main) or holds a *, a push with no refspec
+    from the main branch, and --all, --mirror and --branches;
   - deleting a remote branch: --delete, -d, --prune, a :branch refspec,
     and gh api DELETE on a branch ref;
   - gh pr merge (with or without --auto), and gh api writes that merge a
@@ -361,9 +362,10 @@ def gate_push(d, args):
                 src = current_branch(d)
             if not sep:
                 dst = src
-            if dst.startswith("refs/heads/"):
-                dst = dst[len("refs/heads/"):]
-            if dst == "main" or dst in ("HEAD", "@") and current_branch(d) == "main":
+            # a * destination (refs/heads/*:refs/heads/*) is every branch
+            if "*" in dst:
+                block("a push with a * refspec would push main; push the one branch.")
+            if dst in MAIN_REFS or dst in ("HEAD", "@") and current_branch(d) == "main":
                 block("pushing to main is not allowed; changes reach main only through a PR the user merges.")
             # a destination from $var or $(...) is unknown: judged as the
             # branch the shell is on. Not resolved: a prefix assignment,
