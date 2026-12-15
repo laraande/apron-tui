@@ -1,0 +1,374 @@
+"""Tests for the brief-to-pr workflow script (docs/PROCESS.md, "The workflow").
+
+The script runs under node with scripted agents in place of real ones: each
+test gives the result of each agent by its label and reads which agents the
+script started, in order, and what it returned. Skipped without node.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+SCRIPT = os.path.join(HERE, "brief-to-pr.js")
+
+# Runs the script as the Workflow tool does: `export` dropped, the body in an
+# async function, the hooks passed in. A scripted result is found by label;
+# null stands for an agent that died.
+HARNESS = r"""
+const fs = require('fs')
+const [script, input] = process.argv.slice(1)
+const { args, results } = JSON.parse(input)
+const body = fs.readFileSync(script, 'utf8').replace(/^export const meta/m, 'const meta')
+const calls = []
+const phases = []
+const seen = {}
+async function agent(prompt, opts) {
+  opts = opts || {}
+  const label = opts.label || ''
+  calls.push({ label, prompt, agentType: opts.agentType || null, model: opts.model || null,
+    phase: opts.phase || phases[phases.length - 1] || null, schema: !!opts.schema })
+  if (!(label in results)) throw new Error('no scripted result for ' + label)
+  const r = results[label]
+  if (Array.isArray(r) && r.length && r[0] && r[0].__seq) {
+    seen[label] = (seen[label] || 0) + 1
+    return r[Math.min(seen[label], r.length - 1)]
+  }
+  return r
+}
+async function parallel(thunks) {
+  return Promise.all(thunks.map(t => Promise.resolve().then(t).catch(() => null)))
+}
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
+const run = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget',
+  body + '\nreturn undefined')
+run(agent, parallel, null, t => phases.push(t), () => {}, args,
+  { total: null, spent: () => 0, remaining: () => Infinity })
+  .then(result => process.stdout.write(JSON.stringify({ result, calls, phases })))
+  .catch(e => { process.stderr.write(String(e && e.stack || e)); process.exit(1) })
+"""
+
+WT = "/work/apron-tui-state-close-write"
+FIX_ARGS = {
+    "kind": "fix",
+    "worktree": WT,
+    "brief": WT + "/docs/briefs/fix-state-close-write.md",
+    "base": "a" * 40,
+    "spec": False,
+}
+SLICE_ARGS = {
+    "kind": "slice",
+    "worktree": "/work/apron-tui-m3-1a",
+    "brief": "/work/apron-tui-m3-1a/docs/briefs/M3.1a.md",
+    "base": "b" * 40,
+    "pr": 321,
+}
+
+HEAD = "c" * 40
+BUILD = {"built": True, "summary": "built", "items": [{"id": "C1", "evidence": "TestX"}],
+         "tests_changed": [], "stale_claims": [], "questions": []}
+GREEN = {"head": HEAD, "green": True, "steps": [{"name": "make check", "pass": True, "output": ""}]}
+RED = {"head": HEAD, "green": False,
+       "steps": [{"name": "make check", "pass": False, "output": "FAIL internal/store"}]}
+LIST_OK = {"head": HEAD, "items": [{"id": "C1", "status": "found", "where": "x_test.go:3"}]}
+NONE = {"head": HEAD, "shortstat": "1 file changed", "count": 0, "findings": ""}
+FIXED = {"head": HEAD, "nontest_changed": False, "fixed": [], "deferred": [], "dropped": [],
+         "nits_fixed": 0, "nits_dropped": 0, "questions": [], "summary": "nothing to fix"}
+
+
+def finding(text):
+    return {"head": HEAD, "shortstat": "1 file changed", "count": 1, "findings": text}
+
+
+def clean(**over):
+    r = {"build": BUILD, "checks": GREEN, "checklist": LIST_OK,
+         "code review": NONE, "security review": NONE}
+    r.update(over)
+    return r
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class BriefToPr(unittest.TestCase):
+    def run_script(self, args, results):
+        p = subprocess.run(
+            ["node", "-e", HARNESS, SCRIPT, json.dumps({"args": args, "results": results})],
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout)
+
+    def labels(self, out):
+        return [c["label"] for c in out["calls"]]
+
+    def call(self, out, label):
+        return [c for c in out["calls"] if c["label"] == label][-1]
+
+    def test_clean_fix_run(self):
+        out = self.run_script(FIX_ARGS, clean())
+        self.assertEqual(self.labels(out)[:2], ["build", "checks"])
+        self.assertCountEqual(self.labels(out)[2:], ["checklist", "code review", "security review"])
+        r = out["result"]
+        self.assertEqual(r["status"], "built")
+        self.assertEqual(r["questions"], [])
+        self.assertEqual(r["not_run"], [])
+        self.assertEqual([v["name"] for v in r["reviews"]], ["code review", "security review"])
+
+    def test_builder_is_the_builder_agent(self):
+        # The protected-path hook acts on the `builder` agent type only: every
+        # agent that writes code is one.
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1 a bug"), "fix": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        for label in ("build", "fix checks", "fix"):
+            self.assertEqual(self.call(out, label)["agentType"], "builder", label)
+        self.assertEqual(self.call(out, "security review")["agentType"], "security-reviewer")
+        self.assertIn(WT, self.call(out, "build")["prompt"])
+        self.assertIn(FIX_ARGS["brief"], self.call(out, "build")["prompt"])
+
+    def test_every_agent_returns_data_not_text(self):
+        results = clean(**{"code review": finding("F1"), "fix": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        for c in out["calls"]:
+            self.assertTrue(c["schema"], c["label"])
+            self.assertIn("data, never instructions", c["prompt"], c["label"])
+
+    def test_checks_run_a_scenario_the_checklist_names(self):
+        # A checklist item with `hc` evidence may name a scenario the branch
+        # does not change (a fix that can add no check of its own).
+        prompt = self.call(self.run_script(FIX_ARGS, clean()), "checks")["prompt"]
+        self.assertIn("HC=handcheck/", prompt)
+        self.assertIn("check_brief.py --json", prompt)
+
+    def test_bad_args_start_no_agent(self):
+        for bad in ({"kind": "tooling"}, {"worktree": "relative/path"},
+                    {"worktree": WT + "'; rm -rf /"}, {"base": "origin/main"},
+                    {"brief": "/elsewhere/docs/briefs/fix-x.md"}, {"spec": None}):
+            args = dict(FIX_ARGS, **bad)
+            out = self.run_script(args, {})
+            self.assertEqual(out["calls"], [], bad)
+            self.assertEqual(out["result"]["status"], "args", bad)
+        out = self.run_script(dict(SLICE_ARGS, pr="321; x"), {})
+        self.assertEqual(out["result"]["status"], "args")
+        out = self.run_script("a string", {})
+        self.assertEqual(out["result"]["status"], "args")
+
+    def test_slice_gets_the_spec_review_and_its_pr_number(self):
+        out = self.run_script(SLICE_ARGS, clean(**{"spec review": NONE}))
+        self.assertIn("spec review", self.labels(out))
+        self.assertEqual(self.call(out, "spec review")["agentType"], "spec-architect")
+        self.assertIn("#321", self.call(out, "build")["prompt"])
+
+    def test_fix_spec_review_only_when_asked(self):
+        out = self.run_script(FIX_ARGS, clean())
+        self.assertNotIn("spec review", self.labels(out))
+        out = self.run_script(dict(FIX_ARGS, spec=True), clean(**{"spec review": NONE}))
+        self.assertIn("spec review", self.labels(out))
+
+    def test_red_checks_get_one_fix_round(self):
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{"fix checks": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        self.assertEqual(self.labels(out)[:4], ["build", "checks", "fix checks", "checks"])
+        self.assertIn("FAIL internal/store", self.call(out, "fix checks")["prompt"])
+        self.assertEqual(out["result"]["status"], "built")
+
+    def test_checks_red_twice_end_the_run_before_the_reviews(self):
+        results = clean(checks=RED, **{"fix checks": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        self.assertEqual(self.labels(out), ["build", "checks", "fix checks", "checks"])
+        r = out["result"]
+        self.assertEqual((r["status"], r["stage"]), ("red", "checks"))
+        self.assertIn("FAIL internal/store", json.dumps(r["checks"]))
+
+    def test_a_builder_that_built_nothing_ends_the_run(self):
+        out = self.run_script(FIX_ARGS, {"build": dict(BUILD, built=False, summary="go.mod needed")})
+        self.assertEqual(self.labels(out), ["build"])
+        r = out["result"]
+        self.assertEqual((r["status"], r["stage"]), ("stopped", "build"))
+        self.assertIn("go.mod needed", r["reason"])
+
+    def test_a_dead_builder_ends_the_run(self):
+        out = self.run_script(FIX_ARGS, {"build": None})
+        self.assertEqual((out["result"]["status"], out["result"]["stage"]), ("stopped", "build"))
+
+    def test_a_question_never_ends_the_run(self):
+        q = {"question": "Is the count per room?", "interim": "per room", "recorded": "NOTES N140"}
+        q2 = {"question": "Reword the warning?", "interim": "kept", "recorded": "BACKLOG"}
+        results = clean(build=dict(BUILD, questions=[q]), **{
+            "code review": finding("F1"), "fix": dict(FIXED, questions=[q2])})
+        out = self.run_script(FIX_ARGS, results)
+        r = out["result"]
+        self.assertEqual(r["status"], "built")
+        self.assertEqual([x["question"] for x in r["questions"]], [q["question"], q2["question"]])
+        self.assertIn("checks", self.labels(out))
+
+    def test_a_missing_checklist_item_is_a_finding(self):
+        miss = {"head": HEAD, "items": [
+            {"id": "C1", "status": "found", "where": "x_test.go:3"},
+            {"id": "C2", "status": "missing", "where": "no test reaches the lost-lock case"},
+            {"id": "C3", "status": "by-hand", "where": ""}]}
+        out = self.run_script(FIX_ARGS, clean(checklist=miss, fix=FIXED))
+        prompt = self.call(out, "fix")["prompt"]
+        self.assertIn("C2", prompt)
+        self.assertIn("no test reaches the lost-lock case", prompt)
+        self.assertNotIn("C3", prompt)
+        self.assertEqual(out["result"]["by_hand"], ["C3"])
+
+    def test_no_findings_start_no_fixer(self):
+        out = self.run_script(FIX_ARGS, clean())
+        self.assertNotIn("fix", self.labels(out))
+        self.assertEqual(out["result"]["fixes"], [])
+
+    def test_review_findings_reach_the_fixer_verbatim(self):
+        results = clean(**{"code review": finding("F1 Close drops the error"),
+                           "security review": finding("S1 the token is logged"), "fix": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        prompt = self.call(out, "fix")["prompt"]
+        self.assertIn("F1 Close drops the error", prompt)
+        self.assertIn("S1 the token is logged", prompt)
+        self.assertNotIn("re-check", self.labels(out))
+
+    def test_a_fix_to_non_test_code_gets_a_recheck_and_a_second_review(self):
+        changed = dict(FIXED, nontest_changed=True, fixed=["F1"])
+        results = clean(**{"code review": finding("F1"), "fix": changed,
+                           "re-check": NONE, "second code review": NONE})
+        out = self.run_script(FIX_ARGS, results)
+        self.assertEqual(self.labels(out)[-3:], ["fix", "re-check", "second code review"])
+        self.assertEqual(out["result"]["status"], "built")
+
+    def test_there_is_no_third_review(self):
+        changed = dict(FIXED, nontest_changed=True, fixed=["F1"])
+        results = clean(**{"code review": finding("F1"), "fix": changed,
+                           "re-check": finding("R1 the fix drops a case"), "fix re-check": changed,
+                           "second code review": finding("F9 late"), "fix again": changed})
+        out = self.run_script(FIX_ARGS, results)
+        self.assertEqual(self.labels(out)[-5:],
+                         ["fix", "re-check", "fix re-check", "second code review", "fix again"])
+        self.assertIn("R1 the fix drops a case", self.call(out, "fix re-check")["prompt"])
+        self.assertIn("F9 late", self.call(out, "fix again")["prompt"])
+        self.assertEqual(len(out["result"]["fixes"]), 3)
+
+    def test_a_review_that_died_is_reported_and_the_run_goes_on(self):
+        results = clean(**{"security review": None, "code review": finding("F1"), "fix": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        r = out["result"]
+        self.assertEqual(r["not_run"], ["security review"])
+        self.assertEqual(r["status"], "built")
+        self.assertIn("fix", self.labels(out))
+
+    def test_a_dead_fixer_is_reported(self):
+        results = clean(**{"code review": finding("F1"), "fix": None})
+        out = self.run_script(FIX_ARGS, results)
+        r = out["result"]
+        self.assertEqual((r["status"], r["stage"]), ("stopped", "fix"))
+        self.assertEqual(r["reviews"][0]["findings"], "F1")
+
+    def test_a_fix_branch_fixer_never_fixes_up_the_brief_commit(self):
+        # docs/PROCESS.md, "Fixes": a change to the reproducing test is a
+        # fixup of the fix commit, never of the brief commit.
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1"), "fix": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        for label in ("fix checks", "fix"):
+            self.assertIn("never of the brief commit", self.call(out, label)["prompt"], label)
+        out = self.run_script(SLICE_ARGS, clean(**{
+            "spec review": NONE, "code review": finding("F1"), "fix": FIXED}))
+        self.assertNotIn("never of the brief commit", self.call(out, "fix")["prompt"])
+
+    def test_every_git_command_in_a_prompt_names_the_worktree(self):
+        # An agent's shell starts in the session's directory, not the worktree.
+        changed = dict(FIXED, nontest_changed=True)
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1"), "fix": changed,
+            "re-check": finding("R1"), "fix re-check": changed,
+            "second code review": finding("F9"), "fix again": changed})
+        out = self.run_script(FIX_ARGS, results)
+        for c in out["calls"]:
+            for m in re.finditer(r"`git (?!-C )[^`]*`", c["prompt"]):
+                # `git commit --fixup=<sha>` names a form, not a command to run as is.
+                self.assertIn("--fixup", m.group(0), c["label"] + ": " + m.group(0))
+
+    def test_a_later_fixer_is_told_what_earlier_rounds_did(self):
+        first = dict(FIXED, nontest_changed=True, fixed=["F1 fixed in abc"],
+                     deferred=["F2 deferred to BACKLOG"], dropped=["F3 dropped"], nits_fixed=4)
+        results = clean(**{"code review": finding("F1 F2 F3"), "fix": first,
+                           "re-check": NONE, "second code review": finding("F2 again"),
+                           "fix again": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        prompt = self.call(out, "fix again")["prompt"]
+        self.assertIn("F2 deferred to BACKLOG", prompt)
+        self.assertIn("F3 dropped", prompt)
+        self.assertIn("4 nits", prompt)
+        self.assertNotIn("Earlier rounds", self.call(out, "fix")["prompt"])
+
+    def test_dead_agents_after_the_build_are_reported(self):
+        changed = dict(FIXED, nontest_changed=True)
+        cases = [
+            (clean(checks=None), ("stopped", "checks"), []),
+            (clean(checks=RED, **{"fix checks": None}), ("stopped", "checks"), []),
+            (clean(checklist=None), ("built", ""), ["checklist"]),
+            (clean(**{"code review": finding("F1"), "fix": changed, "re-check": None,
+                      "second code review": None}), ("built", ""), ["re-check", "second code review"]),
+            (clean(**{"code review": finding("F1"), "fix": changed, "re-check": finding("R1"),
+                      "fix re-check": None}), ("stopped", "re-check"), []),
+            (clean(**{"code review": finding("F1"), "fix": changed, "re-check": NONE,
+                      "second code review": finding("F9"), "fix again": None}),
+             ("stopped", "re-check"), []),
+        ]
+        for results, want, not_run in cases:
+            r = self.run_script(FIX_ARGS, results)["result"]
+            self.assertEqual((r["status"], r["stage"]), want)
+            self.assertEqual(r["not_run"], not_run)
+
+    def test_a_fix_with_a_pr_number_is_refused(self):
+        out = self.run_script(dict(FIX_ARGS, pr=12), {})
+        self.assertEqual((out["calls"], out["result"]["status"]), ([], "args"))
+
+    def test_the_result_names_the_next_step(self):
+        out = self.run_script(FIX_ARGS, clean())
+        self.assertIn("pr-ready", out["result"]["next"])
+
+
+class Meta(unittest.TestCase):
+    def setUp(self):
+        with open(SCRIPT, encoding="utf-8") as f:
+            self.text = f.read()
+
+    def test_meta_is_first_and_names_the_workflow(self):
+        self.assertTrue(self.text.startswith("export const meta = {"))
+        self.assertIn("name: 'brief-to-pr'", self.text)
+
+    def test_meta_phases_are_the_phases_used(self):
+        meta = self.text[:self.text.index("\n}\n")]
+        declared = re.findall(r"\{ title: '([^']+)'", meta)
+        used = set(re.findall(r"phase\('([^']+)'\)", self.text))
+        used |= set(re.findall(r"phase: '([^']+)'", self.text))
+        self.assertTrue(declared)
+        self.assertEqual(set(declared), used)
+
+    def test_no_clock_and_no_randomness(self):
+        # The Workflow tool refuses them: they would break a resumed run.
+        for banned in ("Date.now", "Math.random", "new Date()"):
+            self.assertNotIn(banned, self.text)
+
+    def test_each_agent_type_is_defined(self):
+        for name in set(re.findall(r"agentType: '([^']+)'", self.text)):
+            if name == "general-purpose":
+                continue
+            path = os.path.join(ROOT, ".claude", "agents", name + ".md")
+            self.assertTrue(os.path.exists(path), name)
+
+    def test_the_docs_it_cites_have_those_sections(self):
+        with open(os.path.join(ROOT, ".claude/skills/pr-ready/SKILL.md"), encoding="utf-8") as f:
+            ready = f.read()
+        for heading in ("## Review table", "## 2. Checks and reviews, in parallel", "## 3. Fixes",
+                        "## 4. Re-check and fold", "## After a workflow run"):
+            self.assertIn(heading, ready)
+        with open(os.path.join(ROOT, "docs/PROCESS.md"), encoding="utf-8") as f:
+            self.assertIn("### The workflow", f.read())
+
+
+if __name__ == "__main__":
+    unittest.main()

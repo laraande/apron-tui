@@ -25,8 +25,9 @@ The four rules:
    Dependabot PRs.
 
 The tooling milestone is M2.5 in `docs/PLAN.md`: its row d is the
-first Now entry below (the pull requests of rows a, b and c removed
-their entries, as every working PR does).
+first Now entry below, kept for its trial (the pull requests of rows
+a, b and c removed their entries, as a working PR does when nothing
+of its entry is left).
 
 The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
@@ -49,26 +50,17 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 What hurt: the slice-build chain stopped runs and cost reruns for tooling
 reasons (a preflight relay, an approval, an audit flag, see the retros); it
-is parked (2026-12-14, chain review). Until its replacement
-exists a slice or fix is built by one Sonnet builder agent the planner
-starts in the slice's worktree.
+is parked (2026-12-14, chain review).
 Evidence: the 2026-12-14 chain review (figures in pull request #305's
 description); hits: not recorded as a count in the review.
-Fix sketch: a small workflow from a brief to an open PR. Three rules:
-(1) a run never ends for a question: it finishes what does not depend on
-the answer and lists the open questions at the end; (2) it never checks an
-agent by parsing its text or commands: a step passes when `make check`,
-the tests or the hand check pass, and the checklist pass is an agent (the
-removed validator's job; its definition is in git's history) whose misses
-become findings; (3) a change to the workflow needs
-a run that failed because of it. Removed from the chain: the preflight
-relay, the approval hash, the command audit, the script that parses the
-validator's quotes, the fixer-evidence and re-check-deferral script rules,
-the fold script and the per-run retro.
-Acceptance: one real backlog bug goes from its fix brief to an open PR in
-a single run; the tooling milestone ends when that run passes. Trial:
-the first three M3 slices; keep it if at least 2 of 3 finish without a
-tooling stop.
+Built: the `brief-to-pr` workflow and its three rules (`docs/PROCESS.md`,
+"The workflow"). Acceptance passed on 2026-12-15: the backlog bug
+`"Already listed" names the server by its title only` went from its
+fix brief to pull request #311 in one run (6 agents, no stop, no
+question).
+Fix sketch: nothing to build. Left is the trial: the first three M3
+slices; keep it if at least 2 of 3 finish without a tooling stop.
+Each stop of a run that is the workflow's own tooling is a hit here.
 Size: L.
 
 ### slice-brief asks where each new behavior does nothing

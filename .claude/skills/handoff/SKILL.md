@@ -1,13 +1,17 @@
 ---
 name: handoff
-description: End an apron-tui work session cleanly and give the user the prompt for the next one. Use after a PR merges, when a code session has committed its code and passed its hand check (pr-ready then runs in a fresh session; a docs-only branch runs it first, in this session), when the user asks whether to clear or what the next prompt should be, when the main context is past about 150k tokens, or when the user types /handoff.
+description: End an apron-tui work session cleanly and give the user the prompt for the next one. Use after a PR merges, when a tooling code session has committed its code and tried it (pr-ready then runs in a fresh session; a docs-only branch runs it first, in this session; a slice or fix the brief-to-pr workflow built goes on with pr-ready in the session that started the run), when the user asks whether to clear or what the next prompt should be, when the main context is past about 150k tokens, or when the user types /handoff.
 ---
 
 # handoff: close this session, brief the next
 
-A code session ends once its code is committed and its hand check
-passes: `pr-ready` (checks, reviews, fixes, the PR) runs in a fresh
-session, started by this skill's prompt. The M2.3 slices that built
+A tooling code session ends once its code is committed and tried:
+`pr-ready` (checks, reviews, fixes, the PR) runs in a fresh
+session, started by this skill's prompt. A slice or a fix is the
+other way round: the `brief-to-pr` workflow builds, reviews and fixes
+in its agents, so the session that started it goes on with pr-ready's
+"After a workflow run", and hands off after the merge, or earlier
+when its main context is past about 150k tokens. The M2.3 slices that built
 and ran `pr-ready` in one session (b1, a, c, and b2's code) ran a
 median main context of 178k to 257k per call (`session-usage-trend`
 in memory); the reviews' fixes on top of the build cost the most. Step 1

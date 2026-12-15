@@ -38,7 +38,7 @@ edited a file in (a builder that only ever uses Bash, in a worktree that
 is not the cwd), and a call made by an agent the builder starts (the
 builder's definition takes the Agent tool away). It guards against a
 builder's mistake, not an attacker; the reviews read the whole diff, and
-the planner reads the branch's changed paths when the builder ends
+the planner reads the branch's changed paths when the run returns
 (slice-brief, step 5).
 
 When it can't judge a call (input it can't read, git failing for another
@@ -62,7 +62,7 @@ AGENT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 NOTES = "protect-paths"
 EDIT_TOOLS = ("Edit", "Write", "NotebookEdit")
 WHY = ("a slice or fix never changes a protected path (docs/PROCESS.md, \"Protected paths\"): "
-       "if the brief needs it, stop and ask")
+       "if the brief needs it, leave that part undone and say so at the end")
 
 
 class GitFailed(Exception):

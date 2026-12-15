@@ -104,9 +104,12 @@ renderer: feed each case whole and one byte at a time; screens must match).
   `.claude/hooks/mark-ready.sh` has passed on HEAD. End a work session with
   the `handoff` skill.
 - A slice or fix is built from its brief (`slice-brief`, `fix-brief`) by
-  one Sonnet builder agent the planner starts in the branch's worktree; a
-  builder's question goes to the user and the same builder continues;
-  then `pr-ready` (docs/PROCESS.md). The slice-build chain was parked on
+  the `brief-to-pr` workflow the planner starts: one Sonnet builder agent
+  in the branch's worktree, then the checks, the reviews and their fixes
+  in agents. A question never ends a run: it gets an interim answer and
+  goes to the user at the end, with the PR a draft until it is answered.
+  When the run returns, the same session goes on with `pr-ready`
+  (docs/PROCESS.md, "The workflow"). The slice-build chain was parked on
   2026-12-14 and its machinery removed; its design is archived in
   docs/chain/.
 - Reviews depend on the kind of PR, on the full branch diff against
@@ -132,9 +135,11 @@ renderer: feed each case whole and one byte at a time; screens must match).
   - A mockup for feedback may go up first as a draft PR, with no code yet:
     the code is added to the same PR once the mockup is agreed, and the
     reviews run before it is marked ready.
-  - Before the reviews, a PR that changes `internal/` or `cmd/` gets a
-    hand check against a local aprond, and the PR says whether it found anything (for UI
-    changes, see "Manual check" in the Testing standard).
+  - A PR that changes `internal/` or `cmd/` gets a hand check against
+    a local aprond, before the reviews (after them for a branch the
+    `brief-to-pr` workflow built, whose run holds the reviews), and
+    the PR says whether it found anything (for UI changes, see
+    "Manual check" in the Testing standard).
   - A change made after the reviews gets no review of its own: the
     CI checks (and the conformance run, if it applies) are run again, and
     in a product PR a change to logic gets the re-check above. It gets a
