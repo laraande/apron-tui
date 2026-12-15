@@ -81,6 +81,7 @@ and adds something the user can run or check.
 | **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced | Run `apron-tui` in rex and watch rooms | done |
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | done |
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | done |
+| **M2.5** | Tooling, alongside the M2 review and the first M3 PRs (it holds neither back): the docs describe how work is done now (`docs/PROCESS.md`); the parked slice-build chain's machinery removed; the gaps it left closed; a thin workflow from a brief to an open PR (`docs/TOOLING.md`, "Now") — sliced | One real backlog bug goes from its fix brief to an open PR in a single run | in progress |
 | **M3.x** | After the M2 review (see Next). One PR each, checkpoints first: checkpoints (saved, not resumed); commands + completion, with rooms not joined and room management; mentions; replies; edit/delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count — sliced | Each feature as it lands | next |
 | **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr` (in M2 instead if OSC 52 doesn't reach the phone); the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
@@ -348,6 +349,29 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
 | #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 
+## Now: M2.5, tooling
+
+Agreed 2026-12-14, after the chain review of that day (pull request
+#305), built in the order a, b, c, d; e is optional. It runs beside
+the M2 review and the first M3 PRs and holds neither back. This is a tooling
+milestone, not a UI increment: each row is a tooling PR, worked from
+its Now entry in `docs/TOOLING.md` with the `tools-session` skill. A
+row has no brief, no mockup and no §12 criteria, and gets pr-ready's
+Tooling row. Inside this milestone tooling PRs are the planned work
+(`docs/TOOLING.md`, rule 4).
+
+The milestone ends when row d's acceptance run passes: one real
+backlog bug goes from its fix brief to an open PR in a single run. The
+workflow's trial over three slices then runs on the first M3 slices.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** docs reflect reality | `docs/PROCESS.md` is the one current description of how work is built and merged with agents; the chain's design is archived under `docs/chain/`; every citation in the guides, skills and scripts in use points to where the text now is; this milestone and the two rule changes in `docs/TOOLING.md` | none (tooling) | in progress (chore/process-doc) | |
+| **b** remove the chain-only machinery | About 12,000 lines that nothing runs: `.claude/workflows/slice-build.js`; `audit_run.py`, `check_validation.py`, `result_check.py`, `gates.py`, `approve.py`, `status.py` and `run_data.py` under `.claude/chain/`; the `approve-gate` hook and `make approve`; the `validator` agent; the `chain-retro` and `chain-sweep` skills; and their tests. First the two helpers that `maintain.py`, `nits.py` and `proposals.py` import from `runlog.py` (`clean`, `parse_time`) move to a module that stays. Checked first: what `tools/roi` and `make roi` read from the chain's run data (the `-runs` folder of retros, a required flag) | none (tooling) | planned | |
+| **c** close the gaps | `/maintain`'s script reads both backlogs and drops its list of nit patterns and chain proposals; the protected-path check becomes a hook that is always on for builder agents, in place of the planner's diff check; `make nits` goes; `nits.py`'s refusal of `adopted` on a pattern a ledger row names is fixed, or moot once `make nits` goes; a merged slice's PLAN row is set to `done` by the next slice's start, with a check that finds one left `in review` | none (tooling) | planned | |
+| **d** the thin workflow | A small workflow from a brief to an open PR. Its three rules: a run never ends for a question (it finishes what does not depend on the answer and lists the open questions at the end); it never checks an agent by parsing its text or commands (a step passes when `make check`, the tests or the hand check pass); a change to the workflow needs a run that failed because of it. Acceptance: one real backlog bug goes from its fix brief to an open PR in a single run | none (tooling) | planned | |
+| **e** the scripts in use move out of `.claude/chain/` | Optional, decided after d: `rebase.py`, `fix_lane.py`, `fold.py`, `worktree.py`, `backlog_merge.py`, `maintain.py` and what is left of `nits.py`, `proposals.py` and `runlog.py` get a folder named for what they do, with the Makefile, the skills and the merge driver's path following | none (tooling) | planned; optional | |
+
 ## Next
 
 - **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60, resizing a busy room still instant; `g` in a large room quick, #66), with the Pi timing of view builds (#60) and the width-table stand-ins (#56); Terminal.app and the phone (rex app) over the whole M2.2 UI, including the phone boxes left open in #88, #90, #94, #96, #97 and #100. The results go in the M2.2 Done note.
@@ -365,6 +389,9 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
   3. First, the refactors the 2026-12-10 repo health review accepted (docs/health/2026-12-10-m2.4.md), one PR each, so the reviewers read the result: **#2** `client/session.go` and `client/recover.go` split by topic (about eight files) with a `client/doc.go` that traces a frame from the socket to the screen and names which `ui` handler takes which event; a live message decoded once (`messageFrame`, `applyMessage`, `liveApply`); one classifier for a history reply and its waits (`historyReply`/`loadReply`, `retryAfter`/`loadRetryAfter`, N65); with no slice branch open on `client`, and the spec-architect review (reconnects, history). **#1** one set-up for the commands before M5's `pipe` and `send`: `resolveServer`, `openDebug`, `checkName` with an exported `sanitize.HasControl`, and `persist.OpenPositions` for the UI's and `tail --resume`'s positions file (`loadAccount` comes earlier, with the `tail --save` bug fix in docs/BACKLOG.md Bugs); sign-in paths, so the conformance run. Then a code review of every package, run as a Claude Code workflow (the Workflow tool) of under 10 agents, which the user starts. One reviewer per group, each briefed on how its code is used: `proto` and `store`; `client`; `auth`, `persist`, `config` and `debuglog`; `sanitize`, `render`, `out` and `notify`; `ui`; `cmd/apron-tui` and `cmd/apron-conform-adapter`. Packages that M2.3 and M2.4 add join their group. Then one pass over the seams (client↔ui messages, store invariants, every place server bytes come in), and one security pass against CLAUDE.md's Security rules: tokens never logged and redacted in `--debug`, files mode 0600, OAuth `state` and PKCE.
   4. The fixes go in as small PRs, as any others.
 - **Owed from M2.2 and M1**, before the M2 review: the sign-in screen renders `server.welcome` as CommonMark (Design coverage, M2 item 21); README's zellij note (DESIGN V-UX-15); the hand check of `tail` on the user's server with a passkey (M1 item 18).
+- **M2.5** The tooling milestone (Now, above). It runs beside the M2
+  review and M3 and gates neither; only the workflow's three-slice
+  trial waits for its row d.
 - **M3.x** Checkpoints first, at the user's request (2026-12-11); then commands and completion, with rooms not joined and room management; mentions; replies; edit and delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count.
 - **M4.x** Upload embeds (the card and `/upload`); append embeds, with `actions` embeds; VT pre-filter and terminal embeds; notifications; member list and status, with room descriptions.
 - **M5** `pipe`, `send` and `login --qr` (in M2 instead if OSC 52 doesn't reach the phone).
