@@ -846,8 +846,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   follows the insecure-connection rule (N79). Output through
   `internal/out` and `sanitize`, like `tail`.
 - **Why later:** the user chose it as an optional extra to the server
-  panel (2026-12-04); the panel in M2.4 comes first, and this command
-  reuses it.
+  panel (2026-12-04); the panel is merged (#254, with its top section in
+  #269), so it is unblocked and waits to be picked.
 - **Done when:** README lists the command; golden tests for one, several,
   and no servers, and an address with a query printed without it.
 
@@ -948,7 +948,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the server panel) carries the same two lines as `tail --debug`, and
   the server panel shows the store's size against its budget.
 - **Why later:** the defaults are sized for the Pi and nobody has hit
-  them; the UI log and the server panel it would use come in M2.4.
+  them; the UI log and the server panel it would use are in place
+  (#254), so nothing blocks it.
 - **Done when:** README lists the settings and their bounds; config tests
   for each setting, a value out of bounds, and a missing table (the
   defaults); a test that an eviction reaches the UI log.
@@ -962,7 +963,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - `(*Shell).prefsRows` (prefs.go, cognitive complexity 103): the
     `setting` closure a method, and the file and change lines at the
     top one step; with "Change settings on the Preferences screen (the
-    user decides)" (above), or M2.4e if the server panel reuses the setting rows.
+    user decides)" (above).
   - `(*mdRenderer).table` (markdown.go, 57): collect the cells, the
     narrow fallback, the grid; when `render` is next changed.
   - `(*Shell).roomEvent` (rooms.go, 63): done in M2.4d, the long cases
@@ -1024,8 +1025,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 ### Follow-ups from `/add-server` (#149)
 
 - **Kind:** chore
-- **What:** #149's reviews left four small items, planned in docs/PLAN.md
-  as one `fix/` PR beside M2.4 and not yet done. The spec one, the
+- **What:** #149's reviews left four small items. The spec one, the
   `already listed` text, is fixed (fix-already-listed-host); these
   three are left:
   - NOTES N116 has no sentence that a link's `server=` must ask before
@@ -1041,7 +1041,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   with a `\r\n` case in `TestN79_AddServerQuestionsSettle`. The
   invite link goes with the link work (M3 `o`), as #149 decided; split
   it into its own entry then.
-- **Why later:** it was to go beside the M2.4 slices; no slice took it.
+- **Why later:** no M2.4 slice took it; it waits to be picked.
 - **Done when:** N116 has the sentence, the guard and its test are
   gone with the `\r\n` case in their place, and the invite link is
   built or has its own entry.
@@ -1085,12 +1085,12 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   panel, M2.4e1): step `text8`, "Type these 2 keys: 9S". The new extras
   `F2` and `F3` have their steps `f2` and `f3` too.
 - **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
-  `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
-  the step required and remove `i` from `assumedKeys`. While at it, check
-  every binding of the table against the new recordings.
-  Ghostty's recording waits for "Ghostty compatibility" (After M5),
-  LXTerminal's for "LXTerminal compatibility" (After M5); the others can
-  be recorded before them.
+  `apron-tui keys --record`, then make the step required and remove `i`
+  from `assumedKeys`. While at it, check every binding of the table
+  against the new recordings. Ghostty's recording waits for "Ghostty
+  compatibility" (After M5); the others can be recorded before it.
+  LXTerminal is deferred indefinitely (the user, 2026-12-15); its
+  compatibility entry records it with these steps when it is picked.
 - **Why later:** the user chose to be optimistic about `i` in M2.2b
   (2026-12-03) rather than block the slice on new recordings.
 - **Done when:** the recordings in `internal/ui/testdata/terminals/` have
