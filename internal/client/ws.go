@@ -19,8 +19,10 @@ import (
 )
 
 // ReadLimit is the largest frame the client reads: §1 asks for at least
-// 256 KiB; the library default is 32 KiB (docs/DESIGN.md §5.2, §9.8).
-const ReadLimit = 1 << 20
+// 256 KiB; the library default is 32 KiB (docs/DESIGN.md §5.2, §9.8). N13:
+// a history page is one frame, and 200 records of a bot's long messages
+// pass 1 MiB, so the limit is one a real page fits.
+const ReadLimit = 16 << 20
 
 // DialTimeout bounds the TCP, TLS, and WebSocket handshake.
 const DialTimeout = 10 * time.Second

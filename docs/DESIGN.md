@@ -206,7 +206,7 @@ The UI boundary:
 
 | Direction | Mechanism |
 |---|---|
-| UI → client | Methods that enqueue a `client.Command` to the session loop: `Send`, `Save`, `React`, `Join`, `Leave`, `LoadOlder`, `LoadGap`, `SetRead`, `SetTyping`, `Me`, `Status`, `RunCommand`, `Retry`, `Discard`, `ReconnectNow`, `Watch` (the room the pane shows: its `RoomView` comes at once, also between connections, then after each change; its recovery goes first in the queue, unless it must run alone, N13), ... Each returns at once. |
+| UI → client | Methods that enqueue a `client.Command` to the session loop: `Send`, `Save`, `React`, `Join`, `Leave`, `LoadOlder`, `LoadGap`, `SetRead`, `SetTyping`, `Me`, `Status`, `RunCommand`, `Retry`, `Discard`, `ReconnectNow`, `Watch` (the room the pane shows: its `RoomView` comes at once, also between connections, then after each change; its recovery goes first in the queue), ... Each returns at once. |
 | client → UI | A channel of `client.Event`. A `tea.Cmd` waits on it and returns the event as a `tea.Msg`, then re-arms. |
 
 Events carry **immutable snapshots**, never pointers into live state:
@@ -681,7 +681,7 @@ running total per server.
 | Records of one server (messages, reaction sets, memberships, room records) | 128 MiB | 1. `Trim` the old end of rooms that are not in view, least recently viewed first, each down to its newest 200 messages. 2. Drop room records that are not joined. 3. `Trim` the old end of the room in view down to what the viewport and one page around it need; loading older then stops, and the room's older row reads `··· earlier messages · memory limit reached ···` in a tracked room (an untracked or failed one's reads `not available`; slice M2.4c). Last, still over after the other steps (below), the room in view scrolled back: on a server with `history`, in covered mode, its middle goes as for the count limit, with its newest 200 kept; otherwise it is trimmed as at the bottom (N92). |
 | Kept user objects of one server | 32 MiB | 1. Drop the `ext` of users, largest first. 2. Drop users who are in no kept room and wrote no kept message. 3. Reduce the remaining ones to `user_id` and `name`. |
 | One kept user object | 64 KiB | Reduced to `user_id` and `name` (cut to the display maximum). |
-| One record | the 1 MiB read limit | A larger frame closes the connection (D§9.9). |
+| One record | the 16 MiB read limit | A larger frame closes the connection (D§9.9). |
 
 `Trim` keeps I1 (D§4.4), so eviction never makes the client believe that it
 holds something it dropped; the "older" row or a gap row takes its place.
@@ -802,8 +802,9 @@ Three additions to the state:
    - **Redirects are refused**, so a token cannot reach another address
      (§3.2.1). The library follows redirects by default, so the client passes
      its own `HTTPClient` whose `CheckRedirect` returns an error (S-M6).
-   - Read limit 1 MiB (§1 asks for at least 256 KiB; the library default is
-     32 KiB).
+   - Read limit 16 MiB (§1 asks for at least 256 KiB; the library default is
+     32 KiB). A `history` page is one frame, and 200 records of long messages
+     pass 1 MiB (N13).
    - `ws://` is allowed only for a loopback host (D§9.5 defines loopback), or
      after a yes (N79): before anything is sent, `login` and `tail` ask
      "Insecure connection to <address>. Do you wish to continue? [y/N]" on
@@ -1673,7 +1674,7 @@ The forward rule must never be applied to it.
 | `retry_after` | N65. A wait up to 5 s: the room stays `recovering` and buffering, gives its slot to the next room, and when the wait is over repeats the same request, with the same `id` (§1.2), ahead of the rooms that have not started. A longer wait: the buffer applies and the room is `failed` with `RetryIn` (live records show, `tail` says the server delayed the missed ones); frames and Retry do not recover it until the wait is over, then Recover runs again from `C`. A fourth `retry_after` in a row on one connection, without a completion between, fails the room; a failure after a reported delay is reported. |
 | Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c and I2d). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key, or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
 | Disconnect during recovery | Discard the buffer. `C` is where the pages applied so far took it (I2d); the room is `pending`. The next connection starts again from `C + 1`. |
-| The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. Every room with a request pending at the close asks with half its last `limit`, down to 10, until one of its recoveries completes. A room at 10 recovers alone: it waits for the running rooms and the page loads in flight, and the others, page loads too, wait for it. If it still fails at 10 with its request the only one pending, one record is larger than the client accepts: the room becomes `failed` with `a history record is too large for this client`, reported at once, buffers nothing, and is not requested again on its own, across reconnects too, until the retry key (P-m8). |
+| The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. A room has one `limit` for its recoveries and its page loads. Every room with a request pending at the close asks with half that request's `limit`, down to 10; the halved limit stays for the room until the process ends (a completed recovery, a reconnect, or leaving the room does not reset it). A room whose request was already at 10 becomes `failed` with `a history record is too large for this client`, also when other requests were pending (the close does not say whose reply it was): reported at once, it buffers nothing and is not requested again on its own, across reconnects too, until the retry key (P-m8), which asks at 10. |
 
 **Page loads** (`LoadOlder`, `LoadNewer`, `LoadGap`, and the pages of
 step 7) are not part of a recovery: the room is `live` and stays so
@@ -1685,7 +1686,7 @@ one per room at a time; an ask while one runs does nothing.
 | Any error but `retry_after`, an invalid page, or no reply in 30 s | The room stays `live`; nothing shown changes, `C` does not change, and the gap or older row stays. The room's view carries the failure on that row, with the server's `message`. Not retried on a timer: the next load of that row tries again. A page of step 7 that fails ends step 7 and is only logged. |
 | `retry_after` | N65. A wait up to 5 s sends the same request again, with the same `id` (§1.2). A longer wait, or the fourth `retry_after` in a row for the room's loads, fails the load as above, with the wait, and the room remembers when the wait ends. A load of the room asked before then is held, as below, and sent when the wait ends, not before; a newer ask replaces it, and the drops below apply. Until then the room's view keeps the failure, with when the wait ends. |
 | Asked while the room is not `live` (`pending`, `recovering`, `failed`, or no connection) | Held, one per room, and sent once the room is `live` again, if the segment it loads from and its gap or older row are still there. A newer ask replaces it. Leaving the room, a reset of the room (step 1), `history` going away, and a change of account drop it. A load in flight when the connection ends is held the same way; a page of step 7 is dropped, the next recovery running its own. A load in flight when a recovery of its room starts (a room record frame with `latest_log_id` above `C`) keeps its request, but its reply is not applied: the load is held the same way, or dropped for a page of step 7; so is one whose request gets no reply in 30 s while the room recovers. A recovery that starts again at its completion sends no load between the two. |
-| The connection closes on a frame above the read limit while a page load is pending (N13) | The room's limit for page loads halves, down to 10, and stays halved for the room until the process ends (a page that applies, a reconnect, or leaving the room does not reset it), and the load is held as above. A load at 10 runs alone, as a recovery at 10 does: it waits until no other request is pending, and recoveries and other page loads wait for it. At 10, with its request the only one pending, the load fails with `a history record is too large for this client`, and is not sent again until it is asked; step 7 does not run for the room until a page load of it applies. |
+| The connection closes on a frame above the read limit while a page load is pending (N13) | The room's limit halves as in the row above (one limit for recoveries and page loads, until the process ends), and the load is held as above. A load already at 10 fails with `a history record is too large for this client`, also when other requests were pending, and is not sent again until it is asked; step 7 does not run for the room until a page load of it applies. |
 
 ### 6.6 Why nothing is lost or duplicated
 
@@ -4178,7 +4179,7 @@ reads its output.
 | Work per input byte | The pre-filter, as above. |
 | String payloads | 8 KiB per OSC, DCS, SOS, PM, or APC string, in the pre-filter. (The review suggested `parser.SetDataSize`; in `x/vt` v0.1.1 the parser is an unexported field that `NewEmulator` sets to 4 MiB, so it cannot be reached. An upstream option would also cut the allocation.) |
 | Scrollback | `SetScrollbackSize(500)`; the default is 10 000 lines of 112-byte cells. |
-| Input | `output`: at most the 1 MiB frame. Live: 4 MiB per response; past it, the stream is cut and marked. |
+| Input | `output`: at most the 16 MiB frame (the read limit, N13). Live: 4 MiB per response; past it, the stream is cut and marked. |
 | Emulators alive | Two (each allocates about 5 MB at creation). Others wait. |
 | Time | Emulation runs in a worker, never on the Bubble Tea goroutine. The worker writes to the emulator in chunks of **at most 4 KiB** and checks the budget between chunks: at the bound above, at least every 50 ms. The budget is 2 s of CPU per embed. Past it: the card `output too complex to show`. |
 | Finished embeds | Rendered once into a compact grid (runes plus a style index, not emulator cells), then the emulator is released. Grids are kept in an LRU with a total budget of 16 MiB; an evicted one is rendered again when it comes back into view. |
@@ -4371,7 +4372,7 @@ S-L6. Each is clamped before use:
 | `retry_after` (§1.1) | 1 s – 1 h |
 | `typing` seconds (§4.6) | at most 30 s |
 | mute expiry (§4.5.3) | display only; at most the range of a timer |
-| frame size (§1) | 1 MiB read limit |
+| frame size (§1) | 16 MiB read limit (N13) |
 | counts and sizes in memory | D§4.6, D§9.4 |
 
 ### 9.9 Other rules from §5
@@ -4418,7 +4419,7 @@ Library defaults that the design overrides, each with a test:
 | Library | Default | What we do |
 |---|---|---|
 | `coder/websocket` | Follows HTTP redirects on dial | Our `HTTPClient` refuses them (D§5.2) |
-| `coder/websocket` | 32 KiB read limit | 1 MiB |
+| `coder/websocket` | 32 KiB read limit | 16 MiB (N13) |
 | `bubbles` textarea | Removes control characters only | Explicit `sanitize` calls (D§9.1) |
 | `x/vt` | 10 000 lines of scrollback; 4 MiB parser buffer; uncapped count parameters; OSC 10–12 set colors; replies block without a reader | D§9.4 |
 

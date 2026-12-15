@@ -239,10 +239,7 @@ func (l *loop) sendLoad(t *track, p *pageLoad) {
 		return
 	}
 	p.seg, p.row = q.seg, q.row
-	lim := l.st.loadLimit(p.room)
-	if lim <= MinPageLimit {
-		l.aloneLoad = p // N13: mayPage let it go alone
-	}
+	lim := l.st.limit(p.room)
 	if p.older {
 		p.req = proto.History{RoomID: p.room, Before: (p.seg - 1).String(), Limit: lim}
 	} else {
@@ -251,16 +248,6 @@ func (l *loop) sendLoad(t *track, p *pageLoad) {
 		p.req = proto.History{RoomID: p.room, After: (p.seg + 1).String(), Before: (segs[i+1].Lo - 1).String(), Limit: lim}
 	}
 	l.writeLoad(p)
-}
-
-// loadLimit is the limit of the room's next page load (B7): PageLimit
-// until a close on an oversized frame halves it, then the halved limit
-// until the process ends (N13).
-func (st *sessionState) loadLimit(room string) int {
-	if n := st.loadLimits[room]; n > 0 {
-		return n
-	}
-	return PageLimit
 }
 
 // writeLoad writes p.req, with the id a retry_after answered (§1.2).
@@ -292,9 +279,6 @@ func (l *loop) stopLoad(p *pageLoad) {
 		if p.reqID != "" {
 			delete(l.pageReq, p.reqID)
 			l.conn.Forget(p.reqID)
-		}
-		if l.aloneLoad == p {
-			l.aloneLoad = nil // a short retry_after wait sets it again
 		}
 	}
 	p.reqID, p.waiting, p.lastID = "", false, ""
@@ -408,19 +392,8 @@ func (l *loop) nextLoad(room string) {
 	l.fillStep(room, t)
 }
 
-// mayPage reports whether page load p of t may be sent now. N13: while a
-// recovery or a page load at MinPageLimit runs alone, no other is: every
-// request pending at a close on an oversized frame is a suspect, and the
-// lone one must be named (docs/DESIGN.md §6.5; found by the code and spec
-// reviews). A load at MinPageLimit itself waits until nothing else is
-// pending (B7, as a recovery at it does).
+// mayPage reports whether page load p of t may be sent now.
 func (l *loop) mayPage(t *track, p *pageLoad) bool {
-	if l.alone != nil || l.aloneLoad != nil && l.aloneLoad != p {
-		return false
-	}
-	if l.aloneLoad != p && l.st.loadLimit(p.room) <= MinPageLimit {
-		return l.running == 0 && len(l.byReq) == 0 && !l.paging()
-	}
 	if p.auto {
 		// Step 7 is part of Recover, which runs for at most Slots rooms
 		// at a time (docs/DESIGN.md §6.4): a page of it takes a slot,
@@ -441,20 +414,6 @@ func (l *loop) filling() int {
 		}
 	}
 	return n
-}
-
-// paging reports a page load in flight or in a short retry_after wait: a
-// recovery that must run alone waits for it (pump).
-func (l *loop) paging() bool {
-	if len(l.pageReq) > 0 {
-		return true
-	}
-	for _, t := range l.st.tracks {
-		if t.load != nil && t.load.waiting {
-			return true
-		}
-	}
-	return false
 }
 
 // sendHeld sends what mayPage held back: each live room's held load, or
@@ -573,18 +532,12 @@ func (l *loop) loadWait(m pageWaitMsg) {
 			// §6.5; found by the code review).
 			t.load = nil
 		}
-		if l.aloneLoad == p {
-			l.aloneLoad = nil
-		}
 		// Held, it no longer takes a slot (filling): what waits for one
 		// goes on (found by the code review).
 		l.pump()
 		return
 	}
 	if _, ok := l.st.again(p); !ok {
-		if l.aloneLoad == p {
-			l.aloneLoad = nil
-		}
 		t.load = nil
 		l.pump()
 		return
@@ -712,9 +665,6 @@ func (l *loop) loadRetryAfter(t *track, p *pageLoad, reqID string, d time.Durati
 	}
 	h := handler{ch: l.msgs, done: l.ctx.Done()}
 	p.waiting, p.lastID = true, reqID
-	if p.req.Limit <= MinPageLimit {
-		l.aloneLoad = p // N13: it still runs alone through the wait
-	}
 	p.timer = time.AfterFunc(d, func() { h.post(pageWaitMsg{p}) })
 }
 
@@ -751,9 +701,10 @@ func (l *loop) failLoad(t *track, p *pageLoad, f PageLoad) {
 
 // holdLoads runs when a connection ends: each load in flight or waiting is
 // held, to be sent once its room is live again (B3); after a close on an
-// oversized frame its room's load limit halves first (B7, N13). A page of
-// step 7 goes: the next recovery runs its own.
-func (l *loop) holdLoads(tooBig bool, pending int) {
+// oversized frame its room's limit halves first, and a load already at
+// MinPageLimit fails, whether or not other requests were pending (B7, N13).
+// A page of step 7 goes: the next recovery runs its own.
+func (l *loop) holdLoads(tooBig bool) {
 	for _, id := range sortedKeys(l.st.tracks) {
 		t := l.st.tracks[id]
 		p := t.load
@@ -763,19 +714,16 @@ func (l *loop) holdLoads(tooBig bool, pending int) {
 		sent := p.reqID != ""
 		l.stopLoad(p)
 		if tooBig && sent {
-			if p.req.Limit <= MinPageLimit && pending <= 1 {
-				// One record is larger than the client accepts: held, it
-				// would close every connection.
+			if p.req.Limit <= MinPageLimit {
+				// A record may be larger than the client accepts: held, it
+				// could close every connection. Asked again by hand only.
 				l.s.log.Info("history record too large", "room_id", id, "limit", p.req.Limit)
 				t.loadTooLarge = true // N13: step 7 does not ask for it again
 				l.failLoad(t, p, PageLoad{Reason: TooLargeReason})
 				continue
 			}
-			if l.st.loadLimits == nil {
-				l.st.loadLimits = map[string]int{}
-			}
-			l.st.loadLimits[id] = max(p.req.Limit/2, MinPageLimit)
-			l.s.log.Info("page load limit halved", "room_id", id, "limit", l.st.loadLimits[id])
+			l.st.halveLimit(id, p.req.Limit)
+			l.s.log.Info("page load limit halved", "room_id", id, "limit", l.st.limit(id))
 		}
 		if p.auto {
 			t.load, t.fill = nil, 0

@@ -278,7 +278,7 @@ func TestFillAfterRoomRestart(t *testing.T) {
 		onLoop(h, func(*loop) {
 			tr := h.s.st.tracks["a"]
 			tr.loadTooLarge = true
-			h.s.st.loadLimits = map[string]int{"a": 50}
+			h.s.st.limits = map[string]int{"a": 50}
 		})
 		c.Close()
 		c = srv.Accept()

@@ -156,8 +156,8 @@ func big(id string) string {
 // N13, P-m8: a reply above the read limit closes the connection; the next
 // request asks for half as many records, down to MinPageLimit. At it, the
 // room fails with TooLargeReason and is not requested again on its own,
-// across a reconnect too; Retry asks again at MinPageLimit, and a
-// completed recovery goes back to PageLimit.
+// across a reconnect too; Retry asks again at MinPageLimit, and the halved
+// limit stays after a completed recovery: it lasts until the process ends.
 func TestN13_OversizedPageHalvesLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, h, c := liveAt100(t, nil)
@@ -206,7 +206,7 @@ func TestN13_OversizedPageHalvesLimit(t *testing.T) {
 		}
 		c.Notify("room_update", `{"updated":[`+roomRec("a", "140", "1")+`]}`)
 		hr = c.Take("history", `{"room_id":"a","after":"132","before":"140"}`)
-		if limitOf(t, hr) != PageLimit {
+		if limitOf(t, hr) != MinPageLimit {
 			t.Errorf("limit after completion %d", limitOf(t, hr))
 		}
 	})
@@ -458,42 +458,6 @@ func TestN13_ReportedAfterEarlierFailure(t *testing.T) {
 	})
 }
 
-// N13: a room at MinPageLimit recovers alone, so that an oversized reply
-// names it: it waits for the rooms that run, and the rooms behind it wait
-// for it.
-func TestN13_MinLimitRunsAlone(t *testing.T) {
-	for _, minRoom := range []string{"a", "b"} {
-		t.Run(minRoom, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				srv := fakeserver.StartMem(t)
-				h := start(t, srv, nil)
-				c := srv.Accept()
-				connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1")), nil)
-				for range 2 {
-					hr := c.Take("history", "")
-					c.Reply(hr.ID, page("", "", false, "10", "1"))
-				}
-				synctest.Wait()
-				onLoop(h, func(*loop) { h.s.st.tracks[minRoom].limit = MinPageLimit })
-				c.Close()
-				c = srv.Accept()
-				connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1")), nil)
-				first := c.Take("history", `{"room_id":"a"}`) // room_id order
-				noRequest(t, c, "history")                    // b waits for a
-				c.Reply(first.ID, page("11", "20", false, "20", "1"))
-				hb := c.Take("history", `{"room_id":"b"}`)
-				want := PageLimit
-				if minRoom == "b" {
-					want = MinPageLimit
-				}
-				if limitOf(t, hb) != want {
-					t.Errorf("b limit %d, want %d", limitOf(t, hb), want)
-				}
-			})
-		})
-	}
-}
-
 // docs/DESIGN.md §4.6: eviction also runs after a timer applies a buffer,
 // without a frame after it.
 func TestEvictAfterTimeout(t *testing.T) {
@@ -611,30 +575,62 @@ func TestN69_FailedRoomEvictsAboveC(t *testing.T) {
 	})
 }
 
-// Found by the code review of M2.2f3: a watched room that must recover
-// alone (N13) does not go ahead of the queue, where every other room
-// would wait for it; it waits its turn, as before.
-func TestN13_WatchedMinLimitWaitsItsTurn(t *testing.T) {
+// N13 (decision 5b, 2026-12-15): at MinPageLimit a recovery pending at a
+// close on an oversized frame fails with TooLargeReason, also when other
+// requests were pending: the close does not say whose reply it was, and no
+// room runs alone to find out. A room above MinPageLimit pending at the
+// same close halves instead. Retry brings the failed room back.
+func TestN13_MinLimitFailsWithOthersPending(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
 		h := start(t, srv, nil)
 		c := srv.Accept()
-		connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1"), roomRec("c", "10", "1")), nil)
-		for range 3 {
+		connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1")), nil)
+		for range 2 {
 			hr := c.Take("history", "")
 			c.Reply(hr.ID, page("", "", false, "10", "1"))
 		}
 		synctest.Wait()
-		onLoop(h, func(*loop) { h.s.st.tracks["c"].limit = MinPageLimit })
-		h.s.Watch("c")
+		onLoop(h, func(l *loop) { l.st.limits = map[string]int{"a": MinPageLimit} })
 		c.Close()
 		c = srv.Accept()
-		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1"), roomRec("c", "20", "1")), nil)
-		synctest.Wait()
-		for _, room := range []string{"a", "b"} {
-			if _, ok := c.TryTake("history", `{"room_id":"`+room+`"}`); !ok {
-				t.Errorf("%s waits for the watched room that runs alone", room)
-			}
+		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1")), nil)
+		ha := c.Take("history", `{"room_id":"a","limit":10}`)
+		hb := c.Take("history", `{"room_id":"b","limit":200}`) // a does not run alone
+		c.Reply(hb.ID, page("11", "20", false, "20", "1", big("15")))
+		c.ExpectClosed()
+		_ = ha
+		rr := waitFor[RoomRecovery](h)
+		if rr.RoomID != "a" || rr.Phase != PhaseFailed || rr.Reason != TooLargeReason || !rr.NoRetry {
+			t.Fatalf("event %+v", rr)
 		}
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1")), nil)
+		c.Take("history", `{"room_id":"b","limit":100}`)
+		noRequest(t, c, "history") // a is not asked on its own
+		h.s.Retry("a")
+		c.Take("history", `{"room_id":"a","limit":10}`)
+	})
+}
+
+// N13, B7 (decision 5b): a room has one limit, for its recoveries and its
+// page loads: a close that halves a recovery's limit halves the next page
+// load's too.
+func TestN13_OneLimitPerRoom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := gapRoom(t, nil)
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a","after":"1001","before":"1100","limit":200}`)
+		c.Reply(hr.ID, page("1001", "1100", false, "1100", "1", big("1050")))
+		c.ExpectClosed()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1100", "1")), nil)
+		hr = c.Take("history", `{"room_id":"a","after":"1001","before":"1100","limit":100}`)
+		c.Reply(hr.ID, page("1001", "1100", false, "1100", "1"))
+		synctest.Wait()
+		h.s.LoadOlder("a", 801)
+		c.Take("history", `{"room_id":"a","before":"800","limit":100}`)
 	})
 }

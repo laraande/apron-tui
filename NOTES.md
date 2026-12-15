@@ -111,7 +111,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadWaitsForAlone`, `TestN13_PageLoadRunsAlone` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the friend's server (apron-go/11) and the demo not checked; open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the friend's server (apron-go/11) and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
@@ -563,10 +563,24 @@ was too large (the WebSocket library closes the connection).
   recovery's. Review fix: a page load at 10 runs alone, as a recovery at
   10 does, and while either runs alone no other page load is sent; a
   recovery at 10 also waits for the page loads in flight.
-- Tests: `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`,
+- Changed (the M2 design review, decision 5, 2026-12-15;
+  docs/reviews/design-m2.md D-m2): the read limit is 16 MiB, a size a real
+  page fits, so a halving is rare. On a Mac a 16 MiB page decodes and
+  applies in 34 ms with a peak heap of about 80 MiB
+  (`BenchmarkLargePage`); the Pi measurement that picks 8 or 16 MiB waits
+  for M5 (docs/PLAN.md, Next). One limit per room, for its recoveries
+  and its page loads, halved by a close on an oversized frame while any
+  request of the room is pending, kept until the process ends (a completed
+  recovery no longer takes it back to 200). Nothing runs alone: a request
+  already at 10 when such a close comes fails with the too-large reason,
+  also when other requests were pending, so an innocent room can fail with
+  it; the retry key (`R`) asks again at 10. Replaces the run-alone rule,
+  the second limit for page loads and the "only one pending" condition
+  above.
+- Tests: `TestN13_OversizedPageHalvesLimit`,
+  `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`,
   `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`,
-  `TestN13_PageLoadHalves`, `TestN13_PageLoadWaitsForAlone`,
-  `TestN13_PageLoadRunsAlone`.
+  `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`.
 - Observed (M2.1d2 hand check, 2026-12-02): a local apron-go/11
   (apron-server-go `3b08304`) does not keep a page under the frame size.
   `history {limit: 200}` over 250 messages of 8 KB each came back as one

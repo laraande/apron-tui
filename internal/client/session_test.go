@@ -367,7 +367,7 @@ func TestOtherVersionWarns(t *testing.T) {
 	h.waitState(Live) // and the client continues (§3.1)
 }
 
-// docs/DESIGN.md §5.2: frames up to 1 MiB are read; a larger one closes
+// docs/DESIGN.md §5.2: frames up to ReadLimit are read; a larger one closes
 // the connection.
 func TestReadLimit(t *testing.T) {
 	srv := fakeserver.Start(t)
@@ -375,12 +375,12 @@ func TestReadLimit(t *testing.T) {
 	c := srv.Accept()
 	signIn(t, c, guestServer, `{"joined":[]}`)
 	h.waitState(Live)
-	big := strings.Repeat("x", 900<<10)
+	big := strings.Repeat("x", ReadLimit-1<<10)
 	c.Notify("message", `{"message_id":"5","log_id":"5","room_id":"r","from":{"user_id":"a"},"body":{"text":"`+big+`"}}`)
 	if m := waitFor[MessageApplied](h); m.Message.MessageID != "5" {
-		t.Errorf("900 KiB frame: %+v", m.Change)
+		t.Errorf("frame just under ReadLimit: %+v", m.Change)
 	}
-	c.Notify("message", `{"body":{"text":"`+strings.Repeat("x", 1100<<10)+`"}}`)
+	c.Notify("message", `{"body":{"text":"`+strings.Repeat("x", ReadLimit+1<<10)+`"}}`)
 	if ee := h.waitEnd(Closed); !strings.Contains(ee.Reason, "too large") {
 		t.Errorf("reason %q", ee.Reason)
 	}
