@@ -68,9 +68,11 @@ PUSH_OR_MERGE = re.compile(r"\b(push|merge)\b", re.IGNORECASE)
 # go.sum's check. docs/chain/ holds the proposals ledger, whose rows only
 # the user declines; docs/review/ the review standards and the nit
 # patterns, and CONTRIBUTING.md and MAINTAINING.md how they change: no
-# builder may edit what it is reviewed against.
+# builder may edit what it is reviewed against, nor docs/PROCESS.md, the
+# rules it is built under. protect-paths.py refuses a builder agent's
+# change to one.
 PROTECTED_FILES = {".mcp.json", "Makefile", "GNUmakefile", "handcheck/handcheck.conf",
-                   "CONTRIBUTING.md", "MAINTAINING.md",
+                   "CONTRIBUTING.md", "MAINTAINING.md", "docs/PROCESS.md",
                    "go.mod", "go.sum", "go.work", "go.work.sum", "protocol"}
 PROTECTED_DIRS = (".claude/", "tools/", ".github/", "vendor/", "docs/chain/", "docs/review/")
 # git options that take a value as the next word, before the subcommand
@@ -304,7 +306,8 @@ def shown(ref):
 
 def is_protected(path):
     """Whether a repository path is protected (used by the slice-brief
-    checker check_brief.py; no push is checked against it). Case is ignored: a Mac checkout puts .Claude/x
+    checker check_brief.py and the builder agents' hook protect-paths.py;
+    no push is checked against it). Case is ignored: a Mac checkout puts .Claude/x
     in .claude/, and Claude Code reads claude.md. A protected folder named
     alone (".claude", "tools/", "docs/chain") counts, as a brief may name
     one; so does a trailing slash ("protocol/")."""

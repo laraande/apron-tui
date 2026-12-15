@@ -45,8 +45,9 @@ merge and never edited then.
 
 ### The builder agent and its limits
 
-The planner starts one agent (general-purpose, model `sonnet`) in the
-branch's worktree, with the brief's path. What it is told is listed in
+The planner starts one `builder` agent
+(`.claude/agents/builder.md`, model `sonnet`) in the branch's
+worktree, with the brief's path. What it is told is listed in
 slice-brief, step 5. Its limits:
 
 - It never pushes, never rebases or amends, and never changes the
@@ -63,9 +64,14 @@ slice-brief, step 5. Its limits:
 - It ends with each checklist item and its evidence, the tests it
   changed, the guide claims it could not fix, and its open questions.
 
-Then the planner reads that list against the checklist and checks the
-builder's diff for protected paths (slice-brief, step 5). No hook makes
-that check ("Hooks", below).
+Then the planner reads that list against the checklist. The protected
+paths are held by a hook that acts on every `builder` agent
+(`protect-paths.py`: "Hooks", below), which is why the builder is
+started as that agent and never as a general-purpose one, and why its
+definition takes the Agent tool away: an agent the builder started
+would be no `builder` to the hook. When the builder ends, the planner
+reads the branch's changed paths once for a protected one (slice-brief,
+step 5): the hook does not see every write made through Bash.
 
 ### Hand check
 
@@ -244,7 +250,8 @@ pr-ready, step 3, holds the rules; this is why they are what they are.
 
 ## Hooks
 
-Two hooks run in every session (`.claude/settings.json`):
+Two hooks act in every session, and a third on builder agents only
+(`.claude/settings.json`):
 
 - **`push-gate.py`** (every tool) refuses a push to `main` (and
   `--all`, `--mirror`), deleting a remote branch (`--delete`,
@@ -260,7 +267,24 @@ Two hooks run in every session (`.claude/settings.json`):
   `.claude/hooks/mark-ready.sh` has passed on HEAD, and a create whose
   commit isn't pushed.
 
-Both gates also refuse a command they can't parse when it names what
+- **`protect-paths.py`** acts only on a call made by a `builder`
+  agent (the hook input's `agent_type`). It refuses an Edit, Write or
+  NotebookEdit of a protected path ("Protected paths", below) or of a
+  file inside a submodule, and any edit it can't judge because git
+  fails. After each of the builder's Edit, Write, NotebookEdit and
+  Bash calls (a failed one too), and when the builder stops, it reads
+  what a checkout's branch changes (committed since its merge-base
+  with `origin/main`, staged, unstaged and untracked) and tells the
+  builder each protected path among it, to undo: that is how a write
+  through Bash is found, with no command parsed. A builder that stops
+  with one changed is sent back once. The checkout read is the one an
+  edited file is in; after Bash and at the stop, each checkout this
+  builder has edited a file in (the hook notes them under
+  `.git/protect-paths/`, since its own working directory is the
+  planner's, not the builder's worktree), or with none noted the
+  working directory's, unless that is on `main`.
+
+The two gates also refuse a command they can't parse when it names what
 they guard: the push gate a Bash command it can't split, or whose
 heredoc it can't find, that names git or gh; the PR gate one that
 mentions `gh pr create` or `gh pr ready`, a draft's too. A PR body in
@@ -275,10 +299,14 @@ stop all work.
 
 What no hook checks:
 
-- **A change to a protected path.** The push gate reads no branch's
-  diff (the check it ran for the slice-build chain went with the
-  chain). The builder's rule and the planner's diff check
-  (slice-brief, step 5) hold the protected paths.
+- **A protected path changed by anyone but a builder agent.** The
+  push gate reads no branch's diff, and `protect-paths.py` passes
+  every other session and agent (a tooling PR changes protected paths
+  by design). Of a builder's writes it misses one made through Bash in
+  a checkout the builder has edited no file in, when that checkout is
+  not the hook's working directory. The planner reads the branch's
+  changed paths when the builder ends (slice-brief, step 5), and the
+  reviews read the whole diff.
 - **What a command goes on to do.** A hook sees only the command a
   tool runs, not what a script, a test or a Makefile target it starts
   does. GitHub's ruleset on `main` (the required checks `ci-ok` and
@@ -292,20 +320,20 @@ What no hook checks:
 the `Makefile` and a `GNUmakefile` (which make reads first), `tools/`,
 `handcheck/handcheck.conf`, `.github/`, `go.mod`, `go.sum`, `go.work`,
 `go.work.sum`, `vendor/` (Go builds these without `go.sum`'s check),
-`docs/chain/`, `docs/review/`, CONTRIBUTING.md and MAINTAINING.md (the
-review standards and how they change: no builder edits what it is
-reviewed against), and the `protocol` submodule pointer (`make conform`
+`docs/chain/`, `docs/review/`, CONTRIBUTING.md, MAINTAINING.md and
+`docs/PROCESS.md` (the review standards, how they change and the rules
+of a build: no builder edits what it is reviewed against or built
+under), and the `protocol` submodule pointer (`make conform`
 runs its Python), in any case (`.Claude/` lands in `.claude/` on a
 Mac). The list's home is `is_protected` in
 `.claude/hooks/push-gate.py`.
 
 No slice or fix branch changes one: a brief never names one as a file
 to change (`check_brief.py` refuses it), the builder is told never to,
-and the planner checks the diff. A slice's own `handcheck/*.hc`
+and `protect-paths.py` refuses a builder agent's change to one
+("Hooks", above). A slice's own `handcheck/*.hc`
 scenario is not protected. A tooling PR changes them by design, and
-gets pr-ready's Tooling row. This page is not on the list yet (a
-change to it gets the Tooling row all the same); the hook of
-`docs/TOOLING.md`'s gaps entry adds it.
+gets pr-ready's Tooling row.
 
 ### Nothing private
 
@@ -321,12 +349,14 @@ body and each later edit of it.
 
 `docs/review/nits/` and `docs/review/patterns/` are an archive: no nits
 file, no pattern file and no retro of a build is written, and no
-pattern waits for a decision. `make nits` (`nits.py count`) still
-counts what is there, and
+pattern waits for a decision. `make nits` and the count it printed
+are gone (`docs/PLAN.md`, M2.5c);
 `nits.py find T<n>` finds a pattern by the number merged PRs cite. The
 rules the patterns produced are in `docs/review/STANDARDS.md`, which
 reviews follow. The ledger `docs/chain/proposals.md` is an archive too;
-`proposals.py check` keeps its format checked in the tests.
+`proposals.py check` keeps its format checked in the tests, and
+`nits.py check` the review files' (a pattern decided after it became
+a ledger row keeps that row).
 
 ## CI and the merge watch
 
@@ -351,8 +381,8 @@ All in use, with the modules they import (`fold.py`, `printsafe.py`):
 | `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes") |
 | `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune` |
 | `backlog_merge.py` | the BACKLOG merge driver and its `check` |
-| `maintain.py` | the `maintain` skill |
-| `nits.py`, `proposals.py` | `make nits`; the archives' checks in `make hooktest` |
+| `maintain.py` | the `maintain` skill (`report`); a slice's start (`plan`: slice-brief, step 4) |
+| `nits.py`, `proposals.py` | the archives' checks in `make hooktest`; `nits.py find` |
 
 The slice-build workflow, the scripts only its runs used, its
 `validator` agent, its approval hook and the `chain-retro` and

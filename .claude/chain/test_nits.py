@@ -112,34 +112,9 @@ class NitsTest(unittest.TestCase):
     def test_good_tree_checks(self):
         self.assertEqual(self.check(), (0, ""))
 
-    def test_count_adds_moved_sightings_and_branches(self):
-        code, out = self.run_("count", "--review", self.review)
-        self.assertEqual(code, 0)
-        lines = out.splitlines()
-        # bit-mask 3 (#162, #170, chore/two), stale 3, pipe 2 (a branch counts once), then the 1s by slug.
-        self.assertEqual([line.split()[0] for line in lines],
-                         ["bit-mask-in-a-log", "stale-comment", "pipe-in-docs", "odd-names", "wrong-section-cited"])
-        self.assertEqual([line.split()[1] for line in lines], ["3", "3", "2", "1", "1"])
-        self.assertIn("#162, #170, chore/two", lines[0])
-        self.assertIn("go test | tail", out)
-
-    def test_count_marks_an_open_pattern_at_three_as_due(self):
-        _, out = self.run_("count", "--review", self.review)
-        due = [line.split()[0] for line in out.splitlines() if " due " in line]
-        self.assertEqual(due, ["bit-mask-in-a-log"])  # stale-comment is R2, not open
-
-    def test_count_min(self):
-        _, out = self.run_("count", "--review", self.review, "--min", "3")
-        self.assertEqual([line.split()[0] for line in out.splitlines()], ["bit-mask-in-a-log", "stale-comment"])
-
     def test_open_at_three_is_not_refused(self):
         # The user, 2026-12-11: a pattern at three is listed for the maintainer; nothing fails while it waits.
         self.assertEqual(self.check(), (0, ""))
-
-    def test_watch_lists_open_patterns_at_two_or_more(self):
-        code, out = self.run_("watch", "--review", self.review)
-        self.assertEqual(code, 0)
-        self.assertEqual([line.split()[0] for line in out.splitlines()], ["bit-mask-in-a-log", "pipe-in-docs"])
 
     def test_check_finds_pattern_problems(self):
         self.pattern("odd-names", "# \n\n- Prevented by: \n- Status: later\n- Colour: red\n")
@@ -187,20 +162,29 @@ class NitsTest(unittest.TestCase):
     def test_no_patterns_is_a_problem(self):
         shutil.rmtree(os.path.join(self.review, "patterns"))
         self.assertEqual(self.check()[0], 1)
-        self.assertEqual(self.run_("count", "--review", self.review)[0], 1)
-
-    def test_count_refuses_a_bad_tree(self):
-        self.pattern("odd-names", "# x\n")
-        code, out = self.run_("count", "--review", self.review)
-        self.assertEqual(code, 1)
-        self.assertIn("run nits.py check", out)
+        self.assertEqual(self.run_("find", "T3", "--review", self.review)[0], 1)
 
     def test_printed_text_is_cleaned(self):
         self.pattern("bit-mask-in-a-log", PATTERNS["bit-mask-in-a-log"].replace(
-            "A bit mask in a log", "A mask \x1b]52;c;eA==\x07 \u202e"))
-        _, out = self.run_("count", "--review", self.review)
+            "Status: open", "Status: maybe \x1b]52;c;eA==\x07 \u202e"))
+        code, out = self.check()
+        self.assertEqual(code, 1)
         self.assertNotIn("\x1b", out)
         self.assertNotIn("\u202e", out)
+
+    def test_the_count_and_watch_commands_are_gone(self):
+        for cmd in ("count", "watch"):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                nits.main([cmd, "--review", self.review])
+
+    def test_a_decided_pattern_may_keep_the_ledger_row_that_proposed_it(self):
+        # The ledger is an archive: its row R2 still names the pattern after the pattern
+        # is adopted or declined, and check does not refuse that.
+        for status in ("adopted 2026-12-13: STANDARDS.md, Comments", "declined 2026-12-13: too rare", "declined 2026-12-13"):
+            self.pattern("stale-comment", PATTERNS["stale-comment"].replace("Status: R2", "Status: " + status))
+            self.assertEqual(self.check(), (0, ""), status)
+        self.pattern("stale-comment", PATTERNS["stale-comment"].replace("Status: R2", "Status: open"))
+        self.assertIn("proposals row R2 names patterns/stale-comment, whose status is not R2", self.check()[1])
 
     def test_find_by_t_number(self):
         code, out = self.run_("find", "T3", "--review", self.review)

@@ -294,9 +294,17 @@ Rules for the parts:
   without `--draft`: it refuses `pending`.
 - Commit it on the slice's branch as the first commit (after a PLAN row
   edit, if any, below), `docs: brief for M2.3e`, holding the brief alone. It goes in the
-  slice's PR. A PLAN row edit the brief brings (a rename, the a3
-  criteria) is a commit of its own before it, `docs(plan): ...`: a
-  brief commit holds nothing else. Stage the brief alone and run
+  slice's PR. The PLAN row edit is a commit of its own before
+  it, `docs(plan): ...` (a brief commit holds nothing else), and
+  holds:
+  this slice's row set to `in progress (<branch>)`; what the brief
+  brings (a rename, the a3 criteria); and every merged slice's row
+  still `in review` set to `done`. Find those with
+  `git fetch origin` and
+  `python3 -I -B .claude/chain/maintain.py plan --rev HEAD` (it reads
+  the commit's PLAN, so run it again after the commit: it prints
+  `none` and exits 0 when no merged row is left `in review`).
+  Stage the brief alone and run
   `check_brief.py --staged docs/briefs/<row-id>.md` right before the
   commit; it refuses anything else staged.
 - **Claim it** (CONTRIBUTING.md, "Saying you're on it"): right after
@@ -358,7 +366,10 @@ The planner session builds the slice with one builder agent
 
 - Check that govulncheck is clean on the branch's base first (a red
   one is fixed before any slice: bump, then build).
-- Start one agent (general-purpose, model `sonnet`) in the slice's
+- Start one `builder` agent (`subagent_type: builder`, defined in
+  `.claude/agents/builder.md` with model `sonnet`; no `model` given in
+  the call, and never a general-purpose agent: the protected-path hook
+  acts on the `builder` agent type only) in the slice's
   worktree, with the worktree's absolute path, the brief's path, the
   draft PR's number, and the rules it works under: CLAUDE.md (Security
   rules, Testing standard, commit layout), `docs/review/STANDARDS.md`,
@@ -381,18 +392,24 @@ The planner session builds the slice with one builder agent
   existing tests it changed, any stale guide claim it could not fix,
   and its open questions. The planner checks the list against the
   brief's checklist.
-- **The planner checks the builder's diff for protected paths**,
-  before the handoff: `git -C <worktree> diff --no-renames
-  --name-only <base>...HEAD` (a renamed file is listed under both
-  names), with `<base>` the branch's merge-base with origin/main. If
-  it names a protected path, stop and tell the user;
-  never go on to pr-ready with it. The protected paths
-  (`.claude/hooks/push-gate.py`): `CLAUDE.md` anywhere and
+- **A hook holds the protected paths** (`.claude/hooks/protect-paths.py`,
+  on every `builder` agent: docs/PROCESS.md, "Hooks"): it refuses the
+  builder's edit of one, and reports one changed another way after the
+  builder's next call and when it stops, in each worktree the builder
+  has edited a file in. It does not see a write made only through
+  Bash in a worktree the builder never edited in, so when the builder
+  ends the planner reads the branch's changed paths once:
+  `git -C <worktree> diff --no-renames --name-only <base>...HEAD`
+  (`<base>` the branch's merge-base with origin/main; a renamed file
+  is listed under both names) and `git -C <worktree> status --short`.
+  If either names a protected path, or the builder ends by saying it
+  could not undo such a change, stop and tell the user; never go on
+  to pr-ready with it. The protected paths (the list's home is `is_protected` in
+  `.claude/hooks/push-gate.py`): `CLAUDE.md` anywhere and
   `CLAUDE.local.md`, `.claude/`, `.mcp.json`, the `Makefile` and
   `GNUmakefile`, `tools/`, `handcheck/handcheck.conf`, `.github/`,
   `go.mod`, `go.sum`, `go.work`, `go.work.sum`, `vendor/`,
-  `docs/chain/`, `docs/review/`, CONTRIBUTING.md, MAINTAINING.md and
-  `protocol/`. This check is the planner's because no hook makes it:
-  the push gate reads no branch's diff (docs/PROCESS.md, "Hooks").
+  `docs/chain/`, `docs/review/`, CONTRIBUTING.md, MAINTAINING.md,
+  `docs/PROCESS.md` and `protocol/`.
 - Then the `handoff` skill, and `pr-ready` in a fresh session: hand
   check, checks, reviews, the PR.

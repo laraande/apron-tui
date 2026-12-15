@@ -62,41 +62,73 @@ Intro.
 - **Proposal:** OSC 8.
 """
 
-PATTERN_DUE = """# A user doc keeps a claim the change made false
+TOOLING = """# Tooling backlog
 
-- T-number: T40
-- Prevented by: a pr-ready line
-- Status: open
-- Seen before the move: #178, #186, #190
+Rules.
+
+## Now
+
+### Close the gaps the chain left (M2.5c)
+
+What hurt: no hook checks a builder's diff.
+Evidence: pull request #305; hits: 6 slices for the PLAN
+rows; #244 also left its lines open.
+Fix sketch: a hook.
+Size: M.
+
+### The thin \x1b[31mworkflow
+
+What hurt: reruns.
+Evidence: the review; hits: not recorded as a count in the review.
+Fix sketch: a small workflow. Size of the change: unknown.
+Size: L.
+
+### No size here
+
+What hurt: something.
+
+## Parked
+
+Each line: title; why parked; what un-parks it.
+
+### The chain
+
+- **A chain for each slice (the user
+  decides).** Stage 3; un-parks if revived.
+- **A timeline.** Shows runs; un-parks with the chain.
+
+### Other
+
+- **One way to push a claim.** Hit once; un-parks on a failure.
 """
 
-PATTERN_TWO = """# Two sightings only
+PLAN = """# Plan
 
-- T-number: T41
-- Prevented by: a lint
-- Status: open
-- Seen before the move: #1, #2
-"""
+## Increments
 
-PATTERN_ADOPTED = """# Adopted at three
+| Inc | Scope | What the user can try | Status |
+|---|---|---|---|
+| **M2.3** | sign-in | sign in | done |
+| **M2.9** | one PR | try it | in review; #70 |
 
-- T-number: T42
-- Prevented by: a check
-- Status: adopted 2026-12-10: archtest
-- Seen before the move: #1, #2, #3
-"""
+## Now: M2.5, tooling
 
-PROPOSALS = """# Chain proposals
+| Slice | Scope | \u00a712 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** docs | the docs | none | done | #306 |
+| **b** remove \x1b[31mit | scripts | none | in review | #307 |
+| **c** gaps | hooks, see #1 | none | in review; brief `docs/briefs/x.md` | #308 |
+| **d** two parts | a workflow | none | in review | #309, #310 |
+| **e** move | folders | none | in progress (`chore/x`) | #311 |
+| **f** later | more | none | planned | |
 
-| # | Proposal | Where | Runs | Count | Status |
-|---|---|---|---|---|---|
-| R1 | Applied one | `a.py` | wf_077ac3cc-e6b | 1 | applied #146 |
-| R2 | Open once | `b.py` | wf_077ac3cc-e6b | 1 | open |
-| R3 | Open twice | `c.py` | wf_077ac3cc-e6b, wf_4e964f51-a54 | 2 | open |
+## Done
 
-## Swept
+### M2.4: history
 
-- 2026-12-10: 2026-12-10-M2.3f-wf_077ac3cc-e6b, 2026-12-10-M2.3e-wf_4e964f51-a54
+| Slice | Scope | \u00a712 criteria | Status | PR |
+|---|---|---|---|---|
+| **g** mouse | wheel | item 29 | in review; closes item 29 | #296 |
 """
 
 
@@ -269,12 +301,10 @@ class ReportTest(unittest.TestCase):
                 f.write(text)
 
         put("docs/BACKLOG.md", BACKLOG)
-        put("docs/chain/proposals.md", PROPOSALS)
+        put("docs/TOOLING.md", TOOLING)
+        put("docs/PLAN.md", PLAN)
         put(".github/scripts/docs-coupled.txt", COUPLED)
-        put("docs/review/patterns/user-doc-keeps-claim-change.md", PATTERN_DUE)
-        put("docs/review/patterns/two-sightings-only.md", PATTERN_TWO)
-        put("docs/review/patterns/adopted-at-three.md", PATTERN_ADOPTED)
-        put("docs/review/STANDARDS.md", "# Standards\n")
+        self.put = put
         t = NOW.timestamp()
         deferred = ("## Deferred\n\n- C1: `tail --save` writes over an account file it cannot read, in BACKLOG.\n"
                     "- C2: \x1b]52;c;evil\x07a follow-up\n\n🤖 Generated\n")
@@ -293,6 +323,9 @@ class ReportTest(unittest.TestCase):
         self.fail = set()
         self.activity = {}  # branch -> its activity events
         self.shows = {}  # git show argument -> its output
+        # gh pr view <n> --json state, by number
+        self.states = {"70": "OPEN", "307": "MERGED", "308": "OPEN", "309": "MERGED", "310": "OPEN",
+                       "296": "MERGED"}
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -307,6 +340,8 @@ class ReportTest(unittest.TestCase):
             return json.dumps(self.open_prs)
         if argv[:3] == ["gh", "pr", "list"]:
             return json.dumps(self.all_prs)
+        if argv[:3] == ["gh", "pr", "view"]:
+            return json.dumps({"state": self.states[argv[3]]}) if argv[3] in self.states else None
         if argv[:2] == ["gh", "api"]:
             ref = argv[2].split("ref=refs/heads/")[1].split("&")[0] if "ref=" in argv[2] else None
             return json.dumps(self.activity.get(ref, []))
@@ -322,11 +357,11 @@ class ReportTest(unittest.TestCase):
             code = maintain.report(self.fake, self.snap, NOW, 3)
         return code, out.getvalue()
 
-    def test_five_lists(self):
+    def test_the_lists(self):
         code, out = self.report()
         self.assertEqual(code, 0)
         for head in ("1. Ready to merge", "2. Backlog PRs", "3. Waiting on your decision",
-                     "4. Due patterns and open proposals", "5. Stale"):
+                     "4. Tooling backlog", "5. Stale", "7. PLAN rows"):
             self.assertIn(head, out)
         one = out.split("1. Ready to merge")[1].split("2. Backlog PRs")[0]
         self.assertLess(one.index("#21"), one.index("#20"))  # docs-only first
@@ -337,16 +372,12 @@ class ReportTest(unittest.TestCase):
         self.assertIn("C2", one)
         self.assertIn("no entry found", one)
         self.assertIn("#22", out.split("2. Backlog PRs")[1].split("3. Waiting")[0])
-        three = out.split("3. Waiting on your decision")[1].split("4. Due")[0]
+        three = out.split("3. Waiting on your decision")[1].split("4. Tooling backlog")[0]
         self.assertIn("Name the binary (the user decides) (Before the first release, chore)", three)
         self.assertIn("Clickable URLs (the user decides) (Any time, no kind)", three)
-        four = out.split("4. Due patterns and open proposals")[1].split("5. Stale")[0]
-        self.assertIn("T40 user-doc-keeps-claim-change", four)
-        self.assertNotIn("T41", four)
-        self.assertNotIn("T42", four)
-        self.assertLess(four.index("R3"), four.index("R2"))
-        self.assertNotIn("R1 ", four)
-        five = out.split("5. Stale")[1]
+        self.assertNotIn("patterns", out)
+        self.assertNotIn("proposals", out)
+        five = out.split("5. Stale")[1].split("7. PLAN rows")[0]
         self.assertIn("chore/wip", five)
         self.assertIn("draft #23", five)
         self.assertNotIn("m2/sidebar", five)
@@ -359,7 +390,7 @@ class ReportTest(unittest.TestCase):
     def test_read_only_calls(self):
         self.report()
         for argv in self.calls:
-            self.assertIn(argv[:3], (["gh", "pr", "list"], ["gh", "api", argv[2]],
+            self.assertIn(argv[:3], (["gh", "pr", "list"], ["gh", "pr", "view"], ["gh", "api", argv[2]],
                                      ["git", "for-each-ref", argv[2]], ["git", "show", argv[2]]))
             if argv[:2] == ["gh", "api"]:
                 self.assertNotIn("-X", argv)
@@ -456,7 +487,82 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("incomplete", out)
         self.assertIn("Name the binary", out)  # lists 3 and 4 still print
-        self.assertIn("T40", out)
+        self.assertIn("Close the gaps", out)
+
+    def four(self):
+        code, out = self.report()
+        return code, out.split("4. Tooling backlog")[1].split("5. Stale")[0]
+
+    def test_tooling_now_entries_with_size_and_hits(self):
+        code, four = self.four()
+        self.assertEqual(code, 0)
+        self.assertIn("Close the gaps the chain left (M2.5c) [M; hits: 6 slices for the PLAN rows]", four)
+        self.assertIn("workflow [L; hits: not recorded as a count in the review]", four)
+        self.assertIn("No size here [no size; hits: none recorded]", four)
+        self.assertNotIn("\x1b", four)
+        self.assertIn("Now: 3 of at most 5", four)
+        self.assertIn("Parked: 3", four)
+
+    def test_tooling_now_past_five_says_so(self):
+        more = "".join("### Extra %d\n\nSize: S.\n\n" % i for i in range(3))
+        self.put("docs/TOOLING.md", TOOLING.replace("## Parked", more + "## Parked"))
+        self.assertIn("Now: 6 of at most 5: over its limit", self.four()[1])
+
+    def test_tooling_missing_is_incomplete(self):
+        os.remove(os.path.join(self.snap, "docs/TOOLING.md"))
+        code, four = self.four()
+        self.assertEqual(code, 1)
+        self.assertIn("incomplete", four)
+
+    def test_a_deferred_item_may_name_a_tooling_entry(self):
+        self.open_prs[0]["body"] = "## Deferred\n\n- C1: No size here, in the tooling backlog.\n"
+        _, out = self.report()
+        self.assertIn('C1: entry "No size here"', out)
+
+    def test_plan_rows_in_review_with_every_pr_merged(self):
+        code, out = self.report()
+        seven = out.split("7. PLAN rows")[1]
+        self.assertEqual(code, 0)
+        self.assertIn("Now: M2.5, tooling, b remove", seven)
+        self.assertIn("#307 merged", seven)
+        self.assertIn("M2.4: history, g mouse: #296 merged", seven)
+        self.assertNotIn("\x1b", seven)
+        for other in ("M2.9", "c gaps", "d two parts", "e move", "f later", "a docs"):
+            self.assertNotIn(other, seven)
+        asked = sorted(a[3] for a in self.calls if a[:3] == ["gh", "pr", "view"])
+        self.assertEqual(asked, ["296", "307", "308", "309", "310", "70"])  # only rows in review; #1 is no PR cell
+
+    def test_plan_rows_none(self):
+        self.states.update({"307": "OPEN", "296": "CLOSED"})
+        self.assertIn("none", self.report()[1].split("7. PLAN rows")[1])
+
+    def test_plan_pr_state_failing_is_incomplete(self):
+        del self.states["308"]
+        code, out = self.report()
+        self.assertEqual(code, 1)
+        seven = out.split("7. PLAN rows")[1]
+        self.assertIn("incomplete: gh pr view failed for #308", seven)
+        self.assertIn("#307 merged", seven)
+
+    def test_plan_command_exits_1_on_a_merged_row(self):
+        with open(os.path.join(self.snap, "docs/PLAN.md"), encoding="utf-8") as f:
+            text = f.read()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code, failed = maintain.plan_rows(self.fake, text)
+        self.assertEqual((code, failed), (1, False))
+        self.assertIn("set it to `done`", out.getvalue())
+        self.states.update({"307": "OPEN", "296": "OPEN"})
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(maintain.plan_rows(self.fake, text), (0, False))
+
+    def test_in_review_rows(self):
+        rows = maintain.in_review(PLAN)
+        self.assertEqual([(r[1][:5], r[2]) for r in rows], [
+            ("M2.9", ["70"]), ("b rem", ["307"]), ("c gap", ["308"]), ("d two", ["309", "310"]), ("g mou", ["296"])])
+        # An escaped pipe stays in its cell; a row in review with no PR number is skipped.
+        t = "## X\n\n| Slice | Status | PR |\n|---|---|---|\n| **a** x \\| y | in review | #5 |\n| **b** | in review | |\n"
+        self.assertEqual([(r[1], r[2]) for r in maintain.in_review(t)], [("a x \\| y", ["5"])])
 
 
 if __name__ == "__main__":

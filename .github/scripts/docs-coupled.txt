@@ -30,12 +30,12 @@ CLAUDE.md               full
 */CLAUDE.md             full
 .claude/*               full
 # The guides: how work is claimed, reviewed and merged (agents follow
-# them; on the protected-paths list like .claude/, which no hook
-# enforces: docs/PROCESS.md, "Hooks").
+# them; on the protected-paths list like .claude/, which a hook holds
+# for builder agents only: docs/PROCESS.md, "Hooks").
 CONTRIBUTING.md         full
 MAINTAINING.md          full
 # docs/PROCESS.md: the builder's limits, the protected paths and what
-# the hooks refuse (not on the protected-paths list). The full CI
+# the hooks refuse (on the protected-paths list too). The full CI
 # runs test_check_brief.py, which reads its "Rebasing a branch".
 docs/PROCESS.md         full
 

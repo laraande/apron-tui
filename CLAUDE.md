@@ -167,7 +167,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
   runner, CI, the Makefile, `tools/`, process docs) that a run or PR
   really hit goes to docs/TOOLING.md, under the rules in its header;
   docs/PLAN.md changes only when a slice is agreed, in that
-  slice's PR or in a plan PR the maintainer asks for.
+  slice's PR (its first PLAN commit also sets each merged slice's row
+  still `in review` to `done`) or in a plan PR the maintainer asks for.
 
 ## Layout (full table and import rules: docs/DESIGN.md §2)
 
