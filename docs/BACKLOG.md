@@ -399,6 +399,27 @@ the entry itself. An entry is removed in the PR that fixes it.
   it answered `true`; a test with a full queue, and doc.go's command
   shapes updated (D-m4: a queue that answers `false` for the rest).
 
+### A stored sign-in writes over a newer account file made under the lock
+
+- **Kind:** bug
+- **What goes wrong:** `Grant.Signed` (internal/auth/store.go) for
+  stored credentials saves a rotated token or a new identity without
+  reading the file again: `Acquire` read it under the same token lock.
+  A file of a newer apron-tui written in between, by a writer that
+  does not take the lock (a restore or sync of the state directory),
+  is written over, which docs/DESIGN.md §7.7 says never happens. The
+  given-account path (`tail --save`) checks again since
+  `fix/tail-save-unreadable`, and `login`'s `saveAccount` reads the
+  file again under the lock.
+- **Where seen:** the re-check of `fix/tail-save-unreadable`'s fixes
+  (2026-12-15), by reading the code; never seen in use.
+- **Severity:** low: it needs a writer that ignores the token lock,
+  within one sign-in's round trip.
+- **Fix:** the fix lane: `Signed` reads the file again before a save
+  of stored credentials and keeps a newer one, with the result in
+  memory and the existing warning; a test that writes the newer file
+  after `Acquire`, as `TestSavingKeepsNewerAccountUnderLock` does.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
