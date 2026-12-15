@@ -1,5 +1,20 @@
 # The slice chain
 
+> **Parked since 2026-12-14. Do not run it.** The chain review of that
+> day found that most stops came from the chain's own tooling, so the
+> `slice-build` workflow, its scripts under `.claude/chain/` and the
+> skills `chain-retro` and `chain-sweep` stay in the repo but are not
+> run. It comes back only by the maintainer's decision. Until a thin
+> workflow replaces it (`docs/TOOLING.md`, "Now"), a slice or fix is
+> built from its brief (the `slice-brief` and `fix-brief` skills) by
+> one Sonnet builder agent the planner session starts in the slice's
+> worktree; a builder's question goes to the user and the same builder
+> continues; then the `pr-ready` skill. There is no retro and no
+> proposal after a build: a tooling problem a run or PR really hit goes
+> to `docs/TOOLING.md`. The rest of this page describes the chain as
+> it was when parked; `rebase.py` ("Rebasing a branch") and the hooks
+> ("Hooks") are still in use.
+
 Status: **stage 2 built** (2026-12-09): the `slice-brief` skill, the
 validator, the workflow, and the run view and audit are in; slice e is
 the workflow's first real run. It carries out the
