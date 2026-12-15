@@ -6,7 +6,8 @@ slice-build workflow and chain, the hand-check runner, CI, the Makefile,
 goes in `docs/BACKLOG.md`.
 
 The placement test: would someone using apron-tui notice the change? Yes
-is product (BACKLOG.md); no is tooling (here).
+is product (BACKLOG.md); no is tooling (here). Work in `internal/` or
+`cmd/`, code or tests, is product even when a user would not notice it.
 
 The four rules:
 
@@ -14,8 +15,19 @@ The four rules:
    hit count; it is not a new entry.
 2. "Now" holds at most 5 entries.
 3. A parked entry that no run or PR hits again by the next milestone
-   boundary is dropped there.
-4. At most one tooling PR per merged slice.
+   boundary is dropped there. A milestone boundary is a milestone's last
+   increment merged (M2, M3, ...), not an increment's last slice.
+4. At most one tooling PR that works an entry per merged slice;
+   entry-only docs PRs, Go version bumps and Dependabot PRs don't count.
+
+The entries moved in on 2026-12-14 came from the backlog and the ledger,
+and are kept without a recorded hit where none was written down. Rule 1
+applies to every new entry.
+
+A Now entry is 3 to 5 lines under its `###` title: what hurt; the
+evidence (the run or PR that hit it) and the hit count; a fix sketch; a
+size (S, M or L). A Parked entry is one line: the title, why it is
+parked, and what un-parks it.
 
 This file replaces the proposals ledger, the nit patterns and the chore
 entries of BACKLOG.md as the one queue for tooling work; the ledger
@@ -32,8 +44,8 @@ reasons (a preflight relay, an approval, an audit flag, see the retros); it
 is parked (2026-12-14, chain review). Until its replacement
 exists a slice or fix is built by one Sonnet builder agent the planner
 starts in the slice's worktree.
-Evidence: the 2026-12-14 chain review (docs/chain/); hits: not recorded as
-a count in the review.
+Evidence: the 2026-12-14 chain review (figures in pull request #305's
+description); hits: not recorded as a count in the review.
 Fix sketch: a small workflow from a brief to an open PR. Three rules:
 (1) a run never ends for a question: it finishes what does not depend on
 the answer and lists the open questions at the end; (2) it never checks an
@@ -53,16 +65,17 @@ Size: L.
 
 What hurt: briefs left open what a run then found as a stop or a review
 finding; 4 of the last 6 builder questions were an existing test outside
-the slice that pins behavior a brief decision changes.
+the slice that pins behavior a brief decision changes (the 2026-12-14
+chain review; figures in pull request #305's description).
 Evidence: 15 ledger rows accepted in the 2026-12-13 and 2026-12-14 sweeps
 (R65 R75 R100 R125 R126 R138 R139 R142 R154 R163 R166 R168 R169 R170
 R173); hits: 15 rows.
 Fix sketch: add the rows' checks to `.claude/skills/slice-brief/SKILL.md`,
 in groups (earlier slices' tests, every state, by-hand items and texts,
-bounds and evidence), and a standing rule: an existing test outside the
-slice that pins behavior the brief's decision changes is updated by the
-builder and listed at the end. Until R65 is applied each brief applies it
-by hand.
+bounds and evidence). The standing rule for the builder (an existing test
+outside the slice that pins behavior the brief's decision changes is
+updated and listed at the end) is already in slice-brief step 5 and
+fix-brief; what is left of R65 is the brief's own grep for such tests.
 Size: M.
 
 ### slice-brief asks where each new behavior does nothing
@@ -91,18 +104,6 @@ Fix sketch: the next slice's start sets every merged row to `done` in the
 PLAN row edit before the brief (CLAUDE.md's "in that slice's PR" line
 changes too, with the user's OK on its text); a check (a test or
 `/maintain`) finds a merged row left `in review`.
-Size: S.
-
-### The hand check can publish a host's domain split at its dot
-
-What hurt: `tools/handcheck` refuses `HOST` plus the private domain, whole
-or in a leading part, but not a full name split at its dot with something
-between the halves (a pane border, a sidebar column, an indent).
-Evidence: found while fixing the cut and split shapes (2026-12-13); hits:
-not recorded, not seen in a real report.
-Fix sketch: refuse the machine's private domain (fullHost's) where it
-stands alone after such a split, with a test for each shape; a hand PR in
-`tools/handcheck/scrub.go`.
 Size: S.
 
 ## Parked
@@ -164,6 +165,9 @@ Each line: title; why parked; what un-parks it.
   scenario needs a command the steps cannot run.
 - **`edit` and `thread` steps in hand-check scenarios.** No hit; un-parks
   when a slice needs to check an edit or a thread by hand.
+- **The hand check can publish a host's domain split at its dot.**
+  Found while fixing the cut and split shapes (2026-12-13), not seen in a
+  real report; un-parks when a report shows a name split that way.
 - **A hand-check step that cuts the connection.** Reconnect states are
   checked behind an `ncat` proxy by hand; un-parks on a reconnect slice.
 

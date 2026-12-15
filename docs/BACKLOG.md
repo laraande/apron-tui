@@ -19,7 +19,9 @@ existing one) or `chore` (tests, refactors, docs and repo upkeep).
 Tooling work (skills, hooks, the workflow and chain, the hand-check
 runner, CI, the Makefile, `tools/`, process docs) is not filed here: it
 lives in `docs/TOOLING.md`. The test: would someone using apron-tui
-notice the change? If so, it belongs here. The sections say when an
+notice the change? If so, it belongs here; so does work in
+`internal/` or `cmd/`, code or tests, even when a user would not
+notice it. The sections say when an
 entry can be worked; the Kind says what kind of work it is.
 `TestBacklogKinds` (`internal/archtest`) fails when the first line under
 an entry's title is not its Kind line, when an entry has two, when the
