@@ -80,8 +80,9 @@ Fix sketch: a small workflow from a brief to an open PR. Three rules:
 (1) a run never ends for a question: it finishes what does not depend on
 the answer and lists the open questions at the end; (2) it never checks an
 agent by parsing its text or commands: a step passes when `make check`,
-the tests or the hand check pass, and the checklist (validator) pass stays
-an agent whose misses become findings; (3) a change to the workflow needs
+the tests or the hand check pass, and the checklist pass is an agent (the
+removed validator's job; its definition is in git's history) whose misses
+become findings; (3) a change to the workflow needs
 a run that failed because of it. Removed from the chain: the preflight
 relay, the approval hash, the command audit, the script that parses the
 validator's quotes, the fixer-evidence and re-check-deferral script rules,
