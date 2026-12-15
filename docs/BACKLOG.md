@@ -683,29 +683,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   part, or the sidebar row) and act at the release only if the same
   cell still holds it, with a test that moves the pane between the two.
 
-### Hand-check runs leave their server and client running
-
-- **Kind:** bug
-- **What goes wrong:** after a run, the runner (`tools/handcheck`)
-  leaves its `hc server` and `hc client N` panes open with aprond and
-  the client still running, so the panes can be looked at (handcheck
-  README, "Judging a run"). Only the next run's `clear` closes them,
-  and only in the `handcheck` window of the same rex session. A run
-  from another session, or no later run, leaves them running for good.
-- **Where seen:** 2026-12-14, starting the owed M2.4 hand checks: the
-  crash-reports run of that afternoon (port 57368) was still up in the
-  `handcheck` window, and a #218 run from 2026-12-12 (port 50554) in
-  another session's `hc-pr218` window. Both wrote to the same
-  `~/Library/Caches/handcheck/run/`. They were stopped by hand.
-- **Severity:** low: idle processes and ports, and a stale run's panes
-  that look live; a new run in another session clears its `run/`
-  folder while an old run's server and client still use it.
-- **Fix:** a hand PR (`tools/handcheck`): at the end of a run, quit
-  the client and stop the server, and leave their panes showing the
-  last screen; and at a run's start, find `hc ` blocks of earlier runs
-  in every session (not only this one's window) and close them or say
-  where they are. A test with the fake rexer for each.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -2325,24 +2302,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   review, which says a change to either changes both) say so, and a
   new assertion on `CLAIMS` in `.claude/chain/test_slice_build.mjs`
   pins the line.
-
-### Publish the hand checks of a merged pull request
-
-- **Kind:** chore
-- **What:** `make handcheck PR=<n>` finds a pull request's scenarios by
-  its `handcheck/*.hc` changes against today's main. Once the pull
-  request has merged there are none, so the run needs `HC=`, and a run
-  with `HC=` can't be published ("the scenarios were named"): it posts
-  a text-only comment, with no page on Pages. Seen 2026-12-14, running
-  the owed M2.4 hand checks (#187, #225, #260, #286).
-- **Proposal:** for a merged pull request, take the scenarios it added
-  or changed against its own merge base (they are fixed at its head
-  commit, so a run is as repeatable as an open pull request's), and
-  publish as for an open one when the runner is on `origin/main`.
-- **Done when:** `make handcheck PR=<merged n>` runs the pull request's
-  own scenarios without `HC=` and offers to publish, with a runner test
-  for a merged pull request; then the owed runs (#187, #225, #260,
-  #286) are run again and published.
 
 ## When the phone can reach the Pi
 
