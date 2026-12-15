@@ -5,7 +5,8 @@ What is done, what is being built now, and what comes next, measured against
 
 - `docs/DESIGN.md` §12 says what "done" means: the acceptance criteria.
 - This file says who does it, when, and the status of each criterion.
-- `NOTES.md` holds the spec questions. `docs/BACKLOG.md` holds the work after M5.
+- `NOTES.md` holds the spec questions. `docs/BACKLOG.md` holds the work
+  outside the milestones: bugs, requests, and what comes after M5.
 - `CLAUDE.md` holds the rules for doing the work.
 
 **Keeping it current.** Before an increment that is built in slices starts,
@@ -85,7 +86,7 @@ and adds something the user can run or check.
 | **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced | Run `apron-tui` in rex and watch rooms | done |
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | done |
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | done |
-| **M2.5** | Tooling, alongside the M2 review and the first M3 PRs (it holds neither back): the docs describe how work is done now (`docs/PROCESS.md`); the parked slice-build chain's machinery removed; the gaps it left closed; a thin workflow from a brief to an open PR (`docs/TOOLING.md`, "Now") — sliced | One real backlog bug goes from its fix brief to an open PR in a single run | in progress |
+| **M2.5** | Tooling, alongside the M2 review and the first M3 PRs (it holds neither back): the docs describe how work is done now (`docs/PROCESS.md`); the parked slice-build chain's machinery removed; the gaps it left closed; a thin workflow from a brief to an open PR (`docs/TOOLING.md`, "Now") — sliced | One real backlog bug goes from its fix brief to an open PR in a single run | done |
 | **M3.x** | After the M2 review (see Next). One PR each, checkpoints first: checkpoints (saved, not resumed); commands + completion, with rooms not joined and room management; mentions; replies; edit/delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count — sliced | Each feature as it lands | next |
 | **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr` (in M2 instead if OSC 52 doesn't reach the phone); the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
@@ -393,6 +394,30 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
 | **f** view overlay | `v`: the message as drawn, removed characters as placeholders (`⟨U+202E⟩`, decision 6), who reacted (M2.2d mockup); authors from the kept user object, the room view carrying users (spec 3.3.1). Decided at the start (the user, 2026-12-13), no mockup: in two PRs: **f1** `internal/client` keeps a user object of `user_id` and name for every user (DESIGN §4.3: complete objects replace, other current ones merge, recorded ones never; a live joining membership gives the name; a name cleared shows the `user_id`; up to 50,000, DESIGN §4.6's order, your own kept), the room view carries the names of the users its rows show (authors, quoted authors, reactors), and the pane shows authors and quotes from them, the recorded `from` as the fallback; **f2** the `v` overlay: no frame, from column 0; an escape sequence shows as `⟨ESC⟩` and the rest of it as text, other removed characters as `⟨U+202E⟩`; who reacted under the message. Decided at f2's brief (the user, 2026-12-14): drawn by `render` as in the pane, with no gutter; a first line of the author and the day separator's day words with the time, dim; placeholders for every character removed from the body (an entity too; `\r\n` a line end, a lone `\r` `⟨U+000D⟩`), in reverse video, ASCII `<U+202E>`; who reacted after a blank line, `🎉 bob, sam · 👀 carol`, reactors named as authors, `+3 more` (N37), wrapped at `, ` and ` · `; `v` on a message, notice or tombstone, not an unsent or state row; follows the latest snapshot with its scroll kept, the last copy kept once the message leaves the view; `j`/`k`, `Space`/`b`, `g`/`G` scroll, `Esc`, `q`, `v` close, other keys nothing but `Ctrl+C`, `Ctrl+L`, `Ctrl+T`; it covers the screen above the status bar (`VIEW`, `q close`) | **f1**: N86. **f2**: item 21 [UX-4] view golden | done; f1 (#286): brief `docs/briefs/M2.4f1.md`; f2 (#293): brief `docs/briefs/M2.4f2.md`; closes N86 (f1), item 21 [UX-4] view golden (f2) | #286, #293 |
 | **g** mouse | DESIGN §8.1 and D2: capture on by default (`mouse` in `config.toml`, in Preferences and reloaded), wheel and swipe scroll (`k`/`j` in selection mode, wherever the pointer is); taps on sidebar rooms (the mode kept) and headings (the cursor, a second tap its `Enter`; nothing with no room listed), on pane rows (selected as the user's move; a second tap is `Enter`; a gap row loads from the side the selection was on) and the input; taps on a message's reactions (`v` at the blank line above who reacted), reply quote (`quoted message not loaded` when the pane lacks it) and the newer row; nothing on the welcome screen or under a question, overlay or menu, and on a loading or room-less pane nothing on the pane (the sidebar and the input still take taps); `Ctrl+Y` and `/mouse` toggle it for the session with a notice, the hint follows on the longest hint; the view overlay and the server panel turn capture off. Mockup `docs/mockups/m2.4g-mouse.html`. The `(edited)` tap waits for the earlier versions (docs/BACKLOG.md; DESIGN §8.1 "once they exist") | item 24 [D2]; item 29 by hand: swipe and tap on the phone | done; brief `docs/briefs/M2.4g.md`; closes item 24 [D2]; owed (Next): item 29 by hand, swipe and tap on the phone | #296 |
 
+### M2.5: tooling
+
+Agreed 2026-12-14, after the chain review of that day (pull request
+#305), built in the order a, b, c, d, e. It ran beside
+the M2 review and the first M3 PRs and held neither back. This is a tooling
+milestone, not a UI increment: each row is a tooling PR, worked from
+its Now entry in `docs/TOOLING.md` with the `tools-session` skill. A
+row has no brief, no mockup and no §12 criteria, and gets pr-ready's
+Tooling row. Inside this milestone tooling PRs are the planned work
+(`docs/TOOLING.md`, rule 4).
+
+Done when row d's acceptance run passed (#310): one real backlog bug
+went from its fix brief to an open PR in a single run. The optional
+row e merged as #318 on 2026-12-15. The workflow's trial over three
+slices runs on the first M3 slices (Next).
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** docs reflect reality | `docs/PROCESS.md` is the one current description of how work is built and merged with agents; the chain's design is archived under `docs/chain/`; every citation in the guides, skills and scripts in use points to where the text now is; this milestone and the two rule changes in `docs/TOOLING.md` | none (tooling) | done | #306 |
+| **b** remove the chain-only machinery | About 13,000 lines that nothing ran: the slice-build workflow script; `audit_run.py`, `check_validation.py`, `result_check.py`, `gates.py`, `approve.py`, `status.py`, `run_data.py` and `runlog.py` under .claude/chain/; the `approve-gate` hook and `make approve`; the `validator` agent; the `chain-retro` and `chain-sweep` skills; and their tests. The two helpers that `maintain.py`, `nits.py` and `proposals.py` imported from `runlog.py` (`clean`, `parse_time`) are now .claude/chain/printsafe.py. The push gate lost the checks it ran only in a chain session (`APRON_CHAIN=1`), which loaded `result_check.py`. `tools/roi` and `make roi` read only the retros in the maintainer's local state (the `-runs` folder, a required flag), which stay | none (tooling) | done | #307 |
+| **c** close the gaps | `/maintain`'s script reads both backlogs and drops its list of nit patterns and chain proposals; the protected-path check becomes a hook that is always on for builder agents, in place of the planner's diff check; `make nits` goes; `nits.py`'s refusal of `adopted` on a pattern a ledger row names is fixed, or moot once `make nits` goes; a merged slice's PLAN row is set to `done` by the next slice's start, with a check that finds one left `in review` | none (tooling) | done | #308 |
+| **d** the thin workflow | A small workflow from a brief to an open PR. Its three rules: a run never ends for a question (it finishes what does not depend on the answer and lists the open questions at the end); it never checks an agent by parsing its text or commands (a step passes when `make check`, the tests or the hand check pass); a change to the workflow needs a run that failed because of it. Acceptance: one real backlog bug goes from its fix brief to an open PR in a single run | none (tooling) | done | #310 |
+| **e** the scripts in use move out of .claude/chain/ | Optional, decided after d: `rebase.py`, `fix_lane.py`, `fold.py`, `worktree.py`, `backlog_merge.py`, `maintain.py` and what is left of `nits.py` and `proposals.py`, with `printsafe.py`, get a folder named for what they do, with the Makefile, the skills and the merge driver's path following | none (tooling) | done | #318 |
+
 ### Other work
 
 | PR | What landed |
@@ -423,31 +448,9 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
 | #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 
-## Now: M2.5, tooling
+## Now
 
-Agreed 2026-12-14, after the chain review of that day (pull request
-#305), built in the order a, b, c, d; e is optional. It runs beside
-the M2 review and the first M3 PRs and holds neither back. This is a tooling
-milestone, not a UI increment: each row is a tooling PR, worked from
-its Now entry in `docs/TOOLING.md` with the `tools-session` skill. A
-row has no brief, no mockup and no §12 criteria, and gets pr-ready's
-Tooling row. Inside this milestone tooling PRs are the planned work
-(`docs/TOOLING.md`, rule 4).
-
-The milestone ends when row d's acceptance run passes: one real
-backlog bug goes from its fix brief to an open PR in a single run. The
-workflow's trial over three slices then runs on the first M3 slices:
-the workflow stays if at least 2 of the 3 runs finish without a stop
-whose cause is its own tooling. Each slice PR's Reviews names such a
-stop; fix runs don't count.
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **a** docs reflect reality | `docs/PROCESS.md` is the one current description of how work is built and merged with agents; the chain's design is archived under `docs/chain/`; every citation in the guides, skills and scripts in use points to where the text now is; this milestone and the two rule changes in `docs/TOOLING.md` | none (tooling) | done | #306 |
-| **b** remove the chain-only machinery | About 13,000 lines that nothing ran: the slice-build workflow script; `audit_run.py`, `check_validation.py`, `result_check.py`, `gates.py`, `approve.py`, `status.py`, `run_data.py` and `runlog.py` under .claude/chain/; the `approve-gate` hook and `make approve`; the `validator` agent; the `chain-retro` and `chain-sweep` skills; and their tests. The two helpers that `maintain.py`, `nits.py` and `proposals.py` imported from `runlog.py` (`clean`, `parse_time`) are now .claude/chain/printsafe.py. The push gate lost the checks it ran only in a chain session (`APRON_CHAIN=1`), which loaded `result_check.py`. `tools/roi` and `make roi` read only the retros in the maintainer's local state (the `-runs` folder, a required flag), which stay | none (tooling) | done | #307 |
-| **c** close the gaps | `/maintain`'s script reads both backlogs and drops its list of nit patterns and chain proposals; the protected-path check becomes a hook that is always on for builder agents, in place of the planner's diff check; `make nits` goes; `nits.py`'s refusal of `adopted` on a pattern a ledger row names is fixed, or moot once `make nits` goes; a merged slice's PLAN row is set to `done` by the next slice's start, with a check that finds one left `in review` | none (tooling) | done | #308 |
-| **d** the thin workflow | A small workflow from a brief to an open PR. Its three rules: a run never ends for a question (it finishes what does not depend on the answer and lists the open questions at the end); it never checks an agent by parsing its text or commands (a step passes when `make check`, the tests or the hand check pass); a change to the workflow needs a run that failed because of it. Acceptance: one real backlog bug goes from its fix brief to an open PR in a single run | none (tooling) | done | #310 |
-| **e** the scripts in use move out of .claude/chain/ | Optional, decided after d: `rebase.py`, `fix_lane.py`, `fold.py`, `worktree.py`, `backlog_merge.py`, `maintain.py` and what is left of `nits.py` and `proposals.py`, with `printsafe.py`, get a folder named for what they do, with the Makefile, the skills and the merge driver's path following | none (tooling) | in review | #318 |
+The M2 review (steps 2 to 4 of "M2 review" under Next), then M3.
 
 ## Next
 
@@ -497,9 +500,11 @@ stop; fix runs don't count.
      CLAUDE.md's Security rules: tokens never logged and redacted in `--debug`,
      files mode 0600, OAuth `state` and PKCE.
   4. The fixes go in as small PRs, as any others.
-- **M2.5** The tooling milestone (Now, above). It runs beside the M2
-  review and M3 and gates neither; only the workflow's three-slice
-  trial waits for its row d.
+- **M2.5** The tooling milestone is done (Done, above): row d's
+  acceptance run passed (#310). The workflow's trial over three slices
+  runs on the first three M3 slices: the workflow stays if at least 2
+  of the 3 runs finish without a stop whose cause is its own tooling.
+  Each slice PR's Reviews names such a stop; fix runs don't count.
 - **M3.x** Checkpoints first, at the user's request (2026-12-11); then commands and completion, with rooms not joined and room management; mentions; replies; edit and delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count.
 - **M4.x** Upload embeds (the card and `/upload`); append embeds, with `actions` embeds; VT pre-filter and terminal embeds; notifications; member list and status, with room descriptions.
 - **M5** `pipe`, `send` and `login --qr` (in M2 instead if OSC 52 doesn't reach the phone).
