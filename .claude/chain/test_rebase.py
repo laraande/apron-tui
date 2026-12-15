@@ -9,7 +9,8 @@ import sys
 import tempfile
 import unittest
 
-# git here runs on the tests' own scratch repositories (see test_check_validation).
+# git here runs on the tests' own scratch repositories: a GIT_DIR inherited
+# from the caller (git rebase --exec in a worktree) would point it elsewhere.
 for _k in [k for k in os.environ if k.startswith("GIT_")]:
     del os.environ[_k]
 

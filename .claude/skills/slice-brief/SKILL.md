@@ -393,8 +393,6 @@ The planner session builds the slice with one builder agent
   `go.mod`, `go.sum`, `go.work`, `go.work.sum`, `vendor/`,
   `docs/chain/`, `docs/review/`, CONTRIBUTING.md, MAINTAINING.md and
   `protocol/`. This check is the planner's because no hook makes it:
-  the push gate reads a branch's diff for protected paths only with
-  `APRON_CHAIN=1` in the environment, which nothing sets
-  (docs/PROCESS.md, "Hooks").
+  the push gate reads no branch's diff (docs/PROCESS.md, "Hooks").
 - Then the `handoff` skill, and `pr-ready` in a fresh session: hand
   check, checks, reviews, the PR.

@@ -426,17 +426,16 @@ RED_TEST = re.compile(r"^(?:[^/]+/)*(?:[^/]+_test\.go|testdata/.+)$")
 
 def red_test_path(p):
     """Whether a fix brief's commit may carry p as its reproducing test: a
-    `*_test.go` or `testdata/` file, never in a protected path or folder.
-    check_validation.py's prepare uses this same rule."""
+    `*_test.go` or `testdata/` file, never in a protected path or folder."""
     return RED_TEST.match(p) is not None and not is_protected(p) and \
         not any(is_protected("/".join(p.split("/")[:i])) for i in range(1, p.count("/") + 1))
 
 
 def staged_problems(path):
     """--staged: what git has staged must be the brief alone, a fix brief's
-    with its red test (`*_test.go`, `testdata/`). check_validation.py's
-    prepare refuses a brief commit that changes anything else: a PLAN row
-    edit is a commit of its own, before the brief's."""
+    with its red test (`*_test.go`, `testdata/`). The brief commit changes
+    nothing else: a PLAN row edit is a commit of its own, before the
+    brief's."""
     path = os.path.abspath(path)
     # A GIT_DIR inherited from `git rebase --exec` in a worktree would
     # point git at another repository's index.

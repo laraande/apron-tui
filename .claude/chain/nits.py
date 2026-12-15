@@ -2,8 +2,9 @@
 """Nit patterns and their sightings (CONTRIBUTING.md, "Review standards
 and nits"): every nit a review finds, fixed, dropped or deferred, is
 tagged with a pattern, so a nit that keeps coming back is proposed for
-STANDARDS.md or as a chain proposal. Read only: pr-ready and chain-sweep
-write the files, this checks, counts and finds them.
+STANDARDS.md or as a chain proposal. Read only: pr-ready and the removed
+chain-sweep skill wrote the files until 2026-12-14 (an archive since);
+this checks, counts and finds them.
 
     nits.py check [--review D] [--proposals F]   the files' format; exit 1 on a problem
     nits.py count [--review D] [--min N]         every pattern's sightings (`make nits`)
@@ -56,7 +57,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import proposals  # noqa: E402
-import runlog  # noqa: E402
+import printsafe  # noqa: E402
 
 REVIEW = os.path.join(proposals.REPO, "docs", "review")
 DUE_AT = 3  # the user, 2026-12-10
@@ -245,7 +246,7 @@ def cmd_check(a):
             problems.append("the proposals ledger has problems: run proposals.py check")
         problems.extend(cross(patterns, prows))
     for p in problems:
-        print(runlog.clean(p, 200))
+        print(printsafe.clean(p, 200))
     return 1 if problems else 0
 
 
@@ -263,8 +264,8 @@ def _list(a, keep):
         due = "due" if p["status"] == "open" and n >= DUE_AT else "-"
         t = p["fields"].get("T-number", "-")
         print("%s %d %s %s %s  %s  (prevent: %s; seen: %s)" % (
-            p["slug"], n, due, t, runlog.clean(p["status"], 40), runlog.clean(p["title"], 160),
-            runlog.clean(p["fields"].get("Prevented by", ""), 120), runlog.clean(", ".join(p["sightings"]), 200)))
+            p["slug"], n, due, t, printsafe.clean(p["status"], 40), printsafe.clean(p["title"], 160),
+            printsafe.clean(p["fields"].get("Prevented by", ""), 120), printsafe.clean(", ".join(p["sightings"]), 200)))
     return 0
 
 
@@ -284,7 +285,7 @@ def cmd_find(a):
         if p["fields"].get("T-number") == a.t:
             print(os.path.join(a.review, "patterns", p["slug"] + ".md"))
             return 0
-    print("no pattern has T-number " + runlog.clean(a.t, 20))
+    print("no pattern has T-number " + printsafe.clean(a.t, 20))
     return 1
 
 

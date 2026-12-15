@@ -10,8 +10,9 @@ commit, which the user agrees by its SHA), so the run can prove it fails
 before the fix; at the fold it moves into the fix's commit, so that every
 commit of the PR passes `go test`.
 
-red (the preflight): checks out the brief commit of a prepared input
-(check_validation.py prepare) in a scratch worktree under --scratch, runs
+red (the removed slice-build chain's preflight ran it, on an input its
+check_validation.py prepared; nothing writes that input now): checks out
+the brief commit of a prepared input in a scratch worktree under --scratch, runs
 the brief's reproducing tests there (the `TestX` names of its Reproducing
 test section, from checklist.json), and requires each to fail, or its
 package not to build (a test of an API the fix adds; only the package
@@ -77,7 +78,7 @@ def submodules(checkout, also=(), timeout=None):
     The clone keeps the local copy as origin: fine for a scratch checkout;
     worktree.py, which also calls it for branch worktrees, points origin
     back at the .gitmodules URL afterwards.
-    timeout (seconds, the caller's time left: gates.py --on-base, fold.py
+    timeout (seconds, the caller's time left: fold.py
     rehearse): the two `submodule update` runs, the ones that clone, share
     it; each runs in its own process group, killed with it once the time
     is up, and TimedOut is raised (an interrupt, which no longer reaches

@@ -24,9 +24,9 @@ The four rules:
    or beside it; nor do entry-only docs PRs, Go version bumps and
    Dependabot PRs.
 
-The tooling milestone is M2.5 in `docs/PLAN.md`: its rows b to d are
-the first three Now entries below, in that order (row a's pull
-request removed its entry, as every working PR does).
+The tooling milestone is M2.5 in `docs/PLAN.md`: its rows c and d are
+the first two Now entries below, in that order (the pull requests of
+rows a and b removed their entries, as every working PR does).
 
 The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
@@ -44,27 +44,6 @@ entries moved here is in the history of docs/BACKLOG.md, before the change
 that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
-
-### Remove the chain-only machinery (M2.5b)
-
-What hurt: about 12,000 lines of scripts, prompts, skills and tests
-that nothing runs are still tested by `make hooktest`, wired as a hook
-(`approve-gate`), and listed as skills and an agent in every session.
-Evidence: the 2026-12-14 chain review (figures in pull request #305's
-description); hits: not recorded as a count in the review.
-Fix sketch: delete `.claude/workflows/slice-build.js`, the scripts only
-a run used (`audit_run.py`, `check_validation.py`, `result_check.py`,
-`gates.py`, `approve.py`, `status.py`, `run_data.py`), the
-`approve-gate` hook and `make approve`, the `validator` agent, the
-`chain-retro` and `chain-sweep` skills, and their tests. First move the
-two helpers `maintain.py`, `nits.py` and `proposals.py` import from
-`runlog.py` (`clean`, `parse_time`), and free the tests of scripts in
-use from what goes: `test_check_brief.py` imports `check_validation`
-and reads `validator.md`, `test_runlog.py` reads `slice-build.js`, and
-`docs-coupled.txt` runs `test_check_validation.py` for `docs/PLAN.md`.
-Check what `tools/roi` and `make roi` read from the chain's run data
-(`-runs`, a required flag).
-Size: L.
 
 ### Close the gaps the chain left (M2.5c)
 
@@ -101,8 +80,9 @@ Fix sketch: a small workflow from a brief to an open PR. Three rules:
 (1) a run never ends for a question: it finishes what does not depend on
 the answer and lists the open questions at the end; (2) it never checks an
 agent by parsing its text or commands: a step passes when `make check`,
-the tests or the hand check pass, and the checklist (validator) pass stays
-an agent whose misses become findings; (3) a change to the workflow needs
+the tests or the hand check pass, and the checklist pass is an agent (the
+removed validator's job; its definition is in git's history) whose misses
+become findings; (3) a change to the workflow needs
 a run that failed because of it. Removed from the chain: the preflight
 relay, the approval hash, the command audit, the script that parses the
 validator's quotes, the fixer-evidence and re-check-deferral script rules,
@@ -144,11 +124,28 @@ updated and listed at the end) is already in slice-brief step 5 and
 fix-brief; what is left of R65 is the brief's own grep for such tests.
 Size: M.
 
+### tools-session's draft PR gets its branch name as title
+
+What hurt: a tools session for an M2.5 row makes two commits before the
+draft opens (the PLAN row, then the fix), and `gh pr create --draft
+--fill` titles a PR of more than one commit from the branch name
+(`chore/remove chain machinery`), not a Conventional Commits title.
+Evidence: pull request #307, 2026-12-14 (set by hand with `gh pr
+edit --title`); hits: 1.
+Fix sketch: step 4e of tools-session (and slice-brief's claim, if it
+has the same shape) passes the fix commit's subject as `--title`, or
+uses `--fill-first` where the first commit is the one to name.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
 
 ### The chain (parked 2026-12-14; it comes back by the user's decision)
+
+Its code was removed in #307 (git's history has it): an entry below
+that names a removed script or the workflow applies only if the chain
+is restored.
 
 - **A planner, builder and validator chain for each slice (the user
   decides).** Stage 3 of the parked chain; un-parks if the user revives it.
@@ -180,8 +177,6 @@ Each line: title; why parked; what un-parks it.
   only; un-parks with the chain.
 - **A resumed slice-build run sends an expected-to-fail item to a fixer.**
   Chain resume; un-parks with the chain.
-- **A take killed mid-rename leaves the approval in a file nothing
-  reads.** The approval is removed; un-parks with the chain.
 - **The run audit misreads some `$(` forms the shells run.** Audit only;
   un-parks with the chain.
 
@@ -218,13 +213,11 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   Hits: 1 (pull request #305's `gh pr create --body "$(cat <<'EOF' ...)"`
   was refused as unparsable on 2026-12-14; `--body-file` went through).
 - **The PR gate refuses a line-start comment that holds a quote.**
-- **approve-gate misses a split word in a script piped into a shell.**
 - **The gates take a `#` in a `[[ =~ ]]` group for a comment.**
 - **The PR gate refuses a double quote that spans lines.**
-- **The push and approve gates take a `#` in a quoted `${...}` for a
-  comment.**
+- **The push gate takes a `#` in a quoted `${...}` for a comment.**
 - **The gates miss zsh's `=cmd` and brace expansion.**
-- **The push and approve gates read `\$` in a `"..."` script as written.**
+- **The push gate reads `\$` in a `"..."` script as written.**
 - **The push gate refuses a `$'\0'` beside a read-only git command.**
 
 ### Other

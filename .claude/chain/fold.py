@@ -36,7 +36,7 @@ of time), and
 the report path. Never prints what a commit or go test printed, which the
 runner would relay: the report file holds the failing commit's subject and
 the tail of its go test output, for the planner. Go runs with GOWORK=off
-and GOFLAGS=-mod=readonly, as gates.py does.
+and GOFLAGS=-mod=readonly.
 
 Exit 0 ok, 1 conflict, a commit that fails, or the deadline, 2 a usage error or a
 command that could not run.

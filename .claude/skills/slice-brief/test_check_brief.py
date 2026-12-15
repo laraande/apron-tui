@@ -110,14 +110,12 @@ class Base(unittest.TestCase):
 
 
 class PlanItemTexts(unittest.TestCase):
-    """The slice's draft PR (its claim) opens before slice-build runs, and
-    the run gets its number (the `pr` argument): the builder writes it in
-    the PLAN row, so the template's plan item and the validator's `plan`
-    evidence ask for it, and no copy says it comes after the PR opens."""
+    """The slice's draft PR (its claim) opens before the build, and the
+    builder writes its number in the PLAN row, so the template's plan item
+    asks for it, and no copy says it comes after the PR opens."""
 
     COPIES = [
         os.path.join(HERE, "SKILL.md"),
-        os.path.join(REPO, ".claude", "agents", "validator.md"),
         os.path.join(REPO, ".claude", "skills", "pr-ready", "SKILL.md"),
         os.path.join(REPO, "docs", "PROCESS.md"),
         os.path.join(REPO, "CONTRIBUTING.md"),
@@ -129,15 +127,6 @@ class PlanItemTexts(unittest.TestCase):
         self.assertEqual(len(rows), 1, rows)
         self.assertIn("`in review`", rows[0])
         self.assertIn("draft PR's number", rows[0])
-
-    def test_validator_plan_evidence_asks_for_the_pr(self):
-        with open(os.path.join(REPO, ".claude", "agents", "validator.md"), encoding="utf-8") as f:
-            text = f.read()
-        rows = [l for l in text.splitlines() if l.startswith("| `plan` |")]
-        self.assertEqual(len(rows), 1, rows)
-        self.assertIn("`in review`", rows[0])
-        self.assertIn("`#<pr>`", rows[0])
-        self.assertRegex(text, r"(?m)^- `pr` ")  # the input names it
 
     def test_no_copy_says_the_number_comes_later(self):
         later = re.compile(r"PR (doesn't|does not) exist|pr-ready adds its number|"
@@ -587,20 +576,18 @@ class Staged(unittest.TestCase):
         self.assertTrue(any("internal/ui/x.go" in p for p in got), got)
 
     def test_fix_brief_red_test_in_a_protected_path(self):
-        # prepare (check_validation.red_test_path) refuses a red test in a
-        # protected path or folder: --staged refuses it too.
+        # A red test in a protected path or folder is refused.
         os.makedirs(os.path.join(self.repo, "tools/x"), exist_ok=True)
         with open(os.path.join(self.repo, "tools/x/x_test.go"), "w") as f:
             f.write("x\n")
         got = self.staged("docs/briefs/fix-a-b.md", "docs/briefs/fix-a-b.md", "tools/x/x_test.go")
         self.assertTrue(any("tools/x/x_test.go" in p for p in got), got)
 
-    def test_red_test_rule_is_prepares(self):
-        sys.path.insert(0, os.path.join(REPO, ".claude", "chain"))
-        import check_validation
-        for p in ("internal/ui/x_test.go", "internal/ui/testdata/a.golden", "tools/x/x_test.go",
-                  ".github/x_test.go", "docs/chain/testdata/a", "x.go", "internal/ui/x.go"):
-            self.assertEqual(check_brief.red_test_path(p), check_validation.red_test_path(p), p)
+    def test_red_test_rule(self):
+        for p, want in (("internal/ui/x_test.go", True), ("internal/ui/testdata/a.golden", True),
+                        ("tools/x/x_test.go", False), (".github/x_test.go", False),
+                        ("docs/chain/testdata/a", False), ("x.go", False), ("internal/ui/x.go", False)):
+            self.assertEqual(check_brief.red_test_path(p), want, p)
 
     def test_slice_brief_with_a_test(self):
         got = self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md", "internal/ui/x_test.go")

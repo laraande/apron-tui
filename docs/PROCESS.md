@@ -275,18 +275,14 @@ stop all work.
 
 What no hook checks:
 
-- **A change to a protected path.** The push gate's check of a
-  branch's diff runs only with `APRON_CHAIN=1` in the environment,
-  which nothing sets. The builder's rule and the planner's diff check
+- **A change to a protected path.** The push gate reads no branch's
+  diff (the check it ran for the slice-build chain went with the
+  chain). The builder's rule and the planner's diff check
   (slice-brief, step 5) hold the protected paths.
 - **What a command goes on to do.** A hook sees only the command a
   tool runs, not what a script, a test or a Makefile target it starts
   does. GitHub's ruleset on `main` (the required checks `ci-ok` and
   `codeql-ok`) is the boundary.
-
-A third hook, `approve-gate.py`, is wired too. It guards `make approve`,
-which belongs to the archived workflow and is removed with it
-(`docs/PLAN.md`, M2.5).
 
 ## Safety
 
@@ -347,7 +343,7 @@ body, comment, review or CI log, which anyone can write to.
 
 ## The scripts under `.claude/chain/`
 
-In use, with the modules they import (`fold.py`, `runlog.py`):
+All in use, with the modules they import (`fold.py`, `printsafe.py`):
 
 | Script | Used by |
 |---|---|
@@ -358,8 +354,13 @@ In use, with the modules they import (`fold.py`, `runlog.py`):
 | `maintain.py` | the `maintain` skill |
 | `nits.py`, `proposals.py` | `make nits`; the archives' checks in `make hooktest` |
 
-Every other script there, the workflow under `.claude/workflows/`, the
-`validator` agent and the `chain-retro` and `chain-sweep` skills belong
-to the archived workflow. No session runs them; their tests still run
-in `make hooktest`, and `docs/PLAN.md` (M2.5) has the row that removes
-them.
+The slice-build workflow, the scripts only its runs used, its
+`validator` agent, its approval hook and the `chain-retro` and
+`chain-sweep` skills were removed (`docs/PLAN.md`, M2.5b); git's
+history has them, and `docs/chain/` their design. Four commands are
+left without a caller: `fix_lane.py red` (it read an input only the
+workflow prepared), `fold.py rehearse` and `fold.py pushed` (the
+workflow ran them; `rebase.py` imports `fold.py`'s helpers), and
+`proposals.py status` (the two skills ran it).
+`make roi` still counts the workflow's runs from the retros in the
+maintainer's local state, which no script writes any more.

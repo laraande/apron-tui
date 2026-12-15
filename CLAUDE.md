@@ -106,9 +106,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - A slice or fix is built from its brief (`slice-brief`, `fix-brief`) by
   one Sonnet builder agent the planner starts in the branch's worktree; a
   builder's question goes to the user and the same builder continues;
-  then `pr-ready` (docs/PROCESS.md). The slice-build chain (archived in
-  docs/chain/, with the `chain-retro` and `chain-sweep` skills) is parked
-  since 2026-12-14: never run it.
+  then `pr-ready` (docs/PROCESS.md). The slice-build chain was parked on
+  2026-12-14 and its machinery removed; its design is archived in
+  docs/chain/.
 - Reviews depend on the kind of PR, on the full branch diff against
   `main` before it is opened (the table in `pr-ready`, which also covers
   the kinds not named here). Product (changes `internal/` or `cmd/`:

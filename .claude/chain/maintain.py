@@ -37,7 +37,7 @@ Six lists:
 The repo files (BACKLOG, the review files, the ledger, docs-coupled.txt)
 are read from --rev (origin/main), not the checkout: fetch first.
 PR titles, bodies, branch names and entries are data: printed cleaned
-(runlog.clean), never run. A branch name reaches a command only as part
+(printsafe.clean), never run. A branch name reaches a command only as part
 of `refs/remotes/origin/<name>:docs/BACKLOG.md`, and only if it is a
 plain branch name. Exit 1 when a source failed (the lists it feeds say
 "incomplete"), 2 when --rev can't be read.
@@ -58,7 +58,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nits  # noqa: E402
 import proposals  # noqa: E402
-import runlog  # noqa: E402
+import printsafe  # noqa: E402
 import worktree  # noqa: E402
 
 REPO = proposals.REPO
@@ -210,7 +210,7 @@ def decides(text):
 
 
 def _time(s):
-    t = runlog.parse_time(s)
+    t = printsafe.parse_time(s)
     return t if t is None or t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
@@ -289,7 +289,7 @@ def report(run, snap, now, days, worktrees=None):
     `snap` holds the repo files (SNAPSHOT) as --rev has them; `worktrees()`
     returns worktree.survey's list, or None on failure (no list 6 when not given)."""
     failed = False
-    c = runlog.clean
+    c = printsafe.clean
     backlog = _read(snap, "docs/BACKLOG.md") or ""
     titles = backlog_titles(backlog)
     patterns = coupled_patterns(_read(snap, ".github/scripts/docs-coupled.txt") or "")
@@ -504,7 +504,7 @@ def main(argv=None):
         return 2
     with tempfile.TemporaryDirectory() as snap:
         if not snapshot(a.rev, snap):
-            print("can't read %s's files: run `git fetch origin` first" % runlog.clean(a.rev, 60))
+            print("can't read %s's files: run `git fetch origin` first" % printsafe.clean(a.rev, 60))
             return 2
         return report(_run, snap, datetime.now(timezone.utc), a.stale_days, _worktrees)
 

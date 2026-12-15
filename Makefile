@@ -10,7 +10,7 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check lint hooktest nits conform handcheck worktree worktree-done worktree-prune merge-drivers approve roi pi
+.PHONY: help check lint hooktest nits conform handcheck worktree worktree-done worktree-prune merge-drivers roi pi
 
 help:
 	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
@@ -29,8 +29,6 @@ help:
 	@echo "make worktree-done BRANCH=fix/x  in the main checkout: remove fix/x's worktree and branch once its PR has merged and nothing is left in it"
 	@echo "make worktree-prune       in the main checkout: offer, one by one, each branch worktree worktree-done would remove"
 	@echo "make merge-drivers        set up the docs/BACKLOG.md merge driver in this repository's git config (make worktree runs it)"
-	@echo "make approve              you, typed as ! make approve in the main checkout: approve the slice-build arguments the planner wrote, for one run"
-	@echo "    WT=<worktree>         when more than one worktree has pending arguments"
 	@echo "make roi                  the maintainer's machine: measure the last 28 days for the site's tooling ROI page and push the numbers to gh-pages"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
@@ -56,13 +54,11 @@ lint:
 	if [ "$$want" != "$$got" ]; then echo "lint/go.mod says go $$got, go.mod go $$want: bump them together"; exit 1; fi
 	$(GOLANGCI_LINT) run ./...
 
-# The tests of the Claude Code hooks and skill scripts (python3, standard library only),
-# and of the slice-build workflow's paths (node, no packages).
+# The tests of the Claude Code hooks and skill scripts (python3, standard library only).
 hooktest:
 	python3 -I -B -m unittest discover -s .claude/hooks -p 'test_*.py'
 	python3 -I -B -m unittest discover -s .claude/skills/slice-brief -p 'test_*.py'
 	python3 -I -B -m unittest discover -s .claude/chain -p 'test_*.py'
-	node .claude/chain/test_slice_build.mjs
 
 # CONTRIBUTING.md, "Review standards and nits".
 nits:
@@ -118,17 +114,6 @@ worktree-prune:
 # .claude/chain/backlog_merge.py, by absolute path, never a branch's.
 merge-drivers:
 	python3 -I -B .claude/chain/backlog_merge.py install
-
-# The user approves the slice-build arguments the planner wrote, for one
-# run (.claude/chain/approve.py; docs/chain/CHAIN-2026-12-14.md, "Starting the workflow").
-# Typed as `! make approve` in the main checkout (approve.py refuses a
-# linked worktree, whose copies are a branch's), so it runs as the
-# user's command: .claude/hooks/approve-gate.py refuses the usual forms
-# of it from Claude's own tools. WT
-# reaches the script through the environment, never pasted into the recipe.
-approve: export AP_WT = $(if $(filter command line,$(origin WT)),$(WT))
-approve:
-	@python3 -I -B .claude/chain/approve.py approve $${AP_WT:+--worktree "$$AP_WT"}
 
 # The site's tooling ROI page (roi.html): tools/roi measures the last 28
 # days (today and the 27 before) from what only the maintainer's machine
