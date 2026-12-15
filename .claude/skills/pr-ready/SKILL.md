@@ -100,41 +100,66 @@ does the rest when the run returns, without stopping and without
 asking whether to go on. What the run returned says where to start:
 
 - **`status` `built`.** In this order:
-  1. Step 0, whole. The guide claims include the run's
-     `build.stale_claims`.
-  2. Read the branch's changed paths once for a protected one
-     (slice-brief, step 5, the hook's bullet). One found: stop and
-     tell the user.
-  3. Compare each review's `head` and `shortstat` (the run's
-     `reviews`) with your own (step 2's last paragraph). A review that
-     read another checkout, and each name in `not_run`, is run now as
-     step 2 says, and its findings triaged and fixed as step 3 says.
-     So is the spec review when the run had none and its fixes changed
-     a NOTES.md answer (the review table; the first run's fixer
-     reworded one). A
-     missing draft description is no gap: the run's reviews read the
-     diff only, and step 5's last read covers the description.
-  4. The hand check the run could not do (step 1): a change with no
+  1. Read the branch's changed paths once for a protected one
+     (slice-brief, step 5, the hook's bullet), before any change of
+     your own. One found: stop and tell the user.
+  2. Step 0. The NOTES.md Tracker and the PLAN row are the builder's
+     (the brief's `notes` and `plan` items), so the run's reviews read
+     them; add neither now unless the checklist pass found one
+     missing. The guide claims include the run's `build.stale_claims`;
+     a claim fixed now is a change made after the reviews (step 4).
+  3. The reviews, from the run's `reviews`. The first reviews read
+     the commit the checks ran on: compare each one's `head` with
+     `checks.head`, and its `shortstat` with `git -C <worktree> diff
+     --no-renames --shortstat main...<that head>`; the re-check and
+     the second code review read a later commit, the `head` of the
+     fix before each (`fixes`). One that differs read another
+     checkout (step 2's last paragraph) and is run again. So is each
+     name in `not_run`: a review as step 2 says, the re-check and the
+     second code review as step 4 says, and the checklist pass by
+     reading each item `check_brief.py --json` prints against the
+     branch yourself (its evidence found or missing, the by-hand
+     items listed). Findings are triaged and fixed as step 3 says.
+     The spec review runs now, when the run had none, if the branch's
+     changed paths match the review table's Spec column or any commit
+     of the run changed NOTES.md (the first run's fixer reworded an
+     answer). A missing draft description is no gap: the run's
+     reviews read the diff only, and step 5's last read covers the
+     description.
+  4. The re-check the run did not do (step 4): when the last entry
+     of `fixes` has `nontest_changed` true (the fix after the second
+     code review), and for any fix of yours that changes non-test
+     code.
+  5. The hand check the run could not do (step 1), which for a
+     workflow-built branch comes after the reviews: a change with no
      `.hc` scenario is tried against a local aprond, and each id in
      `by_hand` is done now if the session can do it; what still needs
      the user's eyes becomes a `- [ ]` box in the description.
-  5. Step 4 from "Fold and rebase": `rebase.py`, a fix's `fix_lane.py
+  6. Step 4 from "Fold and rebase": `rebase.py`, a fix's `fix_lane.py
      move`, `mark-ready.sh`, then the agent for `make conform` and the
      coverage. The run's checks are not the record: `mark-ready.sh`
-     is.
-  6. Step 5. Reviews is written from the run's `reviews` and `fixes`
+     is. One step here waits for the user: the push `rebase.py
+     --pushed-brief yes` prints for a slice's claim runs on the
+     user's go, as step 4 says.
+  7. Step 5. Reviews is written from the run's `reviews` and `fixes`
      (which row, each finding and what was done, the nit counts),
      Deferred from the fixes' `deferred` and from `questions`.
-  7. **Open questions decide how the PR opens.** With `questions`
+  8. **Open questions decide how the PR opens.** With `questions`
      empty: ready (`gh pr create`; a slice's draft claim, `gh pr edit`
      and `gh pr ready`). With any: a draft (`gh pr create --draft`
      with the title and the body file; a slice's claim stays a draft,
      `gh pr edit` only), and the questions go to the user at once,
      each with its interim answer and where it is recorded
      (AskUserQuestion). An answer that changes something is a new
-     commit, then `mark-ready.sh` again and a line in Reviews; when
-     every question is answered, `gh pr ready`. Then the watch, as
-     step 5 says.
+     commit (with the re-check of item 4 if it changes non-test
+     code), then `mark-ready.sh` again and a line in Reviews. An
+     answer that changes the brief changes it in a commit of its own
+     at the branch's tip, checked with `check_brief.py --staged`,
+     before the commit that builds it: the branch is pushed, so
+     slice-brief's replay of the later commits is not used, and a
+     fix's test, already moved, changes with the code. When every
+     question is answered, `gh pr ready`. Then the watch, as step 5
+     says, and `handoff` after the merge.
 - **`status` `red`** (the checks were red after one fix round) or
   **`stopped`** (an agent did not return, or the builder could build
   nothing): the branch is as the agents left it, with nothing pushed.

@@ -265,6 +265,67 @@ class BriefToPr(unittest.TestCase):
         self.assertEqual((r["status"], r["stage"]), ("stopped", "fix"))
         self.assertEqual(r["reviews"][0]["findings"], "F1")
 
+    def test_a_fix_branch_fixer_never_fixes_up_the_brief_commit(self):
+        # docs/PROCESS.md, "Fixes": a change to the reproducing test is a
+        # fixup of the fix commit, never of the brief commit.
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1"), "fix": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        for label in ("fix checks", "fix"):
+            self.assertIn("never of the brief commit", self.call(out, label)["prompt"], label)
+        out = self.run_script(SLICE_ARGS, clean(**{
+            "spec review": NONE, "code review": finding("F1"), "fix": FIXED}))
+        self.assertNotIn("never of the brief commit", self.call(out, "fix")["prompt"])
+
+    def test_every_git_command_in_a_prompt_names_the_worktree(self):
+        # An agent's shell starts in the session's directory, not the worktree.
+        changed = dict(FIXED, nontest_changed=True)
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1"), "fix": changed,
+            "re-check": finding("R1"), "fix re-check": changed,
+            "second code review": finding("F9"), "fix again": changed})
+        out = self.run_script(FIX_ARGS, results)
+        for c in out["calls"]:
+            for m in re.finditer(r"`git (?!-C )[^`]*`", c["prompt"]):
+                # `git commit --fixup=<sha>` names a form, not a command to run as is.
+                self.assertIn("--fixup", m.group(0), c["label"] + ": " + m.group(0))
+
+    def test_a_later_fixer_is_told_what_earlier_rounds_did(self):
+        first = dict(FIXED, nontest_changed=True, fixed=["F1 fixed in abc"],
+                     deferred=["F2 deferred to BACKLOG"], dropped=["F3 dropped"], nits_fixed=4)
+        results = clean(**{"code review": finding("F1 F2 F3"), "fix": first,
+                           "re-check": NONE, "second code review": finding("F2 again"),
+                           "fix again": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        prompt = self.call(out, "fix again")["prompt"]
+        self.assertIn("F2 deferred to BACKLOG", prompt)
+        self.assertIn("F3 dropped", prompt)
+        self.assertIn("4 nits", prompt)
+        self.assertNotIn("Earlier rounds", self.call(out, "fix")["prompt"])
+
+    def test_dead_agents_after_the_build_are_reported(self):
+        changed = dict(FIXED, nontest_changed=True)
+        cases = [
+            (clean(checks=None), ("stopped", "checks"), []),
+            (clean(checks=RED, **{"fix checks": None}), ("stopped", "checks"), []),
+            (clean(checklist=None), ("built", ""), ["checklist"]),
+            (clean(**{"code review": finding("F1"), "fix": changed, "re-check": None,
+                      "second code review": None}), ("built", ""), ["re-check", "second code review"]),
+            (clean(**{"code review": finding("F1"), "fix": changed, "re-check": finding("R1"),
+                      "fix re-check": None}), ("stopped", "re-check"), []),
+            (clean(**{"code review": finding("F1"), "fix": changed, "re-check": NONE,
+                      "second code review": finding("F9"), "fix again": None}),
+             ("stopped", "re-check"), []),
+        ]
+        for results, want, not_run in cases:
+            r = self.run_script(FIX_ARGS, results)["result"]
+            self.assertEqual((r["status"], r["stage"]), want)
+            self.assertEqual(r["not_run"], not_run)
+
+    def test_a_fix_with_a_pr_number_is_refused(self):
+        out = self.run_script(dict(FIX_ARGS, pr=12), {})
+        self.assertEqual((out["calls"], out["result"]["status"]), ([], "args"))
+
     def test_the_result_names_the_next_step(self):
         out = self.run_script(FIX_ARGS, clean())
         self.assertIn("pr-ready", out["result"]["next"])

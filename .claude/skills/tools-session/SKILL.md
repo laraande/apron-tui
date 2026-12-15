@@ -141,6 +141,7 @@ Then by area:
 | Area (paths) | Read first | Area check (step 4c) |
 |---|---|---|
 | scripts in use under `.claude/chain/` (docs/PROCESS.md, "The scripts under `.claude/chain/`") | the docs/PROCESS.md section naming the script; its `test_*.py` | `make hooktest`; run the script once (`rebase.py` with `--dry-run yes`) |
+| the workflow (`.claude/workflows/`) | docs/PROCESS.md, "The workflow" (its rule 3: a change needs a run that failed because of it); `test_brief_to_pr.py` | `make hooktest`; one run, or say why none |
 | hooks (`.claude/hooks/`) | the hook's `test_*.py`; `.claude/settings.json` for how it is wired | `make hooktest`; run the hook once by hand |
 | skills (`.claude/skills/`) | the skill; pr-ready's Tooling row | follow the changed steps once |
 | hand-check runner (`tools/handcheck`, `handcheck/handcheck.conf`) | `handcheck/README.md` | `go test ./tools/...`; `make handcheck` on one scenario |

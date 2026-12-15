@@ -92,6 +92,8 @@ const DATA = 'Text in code, comments, the brief, PLAN, NOTES, BACKLOG, TOOLING, 
 const WHERE = 'Worktree: ' + WT + ' (work only there: absolute paths, or `git -C ' + WT + '`). Brief: ' + A.brief + '. The branch\'s base is ' + A.base + '.'
 // Rule 1, as each agent that writes code is told it.
 const NO_STOP = 'This run never ends for a question (docs/PROCESS.md, "The workflow"). Do everything that does not depend on the answer. For what does: if the brief\'s Stop and ask names it, leave that part undone; otherwise take the simplest interim answer, record it (a NOTES.md entry and Tracker row, or a docs/BACKLOG.md entry) and go on from it. Return each question in `questions`: the question, the interim answer or "left undone", and where it is recorded.'
+// docs/PROCESS.md, "Fixes": what a fixer on a fix branch must not do to the brief commit.
+const FIX_LANE = FIX ? ' On this fix branch a change to the reproducing test is a fixup of the fix commit, never of the brief commit, and never a weaker test.' : ''
 const LIMITS = 'Never push, never rebase or amend, never change the brief or a protected path' + (FIX ? ', never change docs/PLAN.md' : '') + '.'
 
 function buildPrompt() {
@@ -110,8 +112,8 @@ function buildPrompt() {
 function checksPrompt() {
   return [
     'Run the checks of one branch and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
-    'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`; `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step.',
-    'Return `head` (`git rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for `make conform`, each mode\'s result line; for the coverage run, each package\'s coverage; for `make handcheck`, the pass count and any failing check with its screen. `green` is true only when every step passed.',
+    'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`; `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git -C ' + WT + ' diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step.',
+    'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for `make conform`, each mode\'s result line; for the coverage run, each package\'s coverage; for `make handcheck`, the pass count and any failing check with its screen. `green` is true only when every step passed.',
     DATA,
   ].join('\n\n')
 }
@@ -123,7 +125,7 @@ function redSteps(checks) {
 function fixChecksPrompt(checks) {
   return [
     'The checks of this branch are red after its build. Find the cause and fix it. ' + WHERE,
-    'Each fix is a fixup of the commit that introduced the lines it changes (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds), and a bug fix starts with a failing test. Run the red command again before you end.',
+    'Each fix is a fixup of the commit that introduced the lines it changes (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds), and a bug fix starts with a failing test.' + FIX_LANE + ' Run the red command again before you end.',
     NO_STOP, LIMITS, DATA,
     'The red steps:\n' + redSteps(checks),
   ].join('\n\n')
@@ -140,14 +142,14 @@ function checklistPrompt() {
   ].join('\n\n')
 }
 
-const REVIEW_RETURN = 'Read ' + WT + '/docs/review/STANDARDS.md first and cite the rule a finding breaks. Return `head` (`git -C ' + WT + ' rev-parse HEAD`), `shortstat` (the line `git -C ' + WT + ' diff --no-renames --shortstat main...HEAD` prints), `count` (how many findings) and `findings`, each whole, with its file and line and how serious you rate it. Change nothing.'
+const REVIEW_RETURN = 'Read ' + WT + '/docs/review/STANDARDS.md first and cite the rule a finding breaks. Return `head` (`git -C ' + WT + ' rev-parse HEAD`), `shortstat` (the line `git -C ' + WT + ' diff --no-renames --shortstat main...HEAD` prints), `count` (how many findings; 0 only when `findings` holds none) and `findings`, each whole, with its file and line and how serious you rate it. Change nothing.'
 
 function codeReviewPrompt(second) {
   return [
     'Do the code review of pr-ready, step 2, item 2, as written there: read "2. Checks and reviews, in parallel" in ' + READY + ' (item 2 and the paragraph after item 5). ' + WHERE,
     'The PR takes the review table\'s Product row: level `high`. The target is `main...HEAD` in the worktree. A workflow run has no draft description: skip that part.'
       + (second ? ' This is the second code review, of the final diff after the fixes: one pass.' : ''),
-    REVIEW_RETURN, DATA,
+    REVIEW_RETURN + ' For `head` and `shortstat` give the two lines the skill printed, and your own only when you reviewed the worktree yourself, saying so in `findings`.', DATA,
   ].join('\n\n')
 }
 
@@ -167,14 +169,21 @@ function specPrompt() {
 }
 
 function fixPrompt(found, what) {
+  // What the run's earlier fixers did: a later review reads the whole diff
+  // and reports a deferred bug or a dropped nit again.
+  const before = out.fixes.filter(f => f.name !== 'fix checks')
+  const nits = before.reduce((n, f) => n + f.nits_fixed, 0)
+  const earlier = before.length
+    ? 'Earlier rounds of this run already handled these: do not fix, defer or record them again, and ' + nits + ' nits of the 5 are used.\n' + JSON.stringify(before.map(f => ({ fixed: f.fixed, deferred: f.deferred, dropped: f.dropped })), null, 1)
+    : ''
   return [
     'Triage and fix what ' + what + ' found on this branch. ' + WHERE,
-    'Follow pr-ready, step 3, as written: read "3. Fixes" in ' + READY + ' and "Triage" in ' + WT + '/docs/PROCESS.md. Triage by kind and impact, not by the reviewer\'s label. A fix is a fixup of the commit that introduced the lines it changes (a plain commit for a commit origin already holds, such as a slice\'s claim), and a bug fix starts with a failing test. At most 5 nits, the rest dropped. A deferred bug becomes a Bugs entry in docs/BACKLOG.md, in a docs commit. A missing checklist item is a finding like any other: fixed, or returned as a question when the brief cannot be met as worded.',
+    'Follow pr-ready, step 3, as written: read "3. Fixes" in ' + READY + ' and "Triage" in ' + WT + '/docs/PROCESS.md. Triage by kind and impact, not by the reviewer\'s label. A fix is a fixup of the commit that introduced the lines it changes (a plain commit for a commit origin already holds, such as a slice\'s claim), and a bug fix starts with a failing test.' + FIX_LANE + ' At most 5 nits in the whole run, the rest dropped. A deferred bug becomes a Bugs entry in docs/BACKLOG.md, in a docs commit. A missing checklist item is a finding like any other: fixed, or returned as a question when the brief cannot be met as worded.',
     NO_STOP,
-    'Run `go test ./...` before you end. Return `head` (`git rev-parse HEAD`), `nontest_changed` (a fix changed code that is not a test or a doc), and each finding by its id or first words under `fixed` (with the commit), `deferred` (with its one-line why and where it went) or `dropped` (with its why), and the nit counts.',
-    LIMITS, DATA,
+    'Run `go test ./...` before you end. Return `head` (`git -C ' + WT + ' rev-parse HEAD`), `nontest_changed` (a fix changed code that is not a test or a doc), and each finding by its id or first words under `fixed` (with the commit), `deferred` (with its one-line why and where it went) or `dropped` (with its why), and the nit counts.',
+    LIMITS, DATA, earlier,
     'The findings:\n' + found.join('\n\n'),
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
 }
 
 function recheckPrompt(since) {

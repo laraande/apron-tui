@@ -25,8 +25,9 @@ The four rules:
    Dependabot PRs.
 
 The tooling milestone is M2.5 in `docs/PLAN.md`: its row d is the
-first Now entry below (the pull requests of rows a, b and c removed
-their entries, as every working PR does).
+first Now entry below, kept for its trial (the pull requests of rows
+a, b and c removed their entries, as a working PR does when nothing
+of its entry is left).
 
 The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
@@ -56,10 +57,10 @@ Built: the `brief-to-pr` workflow and its three rules (`docs/PROCESS.md`,
 "The workflow"). Acceptance passed on 2026-12-15: the backlog bug
 `"Already listed" names the server by its title only` went from its
 fix brief to pull request #311 in one run (6 agents, no stop, no
-question). Left: the trial; each stop of a run that is the workflow's
-own tooling is a hit here.
-Trial: the first three M3 slices; keep it if at least 2 of 3 finish
-without a tooling stop.
+question).
+Fix sketch: nothing to build. Left is the trial: the first three M3
+slices; keep it if at least 2 of 3 finish without a tooling stop.
+Each stop of a run that is the workflow's own tooling is a hit here.
 Size: L.
 
 ### slice-brief asks where each new behavior does nothing

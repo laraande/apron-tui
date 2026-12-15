@@ -123,7 +123,8 @@ test reach the code under test. The builder may tighten it, never weaken it.
 
 ## Stop and ask
 
-- When the builder must stop instead of choosing.
+- What the builder must not choose: it leaves that part undone and
+  returns the question.
 ````
 
 Rules for the parts (slice-brief's rules for the checklist, the

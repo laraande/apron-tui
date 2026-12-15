@@ -62,7 +62,7 @@ AGENT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 NOTES = "protect-paths"
 EDIT_TOOLS = ("Edit", "Write", "NotebookEdit")
 WHY = ("a slice or fix never changes a protected path (docs/PROCESS.md, \"Protected paths\"): "
-       "if the brief needs it, stop and ask")
+       "if the brief needs it, leave that part undone and say so at the end")
 
 
 class GitFailed(Exception):

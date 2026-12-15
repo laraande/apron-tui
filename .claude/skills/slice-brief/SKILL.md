@@ -7,17 +7,17 @@ description: Write the brief and acceptance checklist for an apron-tui slice (do
 
 The brief is everything a builder needs that is not already in the repo,
 and the checklist is what "done" means for this slice. A builder agent
-that meets a choice the brief leaves open either guesses or stops with
-a question for the user (step 5), and each question costs a round
-trip. So the work here is to find those choices now and put them to
-the user.
+that meets a choice the brief leaves open takes an interim answer, or
+leaves the part undone, and returns a question for the user (step 5);
+each one leaves the PR a draft until it is answered. So the work here
+is to find those choices now and put them to the user.
 
 A brief is written once per slice, kept after the merge and not edited
 then (as mockups are). You agree it with the user
 in the check-in, before the build starts. The builder never changes
 it. If the slice changes
-mid-build, the user agrees the change and the planner edits the brief in
-a commit of its own, before the builder goes on.
+after the build, the user agrees the change and the planner edits the
+brief in a commit of its own, before the change is built.
 
 Step 5 says who builds from the brief; docs/PROCESS.md has the whole
 path from the PLAN row to the merged PR.
@@ -389,7 +389,8 @@ checklist pass, the reviews and their fixes:
   anything else, recorded. The run returns the questions, and the
   planner puts them to the user once the PR is up as a draft (pr-ready,
   "After a workflow run"). An answer that changes the brief is a brief
-  change (above).
+  change; on the pushed branch it is a commit at the tip, as that
+  section says, not the replay above.
 - **The agents that write code are `builder` agents**
   (`.claude/agents/builder.md`, model `sonnet` for the build; the
   workflow gives the fixer of the reviews' findings `opus`): the
@@ -405,8 +406,12 @@ checklist pass, the reviews and their fixes:
   workflow's own): start one `builder` agent (`subagent_type:
   builder`, no `model` in the call, never a general-purpose agent) in
   the slice's worktree with the worktree's path, the brief's path and
-  the draft PR's number, then `handoff`, and `pr-ready` whole in a
-  fresh session.
+  the draft PR's number (a fix: no number; its first commit is the
+  fix, never a fixup of the brief commit). When it ends, read its
+  list of checklist items and evidence against the checklist
+  (`check_brief.py --json`): an item without evidence goes back to
+  the same builder. Then `handoff`, and `pr-ready` whole in a fresh
+  session.
 - **A hook holds the protected paths** (`.claude/hooks/protect-paths.py`,
   on every `builder` agent: docs/PROCESS.md, "Hooks"): it refuses the
   builder's edit of one, and reports one changed another way after the
@@ -426,4 +431,4 @@ checklist pass, the reviews and their fixes:
   `go.mod`, `go.sum`, `go.work`, `go.work.sum`, `vendor/`,
   `docs/chain/`, `docs/review/`, CONTRIBUTING.md, MAINTAINING.md,
   `docs/PROCESS.md` and `protocol/`.
-- After the PR is open and CI is green, the `handoff` skill.
+- The `handoff` skill comes after the merge (pr-ready's watch).

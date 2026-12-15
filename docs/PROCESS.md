@@ -135,7 +135,9 @@ step 5): the hook does not see every write made through Bash.
 ### Hand check
 
 A change to `internal/` or `cmd/` is tried by hand against a local
-aprond before the reviews. A change to what the UI shows adds a
+aprond: before the reviews when pr-ready runs whole, and after the
+workflow's reviews for a branch it built (pr-ready, "After a workflow
+run"). A change to what the UI shows adds a
 `handcheck/*.hc` scenario, run with `make handcheck`. The rule is in
 CLAUDE.md, "Testing standard"; the steps are in pr-ready, step 1, and
 `handcheck/README.md`.
