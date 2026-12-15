@@ -406,6 +406,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   bound on the recovery buffer (an overflow past it, as at the count
   limit, V-P-4); and the frame queue's worst case in DESIGN §4.6.
 
+### A probe reply above the read limit is asked for again on every reconnect
+
+- **Kind:** bug
+- **What goes wrong:** on a server with `history` but without `rooms`,
+  each connection sends one `history` request without `room_id` (the
+  probe, N6) at the full page of 200 records. Its reply is not one of
+  the requests N13 halves, so a reply above the read limit closes the
+  connection, and the next connection asks for the same page again: a
+  reconnect loop, slowed only by the backoff.
+- **Where seen:** the re-check of the read-limit PR (2026-12-15), by
+  reading `probe` (internal/client/identity.go); not caused by that PR
+  (the same at 1 MiB).
+- **Severity:** low: no server without `rooms` is known, the path is
+  frozen (the M2 design review, decision 6), and at 16 MiB the reply must
+  pass 16 MiB.
+- **Fix:** the fix lane: halve the probe's limit on such a close, as for
+  a room's request, or give up the probe at the least limit; a test with
+  the fake server.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
