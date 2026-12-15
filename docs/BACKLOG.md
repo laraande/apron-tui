@@ -266,13 +266,14 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **What goes wrong:** the server panel (slice M2.4e3) builds and fits
   every row of its page on each draw, the description's rendered lines
   and the capabilities included, and B2 put no cap on the description.
-  A hostile server's 1 MiB `description` makes each key with the panel
-  open rebuild about 500k rows; about 100k capability names make each
-  key sanitize, sort and wrap all of them again.
+  A hostile server's 16 MiB `description` (the read limit since N13's
+  change, 2026-12-15; 1 MiB before) makes each key with the panel open
+  rebuild about 8M rows; about 2M capability names make each key
+  sanitize, sort and wrap all of them again.
 - **Where seen:** the M2.4e3 spec review (P1, 2026-12-13), by reading
   `panelRows`; deferred from the slice as a refactor.
 - **Severity:** low: only a hostile server, and only while its panel is
-  open; likely over a second per key on the Pi.
+  open; likely many seconds per key on the Pi.
 - **Fix:** the fix lane (`internal/ui`): bound the work per draw, by
   caching the fitted description rows and the capabilities' text by
   frame and width, or by building only the visible rows, with a test
@@ -383,6 +384,27 @@ the entry itself. An entry is removed in the PR that fixes it.
   text, or it adds the circle back on the sign-in welcome. A render
   golden and an `out` test with a mark and a joiner at a style edge.
   Fix lane.
+
+### A hostile server's records can be 16 MiB each
+
+- **Kind:** bug
+- **What goes wrong:** since the read limit went from 1 MiB to 16 MiB
+  (N13, 2026-12-15), one record can be 16 MiB. The UI renders and wraps
+  a message body of that size whole (nothing caps body text for
+  display; only our own draft is capped), and a terminal `output` can
+  be that large. The recovery buffer is bounded by count only (10 000
+  records a room, outside the store's byte budget), and the loop's frame
+  queue (256) by count too, so their worst case grew 16 times.
+- **Where seen:** the code and spec reviews of the read-limit PR
+  (2026-12-15), by reading the code; deferred by the user.
+- **Severity:** low: only a hostile or broken server. A view build over
+  one 16 MiB body takes about 16 times the old worst case, worst on the
+  Pi; the buffer can hold far more than the 128 MiB a server's records
+  may take.
+- **Fix:** the fix lane: a display cap on a message's body text (cut,
+  with a marker, as for other long server strings), with a golden; a byte
+  bound on the recovery buffer (an overflow past it, as at the count
+  limit, V-P-4); and the frame queue's worst case in DESIGN §4.6.
 
 ## Before the first release
 
