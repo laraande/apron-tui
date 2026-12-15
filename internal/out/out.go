@@ -1,7 +1,10 @@
 // Package out is the only writer of the CLI commands to stdout and stderr
-// (docs/DESIGN.md §2, V-S-5). Server data reaches it only as sanitize.Safe;
-// the program's own text passes through sanitize.Block too, so nothing that
-// it writes can hold an escape sequence or a bidirectional control.
+// (docs/DESIGN.md §2, V-S-5). Server data reaches it only as sanitize.Safe,
+// or as a render.Line (Lines), which render builds from sanitize.Safe text
+// and its own glyphs. Every line's text passes through sanitize.Block once
+// more, so what it writes holds no bidirectional control, and no escape
+// sequence but its own: the SGR of render's fixed styles (Lines), the
+// prompt's erase to the end of the line, and bracketed paste on and off.
 package out
 
 import (
@@ -10,6 +13,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -110,6 +114,26 @@ func (p *Printer) Println(parts ...sanitize.Safe) {
 	p.write(strings.Join(s, " "))
 }
 
+// Lines writes rendered lines (docs/DESIGN.md §2, §7.2). With styled (the
+// stream is a terminal) each line is drawn from its spans: a span's text
+// goes through the final sanitize.Block pass like every line of out, and
+// is wrapped in the span's SGR from render's fixed style table; the
+// finished Line.Styled string is never written, as it would skip that
+// pass. Without styled it writes each line's plain text, with no SGR.
+func (p *Printer) Lines(lines []render.Line, o render.Options, styled bool) {
+	for _, l := range lines {
+		if !styled {
+			p.write(l.Text())
+			continue
+		}
+		var b strings.Builder
+		for _, s := range l.Spans() {
+			b.WriteString(s.Style.SGR(o.NoColor).Styled(sanitize.Block(s.Text.String()).String()))
+		}
+		p.writeRaw(b.String())
+	}
+}
+
 // JSON writes one ASCII-only JSON line (sanitize.JSON).
 func (p *Printer) JSON(v sanitize.Safe) { p.write(v.String()) }
 
@@ -134,6 +158,16 @@ func (p *Printer) write(line string) {
 	// The final pass is belt and braces: the parts are safe already, and
 	// the program's own text holds no escape.
 	if _, err := io.WriteString(p.w, p.lineEnds(sanitize.Block(line).String()+"\n")); err != nil && p.err == nil {
+		p.err = err
+	}
+}
+
+// writeRaw writes a line whose SGR is render's own; the text in it has
+// passed sanitize.Block already.
+func (p *Printer) writeRaw(line string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, err := io.WriteString(p.w, p.lineEnds(line+"\n")); err != nil && p.err == nil {
 		p.err = err
 	}
 }

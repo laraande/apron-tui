@@ -17,6 +17,7 @@ import (
 	"github.com/laraande/apron-tui/internal/notify"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -33,6 +34,8 @@ type pageSignIn struct {
 	addr  string
 	cfg   client.Config
 	flags loginFlags
+	// The welcome's glyphs and color, as the UI's (displayFlags).
+	ascii, noColor bool
 
 	keys      <-chan []byte // the terminal's input, read by one goroutine
 	raw       bool          // the terminal is in raw mode
@@ -636,9 +639,18 @@ func (s *pageSignIn) header(srv proto.Server) {
 	} else {
 		s.e.Printf("Sign in to %s (%s)", title, sanitize.Line(s.addr))
 	}
-	if w := sanitize.Block(srv.Welcome); strings.TrimSpace(w.String()) != "" {
+	// The welcome is CommonMark (§3.2): rendered, at most 80 columns, with
+	// render's own SGR on a terminal (docs/DESIGN.md §7.2).
+	width := 80
+	if s.env.width != nil {
+		if w, err := s.env.width(); err == nil && w > 0 && w < width {
+			width = w
+		}
+	}
+	o := render.Options{Width: width, ASCII: s.ascii, NoColor: s.noColor}
+	if lines := render.Markdown(srv.Welcome, o); len(lines) > 0 {
 		s.e.Printf("")
-		s.e.Printf("%s", w)
+		s.e.Lines(lines, o, s.env.tty != nil)
 	}
 }
 

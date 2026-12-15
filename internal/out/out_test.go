@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -81,4 +82,60 @@ func TestPrinterBracketedPaste(t *testing.T) {
 	if got := b.String(); got != "\x1b[?2004h\x1b[?2004l" {
 		t.Errorf("output %q", got)
 	}
+}
+
+func TestLines(t *testing.T) {
+	o := render.Options{Width: 40}
+	lines := render.Markdown("**bold** and [a link](https://example.org/x)\n\n- item", o)
+	t.Run("terminal", func(t *testing.T) {
+		var b bytes.Buffer
+		New(&b).Lines(lines, o, true)
+		var want string
+		for _, l := range lines {
+			want += l.Styled(o) + "\n"
+		}
+		// For clean text the spans draw what Line.Styled does.
+		if b.String() != want {
+			t.Errorf("got %q\nwant %q", b.String(), want)
+		}
+		if !strings.Contains(b.String(), "\x1b[1mbold\x1b[m") {
+			t.Errorf("no bold: %q", b.String())
+		}
+	})
+	// A style that ends just before a combining mark or a joiner: the
+	// line is drawn exactly as render made it, the pass over each span
+	// adding nothing where a span starts with the mark (the code review;
+	// a dotted circle there is render's own, as in the chat view).
+	t.Run("joiner at a style edge", func(t *testing.T) {
+		for _, md := range []string{"**e**\u0301 ok", "**\U0001F468**\u200d\U0001F469 ok"} {
+			ls := render.Markdown(md, o)
+			var b bytes.Buffer
+			New(&b).Lines(ls, o, true)
+			var want string
+			for _, l := range ls {
+				want += l.Styled(o) + "\n"
+			}
+			if b.String() != want {
+				t.Errorf("%q: got %q\nwant %q", md, b.String(), want)
+			}
+		}
+	})
+	t.Run("raw", func(t *testing.T) {
+		var b bytes.Buffer
+		p := New(&b)
+		p.SetRaw(true)
+		p.Lines(lines, o, true)
+		if strings.Contains(strings.ReplaceAll(b.String(), "\r\n", ""), "\n") || !strings.HasSuffix(b.String(), "\r\n") {
+			t.Errorf("line ends: %q", b.String())
+		}
+	})
+	t.Run("not a terminal", func(t *testing.T) {
+		var b bytes.Buffer
+		p := New(&b)
+		p.SetRaw(true)
+		p.Lines(lines, o, false)
+		if strings.Contains(b.String(), "\x1b") || !strings.HasPrefix(b.String(), "bold and a link <https://example.org/x>\r\n") {
+			t.Errorf("got %q", b.String())
+		}
+	})
 }
