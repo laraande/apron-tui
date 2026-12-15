@@ -11,12 +11,14 @@ example (no such rule or check exists):
 
     - Each table case runs in t.Run. Checked by: archtest TestTableCasesInRun. (patterns/table-test-runs-cases-without, adopted 2026-12-20)
 
-A pattern reaches this file when the maintainer accepts it (`make nits`
-marks a pattern `due` at three sightings); its file's status becomes
-`adopted <date>: STANDARDS.md` (with the check, if one was added). A
-pattern whose only fix is a line in the build chain's prompts becomes a
-chain proposal (docs/chain/proposals.md) instead; a rule here may also
-reach the chain's builder as a prompt line, named in its "Checked by".
+Until 2026-12-14 a pattern reached this file when the maintainer
+accepted it (`make nits` marked a pattern `due` at three sightings); its
+file's status became `adopted <date>: STANDARDS.md` (with the check, if
+one was added), or stayed `R<n>` when it came here through a row of the
+chain's proposals ledger (docs/chain/proposals.md). A pattern whose only
+fix was a line in the build chain's prompts became a chain proposal
+instead; a rule here could also reach the chain's builder as a prompt
+line, named in its "Checked by".
 
 From 2026-12-14 (chain review) no new patterns and no per-branch nit
 files are recorded: a nit is fixed in its PR or dropped. This file
@@ -33,7 +35,7 @@ pursued, and `make nits` still counts what is there.
 - A fix tests each case it newly reaches, the unchanged ones too: a case whose behavior stays the same but whose path now runs through new code (a new load, a new branch or check before it) gets a test set up so the case reaches that code; that test may pass before the fix. Checked by: none (fix-brief step 2 for a fix brief, tools-session step 4a for a hand PR, pr-ready step 3 for a review's fix; a reviewer looks for it). (patterns/case-fix-newly-reaches-test, adopted 2026-12-11)
 - A regression test builds the case its comment cites, in that case's shape (the same input kind, the same path): a comment naming one case over a body that tests another is rewritten or the body changed. Checked by: none (a reviewer reads each regression test's comment against its body). (patterns/regression-test-comment-names-case, adopted 2026-12-12)
 - A static scan for a path's readers or writers has a test seeding each form the repo uses to name that path (a string literal, a `filepath.Join` of separate names, a constant), found by grep before the tests are written. Checked by: none (a reviewer greps for the forms the tests leave out). (patterns/static-scan-readers-recognizes-some, adopted 2026-12-12)
-- A fix to one form of a command or read, or an error reached from more than one state, is checked against each sibling form or state nearby: each gets its own wording and its own test. Checked by: none (a reviewer lists the siblings). (patterns/fix-covers-some-sibling-forms and patterns/error-names-one-cause-of-several, adopted 2026-12-14)
+- A fix to one form of a command or read is checked against each sibling form the code handles nearby, each with its own test; an error reached from more than one state is worded, and tested, for each state. Checked by: none (a reviewer lists the sibling forms and states). (patterns/fix-covers-some-sibling-forms and patterns/error-names-one-cause-of-several, adopted 2026-12-14)
 
 ## Scripts and hooks
 
@@ -60,5 +62,5 @@ pursued, and `make nits` still counts what is there.
 ## Skills
 
 - A skill, doc or prompt that sends its reader to a section names the section as its heading or item reads, in quotes after the file (`docs/CHAIN.md, "Safety"`), and a renamed section takes every reference with it. Checked by: archtest TestDocSectionsExist for quoted names in the living docs and in the scripts and prompts under `.claude/`; TestDocPathsExist for the backticked paths; none for a name without quotes (a reviewer looks for it). (patterns/skill-names-doc-section-repo, adopted 2026-12-12)
-- A brief, fix or proposal names the function or spec rule a behavior must match instead of restating it. Checked by: none (a reviewer greps the rule's home for what the text says). (patterns/proposal-restates-rule-loosely, adopted 2026-12-14)
+- The Docs rule on pointing to a rule's home holds for behavior too: a brief, a fix's description or a proposal that says what a behavior must match names the function or spec rule that holds it, instead of restating it. Checked by: none (a reviewer reads the named function or rule against what the text says). (patterns/proposal-restates-rule-loosely, adopted 2026-12-14)
 - A skill's or script's check comes after the last step that writes what it checks, or is repeated there. Checked by: none (a reviewer finds, for each check, the steps that write its input). (patterns/check-runs-before-parts-written, adopted 2026-12-12)
