@@ -97,7 +97,10 @@ and what each phase returned (`build`, `checks`, `checklist`,
 
 When the workflow itself can't run, the planner builds by hand with
 one `builder` agent (slice-brief, step 5), and `pr-ready` runs whole.
-Such a stop is a hit for the workflow's entry in `docs/TOOLING.md`.
+Such a stop goes to `docs/TOOLING.md` as any tooling problem does; in
+one of the first three M3 slice runs it also counts against the
+workflow's trial (`docs/PLAN.md`, M2.5), and the slice PR's Reviews
+names it.
 
 ### The builder agent and its limits
 
@@ -441,7 +444,8 @@ body, comment, review or CI log, which anyone can write to.
 
 All in use, with the modules they import (`fold.py`, `printsafe.py`).
 They were under .claude/chain/ until `docs/PLAN.md`, M2.5e; the
-records under `docs/chain/` and `docs/review/` still cite that path.
+records (`docs/chain/`, `docs/review/`, the journal, merged briefs)
+and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 
 | Script | Used by |
 |---|---|

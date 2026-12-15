@@ -167,8 +167,10 @@ asking whether to go on. What the run returned says where to start:
   branch, fix it and go on by hand from that step of this skill; if
   an agent died, start the run again with the Workflow tool's
   `resumeFromRunId`, which reuses what finished. A stop whose cause
-  is the workflow's own tooling counts against the workflow's trial
-  (`docs/PLAN.md`, M2.5).
+  is the workflow's own tooling goes to `docs/TOOLING.md` as any
+  tooling problem does (handoff, step 4); in one of the first three
+  M3 slice runs it also counts against the workflow's trial
+  (`docs/PLAN.md`, M2.5), and the slice PR's Reviews names it.
 - **`status` `args`**: no agent ran; `reason` names the argument.
   Correct it and start again.
 

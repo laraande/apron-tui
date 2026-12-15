@@ -438,7 +438,8 @@ The milestone ends when row d's acceptance run passes: one real
 backlog bug goes from its fix brief to an open PR in a single run. The
 workflow's trial over three slices then runs on the first M3 slices:
 the workflow stays if at least 2 of the 3 runs finish without a stop
-whose cause is its own tooling.
+whose cause is its own tooling. Each slice PR's Reviews names such a
+stop; fix runs don't count.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|

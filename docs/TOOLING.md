@@ -26,9 +26,9 @@ The four rules:
 
 The tooling milestone is M2.5 in `docs/PLAN.md`. The pull requests of
 its rows a, b, c and e removed their entries, as a working PR does when
-nothing of its entry is left; row d's entry went when its acceptance
-run passed, and its trial on the first three M3 slices is in
-`docs/PLAN.md`.
+nothing of its entry is left; row d's entry went in row e's PR, after
+its acceptance run passed, and the rule of its trial on the first three
+M3 slices moved to `docs/PLAN.md`.
 
 The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
