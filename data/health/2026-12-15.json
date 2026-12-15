@@ -1,22 +1,22 @@
 {
  "date": "2026-12-15",
- "commit": "68fa74f4681870013e64f522ca39f8b2202f0709",
+ "commit": "138afa5ce88ca4603eec1a9f3be8cc11877678c9",
  "lines": {
   "ci": 1475,
-  "docs": 27541,
+  "docs": 27663,
   "integration": 427,
-  "production": 30981,
+  "production": 30987,
   "testdata": 10445,
   "testinfra": 2153,
-  "tests": 51077,
+  "tests": 51164,
   "tooling": 16702,
   "website": 16782
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 12656,
-   "tests": 19544
+   "code": 12662,
+   "tests": 19631
   },
   {
    "path": "internal/client",
@@ -99,7 +99,7 @@
    "internal/ui/switcher.go:179,184"
   ]
  ],
- "funcs": 1676,
+ "funcs": 1677,
  "avg_cyclo": 5.47,
  "hot": [
   {
