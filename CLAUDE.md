@@ -135,9 +135,11 @@ renderer: feed each case whole and one byte at a time; screens must match).
   - A mockup for feedback may go up first as a draft PR, with no code yet:
     the code is added to the same PR once the mockup is agreed, and the
     reviews run before it is marked ready.
-  - Before the reviews, a PR that changes `internal/` or `cmd/` gets a
-    hand check against a local aprond, and the PR says whether it found anything (for UI
-    changes, see "Manual check" in the Testing standard).
+  - A PR that changes `internal/` or `cmd/` gets a hand check against
+    a local aprond, before the reviews (after them for a branch the
+    `brief-to-pr` workflow built, whose run holds the reviews), and
+    the PR says whether it found anything (for UI changes, see
+    "Manual check" in the Testing standard).
   - A change made after the reviews gets no review of its own: the
     CI checks (and the conformance run, if it applies) are run again, and
     in a product PR a change to logic gets the re-check above. It gets a
