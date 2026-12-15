@@ -6,13 +6,16 @@
 //
 // # Goroutines
 //
-// Each connection has one reader goroutine, (*proto.Conn).Run, which loop.run
-// starts. There is no writer goroutine: the loop writes each frame itself,
-// and the Conn's write lock keeps writes whole, so a stalled socket write
-// holds up the loop. One session loop goroutine owns the server's state:
-// the store, the tracks and recoveries, pending requests, timers. Every
-// change to them runs on it, in frame arrival order (§1). The UI talks to
-// it only through the commands and events below; the outbox and the
+// Each connection has one reader goroutine, (*proto.Conn).Run, which
+// loop.run starts. There is no writer goroutine: the loop writes each frame
+// itself, and the Conn's write lock keeps writes whole, so a stalled socket
+// write holds up the loop. Two helpers may run beside it: the wait for the
+// credential lock that signIn starts (signin.go), which posts its grant to
+// the loop, and, when the server gives no ping interval, wsPing (wire.go),
+// which sends WebSocket pings. One session loop goroutine owns the server's
+// state: the store, the tracks and recoveries, pending requests, timers.
+// Every change to them runs on it, in frame arrival order (§1). The UI talks
+// to it only through the commands and events below; the outbox and the
 // command mailboxes are shared with the UI's goroutine under their own
 // mutexes.
 //
@@ -66,7 +69,9 @@
 // sanitizes or renders each one before it draws it (D§9.1). In
 // internal/ui, (*Shell).event hands each event, in this order, to:
 //
-//   - logEvent (shell.go): every event, before anything changes;
+//   - logEvent (serverlog.go): the server log's lines, before anything
+//     changes: StateChanged, ServerChanged, SignedIn, IdentityChanged,
+//     RoomsListed, Warning, Notice, RoomRecovery;
 //   - roomEvent (rooms.go): the sidebar: RoomsListed, RoomsUpdated,
 //     Unread, RoomRestarted, RoomRecovered, RoomRecovery, MessageApplied,
 //     SignedIn, IdentityChanged, YouUpdated, StateChanged, ServerChanged;
