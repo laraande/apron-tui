@@ -78,7 +78,8 @@ Evidence: pull request #305 (the planner's diff check and the skill's
 set to `done` by hand in a plan PR on 2026-12-14; hits: 6 slices for the
 PLAN rows; #244 also left its Design coverage lines at `open`.
 Fix sketch: the protected-path check as a hook that is always on for
-builder agents, with `docs/PROCESS.md` added to the protected paths; `maintain.py` reads both backlogs and drops its nit and
+builder agents, with `docs/PROCESS.md` added to the protected paths;
+`maintain.py` reads both backlogs and drops its nit and
 proposal list; `make nits` goes, and with it `nits.py`'s refusal of
 `adopted` on a pattern a ledger row names (or that is fixed); the next
 slice's start sets every merged row to `done` in the PLAN row edit

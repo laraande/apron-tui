@@ -325,7 +325,8 @@ body and each later edit of it.
 
 `docs/review/nits/` and `docs/review/patterns/` are an archive: no nits
 file, no pattern file and no retro of a build is written, and no
-pattern waits for a decision. `make nits` (`nits.py count`) still counts what is there, and
+pattern waits for a decision. `make nits` (`nits.py count`) still
+counts what is there, and
 `nits.py find T<n>` finds a pattern by the number merged PRs cite. The
 rules the patterns produced are in `docs/review/STANDARDS.md`, which
 reviews follow. The ledger `docs/chain/proposals.md` is an archive too;
