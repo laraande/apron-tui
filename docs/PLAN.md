@@ -517,7 +517,10 @@ The M2 review (steps 2 to 4 of "M2 review" under Next), then M3.
   here from the M2 review on 2026-12-15 (the user): Terminal.app over the
   whole M2.2 and M2.3 UI; on the Pi, the timing of view builds (#60),
   resizing a busy room still instant (#60), `g` in a large room quick
-  (#66) and `login --guest` with stdin `/dev/null` (#126). The LXTerminal
+  (#66) and `login --guest` with stdin `/dev/null` (#126). Also on the
+  Pi, the 16 MiB read limit of N13 (`BenchmarkLargePage`; 8 MiB if a
+  16 MiB page is slow there), not measured when it was set (the user,
+  2026-12-15: no Pi work until after M5). The LXTerminal
   checks of M2.2 slices a, b and d (#40, #47, #60, #56) and M2.3 slices
   a, c, b2, d and e (#116, #117, #118, #129, #142) are deferred
   indefinitely (the user, 2026-12-15; BACKLOG "LXTerminal

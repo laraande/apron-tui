@@ -111,7 +111,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadWaitsForAlone`, `TestN13_PageLoadRunsAlone` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the friend's server (apron-go/11) and the demo not checked; open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
@@ -529,49 +529,85 @@ frame, and `limit` counts changes, not bytes. The spec does not say that a
 server keeps a page under the frame size, or how a client learns that a page
 was too large (the WebSocket library closes the connection).
 
-- Interim: read limit 1 MiB. When the connection closes for an oversized frame
+- Interim until 2026-12-15 (superseded by "Changed" below): read limit
+  1 MiB. When the connection closes for an oversized frame
   while a `history` request is pending, the next request for that room uses
   half the `limit`, down to 10. If it still fails at 10, a single record is
   larger than the read limit: the room is marked failed, and the position is
   not requested again on its own (otherwise the client would reconnect in a
   loop). Design §6.5.
-- Implemented (M2.1d2): the close does not say which reply was too large, so
-  every `history` request pending at the close halves its room's limit. The
-  smaller limit stays for the room's next requests, across reconnects,
-  until a recovery of the room completes; then it is 200 again. A room that
-  fails at 10 stays failed across reconnects and buffers nothing; only the
-  retry key asks again (at 10). Halving goes 200, 100, 50, 25, 12, 10: six
+- Until 2026-12-15, implemented (M2.1d2): the close does not say which reply was
+  too large, so every `history` request pending at the close halves its room's
+  limit. The smaller limit stays for the room's next requests, across
+  reconnects, until a recovery of the room completes; then it is 200 again. A
+  room that fails at 10 stays failed across reconnects and buffers nothing; only
+  the retry key asks again (at 10). Halving goes 200, 100, 50, 25, 12, 10: six
   connections before the room fails.
-- Review fix (M2.1d2): with several requests pending, an innocent room
-  could reach 10 and be marked. A room at 10 now recovers alone (it waits
-  for the running rooms; the others wait for it), and is marked only when
-  its request was the only one pending at the close. The failure is
-  reported at once, also when the room had failed before for another
-  reason. Cost: one room at 10 holds the other rooms back for its whole
-  catch-up; they buffer meanwhile. An oversized frame that is not a
-  `history` reply (a `room_update`) still halves every pending request.
-- M2.4a1, page loads (B7, Design §6.5): a close on an oversized frame while
-  a page load is pending halves the room's limit for page loads, down to
-  10, and holds the load until the room is live. The halved limit stays
-  for the room until the process ends: a page that applies, a reconnect, a
-  reset of the room, leaving it or another account does not take it back
-  to 200 (the user, 2026-12-10). At
-  10, with its request the only one pending, the load fails with `a
-  history record is too large for this client` and is not sent again until
-  it is asked; step 7 does not run for the room until a load of it applies.
-  The page-load limit is the room's own (`loadLimits`), apart from its
-  recovery's. Review fix: a page load at 10 runs alone, as a recovery at
-  10 does, and while either runs alone no other page load is sent; a
-  recovery at 10 also waits for the page loads in flight.
-- Tests: `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`,
+- Until 2026-12-15, review fix (M2.1d2): with several requests pending, an
+  innocent room could reach 10 and be marked. A room at 10 now recovers alone
+  (it waits for the running rooms; the others wait for it), and is marked only
+  when its request was the only one pending at the close. The failure is
+  reported at once, also when the room had failed before for another reason.
+  Cost: one room at 10 holds the other rooms back for its whole catch-up; they
+  buffer meanwhile. An oversized frame that is not a `history` reply (a
+  `room_update`) still halves every pending request.
+- Until 2026-12-15, M2.4a1, page loads (B7, Design §6.5): a close on an
+  oversized frame while a page load is pending halves the room's limit for page
+  loads, down to 10, and holds the load until the room is live. The halved limit
+  stays for the room until the process ends: a page that applies, a reconnect, a
+  reset of the room, leaving it or another account does not take it back to 200
+  (the user, 2026-12-10). At 10, with its request the only one pending, the load
+  failed with `a history record is too large for this client` and is not sent
+  again until it is asked; step 7 does not run for the room until a load of it
+  applies. The page-load limit is the room's own (`loadLimits`), apart from its
+  recovery's. Review fix: a page load at 10 runs alone, as a recovery at 10
+  does, and while either runs alone no other page load is sent; a recovery at 10
+  also waits for the page loads in flight.
+- Changed (the M2 design review, decision 5, 2026-12-15;
+  docs/reviews/design-m2.md D-m2): the read limit is 16 MiB, a size a real
+  page fits, so a halving is rare. On a Mac a 16 MiB page decodes and
+  applies in 34 ms with a peak heap of about 80 MiB
+  (`BenchmarkLargePage`); the Pi measurement that picks 8 or 16 MiB waits
+  for M5 (docs/PLAN.md, Next). One limit per room, for its recoveries
+  and its page loads, halved by a close on an oversized frame while any
+  request of the room is pending, kept until the process ends (a completed
+  recovery no longer takes it back to 200). Nothing runs alone: a request
+  already at 10 when such a close comes fails with the too-large reason,
+  also when other requests were pending, so an innocent room can fail with
+  it; the retry key (`R`) asks again at 10. Replaces the run-alone rule,
+  the second limit for page loads and the "only one pending" condition
+  above. At 10 the close no longer shows that the room's own record is
+  too large: its reply or another request's may have been.
+- Accepted costs (the user, 2026-12-15, at the PR's reviews): this bends
+  §4.3.5's "clients recover each room that they show independently".
+  `tail` has no retry key, so a room failed this way, an innocent one too,
+  is not caught up again in that run (it prints `not retried in this
+  run`; its live messages still print). With the limit kept for the run,
+  a room reaches 10 over any five such closes, not five in a row. The page
+  cap counts pages (decision 3), so a catch-up at a halved limit reaches
+  fewer records before its gap (at 10: 200 in the room in view, 50 in
+  another), and in `tail` (no cap) takes more requests, which brings
+  N65's fourth `retry_after` in a row closer. All of it needs a server
+  that sends pages above 16 MiB.
+- Tests: `TestN13_OversizedPageHalvesLimit`,
+  `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`,
   `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`,
-  `TestN13_PageLoadHalves`, `TestN13_PageLoadWaitsForAlone`,
-  `TestN13_PageLoadRunsAlone`.
+  `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`,
+  `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`,
+  `TestN13_LoadHalvingReachesRecovery`.
 - Observed (M2.1d2 hand check, 2026-12-02): a local apron-go/11
   (apron-server-go `3b08304`) does not keep a page under the frame size.
   `history {limit: 200}` over 250 messages of 8 KB each came back as one
   frame of about 1.6 MiB; the connection closed on the read limit, the
   next request asked for 100, and the catch-up printed every record once.
+- Observed (the read-limit hand check, 2026-12-15, same aprond): a forward
+  page over 250 messages of 100 KB came back as 41 records, `more: true`,
+  in a frame of 4.1 MB: this aprond ended the page once it passed about
+  4 MB, so at 16 MiB its pages need no halving. One page of one server
+  build; §4.3.2 lets a server return fewer records than `limit` but
+  promises no byte bound. The old 1 MiB build reconnected five
+  times and fell to `limit: 10` on the same room; both printed all 500
+  messages once.
 
 ### N15. Buffered records at or below H (§4.3.5)
 

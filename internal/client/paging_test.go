@@ -744,9 +744,9 @@ func TestOneLoadPerRoom(t *testing.T) {
 }
 
 // C14, B7, N13: a close on a frame above the read limit while a load is
-// pending halves the room's load limit for the rest of the process and
-// holds the load, which goes again once the room is live; at MinPageLimit, alone, the load fails with
-// TooLargeReason and is not sent again on its own.
+// pending halves the room's limit for the rest of the process and holds
+// the load, which goes again once the room is live; at MinPageLimit the
+// load fails with TooLargeReason and is not sent again on its own.
 func TestN13_PageLoadHalves(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, h, c := gapRoom(t, nil)
@@ -996,79 +996,35 @@ func TestPageLoadStaleTimeout(t *testing.T) {
 	})
 }
 
-// twoRooms is rooms a and z live, each with the newest page [801, 1000]
-// and no cap; on the next connection z's recovery asks at MinPageLimit.
-func twoRooms(t *testing.T) (*fakeserver.Server, *harness, *fakeserver.Conn) {
-	t.Helper()
-	srv := fakeserver.StartMem(t)
-	h := start(t, srv, nil)
-	c := srv.Accept()
-	connect(t, c, listing(roomRec("a", "1000", "1"), roomRec("z", "1000", "1")), nil)
-	for range 2 {
-		hr := c.Take("history", `{"before":"1000"}`)
-		c.Reply(hr.ID, page("801", "1000", true, "1000", "1"))
-	}
-	wantSegs(t, h, "z", "[801 1000]")
-	onLoop(h, func(*loop) { h.s.st.tracks["z"].limit = MinPageLimit })
-	return srv, h, c
-}
-
-// N13, docs/DESIGN.md §6.5 (found by the code and spec reviews): while a
-// recovery at MinPageLimit runs alone, no page load is sent, so that a
-// close on an oversized frame names it; a load asked meanwhile goes once
-// it completes. A load in flight when it would start runs first.
-func TestN13_PageLoadWaitsForAlone(t *testing.T) {
-	t.Run("asked", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			srv, h, c := twoRooms(t)
-			c.Close()
-			c = srv.Accept()
-			connect(t, c, listing(roomRec("a", "1100", "1"), roomRec("z", "1100", "1")), nil)
-			hr := c.Take("history", `{"room_id":"a","after":"1001","before":"1100"}`)
-			noRequest(t, c, "history") // z waits for a
-			c.Reply(hr.ID, page("1001", "1100", false, "1100", "1"))
-			hz := c.Take("history", `{"room_id":"z","after":"1001","before":"1100","limit":10}`)
-			h.s.LoadOlder("a", 0)
-			noRequest(t, c, "history") // z runs alone
-			c.Reply(hz.ID, page("1001", "1100", false, "1100", "1"))
-			c.Take("history", `{"room_id":"a","before":"800"}`)
-		})
-	})
-	t.Run("in flight", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			_, h, c := twoRooms(t)
-			h.s.LoadOlder("a", 0)
-			lr := c.Take("history", `{"room_id":"a","before":"800"}`)
-			c.Notify("room_update", `{"updated":[`+roomRec("z", "1100", "1")+`]}`)
-			noRequest(t, c, "history") // z waits for the load
-			c.Reply(lr.ID, page("601", "800", true, "1000", "1"))
-			c.Take("history", `{"room_id":"z","after":"1001","before":"1100","limit":10}`)
-		})
-	})
-}
-
-// N13, B7 (found by the code and spec reviews): a page load at
-// MinPageLimit runs alone, as a recovery at it does: it waits for the
-// requests pending, and recoveries and other loads wait for it, so that a
-// close on an oversized frame names it.
-func TestN13_PageLoadRunsAlone(t *testing.T) {
+// N13, B7 (decision 5b, 2026-12-15): a page load at MinPageLimit pending
+// at a close on an oversized frame fails with TooLargeReason, also when
+// another room's request was pending; that room's limit halves.
+func TestN13_PageLoadAtMinFailsWithOthersPending(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		_, h, c := twoRooms(t)
-		onLoop(h, func(*loop) {
-			h.s.st.tracks["z"].limit = 0
-			h.s.st.loadLimits = map[string]int{"a": MinPageLimit}
-		})
-		h.s.LoadOlder("z", 0)
-		zr := c.Take("history", `{"room_id":"z","before":"800"}`)
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "1000", "1"), roomRec("z", "1000", "1")), nil)
+		for range 2 {
+			hr := c.Take("history", `{"before":"1000"}`)
+			c.Reply(hr.ID, page("801", "1000", true, "1000", "1"))
+		}
+		wantSegs(t, h, "a", "[801 1000]")
+		onLoop(h, func(l *loop) { l.st.limits = map[string]int{"a": MinPageLimit} })
 		h.s.LoadOlder("a", 0)
-		noRequest(t, c, "history") // a waits for z's load
-		c.Reply(zr.ID, page("601", "800", true, "1000", "1"))
-		ar := c.Take("history", `{"room_id":"a","before":"800","limit":10}`)
-		// While it runs, z's recovery and its next load wait.
+		c.Take("history", `{"room_id":"a","before":"800","limit":10}`)
 		c.Notify("room_update", `{"updated":[`+roomRec("z", "1100", "1")+`]}`)
-		noRequest(t, c, "history")
-		c.Reply(ar.ID, page("791", "800", true, "1000", "1"))
-		c.Take("history", `{"room_id":"z","after":"1001","before":"1100"}`)
+		hz := c.Take("history", `{"room_id":"z","after":"1001","before":"1100","limit":200}`) // not held for a
+		c.Reply(hz.ID, page("1001", "1100", false, "1100", "1", big("1050")))
+		c.ExpectClosed()
+		synctest.Wait()
+		if f := lastView(t, h, "a").Load; f == nil || !f.Failed || f.Reason != TooLargeReason {
+			t.Fatalf("load %+v", f)
+		}
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1000", "1"), roomRec("z", "1100", "1")), nil)
+		c.Take("history", `{"room_id":"z","limit":100}`)
+		noRequest(t, c, "history") // a's load is not sent again on its own
 	})
 }
 

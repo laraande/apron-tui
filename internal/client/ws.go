@@ -19,8 +19,10 @@ import (
 )
 
 // ReadLimit is the largest frame the client reads: §1 asks for at least
-// 256 KiB; the library default is 32 KiB (docs/DESIGN.md §5.2, §9.8).
-const ReadLimit = 1 << 20
+// 256 KiB; the library default is 32 KiB (docs/DESIGN.md §5.2, §9.8). N13:
+// a history page is one frame, and 200 records of a bot's long messages
+// pass 1 MiB, so the limit is one a real page fits.
+const ReadLimit = 16 << 20
 
 // DialTimeout bounds the TCP, TLS, and WebSocket handshake.
 const DialTimeout = 10 * time.Second
@@ -48,7 +50,7 @@ func checkAddress(addr string, insecure bool) (*url.URL, error) {
 
 // dial opens the WebSocket (docs/DESIGN.md §5.2 step 1): no Origin header
 // (§4.12.4; N45: also for a token sign-in), no redirects (§3.2.1, S-M6),
-// a 1 MiB read limit, TLS verified always. localhost names are dialed as 127.0.0.1 without a resolver (§9.5).
+// the ReadLimit read limit, TLS verified always. localhost names are dialed as 127.0.0.1 without a resolver (§9.5).
 // onPong is called for every WebSocket pong.
 func dial(ctx context.Context, cfg *Config, onPong func()) (*websocket.Conn, error) {
 	d := &net.Dialer{Timeout: DialTimeout}
