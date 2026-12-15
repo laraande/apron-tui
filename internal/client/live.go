@@ -142,7 +142,7 @@ func (l *loop) liveMessage(m *proto.Message, raw jsontext.Value) {
 			// N66: the move counts for the room it left too, which may be
 			// live: it applies now, or that room's C passes a record it
 			// does not hold. The buffered copy applies again as a no-op.
-			l.applyMessage(raw)
+			l.applyDecoded(m, raw)
 		}
 	} else {
 		l.liveApply(m, raw)
