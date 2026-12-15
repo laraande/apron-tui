@@ -314,6 +314,13 @@ the repository):
 - #232: the user's own post made elsewhere while apron-tui was closed,
   then another's: the divider fell below the user's message.
 
+Terminal.app (macOS, 79×24), against the same server: paging and load
+ahead to the start row, `●` and the divider, the view with who reacted,
+the server panel and log (`S`, `F3`), the mouse (wheel, clicks, a click
+on reactions; with capture off a drag selects), and a server restart
+(`reconnecting`, then `reconnected 18:16 (…)` cut to fit, and the log's
+lines): all as in rex.
+
 | PR | Slice | What landed | §12 criteria closed |
 |---|---|---|---|
 | #155 | (M2.4 fix) | The UI says on exit when its state could not be saved | none |
