@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The red-test rule of a fix run (docs/CHAIN.md, "Fixes").
+"""The red-test rule of the fix lane (docs/PROCESS.md, "Fixes").
 
 Usage:
   fix_lane.py red --input DIR/input.json --scratch DIR [--moved-ok yes]

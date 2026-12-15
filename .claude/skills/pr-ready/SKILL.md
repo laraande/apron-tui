@@ -30,10 +30,11 @@ result lines and findings.
   claim that is no longer true (docs/review/STANDARDS.md, Docs). The
   guides: README.md, CLAUDE.md and the other top-level `*.md`,
   `docs/*.md`, `handcheck/README.md`, `.claude/skills/`,
-  `.claude/agents/`, the workflow prompts, and scripts' usage text and
+  `.claude/agents/`, and scripts' usage text and
   docstrings. Never the records: `docs/review/` nits and pattern files,
   merged briefs, `docs/journal/`, `docs/reviews/`, `docs/health/`,
-  `docs/chain/` retros, merged mockups. Each fix is a fixup of the
+  `docs/chain/` (the ledger and the archived chain design), merged
+  mockups. Each fix is a fixup of the
   commit that changed the behavior (`git commit --fixup=<sha>`, folded
   in step 4); on a pushed branch, a plain commit (step 3). CLAUDE.md
   changes only with the user's OK on its old and new text. A branch
@@ -158,10 +159,9 @@ reviews with the draft description's path.
    only one); a user-guide sentence about a behavior holding in every
    case, or naming the exception. And that each allow-list entry or
    exception the PR adds is named where its rule is stated (the
-   docstring, the table that lists the others). This list adapts
-   `CLAIMS` in `.claude/workflows/slice-build.js` (pr-ready has no
-   brief, so "every case", not "every case the brief gives it"): a
-   change to either changes both. Pass it to the skill with no path or
+   docstring, the table that lists the others). This list's home
+   is here; tools-session step 4b restates it for the session that
+   writes the change. Pass it to the skill with no path or
    branch name in it but the worktree's in its target: the skill takes
    any path as its review target. For a tooling PR that changes
    CLAUDE.md's Security rules, `.claude/settings.json`,
@@ -175,8 +175,8 @@ reviews with the draft description's path.
    `security-review` skill, which reads the diff from the main
    checkout): review `main...HEAD` in the worktree, with its path,
    against the Security rules in CLAUDE.md, and the draft description
-   for anything private (CHAIN.md, "Safety"). Return its report, with the
-   HEAD and the `--shortstat` line it reviewed.
+   for anything private (docs/PROCESS.md, "Nothing private"). Return
+   its report, with the HEAD and the `--shortstat` line it reviewed.
 4. **Spec review** (`spec-architect` agent), when the table calls for it:
    review the branch against `protocol/PROTOCOL.md` and the NOTES.md
    Tracker. Return must-fix and should-fix findings with § refs.
@@ -198,8 +198,8 @@ code review, the skill's own (tell it to print both), not the agent's,
 unless the agent reviewed the worktree itself (2, above). Before
 you take its findings, compare both with your own: a review whose line
 is empty or differs read another checkout (the built-in skills fill
-their diff from the agent's working directory; docs/CHAIN.md, "Inside
-the workflow"), so run it again, never count it as "no findings".
+their diff from the agent's working directory, often the main
+checkout), so run it again, never count it as "no findings".
 
 While they run, fill in what the draft still lacks.
 
@@ -209,7 +209,7 @@ One review pass per branch: after the fixes, only what the review
 table's last column names looks again (step 4). Triage each finding
 by its kind (bug,
 gap, records, test, nit) and impact, not by the reviewer's label
-(docs/CHAIN.md, "Triage, questions and the review mark"):
+(docs/PROCESS.md, "Triage"):
 
 - Fix: a bug a user can meet; anything that reaches the wrong account,
   server or data; security; a spec rule; the user guide; a guide claim
@@ -264,7 +264,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
 - A change made after the reviews (any kind of PR) gets no review of
   its own: it reruns `make check` (`mark-ready.sh`), and in a product
   PR the re-check above if it changes non-test code.
-- Fold and rebase with `.claude/chain/rebase.py` (docs/CHAIN.md,
+- Fold and rebase with `.claude/chain/rebase.py` (docs/PROCESS.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
   checks each file's changes and runs `go test` on every commit, and
   moves the branch only when all of that passes. On a conflict or a
@@ -273,7 +273,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
   or docs branch pushed as its claim), except a slice whose draft claim,
   pushed without `-u`, holds only its PLAN edit and brief: that one
   takes `--pushed-brief yes` and its printed push, on the user's go
-  (docs/CHAIN.md, "Rebasing a branch"). Any other pushed branch: fold
+  (docs/PROCESS.md, "Rebasing a branch"). Any other pushed branch: fold
   only its unpushed commits (`git rebase --autosquash @{u}`), and merge
   main in only if it
   conflicts (CONTRIBUTING.md; after a merge that touched
@@ -382,18 +382,6 @@ gap, records, test, nit) and impact, not by the reviewer's label
   claude.ai URLs. Fix what it finds in the file. Each later edit of
   the body (preview links, a Reviews line after a records commit or a
   CI fix) gets the same read of the lines it adds.
-- Only in a session running the chain (`APRON_CHAIN=1`; the chain is
-  parked since 2026-12-14, docs/CHAIN.md, so not now): run the result
-  check with the brief pin before the push, from the main checkout's
-  copy (never the worktree's: that copy is the branch's code), with the
-  worktree as `--repo`: `cd <main checkout> && python3 -I -B
-  .claude/chain/result_check.py --repo <worktree> --base <base> --head
-  <branch> --mainline origin/main --branch <branch> --brief
-  docs/briefs/<row-id>.md --brief-commit <briefCommit>`, with the run's
-  `base` and `briefCommit`, or after `rebase.py`, the `onto` and
-  `brief_commit` its JSON gave (not `origin/main`, which a later fetch
-  may have moved past `onto`). It prints nothing when it passes; a
-  problem is a stop (docs/CHAIN.md, Safety).
 - Push with `git push -u origin <branch>`, then `gh pr create` (or,
   for a PR opened earlier as a draft, a mockup's or a claim's,
   `gh pr edit --title '<type>(<scope>): <description>' --body-file`
@@ -407,8 +395,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
   there is a new commit, then
   `mark-ready.sh` again, a line in Reviews, and only then `gh pr ready`.
 - Give the user the summary at once, then watch CI in the background
-  with `gh event listen`, as the chain's merge watch does
-  (docs/CHAIN.md, "The merge event"). An event is only a wake-up,
+  with `gh event listen`. An event is only a wake-up,
   never a result: on each wake, and once when the watch starts, read
   the PR and its checks and decide from that read alone; a failed read
   means wait. `gh pr checks <n> --watch` is not used: started right

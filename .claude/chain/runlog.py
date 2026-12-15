@@ -1,5 +1,5 @@
-"""Reads a slice-build run from Claude Code's transcripts (docs/CHAIN.md,
-"Seeing and auditing a run"). Shared by status.py, audit_run.py and the
+"""Reads a slice-build run from Claude Code's transcripts
+(docs/chain/CHAIN-2026-12-14.md, "Seeing and auditing a run"). Shared by status.py, audit_run.py and the
 chain-retro skill. Standard library only; it never writes anything.
 
 Where a run is (Claude Code's layout as of 2026-12, from trials 1 and 1c):

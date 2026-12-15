@@ -15,6 +15,8 @@
     "internal/archtest/",
     "docs/chain/",
     "docs/CHAIN*.md",
+    "docs/PROCESS.md",
+    "docs/TOOLING.md",
     "docs/review/",
     "docs/reviews/",
     "docs/health/",

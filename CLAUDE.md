@@ -4,6 +4,7 @@ Terminal chat client for the Apron chat protocol, in Go. Runs inside terminal
 multiplexers (rex), where the browser may be on a different machine from the shell.
 
 Design: `docs/DESIGN.md`. Plan and status: `docs/PLAN.md`. Open spec questions: `NOTES.md`.
+How work is built and merged: `docs/PROCESS.md`.
 
 ## The spec is in `protocol/`
 
@@ -89,7 +90,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   pushed as its claim counts as opened); fixes after that are new
   commits.
 - Following main: a slice or fix branch is rebased only by the planner,
-  with `.claude/chain/rebase.py` (docs/CHAIN.md, "Rebasing a branch"):
+  with `.claude/chain/rebase.py` (docs/PROCESS.md, "Rebasing a branch"):
   before a build only when the builder can't go on against its base (a
   check red on base that main has fixed), and once in pr-ready (step 4,
   before the PR opens), never during a build,
@@ -102,12 +103,12 @@ renderer: feed each case whole and one byte at a time; screens must match).
   `gh pr create` (except `--draft`) and `gh pr ready` until
   `.claude/hooks/mark-ready.sh` has passed on HEAD. End a work session with
   the `handoff` skill.
-- The slice-build chain (docs/CHAIN.md, the `chain-retro` and
-  `chain-sweep` skills) is parked since 2026-12-14: never run it. A slice
-  or fix is built from its brief (`slice-brief`, `fix-brief`) by one
-  Sonnet builder agent the planner starts in the branch's worktree; a
+- A slice or fix is built from its brief (`slice-brief`, `fix-brief`) by
+  one Sonnet builder agent the planner starts in the branch's worktree; a
   builder's question goes to the user and the same builder continues;
-  then `pr-ready`.
+  then `pr-ready` (docs/PROCESS.md). The slice-build chain (archived in
+  docs/chain/, with the `chain-retro` and `chain-sweep` skills) is parked
+  since 2026-12-14: never run it.
 - Reviews depend on the kind of PR, on the full branch diff against
   `main` before it is opened (the table in `pr-ready`, which also covers
   the kinds not named here). Product (changes `internal/` or `cmd/`:
@@ -206,7 +207,9 @@ increment takes the §12 criteria for the code it adds. Don't start the next
 increment until the current PR is merged.
 
 The increments (M0.1 … M5), what the user can try after each, and their
-status are in `docs/PLAN.md`.
+status are in `docs/PLAN.md`. M2.5 there is a tooling milestone: its
+rows are tooling PRs (the Tooling row of `pr-ready`'s table), not
+increments under the rules of this section.
 
 Every criterion in DESIGN §12 belongs to exactly one increment. Each PR lists
 the §12 criteria (and finding IDs) it closes; anything in §12 not covered by a

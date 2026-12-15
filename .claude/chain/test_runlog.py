@@ -192,11 +192,11 @@ class RunlogTest(Base):
         self.assertEqual(runlog.Run(self.f.dir).out, self.out + "-20261210T034400Z-AAAAAA")
 
     def test_runner_cap_matches_the_workflow_and_chain_md(self):
-        # The cap holds the worst case CHAIN.md adds up, the preflight's
+        # The cap holds the worst case the archived CHAIN doc adds up, the preflight's
         # second run included (R102).
         with open(os.path.join(HERE, "..", "workflows", "slice-build.js"), encoding="utf-8") as f:
             js = f.read()
-        with open(os.path.join(HERE, "..", "..", "docs", "CHAIN.md"), encoding="utf-8") as f:
+        with open(os.path.join(HERE, "..", "..", "docs", "chain", "CHAIN-2026-12-14.md"), encoding="utf-8") as f:
             chain = f.read()
         self.assertEqual(runlog.MAX_RUNNERS, 22)
         self.assertIn("const MAX_RUNNERS = 22 ", js)

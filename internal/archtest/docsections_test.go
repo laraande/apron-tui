@@ -243,8 +243,8 @@ func TestDocSectionsExist(t *testing.T) {
 		}
 	}
 	// A wrong listing must not pass by checking nothing.
-	if !strings.Contains(files["docs/CHAIN.md"], "## Safety") || files[".claude/workflows/slice-build.js"] == "" {
-		t.Fatalf("listed %d .md files, without docs/CHAIN.md's Safety: the listing is wrong", len(files))
+	if !strings.Contains(files["docs/PROCESS.md"], "## Safety") || files[".claude/chain/rebase.py"] == "" {
+		t.Fatalf("listed %d .md files, without docs/PROCESS.md's Safety: the listing is wrong", len(files))
 	}
 	refs := 0
 	for _, d := range slices.Sorted(func(yield func(string) bool) {

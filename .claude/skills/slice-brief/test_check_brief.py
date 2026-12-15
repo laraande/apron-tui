@@ -119,7 +119,7 @@ class PlanItemTexts(unittest.TestCase):
         os.path.join(HERE, "SKILL.md"),
         os.path.join(REPO, ".claude", "agents", "validator.md"),
         os.path.join(REPO, ".claude", "skills", "pr-ready", "SKILL.md"),
-        os.path.join(REPO, "docs", "CHAIN.md"),
+        os.path.join(REPO, "docs", "PROCESS.md"),
         os.path.join(REPO, "CONTRIBUTING.md"),
     ]
 
@@ -522,20 +522,21 @@ class BriefChanges(Base):
                            "unknown header line 'Revised:'")
 
     def test_a_brief_changed_at_a_rebase_is_checked_before_its_commit(self):
-        # R106: CHAIN.md's rebase rules and the brief change procedure both
-        # run the check, before the commit and before the arguments are shown.
-        with open(os.path.join(REPO, "docs", "CHAIN.md"), encoding="utf-8") as f:
+        # R106: PROCESS.md's rebase rules and the brief change procedure both
+        # run the check before the brief change's commit.
+        with open(os.path.join(REPO, "docs", "PROCESS.md"), encoding="utf-8") as f:
             chain = f.read()
         start = chain.index("### Rebasing a branch\n")
         section = chain[start: chain.index("\n## ", start)]
         self.assertIn("check_brief.py --staged", section)
-        self.assertIn("before the run's arguments are shown", section)
+        self.assertRegex(section, r"before\s+its commit")
         with open(os.path.join(HERE, "SKILL.md"), encoding="utf-8") as f:
             skill = f.read()
         start = skill.index("- To change the brief later")
         step = skill[start: skill.index("```sh", start)]  # its words, before the commands
         self.assertIn("at a rebase too", step)
-        self.assertIn("before the run's arguments are shown", step)
+        self.assertIn("check_brief.py --staged", step)
+        self.assertRegex(step, r"before\s+its commit")
 
 
 class Staged(unittest.TestCase):

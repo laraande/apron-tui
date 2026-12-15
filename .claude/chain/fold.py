@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The fold's rehearsal, and its check of what origin holds (docs/CHAIN.md,
-"Inside the workflow").
+"""The fold's rehearsal, and its check of what origin holds, as the
+archived slice-build workflow ran them (docs/chain/CHAIN-2026-12-14.md,
+"Inside the workflow"). rebase.py imports its helpers.
 
 Usage:
   fold.py rehearse --worktree DIR --base REV --scratch DIR --report FILE
@@ -18,8 +19,8 @@ the first that fails: a fixup aimed at the wrong commit leaves an earlier
 commit red, which only the fold shows (M2.4a1). Then it removes the
 scratch worktree and its branch; the slice's branch is never touched.
 
---conflicts-only yes: the preflight's rehearsal onto origin/main (docs/CHAIN.md,
-"Rebasing a branch"). Only whether the autosquash onto --base conflicts:
+--conflicts-only yes: the preflight's rehearsal onto origin/main
+(docs/chain/CHAIN-2026-12-14.md, "Rebasing a branch"). Only whether the autosquash onto --base conflicts:
 no test move, no tree check (main may have moved), no go test (each commit
 "not run"). A conflict is verdict conflict; anything else is ok.
 
@@ -292,10 +293,10 @@ def pushed(wt, base):
     if not why:
         return None
     # rebase.py --pushed-brief yes folds them and prints the push that
-    # replaces origin's claim, for the user's go (docs/CHAIN.md).
+    # replaces origin's claim, for the user's go (docs/PROCESS.md).
     return ("origin's %s holds commits a fold would rewrite (a slice's draft PR claim, pushed without -u): %s, "
             "which origin holds; when origin holds only the PLAN edit and brief, fold them with rebase.py "
-            "--pushed-brief yes (docs/CHAIN.md, \"Rebasing a branch\"), else rebase by hand" % (branch, "; ".join(why)))
+            "--pushed-brief yes (docs/PROCESS.md, \"Rebasing a branch\"), else rebase by hand" % (branch, "; ".join(why)))
 
 
 def main(argv):

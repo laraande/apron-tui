@@ -1,6 +1,6 @@
 """The arguments of a slice-build run, approved by the user for one run.
 
-docs/CHAIN.md, "Starting the workflow": the planner shows the workflow's
+docs/chain/CHAIN-2026-12-14.md, "Starting the workflow": the planner shows the workflow's
 arguments and starts the run only on the user's go; after a rebase the
 arguments change and need a new go. This script makes that go a file the
 preflight checks, written by the user and not by the planner:
