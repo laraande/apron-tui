@@ -67,7 +67,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   style, revert. Scope: the package or command (`proto`, `store`,
   `client`, `auth`, `ui`, `login`, `tail`, `keys`, `conform`, ...), or
   for docs the file's lower-case name (`notes`, `design`, `backlog`,
-  `terminals`, `readme`, `claude`), or none.
+  `tooling`, `terminals`, `readme`, `claude`), or none.
   A PR title ends with its increment or slice, if any:
   `feat(ui): sidebar (M2.2c)`.
   A change to a command, flag, config or file format that breaks
@@ -90,7 +90,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
   commits.
 - Following main: a slice or fix branch is rebased only by the planner,
   with `.claude/chain/rebase.py` (docs/CHAIN.md, "Rebasing a branch"):
-  before a slice-build run only when the run can't go on against its base (docs/CHAIN.md, "Starting the workflow": a fold conflict, or a check red on base that main has fixed), and once in pr-ready (step 4, before the PR opens), never during a run,
+  before a build only when the builder can't go on against its base (a
+  check red on base that main has fixed), and once in pr-ready (step 4,
+  before the PR opens), never during a build,
   never by an agent. Before the PR opens, rebase; after it opens, merge
   main in only when it conflicts (GitHub doesn't require an up-to-date
   branch, and each update reruns CI).
@@ -100,20 +102,36 @@ renderer: feed each case whole and one byte at a time; screens must match).
   `gh pr create` (except `--draft`) and `gh pr ready` until
   `.claude/hooks/mark-ready.sh` has passed on HEAD. End a work session with
   the `handoff` skill.
-- Every PR gets a **code review** and a **security review** (against the
-  Security rules below) on the full branch diff against `main` before it is opened; increments and slices
-  also get the spec-architect review. How deep each review goes, and
-  whether the fixes get a re-check, depends on the kind of PR (the table
-  in `pr-ready`). Fix real findings; for any not fixed, say why in the PR.
+- The slice-build chain (docs/CHAIN.md, the `chain-retro` and
+  `chain-sweep` skills) is parked since 2026-12-14: never run it. A slice
+  or fix is built from its brief (`slice-brief`, `fix-brief`) by one
+  Sonnet builder agent the planner starts in the branch's worktree; a
+  builder's question goes to the user and the same builder continues;
+  then `pr-ready`.
+- Reviews depend on the kind of PR, on the full branch diff against
+  `main` before it is opened (the table in `pr-ready`). Product (changes
+  `internal/` or `cmd/`: increments, slices, product fixes): a **code
+  review**, a **security review** (against the Security rules below) and
+  the spec-architect review, one pass each; when a fix changed non-test
+  code, a re-check of the fixes and a second code review of the final
+  diff. Tooling (skills, hooks, the workflow, the hand-check runner, CI,
+  the Makefile, `tools/`): one code review, then `make check` after the
+  fixes; a change to hooks, the PR gate, CI or anything that handles
+  tokens gets that review with the Security rules below added. Docs and
+  records (docs-only, `.github/scripts/docs-only.sh`): no review, the
+  docs checks. Fix real findings; for any not fixed, say why in the PR.
+  A nit is fixed in the PR or dropped; an edge case a tooling review
+  finds is fixed in that PR or dropped.
   - A mockup for feedback may go up first as a draft PR, with no code yet:
     the code is added to the same PR once the mockup is agreed, and the
     reviews run before it is marked ready.
   - Before the reviews, a PR that changes `internal/` or `cmd/` gets a
     hand check against a local aprond, and the PR says whether it found anything (for UI
     changes, see "Manual check" in the Testing standard).
-  - A change made after the reviews gets a short review of its own, or
-    waits for the next PR. Its result goes in the Reviews section, and the
-    CI checks (and the conformance run, if it applies) are run again.
+  - A change made after the reviews gets no review of its own: the
+    CI checks (and the conformance run, if it applies) are run again, and
+    in a product PR a change to logic gets the re-check above. It gets a
+    line in the Reviews section.
 - `make check` (most of CI's checks, at CI's versions) passes before a PR opens;
   on a Mac, so does `GOOS=linux go vet ./...`. A docs-only PR
   (`.github/scripts/docs-only.sh`: only `*.md` files that
@@ -137,8 +155,11 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - The user merges PRs. Don't merge them yourself.
 - Start new work from an up-to-date `origin/main`, in its own worktree
   (`make worktree BRANCH=<type>/<slug>`; CONTRIBUTING.md).
-- New bugs and requests go to docs/BACKLOG.md, at the end of their
-  section; docs/PLAN.md changes only when a slice is agreed, in that
+- New product bugs and requests go to docs/BACKLOG.md, at the end of their
+  section; a tooling problem (skills, hooks, the workflow, the hand-check
+  runner, CI, the Makefile, `tools/`, process docs) that a run or PR
+  really hit goes to docs/TOOLING.md, under the rules in its header;
+  docs/PLAN.md changes only when a slice is agreed, in that
   slice's PR or in a plan PR the maintainer asks for.
 
 ## Layout (full table and import rules: docs/DESIGN.md §2)
@@ -185,7 +206,8 @@ Every criterion in DESIGN §12 belongs to exactly one increment. Each PR lists
 the §12 criteria (and finding IDs) it closes; anything in §12 not covered by a
 row in `docs/PLAN.md` goes into the row of the code it touches, never dropped.
 **Every increment PR** gets the full treatment: code review, security review,
-spec-architect review, `go test -race`, and a NOTES.md Tracker update.
+spec-architect review (at the product depth in "Git workflow"),
+`go test -race`, and a NOTES.md Tracker update.
 
 Splitting further is fine; merging increments is not. If an increment grows
 past ~800 changed lines of non-test code, split it.
