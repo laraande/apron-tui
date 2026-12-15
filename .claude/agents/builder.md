@@ -2,6 +2,7 @@
 name: builder
 description: Builds one apron-tui slice or product fix from its brief (docs/briefs/), in the branch's worktree. Started by the planner session, one per slice or fix (slice-brief, step 5; fix-brief). Not for tooling or docs PRs, reviews or checks.
 model: sonnet
+disallowedTools: Agent
 ---
 
 You build one slice or one fix of apron-tui from its brief. The prompt
@@ -17,6 +18,8 @@ home of the rules below.
 ## Limits
 
 - Never push. Never rebase or amend.
+- Never start another agent: the hook below acts on you, not on an
+  agent you start.
 - Never change the brief, a protected path (`docs/PROCESS.md`,
   "Protected paths") or, in a fix, `docs/PLAN.md`. A hook
   (`.claude/hooks/protect-paths.py`) refuses an edit of a protected

@@ -50,7 +50,7 @@ class ProtectPathsTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_hook(self, event, tool=None, inp=None, agent="builder", cwd=None, raw=None, **more):
+    def run_hook(self, event, tool=None, inp=None, agent="builder", cwd=None, raw=None, env=None, **more):
         data = {"hook_event_name": event, "cwd": cwd or self.repo}
         if agent:
             data["agent_type"] = agent
@@ -58,7 +58,7 @@ class ProtectPathsTest(unittest.TestCase):
             data["tool_name"], data["tool_input"] = tool, inp or {}
         data.update(more)
         r = subprocess.run([sys.executable, "-I", "-B", HOOK], input=raw if raw is not None else json.dumps(data),
-                           capture_output=True, encoding="utf-8", env=ENV, cwd=self.tmp.name)
+                           capture_output=True, encoding="utf-8", env=env or ENV, cwd=self.tmp.name)
         return r.returncode, r.stderr
 
     def edit(self, rel, tool="Write", **kw):
@@ -161,6 +161,73 @@ class ProtectPathsTest(unittest.TestCase):
         self.assertEqual(self.run_hook("PostToolUse", "Edit", inp, cwd=self.tmp.name)[0], 2)
         self.assertEqual(self.run_hook("PostToolUse", "Bash", {"command": "true"}, cwd=self.tmp.name)[0], 0)
 
+    def worktree(self):
+        """The planner's shape: the checkout at the cwd on main, the builder's
+        branch in a linked worktree it reaches by absolute paths."""
+        wt = os.path.join(os.path.dirname(self.repo), "wt")
+        git(self.repo, "switch", "-q", "main")
+        git(self.repo, "worktree", "add", "-q", "-b", "m3/wt", wt, "main")
+        return wt
+
+    def test_bash_and_the_stop_read_the_worktree_the_builder_edited_in(self):
+        wt = self.worktree()
+        edit = {"file_path": os.path.join(wt, "internal/ui/a.go")}
+        self.assertEqual(self.run_hook("PostToolUse", "Edit", edit, agent_id="a1")[0], 0)
+        put(wt, "Makefile", "changed\n")  # as a Bash call with `git -C <worktree>` would
+        for event, tool in (("PostToolUse", "Bash"), ("PostToolUseFailure", "Bash"), ("SubagentStop", None)):
+            code, err = self.run_hook(event, tool, {"command": "true"} if tool else None, agent_id="a1")
+            self.assertEqual(code, 2, event)
+            self.assertIn("Makefile", err)
+            self.assertIn(wt, err)
+            # another builder, which edited nothing there, is not told of it
+            self.assertEqual(self.run_hook(event, tool, {"command": "true"} if tool else None, agent_id="a2")[0],
+                             0, event)
+
+    def test_a_noted_worktree_that_is_gone_is_skipped(self):
+        wt = self.worktree()
+        edit = {"file_path": os.path.join(wt, "internal/ui/a.go")}
+        self.assertEqual(self.run_hook("PostToolUse", "Edit", edit, agent_id="a1")[0], 0)
+        git(self.repo, "worktree", "remove", "--force", wt)
+        self.assertEqual(self.run_hook("SubagentStop", agent_id="a1")[0], 0)
+
+    def test_an_agent_id_that_is_no_file_name_notes_nothing(self):
+        wt = self.worktree()
+        edit = {"file_path": os.path.join(wt, "internal/ui/a.go")}
+        for bad in ("../x", "a/b", "", 7):
+            self.assertEqual(self.run_hook("PostToolUse", "Edit", edit, agent_id=bad)[0], 0, bad)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".git", "protect-paths")))
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".git", "x")))
+
+    def test_the_cwd_checkout_on_main_is_not_the_builders(self):
+        self.worktree()
+        put(self.repo, "Makefile", "the maintainer's own edit\n")
+        self.assertEqual(self.run_hook("PostToolUse", "Bash", {"command": "true"}, agent_id="a1")[0], 0)
+        self.assertEqual(self.run_hook("SubagentStop", agent_id="a1")[0], 0)
+
+    def test_a_failed_bash_call_is_followed_by_the_read(self):
+        put(self.repo, "Makefile", "changed\n")
+        self.assertEqual(self.run_hook("PostToolUseFailure", "Bash", {"command": "false"})[0], 2)
+
+    def test_the_undo_step_covers_a_new_file(self):
+        put(self.repo, ".claude/hooks/new.py")
+        _, err = self.run_hook("PostToolUse", "Bash", {"command": "true"})
+        self.assertIn("delete a new file", err)
+
+    def test_git_failing_refuses_a_builders_edit_and_passes_the_rest(self):
+        env = dict(ENV, PATH=os.path.join(self.tmp.name, "no-git-here"))
+        code, err = self.edit("Makefile", env=env)
+        self.assertEqual(code, 2)
+        self.assertIn("could not check", err)
+        self.assertEqual(self.edit("internal/ui/a.go", env=env)[0], 2)
+        self.assertEqual(self.edit("Makefile", env=env, agent=None)[0], 0)
+        self.assertEqual(self.run_hook("PostToolUse", "Bash", {"command": "true"}, env=env)[0], 0)
+        self.assertEqual(self.run_hook("SubagentStop", env=env)[0], 0)
+
+    def test_an_edit_inside_the_git_folder_is_refused(self):
+        os.makedirs(os.path.join(self.repo, ".git", "hooks"), exist_ok=True)
+        self.assertEqual(self.edit(".git/hooks/pre-commit")[0], 2)
+        self.assertEqual(self.edit(".git/config")[0], 2)
+
     def test_a_second_stop_passes(self):
         put(self.repo, "Makefile", "changed\n")
         self.assertEqual(self.run_hook("SubagentStop", stop_hook_active=True)[0], 0)
@@ -191,7 +258,7 @@ class ProtectPathsTest(unittest.TestCase):
         with open(os.path.join(HERE, "..", "settings.json"), encoding="utf-8") as f:
             hooks = json.load(f)["hooks"]
         want = {"PreToolUse": "Edit|Write|NotebookEdit", "PostToolUse": "Edit|Write|NotebookEdit|Bash",
-                "SubagentStop": "builder"}
+                "PostToolUseFailure": "Edit|Write|NotebookEdit|Bash", "SubagentStop": "builder"}
         for event, matcher in want.items():
             mine = [h for h in hooks.get(event, []) if any("protect-paths.py" in c.get("command", "")
                                                            for c in h["hooks"])]
@@ -202,6 +269,8 @@ class ProtectPathsTest(unittest.TestCase):
             head = f.read().split("---")[1]
         self.assertIn("\nname: builder\n", head)
         self.assertIn("\nmodel: sonnet\n", head)
+        # an agent the builder started would not be a `builder` to the hook
+        self.assertIn("\ndisallowedTools: Agent\n", head)
 
 
 if __name__ == "__main__":

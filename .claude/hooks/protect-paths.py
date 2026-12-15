@@ -10,24 +10,41 @@ protected paths by design.
   - PreToolUse (Edit, Write, NotebookEdit): refuses, with exit 2, a file
     that is a protected path of the checkout it is in, or that is inside
     a submodule (protocol/).
-  - PostToolUse (Edit, Write, NotebookEdit, Bash): reads what the
-    checkout's branch changes (committed since its merge-base with
-    origin/main, staged, unstaged and untracked) and, with exit 2, tells
-    the builder each protected path among it, to undo. This is how a
-    write made through Bash is found: nothing here parses a command. The
-    checkout is the one the edited file is in, or for Bash the hook's cwd.
-  - SubagentStop (builder): the same read of the cwd's checkout; with a
+  - PostToolUse and PostToolUseFailure (Edit, Write, NotebookEdit,
+    Bash): reads what a checkout's branch changes (committed since its
+    merge-base with origin/main, staged, unstaged and untracked) and,
+    with exit 2, tells the builder each protected path among it, to
+    undo. This is how a write made through Bash is found: nothing here
+    parses a command. After an edit the checkout is the one the edited
+    file is in, and the hook notes it for this builder (below). After
+    Bash it is each checkout noted for this builder.
+  - SubagentStop (builder): the same read of each noted checkout; with a
     protected path changed, the builder may not stop (exit 2) until it is
     undone. Once per stop: with `stop_hook_active` it passes, so a
     builder that can't undo the change still ends, and says so.
 
-What it doesn't see: a Bash write in a checkout that is neither the cwd
-nor the home of a later Edit or Write. It guards against a builder's
-mistake, not an attacker; the reviews read the whole diff.
+Which checkout a builder works in: the hook input's cwd is the planner
+session's folder (often the main checkout), not the worktree the builder
+was given, and the builder reaches the worktree by absolute paths and
+`git -C`. So each edit's checkout is noted in a file named by the
+input's `agent_id` under `<git common dir>/protect-paths/` (shared by a
+repository's worktrees; never removed, a line or two each), and the Bash
+and stop reads go to the noted checkouts. With none noted (no edit yet,
+or no `agent_id`) they read the cwd's checkout, unless it is on `main`:
+no builder works there, and what is uncommitted there is someone else's.
 
-When it can't judge a call (input it can't read, git failing, an internal
-error), it refuses a builder's Edit, Write or NotebookEdit before it runs
-and lets everything else through.
+What it doesn't see: a Bash write in a checkout this builder has not
+edited a file in (a builder that only ever uses Bash, in a worktree that
+is not the cwd), and a call made by an agent the builder starts (the
+builder's definition takes the Agent tool away). It guards against a
+builder's mistake, not an attacker; the reviews read the whole diff, and
+the planner reads the branch's changed paths when the builder ends
+(slice-brief, step 5).
+
+When it can't judge a call (input it can't read, git failing for another
+reason than "not a git repository", an internal error), it refuses a
+builder's Edit, Write or NotebookEdit before it runs and lets everything
+else through.
 
 Run with python3 -I (.claude/settings.json), so nothing in the working
 directory can shadow the standard library.
@@ -36,15 +53,13 @@ directory can shadow the standard library.
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 
-_here = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location("push_gate", os.path.join(_here, "push-gate.py"))
-push_gate = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(push_gate)
-
 AGENT = "builder"
+AGENT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+NOTES = "protect-paths"
 EDIT_TOOLS = ("Edit", "Write", "NotebookEdit")
 WHY = ("a slice or fix never changes a protected path (docs/PROCESS.md, \"Protected paths\"): "
        "if the brief needs it, stop and ask")
@@ -52,6 +67,21 @@ WHY = ("a slice or fix never changes a protected path (docs/PROCESS.md, \"Protec
 
 class GitFailed(Exception):
     pass
+
+
+def is_protected(path):
+    """push-gate.py's is_protected, the list's home; loaded on first use,
+    so a failure to load it is judged like any other (main's caller)."""
+    if "gate" not in _loaded:
+        here = os.path.dirname(os.path.abspath(__file__))
+        spec = importlib.util.spec_from_file_location("push_gate", os.path.join(here, "push-gate.py"))
+        gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gate)
+        _loaded["gate"] = gate
+    return _loaded["gate"].is_protected(path)
+
+
+_loaded = {}
 
 
 def block(msg):
@@ -67,7 +97,8 @@ def shown(path):
 def git(d, *args):
     """A git command's stdout in d; GitFailed when it can't run or fails."""
     try:
-        r = subprocess.run(("git", "-C", d) + args, capture_output=True, timeout=30)
+        r = subprocess.run(("git", "-C", d) + args, capture_output=True, timeout=30,
+                           env=dict(os.environ, LC_ALL="C"))
     except (OSError, subprocess.TimeoutExpired) as e:
         raise GitFailed("git %s: %s" % (args[0], e))
     if r.returncode != 0:
@@ -88,11 +119,15 @@ def existing_dir(path):
 
 def checkout(d):
     """(toplevel, inside a submodule) of the checkout that holds d, or
-    (None, False) when d is in no git work tree."""
+    (None, False) when d is in no git repository. Any other failure of
+    git (not runnable, a timeout, a refused or broken repository, a
+    folder inside .git) is GitFailed: the caller can't judge."""
     try:
         top = git(d, "rev-parse", "--show-toplevel").rstrip("\n")
-    except GitFailed:
-        return None, False
+    except GitFailed as e:
+        if "not a git repository" in str(e):
+            return None, False
+        raise
     return top, bool(git(d, "rev-parse", "--show-superproject-working-tree").strip())
 
 
@@ -114,12 +149,51 @@ def changed(top):
     return out
 
 
-def protected_changes(d):
-    """The protected paths the branch of d's checkout changes, sorted."""
-    top, sub = checkout(d)
-    if top is None or sub:
+def notes_file(d, agent_id):
+    """The file that lists the checkouts this builder edited in, or None
+    (no usable agent_id, or d in no repository)."""
+    if not isinstance(agent_id, str) or not AGENT_ID.fullmatch(agent_id):
+        return None
+    try:
+        common = git(d, "rev-parse", "--path-format=absolute", "--git-common-dir").rstrip("\n")
+    except GitFailed:
+        return None
+    return os.path.join(common, NOTES, agent_id)
+
+
+def noted(d, agent_id):
+    """The checkouts noted for this builder that still exist."""
+    f = notes_file(d, agent_id)
+    try:
+        with open(f, encoding="utf-8", errors="surrogateescape") as fh:
+            return [t for t in dict.fromkeys(fh.read().split("\n")) if t and os.path.isdir(t)]
+    except (OSError, TypeError):
         return []
-    return sorted(p for p in changed(top) if push_gate.is_protected(p))
+
+
+def note(top, agent_id):
+    """Note that this builder edited a file in the checkout top."""
+    f = notes_file(top, agent_id)
+    if f is None or top in noted(top, agent_id) or "\n" in top:
+        return
+    try:
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        with open(f, "a", encoding="utf-8", errors="surrogateescape") as fh:
+            fh.write(top + "\n")
+    except OSError:
+        pass
+
+
+def tops_to_read(cwd, agent_id):
+    """The checkouts a Bash call or a stop is judged by: those noted for
+    this builder, else the cwd's unless it is on main."""
+    tops = noted(cwd, agent_id)
+    if tops:
+        return tops
+    top, sub = checkout(cwd)
+    if top is None or sub or git(top, "branch", "--show-current").strip() == "main":
+        return []
+    return [top]
 
 
 def edited_file(inp):
@@ -140,16 +214,18 @@ def pre_edit(inp, cwd):
         block("%s is inside a submodule; %s." % (shown(path), WHY))
     # realpath: a link is judged by where a write through it lands.
     rel = os.path.relpath(os.path.realpath(path), os.path.realpath(top))
-    if push_gate.is_protected(rel.replace(os.sep, "/")):
+    if is_protected(rel.replace(os.sep, "/")):
         block("%s is a protected path; %s." % (shown(rel), WHY))
 
 
-def state(d, then):
-    hits = protected_changes(d)
-    if hits:
-        block("this branch changes %s (%s); %s. %s" % (
-            "a protected path" if len(hits) == 1 else "protected paths",
-            ", ".join(shown(p) for p in hits[:10]) + (", ..." if len(hits) > 10 else ""), WHY, then))
+def state(tops, then):
+    """Refuse, naming them, when a branch of these checkouts changes a protected path."""
+    for top in tops:
+        hits = sorted(p for p in changed(top) if is_protected(p))
+        if hits:
+            block("the branch in %s changes %s (%s); %s. %s" % (
+                shown(top), "a protected path" if len(hits) == 1 else "protected paths",
+                ", ".join(shown(p) for p in hits[:10]) + (", ..." if len(hits) > 10 else ""), WHY, then))
 
 
 def main(data):
@@ -160,21 +236,29 @@ def main(data):
     inp = data.get("tool_input")
     inp = inp if isinstance(inp, dict) else {}
     cwd = data.get("cwd") or os.getcwd()
-    undo = "Undo the change (git restore, or a commit that takes it back) before going on."
+    agent_id = data.get("agent_id")
+    how = "delete a new file, `git restore` a changed one, or make a commit that takes back a committed one"
     if event == "PreToolUse" and tool in EDIT_TOOLS:
         pre_edit(inp, cwd)
-    elif event == "PostToolUse":
+    elif event in ("PostToolUse", "PostToolUseFailure"):
         path = edited_file(inp) if tool in EDIT_TOOLS else ""
-        state(existing_dir(os.path.dirname(os.path.join(cwd, path))) if path else cwd, undo)
+        if path:
+            top, sub = checkout(existing_dir(os.path.dirname(os.path.join(cwd, path))))
+            tops = [] if top is None or sub else [top]
+            for t in tops:
+                note(t, agent_id)
+        else:
+            tops = tops_to_read(cwd, agent_id)
+        state(tops, "Undo the change (%s) before going on." % how)
     elif event == "SubagentStop" and not data.get("stop_hook_active"):
-        state(cwd, "Undo the change, or end by saying you could not.")
+        state(tops_to_read(cwd, agent_id), "Undo the change (%s), or end by saying you could not." % how)
 
 
 def _fail_closed(data, why):
     """A builder's edit that could not be judged is refused before it runs."""
     if (isinstance(data, dict) and data.get("agent_type") == AGENT
             and data.get("hook_event_name") == "PreToolUse" and data.get("tool_name") in EDIT_TOOLS):
-        block("could not check this edit (%s); refusing it." % why)
+        block("could not check this edit (%s); refusing it." % shown(why))
 
 
 if __name__ == "__main__":

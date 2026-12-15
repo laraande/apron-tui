@@ -60,6 +60,17 @@
         ]
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-paths.py"
+          }
+        ]
+      }
+    ],
     "SubagentStop": [
       {
         "matcher": "builder",

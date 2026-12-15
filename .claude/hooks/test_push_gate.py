@@ -657,6 +657,8 @@ class IsProtectedTest(unittest.TestCase):
                   # reviewed against
                   "docs/review/STANDARDS.md", "Docs/Review/nits/fix/x.md", "docs/review/patterns/a.md",
                   "CONTRIBUTING.md", "contributing.md", "MAINTAINING.md",
+                  # the rules a builder is built under
+                  "docs/PROCESS.md", "Docs/Process.md",
                   # CLAUDE.local.md at any depth, as CLAUDE.md
                   "internal/x/CLAUDE.local.md", "Internal/X/claude.local.md",
                   # a folder named alone, or with a trailing slash, as a
@@ -671,7 +673,8 @@ class IsProtectedTest(unittest.TestCase):
                   "internal/vendorx/a.go", "docs/vendor/x.md",
                   "docs/CHAIN.md", "docs/chainx/a.md", "docs", "docs/", "protocol/PROTOCOL.md",
                   "internal/x/tools/a.go", "docs/claude.local.mdx", "", "/",
-                  "docs/reviewx/a.md", "docs/CONTRIBUTING.md", "internal/MAINTAINING.md"):
+                  "docs/reviewx/a.md", "docs/CONTRIBUTING.md", "internal/MAINTAINING.md",
+                  "PROCESS.md", "internal/PROCESS.md", "docs/PROCESSES.md"):
             self.assertFalse(self.gate.is_protected(p), p)
 
 

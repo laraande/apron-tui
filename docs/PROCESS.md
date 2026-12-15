@@ -67,7 +67,11 @@ slice-brief, step 5. Its limits:
 Then the planner reads that list against the checklist. The protected
 paths are held by a hook that acts on every `builder` agent
 (`protect-paths.py`: "Hooks", below), which is why the builder is
-started as that agent and never as a general-purpose one.
+started as that agent and never as a general-purpose one, and why its
+definition takes the Agent tool away: an agent the builder started
+would be no `builder` to the hook. When the builder ends, the planner
+reads the branch's changed paths once for a protected one (slice-brief,
+step 5): the hook does not see every write made through Bash.
 
 ### Hand check
 
@@ -266,13 +270,19 @@ Two hooks act in every session, and a third on builder agents only
 - **`protect-paths.py`** acts only on a call made by a `builder`
   agent (the hook input's `agent_type`). It refuses an Edit, Write or
   NotebookEdit of a protected path ("Protected paths", below) or of a
-  file inside a submodule. After each of the builder's Edit, Write,
-  NotebookEdit and Bash calls, and when the builder stops, it reads
-  what the checkout's branch changes (committed since its merge-base
+  file inside a submodule, and any edit it can't judge because git
+  fails. After each of the builder's Edit, Write, NotebookEdit and
+  Bash calls (a failed one too), and when the builder stops, it reads
+  what a checkout's branch changes (committed since its merge-base
   with `origin/main`, staged, unstaged and untracked) and tells the
   builder each protected path among it, to undo: that is how a write
   through Bash is found, with no command parsed. A builder that stops
-  with one changed is sent back once.
+  with one changed is sent back once. The checkout read is the one an
+  edited file is in; after Bash and at the stop, each checkout this
+  builder has edited a file in (the hook notes them under
+  `.git/protect-paths/`, since its own working directory is the
+  planner's, not the builder's worktree), or with none noted the
+  working directory's, unless that is on `main`.
 
 The two gates also refuse a command they can't parse when it names what
 they guard: the push gate a Bash command it can't split, or whose
@@ -293,8 +303,10 @@ What no hook checks:
   push gate reads no branch's diff, and `protect-paths.py` passes
   every other session and agent (a tooling PR changes protected paths
   by design). Of a builder's writes it misses one made through Bash in
-  a checkout that is neither the hook's working directory nor the home
-  of a later Edit or Write. The reviews read the whole diff.
+  a checkout the builder has edited no file in, when that checkout is
+  not the hook's working directory. The planner reads the branch's
+  changed paths when the builder ends (slice-brief, step 5), and the
+  reviews read the whole diff.
 - **What a command goes on to do.** A hook sees only the command a
   tool runs, not what a script, a test or a Makefile target it starts
   does. GitHub's ruleset on `main` (the required checks `ci-ok` and

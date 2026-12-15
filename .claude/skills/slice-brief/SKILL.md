@@ -395,10 +395,16 @@ The planner session builds the slice with one builder agent
 - **A hook holds the protected paths** (`.claude/hooks/protect-paths.py`,
   on every `builder` agent: docs/PROCESS.md, "Hooks"): it refuses the
   builder's edit of one, and reports one changed another way after the
-  builder's next call and when it stops. The planner makes no diff
-  check of its own. If the builder ends by saying it could not undo
-  such a change, stop and tell the user; never go on to pr-ready with
-  it. The protected paths (the list's home is `is_protected` in
+  builder's next call and when it stops, in each worktree the builder
+  has edited a file in. It does not see a write made only through
+  Bash in a worktree the builder never edited in, so when the builder
+  ends the planner reads the branch's changed paths once:
+  `git -C <worktree> diff --no-renames --name-only <base>...HEAD`
+  (`<base>` the branch's merge-base with origin/main; a renamed file
+  is listed under both names) and `git -C <worktree> status --short`.
+  If either names a protected path, or the builder ends by saying it
+  could not undo such a change, stop and tell the user; never go on
+  to pr-ready with it. The protected paths (the list's home is `is_protected` in
   `.claude/hooks/push-gate.py`): `CLAUDE.md` anywhere and
   `CLAUDE.local.md`, `.claude/`, `.mcp.json`, the `Makefile` and
   `GNUmakefile`, `tools/`, `handcheck/handcheck.conf`, `.github/`,
