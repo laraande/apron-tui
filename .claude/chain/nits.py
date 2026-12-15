@@ -2,8 +2,9 @@
 """Nit patterns and their sightings (CONTRIBUTING.md, "Review standards
 and nits"): every nit a review finds, fixed, dropped or deferred, is
 tagged with a pattern, so a nit that keeps coming back is proposed for
-STANDARDS.md or as a chain proposal. Read only: pr-ready writes
-the files (the removed chain-sweep skill did too), this checks, counts and finds them.
+STANDARDS.md or as a chain proposal. Read only: pr-ready and the removed
+chain-sweep skill wrote the files until 2026-12-14 (an archive since);
+this checks, counts and finds them.
 
     nits.py check [--review D] [--proposals F]   the files' format; exit 1 on a problem
     nits.py count [--review D] [--min N]         every pattern's sightings (`make nits`)

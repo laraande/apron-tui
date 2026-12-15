@@ -142,6 +142,10 @@ Each line: title; why parked; what un-parks it.
 
 ### The chain (parked 2026-12-14; it comes back by the user's decision)
 
+Its code was removed in #307 (git's history has it): an entry below
+that names a removed script or the workflow applies only if the chain
+is restored.
+
 - **A planner, builder and validator chain for each slice (the user
   decides).** Stage 3 of the parked chain; un-parks if the user revives it.
 - **An animated timeline of a slice-build run.** Shows chain runs; un-parks

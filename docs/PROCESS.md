@@ -357,7 +357,10 @@ All in use, with the modules they import (`fold.py`, `printsafe.py`):
 The slice-build workflow, the scripts only its runs used, its
 `validator` agent, its approval hook and the `chain-retro` and
 `chain-sweep` skills were removed (`docs/PLAN.md`, M2.5b); git's
-history has them, and `docs/chain/` their design. `fix_lane.py red`
-is left without a caller: it read an input only the workflow prepared.
+history has them, and `docs/chain/` their design. Four commands are
+left without a caller: `fix_lane.py red` (it read an input only the
+workflow prepared), `fold.py rehearse` and `fold.py pushed` (the
+workflow ran them; `rebase.py` imports `fold.py`'s helpers), and
+`proposals.py status` (the two skills ran it).
 `make roi` still counts the workflow's runs from the retros in the
 maintainer's local state, which no script writes any more.
