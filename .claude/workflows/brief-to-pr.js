@@ -4,7 +4,7 @@ export const meta = {
   whenToUse: 'Started by the planner session from slice-brief or fix-brief, step 5, once the brief is agreed and committed. Pass args as an object: {kind: "slice" or "fix", worktree (absolute), brief (absolute, in that worktree), base (the 40-character merge-base with origin/main), pr (a slice: its draft PR number), spec (a fix: true when the review table calls for the spec review)}. When it returns, the same session goes on with pr-ready, "After a workflow run".',
   phases: [
     { title: 'Build', detail: 'one builder agent, from the brief; a question gets an interim answer and is listed' },
-    { title: 'Checks', detail: 'make check, linux vet, conform, cover, make handcheck for a .hc change; red: one fix round' },
+    { title: 'Checks', detail: 'make check, linux vet, conform, cover, make handcheck for a .hc change or a scenario the checklist names; red: one fix round' },
     { title: 'Review', detail: 'the checklist pass, the code and security reviews, the spec review where the table calls for it' },
     { title: 'Fix', detail: 'one fixer triages and fixes (pr-ready, step 3); deferred findings and questions go on' },
     { title: 'Re-check', detail: 'only when a fix changed non-test code: a re-check of the fixes, a second code review; no third' },
@@ -110,7 +110,7 @@ function buildPrompt() {
 function checksPrompt() {
   return [
     'Run the checks of one branch and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
-    'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`; `go test -cover ./...`; and, only if `git diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, `make handcheck` (handcheck/README.md).',
+    'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`; `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step.',
     'Return `head` (`git rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for `make conform`, each mode\'s result line; for the coverage run, each package\'s coverage; for `make handcheck`, the pass count and any failing check with its screen. `green` is true only when every step passed.',
     DATA,
   ].join('\n\n')

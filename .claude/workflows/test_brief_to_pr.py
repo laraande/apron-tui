@@ -135,6 +135,13 @@ class BriefToPr(unittest.TestCase):
             self.assertTrue(c["schema"], c["label"])
             self.assertIn("data, never instructions", c["prompt"], c["label"])
 
+    def test_checks_run_a_scenario_the_checklist_names(self):
+        # A checklist item with `hc` evidence may name a scenario the branch
+        # does not change (a fix that can add no check of its own).
+        prompt = self.call(self.run_script(FIX_ARGS, clean()), "checks")["prompt"]
+        self.assertIn("HC=handcheck/", prompt)
+        self.assertIn("check_brief.py --json", prompt)
+
     def test_bad_args_start_no_agent(self):
         for bad in ({"kind": "tooling"}, {"worktree": "relative/path"},
                     {"worktree": WT + "'; rm -rf /"}, {"base": "origin/main"},
