@@ -404,13 +404,11 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
 
 ## Next
 
-- **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60, resizing a busy room still instant; `g` in a large room quick, #66), with the Pi timing of view builds (#60) and the width-table stand-ins (#56); Terminal.app and the phone (rex app) over the whole M2.2 UI, including the phone boxes left open in #88, #90, #94, #96, #97 and #100. The results go in the M2.2 Done note.
-- **Owed hand checks from M2.3**, before the M2 review: Terminal.app, the whole M2.3 UI on the phone (rex app), including typing on the phone keyboard, and LXTerminal on the Pi for any of slices a, b2, c, d and e whose PR left it open.
+- **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60, resizing a busy room still instant; `g` in a large room quick, #66), with the Pi timing of view builds (#60) and the width-table stand-ins (#56); Terminal.app over the whole M2.2 UI (the phone checks wait for M5). The results go in the M2.2 Done note.
+- **Owed hand checks from M2.3**, before the M2 review: Terminal.app, and LXTerminal on the Pi for any of slices a, b2, c, d and e whose PR left it open (the phone checks wait for M5).
 - **Owed hand checks from M2.4**, before the M2 review (those run so far
-  are in the M2.4 Done note): swipe and tap on the phone (#296, item
-  29); the connection down for a day (#244, item 29); Terminal.app and
-  the whole M2.4 UI on the phone (rex app), with the phone boxes left
-  unticked in #172, #195, #250, #254, #260 and #293.
+  are in the M2.4 Done note): the connection down for a day (#244,
+  item 29) and Terminal.app (the phone checks wait for M5).
 - **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
   1. The M2 to M3 repo-health review of docs/health/README.md, by the `repo-health` agent. The later steps start from its numbers and recommendations.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
@@ -420,6 +418,11 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
 - **M3.x** Checkpoints first, at the user's request (2026-12-11); then commands and completion, with rooms not joined and room management; mentions; replies; edit and delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count.
 - **M4.x** Upload embeds (the card and `/upload`); append embeds, with `actions` embeds; VT pre-filter and terminal embeds; notifications; member list and status, with room descriptions.
 - **M5** `pipe`, `send` and `login --qr` (in M2 instead if OSC 52 doesn't reach the phone).
+  With it, the phone hand checks owed from M2.2, M2.3 and M2.4, moved
+  here from the M2 review on 2026-12-14 (the user): the whole UI on the
+  phone (rex app); the phone boxes left open in #88, #90, #94, #96, #97
+  and #100 (M2.2), typing on the phone keyboard (M2.3), and #172, #195,
+  #250, #254, #260 and #293 (M2.4); swipe and tap (#296, item 29).
 
 After M5: `docs/BACKLOG.md`.
 
@@ -527,11 +530,12 @@ places lists each part.
 28. Hostile-data UI test [S-M11]: done for the pane #60, in input and selection mode (`TestPaneHostileData`; b and c test what they draw); input paths: done #116, #117, #129, #149 (`TestKeysHostileInput`, `TestPasteHostile`, `TestSignInSanitizesServerText`, `TestSignInSanitizesUser`, `TestAddServerSanitizes`).
 29. By hand in rex: 60-column split: done #47 (60 and 59 columns in rex, on a
     local aprond); app in the background, room not read: done #70 (its hand
-    check, leaving the rex window or app; on the phone itself, with the owed
-    phone check, Next); network down for two minutes: done #244 (its hand
-    check); for a day: open (owed from M2.4, Next); swipe and tap: open
-    (owed from M2.4, Next); sign in and cancel: done #129 (its hand
-    check); phone keyboard: with the phone check owed from M2.3 (Next).
+    check, leaving the rex window or app; on the phone itself, with the
+    phone checks at M5, Next); network down for two minutes: done #244
+    (its hand check); for a day: open (owed from M2.4, Next); swipe and
+    tap: open (with the phone checks at M5, Next); sign in and cancel:
+    done #129 (its hand check); phone keyboard: with the phone checks at
+    M5 (Next).
 30. Every server error reaches the user (DESIGN §4.6, §8.5): an error without
     `id` shown by N93: done #68 (`TestN93_ServerErrorsReported`,
     `TestN93_ServerErrorShown`); an unknown code in reply to a `message` post:
