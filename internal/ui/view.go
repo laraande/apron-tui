@@ -147,6 +147,20 @@ func (s server) name() sanitize.Safe {
 	return sanitize.Ident(s.label())
 }
 
+// nameWithHost is s's name for a message that names one server among
+// others (the "already listed" notice): a title that shows is followed by
+// the host in parentheses (§3.1: the address is shown with the title;
+// N78: the host, with a port that is not the default, not the whole
+// address, so two titled servers on one host under different paths read
+// alike, as in the header); an untitled server's name is its address
+// already, the host not written twice.
+func (s server) nameWithHost() string {
+	if !s.titled() {
+		return s.name().String()
+	}
+	return s.name().String() + " (" + cutLeft(s.host(), maxHost).String() + ")"
+}
+
 // label is s's address as people read it, raw: drawn only through
 // sanitize. The path is escaped, as the web client's URL.pathname is: a
 // look-alike letter or a control shows as %XX, never as what it imitates.

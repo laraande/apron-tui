@@ -149,20 +149,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** fix lane: a command draft with a line break is refused with
   a warning, the draft kept, for every local command.
 
-### "Already listed" names the server by its title only
-
-- **Kind:** bug
-- **What goes wrong:** `/add-server` with a server already in the list
-  says `<title> is already listed` (`internal/ui/signin.go`). Spec 3.1
-  says a client should show the server's address with its title, so two
-  servers with the same title can't be told apart there.
-- **Where seen:** the reviews of `/add-server` (#149), planned as a
-  `fix/` PR beside M2.4 and not done; split from "Follow-ups from
-  `/add-server` (#149)" (the user, 2026-12-11).
-- **Severity:** low: the message only says nothing was added.
-- **Fix:** `<title> (<host>) is already listed`, with its golden. A
-  `fix/` PR through the fix lane (fix-brief).
-
 ### `tail --resume` tests can stop before the last checkpoint is reported
 
 - **Kind:** bug
@@ -990,8 +976,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Kind:** chore
 - **What:** #149's reviews left four small items, planned in docs/PLAN.md
   as one `fix/` PR beside M2.4 and not yet done. The spec one, the
-  `already listed` text, is its own Bugs entry ("Already listed" names
-  the server by its title only); these three are left:
+  `already listed` text, is fixed (fix-already-listed-host); these
+  three are left:
   - NOTES N116 has no sentence that a link's `server=` must ask before
     it adds a server.
   - The `Ctrl+J` guard in `confirmKey` and its test

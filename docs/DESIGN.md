@@ -1903,8 +1903,9 @@ address = "wss://chat.example/ws"
   an N79 no, or with its start-up question still queued → that question
   (`…: connect? y/N`) now, a yes connecting it with its stored account
   (with none left, its sign-in runs); connecting, live, waiting to
-  retry, or closed for good → `<server> is already listed`, and the
-  view moves to its first room. The line stays in the input after a
+  retry, or closed for good → `<server> is already listed` (a titled
+  server as `<title> (<host>)`, N78), and the view moves to its first
+  room. The line stays in the input after a
   failure, a no, a cancel and a warning; on success (signed in, a yes,
   or `already listed`) it leaves the input and is saved in the room's
   input history as typed. Signed in, but the server cannot start

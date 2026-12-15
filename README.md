@@ -97,8 +97,10 @@ why in the status bar, and the line stays in the input for you to fix. An
 address already listed is that server's: a signed-out server, or one
 shown as `not connected: <reason>` (such as an account file of a newer
 version), signs in again; one you said no to as insecure is asked about
-again; and any other says `<server> is already listed` and shows its first room. The line is
-never sent to a server, also once commands come.
+again; and any other says `<server> is already listed` and shows its first
+room, a titled server named by its title and host (`Home Lab
+(home.example) is already listed`). The line is never sent to a server,
+also once commands come.
 
 **Insecure servers in the UI:** before it signs in to, or connects, a
 `ws://` address of another machine, the UI asks in the status bar:
