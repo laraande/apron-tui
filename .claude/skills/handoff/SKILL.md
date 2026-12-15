@@ -5,9 +5,13 @@ description: End an apron-tui work session cleanly and give the user the prompt 
 
 # handoff: close this session, brief the next
 
-A code session ends once its code is committed and its hand check
-passes: `pr-ready` (checks, reviews, fixes, the PR) runs in a fresh
-session, started by this skill's prompt. The M2.3 slices that built
+A tooling code session ends once its code is committed and tried:
+`pr-ready` (checks, reviews, fixes, the PR) runs in a fresh
+session, started by this skill's prompt. A slice or a fix is the
+other way round: the `brief-to-pr` workflow builds, reviews and fixes
+in its agents, so the session that started it goes on with pr-ready's
+"After a workflow run" and hands off once the PR is open and CI is
+green. The M2.3 slices that built
 and ran `pr-ready` in one session (b1, a, c, and b2's code) ran a
 median main context of 178k to 257k per call (`session-usage-trend`
 in memory); the reviews' fixes on top of the build cost the most. Step 1

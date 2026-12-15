@@ -87,10 +87,12 @@ comment. Only the maintainer moves an issue into Ready.
   backlog: a parked entry that no run or PR hit again since the last
   boundary is dropped, and Now is refilled from the parked entries
   that were hit. The first such drop is at the end of M3.
-- **Slices and fixes** are built from their briefs by one builder
-  agent the planner session starts (the `slice-brief` and `fix-brief`
-  skills); the builder's questions come to the maintainer
-  (`docs/PROCESS.md`).
+- **Slices and fixes** are built from their briefs by the
+  `brief-to-pr` workflow the planner session starts (the `slice-brief`
+  and `fix-brief` skills); the run's open questions come to the
+  maintainer at its end, each with the interim answer the run took,
+  and the PR stays a draft until they are answered
+  (`docs/PROCESS.md`, "The workflow").
 
 ## Work in progress
 

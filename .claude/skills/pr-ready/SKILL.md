@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the reviews its kind of PR calls for (code, security and spec for product code; one code review for tooling; for docs and records only one pass for private data and security claims), with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
+description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the reviews its kind of PR calls for (code, security and spec for product code; one code review for tooling; for docs and records only one pass for private data and security claims), with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for a slice or fix the brief-to-pr workflow built, in the session that started the run ("After a workflow run"); for other code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
 ---
 
 # pr-ready: checks, reviews, and the PR
@@ -87,6 +87,62 @@ miss a new file), the commands on the lines after `true` (what CI's
 `mark-ready.sh` runs them; skip `make check` and the coverage (`make
 conform` finds no sign-in change and runs nothing). A docs PR that
 touches a `full` file gets the full checks.
+
+## After a workflow run
+
+A slice or a fix is built by the `brief-to-pr` workflow
+(`.claude/workflows/brief-to-pr.js`; docs/PROCESS.md, "The workflow"),
+which the planner starts from slice-brief or fix-brief, step 5. The
+run does this skill's step 1 for a `.hc` scenario, steps 2 and 3, and
+step 4's re-check and second code review, in agents. It pushes
+nothing, rebases nothing and opens no PR: the session that started it
+does the rest when the run returns, without stopping and without
+asking whether to go on. What the run returned says where to start:
+
+- **`status` `built`.** In this order:
+  1. Step 0, whole. The guide claims include the run's
+     `build.stale_claims`.
+  2. Read the branch's changed paths once for a protected one
+     (slice-brief, step 5, the hook's bullet). One found: stop and
+     tell the user.
+  3. Compare each review's `head` and `shortstat` (the run's
+     `reviews`) with your own (step 2's last paragraph). A review that
+     read another checkout, and each name in `not_run`, is run now as
+     step 2 says, and its findings triaged and fixed as step 3 says. A
+     missing draft description is no gap: the run's reviews read the
+     diff only, and step 5's last read covers the description.
+  4. The hand check the run could not do (step 1): a change with no
+     `.hc` scenario is tried against a local aprond, and each id in
+     `by_hand` is done now if the session can do it; what still needs
+     the user's eyes becomes a `- [ ]` box in the description.
+  5. Step 4 from "Fold and rebase": `rebase.py`, a fix's `fix_lane.py
+     move`, `mark-ready.sh`, then the agent for `make conform` and the
+     coverage. The run's checks are not the record: `mark-ready.sh`
+     is.
+  6. Step 5. Reviews is written from the run's `reviews` and `fixes`
+     (which row, each finding and what was done, the nit counts),
+     Deferred from the fixes' `deferred` and from `questions`.
+  7. **Open questions decide how the PR opens.** With `questions`
+     empty: ready (`gh pr create`; a slice's draft claim, `gh pr edit`
+     and `gh pr ready`). With any: a draft (`gh pr create --draft`
+     with the title and the body file; a slice's claim stays a draft,
+     `gh pr edit` only), and the questions go to the user at once,
+     each with its interim answer and where it is recorded
+     (AskUserQuestion). An answer that changes something is a new
+     commit, then `mark-ready.sh` again and a line in Reviews; when
+     every question is answered, `gh pr ready`. Then the watch, as
+     step 5 says.
+- **`status` `red`** (the checks were red after one fix round) or
+  **`stopped`** (an agent did not return, or the builder could build
+  nothing): the branch is as the agents left it, with nothing pushed.
+  Tell the user the `stage` and the `reason`. If the cause is in the
+  branch, fix it and go on by hand from that step of this skill; if
+  an agent died, start the run again with the Workflow tool's
+  `resumeFromRunId`, which reuses what finished. A stop whose cause
+  is the workflow's own tooling is a hit for `docs/TOOLING.md` (the
+  entry's trial counts them).
+- **`status` `args`**: no agent ran; `reason` names the argument.
+  Correct it and start again.
 
 ## 1. Hand check (code PRs)
 

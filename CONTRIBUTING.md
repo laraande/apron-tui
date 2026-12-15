@@ -161,9 +161,12 @@ yourself and move it to In Progress.
    `docs/TOOLING.md`) in the same PR.
 
 A slice or a fix-lane bug is built from its brief (the `slice-brief`
-and `fix-brief` skills) by one builder agent the planner session
-starts in the branch's worktree; a builder's question goes to the
-maintainer, and the same builder continues (`docs/PROCESS.md`).
+and `fix-brief` skills) by the `brief-to-pr` workflow the planner
+session starts: one builder agent in the branch's worktree, then the
+checks, the reviews and their fixes. A question never ends the run:
+it gets an interim answer and goes to the maintainer at the end, with
+the PR a draft until it is answered (`docs/PROCESS.md`, "The
+workflow").
 
 ## Adding a bug or a request
 

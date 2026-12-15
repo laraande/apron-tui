@@ -58,6 +58,7 @@ hooktest:
 	python3 -I -B -m unittest discover -s .claude/hooks -p 'test_*.py'
 	python3 -I -B -m unittest discover -s .claude/skills/slice-brief -p 'test_*.py'
 	python3 -I -B -m unittest discover -s .claude/chain -p 'test_*.py'
+	python3 -I -B -m unittest discover -s .claude/workflows -p 'test_*.py'
 
 conform:
 	@changed=$$(git diff --name-only main...HEAD -- $(SIGNIN_PATHS)) || exit 1; \
