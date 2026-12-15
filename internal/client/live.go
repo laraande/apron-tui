@@ -66,8 +66,8 @@ func (l *loop) endConnection() {
 		}
 	}
 	for id, t := range l.st.tracks {
-		if t.rec != nil && t.rec.timer != nil {
-			t.rec.timer.Stop()
+		if t.rec != nil {
+			t.rec.stopTimer()
 		}
 		if t.delay != nil {
 			t.delay.Stop()

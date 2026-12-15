@@ -42,17 +42,14 @@ type recovery struct {
 	h      store.LogID // H, fixed once Recover starts
 	lo     store.LogID // the new tip's lo, when the room had no tip
 	newest bool        // the request is the newest page (step 4)
-	req    proto.History
-	reqID  string
-	timer  *time.Timer
+	// historyCall is its request. During a short retry_after wait
+	// (waiting) the room gave up its slot, and asks again with req, and
+	// the same id (§1.2), when the wait is over (docs/DESIGN.md §6.5,
+	// N65).
+	historyCall
 	queued bool // in loop.queue
-	// waiting: a short retry_after wait; the room gave up its slot and
-	// asks again with req, and the same id (§1.2), when the wait is over
-	// (docs/DESIGN.md §6.5, N65).
-	waiting bool
-	lastID  string // the id of the request a retry_after answered
-	resend  bool   // started again after a wait: send req, do not start over
-	slot    bool   // holds one of the Slots
+	resend bool // started again after a wait: send req, do not start over
+	slot   bool // holds one of the Slots
 
 	restarts int         // buffer overflows on this connection (V-P-4)
 	low      store.LogID // the least log_id buffered since the last overflow
@@ -68,6 +65,7 @@ type (
 	historyTimeoutMsg struct {
 		rec *recovery
 		id  string
+		n   int // the send it guards (historyCall.sends)
 	}
 	retryWaitMsg struct{ rec *recovery }
 	// delayOverMsg ends a long retry_after wait of a failed room (N65).
@@ -362,31 +360,21 @@ func (l *loop) forward(r *recovery, after store.LogID) {
 	l.send(r, proto.History{RoomID: r.room, After: after.String(), Before: r.h.String(), Limit: l.st.limit(r.room)})
 }
 
-// send writes a history request; a reply or a timeout continues.
+// send writes a history request; a reply or a timeout continues. A
+// repeat after retry_after keeps the id (§1.2).
 func (l *loop) send(r *recovery, req proto.History) {
 	r.req = req
-	// A repeat after retry_after keeps the id (§1.2).
-	id := r.lastID
-	r.lastID = ""
-	call, err := l.request(id, proto.MethodHistory, req)
-	if err != nil {
+	if !r.write(l, func(id string, n int) any { return historyTimeoutMsg{r, id, n} }) {
 		// The connection is going; its end returns the room to pending.
 		return
 	}
-	r.reqID = call.ID
-	l.byReq[call.ID] = r
-	h := handler{ch: l.msgs, done: l.ctx.Done()}
-	id = call.ID
-	r.timer = time.AfterFunc(ReadTimeout, func() { h.post(historyTimeoutMsg{r, id}) })
+	l.byReq[r.reqID] = r
 }
 
 // stopRequest forgets the recovery's request in flight, its timer, and its
 // slot.
 func (l *loop) stopRequest(r *recovery) {
-	if r.timer != nil {
-		r.timer.Stop()
-		r.timer = nil
-	}
+	r.stopTimer()
 	if r.reqID != "" {
 		delete(l.byReq, r.reqID)
 		l.conn.Forget(r.reqID)
@@ -402,9 +390,10 @@ func (l *loop) current(r *recovery) bool {
 	return t != nil && t.rec == r && t.phase == PhaseRecovering
 }
 
-// historyTimeout: no reply within ReadTimeout fails the room (P-m3).
+// historyTimeout: no reply within ReadTimeout fails the room (P-m3). A
+// timeout of an earlier send is ignored (historyCall.guards).
 func (l *loop) historyTimeout(m historyTimeoutMsg) {
-	if m.rec.reqID != m.id || !l.current(m.rec) {
+	if !m.rec.guards(m.id, m.n) || !l.current(m.rec) {
 		return
 	}
 	l.stopRequest(m.rec)
@@ -413,10 +402,7 @@ func (l *loop) historyTimeout(m historyTimeoutMsg) {
 
 // historyReply continues a recovery with the reply to its request.
 func (l *loop) historyReply(r *recovery, res jsontext.Value, err error) {
-	if r.timer != nil {
-		r.timer.Stop()
-		r.timer = nil
-	}
+	r.stopTimer()
 	delete(l.byReq, r.reqID)
 	reqID := r.reqID
 	r.reqID = ""
@@ -452,8 +438,8 @@ func (l *loop) retryAfter(r *recovery, reqID string, d time.Duration) {
 		l.fail(r, fmt.Sprintf("the server asked to wait %d times in a row", MaxWaits+1))
 		return
 	}
-	h := handler{ch: l.msgs, done: l.ctx.Done()}
 	if d > ShortWait {
+		h := handler{ch: l.msgs, done: l.ctx.Done()}
 		room := r.room
 		l.failWith(r, RoomRecovery{RoomID: room, Phase: PhaseFailed,
 			Reason: "history delayed by the server", RetryIn: d})
@@ -466,8 +452,7 @@ func (l *loop) retryAfter(r *recovery, reqID string, d time.Duration) {
 	}
 	// The slot goes to another room meanwhile.
 	l.release(r)
-	r.waiting, r.lastID = true, reqID
-	r.timer = time.AfterFunc(d, func() { h.post(retryWaitMsg{r}) })
+	r.waitFor(l, d, reqID, retryWaitMsg{r})
 	l.pump()
 }
 

@@ -68,14 +68,9 @@ type pageLoad struct {
 	// auto: a page of step 7 (track.fill), not asked by the UI.
 	auto bool
 
-	req     proto.History
-	reqID   string // "" while held
-	lastID  string // the id a retry_after answered: sent again (§1.2)
-	timer   *time.Timer
-	waiting bool // a short retry_after wait runs (B2)
-	// sends counts the writes of the request: a timeout names the one it
-	// guards, since a retry_after sends again with the same id (§1.2).
-	sends int
+	// historyCall is its request: no reqID while held; waiting during a
+	// short retry_after wait (B2).
+	historyCall
 }
 
 // held reports a load that waits to be sent (B3).
@@ -85,7 +80,7 @@ type (
 	pageTimeoutMsg struct {
 		p  *pageLoad
 		id string
-		n  int // the send it guards (pageLoad.sends); 0 for none
+		n  int // the send it guards (historyCall.sends)
 	}
 	pageWaitMsg struct{ p *pageLoad }
 	// pageUntilMsg: the wait of a load that failed on retry_after is over
@@ -251,29 +246,18 @@ func (l *loop) sendLoad(t *track, p *pageLoad) {
 
 // writeLoad writes p.req, with the id a retry_after answered (§1.2).
 func (l *loop) writeLoad(p *pageLoad) {
-	id := p.lastID
-	p.lastID = ""
-	call, err := l.request(id, proto.MethodHistory, p.req)
-	if err != nil {
+	if !p.write(l, func(id string, n int) any { return pageTimeoutMsg{p, id, n} }) {
 		return // the connection is going: its end holds the load (B3)
 	}
-	p.reqID = call.ID
-	p.sends++
 	if l.pageReq == nil {
 		l.pageReq = map[string]*pageLoad{}
 	}
-	l.pageReq[call.ID] = p
-	h := handler{ch: l.msgs, done: l.ctx.Done()}
-	id, n := call.ID, p.sends
-	p.timer = time.AfterFunc(ReadTimeout, func() { h.post(pageTimeoutMsg{p, id, n}) })
+	l.pageReq[p.reqID] = p
 }
 
 // stopLoad forgets the load's request in flight, its timer, and its wait.
 func (l *loop) stopLoad(p *pageLoad) {
-	if p.timer != nil {
-		p.timer.Stop()
-		p.timer = nil
-	}
+	p.stopTimer()
 	if l != nil {
 		if p.reqID != "" {
 			delete(l.pageReq, p.reqID)
@@ -293,8 +277,8 @@ func (st *sessionState) dropLoad(l *loop, t *track) {
 	if t.load != nil {
 		if l != nil {
 			l.stopLoad(t.load)
-		} else if t.load.timer != nil {
-			t.load.timer.Stop()
+		} else {
+			t.load.stopTimer()
 		}
 	}
 	t.load, t.fill, t.loadFail = nil, 0, nil
@@ -493,7 +477,7 @@ func (l *loop) fillStep(room string, t *track) {
 // of an earlier send, posted as its reply came, names the same id after a
 // retry_after, but not the same send (found by the spec review).
 func (l *loop) loadTimeout(m pageTimeoutMsg) {
-	if m.p.reqID != m.id || m.n != m.p.sends {
+	if !m.p.guards(m.id, m.n) {
 		return
 	}
 	t := l.st.tracks[m.p.room]
@@ -647,9 +631,7 @@ func (l *loop) loadRetryAfter(t *track, p *pageLoad, reqID string, d time.Durati
 		l.failLoad(t, p, PageLoad{Reason: "history delayed by the server", RetryIn: d})
 		return
 	}
-	h := handler{ch: l.msgs, done: l.ctx.Done()}
-	p.waiting, p.lastID = true, reqID
-	p.timer = time.AfterFunc(d, func() { h.post(pageWaitMsg{p}) })
+	p.waitFor(l, d, reqID, pageWaitMsg{p})
 }
 
 // failLoad is B1: the room stays live, nothing shown changes, C stays, and

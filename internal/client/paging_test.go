@@ -989,10 +989,31 @@ func TestPageLoadStaleTimeout(t *testing.T) {
 		}
 		// The first send's timeout, stale: it names the same id.
 		onLoop(h, func(l *loop) {
-			l.loadTimeout(pageTimeoutMsg{p: h.s.st.tracks["a"].load, id: first.ID})
+			l.loadTimeout(pageTimeoutMsg{p: h.s.st.tracks["a"].load, id: first.ID, n: 1})
 		})
 		c.Reply(again.ID, page("601", "800", true, "1000", "1"))
 		wantSegs(t, h, "a", "[1 500] [601 1000]")
+	})
+}
+
+// A page load sent again with the same id after retry_after: the timer
+// that send armed still fails the load.
+func TestPageLoadResentTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := gapRoom(t, nil)
+		h.s.LoadOlder("a", 801)
+		first := c.Take("history", `{"room_id":"a","before":"800"}`)
+		c.Send(fmt.Sprintf(`{"id":"%s","error":{"code":-32002,"message":"slow down","data":{"retry_after":1}}}`, first.ID))
+		time.Sleep(time.Second)
+		again := c.Take("history", `{"room_id":"a","before":"800"}`)
+		if again.ID != first.ID {
+			t.Fatalf("id %s, first %s", again.ID, first.ID)
+		}
+		time.Sleep(ReadTimeout)
+		f := lastView(t, h, "a").Load
+		if f == nil || !f.Failed || f.Reason != "no reply to a history request" {
+			t.Fatalf("load %+v", f)
+		}
 	})
 }
 

@@ -36,8 +36,10 @@
 //     updates; endConnection, which stops the recoveries when a connection
 //     ends.
 //   - paging.go: older history and gaps the pane asks for.
-//   - request.go: what a history request's reply says (classifyHistory),
-//     for a recovery (historyReply) and a page load (loadReply) alike.
+//   - request.go: a history request of a recovery or a page load
+//     (historyCall: its write with the kept id, its timeout, its short
+//     retry_after wait), and what its reply says (classifyHistory, for
+//     historyReply and loadReply alike).
 //   - events.go: the events.
 //   - outbox.go, unread.go, view.go, bell.go, identity.go, users.go,
 //     mute.go, status.go, readlog.go, classify.go: the topics they name.
