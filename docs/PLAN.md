@@ -260,6 +260,27 @@ post waits and resends, and the third in a row fails it (NOTES N113).
 Done 2026-12-14, when #296 (slice g) merged. The hand checks still owed
 from M2.4 are in Next.
 
+The owed hand checks run so far (2026-12-14, against a local aprond;
+a runner check's report is the runner's comment on its PR, not on
+Pages, as a merged PR's run needs `HC=`):
+
+- #155: the note on exit, one line under a clean prompt, exit status 0.
+- #162: a restart's `saved` lines, and a `divider` line per room opened.
+- #170: `tail --token-stdin --save` kept `"passkey": true`.
+- #187: the runner's two checks passed (load ahead, the start row).
+- #225: the runner's three checks passed (#archive opens on its newest
+  page, `g` and `b` reach the start row, nothing about memory on the
+  way).
+- #260: the runner's check passed (no `F3 log` hint without a notice).
+- #286: the runner's check passed (two guests named Sam).
+- #296, on the Mac in rex: the wheel moves one message per step, from
+  the input to the newest first; a click selects, and a second click is
+  `Enter` (which does nothing on a message yet); scrolling loads ahead.
+  Capture off (`Ctrl+Y`): the notice shows, the wheel comes as arrow
+  keys (the selection moves), and a drag selects nothing in rex, though
+  it does in Ghostty, in the pane and in the view (`v`): rex's open
+  macOS bug "Mouse drag text selection does not work", not apron-tui's.
+
 | PR | Slice | What landed | §12 criteria closed |
 |---|---|---|---|
 | #155 | (M2.4 fix) | The UI says on exit when its state could not be saved | none |
@@ -352,13 +373,15 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
 
 - **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60, resizing a busy room still instant; `g` in a large room quick, #66), with the Pi timing of view builds (#60) and the width-table stand-ins (#56); Terminal.app and the phone (rex app) over the whole M2.2 UI, including the phone boxes left open in #88, #90, #94, #96, #97 and #100. The results go in the M2.2 Done note.
 - **Owed hand checks from M2.3**, before the M2 review: Terminal.app, the whole M2.3 UI on the phone (rex app), including typing on the phone keyboard, and LXTerminal on the Pi for any of slices a, b2, c, d and e whose PR left it open.
-- **Owed hand checks from M2.4**, before the M2 review: the mouse (#296):
-  the wheel, clicks and capture off in rex (macOS app), and swipe and tap
-  on the phone (item 29); the connection down for a day (#244, item 29);
-  Terminal.app and the whole M2.4 UI on the phone (rex app); and each
-  by-hand box left unticked in the descriptions of #155, #157, #162, #170,
-  #172, #187, #195, #206, #218, #225, #232, #250, #254, #260, #269, #286
-  and #293: ticked if it was done, else run.
+- **Owed hand checks from M2.4**, before the M2 review (those run so far
+  are in the M2.4 Done note): the mouse (#296): a click onto a row not
+  loaded yet (load ahead kept the older row out of view: on a gap row),
+  a click on reactions, and swipe and tap on the phone (item 29); the
+  connection down for a day (#244, item 29); Terminal.app and the whole
+  M2.4 UI on the phone (rex app); and the by-hand boxes left unticked in
+  #157, #162 (a `counted` line for an edit), #172, #187 (the gap by
+  hand), #195, #206, #218, #232, #250, #254, #260 (the phone; the server
+  stop was checked, its box unticked), #269, #286 (a rename) and #293.
 - **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
   1. The M2 to M3 repo-health review of docs/health/README.md, by the `repo-health` agent. The later steps start from its numbers and recommendations.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
