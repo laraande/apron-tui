@@ -350,9 +350,12 @@ entries in `docs/BACKLOG.md` (each removed when done), worked with the
      each deferred bug has a backlog entry;
    - backlog PRs waiting to be accepted;
    - "(the user decides)" entries, with their questions;
-   - patterns at three sightings and open chain proposals;
+   - the tooling backlog: the entries to work now, and how many are
+     parked;
    - stale work: pushed branches and draft PRs with no push for a few
-     days.
+     days;
+   - this machine's worktrees whose pull request has merged;
+   - plan rows left `in review` whose pull requests have merged.
 
    From phase 2 it reads Linear's Triage and Needs decision views
    instead.

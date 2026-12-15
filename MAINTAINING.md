@@ -15,9 +15,10 @@ The `maintain` skill (`/maintain`) gathers what below waits on the
 maintainer into one view: pull requests ready to merge, in a suggested
 order, with their conflicts and Deferred items; backlog PRs to accept;
 "(the user decides)" entries; the two backlogs (product and
-tooling); stale branches and draft PRs; and this machine's worktrees
+tooling); stale branches and draft PRs; this machine's worktrees
 whose PR has merged with nothing left in them, which `make
-worktree-prune` would offer. It acts on nothing.
+worktree-prune` would offer; and the `docs/PLAN.md` rows left
+`in review` whose pull requests have merged. It acts on nothing.
 
 ## Intake: what goes into the backlog
 

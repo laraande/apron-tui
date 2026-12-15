@@ -372,7 +372,7 @@ class ReportTest(unittest.TestCase):
         self.assertIn("C2", one)
         self.assertIn("no entry found", one)
         self.assertIn("#22", out.split("2. Backlog PRs")[1].split("3. Waiting")[0])
-        three = out.split("3. Waiting on your decision")[1].split("4. Due")[0]
+        three = out.split("3. Waiting on your decision")[1].split("4. Tooling backlog")[0]
         self.assertIn("Name the binary (the user decides) (Before the first release, chore)", three)
         self.assertIn("Clickable URLs (the user decides) (Any time, no kind)", three)
         self.assertNotIn("patterns", out)

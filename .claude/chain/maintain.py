@@ -290,8 +290,8 @@ def plan_rows(run, text):
             print("   incomplete: gh pr view failed for %s" % ", ".join("#" + n for n in unread))
         elif all(states[n] == "MERGED" for n in numbers):
             found += 1
-            print("   %s, %s: %s merged: set it to `done`" % (c(heading, 60), c(name, 60),
-                                                             ", ".join("#" + n for n in numbers)))
+            print("   %s, %s: %s merged: set it to `done` (to `in progress` if a part of it is not built yet)" % (
+                c(heading, 60), c(name, 60), ", ".join("#" + n for n in numbers)))
     if not found and not failed:
         print("   none")
     return (1 if found else 0), failed
