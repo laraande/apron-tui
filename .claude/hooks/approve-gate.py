@@ -23,8 +23,9 @@ exit 2:
     (chain-args-approved); each of these words, the file's name too, as
     written and as the shell reads it (pr_gate.mentions);
   - Write, Edit, MultiEdit and NotebookEdit on a file of that name.
-The pending file, `approve.py pending` and `approve.py check` (the
-preflight's) pass.
+The pending file, `approve.py pending`, `approve.py check` (the
+preflight's) and `approve.py take` (the workflow's `approve take`
+runner) pass.
 
 Commands are split into simple commands with push-gate.py's parser
 (quotes, comments, substitutions, redirections, keywords, wrappers such
