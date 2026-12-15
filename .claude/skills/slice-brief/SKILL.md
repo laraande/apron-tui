@@ -378,8 +378,8 @@ checklist pass, the reviews and their fixes:
   all 40 characters) and `pr` (the draft PR's number, a number). A fix
   gives `kind` `fix`, no `pr`, and `spec`: `true` when pr-ready's
   review table calls for the spec review of the code the brief's Code
-  section names, else `false`. In a session whose checkout does not
-  hold the script yet, pass its path in the worktree as `scriptPath`.
+  section names, else `false`. The tool reads the script from the
+  session's own checkout, by its name.
 - When the run returns, go on at once with pr-ready, "After a workflow
   run", in this session: it says what each result means and does the
   fold, `mark-ready.sh`, the description and the PR.
