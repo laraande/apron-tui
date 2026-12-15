@@ -120,7 +120,7 @@ merge-drivers:
 	python3 -I -B .claude/chain/backlog_merge.py install
 
 # The user approves the slice-build arguments the planner wrote, for one
-# run (.claude/chain/approve.py; docs/CHAIN.md, "Starting the workflow").
+# run (.claude/chain/approve.py; docs/chain/CHAIN-2026-12-14.md, "Starting the workflow").
 # Typed as `! make approve` in the main checkout (approve.py refuses a
 # linked worktree, whose copies are a branch's), so it runs as the
 # user's command: .claude/hooks/approve-gate.py refuses the usual forms

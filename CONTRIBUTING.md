@@ -5,15 +5,12 @@ session works on it at once: finding something to do, saying you're on
 it, doing it, and getting it merged without stepping on anyone else.
 
 > The workflow changes in phases (below). This guide gives phase 1's
-> rules as the current ones; parts marked *(planned)* come
-> with phase 1's tooling PRs. Phases 2 and 3 are the planned direction. The open
-> points at the end are not decided yet.
+> rules as the current ones. Phases 2 and 3 are the planned direction.
+> The open points at the end are not decided yet.
 >
-> Changed on 2026-12-14, after a review of the build chain: the chain
-> is parked (`docs/CHAIN.md`), review depth depends on the kind of PR,
-> nits are fixed or dropped without a record, and tooling work has its
-> own backlog, `docs/TOOLING.md`. The sections below say so where it
-> applies; "Phase 1 tooling" describes what was built before that.
+> How a slice or a fix is built from its brief and merged, with
+> agents, is in `docs/PROCESS.md`, with the hooks and the protected
+> paths. This guide is about working side by side.
 
 Who decides what (accepting backlog entries, scheduling, reviewing and
 merging) is in [MAINTAINING.md](MAINTAINING.md): contributors propose,
@@ -33,7 +30,7 @@ taken when it is needed:
 
 | Phase | When | What changes |
 |---|---|---|
-| 1 | now | nits move to one file per PR under `docs/review/`; `main` is merged into an open PR only on a conflict; planning files run only their own tests |
+| 1 | now | a nit is fixed in its PR or dropped, with no shared file; `main` is merged into an open PR only on a conflict; planning files run only their own tests; tooling work has its own backlog, `docs/TOOLING.md` |
 | 2 | when the backlog outgrows one file | the backlog moves to Linear: a triage inbox, states that say whether an item is ready, assignment as the claim |
 | 3 | when users send feedback | the TUI sends feedback straight to the Linear triage inbox |
 
@@ -49,7 +46,8 @@ taken when it is needed:
 | Briefs for slices and fixes | `docs/briefs/` | its own commit at the start of the slice or fix branch (slice-brief, fix-brief) |
 | Review standards: the rules code and reviews follow | `docs/review/STANDARDS.md` | the PR that adopts a rule |
 | Nits and nit patterns up to 2026-12-14 | `docs/review/nits/`, `docs/review/patterns/` | nobody: an archive |
-| Changes proposed to the build chain up to 2026-12-14 | `docs/chain/proposals.md` | nobody: a frozen archive |
+| How a slice or fix is built and merged, the hooks, the protected paths | `docs/PROCESS.md` | a tooling PR |
+| The slice-build chain's design and its proposals ledger, up to 2026-12-14 | `docs/chain/` | nobody: an archive |
 
 ## Finding work
 
@@ -71,8 +69,11 @@ when a user would not notice it. Its header gives its four rules: an
 entry needs a hit (a real
 run or PR ran into it; a repeat raises the hit count, no new entry);
 its "Now" section holds at most 5 entries; a parked entry not hit
-again by the next milestone boundary is dropped there; and at most one
-tooling PR that works an entry per merged slice. Only Now entries are
+again by the next milestone boundary is dropped there (the first such
+drop is at the end of M3); and at most one tooling PR that works an
+entry per merged product PR (a slice, an increment or a product fix),
+from M3 on: the rows of the tooling milestone (`docs/PLAN.md`, M2.5)
+are planned work and don't count. Only Now entries are
 worked. Agents list
 them with the `tools-session` skill, which hides those already being
 worked on.
@@ -107,7 +108,7 @@ pushing its brief commit (and the PLAN row edit before it, if any)
 it"); its builder gets the draft PR's number and writes it in the slice's
 PLAN row. Its built commits stay unpushed until `pr-ready`. While
 origin holds only those commits, `rebase.py --pushed-brief yes` can
-still rebase it (docs/CHAIN.md, "Rebasing a branch").
+still rebase it (docs/PROCESS.md, "Rebasing a branch").
 
 If you drop the work, close the draft PR with a comment saying why. An
 agent leaves deleting the remote branch to a person (the push hook
@@ -162,8 +163,7 @@ yourself and move it to In Progress.
 A slice or a fix-lane bug is built from its brief (the `slice-brief`
 and `fix-brief` skills) by one builder agent the planner session
 starts in the branch's worktree; a builder's question goes to the
-maintainer, and the same builder continues. The `slice-build`
-workflow that did this before is parked (`docs/CHAIN.md`).
+maintainer, and the same builder continues (`docs/PROCESS.md`).
 
 ## Adding a bug or a request
 
@@ -202,25 +202,18 @@ a review, and the review prompts cite it.
 
 A nit is a small thing a review found that isn't worth holding the PR
 for. A nit is fixed in its PR (about five at most) or dropped, and
-nothing is recorded. Until 2026-12-14 each PR wrote its nits to
-`docs/review/nits/<branch>.md`, tagged with a pattern in
-`docs/review/patterns/<slug>.md`, and a pattern seen three times was
-proposed as a rule. That loop is closed: no new nits files, no new
-patterns, no decisions on due patterns. The files stay as an archive
-(`make nits` still counts it), and the rules it produced stay in
-`STANDARDS.md`, which is still followed.
+nothing is recorded. `docs/review/nits/` and `docs/review/patterns/`
+are an archive of the nits and patterns recorded until 2026-12-14
+(`make nits` counts it); the rules they produced are in
+`STANDARDS.md`.
 
 `docs/review/` is protected like `docs/chain/`, and so are this guide
-and MAINTAINING.md: a run of the build chain may not change them, so
-an agent can't weaken a standard it is reviewed against. The push
-gate enforces that only in a chain run (`APRON_CHAIN=1`), and nothing
-sets that while the chain is parked. Until then two things stand in
-for it: the builder agent is told never to change a protected path,
-and the planner checks the builder's diff against the protected
-paths before `pr-ready` (slice-brief, step 5). What the hooks refuse
-in every session still holds: a push to `main`, deleting a remote
-branch, merging a PR, and `gh pr create` (except `--draft`) or `gh pr
-ready` without the `mark-ready.sh` record.
+and MAINTAINING.md: a builder agent may not change them, so an agent
+can't weaken a standard it is reviewed against. No hook refuses such
+a change: the builder is told never to make one, and the planner
+checks the builder's diff against the protected paths before
+`pr-ready` (docs/PROCESS.md, "Protected paths" and its "Hooks", which
+lists what the hooks do refuse in every session).
 
 The 83 patterns of the old `docs/chain/nits.md` moved to
 `docs/review/patterns/` on 2026-12-11 with their sightings, so their
@@ -228,14 +221,13 @@ counts carried over; each keeps its old number (T1, T2, …) as a field,
 so the numbers cited in merged PRs still lead somewhere
 (`python3 -I -B .claude/chain/nits.py find T12`).
 
-## Build chain proposals
+## The chain archive
 
-The build chain (`docs/CHAIN.md`) is parked since 2026-12-14: it is
-not run, and comes back only by the maintainer's decision. Its retros
-proposed changes to the chain itself (its prompts, scripts, checks),
-kept in `docs/chain/proposals.md`. That ledger is now a frozen
-archive: no retro, no sweep and no new row. Tooling work, the chain's
-replacement included, is queued in `docs/TOOLING.md`.
+`docs/chain/` is an archive: the design of the slice-build chain, a
+workflow of agents that built slices until it was parked on
+2026-12-14, and the ledger of changes its runs proposed
+(`docs/chain/proposals.md`). Nothing is added there. Tooling work is
+queued in `docs/TOOLING.md`.
 
 ## Changing the plan
 
@@ -312,10 +304,9 @@ Agents follow the same rules, through three layers:
   An agent following a skill follows this guide.
 - **Checks** hold what can be checked: archtest, the docs fast path,
   and the hooks (no push to `main`, no merge, no ready PR without the
-  `mark-ready.sh` record). The protected paths are refused by a hook
-  only in a chain run; while the chain is parked, the builder's rule
-  and the planner's diff check hold them ("Review standards and
-  nits", above).
+  `mark-ready.sh` record). No hook refuses a change to a protected
+  path: the builder's rule and the planner's diff check hold them
+  ("Review standards and nits", above).
 
 If this guide and the tooling disagree, the tooling is wrong; fix it, or
 change the guide in the same PR.
@@ -348,8 +339,9 @@ entries in `docs/BACKLOG.md` (each removed when done), worked with the
      CONTRIBUTING.md and MAINTAINING.md too;
    - `docs-coupled.txt` lists `docs/review/`, CONTRIBUTING.md and
      MAINTAINING.md;
-   - `docs/CHAIN.md` follows, with `rebase.py`'s refusal message (merge
-     `main` in only on a conflict).
+   - the chain's design doc (archived as
+     `docs/chain/CHAIN-2026-12-14.md`) follows, with `rebase.py`'s
+     refusal message (merge `main` in only on a conflict).
 3. **A `maintain` skill** *(done)* for the maintainer: read-only, it
    reports what waits on the maintainer and acts on nothing
    (`/maintain`, which runs `.claude/chain/maintain.py report`):
@@ -394,9 +386,8 @@ own ("Apron TUI"), with these states:
   fix-now bug). Kind and area are labels.
 - **Agents work only from Ready issues** and never act on Triage: text
   there hasn't been reviewed by anyone.
-- **What stays in the repository**: what code, tests or the build chain
-  read: the plan, briefs, the NOTES.md Tracker, `docs/review/`, and the
-  chain's proposals.
+- **What stays in the repository**: what code, tests or the skills
+  read: the plan, briefs, the NOTES.md Tracker and `docs/review/`.
 
 The skills move with it: `bug-report` files a Triage issue,
 `tools-session` lists a Ready view, `handoff` names the next issue. The

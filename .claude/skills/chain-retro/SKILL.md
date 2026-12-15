@@ -1,6 +1,6 @@
 ---
 name: chain-retro
-description: PARKED with the chain since 2026-12-14 (docs/CHAIN.md): do not use it, after a build or otherwise; no retro is written. Only when the maintainer has decided to bring the chain back and types /chain-retro. It wrote the retro of one slice-build workflow run (docs/CHAIN.md, "Seeing and auditing a run"): outcome, timeline, cost and time per model and phase, the audit's flags, and proposed changes to the chain.
+description: PARKED with the chain since 2026-12-14 (docs/chain/CHAIN-2026-12-14.md): do not use it, after a build or otherwise; no retro is written. Only when the maintainer has decided to bring the chain back and types /chain-retro. It wrote the retro of one slice-build workflow run (docs/chain/CHAIN-2026-12-14.md, "Seeing and auditing a run"): outcome, timeline, cost and time per model and phase, the audit's flags, and proposed changes to the chain.
 ---
 
 # chain-retro: what one run did, cost, and should change
@@ -93,13 +93,15 @@ last). Never overwrite a file there: a second retro of a run gets `-2`. Sections
 6. **Findings**: a table of every review and re-check finding: id, the
    reviewer's label, the fixer's kind (bug, gap, records, test, nit),
    its outcome (fixed, not a bug, dropped, deferred, deferred question,
-   needs a decision), a nit's pattern, and what it should have been by the triage rules
-   (docs/CHAIN.md, "Triage, questions and the review mark"). Then the
+   needs a decision), a nit's pattern, and what it should have been by
+   the triage rules (docs/chain/CHAIN-2026-12-14.md, "Triage, questions
+   and the review mark"). Then the
    lessons: a label that misled, a nit that was a bug, a question the
    brief could have settled, a fixup aimed at the wrong commit.
 7. **Proposed changes**: numbered. Each: the file (a prompt in
    `.claude/workflows/slice-build.js`, a check in `.claude/chain/`, the
-   brief template, `docs/CHAIN.md`, `audit_run.py` itself), the change,
+   brief template, `docs/chain/CHAIN-2026-12-14.md`, `audit_run.py`
+   itself), the change,
    and the evidence from this run. Mark each `small` or `needs a
    decision`. If one is already a row in the proposals ledger
    (`docs/chain/proposals.md`), name its id (`R3`);

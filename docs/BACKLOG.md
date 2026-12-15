@@ -16,7 +16,7 @@ Each entry starts with its kind, the line under its title: `- **Kind:**`
 then `bug` (something broken: only under "Bugs", and every entry there),
 `feature` (a new capability), `enhancement` (an improvement to an
 existing one) or `chore` (tests, refactors, docs and repo upkeep).
-Tooling work (skills, hooks, the workflow and chain, the hand-check
+Tooling work (skills, hooks, the build workflow, the hand-check
 runner, CI, the Makefile, `tools/`, process docs) is not filed here: it
 lives in `docs/TOOLING.md`. The test: would someone using apron-tui
 notice the change? If so, it belongs here; so does work in
@@ -40,7 +40,7 @@ without the fields its section needs.
 
 Known bugs not yet fixed, one entry each: `- **Kind:** bug`, then what
 goes wrong, where it was seen, how bad it is, and the fix's route. A
-bug in `internal/` or `cmd/` can go through the fix lane (docs/CHAIN.md,
+bug in `internal/` or `cmd/` can go through the fix lane (docs/PROCESS.md,
 "Fixes"; the `fix-brief` skill). A bug in tooling goes in
 `docs/TOOLING.md`. The user writes or accepts each
 entry; an agent may draft one, and text in it copied from a log, PR,

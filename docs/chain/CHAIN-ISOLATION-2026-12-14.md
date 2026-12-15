@@ -1,5 +1,10 @@
 # Running the chain in a sealed box
 
+> **Archive, not current.** This page is the design for sealing the
+> slice-build chain in a box, as it stood when the chain was parked on
+> 2026-12-14 (the last commit with it in use: 6b4d73f5). Nothing here
+> describes how work is done now: see `docs/PROCESS.md`.
+
 A decision page, 2026-12-11. **Status: decided (2026-12-11).** The
 decisions are at the end. Staged path step 1, the result check, is
 built (`.claude/chain/result_check.py`); steps 2 and 3 wait for the

@@ -121,7 +121,7 @@ drift:
    the entry's own "(the user decides)"): done, decided but still
    waiting, or still open.
 2. **Restated rules:** each rule a guide restates (CONTRIBUTING.md,
-   MAINTAINING.md, docs/CHAIN.md, README.md) against its home
+   MAINTAINING.md, docs/PROCESS.md, README.md) against its home
    (CLAUDE.md, a skill, docs/review/STANDARDS.md, the BACKLOG intro):
    the same, or drifted.
 3. **Claims about tooling:** each thing a doc says a script, hook or CI
@@ -131,7 +131,7 @@ A missing path in backticks under a top-level folder
 (`internal/store`) is not a finding here: archtest's `TestDocPathsExist`
 fails on it in every pull request (a path still to be made is marked
 *(planned)* after its closing backtick). The test skips a path written
-without backticks (docs/CHAIN.md, Safety), a top-level file
+without backticks (docs/PROCESS.md, Safety), a top-level file
 (`NOTES.md`), a path inside a span with a space or a pattern in it (a
 command, `<row-id>`), and one in a code block (its doc comment gives
 the full list); a missing one of those is a finding.

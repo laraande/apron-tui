@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The ledger of the chain's proposed changes (docs/CHAIN.md, "Seeing and
-auditing a run"): the bookkeeping for the chain-retro and chain-sweep
+"""The ledger of the chain's proposed changes
+(docs/chain/CHAIN-2026-12-14.md, "Seeing and auditing a run"): the bookkeeping for the chain-retro and chain-sweep
 skills. Read only: the skills edit the ledger, this checks and reads it.
 
     proposals.py status [--ledger F] [--runs D]   retros since the last sweep; says when one is due

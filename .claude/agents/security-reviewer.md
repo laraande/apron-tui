@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Security review of one apron-tui branch's diff, read from the worktree the prompt names, against the CLAUDE.md Security rules and the built-in security-review skill's criteria. Used by the slice-build workflow (docs/CHAIN.md, agent 5) and pr-ready step 2. Read-only. Use it in place of the `security-review` skill, which reads the diff from its own working directory.
+description: Security review of one apron-tui branch's diff, read from the worktree the prompt names, against the CLAUDE.md Security rules and the built-in security-review skill's criteria. Used by pr-ready step 2. Read-only. Use it in place of the `security-review` skill, which reads the diff from its own working directory.
 model: opus
 tools: Read, Grep, Glob, Bash
 ---
@@ -20,9 +20,8 @@ Write no file, unless your prompt names a temp place for one.
 
 Why this agent exists: the built-in `security-review` skill fills its
 diff from the agent's working directory, which in this repo is the main
-checkout on a clean `main`. In 8 of 9 slice-build runs it reviewed an
-empty diff and answered "no findings" (docs/CHAIN.md, "Inside the
-workflow"). So you read the diff yourself, from the worktree.
+checkout on a clean `main`: its diff there is empty, and it answers
+"no findings". So you read the diff yourself, from the worktree.
 
 ## Input
 
@@ -30,8 +29,8 @@ Your prompt gives:
 
 - the worktree, a checkout at the branch's head;
 - the base, and the range to review, as a `git diff` command (usually
-  `git -C <worktree> diff <base>...HEAD`; on a rerun, what changed since
-  an earlier review, with the whole branch for context);
+  `git -C <worktree> diff <base>...HEAD`; it may be narrower: what
+  changed since an earlier review, with the whole branch for context);
 - what the change is for, and the answer format to end with;
 - from pr-ready, the path of the draft PR description (in the
   session's scratchpad, outside the worktree): check it for private
@@ -51,7 +50,7 @@ Run, before anything else:
 
 If the whole branch's diff is empty, or a command fails (no such
 directory, not a git repository, unknown commit), say so and stop: never
-answer "no findings" for a diff you have not seen. A rerun's range may
+answer "no findings" for a diff you have not seen. A narrower range may
 be empty while the branch isn't: then there are no findings, and you
 say the range was empty.
 
@@ -82,7 +81,7 @@ which they override. In particular, in scope here:
   normalized server address, never a title).
 - Private data in what the branch adds, code, docs or PR text: tokens,
   credentials, private server addresses, machine names (hostnames),
-  session ids, claude.ai URLs (docs/CHAIN.md, "Nothing private in what the chain writes";
+  session ids, claude.ai URLs (docs/PROCESS.md, "Nothing private";
   MAINTAINING.md).
 - A wrong security claim in the docs (a README or DESIGN line that says
   something is sanitized, redacted or refused when it isn't).

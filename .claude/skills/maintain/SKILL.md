@@ -31,8 +31,8 @@ status` fails, the lists fed by GitHub say "incomplete"; say so.
 Show the output as it is, lists 1 to 6, except list 4: it is short
 lines, readable on a phone. Don't re-sort or drop lines. List 4 (nit
 patterns due and
-open chain proposals) is no longer a decision: both are archives
-since 2026-12-14 (docs/CHAIN.md), so say only "list 4: archived,
+open chain proposals) is no decision: both are archives
+(docs/PROCESS.md, "Nit patterns"), so say only "list 4: archived,
 nothing to decide" in its place.
 
 The script lists the product backlog (`docs/BACKLOG.md`) only. Read
@@ -44,7 +44,8 @@ At a milestone boundary (a milestone's last increment merged, as
 `docs/TOOLING.md`'s header defines it; or when the user says so), add
 the tooling backlog's grooming as things to
 decide, never done here: each Parked line with no new hit since the
-last boundary, to drop (its rule 3); and, when Now holds fewer than 5,
+last boundary, to drop (its rule 3: first at the end of M3, not of
+M2); and, when Now holds fewer than 5,
 the Parked lines that were hit again, to move up.
 
 Then, in at most five lines,

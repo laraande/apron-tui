@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""The planner's rebase of a slice or fix branch onto main (docs/CHAIN.md,
+"""The planner's rebase of a slice or fix branch onto main (docs/PROCESS.md,
 "Rebasing a branch").
 
 Usage:
   rebase.py --worktree DIR --scratch DIR [--onto REV] [--no-fetch yes]
             [--accept-changed yes] [--dry-run yes] [--pushed-brief yes]
 
-Only the planner runs it, by hand: before a slice-build run that
-can't go on against its base (a fold conflict onto origin/main, or a
-check red on base that main has fixed: docs/CHAIN.md, "Starting the
-workflow"), and once before
-pr-ready; never during a run, never an agent. A branch with an
+Only the planner runs it, by hand: once in pr-ready, before the PR
+opens, and before a build only when the builder can't go on against
+its base (a check red on base that main has fixed); never an agent. A branch with an
 upstream, or on origin (pushed: a claim, a draft or an open PR), is
 refused: once pushed, merge main in, and only if it conflicts
 (CONTRIBUTING.md).
@@ -20,14 +18,14 @@ PR (pushed without -u), whose origin head, fetched fresh, holds only
 the branch's leading pre-build commits: each changes docs/PLAN.md or
 slice briefs and nothing else, and none is a merge or a fixup!,
 squash! or amend! commit. Merging main in can't get past a conflict in
-one of those: the preflight's rehearsal replays them onto origin/main
+one of those: the fold must still rewrite the commits origin holds
 (M2.4e3). The rebase runs as below, and once it has moved the branch,
 the JSON's push is the command that puts the rebased counterparts of
 origin's commits there with --force-with-lease (built commits stay
 local). rebase.py never pushes: the planner runs the push after the
-user's go, right after the run; a declined push is undone with `git
+user's go, right after the rebase; a declined push is undone with `git
 reset --keep <old_head>`, before anything else is committed. Refused:
-a fix branch (it stays unpushed until its fold, fix-brief); origin
+a fix branch (it stays unpushed until pr-ready, fix-brief); origin
 holding a built commit, a merge, a fixup or a commit HEAD doesn't
 have; --no-fetch; and a rebase whose counterparts of origin's commits
 are not all pre-build (a fixup the fold squashed into one brought
@@ -55,19 +53,19 @@ by hand once, with rerere on, is replayed):
    or the verdict is not_red (main fixed it, or changed what the test
    needs). The JSON gives brief_commit, the rebased commit of the last
    brief change (a PLAN row edit may come before the brief's first
-   commit): the next run's briefCommit.
+   commit): what fix_lane.py move takes as --brief-commit.
 
 A conflict rerere can't resolve stops it at once. Only when all of that
 passes is the branch moved (`git reset --keep`, the worktree being
 clean), unless --dry-run yes.
 
-The review mark (refs/chain/reviewed/<branch>, docs/CHAIN.md "Triage,
-questions and the review mark") carries over when `git range-diff` shows
+The review mark (refs/chain/reviewed/<branch>, a ref only the archived
+slice-build workflow wrote: docs/chain/CHAIN-2026-12-14.md,
+"Triage, questions and the review mark") carries over when `git range-diff` shows
 every patch the same after step 2 as after step 1, and the commits up to
 the mark replay cleanly onto the new first commit: the new mark is that
-replay, so the next run reviews the same changes it would have. Any
-difference leaves the old mark, which the next preflight ignores (its base
-is no longer below it): a full review.
+replay. Any difference leaves the old mark. A branch with no such ref
+(every branch built without that workflow) gives mark "none".
 
 Prints one JSON object: verdict (ok, conflict, changed, fail, not_red), applied,
 old_base, old_head, onto, new_head, commits (short SHA, subject, go_test),

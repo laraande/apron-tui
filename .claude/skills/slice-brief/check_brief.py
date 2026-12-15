@@ -24,8 +24,8 @@ protected-path and private-data checks are the same.
 
 --staged also checks what git has staged, right before the brief's commit:
 the brief alone (a fix brief's with its red test, `*_test.go` and
-`testdata/`). The workflow's prepare refuses a brief commit that changes
-anything else, so a PLAN row edit goes in a commit of its own first.
+`testdata/`). A brief commit changes nothing else, so a PLAN row edit
+goes in a commit of its own first.
 
 Exit status 0 with no output (or the brief as JSON with --json) when the
 brief passes; 1 with one problem per line on stderr when it does not; 2 on
@@ -44,7 +44,7 @@ import sys
 ROW_ID = re.compile(r"^M([0-9]+\.[0-9]+)([a-z])([0-9]?)$")
 SECTIONS = ["Scope", "Decisions", "Out of scope", "Code", "Checklist", "Stop and ask"]
 HEADER_FIELDS = ["Agreed", "Mockup"]
-# A fix brief: docs/briefs/fix-<slug>.md (slice-build's id for kind fix).
+# A fix brief: docs/briefs/fix-<slug>.md.
 FIX_ID = re.compile(r"^fix-[a-z0-9]+(?:-[a-z0-9]+)*$")
 FIX_SECTIONS = ["Symptom", "Reproducing test", "Intended behavior", "Code", "Checklist", "Out of scope", "Stop and ask"]
 FIX_HEADER_FIELDS = ["Agreed", "Kind"]
@@ -76,7 +76,7 @@ def _load_push_gate():
     return mod
 
 
-# The protected paths of docs/CHAIN.md, Safety: the push gate's list, in
+# The protected paths (docs/PROCESS.md, "Protected paths"): the push gate's list, in
 # any case, as a file or folder the brief names in backticks (`go.mod`,
 # `.claude/settings.json`, `internal/x/CLAUDE.md`, `tools`). A mention in
 # prose is not a file to change, and passes.
@@ -385,7 +385,7 @@ def check(path, plan_path, draft=False):
     build = code + "\n" + "\n".join(b["body"].get("Checklist", []))
     hits = sorted({t.strip() for t in re.findall(r"`([^`\n]+)`", build) if is_protected(t.strip())})
     if hits:
-        problems.append("the Code section or the Checklist names a protected path (%s); a slice never changes one (docs/CHAIN.md, Safety): put the need in Stop and ask" % ", ".join(hits))
+        problems.append("the Code section or the Checklist names a protected path (%s); a slice never changes one (docs/PROCESS.md, \"Protected paths\"): put the need in Stop and ask" % ", ".join(hits))
 
     plan = None
     try:
@@ -409,7 +409,7 @@ def check(path, plan_path, draft=False):
     for i, line in enumerate(text.splitlines(), 1):
         for rx, what in PRIVATE:
             if rx.search(line):
-                problems.append("line %d: %s; a brief holds nothing private (docs/CHAIN.md, Safety)" % (i, what))
+                problems.append("line %d: %s; a brief holds nothing private (docs/PROCESS.md, \"Nothing private\")" % (i, what))
         for m in URL.finditer(line):
             scheme, host = m.group(1).lower(), m.group(2).rstrip(".,;:!?")
             if "@" in host:

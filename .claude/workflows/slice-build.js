@@ -1,7 +1,7 @@
 export const meta = {
   name: 'slice-build',
   description: 'Build an agreed apron-tui slice or fix from its brief, then gates, validator, reviews, fixes, re-check and fold (docs/CHAIN.md). Never pushes.',
-  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments: the planner writes them with .claude/chain/approve.py pending, the user types ! make approve, and the preflight refuses any others) once a slice or fix brief is agreed and committed as the branch\'s first commit, after a PLAN row edit if any (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\'), pr (a slice\'s draft PR number, from its claim; none for a fix)} (docs/CHAIN.md, "Starting the workflow").',
+  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments: the planner writes them with .claude/chain/approve.py pending, the user types ! make approve, and the preflight refuses any others) once a slice or fix brief is agreed and committed as the branch\'s first commit, after a PLAN row edit if any (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\'), pr (a slice\'s draft PR number, from its claim; none for a fix)} (docs/chain/CHAIN-2026-12-14.md, "Starting the workflow").',
   phases: [
     { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main, a rex terminal if a hand check is due; a fix: its test red at the brief commit; the fold rehearsed onto origin/main (conflicts only)' },
     { title: 'Build', detail: 'builder (Opus; Sonnet for a fix), up to 3 runs' },
@@ -15,7 +15,7 @@ export const meta = {
   ],
 }
 
-// docs/CHAIN.md, "Inside the workflow". Each fix loop runs once: a second
+// docs/chain/CHAIN-2026-12-14.md, "Inside the workflow". Each fix loop runs once: a second
 // failure stops the run. Agents that judge (builder, gates, validator,
 // reviews, fixers, re-check) are capped at MAX_AGENTS; runners, which only
 // run one given command, have their own cap.
@@ -29,11 +29,11 @@ export const meta = {
 //                red reproducing test too, which the fold moves into the fix)
 //   base         what the branch is cut from: a SHA, its merge-base with
 //                origin/main or rebase.py's onto (origin/main works only
-//                until main moves; docs/CHAIN.md, "Starting the workflow")
+//                until main moves; docs/chain/CHAIN-2026-12-14.md, "Starting the workflow")
 //   out          absolute path prefix for the run's scratch directory: the
 //                preflight makes <out>-<UTC time>-<6 random characters> (a
 //                rerun needs no new path) and prints it; the parent must exist
-//   kind         'slice' (default) or 'fix' (docs/CHAIN.md, "Fixes"): a fix
+//   kind         'slice' (default) or 'fix' (docs/chain/CHAIN-2026-12-14.md, "Fixes"): a fix
 //                has no PLAN row, a Sonnet builder and fixer (MODELS), and
 //                the red-test rule (fix_lane.py)
 //   pr           a slice's draft PR number (a whole number): the claim opened
@@ -51,7 +51,7 @@ const MAX_BUILDS = 3
 const MAX_PROBLEMS = 3000 // characters of check's problems sent back to the validator
 // Nits a run fixes, in a batch, without a failing-first test each (about 15
 // minutes of fixer time); the rest are dropped, or deferred when the reviewer
-// rated them above minor (docs/CHAIN.md, "Triage").
+// rated them above minor (docs/chain/CHAIN-2026-12-14.md, "Triage").
 const NIT_BUDGET = 5
 
 class Stop extends Error {
@@ -64,7 +64,7 @@ const KIND = A.kind || 'slice'
 const IDS = { slice: /^M[0-9]+\.[0-9]+[a-z][0-9]?$/, fix: /^fix-[a-z0-9]+(?:-[a-z0-9]+)*$/ }
 // The models of the agents that write code, by kind. The reviews, the
 // re-check and the gates' judges stay as they are for every kind; the
-// security review always runs (docs/CHAIN.md, "Fixes").
+// security review always runs (docs/chain/CHAIN-2026-12-14.md, "Fixes").
 const MODELS = { slice: { builder: 'opus', fixer: 'opus' }, fix: { builder: 'sonnet', fixer: 'sonnet' } }
 const FIX = KIND === 'fix'
 // The brief commit: A.briefCommit until a fix's fold rewrites it (fold()).
@@ -298,7 +298,7 @@ const CONTEXT = () =>
 
 // The agents that work for long (builder, fixers, re-check) leave a line per
 // milestone in <out>/trace.log, which .claude/chain/status.py shows while
-// they run (docs/CHAIN.md, "Seeing and auditing a run"): the script's log()
+// they run (docs/chain/CHAIN-2026-12-14.md, "Seeing and auditing a run"): the script's log()
 // lines only reach the run's record when it ends.
 const TRACE_KINDS = 'start (you begin an item), test (its failing test, by name), proof (it fails without ' +
   'the fix), fix, commit (short SHA and subject), decision (a choice you made, or the question you stop on), ' +
@@ -366,7 +366,7 @@ function canonical(a) {
 async function preflight() {
   state.stage = 'Preflight'
   phase('Preflight')
-  // The arguments the user approved for this run (docs/CHAIN.md, "Starting
+  // The arguments the user approved for this run (docs/chain/CHAIN-2026-12-14.md, "Starting
   // the workflow"): approve.py check compares them with the run's, names
   // each difference and prints the sha256 of the approved ones, which must
   // be this run's own. It runs last, and from origin/main whatever toolsRev
@@ -410,12 +410,12 @@ async function preflight() {
     'python3 -I -B "$O/tools/.claude/chain/check_validation.py" prepare ' + (A.draft ? '--draft ' : '') +
     '--brief ' + sq(A.brief) + ' --brief-commit ' + sq(A.briefCommit) + ' --base "$B" --head HEAD ' +
     '--worktree ' + sq(W) + ' --out "$O/v0" && echo "PINNED=ok"' +
-    // A fix: its reproducing test fails at the brief commit (docs/CHAIN.md, "Fixes").
+    // A fix: its reproducing test fails at the brief commit (docs/chain/CHAIN-2026-12-14.md, "Fixes").
     // A resume from the gates may find the test already moved by an earlier
     // run's fold (RED=moved): that run proved it red.
     (FIX ? ' && python3 -I -B "$O/tools/.claude/chain/fix_lane.py" red --input "$O/v0/input.json" --scratch "$O/scratch/red"' +
       (FROM === 'gates' ? ' --moved-ok yes' : '') : '') +
-    // The fold rehearsed onto origin/main (docs/CHAIN.md, "Rebasing a
+    // The fold rehearsed onto origin/main (docs/chain/CHAIN-2026-12-14.md, "Rebasing a
     // branch"), the fixups an earlier run left included (M2.4a2: they
     // conflicted, found only at the fold, after a whole run): a conflict
     // stops the run before any agent, for the planner's rebase; main
@@ -487,7 +487,7 @@ async function preflight() {
   if (kv.ONTO === 'conflict') {
     throw new Stop('Preflight', 'the branch does not fold onto origin/main (' + short(kv.MAIN) + ') without a conflict (fixups out of ' +
       'order or aimed at the wrong commit, or main changed the same lines): the planner rebases it first (.claude/chain/rebase.py, ' +
-      'docs/CHAIN.md "Rebasing a branch"); the conflict is in ' + OUT + '/fold-main.json')
+      'docs/chain/CHAIN-2026-12-14.md "Rebasing a branch"); the conflict is in ' + OUT + '/fold-main.json')
   }
   prepared = { dir: OUT + '/v0', input: jsonIn(f.text) }
   BASE = kv.BASE
@@ -604,7 +604,7 @@ const LINT_FIXUPS = () => 'Before you return, run `make lint` and `python3 -I -B
 const DOC_COMMENTS = 'Update the doc comment of each function whose behavior you change, in the same commit. '
 
 // R67, R70, R79: how a finding is labeled, for the reviews that give the
-// label and the fixer that triages by it (docs/CHAIN.md, "Triage"). R73 (two
+// label and the fixer that triages by it (docs/chain/CHAIN-2026-12-14.md, "Triage"). R73 (two
 // reviews' labels for one case) is in TRIAGE alone: only the fixer sees both.
 const LABELS = 'Labels: a finding whose failure scenario breaks one of the brief\'s decisions (B1, B2, ..., or F1, F2, ... ' +
   'in a fix brief) is important, never a nit. `pre_existing` only for a bug also on the base, in code the branch did not ' +
@@ -797,7 +797,7 @@ async function onBase(label, g0) {
   }
   report.gates.push({ when: 'base', label: label + ' on base', verdict: g.verdict, checks: g.checks, head: g.head, report: g.report })
   log(label + ' on base ' + short(BASE) + ': ' + (g.checks || []).map(c => c.name + ' ' + c.status).join(', '))
-  if (g.failed.length) throw new Stop(state.stage, 'base ' + short(BASE) + ' fails ' + g.failed.join(', ') + ': fix on main first; if origin/main passes them already, the planner rebases (docs/CHAIN.md, "Starting the workflow") (' + (g.report || 'gates.json') + ')')
+  if (g.failed.length) throw new Stop(state.stage, 'base ' + short(BASE) + ' fails ' + g.failed.join(', ') + ': fix on main first; if origin/main passes them already, the planner rebases (docs/chain/CHAIN-2026-12-14.md, "Starting the workflow") (' + (g.report || 'gates.json') + ')')
 }
 
 const FIX_SCHEMA = {
@@ -847,7 +847,7 @@ const LIMIT =
   '`deferred_question`, with its own NOTES.md entry and Tracker row and a test that pins the accepted behavior (its name in `test`), ' +
   'committed as its fixup: never `fixed` by prose. '
 
-// The fixer's triage of review findings (docs/CHAIN.md, "Triage"): by kind
+// The fixer's triage of review findings (docs/chain/CHAIN-2026-12-14.md, "Triage"): by kind
 // and impact, not by the reviewer's label (M2.3f: "nits" that were
 // wrong-account bugs); questions go on with an interim answer (M2.3f: four
 // stops on questions, M2.4a1: every question from one step's limits).
@@ -960,7 +960,7 @@ async function fix(label, kind, findings) {
     const f = findings.find(y => y.id === x.id) || {}
     // The reviewer called it minor: its label, not the fixer's kind.
     const minor = /^(nit|minor|low|style|cosmetic|trivial)\b/i.test(f.severity || '')
-    // A nit past the budget is dropped (docs/CHAIN.md, "Triage"), and one
+    // A nit past the budget is dropped (docs/chain/CHAIN-2026-12-14.md, "Triage"), and one
     // returned deferred is taken as dropped, but only one the reviewer
     // called minor: one rated higher is fixed, or deferred with a why and a
     // candidate, so a fixer's "nit" that is a real bug is never dropped.
@@ -1600,7 +1600,7 @@ try {
   // leaves one open (a security finding, a decision, a fixer's bad result)
   // marks nothing, so the rerun's full review raises it again.
   // Every other stop once the findings are settled folds the fixups, this
-  // run's and an earlier one's, rehearsed first (docs/CHAIN.md, "Rebasing
+  // run's and an earlier one's, rehearsed first (docs/chain/CHAIN-2026-12-14.md, "Rebasing
   // a branch"): fixups carried into the next run, whose later fixups append
   // to the same files, may no longer fold (M2.4a2 run 3). The fold marks
   // what the reviews saw, if they ran. Not before a fix's build: the fold

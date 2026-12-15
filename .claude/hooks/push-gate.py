@@ -12,7 +12,9 @@ Refuses, with exit 2, in every session:
   - gh repo edit --enable-auto-merge;
   - MCP tools whose name holds "merge", delete_branch or delete_ref, and
     MCP branch writes (push, create_or_update_file, ...) to main.
-And only while the chain runs (APRON_CHAIN=1, set by its launcher):
+And only with APRON_CHAIN=1 in the environment, which nothing sets (it
+marks a session of the archived slice-build chain,
+docs/chain/CHAIN-2026-12-14.md):
   - force-pushes: --force, -f, --force-with-lease, --force-if-includes,
     and a +refspec (outside the chain, folding review fixes into a draft
     mockup PR's pushed commits still needs one);
@@ -23,7 +25,8 @@ And only while the chain runs (APRON_CHAIN=1, set by its launcher):
     be origin's main as git ls-remote reads it: a local ref that is
     missing or differs, a main that can't be read, a push URL that isn't
     origin's fetch URL, or a push to another remote, is refused): among its
-    checks, a diff that touches a protected path (docs/CHAIN.md, Safety:
+    checks, a diff that touches a protected path (docs/PROCESS.md,
+    "Protected paths":
     CLAUDE.md anywhere, CLAUDE.local.md, .claude/, .mcp.json, Makefile,
     GNUmakefile, tools/, handcheck/handcheck.conf, .github/, go.mod,
     go.sum, go.work, go.work.sum, vendor/, docs/chain/, docs/review/,
@@ -48,7 +51,7 @@ $VAR, a brace expansion, or a GraphQL query read from a file are not
 seen. A push refspec holding a $VAR or $(...) is not expanded: its
 destination is refused on main, and its source while the chain runs,
 and the message names the way past. GitHub's ruleset on main is the
-boundary (docs/CHAIN.md).
+boundary (docs/PROCESS.md, "Hooks").
 
 When it cannot judge a call (input it cannot read or parse, an internal
 error, or push-gate.sh finding no python3 or this file failing), it
@@ -83,14 +86,14 @@ _spec.loader.exec_module(pr_gate)
 
 MENTION = re.compile(r"\b(git|gh)\b", re.IGNORECASE)
 PUSH_OR_MERGE = re.compile(r"\b(push|merge)\b", re.IGNORECASE)
-# Protected paths (docs/CHAIN.md, Safety): no branch the chain pushes may
-# change them. CLAUDE.md and CLAUDE.local.md count anywhere; the protocol
+# Protected paths (docs/PROCESS.md, "Protected paths"): no slice or fix
+# branch may change them. CLAUDE.md and CLAUDE.local.md count anywhere; the protocol
 # submodule pointer shows as the path "protocol". make reads GNUmakefile
 # before Makefile, and Go builds vendor/ and a go.work's modules without
 # go.sum's check. docs/chain/ holds the proposals ledger, whose rows only
 # the user declines; docs/review/ the review standards and the nit
 # patterns, and CONTRIBUTING.md and MAINTAINING.md how they change: no
-# chain run may edit what it is reviewed against.
+# builder may edit what it is reviewed against.
 PROTECTED_FILES = {".mcp.json", "Makefile", "GNUmakefile", "handcheck/handcheck.conf",
                    "CONTRIBUTING.md", "MAINTAINING.md",
                    "go.mod", "go.sum", "go.work", "go.work.sum", "protocol"}
@@ -366,7 +369,7 @@ def origin_main(d):
         local = pr_gate.git(d, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}")
     except Exception as e:
         block("cannot read the local origin/main in %s (%s), which the result check measures the "
-              "branch from (docs/CHAIN.md, Safety); if it is missing, run git fetch origin and push "
+              "branch from (docs/chain/CHAIN-2026-12-14.md, Safety); if it is missing, run git fetch origin and push "
               "again." % (d, e))
     try:
         fetch = pr_gate.git(d, "remote", "get-url", "origin")
@@ -402,7 +405,7 @@ def origin_main(d):
               "the chain runs, the result check measures the branch from it.")
     if remote != local:
         block("the local origin/main (%s) is not origin's main (%s); the result check measures "
-              "the branch from main (docs/CHAIN.md, Safety); run git fetch origin and push again."
+              "the branch from main (docs/chain/CHAIN-2026-12-14.md, Safety); run git fetch origin and push again."
               % (local[:12], remote[:12]))
     _origin_main[d] = local
     return local
@@ -434,13 +437,13 @@ def gate_remote(d, words, has_repo):
 
 def gate_result(d, src, dst):
     """While the chain runs: the branch goes out under its own name, and
-    passes the result check (docs/CHAIN.md, Safety). Against origin's
+    passes the result check (docs/chain/CHAIN-2026-12-14.md, Safety). Against origin's
     main, read by origin_main (the local origin/main must agree with it):
     base is where the branch left it, and a merge may bring in only
     main's commits."""
     if unread(src) or unread(dst):
         block("cannot read the branch %s pushes (a variable or $(...) is not expanded here), "
-              "and while the chain runs it must pass the result check (docs/CHAIN.md, Safety); "
+              "and while the chain runs it must pass the result check (docs/chain/CHAIN-2026-12-14.md, Safety); "
               "write the branch name out, or cd into the branch's worktree first and push it as "
               "HEAD (git push -u origin HEAD)." % shown(src if unread(src) else dst))
     if not src or src != dst:
@@ -459,7 +462,7 @@ def gate_result(d, src, dst):
         block("the result check could not run on %s in %s (%s); while the chain runs, a push "
               "it can't check is refused." % (src, d, e))
     if problems:
-        block("%s fails the result check (.claude/chain/result_check.py; docs/CHAIN.md, Safety): %s"
+        block("%s fails the result check (.claude/chain/result_check.py; docs/chain/CHAIN-2026-12-14.md, Safety): %s"
               % (src, "; ".join(problems)))
 
 
@@ -514,7 +517,7 @@ def gate_unnamed_refs(d, flags, refspecs, git_config, git_env=()):
     an earlier command, and config an earlier part of the same Bash call
     writes (git config, git remote set-url && git push): the gate reads
     the config before any of the call runs (hooks are advisory,
-    docs/CHAIN.md)."""
+    docs/PROCESS.md, "Hooks")."""
     names = [f.split("=", 1)[0] for f in flags]
     if "--tags" in names or "--follow-tags" in names:
         block("while the chain runs, a push sends only its branch, which the result check reads; "
@@ -564,7 +567,7 @@ def gate_push(d, args, git_config=(), git_env=()):
         name = f.split("=", 1)[0]
         letters = short_flags(f)
         if chain_running() and (name in ("--force", "--force-with-lease", "--force-if-includes") or "f" in letters):
-            block("force-pushes are not allowed; a pushed branch is never rewritten (CLAUDE.md, docs/CHAIN.md).")
+            block("force-pushes are not allowed; a pushed branch is never rewritten (CLAUDE.md, docs/chain/CHAIN-2026-12-14.md).")
         if name in ("--delete", "--prune") or "d" in letters:
             block("deleting a remote branch is not allowed from Claude; do it by hand if it is meant.")
         if name in ("--all", "--mirror", "--branches"):

@@ -1,6 +1,6 @@
 """PreToolUse hook (every tool): Claude's own tools don't approve slice-build's arguments.
 
-docs/CHAIN.md, "Starting the workflow": the planner writes the arguments
+docs/chain/CHAIN-2026-12-14.md, "Starting the workflow": the planner writes the arguments
 as pending (.claude/chain/approve.py pending) and the user approves them by
 typing `! make approve`, which runs as the user's own command, outside
 every PreToolUse hook. So Claude's own tools must not do it. Refused, with

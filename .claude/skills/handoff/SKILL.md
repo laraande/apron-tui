@@ -83,8 +83,8 @@ records row), so a fresh session costs more than it saves.
      most one docs PR (`docs(tooling): ...`, pr-ready's docs row), or
      on this branch if it is a tooling or docs branch whose PR hasn't
      merged.
-   No retro is written and no sweep is due (both parked with the
-   chain, docs/CHAIN.md), and no nits file.
+   No retro and no nits file is written (docs/PROCESS.md, "Nit
+   patterns").
    Say in step 5 where each went. In a tools session (the `session-scope-tools`
    memory) whose
    next item is another TOOLING entry, the prompt is

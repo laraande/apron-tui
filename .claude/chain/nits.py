@@ -44,9 +44,9 @@ marks it, and the maintainer accepts it (adopted, or a proposals row
 R<n> whose Runs is `patterns/<slug>`) or declines it. Nothing fails
 while it waits (the user, 2026-12-11).
 
-docs/review/ is protected (push-gate.py): a session running the chain
-can't push it, so its PR's Reviews `Nits:` line carries the nits and the
-next chain-sweep writes them.
+docs/review/nits/ and docs/review/patterns/ are an archive (docs/PROCESS.md,
+"Nit patterns"): no file is written there, and no pattern waits for a
+decision. This script reads and checks what is there.
 """
 
 import argparse

@@ -33,6 +33,10 @@ CLAUDE.md               full
 # them, and push-gate.py protects them as it does .claude/).
 CONTRIBUTING.md         full
 MAINTAINING.md          full
+# docs/PROCESS.md: the builder's limits, the protected paths and what
+# the hooks refuse (not protected by push-gate.py yet). The full CI
+# runs test_check_brief.py, which reads its "Rebasing a branch".
+docs/PROCESS.md         full
 
 # Read by a test outside internal/archtest. TestCoupledDocsListed
 # (internal/archtest) fails when a Go file names a repo .md file, or a
@@ -48,6 +52,8 @@ docs/journal/*          go test ./tools/pages-index
 docs/briefs/M2.3d2.md   python3 -I -B -m unittest discover -s .claude/chain -p test_check_validation.py
 # test_proposals.py checks the real ledger, which names the nit patterns
 # of docs/review/; test_nits.py checks the real review files.
-docs/CHAIN.md           python3 -I -B -m unittest discover -s .claude/skills/slice-brief -p test_check_brief.py && python3 -I -B -m unittest discover -s .claude/chain -p test_runlog.py
+# The archived chain design: test_runlog.py reads its runner cap (before
+# docs/chain/*, since the first line that matches is the one used).
+docs/chain/CHAIN-2026-12-14.md  python3 -I -B -m unittest discover -s .claude/chain -p test_runlog.py
 docs/chain/*            python3 -I -B -m unittest discover -s .claude/chain -p test_proposals.py && python3 -I -B -m unittest discover -s .claude/chain -p test_nits.py
 docs/review/*           python3 -I -B -m unittest discover -s .claude/chain -p test_proposals.py && python3 -I -B -m unittest discover -s .claude/chain -p test_nits.py

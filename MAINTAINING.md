@@ -23,8 +23,8 @@ worktree-prune` would offer. It acts on nothing.
 
 There are two backlogs: `docs/BACKLOG.md` for the product (what
 someone using apron-tui would notice) and `docs/TOOLING.md` for the
-tooling (skills, hooks, the workflow, the hand-check runner, CI, the
-Makefile, `tools/`, process docs). Work reaches them from four places:
+tooling (skills, hooks, the build workflow, the hand-check runner, CI,
+the Makefile, `tools/`, process docs). Work reaches them from four places:
 
 | Source | How it arrives |
 |---|---|
@@ -75,20 +75,21 @@ comment. Only the maintainer moves an issue into Ready.
   of an increment, the slice PR that does it adds its PLAN row and
   deletes the entry. The plan holds only what is agreed.
 - **Tooling items** come from the Now section of `docs/TOOLING.md`
-  (at most 5 entries), at most one tooling PR that works an entry per
-  merged slice:
+  (at most 5 entries). The rows of the tooling milestone
+  (`docs/PLAN.md`, M2.5) are planned work; from M3 on, at most one
+  other tooling PR that works an entry per merged product PR (a slice,
+  an increment or a product fix).
   `tools-session` lists them, and the maintainer picks one when a
   session is free for tooling.
 - **At each milestone boundary** (a milestone's last increment
   merged: `docs/TOOLING.md`'s header) the maintainer grooms the tooling
   backlog: a parked entry that no run or PR hit again since the last
   boundary is dropped, and Now is refilled from the parked entries
-  that were hit.
+  that were hit. The first such drop is at the end of M3.
 - **Slices and fixes** are built from their briefs by one builder
   agent the planner session starts (the `slice-brief` and `fix-brief`
-  skills); the builder's questions come to the maintainer. The
-  slice-build chain is parked (`docs/CHAIN.md`) and comes back only by
-  the maintainer's decision.
+  skills); the builder's questions come to the maintainer
+  (`docs/PROCESS.md`).
 
 ## Work in progress
 
@@ -167,22 +168,22 @@ The maintainer merges; nobody merges their own PR.
 
 ## Standards and proposals
 
-Since 2026-12-14 there is one queue for tooling work,
-`docs/TOOLING.md`, with four rules (its header): an entry needs a hit,
-a real run or PR that ran into it, and a repeat raises its hit count;
-Now holds at most 5 entries; a parked entry not hit again by the next
-milestone boundary is dropped there; at most one tooling PR that works
-an entry per merged slice. The maintainer accepts its entries as any
-backlog PR, and does
-the grooming at milestone boundaries (above, "Scheduling: what is
-worked next").
+There is one queue for tooling work, `docs/TOOLING.md`, with four
+rules (its header): an entry needs a hit, a real run or PR that ran
+into it, and a repeat raises its hit count; Now holds at most 5
+entries; a parked entry not hit again by the next milestone boundary
+is dropped there, first at the end of M3; from M3 on, at most one
+tooling PR that works an entry per merged product PR (the tooling
+milestone's rows don't count). The maintainer
+accepts its entries as any backlog PR, and does the grooming at
+milestone boundaries (above, "Scheduling: what is worked next").
 
-It replaces what came before, which stays as archives and waits on
-nobody: the chain's retros and proposals sweeps (the ledger,
-`docs/chain/proposals.md`, is frozen), and the nit patterns under
-`docs/review/patterns/` (`make nits` still lists them; none is decided
-any more, and no new one is written). `docs/review/STANDARDS.md` stays
-and is followed.
+Two archives wait on nobody (docs/PROCESS.md, "Nit patterns"): the
+slice-build chain's design and proposals ledger under `docs/chain/`
+(parked on 2026-12-14), and the nit patterns under
+`docs/review/patterns/` (`make nits` lists them; none waits for a
+decision, and none is written). Reviews follow
+`docs/review/STANDARDS.md`.
 
 ## Decisions only the maintainer makes
 
