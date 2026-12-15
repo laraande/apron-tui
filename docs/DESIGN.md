@@ -90,6 +90,7 @@ internal/persist/    checkpoints and read cursors on disk (XDG state dir)
 internal/config/     config file, server list, flags (XDG config dir); the settings table and the starter config.toml
 internal/sanitize/   the only producer of screen-safe text; confusable skeleton; safe URL form
 internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe and render.Line
+internal/debuglog/   the --debug frame log and the UI's read-state log (reads.log): redacts secrets, escapes through sanitize, opens its private files through persist and rotates them itself; imported by cmd only (and client's tests)
 internal/render/     markdown and message rendering to styled lines
 internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe), URL-free errors
 internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell grid out
@@ -116,6 +117,8 @@ cmd ──> ui ──> client ──> proto
  │       └──> config   (the settings table of the Preferences, M2.2h6)
  ├──> out ──> sanitize
  │    └──> render ──> sanitize
+ ├──> debuglog ──> persist
+ │    └──> sanitize
  ├──> render ──> sanitize   (the sign-in's welcome, D§7.2)
  └──> config
 ```
@@ -178,6 +181,13 @@ Why the extra packages:
   account store; `persist` knows nothing of tokens.
 - `livetext` and `vtembed` are separate so that the terminal fixtures run
   without HTTP, and the HTTP rules (https only, no credentials) are in one place.
+- `debuglog` is separate from `client` so that the core packages know
+  nothing of log files. It imports `persist` (the private-file rules,
+  D§9.6) and `sanitize` (each line is escaped after it is redacted) only,
+  and only `cmd` imports it: `client` takes a `*slog.Logger` and a frame
+  callback (`client.Config.Log`, `ReadLog`, `Frames`) and does not import
+  it outside its tests. The import test checks that the package exists,
+  not yet these two rules (docs/reviews/design-m2.md, finding D-m1).
 
 ---
 

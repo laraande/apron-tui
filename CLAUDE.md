@@ -182,6 +182,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `internal/client` — connection lifecycle, auth, ping, reconnect, per-room recovery (§4.3.5).
 - `internal/auth` — token store keyed by normalized server address (never title); OAuth/PKCE sign-in.
 - `internal/persist` — checkpoints and read cursors on disk. `internal/config` — config + flags.
+- `internal/out` — the CLI commands' only writer of server data to
+  stdout/stderr. `internal/debuglog` — the `--debug` frame log and
+  `reads.log`, redacted; only `cmd` imports it (and `client`'s tests).
 - `internal/sanitize` — the only producer of screen-safe text. `internal/render` — markdown → styled lines.
 - `internal/vtembed` *(planned)* — VT emulator wrapper. `internal/livetext` *(planned)* — append/terminal live URLs. `internal/notify` — bell/OSC 9/777.
 - `internal/ui` — Bubble Tea models only; talks to client via messages/channels.
