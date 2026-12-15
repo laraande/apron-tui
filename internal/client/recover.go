@@ -2,7 +2,6 @@ package client
 
 import (
 	"encoding/json/jsontext"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -43,17 +42,14 @@ type recovery struct {
 	h      store.LogID // H, fixed once Recover starts
 	lo     store.LogID // the new tip's lo, when the room had no tip
 	newest bool        // the request is the newest page (step 4)
-	req    proto.History
-	reqID  string
-	timer  *time.Timer
+	// historyCall is its request. During a short retry_after wait
+	// (waiting) the room gave up its slot, and asks again with req, and
+	// the same id (§1.2), when the wait is over (docs/DESIGN.md §6.5,
+	// N65).
+	historyCall
 	queued bool // in loop.queue
-	// waiting: a short retry_after wait; the room gave up its slot and
-	// asks again with req, and the same id (§1.2), when the wait is over
-	// (docs/DESIGN.md §6.5, N65).
-	waiting bool
-	lastID  string // the id of the request a retry_after answered
-	resend  bool   // started again after a wait: send req, do not start over
-	slot    bool   // holds one of the Slots
+	resend bool // started again after a wait: send req, do not start over
+	slot   bool // holds one of the Slots
 
 	restarts int         // buffer overflows on this connection (V-P-4)
 	low      store.LogID // the least log_id buffered since the last overflow
@@ -69,6 +65,7 @@ type (
 	historyTimeoutMsg struct {
 		rec *recovery
 		id  string
+		n   int // the send it guards (historyCall.sends)
 	}
 	retryWaitMsg struct{ rec *recovery }
 	// delayOverMsg ends a long retry_after wait of a failed room (N65).
@@ -108,19 +105,33 @@ func (l *loop) evict() bool {
 // not other requests were pending: the room fails with TooLargeReason,
 // reported at once, and only Retry asks again (P-m8). An innocent room
 // that shared the connection fails too; the retry key brings it back.
+// The rule is halveAfter's, which holdLoads uses for page loads too.
 func (l *loop) halve(r *recovery) {
 	t := l.st.tracks[r.room]
 	if t == nil || t.rec != r {
 		return
 	}
-	if r.req.Limit <= MinPageLimit {
+	if l.halveAfter(r.room, r.req.Limit) {
 		t.tooLarge = true
-		l.s.log.Info("history record too large", "room_id", r.room, "limit", r.req.Limit)
 		l.failWith(r, RoomRecovery{RoomID: r.room, Phase: PhaseFailed, Reason: TooLargeReason, NoRetry: true})
-		return
 	}
-	l.st.halveLimit(r.room, r.req.Limit)
-	l.s.log.Info("history limit halved", "room_id", r.room, "limit", l.st.limit(r.room))
+}
+
+// halveAfter is the one halving rule (N13, docs/DESIGN.md §6.5), for a
+// history request of the room, a recovery's (halve) or a page load's
+// (holdLoads), sent with limit sent and pending when the connection closed
+// on a frame above the read limit. It halves the room's limit, down to
+// MinPageLimit; a request already at MinPageLimit leaves the limit as it is
+// and reports true: its record may be larger than the client accepts, and
+// the caller gives it up with TooLargeReason, asked again by hand only.
+func (l *loop) halveAfter(room string, sent int) (tooLarge bool) {
+	if sent <= MinPageLimit {
+		l.s.log.Info("history record too large", "room_id", room, "limit", sent)
+		return true
+	}
+	l.st.halveLimit(room, sent)
+	l.s.log.Info("history limit halved", "room_id", room, "limit", l.st.limit(room))
+	return false
 }
 
 // halveLimit sets the room's limit to half of sent, the limit of a
@@ -349,31 +360,21 @@ func (l *loop) forward(r *recovery, after store.LogID) {
 	l.send(r, proto.History{RoomID: r.room, After: after.String(), Before: r.h.String(), Limit: l.st.limit(r.room)})
 }
 
-// send writes a history request; a reply or a timeout continues.
+// send writes a history request; a reply or a timeout continues. A
+// repeat after retry_after keeps the id (§1.2).
 func (l *loop) send(r *recovery, req proto.History) {
 	r.req = req
-	// A repeat after retry_after keeps the id (§1.2).
-	id := r.lastID
-	r.lastID = ""
-	call, err := l.request(id, proto.MethodHistory, req)
-	if err != nil {
+	if !r.write(l, func(id string, n int) any { return historyTimeoutMsg{r, id, n} }) {
 		// The connection is going; its end returns the room to pending.
 		return
 	}
-	r.reqID = call.ID
-	l.byReq[call.ID] = r
-	h := handler{ch: l.msgs, done: l.ctx.Done()}
-	id = call.ID
-	r.timer = time.AfterFunc(ReadTimeout, func() { h.post(historyTimeoutMsg{r, id}) })
+	l.byReq[r.reqID] = r
 }
 
 // stopRequest forgets the recovery's request in flight, its timer, and its
 // slot.
 func (l *loop) stopRequest(r *recovery) {
-	if r.timer != nil {
-		r.timer.Stop()
-		r.timer = nil
-	}
+	r.stopTimer()
 	if r.reqID != "" {
 		delete(l.byReq, r.reqID)
 		l.conn.Forget(r.reqID)
@@ -389,9 +390,10 @@ func (l *loop) current(r *recovery) bool {
 	return t != nil && t.rec == r && t.phase == PhaseRecovering
 }
 
-// historyTimeout: no reply within ReadTimeout fails the room (P-m3).
+// historyTimeout: no reply within ReadTimeout fails the room (P-m3). A
+// timeout of an earlier send is ignored (historyCall.guards).
 func (l *loop) historyTimeout(m historyTimeoutMsg) {
-	if m.rec.reqID != m.id || !l.current(m.rec) {
+	if !m.rec.guards(m.id, m.n) || !l.current(m.rec) {
 		return
 	}
 	l.stopRequest(m.rec)
@@ -400,41 +402,27 @@ func (l *loop) historyTimeout(m historyTimeoutMsg) {
 
 // historyReply continues a recovery with the reply to its request.
 func (l *loop) historyReply(r *recovery, res jsontext.Value, err error) {
-	if r.timer != nil {
-		r.timer.Stop()
-		r.timer = nil
-	}
+	r.stopTimer()
 	delete(l.byReq, r.reqID)
 	reqID := r.reqID
 	r.reqID = ""
 	if !l.current(r) {
 		return
 	}
-	if err != nil {
-		var pe *proto.Error
-		if errors.As(err, &pe) && pe.Code == proto.CodeRetryAfter {
-			d, _ := pe.RetryAfter()
-			l.retryAfter(r, reqID, ClampRetryAfter(d))
-			return
-		}
-		reason := "a history request failed"
-		if pe != nil {
-			reason = "the server refused a history request"
-			if pe.Message != "" {
-				reason += ": " + pe.Message
-			}
+	c := classifyHistory(r.req, res, err)
+	switch c.kind {
+	case historyRetry:
+		l.retryAfter(r, reqID, c.wait)
+	case historyFailed:
+		reason := c.reason
+		if c.message != "" {
+			reason += ": " + c.message
 		}
 		l.release(r)
 		l.fail(r, reason)
-		return
+	default:
+		l.page(r, &c.res, c.page)
 	}
-	hr, derr := proto.DecodeResult[proto.HistoryResult](res)
-	if derr != nil {
-		l.release(r)
-		l.fail(r, "invalid history page")
-		return
-	}
-	l.page(r, &hr)
 }
 
 // N65: a retry_after reply to a history request. A short wait keeps the
@@ -444,14 +432,13 @@ func (l *loop) historyReply(r *recovery, res jsontext.Value, err error) {
 // in a row the room fails.
 func (l *loop) retryAfter(r *recovery, reqID string, d time.Duration) {
 	t := l.st.tracks[r.room]
-	t.waits++
-	if t.waits > MaxWaits {
+	if t.waits.note(MaxWaits + 1) {
 		t.waits = 0
 		l.fail(r, fmt.Sprintf("the server asked to wait %d times in a row", MaxWaits+1))
 		return
 	}
-	h := handler{ch: l.msgs, done: l.ctx.Done()}
 	if d > ShortWait {
+		h := handler{ch: l.msgs, done: l.ctx.Done()}
 		room := r.room
 		l.failWith(r, RoomRecovery{RoomID: room, Phase: PhaseFailed,
 			Reason: "history delayed by the server", RetryIn: d})
@@ -464,8 +451,7 @@ func (l *loop) retryAfter(r *recovery, reqID string, d time.Duration) {
 	}
 	// The slot goes to another room meanwhile.
 	l.release(r)
-	r.waiting, r.lastID = true, reqID
-	r.timer = time.AfterFunc(d, func() { h.post(retryWaitMsg{r}) })
+	r.waitFor(l, d, reqID, retryWaitMsg{r})
 	l.pump()
 }
 
@@ -497,16 +483,10 @@ func (l *loop) retryWait(m retryWaitMsg) {
 	l.pump()
 }
 
-// page applies one valid page and takes the next step (docs/DESIGN.md
-// §6.4 steps 3 and 4).
-func (l *loop) page(r *recovery, res *proto.HistoryResult) {
+// page applies one valid page, p from res and r.req (classifyHistory),
+// and takes the next step (docs/DESIGN.md §6.4 steps 3 and 4).
+func (l *loop) page(r *recovery, res *proto.HistoryResult, p store.Page) {
 	t := l.st.tracks[r.room]
-	p, err := store.ValidatePage(res, r.req)
-	if err != nil {
-		l.release(r)
-		l.fail(r, err.Error())
-		return
-	}
 	if !r.newest {
 		after, _ := proto.ParseLogID(r.req.After)
 		if p.Bound > after {
@@ -520,8 +500,8 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 			return
 		}
 	}
-	// ValidatePage passed on this res and req above, so ApplyHistoryWith
-	// cannot fail.
+	// ValidatePage passed on this res and req (classifyHistory), so
+	// ApplyHistoryWith cannot fail.
 	_, _, _ = l.store.ApplyHistoryWith(res, r.req, l.applyMessage)
 	l.floors()
 	// N85: memberships in history (a reconnect's catch-up) change who a

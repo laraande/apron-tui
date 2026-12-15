@@ -57,8 +57,7 @@ func (Notify) event() {}
 // message_id) not from you, or an edit that adds you to its mentions.
 // Records from recoveries and buffers never ring one by one.
 func (l *loop) liveApply(m *proto.Message, raw jsontext.Value) {
-	c := l.before(*m, raw)
-	l.applyMessage(raw)
+	c := l.applyDecoded(m, raw)
 	if c == nil || l.store == nil || m.RoomID == "" {
 		// The default room: no pane or mark shows it (found by the code
 		// and spec reviews).

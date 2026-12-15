@@ -2,7 +2,6 @@ package client
 
 import (
 	"encoding/json/jsontext"
-	"errors"
 	"fmt"
 	"time"
 
@@ -69,14 +68,9 @@ type pageLoad struct {
 	// auto: a page of step 7 (track.fill), not asked by the UI.
 	auto bool
 
-	req     proto.History
-	reqID   string // "" while held
-	lastID  string // the id a retry_after answered: sent again (§1.2)
-	timer   *time.Timer
-	waiting bool // a short retry_after wait runs (B2)
-	// sends counts the writes of the request: a timeout names the one it
-	// guards, since a retry_after sends again with the same id (§1.2).
-	sends int
+	// historyCall is its request: no reqID while held; waiting during a
+	// short retry_after wait (B2).
+	historyCall
 }
 
 // held reports a load that waits to be sent (B3).
@@ -86,7 +80,7 @@ type (
 	pageTimeoutMsg struct {
 		p  *pageLoad
 		id string
-		n  int // the send it guards (pageLoad.sends); 0 for none
+		n  int // the send it guards (historyCall.sends)
 	}
 	pageWaitMsg struct{ p *pageLoad }
 	// pageUntilMsg: the wait of a load that failed on retry_after is over
@@ -252,29 +246,18 @@ func (l *loop) sendLoad(t *track, p *pageLoad) {
 
 // writeLoad writes p.req, with the id a retry_after answered (§1.2).
 func (l *loop) writeLoad(p *pageLoad) {
-	id := p.lastID
-	p.lastID = ""
-	call, err := l.request(id, proto.MethodHistory, p.req)
-	if err != nil {
+	if !p.write(l, func(id string, n int) any { return pageTimeoutMsg{p, id, n} }) {
 		return // the connection is going: its end holds the load (B3)
 	}
-	p.reqID = call.ID
-	p.sends++
 	if l.pageReq == nil {
 		l.pageReq = map[string]*pageLoad{}
 	}
-	l.pageReq[call.ID] = p
-	h := handler{ch: l.msgs, done: l.ctx.Done()}
-	id, n := call.ID, p.sends
-	p.timer = time.AfterFunc(ReadTimeout, func() { h.post(pageTimeoutMsg{p, id, n}) })
+	l.pageReq[p.reqID] = p
 }
 
 // stopLoad forgets the load's request in flight, its timer, and its wait.
 func (l *loop) stopLoad(p *pageLoad) {
-	if p.timer != nil {
-		p.timer.Stop()
-		p.timer = nil
-	}
+	p.stopTimer()
 	if l != nil {
 		if p.reqID != "" {
 			delete(l.pageReq, p.reqID)
@@ -294,8 +277,8 @@ func (st *sessionState) dropLoad(l *loop, t *track) {
 	if t.load != nil {
 		if l != nil {
 			l.stopLoad(t.load)
-		} else if t.load.timer != nil {
-			t.load.timer.Stop()
+		} else {
+			t.load.stopTimer()
 		}
 	}
 	t.load, t.fill, t.loadFail = nil, 0, nil
@@ -494,7 +477,7 @@ func (l *loop) fillStep(room string, t *track) {
 // of an earlier send, posted as its reply came, names the same id after a
 // retry_after, but not the same send (found by the spec review).
 func (l *loop) loadTimeout(m pageTimeoutMsg) {
-	if m.p.reqID != m.id || m.n != m.p.sends {
+	if !m.p.guards(m.id, m.n) {
 		return
 	}
 	t := l.st.tracks[m.p.room]
@@ -565,28 +548,13 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 		l.pump()
 		return
 	}
-	if err != nil {
-		var pe *proto.Error
-		if errors.As(err, &pe) && pe.Code == proto.CodeRetryAfter {
-			d, _ := pe.RetryAfter()
-			l.loadRetryAfter(t, p, reqID, ClampRetryAfter(d))
-			return
-		}
-		f := PageLoad{Reason: "a history request failed"}
-		if pe != nil {
-			f.Reason, f.Message = "the server refused a history request", pe.Message
-		}
-		l.failLoad(t, p, f)
+	c := classifyHistory(p.req, res, err) // docs/DESIGN.md §6.5
+	switch c.kind {
+	case historyRetry:
+		l.loadRetryAfter(t, p, reqID, c.wait)
 		return
-	}
-	hr, derr := proto.DecodeResult[proto.HistoryResult](res)
-	if derr != nil {
-		l.failLoad(t, p, PageLoad{Reason: "invalid history page"})
-		return
-	}
-	pg, verr := store.ValidatePage(&hr, p.req) // docs/DESIGN.md §6.5
-	if verr != nil {
-		l.failLoad(t, p, PageLoad{Reason: verr.Error()})
+	case historyFailed:
+		l.failLoad(t, p, PageLoad{Reason: c.reason, Message: c.message})
 		return
 	}
 	// B7, N13: the halved limit stays for the room until the process ends.
@@ -602,7 +570,7 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 		l.pump()
 		return
 	}
-	l.applyLoad(p, &hr, pg)
+	l.applyLoad(p, &c.res, c.page)
 	l.pump()
 }
 
@@ -623,8 +591,8 @@ func (l *loop) applyLoad(p *pageLoad, res *proto.HistoryResult, pg store.Page) {
 		l.floors()
 		return
 	}
-	// ValidatePage passed on this res and req (loadReply), so
-	// ApplyHistoryWith cannot fail.
+	// ValidatePage passed on this res and req (classifyHistory, in
+	// loadReply), so ApplyHistoryWith cannot fail.
 	_, _, _ = l.store.ApplyHistoryWith(res, p.req, l.applyMessage)
 	// N85: memberships change who a room is named after.
 	l.resendPeople(roomIDs(res.Memberships.V))
@@ -653,8 +621,7 @@ func (l *loop) applyLoad(p *pageLoad, res *proto.HistoryResult, pg store.Page) {
 // again with the same request and id; a longer one, or the fourth reply
 // in a row for the room's loads, fails the load with the wait.
 func (l *loop) loadRetryAfter(t *track, p *pageLoad, reqID string, d time.Duration) {
-	t.loadWaits++
-	if t.loadWaits > MaxWaits {
+	if t.loadWaits.note(MaxWaits + 1) {
 		t.loadWaits = 0
 		l.failLoad(t, p, PageLoad{Reason: fmt.Sprintf("the server asked to wait %d times in a row", MaxWaits+1), RetryIn: d})
 		return
@@ -663,9 +630,7 @@ func (l *loop) loadRetryAfter(t *track, p *pageLoad, reqID string, d time.Durati
 		l.failLoad(t, p, PageLoad{Reason: "history delayed by the server", RetryIn: d})
 		return
 	}
-	h := handler{ch: l.msgs, done: l.ctx.Done()}
-	p.waiting, p.lastID = true, reqID
-	p.timer = time.AfterFunc(d, func() { h.post(pageWaitMsg{p}) })
+	p.waitFor(l, d, reqID, pageWaitMsg{p})
 }
 
 // failLoad is B1: the room stays live, nothing shown changes, C stays, and
@@ -713,17 +678,12 @@ func (l *loop) holdLoads(tooBig bool) {
 		}
 		sent := p.reqID != ""
 		l.stopLoad(p)
-		if tooBig && sent {
-			if p.req.Limit <= MinPageLimit {
-				// A record may be larger than the client accepts: held, it
-				// could close every connection. Asked again by hand only.
-				l.s.log.Info("history record too large", "room_id", id, "limit", p.req.Limit)
-				t.loadTooLarge = true // N13: step 7 does not ask for it again
-				l.failLoad(t, p, PageLoad{Reason: TooLargeReason})
-				continue
-			}
-			l.st.halveLimit(id, p.req.Limit)
-			l.s.log.Info("history limit halved", "room_id", id, "limit", l.st.limit(id))
+		if tooBig && sent && l.halveAfter(id, p.req.Limit) {
+			// Held, it could close every connection: asked again by hand
+			// only.
+			t.loadTooLarge = true // N13: step 7 does not ask for it again
+			l.failLoad(t, p, PageLoad{Reason: TooLargeReason})
+			continue
 		}
 		if p.auto {
 			t.load, t.fill = nil, 0

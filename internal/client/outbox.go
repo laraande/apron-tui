@@ -224,7 +224,7 @@ type entry struct {
 	stalled     bool
 	retryAt     time.Time
 	// retries counts the retry_after replies in a row (N113).
-	retries int
+	retries waitCount
 	// writes counts the writes that may have reached the server.
 	writes int
 	// maybe: it failed with no usable answer after a write (Expired,
@@ -706,10 +706,9 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 		ob.otherUser(e, e.sameAccount)
 	case pe.Code == proto.CodeRetryAfter:
 		// N113: taken as not executed; wait, then the same id and params.
-		e.retries++
-		d, _ := pe.RetryAfter() // absent or invalid: the least wait
-		e.state, e.retryAt = Queued, time.Now().Add(ClampRetryAfter(d))
-		if e.retries >= MaxRetryAfters {
+		over := e.retries.note(MaxRetryAfters)
+		e.state, e.retryAt = Queued, time.Now().Add(clampedWait(pe))
+		if over {
 			// The third fails it; its delay is kept, and R waits it out
 			// (agreed for M2.3b1, after the spec review).
 			e.state, e.fail = Failed, &Failure{Cause: RateLimited, Err: pe}

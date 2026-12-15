@@ -27,7 +27,9 @@ func (l *loop) messageFrame(raw jsontext.Value) {
 }
 
 // applyMessage applies a message notification (§3.5.3) and reports it when
-// it changed what is shown, or when it is a transient notice.
+// it changed what is shown, or when it is a transient notice. It takes the
+// raw records of history pages and of a room's buffer; a live record,
+// decoded once by messageFrame, goes to applyDecoded.
 func (l *loop) applyMessage(raw jsontext.Value) {
 	if l.store == nil || raw.Kind() != '{' {
 		return
@@ -41,11 +43,19 @@ func (l *loop) applyMessage(raw jsontext.Value) {
 		l.emit(MessageApplied{Change: ChangeNotice, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
 		return
 	}
+	l.applyDecoded(&m, raw)
+}
+
+// applyDecoded applies message record m, decoded from raw, and reports it
+// when it changed what is shown. It returns the candidate of m's own
+// snapshot, taken before it applied, for liveApply; nil when its ids are
+// not log_ids.
+func (l *loop) applyDecoded(m *proto.Message, raw jsontext.Value) *candidate {
 	// §2.3, §3.5.4: the store installs only the snapshots that win, and an
 	// embedded reply_to snapshot installs like any other. Report the outer
 	// message only when its own snapshot won, and the reply target when its
 	// embedded snapshot changed a row that is shown.
-	outer := l.before(m, raw)
+	outer := l.before(*m, raw)
 	var inner *candidate
 	var rt struct {
 		ReplyTo jsontext.Value `json:"reply_to"`
@@ -54,7 +64,7 @@ func (l *loop) applyMessage(raw jsontext.Value) {
 		inner = l.before(*m.ReplyTo, rt.ReplyTo)
 	}
 	if !l.store.ApplyMessage(raw) {
-		return
+		return outer
 	}
 	if inner != nil {
 		if ch, ok := inner.after(l, false); ok {
@@ -63,9 +73,10 @@ func (l *loop) applyMessage(raw jsontext.Value) {
 	}
 	if outer != nil {
 		if ch, ok := outer.after(l, true); ok {
-			l.emit(MessageApplied{Change: ch, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
+			l.emit(MessageApplied{Change: ch, Message: *m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
 		}
 	}
+	return outer
 }
 
 // candidate is a snapshot in a message notification, with what the store

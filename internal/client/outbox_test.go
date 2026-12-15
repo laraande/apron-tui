@@ -690,7 +690,7 @@ func FuzzOutboxReply(f *testing.F) {
 	f.Fuzz(func(t *testing.T, code int64, data []byte, retries int, ok bool) {
 		s := &Session{obPoke: make(chan struct{}, 1)}
 		l := &loop{s: s, st: &sessionState{store: store.New(store.Config{})}}
-		e := &entry{key: 1, post: Post{Text: "keep"}, reqID: "r1", state: Sending, retries: retries % MaxRetryAfters}
+		e := &entry{key: 1, post: Post{Text: "keep"}, reqID: "r1", state: Sending, retries: waitCount(retries % MaxRetryAfters)}
 		s.ob.entries = []*entry{e}
 		var err error
 		if !ok {

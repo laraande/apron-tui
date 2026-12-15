@@ -479,6 +479,59 @@ func TestN65_ShortRetryAfterWaitsAndRepeats(t *testing.T) {
 	})
 }
 
+// The timeout of an earlier send, posted as its reply came, does not fail
+// the recovery sent again with the same id after a retry_after (§1.2): a
+// recovery's request is guarded as a page load's is
+// (TestPageLoadStaleTimeout; decision 4a, one request type).
+func TestRecoveryStaleTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "10", "1")), nil)
+		first := c.Take("history", `{"room_id":"a"}`)
+		c.Send(`{"id":"` + first.ID + `","error":{"code":-32002,"message":"slow down","data":{"retry_after":1}}}`)
+		time.Sleep(time.Second)
+		again := c.Take("history", `{"room_id":"a"}`)
+		if again.ID != first.ID {
+			t.Fatalf("id %s, first %s", again.ID, first.ID)
+		}
+		// The first send's timeout, stale: it names the same id.
+		onLoop(h, func(l *loop) {
+			l.historyTimeout(historyTimeoutMsg{rec: l.st.tracks["a"].rec, id: first.ID, n: 1})
+		})
+		if p := phaseOf(h, "a"); p != PhaseRecovering {
+			t.Fatalf("after a stale timeout: %v", p)
+		}
+		c.Reply(again.ID, page("1", "10", false, "10", "1", m("10", "10", "a")))
+		if p := phaseOf(h, "a"); p != PhaseLive {
+			t.Fatalf("after the reply: %v", p)
+		}
+	})
+}
+
+// A recovery sent again with the same id after retry_after: that send's
+// own timeout still fails the room (the guard passes the current send).
+func TestRecoveryResentTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "10", "1")), nil)
+		first := c.Take("history", `{"room_id":"a"}`)
+		c.Send(`{"id":"` + first.ID + `","error":{"code":-32002,"message":"slow down","data":{"retry_after":1}}}`)
+		time.Sleep(time.Second)
+		again := c.Take("history", `{"room_id":"a"}`)
+		if again.ID != first.ID {
+			t.Fatalf("id %s, first %s", again.ID, first.ID)
+		}
+		time.Sleep(ReadTimeout) // the timer the resend armed fires
+		if rr := waitFor[RoomRecovery](h); rr.Phase != PhaseFailed {
+			t.Fatalf("after the resent request's timeout: %v", rr.Phase)
+		}
+	})
+}
+
 // N3: a head below C is another log; the room starts over as a new one.
 func TestN3_HeadBelowCheckpointResets(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

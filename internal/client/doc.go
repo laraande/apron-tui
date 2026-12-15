@@ -31,11 +31,20 @@
 //   - names.go: room and people names, members.
 //   - track.go: tracked rooms and their phases across connections.
 //   - recover.go: the recovery of one room (§4.3.5, D§6.3): the queue,
-//     history requests, pages, completion, failure.
+//     history requests, pages, completion, failure; halveAfter, the
+//     halving rule a page load shares.
 //   - live.go: live records, buffered while a room recovers, and live room
 //     updates; endConnection, which stops the recoveries when a connection
 //     ends.
 //   - paging.go: older history and gaps the pane asks for.
+//   - request.go: a history request of a recovery or a page load
+//     (historyCall: its write with the kept id, its timeout, its short
+//     retry_after wait), and what its reply says (classifyHistory, for
+//     historyReply and loadReply alike; the history probe of identity.go
+//     reads its own reply, which it only logs); the clamped retry_after
+//     wait (clampedWait) and the count of them in a row (waitCount), which
+//     the outbox shares; an auth or room-list reply's retry_after, and a
+//     page sign-in's closing notice, take the same wait.
 //   - events.go: the events.
 //   - outbox.go, unread.go, view.go, bell.go, identity.go, users.go,
 //     mute.go, status.go, readlog.go, classify.go: the topics they name.
@@ -52,8 +61,15 @@
 //  2. (*loop).run takes it and calls handle, then notification, then
 //     messageFrame (message.go), which decodes it.
 //  3. liveMessage (live.go) buffers it while its room recovers, or calls
-//     liveApply (bell.go), which applies it with applyMessage (message.go):
-//     the store takes it, and a MessageApplied event goes out.
+//     liveApply (bell.go), which applies it with applyDecoded (message.go):
+//     the store takes its bytes, and a MessageApplied event goes out. A
+//     move (N66) into a room that buffers is both buffered and applied at
+//     once with applyDecoded, without the bell. The client decodes it into
+//     a proto.Message once, in messageFrame; applyDecoded parses the bytes
+//     again only for a reply_to's snapshot, and the store parses them
+//     itself. A buffered record keeps its bytes alone, and is decoded
+//     again when it applies (applyMessage), as each message record of a
+//     history page is decoded there.
 //  4. After the frame, run calls viewChanged (view.go): a coalesced
 //     RoomView of the watched room goes out with sendView.
 //  5. In internal/ui, RunShell's relay (run.go) passes each event to Bubble

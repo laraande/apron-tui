@@ -73,7 +73,7 @@ type track struct {
 	delay *time.Timer
 	// waits counts the retry_after replies on this connection since the
 	// last completion (N65).
-	waits int
+	waits waitCount
 	// delayed: the last report was a long wait (RetryIn); a failure after
 	// it is reported, since the wait promised a catch-up.
 	delayed bool
@@ -102,7 +102,7 @@ type track struct {
 	// (sessionState.limits), as its recoveries' is: it outlasts the track.
 	load      *pageLoad
 	loadFail  *PageLoad
-	loadWaits int
+	loadWaits waitCount
 	// loadUntil is when the wait of a load that failed on retry_after ends
 	// (B2, N65): an ask before then is held and sent when it ends. Zero when
 	// none runs. untilTimer ends it on this connection's loop.
