@@ -66,29 +66,33 @@ class Repo(unittest.TestCase):
         os.makedirs(d)
         return d
 
-    def check(self, args=None, out=None, again=None):
-        return self.run_("check", "--worktree", self.wt, "--args", json.dumps(args or self.args),
-                         "--out", out or self.out(), *(["--again", again] if again else []))
+    def check(self, args=None):
+        return self.run_("check", "--worktree", self.wt, "--args", json.dumps(args or self.args))
+
+    def take(self, args=None, out=None):
+        return self.run_("take", "--worktree", self.wt, "--args", json.dumps(args or self.args), "--out", out or self.out())
 
     def gitdir(self, wt=None):
         return approve.git_dir(wt or self.wt)
 
 
 class ApproveTest(Repo):
-    def test_pending_then_approve_then_check_passes_once(self):
+    def test_pending_then_approve_then_take_passes_once(self):
         self.assertEqual(self.pending()[0], 0)
         code, out, _ = self.run_("approve")
         self.assertEqual(code, 0)
         self.assertIn("briefCommit", out)
+        self.assertEqual(self.check()[0], 0)
         o = self.out()
-        code, out, err = self.check(out=o)
+        code, out, err = self.take(out=o)
         self.assertEqual(code, 0, err)
-        self.assertEqual(out.strip(), "APPROVED=" + approve.sha256(approve.canonical(self.args)))
+        self.assertEqual(out.strip(), "TAKEN=" + approve.sha256(approve.canonical(self.args)))
         self.assertTrue(os.path.exists(os.path.join(o, approve.TAKEN)))
         # One approval, one run.
-        code, _, err = self.check()
-        self.assertEqual(code, 3)
-        self.assertIn("no approved arguments", err)
+        for step in (self.check, self.take):
+            code, _, err = step()
+            self.assertEqual(code, 3)
+            self.assertIn("no approved arguments", err)
 
     def test_check_names_each_difference(self):
         self.pending()
@@ -217,11 +221,11 @@ class CheckTest(Repo):
             return real(src, dst)
         approve.os.replace = replace
         try:
-            code, out, err = self.check()
+            code, out, err = self.take()
         finally:
             approve.os.replace = real
         self.assertEqual(code, 0, err)
-        self.assertTrue(out.startswith("APPROVED="))
+        self.assertTrue(out.startswith("TAKEN="))
         self.assertEqual(os.listdir(d).count(approve.CLAIMED), 0)
 
     def test_a_type_difference_is_refused_and_keeps_the_approval(self):
@@ -243,7 +247,7 @@ class CheckTest(Repo):
     def test_no_out_directory(self):
         self.pending()
         self.run_("approve")
-        code, _, err = self.check(out=os.path.join(self.tmp.name, "none"))
+        code, _, err = self.take(out=os.path.join(self.tmp.name, "none"))
         self.assertEqual(code, 2)
         self.assertIn("no out directory", err)
 
@@ -252,63 +256,47 @@ class CheckTest(Repo):
         with open(target, "w") as f:
             f.write(approve.canonical(self.args))
         os.symlink(target, os.path.join(self.gitdir(), approve.APPROVED))
-        code, _, err = self.check()
+        for step in (self.check, self.take):
+            code, _, err = step()
+            self.assertEqual(code, 3)
+            self.assertIn("is a link", err)
+
+
+class TakeTest(Repo):
+    """R140: check holds the approval; take, once the workflow has read the
+    preflight's lines, moves it into the run's out."""
+
+    def test_check_takes_nothing(self):
+        self.pending()
+        self.run_("approve")
+        for _ in range(2):
+            code, out, err = self.check()
+            self.assertEqual(code, 0, err)
+            self.assertEqual(out.strip(), "APPROVED=" + approve.sha256(approve.canonical(self.args)))
+        self.assertTrue(os.path.exists(os.path.join(self.gitdir(), approve.APPROVED)))
+
+    def test_take_refuses_other_arguments_and_keeps_the_approval(self):
+        self.pending()
+        self.run_("approve")
+        o = self.out()
+        code, out, err = self.take(dict(self.args, base="c" * 40), out=o)
         self.assertEqual(code, 3)
-        self.assertIn("is a link", err)
+        self.assertEqual(out, "")
+        self.assertIn("base: approved", err)
+        self.assertFalse(os.path.exists(os.path.join(o, approve.TAKEN)))
+        self.assertEqual(self.take()[0], 0)
 
+    def test_take_without_an_approval(self):
+        code, _, err = self.take()
+        self.assertEqual(code, 3)
+        self.assertIn("no approved arguments", err)
 
-class AgainTest(Repo):
-    """preflight again: the first preflight took the approval, its relay lost lines."""
-
-    def test_again_takes_the_first_preflights_approval_once(self):
-        self.pending()
-        self.run_("approve")
-        first = self.out(1)
-        self.assertEqual(self.check(out=first)[0], 0)
-        code, out, err = self.check(out=self.out(2), again=first)
-        self.assertEqual(code, 0, err)
-        self.assertTrue(out.startswith("APPROVED="))
-        self.assertEqual(self.check(out=self.out(3), again=first)[0], 3)
-
-    def test_again_refuses_other_arguments(self):
-        self.pending()
-        self.run_("approve")
-        first = self.out(1)
-        self.check(out=first)
-        self.assertEqual(self.check(dict(self.args, base="c" * 40), out=self.out(2), again=first)[0], 3)
-
-    def test_again_takes_only_the_named_directory(self):
-        # An earlier run's taken approval of the same arguments is not
-        # reused: only the directory the first preflight printed counts.
-        self.pending()
-        self.run_("approve")
-        old = self.out(1)
-        self.check(out=old)
-        self.assertEqual(self.check(out=self.out(2))[0], 3)  # the first preflight: no approval
-        other = self.out(3)
-        self.assertEqual(self.check(out=self.out(4), again=other)[0], 3)
-
-    def test_again_refuses_a_directory_outside_the_prefix(self):
-        self.pending()
-        self.run_("approve")
-        first = self.out(1)
-        self.check(out=first)
-        for bad in (first + "/..", self.prefix + "-fix-20261212T000001Z-abcdef", self.tmp.name):
-            os.makedirs(bad, exist_ok=True)
-            self.assertEqual(self.check(out=self.out(), again=bad)[0], 3, bad)
-
-    def test_again_refuses_its_own_out(self):
-        self.pending()
-        self.run_("approve")
-        first = self.out(1)
-        self.check(out=first)
-        self.assertEqual(self.check(out=first, again=first)[0], 3)
-
-    def test_without_again_a_taken_approval_is_not_reused(self):
-        self.pending()
-        self.run_("approve")
-        self.check(out=self.out(1))
-        self.assertEqual(self.check(out=self.out(2))[0], 3)
+    def test_no_again_option(self):
+        # The rerun that reused a taken approval is gone: nothing is taken
+        # before the workflow has read the preflight's lines.
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                approve.main(["check", "--worktree", self.wt, "--args", "{}", "--again", "/x"])
 
 
 class CanonicalTest(unittest.TestCase):

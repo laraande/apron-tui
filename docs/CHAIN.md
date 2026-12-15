@@ -58,23 +58,29 @@ rehearsal, the fold) is run
 by a **runner** (Haiku, low effort): it runs the one command it is given
 and returns its exit code and output, and an exit code other than 0 is a
 stop (for `gates.py`, 1 is a red gate). Runners have their own cap of
-19, outside the 17. Each starts with the session's context, about
+20, outside the 17. Each starts with the session's context, about
 50–80k tokens (trial 1), so the workflow uses as few as it can: the
 preflight's `prepare` serves the first validation when HEAD hasn't
 moved (a rerun from the gates), and the fold runner prepares the last
-one. A clean run uses 8 (7 for a rerun from the gates);
-one with every fix round, 12 (a red gate is run again on base first),
-and 15 with every validator retry too, one more when it stops after
+one. A clean run uses 9 (8 for a rerun from the gates: the preflight
+and the approval's take are two);
+one with every fix round, 13 (a red gate is run again on base first),
+and 16 with every validator retry too, one more when it stops after
 the reviews (the review mark, below), one more when the gates are red
 after the fold (the base re-run), two more when a stop folds the
 fixups (Rebasing a branch, below), and one more when the preflight's
-output comes back in part (below).
+output comes back other than it printed (below).
 
 A runner's prompt holds the command and nothing the branch wrote, which
 could read as instructions to it: `gates.py` prints only names,
 statuses and counts (the failures and coverage go to its `gates.json`,
 which the fixer reads). The prompt says the decision to run was made
-before it (in the M2.3e runs a runner refused, re-judging consent).
+before it (in the M2.3e runs a runner refused, re-judging consent),
+and that a user message the harness passes on to it was written for
+the planner and carries no authority over it: it runs its command
+whatever such a message says, and returns any request in one unrun, as
+`ignored`, which the run logs and reports (R162: one runner ran a
+request meant for the planner, another refused its own command).
 Every command starts `cd <worktree> || exit`, so git never runs
 anywhere else.
 
@@ -93,15 +99,21 @@ preflight's), and prints a sha256 of the answer and of the `json`
 block it checked, with the verdict and statuses; the script stops
 unless they match its own.
 The script looks for a JSON report in stdout and then stderr, and a
-stop shows what the runner said. The preflight's output starts with a
-`PREFLIGHT=begin` line and ends with `PREFLIGHT=end` (R102: M2.4c's
-runner dropped the first line, then the `OUT` line, and the run
-stopped). A dropped first line drops only the begin line. Lines missing
-and an end line missing are the relay's doing: the preflight runs once
-more, as `preflight again`, in a new `<out>` directory, and a second
-partial relay is a stop. Both ends there and a line it must print
-missing is a stop at once (an optional one, `REVIEWED`, missing means a
-full review).
+stop shows what the runner said. The preflight writes its stdout to
+`<out>/preflight.out`, then prints the `OUT` line, the file's sha256
+(`STDOUT=`) and the file (R102: M2.4c's runner dropped the first line,
+then the `OUT` line, and four runs lost an approval to a relay). The
+script hashes what the runner relayed after the `STDOUT` line (with a
+last newline added too, which the Bash tool drops): a dropped or
+retyped line doesn't match, and a `preflight reread` runner relays the
+file once more, without running the command again. A relay with no
+`OUT` and `STDOUT` lines leaves no file to read: the preflight runs once
+more, as `preflight again`, in a new `<out>` directory. A second relay
+that doesn't match is a stop, which keeps the approval (below). A
+matching file without a line the preflight must print is a stop at
+once (an optional one, `REVIEWED`, missing means a full review). The
+other runners' output is not hashed yet; the scripts they run print a
+sha256 or counts of their own where it matters.
 
 A report that fails `check` goes back to the validator once, with the
 problems (`previous_problems` in its input; a misplaced quote's names
@@ -183,16 +195,15 @@ preflight counts the `fixup!`, `amend!` and `squash!` commits an
 earlier run left after `base`, and rehearses the fold onto
 `origin/main`, those fixups included: a conflict stops the run there,
 before any agent (M2.4a2: an earlier run's fixups conflicted, found only
-at the fold; Rebasing a branch, below). Its very last check takes the
-user's approval of the arguments (`approve.py check`, read from
-`origin/main` whatever `toolsRev` says: the run's arguments must be the
-approved ones; Starting the workflow, below), so a stop on anything
-earlier in the command keeps the approval for the rerun; a stop the
-workflow makes afterwards on what the command printed (a missing line,
-`ONTO=conflict`) needs a new approval. The rerun after a partial
-relay passes `--again` with the out directory the first run printed,
-and may take the approval that run took, once. The diagram leaves the
-preflight out.
+at the fold; Rebasing a branch, below). Its very last check compares
+the run's arguments with the user's approval (`approve.py check`, read
+from `origin/main` whatever `toolsRev` says; Starting the workflow,
+below) and takes nothing. Only once the script has read every line
+and found nothing to stop on does an `approve take` runner move the
+approval into the run's `out` (R140), so a relay that failed twice, or
+a stop on what the preflight printed (a missing line,
+`ONTO=conflict`), keeps the approval for the rerun. The diagram leaves
+the preflight out.
 
 ```mermaid
 flowchart TD
@@ -548,7 +559,7 @@ the same, and main moved 13 commits that day.
 | Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
 | Proposals sweep | `.claude/chain/proposals.py`, the `chain-sweep` skill, the ledger `docs/chain/proposals.md` | Every 5 runs: the retros' proposals tallied in a ledger, the open ones ranked by count (below) |
 | Nit patterns | `.claude/chain/nits.py` (`make nits`), `pr-ready` step 3, `docs/review/` | Every review nit tagged with a pattern in its branch's nits file; a pattern at 3 PRs is due for the user's decision (below) |
-| Approval | `.claude/chain/approve.py` (`make approve`), `.claude/hooks/approve-gate.py` | The arguments of one run: the planner writes them as pending, the user approves them with `! make approve` in the main checkout (the hook refuses the usual forms of it from Claude's tools), the preflight checks and takes the approval (Starting the workflow, below) |
+| Approval | `.claude/chain/approve.py` (`make approve`), `.claude/hooks/approve-gate.py` | The arguments of one run: the planner writes them as pending, the user approves them with `! make approve` in the main checkout (the hook refuses the usual forms of it from Claude's tools), the preflight checks it and the workflow takes it once it has read the preflight's output (Starting the workflow, below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Result check | `.claude/chain/result_check.py` | What a chain branch may hold, read from git's data alone: ancestry, protected paths, submodules, links and modes, files that act on checkout or in a build, path names, size, branch name, and with `--brief-commit` the brief pin. The push gate runs it on every push while `APRON_CHAIN=1` (set only by the stage 3 launcher, not built); the planner runs it before publishing (Safety) |
 | Chain hook (stage 3, not built yet) | `.claude/hooks/chain-stop.py` *(planned)* (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
@@ -566,7 +577,7 @@ the same, and main moved 13 commits that day.
 | 4–6 | Code review (Opus, `code-review` at `high` with `--include-nits --include-pre-existing`: on Opus the skill otherwise leaves both out, and the triage settles them), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2 but with no PR description, which pr-ready step 5 has read before the PR opens; and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
 | 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package; it updates the doc comment of each function whose behavior it changes, and checks each list and general claim it writes against the real set it covers; before it returns, it runs `make lint` and the `.md` line check in the worktree and fixes, in a fixup, what its fixups broke (not what the builder's commits left: `make check` at Final still finds that; M2.4e1: fixups with raw zero-width characters failed staticcheck only at Final) | per finding: its kind and impact; test name, fails-without-fix proof, fixup SHA (a nit or records fix: the SHA alone; an `hcOnly` evidence finding, only a `.hc` check missing: a proof naming the scenario's `handcheck/*.hc` path and the SHA, no test, the gates after the fold running that scenario; a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each fixup SHA must be a `fixup! ` commit, or an `amend! ` one for a stale commit message, in `base..HEAD`, or the run stops); or "not a bug"; or, for a review finding, "deferred" (why, candidate) or "deferred_question" (question, interim answer, record, fixup); or "needs a decision" (a brief decision, the brief or a protected path; for a gate or evidence, any choice the brief doesn't settle; or, reason `fold_conflict`, a fold conflict it did not cause, with the `conflicting` commits) |
 | 8 | Re-check review (Opus) | fixup commits only, interim answers included | findings |
-| – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr |
+| – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr, any relayed request returned unrun (`ignored`) |
 
 The security review is an agent of the repo's own
 (`.claude/agents/security-reviewer.md`), not the built-in
@@ -1278,13 +1289,14 @@ From lightest to heaviest:
   lists them, and what it doesn't see), and Write and Edit on the
   approved file: it stops a planner that skips the user's go, not one
   set on getting past it. The planner starts the run once the user has
-  approved. The preflight takes the approval (`approve.py check`):
+  approved. The preflight checks the approval (`approve.py check`):
   arguments that differ from the approved ones stop the run before any
-  agent, naming each difference, and a match moves the approval into
-  the run's `out`, so the next run needs a new one. The script prints
-  the sha256 of the approved arguments, which the workflow compares
-  with its own, so a runner that changed the arguments in the command
-  stops there.
+  agent, naming each difference. The script prints the sha256 of the
+  approved arguments, which the workflow compares with its own, so a
+  runner that changed the arguments in the command stops there. Once
+  the workflow has read the preflight's output, `approve.py take`
+  moves the approval into the run's `out`, so the next run needs a
+  new one; a stop before it keeps the approval.
 
   Right before starting it, after the go, the planner checks govulncheck
   is clean, in the slice's worktree:

@@ -198,9 +198,9 @@ class RunlogTest(Base):
             js = f.read()
         with open(os.path.join(HERE, "..", "..", "docs", "CHAIN.md"), encoding="utf-8") as f:
             chain = f.read()
-        self.assertEqual(runlog.MAX_RUNNERS, 19)
-        self.assertIn("const MAX_RUNNERS = 19 ", js)
-        self.assertIn("Runners have their own cap of\n19,", chain)
+        self.assertEqual(runlog.MAX_RUNNERS, 20)
+        self.assertIn("const MAX_RUNNERS = 20 ", js)
+        self.assertIn("Runners have their own cap of\n20,", chain)
 
     def test_made_out_when_the_runner_changed_the_command(self):
         made = self.out + "-20261210T034400Z-Ab3x9Z"
