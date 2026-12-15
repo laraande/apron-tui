@@ -95,8 +95,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		case proto.CodeUnsupported:
 			return l.end(SignedOut, "the server no longer offers "+scheme+" sign-in", 0)
 		case proto.CodeRetryAfter:
-			d, _ := pe.RetryAfter()
-			return l.end(Closed, pe.Message, ClampRetryAfter(d))
+			return l.end(Closed, pe.Message, clampedWait(pe))
 		case proto.CodeInvalidParams, proto.CodeTooLarge:
 			// §1.1: the server rejected a value we sent, such as the guest
 			// name. Sending it again would fail again: stop until the user

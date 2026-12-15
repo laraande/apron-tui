@@ -95,8 +95,7 @@ func (b *Bare) ended(reason string) *DialError {
 	if n := b.Notice(); n != nil {
 		de.Reason = n.Message
 		if n.Code == proto.CodeRetryAfter {
-			d, _ := n.RetryAfter()
-			de.RetryAfter = ClampRetryAfter(d)
+			de.RetryAfter = clampedWait(n)
 		}
 	}
 	return de

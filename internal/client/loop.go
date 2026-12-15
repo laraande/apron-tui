@@ -627,8 +627,7 @@ func (l *loop) reply(call *proto.Call) error {
 				var retry time.Duration
 				switch pe.Code {
 				case proto.CodeRetryAfter:
-					d, _ := pe.RetryAfter()
-					retry = ClampRetryAfter(d) // §1.1, docs/DESIGN.md §5.5
+					retry = clampedWait(pe) // §1.1, docs/DESIGN.md §5.5
 				case proto.CodeDenied:
 					// N62: §1.1 "after denied, clients do not reconnect
 					// automatically"; a reconnect would get it again.

@@ -432,8 +432,7 @@ func (l *loop) historyReply(r *recovery, res jsontext.Value, err error) {
 // in a row the room fails.
 func (l *loop) retryAfter(r *recovery, reqID string, d time.Duration) {
 	t := l.st.tracks[r.room]
-	t.waits++
-	if t.waits > MaxWaits {
+	if t.waits.note(MaxWaits + 1) {
 		t.waits = 0
 		l.fail(r, fmt.Sprintf("the server asked to wait %d times in a row", MaxWaits+1))
 		return

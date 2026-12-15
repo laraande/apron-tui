@@ -54,3 +54,20 @@ func TestClassifyHistory(t *testing.T) {
 		t.Fatalf("page %+v, %d messages", ok.page, len(ok.res.Messages.V))
 	}
 }
+
+// N65, B2, N113: the count of retry_after replies in a row gives up on the
+// limit-th: a recovery's and a page load's on the fourth (MaxWaits + 1),
+// a post's on the third (MaxRetryAfters).
+func TestWaitCount(t *testing.T) {
+	for _, limit := range []int{MaxWaits + 1, MaxRetryAfters} {
+		var c waitCount
+		for i := 1; i < limit; i++ {
+			if c.note(limit) {
+				t.Fatalf("limit %d: gave up on reply %d", limit, i)
+			}
+		}
+		if !c.note(limit) {
+			t.Fatalf("limit %d: did not give up on reply %d", limit, limit)
+		}
+	}
+}

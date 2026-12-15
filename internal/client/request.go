@@ -45,8 +45,7 @@ func classifyHistory(req proto.History, res jsontext.Value, err error) historyRe
 	if err != nil {
 		var pe *proto.Error
 		if errors.As(err, &pe) && pe.Code == proto.CodeRetryAfter {
-			d, _ := pe.RetryAfter()
-			return historyReplied{kind: historyRetry, wait: ClampRetryAfter(d)}
+			return historyReplied{kind: historyRetry, wait: clampedWait(pe)}
 		}
 		if pe != nil {
 			return historyReplied{kind: historyFailed, reason: "the server refused a history request", message: pe.Message}
@@ -124,4 +123,26 @@ func (c *historyCall) waitFor(l *loop, d time.Duration, reqID string, over any) 
 	h := handler{ch: l.msgs, done: l.ctx.Done()}
 	c.waiting, c.lastID = true, reqID
 	c.timer = time.AfterFunc(d, func() { h.post(over) })
+}
+
+// clampedWait is the wait a retry_after error asks of a request (§1.1),
+// clamped (ClampRetryAfter): an absent or invalid one is the least wait.
+func clampedWait(pe *proto.Error) time.Duration {
+	d, _ := pe.RetryAfter()
+	return ClampRetryAfter(d)
+}
+
+// waitCount counts retry_after replies in a row. Its owners count over
+// different spans: track.waits over all of a room's recovery requests on
+// a connection since the room last completed (N65), track.loadWaits over
+// a room's page loads (B2), entry.retries over a post's sends since it
+// was posted or last retried with RetrySend (N113). Each owner resets it
+// as its own rules say.
+type waitCount int
+
+// note counts one more reply, and reports whether the count has reached
+// limit: its owner gives up.
+func (c *waitCount) note(limit int) bool {
+	*c++
+	return int(*c) >= limit
 }

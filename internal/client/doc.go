@@ -31,7 +31,8 @@
 //   - names.go: room and people names, members.
 //   - track.go: tracked rooms and their phases across connections.
 //   - recover.go: the recovery of one room (§4.3.5, D§6.3): the queue,
-//     history requests, pages, completion, failure.
+//     history requests, pages, completion, failure; halveAfter, the
+//     halving rule a page load shares.
 //   - live.go: live records, buffered while a room recovers, and live room
 //     updates; endConnection, which stops the recoveries when a connection
 //     ends.
@@ -39,7 +40,11 @@
 //   - request.go: a history request of a recovery or a page load
 //     (historyCall: its write with the kept id, its timeout, its short
 //     retry_after wait), and what its reply says (classifyHistory, for
-//     historyReply and loadReply alike).
+//     historyReply and loadReply alike; the history probe of identity.go
+//     reads its own reply, which it only logs); the clamped retry_after
+//     wait (clampedWait) and the count of them in a row (waitCount), which
+//     the outbox shares; an auth or room-list reply's retry_after, and a
+//     page sign-in's closing notice, take the same wait.
 //   - events.go: the events.
 //   - outbox.go, unread.go, view.go, bell.go, identity.go, users.go,
 //     mute.go, status.go, readlog.go, classify.go: the topics they name.

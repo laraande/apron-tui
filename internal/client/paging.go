@@ -621,8 +621,7 @@ func (l *loop) applyLoad(p *pageLoad, res *proto.HistoryResult, pg store.Page) {
 // again with the same request and id; a longer one, or the fourth reply
 // in a row for the room's loads, fails the load with the wait.
 func (l *loop) loadRetryAfter(t *track, p *pageLoad, reqID string, d time.Duration) {
-	t.loadWaits++
-	if t.loadWaits > MaxWaits {
+	if t.loadWaits.note(MaxWaits + 1) {
 		t.loadWaits = 0
 		l.failLoad(t, p, PageLoad{Reason: fmt.Sprintf("the server asked to wait %d times in a row", MaxWaits+1), RetryIn: d})
 		return
