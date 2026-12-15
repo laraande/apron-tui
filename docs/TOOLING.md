@@ -24,11 +24,11 @@ The four rules:
    or beside it; nor do entry-only docs PRs, Go version bumps and
    Dependabot PRs.
 
-The tooling milestone is M2.5 in `docs/PLAN.md`: its row e is the
-first Now entry below (the pull requests of rows a, b and c removed
-their entries, as a working PR does when nothing of its entry is left;
-row d's entry went when its acceptance run passed, and its trial on the
-first three M3 slices is in `docs/PLAN.md`).
+The tooling milestone is M2.5 in `docs/PLAN.md`. The pull requests of
+its rows a, b, c and e removed their entries, as a working PR does when
+nothing of its entry is left; row d's entry went when its acceptance
+run passed, and its trial on the first three M3 slices is in
+`docs/PLAN.md`.
 
 The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
@@ -46,18 +46,6 @@ entries moved here is in the history of docs/BACKLOG.md, before the change
 that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
-
-### Move the scripts in use out of `.claude/chain/` (M2.5e)
-
-What hurt: the folder's name says "chain", which is parked and its
-machinery removed, while the scripts in it are the living workflow's.
-Evidence: the user's decision after M2.5d (2026-12-15); no run hit it;
-hits: 0.
-Fix sketch: the scripts and their tests move to a new folder,
-`.claude/scripts/` *(planned)*; the Makefile, skills, hooks, docs, CLAUDE.md,
-docs-coupled.txt and the merge driver's path follow; the records under
-`docs/chain/` and `docs/review/` stay as they are.
-Size: M.
 
 ### slice-brief asks where each new behavior does nothing
 

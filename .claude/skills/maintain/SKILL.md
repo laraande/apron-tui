@@ -21,7 +21,7 @@ reads the repo files from `origin/main`, not the working tree):
 
 ```sh
 git fetch --prune origin
-python3 -I -B .claude/chain/maintain.py report
+python3 -I -B .claude/scripts/maintain.py report
 ```
 
 `--stale-days N` changes the stale cutoff (default 3). If `gh auth

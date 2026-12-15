@@ -61,13 +61,13 @@ class Repo:
         self.d = d
         git(d, "init", "-q", "-b", "main")
         os.makedirs(os.path.join(d, "docs"))
-        os.makedirs(os.path.join(d, ".claude", "chain"))
+        os.makedirs(os.path.join(d, ".claude", "scripts"))
         with open(os.path.join(REPO, ".gitattributes"), encoding="utf-8") as f:
             self.write(".gitattributes", f.read())
         with open(SCRIPT, encoding="utf-8") as f:
-            self.write(".claude/chain/backlog_merge.py", f.read())
+            self.write(".claude/scripts/backlog_merge.py", f.read())
         if driver:
-            r = run(d, sys.executable, "-I", "-B", ".claude/chain/backlog_merge.py", "install")
+            r = run(d, sys.executable, "-I", "-B", ".claude/scripts/backlog_merge.py", "install")
             if r.returncode != 0:
                 raise AssertionError(r.stdout + r.stderr)
         self.write("docs/BACKLOG.md", base)
@@ -117,23 +117,23 @@ class RepoSetupTest(unittest.TestCase):
     def test_makefile_worktree_sets_up_driver(self):
         with open(os.path.join(REPO, "Makefile"), encoding="utf-8") as f:
             text = f.read()
-        self.assertIn("\nmerge-drivers:\n\tpython3 -I -B .claude/chain/backlog_merge.py install\n", text)
+        self.assertIn("\nmerge-drivers:\n\tpython3 -I -B .claude/scripts/backlog_merge.py install\n", text)
         # After the usage check, so a bad call writes no config.
         self.assertIn("\nworktree:\n\t$(if $(WT_BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))\n"
-                      "\tpython3 -I -B .claude/chain/backlog_merge.py install\n", text)
+                      "\tpython3 -I -B .claude/scripts/backlog_merge.py install\n", text)
 
     def test_install_sets_driver_config(self):
         with tempfile.TemporaryDirectory() as d:
             Repo(d, BASE)
             # The main checkout's copy, by absolute path, quoted for the
             # shell git runs it with.
-            script = os.path.join(os.path.realpath(d), ".claude", "chain", "backlog_merge.py")
+            script = os.path.join(os.path.realpath(d), ".claude", "scripts", "backlog_merge.py")
             self.assertEqual(git(d, "config", "merge.backlog.driver").strip(),
                              'f=%s; if [ -f "$f" ]; then python3 -I -B "$f" driver %%O %%A %%B %%L %%S %%X %%Y; '
                              'else git merge-file --marker-size %%L -L %%X -L %%S -L %%Y -- %%A %%O %%B; fi'
                              % shlex.quote(script))
             # A second install changes nothing and does not fail.
-            r = run(d, sys.executable, "-I", "-B", ".claude/chain/backlog_merge.py", "install")
+            r = run(d, sys.executable, "-I", "-B", ".claude/scripts/backlog_merge.py", "install")
             self.assertEqual(r.returncode, 0, r.stderr)
 
 
@@ -147,7 +147,7 @@ class DriverTest(unittest.TestCase):
             r = Repo(d, BASE)
             r.commit("br", doc([A, B, entry("Branch")]))
             r.commit("main", doc([A, B, entry("Main")]))
-            git(d, "rm", "-q", ".claude/chain/backlog_merge.py")
+            git(d, "rm", "-q", ".claude/scripts/backlog_merge.py")
             git(d, "commit", "-q", "-m", "no script")
             wt = os.path.join(d, "wt")
             git(d, "worktree", "add", "-q", wt, "br")
@@ -180,7 +180,7 @@ class DriverTest(unittest.TestCase):
             r = Repo(d, BASE)
             git(d, "switch", "-q", "br")
             mark = os.path.join(d, "ran")
-            r.write(".claude/chain/backlog_merge.py",
+            r.write(".claude/scripts/backlog_merge.py",
                     "import sys\nopen(%r, 'w').close()\nsys.exit(1)\n" % mark)
             git(d, "commit", "-q", "-am", "branch driver")
             r.commit("br", doc([A, B, entry("Branch")]))

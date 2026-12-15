@@ -440,7 +440,7 @@ class Done(unittest.TestCase):
 
     def test_the_script_inside_the_target_is_refused(self):
         wt, tip = self.branch()
-        with unittest.mock.patch.object(worktree, "__file__", os.path.join(wt, ".claude", "chain", "worktree.py")):
+        with unittest.mock.patch.object(worktree, "__file__", os.path.join(wt, ".claude", "scripts", "worktree.py")):
             code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
         self.assertEqual(code, 1)
         self.assertIn("own copy", err)

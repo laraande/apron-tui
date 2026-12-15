@@ -191,7 +191,7 @@ protected paths and "nothing private" hold as they are):
   which checks that the test is still red at the brief commit), and
   before `mark-ready.sh`, move the test into the fix's commit, so that
   every commit passes `go test`: `python3 -I -B
-  .claude/chain/fix_lane.py move --worktree <worktree> --base <onto>
+  .claude/scripts/fix_lane.py move --worktree <worktree> --base <onto>
   --brief-commit <brief_commit> --brief docs/briefs/fix-<slug>.md`,
   with the `onto` and `brief_commit` of `rebase.py`'s JSON. HEAD's tree
   does not change.

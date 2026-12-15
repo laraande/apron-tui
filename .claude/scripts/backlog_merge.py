@@ -287,14 +287,14 @@ def driver_command():
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()
     if os.path.basename(common) != ".git":
         raise UsageError("no main checkout: the git directory is %s" % common)
-    script = os.path.join(os.path.dirname(common), ".claude", "chain", "backlog_merge.py")
+    script = os.path.join(os.path.dirname(common), ".claude", "scripts", "backlog_merge.py")
     return DRIVER % shlex.quote(script)
 
 
 def main(argv):
     try:
         if argv == ["install"]:
-            git("config", "merge.backlog.name", "docs/BACKLOG.md by entry (.claude/chain/backlog_merge.py)")
+            git("config", "merge.backlog.name", "docs/BACKLOG.md by entry (.claude/scripts/backlog_merge.py)")
             git("config", "merge.backlog.driver", driver_command())
             return 0
         if argv[:1] == ["driver"] and len(argv) in (5, 8):
