@@ -192,6 +192,9 @@ is restored.
   real report; un-parks when a report shows a name split that way.
 - **A hand-check step that cuts the connection.** Reconnect states are
   checked behind an `ncat` proxy by hand; un-parks on a reconnect slice.
+- **A hand-check step that reaches a signed-out server's sign-in.** One
+  hit (run wf_a5d283b7-1f4, 2026-12-15), checked by hand; un-parks on a
+  second sign-in screen change.
 
 ### Gate and hook parsing bugs
 
@@ -211,6 +214,9 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 
 ### Other
 
+- **protect-paths.py misses Bash writes before a builder's first edit**,
+  so every workflow fixer agent's (the hook's header). One hit (run
+  wf_a5d283b7-1f4), caught by the planner's read; un-parks on a second.
 - **Move the scripts in use out of `.claude/chain/`** (M2.5e,
   optional). No hit: the folder's name misleads, and nothing breaks;
   un-parks by the user's decision after M2.5d.
