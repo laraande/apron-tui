@@ -1112,7 +1112,7 @@ const (
 	// connection closed on a frame above the read limit (N13, P-m8). The
 	// close does not say whose reply it was: the room's record may be too
 	// large, or another request's was, and Retry asks again.
-	TooLargeReason = "a history record is too large for this client"
+	TooLargeReason = "a history page was too large for this client"
 )
 
 // fail is the failure outcome of docs/DESIGN.md §6.5: the buffer applies,

@@ -723,7 +723,7 @@ func (l *loop) holdLoads(tooBig bool) {
 				continue
 			}
 			l.st.halveLimit(id, p.req.Limit)
-			l.s.log.Info("page load limit halved", "room_id", id, "limit", l.st.limit(id))
+			l.s.log.Info("history limit halved", "room_id", id, "limit", l.st.limit(id))
 		}
 		if p.auto {
 			t.load, t.fill = nil, 0

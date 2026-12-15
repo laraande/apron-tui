@@ -744,9 +744,9 @@ func TestOneLoadPerRoom(t *testing.T) {
 }
 
 // C14, B7, N13: a close on a frame above the read limit while a load is
-// pending halves the room's load limit for the rest of the process and
-// holds the load, which goes again once the room is live; at MinPageLimit the load fails with
-// TooLargeReason and is not sent again on its own.
+// pending halves the room's limit for the rest of the process and holds
+// the load, which goes again once the room is live; at MinPageLimit the
+// load fails with TooLargeReason and is not sent again on its own.
 func TestN13_PageLoadHalves(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, h, c := gapRoom(t, nil)

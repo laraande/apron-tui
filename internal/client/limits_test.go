@@ -621,9 +621,10 @@ func TestN13_MinLimitFailsWithOthersPending(t *testing.T) {
 	})
 }
 
-// N13, B7 (decision 5b): a room has one limit, for its recoveries and its
+// N13, B7 (decision 5): a room has one limit, for its recoveries and its
 // page loads: a close that halves a recovery's limit halves the next page
-// load's too.
+// load's too, after the recovery completed; and one that halves a page
+// load's halves the next recovery's (TestN13_LoadHalvingReachesRecovery).
 func TestN13_OneLimitPerRoom(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, h, c := gapRoom(t, nil)
@@ -643,10 +644,10 @@ func TestN13_OneLimitPerRoom(t *testing.T) {
 	})
 }
 
-// N13 (decision 5): a halved limit stays for the room after its recovery
-// completes, and the page cap counts pages, so a catch-up at a halved
+// N13 (decision 5): the page cap counts pages, so a catch-up at a halved
 // limit reaches fewer records before the newest page and the gap (I2c;
-// accepted by the user, 2026-12-15).
+// accepted by the user, 2026-12-15). That the limit outlasts a completed
+// recovery is TestN13_OneLimitPerRoom's.
 func TestN13_HalvedLimitCapsCatchUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, h, c := liveAt100(t, func(cfg *Config) {
@@ -694,5 +695,20 @@ func TestN13_WatchedAtMinGoesFirst(t *testing.T) {
 		}
 		c.Take("history", `{"room_id":"a"}`)
 		c.Take("history", `{"room_id":"b"}`)
+	})
+}
+
+// N13, B7 (decision 5): a close that halves a page load's limit halves
+// the room's next recovery too: one limit per room.
+func TestN13_LoadHalvingReachesRecovery(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := gapRoom(t, nil)
+		h.s.LoadOlder("a", 801)
+		hr := c.Take("history", `{"room_id":"a","before":"800","limit":200}`)
+		c.Reply(hr.ID, page("601", "800", true, "1000", "1", big("700")))
+		c.ExpectClosed()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1100", "1")), nil)
+		c.Take("history", `{"room_id":"a","after":"1001","before":"1100","limit":100}`)
 	})
 }
