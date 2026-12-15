@@ -683,6 +683,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   part, or the sidebar row) and act at the release only if the same
   cell still holds it, with a test that moves the pane between the two.
 
+### A take killed mid-rename leaves the approval in a file nothing reads
+
+- **Kind:** bug
+- **What goes wrong:** `approve.py take` renames the approval to
+  `chain-args-claimed.json`, then writes it into the run's `out` and
+  removes the claimed file, or renames it back on an error. A take
+  killed between the rename and either end (the Bash timeout, a
+  SIGKILL, the session ending) leaves the claimed file behind. Nothing
+  reads it: `check` and `take` look only for the approved file, and
+  `pending` removes only that one, so every later run stops on "no
+  approved arguments" with no hint of where the approval went.
+- **Where seen:** the code review of #304 (2026-12-14), on code that
+  was already there; #304 runs the take in a runner of its own.
+- **Severity:** low. The window is a few file operations long, and the
+  cost is one approval: the user approves again.
+- **Fix:** `check` and `take` name a leftover claimed file in their
+  refusal, and `pending` removes it with the approved file. Tests with
+  a claimed file left behind. A hand PR (tooling).
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
