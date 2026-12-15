@@ -159,6 +159,11 @@ is restored.
 
 - **An independent hand-check runner.** No hit;
   un-parks when a PR's report is lost or trusted wrongly.
+- **Use a PR's own runner whenever it changes the runner.** `RUNNER=pr`
+  exists, but is suggested only when a scenario fails on a command the
+  runner lacks; a change to an existing command still runs on the old
+  runner. No hit; un-parks when a runner change passes with the old
+  runner.
 - **Hand-check runners on the Mac, Linux and the Pi, isolated.** No hit;
   un-parks when a check differs on the Pi or the Mac.
 - **Log lines beside each frame of a hand-check recording.** No hit;
