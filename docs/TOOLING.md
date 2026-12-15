@@ -53,12 +53,13 @@ is parked (2026-12-14, chain review).
 Evidence: the 2026-12-14 chain review (figures in pull request #305's
 description); hits: not recorded as a count in the review.
 Built: the `brief-to-pr` workflow and its three rules (`docs/PROCESS.md`,
-"The workflow"). Left: the acceptance run and the trial; each stop of a
-run that is the workflow's own tooling is a hit here.
-Acceptance: one real backlog bug goes from its fix brief to an open PR in
-a single run; the tooling milestone ends when that run passes. Trial:
-the first three M3 slices; keep it if at least 2 of 3 finish without a
-tooling stop.
+"The workflow"). Acceptance passed on 2026-12-15: the backlog bug
+`"Already listed" names the server by its title only` went from its
+fix brief to pull request #311 in one run (6 agents, no stop, no
+question). Left: the trial; each stop of a run that is the workflow's
+own tooling is a hit here.
+Trial: the first three M3 slices; keep it if at least 2 of 3 finish
+without a tooling stop.
 Size: L.
 
 ### slice-brief asks where each new behavior does nothing

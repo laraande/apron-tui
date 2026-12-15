@@ -108,7 +108,10 @@ asking whether to go on. What the run returned says where to start:
   3. Compare each review's `head` and `shortstat` (the run's
      `reviews`) with your own (step 2's last paragraph). A review that
      read another checkout, and each name in `not_run`, is run now as
-     step 2 says, and its findings triaged and fixed as step 3 says. A
+     step 2 says, and its findings triaged and fixed as step 3 says.
+     So is the spec review when the run had none and its fixes changed
+     a NOTES.md answer (the review table; the first run's fixer
+     reworded one). A
      missing draft description is no gap: the run's reviews read the
      diff only, and step 5's last read covers the description.
   4. The hand check the run could not do (step 1): a change with no
