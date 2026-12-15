@@ -117,8 +117,8 @@ styled output, colour off under NO_COLOR, and the ASCII glyphs.
   render builds a Line). DESIGN 2's package diagram and line 92's
   `internal/out/` entry say the same.
 - `docs/DESIGN.md`:
-  - 7.2: the welcome sentence says what F1–F5 say, replacing "shown as
-    plain text … rendered once `internal/render` exists".
+  - 7.2: the welcome sentence says what F1–F5 say, replacing its
+    "shown as plain text" and the M2.2 promise after it.
   - 2 (the `out` paragraph, V-S-5): `out` also writes `render.Line`s,
     with render's own SGR on a terminal.
   - 9.1's `out` row, if it needs the same words.
@@ -152,7 +152,6 @@ styled output, colour off under NO_COLOR, and the ASCII glyphs.
 | C9 | archtest's import rule lets `out` import `sanitize` and `render` only, and still fails on any other import of this module | F2 | test |
 | C10 | By hand in Terminal.app (Claude drives it), against a local aprond started with `--welcome` holding a bold sentence, a two-item list with a link, and a heading: `apron-tui login ws://127.0.0.1:<port>/ws` with a UTF-8 `LANG` shows the bold, the `•` bullets and the coloured link, with no `**`; with `NO_COLOR=1` the same without colour; with `ascii = true` in a scratch config.toml, `*` bullets. Ctrl+C each time, at the prompt. Scratch `XDG_CONFIG_HOME` and `XDG_STATE_HOME`, echoed in the pane first | F1–F4 | by-hand |
 | C11 | By hand in rex, the UI against the same aprond, after the UI is up: `/add-server ws://127.0.0.1:<port>/ws` runs the sign-in on the plain terminal and the welcome shows rendered under `Signing in to …`; Ctrl+C returns to the UI | F1, F2 | by-hand |
-| C12 | `handcheck/signin-welcome-markdown.hc`: `server --welcome "..."` with markdown, and the sign-in screen reached from the UI (for example `me email`, the server signed out, then Enter on its row); it sees the welcome's text without `**`, and the bold sentence `in bold` | F1 | hc signin-welcome-markdown.hc |
 
 ## Out of scope
 
@@ -168,15 +167,21 @@ styled output, colour off under NO_COLOR, and the ASCII glyphs.
 - docs/PLAN.md: the planner removes the Next bullet "Owed from M2.2" and
   marks Design coverage M2 item 21 done in the PR. The builder never
   changes PLAN.md.
+- A hand-check scenario: no step of the scenario language reaches the
+  hand-check server's sign-in screen (its port is new on every run, and
+  no step signs a server out), so C10 and C11 check it by hand and the
+  PR says why there is no scenario (agreed with the user 2026-12-15;
+  the missing step is parked in docs/TOOLING.md).
+- `internal/render` in the sign-in paths (`SIGNIN_PATHS` in the
+  Makefile, the conformance workflow's filter, docs/CONFORMANCE.md):
+  protected paths, changed by the tooling PR
+  `chore/signin-paths-render`, merged before this branch is rebased
+  onto main. Without it `TestSigninPathsCoverSignin` fails here.
 - Any change to `internal/render`'s rendering. `Markdown` is used as it
   is.
 
 ## Stop and ask
 
-- If no step sequence of the scenario language reaches the sign-in
-  screen of the hand-check server (its port is new on every run, so it
-  cannot be typed): leave C12 undone and return the question; C10 and
-  C11 then stand for it.
 - If `out` would need any import of this module other than `sanitize`
   and `render`: return the question.
 - If `render.Markdown` needs a new option or behavior for this screen
