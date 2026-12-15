@@ -107,19 +107,33 @@ func (l *loop) evict() bool {
 // not other requests were pending: the room fails with TooLargeReason,
 // reported at once, and only Retry asks again (P-m8). An innocent room
 // that shared the connection fails too; the retry key brings it back.
+// The rule is halveAfter's, which holdLoads uses for page loads too.
 func (l *loop) halve(r *recovery) {
 	t := l.st.tracks[r.room]
 	if t == nil || t.rec != r {
 		return
 	}
-	if r.req.Limit <= MinPageLimit {
+	if l.halveAfter(r.room, r.req.Limit) {
 		t.tooLarge = true
-		l.s.log.Info("history record too large", "room_id", r.room, "limit", r.req.Limit)
 		l.failWith(r, RoomRecovery{RoomID: r.room, Phase: PhaseFailed, Reason: TooLargeReason, NoRetry: true})
-		return
 	}
-	l.st.halveLimit(r.room, r.req.Limit)
-	l.s.log.Info("history limit halved", "room_id", r.room, "limit", l.st.limit(r.room))
+}
+
+// halveAfter is the one halving rule (N13, docs/DESIGN.md §6.5), for a
+// history request of the room, a recovery's (halve) or a page load's
+// (holdLoads), sent with limit sent and pending when the connection closed
+// on a frame above the read limit. It halves the room's limit, down to
+// MinPageLimit; a request already at MinPageLimit leaves the limit as it is
+// and reports true: its record may be larger than the client accepts, and
+// the caller gives it up with TooLargeReason, asked again by hand only.
+func (l *loop) halveAfter(room string, sent int) (tooLarge bool) {
+	if sent <= MinPageLimit {
+		l.s.log.Info("history record too large", "room_id", room, "limit", sent)
+		return true
+	}
+	l.st.halveLimit(room, sent)
+	l.s.log.Info("history limit halved", "room_id", room, "limit", l.st.limit(room))
+	return false
 }
 
 // halveLimit sets the room's limit to half of sent, the limit of a

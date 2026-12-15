@@ -697,17 +697,12 @@ func (l *loop) holdLoads(tooBig bool) {
 		}
 		sent := p.reqID != ""
 		l.stopLoad(p)
-		if tooBig && sent {
-			if p.req.Limit <= MinPageLimit {
-				// A record may be larger than the client accepts: held, it
-				// could close every connection. Asked again by hand only.
-				l.s.log.Info("history record too large", "room_id", id, "limit", p.req.Limit)
-				t.loadTooLarge = true // N13: step 7 does not ask for it again
-				l.failLoad(t, p, PageLoad{Reason: TooLargeReason})
-				continue
-			}
-			l.st.halveLimit(id, p.req.Limit)
-			l.s.log.Info("history limit halved", "room_id", id, "limit", l.st.limit(id))
+		if tooBig && sent && l.halveAfter(id, p.req.Limit) {
+			// Held, it could close every connection: asked again by hand
+			// only.
+			t.loadTooLarge = true // N13: step 7 does not ask for it again
+			l.failLoad(t, p, PageLoad{Reason: TooLargeReason})
+			continue
 		}
 		if p.auto {
 			t.load, t.fill = nil, 0
