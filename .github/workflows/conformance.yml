@@ -20,6 +20,7 @@ on:
       - "internal/persist/**"
       - "internal/config/**"
       - "internal/sanitize/**"
+      - "internal/render/**"
       - "internal/out/**"
       - "internal/debuglog/**"
       - "internal/notify/**"
