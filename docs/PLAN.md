@@ -452,9 +452,50 @@ stop; fix runs don't count.
 ## Next
 
 - **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
-  1. The M2 to M3 repo-health review of docs/health/README.md, by the `repo-health` agent. The later steps start from its numbers and recommendations.
-  2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
-  3. First, the refactors the 2026-12-10 repo health review accepted (docs/health/2026-12-10-m2.4.md), one PR each, so the reviewers read the result: **#2** `client/session.go` and `client/recover.go` split by topic (about eight files) with a `client/doc.go` that traces a frame from the socket to the screen and names which `ui` handler takes which event; a live message decoded once (`messageFrame`, `applyMessage`, `liveApply`); one classifier for a history reply and its waits (`historyReply`/`loadReply`, `retryAfter`/`loadRetryAfter`, N65); with no slice branch open on `client`, and the spec-architect review (reconnects, history). **#1** one set-up for the commands before M5's `pipe` and `send`: `resolveServer`, `openDebug`, `checkName` with an exported `sanitize.HasControl`, and `persist.OpenPositions` for the UI's and `tail --resume`'s positions file (`loadAccount` comes earlier, with the `tail --save` bug fix in docs/BACKLOG.md Bugs); sign-in paths, so the conformance run. Then a code review of every package, run as a Claude Code workflow (the Workflow tool) of under 10 agents, which the user starts. One reviewer per group, each briefed on how its code is used: `proto` and `store`; `client`; `auth`, `persist`, `config` and `debuglog`; `sanitize`, `render`, `out` and `notify`; `ui`; `cmd/apron-tui` and `cmd/apron-conform-adapter`. Packages that M2.3 and M2.4 add join their group. Then one pass over the seams (client↔ui messages, store invariants, every place server bytes come in), and one security pass against CLAUDE.md's Security rules: tokens never logged and redacted in `--debug`, files mode 0600, OAuth `state` and PKCE.
+  1. The M2 to M3 repo-health review of docs/health/README.md, by the
+     `repo-health` agent. The later steps start from its numbers and
+     recommendations (docs/health/2026-12-15-m2.md; its six recommendations
+     accepted 2026-12-15).
+  2. A design review by the `spec-architect` agent, briefed with DESIGN,
+     PROTOCOL.md and the open NOTES rows. It checks whether the package
+     boundaries of DESIGN §2 still hold (and the packages §2 does not list, such
+     as `debuglog`), where the code drifted from DESIGN, which interim answers
+     have piled up into design debt, and whether the reconnect and recovery
+     model is still the simplest that works. It also adds the rows of
+     `internal/debuglog` and `internal/out` to DESIGN §2's table, with what each
+     may import (the 2026-12-15 review, #6). It goes in `docs/reviews/`, beside
+     the earlier design reviews, with decisions for the user.
+  3. First, the refactors the 2026-12-10 repo health review accepted
+     (docs/health/2026-12-10-m2.4.md), one PR each, so the reviewers read the
+     result: **#2** `client/session.go` and `client/recover.go` split by topic
+     (about eight files) with a `client/doc.go` that traces a frame from the
+     socket to the screen and names which `ui` handler takes which event; a live
+     message decoded once (`messageFrame`, `applyMessage`, `liveApply`); one
+     classifier for a history reply and its waits (`historyReply`/`loadReply`,
+     `retryAfter`/`loadRetryAfter`, N65); with no slice branch open on `client`,
+     and the spec-architect review (reconnects, history). **#1** one set-up for
+     the commands before M5's `pipe` and `send`: `resolveServer`, `openDebug`,
+     `checkName` with an exported `sanitize.HasControl`, and
+     `persist.OpenPositions` for the UI's and `tail --resume`'s positions file
+     (`loadAccount` comes earlier, with the `tail --save` bug fix in
+     docs/BACKLOG.md Bugs); sign-in paths, so the conformance run. Then the two
+     the 2026-12-15 repo health review accepted (docs/health/2026-12-15-m2.md),
+     after the `client` split: **#2** `(*Shell).event` turned round, one switch
+     on the event type whose cases call named steps in order, in place of seven
+     type switches in seven files; the step order per event unchanged, and the
+     hand check of M2.3d (the in-UI sign-in's follow-up); its own PR. **#5** the
+     key dispatch (`key`, `escThenKey`, `do`, `escape`, `toInput`, `welcomeKey`)
+     moved from `ui/shell.go` to `ui/keymap.go` beside `bindings.go`, moves
+     only, in #2's PR or right after it. Then a code review of every package,
+     run as a Claude Code workflow (the Workflow tool) of under 10 agents, which
+     the user starts. One reviewer per group, each briefed on how its code is
+     used: `proto` and `store`; `client`; `auth`, `persist`, `config` and
+     `debuglog`; `sanitize`, `render`, `out` and `notify`; `ui`; `cmd/apron-tui`
+     and `cmd/apron-conform-adapter`. Packages that M2.3 and M2.4 add join their
+     group. Then one pass over the seams (client↔ui messages, store invariants,
+     every place server bytes come in), and one security pass against
+     CLAUDE.md's Security rules: tokens never logged and redacted in `--debug`,
+     files mode 0600, OAuth `state` and PKCE.
   4. The fixes go in as small PRs, as any others.
 - **M2.5** The tooling milestone (Now, above). It runs beside the M2
   review and M3 and gates neither; only the workflow's three-slice
