@@ -334,6 +334,33 @@ the entry itself. An entry is removed in the PR that fixes it.
   part, or the sidebar row) and act at the release only if the same
   cell still holds it, with a test that moves the pane between the two.
 
+### A long title or host leaves only the host's start in "already listed"
+
+- **Kind:** bug
+- **What goes wrong:** `/add-server` with a listed titled server's
+  address says `<title> (<host>) is already listed`
+  (`server.nameWithHost`, `internal/ui/view.go`), and the status bar
+  cuts a notice too wide from its end (`sanitize.Fit`). A title may be
+  64 cells, so a long title leaves only the start of the host, or none
+  of it (a 40-cell title at 60 columns already does): the server's own
+  title decides whether the part that tells two servers apart shows. A
+  long host loses its end the same way (`nameWithHost` never cuts it:
+  `chat.example.com.<60 more>.attacker.net` shows no `attacker.net`
+  at 100 columns), and its end is the part a copycat cannot share. The
+  header gives the host its room first and cuts it from the left
+  (N78).
+- **Where seen:** the code review of fix-already-listed-host
+  (2026-12-15, finding 2) and its spec review (the long host). The
+  brief's F3 accepted the bar's cut, and
+  its Stop and ask leaves which part gives to the user.
+- **Severity:** low: the notice only says nothing was added, and the
+  user has just typed that address.
+- **Fix:** the fix lane (`internal/ui`), once the user picks what gives:
+  say, cap the title in `nameWithHost` as the header does (`nameIn`),
+  so the host shows whole, cut from the left only when it alone does
+  not fit; with tests of a 64-cell title and of a long host at 80
+  columns. N78 updated.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
