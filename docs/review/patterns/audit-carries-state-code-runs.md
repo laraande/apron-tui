@@ -2,5 +2,5 @@
 
 - T-number: T38
 - Prevented by: a line in `.claude/chain/audit_run.py`'s docstring: each construct a parse change reaches gets a test of the cwd and variables after it (a branch, a loop, a subshell)
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #179

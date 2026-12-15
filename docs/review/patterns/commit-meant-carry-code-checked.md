@@ -2,5 +2,5 @@
 
 - T-number: T19
 - Prevented by: a fold check that an `amend!` commit changes no file (now in slice-build)
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #173

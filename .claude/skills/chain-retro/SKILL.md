@@ -1,9 +1,16 @@
 ---
 name: chain-retro
-description: Write the retro of one slice-build workflow run (docs/CHAIN.md, "Seeing and auditing a run"): outcome, timeline, cost and time per model and phase, the audit's flags, and proposed changes to the chain. Run by the planner after every slice-build run, green or stopped, before anything else; or when the user types /chain-retro. Proposes changes, never applies them.
+description: PARKED with the chain since 2026-12-14 (docs/CHAIN.md): do not use it, after a build or otherwise; no retro is written. Only when the maintainer has decided to bring the chain back and types /chain-retro. It wrote the retro of one slice-build workflow run (docs/CHAIN.md, "Seeing and auditing a run"): outcome, timeline, cost and time per model and phase, the audit's flags, and proposed changes to the chain.
 ---
 
 # chain-retro: what one run did, cost, and should change
+
+> **Parked since 2026-12-14, with the chain (docs/CHAIN.md). Do not
+> run this skill.** No retro is written after a build, and nothing is
+> proposed. It comes back only by the maintainer's decision. A tooling
+> problem a run or PR really hit goes to `docs/TOOLING.md` under that
+> file's rules (the `handoff` skill adds it at the session's end). The
+> text below is kept as it was.
 
 A run leaves transcripts, `<out>/trace.log` and the run's record. This
 skill turns them into a short retro the user reads, kept with the others

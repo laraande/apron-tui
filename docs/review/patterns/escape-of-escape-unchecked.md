@@ -2,5 +2,5 @@
 
 - T-number: T41
 - Prevented by: a test rule: each escape pattern is tested with its escape character escaped
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #178

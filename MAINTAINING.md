@@ -14,34 +14,36 @@ the things below, never decide them.
 The `maintain` skill (`/maintain`) gathers what below waits on the
 maintainer into one view: pull requests ready to merge, in a suggested
 order, with their conflicts and Deferred items; backlog PRs to accept;
-"(the user decides)" entries; nit patterns due and open chain
-proposals; stale branches and draft PRs; and this machine's worktrees
+"(the user decides)" entries; the two backlogs (product and
+tooling); stale branches and draft PRs; and this machine's worktrees
 whose PR has merged with nothing left in them, which `make
 worktree-prune` would offer. It acts on nothing.
 
 ## Intake: what goes into the backlog
 
-Work reaches the backlog from five places:
+There are two backlogs: `docs/BACKLOG.md` for the product (what
+someone using apron-tui would notice) and `docs/TOOLING.md` for the
+tooling (skills, hooks, the workflow, the hand-check runner, CI, the
+Makefile, `tools/`, process docs). Work reaches them from four places:
 
 | Source | How it arrives |
 |---|---|
 | Something odd seen while using apron-tui | the `bug-report` skill reads the logs and code and drafts an entry |
 | A review finding not fixed in its PR | listed under "Deferred" in that PR, and drafted as an entry |
 | An idea or request, from anyone | an entry drafted by hand |
-| A nit pattern seen three times | a proposal (CONTRIBUTING.md, "Review standards and nits") |
-| A build-chain retro | a chain proposal |
+| A tooling problem a run or PR ran into | an entry in `docs/TOOLING.md`, or one more hit on an existing one, in the session's one docs PR (the `handoff` skill) |
 
 The first three arrive as entries in `docs/BACKLOG.md`, in a small docs
-PR or inside the PR where they were found; the last two are proposals
-(below, "Standards and proposals"). For each entry the maintainer
-decides:
+PR or inside the PR where they were found; the fourth follows the
+tooling backlog's rules (below, "Standards and proposals"). For each
+entry the maintainer decides:
 
 - **Accept**: merge it. Check its Kind (bug, feature, enhancement or
   chore; the BACKLOG intro), the severity (high: wrong data, wrong
   account or server, security, lost messages; medium: misleading but
   recoverable; low: cosmetic or a false alarm) and the route (a bug in
-  `internal/` or `cmd/` can go through the fix lane, docs/CHAIN.md,
-  "Fixes"; a tooling bug is a hand PR). If it can't be worked yet, say
+  `internal/` or `cmd/` goes through the fix lane, from a fix brief; a
+  tooling problem belongs in `docs/TOOLING.md`). If it can't be worked yet, say
   why: "(the user decides)" in its title while a decision of yours is
   missing, or the section it waits in ("After M5").
 - **Batch**: accept it, and name the related entry it should be fixed
@@ -72,8 +74,21 @@ comment. Only the maintainer moves an issue into Ready.
 - **Moving an entry into the plan**: when an entry is scheduled as part
   of an increment, the slice PR that does it adds its PLAN row and
   deletes the entry. The plan holds only what is agreed.
-- **Tools items** fill the gaps: `tools-session` ranks them, and the
-  maintainer picks one when a session is free for tooling.
+- **Tooling items** come from the Now section of `docs/TOOLING.md`
+  (at most 5 entries), at most one tooling PR that works an entry per
+  merged slice:
+  `tools-session` lists them, and the maintainer picks one when a
+  session is free for tooling.
+- **At each milestone boundary** (a milestone's last increment
+  merged: `docs/TOOLING.md`'s header) the maintainer grooms the tooling
+  backlog: a parked entry that no run or PR hit again since the last
+  boundary is dropped, and Now is refilled from the parked entries
+  that were hit.
+- **Slices and fixes** are built from their briefs by one builder
+  agent the planner session starts (the `slice-brief` and `fix-brief`
+  skills); the builder's questions come to the maintainer. The
+  slice-build chain is parked (`docs/CHAIN.md`) and comes back only by
+  the maintainer's decision.
 
 ## Work in progress
 
@@ -87,10 +102,21 @@ with a comment saying why. From phase 2, this is unassigning the issue.
 ## Reviewing a pull request
 
 Before a PR is marked ready, the contributor runs the checks and reviews
-its kind calls for: a hand check for a change to `internal/` or `cmd/`
-(with a `handcheck/*.hc` scenario for one that changes what you see), a
-code review, a security review against CLAUDE.md's security rules, and a
-spec review where the table calls for it. The full table, by kind of PR, is in the `pr-ready` skill
+its kind calls for. Product code (`internal/` or `cmd/`): a hand check
+(with a `handcheck/*.hc` scenario for a change to what you see), a
+code review and a security review against CLAUDE.md's security rules,
+and a spec review for an increment or slice and where the table calls
+for it, one pass each, and, when a fix changed non-test code, a
+re-check of the fixes and a second code review of the final diff.
+Tooling (process docs included): one code review, then `make check`
+after the fixes; a tooling change to CLAUDE.md's Security rules,
+`.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`,
+`.github/`, or anything that handles tokens, runs a PR's code or
+publishes, gets that review with the Security rules and a check for
+private data added. Docs and records (docs-only PRs): no review but
+one pass for private data and security claims, then the docs checks;
+a changed NOTES.md answer also gets the spec review.
+The full table, by kind of PR, is in the `pr-ready` skill
 (`.claude/skills/pr-ready/SKILL.md`, "Review table").
 
 The maintainer reads the PR description. It opens with a plain Why and
@@ -102,12 +128,13 @@ below says what ran and what it found. The maintainer checks:
    with the wrong account, server or data, security, spec rules, the
    user guide, and a guide claim the branch made false. A reviewer's "nit" that is really one of those is a bug.
 2. **The nits stayed within the budget**: about five, or fifteen minutes
-   of fixing, per PR. The rest are dropped, and each one counts toward
-   its pattern, in the PR's nits file (`docs/review/nits/<branch>.md`).
+   of fixing, per PR. The rest are dropped, with no record.
    Deferred is for bugs.
-3. **Deferred bugs have entries.** Each one not fixed in the PR is a
+3. **Deferred bugs have entries.** Each product bug not fixed in the PR is a
    backlog entry, drafted in the PR or right after it, so it can be
-   worked in parallel.
+   worked in parallel. An edge case a tooling review found is fixed
+   in that PR or dropped; it is a `docs/TOOLING.md` entry only if a
+   real run or PR ran into it.
 4. **What to try by hand.** For UI changes, the hand-check report
    (`make handcheck PR=<n>`); otherwise the steps the description gives.
    `make handcheck PR=<n>` builds and runs the PR's code as your user
@@ -140,21 +167,22 @@ The maintainer merges; nobody merges their own PR.
 
 ## Standards and proposals
 
-When a nit pattern reaches three sightings, or a retro proposes a chain
-change, the maintainer accepts or declines it at the next proposals
-sweep (the `chain-sweep` skill), not in a session of its own: a retro
-asks only about a change without which the next run would stop the
-same way, and writes the answer in the retro for the sweep. An
-accepted nit pattern becomes a check where one can catch it, and a line in
-`docs/review/STANDARDS.md`; an accepted chain proposal is applied in a
-tooling PR, queued as a BACKLOG item by the sweep. Declined ones are
-kept, with the reason, so a later sighting doesn't propose them again.
+Since 2026-12-14 there is one queue for tooling work,
+`docs/TOOLING.md`, with four rules (its header): an entry needs a hit,
+a real run or PR that ran into it, and a repeat raises its hit count;
+Now holds at most 5 entries; a parked entry not hit again by the next
+milestone boundary is dropped there; at most one tooling PR that works
+an entry per merged slice. The maintainer accepts its entries as any
+backlog PR, and does
+the grooming at milestone boundaries (above, "Scheduling: what is
+worked next").
 
-`make nits` lists every pattern with its sightings; `due` marks an open
-one at three. The decision is written in the pattern file's `Status`
-line (`adopted <date>: <where>`, `R<n>` with the proposals row that
-names `patterns/<slug>`, or `declined <date>: <why>`), in the sweep's
-PR, or in the PR that adopts it; nothing fails while a pattern waits.
+It replaces what came before, which stays as archives and waits on
+nobody: the chain's retros and proposals sweeps (the ledger,
+`docs/chain/proposals.md`, is frozen), and the nit patterns under
+`docs/review/patterns/` (`make nits` still lists them; none is decided
+any more, and no new one is written). `docs/review/STANDARDS.md` stays
+and is followed.
 
 ## Decisions only the maintainer makes
 

@@ -2,5 +2,5 @@
 
 - T-number: T32
 - Prevented by: a test rule: a test builds or names what it needs (a path that doesn't exist, its own repository) and skips with the reason when the tool can't
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #176

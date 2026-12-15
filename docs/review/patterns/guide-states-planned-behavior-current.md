@@ -2,5 +2,5 @@
 
 - T-number: T80
 - Prevented by: a docs line: every sentence about what a later PR adds carries *(planned)*, and a review checks each claim about a tool against the tool
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #192

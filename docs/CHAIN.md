@@ -1,10 +1,45 @@
 # The slice chain
 
+> **Parked since 2026-12-14. Do not run it.** The chain review of that
+> day found that most stops came from the chain's own tooling, so the
+> `slice-build` workflow, its scripts under `.claude/chain/` and the
+> skills `chain-retro` and `chain-sweep` stay in the repo but are not
+> run. It comes back only by the maintainer's decision. Until a thin
+> workflow replaces it (`docs/TOOLING.md`, "Now"), a slice or fix is
+> built from its brief (the `slice-brief` and `fix-brief` skills) by
+> one Sonnet builder agent the planner session starts in the slice's
+> worktree; a builder's question goes to the user and the same builder
+> continues; then the `pr-ready` skill. There is no retro and no
+> proposal after a build: a tooling problem a run or PR really hit goes
+> to `docs/TOOLING.md`. The rest of this page describes the chain as
+> it was when parked.
+>
+> Not run while parked: the workflow and the scripts only a run uses
+> (`approve.py`, `gates.py`, `check_validation.py`, `audit_run.py`,
+> `result_check.py`, `status.py`, `run_data.py`). Still in use, with
+> the modules they import (`fold.py`, `runlog.py`): `rebase.py`
+> ("Rebasing a branch") and `fix_lane.py` (pr-ready, fix-brief),
+> `worktree.py` (`make worktree`), `backlog_merge.py` (the BACKLOG
+> merge driver), `maintain.py` (`/maintain`), `nits.py` (`make nits`,
+> over the archive) and `proposals.py` (the frozen ledger's check, in
+> the tests). The hooks ("Hooks") stay on.
+>
+> What protects what, while parked: the push gate refuses a diff that
+> touches a protected path ("Safety") only in a chain run
+> (`APRON_CHAIN=1`), which nothing sets now. In its place the builder
+> agent is told never to change a protected path, and the planner
+> checks the builder's diff against the list before `pr-ready`
+> (slice-brief, step 5). Refused in every session, as before: a push
+> to `main`, deleting a remote branch, merging a PR, and `gh pr
+> create` (except `--draft`) or `gh pr ready` without the
+> `mark-ready.sh` record.
+
 Status: **stage 2 built** (2026-12-09): the `slice-brief` skill, the
 validator, the workflow, and the run view and audit are in; slice e is
 the workflow's first real run. It carries out the
-docs/BACKLOG.md item "A planner, builder and validator chain for each
-slice (the user decides)". The steps and the review table come from the `pr-ready` skill, and
+item "A planner, builder and validator chain for each
+slice (the user decides)", now a Parked line of `docs/TOOLING.md`. The
+steps and the review table come from the `pr-ready` skill, and
 are not copied here.
 
 The chain takes a slice from its PLAN row to a ready PR. It stops for the
@@ -374,8 +409,8 @@ re-checked).
 ### Fixes
 
 A bug found later, outside any slice, goes through the same workflow
-with `kind: 'fix'` (BACKLOG "Fixes and BACKLOG items through
-slice-build"; step-1 trial: PR #155). What differs from a slice:
+with `kind: 'fix'` (`docs/TOOLING.md`, Parked: "Fixes and BACKLOG
+items through slice-build"; step-1 trial: PR #155). What differs from a slice:
 
 - **The brief**: `docs/briefs/fix-<slug>.md`, written with the
   `fix-brief` skill: `Kind: fix`; Symptom, Reproducing test, Intended

@@ -2,5 +2,5 @@
 
 - T-number: T35
 - Prevented by: a bug-report skill line: each number in a draft says which step produced it
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #177

@@ -2,5 +2,5 @@
 
 - T-number: T21
 - Prevented by: a script rule: what is merged across reruns is keyed by its item id
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #173

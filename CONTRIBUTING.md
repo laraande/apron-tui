@@ -8,6 +8,12 @@ it, doing it, and getting it merged without stepping on anyone else.
 > rules as the current ones; parts marked *(planned)* come
 > with phase 1's tooling PRs. Phases 2 and 3 are the planned direction. The open
 > points at the end are not decided yet.
+>
+> Changed on 2026-12-14, after a review of the build chain: the chain
+> is parked (`docs/CHAIN.md`), review depth depends on the kind of PR,
+> nits are fixed or dropped without a record, and tooling work has its
+> own backlog, `docs/TOOLING.md`. The sections below say so where it
+> applies; "Phase 1 tooling" describes what was built before that.
 
 Who decides what (accepting backlog entries, scheduling, reviewing and
 merging) is in [MAINTAINING.md](MAINTAINING.md): contributors propose,
@@ -37,17 +43,17 @@ taken when it is needed:
 |---|---|---|
 | The spec | `protocol/` (a submodule) | nobody here; it is updated from upstream |
 | The plan: milestones, increments, slices | `docs/PLAN.md` | the slice or plan PR that agrees a change |
-| Bugs and requests not yet scheduled | `docs/BACKLOG.md` (Linear from phase 2) | any PR adds an entry; the PR that does the work removes it |
+| Product bugs and requests not yet scheduled | `docs/BACKLOG.md` (Linear from phase 2) | any PR adds an entry; the PR that does the work removes it |
+| Tooling work: skills, hooks, the workflow, the hand-check runner, CI, the Makefile, `tools/`, process docs | `docs/TOOLING.md` | a docs PR adds an entry or raises its hit count, when a run or PR ran into it; the PR that does the work removes it |
 | Spec questions and their interim answers | `NOTES.md` (the Tracker) | the PR whose code implements the answer |
 | Briefs for slices and fixes | `docs/briefs/` | its own commit at the start of the slice or fix branch (slice-brief, fix-brief) |
 | Review standards: the rules code and reviews follow | `docs/review/STANDARDS.md` | the PR that adopts a rule |
-| Nits a review found | `docs/review/nits/<branch>.md`, one file per PR | that PR only |
-| Nit patterns: what a nit is an instance of | `docs/review/patterns/<slug>.md`, one file each | the PR that first sees it |
-| Proposed changes to the build chain | `docs/chain/proposals.md` | the sweep that proposes one; the PR that applies it |
+| Nits and nit patterns up to 2026-12-14 | `docs/review/nits/`, `docs/review/patterns/` | nobody: an archive |
+| Changes proposed to the build chain up to 2026-12-14 | `docs/chain/proposals.md` | nobody: a frozen archive |
 
 ## Finding work
 
-The backlog is `docs/BACKLOG.md`: bugs first, then items for the first
+The product backlog is `docs/BACKLOG.md`: bugs first, then items for the first
 release, then items that can be done any time, then items for later. Every entry there has been accepted
 by the maintainer, but not every one can be worked now:
 
@@ -55,12 +61,21 @@ by the maintainer, but not every one can be worked now:
   maintainer;
 - entries under "After M5" and "When the phone can reach the Pi" wait
   for that;
-- a bug's **Fix** says its route: a bug in `internal/` or `cmd/` can go
-  through the fix lane (docs/CHAIN.md, "Fixes"), a tooling bug is a hand
-  PR.
+- a bug's **Fix** says its route: a bug in `internal/` or `cmd/` goes
+  through the fix lane, from a fix brief (the `fix-brief` skill).
 
-Agents list the tooling items with the `tools-session` skill, which
-ranks them and hides those already being worked on.
+The tooling backlog is `docs/TOOLING.md`. The test for which backlog:
+would someone using apron-tui notice the change? Yes is product, no is
+tooling; work in `internal/` or `cmd/`, code or tests, is product even
+when a user would not notice it. Its header gives its four rules: an
+entry needs a hit (a real
+run or PR ran into it; a repeat raises the hit count, no new entry);
+its "Now" section holds at most 5 entries; a parked entry not hit
+again by the next milestone boundary is dropped there; and at most one
+tooling PR that works an entry per merged slice. Only Now entries are
+worked. Agents list
+them with the `tools-session` skill, which hides those already being
+worked on.
 
 ## Saying you're on it
 
@@ -84,13 +99,12 @@ pushes the new commits to it.
 Once pushed, the branch counts as opened: later changes are new commits,
 and `main` is merged in only on a conflict (below, "Pull requests and
 CI"), except for a slice's claim (below). `.claude/chain/rebase.py`
-refuses a pushed branch, and the build chain's preflight refuses a
-branch with an upstream. A fix-lane bug
+refuses a pushed branch. A fix-lane bug
 stays unpushed until `pr-ready` opens its PR (fix-brief); its claim is
-its worktree and its brief. A slice built by the chain is claimed by
+its worktree and its brief. A slice is claimed by
 pushing its brief commit (and the PLAN row edit before it, if any)
-**without `-u`**, as a draft PR, before its run (slice-brief, "Claim
-it"); the run gets the draft PR's number and writes it in the slice's
+**without `-u`**, as a draft PR, before it is built (slice-brief, "Claim
+it"); its builder gets the draft PR's number and writes it in the slice's
 PLAN row. Its built commits stay unpushed until `pr-ready`. While
 origin holds only those commits, `rebase.py --pushed-brief yes` can
 still rebase it (docs/CHAIN.md, "Rebasing a branch").
@@ -142,9 +156,22 @@ yourself and move it to In Progress.
 3. Commit subjects follow Conventional Commits:
    `type(scope): description`, lower-case, no period
    (CLAUDE.md lists the types and scopes).
-4. Remove the entry from `docs/BACKLOG.md` in the same PR.
+4. Remove the entry from `docs/BACKLOG.md` (a tooling item: from
+   `docs/TOOLING.md`) in the same PR.
+
+A slice or a fix-lane bug is built from its brief (the `slice-brief`
+and `fix-brief` skills) by one builder agent the planner session
+starts in the branch's worktree; a builder's question goes to the
+maintainer, and the same builder continues. The `slice-build`
+workflow that did this before is parked (`docs/CHAIN.md`).
 
 ## Adding a bug or a request
+
+A tooling problem goes to `docs/TOOLING.md`, under the rules in its
+header, and only when a real run or PR ran into it: a session adds its
+entries, or raises the hit count of existing ones, in at most one docs
+PR at its end (the `handoff` skill). The rest of this section is about
+product entries.
 
 Add an entry to `docs/BACKLOG.md`, in a small docs PR of its own or
 inside the PR where you found it. Put it under the section whose
@@ -173,31 +200,27 @@ tests, scripts and hooks, docs, skills. Each rule names the check that
 enforces it, if one does. Reviewers, people and agents, read it before
 a review, and the review prompts cite it.
 
-New rules come from nits. A nit is a small thing a review found that
-isn't worth holding the PR for, but may be worth preventing for good.
-The loop:
+A nit is a small thing a review found that isn't worth holding the PR
+for. A nit is fixed in its PR (about five at most) or dropped, and
+nothing is recorded. Until 2026-12-14 each PR wrote its nits to
+`docs/review/nits/<branch>.md`, tagged with a pattern in
+`docs/review/patterns/<slug>.md`, and a pattern seen three times was
+proposed as a rule. That loop is closed: no new nits files, no new
+patterns, no decisions on due patterns. The files stay as an archive
+(`make nits` still counts it), and the rules it produced stay in
+`STANDARDS.md`, which is still followed.
 
-1. **Record.** Each PR writes its nits to `docs/review/nits/<branch>.md`
-   (format: `.claude/chain/nits.py`), one line each, tagged with the pattern it is an instance
-   of. A nit's id is `<branch>-<n>`; there is no shared counter.
-2. **Pattern.** A pattern is `docs/review/patterns/<slug>.md`: what goes
-   wrong, and what could prevent it. The first PR to see one creates its
-   file; later PRs only tag their nits with its slug, so they never edit
-   it.
-3. **Count.** `make nits` counts each pattern's sightings
-   across PRs.
-4. **Propose.** At three sightings the pattern is proposed. The
-   maintainer accepts or declines it (MAINTAINING.md).
-5. **Adopt.** An accepted pattern becomes a check where one can catch it
-   (archtest, lint, a test), and a line in `STANDARDS.md` either way. If
-   the fix is only a line in the build chain's prompts, it goes to the
-   chain's proposals instead; a `STANDARDS.md` rule may also be given to
-   the chain's builder as a prompt line, named in its "Checked by".
-
-`docs/review/` is protected like `docs/chain/`: a run of
-the build chain may not change it, so an agent can't weaken a standard
-it is reviewed against. The same goes for this guide and
-MAINTAINING.md.
+`docs/review/` is protected like `docs/chain/`, and so are this guide
+and MAINTAINING.md: a run of the build chain may not change them, so
+an agent can't weaken a standard it is reviewed against. The push
+gate enforces that only in a chain run (`APRON_CHAIN=1`), and nothing
+sets that while the chain is parked. Until then two things stand in
+for it: the builder agent is told never to change a protected path,
+and the planner checks the builder's diff against the protected
+paths before `pr-ready` (slice-brief, step 5). What the hooks refuse
+in every session still holds: a push to `main`, deleting a remote
+branch, merging a PR, and `gh pr create` (except `--draft`) or `gh pr
+ready` without the `mark-ready.sh` record.
 
 The 83 patterns of the old `docs/chain/nits.md` moved to
 `docs/review/patterns/` on 2026-12-11 with their sightings, so their
@@ -207,10 +230,12 @@ so the numbers cited in merged PRs still lead somewhere
 
 ## Build chain proposals
 
-The build chain's retros propose changes to the chain itself (its
-prompts, scripts, checks), in `docs/chain/proposals.md`; the sweep adds
-a row, or counts one proposed again. It changes rarely, so it stays one
-file. How the chain runs is in `docs/CHAIN.md`.
+The build chain (`docs/CHAIN.md`) is parked since 2026-12-14: it is
+not run, and comes back only by the maintainer's decision. Its retros
+proposed changes to the chain itself (its prompts, scripts, checks),
+kept in `docs/chain/proposals.md`. That ledger is now a frozen
+archive: no retro, no sweep and no new row. Tooling work, the chain's
+replacement included, is queued in `docs/TOOLING.md`.
 
 ## Changing the plan
 
@@ -256,7 +281,23 @@ have merged the two changes line by line, and the entry is right when
 it holds both.
 
 Before opening a PR, run `make check` (most of CI's checks, locally; README, Development). The
-`pr-ready` skill runs the checks and reviews for agent sessions.
+`pr-ready` skill runs the checks and reviews for agent sessions. How
+deep the reviews go depends on the kind of PR (its "Review table"):
+product code (`internal/`, `cmd/`) gets a code review and a security
+review, and a spec review for an increment or slice and where the
+table calls for it, one pass each, and, when a fix changed non-test code, a
+re-check of the fixes and a second code review of the final diff;
+tooling (process docs included) gets one code review, then `make check`
+after the fixes (a tooling change to CLAUDE.md's Security rules,
+`.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`,
+`.github/`, or anything that handles tokens, runs a PR's code or
+publishes, gets that review with the Security rules and a check for
+private data added); docs and records (docs-only
+PRs) get no review but one pass for private data and security claims,
+then the docs checks, and a changed NOTES.md answer also gets the
+spec review.
+An edge case a tooling review finds is fixed in that
+PR or dropped.
 
 ## Working with agents
 
@@ -265,16 +306,25 @@ Agents follow the same rules, through three layers:
 - **CLAUDE.md** states the rules in a few lines and points here.
 - **Skills** carry the steps: `tools-session` lists the free items,
   `bug-report` drafts an entry, `pr-ready` runs the checks and reviews
-  (and, from phase 1, writes the PR's nits file and gives `STANDARDS.md`
-  to its reviewers), `handoff` names the next item.
+  (and gives `STANDARDS.md`
+  to its reviewers), `handoff` names the next item and adds the
+  session's tooling entries.
   An agent following a skill follows this guide.
 - **Checks** hold what can be checked: archtest, the docs fast path,
-  the protected paths a chain run may not change.
+  and the hooks (no push to `main`, no merge, no ready PR without the
+  `mark-ready.sh` record). The protected paths are refused by a hook
+  only in a chain run; while the chain is parked, the builder's rule
+  and the planner's diff check hold them ("Review standards and
+  nits", above).
 
 If this guide and the tooling disagree, the tooling is wrong; fix it, or
 change the guide in the same PR.
 
 ## Phase 1 tooling
+
+(What was built up to 2026-12-11. Since 2026-12-14 the nit loop of
+item 2 is closed and tooling work is queued in `docs/TOOLING.md`, not
+as BACKLOG entries: see the sections above.)
 
 Phase 1 lands in four PRs, in this order; the last three come from
 entries in `docs/BACKLOG.md` (each removed when done), worked with the
@@ -319,8 +369,7 @@ entries in `docs/BACKLOG.md` (each removed when done), worked with the
    job runs those instead of the full CI.
 
 Contributors need no new skill: `tools-session` finds and starts work,
-and a person follows the same steps from this guide, with `make nits`
-for the pattern counts.
+and a person follows the same steps from this guide.
 
 ## Phase 2: the backlog in Linear *(planned)*
 
