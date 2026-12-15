@@ -453,7 +453,8 @@ workflow's trial over three slices then runs on the first M3 slices.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
   3. First, the refactors the 2026-12-10 repo health review accepted (docs/health/2026-12-10-m2.4.md), one PR each, so the reviewers read the result: **#2** `client/session.go` and `client/recover.go` split by topic (about eight files) with a `client/doc.go` that traces a frame from the socket to the screen and names which `ui` handler takes which event; a live message decoded once (`messageFrame`, `applyMessage`, `liveApply`); one classifier for a history reply and its waits (`historyReply`/`loadReply`, `retryAfter`/`loadRetryAfter`, N65); with no slice branch open on `client`, and the spec-architect review (reconnects, history). **#1** one set-up for the commands before M5's `pipe` and `send`: `resolveServer`, `openDebug`, `checkName` with an exported `sanitize.HasControl`, and `persist.OpenPositions` for the UI's and `tail --resume`'s positions file (`loadAccount` comes earlier, with the `tail --save` bug fix in docs/BACKLOG.md Bugs); sign-in paths, so the conformance run. Then a code review of every package, run as a Claude Code workflow (the Workflow tool) of under 10 agents, which the user starts. One reviewer per group, each briefed on how its code is used: `proto` and `store`; `client`; `auth`, `persist`, `config` and `debuglog`; `sanitize`, `render`, `out` and `notify`; `ui`; `cmd/apron-tui` and `cmd/apron-conform-adapter`. Packages that M2.3 and M2.4 add join their group. Then one pass over the seams (client↔ui messages, store invariants, every place server bytes come in), and one security pass against CLAUDE.md's Security rules: tokens never logged and redacted in `--debug`, files mode 0600, OAuth `state` and PKCE.
   4. The fixes go in as small PRs, as any others.
-- **Owed from M2.2 and M1**, before the M2 review: the sign-in screen renders `server.welcome` as CommonMark (Design coverage, M2 item 21); README's zellij note (DESIGN V-UX-15); the hand check of `tail` on the user's server with a passkey (M1 item 18).
+- **Owed from M2.2**, before the M2 review: the sign-in screen renders
+  `server.welcome` as CommonMark (Design coverage, M2 item 21).
 - **M2.5** The tooling milestone (Now, above). It runs beside the M2
   review and M3 and gates neither; only the workflow's three-slice
   trial waits for its row d.
@@ -516,7 +517,12 @@ places lists each part.
 15. `ping: 0.01` and `retry_after: 0` [S-L6]: done #12.
 16. `--debug` log test [S-M7]: done #11. A failed GET or PUT error holds no URL path or query: open (M4, `livetext`).
 17. A request without a reply for 30 s: read fails, write's late result resolves [P-m3]: done (reconstructed): `TestCallTimeoutForgets`, `TestStartWaitTimeoutKeepsCall` (#5), and `TestPm3_TimeoutAndErrorFailRetryFromC` (#31) with the 30 s `ReadTimeout` on a fake clock.
-18. `tail` format and `--json` [UX-27]: done #13. Proven on the demo as a guest: done #13. Proven on the user's server with a passkey: open (no recorded hand check).
+18. `tail` format and `--json` [UX-27]: done #13. Proven on the demo as a
+    guest: done #13. Proven on the user's server with a passkey: done by
+    hand 2026-12-15 on apron-go/11 at main `a681a7dd` (`login` with a
+    passkey, the browser on the same Mac; `tail` printed a message as
+    `07:04 #<room> <name> <text> [link]`, and `tail --json` one object per
+    message).
 19. `apron-tui keys` [UX-3, V-UX-3]: done #23.
 20. `keys --record` and CI replay [UX-3]: done #24.
 21. By hand in rex: Mac `keys` items done #23, #24. Phone items (`login` on iOS Safari, OSC 52 from the phone, Return byte, capitalization, focus, swipe): open (BACKLOG "When the phone can reach the Pi").
