@@ -2,5 +2,5 @@
 
 - T-number: T23
 - Prevented by: a line in the audit's docstring: each path guard is tested both ways
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #173

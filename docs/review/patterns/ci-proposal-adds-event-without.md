@@ -2,5 +2,5 @@
 
 - T-number: T70
 - Prevented by: a review line: a new workflow trigger names the matrix and concurrency outcome for that event, read from the workflow
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #189

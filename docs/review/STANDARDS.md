@@ -18,16 +18,22 @@ pattern whose only fix is a line in the build chain's prompts becomes a
 chain proposal (docs/chain/proposals.md) instead; a rule here may also
 reach the chain's builder as a prompt line, named in its "Checked by".
 
+From 2026-12-14 (chain review) no new patterns and no per-branch nit
+files are recorded: a nit is fixed in its PR or dropped. This file
+stays and is still followed; the open patterns were closed as not
+pursued, and `make nits` still counts what is there.
+
 ## Go
 
 - A function that wraps or breaks text to a width has a property test over random text and widths: no line wider than the width, except what its doc comment allows (a word longer than the width alone on its line), with words longer than the width, the smallest width it takes and wide runes among the inputs. Checked by: none (the slice-build builder prompt says it; a reviewer looks for it). (patterns/wrap-edge-case-overflows, adopted 2026-12-12)
-- Two functions that decide the same thing (who is you, a path) call one shared helper, never each from its own source (the view's You in one, the server's user id in the other). Checked by: none (a reviewer greps for another place that decides the same thing). (patterns/same-decision-two-sources, adopted 2026-12-14)
+- Two functions that decide the same thing (who is you, a path) call one shared helper, never each from its own source (the view's You in one, the server's user id in the other). Checked by: none (a reviewer greps for another place that decides the same thing). (patterns/same-decision-two-sources and patterns/two-parts-compute-same-path, adopted 2026-12-14)
 
 ## Tests
 
 - A fix tests each case it newly reaches, the unchanged ones too: a case whose behavior stays the same but whose path now runs through new code (a new load, a new branch or check before it) gets a test set up so the case reaches that code; that test may pass before the fix. Checked by: none (fix-brief step 2 for a fix brief, tools-session step 4a for a hand PR, pr-ready step 3 for a review's fix; a reviewer looks for it). (patterns/case-fix-newly-reaches-test, adopted 2026-12-11)
 - A regression test builds the case its comment cites, in that case's shape (the same input kind, the same path): a comment naming one case over a body that tests another is rewritten or the body changed. Checked by: none (a reviewer reads each regression test's comment against its body). (patterns/regression-test-comment-names-case, adopted 2026-12-12)
 - A static scan for a path's readers or writers has a test seeding each form the repo uses to name that path (a string literal, a `filepath.Join` of separate names, a constant), found by grep before the tests are written. Checked by: none (a reviewer greps for the forms the tests leave out). (patterns/static-scan-readers-recognizes-some, adopted 2026-12-12)
+- A fix to one form of a command or read, or an error reached from more than one state, is checked against each sibling form or state nearby: each gets its own wording and its own test. Checked by: none (a reviewer lists the siblings). (patterns/fix-covers-some-sibling-forms and patterns/error-names-one-cause-of-several, adopted 2026-12-14)
 
 ## Scripts and hooks
 
@@ -48,8 +54,11 @@ reach the chain's builder as a prompt line, named in its "Checked by".
 - A change to how something behaves updates, in the same PR, every guide that describes the old behavior (the guides and the records left alone: pr-ready step 0): grep them for its old wording and names. Checked by: none (pr-ready step 0 and the slice-build builder grep before the reviews; a reviewer greps again, and the fixer fixes it whatever its kind). (patterns/user-doc-keeps-claim-change, adopted 2026-12-11)
 - A guide points to a rule's home (CLAUDE.md, a skill, the BACKLOG intro, this file) instead of restating it. A restatement kept for its reader (a skill an agent reads alone) is checked against its home in every PR that changes either. Checked by: none (a reviewer greps the rule's home for what the guide says). (patterns/guide-restates-rule-claude-md, adopted 2026-12-12)
 - A summary or verdict line (a review's, a retro's, a PR's) agrees with each section below it: re-read it against them before the commit, or for a PR description before the PR opens. Checked by: none (a reviewer reads the summary last). (patterns/summary-line-contradicts-detail-below, adopted 2026-12-12)
+- Before a change adds, drops or alters a tracked item (a BACKLOG entry, a ledger part) or a step other parts call, grep or list what exists and what calls it, name each one in the PR, and say when a dropped item comes back. Checked by: none (a reviewer greps for the callers and the twin entry). (patterns/two-backlog-items-plan-same, patterns/tracked-items-removed-without-revisit and patterns/proposal-names-one-caller-of-shared-step, adopted 2026-12-14)
+- A list of declined or not-worth-doing items gives each item its own reason, checked against that item. Checked by: none (a reviewer reads each reason against its item). (patterns/reason-given-group-items-fits, adopted 2026-12-14)
 
 ## Skills
 
 - A skill, doc or prompt that sends its reader to a section names the section as its heading or item reads, in quotes after the file (`docs/CHAIN.md, "Safety"`), and a renamed section takes every reference with it. Checked by: archtest TestDocSectionsExist for quoted names in the living docs and in the scripts and prompts under `.claude/`; TestDocPathsExist for the backticked paths; none for a name without quotes (a reviewer looks for it). (patterns/skill-names-doc-section-repo, adopted 2026-12-12)
+- A brief, fix or proposal names the function or spec rule a behavior must match instead of restating it. Checked by: none (a reviewer greps the rule's home for what the text says). (patterns/proposal-restates-rule-loosely, adopted 2026-12-14)
 - A skill's or script's check comes after the last step that writes what it checks, or is repeated there. Checked by: none (a reviewer finds, for each check, the steps that write its input). (patterns/check-runs-before-parts-written, adopted 2026-12-12)

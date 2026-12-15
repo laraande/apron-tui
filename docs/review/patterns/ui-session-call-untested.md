@@ -2,5 +2,5 @@
 
 - T-number: T13
 - Prevented by: a brief line: each new UI-to-session call is tested through a fake session
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #172

@@ -2,5 +2,5 @@
 
 - T-number: T52
 - Prevented by: a repo-health agent line: take each function's start and end lines from a tool's output (`gocognit`/`go/ast`), never by reading, and re-count each count before the commit
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #182, #185

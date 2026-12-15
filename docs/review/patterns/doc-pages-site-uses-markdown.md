@@ -2,5 +2,5 @@
 
 - T-number: T59
 - Prevented by: a pages-index check that warns on `[text](url)` in a field it draws with `inline`
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #185

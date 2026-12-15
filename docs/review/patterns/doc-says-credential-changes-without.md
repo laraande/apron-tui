@@ -2,5 +2,5 @@
 
 - T-number: T72
 - Prevented by: a docs line: each credential a change affects names the step that renews it
-- Status: open
+- Status: declined 2026-12-14: not pursued (2026-12-14 review)
 - Seen before the move: #189
