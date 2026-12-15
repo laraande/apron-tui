@@ -109,7 +109,8 @@ draft opens (the PLAN row, then the fix), and `gh pr create --draft
 --fill` titles a PR of more than one commit from the branch name
 (`chore/remove chain machinery`), not a Conventional Commits title.
 Evidence: pull request #307, 2026-12-14 (set by hand with `gh pr
-edit --title`); hits: 1.
+edit --title`); #308, 2026-12-14 (the same two commits: opened with
+`--title` and `--body-file` in place of `--fill`); hits: 2.
 Fix sketch: step 4e of tools-session (and slice-brief's claim, if it
 has the same shape) passes the fix commit's subject as `--title`, or
 uses `--fill-first` where the first commit is the one to name.
