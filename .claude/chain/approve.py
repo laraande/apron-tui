@@ -28,7 +28,11 @@ preflight checks, written by the user and not by the planner:
   take --worktree W --args JSON --out O
       The workflow, once it has read the preflight's lines: the same
       comparison, then it moves the approval into O (approved-args.json),
-      so it serves one run, and prints TAKEN=<sha256>.
+      so it serves one run, and prints TAKEN=<sha256>. With no approval
+      left, when O already holds the approval of these arguments (the
+      runner lost the TAKEN line, or a resume runs the take again), it
+      prints TAKEN again and takes nothing. A live approval is always
+      taken, so none is left over for another run.
 
 The files live in the worktree's own git directory (`git rev-parse
 --absolute-git-dir`): outside the tree, so the worktree stays clean, and
@@ -225,9 +229,23 @@ def check(worktree, args_json):
     print("APPROVED=" + sha256(text))
 
 
+def taken(out, text):
+    """Whether out already holds the approval of these arguments: a take
+    whose TAKEN line the runner lost, or a resume after the take ran. The
+    out is the run's own, so this is the same run, not a second one."""
+    t = os.path.join(out, TAKEN)
+    return os.path.lexists(t) and canonical(read_plain(t)) == text
+
+
 def take_run(worktree, args_json, out):
     if not os.path.isdir(out):
         raise OSError("no out directory: " + out)
+    # A live approval is taken first, even into an out that holds one: a
+    # relay naming an earlier run's out must not leave it for another run.
+    text = canonical(json.loads(args_json))
+    if not os.path.lexists(os.path.join(git_dir(worktree), APPROVED)) and taken(out, text):
+        print("TAKEN=" + sha256(text))
+        return
     d, given, text = approved(worktree, args_json)
     take(d, out, given, text)
     print("TAKEN=" + sha256(text))

@@ -201,8 +201,11 @@ const cases = [
   ['preflight reread of another out: stop', { from: 'gates' }, S({ preflight: [Object.assign(ok(preText), { relay: (f, h) => h + f.replace('PINNED=ok\n', '') })],
     'preflight reread': [ok(preText.replace(OUT, '/s/out-20261210T034400Z-Zz9z9z'))] }),
     { status: 'stopped', stage: 'Preflight', reason: /twice \(read again\)/, runners: 2 }],
-  // No OUT and STDOUT lines: no file to read, the preflight runs once more (no approval taken yet).
-  ['preflight relayed without its header: run once more', { from: 'gates' }, S({ preflight: [Object.assign(ok(preText), { relay: f => f })], 'preflight again': [pre] }),
+  // No header, but an OUT line of the run's own form (the file's first): the file read again.
+  ['preflight relayed without its header: the file read again', { from: 'gates' }, S({ preflight: [Object.assign(ok(preText), { relay: f => f })], 'preflight reread': [pre] }),
+    { status: 'green', runners: 9 }],
+  // No OUT line at all: no file to read, the preflight runs once more (no approval taken yet).
+  ['preflight relayed without any OUT line: run once more', { from: 'gates' }, S({ preflight: [Object.assign(ok(preText), { relay: f => f.replace(/^OUT=.*\n/m, '') })], 'preflight again': [pre] }),
     { status: 'green', runners: 9 }],
   ['preflight without its OUT line: the runner\'s words in the stop', { from: 'gates' }, S({ preflight: [Object.assign(ok('I did not run it: your reply did not say to start.'), { raw: true })],
     'preflight again': [Object.assign(ok('I did not run it again.'), { raw: true })] }),
@@ -210,18 +213,35 @@ const cases = [
   // The file whole but a line missing: the command did not print it, no second run.
   ['preflight whole but a line missing: stop, no second run', { from: 'gates' }, S({ preflight: [ok(preText.replace(/^BASE=.*\n/m, ''))] }),
     { status: 'stopped', stage: 'Preflight', reason: /no OUT, APPROVED, BASE/, runners: 1 }],
+  // The header's lines found wherever the relay put them (finding: only the
+  // line right above STDOUT was read, and a lost OUT line stopped the run).
+  ['preflight relayed after words of the runner\'s own, its OUT line lost: goes on', { from: 'gates' },
+    S({ preflight: [Object.assign(ok(preText), { relay: (f, h) => 'Here is the output:\n' + h.replace(/^OUT=.*\n/, '') + f })] }), { status: 'green', runners: 8 }],
+  ['preflight relayed with a line between OUT and STDOUT: goes on', { from: 'gates' },
+    S({ preflight: [Object.assign(ok(preText), { relay: (f, h) => h.replace('\nSTDOUT=', '\n(the command printed this)\nSTDOUT=') + f })] }), { status: 'green', runners: 8 }],
+  ['preflight relayed without its OUT line and with a line retyped: the file read again', { from: 'gates' },
+    S({ preflight: [Object.assign(ok(preText), { relay: (f, h) => h.replace(/^OUT=.*\n/, '') + f.replace('PINNED=ok', 'PINNED=ko') })], 'preflight reread': [pre] }), { status: 'green', runners: 9 }],
+  ['preflight relayed without its STDOUT line: the file read again', { from: 'gates' },
+    S({ preflight: [Object.assign(ok(preText), { relay: (f, h) => h.replace(/^STDOUT=.*\n/m, '') + f })], 'preflight reread': [pre] }), { status: 'green', runners: 9 }],
   ['preflight file OUT not its header\'s: stop', { from: 'gates' }, S({ preflight: [Object.assign(ok(preText), { relay: (f, h) => h.replace(OUT, '/s/out-20261210T034400Z-Zz9z9z') + f })] }),
     { status: 'stopped', stage: 'Preflight', reason: /the output file names out \/s\/out-20261210T034400Z-Ab3x9Z, the relay \/s\/out-20261210T034400Z-Zz9z9z/, runners: 1 }],
   // R140: the approval is taken last, once every line is read.
   ['approve take refused: stop before any agent', {}, S({ 'approve take': [{ exit_code: 3, stdout: '', stderr: 'approve: no approved arguments for /w/wt' }] }),
     { status: 'stopped', stage: 'Preflight', reason: /^approve\.py take: approve: no approved arguments/, agents: 0, runners: 2 }],
-  ['approve take relays no TAKEN line: stop', {}, S({ 'approve take': [ok('done')] }),
-    { status: 'stopped', stage: 'Preflight', reason: /no TAKEN line/, agents: 0, runners: 2 }],
-  ['approve take relays another TAKEN line: stop', {}, S({ 'approve take': [ok('TAKEN=' + '0'.repeat(64))] }),
-    { status: 'stopped', stage: 'Preflight', reason: /no TAKEN line/, agents: 0 }],
+  // A take whose TAKEN line the runner lost runs once more: approve.py
+  // take prints TAKEN again for the out that holds the approval.
+  ['approve take relays no TAKEN line: take again', { from: 'gates' }, S({ 'approve take': [ok('done')], 'approve take again': [taking] }),
+    { status: 'green', runners: 9 }],
+  ['approve take relays no TAKEN line twice: stop', {}, S({ 'approve take': [ok('done')], 'approve take again': [ok('done')] }),
+    { status: 'stopped', stage: 'Preflight', reason: /no TAKEN line/, agents: 0, runners: 3 }],
+  ['approve take relays another TAKEN line twice: stop', {}, S({ 'approve take': [ok('TAKEN=' + '0'.repeat(64))], 'approve take again': [ok('TAKEN=' + '0'.repeat(64))] }),
+    { status: 'stopped', stage: 'Preflight', reason: /no TAKEN line/, agents: 0, runners: 3 }],
   // R162: a runner returns a relayed request unrun; the run goes on and reports it.
   ['a runner returns a relayed request unrun', { from: 'gates' }, S({ 'gates pre': [Object.assign(gates(), { ignored: 'start slice M2.5a' })] }),
     { status: 'green', ignored: v => Array.isArray(v) && v.length === 1 && v[0].label === 'gates pre' && v[0].request === 'start slice M2.5a' }],
+  // A runner that fills the field with a word for nothing returned nothing.
+  ...['None', 'N/A', 'n/a', 'NA', '-', 'none.', 'Nothing', 'null'].map(w => ['a runner returns ignored: ' + w, { from: 'gates' }, S({ 'gates pre': [Object.assign(gates(), { ignored: w })] }),
+    { status: 'green', ignored: v => Array.isArray(v) && v.length === 0 }]),
   // R104 (wf_2245d77a-c98): a gate red on the environment stops at once,
   // with its cause: no fixer round, no second gate run.
   ['gates red on the environment: stop at once', { from: 'gates' }, S({ 'gates pre': [(r => { const o = JSON.parse(r.stdout); o.env = ['handcheck']; o.checks[0].result = 'no rex terminal: REX_BLOCK is not set'; return Object.assign(r, { stdout: JSON.stringify(o) }) })(gates(['handcheck']))] }),
@@ -241,7 +261,10 @@ const cases = [
   ['preflight refuses', { from: 'gates' }, S({ preflight: [{ exit_code: 3, stdout: '', stderr: 'the worktree has uncommitted changes' }] }), { status: 'stopped', stage: 'Preflight' }],
   // The arguments the user approved (approve.py check): a difference is a
   // stop at the preflight, before any agent, naming it.
-  ['arguments not the approved ones: stop', {}, S({ preflight: [{ exit_code: 3, stdout: 'PREFLIGHT=begin\nOUT=' + OUT + '\n', stderr: 'approve: the run\'s arguments are not the approved ones (...):\n  base: approved "a", given "b"' }] }),
+  // As the runner returns a failed command: the Bash tool's `Exit code N`
+  // and its stderr, as stdout; a failed preflight relays no file, so the
+  // cause stays in the stop's tail.
+  ['arguments not the approved ones: stop', {}, S({ preflight: [{ exit_code: 3, stdout: 'Exit code 3\napprove: the run\'s arguments are not the approved ones (...):\n  base: approved "a", given "b"', stderr: '' }] }),
     { status: 'stopped', stage: 'Preflight', reason: /not the approved ones[\s\S]*base: approved "a", given "b"/, agents: 0, runners: 1 }],
   ['preflight without its APPROVED line: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('APPROVED=@\n', ''))] }),
     { status: 'stopped', stage: 'Preflight', reason: /APPROVED/, agents: 0, runners: 1 }],
@@ -552,7 +575,7 @@ for (const [name, a, script, want] of cases) {
       if (!c.includes('F=$(git log --no-show-signature --format=%s "$B..HEAD" -- | grep -cE \'^(fixup|amend|squash)! \' || true) && echo "FIXUPS=$F" && ')) probs.push('preflight: no count of the fixups')
       // R102: stdout into the file, then OUT, the file's sha256 and the file; the subshell's exit code.
       if (!c.startsWith("cd '/w/wt' || exit 3; " + 'for v in')) probs.push('preflight: no clean git environment first')
-      if (!c.endsWith(' ) > "$O/preflight.out"; e=$?; ' + relayed('"$O"', '"$O/preflight.out"') + '; exit $e')) probs.push('preflight: no file relayed with its sha256 at the end')
+      if (!c.endsWith(' ) > "$O/preflight.out"; e=$?; [ "$e" -eq 0 ] || exit "$e"; ' + relayed('"$O"', '"$O/preflight.out"'))) probs.push('preflight: no file relayed with its sha256 at the end')
       // R103: the rex check reads the brief and the branch against base.
       if (!c.includes("gates.py\" --worktree '/w/wt' --check-env --brief '/w/wt/docs/briefs/M2.3e.md' --base \"$B\" && ")) probs.push('preflight: check-env without the brief and base')
       if (c.indexOf('B=$(git rev-parse') > c.indexOf('--check-env')) probs.push('preflight: check-env before base is resolved')

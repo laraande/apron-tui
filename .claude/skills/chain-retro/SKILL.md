@@ -52,9 +52,11 @@ last). Never overwrite a file there: a second retro of a run gets `-2`. Sections
 
 1. **Outcome**: green, or stopped at which step and why (the result's
    `reason`, in plain words); the branch head; what is left for the user,
-   with the result's `questions` (each with its interim answer) and its
-   `deferred` findings. For a slice, the size: the brief's estimate of
-   non-test lines (its Scope) and the built figure (the added lines of
+   with the result's `questions` (each with its interim answer), its
+   `deferred` findings and its `ignored` requests (a user message a
+   runner was passed and did not act on: say which, so none is lost).
+   For a slice, the size: the brief's estimate of non-test lines (its
+   Scope) and the built figure (the added lines of
    `git diff --numstat <base>...<head>` without `_test.go`, testdata,
    `docs/` and `.md`, the builder's own count), so the sizing rule in
    slice-brief can be tuned. The result's `size` holds the builder's

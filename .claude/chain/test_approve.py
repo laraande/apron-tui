@@ -286,6 +286,53 @@ class TakeTest(Repo):
         self.assertFalse(os.path.exists(os.path.join(o, approve.TAKEN)))
         self.assertEqual(self.take()[0], 0)
 
+    def test_take_again_into_the_same_out(self):
+        # A take whose TAKEN line the runner lost, or a resume after the
+        # take ran: this run holds the approval, so take says so again; no
+        # other run (another out) and no other arguments get it.
+        self.pending()
+        self.run_("approve")
+        o = self.out()
+        self.assertEqual(self.take(out=o)[0], 0)
+        code, out, err = self.take(out=o)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.strip(), "TAKEN=" + approve.sha256(approve.canonical(self.args)))
+        code, _, err = self.take(dict(self.args, base="c" * 40), out=o)
+        self.assertEqual(code, 3)
+        self.assertIn("no approved arguments", err)
+        code, _, err = self.take()
+        self.assertEqual(code, 3)
+        self.assertIn("no approved arguments", err)
+
+    def test_take_into_a_taken_out_uses_a_live_approval(self):
+        # A relay that names an earlier run's out, the same arguments
+        # approved again: the live approval is taken, never left for
+        # another run.
+        self.pending()
+        self.run_("approve")
+        o = self.out()
+        self.assertEqual(self.take(out=o)[0], 0)
+        self.pending()
+        self.run_("approve")
+        code, out, err = self.take(out=o)
+        self.assertEqual(code, 0, err)
+        self.assertFalse(os.path.exists(os.path.join(self.gitdir(), approve.APPROVED)))
+        code, _, err = self.check()
+        self.assertEqual(code, 3)
+        self.assertIn("no approved arguments", err)
+
+    def test_take_again_refuses_a_linked_taken_file(self):
+        self.pending()
+        self.run_("approve")
+        o = self.out()
+        self.assertEqual(self.take(out=o)[0], 0)
+        t = os.path.join(o, approve.TAKEN)
+        os.rename(t, t + ".real")
+        os.symlink(t + ".real", t)
+        code, _, err = self.take(out=o)
+        self.assertEqual(code, 3)
+        self.assertIn("is a link", err)
+
     def test_take_without_an_approval(self):
         code, _, err = self.take()
         self.assertEqual(code, 3)

@@ -46,7 +46,7 @@ export const meta = {
 //   script       trials only: scripted results instead of agents (trial 0)
 
 const MAX_AGENTS = 17 // runlog.py's MAX_AGENTS too
-const MAX_RUNNERS = 20 // runlog.py's MAX_RUNNERS too
+const MAX_RUNNERS = 22 // runlog.py's MAX_RUNNERS too
 const MAX_BUILDS = 3
 const MAX_PROBLEMS = 3000 // characters of check's problems sent back to the validator
 // Nits a run fixes, in a batch, without a failing-first test each (about 15
@@ -153,9 +153,11 @@ async function run(label, command, timeoutMs) {
   const r = A.script ? stub(label, { command, prompt: p })
     : await agent(p, { label, phase: state.stage, model: 'haiku', effort: 'low', schema: RUN_SCHEMA })
   if (!r || typeof r.exit_code !== 'number') throw new Stop(state.stage, label + ': no exit code from the runner')
-  if (typeof r.ignored === 'string' && r.ignored.trim()) {
-    report.ignored.push({ label, request: tail(r.ignored.trim(), 500) })
-    log(label + ': the runner returned a relayed request unrun: ' + tail(r.ignored.trim(), 300))
+  // A word for nothing ('None', 'N/A') is no request.
+  const ig = typeof r.ignored === 'string' ? r.ignored.trim() : ''
+  if (ig && !/^(none|n\/?a|nothing|null|-+)\.?$/i.test(ig)) {
+    report.ignored.push({ label, request: tail(ig, 500) })
+    log(label + ': the runner returned a relayed request unrun: ' + tail(ig, 300))
   }
   return r
 }
@@ -329,19 +331,28 @@ const relayFile = (outExpr, fileExpr) =>
 const RUN_DIR = /^-[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6}$/
 const madeHere = d => typeof d === 'string' && d.startsWith(A.out) && RUN_DIR.test(d.slice(A.out.length))
 
-// The file a runner relayed: out, the OUT line before the STDOUT line (or
-// ''); text, what followed the STDOUT line; ok, its sha256 is the file's.
+// The file a runner relayed: out, the last OUT line before the STDOUT line
+// (a runner may add words of its own, or lose the line: then the file's
+// own first line, once its sha256 matches); text, what followed the STDOUT
+// line; ok, its sha256 is the file's. With no STDOUT line, out is the last
+// OUT line of the run's own form, if any, so the file can be read again.
 function relayed(r) {
+  const outLine = ls => ls.map(l => (/^OUT=(.*)$/.exec(l.trim()) || [])[1]).filter(o => o !== undefined).pop() || ''
   for (const t of [r.stdout || '', r.stderr || '']) {
     const lines = t.split('\n')
-    const i = lines.findIndex(l => /^STDOUT=[0-9a-f]{64}$/.test(l))
-    if (i < 1) continue
-    const h = lines[i].slice('STDOUT='.length)
-    const out = (/^OUT=(.*)$/.exec(lines[i - 1]) || [])[1] || ''
+    const i = lines.findIndex(l => /^STDOUT=[0-9a-f]{64}$/.test(l.trim()))
+    if (i < 0) continue
+    const h = lines[i].trim().slice('STDOUT='.length)
     const text = lines.slice(i + 1).join('\n')
-    return { out, text, ok: sha256(text) === h || sha256(text + '\n') === h }
+    const ok = sha256(text) === h || sha256(text + '\n') === h
+    // The file's own first line: trusted once its sha256 matches, or,
+    // when it doesn't, to read the file again if of the run's own form.
+    const own = outLine(text.split('\n').slice(0, 1))
+    const out = outLine(lines.slice(0, i)) || (ok || madeHere(own) ? own : '')
+    return { out, text, ok }
   }
-  return { out: '', text: '', ok: false }
+  const out = [r.stdout || '', r.stderr || ''].map(t => outLine(t.split('\n'))).find(madeHere) || ''
+  return { out, text: '', ok: false }
 }
 
 // The arguments in the one form approve.py compares them in (its
@@ -416,7 +427,9 @@ async function preflight() {
     '*) echo "fold.py rehearse onto origin/main did not run (exit $e)" >&2; exit 3;; esac; } && ' +
     'git show "$M:.claude/chain/approve.py" > "$O/approve.py" && ' +
     'python3 -I -B "$O/approve.py" check --worktree ' + sq(W) + ' --args ' + sq(args) +
-    ' ) > "$O/' + PRE_FILE + '"; e=$?; ' + relayFile('"$O"', '"$O/' + PRE_FILE + '"') + '; exit $e'
+    // A failed check relays no file: the runner returns its stderr, the
+    // cause, as the tail a stop shows.
+    ' ) > "$O/' + PRE_FILE + '"; e=$?; [ "$e" -eq 0 ] || exit "$e"; ' + relayFile('"$O"', '"$O/' + PRE_FILE + '"')
   const read = text => {
     const kv = {}
     for (const line of text.split('\n')) {
@@ -497,11 +510,19 @@ async function preflight() {
   if (FIX) log(kv.RED === 'moved' ? 'red: the test has moved into the fix commit (an earlier run\'s fold proved it red)'
     : 'red at the brief commit: ' + f.text.split('\n').filter(l => /^RED Test/.test(l.trim())).map(l => l.trim().slice(4)).join('; '))
   // R140: every line read and nothing to stop on: the approval is this run's now.
-  const t = await run('approve take', CD + CLEAN_GIT + 'python3 -I -B ' + sq(OUT + '/approve.py') + ' take --worktree ' + sq(W) +
-    ' --args ' + sq(args) + ' --out ' + sq(OUT))
+  // A relay without the TAKEN line takes once more: approve.py take prints
+  // TAKEN again for the out that holds the approval (a resume, too).
+  const takeCmd = CD + CLEAN_GIT + 'python3 -I -B ' + sq(OUT + '/approve.py') + ' take --worktree ' + sq(W) +
+    ' --args ' + sq(args) + ' --out ' + sq(OUT)
+  const tookIt = t => said(t).split('\n').some(l => l.trim() === 'TAKEN=' + sha256(args))
+  let t = await run('approve take', takeCmd)
+  if (t.exit_code === 0 && !tookIt(t)) {
+    log('approve take: the runner relayed no TAKEN line; taking once more')
+    t = await run('approve take again', takeCmd)
+  }
   if (t.exit_code !== 0) throw new Stop('Preflight', 'approve.py take: ' + tail(said(t), 1500))
-  if (!said(t).split('\n').some(l => l.trim() === 'TAKEN=' + sha256(args))) {
-    throw new Stop('Preflight', 'approve.py take exited 0, but the runner relayed no TAKEN line of this run\'s arguments: ' + tail(said(t), 1500))
+  if (!tookIt(t)) {
+    throw new Stop('Preflight', 'approve.py take exited 0, but the runner relayed no TAKEN line of this run\'s arguments, twice: ' + tail(said(t), 1500))
   }
 }
 

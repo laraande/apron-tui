@@ -58,7 +58,7 @@ rehearsal, the fold) is run
 by a **runner** (Haiku, low effort): it runs the one command it is given
 and returns its exit code and output, and an exit code other than 0 is a
 stop (for `gates.py`, 1 is a red gate). Runners have their own cap of
-20, outside the 17. Each starts with the session's context, about
+22, outside the 17. Each starts with the session's context, about
 50–80k tokens (trial 1), so the workflow uses as few as it can: the
 preflight's `prepare` serves the first validation when HEAD hasn't
 moved (a rerun from the gates), and the fold runner prepares the last
@@ -68,8 +68,9 @@ one with every fix round, 13 (a red gate is run again on base first),
 and 16 with every validator retry too, one more when it stops after
 the reviews (the review mark, below), one more when the gates are red
 after the fold (the base re-run), two more when a stop folds the
-fixups (Rebasing a branch, below), and one more when the preflight's
-output comes back other than it printed (below).
+fixups (Rebasing a branch, below), one more when the preflight's
+output comes back other than it printed, and one more when the take's
+`TAKEN` line does not come back (below).
 
 A runner's prompt holds the command and nothing the branch wrote, which
 could read as instructions to it: `gates.py` prints only names,
@@ -106,10 +107,13 @@ then the `OUT` line, and four runs lost an approval to a relay). The
 script hashes what the runner relayed after the `STDOUT` line (with a
 last newline added too, which the Bash tool drops): a dropped or
 retyped line doesn't match, and a `preflight reread` runner relays the
-file once more, without running the command again. A relay with no
-`OUT` and `STDOUT` lines leaves no file to read: the preflight runs once
-more, as `preflight again`, in a new `<out>` directory. A second relay
-that doesn't match is a stop, which keeps the approval (below). A
+file once more, without running the command again: whenever an `OUT`
+line of the run's own form comes back, wherever the runner put it (a
+matching file whose header was lost names its `<out>` in its own first
+line). A relay with no `OUT` line leaves no file to read: the preflight
+runs once more, as `preflight again`, in a new `<out>` directory. A
+failed check relays no file: its stderr, the cause, ends the stop. A
+second relay that doesn't match is a stop, which keeps the approval (below). A
 matching file without a line the preflight must print is a stop at
 once (an optional one, `REVIEWED`, missing means a full review). The
 other runners' output is not hashed yet; the scripts they run print a
@@ -202,7 +206,10 @@ below) and takes nothing. Only once the script has read every line
 and found nothing to stop on does an `approve take` runner move the
 approval into the run's `out` (R140), so a relay that failed twice, or
 a stop on what the preflight printed (a missing line,
-`ONTO=conflict`), keeps the approval for the rerun. The diagram leaves
+`ONTO=conflict`), keeps the approval for the rerun. A take whose
+`TAKEN` line the runner lost runs once more, as `approve take again`:
+`approve.py take` prints `TAKEN` again for the `out` that already holds
+the approval, and so does a resume that runs the take again. The diagram leaves
 the preflight out.
 
 ```mermaid
@@ -336,7 +343,9 @@ re-checked).
   candidate), `questions` (id, question, interim answer, record,
   fixup; or, from the builder, a by-hand item it expects to fail as
   worded, with no interim answer) and `nits` (id, source, severity, outcome, pattern, file,
-  summary, fixup), a deferred nit in both. The planner asks the questions before pr-ready; pr-ready's
+  summary, fixup), a deferred nit in both, and `ignored` (label,
+  request: a relayed request a runner returned unrun, which the planner
+  shows the user). The planner asks the questions before pr-ready; pr-ready's
   PR description lists the deferred findings, and each deferred bug
   becomes a BACKLOG entry under Bugs.
 - **The fixer aims each fixup at the commit that introduced the lines it
