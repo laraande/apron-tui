@@ -183,8 +183,9 @@ func (m *Shell) logCaps(i int, caps []string) {
 const capsLogPart = 230
 
 // capsMoreW is the most cells ` and N more` takes: a frame of at most
-// client.ReadLimit holds fewer than a million names.
-const capsMoreW = len(" and 999999 more")
+// client.ReadLimit holds fewer than ReadLimit/4 names (each at least
+// `"x",`).
+var capsMoreW = len(" and  more") + len(strconv.Itoa(client.ReadLimit/4))
 
 // capsListed is names joined by `, `: all of them when they fit in
 // capsLogPart cells, otherwise as many as fit in capsLogPart-capsMoreW

@@ -54,9 +54,10 @@ func applyLargePage(b []byte) (*store.Store, error) {
 // BenchmarkLargePage measures a page at a read limit of 1, 8 and 16 MiB
 // (N13, the M2 design review's decision 5: the limit is measured on the
 // Pi). Besides time and allocations per page it reports peak-heap-MiB, the
-// most heap in use while the page was applied, sampled every millisecond;
-// the WebSocket read buffer of the frame's size comes on top. Sampling
-// uses runtime/metrics, which does not stop the world. On the Pi:
+// most heap in use while pages were applied, sampled every millisecond.
+// It includes the frame itself, which stands for the WebSocket read
+// buffer, and garbage of earlier iterations not yet collected: an upper
+// bound. Sampling uses runtime/metrics, which does not stop the world. On the Pi:
 //
 //	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go test -c -o largepage.test ./internal/client
 //	./largepage.test -test.run '^$' -test.bench LargePage -test.benchmem -test.count 3

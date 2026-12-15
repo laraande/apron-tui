@@ -579,33 +579,41 @@ func TestN69_FailedRoomEvictsAboveC(t *testing.T) {
 // close on an oversized frame fails with TooLargeReason, also when other
 // requests were pending: the close does not say whose reply it was, and no
 // room runs alone to find out. A room above MinPageLimit pending at the
-// same close halves instead. Retry brings the failed room back.
+// same close halves instead; two rooms at it both fail. Retry brings a
+// failed room back.
 func TestN13_MinLimitFailsWithOthersPending(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
 		h := start(t, srv, nil)
 		c := srv.Accept()
-		connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1")), nil)
-		for range 2 {
+		connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1"), roomRec("c", "10", "1")), nil)
+		for range 3 {
 			hr := c.Take("history", "")
 			c.Reply(hr.ID, page("", "", false, "10", "1"))
 		}
 		synctest.Wait()
-		onLoop(h, func(l *loop) { l.st.limits = map[string]int{"a": MinPageLimit} })
+		onLoop(h, func(l *loop) { l.st.limits = map[string]int{"a": MinPageLimit, "c": MinPageLimit} })
 		c.Close()
 		c = srv.Accept()
-		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1")), nil)
-		ha := c.Take("history", `{"room_id":"a","limit":10}`)
-		hb := c.Take("history", `{"room_id":"b","limit":200}`) // a does not run alone
+		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1"), roomRec("c", "20", "1")), nil)
+		c.Take("history", `{"room_id":"a","limit":10}`)
+		c.Take("history", `{"room_id":"c","limit":10}`)
+		hb := c.Take("history", `{"room_id":"b","limit":200}`) // no room runs alone
 		c.Reply(hb.ID, page("11", "20", false, "20", "1", big("15")))
 		c.ExpectClosed()
-		_ = ha
-		rr := waitFor[RoomRecovery](h)
-		if rr.RoomID != "a" || rr.Phase != PhaseFailed || rr.Reason != TooLargeReason || !rr.NoRetry {
-			t.Fatalf("event %+v", rr)
+		failed := map[string]bool{}
+		for range 2 {
+			rr := waitFor[RoomRecovery](h)
+			if rr.Phase != PhaseFailed || rr.Reason != TooLargeReason || !rr.NoRetry {
+				t.Fatalf("event %+v", rr)
+			}
+			failed[rr.RoomID] = true
+		}
+		if !failed["a"] || !failed["c"] {
+			t.Fatalf("failed %v, want a and c", failed)
 		}
 		c = srv.Accept()
-		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1")), nil)
+		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1"), roomRec("c", "20", "1")), nil)
 		c.Take("history", `{"room_id":"b","limit":100}`)
 		noRequest(t, c, "history") // a is not asked on its own
 		h.s.Retry("a")
@@ -632,5 +640,59 @@ func TestN13_OneLimitPerRoom(t *testing.T) {
 		synctest.Wait()
 		h.s.LoadOlder("a", 801)
 		c.Take("history", `{"room_id":"a","before":"800","limit":100}`)
+	})
+}
+
+// N13 (decision 5): a halved limit stays for the room after its recovery
+// completes, and the page cap counts pages, so a catch-up at a halved
+// limit reaches fewer records before the newest page and the gap (I2c;
+// accepted by the user, 2026-12-15).
+func TestN13_HalvedLimitCapsCatchUp(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, func(cfg *Config) {
+			cfg.PageCap = func(string) int { return 2 }
+		})
+		onLoop(h, func(l *loop) { l.st.limits = map[string]int{"a": MinPageLimit} })
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1000", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a","after":"101","before":"1000","limit":10}`)
+		c.Reply(hr.ID, page("101", "110", true, "1000", "1", m("110", "110", "a")))
+		hr = c.Take("history", `{"room_id":"a","after":"111","before":"1000","limit":10}`)
+		c.Reply(hr.ID, page("111", "120", true, "1000", "1", m("120", "120", "a")))
+		hr = c.Take("history", `{"room_id":"a","before":"1000","limit":10}`)
+		c.Reply(hr.ID, page("991", "1000", true, "1000", "1", m("1000", "1000", "a")))
+		synctest.Wait()
+		var segs []store.Segment
+		inspect(h, func(s *store.Store) { segs = s.Segments("a") })
+		if len(segs) != 2 || segs[0].Hi != 120 || segs[1].Lo != 991 || segs[1].Hi != 1000 {
+			t.Errorf("segments %+v", segs)
+		}
+	})
+}
+
+// N13 (decision 5): nothing runs alone, so the room the UI shows recovers
+// first even at MinPageLimit (docs/DESIGN.md §8.4).
+func TestN13_WatchedAtMinGoesFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1"), roomRec("c", "10", "1")), nil)
+		for range 3 {
+			hr := c.Take("history", "")
+			c.Reply(hr.ID, page("", "", false, "10", "1"))
+		}
+		synctest.Wait()
+		onLoop(h, func(l *loop) { l.st.limits = map[string]int{"c": MinPageLimit} })
+		h.s.Watch("c")
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1"), roomRec("c", "20", "1")), nil)
+		if hr := c.Take("history", ""); !strings.Contains(string(hr.Params), `"room_id":"c"`) || limitOf(t, hr) != MinPageLimit {
+			t.Errorf("first request %s", hr.Params)
+		}
+		c.Take("history", `{"room_id":"a"}`)
+		c.Take("history", `{"room_id":"b"}`)
 	})
 }

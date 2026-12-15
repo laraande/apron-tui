@@ -122,9 +122,9 @@ type track struct {
 	// it, so the dropped records still come (V-P-4).
 	dropLo store.LogID
 	// tooLarge: a recovery of the room was pending at MinPageLimit when
-	// the connection closed on an oversized frame (N13). The room stays failed and is
-	// not requested again on its own, across reconnects; Retry clears it
-	// (N13, P-m8).
+	// the connection closed on an oversized frame. The room stays failed
+	// and is not requested again on its own, across reconnects; Retry
+	// clears it (N13, P-m8).
 	tooLarge bool
 
 	// The room's page load (paging.go): asked, held or in flight (B3, B6);
@@ -144,9 +144,10 @@ type track struct {
 	// the tip pages older while its lo is above max(fillTo, F).
 	fill   int
 	fillTo store.LogID
-	// loadTooLarge: a load of the room was pending at MinPageLimit when the
-	// connection closed on an oversized frame (B7, N13). Step 7 does not run until a load of
-	// the room applies: on its own, it would close every connection.
+	// loadTooLarge: a load of the room was pending at MinPageLimit when
+	// the connection closed on an oversized frame (B7, N13). Step 7 does
+	// not run until a load of the room applies: on its own, it could
+	// close every connection.
 	loadTooLarge bool
 }
 
@@ -331,17 +332,14 @@ func (l *loop) halve(r *recovery) {
 
 // halveLimit sets the room's limit to half of sent, the limit of a
 // request pending at a close on an oversized frame, down to MinPageLimit
-// (N13). A recovery and a page load of the room pending at the same close
-// halve it once, not twice.
+// (N13). Limits change only when a connection ends, so every request of
+// the room pending at the close was sent with the same limit: a recovery
+// and a page load of the room both pending halve it once.
 func (st *sessionState) halveLimit(room string, sent int) {
-	n := max(sent/2, MinPageLimit)
-	if cur := st.limits[room]; cur > 0 && cur < n {
-		return
-	}
 	if st.limits == nil {
 		st.limits = map[string]int{}
 	}
-	st.limits[room] = n
+	st.limits[room] = max(sent/2, MinPageLimit)
 }
 
 // limit is the limit of the room's next history request, a recovery's or
@@ -1110,8 +1108,10 @@ func (l *loop) seed() {
 const (
 	// OverflowReason: a fourth buffer overflow (docs/DESIGN.md §6.3).
 	OverflowReason = "too many changes arrive to catch up"
-	// TooLargeReason: a page at MinPageLimit was above the read limit
-	// (N13, P-m8).
+	// TooLargeReason: a request at MinPageLimit was pending when the
+	// connection closed on a frame above the read limit (N13, P-m8). The
+	// close does not say whose reply it was: the room's record may be too
+	// large, or another request's was, and Retry asks again.
 	TooLargeReason = "a history record is too large for this client"
 )
 

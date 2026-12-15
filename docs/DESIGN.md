@@ -1446,6 +1446,7 @@ Recover(room):
   phase := recovering                      -- live records for the room are buffered (6.3)
   H := latest_log_id of the frame          -- fixed from here; `head` if there is no frame
   cap := 20 pages for the room in view, 5 for any other room   -- decision 3; configurable
+  -- every `limit: 200` below is the room's limit: 200 until halved (6.5, N13)
 
   1. Reset check (defensive, N3).  If H < C, or there is no C and H < C0:
        this is not the log that the checkpoint came from.
@@ -1674,7 +1675,7 @@ The forward rule must never be applied to it.
 | `retry_after` | N65. A wait up to 5 s: the room stays `recovering` and buffering, gives its slot to the next room, and when the wait is over repeats the same request, with the same `id` (§1.2), ahead of the rooms that have not started. A longer wait: the buffer applies and the room is `failed` with `RetryIn` (live records show, `tail` says the server delayed the missed ones); frames and Retry do not recover it until the wait is over, then Recover runs again from `C`. A fourth `retry_after` in a row on one connection, without a completion between, fails the room; a failure after a reported delay is reported. |
 | Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c and I2d). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key, or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
 | Disconnect during recovery | Discard the buffer. `C` is where the pages applied so far took it (I2d); the room is `pending`. The next connection starts again from `C + 1`. |
-| The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. A room has one `limit` for its recoveries and its page loads. Every room with a request pending at the close asks with half that request's `limit`, down to 10; the halved limit stays for the room until the process ends (a completed recovery, a reconnect, or leaving the room does not reset it). A room whose request was already at 10 becomes `failed` with `a history record is too large for this client`, also when other requests were pending (the close does not say whose reply it was): reported at once, it buffers nothing and is not requested again on its own, across reconnects too, until the retry key (P-m8), which asks at 10. |
+| The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. A room has one `limit` for its recoveries and its page loads. Every room with a request pending at the close asks with half that request's `limit`, down to 10; the halved limit stays for the room until the process ends (a completed recovery, a reconnect, or leaving the room does not reset it), so the page cap reaches fewer records for it. A room whose request was already at 10 becomes `failed` with `a history record is too large for this client`, also when other requests were pending (the close does not say whose reply it was): reported at once, it buffers nothing and is not requested again on its own, across reconnects too, until the retry key (P-m8), which asks at 10. |
 
 **Page loads** (`LoadOlder`, `LoadNewer`, `LoadGap`, and the pages of
 step 7) are not part of a recovery: the room is `live` and stays so
@@ -3381,9 +3382,11 @@ something can be stored, N53), otherwise how to store a token.
   the byte budget) loses the oldest of them to eviction (D§4.6); its
   recovery pages them again, and they print a second time (N69). A room
   that failed as too large (N13) is not retried in the run, and prints
-  `not retried in this run`. When the
-  server delays the history (a long `retry_after`, N65), live messages keep
-  printing and `tail` says `the server delayed the messages sent while
+  `not retried in this run`; since nothing runs alone, a room whose request
+  was pending at 10 when another room's page was too large fails so too.
+  When the server delays the history (a long `retry_after`, N65), live
+  messages keep printing and `tail` says
+  `the server delayed the messages sent while
   disconnected; catching up in 30s`; the missed ones print when the wait is
   over. Joined threads count as opened, so they recover too. When a room's
   log starts over (N3), `tail` says `the server's
@@ -4286,7 +4289,9 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   - the line is written with all non-ASCII characters escaped, so that
     `cat debug.log` cannot inject C1 or bidirectional controls;
   - a frame that does not parse is logged as its length only;
-  - the log is rotated at 10 MiB, one old file kept;
+  - the log is rotated at 10 MiB, one old file kept; a file passes that
+    size by at most its last line, and one frame's line can be larger
+    than the 16 MiB read limit (its non-ASCII text escaped);
   - every line carries local time with its offset;
   - the redaction is by key, so the client's own diagnostics never use a
     secret key (`state`, `token`, `code`, `code_verifier`, `credential`,
