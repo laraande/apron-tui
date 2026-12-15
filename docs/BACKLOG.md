@@ -50,56 +50,6 @@ check-in: fix now, batch with related ones, or decline with a reason. A
 run starts only from a brief the user agreed and committed, never from
 the entry itself. An entry is removed in the PR that fixes it.
 
-### `tail --save` writes over an account file it cannot read
-
-- **Kind:** bug
-- **What goes wrong:** `tail --save` without `--replace` signs in and
-  saves over an account file that does not read: one that is not valid
-  (hand-edited or cut short), or a good one refused as unsafe for its
-  mode (not 0600), owner or a symlink. `login` refuses all of these
-  before connecting, and `tail --save` refuses only a newer file's
-  format. `Grant.Signed` (internal/auth/store.go) asks "another user's
-  account?" only when the stored file reads cleanly, so a read error
-  counts as no account, and the other-user check is skipped.
-- **Where seen:** the code review of `fix/save-keeps-passkey`
-  (2026-12-10, finding CR3), on code already in `main`.
-- **Severity:** medium. It needs an explicit `--save`, but a good file
-  with the wrong mode (copied from another machine, say) is lost
-  without a word, and with it the stored account, which may be another
-  user's; a guest's token is its only way back in. The rename replaces a
-  symlink, never the file it points to.
-- **Fix:** `tail --save` refuses a file that does not read, before
-  connecting, as `login` does, naming the problem; `--replace` writes
-  over an invalid or unsafe file, never a newer one (docs/DESIGN.md
-  §7.7). Tests with an invalid, an unsafe and a newer file, with and
-  without `--replace`. Fix lane. The fix adds `loadAccount` in
-  `cmd/apron-tui`, which `login` uses too, so the two read an account
-  file the same way (the 2026-12-10 repo health review, #1; the rest of
-  that set-up is shared at the M2 review, docs/PLAN.md Next).
-
-### `tail --save` refuses to replace a stored guest without a token
-
-- **Kind:** bug
-- **What goes wrong:** with a guest stored that has no token (a guest
-  that can never be signed back in to), `tail --token-stdin --save` as
-  another user keeps the guest, warns "not saved: the stored account of
-  this server is guest_1's", and keeps the new token for this run only.
-  `login` with the same token replaces such a guest without asking
-  (`replaceable` in `cmd/apron-tui/login.go`, D1). `Grant.Signed`
-  (internal/auth/store.go) refuses any other user's account unless
-  `--replace` is given.
-- **Where seen:** the code and spec reviews of `fix/save-keeps-passkey`
-  (2026-12-10), on code already in `main`; the brief listed it as out
-  of scope.
-- **Severity:** low. Refusing is the safe side, the warning says what
-  happened, and `--replace` gets past it; but the new token is lost at
-  exit if the user doesn't notice.
-- **Fix:** `tail --save` follows `login` here (decided by the user,
-  2026-12-10): `Signed` treats a stored guest without a token as
-  replaceable, and still refuses a guest with a token without
-  `--replace`. Tests with a stored tokenless guest and a guest with a
-  token, with and without `--replace`. Fix lane.
-
 ### Ctrl+K to a room visited earlier reads its new messages at once
 
 - **Kind:** bug

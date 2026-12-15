@@ -310,9 +310,11 @@ func Ephemeral(addr string, a Account) *Credentials {
 }
 
 // Saving returns credentials that sign in with a and save the result in
-// store. A stored account of another user is replaced only with replace
-// (docs/DESIGN.md §7.6); one of the same user keeps its passkey note, with
-// or without replace (N59), so Signed reads the stored file in both.
+// store. A stored account of another user is replaced only with replace,
+// unless it is Replaceable (docs/DESIGN.md §7.6). A stored file that does
+// not read is also replaced only with replace; a newer file never is
+// (§7.7). One of the same user keeps its passkey note, with or without
+// replace (N59), so Signed reads the stored file in both.
 func Saving(store *Store, addr string, a Account, replace bool) *Credentials {
 	a.Address = addr
 	return &Credentials{addr: addr, store: store, mem: &a, replace: replace}
@@ -388,6 +390,11 @@ func (g *Grant) Account() Account { return g.acct }
 // Ephemeral reports whether this sign-in's result will not be written.
 func (g *Grant) Ephemeral() bool { return g.held == nil }
 
+// Replaceable reports a stored account with nothing to lose: a guest
+// without a token, which can never be signed back in to (D1). login, the
+// UI sign-in and Saving replace it without asking.
+func Replaceable(a Account) bool { return a.Scheme == "guest" && a.Token == "" }
+
 // OtherUserError is returned by Signed when --save would replace the
 // stored account of another user without --replace. The new account is
 // kept in memory for this run.
@@ -427,9 +434,17 @@ func (g *Grant) Signed(userID, token string, tokenOffered bool) error {
 		// one, even with replace, for the note and (without replace) the
 		// other-user refusal.
 		old, ok, err := g.held.Load()
+		if err != nil && (!c.replace || errors.Is(err, ErrNewerFile)) {
+			// A file that does not read counts as another user's account:
+			// it is not written over without replace (the race after the
+			// check before connecting; docs/briefs/fix-tail-save-unreadable.md, F4).
+			// A newer file never is, even with replace (docs/DESIGN.md §7.7).
+			c.store, c.mem = nil, &a
+			return err
+		}
 		if err == nil && ok && old.UserID != "" {
 			if old.UserID != userID {
-				if !c.replace {
+				if !c.replace && !Replaceable(old) {
 					c.store, c.mem = nil, &a
 					return &OtherUserError{Stored: old.UserID}
 				}

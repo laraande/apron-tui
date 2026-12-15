@@ -433,9 +433,9 @@ func (s *pageSignIn) silent(b *client.Bare) bool {
 
 // guestUnstorable reports that a new guest could not be stored: no
 // terminal to ask, no --replace, and another account stored that is not a
-// replaceable guest.
+// replaceable guest (auth.Replaceable).
 func (s *pageSignIn) guestUnstorable() bool {
-	return !s.raw && !s.flags.replace && s.stored.UserID != "" && !replaceable(s.stored)
+	return !s.raw && !s.flags.replace && s.stored.UserID != "" && !auth.Replaceable(s.stored)
 }
 
 // dead reports a connection that ended or went silent, before anything

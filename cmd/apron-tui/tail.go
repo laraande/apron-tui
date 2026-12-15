@@ -93,7 +93,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	tokenFlag := fs.String("token", "", "sign in with this token (visible to other processes; prefer --token-stdin)")
 	tokenStdin := fs.Bool("token-stdin", false, "read the token to sign in with from the first line of stdin")
 	save := fs.Bool("save", false, "store the account of --token, --token-stdin, $APRON_TOKEN, or --guest for later runs, and add the server to servers.toml")
-	replace := fs.Bool("replace", false, "with --save: replace a stored account of another user")
+	replace := fs.Bool("replace", false, "with --save: replace a stored account of another user, or an account file that cannot be read")
 	name := fs.String("name", "", "the display name to ask for when signing in")
 	asJSON := fs.Bool("json", false, "print one JSON object per change, all strings ASCII-escaped")
 	debug := fs.Bool("debug", false, "log every frame (redacted) to the server's debug.log under logs/ in the state directory; prints the path")
@@ -197,8 +197,16 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		store := auth.NewStore(sd)
 		// docs/DESIGN.md §7.7: a newer account file is refused before
 		// connecting; the session checks again under the lock.
-		if _, _, err := store.Load(addr); errors.Is(err, auth.ErrNewerFile) {
+		// A file that does not read is refused too, unless --replace
+		// writes over it; a directory that is unsafe never is.
+		if _, _, fileErr, err := loadAccount(store, sd, addr); err != nil {
 			e.Printf("tail: %s", sanitize.Line(err.Error()))
+			return 1
+		} else if fileErr != nil && (errors.Is(fileErr, auth.ErrNewerFile) || !*replace) {
+			e.Printf("tail: %s", sanitize.Line(fileErr.Error()))
+			if !errors.Is(fileErr, auth.ErrNewerFile) {
+				e.Printf("tail: --save --replace writes over it")
+			}
 			return 1
 		}
 		creds = auth.Saving(store, addr, *given, *replace)
@@ -207,7 +215,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		creds = auth.Ephemeral(addr, *given)
 	default:
 		store := auth.NewStore(sd)
-		a, ok, err := store.Load(addr)
+		a, ok, err := readAccount(store, sd, addr)
 		if err != nil {
 			e.Printf("tail: %s", sanitize.Line(err.Error()))
 			return 1
