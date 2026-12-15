@@ -119,7 +119,9 @@ builder may tighten these tests, never weaken them.
   and the credentials become ephemeral (the result kept in memory); with
   replace it saves. This is the race after the check before connecting;
   the user sees the existing warning, unchanged:
-  `tail: warning: the new token could not be saved (<error>); it is kept for this run only`.
+  ```
+  tail: warning: the new token could not be saved (<error>); it is kept for this run only
+  ```
   `Acquire` keeps refusing only a newer file.
 - **F5** A stored guest without a token (scheme `guest`, no token) is
   replaced by `tail --save` without `--replace`, as `login` replaces it
