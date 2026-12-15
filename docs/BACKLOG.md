@@ -621,9 +621,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   renderer's would still disagree), or accept it for these scripts.
 - **When:** any time (M2.2d, which it waited for, is done); Ghostty's
   measurement waits for "Ghostty compatibility" (after M5).
-- **Done when:** rex, Terminal.app and LXTerminal are measured and the
-  choice is pinned by a test (Ghostty's measurement goes with "Ghostty
-  compatibility").
+- **Done when:** rex and Terminal.app are measured and the choice is
+  pinned by a test (Ghostty's and LXTerminal's measurements go with
+  "Ghostty compatibility" and "LXTerminal compatibility").
 
 ### Room order in the sidebar
 
@@ -1065,8 +1065,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
   the step required and remove `i` from `assumedKeys`. While at it, check
   every binding of the table against the new recordings.
-  Ghostty's recording waits for "Ghostty compatibility" (After M5);
-  the others can be recorded before it.
+  Ghostty's recording waits for "Ghostty compatibility" (After M5),
+  LXTerminal's for "LXTerminal compatibility" (After M5); the others can
+  be recorded before them.
 - **Why later:** the user chose to be optimistic about `i` in M2.2b
   (2026-12-03) rather than block the slice on new recordings.
 - **Done when:** the recordings in `internal/ui/testdata/terminals/` have
@@ -1173,6 +1174,29 @@ legacy-safe set (docs/DESIGN.md §8.3).
 - **Done when:** a new Ghostty recording is replayed in CI, the whole-UI
   hand check is done with what differs filed as Bugs, and PLAN's
   per-slice hand checks name Ghostty again.
+
+### LXTerminal compatibility
+
+- **Kind:** chore
+- **What:** LXTerminal, the Raspberry Pi OS desktop terminal, one of the
+  terminals apron-tui means to support (DESIGN, TERMINALS.md). Its hand
+  checks are deferred indefinitely (user, 2026-12-15): those owed from
+  M2.2 (slices a, b and d, #40, #47, #60, and the width-table stand-ins
+  of #56) and M2.3 (slices a, c, b2, d and e, #116, #117, #118, #129,
+  #142), and the per-slice LXTerminal checks PLAN planned for later
+  slices.
+- **Today:** LXTerminal has no recording in
+  `internal/ui/testdata/terminals/`, so CI checks no key against it, and
+  it has never been checked by hand. The Pi checks that are not
+  LXTerminal's (the timing of view builds, `login --guest` with stdin
+  `/dev/null`) wait for M5 (PLAN, Next).
+- **Proposal:** record LXTerminal with `apron-tui keys --record` (with the
+  steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s`
+  and `S`" above), measure its widths with the script in TERMINALS.md,
+  then hand-check the whole UI in it and file what differs as Bugs.
+- **Why later:** the user deferred it on 2026-12-15, with no date.
+- **Done when:** an LXTerminal recording is replayed in CI and
+  the whole-UI hand check is done, with what differs filed as Bugs.
 
 ### Agent skills for the CLI
 
