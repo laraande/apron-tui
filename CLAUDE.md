@@ -109,19 +109,25 @@ renderer: feed each case whole and one byte at a time; screens must match).
   builder's question goes to the user and the same builder continues;
   then `pr-ready`.
 - Reviews depend on the kind of PR, on the full branch diff against
-  `main` before it is opened (the table in `pr-ready`). Product (changes
-  `internal/` or `cmd/`: increments, slices, product fixes): a **code
-  review**, a **security review** (against the Security rules below) and
-  the spec-architect review, one pass each; when a fix changed non-test
-  code, a re-check of the fixes and a second code review of the final
-  diff. Tooling (skills, hooks, the workflow, the hand-check runner, CI,
-  the Makefile, `tools/`): one code review, then `make check` after the
-  fixes; a change to hooks, the PR gate, CI or anything that handles
-  tokens gets that review with the Security rules below added. Docs and
-  records (docs-only, `.github/scripts/docs-only.sh`): no review, the
-  docs checks. Fix real findings; for any not fixed, say why in the PR.
-  A nit is fixed in the PR or dropped; an edge case a tooling review
-  finds is fixed in that PR or dropped.
+  `main` before it is opened (the table in `pr-ready`, which also covers
+  the kinds not named here). Product (changes `internal/` or `cmd/`:
+  increments, slices, product fixes): a **code review** and a **security
+  review** (against the Security rules below), and the spec-architect
+  review for an increment or slice and where the table calls for it, one
+  pass each; when a fix changed non-test code, a re-check of the fixes
+  and a second code review of the final diff. Tooling (skills, hooks, the
+  workflow, the hand-check runner, CI, the Makefile, `tools/`, process
+  docs): one code review, then `make check` after the fixes. A tooling
+  change to the Security rules below, `.claude/settings.json`,
+  `.claude/hooks/`, `.claude/agents/`, `.github/`, or anything that
+  handles tokens, runs a PR's code or publishes, gets that review with
+  the Security rules and a check for private data added. Docs and
+  records (docs-only, `.github/scripts/docs-only.sh`): no review but one
+  pass for private data and security claims, then the docs checks; a
+  changed NOTES.md answer also gets the spec-architect review. Fix real
+  findings; for any not fixed, say why in the PR. A nit is fixed in the
+  PR or dropped; an edge case a tooling review finds is fixed in that PR
+  or dropped.
   - A mockup for feedback may go up first as a draft PR, with no code yet:
     the code is added to the same PR once the mockup is agreed, and the
     reviews run before it is marked ready.
