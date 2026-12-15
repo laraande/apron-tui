@@ -207,6 +207,8 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 
 - **The gates misread a `)` that closes no group inside `$(...)`.**
 - **The gates read a heredoc in `$(...)` as zsh ends it, not bash.**
+  Hits: 1 (pull request #305's `gh pr create --body "$(cat <<'EOF' ...)"`
+  was refused as unparsable on 2026-12-14; `--body-file` went through).
 - **The PR gate refuses a line-start comment that holds a quote.**
 - **approve-gate misses a split word in a script piped into a shell.**
 - **The gates take a `#` in a `[[ =~ ]]` group for a comment.**
