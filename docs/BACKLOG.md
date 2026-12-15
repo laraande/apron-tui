@@ -1145,6 +1145,35 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a tap on any visible row of a draft, wrapped or with
   wide characters, puts the cursor at the tapped place, pinned by tests.
 
+### Refactors at the start of three M3 slices
+
+- **Kind:** chore
+- **What:** from the 2026-12-15 repo health review
+  (docs/health/2026-12-15-m2.md), three refactors, each the first
+  commit of the M3 slice that needs it (or in its brief):
+  - **#1, M3's commands slice:** the binding table as the one list of
+    commands. Each row gets a `run` for its command (the
+    `addServerLine`, `markLine`, `reconnectLine`, `mouseLine` and
+    `setReturn` steps), `(*Shell).command` looks the name up in the
+    table instead of its `if name ==` chain (input.go), and `cmdWorks`
+    becomes "has a `run`"; completion and the help read the same list.
+  - **#3, the M3 slice with the typing line or idle status, whichever
+    is first:** `(*Shell).fitStatus` (statusbar.go, cognitive complexity
+    63) as a list of parts, each with its text, style, the least it may
+    be cut to and its place in the drop order, and one loop that drops
+    and cuts by that order (DESIGN §8.1's priority order).
+  - **#4, M3's replies slice:** `(*paneData).build` (pane.go, 52) in
+    named steps (items from the view's rows, owners of names, notices
+    and outbox rows merged in, the cache trim), and a reply target
+    parsed once and kept in the `log_id` cache instead of unmarshalled
+    on every build and draw.
+- **Why later:** each is due with the slice that next changes that
+  code, so it is reviewed with a reason to read it; the slice decides
+  the shape (a server command's row, the typing part, a reply's quote).
+- **Done when:** the three are in, their goldens and tests unchanged
+  (help, status bar at narrow widths and in ASCII, pane); the item goes
+  when the last one is.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
