@@ -40,8 +40,9 @@ the tooling backlog yourself (`git show origin/main:docs/TOOLING.md`)
 and show, after the lists: each `###` title under `## Now` with its
 size and hit count (at most 5), and the number of Parked lines.
 
-At a milestone boundary (an increment's last slice merged, or the
-user says so), add the tooling backlog's grooming as things to
+At a milestone boundary (a milestone's last increment merged, as
+`docs/TOOLING.md`'s header defines it; or when the user says so), add
+the tooling backlog's grooming as things to
 decide, never done here: each Parked line with no new hit since the
 last boundary, to drop (its rule 3); and, when Now holds fewer than 5,
 the Parked lines that were hit again, to move up.

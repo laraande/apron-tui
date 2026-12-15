@@ -19,8 +19,9 @@ prints `true`) whose PR pr-ready has not readied yet (no PR, or still a
 draft) is the exception: run `pr-ready` in this session before handing
 off, unless the main context is already past about 150k tokens. A
 handoff that pr-ready started (after a merge) never runs it again.
-Its checks are the docs fast path and its reviews are light, so a
-fresh session costs more than it saves.
+Its checks are the docs fast path and it gets no review, only the
+one pass for private data and security claims (pr-ready's docs and
+records row), so a fresh session costs more than it saves.
 
 1. **Finish what a merge leaves.** First, whatever the PR's state,
    unlock the worktree (`git worktree unlock <worktree>`): `make
@@ -75,9 +76,9 @@ fresh session costs more than it saves.
      session actually ran into: `docs/TOOLING.md`, under the rules in
      its header. If an entry (Now or Parked) already covers it, raise
      that entry's hit count and name this run or PR in its evidence;
-     if none does, add one: under Now in its 3 to 5 lines (what hurt,
-     the evidence and hit count, a fix sketch, a size) while Now holds
-     fewer than 5, else one line under Parked. A problem nothing ran
+     if none does, add one: under Now, in the entry format its header
+     gives, while Now holds fewer than 5, else one line under Parked. A
+     problem nothing ran
      into gets no entry. All of a session's tooling entries go in at
      most one docs PR (`docs(tooling): ...`, pr-ready's docs row), or
      on this branch if it is a tooling or docs branch whose PR hasn't

@@ -59,16 +59,18 @@ result lines and findings.
 ## Review table
 
 How deep the reviews go depends on the kind of PR. Each review is one
-pass; "After the fixes" is all that looks again.
+pass; "After the fixes" is all that looks again. The private-data
+pass of the docs and mockup rows is no review: one agent reads the
+diff for private data and wrong security claims only (step 2.5).
 
 | Kind of PR | Hand check | Code review | Security | Spec review | After the fixes |
 |---|---|---|---|---|---|
-| Product: increment or slice | yes (step 1) | `high` | yes | yes | a re-check of the fixes; when a fix changed non-test code, also a second code review of the final diff (step 4) |
+| Product: increment or slice | yes (step 1) | `high` | yes | yes | when a fix changed non-test code: a re-check of the fixes and a second code review of the final diff (step 4) |
 | Product: other code (`internal/`, `cmd/`, tests only, `handcheck/*.hc` only, any `go.mod`/`go.sum` change other than the `go` line, a `protocol` submodule update) | `internal/` or `cmd/`: yes (step 1); `.hc` only: `make handcheck`; otherwise no | `high` | yes | if it touches reconnects, history or snapshots, or `proto`, `client`, `store`, `auth`, `persist`, `sanitize`; always for a `protocol` update | as for an increment or slice |
-| Tooling (`.claude/**`, `tools/`, `.github/`, Makefile, the `handcheck/` runner and `handcheck.conf`, and the process docs that are not docs-only: `CLAUDE.md` except its Go version line, CONTRIBUTING.md, MAINTAINING.md, README.md) | try the change once (run the hook, follow the changed steps; for `handcheck.conf`, `make handcheck` on the existing scenarios) and say what ran; a `.github/workflows` change also needs actionlint or a CI run, which `make check` skips | `high`; `medium` when only `*.md` files change | no pass of its own; a change to hooks (`.claude/hooks/`), the PR gate, CI (`.github/`) or anything that handles tokens gets its code review with CLAUDE.md's Security rules added | no | `make check` (`mark-ready.sh`, step 4); no re-check, no second review |
-| Docs and records (docs-only: `.github/scripts/docs-only.sh` prints `true`, such as backlog entries, plan status; the checks take the fast path below) | no | no | no | no | the docs checks (the fast path below) |
-| Docs that change a NOTES.md answer (docs-only otherwise) | no | no | no | yes | the docs checks (the fast path below) |
-| Standalone mockup (`docs/mockups/*.html`) | the browser check (step 5, on a draft PR) | `medium` | no | no | `mark-ready.sh`; the browser check again if a fix changes the script |
+| Tooling (`.claude/**`, `tools/`, `.github/`, Makefile, the `handcheck/` runner and `handcheck.conf`, and the process docs that are not docs-only: `CLAUDE.md` except its Go version line, CONTRIBUTING.md, MAINTAINING.md; README.md, the user guide, changed alone is no tooling but takes this row's depth) | try the change once (run the hook, follow the changed steps; for `handcheck.conf`, `make handcheck` on the existing scenarios) and say what ran; a `.github/workflows` change also needs actionlint or a CI run, which `make check` skips | `high`; `medium` when only `*.md` files change | no pass of its own; a tooling change to CLAUDE.md's Security rules, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.github/`, or anything that handles tokens, runs a PR's code or publishes gets its code review with the Security rules and a check for private data added | no | `make check` (`mark-ready.sh`, step 4); no re-check, no second review |
+| Docs and records (docs-only: `.github/scripts/docs-only.sh` prints `true`, such as backlog entries, plan status; the checks take the fast path below) | no | no | no; the private-data pass (step 2.5) | no | the docs checks (the fast path below) |
+| Docs that change a NOTES.md answer (docs-only otherwise) | no | no | no; the private-data pass (step 2.5) | yes | the docs checks (the fast path below) |
+| Standalone mockup (`docs/mockups/*.html`) | the browser check (step 5, on a draft PR) | `medium` | no; the private-data pass (step 2.5): its HTML goes to Pages | no | `mark-ready.sh`; the browser check again if a fix changes the script |
 | Go version bump (only the `go` line in `go.mod`, and CLAUDE.md's version line) | no | `medium` | no | no | `make check` |
 
 The checks (step 2.1) run for every kind. **Docs fast path:** when
@@ -105,7 +107,7 @@ touches a `full` file gets the full checks.
 First draft the PR description (step 5) in the scratchpad: the code
 and security reviews read it. Then launch the ones the review table
 calls for in one message, in the background (docs and records: the
-checks alone). Brief each agent with the
+checks and the private-data pass, 5 below). Brief each agent with the
 review target (`main...HEAD` in this worktree, with its path), what the
 change is for, and how the code is used (who calls it, what it prints or
 draws), not only what is out of scope; and the code and security
@@ -161,10 +163,13 @@ reviews with the draft description's path.
    brief, so "every case", not "every case the brief gives it"): a
    change to either changes both. Pass it to the skill with no path or
    branch name in it but the worktree's in its target: the skill takes
-   any path as its review target. For a tooling PR that changes hooks,
-   the PR gate, CI or anything that handles tokens (the review table),
+   any path as its review target. For a tooling PR that changes
+   CLAUDE.md's Security rules, `.claude/settings.json`,
+   `.claude/hooks/`, `.claude/agents/`, `.github/`, or anything that
+   handles tokens, runs a PR's code or publishes (the review table),
    tell the skill to review against the Security rules in CLAUDE.md
-   too: that PR has no security review of its own.
+   too, and to check the diff for private data (the list in 5,
+   below): that PR has no security review of its own.
 3. **Security review**, when the table calls for it
    (`security-reviewer` agent; not the built-in
    `security-review` skill, which reads the diff from the main
@@ -175,6 +180,15 @@ reviews with the draft description's path.
 4. **Spec review** (`spec-architect` agent), when the table calls for it:
    review the branch against `protocol/PROTOCOL.md` and the NOTES.md
    Tracker. Return must-fix and should-fix findings with § refs.
+5. **Private-data pass**, for the docs rows and the standalone mockup
+   (the table's Security column): one agent (general-purpose, model
+   `sonnet`) reads `main...HEAD` in the worktree, with its path, only
+   for (1) private data: tokens, credentials, private server
+   addresses, hostnames, machine names, session ids, claude.ai URLs,
+   email addresses; and (2) security claims that are wrong against
+   CLAUDE.md's Security rules. It returns its findings or "none",
+   with the HEAD it read. It is not a code review: no nits, no style.
+   A finding is fixed before the PR opens.
 
 Tell each review (2–4) to read `docs/review/STANDARDS.md` first and
 cite the rule a finding breaks, and to give, before its findings, the HEAD it
@@ -236,19 +250,20 @@ gap, records, test, nit) and impact, not by the reviewer's label
 
 ## 4. Re-check and fold
 
-- A product PR (the review table) that had fixes: a re-check of the
-  fixup commits only (general-purpose agent), since fixes can add
-  bugs. Fix what it finds, as more fixups (plain commits on a pushed
-  branch, as in step 3). Then, when any fix changed non-test code, a
-  second code review of the final diff (`main...HEAD`, as step 2.2,
-  one pass), triaged as in step 3. A fix it leads to reruns the
-  checks, and gets a re-check of its own only if it changes logic;
-  there is no third review.
+- A product PR (the review table) in which a fix changed non-test
+  code: a re-check of the fixup commits only (general-purpose agent),
+  since fixes can add bugs. Fix what it finds, as more fixups (plain
+  commits on a pushed branch, as in step 3). Then a second code
+  review of the final diff (`main...HEAD`, as step 2.2, one pass),
+  triaged as in step 3. A fix it leads to reruns the checks, and gets
+  a re-check of its own only if it changes non-test code; there is no
+  third review. A product PR whose fixes changed only tests or docs
+  gets neither.
 - Tooling, mockup and Go-bump PRs get no re-check and no second
   review: `mark-ready.sh` (below) runs `make check` on the fixes.
 - A change made after the reviews (any kind of PR) gets no review of
   its own: it reruns `make check` (`mark-ready.sh`), and in a product
-  PR the re-check above if it changes logic.
+  PR the re-check above if it changes non-test code.
 - Fold and rebase with `.claude/chain/rebase.py` (docs/CHAIN.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
   checks each file's changes and runs `go test` on every commit, and
@@ -269,6 +284,17 @@ gap, records, test, nit) and impact, not by the reviewer's label
   checks but `make conform` and `go test -cover ./...`. For a UI
   change whose fixes changed code, run the hand check (step 1) again,
   before the PR opens.
+- A fix-lane branch (its brief, `docs/briefs/fix-<slug>.md`, says
+  `Kind: fix`): its brief commit still holds the red reproducing test,
+  so that commit fails `go test` (`rebase.py` expects it, and checks
+  the test is still red there). After `rebase.py` and before
+  `mark-ready.sh`, move the test into the fix's commit: `python3 -I
+  -B .claude/chain/fix_lane.py move --worktree <worktree> --base
+  <onto> --brief-commit <brief_commit> --brief
+  docs/briefs/fix-<slug>.md`, with the `onto` and `brief_commit` of
+  `rebase.py`'s JSON. Every commit then passes `go test`, and HEAD's
+  tree does not change. It prints "nothing to move" when the test has
+  moved already.
 - On the result, with a clean tree, run `.claude/hooks/mark-ready.sh`
   in the worktree. It runs `make check` and, on a Mac, `GOOS=linux go
   vet ./...` (on a docs-only branch, the docs fast path instead), on
@@ -287,7 +313,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
   hook's record doesn't cover these two. A failure in either is fixed
   as in step 3 (a fixup, folded again; on a pushed branch, a plain
   commit) and gets a line in Reviews (and, in a product PR, the
-  re-check above if it changes logic); for a UI change whose fix changed code,
+  re-check above if it changes non-test code); for a UI change whose
+  fix changed code,
   the hand check (step 1) runs again; then `mark-ready.sh` and the
   agent run again on the new HEAD. The hook refuses `gh pr create` and
   `gh pr ready` for a commit without that record; run them as
@@ -326,8 +353,13 @@ gap, records, test, nit) and impact, not by the reviewer's label
     about each, then the re-check, and the second code review if a fix
     changed non-test code. Tooling: the one code review's findings and
     what was done about each (fixed, or dropped with its why), and
-    whether the Security rules were added to it. Docs and records: the
-    one line "No review: docs and records". Then, when a review ran,
+    whether the Security rules and the private-data check were added to
+    it. Docs and records: the one line "No review: docs and records",
+    and one line for the private-data pass ("Private-data pass:
+    none", or what it found and what was done). Any other row (docs
+    that change a NOTES.md answer, a mockup, a Go version bump): the
+    reviews that ran, the same way, with the private-data pass's line
+    where the row has one. Then, when a review ran,
     one line `Nits: 3 fixed, 2 dropped`, or `Nits: none`;
   - **Deferred**: each finding deferred (a product PR's; a tooling
     PR's findings are fixed or dropped): its id, kind, a line on its impact,
@@ -419,7 +451,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
   `OPEN` with a failed check: fix it without being asked (tests, lint,
   vulncheck, CodeQL): a new commit (a failing test first for a
   bug), `make check` again (in a product PR, a re-check of it if it
-  changes logic: step 4), the Reviews section updated, push, watch
+  changes non-test code: step 4), the Reviews section updated, push, watch
   again; then say what failed and what was done. Never dismiss a CodeQL
   alert without asking: dismissing is visible on GitHub. `CONFLICTING`,
   `MERGED` or `CLOSED`: as for the merge watch, below.

@@ -75,10 +75,12 @@ comment. Only the maintainer moves an issue into Ready.
   of an increment, the slice PR that does it adds its PLAN row and
   deletes the entry. The plan holds only what is agreed.
 - **Tooling items** come from the Now section of `docs/TOOLING.md`
-  (at most 5 entries), at most one tooling PR per merged slice:
+  (at most 5 entries), at most one tooling PR that works an entry per
+  merged slice:
   `tools-session` lists them, and the maintainer picks one when a
   session is free for tooling.
-- **At each milestone boundary** the maintainer grooms the tooling
+- **At each milestone boundary** (a milestone's last increment
+  merged: `docs/TOOLING.md`'s header) the maintainer grooms the tooling
   backlog: a parked entry that no run or PR hit again since the last
   boundary is dropped, and Now is refilled from the parked entries
   that were hit.
@@ -102,13 +104,19 @@ with a comment saying why. From phase 2, this is unassigning the issue.
 Before a PR is marked ready, the contributor runs the checks and reviews
 its kind calls for. Product code (`internal/` or `cmd/`): a hand check
 (with a `handcheck/*.hc` scenario for a change to what you see), a
-code review, a security review against CLAUDE.md's security rules and a
-spec review, one pass each, then a re-check of the fixes, and a second
-code review of the final diff when a fix changed non-test code.
-Tooling: one code review (with CLAUDE.md's security rules added for
-hooks, the PR gate, CI and anything that handles tokens), then `make
-check` after the fixes. Docs and records (docs-only PRs): no review,
-the docs checks. The full table, by kind of PR, is in the `pr-ready` skill
+code review and a security review against CLAUDE.md's security rules,
+and a spec review for an increment or slice and where the table calls
+for it, one pass each, and, when a fix changed non-test code, a
+re-check of the fixes and a second code review of the final diff.
+Tooling (process docs included): one code review, then `make check`
+after the fixes; a tooling change to CLAUDE.md's Security rules,
+`.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`,
+`.github/`, or anything that handles tokens, runs a PR's code or
+publishes, gets that review with the Security rules and a check for
+private data added. Docs and records (docs-only PRs): no review but
+one pass for private data and security claims, then the docs checks;
+a changed NOTES.md answer also gets the spec review.
+The full table, by kind of PR, is in the `pr-ready` skill
 (`.claude/skills/pr-ready/SKILL.md`, "Review table").
 
 The maintainer reads the PR description. It opens with a plain Why and
@@ -163,8 +171,9 @@ Since 2026-12-14 there is one queue for tooling work,
 `docs/TOOLING.md`, with four rules (its header): an entry needs a hit,
 a real run or PR that ran into it, and a repeat raises its hit count;
 Now holds at most 5 entries; a parked entry not hit again by the next
-milestone boundary is dropped there; at most one tooling PR per merged
-slice. The maintainer accepts its entries as any backlog PR, and does
+milestone boundary is dropped there; at most one tooling PR that works
+an entry per merged slice. The maintainer accepts its entries as any
+backlog PR, and does
 the grooming at milestone boundaries (above, "Scheduling: what is
 worked next").
 

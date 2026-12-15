@@ -19,7 +19,9 @@ The tooling backlog's four rules are in its header, and hold here: an
 entry needs a hit (a real run or PR ran into it; a repeat raises its
 hit count); Now holds at most 5 entries; a parked entry not hit again
 by the next milestone boundary is dropped there; and at most one
-tooling PR per merged slice. So before step 2, look at the open and
+tooling PR that works an entry per merged slice (entry-only docs PRs,
+Go version bumps and Dependabot PRs don't count). So before step 2,
+look at the open and
 merged PRs since the last slice merged: if a tooling PR is already
 among them, say so and ask the user before starting another. A Parked
 entry is not worked from here: the maintainer moves it to Now first.
@@ -133,7 +135,7 @@ Then by area:
 
 | Area (paths) | Read first | Area check (step 4c) |
 |---|---|---|
-| audit_run (`.claude/chain/audit_run.py`; parked with the chain) | docs/CHAIN.md "Seeing and auditing a run"; `test_runlog.py` (how a run is faked); the other `audit_run:` entries in Bugs | old vs new on every past slice-build run (below) |
+| audit_run (`.claude/chain/audit_run.py`; parked with the chain) | docs/CHAIN.md "Seeing and auditing a run"; `test_runlog.py` (how a run is faked); the `audit_run:` line in `docs/TOOLING.md` (Parked) | old vs new on every past slice-build run (below) |
 | other chain scripts (`.claude/chain/`) | the docs/CHAIN.md section naming the script; its `test_*.py` | `make hooktest`; run the script once on the newest run |
 | hooks (`.claude/hooks/`) | the hook's `test_*.py`; `.claude/settings.json` for how it is wired | `make hooktest`; run the hook once by hand |
 | skills (`.claude/skills/`) | the skill; pr-ready's Tooling row | follow the changed steps once |

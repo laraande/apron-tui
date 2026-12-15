@@ -66,11 +66,14 @@ by the maintainer, but not every one can be worked now:
 
 The tooling backlog is `docs/TOOLING.md`. The test for which backlog:
 would someone using apron-tui notice the change? Yes is product, no is
-tooling. Its header gives its four rules: an entry needs a hit (a real
+tooling; work in `internal/` or `cmd/`, code or tests, is product even
+when a user would not notice it. Its header gives its four rules: an
+entry needs a hit (a real
 run or PR ran into it; a repeat raises the hit count, no new entry);
 its "Now" section holds at most 5 entries; a parked entry not hit
 again by the next milestone boundary is dropped there; and at most one
-tooling PR per merged slice. Only Now entries are worked. Agents list
+tooling PR that works an entry per merged slice. Only Now entries are
+worked. Agents list
 them with the `tools-session` skill, which hides those already being
 worked on.
 
@@ -207,10 +210,17 @@ patterns, no decisions on due patterns. The files stay as an archive
 (`make nits` still counts it), and the rules it produced stay in
 `STANDARDS.md`, which is still followed.
 
-`docs/review/` is protected like `docs/chain/`: a run of
-the build chain may not change it, so an agent can't weaken a standard
-it is reviewed against. The same goes for this guide and
-MAINTAINING.md.
+`docs/review/` is protected like `docs/chain/`, and so are this guide
+and MAINTAINING.md: a run of the build chain may not change them, so
+an agent can't weaken a standard it is reviewed against. The push
+gate enforces that only in a chain run (`APRON_CHAIN=1`), and nothing
+sets that while the chain is parked. Until then two things stand in
+for it: the builder agent is told never to change a protected path,
+and the planner checks the builder's diff against the protected
+paths before `pr-ready` (slice-brief, step 5). What the hooks refuse
+in every session still holds: a push to `main`, deleting a remote
+branch, merging a PR, and `gh pr create` (except `--draft`) or `gh pr
+ready` without the `mark-ready.sh` record.
 
 The 83 patterns of the old `docs/chain/nits.md` moved to
 `docs/review/patterns/` on 2026-12-11 with their sightings, so their
@@ -273,13 +283,20 @@ it holds both.
 Before opening a PR, run `make check` (most of CI's checks, locally; README, Development). The
 `pr-ready` skill runs the checks and reviews for agent sessions. How
 deep the reviews go depends on the kind of PR (its "Review table"):
-product code (`internal/`, `cmd/`) gets a code, a security and a spec
-review, one pass each, a re-check of the fixes, and a second code
-review of the final diff when a fix changed non-test code; tooling
-gets one code review (with CLAUDE.md's Security rules added for hooks,
-the PR gate, CI and anything that handles tokens), then `make check`
-after the fixes; docs and records (docs-only PRs) get no review, only
-the docs checks. An edge case a tooling review finds is fixed in that
+product code (`internal/`, `cmd/`) gets a code review and a security
+review, and a spec review for an increment or slice and where the
+table calls for it, one pass each, and, when a fix changed non-test code, a
+re-check of the fixes and a second code review of the final diff;
+tooling (process docs included) gets one code review, then `make check`
+after the fixes (a tooling change to CLAUDE.md's Security rules,
+`.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`,
+`.github/`, or anything that handles tokens, runs a PR's code or
+publishes, gets that review with the Security rules and a check for
+private data added); docs and records (docs-only
+PRs) get no review but one pass for private data and security claims,
+then the docs checks, and a changed NOTES.md answer also gets the
+spec review.
+An edge case a tooling review finds is fixed in that
 PR or dropped.
 
 ## Working with agents
@@ -294,7 +311,11 @@ Agents follow the same rules, through three layers:
   session's tooling entries.
   An agent following a skill follows this guide.
 - **Checks** hold what can be checked: archtest, the docs fast path,
-  the protected paths a chain run may not change.
+  and the hooks (no push to `main`, no merge, no ready PR without the
+  `mark-ready.sh` record). The protected paths are refused by a hook
+  only in a chain run; while the chain is parked, the builder's rule
+  and the planner's diff check hold them ("Review standards and
+  nits", above).
 
 If this guide and the tooling disagree, the tooling is wrong; fix it, or
 change the guide in the same PR.

@@ -8,7 +8,8 @@ description: PARKED with the chain since 2026-12-14 (docs/CHAIN.md): do not use 
 > **Parked since 2026-12-14, with the chain (docs/CHAIN.md). Do not
 > run this skill.** The ledger, `docs/chain/proposals.md`, is a frozen
 > archive, and the nit patterns under `docs/review/patterns/` are no
-> longer counted or decided. It comes back only by the maintainer's
+> longer decided (`make nits` still counts the archive). It comes back
+> only by the maintainer's
 > decision. Tooling work is queued in `docs/TOOLING.md`, under that
 > file's rules. The text below is kept as it was.
 
