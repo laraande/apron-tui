@@ -280,6 +280,23 @@ Pages, as a merged PR's run needs `HC=`):
   keys (the selection moves), and a drag selects nothing in rex, though
   it does in Ghostty, in the pane and in the view (`v`): rex's open
   macOS bug "Mouse drag text selection does not work", not apron-tui's.
+- #157: through a proxy cut, with another room in view, 250 and then
+  1,200 messages mentioning the user (under the 5-page cap) showed
+  `(250)` and `(1200)`, no `+`; 1,600 (past the cap) showed `(1200+)`,
+  the lower bound #157 keeps for a capped gap.
+- #187: in a narrow pane, scrolling through a capped room's gap from
+  above and from below loaded it ahead from that side.
+- #172 (the gap row's text and its loads), #187 (a failed page asked
+  again only by `Enter` or a move onto it), #206 (C23, `m` on a gap
+  row) and #296 (a click onto a row not loaded): not reached by hand,
+  as on a local server load ahead fills a gap before its row comes into
+  view; covered by tests and goldens (`TestPagingRowsGolden`,
+  `TestAheadAfterFailure`, `TestN65_LoadAheadNeverRetriesFailedRow`,
+  `TestN120_HeldBehindGap`, `TestMarkReadOnRows`, `TestMouseTapGap`).
+- #254: a server restart logged the server's error, `connection lost`,
+  the next try, and `live · reconnected after 6s`.
+- #269: after a restart with another `--description` (markdown and a
+  `<b>` tag), the panel showed it, the markdown styled, the tag as text.
 
 | PR | Slice | What landed | §12 criteria closed |
 |---|---|---|---|
@@ -374,14 +391,12 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
 - **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60, resizing a busy room still instant; `g` in a large room quick, #66), with the Pi timing of view builds (#60) and the width-table stand-ins (#56); Terminal.app and the phone (rex app) over the whole M2.2 UI, including the phone boxes left open in #88, #90, #94, #96, #97 and #100. The results go in the M2.2 Done note.
 - **Owed hand checks from M2.3**, before the M2 review: Terminal.app, the whole M2.3 UI on the phone (rex app), including typing on the phone keyboard, and LXTerminal on the Pi for any of slices a, b2, c, d and e whose PR left it open.
 - **Owed hand checks from M2.4**, before the M2 review (those run so far
-  are in the M2.4 Done note): the mouse (#296): a click onto a row not
-  loaded yet (load ahead kept the older row out of view: on a gap row),
-  a click on reactions, and swipe and tap on the phone (item 29); the
-  connection down for a day (#244, item 29); Terminal.app and the whole
-  M2.4 UI on the phone (rex app); and the by-hand boxes left unticked in
-  #157, #162 (a `counted` line for an edit), #172, #187 (the gap by
-  hand), #195, #206, #218, #232, #250, #254, #260 (the phone; the server
-  stop was checked, its box unticked), #269, #286 (a rename) and #293.
+  are in the M2.4 Done note): the mouse (#296): a click on reactions,
+  and swipe and tap on the phone (item 29); the connection down for a
+  day (#244, item 29); Terminal.app and the whole M2.4 UI on the phone
+  (rex app); and the by-hand boxes left unticked in #162 (a `counted`
+  line for an edit), #172 (the phone), #195, #218, #232, #250, #254 (the
+  phone), #260 (the phone), #286 (a rename) and #293.
 - **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
   1. The M2 to M3 repo-health review of docs/health/README.md, by the `repo-health` agent. The later steps start from its numbers and recommendations.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
