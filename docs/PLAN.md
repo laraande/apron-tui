@@ -436,7 +436,9 @@ Tooling row. Inside this milestone tooling PRs are the planned work
 
 The milestone ends when row d's acceptance run passes: one real
 backlog bug goes from its fix brief to an open PR in a single run. The
-workflow's trial over three slices then runs on the first M3 slices.
+workflow's trial over three slices then runs on the first M3 slices:
+the workflow stays if at least 2 of the 3 runs finish without a stop
+whose cause is its own tooling.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
