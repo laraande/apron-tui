@@ -1,22 +1,26 @@
 ---
 name: slice-brief
-description: Write the brief and acceptance checklist for an apron-tui slice (docs/briefs/<row-id>.md), which the slice-build workflow's builder works from and its validator checks the diff against. Use at a slice's start, once its PLAN row is agreed and the start-of-slice decisions are made with the user, before any code; or when the user types /slice-brief. Not for tooling or docs PRs, which have no PLAN slice row, nor for fixes (fix-brief).
+description: Write the brief and acceptance checklist for an apron-tui slice (docs/briefs/<row-id>.md), which the slice's one builder agent (Sonnet, started by the planner in the slice's worktree) works from, and against which its diff is checked. Use at a slice's start, once its PLAN row is agreed and the start-of-slice decisions are made with the user, before any code; or when the user types /slice-brief. Not for tooling or docs PRs, which have no PLAN slice row, nor for fixes (fix-brief).
 ---
 
 # slice-brief: the brief and its checklist
 
 The brief is everything a builder needs that is not already in the repo,
 and the checklist is what "done" means for this slice. A builder agent
-can't ask mid-build: a choice the brief leaves open is either guessed or
-returned as "needs a decision" (docs/CHAIN.md, "What gets harder"). So the
+that meets a choice the brief leaves open either guesses or stops with
+a question for the user (step 5), and each question costs a round trip
+(docs/CHAIN.md, "What gets harder"). So the
 work here is to find those choices now and put them to the user.
 
 A brief is written once per slice, kept after the merge and not edited
 then (as mockups; docs/CHAIN.md, Open points). You agree it with the user
-in the check-in, before the workflow starts (docs/CHAIN.md, "What runs
-unattended"). The workflow never changes it. If the slice changes
+in the check-in, before the build starts. The builder never changes
+it. If the slice changes
 mid-build, the user agrees the change and the planner edits the brief in
-a commit of its own, before the workflow runs again.
+a commit of its own, before the builder goes on.
+
+The slice-build workflow that used to build from the brief is parked
+since 2026-12-14 (docs/CHAIN.md): step 5 says who builds now.
 
 ## 1. Read
 
@@ -43,7 +47,7 @@ current"); never split without them.
 For a slice that changes `internal/ui`, add about 40% to the estimate
 before comparing it with 400: the pane wiring, ticks and re-anchoring
 are easy to miss (M2.4a2: 250–320 estimated, about 450 built). Write
-the estimate in the brief's Scope, so the retro can compare it with the
+the estimate in the brief's Scope, so it can be compared with the
 built size. A brief that keeps a size stop with a named split ("past N
 lines, stop: the rest is <row>") also says which part the builder
 builds last, so a stop leaves a finished first part for a PR.
@@ -97,7 +101,8 @@ rest:
   what the decision changes. Name each test that pins the old behavior,
   in the decision or Code, and say the builder may change it (M2.4a3's
   B5 changed what three M2.4a2 ask-list tests pinned, and the builder
-  stopped on them).
+  stopped on them). One the grep missed falls under the standing rule
+  of step 5: the builder updates it and lists it, without asking.
 - **An ask again after a failure.** A decision on what asks again after
   a failure says whether that ask also restarts any effect another
   decision starts with it (M2.4a3: B7's ask and B6's keep-up).
@@ -253,7 +258,8 @@ Rules for the parts:
     the row's text (a part moved to another slice goes into that row
     too, as docs/PLAN.md, "Keeping it current" says); its PR cell holding
     the draft PR's number (the claim, step 4), which the builder writes
-    from the run's `pr` argument; the row becomes done after the merge,
+    from the number the planner gives it (step 5); the row becomes
+    done after the merge,
     in a later PR; the Status starts with its state, then `; ` and any
     detail, so a slice in parts writes `in review; a1: …; a2: …`, never
     `a1 done; a2 in review`; the detail short, the whole Status at most
@@ -303,35 +309,31 @@ Rules for the parts:
   gh pr create --draft --fill
   ```
 
-  No `-u`: the workflow's preflight refuses a branch with an upstream
-  (a builder's commits must not follow it to origin; they stay local
-  until pr-ready). The draft PR's number is the run's `pr` argument:
-  the builder writes it in the PLAN row's PR cell, so pr-ready adds no
-  commit for it after the reviews. A claimed branch is rebased with
+  No `-u`: a builder's commits must not follow it to origin; they stay
+  local until pr-ready (and `rebase.py` refuses a branch with an
+  upstream). The planner gives the builder the draft PR's number
+  (step 5): the builder writes it in the PLAN row's PR cell, so
+  pr-ready adds no commit for it after the reviews. A claimed branch
+  is rebased with
   `rebase.py --pushed-brief yes` (docs/CHAIN.md, "Rebasing a branch").
   A branch whose mockup is already a draft PR is claimed by that PR:
-  skip `gh pr create` (the mockup PR's number is `pr`), run `git branch
-  --unset-upstream` if the branch tracks origin's (the preflight refuses
-  it), and push the same way. Origin then holds the mockup's commits, so
+  skip `gh pr create` (the mockup PR's number is the one the builder
+  gets), run `git branch
+  --unset-upstream` if the branch tracks origin's, and push the same
+  way. Origin then holds the mockup's commits, so
   `--pushed-brief` refuses the branch: it follows main by merging main
   in, only on a conflict.
-- The workflow takes the brief's path, that commit's SHA
-  (`briefCommit`) and the draft PR's number (`pr`), which the user sees
-  in the arguments they approve (the args object, docs/CHAIN.md,
-  "Starting the workflow": `base` is the branch's merge-base with
-  origin/main, and govulncheck is checked clean right before the
-  start); it stops if the brief changes after that commit
-  (docs/CHAIN.md, Safety).
-  `check_brief.py --json` gives the workflow the checklist as data.
-- To change the brief later (a "needs decision" stop, or at a rebase too:
+- Then the build, step 5. `check_brief.py --json` gives the checklist
+  as data.
+- To change the brief later (a builder's question, or at a rebase too:
   a decision reworded, a NOTES number moved), get the user's OK on the
   change, check it with `check_brief.py --staged` before its commit
-  (the commands below serve a rebase too), and so
-  before the run's arguments are shown (no `Revised:` header: the
+  (the commands below serve a rebase too; with the chain, that was
+  before the run's arguments are shown) (no `Revised:` header: the
   format is closed), and commit it on its own, right after the last
   commit that changed the brief, with the branch's later
-  commits replayed onto it. On top of them, the fold's autosquash would
-  give it a new SHA and the run would stop. In the slice's worktree,
+  commits replayed onto it, so the brief's commits stay together at
+  the start of the branch. In the slice's worktree,
   with a clean tree:
 
   ```sh
@@ -346,7 +348,35 @@ Rules for the parts:
   git rebase --onto "$pin" "$last" "$branch"
   ```
 
-  The new `briefCommit` is `$pin`, not the branch's first. Show the new
-  arguments with that SHA, write them as pending (`approve.py pending`,
-  docs/CHAIN.md "Starting the workflow"), and wait for the user's
-  `! make approve` before the next run.
+  Then tell the builder what changed in the brief (step 5), so the
+  same builder goes on from it.
+
+## 5. Build
+
+Until a thin workflow exists (`docs/TOOLING.md`, "Now"), the planner
+session builds the slice with one builder agent, in place of the
+parked slice-build workflow:
+
+- Check that govulncheck is clean on the branch's base first (a red
+  one is fixed before any slice: bump, then build).
+- Start one agent (general-purpose, model `sonnet`) in the slice's
+  worktree, with the worktree's absolute path, the brief's path, the
+  draft PR's number, and the rules it works under: CLAUDE.md (Security
+  rules, Testing standard, commit layout), `docs/review/STANDARDS.md`,
+  the brief's Out of scope and Stop and ask, never a push, never a
+  change to a protected path or to the brief.
+- **A builder's question goes to the user.** The builder stops with
+  its question; the planner puts it to the user, records the answer (a
+  brief change, above, if it is a decision), and sends it to the same
+  builder, which continues. Never a new builder for the rest.
+- **Standing rule, in every builder's prompt:** an existing test
+  outside the slice that pins behavior one of the brief's decisions
+  changes is not a question. The builder updates the test to the
+  decided behavior and lists it at the end (the test, the decision,
+  what changed), for the planner and the reviews to read.
+- The builder ends with: each checklist item and its evidence, the
+  existing tests it changed, any stale guide claim it could not fix,
+  and its open questions. The planner checks the list against the
+  brief's checklist.
+- Then the `handoff` skill, and `pr-ready` in a fresh session: hand
+  check, checks, reviews, the PR.

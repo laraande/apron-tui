@@ -1,9 +1,16 @@
 ---
 name: chain-sweep
-description: Sweep the slice-build retros written since the last sweep into the proposals ledger (docs/chain/proposals.md, a repo file changed only on a branch), adding a row per new proposed change and bumping the count of one proposed again, then list the open proposals ranked by how many runs proposed them. It is where the user accepts or declines open proposals and due nit patterns: the sweep writes each decision in its own PR (Status and STANDARDS lines, accepted proposals queued in BACKLOG). Run when chain-retro says a sweep is due (every 5 runs), in a session not running the chain (it pushes docs/chain/, a protected path), or when the user types /chain-sweep. Never applies a proposal.
+description: PARKED with the chain since 2026-12-14 (docs/CHAIN.md): do not use it; no sweep is due, the proposals ledger (docs/chain/proposals.md) is a frozen archive, and nit patterns are no longer decided. Tooling work is queued in docs/TOOLING.md instead. It swept the slice-build retros into the proposals ledger and was where the user accepted or declined proposals and due nit patterns. Only when the maintainer has decided to bring the chain back and types /chain-sweep.
 ---
 
 # chain-sweep: which proposed changes keep coming back
+
+> **Parked since 2026-12-14, with the chain (docs/CHAIN.md). Do not
+> run this skill.** The ledger, `docs/chain/proposals.md`, is a frozen
+> archive, and the nit patterns under `docs/review/patterns/` are no
+> longer counted or decided. It comes back only by the maintainer's
+> decision. Tooling work is queued in `docs/TOOLING.md`, under that
+> file's rules. The text below is kept as it was.
 
 Each run's retro (the `chain-retro` skill) proposes changes to the chain.
 Taken one run at a time, a proposal is easy to skip, and the same one

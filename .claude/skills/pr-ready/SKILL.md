@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the code, security and spec reviews, with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
+description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the reviews its kind of PR calls for (code, security and spec for product code; one code review for tooling; none for docs and records), with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
 ---
 
 # pr-ready: checks, reviews, and the PR
@@ -37,9 +37,8 @@ result lines and findings.
   commit that changed the behavior (`git commit --fixup=<sha>`, folded
   in step 4); on a pushed branch, a plain commit (step 3). CLAUDE.md
   changes only with the user's OK on its old and new text. A branch
-  slice-build built also brings the claims its run couldn't fix (in
-  protected paths): its `stale guide claim` questions and its
-  `deferred` findings whose why starts "stale guide:"; fix them here.
+  a builder agent built (slice-brief, fix-brief) also brings the stale
+  guide claims its builder listed and could not fix; fix them here.
 - Pick the PR's row in the review table below. A PR (or a file) that
   matches more than one row takes, in each column, the strictest value of
   the rows it matches.
@@ -48,28 +47,29 @@ result lines and findings.
   commits, so the reviews in step 2 cover them.
 - A slice PR: check that its PLAN row's PR cell holds the draft PR's
   number (the claim, slice-brief's "Claim it" step; the builder writes
-  it from the run's `pr` argument, and the validator checks it). If it
-  doesn't (a slice built by hand), add it now, before the checks, never
+  it from the number the planner gives it). If it
+  doesn't, add it now, before the checks, never
   as a commit after the reviews: on a branch with a draft PR, as a
   fixup of the commit that set the row to `in review` (a plain commit
   if that commit is pushed); with no draft PR yet, open one first
   (`git push -u origin <branch>`, then `gh pr create --draft --fill`),
   which pushes every commit, so the number and the review fixes are
   plain commits from then on (step 3).
-- A PR that applies rows of the chain's proposals ledger
-  (`docs/chain/proposals.md`, wholly or in part): note their ids now;
-  step 5 marks them.
 
 ## Review table
 
-| Kind of PR | Hand check | Code review | Security | Spec review | Re-check of fixes |
+How deep the reviews go depends on the kind of PR. Each review is one
+pass; "After the fixes" is all that looks again.
+
+| Kind of PR | Hand check | Code review | Security | Spec review | After the fixes |
 |---|---|---|---|---|---|
-| Increment or slice | yes (step 1) | `high` | yes | yes | always |
-| Other code (`internal/`, `cmd/`, tests only, `handcheck/*.hc` only, any `go.mod`/`go.sum` change other than the `go` line, a `protocol` submodule update) | `internal/` or `cmd/`: yes (step 1); `.hc` only: `make handcheck`; otherwise no | `high` | yes | if it touches reconnects, history or snapshots, or `proto`, `client`, `store`, `auth`, `persist`, `sanitize`; always for a `protocol` update | always |
-| Tooling (`CLAUDE.md` except its Go version line, `.claude/**`, `tools/`, `.github/`, Makefile, the `handcheck/` runner and `handcheck.conf`) | try the change once (run the hook, follow the changed steps, run the workflow; for `handcheck.conf`, `make handcheck` on the existing scenarios) and say what ran; a `.github/workflows` change also needs actionlint or a CI run, which `make check` skips | `high` | yes | no | always |
-| Docs only (other `*.md`, NOTES.md; the checks take the fast path below) | no | `medium` | yes (it catches wrong security claims) | if it changes a NOTES.md answer or DESIGN's protocol text | only if a fix changes code or a script; otherwise list the fixes in Reviews |
-| Standalone mockup (`docs/mockups/*.html`) | the browser check (step 5, on a draft PR) | `medium` | yes | no | if a fix changes the script |
-| Go version bump (only the `go` line in `go.mod`, and CLAUDE.md's version line) | no | `medium` | yes | no | no |
+| Product: increment or slice | yes (step 1) | `high` | yes | yes | a re-check of the fixes; when a fix changed non-test code, also a second code review of the final diff (step 4) |
+| Product: other code (`internal/`, `cmd/`, tests only, `handcheck/*.hc` only, any `go.mod`/`go.sum` change other than the `go` line, a `protocol` submodule update) | `internal/` or `cmd/`: yes (step 1); `.hc` only: `make handcheck`; otherwise no | `high` | yes | if it touches reconnects, history or snapshots, or `proto`, `client`, `store`, `auth`, `persist`, `sanitize`; always for a `protocol` update | as for an increment or slice |
+| Tooling (`.claude/**`, `tools/`, `.github/`, Makefile, the `handcheck/` runner and `handcheck.conf`, and the process docs that are not docs-only: `CLAUDE.md` except its Go version line, CONTRIBUTING.md, MAINTAINING.md, README.md) | try the change once (run the hook, follow the changed steps; for `handcheck.conf`, `make handcheck` on the existing scenarios) and say what ran; a `.github/workflows` change also needs actionlint or a CI run, which `make check` skips | `high`; `medium` when only `*.md` files change | no pass of its own; a change to hooks (`.claude/hooks/`), the PR gate, CI (`.github/`) or anything that handles tokens gets its code review with CLAUDE.md's Security rules added | no | `make check` (`mark-ready.sh`, step 4); no re-check, no second review |
+| Docs and records (docs-only: `.github/scripts/docs-only.sh` prints `true`, such as backlog entries, plan status; the checks take the fast path below) | no | no | no | no | the docs checks (the fast path below) |
+| Docs that change a NOTES.md answer (docs-only otherwise) | no | no | no | yes | the docs checks (the fast path below) |
+| Standalone mockup (`docs/mockups/*.html`) | the browser check (step 5, on a draft PR) | `medium` | no | no | `mark-ready.sh`; the browser check again if a fix changes the script |
+| Go version bump (only the `go` line in `go.mod`, and CLAUDE.md's version line) | no | `medium` | no | no | `make check` |
 
 The checks (step 2.1) run for every kind. **Docs fast path:** when
 `.github/scripts/docs-only.sh origin/main HEAD` prints `true` (every
@@ -104,7 +104,8 @@ touches a `full` file gets the full checks.
 
 First draft the PR description (step 5) in the scratchpad: the code
 and security reviews read it. Then launch the ones the review table
-calls for in one message, in the background. Brief each agent with the
+calls for in one message, in the background (docs and records: the
+checks alone). Brief each agent with the
 review target (`main...HEAD` in this worktree, with its path), what the
 change is for, and how the code is used (who calls it, what it prints or
 draws), not only what is out of scope; and the code and security
@@ -121,7 +122,7 @@ reviews with the draft description's path.
    main...HEAD`, and keep both lines. Then invoke the `code-review`
    skill at the table's level, with `--include-nits
    --include-pre-existing` (without them the skill leaves out the nits
-   the nit patterns count and the bugs that become fix PRs), and with
+   and the bugs that become fix PRs), and with
    the worktree's absolute path as its target: "review `main...HEAD`
    in <worktree>, running every git command as `git -C <worktree>
    ...`, and print both lines before the findings". The skill takes
@@ -160,8 +161,12 @@ reviews with the draft description's path.
    brief, so "every case", not "every case the brief gives it"): a
    change to either changes both. Pass it to the skill with no path or
    branch name in it but the worktree's in its target: the skill takes
-   any path as its review target.
-3. **Security review** (`security-reviewer` agent; not the built-in
+   any path as its review target. For a tooling PR that changes hooks,
+   the PR gate, CI or anything that handles tokens (the review table),
+   tell the skill to review against the Security rules in CLAUDE.md
+   too: that PR has no security review of its own.
+3. **Security review**, when the table calls for it
+   (`security-reviewer` agent; not the built-in
    `security-review` skill, which reads the diff from the main
    checkout): review `main...HEAD` in the worktree, with its path,
    against the Security rules in CLAUDE.md, and the draft description
@@ -186,8 +191,9 @@ While they run, fill in what the draft still lacks.
 
 ## 3. Fixes
 
-One review pass per branch: after the fixes, only the re-check below
-looks again, at the fixups alone. Triage each finding by its kind (bug,
+One review pass per branch: after the fixes, only what the review
+table's last column names looks again (step 4). Triage each finding
+by its kind (bug,
 gap, records, test, nit) and impact, not by the reviewer's label
 (docs/CHAIN.md, "Triage, questions and the review mark"):
 
@@ -205,42 +211,44 @@ gap, records, test, nit) and impact, not by the reviewer's label
   test each; **drop** the rest. Only a finding the reviewer called
   minor (nit, minor, low, style, cosmetic, trivial) is dropped; one
   rated higher that you judge a nit is fixed or deferred, with its why.
-  Each nit, fixed, dropped or deferred (from these reviews, the re-check, or a slice-build run's
-  `nits`), is a line in the branch's nits file,
-  `docs/review/nits/<branch>.md` (format: the docstring of
-  `.claude/chain/nits.py`), tagged with its pattern's slug: the
-  matching file in `docs/review/patterns/` (`make nits` lists them;
-  `nits.py find T<n>` for an old T-number), or a new pattern file the
-  branch adds (the pattern in one line, what could prevent it, Status
-  `open`). Never edit another pattern's file or another branch's nits
-  file: a pattern's count comes from the nits files. Run
-  `python3 -I -B .claude/chain/nits.py check` (prints nothing), then
-  commit `docs(review): nits` with the PR's other records. A pattern
-  this PR takes to 3 is due (`make nits` marks it): say so in the
-  description; the user decides it (MAINTAINING.md). In a session
-  running the chain (`APRON_CHAIN=1`), which can't push `docs/review/`,
-  write no file: the Reviews `Nits:` line carries them, and the next
-  chain-sweep writes them in.
-- Everything else is **deferred**, with a one-line why. Each deferred
+  A nit is fixed in the PR or dropped, and nothing more is recorded:
+  no nits file under `docs/review/nits/`, no new pattern file, no
+  `make nits` decision (those files are an archive since 2026-12-14).
+  The Reviews `Nits:` line (step 5) counts the fixed and the dropped.
+  `docs/review/STANDARDS.md` stays, and the reviews still cite it.
+- Everything else in a product PR is **deferred**, with a one-line
+  why. Each deferred
   bug becomes a small fix/ PR candidate: a `docs/BACKLOG.md` entry
   under Bugs (its Kind line and fields: the BACKLOG intro), in this
   PR's docs commit.
+- In a tooling PR, an edge case the review finds is fixed in this PR
+  or dropped, with a one-line why in Reviews. It becomes a
+  `docs/TOOLING.md` entry only if a real run or PR ran into it (that
+  file's rules).
 - A question the brief doesn't settle: take the simplest interim
   answer, record it (NOTES entry and Tracker row, or a BACKLOG item
   with its Kind line and fields),
-  and ask the user once, before the PR opens, with any questions a
-  slice-build run returned.
+  and ask the user once, before the PR opens.
 - A finding not fixed and not deferred (not a bug): write down why.
 - A finding on the draft description: fix it in the draft. It is not
-  a commit, a nit or a pattern, and the re-check doesn't look at it
+  a commit or a nit, and the re-check doesn't look at it
   (step 5's last read does).
 
 ## 4. Re-check and fold
 
-- When the review table calls for it: a short review of the fixup
-  commits only (general-purpose agent), since fixes can add bugs. Fix
-  what it finds, as more fixups (plain commits on a pushed branch, as
-  in step 3).
+- A product PR (the review table) that had fixes: a re-check of the
+  fixup commits only (general-purpose agent), since fixes can add
+  bugs. Fix what it finds, as more fixups (plain commits on a pushed
+  branch, as in step 3). Then, when any fix changed non-test code, a
+  second code review of the final diff (`main...HEAD`, as step 2.2,
+  one pass), triaged as in step 3. A fix it leads to reruns the
+  checks, and gets a re-check of its own only if it changes logic;
+  there is no third review.
+- Tooling, mockup and Go-bump PRs get no re-check and no second
+  review: `mark-ready.sh` (below) runs `make check` on the fixes.
+- A change made after the reviews (any kind of PR) gets no review of
+  its own: it reruns `make check` (`mark-ready.sh`), and in a product
+  PR the re-check above if it changes logic.
 - Fold and rebase with `.claude/chain/rebase.py` (docs/CHAIN.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
   checks each file's changes and runs `go test` on every commit, and
@@ -278,8 +286,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
   waits for the hook: the
   hook's record doesn't cover these two. A failure in either is fixed
   as in step 3 (a fixup, folded again; on a pushed branch, a plain
-  commit) and gets a short review of its own and a line in Reviews
-  (CLAUDE.md, "Git workflow"); for a UI change whose fix changed code,
+  commit) and gets a line in Reviews (and, in a product PR, the
+  re-check above if it changes logic); for a UI change whose fix changed code,
   the hand check (step 1) runs again; then `mark-ready.sh` and the
   agent run again on the new HEAD. The hook refuses `gh pr create` and
   `gh pr ready` for a commit without that record; run them as
@@ -310,20 +318,19 @@ gap, records, test, nit) and impact, not by the reviewer's label
     report; `- [ ]` boxes for what still needs eyes (a layout on the
     phone) and for what a scenario can't drive (`tail`, `login`);
   - NOTES.md changes;
-  - proposals ledger rows applied: each id and its proposal in one line
-    (`R24: slice-brief settles a command's N116 interaction`), or leave
-    the item out when there are none;
   - §12 criteria and finding IDs closed;
   - **Reviews**: first a one-line plain summary ("Reviews found three
-    wording problems, all fixed"), then the detail: the code, security
-    (and spec) review findings and what was done about each, and which row of the review table the PR took;
-    and one line `Nits: C3 fixed (comment-cites-wrong-spec-rule), C5 dropped
-    (log-field-unreadable-alone)`, or `Nits: none`. A pattern that has no file
-    yet (in a session running the chain, which writes none) is given
-    whole, with no slug: `C5 dropped (new: <pattern>; prevented by:
-    <how>)`;
-  - **Deferred**: each finding deferred (from the reviews here, or a
-    slice-build run's `deferred`): its id, kind, a line on its impact,
+    wording problems, all fixed"), then which row of the review table
+    the PR took and the detail, one part per review that ran. Product:
+    the code, security (and spec) review findings and what was done
+    about each, then the re-check, and the second code review if a fix
+    changed non-test code. Tooling: the one code review's findings and
+    what was done about each (fixed, or dropped with its why), and
+    whether the Security rules were added to it. Docs and records: the
+    one line "No review: docs and records". Then, when a review ran,
+    one line `Nits: 3 fixed, 2 dropped`, or `Nits: none`;
+  - **Deferred**: each finding deferred (a product PR's; a tooling
+    PR's findings are fixed or dropped): its id, kind, a line on its impact,
     why it waits, and where it went (the BACKLOG line); and each question taken with an interim answer, with its
     record. "None" when there are none.
 - Each item above is a `## ` heading, named as written (`## Why`,
@@ -337,13 +344,14 @@ gap, records, test, nit) and impact, not by the reviewer's label
   --body-file` for a PR opened as a draft), a last read of the
   finished description (general-purpose agent, model `sonnet`): as an
   outsider, any internal label or unexplained term above "How it was
-  tested" (written or changed after step 2, or never reviewed:
-  slice-build's reviews see no description); and, anywhere, tokens,
+  tested" (written or changed after step 2, or never reviewed: a docs
+  or records PR's); and, anywhere, tokens,
   credentials, private server addresses, hostnames, session ids or
   claude.ai URLs. Fix what it finds in the file. Each later edit of
   the body (preview links, a Reviews line after a records commit or a
   CI fix) gets the same read of the lines it adds.
-- In a session running the chain (`APRON_CHAIN=1`), run the result
+- Only in a session running the chain (`APRON_CHAIN=1`; the chain is
+  parked since 2026-12-14, docs/CHAIN.md, so not now): run the result
   check with the brief pin before the push, from the main checkout's
   copy (never the worktree's: that copy is the branch's code), with the
   worktree as `--repo`: `cd <main checkout> && python3 -I -B
@@ -360,17 +368,11 @@ gap, records, test, nit) and impact, not by the reviewer's label
   and `gh pr ready`: a draft opened with `--fill` may carry the branch
   name as its title). For a mockup
   or Pages PR, add the direct preview links with `gh pr edit`.
-- A PR that applies ledger rows: set each row's Status to
-  `applied #<n>` in `docs/chain/proposals.md`, run
-  `python3 -I -B .claude/chain/proposals.py check` (it prints nothing),
-  and commit `docs(chain): R<x>, R<y> applied #<n>`, then push. The status
-  then merges with the change it records. It is a change after the
-  reviews: a short review, a line in Reviews, `make check` again.
 - Standalone mockup: open it with `gh pr create --draft`, since its Pages
   preview exists only once the PR does. Add the preview links, then do
   the browser check: open the preview in Chrome, check the console for
   errors, try a key, and click a link inside a framed page. A fix found
-  there is a new commit that gets its re-check (step 4), then
+  there is a new commit, then
   `mark-ready.sh` again, a line in Reviews, and only then `gh pr ready`.
 - Give the user the summary at once, then watch CI in the background
   with `gh event listen`, as the chain's merge watch does
@@ -416,7 +418,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
   The first line printed is the PR's state and whether it can merge.
   `OPEN` with a failed check: fix it without being asked (tests, lint,
   vulncheck, CodeQL): a new commit (a failing test first for a
-  bug), a short review of it, the Reviews section updated, push, watch
+  bug), `make check` again (in a product PR, a re-check of it if it
+  changes logic: step 4), the Reviews section updated, push, watch
   again; then say what failed and what was done. Never dismiss a CodeQL
   alert without asking: dismissing is visible on GitHub. `CONFLICTING`,
   `MERGED` or `CLOSED`: as for the merge watch, below.

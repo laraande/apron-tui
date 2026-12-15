@@ -1,6 +1,6 @@
 ---
 name: bug-report
-description: Turn something odd the user saw in apron-tui into a BACKLOG "Bugs" entry. Reads the logs, state and code, explains the cause in plain words, adds a new sighting to an existing entry instead of a duplicate, drafts the entry for the user to accept, then opens a docs(backlog) PR through pr-ready. Writes a fix brief (fix-brief) only on request. Works from a phone. Use when the user describes unexpected behavior ("the divider was in the wrong place", "the thread showed unread") or types /bug-report. Not for fixing the bug, or for a bug a review found (those go straight into the Bugs entry format).
+description: Turn something odd the user saw in apron-tui into a BACKLOG "Bugs" entry. Reads the logs, state and code, explains the cause in plain words, adds a new sighting to an existing entry instead of a duplicate, drafts the entry for the user to accept, then opens a docs(backlog) PR through pr-ready. Writes a fix brief (fix-brief) only on request. Works from a phone. Use when the user describes unexpected behavior ("the divider was in the wrong place", "the thread showed unread") or types /bug-report. Not for fixing the bug, for a bug a review found (those go straight into the Bugs entry format), or for a problem in the tooling (skills, hooks, CI, the hand-check runner: docs/TOOLING.md, under its rules).
 ---
 
 # bug-report: from "what I saw" to a Bugs entry
@@ -10,6 +10,15 @@ The user describes what they saw, often from a phone. Everything else
 and the code. The goal is that every behavior the user reports lands
 in BACKLOG "Bugs" quickly, and that a repeat report adds to the
 existing entry, so it counts toward priority instead of starting over.
+
+This is for product bugs: what someone using apron-tui would notice.
+A problem in the tooling (skills, hooks, the workflow, the hand-check
+runner, CI, the Makefile, `tools/`, process docs) is not a BACKLOG
+entry: it goes to `docs/TOOLING.md`, the tooling backlog, under the
+rules in its header (it needs a hit, a real run or PR that ran into
+it; a repeat raises the hit count of the existing entry), written at
+the session's end by the `handoff` skill. If what the user describes
+turns out to be one, say so and stop here.
 
 **Phone rules, for every message to the user:**
 
@@ -108,8 +117,8 @@ bug and the thread-edit bug both show a wrong divider).
 - **Not found:** draft a new entry in the format at the top of the
   section: a `###` title saying what goes wrong, then `- **Kind:**
   bug` (the line `TestBacklogKinds` checks), **What goes
-  wrong**, **Where seen**, **Severity**, **Fix** (with its route: fix
-  lane for `internal/` and `cmd/`, a hand PR for tooling; the fields
+  wrong**, **Where seen**, **Severity**, **Fix** (with its route: the
+  fix lane, fix-brief, for `internal/` and `cmd/`; the fields
   `TestBacklogFields` checks). It goes at
   the end of the Bugs section, never in the middle: two PRs that each
   add one at the end conflict only in their last lines, and the order
@@ -135,11 +144,13 @@ nothing is written.
   body for the server's address and its bare host (`grep -F -f` from a
   file holding both, taken from the `opened` lines), and for titles or
   text from the logs that the user didn't see in the draft.
-- Then `pr-ready`, docs-only row, in this session.
+- Then `pr-ready`, the docs and records row (no review, the docs
+  checks), in this session.
 
 ## 7. A fix brief only on request
 
 When the user says to fix it soon: a bug in `internal/` or `cmd/` goes
 to `fix-brief` (its own branch `fix/<slug>`, after the backlog PR); a
-tooling bug gets a line in the reply that it is a hand PR. Without that
+tooling problem gets a line in the reply that it belongs in
+`docs/TOOLING.md`. Without that
 request, write no brief and no test.

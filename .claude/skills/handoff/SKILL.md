@@ -43,8 +43,8 @@ fresh session costs more than it saves.
    item's claim, CONTRIBUTING.md "Saying you're on it"):
    - push the session's new commits (`git push`), so its draft PR shows
      the work so far; open the draft (`gh pr create --draft --fill`) if
-     there is none yet and the branch has a commit. A chain-built fix
-     or slice branch is never pushed here: a fix stays unpushed until
+     there is none yet and the branch has a commit. A fix or slice
+     branch a builder built is never pushed here: a fix stays unpushed until
      pr-ready, and a slice's built commits too (its claim is the brief
      commit, pushed without `-u`: CONTRIBUTING.md).
    - If the work is dropped, close the draft PR with a comment saying
@@ -62,28 +62,40 @@ fresh session costs more than it saves.
    with the previous sessions (the aim is well under 200k).
 4. **Write the next prompt.** One message the user can paste after
    clearing. It names one task: the current work's next step, or else
-   the top of a queue (the PLAN row, the BACKLOG item `tools-session`
-   ranks first, a sweep that is due). Side work found this session is
+   the top of a queue (the PLAN row, or the `docs/TOOLING.md` Now
+   entry `tools-session` ranks first). Side work found this session is
    queued, never put in the prompt ("after this, separately: ..."):
-   - a bug: the `bug-report` skill drafts its BACKLOG entry for the
-     user to accept, in its own `docs(backlog)` PR (a bug a review
-     found goes straight into a Bugs entry, as pr-ready step 3 says);
-   - a follow-up or a change to the tooling or the chain: a `chore`
-     entry in BACKLOG, on this branch if its PR hasn't merged, or else
-     in a `docs(backlog)` PR;
-   - a retro's proposal: nothing more; the next sweep reads the retro.
+   - a product bug: the `bug-report` skill drafts its BACKLOG entry for
+     the user to accept, in its own `docs(backlog)` PR (a bug a product
+     review found goes straight into a Bugs entry, as pr-ready step 3
+     says); another product follow-up: a BACKLOG entry of its Kind,
+     the same way;
+   - a tooling problem (skills, hooks, the workflow, the hand-check
+     runner, CI, the Makefile, `tools/`, process docs) that this
+     session actually ran into: `docs/TOOLING.md`, under the rules in
+     its header. If an entry (Now or Parked) already covers it, raise
+     that entry's hit count and name this run or PR in its evidence;
+     if none does, add one: under Now in its 3 to 5 lines (what hurt,
+     the evidence and hit count, a fix sketch, a size) while Now holds
+     fewer than 5, else one line under Parked. A problem nothing ran
+     into gets no entry. All of a session's tooling entries go in at
+     most one docs PR (`docs(tooling): ...`, pr-ready's docs row), or
+     on this branch if it is a tooling or docs branch whose PR hasn't
+     merged.
+   No retro is written and no sweep is due (both parked with the
+   chain, docs/CHAIN.md), and no nits file.
    Say in step 5 where each went. In a tools session (the `session-scope-tools`
    memory) whose
-   next item is a new BACKLOG item, the prompt is
+   next item is another TOOLING entry, the prompt is
    `/tools-session <item>` (or a bare `/tools-session` to choose), plus
    only what the entry doesn't hold: decisions made this session; the
    `tools-session` skill does the rest. A session after the build
    (pr-ready next) uses the long form below. Otherwise it names:
-   - the task, with its PLAN row or BACKLOG item;
+   - the task, with its PLAN row, BACKLOG item or TOOLING entry;
    - the branch and worktree to use: new ones start from an up-to-date
      `origin/main`, with no upstream (`make worktree BRANCH=<branch>`,
-     which makes `../apron-tui-<topic>`), since slice-build's preflight
-     stops on a branch that has an upstream;
+     which makes `../apron-tui-<topic>`), since a slice's claim is
+     pushed without `-u` (slice-brief);
    - what to read first (files and § numbers);
    - decisions already made, and the ones still open;
    - the first step (for a sliced increment: propose or confirm the slice
