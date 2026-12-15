@@ -89,7 +89,7 @@ internal/auth/       account store (token, scheme), address normalization, loopb
 internal/persist/    checkpoints and read cursors on disk (XDG state dir)
 internal/config/     config file, server list, flags (XDG config dir); the settings table and the starter config.toml
 internal/sanitize/   the only producer of screen-safe text; confusable skeleton; safe URL form
-internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe
+internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe and render.Line
 internal/render/     markdown and message rendering to styled lines
 internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe), URL-free errors
 internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell grid out
@@ -115,6 +115,8 @@ cmd ──> ui ──> client ──> proto
  │       ├──> notify ──> sanitize
  │       └──> config   (the settings table of the Preferences, M2.2h6)
  ├──> out ──> sanitize
+ │    └──> render ──> sanitize
+ ├──> render ──> sanitize   (the sign-in's welcome, D§7.2)
  └──> config
 ```
 
@@ -150,11 +152,17 @@ Rules that tests enforce (an import-graph test in `internal/`):
 - The CLI commands (`login`, also when the UI runs it; `logout`; `tail`;
   `pipe`; `keys`) print server data (`title`, `labels`, `welcome`, room
   titles, error messages, message text) only through `out`, whose functions
-  take `sanitize.Safe`. A test fails when a file under `cmd/` writes to
-  `os.Stdout` or `os.Stderr` in any other way (V-S-5). The one exception is
+  take `sanitize.Safe` (and `render.Line`, below). A test fails when a file
+  under `cmd/` writes to `os.Stdout` or `os.Stderr` in any other way
+  (V-S-5). The one exception is
   `notify`'s out-of-band sequences, such as the OSC 52 copy of the sign-in
   link: they carry text only base64-encoded, so nothing in it can end the
   sequence or reach the screen.
+  `out` also writes `render.Line`s (`Lines`, for the sign-in's welcome, D§7.2):
+  on a terminal each span's text goes through `out`'s own final
+  `sanitize.Block` pass and is wrapped in the span's SGR from `render`'s
+  fixed style table (never `Line.Styled`'s finished string); off a terminal it
+  writes the line's plain text. `out` imports `sanitize` and `render` only.
   The screen of `keys` (and later the UI) is drawn by Bubble Tea from
   `internal/ui`, whose views are built from `sanitize.Safe` only; `cmd`
   hands it the terminal and prints the summary through `out`.
@@ -1920,8 +1928,17 @@ Offered schemes are `server.auth` plus `server.signup` (§3.2). `server.labels`
 and `server.welcome` are shown, sanitized. The address is always shown next to
 the `title` (§3.1). The scheme question (below) shows each label next to its
 choice, and a page sign-in shows the label of its scheme (`Sign in with:
-<label>`). The welcome is shown as plain text: it is CommonMark (§3.2),
-rendered once `internal/render` exists (M2.2).
+<label>`). The welcome is CommonMark (§3.2): `render.Markdown` renders it
+under the header, after one empty line (nothing, and no empty line, when it
+renders to nothing), at the width of the terminal `login` writes to (stderr;
+the UI's terminal when the UI runs the sign-in) but at most 80 columns, and at
+least `render`'s 8 (80 when that stream is no terminal or its size is unknown,
+read once when the header is printed). On a terminal it is drawn with
+`render`'s own SGR through `out.Lines`; otherwise as plain text. Glyphs and
+color follow the UI: ASCII from config.toml's `ascii`, else the locale;
+`NO_COLOR` drops the color and keeps the attributes (bold, faint, italic,
+underline, strikethrough). A long welcome is not cut (text over
+`render.MaxMarkdownBytes` is shown as written).
 
 | Order | Condition | Action |
 |---|---|---|
@@ -2182,7 +2199,8 @@ https://chat.example/passkey?action=login&...
 Waiting (9:58 left) · Ctrl+C cancels >
 ```
 
-- The welcome line is `server.welcome`, sanitized, when the server sends one.
+- The welcome line is `server.welcome`, rendered as in D§7.2, when the
+  server sends one.
 - The URL is printed on its own line, from column 0, never wrapped by us, so
   that a terminal's link detection and a selection get exactly the URL (as
   in the `o` view, D§8.6). The golden file is
@@ -3914,7 +3932,7 @@ Where it is applied:
 | Terminal embed bytes | Only into the VT emulator (D§9.4) |
 | `append` live text | Decoded, edited (U+0008, U+000C), then treated as message text above |
 | Window title | D§8.1. Never server data. |
-| Everything a CLI command prints (`login`, `logout`, `tail`, `pipe`, `check`) | `out`, which takes `Safe` only (D§2). The sign-in URL is printed as `sanitize.URL` gives it. A raw-mode prompt echoes printable ASCII only. |
+| Everything a CLI command prints (`login`, `logout`, `tail`, `pipe`, `check`) | `out`, which takes `Safe` and `render.Line` (D§2; besides, the echo of what is typed, printable ASCII only): a line's SGR is `render`'s own (the sign-in's welcome, D§7.2). The sign-in URL is printed as `sanitize.URL` gives it. A raw-mode prompt echoes printable ASCII only. |
 | Notification text (OSC 9/777) | D§8.11 |
 
 **The input widgets are outside the `Safe` type** (S-M11). Bubbles' textarea
@@ -4598,7 +4616,9 @@ criterion closes.
   [S-L5].
 - No file under `cmd/` writes to stdout or stderr except through `out`;
   `tail` and `login` against a fakeserver whose title, labels, welcome, room
-  titles, and errors hold escape sequences print none [V-S-5].
+  titles, and errors hold escape sequences print none of them: only our own
+  (`login`'s prompt and bracketed paste, and `render`'s SGR in the welcome,
+  D§7.2) [V-S-5].
 - `server.ping: 0.01` gives pings 5 s apart; `retry_after: 0` waits 1 s
   [S-L6].
 - `--debug` log test: no token, code, verifier, `write_url`, full `url`,
@@ -5133,7 +5153,7 @@ and are closed by V-S-1, V-S-6, and the S-L5 row above.
 | V-S-2 | (Low) Re-render churn | fixed | D§9.4, D§8.10 | In-view only, cancel, cached "too complex". M4. |
 | V-S-3 | (Low) Confusable `user_id`s; completion changes an ID | fixed | D§4.3, D§8.8, D§9.1, D§9.2 | Collision key on IDs; `[≈]` marker; completion inserts an ID only when sanitizing leaves it unchanged; one function, `sanitize.Ident`. M0, M3. |
 | V-S-4 | (Low) Other secret paths into the `pipe` child | fixed | D§9.7, D§7.2 | `pipe` refuses `--token`; fds 0–2 only, tested; the same-user read of `account.json` is noted as inherent. M5. |
-| V-S-5 | (Low) CLI output outside the `Safe` type | fixed | D§2, D§9.1, D§7.3 | Package `out`; the sign-in URL printed as `sanitize.URL` gives it; ASCII-only echo; `notify`'s OSC 52 copy is base64 (D§2). M1. |
+| V-S-5 | (Low) CLI output outside the `Safe` type | fixed | D§2, D§9.1, D§7.3 | Package `out`; the sign-in URL printed as `sanitize.URL` gives it; ASCII-only echo; `notify`'s OSC 52 copy is base64 (D§2). M1. The welcome through `out.Lines`, with only `render`'s own SGR (D§2, D§7.2). |
 | V-S-6 | (Low) Byte budgets (completes S-M9) | fixed | D§4.6 | 128 MiB of records and 32 MiB of users per server, with an eviction order; 5 000 room records. M0, M4. |
 | V-S-7 | (Low) Config directory; OSC 52 notes | fixed, one part changed | D§9.6, D§8.6 | Ownership and no group or world write for the config files. **Changed:** symlinks are followed there (dotfiles), with the rule on the target. OSC 52: base64, 100 KiB cap; the `o` view warns on shell characters. M1, M3. |
 

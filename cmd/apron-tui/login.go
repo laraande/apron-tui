@@ -95,6 +95,10 @@ type loginEnv struct {
 	// signs in after it. A guest that cannot get a token is then left
 	// to the session to make (B12, N118).
 	sessionGuest bool
+	// width is the width in columns of the terminal login writes to
+	// (stderr; the UI's terminal when the UI runs it); nil, or an error:
+	// unknown (the welcome is then 80 columns).
+	width func() (int, error)
 }
 
 func defaultLoginEnv(stderr io.Writer) loginEnv {
@@ -111,6 +115,7 @@ func defaultLoginEnv(stderr io.Writer) loginEnv {
 	}
 	if f, ok := stderr.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
 		env.tty = f
+		env.width = func() (int, error) { w, _, err := term.GetSize(int(f.Fd())); return w, err }
 	}
 	return env
 }
@@ -251,6 +256,7 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 
 	s := &pageSignIn{env: env, o: o, e: e, addr: addr, cfg: ccfg, flags: f,
 		store: store, stored: stored, promptToken: promptToken}
+	s.ascii, s.noColor = displayFlags(env.getenv, cfg)
 	if given != nil && given.Scheme == "token" {
 		s.given = given.Token
 	}

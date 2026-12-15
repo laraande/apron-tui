@@ -443,7 +443,8 @@ replies, reactions and commands come in the next versions. What it has:
 `NO_COLOR` (any value) draws without color: the mode badge is in reverse
 video. A locale that is not UTF-8 (`LANG=C`, or none set) draws ASCII
 instead of line and other symbols. `config.toml` changes this and more:
-see [Settings](#settings).
+see [Settings](#settings). Both apply to the sign-in screen too (`login`,
+and signing in from the UI), which shows the server's welcome formatted.
 
 In tmux, a lone `Esc` arrives only after tmux's `escape-time`
 (`set -sg escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty

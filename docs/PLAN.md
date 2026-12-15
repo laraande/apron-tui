@@ -453,8 +453,6 @@ workflow's trial over three slices then runs on the first M3 slices.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
   3. First, the refactors the 2026-12-10 repo health review accepted (docs/health/2026-12-10-m2.4.md), one PR each, so the reviewers read the result: **#2** `client/session.go` and `client/recover.go` split by topic (about eight files) with a `client/doc.go` that traces a frame from the socket to the screen and names which `ui` handler takes which event; a live message decoded once (`messageFrame`, `applyMessage`, `liveApply`); one classifier for a history reply and its waits (`historyReply`/`loadReply`, `retryAfter`/`loadRetryAfter`, N65); with no slice branch open on `client`, and the spec-architect review (reconnects, history). **#1** one set-up for the commands before M5's `pipe` and `send`: `resolveServer`, `openDebug`, `checkName` with an exported `sanitize.HasControl`, and `persist.OpenPositions` for the UI's and `tail --resume`'s positions file (`loadAccount` comes earlier, with the `tail --save` bug fix in docs/BACKLOG.md Bugs); sign-in paths, so the conformance run. Then a code review of every package, run as a Claude Code workflow (the Workflow tool) of under 10 agents, which the user starts. One reviewer per group, each briefed on how its code is used: `proto` and `store`; `client`; `auth`, `persist`, `config` and `debuglog`; `sanitize`, `render`, `out` and `notify`; `ui`; `cmd/apron-tui` and `cmd/apron-conform-adapter`. Packages that M2.3 and M2.4 add join their group. Then one pass over the seams (client↔ui messages, store invariants, every place server bytes come in), and one security pass against CLAUDE.md's Security rules: tokens never logged and redacted in `--debug`, files mode 0600, OAuth `state` and PKCE.
   4. The fixes go in as small PRs, as any others.
-- **Owed from M2.2**, before the M2 review: the sign-in screen renders
-  `server.welcome` as CommonMark (Design coverage, M2 item 21).
 - **M2.5** The tooling milestone (Now, above). It runs beside the M2
   review and M3 and gates neither; only the workflow's three-slice
   trial waits for its row d.
@@ -573,7 +571,9 @@ places lists each part.
       done #269 (`TestMarkdownGutterless`,
       `TestServerPanelDescriptionMarkdown`,
       `TestServerPanelDescriptionCleared`);
-    - `server.welcome` rendered on the sign-in screen (DESIGN §7.2): open (Next, owed from M2.2).
+    - `server.welcome` rendered on the sign-in screen (DESIGN §7.2):
+      done #316 (`TestLoginWelcomeMarkdown`, `TestLoginWelcomeNothing`,
+      `TestLoginWelcomeWidth`, `TestLines`).
 22. Paste and line endings [UX-9, V-UX-3]: typed line endings, and drafts holding `\n` only: done #116 (`TestTypedLineEndings`, `TestSetReturn`); paste and bursts: done #117 (`TestPasteThreeLinesSendsNothing`, `TestPasteAsksOver20Lines`, `TestBurstCRLFOnceEnhanced`).
 23. Unread `●`, bell; focus and idle rule [UX-25, UX-6, V-UX-6]: `●`, focus and idle rule done #70; the bell done #72 (`TestBell`, `TestLimiterBusyRoom`; the full UI test of 1 000 mentions stays in M4 [S-L7]).
 24. Mouse [D2]: done #296 (`TestMouseOnAtStart`, `TestMouseToggle`,

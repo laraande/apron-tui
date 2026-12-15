@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
@@ -85,6 +86,7 @@ type loginOpts struct {
 	cfgDir   string
 	goos     string
 	silent   bool // every connection counts as silent
+	width    int  // the terminal's width in columns; 0: unknown
 	// ctx is the run's parent context; nil: the test's.
 	ctx context.Context
 }
@@ -122,6 +124,9 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	}
 	if opts.noTTY {
 		env.tty = nil
+	}
+	if opts.width > 0 {
+		env.width = func() (int, error) { return opts.width, nil }
 	}
 	if opts.silent {
 		env.silent = func(*client.Bare) bool { return true }
@@ -574,6 +579,135 @@ func TestLoginTextGolden(t *testing.T) {
 	}
 }
 
+// docs/DESIGN.md §7.2: the welcome is CommonMark (§3.2), rendered by
+// internal/render under the header: styled (render's own SGR) when stderr
+// is a terminal, its plain text when not; at most 80 columns wide; ASCII
+// and NO_COLOR as in the UI (config.toml's ascii, else the locale).
+func TestLoginWelcomeMarkdown(t *testing.T) {
+	const welcome = "**R\u00e6dar is invite-only.** Ask a member.\n\n- **Passkey** on any device\n- a [guest](https://example.org/g) name\n\n" +
+		"one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen"
+	utf8 := map[string]string{"LANG": "en_US.UTF-8"}
+	for _, tt := range []struct {
+		name   string
+		opts   loginOpts
+		config string // config.toml, if any
+		want   []string
+		not    []string
+	}{
+		{name: "styled", opts: loginOpts{env: utf8},
+			want: []string{"\x1b[1mR\u00e6dar is invite-only.\x1b[m Ask a member.\n", "\x1b[2m\u2022 \x1b[m\x1b[1mPasskey\x1b[m on any device\n", "\x1b[34mhttps://example.org/g\x1b[m"},
+			not:  []string{"**"}},
+		{name: "no color", opts: loginOpts{env: map[string]string{"LANG": "en_US.UTF-8", "NO_COLOR": "1"}},
+			want: []string{"\x1b[1mR\u00e6dar is invite-only.\x1b[m", "\x1b[4mhttps://example.org/g\x1b[m"},
+			not:  []string{"**", "\x1b[34m"}},
+		{name: "ascii locale", opts: loginOpts{env: map[string]string{"LANG": "C"}},
+			want: []string{"\x1b[2m* \x1b[m\x1b[1mPasskey\x1b[m"},
+			not:  []string{"\u2022", "**"}},
+		{name: "config overrides locale", opts: loginOpts{env: map[string]string{"LANG": "C"}}, config: "ascii = false\n",
+			want: []string{"\x1b[2m\u2022 \x1b[m\x1b[1mPasskey\x1b[m"}},
+		{name: "not a terminal", opts: loginOpts{env: utf8, noTTY: true},
+			want: []string{"\nR\u00e6dar is invite-only. Ask a member.\n", "\n\u2022 Passkey on any device\n", "\n\u2022 a guest <https://example.org/g> name\n"},
+			not:  []string{"**", "\x1b[1m", "\x1b[34m"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.opts.cfgDir = filepath.Join(t.TempDir(), "config")
+			if tt.config != "" {
+				if err := os.MkdirAll(tt.opts.cfgDir, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				mustWriteFile(t, filepath.Join(tt.opts.cfgDir, "config.toml"), []byte(tt.config), 0o600)
+			}
+			srv := fakeserver.Start(t)
+			r := startLogin(t, tt.opts, srv.URL)
+			begin(t, r, srv, `{"apron":10,"auth":["webauthn","token"],"title":"Example Chat","welcome":"`+strings.ReplaceAll(welcome, "\n", `\n`)+`"}`)
+			r.link(t, 1)
+			got := strings.ReplaceAll(r.stderr.String(), "\r\n", "\n")
+			for _, w := range tt.want {
+				if !strings.Contains(got, w) {
+					t.Errorf("lacks %q:\n%q", w, got)
+				}
+			}
+			for _, n := range tt.not {
+				if strings.Contains(got, n) {
+					t.Errorf("has %q:\n%q", n, got)
+				}
+			}
+			// The long paragraph wraps at 80 columns (stderr is no
+			// terminal with a size here): two lines, neither wider.
+			last := "seventeen"
+			i := strings.Index(got, last)
+			if i < 0 {
+				t.Fatalf("no paragraph:\n%q", got)
+			}
+			para := got[strings.LastIndex(got[:i], "\n\n")+2 : i+len(last)]
+			lines := strings.Split(ansi.Strip(para), "\n")
+			if len(lines) != 2 {
+				t.Errorf("paragraph in %d lines, want 2: %q", len(lines), lines)
+			}
+			for _, l := range lines {
+				if sanitize.StringWidth(l) > 80 {
+					t.Errorf("line wider than 80: %q", l)
+				}
+			}
+		})
+	}
+}
+
+// F3: the welcome is as wide as the terminal when that is under 80
+// columns, and 80 when it is wider.
+func TestLoginWelcomeWidth(t *testing.T) {
+	const para = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen"
+	for _, tt := range []struct{ width, max int }{{40, 40}, {120, 80}} {
+		t.Run(strconv.Itoa(tt.width), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			r := startLogin(t, loginOpts{width: tt.width}, srv.URL)
+			begin(t, r, srv, `{"apron":10,"auth":["webauthn","token"],"title":"Example Chat","welcome":"`+para+`"}`)
+			r.link(t, 1)
+			got := strings.ReplaceAll(r.stderr.String(), "\r\n", "\n")
+			i := strings.Index(got, "one two")
+			if i < 0 {
+				t.Fatalf("no welcome:\n%q", got)
+			}
+			j := strings.Index(got, "seventeen")
+			lines := strings.Split(ansi.Strip(got[i:j+len("seventeen")]), "\n")
+			widest := 0
+			for _, l := range lines {
+				widest = max(widest, sanitize.StringWidth(l))
+			}
+			if widest > tt.max || widest < tt.max-15 {
+				t.Errorf("widest line %d, want near %d: %q", widest, tt.max, lines)
+			}
+			if tt.width == 40 && len(lines) < 3 {
+				t.Errorf("paragraph in %d lines at 40 columns: %q", len(lines), lines)
+			}
+		})
+	}
+}
+
+// F1: a welcome that renders to nothing prints neither lines nor the empty
+// line before them.
+func TestLoginWelcomeNothing(t *testing.T) {
+	for _, w := range []string{"   ", "***", ""} {
+		t.Run(w, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			r := startLogin(t, loginOpts{}, srv.URL)
+			begin(t, r, srv, `{"apron":10,"auth":["webauthn","token"],"title":"Example Chat","welcome":"`+w+`"}`)
+			r.link(t, 1)
+			got := strings.ReplaceAll(r.stderr.String(), "\r\n", "\n")
+			if !strings.Contains(got, "Sign in to Example Chat (") {
+				t.Fatalf("no header:\n%q", got)
+			}
+			// The scheme question follows after its one empty line.
+			if !regexp.MustCompile(`\(ws://[^)]*\)\n\nSign in with:`).MatchString(got) {
+				t.Errorf("lines or an extra empty line between the header and the question:\n%q", got)
+			}
+			if strings.Contains(got, "*") {
+				t.Errorf("the thematic break was written:\n%q", got)
+			}
+		})
+	}
+}
+
 // With $SSH_CONNECTION the text gives the port forward.
 func TestLoginTextSSH(t *testing.T) {
 	srv := fakeserver.Start(t)
@@ -924,11 +1058,24 @@ func TestLoginHostileServerPrintsNoEscapes(t *testing.T) {
 	// Each payload ends in a marker, so no hostile byte stands just before
 	// a line end or a prompt's erase, which the check below rewrites.
 	evil := hostile.JSON(hostile.All) + "~"
+	// The welcome is markdown with the payload in bold, a list and a link
+	// text; render's own SGR is the only one allowed in the output.
+	md := "**W" + evil + "**\\n\\n- item " + evil + "\\n- [link " + evil + "](https://example.org/x)"
+	// The full payload holds a ] and line breaks, which end a link's text
+	// before it forms; this one has neither, so a real link is drawn with
+	// hostile text in it (the security review).
+	linkEvil := hostile.JSON(strings.Map(func(r rune) rune {
+		if r == '[' || r == ']' || r == '\r' || r == '\n' {
+			return -1
+		}
+		return r
+	}, hostile.All)) + "~"
+	md += "\\n- [L" + linkEvil + "](https://example.org/y)"
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
 	c := srv.Accept()
-	c.SendServer(`{"apron":10,"auth":["webauthn","token"],"title":"T` + evil + `","welcome":"W` + evil + `","labels":{"webauthn":"L` + evil + `"}}`)
-	r.pickPage(t, `{"apron":10,"auth":["webauthn","token"],"title":"T`+evil+`","welcome":"W`+evil+`","labels":{"webauthn":"L`+evil+`"}}`)
+	c.SendServer(`{"apron":10,"auth":["webauthn","token"],"title":"T` + evil + `","welcome":"` + md + `","labels":{"webauthn":"L` + evil + `"}}`)
+	r.pickPage(t, `{"apron":10,"auth":["webauthn","token"],"title":"T`+evil+`","welcome":"`+md+`","labels":{"webauthn":"L`+evil+`"}}`)
 	f, _ := expectAuth(t, c)
 	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`&x=%24(id)%60id%60"}}`)
 	q := r.link(t, 1)
@@ -963,9 +1110,10 @@ func TestLoginHostileServerPrintsNoEscapes(t *testing.T) {
 			all = strings.ReplaceAll(all, ours, "")
 		}
 		all = strings.ReplaceAll(all, "\r\n", "\n")
-		hostile.Check(t, fmt.Sprintf("run %d", i+1), all, nil)
+		// render's own SGR: bold, faint, underline, blue, and the reset.
+		hostile.Check(t, fmt.Sprintf("run %d", i+1), all, map[string]bool{"\x1b[1m": true, "\x1b[2m": true, "\x1b[4m": true, "\x1b[34m": true, "\x1b[m": true})
 	}
-	for _, sub := range []string{"Sign in to T~ (", "the sign-in failed: E\uFFFD~"} {
+	for _, sub := range []string{"Sign in to T~ (", "the sign-in failed: E\uFFFD~", "\x1b[1mW", "item ", "\x1b[4mL", "\x1b[34mhttps://example.org/y\x1b[m"} {
 		if !strings.Contains(r.stderr.String(), sub) {
 			t.Errorf("output lacks %q:\n%s", sub, r.stderr.String())
 		}

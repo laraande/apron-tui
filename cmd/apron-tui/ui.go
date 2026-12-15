@@ -206,16 +206,24 @@ func pageCap(s *client.Session, room string) int {
 	return 5
 }
 
+// displayFlags are the glyphs and color the UI draws with, and the sign-in
+// screen's welcome too (docs/DESIGN.md §7.2): config.toml's ascii, when
+// set, overrides the locale (§8.1); NO_COLOR, set and not empty, drops the
+// color.
+func displayFlags(getenv func(string) string, cfg config.Config) (ascii, noColor bool) {
+	ascii = ui.ASCIILocale(getenv)
+	if cfg.ASCII != nil {
+		ascii = *cfg.ASCII
+	}
+	return ascii, getenv("NO_COLOR") != ""
+}
+
 // uiOptions are the UI's Options from config.toml's settings in cfg and
 // the environment. A reload of config.toml (the Preferences' r and e,
 // slice M2.2h2) makes them again from the file as read then.
 func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
-	// config.toml's ascii, when set, overrides the locale (docs/DESIGN.md §8.1).
-	ascii := ui.ASCIILocale(env.getenv)
-	if cfg.ASCII != nil {
-		ascii = *cfg.ASCII
-	}
-	opts := ui.Options{ASCII: ascii, NoColor: env.getenv("NO_COLOR") != "",
+	ascii, noColor := displayFlags(env.getenv, cfg)
+	opts := ui.Options{ASCII: ascii, NoColor: noColor,
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnLF: cfg.ReturnKey == "lf",
 		MouseOff: cfg.Mouse != nil && !*cfg.Mouse}
 	// docs/DESIGN.md §8.11: the record in the terminal unless notify

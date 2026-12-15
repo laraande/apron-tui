@@ -70,9 +70,8 @@ on the list:
 - `internal/persist`: where the token store writes.
 - `internal/config`: the config and state folders the adapter points at.
 - `internal/sanitize`, `internal/render`, `internal/out`: the sign-in
-  link's checks, the link line the adapter reads from `login`, and, once
-  the sign-in welcome fix merges, the server's welcome rendered as
-  markdown (listed ahead of that fix, so its PR runs conformance).
+  link's checks, the link line the adapter reads from `login`, and the
+  server's welcome, rendered as markdown on the sign-in screen.
 - `internal/debuglog`, `internal/notify`: `login` and `tail` open the
   `--debug` frame log, and the sign-in flow copies its link with OSC 52.
 - `protocol`: the driver itself, after `git submodule update --remote protocol`
