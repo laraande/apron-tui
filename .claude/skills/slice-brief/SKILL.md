@@ -356,8 +356,8 @@ Rules for the parts:
   git rebase --onto "$pin" "$last" "$branch"
   ```
 
-  Then tell the builder what changed in the brief (step 5), so the
-  same builder goes on from it.
+  Then have the change built: one `builder` agent in the worktree
+  (`subagent_type: builder`), told what changed in the brief.
 
 ## 5. Build
 
