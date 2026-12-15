@@ -2714,9 +2714,11 @@ A test walks the binding table and fails if an action has only extras.
   (BACKLOG "Key profiles"): until then `Ctrl+H` always deletes backward,
   and there is nothing to say (found in slice M2.3a, which was to build
   the notice).
-- All bindings can be changed in the config. The README notes that zellij's
-  default mode takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P`, and `Ctrl+O`; each of these
-  actions also has a slash command or the switcher.
+- Bindings are to be changeable in the config (BACKLOG "Key profiles").
+  The README notes that zellij's default keys take `Ctrl+T`, `Ctrl+N`,
+  `Ctrl+P`, `Ctrl+H`, `Alt+Up` and `Alt+Down` (apron-tui binds no
+  `Ctrl+O`); each of these actions also has a slash command, the switcher,
+  or another key, and zellij's locked mode passes them all.
 
 **Line endings** (V-UX-3). A phone keyboard, a multiplexer, and a paste can
 each deliver a line break as `\r`, `\n`, or `\r\n`.
@@ -5157,7 +5159,7 @@ journeys, and key-conflict section.
 | V-UX-12 | `live` over a dead link; `R` on a `sending` row | fixed | D§5.1, D§5.4 | `no reply for 8s`; `R` writes the same frame again. M2. |
 | V-UX-13 | Digits after `:` in the reaction picker | fixed | D§8.6 | M3. |
 | V-UX-14 | `Ctrl+C` and `Ctrl+K` with an overlay open; selection on pending rows (UX-10) | fixed | D§8.2 | `Ctrl+C` is always quit; `Ctrl+K` closes the switcher; `Up` reaches the bottom row first. M2. |
-| V-UX-15 | zellij takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P` | partly | D§8.3 | Each action has another path; the README note is owed (PLAN, Next). |
+| V-UX-15 | zellij takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P`, `Ctrl+H`, `Alt+Up`, `Alt+Down` | partly | D§8.3 | Each action has another path; the README notes them and zellij's locked mode (2026-12-15). Bindings in the config wait for BACKLOG "Key profiles". |
 | V-UX-16 | Hand checks: OSC 52 on the phone and `--qr`; capitalization of `r`/`R`; wheel for a swipe; focus events | fixed | D§12 M1, M2; D§7.3; D§8.6 | Listed in the hand checks, with what each result changes. **Declined for now:** printing the sign-in URL inside a box. It does not help a long-press select a wrapped URL, and OSC 52 or `--qr` is the real path. |
 | V-UX-17 | A room recovered with the 5-page cap, then opened | fixed | D§6.4 | It keeps its gap; no top-up. |
 | V-UX-D1–D3 | Recommendations on D1–D3 | decided by the owner | D§13 | Built in as decided. |

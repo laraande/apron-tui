@@ -451,6 +451,20 @@ input enters selection mode without the wait. The other way round, `Esc`
 then a key typed quickly can arrive as `Alt` and that key: in the input,
 apron-tui takes an `Alt` key it has no use for as `Esc`, then the key.
 
+In zellij, until you lock it, its default keys take `Ctrl+T`, `Ctrl+N`,
+`Ctrl+P`, `Ctrl+H`, `Alt+Up` and `Alt+Down` for zellij itself, so they
+don't reach apron-tui. Each has another way: `/reconnect` in the input for
+`Ctrl+T`; `Ctrl+K`, `1`–`9` in selection mode or the sidebar cursor to
+change rooms; `↑`/`↓` in the switcher and the history list; `Ctrl+R` for
+the input history; `Backspace` for `Ctrl+H`, except in a terminal that
+sends `^H` for Backspace. zellij also takes `Alt` with `h`, `j`, `k`, `l`
+and a few other letters, so `Esc` then one of them typed quickly can move
+zellij's focus instead (`Up` in an empty input enters selection mode
+without `Esc`), and in `apron-tui keys --record` it takes `Ctrl+B`. To
+pass every key but `Ctrl+G` to apron-tui, press `Ctrl+G` to lock zellij
+(again to unlock it); zellij's "Unlock first" key preset starts locked.
+apron-tui's own keys cannot be changed yet.
+
 ## `apron-tui login`
 
 ```text
