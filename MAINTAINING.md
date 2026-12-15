@@ -14,8 +14,9 @@ the things below, never decide them.
 The `maintain` skill (`/maintain`) gathers what below waits on the
 maintainer into one view: pull requests ready to merge, in a suggested
 order, with their conflicts and Deferred items; backlog PRs to accept;
-"(the user decides)" entries; the two backlogs (product and
-tooling); stale branches and draft PRs; this machine's worktrees
+"(the user decides)" entries; the tooling backlog's Now entries and
+how many are parked;
+stale branches and draft PRs; this machine's worktrees
 whose PR has merged with nothing left in them, which `make
 worktree-prune` would offer; and the `docs/PLAN.md` rows left
 `in review` whose pull requests have merged. It acts on nothing.
@@ -32,7 +33,7 @@ the Makefile, `tools/`, process docs). Work reaches them from four places:
 | Something odd seen while using apron-tui | the `bug-report` skill reads the logs and code and drafts an entry |
 | A review finding not fixed in its PR | listed under "Deferred" in that PR, and drafted as an entry |
 | An idea or request, from anyone | an entry drafted by hand |
-| A tooling problem a run or PR ran into | an entry in `docs/TOOLING.md`, or one more hit on an existing one, in the session's one docs PR (the `handoff` skill) |
+| A tooling problem a run or PR ran into | an entry in `docs/TOOLING.md`, or one more hit on an existing one, where the `handoff` skill's step 4 puts it |
 
 The first three arrive as entries in `docs/BACKLOG.md`, in a small docs
 PR or inside the PR where they were found; the fourth follows the
@@ -75,13 +76,9 @@ comment. Only the maintainer moves an issue into Ready.
 - **Moving an entry into the plan**: when an entry is scheduled as part
   of an increment, the slice PR that does it adds its PLAN row and
   deletes the entry. The plan holds only what is agreed.
-- **Tooling items** come from the Now section of `docs/TOOLING.md`
-  (at most 5 entries). The rows of the tooling milestone
-  (`docs/PLAN.md`, M2.5) are planned work; from M3 on, at most one
-  other tooling PR that works an entry per merged product PR (a slice,
-  an increment or a product fix).
-  `tools-session` lists them, and the maintainer picks one when a
-  session is free for tooling.
+- **Tooling items** come from the Now section of `docs/TOOLING.md`,
+  under the rules in its header. `tools-session` lists them, and the
+  maintainer picks one when a session is free for tooling.
 - **At each milestone boundary** (a milestone's last increment
   merged: `docs/TOOLING.md`'s header) the maintainer grooms the tooling
   backlog: a parked entry that no run or PR hit again since the last
@@ -172,12 +169,7 @@ The maintainer merges; nobody merges their own PR.
 ## Standards and proposals
 
 There is one queue for tooling work, `docs/TOOLING.md`, with four
-rules (its header): an entry needs a hit, a real run or PR that ran
-into it, and a repeat raises its hit count; Now holds at most 5
-entries; a parked entry not hit again by the next milestone boundary
-is dropped there, first at the end of M3; from M3 on, at most one
-tooling PR that works an entry per merged product PR (the tooling
-milestone's rows don't count). The maintainer
+rules in its header, which apply as written there. The maintainer
 accepts its entries as any backlog PR, and does the grooming at
 milestone boundaries (above, "Scheduling: what is worked next").
 

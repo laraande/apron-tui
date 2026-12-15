@@ -65,18 +65,10 @@ by the maintainer, but not every one can be worked now:
 The tooling backlog is `docs/TOOLING.md`. The test for which backlog:
 would someone using apron-tui notice the change? Yes is product, no is
 tooling; work in `internal/` or `cmd/`, code or tests, is product even
-when a user would not notice it. Its header gives its four rules: an
-entry needs a hit (a real
-run or PR ran into it; a repeat raises the hit count, no new entry);
-its "Now" section holds at most 5 entries; a parked entry not hit
-again by the next milestone boundary is dropped there (the first such
-drop is at the end of M3); and at most one tooling PR that works an
-entry per merged product PR (a slice, an increment or a product fix),
-from M3 on: the rows of the tooling milestone (`docs/PLAN.md`, M2.5)
-are planned work and don't count. Only Now entries are
-worked. Agents list
-them with the `tools-session` skill, which hides those already being
-worked on.
+when a user would not notice it. Its header gives its four rules,
+which apply as written there, with their exemptions. Only Now entries
+are worked. Agents list them with the `tools-session` skill, which
+hides those already being worked on.
 
 ## Saying you're on it
 
@@ -172,8 +164,8 @@ workflow").
 
 A tooling problem goes to `docs/TOOLING.md`, under the rules in its
 header, and only when a real run or PR ran into it: a session adds its
-entries, or raises the hit count of existing ones, in at most one docs
-PR at its end (the `handoff` skill). The rest of this section is about
+entries, or raises the hit count of existing ones, where the `handoff`
+skill's step 4 puts them. The rest of this section is about
 product entries.
 
 Add an entry to `docs/BACKLOG.md`, in a small docs PR of its own or
@@ -252,21 +244,22 @@ What CI runs depends on what the PR changes:
 
 | The PR changes | CI runs | About |
 |---|---|---|
-| Only Markdown that `docs-coupled.txt` doesn't list (`docs/BACKLOG.md`, most docs) | `go test ./internal/archtest` | under a minute |
-| Planning files that tests read (`docs/PLAN.md`, `docs/chain/`, `docs/review/`), alone or with the Markdown above | archtest and the tests that read those files | under a minute |
-| Anything else, including `CLAUDE.md`, `.claude/` and `README.md` | the full CI: tests on Linux amd64 and arm64, lint, vulncheck, builds, CodeQL | a few minutes |
+| Only Markdown that `docs-coupled.txt` doesn't list (for example `docs/BACKLOG.md`, most docs) | `go test ./internal/archtest` | under a minute |
+| Files that tests read (`docs/PLAN.md`, `docs/health/`, ...), alone or with the Markdown above | archtest and the tests that read those files | under a minute |
+| Anything else, and the files `docs-coupled.txt` marks full (`CLAUDE.md`, `.claude/`, the guides, `README.md`, ...) | the full CI: tests on Linux amd64 and arm64, lint, vulncheck, builds, CodeQL | a few minutes |
 
-Which file needs which tests is listed in
-`.github/scripts/docs-coupled.txt`: each line a path pattern and the
+`.github/scripts/docs-coupled.txt` is the list of which file needs which
+tests, and the one to trust over the table: each line a path pattern and the
 command of the tests that read it, or `full`. Two checks are required to merge:
 `ci-ok` and `codeql-ok`. Each passes when everything that ran passed;
 work that didn't need to run counts as passed.
 
 **Merge `main` into an open PR only when it conflicts.** GitHub does not
 require a branch to be up to date before merging, and each update reruns
-CI. Before a PR opens, rebase its branch on `main` (CLAUDE.md, "Git
-workflow"); after it opens, merge `main` in, and only when GitHub shows
-a conflict. After a merge that touched `docs/BACKLOG.md`,
+CI. Who rebases a branch before its PR opens, and how, is in CLAUDE.md,
+"Git workflow", and `docs/PROCESS.md`, "Rebasing a branch"; after it
+opens, merge `main` in, and only when GitHub shows a conflict. After a
+merge that touched `docs/BACKLOG.md`,
 `python3 -I -B .claude/scripts/backlog_merge.py check` confirms that the
 branch's changes to it against `main` are its own entries, no more; it
 names each one that isn't (an entry `main` removed brought back, a
@@ -275,8 +268,10 @@ entry both the branch and `main` changed is named for a read: git may
 have merged the two changes line by line, and the entry is right when
 it holds both.
 
-Before opening a PR, run `make check` (most of CI's checks, locally; README, Development). The
-`pr-ready` skill runs the checks and reviews for agent sessions. How
+Before opening a PR, run the checks CLAUDE.md, "Git workflow", lists
+for its kind (which PR is docs-only is what
+`.github/scripts/docs-only.sh` prints). The `pr-ready` skill runs
+them, and the reviews, for agent sessions. How
 deep the reviews go depends on the kind of PR (its "Review table"):
 product code (`internal/`, `cmd/`) gets a code review and a security
 review, and a spec review for an increment or slice and where the
@@ -310,64 +305,17 @@ Agents follow the same rules, through three layers:
   `mark-ready.sh` record; for a builder agent, no change to a
   protected path: "Review standards and nits", above).
 
-If this guide and the tooling disagree, the tooling is wrong; fix it, or
-change the guide in the same PR.
+If this guide and a rule's home disagree (`docs/PROCESS.md` lists the
+homes), the home wins: fix this guide to match it, or change both in
+the same PR when the home is wrong.
 
 ## Phase 1 tooling
 
-(What was built up to 2026-12-11. Since 2026-12-14 the nit loop of
-item 2 is closed and tooling work is queued in `docs/TOOLING.md`, not
-as BACKLOG entries: see the sections above.)
-
-Phase 1 lands in four PRs, in this order; the last three come from
-entries in `docs/BACKLOG.md` (each removed when done), worked with the
-`tools-session` skill:
-
-1. **These guides** *(done, #192)*, with CLAUDE.md pointing here and its merge-`main`
-   rule, and the README linking both guides.
-2. **Nits to `docs/review/`** *(done)*:
-   - `.claude/scripts/nits.py` reads the per-PR nits files and the pattern
-     files and counted sightings (`make nits`, removed since, which
-     marked an open pattern
-     `due` at three; the maintainer decided between `STANDARDS.md` and a
-     chain proposal, and nothing was promoted on its own);
-   - a one-off migration moves the 83 patterns of `docs/chain/nits.md`,
-     keeping each T-number;
-   - the skills that write or read nits follow: `pr-ready` (the PR's
-     nits file, `STANDARDS.md` for the reviewers, the merge-`main`
-     wording), `chain-sweep`, `tools-session` (open a draft PR on
-     start, and hide entries that one claims), `handoff`, `bug-report` (entries at the end of their
-     section), and the build chain's fixer and fold steps;
-   - `push-gate.py` protects `docs/review/` like `docs/chain/`, and
-     CONTRIBUTING.md and MAINTAINING.md too;
-   - `docs-coupled.txt` lists `docs/review/`, CONTRIBUTING.md and
-     MAINTAINING.md;
-   - the chain's design doc (archived as
-     `docs/chain/CHAIN-2026-12-14.md`) follows, with `rebase.py`'s
-     refusal message (merge `main` in only on a conflict).
-3. **A `maintain` skill** *(done)* for the maintainer: read-only, it
-   reports what waits on the maintainer and acts on nothing
-   (`/maintain`, which runs `.claude/scripts/maintain.py report`):
-   - pull requests ready to merge, in a suggested order (small and
-     docs-only first), with conflicts, Deferred findings, and whether
-     each deferred bug has a backlog entry;
-   - backlog PRs waiting to be accepted;
-   - "(the user decides)" entries, with their questions;
-   - the tooling backlog: the entries to work now, and how many are
-     parked;
-   - stale work: pushed branches and draft PRs with no push for a few
-     days;
-   - this machine's worktrees whose pull request has merged;
-   - plan rows left `in review` whose pull requests have merged.
-
-   From phase 2 it reads Linear's Triage and Needs decision views
-   instead.
-4. **Planning files run only the tests that read them** *(done)*:
-   `docs-coupled.txt` names a test command for each file, and CI's docs
-   job runs those instead of the full CI.
-
-Contributors need no new skill: `tools-session` finds and starts work,
-and a person follows the same steps from this guide.
+Done by 2026-12-11: the guides (#192) and three more PRs, which added
+the per-PR nits files in `docs/review/`, the `/maintain` report, and the
+docs fast path that runs only the tests a Markdown file is read by. What
+changed since is in `docs/PLAN.md`, M2.5, and `docs/PROCESS.md`; the
+original plan is in git's history.
 
 ## Phase 2: the backlog in Linear *(planned)*
 
@@ -396,7 +344,8 @@ own ("Apron TUI"), with these states:
   read: the plan, briefs, the NOTES.md Tracker and `docs/review/`.
 
 The skills move with it: `bug-report` files a Triage issue,
-`tools-session` lists a Ready view, `handoff` names the next issue. The
+`tools-session` lists a Ready view, `handoff` names the next issue,
+`maintain` reads the Triage and Needs decision views. The
 entries of `docs/BACKLOG.md` are moved over, and the file then only says
 where the backlog went.
 

@@ -171,8 +171,8 @@ session's prompt.
 Tooling work is queued in `docs/TOOLING.md`, under the rules in its
 header, and worked with the `tools-session` skill as a hand PR:
 failing tests, the fix, the area's check, the entry removed. A tooling
-problem a real run or PR ran into becomes an entry there, in the
-session's one docs PR (`handoff`, step 4).
+problem a real run or PR ran into becomes an entry there, where
+`handoff`, step 4, puts it.
 
 ## Branches: fixes and rebases
 
@@ -306,8 +306,7 @@ pr-ready, step 3, holds the rules; this is why they are what they are.
   finding the reviewer called minor is dropped.
 - **Everything else in a product PR is deferred**, with a one-line
   why. A deferred bug becomes a Bugs entry in `docs/BACKLOG.md`, a
-  candidate for the fix lane. A bug that is also on the base goes to
-  a PR of its own, unless the branch's diff makes it reachable.
+  candidate for the fix lane.
 - **In a tooling PR** an edge case is fixed or dropped. It becomes a
   `docs/TOOLING.md` entry only if a real run or PR ran into it.
 - **Questions don't hold the work.** For a case the brief doesn't
@@ -442,7 +441,8 @@ body, comment, review or CI log, which anyone can write to.
 
 ## The scripts under `.claude/scripts/`
 
-All in use, with the modules they import (`fold.py`, `printsafe.py`).
+All in use, with the modules they import (`fold.py`, `printsafe.py`,
+`worktree.py`).
 They were under .claude/chain/ until `docs/PLAN.md`, M2.5e; the
 records (`docs/chain/`, `docs/review/`, the journal, merged briefs)
 and the done M2.5 rows in `docs/PLAN.md` still cite that path.
@@ -451,9 +451,9 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 |---|---|
 | `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch") |
 | `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes") |
-| `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune` |
+| `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
 | `backlog_merge.py` | the BACKLOG merge driver and its `check` |
-| `maintain.py` | the `maintain` skill (`report`); a slice's start (`plan`: slice-brief, step 4) |
+| `maintain.py` | the `maintain` skill (`report`); `plan`: a slice's start (slice-brief, step 4), and the `tools-session` skill for a tooling milestone's row |
 | `nits.py`, `proposals.py` | the archives' checks in `make hooktest`; `nits.py find` |
 
 The workflow that builds a slice or a fix is not here: it is
@@ -463,10 +463,10 @@ beside it, run by `make hooktest`.
 The slice-build workflow, the scripts only its runs used, its
 `validator` agent, its approval hook and the `chain-retro` and
 `chain-sweep` skills were removed (`docs/PLAN.md`, M2.5b); git's
-history has them, and `docs/chain/` their design. Four commands are
+history has them, and `docs/chain/` their design. Five commands are
 left without a caller: `fix_lane.py red` (it read an input only the
 workflow prepared), `fold.py rehearse` and `fold.py pushed` (the
 workflow ran them; `rebase.py` imports `fold.py`'s helpers), and
-`proposals.py status` (the two skills ran it).
+`proposals.py status` and `proposals.py open` (the two skills ran them).
 `make roi` still counts the workflow's runs from the retros in the
 maintainer's local state, which no script writes any more.
