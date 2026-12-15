@@ -418,8 +418,15 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
 
 ## Next
 
-- **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60, resizing a busy room still instant; `g` in a large room quick, #66), with the Pi timing of view builds (#60) and the width-table stand-ins (#56); Terminal.app over the whole M2.2 UI (the phone checks wait for M5). The results go in the M2.2 Done note.
-- **Owed hand checks from M2.3**, before the M2 review: Terminal.app, and LXTerminal on the Pi for any of slices a, b2, c, d and e whose PR left it open (the phone checks wait for M5).
+- **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for
+  slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60,
+  resizing a busy room still instant; `g` in a large room quick, #66), with the
+  Pi timing of view builds (#60) and the width-table stand-ins (#56);
+  Terminal.app over the whole M2.2 UI (the phone checks wait for M5). The
+  results go in the M2.2 Done note.
+- **Owed hand checks from M2.3**, before the M2 review: Terminal.app, and
+  LXTerminal on the Pi for any of slices a, b2, c, d and e whose PR left it open
+  (the phone checks wait for M5).
 - **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
   1. The M2 to M3 repo-health review of docs/health/README.md, by the `repo-health` agent. The later steps start from its numbers and recommendations.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
