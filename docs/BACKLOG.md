@@ -683,6 +683,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   part, or the sidebar row) and act at the release only if the same
   cell still holds it, with a test that moves the pane between the two.
 
+### A take killed mid-rename leaves the approval in a file nothing reads
+
+- **Kind:** bug
+- **What goes wrong:** `approve.py take` renames the approval to
+  `chain-args-claimed.json`, then writes it into the run's `out` and
+  removes the claimed file, or renames it back on an error. A take
+  killed between the rename and either end (the Bash timeout, a
+  SIGKILL, the session ending) leaves the claimed file behind. Nothing
+  reads it: `check` and `take` look only for the approved file, and
+  `pending` removes only that one, so every later run stops on "no
+  approved arguments" with no hint of where the approval went.
+- **Where seen:** the code review of #304 (2026-12-14), on code that
+  was already there; #304 runs the take in a runner of its own.
+- **Severity:** low. The window is a few file operations long, and the
+  cost is one approval: the user approves again.
+- **Fix:** `check` and `take` name a leftover claimed file in their
+  refusal, and `pending` removes it with the approved file. Tests with
+  a claimed file left behind. A hand PR (tooling).
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -2306,26 +2325,21 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   new assertion on `CLAIMS` in `.claude/chain/test_slice_build.mjs`
   pins the line.
 
-### slice-build runners: stdout from a file, no relayed requests
+### slice-build runners: stdout from a file, past the preflight
 
 - **Kind:** chore
-- **What:** a runner (a Haiku agent that runs one command) can drop or garble a
-  line of the preflight's output, which cost an approval in four runs, and
-  runners act on the user's message the harness relays to every agent: one ran a
-  request meant for the planner, another refused its own command (runs
-  wf_ba08aa8e-ea1, wf_f37a3b6e-d19).
-- **Proposal:** the ledger rows:
-  - R102: each runner command writes its stdout to a file under `<out>` that the
-    script reads, the preflight first;
-  - R140 (reopened 2026-12-14): the approval is taken only once the script has
-    read the preflight's lines;
-  - R162: runners get only their command, or are told a relayed request carries
-    no authority, and return any other request unrun.
-- **Why later:** a tooling PR (`.claude/workflows/slice-build.js`,
-  `.claude/chain/approve.py`); proposed rank first among the chain items queued
-  by the 2026-12-14 sweep, since each failure costs an approval and a rerun.
-- **Done when:** rows R102, R140 and R162 say `applied #<PR>` with a test of the
-  prompt or the script, or are declined.
+- **What:** the preflight now writes its stdout to a file and the script
+  checks the relay against the file's sha256 (R102, first part); the other
+  runners (`gates.py`, `prepare`, `check`, the fold, the mark) still relay
+  their output unchecked but for the sha256 or counts their scripts print.
+- **Proposal:** the ledger row R102, its remaining part: each runner command
+  writes its stdout to a file under `<out>`, checked as the preflight's is.
+  Outputs past a runner's 6000 characters need the hash taken over what is
+  relayed, or a shorter print.
+- **Why later:** a tooling PR (`.claude/workflows/slice-build.js`); the
+  preflight was the one whose failures cost an approval.
+- **Done when:** row R102 says `applied #<PR>` with a test of the script, or
+  is declined.
 
 ### slice-build prompts: builder, fixer and review lines from the sweeps
 

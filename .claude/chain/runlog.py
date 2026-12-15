@@ -39,7 +39,7 @@ PROJECTS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduse
 
 # slice-build.js: MAX_AGENTS, MAX_RUNNERS.
 MAX_AGENTS = 17
-MAX_RUNNERS = 19
+MAX_RUNNERS = 22
 
 RUNNER_PROMPT = "Run exactly this one Bash command, unchanged, once"
 # The trials' check runner wrote the validator's report itself first.
@@ -244,8 +244,9 @@ class Run:
             a.superseded = any(b.label == a.label for b in self.agents[i + 1:])
         self._nest(byid)
         # The preflight a resume ran last: each run of it makes its own out.
-        # A partial relay runs it once more in the same run, as "preflight
-        # again" (slice-build.js): the run's out is the last that made one.
+        # A relay with no output file runs it once more in the same run,
+        # as "preflight again" (slice-build.js): the run's out is the last
+        # that made one.
         pres = [a for a in self.agents if a.label in ("preflight", "preflight again") and not a.superseded]
         pre = next((a for a in reversed(pres) if made_out(a)), pres[-1] if pres else None)
         self.home = pre.cwd if pre else None  # the main checkout the session runs in

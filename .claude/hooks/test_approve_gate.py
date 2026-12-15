@@ -164,7 +164,9 @@ class ApproveGateTest(unittest.TestCase):
 
     def test_allows_the_rest_of_the_chain(self):
         for cmd in ("python3 -I -B .claude/chain/approve.py pending --worktree /w/wt --args /s/args.json",
-                    "python3 -I -B \"$O/tools/.claude/chain/approve.py\" check --worktree /w/wt --args '{}' --out /s/o",
+                    "python3 -I -B \"$O/approve.py\" check --worktree '/w/wt' --args '{\"row\":\"M2.3e\"}'",
+                    "cd '/w/wt' || exit 3; python3 -I -B '/s/out-20261210T034400Z-Ab3x9Z/approve.py' take --worktree '/w/wt'"
+                    " --args '{\"row\":\"M2.3e\"}' --out '/s/out-20261210T034400Z-Ab3x9Z'",
                     "make check", "make worktree BRANCH=m2/approve", "grep -n 'make approve' docs/CHAIN.md",
                     "git commit -m 'feat(chain): the user approves the arguments'", "echo approve",
                     "make hooktest # then make approve"):
