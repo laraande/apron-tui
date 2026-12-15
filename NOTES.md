@@ -2919,7 +2919,8 @@ tell "no mutes" from "the mutes have not come yet".
   the connection is live" before; while disconnected it shows the last
   known values, marked "As of the last connection" (found by the spec
   review).
-- Code: `internal/client/signin.go` (`holdScope`),
+- Code: `internal/client/loop.go` (`sessionState.holdScope`), set in
+  `internal/client/signin.go` (`authResult`, `goLive`),
   `internal/client/unread.go` (`syncUnread`), `internal/ui/prefs.go`.
 - Tests: `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`.
 

@@ -193,12 +193,11 @@ Why the extra packages:
 
 ## 3. Runtime architecture
 
-One `client.Session` per configured server (D§7.1). Its goroutines (a reader
-and a writer per connection, one session loop that owns the server's state),
-the path of a frame from the socket to the screen, the commands the UI sends
-and their three shapes, and the events with the `ui` handler that takes each
-are in the package comment of `internal/client` (`client/doc.go`). New
-commands and events are named there as they land.
+One `client.Session` per configured server (D§7.1). Its goroutines, the
+path of a frame from the socket to the screen, the commands the UI sends and
+their three shapes, and the events with the `ui` handler that takes each are
+in the package comment of `internal/client` (`client/doc.go`). New commands
+and events are named there as they land.
 
 Events carry snapshots, never pointers into live state. The UI names the room
 its pane shows with `Watch`: that room's `RoomView` (rows of messages, gaps,
