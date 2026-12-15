@@ -19,12 +19,14 @@ The four rules:
    increment merged (M2, M3, ...), not an increment's last slice. The
    first boundary that drops entries is the end of M3, not of M2.
 4. At most one tooling PR that works an entry per merged product PR (a
-   slice, an increment or a product fix); it applies from M3 on: inside
-   the tooling milestone, tooling PRs are the planned work. Entry-only
-   docs PRs, Go version bumps and Dependabot PRs don't count.
+   slice, an increment or a product fix); it applies from M3 on. The
+   tooling milestone's rows are planned work and don't count, before M3
+   or beside it; nor do entry-only docs PRs, Go version bumps and
+   Dependabot PRs.
 
-The tooling milestone is M2.5 in `docs/PLAN.md`: its rows a to d are
-the first four Now entries below, in that order.
+The tooling milestone is M2.5 in `docs/PLAN.md`: its rows b to d are
+the first three Now entries below, in that order (row a's pull
+request removed its entry, as every working PR does).
 
 The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
@@ -43,19 +45,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Docs describe how work is done now (M2.5a)
-
-What hurt: the process was described by a chain design of 1,406 lines,
-about 270 of them true once the chain was parked, and by "parked"
-asides in five guides and skills; a reader could not tell which rule
-held.
-Evidence: the 2026-12-14 chain review, and pull request #305, which
-added the asides; hits: 1.
-Fix sketch: `docs/PROCESS.md` as the one current description; the
-chain's design archived under `docs/chain/`; every citation in the
-guides, skills and scripts in use repointed.
-Size: M.
-
 ### Remove the chain-only machinery (M2.5b)
 
 What hurt: about 12,000 lines of scripts, prompts, skills and tests
@@ -69,8 +58,12 @@ a run used (`audit_run.py`, `check_validation.py`, `result_check.py`,
 `approve-gate` hook and `make approve`, the `validator` agent, the
 `chain-retro` and `chain-sweep` skills, and their tests. First move the
 two helpers `maintain.py`, `nits.py` and `proposals.py` import from
-`runlog.py` (`clean`, `parse_time`). Check what `tools/roi` and `make
-roi` read from the chain's run data (`-runs`, a required flag).
+`runlog.py` (`clean`, `parse_time`), and free the tests of scripts in
+use from what goes: `test_check_brief.py` imports `check_validation`
+and reads `validator.md`, `test_runlog.py` reads `slice-build.js`, and
+`docs-coupled.txt` runs `test_check_validation.py` for `docs/PLAN.md`.
+Check what `tools/roi` and `make roi` read from the chain's run data
+(`-runs`, a required flag).
 Size: L.
 
 ### Close the gaps the chain left (M2.5c)
@@ -85,7 +78,7 @@ Evidence: pull request #305 (the planner's diff check and the skill's
 set to `done` by hand in a plan PR on 2026-12-14; hits: 6 slices for the
 PLAN rows; #244 also left its Design coverage lines at `open`.
 Fix sketch: the protected-path check as a hook that is always on for
-builder agents; `maintain.py` reads both backlogs and drops its nit and
+builder agents, with `docs/PROCESS.md` added to the protected paths; `maintain.py` reads both backlogs and drops its nit and
 proposal list; `make nits` goes, and with it `nits.py`'s refusal of
 `adopted` on a pattern a ledger row names (or that is fixed); the next
 slice's start sets every merged row to `done` in the PLAN row edit
@@ -118,6 +111,20 @@ a single run; the tooling milestone ends when that run passes. Trial:
 the first three M3 slices; keep it if at least 2 of 3 finish without a
 tooling stop.
 Size: L.
+
+### slice-brief asks where each new behavior does nothing
+
+What hurt: M2.4g needed three runs because the brief left the scope of its
+exceptions open (whether a pane with no room stops taps on the whole
+screen or on the pane only, B7; a heading tap with no room; a checklist
+item that contradicted decision B5 at 100 columns).
+Evidence: M2.4g, 2026-12-14; hits: 3 findings, each a brief change and a
+new run.
+Fix sketch: step 2 of slice-brief gets a bullet (for each new input or
+behavior: where does it do nothing, the whole screen or one part?), and
+step 4 reads each checklist item that names a width or a mode against the
+decisions at that width.
+Size: S.
 
 ### slice-brief lines from the sweeps
 
@@ -224,11 +231,6 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **Move the scripts in use out of `.claude/chain/`** (M2.5e,
   optional). No hit: the folder's name misleads, and nothing breaks;
   un-parks by the user's decision after M2.5d.
-- **slice-brief asks where each new behavior does nothing.** M2.4g
-  needed three builds because its brief left the scope of its
-  exceptions open (3 findings, 2026-12-14); moved out of Now to keep it
-  at 5; un-parks when a slice is built again for a scope its brief
-  left open, or with the slice-brief lines entry.
 - **A merge queue, in an organization.** Needs a GitHub organization;
   un-parks on a red `main` that two PRs broke together.
 - **Trim the per-call context floor (the user decides).** Waits for the
