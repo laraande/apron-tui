@@ -2017,10 +2017,13 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - R111: the builder's result answers each Stop-and-ask item with what
     it checked and found, and the validator fails an item with no
     answer.
+  - R164 (accepted 2026-12-14): the reviewed head is recorded as soon as the
+    reviews' fixes are re-checked, not after the fold, so a run stopped after
+    the reviews keeps it and a rerun reviews only what changed.
 - **Why later:** a tooling PR (`.claude/workflows/slice-build.js`,
   `.claude/agents/validator.md`, `.claude/chain/check_validation.py`);
   ranked third, 2026-12-13.
-- **Done when:** rows R21, R97 and R111 say `applied #<PR>`, each with
+- **Done when:** rows R21, R97, R111 and R164 say `applied #<PR>`, each with
   a test of the prompt text or the check, or are declined; R18 says
   `applied #<PR>` with its cause written down (a fix, or a cause outside
   the prompt), or is declined.
@@ -2302,6 +2305,125 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   review, which says a change to either changes both) say so, and a
   new assertion on `CLAIMS` in `.claude/chain/test_slice_build.mjs`
   pins the line.
+
+### slice-build runners: stdout from a file, no relayed requests
+
+- **Kind:** chore
+- **What:** a runner (a Haiku agent that runs one command) can drop or garble a
+  line of the preflight's output, which cost an approval in four runs, and
+  runners act on the user's message the harness relays to every agent: one ran a
+  request meant for the planner, another refused its own command (runs
+  wf_ba08aa8e-ea1, wf_f37a3b6e-d19).
+- **Proposal:** the ledger rows:
+  - R102: each runner command writes its stdout to a file under `<out>` that the
+    script reads, the preflight first;
+  - R140 (reopened 2026-12-14): the approval is taken only once the script has
+    read the preflight's lines;
+  - R162: runners get only their command, or are told a relayed request carries
+    no authority, and return any other request unrun.
+- **Why later:** a tooling PR (`.claude/workflows/slice-build.js`,
+  `.claude/chain/approve.py`); proposed rank first among the chain items queued
+  by the 2026-12-14 sweep, since each failure costs an approval and a rerun.
+- **Done when:** rows R102, R140 and R162 say `applied #<PR>` with a test of the
+  prompt or the script, or are declined.
+
+### slice-build prompts: builder, fixer and review lines from the sweeps
+
+- **Kind:** chore
+- **What:** lines for the workflow's agents that the 2026-12-13 and 2026-12-14
+  sweeps accepted: each closes a way a run stopped or a review missed a bug.
+- **Proposal:** the ledger rows:
+  - builder: R105 (no `git stash`; the scratch-worktree way to see a test fail),
+    R113 (each new guard has a test that fails without it), R121 (the fold
+    rehearsal is its last step), R156 (archtest before a commit with escaped
+    test literals), R171 (a fixup to a union-merge file targets its last
+    commit), R174 (an item built against its own text is a question);
+  - fixer: R135 (a fix to a shared function names each caller), R136 (a mutation
+    check restores the file with `cp`), R141 (a `test` fix names the changed
+    test), R159 (`records` allowed for a records-only finding);
+  - reviews: R134 (a finding that is a brief Stop-and-ask case, a product or
+    spec question, or a performance-budget concern is never labeled nit), R143
+    (the security rules name `sanitize.Line`'s cap).
+- **Why later:** a tooling PR (`.claude/workflows/slice-build.js`, with
+  `.claude/skills/fix-brief/SKILL.md` for R113 and `.claude/chain/fold.py` for
+  R171); proposed rank second among the chain items queued by the 2026-12-14
+  sweep. The rows may be split across PRs.
+- **Done when:** each row named here says `applied #<PR>` or is declined; a PR
+  that applies only some trims this entry to the rest.
+
+### slice-brief lines from the sweeps
+
+- **Kind:** chore
+- **What:** checks for the slice-brief skill that the 2026-12-13 and 2026-12-14
+  sweeps accepted, each from a stop or a review finding a brief could have
+  prevented.
+- **Proposal:** the ledger rows:
+  - the earlier slices' tests: R65 (name the tests a decision changes, found by
+    the behavior they pin), R138 (a rule for unlisted tests), R170 (a cited
+    existing test's setup is checked);
+  - every state: R100 (each place a disabled key is offered), R125 (a field's
+    value checked against the client's real path), R142 ("the first X" when the
+    first try fails), R173 (no rooms; screens whose keys go elsewhere);
+  - by-hand items and texts: R75 (what the screen accepts), R126 (no exact value
+    from jitter), R139 (golden sizes per width);
+  - bounds and evidence: R154 (work per draw bounded), R163 (per-key lists
+    beside a capped map), R166 (a size data point), R168 (a property item over
+    the screen path), R169 (one Evidence kind per test).
+- **Why later:** a tooling PR (`.claude/skills/slice-brief/SKILL.md`); proposed
+  rank third among the chain items queued by the 2026-12-14 sweep. Until R65 is
+  applied, each brief applies it by hand.
+- **Done when:** each row named here says `applied #<PR>` or is declined; a PR
+  that applies only some trims this entry to the rest.
+
+### audit_run: fewer false flags
+
+- **Kind:** chore
+- **What:** the run audit (`.claude/chain/audit_run.py`) flags commands that
+  were within the agents' roles, and each flag costs a look in the retro.
+- **Proposal:** the ledger rows:
+  - R42 (reopened 2026-12-13): `unset GIT_*` keeps a scratch worktree scratch,
+    and the secrets rule skips the run's out path in a heredoc, split across
+    lines, or in a `python3 -c` string;
+  - R123: `git stash` is flagged only in its state-changing forms;
+  - R124: `..` is resolved in a path before a `cd` or write is judged;
+  - R153: a `servers/<16 hex>` path is not a secret, the bare key only: a read
+    of a file under it (the token) stays flagged;
+  - R172: a `cd` into a worktree the same command added is followed.
+- **Why later:** a tooling PR (`.claude/chain/audit_run.py`, `test_runlog.py`),
+  checked old against new on every past run as tools-session says; proposed rank
+  fourth among the chain items queued by the 2026-12-14 sweep.
+- **Done when:** rows R42, R123, R124, R153 and R172 say `applied #<PR>` or are
+  declined.
+
+### Lines from nit patterns accepted 2026-12-12 to 2026-12-14
+
+- **Kind:** chore
+- **What:** nit patterns the user accepted whose fix is a check, a skill line or
+  a prompt line, each a ledger row whose Runs is `patterns/<slug>`
+  (docs/review/patterns/). R118–R120 have their own entry, "Three nit patterns
+  accepted in the 2026-12-13 sweep".
+- **Proposal:** the ledger rows:
+  - review lines: R144 (sibling forms of a fixed command), R148 (an error
+    reached from several states), R178 (a shared prompt line against each
+    receiver);
+  - rules: R145 (one helper for one computed path), R146 and R147 (scripts' git
+    config and recovery steps), R180 and R181 (a test seen to fail without its
+    guard or branch: one instruction with R113, queued in "slice-build prompts"
+    above);
+  - skill lines: R93 (a test names the twin test whose checks it repeats), R149
+    and R150 (name the rule or value, not a restatement), R151 (grep BACKLOG and
+    the ledger before adding), R152 (dropped items listed), R177 (a proposal
+    names each caller of a shared step);
+  - a check: R179 (a test citing an Nxx is named `TestNxx_` and in its Tracker
+    row).
+- **Why later:** tooling and docs PRs (`docs/review/STANDARDS.md`, the review
+  prompts in pr-ready and `.claude/workflows/slice-build.js`, the builder prompt
+  and `.claude/skills/fix-brief/SKILL.md` for R180 and R181, the skills,
+  `.claude/chain/check_validation.py`); proposed rank fifth among the chain
+  items queued by the 2026-12-14 sweep.
+- **Done when:** each row named here says `applied #<PR>` or is declined, and
+  each pattern's Status still names its row; a PR that applies only some trims
+  this entry to the rest.
 
 ## When the phone can reach the Pi
 

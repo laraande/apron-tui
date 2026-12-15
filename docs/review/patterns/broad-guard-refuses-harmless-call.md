@@ -2,5 +2,5 @@
 
 - T-number: T18
 - Prevented by: a hooks rule: each refusal message names the word or form that matched
-- Status: open
+- Status: adopted 2026-12-14: STANDARDS.md (Scripts and hooks)
 - Seen before the move: #171
