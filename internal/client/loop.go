@@ -1,0 +1,696 @@
+package client
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// Messages into the session loop. The Conn's handler and the timers post
+// them; the loop applies them in arrival order (§1).
+type (
+	frameMsg   struct{ f proto.Frame }
+	replyMsg   struct{ call *proto.Call }
+	connErrMsg struct{ e *proto.Error }
+	lostMsg    struct {
+		err error
+		at  time.Time // when the read failed, before the message waited in the queue
+	}
+	timeoutMsg struct{ id string }
+	// grantMsg carries the account of a sign-in, taken under the token
+	// lock off the loop, so that pings go on while it waits.
+	grantMsg struct {
+		g   *auth.Grant
+		err error
+	}
+)
+
+// handler is the Conn's Handler and ReplyHandler: it forwards to the loop.
+type handler struct {
+	ch   chan<- any
+	done <-chan struct{}
+}
+
+func (h handler) post(m any) bool {
+	select {
+	case h.ch <- m:
+		return true
+	case <-h.done:
+		return false
+	}
+}
+
+func (h handler) Notification(f proto.Frame) { h.post(frameMsg{f}) }
+func (h handler) ConnError(e *proto.Error)   { h.post(connErrMsg{e}) }
+func (h handler) Reply(c *proto.Call)        { h.post(replyMsg{c}) }
+
+// sessionState is what a session keeps across connections
+// (docs/DESIGN.md §5.5 "keep the store").
+type sessionState struct {
+	store *store.Store
+	// rlog is the read-state log (Config.ReadLog); nil discards.
+	rlog *slog.Logger
+	// over: the last Evict left the store past its budget (N38).
+	over bool
+	// userID is the identity of the latest sign-in; before the first, the
+	// identity of the session Adopt took the outbox of, else "".
+	userID string
+	// signedIn: a connection signed in once. After it, every end but
+	// SignedOut reconnects (docs/DESIGN.md §5.5).
+	signedIn bool
+	// wasLive: a connection reached Live once; the next one is a
+	// reconnect.
+	wasLive bool
+	// tracks holds the tracked rooms (docs/DESIGN.md §6.3); a room without
+	// one is direct.
+	tracks map[string]*track
+	// limits holds each room's history limit, for its recoveries and its
+	// page loads, halved by a close on an oversized frame while one of the
+	// room's requests was pending (N13, B7). It stays until the process
+	// ends: across reconnects, a completed recovery, a reset of the room,
+	// leaving it and another account.
+	limits map[string]int
+	// known is the latest position of each room, by user_id: the saved
+	// C0 of Config.Positions, then each C reported in this process. A
+	// sign-in seeds the user's untracked rooms from it (G7), so an
+	// identity that comes back resumes where it was in this process.
+	known map[string]map[string]proto.LogID
+	// view is what was last sent of the watched room (view.go).
+	view viewSent
+	// unlisted: the identity changed to another account, and the rooms
+	// were not listed for it yet. The watched room shows no rows until
+	// then: they may be the previous identity's (§3.3.3, N84).
+	unlisted bool
+	// users are the kept user objects of every user (users.go, slice
+	// M2.4f1 B1): the rooms named after their people (N85) and the room
+	// view take names from them.
+	users keptUsers
+	// opened are the rooms the UI watched, until the room is left or
+	// reset, or the account changes: a joined thread among them is
+	// tracked and recovers like a top-level room (docs/DESIGN.md §6.3;
+	// §4.3.5 "a thread loads when the user opens it"; N91).
+	opened map[string]bool
+	// reads are the rooms' read cursors (unread.go), and readsYou the
+	// user_id their counts were made for.
+	reads    map[string]*readState
+	readsYou string
+	// readsListed: the account's first listing was applied. listedRooms
+	// are the rooms it and later listings or joins named, until left: a
+	// room not among them in a later listing, or in a room_update's
+	// joined, was joined while running. joined holds those, until their R
+	// starts at 0: all they hold counts as unread (N96).
+	readsListed bool
+	listedRooms map[string]bool
+	// marks are the rooms' watermarks (markRoom, N96): where a direct
+	// room's R starts.
+	marks map[string]store.LogID
+	// provisional are the marks taken while the store held no record of
+	// the room (N127): the record, when it comes, takes them again.
+	provisional map[string]bool
+	// noRooms: the server lacks the rooms capability (§3.4: core only,
+	// no record names a room), so a room has no mark (N127).
+	noRooms bool
+	joined  map[string]bool
+	// savedReads is Config.SavedReads; restarted holds the rooms whose log
+	// started over in this process, which never take a saved cursor again
+	// (N96, N3).
+	savedReads func(userID string) map[string]store.LogID
+	restarted  map[string]bool
+	// dnd is your chosen status dnd, and mutes your mutes, as the server
+	// sent them (§4.5): both silence the bell (bell.go). status is your
+	// chosen status whole, statusKnown whether the server sent one
+	// (status.go).
+	dnd         bool
+	status      string
+	statusKnown bool
+	// quiet is the Quiet last sent (bell.go). holdScope: signed in and not
+	// Live yet, so the mutes the server sends after sign-in may still be
+	// coming (§4.5.4): Quiet and RoomScope keep their last values (N102).
+	quiet     Quiet
+	holdScope bool
+	// bare are the scopes of listed rooms without a read state (a thread
+	// not opened, a room of a server without history) that a mute
+	// reached: their RoomScope is sent too (§4.5.3; found by the M2.2h3
+	// reviews). mutesChanged: a status came since they were last
+	// looked for.
+	bare         map[string]*scopeState
+	mutesChanged bool
+	// recordWork is how many room records were decoded, for tests that
+	// bound the work (the Pi budget).
+	recordWork int
+	mutes      mutes
+}
+
+// loop is the state of one connection.
+type loop struct {
+	s    *Session
+	st   *sessionState
+	ctx  context.Context
+	wire // the connection: writes, pings, silence (wire.go)
+	msgs chan any
+
+	state   State
+	server  *proto.Server
+	store   *store.Store // st.store, once the first server frame came
+	authID  string
+	grant   *auth.Grant // held from the lock to the auth result
+	acquire sync.WaitGroup
+	listID  string
+	listed  bool
+	// probeID is the history request without room_id that finds the
+	// rooms of a server without rooms (N6); "" when none is in flight.
+	probeID string
+	// newIdentity: this connection signed in as another user than the
+	// last one (a guest, D1).
+	newIdentity bool
+	timers      []*time.Timer
+	dead        *time.Timer   // fires when the connection may be dead (wire.deadCheck)
+	deadArmed   time.Time     // when dead was last set
+	retry       time.Duration // latest retry_after of an id-less error
+	retryAt     time.Time     // when it came
+	retryWhy    string        // its message, raw server text
+	// retryNow: an id-less error asked to retry at once (retry_after 0,
+	// §1.1), as before a planned restart (N60).
+	retryNow bool
+	liveAt   time.Time // when the connection reached Live; zero before
+	// viewDue is the coalescing wait before the next RoomView; nil when
+	// none runs (view.go).
+	viewDue *time.Timer
+	// obDue fires at the next outbox mark, obAt (outbox.go); nil when
+	// none. obGen counts the armings, so that a stale due message is told
+	// apart.
+	obDue *time.Timer
+	obAt  time.Time
+	obGen uint64
+
+	// muteReqs are the status requests with mute that wait for their
+	// reply, by id (mute.go).
+	muteReqs map[string]*muteReq
+	// statusReqs are the me requests with status that wait for their
+	// reply, by id (status.go).
+	statusReqs map[string]*statusReq
+	// statusSent counts the me requests with status sent, and
+	// statusApplied is the number of the latest whose result set your
+	// status (status.go).
+	statusSent, statusApplied int
+
+	// Recoveries on this connection (recover.go).
+	byReq   map[string]*recovery // history request id -> its recovery
+	pageReq map[string]*pageLoad // history request id -> its page load (paging.go)
+	queue   []string             // rooms waiting for a slot, in order
+	running int                  // slots in use
+	pumping bool                 // pump runs
+	// heads is the latest_log_id of each room in this connection's room
+	// record frames: the H of its recoveries.
+	heads map[string]store.LogID
+
+	// For the log of how a connection ended (--debug).
+	connAt time.Time // when the WebSocket opened; zero before
+	cause  error     // the error that ended the connection, if any
+	endAt  time.Time // when the read failed; zero: when logEnd runs
+	logged bool      // logEnd ran
+}
+
+// releaseAll releases the token lock on the way out, also one that the
+// acquiring goroutine took after the loop stopped reading.
+func (l *loop) releaseAll(cancel context.CancelFunc) {
+	cancel()
+	l.acquire.Wait()
+	l.releaseGrant()
+	for {
+		select {
+		case m := <-l.msgs:
+			if g, ok := m.(grantMsg); ok {
+				g.g.Release()
+			}
+		default:
+			return
+		}
+	}
+}
+
+func (l *loop) releaseGrant() {
+	l.grant.Release()
+	l.grant = nil
+}
+
+func (l *loop) emit(e Event) {
+	select {
+	case l.s.events <- e:
+	case <-l.ctx.Done():
+	}
+}
+
+func (l *loop) setState(st State, reason string) {
+	l.state = st
+	l.emit(StateChanged{State: st, Reason: reason})
+}
+
+// end ends the connection. Run decides what follows: a reconnect, or the
+// end of the session.
+func (l *loop) end(st State, reason string, retry time.Duration) error {
+	return l.endWith(&EndError{State: st, Reason: reason, RetryAfter: retry})
+}
+
+// endPermanent ends the connection with a failure that a retry cannot fix.
+func (l *loop) endPermanent(reason string) error {
+	return l.endWith(&EndError{State: Closed, Reason: reason, Permanent: true})
+}
+
+func (l *loop) endWith(e *EndError) error {
+	l.logEnd(e.State.String(), e.Reason)
+	l.state = e.State
+	return e
+}
+
+// logEnd writes to the debug log how and when the connection ended: the
+// close code and reason or the error, and how long it had been silent. A
+// close reason is server text: the debug log escapes it.
+func (l *loop) logEnd(st, reason string) {
+	if l.logged {
+		return
+	}
+	l.logged = true
+	at := l.endAt
+	if at.IsZero() {
+		at = time.Now()
+	}
+	// conn_state, not state: the debug log redacts every key named state
+	// (an OAuth state, docs/DESIGN.md §9.6).
+	attrs := []any{"conn_state", st, "reason", reason}
+	if !l.endAt.IsZero() {
+		attrs = append(attrs, "ended_at", at.Format(time.RFC3339Nano))
+	}
+	if !l.connAt.IsZero() {
+		attrs = append(attrs, "connected_for", at.Sub(l.connAt).Round(time.Second).String())
+	}
+	if t := l.lastHeard(); !t.IsZero() {
+		attrs = append(attrs, "since_last_frame", at.Sub(t).Round(time.Millisecond).String())
+	}
+	if l.cause != nil {
+		attrs = append(attrs, "err", l.cause.Error())
+		var ce websocket.CloseError
+		if errors.As(l.cause, &ce) {
+			attrs = append(attrs, "close_code", int(ce.Code), "close_reason", ce.Reason)
+		}
+	}
+	if err := l.lastPingErr(); err != nil {
+		attrs = append(attrs, "ping_err", err.Error())
+	}
+	l.s.log.Info("connection ended", attrs...)
+}
+
+func (l *loop) run() error {
+	l.setState(Connecting, "")
+	ws, err := dial(l.ctx, &l.s.cfg, l.heard)
+	if err != nil {
+		if l.ctx.Err() != nil {
+			return l.ctx.Err()
+		}
+		var de *DialError
+		if errors.As(err, &de) {
+			l.s.log.Debug("dial failed", "reason", de.Reason)
+			return l.endWith(&EndError{State: Closed, Reason: de.Reason, RetryAfter: de.RetryAfter, Permanent: de.Permanent})
+		}
+		return l.end(Closed, "connection failed", 0)
+	}
+	l.connAt = time.Now()
+	l.open(l.ctx, ws, l.s.cfg.Frames, handler{ch: l.msgs, done: l.ctx.Done()}, l.s.log)
+	defer l.conn.Close()
+	go func() {
+		err := l.conn.Run(l.ctx)
+		handler{ch: l.msgs, done: l.ctx.Done()}.post(lostMsg{err, time.Now()})
+	}()
+
+	l.setState(AwaitServer, "")
+	serverWait := time.NewTimer(ServerTimeout)
+	defer serverWait.Stop()
+	var deadC <-chan time.Time
+	for {
+		deadC = nil
+		if l.dead != nil {
+			deadC = l.dead.C
+		}
+		select {
+		case <-l.ctx.Done():
+			return l.ctx.Err()
+		case <-serverWait.C:
+			if l.server == nil {
+				return l.end(Closed, fmt.Sprintf("no Apron server answered within %d s", int(ServerTimeout/time.Second)), 0)
+			}
+		case <-deadC:
+			wait, dead := l.deadCheck(l.deadArmed, time.Now())
+			if !dead {
+				l.dead.Reset(wait)
+				l.deadArmed = time.Now()
+				break
+			}
+			const why = "the server stopped answering"
+			left := l.retryLeft()
+			return l.endWith(&EndError{State: Closed, Reason: why, Brief: l.retryBrief(left, why), RetryAfter: left})
+		case <-l.pingTick():
+			// §1: exactly {"method":"ping"}. A failed write shows up as a
+			// lost connection.
+			if err := l.sendPing(); err != nil {
+				l.s.log.Debug("ping write failed", "err", err.Error())
+			}
+		case m := <-l.msgs:
+			err := l.handle(m)
+			if err != nil {
+				return err
+			}
+			// docs/DESIGN.md §4.6: after each frame, and after timers and
+			// commands, which can apply a whole buffer. viewDueMsg built
+			// the view already; arming again would build it once more.
+			l.evict()
+			if _, due := m.(viewDueMsg); !due {
+				l.viewChanged()
+			}
+			l.s.syncUnread(l.st, l.emit)
+			l.outboxStep()
+		case f := <-l.s.cmds:
+			f(l)
+			l.evict()
+			l.viewChanged()
+			l.s.syncUnread(l.st, l.emit)
+			l.outboxStep()
+		case <-l.s.obPoke:
+			l.outboxStep()
+		case <-l.s.watchPoke:
+			l.openWatched()
+			if l.s.takeNew() {
+				l.s.sendView(l.st, l.emit, true)
+				// A Read made with the Watch comes with the same poke
+				// (found by the code review: it waited for a frame).
+				l.s.syncUnread(l.st, l.emit)
+				break
+			}
+			// Only the scroll position changed: the store learns it, and
+			// a page it no longer needs may go (M2.2d3).
+			// The view is built again only when eviction took something
+			// (found by the spec review: each scroll key built it).
+			syncStoreView(l.st, l.s.watchPos())
+			if l.evict() {
+				l.viewChanged()
+			}
+			l.s.syncUnread(l.st, l.emit)
+		}
+	}
+}
+
+// handle applies one message; a non-nil error ends the connection.
+func (l *loop) handle(m any) error {
+	switch m := m.(type) {
+	case lostMsg:
+		if l.ctx.Err() != nil {
+			return l.ctx.Err()
+		}
+		// §1.1: an id-less retry_after followed by a close ("Server at
+		// capacity") tells the caller how long to wait.
+		l.cause, l.endAt = m.err, m.at
+		reason, brief := l.lostReason(m.err)
+		left := l.retryLeft()
+		return l.endWith(&EndError{State: Closed, Reason: reason, Brief: l.retryBrief(left, brief), RetryAfter: left})
+	case timeoutMsg:
+		return l.timeout(m.id)
+	case historyTimeoutMsg:
+		l.historyTimeout(m)
+	case retryWaitMsg:
+		l.retryWait(m)
+	case delayOverMsg:
+		l.delayOver(m)
+	case pageTimeoutMsg:
+		l.loadTimeout(m)
+	case pageWaitMsg:
+		l.loadWait(m)
+	case pageUntilMsg:
+		l.loadUntilOver(m)
+	case outboxDueMsg:
+		l.outboxDue(m) // outboxStep follows
+	case viewDueMsg:
+		l.viewDue = nil
+		l.s.sendView(l.st, l.emit, false)
+	case grantMsg:
+		return l.granted(m.g, m.err)
+	case connErrMsg:
+		return l.connError(m.e)
+	case replyMsg:
+		if l.server == nil {
+			return l.endPermanent("this is not an Apron server (unexpected first frame)")
+		}
+		return l.reply(m.call)
+	case frameMsg:
+		if l.server == nil && m.f.Method != proto.MethodServer {
+			return l.endPermanent("this is not an Apron server (unexpected first frame)")
+		}
+		return l.notification(m.f)
+	}
+	return nil
+}
+
+func (l *loop) notification(f proto.Frame) error {
+	switch f.Method {
+	case proto.MethodServer:
+		srv, err := proto.DecodeParams[proto.Server](f)
+		if err != nil {
+			if l.server == nil {
+				return l.endPermanent("this is not an Apron server (invalid server frame)")
+			}
+			l.s.log.Debug("dropped invalid server frame", "reason", err.Error())
+			return nil
+		}
+		return l.applyServer(srv)
+	case proto.MethodUser:
+		u, err := proto.DecodeParams[proto.UserNotice](f)
+		if err != nil {
+			l.s.log.Debug("dropped invalid user notification", "reason", err.Error())
+			return nil
+		}
+		var raw struct {
+			New jsontext.Value `json:"new"`
+		}
+		_ = proto.Unmarshal(f.Params, &raw) // best effort: wrong-shaped params leave new empty
+		var fields map[string]jsontext.Value
+		removed := raw.New.Kind() == '{' && proto.Unmarshal(raw.New, &fields) == nil && len(fields) == 0
+		return l.userNotice(u, removed)
+	case proto.MethodMessage:
+		l.messageFrame(f.Params)
+	case proto.MethodReactions:
+		if l.store != nil {
+			l.liveReactions(f.Params)
+		}
+	case proto.MethodStatus:
+		l.statusNotice(f.Params)
+	case proto.MethodRoomUpdate:
+		if l.store == nil {
+			return nil
+		}
+		if u, err := proto.DecodeParams[proto.RoomUpdate](f); err == nil {
+			l.liveRoomUpdate(u)
+		}
+	}
+	return nil
+}
+
+// applyServer stores a server frame. Each one fully replaces the previous
+// one (§3.1); the ping timer restarts (docs/DESIGN.md §5.6).
+func (l *loop) applyServer(srv proto.Server) error {
+	first := l.server == nil
+	prev := l.server
+	l.server = &srv
+	l.emit(ServerChanged{Server: srv, OtherVersion: srv.Apron != 10 && srv.Apron != 11})
+	if !srv.HasCapability("status") && l.st.statusKnown {
+		// §3.1: the frame fully replaces the last; without status there
+		// is no chosen status, and dnd silences nothing (found by the
+		// M2.2h5 spec review).
+		l.st.setStatus("", false, l.emit)
+	}
+	l.startPing(srv.Ping)
+	if l.st.store == nil {
+		// docs/DESIGN.md §5.5: the store lives across connections.
+		l.st.store = store.New(store.Config{Logger: l.s.log, Limits: l.s.cfg.Limits})
+	}
+	l.st.store.SetHistory(srv.HasCapability("history"))
+	if first {
+		l.st.store.NewConnection() // N94
+		l.store = l.st.store
+		return l.signIn()
+	}
+	return l.serverChanged(prev, &srv)
+}
+
+// startPing (re)starts the pings and the liveness check of docs/DESIGN.md
+// §5.2 step 3 (wire.setPing).
+func (l *loop) startPing(sec float64) {
+	l.setPing(sec)
+	if l.dead != nil {
+		l.dead.Stop()
+	}
+	l.dead = time.NewTimer(max(l.deadIn(), 0))
+	l.deadArmed = time.Now()
+}
+
+// Clamps of docs/DESIGN.md §9.8.
+const (
+	MinPing       = 5 * time.Second
+	MaxPing       = 10 * time.Minute
+	MinRetryAfter = time.Second
+	MaxRetryAfter = time.Hour
+)
+
+// ClampRetryAfter clamps a server's retry_after (§1.1) to 1 s – 1 h
+// (docs/DESIGN.md §9.8, S-L6).
+func ClampRetryAfter(d time.Duration) time.Duration {
+	return min(max(d, MinRetryAfter), MaxRetryAfter)
+}
+
+// after posts a timeout for request id.
+func (l *loop) after(d time.Duration, id string) {
+	h := handler{ch: l.msgs, done: l.ctx.Done()}
+	l.timers = append(l.timers, time.AfterFunc(d, func() { h.post(timeoutMsg{id}) }))
+}
+
+func (l *loop) stopTimers() {
+	for _, t := range l.timers {
+		t.Stop()
+	}
+	l.stopPing()
+	if l.dead != nil {
+		l.dead.Stop()
+	}
+	if l.viewDue != nil {
+		l.viewDue.Stop()
+	}
+	if l.obDue != nil {
+		l.obDue.Stop()
+	}
+}
+
+func (l *loop) timeout(id string) error {
+	if l.muteTimeout(id) || l.statusTimeout(id) {
+		return nil
+	}
+	switch id {
+	case l.probeID:
+		// N6: as unsupported: the rooms come with their messages.
+		l.conn.Forget(id)
+		l.probeID = ""
+		l.s.log.Debug("no reply to the history request without room_id")
+		return nil
+	case l.authID:
+		l.conn.Forget(id)
+		return l.end(Closed, "no reply to sign-in from the server", 0)
+	case l.listID:
+		// docs/DESIGN.md §5.3: nothing can proceed without the listing.
+		// M2.1 adds the backoff that follows (V-P-9).
+		l.conn.Forget(id)
+		return l.end(Closed, "no room list from the server", 0)
+	}
+	return nil
+}
+
+func (l *loop) reply(call *proto.Call) error {
+	res, err := call.Result()
+	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
+		return nil
+	}
+	if r, ok := l.byReq[call.ID]; ok {
+		l.historyReply(r, res, err)
+		return nil
+	}
+	if p, ok := l.pageReq[call.ID]; ok {
+		l.loadReply(p, res, err)
+		return nil
+	}
+	switch call.ID {
+	case l.probeID:
+		l.probeID = ""
+		l.probeResult(res, err)
+		return nil
+	case l.authID:
+		l.authID = ""
+		return l.authResult(res, err)
+	case l.listID:
+		l.listID = ""
+		if err != nil {
+			var pe *proto.Error
+			if errors.As(err, &pe) {
+				var retry time.Duration
+				switch pe.Code {
+				case proto.CodeRetryAfter:
+					d, _ := pe.RetryAfter()
+					retry = ClampRetryAfter(d) // §1.1, docs/DESIGN.md §5.5
+				case proto.CodeDenied:
+					// N62: §1.1 "after denied, clients do not reconnect
+					// automatically"; a reconnect would get it again.
+					return l.end(SignedOut, "the server refused the room list: "+pe.Message, 0)
+				case proto.CodeUnsupported:
+					// N62: as a server without rooms (docs/DESIGN.md
+					// §6.7): live, without a listing. A listing again on a
+					// live connection (docs/DESIGN.md §5.6, §5.7) left its
+					// rooms pending: nothing recovers them now.
+					l.untrackAll()
+					l.dropUnlisted()
+					l.goLive()
+					return nil
+				}
+				return l.end(Closed, "the server refused the room list: "+pe.Message, retry)
+			}
+			return l.end(Closed, "no room list from the server", 0)
+		}
+		return l.applyList(res)
+	}
+	return nil
+}
+
+// retryBrief is the short reason of an end that leaves left of an
+// id-less retry_after's wait: B4 of slice M2.4d, within that wait its
+// message (§1.1: words for people), else brief. Reason keeps the end's
+// own words. N61: the status bar shows it beside `Ctrl+T now`.
+func (l *loop) retryBrief(left time.Duration, brief string) string {
+	if left > 0 && l.retryWhy != "" {
+		return l.retryWhy
+	}
+	return brief
+}
+
+// retryLeft is what is left of the latest id-less retry_after. N61: it
+// counts from when the error came, so an unrelated drop hours later does
+// not wait for it.
+func (l *loop) retryLeft() time.Duration {
+	if l.retry == 0 {
+		return 0
+	}
+	return max(l.retry-time.Since(l.retryAt), 0)
+}
+
+// connError handles an error without an id (§1.1). N43: one that arrives
+// before the server frame is handled the same way, not as a wrong first
+// frame.
+func (l *loop) connError(e *proto.Error) error {
+	switch e.Code {
+	case proto.CodeDenied:
+		return l.end(SignedOut, e.Message, 0)
+	case proto.CodeRetryAfter:
+		d, ok := e.RetryAfter()
+		// N60: retry_after 0 asks for a reconnect at once (a planned
+		// restart); it is not clamped up to 1 s.
+		// N61: the latest one wins.
+		l.retryNow = ok && d == 0
+		l.retry, l.retryAt, l.retryWhy = 0, time.Now(), e.Message
+		if !l.retryNow {
+			l.retry = ClampRetryAfter(d)
+		}
+	}
+	l.emit(Notice{Text: e.Message})
+	return nil
+}
