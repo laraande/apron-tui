@@ -137,7 +137,7 @@ After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 Done 2026-12-08 (the user's decision), with every slice merged except h4
 (writing `config.toml` from the screen), which is deferred to
 docs/BACKLOG.md ("Change settings on the Preferences screen (the user
-decides)"). The hand checks still owed from M2.2 are in Next.
+decides)"). The hand checks still owed from M2.2 wait for M5 (Next).
 
 | PR | Slice | What landed | §12 criteria closed |
 |---|---|---|---|
@@ -167,11 +167,12 @@ decides)"). The hand checks still owed from M2.2 are in Next.
 | #100 | M2.2h5 | Your status | none (a new feature) |
 
 Hand checks in every slice were in rex (macOS app) and Ghostty. Still
-owed (in Next): LXTerminal on the Pi for slices a, b and d, which the
-slice list planned (#40 lists it as planned, #60 says "Not done: the Pi",
-#66 leaves it unticked; #47 has no record), with the Pi timing of view
-builds #60 owes and the width-table stand-ins #56 left unchecked there;
-and Terminal.app and the phone, planned once at the end of M2.2, not done.
+owed, moved to M5 (Next) on 2026-12-15 (the user): LXTerminal on the Pi
+for slices a, b and d, which the slice list planned (#40 lists it as
+planned, #60 says "Not done: the Pi", #66 leaves it unticked; #47 has no
+record), with the Pi timing of view builds #60 owes and the width-table
+stand-ins #56 left unchecked there; and Terminal.app and the phone,
+planned once at the end of M2.2, not done.
 
 The agreed slice list (agreed 2026-12-03), kept as it stood when M2.2 was
 done. Every slice had an interactive mockup except the width-table fix:
@@ -204,7 +205,7 @@ into d (message rows) and e (state rows) on 2026-12-03. The removed-account row 
 ### M2.3: input, send, outbox, paste, sign-in
 
 Done 2026-12-10, when #149 (slice f) merged. The hand checks still owed
-from M2.3 are in Next.
+from M2.3 wait for M5 (Next).
 
 | PR | Slice | What landed | §12 criteria closed |
 |---|---|---|---|
@@ -445,15 +446,6 @@ workflow's trial over three slices then runs on the first M3 slices.
 
 ## Next
 
-- **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for
-  slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60,
-  resizing a busy room still instant; `g` in a large room quick, #66), with the
-  Pi timing of view builds (#60) and the width-table stand-ins (#56);
-  Terminal.app over the whole M2.2 UI (the phone checks wait for M5). The
-  results go in the M2.2 Done note.
-- **Owed hand checks from M2.3**, before the M2 review: Terminal.app, and
-  LXTerminal on the Pi for any of slices a, b2, c, d and e whose PR left it open
-  (the phone checks wait for M5).
 - **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
   1. The M2 to M3 repo-health review of docs/health/README.md, by the `repo-health` agent. The later steps start from its numbers and recommendations.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
@@ -471,6 +463,14 @@ workflow's trial over three slices then runs on the first M3 slices.
   phone (rex app); the phone boxes left open in #88, #90, #94, #96, #97
   and #100 (M2.2), typing on the phone keyboard (M2.3), and #172, #195,
   #250, #254, #260 and #293 (M2.4); swipe and tap (#296, item 29).
+  Also the Terminal.app and Pi hand checks owed from M2.2 and M2.3, moved
+  here from the M2 review on 2026-12-15 (the user): Terminal.app over the
+  whole M2.2 and M2.3 UI; LXTerminal on the Pi for M2.2 slices a (#40),
+  b (#47) and d (#60, resizing a busy room still instant; `g` in a large
+  room quick, #66), with the Pi timing of view builds (#60) and the
+  width-table stand-ins (#56); and for M2.3 slices a (#116), c (#117),
+  b2 (#118), d (#126, `login --guest` with stdin `/dev/null`; #129) and
+  e (#142).
 
 After M5: `docs/BACKLOG.md`.
 
