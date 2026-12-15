@@ -2,7 +2,6 @@ package client
 
 import (
 	"encoding/json/jsontext"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -410,31 +409,20 @@ func (l *loop) historyReply(r *recovery, res jsontext.Value, err error) {
 	if !l.current(r) {
 		return
 	}
-	if err != nil {
-		var pe *proto.Error
-		if errors.As(err, &pe) && pe.Code == proto.CodeRetryAfter {
-			d, _ := pe.RetryAfter()
-			l.retryAfter(r, reqID, ClampRetryAfter(d))
-			return
-		}
-		reason := "a history request failed"
-		if pe != nil {
-			reason = "the server refused a history request"
-			if pe.Message != "" {
-				reason += ": " + pe.Message
-			}
+	c := classifyHistory(r.req, res, err)
+	switch c.kind {
+	case historyRetry:
+		l.retryAfter(r, reqID, c.wait)
+	case historyFailed:
+		reason := c.reason
+		if c.message != "" {
+			reason += ": " + c.message
 		}
 		l.release(r)
 		l.fail(r, reason)
-		return
+	default:
+		l.page(r, &c.res, c.page)
 	}
-	hr, derr := proto.DecodeResult[proto.HistoryResult](res)
-	if derr != nil {
-		l.release(r)
-		l.fail(r, "invalid history page")
-		return
-	}
-	l.page(r, &hr)
 }
 
 // N65: a retry_after reply to a history request. A short wait keeps the
@@ -497,16 +485,10 @@ func (l *loop) retryWait(m retryWaitMsg) {
 	l.pump()
 }
 
-// page applies one valid page and takes the next step (docs/DESIGN.md
-// §6.4 steps 3 and 4).
-func (l *loop) page(r *recovery, res *proto.HistoryResult) {
+// page applies one valid page, p from res and r.req (classifyHistory),
+// and takes the next step (docs/DESIGN.md §6.4 steps 3 and 4).
+func (l *loop) page(r *recovery, res *proto.HistoryResult, p store.Page) {
 	t := l.st.tracks[r.room]
-	p, err := store.ValidatePage(res, r.req)
-	if err != nil {
-		l.release(r)
-		l.fail(r, err.Error())
-		return
-	}
 	if !r.newest {
 		after, _ := proto.ParseLogID(r.req.After)
 		if p.Bound > after {
@@ -520,8 +502,8 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 			return
 		}
 	}
-	// ValidatePage passed on this res and req above, so ApplyHistoryWith
-	// cannot fail.
+	// ValidatePage passed on this res and req (classifyHistory), so
+	// ApplyHistoryWith cannot fail.
 	_, _, _ = l.store.ApplyHistoryWith(res, r.req, l.applyMessage)
 	l.floors()
 	// N85: memberships in history (a reconnect's catch-up) change who a

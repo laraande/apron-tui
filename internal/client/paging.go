@@ -2,7 +2,6 @@ package client
 
 import (
 	"encoding/json/jsontext"
-	"errors"
 	"fmt"
 	"time"
 
@@ -565,28 +564,13 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 		l.pump()
 		return
 	}
-	if err != nil {
-		var pe *proto.Error
-		if errors.As(err, &pe) && pe.Code == proto.CodeRetryAfter {
-			d, _ := pe.RetryAfter()
-			l.loadRetryAfter(t, p, reqID, ClampRetryAfter(d))
-			return
-		}
-		f := PageLoad{Reason: "a history request failed"}
-		if pe != nil {
-			f.Reason, f.Message = "the server refused a history request", pe.Message
-		}
-		l.failLoad(t, p, f)
+	c := classifyHistory(p.req, res, err) // docs/DESIGN.md §6.5
+	switch c.kind {
+	case historyRetry:
+		l.loadRetryAfter(t, p, reqID, c.wait)
 		return
-	}
-	hr, derr := proto.DecodeResult[proto.HistoryResult](res)
-	if derr != nil {
-		l.failLoad(t, p, PageLoad{Reason: "invalid history page"})
-		return
-	}
-	pg, verr := store.ValidatePage(&hr, p.req) // docs/DESIGN.md §6.5
-	if verr != nil {
-		l.failLoad(t, p, PageLoad{Reason: verr.Error()})
+	case historyFailed:
+		l.failLoad(t, p, PageLoad{Reason: c.reason, Message: c.message})
 		return
 	}
 	// B7, N13: the halved limit stays for the room until the process ends.
@@ -602,7 +586,7 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 		l.pump()
 		return
 	}
-	l.applyLoad(p, &hr, pg)
+	l.applyLoad(p, &c.res, c.page)
 	l.pump()
 }
 
@@ -623,8 +607,8 @@ func (l *loop) applyLoad(p *pageLoad, res *proto.HistoryResult, pg store.Page) {
 		l.floors()
 		return
 	}
-	// ValidatePage passed on this res and req (loadReply), so
-	// ApplyHistoryWith cannot fail.
+	// ValidatePage passed on this res and req (classifyHistory, in
+	// loadReply), so ApplyHistoryWith cannot fail.
 	_, _, _ = l.store.ApplyHistoryWith(res, p.req, l.applyMessage)
 	// N85: memberships change who a room is named after.
 	l.resendPeople(roomIDs(res.Memberships.V))
