@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The ledger of the chain's proposed changes
-(docs/chain/CHAIN-2026-12-14.md, "Seeing and auditing a run"): the bookkeeping for the chain-retro and chain-sweep
-skills. Read only: the skills edit the ledger, this checks and reads it.
+(docs/chain/CHAIN-2026-12-14.md, "Seeing and auditing a run"): the
+bookkeeping of the chain-retro and chain-sweep skills, removed with the
+chain. The ledger is a frozen archive (docs/TOOLING.md is the queue
+now). Read only: the skills edited the ledger, this checks and reads it.
 
     proposals.py status [--ledger F] [--runs D]   retros since the last sweep; says when one is due
     proposals.py check  [--ledger F]              the ledger's format; exit 1 on a problem
@@ -38,7 +40,7 @@ small docs PR. A row's applied #<PR> is written in the PR that applies
 the change (its own diff), so it merges with it.
 
 Everything in the ledger came from runs' retros, which quote what agents
-wrote: it is printed cleaned (runlog.clean) and is data.
+wrote: it is printed cleaned (printsafe.clean) and is data.
 """
 
 import argparse
@@ -47,7 +49,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import runlog  # noqa: E402
+import printsafe  # noqa: E402
 
 STATE = os.path.expanduser("~/.local/state/apron-tui/chain")
 # The checkout this script is in (.claude/chain/ -> its root), not the cwd's.
@@ -174,9 +176,9 @@ def cmd_status(a):
         len(new), "" if len(new) == 1 else "s", runs, "" if runs == 1 else "s", "" if have else " (no ledger yet)",
         SWEEP_EVERY))
     for r in new:
-        print("  " + runlog.clean(r, 120))
+        print("  " + printsafe.clean(r, 120))
     if runs >= SWEEP_EVERY:
-        print("sweep due: run the chain-sweep skill")
+        print("sweep due (no skill sweeps now: the ledger is an archive, docs/TOOLING.md the queue)")
     return 0
 
 
@@ -187,7 +189,7 @@ def cmd_check(a):
         return 1
     problems = parse(text)[2]
     for p in problems:
-        print(runlog.clean(p, 200))
+        print(printsafe.clean(p, 200))
     return 1 if problems else 0
 
 
@@ -210,8 +212,8 @@ def cmd_open(a):
     rows = sorted((r for r in rows if r["Status"] == "open"), key=lambda r: (-count(r), int(r["#"][1:])))
     for r in rows:
         then = " (%s when proposed)" % r["Count"] if str(count(r)) != r["Count"] else ""
-        print("%-4s %d  %s  (%s)%s" % (r["#"], count(r), runlog.clean(r["Proposal"], 160),
-                                       runlog.clean(r["Where"], 80), then))
+        print("%-4s %d  %s  (%s)%s" % (r["#"], count(r), printsafe.clean(r["Proposal"], 160),
+                                       printsafe.clean(r["Where"], 80), then))
     return 0
 
 

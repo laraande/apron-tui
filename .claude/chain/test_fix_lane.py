@@ -12,7 +12,8 @@ import time
 import unittest
 from unittest import mock
 
-# git here runs on the tests' own scratch repositories (see test_check_validation).
+# git here runs on the tests' own scratch repositories: a GIT_DIR inherited
+# from the caller (git rebase --exec in a worktree) would point it elsewhere.
 for _k in [k for k in os.environ if k.startswith("GIT_")]:
     del os.environ[_k]
 
@@ -353,7 +354,7 @@ class SubmodulesTest(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(scratch, "protocol", "f")))
 
     def test_the_local_copy_that_holds_the_commit_is_taken(self):
-        # gates.py --on-base passes the gate worktree's own git dir (also):
+        # A caller may pass another worktree's own git dir (also):
         # a stale copy there must not win over the repository's copy that
         # holds the commit the checkout pins (re-check of chore/chain-e1-retro).
         with tempfile.TemporaryDirectory() as d:
@@ -414,8 +415,8 @@ class SubmodulesTest(unittest.TestCase):
             self.assertEqual(run(top, "git", "config", "--list", "--local"), before)  # short review: no write to it
 
     def test_a_stalled_clone_is_killed_at_the_timeout(self):
-        # gates.py --on-base and fold.py rehearse count the submodule step
-        # against their deadlines: with no local copy of the submodule, the
+        # fold.py rehearse counts the submodule step
+        # against its deadline: with no local copy of the submodule, the
         # clone from the configured URL that hangs is killed, with its
         # process group, once the time given has passed.
         with tempfile.TemporaryDirectory() as d:
@@ -442,7 +443,7 @@ class SubmodulesTest(unittest.TestCase):
             self.assertTrue(issubclass(fix_lane.TimedOut, fix_lane.Refused))
 
     def test_a_timeout_already_past_runs_no_git(self):
-        # fold.py passes a floor and gates.py the time left, which may be
+        # fold.py passes a floor, and a caller's time left may be
         # spent already: nothing starts, TimedOut says so.
         with tempfile.TemporaryDirectory() as d:
             d = os.path.realpath(d)

@@ -147,7 +147,6 @@ class DocsOnlyTest(unittest.TestCase):
         for path, pattern in (("docs/PLAN.md", "docs/PLAN.md"), ("docs/TERMINALS.md", "docs/TERMINALS.md"),
                               ("docs/health/2026-12-04-m2.2.md", "docs/health/*"), ("docs/journal/x.md", "docs/journal/*"),
                               ("docs/chain/nits.md", "docs/chain/*"), ("docs/chain/proposals.md", "docs/chain/*"),
-                              ("docs/briefs/M2.3d2.md", "docs/briefs/M2.3d2.md"),
                               ("docs/review/STANDARDS.md", "docs/review/*"), ("docs/review/nits/fix/x.md", "docs/review/*"),
                               ("docs/review/patterns/a.md", "docs/review/*")):
             with self.subTest(path=path):

@@ -149,7 +149,7 @@ class ProposalsTest(unittest.TestCase):
         self.assertNotIn("sweep due", out)
         self.add_retros("2026-12-13-M2.3g-wf_dddd-4")  # the 5th
         _, out = self.run_("status", "--ledger", self.ledger, "--runs", self.runs)
-        self.assertIn("sweep due: run the chain-sweep skill", out)
+        self.assertIn("sweep due (no skill sweeps now", out)
 
     def test_status_without_a_ledger_counts_every_retro(self):
         self.add_retros(*RETROS)
