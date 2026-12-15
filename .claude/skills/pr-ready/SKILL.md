@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the reviews its kind of PR calls for (code, security and spec for product code; one code review for tooling; none for docs and records), with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
+description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the reviews its kind of PR calls for (code, security and spec for product code; one code review for tooling; for docs and records only one pass for private data and security claims), with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
 ---
 
 # pr-ready: checks, reviews, and the PR
@@ -350,8 +350,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
     wording problems, all fixed"), then which row of the review table
     the PR took and the detail, one part per review that ran. Product:
     the code, security (and spec) review findings and what was done
-    about each, then the re-check, and the second code review if a fix
-    changed non-test code. Tooling: the one code review's findings and
+    about each, then, when a fix changed non-test code, the re-check
+    and the second code review. Tooling: the one code review's findings and
     what was done about each (fixed, or dropped with its why), and
     whether the Security rules and the private-data check were added to
     it. Docs and records: the one line "No review: docs and records",

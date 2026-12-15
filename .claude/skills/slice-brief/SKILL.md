@@ -382,9 +382,10 @@ parked slice-build workflow:
   and its open questions. The planner checks the list against the
   brief's checklist.
 - **The planner checks the builder's diff for protected paths**,
-  before the handoff: `git -C <worktree> diff --name-only
-  <base>...HEAD`, with `<base>` the branch's merge-base with
-  origin/main. If it names a protected path, stop and tell the user;
+  before the handoff: `git -C <worktree> diff --no-renames
+  --name-only <base>...HEAD` (a renamed file is listed under both
+  names), with `<base>` the branch's merge-base with origin/main. If
+  it names a protected path, stop and tell the user;
   never go on to pr-ready with it. The protected paths
   (`.claude/hooks/push-gate.py`): `CLAUDE.md` anywhere and
   `CLAUDE.local.md`, `.claude/`, `.mcp.json`, the `Makefile` and
