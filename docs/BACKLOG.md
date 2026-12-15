@@ -2326,6 +2326,24 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   new assertion on `CLAIMS` in `.claude/chain/test_slice_build.mjs`
   pins the line.
 
+### Publish the hand checks of a merged pull request
+
+- **Kind:** chore
+- **What:** `make handcheck PR=<n>` finds a pull request's scenarios by
+  its `handcheck/*.hc` changes against today's main. Once the pull
+  request has merged there are none, so the run needs `HC=`, and a run
+  with `HC=` can't be published ("the scenarios were named"): it posts
+  a text-only comment, with no page on Pages. Seen 2026-12-14, running
+  the owed M2.4 hand checks (#187, #225, #260, #286).
+- **Proposal:** for a merged pull request, take the scenarios it added
+  or changed against its own merge base (they are fixed at its head
+  commit, so a run is as repeatable as an open pull request's), and
+  publish as for an open one when the runner is on `origin/main`.
+- **Done when:** `make handcheck PR=<merged n>` runs the pull request's
+  own scenarios without `HC=` and offers to publish, with a runner test
+  for a merged pull request; then the owed runs (#187, #225, #260,
+  #286) are run again and published.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
