@@ -29,8 +29,10 @@ at the open and merged PRs since the last product PR merged: if a
 tooling PR that is no M2.5 row is already among them, say so and ask
 the user before starting another. For an entry that is an M2.5 row,
 set its `docs/PLAN.md` row as the work goes, each in a commit of its
-own: `in progress` with the branch, then `in review` with the draft
-PR's number. A Parked
+own: `in progress` with the branch (the same commit sets every merged
+row still `in review` to `done`:
+`python3 -I -B .claude/chain/maintain.py plan` lists them), then
+`in review` with the draft PR's number. A Parked
 entry is not worked from here: the maintainer moves it to Now first.
 Product bugs and chores (what someone using apron-tui would notice,
 and work in `internal/` or `cmd/`) stay in `docs/BACKLOG.md` and are

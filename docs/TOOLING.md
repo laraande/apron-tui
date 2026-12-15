@@ -24,9 +24,9 @@ The four rules:
    or beside it; nor do entry-only docs PRs, Go version bumps and
    Dependabot PRs.
 
-The tooling milestone is M2.5 in `docs/PLAN.md`: its rows c and d are
-the first two Now entries below, in that order (the pull requests of
-rows a and b removed their entries, as every working PR does).
+The tooling milestone is M2.5 in `docs/PLAN.md`: its row d is the
+first Now entry below (the pull requests of rows a, b and c removed
+their entries, as every working PR does).
 
 The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
@@ -44,28 +44,6 @@ entries moved here is in the history of docs/BACKLOG.md, before the change
 that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
-
-### Close the gaps the chain left (M2.5c)
-
-What hurt: with the chain parked, no hook checks a builder's diff for
-protected paths (the planner does, by hand); `/maintain`'s script lists
-nit patterns and chain proposals nobody decides and does not read the
-tooling backlog; and nothing sets a merged slice's PLAN row to `done`
-(the plan page showed merged slices as `in review`).
-Evidence: pull request #305 (the planner's diff check and the skill's
-"list 4: archived" stand in); M2.4c, d, e1 to e3 and f (#225 to #293),
-set to `done` by hand in a plan PR on 2026-12-14; hits: 6 slices for the
-PLAN rows; #244 also left its Design coverage lines at `open`.
-Fix sketch: the protected-path check as a hook that is always on for
-builder agents, with `docs/PROCESS.md` added to the protected paths;
-`maintain.py` reads both backlogs and drops its nit and
-proposal list; `make nits` goes, and with it `nits.py`'s refusal of
-`adopted` on a pattern a ledger row names (or that is fixed); the next
-slice's start sets every merged row to `done` in the PLAN row edit
-before the brief (CLAUDE.md's "in that slice's PR" line changes too,
-with the user's OK on its text), and a check finds a merged row left
-`in review`.
-Size: M.
 
 ### The thin workflow (M2.5d)
 

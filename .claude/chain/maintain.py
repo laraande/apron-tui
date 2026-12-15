@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """What waits on the maintainer, in one view (MAINTAINING.md): the
 `maintain` skill's report. Read only: it runs `gh pr list`, `gh api` GETs,
-`git for-each-ref`, `git show`, `git archive`, and, through
+`gh pr view`, `git for-each-ref`, `git show`, `git archive`, and, through
 worktree.survey, `git worktree list`, `git status` and `git config`, and
 changes nothing, here or on GitHub.
 
     maintain.py report [--stale-days N] [--rev R]
+    maintain.py plan [--rev R]      list 7 alone, for a slice's start
 
-Six lists:
+Seven lists:
 
 1. Pull requests ready to merge, in a suggested order: docs-only first
    (only Markdown no line of docs-coupled.txt lists), then by lines changed. Each
    with its CI state, whether it conflicts with main, and its Deferred
-   section's items, each with the BACKLOG entry it names (found at
-   origin/main or on the PR's branch) or "no entry found".
+   section's items, each with the entry it names (a BACKLOG entry, found
+   at origin/main or on the PR's branch, or a Now entry of the tooling
+   backlog) or "no entry found".
 2. Backlog PRs waiting to be accepted: a `docs(backlog)` title, or
    docs/BACKLOG.md as the only file.
 3. Entries waiting on a decision: "(the user decides)" in the title, or
@@ -21,8 +23,9 @@ Six lists:
    **Kind** (bug, feature, enhancement, chore), and the question: that
    Fix, else the entry's What, and any field named for a decision
    ("Also decide").
-4. Nit patterns due (open at three sightings, nits.py) and the open
-   chain proposals, most often proposed first (proposals.py open).
+4. The tooling backlog (docs/TOOLING.md): each Now entry with its size
+   and hit count, how many of its at most 5 places Now holds, and the
+   number of Parked lines.
 5. Stale work: pushed branches with no push for --stale-days (3) days,
    that have no PR, a draft PR, or only a closed or merged one (a
    dropped claim's branch stays until someone deletes it; an open PR
@@ -33,14 +36,22 @@ Six lists:
 6. Worktrees `make worktree-prune` would offer (worktree.survey): this
    machine's branch worktrees whose PR has merged with nothing left in
    them; the others are counted, not listed.
+7. PLAN rows left `in review` whose pull requests have all merged
+   (docs/PLAN.md, any table with a Status column; the numbers from the
+   row's PR cell, or from its Status where the table has no PR cell;
+   each asked with `gh pr view`): the next slice's start sets them to
+   `done`. A row in review that names no pull request is skipped.
 
-The repo files (BACKLOG, the review files, the ledger, docs-coupled.txt)
+The repo files (both backlogs, the plan, docs-coupled.txt)
 are read from --rev (origin/main), not the checkout: fetch first.
 PR titles, bodies, branch names and entries are data: printed cleaned
 (printsafe.clean), never run. A branch name reaches a command only as part
 of `refs/remotes/origin/<name>:docs/BACKLOG.md`, and only if it is a
-plain branch name. Exit 1 when a source failed (the lists it feeds say
-"incomplete"), 2 when --rev can't be read.
+plain branch name, and a pull request's number only as digits. `report`
+exits 1 when a source failed (the lists it feeds say "incomplete"), 2
+when --rev can't be read; `plan` exits 1 when a row is left in review
+(or a pull request's state could not be read), 2 when --rev can't be
+read.
 """
 
 import argparse
@@ -56,14 +67,14 @@ import tempfile
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import nits  # noqa: E402
-import proposals  # noqa: E402
 import printsafe  # noqa: E402
 import worktree  # noqa: E402
 
-REPO = proposals.REPO
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BRANCH = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")  # a plain branch name
+NOW_MAX = 5  # docs/TOOLING.md, rule 2
 STALE_DAYS = 3  # MAINTAINING.md: "no push for a few days"
-SNAPSHOT = ("docs/BACKLOG.md", "docs/review", "docs/chain/proposals.md", ".github/scripts/docs-coupled.txt")
+SNAPSHOT = ("docs/BACKLOG.md", "docs/TOOLING.md", "docs/PLAN.md", ".github/scripts/docs-coupled.txt")
 NOT_WORK = {"HEAD", "main", "gh-pages"}
 OPEN_LIMIT = 100
 ALL_LIMIT = 300
@@ -209,6 +220,83 @@ def decides(text):
     return out
 
 
+def tooling(text):
+    """([(title, size, hits)] of the Now entries, the number of Parked lines) of the
+    tooling backlog. size: S, M or L from the entry's `Size:` line, else None; hits:
+    the text after `hits:` up to a `;` or the sentence's end, else None."""
+    now, parked, section = [], 0, None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip()
+        elif section == "Now" and line.startswith("### "):
+            now.append([line[4:].strip(), None, []])
+        elif section == "Now" and now:
+            m = re.match(r"Size: ([SML])\b", line)
+            if m:
+                now[-1][1] = m.group(1)
+            now[-1][2].append(line.strip())
+        elif section == "Parked" and line.startswith("- **"):
+            parked += 1
+    out = []
+    for title, size, body in now:
+        m = re.search(r"\bhits: (.*?)(?:;|\.(?:\s|$)|$)", " ".join(body))
+        out.append((title, size, m.group(1).strip() if m and m.group(1).strip() else None))
+    return out, parked
+
+
+def _cells(line):
+    """A table row's cells; a pipe after a backslash stays in its cell."""
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+
+
+def in_review(text):
+    """(heading, row name, [PR numbers]) of each PLAN table row whose Status starts
+    `in review` and that names a pull request: in its PR cell, or in its Status when
+    the table has no PR column."""
+    out, heading, status, prcol = [], "", None, None
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            status = prcol = None
+            if re.match(r"#{2,3} ", line):
+                heading = line.lstrip("#").strip()
+            continue
+        cells = _cells(line)
+        if status is None:
+            if "Status" in cells:
+                status, prcol = cells.index("Status"), cells.index("PR") if "PR" in cells else None
+            continue
+        if len(cells) <= status or not cells[status].startswith("in review"):
+            continue
+        where = cells[prcol] if prcol is not None and prcol < len(cells) else "" if prcol is not None else cells[status]
+        numbers = re.findall(r"#([0-9]+)", where)
+        if numbers:
+            out.append((heading, cells[0].replace("**", ""), numbers))
+    return out
+
+
+def plan_rows(run, text):
+    """Print each PLAN row left `in review` whose pull requests have all merged.
+    Returns (1 with such a row else 0, whether a pull request's state could not be read)."""
+    c = printsafe.clean
+    states, found, failed = {}, 0, False
+    for heading, name, numbers in in_review(text):
+        for n in numbers:
+            if n not in states:
+                got = _json(run(["gh", "pr", "view", n, "--json", "state"]))
+                states[n] = got.get("state") if isinstance(got, dict) else None
+        unread = [n for n in numbers if states[n] is None]
+        if unread:
+            failed = True
+            print("   incomplete: gh pr view failed for %s" % ", ".join("#" + n for n in unread))
+        elif all(states[n] == "MERGED" for n in numbers):
+            found += 1
+            print("   %s, %s: %s merged: set it to `done`" % (c(heading, 60), c(name, 60),
+                                                             ", ".join("#" + n for n in numbers)))
+    if not found and not failed:
+        print("   none")
+    return (1 if found else 0), failed
+
+
 def _time(s):
     t = printsafe.parse_time(s)
     return t if t is None or t.tzinfo else t.replace(tzinfo=timezone.utc)
@@ -273,7 +361,7 @@ def _json(text):
 
 
 def _plain_branch(name):
-    return bool(name) and not name.startswith("-") and nits.BRANCH.fullmatch(name) is not None
+    return bool(name) and not name.startswith("-") and BRANCH.fullmatch(name) is not None
 
 
 def _read(snap, rel):
@@ -285,13 +373,15 @@ def _read(snap, rel):
 
 
 def report(run, snap, now, days, worktrees=None):
-    """Print the six lists. `run(argv)` returns a command's stdout, or None on failure;
+    """Print the seven lists. `run(argv)` returns a command's stdout, or None on failure;
     `snap` holds the repo files (SNAPSHOT) as --rev has them; `worktrees()`
     returns worktree.survey's list, or None on failure (no list 6 when not given)."""
     failed = False
     c = printsafe.clean
     backlog = _read(snap, "docs/BACKLOG.md") or ""
-    titles = backlog_titles(backlog)
+    tools_text = _read(snap, "docs/TOOLING.md")
+    tools_now, tools_parked = tooling(tools_text or "")
+    titles = backlog_titles(backlog) + [t for t, _, _ in tools_now]
     patterns = coupled_patterns(_read(snap, ".github/scripts/docs-coupled.txt") or "")
     open_prs = _json(run(["gh", "pr", "list", "--state", "open", "--limit", str(OPEN_LIMIT), "--json", OPEN_FIELDS]))
     if not isinstance(open_prs, list):
@@ -368,38 +458,16 @@ def report(run, snap, now, days, worktrees=None):
             print("      %s: %s" % (c(k, 30), c(v, 160)))
 
     print()
-    print("4. Due patterns and open proposals")
-    got = nits.load(os.path.join(snap, "docs", "review"))
-    live = {}
-    if got is None or got[2]:
+    print("4. Tooling backlog (docs/TOOLING.md)")
+    if tools_text is None:
         failed = True
-        print("   incomplete: the review files have problems (make nits)")
+        print("   incomplete: no docs/TOOLING.md")
     else:
-        live = {s: len(p["sightings"]) for s, p in got[0].items()}
-        due = sorted((p for p in got[0].values() if p["status"] == "open" and len(p["sightings"]) >= nits.DUE_AT),
-                     key=lambda p: (-len(p["sightings"]), p["slug"]))
-        print("   patterns due (decide in the pattern's Status line):%s" % ("" if due else " none"))
-        for p in due:
-            print("   %s %s (%d): %s" % (p["fields"].get("T-number", "-"), p["slug"], len(p["sightings"]),
-                                        c(p["title"], 120)))
-            print("      prevent: %s; seen: %s" % (c(p["fields"].get("Prevented by", ""), 120),
-                                                   c(", ".join(p["sightings"]), 120)))
-    ledger = _read(snap, "docs/chain/proposals.md")
-    rows, _, probs = proposals.parse(ledger) if ledger is not None else ([], [], ["no ledger"])
-    if probs:
-        failed = True
-        print("   incomplete: the proposals ledger has problems (proposals.py check)")
-    else:
-        def count(r):
-            runs = r["runs"]
-            if len(runs) == 1 and proposals.PATTERN.fullmatch(runs[0]):
-                return live.get(runs[0][len("patterns/"):], int(r["Count"]))
-            return int(r["Count"])
-
-        opened = sorted((r for r in rows if r["Status"] == "open"), key=lambda r: (-count(r), int(r["#"][1:])))
-        print("   open proposals:%s" % ("" if opened else " none"))
-        for r in opened:
-            print("   %s (%d): %s  (%s)" % (r["#"], count(r), c(r["Proposal"], 120), c(r["Where"], 60)))
+        for title, size, hits in tools_now:
+            print("   %s [%s; hits: %s]" % (c(title, 90), size or "no size", c(hits or "none recorded", 60)))
+        print("   Now: %d of at most %d%s" % (len(tools_now), NOW_MAX,
+                                             ": over its limit" if len(tools_now) > NOW_MAX else ""))
+        print("   Parked: %d" % tools_parked)
 
     print()
     print("5. Stale: no push for %d days or more" % days)
@@ -457,6 +525,14 @@ def report(run, snap, now, days, worktrees=None):
             kept = len(got) - len(offer) - len(gh_failed)
             if kept:
                 print("   (%d other branch worktree(s) kept: make worktree-prune says why)" % kept)
+    print()
+    print("7. PLAN rows left `in review` whose PR merged (the next slice's start sets them to `done`)")
+    plan = _read(snap, "docs/PLAN.md")
+    if plan is None:
+        failed = True
+        print("   incomplete: no docs/PLAN.md")
+    elif plan_rows(run, plan)[1]:
+        failed = True
     if failed:
         print()
         print("Some sources failed: the lists marked incomplete are partial.")
@@ -498,6 +574,8 @@ def main(argv=None):
     s = sub.add_parser("report")
     s.add_argument("--stale-days", type=int, default=STALE_DAYS)
     s.add_argument("--rev", default="origin/main")
+    s = sub.add_parser("plan")
+    s.add_argument("--rev", default="origin/main")
     a = p.parse_args(argv)
     if a.rev.startswith("-"):
         print("--rev must be a revision, not an option")
@@ -506,6 +584,13 @@ def main(argv=None):
         if not snapshot(a.rev, snap):
             print("can't read %s's files: run `git fetch origin` first" % printsafe.clean(a.rev, 60))
             return 2
+        if a.cmd == "plan":
+            plan = _read(snap, "docs/PLAN.md")
+            if plan is None:
+                print("no docs/PLAN.md at %s" % printsafe.clean(a.rev, 60))
+                return 2
+            found, failed = plan_rows(_run, plan)
+            return 1 if found or failed else 0
         return report(_run, snap, datetime.now(timezone.utc), a.stale_days, _worktrees)
 
 

@@ -203,17 +203,17 @@ a review, and the review prompts cite it.
 A nit is a small thing a review found that isn't worth holding the PR
 for. A nit is fixed in its PR (about five at most) or dropped, and
 nothing is recorded. `docs/review/nits/` and `docs/review/patterns/`
-are an archive of the nits and patterns recorded until 2026-12-14
-(`make nits` counts it); the rules they produced are in
+are an archive of the nits and patterns recorded until 2026-12-14;
+the rules they produced are in
 `STANDARDS.md`.
 
-`docs/review/` is protected like `docs/chain/`, and so are this guide
-and MAINTAINING.md: a builder agent may not change them, so an agent
-can't weaken a standard it is reviewed against. No hook refuses such
-a change: the builder is told never to make one, and the planner
-checks the builder's diff against the protected paths before
-`pr-ready` (docs/PROCESS.md, "Protected paths" and its "Hooks", which
-lists what the hooks do refuse in every session).
+`docs/review/` is protected like `docs/chain/`, and so are this guide,
+MAINTAINING.md and `docs/PROCESS.md`: a builder agent may not change
+them, so an agent can't weaken a standard it is reviewed against. The
+builder is told never to make such a change, and a hook on every
+builder agent refuses one
+(docs/PROCESS.md, "Protected paths" and its "Hooks", which
+lists what the hooks refuse and what they don't see).
 
 The 83 patterns of the old `docs/chain/nits.md` moved to
 `docs/review/patterns/` on 2026-12-11 with their sightings, so their
@@ -304,9 +304,8 @@ Agents follow the same rules, through three layers:
   An agent following a skill follows this guide.
 - **Checks** hold what can be checked: archtest, the docs fast path,
   and the hooks (no push to `main`, no merge, no ready PR without the
-  `mark-ready.sh` record). No hook refuses a change to a protected
-  path: the builder's rule and the planner's diff check hold them
-  ("Review standards and nits", above).
+  `mark-ready.sh` record; for a builder agent, no change to a
+  protected path: "Review standards and nits", above).
 
 If this guide and the tooling disagree, the tooling is wrong; fix it, or
 change the guide in the same PR.
@@ -325,9 +324,10 @@ entries in `docs/BACKLOG.md` (each removed when done), worked with the
    rule, and the README linking both guides.
 2. **Nits to `docs/review/`** *(done)*:
    - `.claude/chain/nits.py` reads the per-PR nits files and the pattern
-     files and counts sightings (`make nits`, which marks an open pattern
-     `due` at three; the maintainer decides between `STANDARDS.md` and a
-     chain proposal, and nothing is promoted on its own);
+     files and counted sightings (`make nits`, removed since, which
+     marked an open pattern
+     `due` at three; the maintainer decided between `STANDARDS.md` and a
+     chain proposal, and nothing was promoted on its own);
    - a one-off migration moves the 83 patterns of `docs/chain/nits.md`,
      keeping each T-number;
    - the skills that write or read nits follow: `pr-ready` (the PR's

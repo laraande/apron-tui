@@ -23,7 +23,7 @@ line, named in its "Checked by".
 From 2026-12-14 (chain review) no new patterns and no per-branch nit
 files are recorded: a nit is fixed in its PR or dropped. This file
 stays and is still followed; the open patterns were closed as not
-pursued, and `make nits` still counts what is there.
+pursued.
 
 ## Go
 

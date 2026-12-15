@@ -181,7 +181,7 @@ milestone boundaries (above, "Scheduling: what is worked next").
 Two archives wait on nobody (docs/PROCESS.md, "Nit patterns"): the
 slice-build chain's design and proposals ledger under `docs/chain/`
 (parked on 2026-12-14), and the nit patterns under
-`docs/review/patterns/` (`make nits` lists them; none waits for a
+`docs/review/patterns/` (none waits for a
 decision, and none is written). Reviews follow
 `docs/review/STANDARDS.md`.
 

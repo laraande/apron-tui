@@ -8,7 +8,6 @@ numbers merged PRs cite still lead somewhere:
 
 ```sh
 python3 -I -B .claude/chain/nits.py find T12   # prints the pattern's file
-make nits                                      # every pattern's sightings
 ```
 
 Nothing writes here any more.

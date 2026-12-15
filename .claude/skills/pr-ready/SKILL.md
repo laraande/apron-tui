@@ -227,7 +227,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
   rated higher that you judge a nit is fixed or deferred, with its why.
   A nit is fixed in the PR or dropped, and nothing more is recorded:
   no nits file under `docs/review/nits/`, no new pattern file, no
-  `make nits` decision (those files are an archive since 2026-12-14).
+  pattern decision (those files are an archive since 2026-12-14).
   The Reviews `Nits:` line (step 5) counts the fixed and the dropped.
   `docs/review/STANDARDS.md` stays, and the reviews still cite it.
 - Everything else in a product PR is **deferred**, with a one-line

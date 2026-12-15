@@ -4,11 +4,10 @@ and nits"): every nit a review finds, fixed, dropped or deferred, is
 tagged with a pattern, so a nit that keeps coming back is proposed for
 STANDARDS.md or as a chain proposal. Read only: pr-ready and the removed
 chain-sweep skill wrote the files until 2026-12-14 (an archive since);
-this checks, counts and finds them.
+this checks and finds them (`make nits` and the count and watch
+commands went with the decisions they fed: docs/PLAN.md, M2.5c).
 
     nits.py check [--review D] [--proposals F]   the files' format; exit 1 on a problem
-    nits.py count [--review D] [--min N]         every pattern's sightings (`make nits`)
-    nits.py watch [--review D]                   the open patterns at 2 sightings or more
     nits.py find T<n> [--review D]               the pattern file of an old T-number
 
 The files are under docs/review/ (by default the one in the checkout this
@@ -40,10 +39,12 @@ written by that branch's PR and by no other:
 
 A nit's id is <branch>-<n>. A pattern's sightings are its Seen before the
 move PRs and the branches whose nits file names it (a branch with two
-such nits counts once). An open pattern at 3 or more is due: `count`
-marks it, and the maintainer accepts it (adopted, or a proposals row
-R<n> whose Runs is `patterns/<slug>`) or declines it. Nothing fails
-while it waits (the user, 2026-12-11).
+such nits counts once). An open pattern at 3 or more was due: the
+maintainer accepted it (adopted, or a proposals row R<n> whose Runs is
+`patterns/<slug>`) or declined it. A pattern decided after it became a
+row keeps that row in the ledger: `check` takes a row that names an
+adopted or declined pattern, and refuses one that names an open
+pattern or one with another row's number.
 
 docs/review/nits/ and docs/review/patterns/ are an archive (docs/PROCESS.md,
 "Nit patterns"): no file is written there, and no pattern waits for a
@@ -60,8 +61,6 @@ import proposals  # noqa: E402
 import printsafe  # noqa: E402
 
 REVIEW = os.path.join(proposals.REPO, "docs", "review")
-DUE_AT = 3  # the user, 2026-12-10
-WATCH_AT = 2
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 T_NUMBER = re.compile(r"T[1-9][0-9]*")
 PR = re.compile(r"#[1-9][0-9]*")
@@ -220,7 +219,7 @@ def cross(patterns, prows):
             p = patterns.get(run[len("patterns/"):])
             if p is None:
                 problems.append("proposals row %s names %s, which is no pattern" % (r["#"], run))
-            elif p["status"] != r["#"]:
+            elif p["status"] != r["#"] and not p["status"].startswith(("adopted ", "declined ")):
                 problems.append("proposals row %s names %s, whose status is not %s" % (r["#"], run, r["#"]))
     return problems
 
@@ -250,33 +249,6 @@ def cmd_check(a):
     return 1 if problems else 0
 
 
-def _list(a, keep):
-    got = _loaded(a)
-    if got is None:
-        return 1
-    patterns, _, problems = got
-    if problems:
-        print("the review files have problems: run nits.py check")
-        return 1
-    rows = sorted((p for p in patterns.values() if keep(p)), key=lambda p: (-len(p["sightings"]), p["slug"]))
-    for p in rows:
-        n = len(p["sightings"])
-        due = "due" if p["status"] == "open" and n >= DUE_AT else "-"
-        t = p["fields"].get("T-number", "-")
-        print("%s %d %s %s %s  %s  (prevent: %s; seen: %s)" % (
-            p["slug"], n, due, t, printsafe.clean(p["status"], 40), printsafe.clean(p["title"], 160),
-            printsafe.clean(p["fields"].get("Prevented by", ""), 120), printsafe.clean(", ".join(p["sightings"]), 200)))
-    return 0
-
-
-def cmd_count(a):
-    return _list(a, lambda p: len(p["sightings"]) >= a.min)
-
-
-def cmd_watch(a):
-    return _list(a, lambda p: p["status"] == "open" and len(p["sightings"]) >= WATCH_AT)
-
-
 def cmd_find(a):
     got = _loaded(a)
     if got is None:
@@ -292,17 +264,15 @@ def cmd_find(a):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("check", "count", "watch", "find"):
+    for name in ("check", "find"):
         s = sub.add_parser(name)
         if name == "find":
             s.add_argument("t")
         s.add_argument("--review", default=REVIEW)
         if name == "check":
             s.add_argument("--proposals", default=proposals.LEDGER)
-        if name == "count":
-            s.add_argument("--min", type=int, default=1)
     a = p.parse_args(argv)
-    return {"check": cmd_check, "count": cmd_count, "watch": cmd_watch, "find": cmd_find}[a.cmd](a)
+    return {"check": cmd_check, "find": cmd_find}[a.cmd](a)
 
 
 if __name__ == "__main__":

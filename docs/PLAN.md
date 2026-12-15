@@ -15,7 +15,10 @@ merges, the increment moves to "Done", its slice table under a
 `### <increment>: ...` heading there with its cells as they were, and the
 next one is sliced. A session
 that starts a slice sets its status to `in progress (<branch>)` first, so
-other sessions and agents can see that it is taken. A criterion
+other sessions and agents can see that it is taken; the same commit sets
+every merged slice's row still `in review` to `done` (a merged PR cannot
+set its own row; `python3 -I -B .claude/chain/maintain.py plan` lists
+such rows, and `/maintain` shows them). A criterion
 that moves to another slice is moved, never dropped, and "Changes" records it.
 
 Criterion tags: `(M2.2c)` = planned for that slice; `#31` = closed by that PR;
