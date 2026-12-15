@@ -298,6 +298,22 @@ Pages, as a merged PR's run needs `HC=`):
 - #269: after a restart with another `--description` (markdown and a
   `<b>` tag), the panel showed it, the markdown styled, the tag as text.
 
+With other users scripted over the WebSocket (a scratch script, not in
+the repository):
+
+- #218: an older message of an unopened thread edited while running
+  gave no `●`, and opening it showed no `new messages` rule; a thread
+  made from two older messages of a room had no `●`, nor after a
+  restart.
+- #162's `counted` line with `"edit":true` for such an edit: superseded
+  by #218, which stopped counting it; no line, as intended now.
+- #286: a rename showed on the user's earlier messages at once.
+- #293 and #296: a click on a message's reactions opened the view at
+  who reacted; with seven people on five emoji the line wrapped only at
+  `, ` and read right.
+- #232: the user's own post made elsewhere while apron-tui was closed,
+  then another's: the divider fell below the user's message.
+
 | PR | Slice | What landed | §12 criteria closed |
 |---|---|---|---|
 | #155 | (M2.4 fix) | The UI says on exit when its state could not be saved | none |
@@ -391,12 +407,10 @@ follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
 - **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60, resizing a busy room still instant; `g` in a large room quick, #66), with the Pi timing of view builds (#60) and the width-table stand-ins (#56); Terminal.app and the phone (rex app) over the whole M2.2 UI, including the phone boxes left open in #88, #90, #94, #96, #97 and #100. The results go in the M2.2 Done note.
 - **Owed hand checks from M2.3**, before the M2 review: Terminal.app, the whole M2.3 UI on the phone (rex app), including typing on the phone keyboard, and LXTerminal on the Pi for any of slices a, b2, c, d and e whose PR left it open.
 - **Owed hand checks from M2.4**, before the M2 review (those run so far
-  are in the M2.4 Done note): the mouse (#296): a click on reactions,
-  and swipe and tap on the phone (item 29); the connection down for a
-  day (#244, item 29); Terminal.app and the whole M2.4 UI on the phone
-  (rex app); and the by-hand boxes left unticked in #162 (a `counted`
-  line for an edit), #172 (the phone), #195, #218, #232, #250, #254 (the
-  phone), #260 (the phone), #286 (a rename) and #293.
+  are in the M2.4 Done note): swipe and tap on the phone (#296, item
+  29); the connection down for a day (#244, item 29); Terminal.app and
+  the whole M2.4 UI on the phone (rex app), with the phone boxes left
+  unticked in #172, #195, #250, #254, #260 and #293.
 - **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
   1. The M2 to M3 repo-health review of docs/health/README.md, by the `repo-health` agent. The later steps start from its numbers and recommendations.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
