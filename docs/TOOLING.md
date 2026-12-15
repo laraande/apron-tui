@@ -214,6 +214,12 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 
 ### Other
 
+- **A brief's `hc` item the run can't meet stops brief-to-pr.**
+  `check_brief.py` asks for an `hc` item when the Code section names
+  `internal/render`, and the run's checks run the scenario it names,
+  even when the brief's Stop and ask lets the builder leave it out. Hit
+  once (#316, 2026-12-15: red at the checks, no review ran; a brief
+  change dropped the item). Un-parks on a second hit.
 - **A fix branch has no claim until pr-ready.** The red test keeps it
   unpushed, so nothing on GitHub shows the fix is taken and PLAN can
   only guess its PR number. Hit once (fix-signin-welcome-markdown,
