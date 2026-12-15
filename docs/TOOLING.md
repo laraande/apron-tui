@@ -103,7 +103,9 @@ shows the old head. Its message says the marked commit and HEAD are
 the same and to finish pr-ready, not that GitHub is behind.
 Evidence: pull request #308, 2026-12-15 (refused twice; passed after a
 loop that waited for `gh pr view --json headRefOid` to give HEAD);
-hits: 1.
+pull request #318, 2026-12-15 (refused once in one command with the
+push, once a few seconds after a push of its own; passed on a retry);
+hits: 2.
 Fix sketch: pr-ready step 5 says to push in a command of its own and
 wait for the PR's head to be HEAD before `gh pr ready`; or the gate's
 message names the case when the marked commit is HEAD and only
