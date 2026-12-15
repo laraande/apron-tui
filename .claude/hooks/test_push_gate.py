@@ -56,7 +56,7 @@ class PushGateTest(unittest.TestCase):
         sh(r, "git", "commit", "-q", "-m", "init")
         sh(r, "git", "push", "-q", "origin", "main")
         # m2/ok changes only code (and its own scenario); the rest each
-        # change one protected path (docs/CHAIN.md, Safety).
+        # change one protected path (docs/PROCESS.md, "Protected paths").
         for branch, path in (
             ("m2/ok", "main.go"),
             ("m2/hc", "handcheck/m2.hc"),

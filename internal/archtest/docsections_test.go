@@ -12,8 +12,8 @@ import (
 	"testing"
 )
 
-// A living doc that sends its reader to a section by name ("docs/CHAIN.md,
-// "Starting the workflow"") sends them to nothing once the section is
+// A living doc that sends its reader to a section by name ("docs/PROCESS.md,
+// "Rebasing a branch"") sends them to nothing once the section is
 // renamed (patterns/skill-names-doc-section-repo: a skill named a CHAIN.md
 // heading that had changed). TestDocPathsExist checks the paths; this test
 // checks the section names quoted after them, in the living docs and in
@@ -21,15 +21,15 @@ import (
 // read as docs.
 //
 // A section reference is a Markdown file name, an optional comma, and a
-// name in double quotes: `docs/CHAIN.md, "Safety"`, `CONTRIBUTING.md
+// name in double quotes: `docs/PROCESS.md, "Safety"`, `CONTRIBUTING.md
 // "Saying you're on it"`, the name possibly broken across lines. The file
 // is found as the repo path it names, else next to the doc, else as the
-// one tracked .md file of that base name (`CHAIN.md`); a base name more
+// one tracked .md file of that base name (`PROCESS.md`); a base name more
 // than one file has is reported, and so is a path that no tracked file
 // has under a top-level folder holding a tracked doc or .claude/ script
 // (docs/, .claude/, handcheck/, tools/: another repository's docs/API.md
 // is reported too, so name such a file by its repository). The path may
-// be backticked (`docs/CHAIN.md`, "Safety"). The name must be one of the
+// be backticked (`docs/PROCESS.md`, "Safety"). The name must be one of the
 // file's named parts: a heading, the bold lead of a line or list item (`- **What gets
 // harder.**`), or a list item's lead before a colon (`- Starting the
 // workflow: ...`), the same text, or for a heading that text then " (", ": " or ", "
@@ -37,7 +37,7 @@ import (
 // "Intake: what goes into the backlog" takes "Intake", and "Triage,
 // questions and the review mark" takes "Triage").
 //
-// Not checked: a name without quotes (`docs/CHAIN.md, Safety`, which
+// Not checked: a name without quotes (`docs/PROCESS.md, Safety`, which
 // reads the same as a path followed by a phrase), a reference without
 // the .md file (`BACKLOG "Fixes ..."`), a file not in this repository
 // (the server's SERVER.md, a path whose first folder holds no tracked

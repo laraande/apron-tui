@@ -72,8 +72,8 @@ its "Now" section holds at most 5 entries; a parked entry not hit
 again by the next milestone boundary is dropped there (the first such
 drop is at the end of M3); and at most one tooling PR that works an
 entry per merged product PR (a slice, an increment or a product fix),
-from M3 on: inside the tooling milestone (`docs/PLAN.md`, M2.5),
-tooling PRs are the planned work. Only Now entries are
+from M3 on: the rows of the tooling milestone (`docs/PLAN.md`, M2.5)
+are planned work and don't count. Only Now entries are
 worked. Agents list
 them with the `tools-session` skill, which hides those already being
 worked on.

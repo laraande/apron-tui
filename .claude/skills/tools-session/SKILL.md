@@ -22,11 +22,15 @@ by the next milestone boundary is dropped there (the first such drop
 is at the end of M3); and at most one tooling PR that works an entry
 per merged product PR (a slice, an increment or a product fix;
 entry-only docs PRs, Go version bumps and Dependabot PRs don't
-count). That last rule applies from M3 on: inside the tooling
-milestone (`docs/PLAN.md`, M2.5), tooling PRs are the planned work.
-So from M3 on, before step 2, look at the open and
-merged PRs since the last product PR merged: if a tooling PR is already
-among them, say so and ask the user before starting another. A Parked
+count). That last rule applies from M3 on, and never to a row of the
+tooling milestone (`docs/PLAN.md`, M2.5): those are planned work.
+So from M3 on, for an entry that is no M2.5 row, before step 2, look
+at the open and merged PRs since the last product PR merged: if a
+tooling PR that is no M2.5 row is already among them, say so and ask
+the user before starting another. For an entry that is an M2.5 row,
+set its `docs/PLAN.md` row as the work goes, each in a commit of its
+own: `in progress` with the branch, then `in review` with the draft
+PR's number. A Parked
 entry is not worked from here: the maintainer moves it to Now first.
 Product bugs and chores (what someone using apron-tui would notice,
 and work in `internal/` or `cmd/`) stay in `docs/BACKLOG.md` and are

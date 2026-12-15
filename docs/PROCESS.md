@@ -20,7 +20,8 @@ as a chain of agents. Its design is archived, as it stood that day, in
 
 Three sessions take part. The **planner** is an interactive session
 with the user: it writes the brief, starts the builder, and answers for
-the branch. The **builder** is one agent the planner starts. A fresh
+the branch; the session that runs `pr-ready` is the branch's planner
+from then on. The **builder** is one agent the planner starts. A fresh
 session runs `pr-ready`. The maintainer merges.
 
 | Step | A slice | A fix in `internal/` or `cmd/` | Tooling or docs |
@@ -162,10 +163,12 @@ through the fix lane. What differs from a slice:
   at the file. The JSON it prints has `old_head`: `git reset --keep
   <old_head>` undoes it.
 - **A slice claimed as a draft PR** (pushed without `-u` after its
-  brief commit) takes `--pushed-brief yes` at that rebase: its fold
+  brief commit) takes `--pushed-brief yes` at that rebase: its rebase
   rewrites commits origin holds, and it may conflict with
   `origin/main` in one of them (a PLAN row edit against a plan PR),
-  which merging main in can't resolve. `rebase.py` asks origin fresh
+  which merging main in can't resolve. The rebase onto `origin/main`
+rewrites the claim's pushed commits every time, conflict or not, so
+the flag is needed whenever origin holds them. `rebase.py` asks origin fresh
   and goes on only when origin holds nothing but the branch's
   leading pre-build commits (each changes `docs/PLAN.md` or slice
   briefs and nothing else; no merge, no fixup, nothing HEAD lacks). It
@@ -252,10 +255,19 @@ Two hooks run in every session (`.claude/settings.json`):
   delete a branch, and MCP writes to `main`. Force-pushes to other
   branches are allowed: a slice claim's rebase and a draft mockup PR's
   fold need one.
-- **`pr-gate.py`** (Bash) refuses `gh pr create` (except `--draft`) and
-  `gh pr ready` until `.claude/hooks/mark-ready.sh` has passed on HEAD.
+- **`pr-gate.py`** (Bash) refuses `gh pr create` (except `--draft`),
+  `gh pr ready` and the API calls that mark a PR ready until
+  `.claude/hooks/mark-ready.sh` has passed on HEAD, and a create whose
+  commit isn't pushed.
 
-When the push gate can't judge a call (input it can't read, an internal
+Both gates also refuse a command they can't parse when it names what
+they guard: the push gate a Bash command it can't split, or whose
+heredoc it can't find, that names git or gh; the PR gate one that
+mentions `gh pr create` or `gh pr ready`, a draft's too. A PR body in
+a heredoc inside `$(...)` is the usual case: pass it with
+`--body-file`. Each hook's docstring is the home of what it refuses.
+
+When the push gate itself fails (input it can't read, an internal
 error, no `python3`), it refuses a Bash command that mentions push or
 merge as a word, or an MCP tool that may merge, push or delete a
 branch, and lets every other call through, so a broken gate doesn't
@@ -295,7 +307,9 @@ No slice or fix branch changes one: a brief never names one as a file
 to change (`check_brief.py` refuses it), the builder is told never to,
 and the planner checks the diff. A slice's own `handcheck/*.hc`
 scenario is not protected. A tooling PR changes them by design, and
-gets pr-ready's Tooling row.
+gets pr-ready's Tooling row. This page is not on the list yet (a
+change to it gets the Tooling row all the same); the hook of
+`docs/TOOLING.md`'s gaps entry adds it.
 
 ### Nothing private
 
@@ -310,8 +324,8 @@ body and each later edit of it.
 ## Nit patterns
 
 `docs/review/nits/` and `docs/review/patterns/` are an archive: no nits
-file and no pattern file is written, and no pattern waits for a
-decision. `make nits` (`nits.py count`) still counts what is there, and
+file, no pattern file and no retro of a build is written, and no
+pattern waits for a decision. `make nits` (`nits.py count`) still counts what is there, and
 `nits.py find T<n>` finds a pattern by the number merged PRs cite. The
 rules the patterns produced are in `docs/review/STANDARDS.md`, which
 reviews follow. The ledger `docs/chain/proposals.md` is an archive too;
@@ -345,5 +359,6 @@ In use, with the modules they import (`fold.py`, `runlog.py`):
 
 Every other script there, the workflow under `.claude/workflows/`, the
 `validator` agent and the `chain-retro` and `chain-sweep` skills belong
-to the archived workflow. Nothing runs them, and `docs/PLAN.md` (M2.5)
-has the row that removes them.
+to the archived workflow. No session runs them; their tests still run
+in `make hooktest`, and `docs/PLAN.md` (M2.5) has the row that removes
+them.

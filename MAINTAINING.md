@@ -75,10 +75,10 @@ comment. Only the maintainer moves an issue into Ready.
   of an increment, the slice PR that does it adds its PLAN row and
   deletes the entry. The plan holds only what is agreed.
 - **Tooling items** come from the Now section of `docs/TOOLING.md`
-  (at most 5 entries). Inside the tooling milestone (`docs/PLAN.md`,
-  M2.5) they are the planned work; from M3 on, at most one tooling PR
-  that works an entry per merged product PR (a slice, an increment or
-  a product fix).
+  (at most 5 entries). The rows of the tooling milestone
+  (`docs/PLAN.md`, M2.5) are planned work; from M3 on, at most one
+  other tooling PR that works an entry per merged product PR (a slice,
+  an increment or a product fix).
   `tools-session` lists them, and the maintainer picks one when a
   session is free for tooling.
 - **At each milestone boundary** (a milestone's last increment
@@ -173,7 +173,8 @@ rules (its header): an entry needs a hit, a real run or PR that ran
 into it, and a repeat raises its hit count; Now holds at most 5
 entries; a parked entry not hit again by the next milestone boundary
 is dropped there, first at the end of M3; from M3 on, at most one
-tooling PR that works an entry per merged product PR. The maintainer
+tooling PR that works an entry per merged product PR (the tooling
+milestone's rows don't count). The maintainer
 accepts its entries as any backlog PR, and does the grooming at
 milestone boundaries (above, "Scheduling: what is worked next").
 
