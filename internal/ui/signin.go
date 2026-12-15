@@ -506,7 +506,7 @@ func (m *Shell) addServerLine(text string, f []string) tea.Cmd {
 	if r, ok := m.firstRoom(i); ok {
 		m.goTo(r)
 	}
-	return m.say(s.name().String()+" is already listed", stPlain)
+	return m.say(s.nameWithHost()+" is already listed", stPlain)
 }
 
 // addDone is an /add-server line that succeeded (B5): it leaves the

@@ -322,7 +322,7 @@ func TestN79_AddServerAsksQueuedNow(t *testing.T) {
 func TestAddServerAlreadyListed(t *testing.T) {
 	m, s, fa := addShell(t, SignInOutcome{User: ada()})
 	addLineCmd(m, "/add-server wss://home.example")
-	if m.notice == nil || m.notice.text.String() != "Home Lab is already listed" {
+	if m.notice == nil || m.notice.text.String() != "Home Lab (home.example) is already listed" {
 		t.Errorf("notice %+v", m.notice)
 	}
 	if len(fa.runs) != 0 || m.asking() || len(m.servers) != 2 || len(s.posts) != 0 {
@@ -341,6 +341,23 @@ func TestAddServerAlreadyListed(t *testing.T) {
 	}
 }
 
+// fix-already-listed-host (F1): the notice names the listed server's host
+// after its title (§3.1), so that two servers with one title can be told
+// apart.
+func TestAddServerAlreadyListedNamesHost(t *testing.T) {
+	m, _, fa := addShell(t, SignInOutcome{User: ada()})
+	addLineCmd(m, "/add-server wss://home.example")
+	if m.notice == nil || m.notice.text.String() != "Home Lab (home.example) is already listed" {
+		t.Errorf("notice %+v, want Home Lab (home.example) is already listed", m.notice)
+	}
+	if got := bar(m, 100); !strings.Contains(got, "Home Lab (home.example) is already listed") {
+		t.Errorf("status bar %q", got)
+	}
+	if len(fa.runs) != 0 {
+		t.Errorf("sign-ins %d, want none", len(fa.runs))
+	}
+}
+
 // C21 (B10): a listed server connecting, waiting for its server frame,
 // signing in, listing, waiting to retry, or closed for good before its
 // first sign-in is already listed; one not connected for another reason
@@ -351,7 +368,7 @@ func TestAddServerOtherStates(t *testing.T) {
 		m, _, fa := addShell(t, SignInOutcome{User: ada()})
 		feed(m, serverMsg{1, client.StateChanged{State: st}})
 		addLineCmd(m, "/add-server home.example")
-		if len(fa.runs) != 0 || m.notice == nil || m.notice.text.String() != "Home Lab is already listed" {
+		if len(fa.runs) != 0 || m.notice == nil || m.notice.text.String() != "Home Lab (home.example) is already listed" {
 			t.Errorf("%s: runs %d, notice %+v", st, len(fa.runs), m.notice)
 		}
 	}
@@ -707,7 +724,7 @@ func TestAddServerSanitizes(t *testing.T) {
 			feed(m, serverMsg{1, client.ServerChanged{Server: proto.Server{Title: "Home" + h + "END", Capabilities: []string{"history"}}}})
 			addLineCmd(m, "/add-server home.example")
 			return m
-		}, []string{"Home", "END is already listed"}},
+		}, []string{"Home", "END (home.example) is already listed"}},
 		{"typed address", func(t *testing.T, h string) *Shell {
 			// Without hostile's CR: a line break makes the line a usage
 			// error (TestAddServerLineBreakIsUsage), not an address.
@@ -994,5 +1011,91 @@ func TestAddServerSignedInNotConnected(t *testing.T) {
 	}
 	if m.following {
 		t.Error("still waiting for the first room of a server that did not start")
+	}
+}
+
+// fix-already-listed-host (F1 to F3): a title that shows is followed by
+// the host, with a port that is not the default; no title that shows, and
+// the address is the name, its host once.
+func TestAddServerAlreadyListedHostForms(t *testing.T) {
+	for _, tc := range []struct{ name, title, addr, line, want string }{
+		{"port", "Lab", "wss://home.example:8443/", "/add-server wss://home.example:8443", "Lab (home.example:8443) is already listed"},
+		{"untitled", "", "wss://home.example/", "/add-server home.example", "home.example is already listed"},
+		{"controls only", "\x1b[31m\u202e\x07", "wss://home.example/", "/add-server home.example", "home.example is already listed"},
+		{"hostile title", "Lab\x1b]0;x\x07\u202e", "wss://home.example/", "/add-server home.example", "Lab (home.example) is already listed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _, fa := addShell(t, SignInOutcome{User: ada()})
+			i := slices.IndexFunc(m.servers, func(s server) bool { return s.addr == "wss://home.example/" })
+			if i < 0 {
+				t.Fatal("no home.example server")
+			}
+			m.servers[i].title, m.servers[i].addr = tc.title, tc.addr
+			addLineCmd(m, tc.line)
+			if len(fa.runs) != 0 || len(m.servers) != 2 || m.notice == nil {
+				t.Fatalf("runs %d, servers %d, notice %v", len(fa.runs), len(m.servers), m.notice)
+			}
+			got := m.notice.text.String()
+			if got != tc.want {
+				t.Errorf("notice %q, want %q", got, tc.want)
+			}
+			if j := strings.IndexFunc(got, unsafeRune); j >= 0 {
+				t.Errorf("control at %d in %q", j, got)
+			}
+			if !strings.Contains(bar(m, 100), got) {
+				t.Errorf("bar %q lacks %q", bar(m, 100), got)
+			}
+		})
+	}
+}
+
+// fix-already-listed-host: two servers with one title, each named by
+// /add-server, give two notices, told apart by the host (§3.1, N78).
+func TestAddServerAlreadyListedSameTitle(t *testing.T) {
+	m, _, fa := addShell(t, SignInOutcome{User: ada()})
+	m.servers[0].title = "Home Lab"
+	var got []string
+	for _, line := range []string{"/add-server chat.example", "/add-server home.example"} {
+		addLineCmd(m, line)
+		if m.notice == nil {
+			t.Fatalf("%s: no notice", line)
+		}
+		got = append(got, m.notice.text.String())
+	}
+	want := []string{"Home Lab (chat.example) is already listed", "Home Lab (home.example) is already listed"}
+	if !slices.Equal(got, want) {
+		t.Errorf("notices %q, want %q", got, want)
+	}
+	if len(fa.runs) != 0 || len(m.servers) != 2 {
+		t.Errorf("sign-ins %d, servers %d", len(fa.runs), len(m.servers))
+	}
+}
+
+// fix-already-listed-host (F3, C4): a titled server's host reaches the
+// notice only through sanitize, also when its address is hostile and does
+// not parse (host's withoutQuery fallback): no control, ESC, C1 or bidi
+// control survives, and the query is left out.
+func TestAddServerAlreadyListedHostileHost(t *testing.T) {
+	for _, addr := range []string{
+		"wss://ho\x1b]0;x\x07st\u202e.example/?token=secret",
+		"wss://home\u0085\u2066.example:8443/\x9b31m?token=secret",
+		"\x1b[2J\u202dhome.example?token=secret",
+	} {
+		s := server{title: "Lab\x1b[31m\u202e", addr: addr}
+		got := s.nameWithHost()
+		if !strings.HasPrefix(got, "Lab (") || !strings.HasSuffix(got, ")") {
+			t.Errorf("%q: name %q, want Lab (<host>)", addr, got)
+		}
+		if j := strings.IndexFunc(got, unsafeRune); j >= 0 || strings.Contains(got, "\x1b") {
+			t.Errorf("%q: control at %d in %q", addr, j, got)
+		}
+		if strings.Contains(got, "secret") {
+			t.Errorf("%q: query in %q", addr, got)
+		}
+		m, _, _ := addShell(t, SignInOutcome{User: ada()})
+		m.say(got+" is already listed", stPlain)
+		if b := bar(m, 200); !strings.Contains(b, got) || strings.IndexFunc(b, unsafeRune) >= 0 {
+			t.Errorf("%q: bar %q", addr, b)
+		}
 	}
 }
