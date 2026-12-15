@@ -167,8 +167,10 @@ asking whether to go on. What the run returned says where to start:
   branch, fix it and go on by hand from that step of this skill; if
   an agent died, start the run again with the Workflow tool's
   `resumeFromRunId`, which reuses what finished. A stop whose cause
-  is the workflow's own tooling is a hit for `docs/TOOLING.md` (the
-  entry's trial counts them).
+  is the workflow's own tooling goes to `docs/TOOLING.md` as any
+  tooling problem does (handoff, step 4); in one of the first three
+  M3 slice runs it also counts against the workflow's trial
+  (`docs/PLAN.md`, M2.5), and the slice PR's Reviews names it.
 - **`status` `args`**: no agent ran; `reason` names the argument.
   Correct it and start again.
 
@@ -348,7 +350,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
 - A change made after the reviews (any kind of PR) gets no review of
   its own: it reruns `make check` (`mark-ready.sh`), and in a product
   PR the re-check above if it changes non-test code.
-- Fold and rebase with `.claude/chain/rebase.py` (docs/PROCESS.md,
+- Fold and rebase with `.claude/scripts/rebase.py` (docs/PROCESS.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
   checks each file's changes and runs `go test` on every commit, and
   moves the branch only when all of that passes. On a conflict or a
@@ -361,7 +363,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
   only its unpushed commits (`git rebase --autosquash @{u}`), and merge
   main in only if it
   conflicts (CONTRIBUTING.md; after a merge that touched
-  `docs/BACKLOG.md`, `python3 -I -B .claude/chain/backlog_merge.py
+  `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
   check` passes); `git log --format=%s origin/main..HEAD`
   then shows no `fixup!` or `amend!` subject. The checks agent of step
   2.1 does not run again: `mark-ready.sh` (below) repeats all its
@@ -373,7 +375,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
   so that commit fails `go test` (`rebase.py` expects it, and checks
   the test is still red there). After `rebase.py` and before
   `mark-ready.sh`, move the test into the fix's commit: `python3 -I
-  -B .claude/chain/fix_lane.py move --worktree <worktree> --base
+  -B .claude/scripts/fix_lane.py move --worktree <worktree> --base
   <onto> --brief-commit <brief_commit> --brief
   docs/briefs/fix-<slug>.md`, with the `onto` and `brief_commit` of
   `rebase.py`'s JSON. Every commit then passes `go test`, and HEAD's
@@ -545,7 +547,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
   `MERGED`: run the `handoff` skill. `CLOSED`: stop and tell the user.
   `CONFLICTING`: merge `main` in (CONTRIBUTING.md, "Pull requests and
   CI"). When the merge touched `docs/BACKLOG.md`, run
-  `python3 -I -B .claude/chain/backlog_merge.py check`; on a problem
+  `python3 -I -B .claude/scripts/backlog_merge.py check`; on a problem
   line, fix the file as it says and amend the merge before pushing (a
   line saying both sides changed an entry asks for a read: the entry
   is right when it holds both changes).

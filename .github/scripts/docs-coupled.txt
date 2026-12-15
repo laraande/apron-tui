@@ -50,5 +50,5 @@ docs/health/*           go test ./tools/pages-index
 docs/journal/*          go test ./tools/pages-index
 # test_proposals.py checks the real ledger, which names the nit patterns
 # of docs/review/; test_nits.py checks the real review files.
-docs/chain/*            python3 -I -B -m unittest discover -s .claude/chain -p test_proposals.py && python3 -I -B -m unittest discover -s .claude/chain -p test_nits.py
-docs/review/*           python3 -I -B -m unittest discover -s .claude/chain -p test_proposals.py && python3 -I -B -m unittest discover -s .claude/chain -p test_nits.py
+docs/chain/*            python3 -I -B -m unittest discover -s .claude/scripts -p test_proposals.py && python3 -I -B -m unittest discover -s .claude/scripts -p test_nits.py
+docs/review/*           python3 -I -B -m unittest discover -s .claude/scripts -p test_proposals.py && python3 -I -B -m unittest discover -s .claude/scripts -p test_nits.py

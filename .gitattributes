@@ -1,5 +1,5 @@
 # docs/BACKLOG.md merges by entry: each side's added, removed and changed
-# entries, a new one at the end of its section (.claude/chain/backlog_merge.py;
+# entries, a new one at the end of its section (.claude/scripts/backlog_merge.py;
 # `make merge-drivers`, which `make worktree` runs, sets the driver up).
 # Without it set up, git merges the file as any other.
 docs/BACKLOG.md merge=backlog

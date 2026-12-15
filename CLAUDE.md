@@ -90,7 +90,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   pushed as its claim counts as opened); fixes after that are new
   commits.
 - Following main: a slice or fix branch is rebased only by the planner,
-  with `.claude/chain/rebase.py` (docs/PROCESS.md, "Rebasing a branch"):
+  with `.claude/scripts/rebase.py` (docs/PROCESS.md, "Rebasing a branch"):
   before a build only when the builder can't go on against its base (a
   check red on base that main has fixed), and once in pr-ready (step 4,
   before the PR opens), never during a build,
@@ -274,8 +274,8 @@ or M4.x feature may be a single slice.
   ≥ 85% statement coverage, and any gap is explained.
 - Every bug fix starts with a failing test that reproduces it.
 - To check that a test fails without its fix: `python3 -I -B
-  .claude/chain/worktree.py scratch <scratch dir> <earlier commit>`, copy
-  the new test in (only it and what it needs), run
+  .claude/scripts/worktree.py scratch <scratch dir> <earlier commit>`,
+  copy the new test in (only it and what it needs), run
   `go test -timeout 120s -run '^TestX$' ./pkg/`, then `git worktree remove
   --force <scratch dir>`.
   Never use `git stash` for this.

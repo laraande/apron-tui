@@ -24,10 +24,11 @@ The four rules:
    or beside it; nor do entry-only docs PRs, Go version bumps and
    Dependabot PRs.
 
-The tooling milestone is M2.5 in `docs/PLAN.md`: its row d is the
-first Now entry below, kept for its trial (the pull requests of rows
-a, b and c removed their entries, as a working PR does when nothing
-of its entry is left).
+The tooling milestone is M2.5 in `docs/PLAN.md`. The pull requests of
+its rows a, b, c and e removed their entries, as a working PR does when
+nothing of its entry is left; row d's entry went in row e's PR, after
+its acceptance run passed, and the rule of its trial on the first three
+M3 slices moved to `docs/PLAN.md`.
 
 The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
@@ -45,23 +46,6 @@ entries moved here is in the history of docs/BACKLOG.md, before the change
 that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
-
-### The thin workflow (M2.5d)
-
-What hurt: the slice-build chain stopped runs and cost reruns for tooling
-reasons (a preflight relay, an approval, an audit flag, see the retros); it
-is parked (2026-12-14, chain review).
-Evidence: the 2026-12-14 chain review (figures in pull request #305's
-description); hits: not recorded as a count in the review.
-Built: the `brief-to-pr` workflow and its three rules (`docs/PROCESS.md`,
-"The workflow"). Acceptance passed on 2026-12-15: the backlog bug
-`"Already listed" names the server by its title only` went from its
-fix brief to pull request #311 in one run (6 agents, no stop, no
-question).
-Fix sketch: nothing to build. Left is the trial: the first three M3
-slices; keep it if at least 2 of 3 finish without a tooling stop.
-Each stop of a run that is the workflow's own tooling is a hit here.
-Size: L.
 
 ### slice-brief asks where each new behavior does nothing
 
@@ -229,9 +213,6 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **protect-paths.py misses Bash writes before a builder's first edit**,
   so every workflow fixer agent's (the hook's header). One hit (run
   wf_a5d283b7-1f4), caught by the planner's read; un-parks on a second.
-- **Move the scripts in use out of `.claude/chain/`** (M2.5e,
-  optional). No hit: the folder's name misleads, and nothing breaks;
-  un-parks by the user's decision after M2.5d.
 - **A merge queue, in an organization.** Needs a GitHub organization;
   un-parks on a red `main` that two PRs broke together.
 - **Trim the per-call context floor (the user decides).** Waits for the

@@ -97,7 +97,10 @@ and what each phase returned (`build`, `checks`, `checklist`,
 
 When the workflow itself can't run, the planner builds by hand with
 one `builder` agent (slice-brief, step 5), and `pr-ready` runs whole.
-Such a stop is a hit for the workflow's entry in `docs/TOOLING.md`.
+Such a stop goes to `docs/TOOLING.md` as any tooling problem does; in
+one of the first three M3 slice runs it also counts against the
+workflow's trial (`docs/PLAN.md`, M2.5), and the slice PR's Reviews
+names it.
 
 ### The builder agent and its limits
 
@@ -217,7 +220,7 @@ through the fix lane. What differs from a slice:
   ```sh
   mkdir -p -m 700 ~/.local/state/apron-tui/chain &&
   S=$(mktemp -d ~/.local/state/apron-tui/chain/rebase-XXXXXX) &&
-  python3 -I -B .claude/chain/rebase.py --worktree <worktree> --scratch "$S/wt"
+  python3 -I -B .claude/scripts/rebase.py --worktree <worktree> --scratch "$S/wt"
   ```
 
   It works in a scratch worktree, with git rerere on. It fetches
@@ -261,7 +264,7 @@ the flag is needed whenever origin holds them. `rebase.py` asks origin fresh
   reports the file as changed (`rerere`, `changed`), for the planner
   to check and accept.
 - **`docs/BACKLOG.md` merges by entry** (`.gitattributes`,
-  `.claude/chain/backlog_merge.py`; `make worktree` sets the driver up,
+  `.claude/scripts/backlog_merge.py`; `make worktree` sets the driver up,
   `make merge-drivers` in any other checkout). The driver applies each
   side's added, removed and changed entries, a new one at the end of
   its section and the branch's after main's, in a local rebase and a
@@ -437,9 +440,12 @@ with a new commit. A conflict is resolved by merging `main` in. The
 watch reads a PR only as fields (state, mergeable, checks), never a
 body, comment, review or CI log, which anyone can write to.
 
-## The scripts under `.claude/chain/`
+## The scripts under `.claude/scripts/`
 
-All in use, with the modules they import (`fold.py`, `printsafe.py`):
+All in use, with the modules they import (`fold.py`, `printsafe.py`).
+They were under .claude/chain/ until `docs/PLAN.md`, M2.5e; the
+records (`docs/chain/`, `docs/review/`, the journal, merged briefs)
+and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 
 | Script | Used by |
 |---|---|

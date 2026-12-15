@@ -20,7 +20,7 @@ COUPLED = """# comment
 CLAUDE.md full
 .claude/*	full
 docs/PLAN.md   go test ./tools/pages-index
-docs/review/*  python3 -I -B -m unittest discover -s .claude/chain -p test_nits.py
+docs/review/*  python3 -I -B -m unittest discover -s .claude/scripts -p test_nits.py
 """
 
 BACKLOG = """# Backlog

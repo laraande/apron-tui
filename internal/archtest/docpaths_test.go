@@ -20,7 +20,7 @@ import (
 //
 // A repo path is a backticked span with no space whose first segment is
 // a top-level folder of this repository (`internal/store`,
-// `.claude/chain/audit_run.py`), with a leading ./ dropped and a
+// `.claude/scripts/rebase.py`), with a leading ./ dropped and a
 // trailing :line, #anchor or / ignored. A span with a pattern or a
 // placeholder in it (* ? [ { < $ ...) is not checked: it names many
 // paths or none. Lines in code fences (``` or ~~~) are not checked:

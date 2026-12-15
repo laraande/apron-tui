@@ -243,7 +243,7 @@ func TestDocSectionsExist(t *testing.T) {
 		}
 	}
 	// A wrong listing must not pass by checking nothing.
-	if !strings.Contains(files["docs/PROCESS.md"], "## Safety") || files[".claude/chain/rebase.py"] == "" {
+	if !strings.Contains(files["docs/PROCESS.md"], "## Safety") || files[".claude/scripts/rebase.py"] == "" {
 		t.Fatalf("listed %d .md files, without docs/PROCESS.md's Safety: the listing is wrong", len(files))
 	}
 	refs := 0
@@ -269,9 +269,9 @@ func TestSectionSource(t *testing.T) {
 		"CLAUDE.md":                        true,
 		".claude/skills/pr-ready/SKILL.md": true,
 		".claude/workflows/slice-build.js": true,
-		".claude/chain/audit_run.py":       true,
+		".claude/scripts/rebase.py":        true,
 		".claude/hooks/mark-ready.sh":      true,
-		".claude/chain/test_runlog.py":     false,
+		".claude/scripts/test_rebase.py":   false,
 		".claude/settings.json":            false,
 		"docs/chain/proposals.md":          false,
 		"tools/x.py":                       false,

@@ -57,7 +57,7 @@ lint:
 hooktest:
 	python3 -I -B -m unittest discover -s .claude/hooks -p 'test_*.py'
 	python3 -I -B -m unittest discover -s .claude/skills/slice-brief -p 'test_*.py'
-	python3 -I -B -m unittest discover -s .claude/chain -p 'test_*.py'
+	python3 -I -B -m unittest discover -s .claude/scripts -p 'test_*.py'
 	python3 -I -B -m unittest discover -s .claude/workflows -p 'test_*.py'
 
 conform:
@@ -74,7 +74,7 @@ handcheck:
 	go run ./tools/handcheck $(if $(RUNNER),with-pr-runner $(PR)) $(if $(PR),-pr $(PR)) $(if $(COMMENT),-comment $(COMMENT)) $(if $(PUBLISH),-publish $(PUBLISH)) $(HCFLAGS) $(HC)
 
 # A new branch's worktree from origin/main, protocol/ from the local copy
-# (.claude/chain/worktree.py). DIR defaults to ../apron-tui-<last part of BRANCH>.
+# (.claude/scripts/worktree.py). DIR defaults to ../apron-tui-<last part of BRANCH>.
 # Only the make command line sets BRANCH and DIR: a DIR exported in the
 # shell is not taken. The values reach the shell through the environment,
 # never pasted into the recipe. The fetch prunes, so a branch GitHub
@@ -86,12 +86,12 @@ worktree: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRAN
 worktree: export WT_DIR = $(if $(filter command line,$(origin DIR)),$(DIR),../apron-tui-$(notdir $(BRANCH)))
 worktree:
 	$(if $(WT_BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))
-	python3 -I -B .claude/chain/backlog_merge.py install
+	python3 -I -B .claude/scripts/backlog_merge.py install
 	@git fetch -q --prune origin || echo "make worktree: git fetch origin failed; starting from the origin/main this checkout has" >&2; \
-	python3 -I -B .claude/chain/worktree.py add "$$WT_BRANCH" "$$WT_DIR"
+	python3 -I -B .claude/scripts/worktree.py add "$$WT_BRANCH" "$$WT_DIR"
 
 # Remove a branch's worktree and the branch once its pull request has
-# merged, after the checks .claude/chain/worktree.py lists (done), or offer
+# merged, after the checks .claude/scripts/worktree.py lists (done), or offer
 # each such worktree (prune). Run in the main checkout: worktree.py refuses
 # a linked worktree, whose copy of it is a branch's, and a submodule. Only
 # the make command line sets BRANCH, which reaches the script through the
@@ -100,16 +100,16 @@ worktree:
 worktree-done: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRANCH))
 worktree-done:
 	$(if $(WT_BRANCH),,$(error usage: make worktree-done BRANCH=<type>/<slug>))
-	@env -u GH_TOKEN python3 -I -B .claude/chain/worktree.py done "$$WT_BRANCH"
+	@env -u GH_TOKEN python3 -I -B .claude/scripts/worktree.py done "$$WT_BRANCH"
 
 worktree-prune:
-	@env -u GH_TOKEN python3 -I -B .claude/chain/worktree.py prune
+	@env -u GH_TOKEN python3 -I -B .claude/scripts/worktree.py prune
 
 # The merge driver .gitattributes names for docs/BACKLOG.md, in the shared
 # git config, so every worktree has it: the main checkout's copy of
-# .claude/chain/backlog_merge.py, by absolute path, never a branch's.
+# .claude/scripts/backlog_merge.py, by absolute path, never a branch's.
 merge-drivers:
-	python3 -I -B .claude/chain/backlog_merge.py install
+	python3 -I -B .claude/scripts/backlog_merge.py install
 
 # The site's tooling ROI page (roi.html): tools/roi measures the last 28
 # days (today and the 27 before) from what only the maintainer's machine

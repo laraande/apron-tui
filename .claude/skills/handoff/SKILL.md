@@ -37,7 +37,7 @@ records row), so a fresh session costs more than it saves.
      `make -C <main checkout> worktree-done BRANCH=<branch>`. It
      checks GitHub for the merge, that nothing is unpushed or left in
      the tree or its submodules, and lists the ignored files it deletes
-     (`.claude/chain/worktree.py`).
+     (`.claude/scripts/worktree.py`).
      If it refuses, it names why: fix that or say so, and never remove
      the worktree by hand.
    - If it printed a `git -C <main checkout> pull --ff-only` line, run

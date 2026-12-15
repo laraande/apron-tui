@@ -301,7 +301,7 @@ Rules for the parts:
   brings (a rename, the a3 criteria); and every merged slice's row
   still `in review` set to `done`. Find those with
   `git fetch origin` and
-  `python3 -I -B .claude/chain/maintain.py plan --rev HEAD` (it reads
+  `python3 -I -B .claude/scripts/maintain.py plan --rev HEAD` (it reads
   the commit's PLAN, so run it again after the commit: it prints
   `none` and exits 0 when no merged row is left `in review`).
   Stage the brief alone and run

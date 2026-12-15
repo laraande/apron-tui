@@ -99,7 +99,7 @@ pushes the new commits to it.
 
 Once pushed, the branch counts as opened: later changes are new commits,
 and `main` is merged in only on a conflict (below, "Pull requests and
-CI"), except for a slice's claim (below). `.claude/chain/rebase.py`
+CI"), except for a slice's claim (below). `.claude/scripts/rebase.py`
 refuses a pushed branch. A fix-lane bug
 stays unpushed until `pr-ready` opens its PR (fix-brief); its claim is
 its worktree and its brief. A slice is claimed by
@@ -127,7 +127,7 @@ yourself and move it to In Progress.
 
    It fetches `origin`, makes `../apron-tui-<slug>` on a new branch from
    `origin/main` with no upstream, and fills `protocol/` from your main
-   checkout's copy (`.claude/chain/worktree.py`). It works without the
+   checkout's copy (`.claude/scripts/worktree.py`). It works without the
    network: if the fetch fails, it warns and starts from the
    `origin/main` you already have. A branch that already exists, here
    or on `origin`, is refused.
@@ -181,7 +181,7 @@ inside the PR where you found it. Put it under the section whose
 heading it fits (the BACKLOG intro says how), **at the end of that
 section**. Two PRs that append to one section still conflict on GitHub,
 which runs no merge drivers; a local rebase or merge of `main` merges
-the file by entry (`.claude/chain/backlog_merge.py`: `make worktree`
+the file by entry (`.claude/scripts/backlog_merge.py`: `make worktree`
 sets it up, `make merge-drivers` in any other checkout), so merging
 `main` in resolves it (below). Every entry starts with a **Kind**
 line, then the fields its kind needs; the BACKLOG intro lists both, and
@@ -222,7 +222,7 @@ The 83 patterns of the old `docs/chain/nits.md` moved to
 `docs/review/patterns/` on 2026-12-11 with their sightings, so their
 counts carried over; each keeps its old number (T1, T2, …) as a field,
 so the numbers cited in merged PRs still lead somewhere
-(`python3 -I -B .claude/chain/nits.py find T12`).
+(`python3 -I -B .claude/scripts/nits.py find T12`).
 
 ## The chain archive
 
@@ -267,7 +267,7 @@ require a branch to be up to date before merging, and each update reruns
 CI. Before a PR opens, rebase its branch on `main` (CLAUDE.md, "Git
 workflow"); after it opens, merge `main` in, and only when GitHub shows
 a conflict. After a merge that touched `docs/BACKLOG.md`,
-`python3 -I -B .claude/chain/backlog_merge.py check` confirms that the
+`python3 -I -B .claude/scripts/backlog_merge.py check` confirms that the
 branch's changes to it against `main` are its own entries, no more; it
 names each one that isn't (an entry `main` removed brought back, a
 title left without its body, one of the branch's entries lost). An
@@ -326,7 +326,7 @@ entries in `docs/BACKLOG.md` (each removed when done), worked with the
 1. **These guides** *(done, #192)*, with CLAUDE.md pointing here and its merge-`main`
    rule, and the README linking both guides.
 2. **Nits to `docs/review/`** *(done)*:
-   - `.claude/chain/nits.py` reads the per-PR nits files and the pattern
+   - `.claude/scripts/nits.py` reads the per-PR nits files and the pattern
      files and counted sightings (`make nits`, removed since, which
      marked an open pattern
      `due` at three; the maintainer decided between `STANDARDS.md` and a
@@ -347,7 +347,7 @@ entries in `docs/BACKLOG.md` (each removed when done), worked with the
      refusal message (merge `main` in only on a conflict).
 3. **A `maintain` skill** *(done)* for the maintainer: read-only, it
    reports what waits on the maintainer and acts on nothing
-   (`/maintain`, which runs `.claude/chain/maintain.py report`):
+   (`/maintain`, which runs `.claude/scripts/maintain.py report`):
    - pull requests ready to merge, in a suggested order (small and
      docs-only first), with conflicts, Deferred findings, and whether
      each deferred bug has a backlog entry;

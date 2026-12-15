@@ -52,7 +52,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import printsafe  # noqa: E402
 
 STATE = os.path.expanduser("~/.local/state/apron-tui/chain")
-# The checkout this script is in (.claude/chain/ -> its root), not the cwd's.
+# The checkout this script is in (.claude/scripts/ -> its root), not the cwd's.
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LEDGER = os.path.join(REPO, "docs", "chain", "proposals.md")
 SWEEP_EVERY = 5  # the user, 2026-12-10

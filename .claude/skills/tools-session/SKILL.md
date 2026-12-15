@@ -31,7 +31,7 @@ the user before starting another. For an entry that is an M2.5 row,
 set its `docs/PLAN.md` row as the work goes, each in a commit of its
 own: `in progress` with the branch (the same commit sets every merged
 row still `in review` to `done`:
-`python3 -I -B .claude/chain/maintain.py plan` lists them), then
+`python3 -I -B .claude/scripts/maintain.py plan` lists them), then
 `in review` with the draft PR's number. A Parked
 entry is not worked from here: the maintainer moves it to Now first.
 Product bugs and chores (what someone using apron-tui would notice,
@@ -140,7 +140,7 @@ Then by area:
 
 | Area (paths) | Read first | Area check (step 4c) |
 |---|---|---|
-| scripts in use under `.claude/chain/` (docs/PROCESS.md, "The scripts under `.claude/chain/`") | the docs/PROCESS.md section naming the script; its `test_*.py` | `make hooktest`; run the script once (`rebase.py` with `--dry-run yes`) |
+| scripts in use under `.claude/scripts/` (docs/PROCESS.md, "The scripts under `.claude/scripts/`") | the docs/PROCESS.md section naming the script; its `test_*.py` | `make hooktest`; run the script once (`rebase.py` with `--dry-run yes`) |
 | the workflow (`.claude/workflows/`) | docs/PROCESS.md, "The workflow" (its rule 3: a change needs a run that failed because of it); `test_brief_to_pr.py` | `make hooktest`; one run, or say why none |
 | hooks (`.claude/hooks/`) | the hook's `test_*.py`; `.claude/settings.json` for how it is wired | `make hooktest`; run the hook once by hand |
 | skills (`.claude/skills/`) | the skill; pr-ready's Tooling row | follow the changed steps once |
