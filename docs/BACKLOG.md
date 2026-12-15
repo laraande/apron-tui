@@ -158,7 +158,7 @@ the entry itself. An entry is removed in the PR that fixes it.
   after delivering it, and drops the report once the run is stopping,
   so a saved position never passes what was delivered: `moved` in
   `internal/client/recover.go` skips it, and `emit` in
-  `internal/client/session.go` may drop one already on its way. A stop
+  `internal/client/loop.go` may drop one already on its way. A stop
   that lands in between leaves the older position in the file, and the
   test fails. `tail: live` comes before a room's first position is
   reported, so a stop there can miss it the same way. Users aren't
@@ -246,7 +246,7 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **What goes wrong:** when the server sends an id-less `retry_after`
   (`Server at capacity`, 30 s) and a request write fails before the
   read side reports the close, the connection ends as `connection lost`
-  with no wait and no short reason (`internal/client/session.go`, the
+  with no wait and no short reason (`internal/client/loop.go`, the
   write-failure ends, and `identity.go`): the client reconnects at
   once instead of waiting, and the status bar shows `connection lost`
   rather than the server's message. The close and the dead-connection

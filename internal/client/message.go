@@ -1,0 +1,115 @@
+package client
+
+import (
+	"encoding/json/jsontext"
+
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// messageFrame handles a message notification: a transient notice is
+// shown at once and never buffered (docs/DESIGN.md §6.3); a record goes
+// by its room's phase.
+func (l *loop) messageFrame(raw jsontext.Value) {
+	if l.store == nil || raw.Kind() != '{' {
+		return
+	}
+	var m proto.Message
+	if err := proto.Unmarshal(raw, &m); err != nil {
+		l.s.log.Debug("dropped invalid message", "reason", err.Error())
+		return
+	}
+	if m.Transient() {
+		l.emit(MessageApplied{Change: ChangeNotice, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
+		return
+	}
+	l.liveMessage(&m, raw)
+}
+
+// applyMessage applies a message notification (§3.5.3) and reports it when
+// it changed what is shown, or when it is a transient notice.
+func (l *loop) applyMessage(raw jsontext.Value) {
+	if l.store == nil || raw.Kind() != '{' {
+		return
+	}
+	var m proto.Message
+	if err := proto.Unmarshal(raw, &m); err != nil {
+		l.s.log.Debug("dropped invalid message", "reason", err.Error())
+		return
+	}
+	if m.Transient() {
+		l.emit(MessageApplied{Change: ChangeNotice, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
+		return
+	}
+	// §2.3, §3.5.4: the store installs only the snapshots that win, and an
+	// embedded reply_to snapshot installs like any other. Report the outer
+	// message only when its own snapshot won, and the reply target when its
+	// embedded snapshot changed a row that is shown.
+	outer := l.before(m, raw)
+	var inner *candidate
+	var rt struct {
+		ReplyTo jsontext.Value `json:"reply_to"`
+	}
+	if m.ReplyTo != nil && m.ReplyTo.LogID != "" && proto.Unmarshal(raw, &rt) == nil {
+		inner = l.before(*m.ReplyTo, rt.ReplyTo)
+	}
+	if !l.store.ApplyMessage(raw) {
+		return
+	}
+	if inner != nil {
+		if ch, ok := inner.after(l, false); ok {
+			l.emit(MessageApplied{Change: ch, Message: inner.m, Raw: inner.raw, RoomTitle: l.roomTitle(inner.m.RoomID)})
+		}
+	}
+	if outer != nil {
+		if ch, ok := outer.after(l, true); ok {
+			l.emit(MessageApplied{Change: ch, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
+		}
+	}
+}
+
+// candidate is a snapshot in a message notification, with what the store
+// held for its message before it was applied.
+type candidate struct {
+	m    proto.Message
+	raw  jsontext.Value
+	id   store.LogID
+	log  store.LogID
+	prev store.Message
+	had  bool // prev is set and was a delivered row
+}
+
+func (l *loop) before(m proto.Message, raw jsontext.Value) *candidate {
+	id, err1 := proto.ParseLogID(m.MessageID)
+	lg, err2 := proto.ParseLogID(m.LogID)
+	if err1 != nil || err2 != nil {
+		return nil
+	}
+	c := &candidate{m: m, raw: raw, id: id, log: lg}
+	if pm, ok := l.store.Message(id); ok && pm.Delivered {
+		c.prev, c.had = pm, true
+	}
+	return c
+}
+
+// after reports whether the candidate's snapshot is now the shown row and
+// differs from before, and how. A reply target (delivered false) is
+// reported only when it was already a row: an embedded snapshot alone is
+// not one (N25).
+func (c *candidate) after(l *loop, delivered bool) (Change, bool) {
+	cur, ok := l.store.Message(c.id)
+	if !ok || !cur.Delivered || cur.Log != c.log {
+		return 0, false
+	}
+	if c.had && c.prev.Log == cur.Log {
+		return 0, false // the same snapshot again
+	}
+	if !delivered && !c.had {
+		return 0, false
+	}
+	var prev jsontext.Value
+	if c.had {
+		prev = c.prev.Raw
+	}
+	return classify(&c.m, prev), true
+}

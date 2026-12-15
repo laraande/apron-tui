@@ -502,7 +502,7 @@ time, and a long-running process may reconnect hours later.
   the new token. A token given for one run (`--token`, `APRON_TOKEN`,
   `--guest`) is never written unless `--save`. Design §7.6.
 - Code: `internal/auth/store.go` (`Credentials`, `Held`),
-  `internal/client/session.go` (`signIn`, `granted`, `authResult`). Test:
+  `internal/client/signin.go` (`signIn`, `granted`, `authResult`). Test:
   `TestN11_ConcurrentSignInsRotateNewestStored` (two sessions against a
   server that rotates on every sign-in and denies a replaced token: both
   sign in, and the newest token is stored). The two sessions run in one
@@ -1156,7 +1156,7 @@ it does not say what the client does next: no `denied`, no `retry_after`.
 - Interim: `SignedOut` with the reason "the server's sign-in result has no
   identity"; no automatic retry, since the same request would give the
   same result.
-- Code: `internal/client/session.go` (`authResult`); for a page sign-in,
+- Code: `internal/client/signin.go` (`authResult`); for a page sign-in,
   `cmd/apron-tui/signin.go` (`run`) ends `login` with the same reason and
   stores nothing. Tests: `TestN42_AuthResultWithoutIdentitySignsOut`,
   `TestN42_LoginResultWithoutIdentity`.
@@ -1172,7 +1172,7 @@ before closing. A server at capacity may send that error first, before any
 - Interim: yes. It is handled as at any other time (a notice; `denied`
   signs out), not as "not an Apron server". Its `retry_after`, clamped,
   reaches the caller when the connection then ends.
-- Code: `internal/client/session.go` (`connError`, `handle`), and the bare
+- Code: `internal/client/loop.go` (`connError`, `handle`), and the bare
   connection of a page sign-in, `internal/client/bare.go` (`ConnError`,
   `ended`): there the notice and the clamped `retry_after` are the error of
   a dial or an auth whose connection ended; `login` prints both
@@ -1252,7 +1252,7 @@ schemes that create an account. A server that lists `token` only in
 - Question: should a client send a stored session token to such a server?
 - Interim: yes. `Auth.scheme` is "one of server.auth or server.signup", and
   a `denied` signs out with the server's message.
-- Code: `internal/client/session.go` (`offers`, `granted`). Test:
+- Code: `internal/client/signin.go` (`offers`, `granted`). Test:
   `TestN46_TokenInSignupOnlyIsSent`.
 
 ### N47. A result's `token` when the server offers no `token` scheme (§3.2.1, §4.10)
@@ -1297,7 +1297,7 @@ with an invite. §3.3.2 makes `me` the way to rename.
   account's first passkey is named "Apron" (1Password showed the host),
   and a passkey added later carries the account's name or user id
   (apron-go's `passkey.go`, 2026-12-02).
-- Code: `internal/client/session.go` (`granted`), `cmd/apron-tui/signin.go`
+- Code: `internal/client/signin.go` (`granted`), `cmd/apron-tui/signin.go`
   (`page.finish`, `name`), `cmd/apron-tui/schemes.go` (`direct`). Tests:
   `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`,
   `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName`.
@@ -1314,7 +1314,7 @@ exit.
 - Interim: keep the new token in memory for the run, and say so: `tail`
   prints `the server issued a new token; it is kept for this run only` and
   `--save stores it for later runs`. The token itself is never printed.
-- Code: `internal/client/session.go` (`authResult`), `cmd/apron-tui/tail.go`.
+- Code: `internal/client/signin.go` (`authResult`), `cmd/apron-tui/tail.go`.
   Test: `TestN49_EphemeralNewTokenWarns`.
 
 ### N50. How `iss` is compared, and a redirect without `iss` (§4.12.1, §4.12.3, §4.12.4)
@@ -2688,8 +2688,9 @@ hide what arrives while the program starts.
   three routes: a live edit, the moved snapshots that the parent's first
   recovery brings (`direct-start`), and a thread made while running.
 - Code: `internal/client/unread.go` (`markRoom`, `settle`, `joinedRead`, `listed`,
-  `leftRead`, `restartRead`, `resetReads`, `syncUnread`), `internal/client/recover.go`
-  (`trackListed`, `liveRoomUpdate`), `internal/ui/state.go`;
+  `leftRead`, `restartRead`, `resetReads`, `syncUnread`),
+  `internal/client/track.go` (`trackListed`), `internal/client/live.go`
+  (`liveRoomUpdate`), `internal/ui/state.go`;
   the log: `internal/client/readlog.go`.
 - Tests: `TestN96_ReadStartsAfterFirstRecovery`,
   `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`,
@@ -2918,7 +2919,8 @@ tell "no mutes" from "the mutes have not come yet".
   the connection is live" before; while disconnected it shows the last
   known values, marked "As of the last connection" (found by the spec
   review).
-- Code: `internal/client/session.go` (`holdScope`),
+- Code: `internal/client/loop.go` (`sessionState.holdScope`), set in
+  `internal/client/signin.go` (`authResult`, `goLive`),
   `internal/client/unread.go` (`syncUnread`), `internal/ui/prefs.go`.
 - Tests: `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`.
 
@@ -3814,8 +3816,8 @@ Found in the M2.4f1 spec review, 2026-12-14.
   the rooms named after their people.
 - Answered (b), merged, decided by the user, 2026-12-14 (on run 2's
   question R1); B2 of the brief names these members as a source.
-- Code: `internal/client/session.go` (`noteMembers`),
-  `internal/client/recover.go` (`liveRoomUpdate`).
+- Code: `internal/client/names.go` (`noteMembers`),
+  `internal/client/live.go` (`liveRoomUpdate`).
 - Tests: `TestN136_RoomUpdateMembersMerged`.
 
 ### N137. A kept name older than a later message's recorded `from` (§3.3.1, §3.3.3, §4.2.2; D§4.3)
@@ -3839,7 +3841,7 @@ the M2.4f1 spec review, 2026-12-14.
 - Interim (a): the kept name stays; recorded objects never merge.
   Decided by the user, 2026-12-14 (rare: it needs no shared room).
 - Code: `internal/client/users.go` (`keptUsers`),
-  `internal/client/session.go` (`noteJoiners`).
+  `internal/client/names.go` (`noteJoiners`).
 - Tests: `TestN137_KeptNameStaysAfterLeaving`.
 
 ### N138. A reactor with no kept user object shows as its `user_id` (§3.3.1, §4.7; D§8.6)

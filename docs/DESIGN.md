@@ -193,29 +193,18 @@ Why the extra packages:
 
 ## 3. Runtime architecture
 
-One `client.Session` per configured server (D§7.1). Each session has:
+One `client.Session` per configured server (D§7.1). Its goroutines, the
+path of a frame from the socket to the screen, the commands the UI sends and
+their three shapes, and the events with the `ui` handler that takes each are
+in the package comment of `internal/client` (`client/doc.go`). New commands
+and events are named there as they land.
 
-- a **reader** goroutine: transport → decoded frames → session loop;
-- a **writer** goroutine: outgoing frames, in order;
-- one **session loop** goroutine that owns all state of that server: the
-  `store`, recovery state, pending requests, outbox. No locks. Every state
-  change happens here, in frame arrival order (§1 "Clients apply frames in the
-  order they arrive").
-
-The UI boundary:
-
-| Direction | Mechanism |
-|---|---|
-| UI → client | Methods that enqueue a `client.Command` to the session loop: `Send`, `Save`, `React`, `Join`, `Leave`, `LoadOlder`, `LoadGap`, `SetRead`, `SetTyping`, `Me`, `Status`, `RunCommand`, `Retry`, `Discard`, `ReconnectNow`, `Watch` (the room the pane shows: its `RoomView` comes at once, also between connections, then after each change; its recovery goes first in the queue), ... Each returns at once. |
-| client → UI | A channel of `client.Event`. A `tea.Cmd` waits on it and returns the event as a `tea.Msg`, then re-arms. |
-
-Events carry **immutable snapshots**, never pointers into live state:
-`ConnState` (with the last error), `ServerInfo`, `RoomList` (sidebar rows with
-unread counts and loading flags), `RoomView{room_id, rev, rows, coverage
-flags}` where rows are messages, gap rows, pending rows, and local notices
-(D§4.4), `Members`, `Typing`, `Notice`, `Outbox`, `Notify`. The UI sends
-`SetAttended` when the terminal becomes attended or unattended (D§4.5). The session loop
-coalesces `RoomView` events to at most about 30 per second per room.
+Events carry snapshots, never pointers into live state. The UI names the room
+its pane shows with `Watch`: that room's `RoomView` (rows of messages, gaps,
+pending posts and local notices, D§4.4) comes at once, also between
+connections, then after each change, and its recovery goes first in the
+queue. The session loop coalesces `RoomView` events to at most about 30 per
+second per session.
 
 All strings in events are raw server data. The UI converts each one through
 `sanitize` or `render` before it draws it (D§9.1).
