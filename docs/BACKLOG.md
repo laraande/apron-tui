@@ -425,6 +425,30 @@ the entry itself. An entry is removed in the PR that fixes it.
   a room's request, or give up the probe at the least limit; a test with
   the fake server.
 
+### R can stay on "retrying the history" when the command queue is full
+
+- **Kind:** bug
+- **What goes wrong:** `Session.Retry` (internal/client/recover.go)
+  drops the ask without a word when 16 commands already wait on the
+  session loop. The UI has already marked the failure row "retrying the
+  history…", and R does nothing while that mark is set
+  (`(*Shell).selRetry`, internal/ui/states.go), so the row stays that
+  way until the connection changes or the room recovers another way.
+  `SetMute` and `SetStatus` answer `false` when the queue is full;
+  `Retry` returns nothing. `LoadOlder`, `LoadNewer` and `LoadGap` drop
+  their asks the same way, but they set no mark: the next scroll or
+  Enter asks again.
+- **Where seen:** the M2 design review (docs/reviews/design-m2.md,
+  "D-m4. UI-to-client commands come in three shapes"), and the
+  `refactor/client-request` build (2026-12-15), by reading the code;
+  never seen in use, since the queue rarely fills.
+- **Severity:** low: the queue holds 16 one-off asks, which the loop
+  takes as it runs, but a stuck row has no way out but a reconnect.
+- **Fix:** the fix lane: `Retry` answers `false` when the queue is
+  full, as `SetMute` does, and the UI sets the retrying mark only when
+  it answered `true`; a test with a full queue, and doc.go's command
+  shapes updated (D-m4: a queue that answers `false` for the rest).
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
