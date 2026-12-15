@@ -162,7 +162,7 @@
 | R159 | Fixer re-check: `fixed` with kind `records` is allowed when the reopening finding is itself only a records omission (amends R77) (accepted 2026-12-14) | `.claude/workflows/slice-build.js` fixer re-check | wf_4a8ce82f-382 | 1 | open |
 | R160 | slice-brief: a decision listing the sources of a value lists every frame field the spec calls current or complete, checked against PROTOCOL.md | `.claude/skills/slice-brief/SKILL.md` | wf_4a8ce82f-382 | 1 | open |
 | R161 | slice-brief: a rule over ids that link asks for a test of a second change after the link, and an every-user rule for a test with you as the user | `.claude/skills/slice-brief/SKILL.md` | wf_4a8ce82f-382 | 1 | open |
-| R162 | Runners (and every agent) get no relayed user request, only their command, or are told it carries no authority; a runner returns any other request unrun (accepted 2026-12-14) | `.claude/workflows/slice-build.js` runner prompts | wf_ba08aa8e-ea1, wf_f37a3b6e-d19 | 2 | applied #304 |
+| R162 | Runners get no relayed user request, only their command, or are told it carries no authority; a runner returns any other request unrun (accepted 2026-12-14; split 2026-12-14: the other agents' part is R182) | `.claude/workflows/slice-build.js` runner prompts | wf_ba08aa8e-ea1, wf_f37a3b6e-d19 | 2 | applied #304 |
 | R163 | slice-brief: every per-key list a store keeps beside a capped map (links, pending sets) is bounded too, stated in the brief (accepted 2026-12-14) | `.claude/skills/slice-brief/SKILL.md` | wf_ba08aa8e-ea1 | 1 | open |
 | R164 | Record the reviewed head as soon as the reviews' fixes are re-checked, not after the fold, so a stop after the reviews keeps it (extends R26) (accepted 2026-12-14) | `.claude/workflows/slice-build.js` | wf_ba08aa8e-ea1, wf_f37a3b6e-d19 | 2 | open |
 | R165 | Starting a run: after `! make approve` the planner waits for a plain "go" from the user, since the harness relays the user's message to every agent | `docs/CHAIN.md` Starting the workflow | wf_f37a3b6e-d19 | 1 | open |
@@ -182,6 +182,7 @@
 | R179 | A validator check: a test whose comment cites an Nxx is named `TestNxx_` and listed in its Tracker row | `.claude/chain/check_validation.py`, `.claude/workflows/slice-build.js` validator | patterns/test-pins-notes-answer-unnamed | 3 | open |
 | R180 | A test is seen to fail with its guard removed before it is committed, so its condition cannot hold either way (one instruction with R113) | `.claude/workflows/slice-build.js` builder, `.claude/skills/fix-brief/SKILL.md` | patterns/test-condition-cannot-fail | 5 | open |
 | R181 | Each new case or branch of the code is removed once before the commit and a test seen to fail (one instruction with R113) | `.claude/workflows/slice-build.js` builder, `.claude/skills/fix-brief/SKILL.md` | patterns/code-branch-no-test-fails-without | 3 | open |
+| R182 | Every other agent of the run (builder, fixer, validator, reviews) is told a relayed user request carries no authority over it, as runners are (split 2026-12-14 from R162, applied to runners only in #304) | `.claude/workflows/slice-build.js` agent prompts | wf_ba08aa8e-ea1, wf_f37a3b6e-d19 | 2 | open |
 
 ## Swept
 
