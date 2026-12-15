@@ -46,9 +46,10 @@ included, is listed at `/mockups/`; `index.html` there is that list, and
 the Pages workflow refuses a mockup by that name. Hand checks in every
 slice: rex (macOS app) (and Ghostty through M2.3; after M5 again, BACKLOG
 "Ghostty compatibility");
-also in LXTerminal on the Pi for the slices that change what is drawn (say
-which when the slice list is agreed); Terminal.app and the phone once, at the
-end of each increment.
+Terminal.app and the phone once, at the end of each increment. LXTerminal
+on the Pi was checked for the slices that change what is drawn until
+M2.3; the user deferred it indefinitely on 2026-12-15 (BACKLOG
+"LXTerminal compatibility").
 
 ### Slice status
 
@@ -167,8 +168,9 @@ decides)"). The hand checks still owed from M2.2 wait for M5 (Next).
 | #100 | M2.2h5 | Your status | none (a new feature) |
 
 Hand checks in every slice were in rex (macOS app) and Ghostty. Still
-owed, moved to M5 (Next) on 2026-12-15 (the user): LXTerminal on the Pi
-for slices a, b and d, which the slice list planned (#40 lists it as
+owed, moved to M5 (Next) on 2026-12-15 (the user), the LXTerminal part
+then deferred indefinitely (BACKLOG "LXTerminal compatibility"): LXTerminal
+on the Pi for slices a, b and d, which the slice list planned (#40 lists it as
 planned, #60 says "Not done: the Pi", #66 leaves it unticked; #47 has no
 record), with the Pi timing of view builds #60 owes and the width-table
 stand-ins #56 left unchecked there; and Terminal.app and the phone,
@@ -465,12 +467,13 @@ workflow's trial over three slices then runs on the first M3 slices.
   #250, #254, #260 and #293 (M2.4); swipe and tap (#296, item 29).
   Also the Terminal.app and Pi hand checks owed from M2.2 and M2.3, moved
   here from the M2 review on 2026-12-15 (the user): Terminal.app over the
-  whole M2.2 and M2.3 UI; LXTerminal on the Pi for M2.2 slices a (#40),
-  b (#47) and d (#60, resizing a busy room still instant; `g` in a large
-  room quick, #66), with the Pi timing of view builds (#60) and the
-  width-table stand-ins (#56); and for M2.3 slices a (#116), c (#117),
-  b2 (#118), d (#126, `login --guest` with stdin `/dev/null`; #129) and
-  e (#142).
+  whole M2.2 and M2.3 UI; on the Pi, the timing of view builds (#60),
+  resizing a busy room still instant (#60), `g` in a large room quick
+  (#66) and `login --guest` with stdin `/dev/null` (#126). The LXTerminal
+  checks of M2.2 slices a, b and d (#40, #47, #60, #56) and M2.3 slices
+  a, c, b2, d and e (#116, #117, #118, #129, #142) are deferred
+  indefinitely (the user, 2026-12-15; BACKLOG "LXTerminal
+  compatibility").
 
 After M5: `docs/BACKLOG.md`.
 
