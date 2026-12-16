@@ -94,7 +94,11 @@ push, once a few seconds after a push of its own; passed on a retry);
 pull request #326, 2026-12-15 (`git push` and `gh pr create` in one
 command: refused, passed once the push ran on its own); pull request
 #328, 2026-12-15 (`git push`, `gh pr edit` and `gh pr ready` in one
-command: refused, passed once the push ran on its own); hits: 4.
+command: refused, passed once the push ran on its own); pull request
+#332, 2026-12-15 (refused in one command with the push, then again in
+a command of its own right after the push, since a `sleep` in the
+command runs after the gate; passed once `gh pr view` showed the new
+head); hits: 5.
 Fix sketch: pr-ready step 5 says to push in a command of its own and
 wait for the PR's head to be HEAD before `gh pr ready`; or the gate's
 message names the case when the marked commit is HEAD and only
