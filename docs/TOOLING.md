@@ -54,7 +54,10 @@ in `internal/auth` and `internal/persist`, where the review table calls
 for the spec review. pr-ready ran it after the run, and it found the
 one real bug, which was then fixed in the main thread, not by the
 run's fixer.
-Evidence: fix-keep-unknown-file-keys, #350, 2026-12-16; hits: 1.
+Evidence: fix-keep-unknown-file-keys, #350, 2026-12-16;
+fix-positions-file-over-limit, #357, 2026-12-16 (a `persist` fix run
+with `spec: false` again: the spec review after the run took a brief
+change, a builder and a re-check in the main thread); hits: 2.
 Fix sketch: the workflow derives `spec` from the branch's changed
 paths against the table's Spec column (or refuses a `false` that the
 paths contradict), so the run's own fixer takes the finding.
