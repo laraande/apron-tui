@@ -106,7 +106,9 @@ loop that waited for `gh pr view --json headRefOid` to give HEAD);
 pull request #318, 2026-12-15 (refused once in one command with the
 push, once a few seconds after a push of its own; passed on a retry);
 pull request #326, 2026-12-15 (`git push` and `gh pr create` in one
-command: refused, passed once the push ran on its own); hits: 3.
+command: refused, passed once the push ran on its own); pull request
+#328, 2026-12-15 (`git push`, `gh pr edit` and `gh pr ready` in one
+command: refused, passed once the push ran on its own); hits: 4.
 Fix sketch: pr-ready step 5 says to push in a command of its own and
 wait for the PR's head to be HEAD before `gh pr ready`; or the gate's
 message names the case when the marked commit is HEAD and only
@@ -247,3 +249,9 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   hit; un-parks at a milestone boundary review of the skills.
 - **Archive finished memories regularly.** No hit; un-parks when the
   memory index loads too much.
+- **A binary built in `cmd/apron-tui` is not ignored.** `.gitignore`
+  covers `/apron-tui` at the root only; a build session's
+  `go build` there was committed (17 MB, two commits) and removed in
+  pr-ready of #328 (hits: 1). Parked: Now is full; un-parks on a second
+  hit, with the binary that `go build` writes in a command's folder
+  ignored.
