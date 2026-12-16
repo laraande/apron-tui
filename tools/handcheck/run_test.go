@@ -1112,8 +1112,7 @@ func TestMeEmailStoreFailsLeavesNoMe(t *testing.T) {
 
 // `servers-entry` appends a [[server]] table to the run's servers.toml
 // in step order, after what login wrote, with `"` and `\` escaped, the
-// file kept at mode 0600 (TOOLING, "The hand-check scenario language
-// cannot write a servers.toml entry").
+// file kept at mode 0600 (handcheck/README.md, the `servers-entry` row).
 func TestServersEntryAppendsInStepOrder(t *testing.T) {
 	r := newTestRunner(t, &fakeRex{screens: []string{""}})
 	r.c.vals["servers-file"] = []string{"{config}/c/servers.toml"}
@@ -1156,6 +1155,36 @@ servers-entry "a\"b\\c"
 	b, _ = os.ReadFile(p2)
 	if want := "# login\n\n[[server]]\n  address = \"ws://127.0.0.1:1/ws\"\n\n[[server]]\naddress = \"wss://y.example\"\n"; string(b) != want {
 		t.Errorf("after login's file:\n%s\nwant:\n%s", b, want)
+	}
+}
+
+// A symlink inside the run's config folder that leads out of it (one a
+// pull request's client could plant) is not followed: the file it points
+// at stays as it was.
+func TestServersEntryFollowsNoSymlinkOut(t *testing.T) {
+	outside := t.TempDir()
+	for _, link := range []string{"c", "c/servers.toml"} {
+		r := newTestRunner(t, &fakeRex{screens: []string{""}})
+		r.c.vals["servers-file"] = []string{"{config}/c/servers.toml"}
+		target := filepath.Join(outside, "servers.toml")
+		mustWriteFile(t, target, []byte("# yours\n"), 0o600)
+		mustMkdirAll(t, r.config, 0o700)
+		if link == "c" {
+			if err := os.Symlink(outside, filepath.Join(r.config, "c")); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			mustMkdirAll(t, filepath.Join(r.config, "c"), 0o700)
+			if err := os.Symlink(target, filepath.Join(r.config, link)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := r.do(mustParse(t, `servers-entry "wss://x.example"`)[0]); err == nil {
+			t.Errorf("%s as a symlink out: no error", link)
+		}
+		if b, _ := os.ReadFile(target); string(b) != "# yours\n" {
+			t.Errorf("%s as a symlink out: wrote %q", link, b)
+		}
 	}
 }
 

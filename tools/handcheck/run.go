@@ -629,8 +629,9 @@ func (r *runner) userID(name string) (string, error) {
 // at mode 0600 in a folder of 0700 when it is missing. Steps run in
 // order, so an entry before `me` comes before the account's address
 // (login keeps the entries it finds and adds its own after them); a
-// client already started reads it at its next `start`. The file must be inside the
-// run's config folder, so a scenario never writes the user's own.
+// client already started reads it at its next `start`. The file must be
+// inside the run's config folder, symlinks included, so a scenario never
+// writes the user's own.
 func (r *runner) doServersEntry(addr string) error {
 	f := r.c.vals["servers-file"]
 	if len(f) != 1 {
@@ -641,10 +642,20 @@ func (r *runner) doServersEntry(addr string) error {
 	if !filepath.IsAbs(path) || err != nil || rel == "." || !filepath.IsLocal(rel) {
 		return fmt.Errorf("servers-file %s is outside the run's config folder %s", path, r.config)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	// Through an os.Root, so a symlink in the folder that leads out of
+	// it (one the client under test could plant) is not followed.
+	if err := os.MkdirAll(r.config, 0o700); err != nil {
 		return err
 	}
-	fh, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	root, err := os.OpenRoot(r.config)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := root.MkdirAll(filepath.Dir(rel), 0o700); err != nil {
+		return err
+	}
+	fh, err := root.OpenFile(rel, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
 	if err != nil {
 		return err
 	}

@@ -250,7 +250,8 @@ repeating it at that commit needs them.
 
 A pull request supplies more than the client's code. Its scenarios are
 read by the runner (and an `include` names files), its `server` steps add
-flags to aprond's command line, it chooses aprond's commit, and its client
+flags to aprond's command line, its `servers-entry` steps add addresses
+to the client's server list, it chooses aprond's commit, and its client
 runs (the login commands too). So:
 
 - **A published run's runner comes from `main`**, never from the pull
@@ -270,6 +271,12 @@ runs (the login commands too). So:
   never quotes a file outside the scenarios folder. A scenario named on
   the command line from outside the folder is the user's own: its folder
   is the root.
+- **`servers-entry` writes only the run's server list**: the file is
+  `handcheck.conf`'s `servers-file`, which must start `{config}/` (the
+  run's own config folder) and is the runner checkout's, never the pull
+  request's; it is opened through an `os.Root` on that folder, so a
+  symlink there can't lead out. The address is written as one TOML
+  string: control characters and bytes other than UTF-8 are refused.
 - **`server` steps can't change where aprond listens** (PR 3, not yet
   built): `--addr` in a scenario is refused.
 - **The pull request's `server-commit` must be on the server
@@ -325,8 +332,10 @@ Pages is public, like the repository. Before a report leaves the machine:
   under 3 characters is no private name and is left as it is; so is a
   longer word that holds the name: "macOS" stays "macOS".
 - **Addresses**: a hand check is set up to talk only to aprond on
-  loopback, and on the Pi the run has no other network; the check is a
-  backstop. A report may hold loopback addresses (`127.0.0.1`, `::1`),
+  loopback, but a scenario can point the client elsewhere (a
+  `servers-entry` address, or one typed into the UI), and on the Pi the
+  run has no other network; the check is a backstop. A report may hold
+  loopback addresses (`127.0.0.1`, `::1`),
   `0.0.0.0` and `::`, `localhost`, `github.com`, the example and test domains of
   RFC 2606, and hosts that the scenario text names (already public in
   the pull request). Publishing, and posting the

@@ -62,7 +62,7 @@ func readConf(path string) (*conf, error) {
 		return nil, fmt.Errorf("%s: code-match takes two words", path)
 	}
 	if f := c.vals["servers-file"]; len(f) != 1 || !strings.HasPrefix(f[0], "{config}/") {
-		return nil, fmt.Errorf("%s: servers-file takes one path, starting {config}/, so a scenario never writes your own", path)
+		return nil, fmt.Errorf("%s: servers-file %q takes one path, starting {config}/, so a scenario never writes your own", path, strings.Join(f, " "))
 	}
 	cfg, st := false, false
 	for _, kv := range c.vals["client-env"] {
