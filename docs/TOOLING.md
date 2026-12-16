@@ -78,20 +78,6 @@ updated and listed at the end) is already in slice-brief step 5 and
 fix-brief; what is left of R65 is the brief's own grep for such tests.
 Size: M.
 
-### check_brief.py passes a brief line that `make check` refuses
-
-What hurt: a fix brief passed `check_brief.py --draft` and `--staged`
-with a 92-column line, and the brief-to-pr run then stopped red at its
-checks on `md_line_length.py`. The builder may not change a brief, so
-no review ran, and the planner re-wrapped the line in a brief-change
-commit and finished pr-ready by hand.
-Evidence: pull request #326, 2026-12-15
-(fix-tail-save-unreadable); hits: 1.
-Fix sketch: `check_brief.py` runs the same 80-column check on the
-brief (fenced code exempt), or fix-brief and slice-brief step 5 run
-`md_line_length.py` before the brief commit.
-Size: S.
-
 ### The PR gate refuses `gh pr create --help`
 
 What hurt: reading gh's flags for a draft's title, the PR gate

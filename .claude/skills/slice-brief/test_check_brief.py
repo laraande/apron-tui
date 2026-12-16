@@ -235,7 +235,8 @@ class Refusals(Base):
         self.assertProblem(text, "names a protected path")
         # A mention in prose, a slice's own scenario, the spec, nested tools/ and test names are fine.
         text = GOOD.replace("- `internal/ui`: the history and the popup.",
-                            "- `internal/ui`; `handcheck/m2.9e.hc`; `protocol/PROTOCOL.md`; `internal/x/tools/a.go`; `MakefileX`; `docs/CHAIN.md`; TestGoMod.\n"
+                            "- `internal/ui`; `handcheck/m2.9e.hc`; `protocol/PROTOCOL.md`;\n"
+                            "  `internal/x/tools/a.go`; `MakefileX`; `docs/CHAIN.md`; TestGoMod.\n"
                             "- No new module (go.mod unchanged); the hc rule (CLAUDE.md, Testing standard).")
         self.assertEqual(self.problems(text), [])
 
@@ -316,6 +317,29 @@ class Refusals(Base):
         text = text.replace("| C3 | The PLAN row is done | row | plan |",
                             "| C3 | The PLAN row is done | row | plan |\n| C4 | Typed on the phone | row | by-hand the phone keyboard |")
         self.assertEqual(self.problems(text, name="M2.9a.md"), [])
+
+
+class LineLength(Base):
+    """The brief's lines get make check's 80-column rule (md_line_length.py)."""
+
+    LONG = "Ctrl+R searches what was sent in this run, and nothing else, which the 80-column rule refuses."
+
+    def test_a_long_line_is_refused(self):
+        text = GOOD.replace("Ctrl+R searches what was sent in this run (DESIGN §8.3).", self.LONG)
+        self.assertProblem(text, "line 8: 94 columns")
+
+    def test_the_same_exemptions_as_make_check(self):
+        long = "x " * 50
+        text = GOOD.replace(
+            "## Stop and ask\n",
+            "## Stop and ask\n\n```sh\n%s\n```\n\nSee https://github.com/%s\n\n| %s |\n\n### %s\n"
+            % (long, long, long, long),
+        )
+        self.assertEqual(self.problems(text), [])
+
+    def test_a_wide_rune_counts_two(self):
+        text = GOOD.replace("Ctrl+R searches what was sent in this run (DESIGN §8.3).", "界" * 41)
+        self.assertProblem(text, "82 columns")
 
 
 class PlanRows(unittest.TestCase):
@@ -484,6 +508,7 @@ class FixBrief(Base):
         self.assertFixProblem(FIX.replace("`cmd/apron-tui/state.go`", "`go.mod`"), "names a protected path")
         self.assertFixProblem(FIX + "\nghp_0123456789abcdefghij\n", "a GitHub token")
         self.assertFixProblem(FIX.replace("`cmd/apron-tui/state.go`", "`internal/ui/model.go`"), "no item has 'hc' evidence")
+        self.assertFixProblem(FIX + "\n" + "x " * 45 + "\n", "columns, over 80")
 
     def test_the_fix_brief_skill_template_passes(self):
         with open(os.path.join(REPO, ".claude", "skills", "fix-brief", "SKILL.md"), encoding="utf-8") as f:

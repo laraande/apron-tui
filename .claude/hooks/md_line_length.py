@@ -24,8 +24,10 @@ one line") and docs/chain/proposals.md (ledger rows and the sweep log).
 Columns count wide runes as two and combining marks as none.
 
 Run by `make check` and by .claude/hooks/mark-ready.sh on both of its
-paths; tests: test_md_line_length.py (make hooktest). Standard library
-only. docs/review/patterns/reflowed-paragraph-left-over-long.md.
+paths; .claude/skills/slice-brief/check_brief.py applies long_lines to
+every line of a brief; tests: test_md_line_length.py (make hooktest).
+Standard library only.
+docs/review/patterns/reflowed-paragraph-left-over-long.md.
 """
 
 import os
