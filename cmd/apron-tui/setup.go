@@ -43,8 +43,9 @@ func openDebug(sd, addr, prog, what string, ccfg *client.Config, e *out.Printer)
 }
 
 // loadConfig finds the config directory and reads config.toml and
-// servers.toml in it. V-S-7: the directory is checked on every run, also
-// when the address is on the command line. An error is exit status 1.
+// servers.toml in it. V-S-7: the directory is checked before it is read,
+// on every run of the commands that call it (check calls it only without
+// an address). An error is exit status 1.
 func loadConfig(configDir func() (string, error)) (string, config.Config, error) {
 	dir, err := configDir()
 	if err != nil {

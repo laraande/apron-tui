@@ -297,3 +297,15 @@ func TestOpenPositions(t *testing.T) {
 		t.Errorf("bad state directory: %+v, %v, %v", o, lockErr, readErr)
 	}
 }
+
+// A tail name that ValidTailName refuses opens nothing: not a path outside
+// the server's directory, nor the UI's state.json.
+func TestOpenPositions_InvalidTailName(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	for _, name := range []string{"../x", "a/b", "has space", strings.Repeat("a", 33)} {
+		o, lockErr, readErr := OpenPositions(sd, addr, name)
+		if lockErr == nil || readErr != nil || o.Lock != nil || o.Path != "" {
+			t.Errorf("%q: %+v, %v, %v", name, o, lockErr, readErr)
+		}
+	}
+}

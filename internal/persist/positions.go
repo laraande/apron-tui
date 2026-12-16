@@ -250,22 +250,26 @@ func (p *Positions) Snapshot() (path string, data []byte, err error) {
 type OpenedPositions struct {
 	Path, LockPath string     // the file and its lock
 	Positions      *Positions // nil when the file did not read
-	How            Load
+	How            Load       // means nothing when the file did not read
 	// Lock is held for the caller, the file's one writer (docs/DESIGN.md
-	// §6.2); nil when another process holds it (Busy) or the file did not
-	// read: then nothing is saved.
+	// §6.2); nil when another process holds it (Busy: the positions are
+	// read but not saved) or the file did not read (nothing is saved).
 	Lock *FileLock
 	Busy bool // another process holds the lock
 }
 
 // OpenPositions opens a positions file of the server at the normalized
 // address addr in stateDir for its one writer: the UI's state.json when
-// tail is "", else the file of the tail named tail. It makes the server's
+// tail is "", else the file of the tail named tail, which must be valid
+// (ValidTailName; an invalid one is a lockErr). It makes the server's
 // directory, tries the file's lock, then reads the file (LoadPositions).
 // lockErr is a directory or lock that failed: nothing is opened. readErr
 // is a file that did not read, ErrNewerPositions among others: the lock is
 // let go, and Busy still says whether another process held it.
 func OpenPositions(stateDir, addr, tail string) (o OpenedPositions, lockErr, readErr error) {
+	if tail != "" && !ValidTailName(tail) {
+		return o, fmt.Errorf("invalid tail name %q", tail), nil
+	}
 	dir, err := EnsureServerDir(stateDir, addr)
 	if err != nil {
 		return o, err, nil
