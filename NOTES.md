@@ -125,7 +125,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
 | N27 | Server frames with `method` + `id`, `"id": null`, or a bad `result` | ours | M0 | `TestN27_MethodWithIDIsNotification`, `TestN27_NullIDIsAbsent`, `TestN27_InvalidReplyFailsPendingCall` | open, interim |
 | N28 | Leading zeros in `log_id` | ours | M0 | `TestN28_LeadingZeroRejected` | open, interim |
-| N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar`, `TestN29_JSONInvalidStringsBecomeReplacementChar` | open, interim |
+| N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar`, `TestN29_JSONInvalidStringsBecomeReplacementChar`, `TestN29_RoomRecordWithOddStringIsKept`, `TestN29_OddRoomRecordWithoutLogID`, `TestN29_RoomTitleWithLoneSurrogate`, `TestN29_SidebarDrawsOddTitle` | open, interim |
 | N30 | What "the same name" means | ours | M0 | `TestN30_SameDisplayedNameSharesKey`, `TestN30_StandInFormSharesKey` | open, interim |
 | N31 | Which form of an emoji that differs only in U+FE0F is shown | ours | M0 | `TestN31_EmojiFormFromEarliestSet` | open, interim |
 | N32 | A snapshot with `log_id` below its `message_id` | ours | M0 | `TestN32_SnapshotBelowMessageIDDropped` | open, interim |
@@ -927,7 +927,14 @@ unrecoverable.
   `error`) makes the frame invalid, so no two readers disagree on what it
   is. Below the envelope, a repeated name takes its last value, and invalid
   UTF-8 or a lone surrogate becomes U+FFFD when decoded into a string. Raw
-  values (`params`, `ext`, embeds) keep the original bytes.
+  values (`params`, `ext`, embeds) keep the original bytes. A room record
+  with such a string is kept, not dropped: the store writes it out again
+  with the same options, so an odd string is stored as U+FFFD (in its
+  `ext` too, which is re-encoded, not kept byte for byte) and a repeated
+  name below the top level is kept; records that differ only in which odd
+  byte they held are the same record (N2)
+  (`TestN29_RoomRecordWithOddStringIsKept`,
+  `TestN29_OddRoomRecordWithoutLogID`).
 
 ### N30. What "the same name" means (§3.3.1, §5.3)
 
