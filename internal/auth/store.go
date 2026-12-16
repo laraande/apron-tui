@@ -74,7 +74,7 @@ func (a Account) LogValue() slog.Value {
 // accountFile is account.json.
 type accountFile struct {
 	Version int `json:"version"`
-	Account `json:",inline"`
+	Account `json:",embed"`
 	// Unknown: members a newer build added without a version bump
 	// (docs/DESIGN.md §7.7). They live here, not in Account, which is
 	// compared with ==; Held.Save takes them from the stored file.
