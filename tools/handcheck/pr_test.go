@@ -263,7 +263,7 @@ func TestWithPRRunner(t *testing.T) {
 		if err != childErr { //nolint:errorlint // passed through as it is, not wrapped
 			t.Errorf("err %v, want %v", err, childErr)
 		}
-		if gotDir != wt || strings.Join(gotArgs, " ") != "-pr 7 -comment no" {
+		if gotDir != wt || strings.Join(gotArgs, " ") != "-window hc-pr7 -pr 7 -comment no" {
 			t.Errorf("ran in %s with %q", gotDir, gotArgs)
 		}
 		if _, err := os.Stat(wt); !os.IsNotExist(err) {

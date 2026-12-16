@@ -235,3 +235,30 @@ func (d *rexDriver) exited(block string) (done bool, how string, err error) {
 	}
 	return true, string(p.LastExit), nil
 }
+
+// closeWindow closes every block of the window but self (the terminal
+// it runs in, if that is there): the runner's panes and those of a
+// by-hand check, which stops what they run. rex removes the window with
+// its last block; `rex window close` alone would leave the programs
+// running. It returns how many blocks it closed.
+func (d *rexDriver) closeWindow(self string) (int, error) {
+	w, err := d.windowID()
+	if err != nil || w == "" {
+		return 0, err
+	}
+	bs, err := d.blocks(w)
+	if err != nil {
+		return 0, err
+	}
+	var ids []string
+	for _, b := range bs {
+		if b.ID != self {
+			ids = append(ids, b.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	_, err = d.r.run(append([]string{"block", "close", "-s", d.session}, ids...)...)
+	return len(ids), err
+}

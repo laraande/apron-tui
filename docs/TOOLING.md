@@ -47,17 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Parallel sessions share one hand-check window
-
-What hurt: a fix session's by-hand check found the rex `handcheck` window
-holding another session's aprond and client, so it ran in a temporary
-window instead, to leave that run alone.
-Evidence: #340, 2026-12-15 (its by-hand check); hits: 1.
-Fix sketch: the hand check names its window per branch (`hc-<slug>`),
-made at the start and closed at the end, in pr-ready step 1 and the
-runner's rex set-up.
-Size: S.
-
 ### The hand-check scenario language cannot write a servers.toml entry
 
 What hurt: `fix-invalid-server-entry` needs a scenario with a bad entry

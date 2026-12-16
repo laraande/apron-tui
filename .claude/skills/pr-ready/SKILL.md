@@ -180,6 +180,17 @@ asking whether to go on. What the run returned says where to start:
 
 ## 1. Hand check (code PRs)
 
+Every rex pane of this step goes in the branch's own window,
+`hc-<slug>` (its name: handcheck/README.md, "What a run starts
+from"; a run prints it at the end): `make handcheck`, run in the
+branch's worktree, uses it on its own, and a by-hand check makes it
+(`rex window new <label> --focus=false`, so it doesn't take the rex
+app's focus) when it is not there yet. Never use another session's
+window, `handcheck` included. At the end of the step, once its panes
+are read, close it with `make handcheck-close` in the worktree: it
+closes every pane in it, which stops its aprond (`rex window close`
+alone leaves the programs running).
+
 - UI change: the PR's `handcheck/*.hc` scenario must exist and pass with
   `make handcheck` (aprond at the commit in `handcheck/handcheck.conf`).
   Run it in an agent (model `sonnet`) that returns the pass count and

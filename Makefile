@@ -10,7 +10,7 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/render internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check lint hooktest conform handcheck worktree worktree-done worktree-prune merge-drivers roi pi
+.PHONY: help check lint hooktest conform handcheck handcheck-close worktree worktree-done worktree-prune merge-drivers roi pi
 
 help:
 	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
@@ -23,6 +23,7 @@ help:
 	@echo "    RUNNER=pr             with the pull request's own runner (it adds a scenario command); never publishable"
 	@echo "    COMMENT=yes|no        post the report on the pull request without asking (default: ask)"
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
+	@echo "make handcheck-close      close the hand-check window a run here used (hc-<slug>) and stop its server; PR=73 or WINDOW=<label> as for the run"
 	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
 	@echo "    DIR=<dir>             another directory for it"
 	@echo "make worktree-done BRANCH=fix/x  in the main checkout: remove fix/x's worktree and branch once its PR has merged and nothing is left in it"
@@ -72,6 +73,11 @@ handcheck:
 	$(if $(filter-out pr,$(RUNNER)),$(error RUNNER=$(RUNNER): only RUNNER=pr (with PR=<n>)))
 	$(if $(and $(RUNNER),$(if $(PR),,x)),$(error RUNNER=pr needs PR=<n>))
 	go run ./tools/handcheck $(if $(RUNNER),with-pr-runner $(PR)) $(if $(PR),-pr $(PR)) $(if $(COMMENT),-comment $(COMMENT)) $(if $(PUBLISH),-publish $(PUBLISH)) $(HCFLAGS) $(HC)
+
+# The branch's hand-check window (hc-<slug>), every pane in it, by-hand
+# ones too: closing them stops the server (rex window close would not).
+handcheck-close:
+	go run ./tools/handcheck close $(if $(PR),-pr $(PR)) $(if $(WINDOW),-window $(WINDOW))
 
 # A new branch's worktree from origin/main, protocol/ from the local copy
 # (.claude/scripts/worktree.py). DIR defaults to ../apron-tui-<last part of BRANCH>.

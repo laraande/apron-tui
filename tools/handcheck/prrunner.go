@@ -56,6 +56,12 @@ func withPRRunner(args []string, stdin io.Reader, stdout io.Writer) error {
 		}
 		fmt.Fprintf(stdout, "removed the worktree %s\n", wt)
 	}()
+	// The worktree is detached, so the runner there can't name the
+	// window by a branch: it gets the one this checkout names, which
+	// make handcheck-close here closes.
+	if flagValue(rest, "window", "") == "" {
+		rest = append([]string{"-window", windowLabel(checkoutBranch(checkout), n)}, rest...)
+	}
 	fmt.Fprintf(stdout, "running pull request %s's own runner, from %s (removed afterwards); such a run can't be published\n", n, wt)
 	return runChild(wt, rest, stdin, stdout)
 }
