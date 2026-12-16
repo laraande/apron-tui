@@ -13,6 +13,7 @@ make handcheck PR=73     # pull request 73: built at its head, its scenarios
 make handcheck           # this checkout as it is, with the scenarios it adds or changes
 make handcheck PR=73 HC=handcheck/m2.2f3.hc    # a scenario of this checkout instead
 make handcheck HCFLAGS=-step                   # stop before each step, until Enter
+make handcheck-close     # when done: close the run's window, stop its server (PR=73 too)
 ```
 
 `PR=` builds and runs the pull request's code as you, at once: use it
@@ -189,16 +190,23 @@ apron-tui never reads your own config, accounts or servers. aprond makes a
 `#General` room of its own.
 
 The window is the branch's: `hc-<slug>`, the slug being the checked-out
-branch's name after its last `/` (`fix/foo-bar` → `hc-foo-bar`), so
-sessions working in parallel, each in its own worktree, never share one.
+branch's name after its last `/`, lower-cased, with each run of
+characters other than a-z and 0-9 made one `-` (`fix/foo-bar` →
+`hc-foo-bar`, `chore/Odd_Name.v2` → `hc-odd-name-v2`), so sessions
+working in parallel, each in its own worktree, get one each unless
+their branches end in the same slug (`m2/sidebar` and `design/sidebar`).
 On `main` or a detached HEAD it is `hc-pr<n>` for `PR=<n>`, else
-`handcheck`; `-window` names another. The runner makes the window when
-it is not there. It keeps the panes as they ended, and the server runs
-on until the next run in that window, so the last screens can be read.
+`handcheck`; `-window` names another. `RUNNER=pr` uses the window of
+the checkout it is run from. The runner makes the window when it is
+not there, and prints its name at the end. It keeps the panes as they
+ended, and the server runs on until the next run in that window, so
+the last screens can be read.
 The next run closes the panes the runner made (labeled `hc …`) and
-leaves any others alone. When you are done with it, `make
-handcheck-close` closes the window and every pane in it, which stops
-the server (`rex window close` alone leaves the programs running).
+leaves any others alone. Each window's server runs until then, so
+close a window when you are done with it: `make handcheck-close`, with
+the run's `PR=` (or `WINDOW=<label>` for a window named otherwise),
+closes the window and every pane in it, which stops the server (`rex
+window close` alone leaves the programs running).
 
 ## The scenario language
 

@@ -142,7 +142,8 @@ below says what ran and what it found. The maintainer checks:
    (`make handcheck PR=<n>`); otherwise the steps the description gives.
    `make handcheck PR=<n>` builds and runs the PR's code as your user
    (it can read your files, though its config and state start empty):
-   read an outside contributor's diff before running it.
+   read an outside contributor's diff before running it. When you are
+   done reading, `make handcheck-close PR=<n>` stops its server.
 5. **CI is green**: `ci-ok` and `codeql-ok` are required. A docs-only PR
    runs archtest alone, and a planning-file PR archtest and the tests
    that read its files (CONTRIBUTING.md, "Pull requests and CI"); that

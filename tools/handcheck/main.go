@@ -220,7 +220,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			broken = append(broken, scenarioErr{script, err.Error()})
 		}
 	}
-	fmt.Fprintf(stdout, "\n%d scenarios:\n  %s\nThe %s window keeps the last one's panes; its server runs there until the next run.\n", len(scripts), strings.Join(lines, "\n  "), *window)
+	fmt.Fprintf(stdout, "\n%d scenarios:\n  %s\nThe %s window keeps the last one's panes; its server runs there until the next run there,\nor until make handcheck-close WINDOW=%[3]s closes them.\n", len(scripts), strings.Join(lines, "\n  "), *window)
 	if bad > 0 {
 		return offer(errFailed)
 	}

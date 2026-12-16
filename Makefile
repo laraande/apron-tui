@@ -20,10 +20,10 @@ help:
 	@echo "make handcheck            the hand-check scenarios this checkout adds or changes, as it is"
 	@echo "make handcheck PR=73      the scenarios pull request 73 adds or changes, built at its head (no switch)"
 	@echo "    HC=handcheck/x.hc     one scenario of this checkout instead; HCFLAGS=-step to pause"
-	@echo "make handcheck-close      close this branch's hand-check window (hc-<branch>) and stop its server"
 	@echo "    RUNNER=pr             with the pull request's own runner (it adds a scenario command); never publishable"
 	@echo "    COMMENT=yes|no        post the report on the pull request without asking (default: ask)"
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
+	@echo "make handcheck-close      close the hand-check window a run here used (hc-<slug>) and stop its server; PR=73 or WINDOW=<label> as for the run"
 	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
 	@echo "    DIR=<dir>             another directory for it"
 	@echo "make worktree-done BRANCH=fix/x  in the main checkout: remove fix/x's worktree and branch once its PR has merged and nothing is left in it"
@@ -77,7 +77,7 @@ handcheck:
 # The branch's hand-check window (hc-<slug>), every pane in it, by-hand
 # ones too: closing them stops the server (rex window close would not).
 handcheck-close:
-	go run ./tools/handcheck close $(if $(PR),-pr $(PR))
+	go run ./tools/handcheck close $(if $(PR),-pr $(PR)) $(if $(WINDOW),-window $(WINDOW))
 
 # A new branch's worktree from origin/main, protocol/ from the local copy
 # (.claude/scripts/worktree.py). DIR defaults to ../apron-tui-<last part of BRANCH>.

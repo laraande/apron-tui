@@ -10,7 +10,7 @@ import (
 )
 
 // Each branch gets its own window, so parallel sessions don't share one
-// (docs/TOOLING.md: "Parallel sessions share one hand-check window").
+// (handcheck/README.md, "What a run starts from").
 func TestWindowLabel(t *testing.T) {
 	for _, c := range []struct{ branch, pr, want string }{
 		{"fix/handcheck-window-per-branch", "", "hc-handcheck-window-per-branch"},
@@ -92,7 +92,7 @@ func TestCloseRefusesSharedWindow(t *testing.T) {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	err := run([]string{"close", "-client", dir, "-session", "s"}, nil, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "-window") {
+	if err == nil || !strings.Contains(err.Error(), "WINDOW=") {
 		t.Errorf("close on main: %v", err)
 	}
 }

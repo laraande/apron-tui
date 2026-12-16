@@ -55,7 +55,7 @@ func checkoutBranch(dir string) string {
 // a run with the same flags would use) and every block in it, so its
 // aprond and clients stop. With no branch to name it, the window would
 // be the shared "handcheck", which may be another session's: then it
-// wants -window.
+// wants -window (make handcheck-close WINDOW=<label>).
 func closeCmd(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("handcheck close", flag.ContinueOnError)
 	client := fs.String("client", ".", "the checkout whose branch names the window")
@@ -74,7 +74,7 @@ func closeCmd(args []string, stdout io.Writer) error {
 	if *window == "" {
 		*window = windowLabel(checkoutBranch(*client), *pr)
 		if *window == "handcheck" {
-			return fmt.Errorf("no branch to name the window (main or a detached HEAD): the handcheck window may be another session's; name it with -window")
+			return fmt.Errorf("no branch to name the window (main or a detached HEAD): the handcheck window may be another session's; name it with make handcheck-close WINDOW=<label>")
 		}
 	}
 	self := os.Getenv("REX_BLOCK")
