@@ -2299,7 +2299,17 @@ Decision 5, with S-M5.
   replace a stored account whose `user_id` differs from the new `you`, it asks
   first (`--replace` for scripts). `tail --save` runs unattended and does not
   ask: without `--replace` it keeps the stored account, warns, and keeps the
-  new token in memory for this run. `login` without a terminal cannot ask
+  new token in memory for this run. A stored guest without a token has
+  nothing to lose and is replaced without `--replace`, as `login` replaces
+  it (D1; one rule, `auth.Replaceable`;
+  docs/briefs/fix-tail-save-unreadable.md).
+  An account file that does not read (invalid, or unsafe by mode, owner or
+  symlink) is treated like another user's account: `tail --save` without
+  `--replace` refuses it before connecting (exit 1, the file's path, and
+  `tail: --save --replace writes over it`), and under the token lock keeps
+  it and the new token stays in memory; `--replace` writes over it (a symlink
+  is replaced, its target never written). An unsafe directory is refused
+  either way. `login` without a terminal cannot ask
   either: it says so before it prints the link, and then stores another
   user's account only with `--replace`. The answer is `y` or `Y` alone, or
   followed by Enter in the same read; a paste that starts with `y` is a no.
@@ -3312,7 +3322,9 @@ rooms, and prints each applied message change as one sanitized line. For one
 run, `--token-stdin`, `--token`, `$APRON_TOKEN`, or `--guest` signs in
 instead, and nothing is written (an ephemeral session, D§7.6); `--save`
 stores that account and adds the server to `servers.toml`, as `login` does,
-and `--replace` lets it replace a stored account of another user. Without
+and `--replace` lets it replace a stored account of another user, and write
+over an account file that does not read (a stored guest without a token is
+replaced without it; D§7.6, docs/briefs/fix-tail-save-unreadable.md). Without
 any of them and with no stored account, `tail` exits 2 and says how to sign
 in. A stored account that the server denies ends with how to sign in again:
 `apron-tui login <addr>` when `login` can sign the user back in there (a

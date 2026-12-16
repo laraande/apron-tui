@@ -610,7 +610,12 @@ For one run, without storing anything:
 
 Add `--save` to any of them to store the account for later runs and add the
 server to `servers.toml`. `--save` does not replace an account of another
-user stored for that server unless you add `--replace`.
+user stored for that server unless you add `--replace`; a stored guest without
+a token (one that can never sign in again) is replaced without it. `--save`
+also stops, before it connects, at an account file that cannot be read (not a
+valid account file, not mode 0600, another owner's, a link, or too large);
+`--replace` writes over it. A directory in its place is refused either way,
+and a file written by a newer apron-tui is never written over.
 
 ### Other flags
 

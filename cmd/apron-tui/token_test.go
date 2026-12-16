@@ -620,3 +620,208 @@ func TestN49_EphemeralSameTokenNoWarning(t *testing.T) {
 		t.Errorf("a warning for the same token:\n%s", r.stderr.String())
 	}
 }
+
+// unreadableAccount breaks the account file at path in the way named:
+// "invalid" (not an account file), "mode" (0644), "large" (over the
+// size limit), or "symlink" (a link to a
+// good file elsewhere, which it returns). The file was a good one of bob's.
+func unreadableAccount(t *testing.T, path, how string) (target string) {
+	t.Helper()
+	switch how {
+	case "invalid":
+		if err := persist.WritePrivate(path, []byte(`{"version":1,"scheme":"tok`)); err != nil {
+			t.Fatal(err)
+		}
+	case "mode":
+		mustChmod(t, path, 0o644)
+	case "large":
+		if err := persist.WritePrivate(path, bytes.Repeat([]byte(" "), 65<<10)); err != nil {
+			t.Fatal(err)
+		}
+	case "symlink":
+		target = filepath.Join(t.TempDir(), "elsewhere.json")
+		if err := os.Rename(path, target); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, path); err != nil {
+			t.Fatal(err)
+		}
+	default:
+		t.Fatalf("unknown case %q", how)
+	}
+	return target
+}
+
+// waitRefused waits for tail to exit and fails the test if it reached the
+// server first.
+func waitRefused(t *testing.T, srv *fakeserver.Server, r *tailRun) int {
+	t.Helper()
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case c := <-r.code:
+			if srv.Hits() != 0 {
+				t.Errorf("tail connected before it refused")
+			}
+			return c
+		case <-deadline:
+			t.Fatal("tail did not exit")
+		case <-time.After(10 * time.Millisecond):
+			if srv.Hits() != 0 {
+				r.cancel()
+				t.Fatalf("tail connected before it refused; stderr: %s", r.stderr.String())
+			}
+		}
+	}
+}
+
+// BACKLOG "tail --save writes over an account file it cannot read":
+// without --replace, tail --save refuses an account file that does not
+// read before connecting, as login does, names it, says how to get past
+// it, and leaves it as it is.
+func TestTailSaveRefusesUnreadableAccount(t *testing.T) {
+	for _, how := range []string{"invalid", "mode", "large", "symlink"} {
+		t.Run(how, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "bobs", UserID: "bob"})
+			target := unreadableAccount(t, path, how)
+			before, _ := os.ReadFile(path)
+			r := startTailWith(t, tailOpts{stateDir: sd}, "--token", "adas", "--save", srv.URL)
+			code := waitRefused(t, srv, r)
+			e := r.stderr.String()
+			if code != 1 || !strings.Contains(e, path) || !strings.Contains(e, "\ntail: --save --replace writes over it\n") {
+				t.Errorf("exit %d: %s", code, e)
+			}
+			if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+				t.Errorf("the account file changed: %s", after)
+			}
+			if target != "" {
+				if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+					t.Errorf("the link was replaced: %v", err)
+				}
+			}
+		})
+	}
+	// A server directory that is unsafe is refused before connecting, with
+	// or without --replace, and without the hint: --replace cannot help.
+	for _, args := range [][]string{{"--save"}, {"--save", "--replace"}} {
+		t.Run("dir "+strings.Join(args, " "), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "bobs", UserID: "bob"})
+			dir := filepath.Dir(path)
+			mustChmod(t, dir, 0o755)
+			r := startTailWith(t, tailOpts{stateDir: sd}, append([]string{"--token", "adas"}, append(args, srv.URL)...)...)
+			code := waitRefused(t, srv, r)
+			if e := r.stderr.String(); code != 1 || !strings.Contains(e, dir) || strings.Contains(e, "writes over it") {
+				t.Errorf("exit %d: %s", code, e)
+			}
+		})
+	}
+}
+
+// --replace writes over an account file that does not read (never a
+// newer one: TestTailNewerAccountFile), and over a link, never the file
+// it points to.
+func TestTailSaveReplaceWritesOverUnreadable(t *testing.T) {
+	for _, how := range []string{"invalid", "mode", "large", "symlink"} {
+		t.Run(how, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "bobs", UserID: "bob"})
+			target := unreadableAccount(t, path, how)
+			var targetBefore []byte
+			if target != "" {
+				targetBefore, _ = os.ReadFile(target)
+			}
+			r := startTailWith(t, tailOpts{stateDir: sd}, "--token", "adas", "--save", "--replace", srv.URL)
+			signInToken(t, srv.Accept(), "adas", "ada", "")
+			waitFor(t, r.stderr, "tail: live")
+			r.cancel()
+			if code := r.wait(t); code != 0 {
+				t.Errorf("exit %d: %s", code, r.stderr.String())
+			}
+			a, ok, err := auth.NewStore(sd).Load(srv.URL)
+			if !ok || err != nil || a.UserID != "ada" || a.Token != "adas" {
+				t.Errorf("stored %+v %v %v", a, ok, err)
+			}
+			if target != "" {
+				if b, _ := os.ReadFile(target); !bytes.Equal(b, targetBefore) {
+					t.Errorf("the link's target changed: %s", b)
+				}
+			}
+		})
+	}
+}
+
+// BACKLOG "tail --save refuses to replace a stored guest without a token":
+// tail --save follows login (D1, replaceable): a stored guest without a
+// token is replaced without --replace, and its passkey note goes with it
+// (N59); a stored guest with a token is still kept.
+func TestTailSaveReplacesTokenlessGuest(t *testing.T) {
+	t.Run("tokenless", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "guest", UserID: "guest_1", Passkey: true})
+		r := startTailWith(t, tailOpts{stateDir: sd}, "--token", "adas", "--save", srv.URL)
+		signInToken(t, srv.Accept(), "adas", "ada", "")
+		waitFor(t, r.stderr, "tail: live")
+		r.cancel()
+		r.wait(t)
+		e := r.stderr.String()
+		if strings.Contains(e, "not saved") || strings.Contains(e, "--replace") || !strings.Contains(e, "tail: stored the account for "+srv.URL) {
+			t.Errorf("stderr: %s", e)
+		}
+		a, ok, err := auth.NewStore(sd).Load(srv.URL)
+		if !ok || err != nil || a.UserID != "ada" || a.Scheme != "token" || a.Token != "adas" || a.Passkey {
+			t.Errorf("stored %+v %v %v", a, ok, err)
+		}
+	})
+	t.Run("tokenless with --replace", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "guest", UserID: "guest_1"})
+		r := startTailWith(t, tailOpts{stateDir: sd}, "--token", "adas", "--save", "--replace", srv.URL)
+		signInToken(t, srv.Accept(), "adas", "ada", "")
+		waitFor(t, r.stderr, "tail: live")
+		r.cancel()
+		r.wait(t)
+		if a, ok, err := auth.NewStore(sd).Load(srv.URL); !ok || err != nil || a.UserID != "ada" || a.Token != "adas" {
+			t.Errorf("stored %+v %v %v", a, ok, err)
+		}
+	})
+	t.Run("with token", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "g1", UserID: "guest_1"})
+		before, _ := os.ReadFile(path)
+		r := startTailWith(t, tailOpts{stateDir: sd}, "--token", "adas", "--save", srv.URL)
+		signInToken(t, srv.Accept(), "adas", "ada", "")
+		waitFor(t, r.stderr, "tail: live")
+		r.cancel()
+		r.wait(t)
+		if !strings.Contains(r.stderr.String(), "not saved: the stored account of this server is guest_1's") {
+			t.Errorf("stderr: %s", r.stderr.String())
+		}
+		if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+			t.Error("the guest's account changed")
+		}
+	})
+}
+
+// An account.json that is a directory cannot be written over (the save
+// renames a file onto it): tail --save refuses it before connecting, with
+// or without --replace, and without the hint that --replace would help
+// (found by the second code review of this fix).
+func TestTailSaveRefusesAccountDirectory(t *testing.T) {
+	for _, args := range [][]string{{"--save"}, {"--save", "--replace"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "bobs", UserID: "bob"})
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			mustMkdir(t, path, 0o700)
+			r := startTailWith(t, tailOpts{stateDir: sd}, append([]string{"--token", "adas"}, append(args, srv.URL)...)...)
+			code := waitRefused(t, srv, r)
+			if e := r.stderr.String(); code != 1 || !strings.Contains(e, path) || strings.Contains(e, "writes over it") {
+				t.Errorf("exit %d: %s", code, e)
+			}
+		})
+	}
+}

@@ -595,13 +595,12 @@ func TestN59_SavingSameUserKeepsPasskey(t *testing.T) {
 		}{
 			{"same user", "ada", false, true},
 			{"another user", "bob", false, false},
-			// Without replace this pins today's overwrite, which docs/BACKLOG.md
-			// calls a bug ("`tail --save` writes over an account file it cannot
-			// read"): its fix changes that case to a refusal.
+			// Without replace the file is kept and Signed returns the read
+			// error (F4: TestSavingKeepsUnreadableAccount); with it, written over.
 			{"unreadable file", "ada", true, false},
 		} {
-			if tc.user == "bob" && !replace {
-				continue // another user without --replace is refused (TestSavingOtherUser)
+			if (tc.user == "bob" || tc.corrupt) && !replace {
+				continue // refused without --replace (TestSavingOtherUser, TestSavingKeepsUnreadableAccount)
 			}
 			t.Run(fmt.Sprintf("replace=%v/%s", replace, tc.name), func(t *testing.T) {
 				s, sd := newStore(t)
@@ -637,5 +636,158 @@ func TestN59_SavingSameUserKeepsPasskey(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// BACKLOG "tail --save writes over an account file it cannot read": under
+// the lock, Signed of a Saving session keeps an account file that does not
+// read, unless replace; the result is then kept in memory. The file is
+// broken after Acquire, so Signed is the one to meet it.
+func TestSavingKeepsUnreadableAccount(t *testing.T) {
+	for _, how := range []string{"invalid", "mode", "symlink"} {
+		for _, replace := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s replace=%v", how, replace), func(t *testing.T) {
+				s, sd := newStore(t)
+				save(t, s, Account{Scheme: "token", Token: "bobs", UserID: "bob"})
+				c := Saving(s, addr, Account{Scheme: "token", Token: "adas"}, replace)
+				g, err := c.Acquire(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				p := accountPath(sd)
+				target := ""
+				switch how {
+				case "invalid":
+					if err := persist.WritePrivate(p, []byte(`{"version":1,"scheme":"tok`)); err != nil {
+						t.Fatal(err)
+					}
+				case "mode":
+					if err := os.Chmod(p, 0o644); err != nil {
+						t.Fatal(err)
+					}
+				case "symlink":
+					target = filepath.Join(t.TempDir(), "elsewhere.json")
+					if err := os.Rename(p, target); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Symlink(target, p); err != nil {
+						t.Fatal(err)
+					}
+				}
+				before, _ := os.ReadFile(p)
+				serr := g.Signed("ada", "", true)
+				g.Release()
+				if !replace {
+					if serr == nil {
+						t.Error("Signed = nil; want the read error")
+					}
+					if !c.Ephemeral() {
+						t.Error("the credentials still save")
+					}
+					if after, _ := os.ReadFile(p); !bytes.Equal(before, after) {
+						t.Errorf("the account file changed: %s", after)
+					}
+					if fi, err := os.Lstat(p); err != nil || (target != "") != (fi.Mode()&os.ModeSymlink != 0) {
+						t.Errorf("the file was replaced: %v", err)
+					}
+					return
+				}
+				if serr != nil {
+					t.Errorf("Signed = %v", serr)
+				}
+				if a, ok, err := s.Load(addr); !ok || err != nil || a.UserID != "ada" || a.Token != "adas" {
+					t.Errorf("stored %+v %v %v", a, ok, err)
+				}
+				if target != "" {
+					if b, _ := os.ReadFile(target); !bytes.Contains(b, []byte("bobs")) {
+						t.Errorf("the link's target changed: %s", b)
+					}
+				}
+			})
+		}
+	}
+}
+
+// BACKLOG "tail --save refuses to replace a stored guest without a token":
+// Saving follows login (D1): a stored guest without a token is replaced
+// without replace, its passkey note dropped (N59); a token account of
+// another user is still refused. N47: a guest result on a server that does
+// not offer token replaces it as a guest, without the token.
+func TestSavingReplacesTokenlessGuest(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		stored  Account
+		given   Account
+		user    string
+		token   string
+		offered bool
+		want    Account // zero: refused, the stored one kept
+	}{
+		{"token over tokenless guest", Account{Scheme: "guest", UserID: "guest_1", Passkey: true}, Account{Scheme: "token", Token: "adas"}, "ada", "", true,
+			Account{Address: addr, Scheme: "token", Token: "adas", UserID: "ada"}},
+		{"guest over tokenless guest, N47", Account{Scheme: "guest", UserID: "guest_1"}, Account{Scheme: "guest"}, "guest_2", "gtok", false,
+			Account{Address: addr, Scheme: "guest", UserID: "guest_2"}},
+		{"token over guest with token", Account{Scheme: "token", Token: "g1", UserID: "guest_1"}, Account{Scheme: "token", Token: "adas"}, "ada", "", true,
+			Account{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, sd := newStore(t)
+			save(t, s, tc.stored)
+			before, _ := os.ReadFile(accountPath(sd))
+			g, err := Saving(s, addr, tc.given, false).Acquire(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			serr := g.Signed(tc.user, tc.token, tc.offered)
+			g.Release()
+			if tc.want == (Account{}) {
+				var oe *OtherUserError
+				if !errors.As(serr, &oe) || oe.Stored != tc.stored.UserID {
+					t.Errorf("Signed = %v; want OtherUserError", serr)
+				}
+				if after, _ := os.ReadFile(accountPath(sd)); !bytes.Equal(before, after) {
+					t.Error("the stored account changed")
+				}
+				return
+			}
+			if serr != nil {
+				t.Errorf("Signed = %v", serr)
+			}
+			if a, ok, err := s.Load(addr); !ok || err != nil || a != tc.want {
+				t.Errorf("stored %+v %v %v; want %+v", a, ok, err, tc.want)
+			}
+		})
+	}
+}
+
+// docs/DESIGN.md §7.7: a newer account file that appears after Acquire is
+// never written over by Signed, with or without replace; the result is
+// kept in memory (found by the code and spec reviews of this fix).
+func TestSavingKeepsNewerAccountUnderLock(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		t.Run(fmt.Sprintf("replace=%v", replace), func(t *testing.T) {
+			s, sd := newStore(t)
+			save(t, s, Account{Scheme: "token", Token: "bobs", UserID: "bob"})
+			c := Saving(s, addr, Account{Scheme: "token", Token: "adas"}, replace)
+			g, err := c.Acquire(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			newer := []byte(`{"version":2,"address":"` + addr + `","scheme":"later"}`)
+			if err := persist.WritePrivate(accountPath(sd), newer); err != nil {
+				t.Fatal(err)
+			}
+			serr := g.Signed("ada", "", true)
+			g.Release()
+			if !errors.Is(serr, ErrNewerFile) {
+				t.Errorf("Signed = %v; want ErrNewerFile", serr)
+			}
+			if !c.Ephemeral() {
+				t.Error("the credentials still save")
+			}
+			if b, _ := os.ReadFile(accountPath(sd)); !bytes.Equal(b, newer) {
+				t.Errorf("the newer file was changed: %s", b)
+			}
+		})
 	}
 }

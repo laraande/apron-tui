@@ -232,7 +232,7 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 	}
 	store := auth.NewStore(sd)
 	// An unsafe account file is refused before anything is sent.
-	stored, _, err := store.Load(addr)
+	stored, _, err := readAccount(store, sd, addr)
 	if err != nil {
 		return failed(e, 1, err)
 	}
@@ -556,12 +556,8 @@ func (s *pageSignIn) warnLost(lost bool, user string) {
 // something to lose (saveAccount). When it cannot be read, it may.
 func (s *pageSignIn) mayAskReplace(user string) bool {
 	old, ok, err := s.store.Load(s.addr)
-	return err != nil || ok && old.UserID != "" && old.UserID != user && !replaceable(old)
+	return err != nil || ok && old.UserID != "" && old.UserID != user && !auth.Replaceable(old)
 }
-
-// replaceable reports a stored account with nothing to lose: a guest
-// without a token, which can never be signed back in to (D1).
-func replaceable(a auth.Account) bool { return a.Scheme == "guest" && a.Token == "" }
 
 // errNotReplaced: the user kept the stored account of another user.
 var errNotReplaced = errors.New("the stored account was kept")
@@ -583,7 +579,7 @@ func saveAccount(ctx context.Context, store *auth.Store, addr string, a auth.Acc
 			h.Unlock()
 			return err
 		}
-		if ok && old.UserID != "" && old.UserID != a.UserID && old.UserID != confirmed && !replaceable(old) {
+		if ok && old.UserID != "" && old.UserID != a.UserID && old.UserID != confirmed && !auth.Replaceable(old) {
 			h.Unlock()
 			if ask == nil {
 				return &auth.OtherUserError{Stored: old.UserID}
