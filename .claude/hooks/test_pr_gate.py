@@ -655,6 +655,99 @@ class AnsiCQuotesTest(unittest.TestCase):
                     pr.ansi_c_quotes(cmd)
 
 
+class MarkedHeadTest(unittest.TestCase):
+    """check() names the case where the marked commit is HEAD and only the
+    push, or GitHub's view of it, is behind (pull requests #308, #318,
+    #326, #328 and #330)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pr = load("pr_gate", "pr-gate.py")
+        cls.env = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
+        cls.tmp = tempfile.TemporaryDirectory()
+        origin = os.path.join(cls.tmp.name, "origin.git")
+        cls.repo = os.path.join(cls.tmp.name, "repo")
+        subprocess.run(["git", "init", "-q", "--bare", origin], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "b", cls.repo], check=True)
+
+        def g(*args):
+            return subprocess.run(["git", "-C", cls.repo, *args], check=True,
+                                  capture_output=True, text=True).stdout.strip()
+
+        cls.g = staticmethod(g)
+        for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
+            g("config", k, v)
+        g("remote", "add", "origin", origin)
+        g("commit", "-q", "--allow-empty", "-m", "one")
+        cls.old = g("rev-parse", "HEAD")
+        g("push", "-q", "-u", "origin", "b")
+        g("commit", "-q", "--allow-empty", "-m", "two")
+        cls.new = g("rev-parse", "HEAD")
+        cls.marker = g("rev-parse", "--path-format=absolute", "--git-path", "claude-pr-ready")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+        os.environ.update(cls.env)
+
+    def mark(self, sha):
+        with open(self.marker, "w") as f:
+            f.write(sha + "\n")
+
+    def pushed(self, sha):
+        self.g("push", "-q", "-f", "origin", sha + ":refs/heads/b")
+        self.g("fetch", "-q", "origin")
+
+    def refusal(self, *args, **kw):
+        import contextlib
+        import io
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            try:
+                self.pr.check(self.repo, *args, **kw)
+            except SystemExit as e:
+                self.assertEqual(e.code, 2)
+                return err.getvalue()
+        return None
+
+    def test_ready_before_the_push_ran(self):
+        # git push and gh pr ready in one command: the gate runs first
+        self.mark(self.new)
+        self.pushed(self.old)
+        msg = self.refusal(self.old, "PR 1's head")
+        self.assertIn("is marked but not pushed", msg)
+        self.assertIn("in a command of its own", msg)
+        self.assertNotIn("Finish the pr-ready skill", msg)
+
+    def test_ready_while_github_shows_the_old_head(self):
+        self.mark(self.new)
+        self.pushed(self.new)
+        msg = self.refusal(self.old, "PR 1's head")
+        self.assertIn("GitHub still shows", msg)
+        self.assertIn("gh pr view --json headRefOid", msg)
+        self.assertNotIn("Finish the pr-ready skill", msg)
+
+    def test_unmarked_head_still_says_finish_pr_ready(self):
+        self.mark(self.old)
+        self.pushed(self.new)
+        self.assertIn("Finish the pr-ready skill", self.refusal(self.new, "PR 1's head"))
+        self.assertIn("Finish the pr-ready skill", self.refusal())
+
+    def test_create_before_the_push_ran(self):
+        self.mark(self.new)
+        self.pushed(self.old)
+        msg = self.refusal(pushed=True)
+        self.assertIn("push %s first" % self.new[:12], msg)
+        self.assertIn("in a command of its own", msg)
+
+    def test_passes_when_all_agree(self):
+        self.mark(self.new)
+        self.pushed(self.new)
+        self.assertIsNone(self.refusal(self.new, "PR 1's head"))
+        self.assertIsNone(self.refusal(pushed=True))
+
+
 class ApiMethodInStepTest(unittest.TestCase):
     """pr-gate.py copies push-gate.py's api_method: they must agree."""
 

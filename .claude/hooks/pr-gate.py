@@ -747,7 +747,13 @@ def strip_env(words):
 
 
 def check(d, sha=None, what="HEAD", pushed=False):
-    """Blocks unless the marker in checkout d names sha (default: HEAD)."""
+    """Blocks unless the marker in checkout d names sha (default: HEAD).
+
+    When HEAD is marked and only sha (the PR's head on GitHub) differs,
+    the message says why: HEAD is not pushed yet (a push in the same
+    command runs after the gate), or GitHub still shows the old head
+    for a few seconds after the push. With pushed, HEAD must also be
+    its upstream's commit."""
     try:
         top = git(d, "rev-parse", "--show-toplevel")
         head = git(top, "rev-parse", "HEAD")
@@ -763,6 +769,23 @@ def check(d, sha=None, what="HEAD", pushed=False):
             marked = f.read().strip()
     except OSError:
         marked = ""
+    try:
+        up = git(top, "rev-parse", "@{upstream}")
+    except Exception:
+        up = ""
+    if marked == head and sha != head:
+        # HEAD is marked; only the PR's head on GitHub is behind it
+        if up != head:
+            block(
+                "%s is %s, but HEAD %s is marked but not pushed: run git push in a "
+                "command of its own (the gate runs before any part of a command), "
+                "then retry." % (what, sha[:12], head[:12])
+            )
+        block(
+            "%s is %s: HEAD %s is marked and pushed, but GitHub still shows the old "
+            "head. Wait until gh pr view --json headRefOid gives %s, then retry."
+            % (what, sha[:12], head[:12], head[:12])
+        )
     if marked != sha or sha != head:
         block(
             "%s %s has not passed .claude/hooks/mark-ready.sh in %s (marked: %s, HEAD: %s). "
@@ -772,13 +795,11 @@ def check(d, sha=None, what="HEAD", pushed=False):
         )
     if dirty:
         block("%s has uncommitted changes; commit them and run .claude/hooks/mark-ready.sh again." % top)
-    if pushed:
-        try:
-            up = git(top, "rev-parse", "@{upstream}")
-        except Exception:
-            up = ""
-        if up != head:
-            block("push %s first (git push -u origin <branch>): the PR is made from the pushed branch." % head[:12])
+    if pushed and up != head:
+        block(
+            "push %s first (git push -u origin <branch>), in a command of its own: "
+            "the PR is made from the pushed branch." % head[:12]
+        )
 
 
 def has_flag(args, *names):

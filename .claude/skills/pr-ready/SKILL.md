@@ -470,11 +470,16 @@ gap, records, test, nit) and impact, not by the reviewer's label
   claude.ai URLs. Fix what it finds in the file. Each later edit of
   the body (preview links, a Reviews line after a records commit or a
   CI fix) gets the same read of the lines it adds.
-- Push with `git push -u origin <branch>`, then `gh pr create` (or,
-  for a PR opened earlier as a draft, a mockup's or a claim's,
+- Push with `git push -u origin <branch>`, in a command of its own
+  (the PR gate runs before any part of a command, so a push in the
+  same command has not run yet when it looks), then `gh pr create`
+  (or, for a PR opened earlier as a draft, a mockup's or a claim's,
   `gh pr edit --title '<type>(<scope>): <description>' --body-file`
   and `gh pr ready`: a draft's title may be a commit's subject or, on
-  one opened with `--fill` alone, the branch name). For a mockup
+  one opened with `--fill` alone, the branch name). Before
+  `gh pr ready`, wait until `gh pr view --json headRefOid` gives
+  HEAD: GitHub can show the old head for a few seconds after the
+  push, and the gate checks the head GitHub shows. For a mockup
   or Pages PR, add the direct preview links with `gh pr edit`.
 - Standalone mockup: open it with `gh pr create --draft`, since its Pages
   preview exists only once the PR does. Add the preview links, then do

@@ -333,7 +333,10 @@ Two hooks act in every session, and a third on builder agents only
 - **`pr-gate.py`** (Bash) refuses `gh pr create` (except `--draft`),
   `gh pr ready` and the API calls that mark a PR ready until
   `.claude/hooks/mark-ready.sh` has passed on HEAD, and a create whose
-  commit isn't pushed.
+  commit isn't pushed. `gh pr ready` checks the PR's head as GitHub
+  shows it: when HEAD is marked, the refusal says whether the push
+  has not run yet (it was in the same command) or GitHub still shows
+  the old head.
 
 - **`protect-paths.py`** acts only on a call made by a `builder`
   agent (the hook input's `agent_type`). It refuses an Edit, Write or
