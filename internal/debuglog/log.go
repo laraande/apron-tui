@@ -7,13 +7,13 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -95,11 +95,7 @@ func OpenServerFile(stateDir, addr, name string, max int64) (*Log, error) {
 	l.ensure = func() error { _, err := persist.EnsureLogDir(stateDir, addr); return err }
 	// Without the query: it may carry a secret, and no redaction rule
 	// covers an address.
-	l.server = addr
-	if u, err := url.Parse(addr); err == nil {
-		u.RawQuery, u.ForceQuery = "", false
-		l.server = u.String()
-	}
+	l.server = auth.Label(addr)
 	l.mu.Lock()
 	l.header()
 	l.mu.Unlock()

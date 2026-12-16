@@ -1099,7 +1099,7 @@ func TestAddServerAlreadyListedSameTitle(t *testing.T) {
 
 // fix-already-listed-host (F3, C4): a titled server's host reaches the
 // notice only through sanitize, also when its address is hostile and does
-// not parse (host's withoutQuery fallback): no control, ESC, C1 or bidi
+// not parse (host's auth.Label fallback): no control, ESC, C1 or bidi
 // control survives, and the query is left out.
 func TestAddServerAlreadyListedHostileHost(t *testing.T) {
 	for _, addr := range []string{
@@ -1123,5 +1123,54 @@ func TestAddServerAlreadyListedHostileHost(t *testing.T) {
 		if b := bar(m, 200); !strings.Contains(b, got) || strings.IndexFunc(b, unsafeRune) >= 0 {
 			t.Errorf("%q: bar %q", addr, b)
 		}
+	}
+}
+
+// The UI's ws:// questions name the server without its query, and its
+// "run apron-tui login" commands show ?… in the query's place with the
+// note (fix-address-secret-query-labels, found by the code and spec
+// reviews): the query may be a secret.
+func TestAddServerHidesAddressQuery(t *testing.T) {
+	const secret = "s3cret"
+	const note = "(the address's query is hidden: type it in place of ?…)"
+	m, _, _ := addShell(t, SignInOutcome{User: ada()})
+	addLineCmd(m, "/add-server ws://lab.example/ws?key="+secret)
+	if b := bar(m, 300); !strings.Contains(b, "insecure connection to ws://lab.example/ws: sign in? y/N") || strings.Contains(b, secret) {
+		t.Errorf("sign-in question: %q", b)
+	}
+
+	m, _ = outShell(Options{}, 300, 24)
+	m.addServer(Server{Address: "ws://lab.example/?key=" + secret, Ask: true})
+	m.nextAsk()
+	if b := bar(m, 300); !strings.Contains(b, "insecure connection to ws://lab.example/: connect? y/N") || strings.Contains(b, secret) {
+		t.Errorf("connect question: %q", b)
+	}
+	keys(settled(m), "n")
+	addLineCmd(m, "/add-server ws://lab.example/?key="+secret)
+	keys(settled(m), "y")
+	want := "! signing in from here is not available: run apron-tui login ws://lab.example/?… " + note
+	if m.notice == nil || m.notice.text.String() != want {
+		t.Errorf("notice %+v, want %q", m.notice, want)
+	}
+
+	m, _ = outShell(Options{}, 300, 24)
+	addLineCmd(m, "/add-server wss://lab.example/?key="+secret)
+	if m.notice == nil || m.notice.text.String() != "! signing in from here is not available: run apron-tui login wss://lab.example/?… "+note {
+		t.Errorf("notice %+v", m.notice)
+	}
+
+	// The welcome screen says it under the field, not in the bar.
+	m = shellWith(Options{}, 300, 18, nil)
+	keys(m, typed("wss://lab.example/?key="+secret)...)
+	keys(m, "enter")
+	want = "signing in from here is not available: run apron-tui login wss://lab.example/?… " + note
+	if !m.welcome || len(m.welcomeSays) != 1 || m.welcomeSays[0] != want {
+		t.Errorf("welcome %v, says %q, want %q", m.welcome, m.welcomeSays, want)
+	}
+	// The field above still holds what was typed, secret and all.
+	v := ansi.Strip(screen(m))
+	_, says, ok := strings.Cut(v, "not available")
+	if !ok || !strings.Contains(says, "login wss://lab.example/?…") || strings.Contains(says, secret) {
+		t.Errorf("welcome screen:\n%s", v)
 	}
 }

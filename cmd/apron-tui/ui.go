@@ -89,7 +89,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 			// on stderr, the exit code stays.
 			if err := st.Close(); err != nil {
 				e.Printf("apron-tui: %s: the latest room and read positions were not saved: %s",
-					sanitize.Line(st.addr), sanitize.Line(err.Error()))
+					addrLabel(st.addr), sanitize.Line(err.Error()))
 			}
 		}
 	}()
@@ -152,8 +152,7 @@ const hiddenAddress = "(address hidden)"
 // badEntry is how an entry of servers.toml that auth.Normalize refused
 // (err) shows in the UI: the entry without its query and any user name
 // or password (shown as "…@"), and its problem in check's words (check
-// shows the entry itself with its user name and password: BACKLOG "An
-// address's secret query shows in the CLI's lines"). An entry with no address shows as
+// shows the entry the same way). An entry with no address shows as
 // "(no address)", one in which any part may be a secret as
 // "(address hidden)".
 func badEntry(raw string, err error) (shown, problem string) {
@@ -177,6 +176,10 @@ func badEntry(raw string, err error) (shown, problem string) {
 // auth.Normalize returns (the entry was refused for its query alone). An address
 // without a scheme shows with the wss:// that auth.Normalize would add.
 // It is cut without a URL parser, since the entry may not parse.
+// It does not use auth.Label for the query: the entry may not parse, and
+// a query before a fragment is cut while the fragment stays, which Label's
+// rules (everything from the first ? of an address that does not parse)
+// do not give.
 //
 // The user name and password end at the last @ of the authority. RFC
 // 3986 §3.2 ends the authority at the first / ? or #, but a password

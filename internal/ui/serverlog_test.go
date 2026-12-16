@@ -263,19 +263,6 @@ func TestServerLogKeepsNotices(t *testing.T) {
 	}
 }
 
-func TestWithoutQuery(t *testing.T) {
-	for in, want := range map[string]string{
-		"wss://chat.example/ws?token=s3cr3t": "wss://chat.example/ws",
-		"wss://chat.example/ws?":             "wss://chat.example/ws",
-		"wss://chat.example/ws":              "wss://chat.example/ws",
-		"wss://chat.example/%zz?token=x":     "wss://chat.example/%zz",
-	} {
-		if got := withoutQuery(in); got != want {
-			t.Errorf("withoutQuery(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 // C15, B8: every line kind, fed hostile text in each server-supplied
 // string, logs no control, escape or bidi character, and the marker after
 // the payload is kept. (TestServerPanelHostile draws them.)

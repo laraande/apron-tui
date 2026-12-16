@@ -23,6 +23,23 @@ type Printer struct {
 	w   io.Writer
 	raw bool  // the terminal is in raw mode: a line ends with \r\n
 	err error // the first write that failed
+
+	once map[string]bool // what Once has answered for
+}
+
+// Once reports true the first time it is called with key on this printer,
+// false after: a note a run says once.
+func (p *Printer) Once(key string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.once[key] {
+		return false
+	}
+	if p.once == nil {
+		p.once = map[string]bool{}
+	}
+	p.once[key] = true
+	return true
 }
 
 // Err returns the first error of a line write, or nil: a line that was

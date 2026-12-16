@@ -229,11 +229,13 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 			return failed(e, 1, fileErr)
 		case f.register:
 			o := failed(e, 1, fileErr)
-			e.Printf("login: apron-tui logout %s removes it.", sanitize.Line(addr))
+			e.Printf("login: apron-tui logout %s removes it.", cmdAddr(addr))
+			noteQuery(e, addr)
 			return o
 		case !f.replace && !env.term.IsTerminal():
 			o := failed(e, 1, fileErr)
-			e.Printf("login: --replace writes over it, or apron-tui logout %s removes it.", sanitize.Line(addr))
+			e.Printf("login: --replace writes over it, or apron-tui logout %s removes it.", cmdAddr(addr))
+			noteQuery(e, addr)
 			return o
 		}
 	}
@@ -327,6 +329,17 @@ func (s *pageSignIn) fail(format string, args ...sanitize.Safe) signInOutcome {
 		a[i] = x.String()
 	}
 	return signInOutcome{code: 1, reason: sanitize.Line(fmt.Sprintf(format, a...))}
+}
+
+// noteQuery says after a command to copy that its address lost its query
+// (noteQuery's once rule). The command must be in the outcome (a note or
+// the reason): the UI's sign-in then carries the note with it. After a
+// line printed in the pane alone, call noteQuery(s.e, s.addr) instead,
+// or the UI would show the note without its command.
+func (s *pageSignIn) noteQuery() {
+	if noteQuery(s.e, s.addr) {
+		s.notes = append(s.notes, sanitize.Line(hiddenQueryNote))
+	}
 }
 
 // note prints one of the notices the outcome carries (signInOutcome.notes).
@@ -452,7 +465,8 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		// F6: the file broke after the check before connecting, and
 		// nobody could be asked.
 		o := s.fail("not stored: %s", sanitize.Line(ue.err.Error()))
-		e.Printf("login: --replace writes over it, or apron-tui logout %s removes it.", sanitize.Line(s.addr))
+		e.Printf("login: --replace writes over it, or apron-tui logout %s removes it.", cmdAddr(s.addr))
+		noteQuery(e, s.addr) // the command is not in the outcome
 		s.warnLost(lost, you.UserID)
 		return o
 	case errors.Is(err, errNotReplaced) && ctx.Err() != nil:
@@ -462,7 +476,8 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		s.warnLost(lost, you.UserID)
 		return o
 	case errors.Is(err, errNotReplaced) && s.keptFile:
-		o := s.fail("not stored: the account file was kept. apron-tui logout %s removes it.", sanitize.Line(s.addr))
+		o := s.fail("not stored: the account file was kept. apron-tui logout %s removes it.", cmdAddr(s.addr))
+		s.noteQuery()
 		s.warnLost(lost, you.UserID)
 		return o
 	case errors.Is(err, errNotReplaced):
@@ -478,22 +493,25 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	}
 	if acct.Scheme == "guest" {
 		// P-M5, D1: a guest without a token has no way back.
-		s.note("Stored as a guest for %s. A guest has no way back into this account: each later run signs in as a new guest.", sanitize.Line(s.addr))
+		s.note("Stored as a guest for %s. A guest has no way back into this account: each later run signs in as a new guest.", addrLabel(s.addr))
 	} else {
-		e.Printf("Stored the account for %s.", sanitize.Line(s.addr))
+		e.Printf("Stored the account for %s.", addrLabel(s.addr))
 	}
 	switch onlyWayBack(res, s.stored) {
 	case wayBackSure:
 		// §3.2.1 SHOULD: the token is the only credential of the account.
-		s.note("This token is the only way back into this account. Add a passkey with: apron-tui login --register %s", sanitize.Line(s.addr))
+		s.note("This token is the only way back into this account. Add a passkey with: apron-tui login --register %s", cmdAddr(s.addr))
+		s.noteQuery()
 	case wayBackMaybe:
 		// N55: a token result may be a rotation of a device token.
-		s.note("If this token is the only way back into this account, add a passkey with: apron-tui login --register %s", sanitize.Line(s.addr))
+		s.note("If this token is the only way back into this account, add a passkey with: apron-tui login --register %s", cmdAddr(s.addr))
+		s.noteQuery()
 	}
 	if err := addServer(cfgDir, s.addr); err != nil {
 		s.note("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
-	e.Printf("Next: apron-tui tail %s", sanitize.Line(s.addr))
+	e.Printf("Next: apron-tui tail %s", cmdAddr(s.addr))
+	noteQuery(e, s.addr) // the command is not in the outcome
 	return signInOutcome{user: you, guest: acct.Scheme == "guest"}
 }
 

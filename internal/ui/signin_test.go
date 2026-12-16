@@ -617,15 +617,19 @@ func TestSignInSanitizesServerText(t *testing.T) {
 			return m
 		}, []string{"Address › ws://chat.example/ab", "insecure connection to ws://chat.example/"}},
 		{"listed address asks", func(t *testing.T, h string) *Shell {
-			// An address from servers.toml reaches the question as it is.
-			m := shellWith(Options{}, 160, 18, []Server{{Address: "ws://chat.example/" + h + "END", Ask: true}})
+			// An address from servers.toml reaches the question as it is,
+			// without its query. hostile's "?"s are taken out so that
+			// Label keeps every other piece (and END) in the path, and
+			// the query after END is cut.
+			path := strings.ReplaceAll(h, "?", "")
+			m := shellWith(Options{}, 200, 18, []Server{{Address: "ws://chat.example/" + path + "END?key=s3cret", Ask: true}})
 			withAccounts(m, SignInOutcome{})
 			m.nextAsk()
 			if !m.asking() {
 				t.Fatal("did not ask")
 			}
 			return m
-		}, []string{"insecure connection to ws://chat.example/", "END: connect?"}},
+		}, []string{"insecure connection to ws://chat.example/", "END: connect? y/N"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plain := screen(tc.run(t, ""))
@@ -640,6 +644,9 @@ func TestSignInSanitizesServerText(t *testing.T) {
 				if !strings.Contains(ansi.Strip(s), w) {
 					t.Errorf("hostile: %q not on screen:\n%s", w, ansi.Strip(s))
 				}
+			}
+			if strings.Contains(s, "s3cret") {
+				t.Errorf("hostile: the address's query on screen:\n%s", ansi.Strip(s))
 			}
 		})
 	}

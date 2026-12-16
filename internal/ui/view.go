@@ -176,7 +176,7 @@ func (s server) label() string {
 	if u, err := url.Parse(s.addr); err == nil && u.Host != "" {
 		return u.Host + strings.TrimRight(u.EscapedPath(), "/")
 	}
-	return withoutQuery(s.addr)
+	return auth.Label(s.addr)
 }
 
 // nameIn is s's name in at most cells cells: a title cut at its end; an
@@ -206,7 +206,7 @@ func (s server) host() string {
 	if u, err := url.Parse(s.addr); err == nil && u.Host != "" {
 		return u.Host
 	}
-	return withoutQuery(s.addr)
+	return auth.Label(s.addr)
 }
 
 // current is the server the status bar and the header are about: the

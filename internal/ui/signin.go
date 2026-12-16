@@ -122,7 +122,7 @@ func (m *Shell) signInFor(i int, addr string, add *addLine) tea.Cmd {
 		// sign-in failed or was cancelled).
 		return m.runSignIn(i, addr, true, add)
 	}
-	a := sanitize.Line(addr).String()
+	a := sanitize.Line(auth.Label(addr)).String()
 	m.ask(&confirmState{
 		question: "insecure connection to " + a + ": sign in? y/N",
 		short:    "insecure connection: sign in? y/N",
@@ -153,7 +153,7 @@ func (m *Shell) signInFor(i int, addr string, add *addLine) tea.Cmd {
 func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.Cmd {
 	a := m.opts.Accounts
 	if a == nil || a.SignIn == nil || a.Connect == nil {
-		why := "signing in from here is not available: run apron-tui login " + addr
+		why := noSignInHere(addr)
 		if fromWelcome(i, add) {
 			m.welcomeSays = []string{why} // under the field: only Ctrl+Y's notice shows on the welcome screen
 			return nil
@@ -401,7 +401,7 @@ func (m *Shell) nextAsk() {
 // /add-server line that asks it again (B3, B10); nil: the start's.
 func (m *Shell) askConnect(i int, add *addLine) {
 	addr := m.servers[i].addr
-	a := sanitize.Line(addr).String()
+	a := sanitize.Line(auth.Label(addr)).String()
 	m.ask(&confirmState{
 		question: "insecure connection to " + a + ": connect? y/N",
 		short:    "insecure connection: connect? y/N",
@@ -413,7 +413,7 @@ func (m *Shell) askConnect(i int, add *addLine) {
 				// /add-server line says why, as runSignIn does (found by
 				// the M2.3f code and spec reviews).
 				if add != nil {
-					return m.sayErr("signing in from here is not available: run apron-tui login " + addr)
+					return m.sayErr(noSignInHere(addr))
 				}
 				return nil
 			}
@@ -688,4 +688,16 @@ func (m *Shell) signInTarget() int {
 		}
 	}
 	return -1
+}
+
+// noSignInHere says that the UI cannot sign in to addr, with the command
+// that can: its address without its query, "?…" in its place and the
+// note when it had one (docs/DESIGN.md §8.13).
+func noSignInHere(addr string) string {
+	c, hidden := auth.CommandLabel(addr)
+	why := "signing in from here is not available: run apron-tui login " + c
+	if hidden {
+		why += " " + auth.HiddenQueryNote
+	}
+	return why
 }

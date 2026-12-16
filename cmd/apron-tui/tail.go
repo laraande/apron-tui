@@ -198,7 +198,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 			e.Printf("tail: %s", sanitize.Line(err.Error()))
 			return 1
 		} else if !ok {
-			e.Printf("tail: no account is stored for %s. Sign in for this run with --token-stdin or --guest; add --save to store it.", sanitize.Line(addr))
+			e.Printf("tail: no account is stored for %s. Sign in for this run with --token-stdin or --guest; add --save to store it.", addrLabel(addr))
 			return 2
 		}
 		creds = auth.Stored(store, addr)
@@ -235,7 +235,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	}
 	s, err := env.newSession(ccfg)
 	if err != nil {
-		e.Printf("tail: %s: %s", sanitize.Line(addr), sanitize.Line(err.Error()))
+		e.Printf("tail: %s: %s", addrLabel(addr), sanitize.Line(err.Error()))
 		return 2
 	}
 
@@ -438,7 +438,7 @@ func (t *tailer) saved() {
 		return
 	}
 	t.listed = true
-	t.e.Printf("tail: stored the account for %s", sanitize.Line(t.addr))
+	t.e.Printf("tail: stored the account for %s", addrLabel(t.addr))
 	if err := addServer(t.cfgDir, t.addr); err != nil {
 		t.e.Printf("tail: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
@@ -459,9 +459,9 @@ func (t *tailer) server(ev client.ServerChanged) {
 	}
 	t.shown = key
 	if strings.TrimSpace(title.String()) == "" {
-		t.e.Printf("tail: %s", sanitize.Line(t.addr))
+		t.e.Printf("tail: %s", addrLabel(t.addr))
 	} else {
-		t.e.Printf("tail: %s (%s)", title, sanitize.Line(t.addr))
+		t.e.Printf("tail: %s (%s)", title, addrLabel(t.addr))
 	}
 	if ev.OtherVersion {
 		t.e.Printf("tail: server speaks Apron v%s; some features may not work", sanitize.Line(strconv.Itoa(srv.Apron)))
@@ -589,17 +589,20 @@ func (t *tailer) state(ev client.StateChanged) {
 			t.accountRemoved()
 			if t.storedToken {
 				// N71: the stored token belongs to the removed account.
-				t.e.Printf("tail: to remove the stored account and this server's local state: apron-tui logout %s", sanitize.Line(t.addr))
+				t.e.Printf("tail: to remove the stored account and this server's local state: apron-tui logout %s", cmdAddr(t.addr))
+				noteQuery(t.e, t.addr)
 			}
 			return
 		}
 		// docs/DESIGN.md §7.7: for a newer account file, only an update helps.
 		if ev.State == client.SignedOut && t.storedToken && !errors.Is(ev.Err, auth.ErrNewerFile) {
 			if t.page {
-				t.e.Printf("tail: to sign in again: apron-tui login %s", sanitize.Line(t.addr))
+				t.e.Printf("tail: to sign in again: apron-tui login %s", cmdAddr(t.addr))
+				noteQuery(t.e, t.addr)
 			} else {
 				// login has nothing to offer on a server without a page.
-				t.e.Printf("tail: to store a new token: apron-tui tail --token-stdin --save %s", sanitize.Line(t.addr))
+				t.e.Printf("tail: to store a new token: apron-tui tail --token-stdin --save %s", cmdAddr(t.addr))
+				noteQuery(t.e, t.addr)
 			}
 		}
 	}

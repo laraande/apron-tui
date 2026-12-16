@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"io"
-	"net/url"
 	"os"
 	"slices"
 	"strconv"
@@ -78,7 +77,7 @@ func checkWith(ctx context.Context, env checkEnv, args []string, o, e *out.Print
 	for _, p := range pos {
 		a, err := auth.Normalize(p)
 		if err != nil {
-			e.Printf("check: %s: %s", sanitize.Line(withoutQuery(p)), sanitize.Line(err.Error()))
+			e.Printf("check: %s: %s", sanitize.Line(auth.Label(p)), sanitize.Line(err.Error()))
 			return 2
 		}
 		add(a)
@@ -94,7 +93,7 @@ func checkWith(ctx context.Context, env checkEnv, args []string, o, e *out.Print
 			a, err := auth.Normalize(s.Address)
 			if err != nil {
 				// One bad entry does not stop the others (N79).
-				e.Printf("check: servers.toml: %s: %s", sanitize.Line(withoutQuery(s.Address)), sanitize.Line(err.Error()))
+				e.Printf("check: servers.toml: %s: %s", sanitize.Line(entryShown(s.Address)), sanitize.Line(err.Error()))
 				code = 1
 				continue
 			}
@@ -123,7 +122,7 @@ func checkWith(ctx context.Context, env checkEnv, args []string, o, e *out.Print
 // connection. It sends no auth: a bare connection holds no account
 // (docs/DESIGN.md §7.3).
 func checkOne(ctx context.Context, env checkEnv, addr string, insecureFlag, apart bool, o, e *out.Printer) int {
-	shown := withoutQuery(addr)
+	shown := auth.Label(addr)
 	// N79: a ws:// address of another machine is asked about as in tail:
 	// nothing secret is sent here, but the answers could be forged.
 	// The question names the address without its query too; whether it is
@@ -247,16 +246,4 @@ func wrapList(items []string, width int) []string {
 		lines = append(lines, cur)
 	}
 	return lines
-}
-
-// withoutQuery is addr without its query, which may carry a secret
-// (docs/DESIGN.md §8.13, as debug.log names the server).
-func withoutQuery(addr string) string {
-	u, err := url.Parse(addr)
-	if err != nil {
-		before, _, _ := strings.Cut(addr, "?")
-		return before
-	}
-	u.RawQuery, u.ForceQuery = "", false
-	return u.String()
 }

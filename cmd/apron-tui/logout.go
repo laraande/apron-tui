@@ -91,10 +91,10 @@ func logoutWith(ctx context.Context, env logoutEnv, args []string, o, e *out.Pri
 	force := *yes
 	if busy && !force {
 		if env.term == nil || !env.term.IsTerminal() || !env.errTTY {
-			e.Printf("logout: another apron-tui process is signing in to %s; run again with --yes to log out anyway", sanitize.Line(addr))
+			e.Printf("logout: another apron-tui process is signing in to %s; run again with --yes to log out anyway", addrLabel(addr))
 			return 1
 		}
-		e.Printf("logout: another apron-tui process is signing in to %s.", sanitize.Line(addr))
+		e.Printf("logout: another apron-tui process is signing in to %s.", addrLabel(addr))
 		yes, err := askYes(ctx, env.term, e, sanitize.Line("Log out anyway? [y/N] "))
 		switch {
 		case err != nil:
@@ -115,7 +115,7 @@ func logoutWith(ctx context.Context, env logoutEnv, args []string, o, e *out.Pri
 	if had {
 		if err := store.Remove(addr, force); errors.Is(err, auth.ErrLockBusy) {
 			// A sign-in started after the check above.
-			e.Printf("logout: another apron-tui process is signing in to %s; run again, or with --yes", sanitize.Line(addr))
+			e.Printf("logout: another apron-tui process is signing in to %s; run again, or with --yes", addrLabel(addr))
 			return 1
 		} else if err != nil {
 			e.Printf("logout: %s", sanitize.Line(err.Error()))
@@ -124,16 +124,16 @@ func logoutWith(ctx context.Context, env logoutEnv, args []string, o, e *out.Pri
 	}
 	listed, lerr := removeServer(dir, addr)
 	if !had && !listed && lerr == nil {
-		e.Printf("logout: nothing is stored for %s", sanitize.Line(addr))
+		e.Printf("logout: nothing is stored for %s", addrLabel(addr))
 		return 1
 	}
 	if had {
 		// N10: the spec has no sign-out; say what was not done. Said also
 		// when servers.toml could not be changed: the token is gone.
-		o.Printf("Removed the local token and state for %s.", sanitize.Line(addr))
+		o.Printf("Removed the local token and state for %s.", addrLabel(addr))
 		o.Printf("The server was not told: the token stays valid there. To end it, use what the server offers.")
 	} else if listed {
-		o.Printf("Removed %s from the server list; no token or state was stored for it.", sanitize.Line(addr))
+		o.Printf("Removed %s from the server list; no token or state was stored for it.", addrLabel(addr))
 	}
 	if lerr != nil {
 		e.Printf("logout: could not remove the server from servers.toml: %s", sanitize.Line(lerr.Error()))

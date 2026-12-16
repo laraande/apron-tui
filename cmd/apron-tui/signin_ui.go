@@ -141,7 +141,7 @@ func (c *uiSignIn) Run() error {
 	if c.a.ascii {
 		sep = " - "
 	}
-	p.Printf("Signing in to %s%sCtrl+C cancels", sanitize.Line(c.addr), sanitize.Line(sep))
+	p.Printf("Signing in to %s%sCtrl+C cancels", addrLabel(c.addr), sanitize.Line(sep))
 	env := c.a.login(w)
 	env.term = c.a.term
 	env.sessionGuest = true // B12, N118
