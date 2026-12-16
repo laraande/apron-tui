@@ -74,13 +74,16 @@ makes none, F5). The builder may tighten it, never weaken it.
   servers.toml: https://x.example/ws: an address starts with wss://
   (or ws:// for a local server)`.
 - **F3** `<entry as shown>`, which is also the server's `Address`, is
-  the entry as written (trimmed of spaces) without its query and
-  without a user name or password: an entry of `y.example/ws` with
-  both before its `@` and a query after `?` shows as
-  `wss://y.example/ws`. An entry that does not parse as a URL
-  is cut the same way without the parser (at the first `?`, and the
-  part between `://` and the last `@` before the host left out). A
-  fragment is kept: it is the problem.
+  the entry as written (trimmed of spaces) without its query, and with
+  `…@` in place of a user name or password: an entry of
+  `y.example/ws` with both before its `@` and a query after `?` shows
+  as the scheme `wss` and `…@y.example/ws` after its `://`. So a
+  shown entry is never an address `auth.Normalize` returns: a valid
+  entry of the same server is its own row, and `/add-server` never
+  matches a bad row (decided by the user 2026-12-15, after the
+  reviews found the collision). An entry that does not parse as a
+  URL is cut the same way without the parser. A fragment is kept: it
+  is the problem.
 - **F4** An entry whose address is empty, blank or missing is listed
   as `(no address)` with the Problem `servers.toml: an entry has no
   address`.
