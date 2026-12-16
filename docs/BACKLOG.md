@@ -783,6 +783,26 @@ the entry itself. An entry is removed in the PR that fixes it.
   cancel for `Ctrl+C`, `Ctrl+D` or a lone `Esc`, and `finishLogin`
   prints "sign-in cancelled" for it; tests at both questions.
 
+### A message with many reactions makes every view build slow
+
+- **Kind:** bug
+- **What goes wrong:** `Reactions()` (internal/store/reactions.go)
+  rebuilds and sorts the totals of a message on every view build. Since
+  the emoji cap (N37) one set keeps at most 256 emojis, but one message
+  can still keep 1,000 sets (`Limits.ReactionSets`) of 256 distinct
+  emojis each: up to 256,000 totals, built into a map and sorted on the
+  session loop each time the message is shown. One compacted history
+  record or a burst of notifications can carry that (about 2-3 MB, under
+  the read limit).
+- **Where seen:** the code and spec reviews of the
+  fix-reactions-many-emojis-stall run (2026-12-16); not timed.
+- **Severity:** low: a hostile or broken server only, and far below the
+  15 s stall that fix removed, but paid again on each view build, slower
+  on the Pi.
+- **Fix:** the fix lane (`internal/store`): a cap on distinct emojis per
+  message (§4.7 lets servers limit them too), or totals cached until the
+  message's sets change; a test that bounds the work in counted steps.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
