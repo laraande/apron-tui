@@ -48,6 +48,11 @@ type Unread struct {
 	// UI places the room's divider there when it is below R (docs/DESIGN.md
 	// §4.5, N96, N128). It never starts the count: R does.
 	Saved store.LogID
+	// Epoch is the room's log epoch (epoch.go): it changes when the room's
+	// log starts over, when the account changes and with a new Session,
+	// and a Read or a mark made at another one is dropped. It is also on the RoomView, whose
+	// message ids a Read is made from.
+	Epoch uint64
 }
 
 func (Unread) event() {}
@@ -95,20 +100,28 @@ type readState struct {
 // Read says that user read the room up to message id (docs/DESIGN.md
 // §4.5): its R moves there, never back. The UI calls it when the room's
 // newest message is drawn in its pane while the terminal is attended, with
-// the user_id it acts as. It never blocks; the session applies it at its
-// next turn, and drops it when the connection acts as another account by
-// then (found by the spec review of the session-positions refactor: the
-// UI may still draw the previous account's events).
-func (s *Session) Read(user, room string, id store.LogID) {
-	if user == "" || room == "" || id <= 0 {
+// the user_id it acts as and the epoch of the view the id comes from
+// (RoomView.Epoch). It never blocks; the session applies it at its next
+// turn, and drops it when the connection acts as another account by then
+// (found by the spec review of the session-positions refactor: the UI may
+// still draw the previous account's events), or when the room's epoch is
+// another: its log started over or the account changed (N3). Reads of a
+// room queued at two epochs are not merged: the newer epoch's holds.
+func (s *Session) Read(user, room string, id store.LogID, epoch uint64) {
+	if user == "" || room == "" || id <= 0 || epoch == 0 {
 		return
 	}
 	s.readMu.Lock()
 	if s.readReq == nil {
-		s.readReq = map[readKey]store.LogID{}
+		s.readReq = map[readKey]readAsk{}
 	}
 	k := readKey{user, room}
-	s.readReq[k] = max(s.readReq[k], id)
+	switch old := s.readReq[k]; {
+	case epoch > old.epoch:
+		s.readReq[k] = readAsk{id, epoch}
+	case epoch == old.epoch:
+		s.readReq[k] = readAsk{max(old.id, id), epoch}
+	}
 	s.readMu.Unlock()
 	s.poke()
 }
@@ -140,6 +153,12 @@ type MarkAsk struct {
 	// holds instead: threads, muted rooms and direct rooms among them.
 	Room string
 	All  bool
+	// User is the user_id the UI acts as: an ask made as another account
+	// is dropped (N3). Epoch is the room's log epoch (Unread.Epoch,
+	// RoomView.Epoch) the UI marks it at, unused with All: an ask made at
+	// another one is dropped.
+	User  string
+	Epoch uint64
 }
 
 // Marked answers a MarkRead, after the Unread events of the rooms it
@@ -150,11 +169,15 @@ type MarkAsk struct {
 // threads whose "changed" mark it cleared (M3.1a B5), which need not be in
 // Rooms: what the status bar counts (K2 of PR #206's code review); a room
 // whose R moved only past posts of yours is in Rooms, to be saved, and not
-// in Cleared.
+// in Cleared. Dropped: the session dropped the ask whole, as the room's log
+// started over or the account changed before it applied (MarkAsk.User,
+// .Epoch); Rooms and Cleared are then empty, no thread's mark is cleared,
+// and the UI says to mark again.
 type Marked struct {
 	ID      uint64
 	Rooms   map[string]store.LogID
 	Cleared map[string]bool
+	Dropped bool
 }
 
 func (Marked) event() {}
@@ -202,6 +225,11 @@ func (s *Session) applyMarks(st *sessionState) []Marked {
 	for _, a := range s.takeMarks() {
 		mk := Marked{ID: a.ID, Rooms: map[string]store.LogID{}, Cleared: map[string]bool{}}
 		rooms := []string{a.Room}
+		if !st.readsAs(a.User) || !a.All && st.reads[a.Room] != nil && a.Epoch != st.epoch(a.Room) {
+			mk.Dropped = true
+			out = append(out, mk)
+			continue
+		}
 		if a.All {
 			rooms = slices.Sorted(maps.Keys(st.reads))
 			for _, t := range st.markThreads("", true) { // M3.1a B5
@@ -257,9 +285,16 @@ func (s *Session) takeEdited() map[string][]store.LogID {
 // readKey is a Read's user_id and room.
 type readKey struct{ user, room string }
 
+// readAsk is a Read waiting for the session's turn: the message and the
+// room's epoch it was drawn at.
+type readAsk struct {
+	id    store.LogID
+	epoch uint64
+}
+
 // takeReads returns the rooms read since the last call, with who read
 // them.
-func (s *Session) takeReads() map[readKey]store.LogID {
+func (s *Session) takeReads() map[readKey]readAsk {
 	s.readMu.Lock()
 	defer s.readMu.Unlock()
 	r := s.readReq
@@ -414,10 +449,11 @@ func (st *sessionState) restartRead(room string) {
 	// N96, F5: the old log's ids do not fit the new one, so the saved
 	// cursor is not taken again in this process.
 	if st.restarted == nil {
-		st.restarted = map[string]bool{}
+		st.restarted = map[string]uint64{}
 	}
-	st.restarted[room] = true
-	delete(st.marks, room) // N96: taken again when the room is next first seen (F5)
+	st.epochOf()
+	st.restarted[room] = st.nextEpoch() // F1: this room's epoch
+	delete(st.marks, room)              // N96: taken again when the room is next first seen (F5)
 	delete(st.provisional, room)
 	if rs := st.reads[room]; rs != nil && rs.joined {
 		if st.joined == nil {
@@ -589,7 +625,8 @@ func (st *sessionState) resetReads() {
 	clear(st.listedRooms)
 	// st.restarted stays: the log is the server's, not the account's, and
 	// the new account's cursor for a restarted room was saved against the
-	// old log (N96, F5).
+	// old log (N96, F5). Every room's epoch changes (epoch.go).
+	st.acctEpoch = st.nextEpoch()
 	tracked := 0
 	for _, room := range slices.Sorted(maps.Keys(st.reads)) {
 		if st.reads[room].direct {
@@ -701,7 +738,7 @@ func (st *sessionState) settle(room string) {
 // writes no state is the file's, raised by this run's reads (F4, N101),
 // and readTo stays the floor where it was not raised.
 func (st *sessionState) savedStart(room string, r, readTo store.LogID) (start, saved store.LogID) {
-	if st.saved == nil || st.userID == "" || st.restarted[room] {
+	if st.saved == nil || st.userID == "" || st.restarted[room] != 0 {
 		return 0, 0
 	}
 	sv := st.savedRead(room)
@@ -799,7 +836,8 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 		// counted already, as a mention.
 		n := len(rs.edited)
 		u := Unread{RoomID: room, R: rs.r, Count: rs.count + n, Mentions: rs.mentions + n,
-			Replies: rs.replies, Lower: st.lower(room, rs.r), Edited: edited, EditedMentions: n, Saved: st.savedRead(room)}
+			Replies: rs.replies, Lower: st.lower(room, rs.r), Edited: edited, EditedMentions: n, Saved: st.savedRead(room),
+			Epoch: st.epoch(room)}
 		sent := rs.sent
 		sent.Reset = false
 		if !rs.hasSent || u != sent {

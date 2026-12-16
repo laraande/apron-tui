@@ -123,13 +123,13 @@ func TestSessionSavesReads(t *testing.T) {
 		if u := unreads(h); u["a"].R != 90 || u["a"].Saved != 90 || u["b"].R != 1120 || u["b"].Saved != 0 {
 			t.Fatalf("settled: %+v", u)
 		}
-		h.s.Read("ada", "a", 120)
-		h.s.Read("ada", "b", 1120) // at R: what b held at start
+		h.read("ada", "a", 120)
+		h.read("ada", "b", 1120) // at R: what b held at start
 		if u := unreads(h); u["a"].R != 120 || u["a"].Saved != 120 || u["b"].Saved != 1120 {
 			t.Errorf("read: %+v", u)
 		}
-		h.s.Read("ada", "a", 100) // below what is saved
-		h.s.Read("ada", "a", 120) // saved already
+		h.read("ada", "a", 100) // below what is saved
+		h.read("ada", "a", 120) // saved already
 		unreads(h)
 		// The checkpoints as the rooms recovered (M3.1a B1), then the reads.
 		want := []string{"checkpoint ada a 120", "checkpoint ada b 1120", "read ada a 120", "read ada b 1120"}
@@ -154,7 +154,7 @@ func TestSessionSavesMarkedRooms(t *testing.T) {
 		connectSaving(t, c, listing(roomRec("a", "120", "1")))
 		pageA120(c)
 		unreads(h)
-		h.s.MarkRead(MarkAsk{ID: 1, Room: "a"})
+		h.mark(MarkAsk{ID: 1, Room: "a"})
 		if u := unreads(h)["a"]; u.R != 120 || u.Saved != 120 {
 			t.Errorf("marked: %+v", u)
 		}
@@ -175,7 +175,7 @@ func TestSessionSavesNothingForNewGuest(t *testing.T) {
 		connect(t, c, listing(roomRec("a", "120", "1")), nil)
 		pageA120(c)
 		unreads(h)
-		h.s.Read("ada", "a", 120)
+		h.read("ada", "a", 120)
 		if u := unreads(h)["a"]; u.Saved != 120 {
 			t.Errorf("not kept for this connection: %+v", u)
 		}
@@ -198,7 +198,7 @@ func TestSessionSavesReadAtEnd(t *testing.T) {
 		pageA120(c)
 		unreads(h)
 		h.s.readMu.Lock()
-		h.s.readReq = map[readKey]store.LogID{{"ada", "a"}: 120} // as Read, without the poke
+		h.s.readReq = map[readKey]readAsk{{"ada", "a"}: {120, h.epoch("a")}} // as Read, without the poke
 		h.s.readMu.Unlock()
 		h.cancel() // the program quits
 		if err := <-h.done; !errors.Is(err, context.Canceled) {
@@ -298,7 +298,7 @@ func TestN70_SameAccountCopiesSavedReads(t *testing.T) {
 // another, so a Read names the user_id it was made as, and the session
 // saves it under the current user_id only for the same account (N70).
 func TestSessionReadOfAnotherAccountNotSaved(t *testing.T) {
-	afterChange := func(t *testing.T, notify string, reads func(*Session)) []string {
+	afterChange := func(t *testing.T, notify string, reads func(*harness)) []string {
 		t.Helper()
 		saved := &memSaved{}
 		srv := fakeserver.StartMem(t)
@@ -321,23 +321,23 @@ func TestSessionReadOfAnotherAccountNotSaved(t *testing.T) {
 			c.Reply(f.ID, page("80", "120", false, "120", "1", from("80", "a", "bob"), from("100", "a", "bob"), from("120", "a", "bob")))
 		}
 		saved.sets = nil
-		reads(h.s)
+		reads(h)
 		h.s.poke()
 		synctest.Wait()
 		return saved.sets
 	}
 	synctest.Test(t, func(t *testing.T) {
-		got := afterChange(t, `{"you":{"user_id":"bob"}}`, func(s *Session) {
-			s.Read("ada", "a", 120) // drawn before the UI saw the change
-			s.Read("bob", "a", 100)
+		got := afterChange(t, `{"you":{"user_id":"bob"}}`, func(h *harness) {
+			h.read("ada", "a", 120) // drawn before the UI saw the change
+			h.read("bob", "a", 100)
 		})
 		if want := []string{"read bob a 100"}; !slices.Equal(got, want) {
 			t.Errorf("another account: saved %v, want %v", got, want)
 		}
 	})
 	synctest.Test(t, func(t *testing.T) {
-		got := afterChange(t, `{"you":{"user_id":"ada2"},"old":{"user_id":"ada"}}`, func(s *Session) {
-			s.Read("ada", "a", 120) // the same account
+		got := afterChange(t, `{"you":{"user_id":"ada2"},"old":{"user_id":"ada"}}`, func(h *harness) {
+			h.read("ada", "a", 120) // the same account
 		})
 		if want := []string{"read ada2 a 120"}; !slices.Equal(got, want) {
 			t.Errorf("same account: saved %v, want %v", got, want)
@@ -349,7 +349,7 @@ func TestSessionReadOfAnotherAccountNotSaved(t *testing.T) {
 	st.loadSaved("", false)
 	st.userID = "bob"
 	st.loadSaved("ada", false)
-	s := &Session{readReq: map[readKey]store.LogID{{"ada", "a"}: 130, {"bob", "b"}: 7}}
+	s := &Session{readReq: map[readKey]readAsk{{"ada", "a"}: {130, st.epoch("a")}, {"bob", "b"}: {7, st.epoch("b")}}}
 	s.saveTaken(st)
 	if want := []string{"read bob b 7"}; !slices.Equal(saved.sets, want) {
 		t.Errorf("at the end: saved %v, want %v", saved.sets, want)
@@ -376,19 +376,23 @@ func TestN101_NoWriteKeepsThisRunsReads(t *testing.T) {
 
 // Found by the code review of the session-positions refactor: a Read
 // queued before the room's log started over (N3), applied after
-// restartRead, names the old log's message; it is not saved or applied.
-// A Read of a message the new log holds is. (applyRead is what syncUnread
-// and saveTaken call for each Read taken.)
+// restartRead, names the old log's message; it is not saved or applied,
+// above the new log's newest message or not (its epoch is the old one's:
+// TestN3_ReadOfOldLogDroppedAfterRestart). A Read of the current epoch
+// is. (applyRead is what syncUnread and saveTaken call for each Read
+// taken.)
 func TestReadOfOldLogNotSavedAfterRestart(t *testing.T) {
 	saved := &memSaved{}
 	st := &sessionState{userID: "ada", store: store.New(store.Config{}), savedState: savedState{saved: saved}}
 	st.loadSaved("", false)
 	st.saveRead("g", 4000)
+	old := st.epoch("g")
 	st.restartRead("g")
 	st.store.ApplyMessage([]byte(from("3", "g", "bob")))
 	saved.sets = nil
-	st.applyRead(readKey{"ada", "g"}, 5000) // drawn from the old log
-	st.applyRead(readKey{"ada", "g"}, 3)
+	st.applyRead(readKey{"ada", "g"}, readAsk{5000, old}) // drawn from the old log
+	st.applyRead(readKey{"ada", "g"}, readAsk{3, old})
+	st.applyRead(readKey{"ada", "g"}, readAsk{3, st.epoch("g")})
 	if want := []string{"read ada g 3"}; !slices.Equal(saved.sets, want) {
 		t.Errorf("saved %v, want %v", saved.sets, want)
 	}
@@ -407,7 +411,7 @@ func TestReadHoldsAfterItsMessageMoved(t *testing.T) {
 	if n := st.store.Newest("g"); n != 3 {
 		t.Fatalf("g's newest %d after the move, want 3", n)
 	}
-	st.applyRead(readKey{"ada", "g"}, 5)
+	st.applyRead(readKey{"ada", "g"}, readAsk{5, st.epoch("g")})
 	if want := []string{"read ada g 5"}; !slices.Equal(saved.sets, want) {
 		t.Errorf("saved %v, want %v", saved.sets, want)
 	}
@@ -434,5 +438,162 @@ func TestN70_FormerUserIDReadsApply(t *testing.T) {
 	st.loadSaved("a3", false)
 	if st.readsAs("a1") || st.readsAs("a3") || !st.readsAs("bob") {
 		t.Errorf("another account: %v", st.formerIDs)
+	}
+}
+
+// N3 (docs/DESIGN.md §4.5): each room has a log epoch, which
+// changes when its log starts over (restartRead) and, for every room, when
+// the connection changes to another account (resetReads); it is sent on
+// each Unread and RoomView. A Read made at an earlier epoch is dropped,
+// though its id is at or below the new log's newest message (the case the
+// old restart check of applyRead let through); one made at the room's
+// current epoch applies and is saved.
+func TestN3_ReadOfOldLogDroppedAfterRestart(t *testing.T) {
+	saved := &memSaved{}
+	st := &sessionState{userID: "ada", store: store.New(store.Config{}), wasLive: true, noRooms: true,
+		savedState: savedState{saved: saved}}
+	st.loadSaved("", false)
+	s := &Session{}
+	var got []Unread
+	sync := func() { s.syncUnread(st, onlyUnread(&got)) }
+	st.store.ApplyMessage([]byte(from("10", "d", "bob")))
+	sync()
+	st.store.ApplyMessage([]byte(from("11", "d", "bob")))
+	sync()
+	if len(got) == 0 || got[len(got)-1].Epoch == 0 {
+		t.Fatalf("no Unread with an epoch before the restart: %+v", got)
+	}
+	old := got[len(got)-1].Epoch
+	// The room's log starts over (N3): the old log's R is forgotten.
+	st.store.ResetRoom("d")
+	st.restartRead("d")
+	st.store.ApplyMessage([]byte(from("3", "d", "bob")))
+	st.store.ApplyMessage([]byte(from("4", "d", "bob")))
+	sync()
+	last := got[len(got)-1]
+	if !last.Reset || last.Epoch == old {
+		t.Fatalf("after the restart: %+v, want Reset and an epoch other than %d", last, old)
+	}
+	saved.sets = nil
+	// Drawn from the old log; its id is below the new log's newest.
+	s.Read("ada", "d", 3, old)
+	sync()
+	if len(saved.sets) != 0 || st.reads["d"].r == 3 {
+		t.Errorf("an earlier epoch's Read applied: saved %v, R %d", saved.sets, st.reads["d"].r)
+	}
+	s.Read("ada", "d", 3, last.Epoch)
+	sync()
+	if want := []string{"read ada d 3"}; !slices.Equal(saved.sets, want) || st.reads["d"].r != 3 {
+		t.Errorf("the current epoch's Read: saved %v, R %d, want %v, R 3", saved.sets, st.reads["d"].r, want)
+	}
+}
+
+// N3: two Reads of one room queued at two epochs, the old log's id the
+// larger (a restarted log's ids may be lower), are not merged: the Read of
+// the room's current epoch applies, in either order, and the old one is
+// dropped (found by the spec review of the log-epoch design: a merge by
+// max(id) would pair the old log's id with the new epoch).
+func TestN3_QueuedReadsOfTwoEpochsNotMerged(t *testing.T) {
+	for _, newFirst := range []bool{false, true} {
+		saved := &memSaved{}
+		st := &sessionState{userID: "ada", store: store.New(store.Config{}), wasLive: true, noRooms: true,
+			savedState: savedState{saved: saved}}
+		st.loadSaved("", false)
+		s := &Session{}
+		var got []Unread
+		sync := func() { s.syncUnread(st, onlyUnread(&got)) }
+		st.store.ApplyMessage([]byte(from("10", "d", "bob")))
+		st.store.ApplyMessage([]byte(from("11", "d", "bob")))
+		sync()
+		old := got[len(got)-1].Epoch
+		st.store.ResetRoom("d")
+		st.restartRead("d")
+		st.store.ApplyMessage([]byte(from("3", "d", "bob")))
+		st.store.ApplyMessage([]byte(from("4", "d", "bob")))
+		sync()
+		cur := got[len(got)-1].Epoch
+		saved.sets = nil
+		if newFirst {
+			s.Read("ada", "d", 3, cur)
+			s.Read("ada", "d", 11, old)
+		} else {
+			s.Read("ada", "d", 11, old)
+			s.Read("ada", "d", 3, cur)
+		}
+		sync()
+		if want := []string{"read ada d 3"}; !slices.Equal(saved.sets, want) || st.reads["d"].r != 3 {
+			t.Errorf("new first %v: saved %v, R %d, want %v, R 3", newFirst, saved.sets, st.reads["d"].r, want)
+		}
+	}
+}
+
+// A direct room that settles as tracked (a thread opened, history gained)
+// keeps its epoch: its log and account are the same, so a Read or a mark
+// made while it was direct and taken in the turn it settles still applies
+// (settle runs before the turn's Reads and marks; found by the second code
+// review of the first attempt, the user's decision on 2026-12-16). The
+// Unread still says Reset, as the read state is new.
+func TestReadAtDirectEpochAppliesWhenSettled(t *testing.T) {
+	saved := &memSaved{}
+	s := &Session{}
+	var st *sessionState
+	var got []Unread
+	var marks []Marked
+	sync := func() {
+		s.syncUnread(st, func(e Event) {
+			switch e := e.(type) {
+			case Unread:
+				got = append(got, e)
+			case Marked:
+				marks = append(marks, e)
+			}
+		})
+	}
+	fresh := func() {
+		saved = &memSaved{}
+		st = &sessionState{userID: "ada", store: store.New(store.Config{History: true}), wasLive: true, noRooms: true,
+			tracks:     map[string]*track{"t": {phase: PhaseDirect}},
+			savedState: savedState{saved: saved}}
+		st.loadSaved("", false)
+		got, marks = nil, nil
+	}
+	settle := func() {
+		st.store.SetTracked("t", true)
+		st.tracks["t"].phase = PhaseLive
+		sync()
+	}
+	// A Read drawn while direct.
+	fresh()
+	st.store.ApplyMessage([]byte(from("10", "t", "bob")))
+	st.store.ApplyMessage([]byte(from("11", "t", "bob")))
+	sync()
+	if len(got) == 0 || got[len(got)-1].Count != 2 {
+		t.Fatalf("the direct room's Unread: %+v, want 2 unread", got)
+	}
+	direct := got[len(got)-1].Epoch
+	saved.sets = nil
+	s.Read("ada", "t", 11, direct)
+	settle()
+	last := got[len(got)-1]
+	if !last.Reset || last.Epoch != direct || last.R != 11 || last.Count != 0 {
+		t.Errorf("after the settle: %+v, want Reset, epoch %d, R 11, nothing unread", last, direct)
+	}
+	if want := []string{"read ada t 11"}; !slices.Equal(saved.sets, want) {
+		t.Errorf("the direct epoch's Read: saved %v, want %v", saved.sets, want)
+	}
+	// A mark made while direct.
+	fresh()
+	st.store.ApplyMessage([]byte(from("10", "t", "bob")))
+	st.store.ApplyMessage([]byte(from("11", "t", "bob")))
+	sync()
+	direct = got[len(got)-1].Epoch
+	saved.sets = nil
+	s.MarkRead(MarkAsk{ID: 2, Room: "t", User: "ada", Epoch: direct})
+	settle()
+	if len(marks) != 1 || marks[0].Dropped || marks[0].Rooms["t"] != 11 {
+		t.Errorf("a mark: answered %+v, want t marked to 11", marks)
+	}
+	if want := []string{"read ada t 11"}; !slices.Equal(saved.sets, want) {
+		t.Errorf("a mark: saved %v, want %v", saved.sets, want)
 	}
 }

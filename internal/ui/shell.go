@@ -449,7 +449,7 @@ type Shell struct {
 	markHook func(i int, a client.MarkAsk) bool
 	// readHook takes the Reads in place of the sessions, in tests
 	// (unread.go).
-	readHook func(i int, room string, id store.LogID)
+	readHook func(i int, room string, id store.LogID, epoch uint64)
 	// setStatus sends a status request in place of the sessions, in
 	// tests (yourstatus.go, slice M2.2h5).
 	setStatus func(i int, v string) bool

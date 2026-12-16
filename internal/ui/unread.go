@@ -54,6 +54,9 @@ type readState struct {
 	// by the shell's own Reads until the session's next Unread has them:
 	// the divider goes there when it is below R (divFor; N96, N128).
 	saved store.LogID
+	// epoch: the room's log epoch of the last Unread (client.Unread.Epoch;
+	// N3). A Read is made only when the pane's view has the same one.
+	epoch uint64
 }
 
 func (m *Shell) awayAfter() time.Duration {
@@ -176,7 +179,7 @@ func (s *server) unreadEvent(ev client.Unread) {
 		saved = max(saved, r.read.saved)
 	}
 	r.read = readState{known: true, r: ev.R, unread: ev.Count, mentions: ev.Mentions, replies: ev.Replies,
-		editedMentions: ev.EditedMentions, lower: ev.Lower, edited: ev.Edited, saved: saved}
+		editedMentions: ev.EditedMentions, lower: ev.Lower, edited: ev.Edited, saved: saved, epoch: ev.Epoch}
 }
 
 // readCurrent runs after each update: when the current room comes into
@@ -210,21 +213,27 @@ func (m *Shell) readCurrent() {
 	if k < 0 {
 		return
 	}
-	if id := items[k].key.id; id <= r.read.r && m.drawn(k) {
+	// N3: the items come from the pane's view, whose epoch may differ from
+	// the last Unread's for a moment, either one arriving first: their ids
+	// may be of a log that has gone, so nothing is read until they match.
+	sameEpoch := p.view != nil && p.view.Epoch == r.read.epoch
+	if id := items[k].key.id; !sameEpoch {
+		// Nothing is read.
+	} else if id <= r.read.r && m.drawn(k) {
 		// Read already, as what a room held at start (N96): the last
 		// run's cursor is passed all the same, which the session saves.
 		if r.read.saved < id {
-			m.read(id)
+			m.read(id, r.read.epoch)
 			r.read.saved = id
 		}
 	} else if id > r.read.r && m.drawn(k) && !heldBack(items, r.read.r) {
 		// N120: not across messages that are not loaded (B1, B2).
-		m.read(id)
+		m.read(id, r.read.epoch)
 		// Read up to the newest message: nothing after it is unread but
 		// edited mentions, which stay until drawn (N99); the session's
 		// next Unread has their count.
 		e := r.read.edited
-		r.read = readState{known: true, r: id, edited: e, saved: max(r.read.saved, id)}
+		r.read = readState{known: true, r: id, edited: e, saved: max(r.read.saved, id), epoch: r.read.epoch}
 		if e != 0 {
 			// As edited (M2.4h waitsLate; found by the re-check).
 			r.read.unread, r.read.mentions, r.read.editedMentions = 1, 1, 1
@@ -326,13 +335,15 @@ func (m *Shell) noteDivider(why string, r *room, div, own store.LogID) {
 }
 
 // read tells the current room's session that it is read up to id; the
-// session moves R and saves it (client.Saved).
-func (m *Shell) read(id store.LogID) {
+// session moves R and saves it (client.Saved); epoch is the one of the
+// view id was drawn from, and the session drops the Read when the room's
+// is another (N3).
+func (m *Shell) read(id store.LogID, epoch uint64) {
 	switch s := &m.servers[m.cur.srv]; {
 	case m.readHook != nil:
-		m.readHook(m.cur.srv, m.cur.id, id)
+		m.readHook(m.cur.srv, m.cur.id, id, epoch)
 	case s.session != nil:
-		s.session.Read(s.youID, m.cur.id, id)
+		s.session.Read(s.youID, m.cur.id, id, epoch)
 	}
 }
 

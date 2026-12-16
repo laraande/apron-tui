@@ -81,7 +81,7 @@ func TestN140_ThreadChangedPastT(t *testing.T) {
 		if got := threadMarks(h); len(got) != 0 {
 			t.Fatalf("updated: %v", got)
 		}
-		h.s.MarkRead(MarkAsk{ID: 1, All: true})
+		h.mark(MarkAsk{ID: 1, All: true})
 		if got := threadMarks(h); !slices.Equal(got, []string{"t=false"}) {
 			t.Fatalf("mark read all: %v", got)
 		}
@@ -163,7 +163,7 @@ func TestN140_MarkReadOfThreadClearsMark(t *testing.T) {
 		threadMarks(h)
 		c.Notify("message", from("130", "t", "bob"))
 		threadMarks(h)
-		h.s.MarkRead(MarkAsk{ID: 1, Room: "t"})
+		h.mark(MarkAsk{ID: 1, Room: "t"})
 		evs := collect(h)
 		var got []string
 		for _, e := range eventsOf[ThreadChanged](evs) {
@@ -188,7 +188,7 @@ func TestN140_MarkReadAllClearsThreadMark(t *testing.T) {
 		threadMarks(h)
 		c.Notify("message", from("130", "t", "bob"))
 		threadMarks(h)
-		h.s.MarkRead(MarkAsk{ID: 1, All: true})
+		h.mark(MarkAsk{ID: 1, All: true})
 		evs := collect(h)
 		var got []string
 		for _, e := range eventsOf[ThreadChanged](evs) {
@@ -199,6 +199,38 @@ func TestN140_MarkReadAllClearsThreadMark(t *testing.T) {
 		}
 		if mk := eventsOf[Marked](evs); len(mk) != 1 || !mk[0].Cleared["t"] {
 			t.Errorf("Marked %+v", mk)
+		}
+		if got := checkpointSets(saved); !slices.Contains(got, "checkpoint ada t 130") {
+			t.Errorf("T not saved: %v", got)
+		}
+	})
+}
+
+// N3: a mark the session drops, as made by another account, clears no
+// thread's "changed" mark and saves no T, for the thread itself and for
+// /read all; the same marks made as ada then do (M3.1a B5).
+func TestN3_DroppedMarkKeepsThreadMark(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c, saved := threadLive(t, map[string]store.LogID{"t": 100})
+		threadMarks(h)
+		c.Notify("message", from("130", "t", "bob"))
+		threadMarks(h)
+		for i, a := range []MarkAsk{{ID: 1, Room: "t", User: "bob"}, {ID: 2, All: true, User: "bob"}} {
+			h.mark(a)
+			evs := collect(h)
+			if got := eventsOf[ThreadChanged](evs); len(got) != 0 {
+				t.Fatalf("ask %d: thread marks %+v", i+1, got)
+			}
+			if mk := eventsOf[Marked](evs); len(mk) != 1 || !mk[0].Dropped || len(mk[0].Cleared) != 0 {
+				t.Fatalf("ask %d: Marked %+v", i+1, mk)
+			}
+		}
+		if got := checkpointSets(saved); slices.Contains(got, "checkpoint ada t 130") {
+			t.Fatalf("T saved by a dropped mark: %v", got)
+		}
+		h.mark(MarkAsk{ID: 3, All: true})
+		if got := threadMarks(h); !slices.Equal(got, []string{"t=false"}) {
+			t.Fatalf("/read all as ada: %v", got)
 		}
 		if got := checkpointSets(saved); !slices.Contains(got, "checkpoint ada t 130") {
 			t.Errorf("T not saved: %v", got)
@@ -399,7 +431,7 @@ func TestN140_MarkReadPastOwnMessage(t *testing.T) {
 		if got := threadMarks(h); !slices.Equal(got, []string{"t=true"}) {
 			t.Fatalf("news: %v", got)
 		}
-		h.s.MarkRead(MarkAsk{ID: 1, Room: "t"})
+		h.mark(MarkAsk{ID: 1, Room: "t"})
 		if got := threadMarks(h); !slices.Equal(got, []string{"t=false"}) {
 			t.Fatalf("mark read: %v", got)
 		}
@@ -552,7 +584,7 @@ func TestN140_MarkReadInOpenedThreadSavesTAsShown(t *testing.T) {
 		h.s.Watch("t")
 		c.Take("history", `{"room_id":"t"}`)
 		synctest.Wait()
-		h.s.MarkRead(MarkAsk{ID: 1, Room: "t"})
+		h.mark(MarkAsk{ID: 1, Room: "t"})
 		collect(h)
 		if got := checkpointSets(saved); slices.Contains(got, "checkpoint ada t 130") {
 			t.Errorf("T saved before the page: %v", got)
@@ -586,7 +618,7 @@ func TestN140_LiveMembershipMarksThread(t *testing.T) {
 		if got := threadMarks(h); !slices.Equal(got, []string{"t=true"}) {
 			t.Fatalf("join past T: %v", got)
 		}
-		h.s.MarkRead(MarkAsk{ID: 1, All: true})
+		h.mark(MarkAsk{ID: 1, All: true})
 		threadMarks(h)
 		c.Notify("room_update", `{"memberships":[{"log_id":"120","room_id":"t","members":[{"user":{"user_id":"bob"},"joined":false}]}]}`)
 		if got := threadMarks(h); !slices.Equal(got, []string{"t=true"}) {
@@ -605,7 +637,7 @@ func TestN140_LogRestartInProcessForgetsT(t *testing.T) {
 		threadMarks(h)
 		c.Notify("message", from("130", "t", "bob"))
 		threadMarks(h)
-		h.s.MarkRead(MarkAsk{ID: 1, Room: "t"})
+		h.mark(MarkAsk{ID: 1, Room: "t"})
 		threadMarks(h)
 		c.Close()
 		c = srv.Accept()

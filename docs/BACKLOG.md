@@ -750,33 +750,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   entries of users not seen in a while are aged out; a test with a dead
   and a live user holding the same long room id past the limit.
 
-### A read or mark made just before a log restart or account switch can be saved wrong
-
-- **Kind:** bug
-- **What goes wrong:** the UI tells the session "read up to here" (and
-  "mark read") from what it has drawn, and the session applies it at
-  its next turn. Two windows remain where the session applies one the
-  UI made from a state that is gone:
-  - a room's log starts over on the server (a restart) after the UI
-    drew an old-log message: when the old id is at or below the new
-    log's newest message, R moves there and the cursor is saved, so
-    new-log messages up to it count as read (the session drops it only
-    when the id is above the new log's newest);
-  - the connection switches to another account just before you mark a
-    room or all rooms read: the mark applies to the new account's rooms
-    and is saved under it (a Read names its user id and is dropped;
-    a mark does not).
-- **Where seen:** the second code review of the session-positions
-  refactor (2026-12-16); not seen in use. Both windows are the time
-  between the UI drawing or the keypress and the session's next turn,
-  on rare events.
-- **Severity:** low: rare; messages may show as read that were not.
-- **Fix:** the session gives each room's read state a generation in its
-  `Unread` event; the UI sends it back with each Read and mark, and the
-  session drops one whose generation is not the room's current one.
-  This replaces the restart check in `applyRead`
-  (internal/client/saved.go).
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

@@ -114,10 +114,12 @@
 //   - A mailbox: the method sets a field under a mutex and pokes the loop,
 //     which takes the field when it next runs. Watch and Scrolled
 //     (view.go) keep the latest call; Read (unread.go) the highest id per
-//     room. ReadEdited keeps up to 64 ids per room and drops later ones
-//     without a word. MarkRead keeps up to 16 asks, each answered with
-//     Marked, and answers false for an ask it drops (16 already wait, or
-//     it names no room and not All). ReconnectNow pokes only.
+//     room and epoch (a newer epoch's replaces an older one's).
+//     ReadEdited keeps up to 64 ids per room and drops later ones without
+//     a word. MarkRead keeps up to 16 asks, each answered with Marked
+//     (Dropped when the room's epoch or the account changed), and answers
+//     false for an ask it drops (16 already wait, or it names no room and
+//     not All). ReconnectNow pokes only.
 //   - The outbox, for every post the user makes: Send, RetrySend and
 //     DiscardSend (outbox.go). The outbox survives a reconnect, and Adopt
 //     moves it from a session that has ended to a new one.
