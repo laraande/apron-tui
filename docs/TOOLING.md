@@ -105,11 +105,26 @@ Evidence: pull request #308, 2026-12-15 (refused twice; passed after a
 loop that waited for `gh pr view --json headRefOid` to give HEAD);
 pull request #318, 2026-12-15 (refused once in one command with the
 push, once a few seconds after a push of its own; passed on a retry);
-hits: 2.
+pull request #326, 2026-12-15 (`git push` and `gh pr create` in one
+command: refused, passed once the push ran on its own); hits: 3.
 Fix sketch: pr-ready step 5 says to push in a command of its own and
 wait for the PR's head to be HEAD before `gh pr ready`; or the gate's
 message names the case when the marked commit is HEAD and only
 GitHub's head differs.
+Size: S.
+
+### check_brief.py passes a brief line that `make check` refuses
+
+What hurt: a fix brief passed `check_brief.py --draft` and `--staged`
+with a 92-column line, and the brief-to-pr run then stopped red at its
+checks on `md_line_length.py`. The builder may not change a brief, so
+no review ran, and the planner re-wrapped the line in a brief-change
+commit and finished pr-ready by hand.
+Evidence: pull request #326, 2026-12-15
+(fix-tail-save-unreadable); hits: 1.
+Fix sketch: `check_brief.py` runs the same 80-column check on the
+brief (fenced code exempt), or fix-brief and slice-brief step 5 run
+`md_line_length.py` before the brief commit.
 Size: S.
 
 ## Parked
