@@ -517,13 +517,41 @@ func (m *Shell) addServerLine(text string, f []string) tea.Cmd {
 // without a stored token is named only by that SignedIn (N118), so the
 // line is not saved for the user before it.
 func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
-	is := func(d []rune) bool { return strings.TrimRight(string(d), "\n") == a.text }
-	if m.draftAt == a.at {
-		if is(m.draft) {
-			m.draft, m.back, m.inTop = nil, 0, 0
+	// strip is d without the line: the whole draft, or its end after a
+	// line break (a joined draft, swapDraft); ok false when not there.
+	strip := func(d []rune) ([]rune, bool) {
+		s := strings.TrimRight(string(d), "\n")
+		if s == a.text {
+			return nil, true
 		}
-	} else if d, ok := m.drafts[a.at]; ok && is(d.text) {
-		delete(m.drafts, a.at)
+		if p, ok := strings.CutSuffix(s, "\n"+a.text); ok {
+			return []rune(p), true
+		}
+		return nil, false
+	}
+	// Where it was typed first; a line typed in a placeholder pane may
+	// have gone with the view to a room while the sign-in ran (swapDraft,
+	// F2), so that room next. Its input history is saved under a.at.
+	at := []roomRef{a.at}
+	if a.at.id == "" && m.draftWent.from == a.at {
+		at = append(at, m.draftWent.to)
+	}
+	for _, r := range at {
+		if m.draftAt == r {
+			if d, ok := strip(m.draft); ok {
+				m.draft, m.back, m.inTop = d, 0, 0
+				break
+			}
+		} else if d, ok := m.drafts[r]; ok {
+			if t, ok := strip(d.text); ok {
+				if len(t) == 0 {
+					delete(m.drafts, r)
+				} else {
+					m.drafts[r] = draftState{t, 0}
+				}
+				break
+			}
+		}
 	}
 	k, ok := m.histKeyOf(a.at)
 	if i >= 0 && a.at.srv == i && o.User != nil {
@@ -580,13 +608,38 @@ func (m *Shell) followsServer(i int) bool {
 // moves by itself, so a line being typed can't go to the new server.
 // B13 (brief M2.3f). The /add-server line leaving the input on success
 // (B5, addDone) comes with the sign-in's outcome, not a key, so it does
-// not count. The draft is never changed in place (insert): a changed one
-// is another array or length.
+// not count.
 func (m *Shell) editEndsFollow(msg tea.Msg, was []rune) {
+	if m.draftEdited(msg, was) {
+		m.following = false
+	}
+}
+
+// draftEdited reports whether msg, a key or a paste, changed the draft
+// (was: the draft before it). The draft is never changed in place
+// (insert): a changed one is another array or length.
+func (m *Shell) draftEdited(msg tea.Msg, was []rune) bool {
 	switch msg.(type) {
 	case tea.KeyPressMsg, tea.PasteMsg:
-		if first(was) != first(m.draft) || len(was) != len(m.draft) {
-			m.following = false
+		return first(was) != first(m.draft) || len(was) != len(m.draft)
+	}
+	return false
+}
+
+// editChoosesRoom makes the room in view the user's choice (m.moved) when
+// msg, a key or a paste, changed its draft (was: the draft before it) or
+// opened the paste question, as a key that moves does: a room that
+// appears later, sorting first, then never takes the view or the draft.
+// Where there is no room (a placeholder pane) typing chooses nothing: the
+// draft follows the view (swapDraft). Brief fix-room-change-draft, F1.
+func (m *Shell) editChoosesRoom(msg tea.Msg, was []rune) {
+	if m.roomOf(m.cur) == nil {
+		return
+	}
+	switch msg.(type) {
+	case tea.KeyPressMsg, tea.PasteMsg:
+		if m.draftEdited(msg, was) || m.confirm != nil && m.confirm.paste != nil {
+			m.moved = true
 		}
 	}
 }

@@ -123,7 +123,8 @@ func TestN96_SavedReadPlacesDividerAndMark(t *testing.T) {
 		t.Errorf("saved before it was read: %v", st.sets)
 	}
 	keys(m, "a") // in view: read
-	if !slices.Equal(st.sets, []string{"read ada g " + newest.String()}) {
+	// Typing chose the room (F1 of fix-room-change-draft): saved active.
+	if !slices.Equal(st.sets, []string{"read ada g " + newest.String(), "active ada g"}) {
 		t.Errorf("saved %v", st.sets)
 	}
 }
@@ -136,7 +137,7 @@ func TestStateSavesReads(t *testing.T) {
 	m := stateShell(t, st, false, recs...)
 	feed(m, serverMsg{0, client.Unread{RoomID: "g", Count: 1}})
 	keys(m, "a")
-	if !slices.Equal(st.sets, []string{"read ada g " + store.LogID(recs[0].id).String()}) {
+	if !slices.Equal(st.sets, []string{"read ada g " + store.LogID(recs[0].id).String(), "active ada g"}) {
 		t.Errorf("saved %v", st.sets)
 	}
 
@@ -170,7 +171,7 @@ func TestStateSavesRoomReadAtStart(t *testing.T) {
 	m := stateShell(t, st, false, recs...)
 	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
 	keys(m, "a", "b")
-	if !slices.Equal(st.sets, []string{"read ada g " + newest.String()}) {
+	if !slices.Equal(st.sets, []string{"read ada g " + newest.String(), "active ada g"}) {
 		t.Errorf("saved %v", st.sets)
 	}
 }
@@ -291,7 +292,7 @@ func TestN101_SavedReadAboveRNotLowered(t *testing.T) {
 	if s := plainScreen(m); strings.Contains(s, "new messages") {
 		t.Errorf("a divider:\n%s", s)
 	}
-	if len(st.sets) != 0 || m.servers[0].savedRead["g"] != above {
+	if !slices.Equal(st.sets, []string{"active ada g"}) || m.servers[0].savedRead["g"] != above {
 		t.Errorf("lowered: %v %v", st.sets, m.servers[0].savedRead)
 	}
 }

@@ -36,6 +36,14 @@ type confirmState struct {
 	// input at the cursor meanwhile; nil for a question about something
 	// else.
 	paste []rune
+	// room is the room a paste was made in; its question closes when the
+	// view leaves it (dropPaste). Zero for a placeholder pane, until the
+	// view moves to a room, which it then takes (dropPaste).
+	room roomRef
+	// pasteOf is the paste question a quit question lies over; dropped
+	// says that paste's room went, so no does not bring it back.
+	pasteOf *confirmState
+	dropped bool
 	// shown is the input as drawn while it asks: the draft with the paste
 	// in it, made once for the draft named by shownFor.
 	shown    []rune
@@ -62,10 +70,52 @@ func (m *Shell) paste(s string) tea.Cmd {
 			yes:      func() tea.Cmd { return m.insertBlock(body) },
 			no:       func() tea.Cmd { return m.insert(text) },
 			paste:    []rune(body),
+			room:     m.cur,
 		})
 		return nil
 	}
 	return m.insert(text)
+}
+
+// dropPaste closes a paste question whose room is no longer the one in
+// view (left, removed by the server, or gone with its server's rooms at a
+// sign-out): the paste is dropped, nothing is inserted anywhere, and the
+// status bar says so. A quit question over such a paste stays, without
+// the paste's preview, and its no does not bring the paste back
+// (docs/DESIGN.md §8.3). Brief fix-room-change-draft, F3.
+func (m *Shell) dropPaste() tea.Cmd {
+	c := m.confirm
+	if c == nil || c.paste == nil || c.room == m.cur {
+		return nil
+	}
+	if c.room.id == "" {
+		// Made in a placeholder pane: it takes the room the view moves
+		// to, as the draft does (swapDraft, F2), and counts as choosing
+		// it, as a paste that asks there would (F1), so the room stays
+		// in view while it asks and the question closes when it goes.
+		if m.roomOf(m.cur) != nil {
+			c.room = m.cur
+			if c.pasteOf != nil {
+				c.pasteOf.room = m.cur
+			}
+			m.moved = true
+		}
+		return nil
+	}
+	if c.quit {
+		if c.pasteOf != nil {
+			c.pasteOf.dropped = true
+		}
+		c.paste, c.shown = nil, nil
+	} else {
+		m.confirm = nil
+		if m.top() == modeConfirm {
+			m.pop()
+		}
+		m.nextAsk()
+		m.droppedAt = m.clock()
+	}
+	return m.say("paste dropped: its room is gone", stPlain)
 }
 
 // ask opens confirm mode with question c.
