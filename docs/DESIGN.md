@@ -596,7 +596,17 @@ Per room, `R` is my read cursor, a `message_id`:
 - **Where a room opens.** With unread messages, the pane opens with the "new
   messages" divider in its upper third, not at the bottom, so that the unread
   part is read in order and a gap below it is met from above (D§6.4
-  `LoadGap`). Without unread messages it opens at the bottom.
+  `LoadGap`). Without unread messages it opens at the bottom. A room whose
+  pane does not hold its first unread message yet (it was left earlier and
+  holds its last view) opens when the view that brings it comes, in either
+  mode: the count decides how long it waits (an exact count, until a view
+  brings it, unless the count is only edited mentions below `R`, N99; a
+  lower bound, the room's first view only), and a pane the user moved
+  (the selection or the view; entering selection mode alone is not a
+  move) is not placed again, nor after it returns to the input. Sending
+  a post from the input during the wait ends it like a move: the pane
+  stays at the bottom with the post in view, and the new messages count
+  as read.
 - The "new messages" divider sits after message `R`, at the value `R` had when
   the room was opened or the terminal became attended again; on coming
   back, only if something arrived meanwhile, so a short switch to another
