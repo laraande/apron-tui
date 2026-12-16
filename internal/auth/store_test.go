@@ -3,11 +3,13 @@ package auth
 import (
 	"bytes"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -789,5 +791,208 @@ func TestSavingKeepsNewerAccountUnderLock(t *testing.T) {
 				t.Errorf("the newer file was changed: %s", b)
 			}
 		})
+	}
+}
+
+// readAccountMap decodes account.json as plain JSON, for the keys this
+// build does not know.
+func readAccountMap(t *testing.T, sd string) map[string]any {
+	t.Helper()
+	b, err := os.ReadFile(accountPath(sd))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	return m
+}
+
+// docs/DESIGN.md §7.7: a key a newer build added without a version bump
+// survives this build's save, whether the saved account was loaded from
+// the file or built afresh (a new sign-in of the same user). Another
+// user's sign-in drops it, as it drops passkey (N59).
+func TestSaveKeepsUnknownAccountKeys(t *testing.T) {
+	const later = `{"version":1,"address":"wss://chat.example/","scheme":"token","token":"t1","user_id":"ada","later":{"x":[1,2]},"note":"kept"}`
+	for _, tc := range []struct {
+		name string
+		acct func(h *Held) Account
+		keep bool
+	}{
+		{"loaded then saved", func(h *Held) Account {
+			a, ok, err := h.Load()
+			if !ok || err != nil {
+				t.Fatalf("load: %v %v", ok, err)
+			}
+			a.Token = "t2"
+			return a
+		}, true},
+		{"same user afresh", func(*Held) Account {
+			return Account{Scheme: "token", Token: "t2", UserID: "ada"}
+		}, true},
+		{"another user", func(*Held) Account {
+			return Account{Scheme: "token", Token: "t2", UserID: "bob"}
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, sd := newStore(t)
+			save(t, s, Account{Scheme: "guest"}) // makes the directory
+			if err := persist.WritePrivate(accountPath(sd), []byte(later)); err != nil {
+				t.Fatal(err)
+			}
+			h, err := s.Lock(t.Context(), addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = h.Save(tc.acct(h))
+			h.Unlock()
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := readAccountMap(t, sd)
+			if m["token"] != "t2" {
+				t.Errorf("token %v", m["token"])
+			}
+			_, hasLater := m["later"]
+			_, hasNote := m["note"]
+			if hasLater != tc.keep || hasNote != tc.keep {
+				t.Errorf("unknown keys kept: later %v, note %v; want %v (%v)", hasLater, hasNote, tc.keep, m)
+			}
+			if tc.keep && fmt.Sprint(m["later"]) != "map[x:[1 2]]" {
+				t.Errorf("later changed: %v", m["later"])
+			}
+			if a, ok, err := s.Load(addr); !ok || err != nil || a.Token != "t2" {
+				t.Errorf("reload: %+v %v %v", a, ok, err)
+			}
+		})
+	}
+}
+
+// What is not this address's account file of this version carries
+// nothing into the save: a file of another address, an invalid one, none.
+func TestSaveCarriesNothingFromAnotherFile(t *testing.T) {
+	for name, content := range map[string]string{
+		"other address": `{"version":1,"address":"wss://other.example/","scheme":"guest","later":1}`,
+		"invalid":       `{"version":1,"address":"wss://chat.example/","scheme":"magic","later":1}`,
+		"no version":    `{"address":"wss://chat.example/","scheme":"guest","later":1}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, sd := newStore(t)
+			save(t, s, Account{Scheme: "guest"})
+			if err := persist.WritePrivate(accountPath(sd), []byte(content)); err != nil {
+				t.Fatal(err)
+			}
+			save(t, s, Account{Scheme: "token", Token: "t2", UserID: "ada"})
+			if m := readAccountMap(t, sd); m["later"] != nil || m["token"] != "t2" {
+				t.Errorf("saved %v", m)
+			}
+		})
+	}
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada"})
+	for k := range readAccountMap(t, sd) {
+		switch k {
+		case "version", "address", "scheme", "token", "user_id", "passkey":
+		default:
+			t.Errorf("a first save writes %q", k)
+		}
+	}
+}
+
+// A stored file the read refuses carries nothing, and the save still
+// goes ahead with only the known keys: one over the limit or unsafe
+// (what `tail --save --replace` writes over), and one of a newer
+// version that appears after the check (tail refuses one it sees).
+func TestSaveOverRefusedFileCarriesNothing(t *testing.T) {
+	stored := `{"version":1,"address":"wss://chat.example/","scheme":"guest","user_id":"ada","later":1}`
+	write := func(t *testing.T, path, content string) {
+		t.Helper()
+		if err := persist.WritePrivate(path, []byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, setup := range map[string]func(t *testing.T, path string){
+		"newer version": func(t *testing.T, path string) {
+			write(t, path, `{"version":2,"address":"wss://chat.example/","scheme":"guest","user_id":"ada","later":1}`)
+		},
+		"over the limit": func(t *testing.T, path string) {
+			write(t, path, stored[:len(stored)-1]+`,"pad":"`+strings.Repeat("x", accountLimit)+`"}`)
+		},
+		"wrong mode": func(t *testing.T, path string) {
+			write(t, path, stored)
+			if err := os.Chmod(path, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"symlink": func(t *testing.T, path string) {
+			target := filepath.Join(t.TempDir(), "elsewhere.json")
+			if err := os.WriteFile(target, []byte(stored), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, path); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, sd := newStore(t)
+			save(t, s, Account{Scheme: "guest"})
+			setup(t, accountPath(sd))
+			save(t, s, Account{Scheme: "token", Token: "t2", UserID: "ada"})
+			m := readAccountMap(t, sd)
+			if m["later"] != nil || m["pad"] != nil || m["token"] != "t2" || m["version"] != float64(accountVersion) {
+				t.Errorf("saved %v", m)
+			}
+		})
+	}
+}
+
+// A stored file without a user_id carries nothing to a saved user.
+func TestSaveCarriesNothingFromEmptyUser(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "guest"})
+	if err := persist.WritePrivate(accountPath(sd), []byte(`{"version":1,"address":"wss://chat.example/","scheme":"guest","later":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	save(t, s, Account{Scheme: "token", Token: "t2", UserID: "ada"})
+	if m := readAccountMap(t, sd); m["later"] != nil || m["token"] != "t2" {
+		t.Errorf("saved %v", m)
+	}
+}
+
+// Account stays comparable with == (Grant.Commit and Signed compare it).
+func TestAccountComparable(t *testing.T) {
+	a, b := Account{Scheme: "guest"}, Account{Scheme: "guest"}
+	if a != b {
+		t.Error("equal accounts differ")
+	}
+}
+
+// A save that would write the stored unknown members past accountLimit
+// (a compact file, written out indented, grows) writes the known keys
+// only: the token always lands in a file that reads (docs/DESIGN.md
+// §7.7).
+func TestSaveDropsUnknownKeysOverLimit(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada"})
+	big := strings.Repeat("1,", 20000) + "1"
+	stored := `{"version":1,"address":"wss://chat.example/","scheme":"token","token":"t1","user_id":"ada","later":[` + big + `]}`
+	if len(stored) >= accountLimit {
+		t.Fatalf("stored file %d bytes, want under the limit", len(stored))
+	}
+	if err := persist.WritePrivate(accountPath(sd), []byte(stored)); err != nil {
+		t.Fatal(err)
+	}
+	save(t, s, Account{Scheme: "token", Token: "t2", UserID: "ada"})
+	a, ok, err := s.Load(addr)
+	if !ok || err != nil || a.Token != "t2" {
+		t.Fatalf("after the save: %+v %v %v", a, ok, err)
+	}
+	if m := readAccountMap(t, sd); m["later"] != nil {
+		t.Errorf("unknown key over the limit kept")
 	}
 }

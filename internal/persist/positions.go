@@ -66,23 +66,39 @@ const (
 
 // Position is what is kept for one room or thread. Values are log_ids as
 // strings; the caller checks them. Read is carried through unchanged by a
-// writer that does not use it.
+// writer that does not use it. A key this build does not know, which a
+// newer build added without a version bump, is kept beside it in the
+// stored room entry (roomEntry), not here, so Position stays comparable
+// (docs/DESIGN.md §7.7).
 type Position struct {
 	Checkpoint string `json:"checkpoint,omitempty"`
 	Read       string `json:"read,omitempty"`
 }
 
+// roomEntry is a room's entry as stored: its Position and the unknown
+// members it was read with, written back unchanged. A room this build
+// forgets takes them with it.
+type roomEntry struct {
+	Position `json:",embed"`
+	Unknown  jsontext.Value `json:",embed"`
+}
+
 // userPositions is the entry of one user_id: visibility differs per user.
 type userPositions struct {
-	Rooms map[string]Position `json:"rooms"`
+	Rooms map[string]roomEntry `json:"rooms"`
 	// ActiveRoom belongs to state.json; carried through.
 	ActiveRoom string `json:"active_room,omitempty"`
+	// Unknown: members of a newer build, written back unchanged; dropped
+	// with the entry when this build forgets it (docs/DESIGN.md §7.7).
+	Unknown jsontext.Value `json:",embed"`
 }
 
 type positionsFile struct {
 	Version int                       `json:"version"`
 	Address string                    `json:"address"`
 	Users   map[string]*userPositions `json:"users"`
+	// Unknown: members of a newer build, written back unchanged.
+	Unknown jsontext.Value `json:",embed"`
 }
 
 // Positions is a positions file in memory. It is not safe for concurrent
@@ -143,7 +159,7 @@ func parsePositions(b []byte, addr string) (f positionsFile, ok bool, err error)
 			continue
 		}
 		if u.Rooms == nil {
-			u.Rooms = map[string]Position{}
+			u.Rooms = map[string]roomEntry{}
 		}
 	}
 	return f, true, nil
@@ -164,8 +180,8 @@ func (p *Positions) Users() []string {
 func (p *Positions) Rooms(user string) map[string]Position {
 	out := map[string]Position{}
 	if u := p.f.Users[user]; u != nil {
-		for id, pos := range u.Rooms {
-			out[id] = pos
+		for id, e := range u.Rooms {
+			out[id] = e.Position
 		}
 	}
 	return out
@@ -186,14 +202,14 @@ func (p *Positions) SetRead(user, room, r string) {
 func (p *Positions) set(user, room string, f func(*Position)) {
 	u := p.f.Users[user]
 	if u == nil {
-		u = &userPositions{Rooms: map[string]Position{}}
+		u = &userPositions{Rooms: map[string]roomEntry{}}
 	}
-	pos := u.Rooms[room]
-	f(&pos)
-	if pos == (Position{}) {
+	e := u.Rooms[room]
+	f(&e.Position)
+	if e.Position == (Position{}) {
 		delete(u.Rooms, room)
 	} else {
-		u.Rooms[room] = pos
+		u.Rooms[room] = e
 	}
 	p.put(user, u)
 }
@@ -220,7 +236,7 @@ func (p *Positions) ActiveRoom(user string) string {
 func (p *Positions) SetActiveRoom(user, room string) {
 	u := p.f.Users[user]
 	if u == nil {
-		u = &userPositions{Rooms: map[string]Position{}}
+		u = &userPositions{Rooms: map[string]roomEntry{}}
 	}
 	u.ActiveRoom = room
 	p.put(user, u)
@@ -237,13 +253,42 @@ func (p *Positions) Save() error {
 }
 
 // Snapshot is what Save writes, and where: a caller can write it later,
-// on another goroutine.
+// on another goroutine. The unknown members it was read with are dropped,
+// for good, when they would take the file past positionsLimit (written
+// out indented, they can grow), so that the file still reads
+// (docs/DESIGN.md §7.7).
 func (p *Positions) Snapshot() (path string, data []byte, err error) {
-	b, err := json.Marshal(p.f, json.Deterministic(true), jsontext.Multiline(true), jsontext.WithIndent("  "))
+	b, err := marshalPositions(p.f)
+	if err == nil && len(b) > positionsLimit && p.dropUnknown() {
+		b, err = marshalPositions(p.f)
+	}
 	if err != nil {
 		return "", nil, err
 	}
-	return p.path, append(b, '\n'), nil
+	return p.path, b, nil
+}
+
+// marshalPositions is a positions file's bytes, as Snapshot gives them.
+func marshalPositions(f positionsFile) ([]byte, error) {
+	b, err := json.Marshal(f, json.Deterministic(true), jsontext.Multiline(true), jsontext.WithIndent("  "))
+	return append(b, '\n'), err
+}
+
+// dropUnknown forgets every unknown member; it reports whether there was
+// any.
+func (p *Positions) dropUnknown() bool {
+	had := p.f.Unknown != nil
+	p.f.Unknown = nil
+	for _, u := range p.f.Users {
+		had = had || u.Unknown != nil
+		u.Unknown = nil
+		for id, e := range u.Rooms {
+			had = had || e.Unknown != nil
+			e.Unknown = nil
+			u.Rooms[id] = e
+		}
+	}
+	return had
 }
 
 // OpenedPositions is a positions file as OpenPositions opened it.
