@@ -331,12 +331,14 @@ Two hooks act in every session, and a third on builder agents only
   branches are allowed: a slice claim's rebase and a draft mockup PR's
   fold need one.
 - **`pr-gate.py`** (Bash) refuses `gh pr create` (except `--draft`)
-  and `gh pr ready` until `.claude/hooks/mark-ready.sh` has passed on
-  HEAD, a create whose commit isn't pushed, and every API call that
-  marks a PR ready. `gh pr ready` checks the PR's head as GitHub
-  shows it: when HEAD is marked and that head is an older commit of
-  the branch, the refusal says whether the push has not run yet (it
-  was in the same command) or GitHub still shows the old head.
+  and `gh pr ready` (both except a request for gh's usage, `-h` or
+  `--help`; the docstring says which forms count) until
+  `.claude/hooks/mark-ready.sh` has passed on HEAD, a create whose
+  commit isn't pushed, and every API call that marks a PR ready.
+  `gh pr ready` checks the PR's head as GitHub shows it: when HEAD is
+  marked and that head is an older commit of the branch, the refusal
+  says whether the push has not run yet (it was in the same command)
+  or GitHub still shows the old head.
 
 - **`protect-paths.py`** acts only on a call made by a `builder`
   agent (the hook input's `agent_type`). It refuses an Edit, Write or

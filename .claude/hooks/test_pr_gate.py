@@ -1,4 +1,5 @@
-"""Tests for pr-gate.py's gh api checks.
+"""Tests for pr-gate.py: its gh api checks, and the help forms of gh pr
+create and gh pr ready that it lets through.
 
 Run by `make check` (make hooktest). Each case runs pr-gate.sh as Claude
 Code does, with the hook's JSON on stdin. The gh api checks refuse
@@ -481,6 +482,67 @@ class PrGateApiTest(unittest.TestCase):
         ):
             with self.subTest(cmd=cmd):
                 self.assertEqual({d for d, _ in pr.gh_calls(cmd, "/r/n/sub")}, want)
+
+    def test_allows_help_for_create_and_ready(self):
+        # gh prints the usage and acts on nothing: the scratch directory
+        # is no checkout, so anything the gate checked would be refused
+        for cmd in (
+            "gh pr create --help",
+            "gh pr create -h",
+            "gh pr new --help",
+            "gh pr create --title x --help",
+            "gh pr create --help=true",
+            "gh pr ready --help",
+            "gh pr ready -h",
+            "gh pr ready 12 --help",
+            "gh pr ready -R o/r -h",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
+    def test_refuses_help_that_is_no_flag(self):
+        # after `--` the word is an argument, and --help=false asks for
+        # none; the scratch directory is no checkout, so the create
+        # checks refuse with "cannot check"
+        for cmd in (
+            "gh pr create -- --help",
+            "gh pr create --help=false",
+            "gh pr create --title --help --fill",
+        ):
+            with self.subTest(cmd=cmd):
+                r = self.bash(cmd)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("cannot check", r.stderr)
+
+    def test_asks_help_only_for_a_help_flag(self):
+        # gh's flag parser takes the word after a flag that wants a
+        # value as that value, even when it starts with a dash, and the
+        # last --help=<bool> wins
+        pr = load("pr_gate", "pr-gate.py")
+        for args, want in (
+            (["--help"], True),
+            (["-h"], True),
+            (["--help=true"], True),
+            (["--title", "x", "--help"], True),
+            (["--title=x", "-h"], True),
+            (["12", "--help"], True),
+            (["-R", "o/r", "-h"], True),
+            (["--", "--help"], False),
+            (["-h=true"], False),
+            (["--help=false"], False),
+            (["--title", "--help", "--fill"], False),
+            (["-t", "-h", "--fill"], False),
+            (["-b", "-h"], False),
+            (["-H", "--help"], False),
+            (["-R", "-h"], False),
+            (["--repo", "--help"], False),
+            (["-fb", "--help"], False),
+            (["--help=true", "--help=false", "--fill"], False),
+            (["--help", "--help=false"], False),
+            (["--help=false", "--help"], True),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(pr.asks_help(args), want)
 
 
 def load(name, file):

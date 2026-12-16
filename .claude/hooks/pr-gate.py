@@ -6,6 +6,9 @@ tracked files:
   - gh pr create / gh pr new, unless -d or --draft (a mockup draft);
   - gh pr ready, unless --undo; with a PR number, URL or branch, the
     PR's head commit is the one checked;
+  - neither of those with -h or --help before any `--` and not after
+    a flag word (where gh may take it as that flag's value), which
+    prints gh's usage and acts on nothing;
   - gh api calls that mark a PR ready: one that writes (by api_method)
     with ready_for_review in its words, and any gh api call in a command
     whose text holds markPullRequestReadyForReview anywhere (its words,
@@ -832,6 +835,30 @@ def has_flag(args, *names):
     return False
 
 
+def asks_help(args):
+    """Whether gh would print the command's usage and act on nothing:
+    -h, --help or --help=<bool> before any `--`, the last one winning.
+    gh takes the word after a flag that wants a value as that value,
+    even one that starts with a dash (`--title --help`), so a help word
+    counts only after a word that is no flag or that holds its own
+    value (`--title=x`); after a flag with no value (`--fill --help`)
+    it is refused too, which costs only a usage text. A false
+    --help=<bool> turns help off wherever it stands."""
+    end = args.index("--") if "--" in args else len(args)
+    want = False
+    for i, a in enumerate(args[:end]):
+        on = a in ("-h", "--help")
+        if a.startswith("--help="):
+            on = a.split("=", 1)[1].lower() in ("true", "t", "1")
+            if not on:
+                # turns help off even where it may be a value
+                want = False
+        prev = args[i - 1] if i else ""
+        if on and not (prev.startswith("-") and "=" not in prev):
+            want = True
+    return want
+
+
 def positional(args):
     """Arguments that are not flags or the value of -R/--repo."""
     out, skip = [], False
@@ -860,7 +887,7 @@ def gate_gh(d, args, mutation_in_command=False):
         return
     if args[0] == "pr" and len(args) > 1 and args[1] in ("create", "new"):
         rest = args[2:]
-        if has_flag(rest, "-d", "--draft"):
+        if has_flag(rest, "-d", "--draft") or asks_help(rest):
             return
         head = flag_value(rest, "-H", "--head")
         if head is not None:
@@ -873,7 +900,7 @@ def gate_gh(d, args, mutation_in_command=False):
         check(d, pushed=True)
     elif args[0] == "pr" and len(args) > 1 and args[1] == "ready":
         rest = args[2:]
-        if has_flag(rest, "--undo"):
+        if has_flag(rest, "--undo") or asks_help(rest):
             return
         target = positional(rest)[:1]
         repo = flag_value(rest, "-R", "--repo")
