@@ -109,18 +109,23 @@ tighten these tests, never weaken them.
 ## Intended behavior
 
 - **F1** The session keeps a log epoch for each room, from one counter
-  of the session that only grows, starting at 1 (0 means none and never
-  matches). A room's epoch is the larger of the account epoch and the
-  room's restart epoch (a map of restarted rooms, entries never
-  deleted while the session runs; it may replace `st.restarted`). It
+  of the process, shared by every session, that only grows, starting at
+  1 (0 means none and never matches). Answered 2026-12-16, in the PR: a
+  counter of the session started again at 1 in a new session, whose
+  epochs could then match ones the UI still held. A room's epoch is the
+  larger of the account epoch and the room's restart epoch (a map of
+  restarted rooms, entries never deleted while the session runs; it
+  may replace `st.restarted`). It
   changes only:
   - in `restartRead`: that room's restart epoch takes a new value;
-  - in `resetReads`: the account epoch takes a new value (every room).
+  - in `resetReads`: the account epoch takes a new value (every room);
+  - when a session starts: its account epoch is new (every room).
 
   Nothing else changes it: not a settle, a join, a leave and rejoin, an
   eviction, a reconnect as the same user_id, a same-account change of
   user_id (N70), or the loss of `history`. A room never seen has the
-  account epoch.
+  account epoch. A tokenless guest's reconnect gives a new user_id,
+  which is another account: every epoch changes (answered 2026-12-16).
 - **F2** `Unread.Epoch` and `RoomView.Epoch` carry the room's epoch.
   `viewSum` includes it, so a view whose rows are unchanged is sent when
   the epoch changed.
