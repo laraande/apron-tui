@@ -1,0 +1,25 @@
+[1mx.example/ws[m            [2m│[m                                                                           
+[2mnot connected[m           [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                       [1mx.example/ws is not connected[m                       
+                        [2m│[m           [2mservers.toml: https://x.example/ws: an address starts[m           
+                        [2m│[m                 [2mwith wss:// (or ws:// for a local server)[m                 
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [m                                                                                                  
+[1;44;30m INSERT [m not connected[2m · [mx.example/ws[2m · [mservers.toml: https://x.example/ws: an address starts with …
+-- cursor 2,22

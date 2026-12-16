@@ -194,7 +194,7 @@ func (m *Shell) paneRoomView(i int, ev client.RoomView) {
 		p.dropFailure()
 	}
 	if ref == m.cur && m.pv.ref == ref {
-		m.pv.viewed = true // M2.4h: a lower bound ends the late selection (waitsLate)
+		m.pv.viewed = true // M2.4h: a lower bound ends the late placement (waitsLate)
 		m.noteLoad(&ev)    // M2.4a3 B7
 		if m.selecting() {
 			// M2.4a3 B6: a view that changed keeps the load ahead up,

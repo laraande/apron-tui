@@ -175,7 +175,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms` | open, interim (as the web client, the user's call, 2026-12-03) |
-| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`, `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`, `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`, `TestN79_AddServerNeverMatchesABadRow`, `TestN79_OnlyBadEntriesOpenTheUI`, `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
@@ -195,7 +195,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N96 | Where the read cursor starts without a server cursor (the saved one starts it, 2026-12-12) | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerAndMark`, `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`, `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`, `TestN96_SavedReadFailedRecovery`, `TestN96_SavedReadFailedThenRetryRingsNothing`, `TestN96_SavedReadNeverBelowThisProcessReads`, `TestN96_SavedReadNotForJoinOrReconnect`, `TestN96_SavedReadRestartAndAccountChange`, `TestN96_UISessionGetsSavedReads`, `TestReadLogSavedCursor`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, and N127's tests | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and `m` |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
-| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`) |
+| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_SwitchInInputPlacesEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h), and one opened from the input places it in view once a view brings it (fix-ctrl-k-reads-at-once); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered` | open, interim; revisit with M3 |
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
@@ -224,7 +224,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | (at the links slice) | open; found in the plan PR's spec review, 2026-12-11 |
 | N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | (at the room management slice) | open; clarification needed; found in the plan PR's spec review, 2026-12-11 |
 | N127 | Order of a new thread's `updated` and its first moved snapshot | upstream | M2 | `TestN127_RoomWithoutRecordTakesWatermarkAtFirstChange`, `TestN127_NoRoomsServerStartsAtZero`, `TestN127_ProvisionalMarkRetakenOnce`, `TestN127_RecordDoesNotMoveReadBackOrTrackedRoom`, `TestN127_ProvisionalFlagGoesWithMark`, `TestN127_ProvisionalFlagGoesAtAccountChange`, `TestN127_ProvisionalThreadThenJoined`, `TestN127_ProvisionalThreadThenRelisted`, `TestN127_RoomsAppearingEndsNoRoomsFallback`, `TestN127_RoomsDisappearingStartsNoRoomsFallback` | open, interim; clarification needed; found by the spec review of fix-thread-edit-unread, 2026-12-11 |
-| N128 | The divider and your own messages after the saved cursor | ours | M2 | `TestN128_OwnMessageMovesDivider`, `TestN128_OwnMessageMovesDividerBackInView`, `TestN128_OwnMessageAfterViewComes`, `TestN128_OwnMessageAfterViewMovesSelection`, `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`, `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`, `TestReadLogDividerOwn` | open, interim; refines N96; found in reads.log, 2026-12-10 |
+| N128 | The divider and your own messages after the saved cursor | ours | M2 | `TestN128_OwnMessageMovesDivider`, `TestN128_OwnMessageMovesDividerBackInView`, `TestN128_OwnMessageAfterViewComes`, `TestN128_OwnMessageAfterViewMovesSelection`, `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`, `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`, `TestN128_SwitchInInputDividerAfterOwnMessage`, `TestReadLogDividerOwn` | open, interim; refines N96; found in reads.log, 2026-12-10 |
 | N129 | A message of the view part shown only by an edit in a middle trim's cut | ours | M2 | `TestN129_ViewPartShownByLogHidesUntilGapLoads` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
 | N130 | Reading down through a middle trim's gap until the count limit | ours | M2 | `TestN130_ReadingDownThroughGapFallsBackToInterim` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
 | N131 | A saved cursor below a room's first page: no fill at start | ours | M2 | `TestN131_SavedCursorBelowFirstPageIsNotFilledAtStart` | open, interim; found in the fix-closed-app-unread reviews, 2026-12-13; (a) a known limit |
@@ -2096,7 +2096,27 @@ first stopped the whole UI for any of them.
   start without it?
 - Interim: start without it. The server is listed as `not connected`, the
   status bar gives the reason, and the other servers connect as usual.
-  Two entries that normalize to one address get one session.
+  Two entries that normalize to one address get one session. An entry
+  that is not a valid address (or has none) is listed the same way, in
+  file order, with no session: shown without its query, and with `…@`
+  (U+2026, then `@`) in place of a user name or password (`(no address)`
+  for an empty one), with the problem
+  `servers.toml: <entry>: <error>` as `check` words it; entries shown
+  alike are one row (the user, 2026-12-15). A query inside the kept
+  fragment goes too. A shown entry is never an address `auth.Normalize`
+  returns, so a valid entry of the same server is its own row and
+  `/add-server` never matches a bad row (the user, 2026-12-15). An entry
+  in which any part may be a user name, password or query (its host is
+  not known, or an @ is left outside its query) shows as
+  `(address hidden)` (the user, 2026-12-15, keeping the fix's interim
+  answer; the rule's home is `entryShown`, `cmd/apron-tui/ui.go`). An
+  entry refused for its query alone (a control character in it) would
+  show as the address it is without the
+  query, which `auth.Normalize` returns, so it shows as
+  `(address hidden)` too. A row shown with `…@` does not parse as a URL
+  (Go refuses a non-ASCII user name), so its sidebar name is the whole
+  shown entry, not host and path. The `…` is drawn as it is, also under
+  the ASCII locale.
 - Decided (the user, 2026-12-03), for a `ws://` address of another
   machine: the client stops and asks "Insecure connection to <server>. Do
   you wish to continue? [y/N]", defaulting to no. A yes holds for that
@@ -2146,7 +2166,13 @@ first stopped the whole UI for any of them.
   (The web client connects any `ws://` address and leaves the blocking
   to the browser, which refuses `ws://` from an https page; a terminal
   has no such guard.)
-- Tests: `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`,
+- Tests: `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`,
+  `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`,
+  `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`,
+  `TestN79_AddServerNeverMatchesABadRow`,
+  `TestN79_OnlyBadEntriesOpenTheUI`,
+  `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`,
+  `TestServerStates`,
   `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`,
   `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`,
   `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`,
@@ -2821,6 +2847,7 @@ mention of me is not counted, and is not shown as a mention.
   `TestN99_SwitchInSelectionSelectsEditedMention`,
   `TestN99_SwitchLateSelectsEditedMention`,
   `TestN99_LateSelectionEndsWithOnlyEditedMention`,
+  `TestN99_SwitchInInputPlacesEditedMention`,
   `TestN99_ReadKeepsEditedMentionCount` (ui),
   `TestN99_EditedMentionInDirectRoomSurvivesOpening`,
   `TestN99_EditedMentionAboveSavedCursorCountsOnce`,
@@ -2835,6 +2862,9 @@ mention of me is not counted, and is not shown as a mention.
 - M2.4h: a room opened in selection mode selects that message (B3), also
   once a view brings it; when it is the only unread one, the first view
   decides, since a trim may have taken it (found by the spec review).
+  A room opened from the input waits for that view too, and places the
+  message in view with the input keeping the keys
+  (fix-ctrl-k-reads-at-once).
 - M2.4b: marking a room read on purpose (`/read`, `/read all`, `m` on a
   gap, older or failure row; design §4.5) clears its edited mentions
   without the message being drawn (`TestMarkReadRoom`).
@@ -3669,7 +3699,7 @@ the divider stayed above it.
   `TestN128_OwnMessageAfterViewMovesSelection`,
   `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`,
   `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`,
-  `TestReadLogDividerOwn`.
+  `TestN128_SwitchInInputDividerAfterOwnMessage`, `TestReadLogDividerOwn`.
 
 ### N129. A message of the view part shown only by an edit in a middle trim's cut (D§4.4, D§4.6; N92)
 

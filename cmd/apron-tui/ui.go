@@ -100,12 +100,20 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 			return 1
 		}
 		store := auth.NewStore(sd)
-		seen := map[string]bool{}
+		seen, bad := map[string]bool{}, map[string]bool{}
 		for _, s := range cfg.Servers {
 			addr, err := auth.Normalize(s.Address)
-			if err != nil {
-				e.Printf("apron-tui: %s in servers.toml: %s", sanitize.Line(s.Address), sanitize.Line(err.Error()))
-				return 1
+			if err != nil || strings.TrimSpace(s.Address) == "" {
+				// N79: an entry that is not a valid address is listed,
+				// not connected, with why; the others open. It makes no
+				// session, state, read log or file.
+				shown, problem := badEntry(s.Address, err)
+				if bad[shown] {
+					continue
+				}
+				bad[shown] = true
+				servers = append(servers, ui.Server{Address: shown, Problem: problem})
+				continue
 			}
 			if seen[addr] {
 				// Two spellings of one address: one session per account.
@@ -131,6 +139,126 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 		return 1
 	}
 	return 0
+}
+
+// noAddress is the row of an entry with no address (N79).
+const noAddress = "(no address)"
+
+// hiddenAddress is the row of an entry in which any part may be a user
+// name, password or query: its host is not known, or an @ is left
+// outside its query (N79).
+const hiddenAddress = "(address hidden)"
+
+// badEntry is how an entry of servers.toml that auth.Normalize refused
+// (err) shows in the UI: the entry without its query and any user name
+// or password (shown as "…@"), and its problem in check's words (check
+// shows the entry itself with its user name and password: BACKLOG "An
+// address's secret query shows in the CLI's lines"). An entry with no address shows as
+// "(no address)", one in which any part may be a secret as
+// "(address hidden)".
+func badEntry(raw string, err error) (shown, problem string) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return noAddress, "servers.toml: an entry has no address"
+	}
+	shown = entryShown(raw)
+	if shown == "" {
+		shown = noAddress
+	}
+	return shown, "servers.toml: " + shown + ": " + err.Error()
+}
+
+// entryShown is raw (trimmed) without its query and with "…@" in place
+// of a user name or password, which may be secrets (docs/DESIGN.md
+// §8.13), so that it never equals an address auth.Normalize returns (a
+// valid entry of the same server is its own row, and /add-server never
+// matches a bad one). "" when no host is left and hiddenAddress when
+// the host is not known, or when the cut entry is itself an address
+// auth.Normalize returns (the entry was refused for its query alone). An address
+// without a scheme shows with the wss:// that auth.Normalize would add.
+// It is cut without a URL parser, since the entry may not parse.
+//
+// The user name and password end at the last @ of the authority. RFC
+// 3986 §3.2 ends the authority at the first / ? or #, but a password
+// typed with a ? or # in it would then show, and an @ in a query with no
+// path would end it at the query. So the authority is read both ways (up
+// to the first / ? or #, and up to the first /), and the entry is shown
+// only when both give the same host and that host is a host with at most
+// a numeric port: otherwise any part of it may be a secret. Then each ?
+// goes, up to the next # or the end. A fragment stays, it is the problem.
+// An @ left after that, in the path or fragment, may end a user name or
+// password that a / or # cut short, so the entry is hidden then too.
+func entryShown(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if !auth.HasScheme(raw) {
+		raw = "wss://" + raw
+	}
+	scheme, rest, _ := strings.Cut(raw, "://")
+	bare := withoutUserinfo(rest, "/?#")
+	cut := bare != rest
+	rest = bare
+	if rest != withoutUserinfo(rest, "/") || !plainHost(rest) {
+		return hiddenAddress
+	}
+	var b strings.Builder
+	for {
+		before, after, ok := strings.Cut(rest, "?")
+		b.WriteString(before)
+		if !ok {
+			break
+		}
+		i := strings.Index(after, "#")
+		if i < 0 {
+			break
+		}
+		rest = after[i:]
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	if strings.Contains(b.String(), "@") {
+		return hiddenAddress
+	}
+	shown := scheme + "://" + b.String()
+	if cut {
+		return scheme + "://…@" + b.String()
+	}
+	// An entry refused for its query alone (a control character in it)
+	// is a valid address once the query is cut. Normalize is idempotent,
+	// so its outputs are its fixed points: a shown form it returns
+	// unchanged would be a valid entry's row.
+	if n, err := auth.Normalize(shown); err == nil && n == shown {
+		return hiddenAddress
+	}
+	return shown
+}
+
+// withoutUserinfo is rest (an address after its ://) without the part
+// up to the last @ of its authority, which ends at the first of ends.
+func withoutUserinfo(rest, ends string) string {
+	authority := rest
+	if i := strings.IndexAny(rest, ends); i >= 0 {
+		authority = rest[:i]
+	}
+	if i := strings.LastIndex(authority, "@"); i >= 0 {
+		return rest[i+1:]
+	}
+	return rest
+}
+
+// plainHost reports whether the authority of rest (an address after its
+// :// and user name and password) holds no : but that of a numeric port,
+// as a host does (an IPv6 host in brackets may hold more).
+func plainHost(rest string) bool {
+	host := rest
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+		host = rest[:i]
+	}
+	if strings.HasPrefix(host, "[") {
+		_, host, _ = strings.Cut(host, "]")
+	}
+	_, port, ok := strings.Cut(host, ":")
+	return !ok || strings.Trim(port, "0123456789") == ""
 }
 
 // uiServer is the UI's entry for one server. A server that cannot connect

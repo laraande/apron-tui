@@ -405,3 +405,41 @@ func TestN93_KeptErrorGoesWithItsConnection(t *testing.T) {
 		t.Errorf("pending %d", len(m.pending))
 	}
 }
+
+// N79: an entry of servers.toml that is not a valid address is a server
+// with a Problem and no session. Its text is the file's, so an ESC
+// sequence, a C1 control or a bidi override in it reaches no screen: not the
+// sidebar, the status bar or the pane note (C6).
+func TestN79_InvalidEntryTextIsSanitized(t *testing.T) {
+	addr := "wss://\x1b[31mx\u009b2Jy.example\u202e/ws"
+	m := NewShell([]Server{{Address: addr, Problem: "servers.toml: " + addr + ": the address is not a valid URL"}}, Options{})
+	feed(m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	for _, view := range []string{screen(m), plainScreen(m)} {
+		for _, bad := range []string{"\x1b[31m", "\u009b", "\u202e"} {
+			if strings.Contains(view, bad) {
+				t.Errorf("screen holds %q:\n%q", bad, view)
+			}
+		}
+	}
+	if s := plainScreen(m); !strings.Contains(s, "not connected") {
+		t.Errorf("no not-connected row:\n%s", s)
+	}
+}
+
+// N79: a bad entry's row, status bar and pane note, as F2 words them.
+func TestN79_InvalidEntryGolden(t *testing.T) {
+	servers, ev := twoServers()
+	servers[1] = Server{Address: "https://x.example/ws", Problem: "servers.toml: https://x.example/ws: an address starts with wss:// (or ws:// for a local server)"}
+	m := NewShell(servers, Options{})
+	feed(m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	feed(m, ev...)
+	feed(m, serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general"}}}})
+	feed(m, serverMsg{0, startView()})
+	s := plainScreen(m)
+	if !strings.Contains(s, "x.example/ws is not connected: servers.toml: https://x.example/ws: an") {
+		t.Errorf("no pane note:\n%s", s)
+	}
+	only := NewShell([]Server{{Address: "https://x.example/ws", Problem: servers[1].Problem}}, Options{})
+	feed(only, tea.WindowSizeMsg{Width: 100, Height: 24})
+	golden.RequireEqual(t, screen(only))
+}
