@@ -78,7 +78,9 @@ comment. Only the maintainer moves an issue into Ready.
   deletes the entry. The plan holds only what is agreed.
 - **Tooling items** come from the Now section of `docs/TOOLING.md`,
   under the rules in its header. `tools-session` lists them, and the
-  maintainer picks one when a session is free for tooling.
+  maintainer picks one when a session is free for tooling. Product
+  bugs come from the Bugs section of `docs/BACKLOG.md`: `fix-session`
+  lists them the same way.
 - **At each milestone boundary** (a milestone's last increment
   merged: `docs/TOOLING.md`'s header) the maintainer grooms the tooling
   backlog: a parked entry that no run or PR hit again since the last

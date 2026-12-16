@@ -71,8 +71,9 @@ records row), so a fresh session costs more than it saves.
    with the previous sessions (the aim is well under 200k).
 4. **Write the next prompt.** One message the user can paste after
    clearing. It names one task: the current work's next step, or else
-   the top of a queue (the PLAN row, or the `docs/TOOLING.md` Now
-   entry `tools-session` ranks first). Side work found this session is
+   the top of a queue (the PLAN row, the `docs/TOOLING.md` Now
+   entry `tools-session` ranks first, or the Bugs entry `fix-session`
+   ranks first). Side work found this session is
    queued, never put in the prompt ("after this, separately: ..."):
    - a product bug: the `bug-report` skill drafts its BACKLOG entry for
      the user to accept, in its own `docs(backlog)` PR (a bug a product
@@ -98,9 +99,10 @@ records row), so a fresh session costs more than it saves.
    next item is another TOOLING entry, the prompt is
    `/tools-session <item>` (or a bare `/tools-session` to choose), plus
    only what the entry doesn't hold: decisions made this session; the
-   `tools-session` skill does the rest. Likewise a next fix from a
-   Bugs entry is `/fix-session <entry>` (or a bare `/fix-session`),
-   plus only what the entry doesn't hold. A session after the build
+   `tools-session` skill does the rest. In any session whose next
+   item is a Bugs entry of `docs/BACKLOG.md`, the prompt is
+   `/fix-session <entry>` (or a bare `/fix-session`), plus only what
+   the entry doesn't hold. A session after the build
    (pr-ready next) uses the long form below. Otherwise it names:
    - the task, with its PLAN row, BACKLOG item or TOOLING entry;
    - the branch and worktree to use: new ones start from an up-to-date

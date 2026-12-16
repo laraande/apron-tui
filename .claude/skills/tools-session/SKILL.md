@@ -89,7 +89,8 @@ items are fixed or hidden. Then go to step 2.
    - each worktree but the main checkout (`git worktree list`):
      `git -C <wt> diff --name-only origin/main...HEAD` and
      `git -C <wt> status --porcelain`;
-   - open PRs: `gh pr list --state open --json number,headRefName,files`
+   - open PRs: `gh pr list --state open --limit 200 --json
+     number,headRefName,files`
      (check `gh auth status` first; if it fails, say so and hide by
      worktrees and branches only, a claim's PR state unknown).
 4. **Show** a numbered list, one line each:
