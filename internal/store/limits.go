@@ -34,6 +34,9 @@ type Limits struct {
 	// ReactionSets is how many users' sets one message keeps; further users
 	// are counted (ReactionsNotKept) but not kept. Default 1 000.
 	ReactionSets int
+	// ReactionEmojis is how many distinct emojis one user's set keeps: the
+	// first ones in the order given; the rest are dropped (N37). Default 256.
+	ReactionEmojis int
 	// Members is how many members one room's list keeps, and how many
 	// users' memberships. Default 10 000.
 	Members int
@@ -52,6 +55,7 @@ func DefaultLimits() Limits {
 		EvictKeep:        200,
 		Rooms:            5000,
 		ReactionSets:     1000,
+		ReactionEmojis:   256,
 		Members:          10000,
 		Moved:            10000,
 	}
@@ -66,6 +70,7 @@ func (l Limits) withDefaults() Limits {
 	l.EvictKeep = orDefault(l.EvictKeep, d.EvictKeep)
 	l.Rooms = orDefault(l.Rooms, d.Rooms)
 	l.ReactionSets = orDefault(l.ReactionSets, d.ReactionSets)
+	l.ReactionEmojis = orDefault(l.ReactionEmojis, d.ReactionEmojis)
 	l.Members = orDefault(l.Members, d.Members)
 	l.Moved = orDefault(l.Moved, d.Moved)
 	return l

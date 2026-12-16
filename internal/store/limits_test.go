@@ -1,8 +1,10 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -688,5 +690,171 @@ func TestN92_ScrolledBackTrimmedLast(t *testing.T) {
 	rep := s.Evict()
 	if rep.ViewLimited || ids(s, "v") != "1 2 3 4 5 6 7 8 9 10" || len(s.homed["d"]) != 0 {
 		t.Errorf("%+v; v = %q, d holds %d", rep, ids(s, "v"), len(s.homed["d"]))
+	}
+}
+
+// N37: one user's set keeps its first Limits.ReactionEmojis distinct
+// emojis, in the order given; the rest are dropped with a log line, and
+// a duplicate of a kept emoji past the cap is no drop. The default is
+// 256.
+func TestN37_ReactionEmojisPastLimitDropped(t *testing.T) {
+	if got := DefaultLimits().ReactionEmojis; got != 256 {
+		t.Errorf("default %d, want 256", got)
+	}
+	var buf bytes.Buffer
+	s := New(Config{Limits: Limits{ReactionSets: 10, ReactionEmojis: 3}, Logger: slog.New(slog.NewTextHandler(&buf, nil))})
+	if !s.ApplyReactions(jsontext.Value(`{"log_id":"2","message_id":"1","room_id":"r","reactions":[{"from":{"user_id":"a"},"emojis":["x","y","x","z","w","v","y"]}]}`)) {
+		t.Fatal("no change")
+	}
+	got := ""
+	for _, r := range s.Reactions(1) {
+		got += r.Emoji
+	}
+	if got != "xyz" {
+		t.Errorf("kept %q, want xyz", got)
+	}
+	if n := strings.Count(buf.String(), "record dropped"); n != 1 {
+		t.Errorf("%d drop lines, want 1:\n%s", n, buf.String())
+	}
+	checkKeptSetSize(t, s)
+	if got, want := s.Bytes(), recount(s); got != want {
+		t.Errorf("Bytes() = %d, recount = %d", got, want)
+	}
+}
+
+// checkKeptSetSize checks that user a's set on message 1 (from
+// {"user_id":"a"}, room r) is charged for its kept forms only: recount
+// adds set.size, so it alone cannot tell.
+func checkKeptSetSize(t *testing.T, s *Store) {
+	t.Helper()
+	set := s.reax[1].sets["a"]
+	want := 2 * int64(len(`{"user_id":"a"}`)+len("r")+32)
+	for _, f := range set.forms {
+		want += 2 * int64(len(f)+3)
+	}
+	if set.size != want {
+		t.Errorf("set size %d, want %d for forms %q", set.size, want, set.forms)
+	}
+}
+
+// N37: a set of exactly the cap, and one of duplicates only, cut nothing
+// (no log line); a distinct emoji past the cap cuts, even after duplicates.
+func TestN37_ReactionEmojisCutOnlyPastCap(t *testing.T) {
+	for name, tc := range map[string]struct {
+		emojis  string
+		kept    string
+		dropped int
+	}{
+		"exactly the cap":            {`"a","b","c"`, "abc", 0},
+		"duplicates only":            {`"a","a","a","a","a","a"`, "a", 0},
+		"dup of kept past cap":       {`"a","b","c","a","c"`, "abc", 0},
+		"new one past cap":           {`"a","b","c","a","d"`, "abc", 1},
+		"FE0F form of kept past cap": {`"a","b","\u2764","\u2764\ufe0f"`, "ab\u2764", 0},
+		"lone FE0F past cap":         {`"a","b","c","\ufe0f"`, "abc", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var buf bytes.Buffer
+			s := New(Config{Limits: Limits{ReactionEmojis: 3}, Logger: slog.New(slog.NewTextHandler(&buf, nil))})
+			s.ApplyReactions(jsontext.Value(`{"log_id":"2","message_id":"1","room_id":"r","reactions":[{"from":{"user_id":"a"},"emojis":[` + tc.emojis + `]}]}`))
+			got := ""
+			for _, r := range s.Reactions(1) {
+				got += r.Emoji
+			}
+			if got != tc.kept {
+				t.Errorf("kept %q, want %q", got, tc.kept)
+			}
+			if n := strings.Count(buf.String(), "record dropped"); n != tc.dropped {
+				t.Errorf("%d drop lines, want %d", n, tc.dropped)
+			}
+			checkKeptSetSize(t, s)
+			if got, want := s.Bytes(), recount(s); got != want {
+				t.Errorf("Bytes() = %d, recount = %d", got, want)
+			}
+		})
+	}
+}
+
+// N37: the dedupe's work is counted in steps, not time. Each non-empty
+// emoji goes through exactly one map lookup (keySet.has counts one step
+// per lookup), so the step count is exact: a dedupe that skipped has, for
+// a scan of the kept keys, counts too few. With the limit at n, all
+// 200,000 distinct emojis are looked up; at 256, the 257th lookup finds a
+// new emoji past the cap and ends the pass.
+func TestN37_ReactionEmojiDedupeLinear(t *testing.T) {
+	const n = 200000
+	distinct := make([]string, n)
+	same := make([]string, n)
+	for i := range n {
+		distinct[i] = fmt.Sprintf("e%d", i)
+		same[i] = "x"
+	}
+	for _, tc := range []struct {
+		name  string
+		in    []string
+		limit int
+		kept  int
+		steps int
+	}{
+		{"distinct, all kept", distinct, n, n, n},
+		{"distinct, cut at 256", distinct, 256, 256, 257},
+		{"one emoji", same, 256, 1, n},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			steps := 0
+			keys, _, _ := dedupeEmojis(tc.in, tc.limit, func() { steps++ })
+			if steps != tc.steps {
+				t.Errorf("%d steps for %d emojis, want %d", steps, len(tc.in), tc.steps)
+			}
+			if len(keys) != tc.kept {
+				t.Errorf("%d kept, want %d", len(keys), tc.kept)
+			}
+		})
+	}
+}
+
+// N37: a lookup in the kept keys counts one step however many keys are
+// kept, so TestN37_ReactionEmojiDedupeLinear counts lookups.
+func TestN37_ReactionEmojiKeySetLookupOneStep(t *testing.T) {
+	steps := 0
+	ks := keySet{m: map[string]struct{}{}, step: func() { steps++ }}
+	for i := range 1000 {
+		ks.m[fmt.Sprintf("e%d", i)] = struct{}{}
+	}
+	if !ks.has("e999") || ks.has("absent") || steps != 2 {
+		t.Errorf("%d steps for 2 lookups among 1000 keys, want 2", steps)
+	}
+}
+
+// N37: a set cut at the cap replaces a full one of the same user, and the
+// reverse: each is charged for its kept forms, and Bytes() matches a
+// recount after each record.
+func TestN37_ReactionEmojisCutSetReplaces(t *testing.T) {
+	small := `"a"`
+	over := `"a","b","c","d","e"`
+	for name, order := range map[string][2]string{
+		"full then cut": {small, over},
+		"cut then full": {over, small},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := New(Config{Limits: Limits{ReactionEmojis: 3}})
+			for i, emojis := range order {
+				s.ApplyReactions(jsontext.Value(fmt.Sprintf(`{"log_id":"%d","message_id":"1","room_id":"r","reactions":[{"from":{"user_id":"a"},"emojis":[%s]}]}`, i+2, emojis)))
+				checkKeptSetSize(t, s)
+				if got, want := s.Bytes(), recount(s); got != want {
+					t.Errorf("record %d: Bytes() = %d, recount = %d", i+2, got, want)
+				}
+			}
+			want := "a"
+			if order[1] == over {
+				want = "abc"
+			}
+			got := ""
+			for _, r := range s.Reactions(1) {
+				got += r.Emoji
+			}
+			if got != want {
+				t.Errorf("kept %q, want %q", got, want)
+			}
+		})
 	}
 }
