@@ -604,11 +604,13 @@ one, run `apron-tui login` (above). Or sign in once with a token and `--save`:
 ./apron-tui tail --token-stdin --save chat.example/ws
 ```
 
-It prompts `token (not shown):`; paste the token and press Return. Where the
-token comes from depends on the server. On the public demo
-(`server.apron.chat`) and on apron-go, sign in with your passkey in the web
-client and send `/invite-device <name>` in a room, with any name for this
-device, such as `/invite-device pi`. Keep the token secret: it signs in as you.
+It prompts `Token (not shown) >` (as `login` does); paste the token and press
+Return. A paste that wraps is one token, and `Ctrl+C` cancels (`tail:
+cancelled`, exit 1). Where the token comes from depends on the server. On the
+public demo (`server.apron.chat`) and on apron-go, sign in with your passkey
+in the web client and send `/invite-device <name>` in a room, with any name
+for this device, such as `/invite-device pi`. Keep the token secret: it signs
+in as you.
 
 After that, `./apron-tui tail chat.example/ws` signs in on its own.
 
@@ -711,8 +713,9 @@ the same name, replaces it. That does not remove a passkey or session that
 someone added while signed in with the old token.
 
 While another apron-tui process is signing in to that server, `logout` asks
-first. Without a terminal it does not ask: it exits 1 and removes nothing.
-`--yes` goes on without asking.
+first (`y` or `yes`, then Return; `Ctrl+C` cancels). Unless stdin and stderr are
+both terminals it does not ask: it exits 1 and removes nothing. `--yes` goes on
+without asking.
 
 ## `apron-tui check`
 

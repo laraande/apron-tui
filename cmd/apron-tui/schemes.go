@@ -9,6 +9,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -234,8 +235,16 @@ func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.A
 // echo, so the token stays out of the pane's scrollback. A paste may wrap;
 // the paste reader drops the line breaks of the wrap.
 func (s *pageSignIn) readToken(ctx context.Context) (string, error) {
+	return promptToken(ctx, s.keys, s.e, s.newline)
+}
+
+// promptToken is the token prompt's loop, shared by login and tail: it
+// reads keys (raw mode, bracketed paste) until a token is complete, asking
+// again for one the prompt refuses. newline ends the prompt's line. Ctrl+C,
+// Ctrl+D, Esc, or the end of keys with nothing typed returns errCancelled.
+func promptToken(ctx context.Context, keys <-chan []byte, e *out.Printer, newline func()) (string, error) {
 	prompt := sanitize.Line("Token (not shown) > ")
-	s.e.Prompt(prompt)
+	e.Prompt(prompt)
 	var pr auth.PasteReader
 	quiet := time.NewTimer(time.Hour)
 	quiet.Stop()
@@ -252,11 +261,11 @@ func (s *pageSignIn) readToken(ctx context.Context) (string, error) {
 			return "", ctx.Err()
 		case <-quietC:
 			st = pr.Timeout()
-		case b, ok := <-s.keys:
+		case b, ok := <-keys:
 			if !ok {
 				st = pr.End()
 				if pr.Text() == "" {
-					s.newline()
+					newline()
 					return "", errCancelled
 				}
 				break
@@ -269,28 +278,28 @@ func (s *pageSignIn) readToken(ctx context.Context) (string, error) {
 		}
 		switch st {
 		case auth.Cancelled:
-			s.newline()
+			newline()
 			return "", errCancelled
 		case auth.Reading:
 			continue
 		}
 		t := pr.Text()
 		pr.Reset()
-		s.newline()
+		newline()
 		bad := nonASCII
 		nonASCII = false
 		switch {
 		case t == "":
 		case len(t) > auth.MaxPaste:
-			s.e.Printf("the token is too long for this prompt; give it with --token-stdin < file")
+			e.Printf("the token is too long for this prompt; give it with --token-stdin < file")
 		case bad:
-			s.e.Printf("this prompt takes only printable ASCII; give the token with --token-stdin < file")
+			e.Printf("this prompt takes only printable ASCII; give the token with --token-stdin < file")
 		case !validToken(t):
-			s.e.Printf("the token holds control characters")
+			e.Printf("the token holds control characters")
 		default:
 			return t, nil
 		}
-		s.e.Prompt(prompt)
+		e.Prompt(prompt)
 	}
 }
 

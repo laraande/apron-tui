@@ -1,13 +1,11 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"flag"
 	"io"
 	"os"
-	"strings"
 
 	"golang.org/x/term"
 
@@ -32,27 +30,30 @@ flags:
 
 // logoutEnv is what runLogout needs from outside, so tests can replace it.
 type logoutEnv struct {
-	configDir   func() (string, error)
-	stateDir    func() (string, error)
-	stdin       io.Reader
-	interactive func() bool // stdin is a terminal
+	configDir func() (string, error)
+	stateDir  func() (string, error)
+	term      terminal // asked on; nil: none
+	errTTY    bool     // stderr is a terminal, where the question shows
 }
 
 var defaultLogoutEnv = logoutEnv{
-	configDir:   config.Dir,
-	stateDir:    config.StateDir,
-	stdin:       os.Stdin,
-	interactive: stdinIsTerminal,
+	configDir: config.Dir,
+	stateDir:  config.StateDir,
+	term:      stdTerminal{os.Stdin},
 }
 
 func stdinIsTerminal() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
 
-func runLogout(ctx context.Context, args []string, o, e *out.Printer) int {
-	return logoutWith(ctx, defaultLogoutEnv, args, o, e)
+func runLogout(ctx context.Context, args []string, o, e *out.Printer, stderr io.Writer) int {
+	env := defaultLogoutEnv
+	if f, ok := stderr.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		env.errTTY = true
+	}
+	return logoutWith(ctx, env, args, o, e)
 }
 
 // logoutWith implements docs/DESIGN.md §7.5 (decision 10, N10).
-func logoutWith(_ context.Context, env logoutEnv, args []string, o, e *out.Printer) int {
+func logoutWith(ctx context.Context, env logoutEnv, args []string, o, e *out.Printer) int {
 	fs := flag.NewFlagSet("logout", flag.ContinueOnError)
 	fs.SetOutput(e.Writer())
 	yes := fs.Bool("yes", false, "go on without asking when another apron-tui process is signing in to the server")
@@ -89,12 +90,18 @@ func logoutWith(_ context.Context, env logoutEnv, args []string, o, e *out.Print
 	}
 	force := *yes
 	if busy && !force {
-		if env.interactive == nil || !env.interactive() {
+		if env.term == nil || !env.term.IsTerminal() || !env.errTTY {
 			e.Printf("logout: another apron-tui process is signing in to %s; run again with --yes to log out anyway", sanitize.Line(addr))
 			return 1
 		}
-		e.Printf("logout: another apron-tui process is signing in to %s. Log out anyway? [y/N]", sanitize.Line(addr))
-		if !confirmed(env.stdin) {
+		e.Printf("logout: another apron-tui process is signing in to %s.", sanitize.Line(addr))
+		yes, err := askYes(ctx, env.term, e, sanitize.Line("Log out anyway? [y/N] "))
+		switch {
+		case err != nil:
+			e.Printf("")
+			e.Printf("logout: cancelled; nothing removed")
+			return 1
+		case !yes:
 			e.Printf("logout: nothing removed")
 			return 1
 		}
@@ -133,17 +140,4 @@ func logoutWith(_ context.Context, env logoutEnv, args []string, o, e *out.Print
 		return 1
 	}
 	return 0
-}
-
-// confirmed reads one line and reports whether it is yes.
-func confirmed(r io.Reader) bool {
-	if r == nil {
-		return false
-	}
-	line, _ := bufio.NewReader(io.LimitReader(r, 64)).ReadString('\n')
-	switch strings.ToLower(strings.TrimSpace(line)) {
-	case "y", "yes":
-		return true
-	}
-	return false
 }
