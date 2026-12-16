@@ -663,8 +663,22 @@ class MarkedHeadTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pr = load("pr_gate", "pr-gate.py")
-        cls.env = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
+        # the hook's git reads os.environ: clear GIT_* (a hook or rebase
+        # --exec exports GIT_DIR) and the user's git config, restored
+        # even when setUpClass fails
+        saved = dict(os.environ)
+
+        def restore():
+            os.environ.clear()
+            os.environ.update(saved)
+
+        cls.addClassCleanup(restore)
+        for k in [k for k in os.environ if k.startswith("GIT_")]:
+            del os.environ[k]
+        os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+        os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
         cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
         origin = os.path.join(cls.tmp.name, "origin.git")
         cls.repo = os.path.join(cls.tmp.name, "repo")
         subprocess.run(["git", "init", "-q", "--bare", origin], check=True)
@@ -683,12 +697,12 @@ class MarkedHeadTest(unittest.TestCase):
         g("push", "-q", "-u", "origin", "b")
         g("commit", "-q", "--allow-empty", "-m", "two")
         cls.new = g("rev-parse", "HEAD")
+        # a commit on another branch: another PR's head
+        g("checkout", "-q", "-b", "other", cls.old)
+        g("commit", "-q", "--allow-empty", "-m", "other")
+        cls.other = g("rev-parse", "HEAD")
+        g("checkout", "-q", "b")
         cls.marker = g("rev-parse", "--path-format=absolute", "--git-path", "claude-pr-ready")
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.tmp.cleanup()
-        os.environ.update(cls.env)
 
     def mark(self, sha):
         with open(self.marker, "w") as f:
@@ -727,6 +741,45 @@ class MarkedHeadTest(unittest.TestCase):
         self.assertIn("GitHub still shows", msg)
         self.assertIn("gh pr view --json headRefOid", msg)
         self.assertNotIn("Finish the pr-ready skill", msg)
+
+    def test_ready_pushed_without_upstream(self):
+        # a slice's claim and rebase.py's push set no upstream: the
+        # pushed branch is origin/<branch>
+        self.mark(self.new)
+        self.pushed(self.new)
+        self.g("branch", "-q", "--unset-upstream")
+        try:
+            msg = self.refusal(self.old, "PR 1's head")
+            self.assertIn("GitHub still shows", msg)
+            self.pushed(self.old)
+            msg = self.refusal(self.old, "PR 1's head")
+            self.assertIn("run git push origin b in a command of its own", msg)
+        finally:
+            self.g("branch", "-q", "-u", "origin/b")
+
+    def test_another_branchs_head_gets_the_plain_refusal(self):
+        # gh pr ready <n> for another branch's PR, a head ahead of HEAD,
+        # or one never fetched: no push or wait gets past it
+        self.mark(self.new)
+        self.pushed(self.new)
+        for sha in (self.other, "0" * 40):
+            with self.subTest(sha=sha):
+                msg = self.refusal(sha, "PR 2's head")
+                self.assertIn("has not passed .claude/hooks/mark-ready.sh", msg)
+                self.assertNotIn("GitHub still shows", msg)
+
+    def test_dirty_tree_is_named_first(self):
+        self.mark(self.new)
+        self.pushed(self.old)
+        path = os.path.join(self.repo, "f")
+        with open(path, "w") as f:
+            f.write("x")
+        self.g("add", "f")
+        try:
+            self.assertIn("uncommitted changes", self.refusal(self.old, "PR 1's head"))
+        finally:
+            self.g("rm", "-q", "-f", "--cached", "f")
+            os.remove(path)
 
     def test_unmarked_head_still_says_finish_pr_ready(self):
         self.mark(self.old)
