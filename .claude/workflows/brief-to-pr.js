@@ -149,7 +149,7 @@ function codeReviewPrompt(second) {
     'Do the code review of pr-ready, step 2, item 2, as written there: read "2. Checks and reviews, in parallel" in ' + READY + ' (item 2 and the paragraph after item 5). ' + WHERE,
     'The PR takes the review table\'s Product row: level `high`. The target is `main...HEAD` in the worktree. A workflow run has no draft description: skip that part.'
       + (second ? ' This is the second code review, of the final diff after the fixes: one pass.' : ''),
-    REVIEW_RETURN + ' For `head` and `shortstat` give the two lines the skill printed, and your own only when you reviewed the worktree yourself, saying so in `findings`.', DATA,
+    REVIEW_RETURN + ' For `head` and `shortstat` give the two lines the skill printed. Give your own instead when you reviewed the worktree yourself, or when both of the skill\'s lines were still missing and every finding (at least one) names a file and line in the worktree\'s `main...HEAD` diff, as pr-ready step 2, item 2 says; say which in `findings`.', DATA,
   ].join('\n\n')
 }
 
