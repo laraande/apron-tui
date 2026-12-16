@@ -1603,15 +1603,20 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - A write's result is dropped: `outboxReply` removes the entry and
     keeps nothing. `command`'s result can carry `embeds` with write URLs
     (§4.1), `room_set` without `room_id` the new room (§4.2.4).
+  - A write that sets state waiting on its room's failed recovery
+    (N143, decided 2026-12-16: it waits) shows a plain waiting row;
+    the row says why it waits.
   - `R` on an entry failed as `changed meanwhile` checks it against the
     same base and fails it again at once, while the UI offers `R` on
     every failed row. DESIGN §5.4 names only `e` for it: decide what `R`
     does there, or hide it.
 - **When:** the UI and the result with M3.1b (commands); `R` on
-  `changed meanwhile` with the first slice whose write sets state.
+  `changed meanwhile` and the N143 row with the first slice whose write
+  sets state.
 - **Done when:** a non-post entry has no post row and its failure is a
-  local notice, its result reaches the slice that needs it, and `R` on a
-  `changed meanwhile` row does what DESIGN §5.4 says, each with a test.
+  local notice, its result reaches the slice that needs it, `R` on a
+  `changed meanwhile` row does what DESIGN §5.4 says, and a write waiting
+  on a failed recovery says so, each with a test.
 
 ### Import rules per package
 

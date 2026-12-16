@@ -238,7 +238,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads) |
 | N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice |
 | N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | — | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check |
-| N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires` | open, interim; found in the outbox refactor's second code review, 2026-12-16; the user decides |
+| N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4156,9 +4156,11 @@ could send the write again over another device's change.
 - Cost: a post behind it waits as long; nothing tells the user why. A
   room failed as too large recovers only by its Retry, also across
   reconnects; until then, `x` on the row is the way out.
-- What would settle it: the user's choice, with the first slice whose
-  write sets state (the row could say why, or the write could fail with
-  a cause of its own).
+- Decided by the user, 2026-12-16: it waits, as above (not failed, not
+  sent unchecked). The first slice whose write sets state makes its row
+  say why it waits.
+- What would settle it: the spec saying what a client may assume of a
+  room it could not recover.
 - Tests: `TestN143_IntentWaitsOnFailedRecovery`,
   `TestN143_WaitPastWindowExpires`.
 
