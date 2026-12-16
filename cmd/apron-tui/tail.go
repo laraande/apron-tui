@@ -125,13 +125,10 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 			return 2
 		}
 	}
-	// N1: what the user sends loses bidi controls; a control character in
-	// a name is a mistake, not something to send.
-	if strings.ContainsFunc(*name, func(r rune) bool { return r < 0x20 || (r >= 0x7f && r <= 0x9f) }) {
-		e.Printf("tail: --name must not contain control characters")
-		return 2
+	var code int
+	if *name, code = checkName("tail", *name, e); code != 0 {
+		return code
 	}
-	*name = sanitize.Outgoing(*name)
 	// An empty --token, such as --token "$T" with T unset, is a mistake;
 	// read as "no token", it would sign in as someone else.
 	tokenSet := false
@@ -712,8 +709,7 @@ func givenAccount(prog string, getenv func(string) string, stdin io.Reader, gues
 // validToken: a token is sent in JSON, which needs valid UTF-8, and has no
 // control characters, C0 or C1 (as --name).
 func validToken(t string) bool {
-	return t != "" && utf8.ValidString(t) &&
-		!strings.ContainsFunc(t, func(r rune) bool { return r < 0x20 || (r >= 0x7f && r <= 0x9f) })
+	return t != "" && utf8.ValidString(t) && !sanitize.HasControl(t)
 }
 
 // readTerminalToken prompts on stderr and reads one line without echo.

@@ -11,7 +11,6 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -174,12 +173,10 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 		e.Printf("login: --callback-port must be a port number, 1 to 65535")
 		return signInOutcome{code: 2}
 	}
-	// N1, as in tail: a control character in a name is a mistake.
-	if strings.ContainsFunc(f.name, func(r rune) bool { return r < 0x20 || (r >= 0x7f && r <= 0x9f) }) {
-		e.Printf("login: --name must not contain control characters")
-		return signInOutcome{code: 2}
+	var code int
+	if f.name, code = checkName("login", f.name, e); code != 0 {
+		return signInOutcome{code: code}
 	}
-	f.name = sanitize.Outgoing(f.name)
 	// An empty --token, such as --token "$T" with T unset, is a mistake;
 	// read as "no token", it would sign in as someone else (as in tail).
 	tokenSet := false

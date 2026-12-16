@@ -537,3 +537,36 @@ func TestCutsWithEastAsianWidth(t *testing.T) {
 		t.Fatalf("with RUNEWIDTH_EASTASIAN=1: %v\n%s", err, out)
 	}
 }
+
+func TestHasControl(t *testing.T) {
+	cases := []struct {
+		in   string
+		want bool
+	}{
+		{"", false},
+		{"Ada Lovelace", false},
+		{"a\x00b", true},
+		{"tab\t", true},
+		{"new\nline", true},
+		{"esc\x1b[31m", true},
+		{"del\x7f", true},
+		{"c1\u0085", true},
+		{"c1 end\u009f", true},
+		{"no-break\u00a0space", false},
+		{"bidi\u202e", false}, // a bidi control is removed on send, not refused
+		{"line\u2028sep", false},
+		{"bad\xffutf8", false}, // invalid UTF-8 decodes to U+FFFD
+	}
+	for _, c := range cases {
+		if got := HasControl(c.in); got != c.want {
+			t.Errorf("HasControl(%q) = %v, want %v", c.in, got, c.want)
+		}
+	}
+	// Every code point: the same test the commands wrote inline before.
+	for r := rune(0); r <= 0x10ffff; r++ {
+		want := r < 0x20 || (r >= 0x7f && r <= 0x9f)
+		if got := HasControl("a" + string(r) + "b"); got != want {
+			t.Fatalf("HasControl(%U) = %v, want %v", r, got, want)
+		}
+	}
+}
