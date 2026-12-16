@@ -1319,9 +1319,9 @@ D§7.7.
   (`C`, `T` for a thread), and the copy of an entry for a new `user_id`
   (D§5.7 step 1), through one store the UI's command gives it
   (`client.Saved`: `Reads`, `Checkpoints`, `SetRead`, `SetCheckpoint`,
-  `CopyUser`; the client imports no `persist`). The UI owns only `active_room`. The UI
-  learns a room's saved `read`, which places its divider, from the room's
-  `Unread` event.
+  `CopyUser`; the client imports no `persist`). The UI owns only
+  `active_room`. The UI learns a room's saved `read`, which places its
+  divider, from the room's `Unread` event.
 - **When it advances:** the session saves `R` as it moves by a Read or a
   mark, and as the UI draws a room's newest message while `R` is there
   already; it never lowers a saved `read`. A room whose log started over
