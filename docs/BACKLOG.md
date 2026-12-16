@@ -786,6 +786,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   cancel for `Ctrl+C`, `Ctrl+D` or a lone `Esc`, and `finishLogin`
   prints "sign-in cancelled" for it; tests at both questions.
 
+### A Return on the welcome screen does not end the `/set return lf` hint
+
+- **Kind:** bug
+- **What goes wrong:** in legacy mode (no keyboard enhancements), the
+  Return that signs in on the welcome screen goes to `welcomeKey`
+  before `key` (internal/ui/keymap.go) notes that a `\r` came
+  (`sawCR`). After the sign-in, the first `Ctrl+J` for a new line in
+  the input shows `Return made a new line? /set return lf`, though a
+  `\r` already came. docs/DESIGN.md §8.3, "The hint", shows it only
+  while no `\r` has arrived in this process.
+- **Where seen:** the second code review of the
+  fix-crlf-enter-switcher-popup run (2026-12-16), by reading the code;
+  that brief keeps the welcome screen unchanged.
+- **Severity:** low: a wrong hint in the status bar, once, until the
+  next Return.
+- **Fix:** the fix lane (`ui`): set `sawCR` for a legacy-mode `enter`
+  on the welcome screen too; a test that signs in with Return, then
+  presses `Ctrl+J` in the input and sees no hint.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
