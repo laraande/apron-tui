@@ -30,6 +30,12 @@ var (
 // schemePrefix matches an explicit scheme (RFC 3986 §3.1).
 var schemePrefix = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`)
 
+// HasScheme reports whether raw (trimmed) starts with a scheme and ://,
+// as Normalize decides it: without one, Normalize adds wss://.
+func HasScheme(raw string) bool {
+	return schemePrefix.MatchString(strings.TrimSpace(raw))
+}
+
 // Normalize returns the normalized form of a server address (§1): RFC 3986
 // §6.2.2 (lower-case scheme and host, normalized percent-encoding, dot
 // segments removed) and §6.2.3 (default port removed, empty path becomes
@@ -40,7 +46,7 @@ var schemePrefix = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`)
 // (docs/DESIGN.md §7.1). Only ws and wss are accepted.
 func Normalize(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
-	if !schemePrefix.MatchString(raw) {
+	if !HasScheme(raw) {
 		raw = "wss://" + raw
 	}
 	u, err := url.Parse(raw)

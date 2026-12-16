@@ -741,23 +741,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `loginOutcome` as a field of `loginEnv`, not a flag, and print a
   plain line for it.
 
-### One invalid `servers.toml` entry stops the whole UI
-
-- **Kind:** bug
-- **What goes wrong:** with one entry written as `https://x.example`
-  among three, `apron-tui` exits 1 and opens nothing
-  (cmd/apron-tui/ui.go), while `check` reports that entry and checks
-  the others, and the UI already lists a server it cannot connect to
-  with its problem (`TestN79_OneServerDoesNotStopTheUI`). The error also
-  prints the address with its query (see "An address's secret query
-  shows in the CLI's lines").
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code; maybe on purpose (the reviewer was not sure).
-- **Severity:** low: the user fixes the file and starts again.
-- **Fix:** the user decides: list the entry as a server with its
-  problem and open the UI for the rest (the fix lane), or keep the stop
-  and write down why the UI differs from `check`.
-
 ### `servers.toml` over 1 MiB is cut, and the cut is saved
 
 - **Kind:** bug

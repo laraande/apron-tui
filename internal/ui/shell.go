@@ -26,7 +26,11 @@ import (
 
 // Server is one server of servers.toml, in file order.
 type Server struct {
-	// Address is the normalized address (auth.Normalize).
+	// Address is the normalized address (auth.Normalize); for an entry of
+	// servers.toml that is not a valid address (N79), the entry as shown:
+	// without its query and with "…@" in place of a user name or
+	// password (so never an address auth.Normalize returns), or
+	// "(no address)" or "(address hidden)" when none of it is shown.
 	Address string
 	// Session is the server's client; nil when no account is stored, which
 	// shows the server as signed out (docs/DESIGN.md §7.1).

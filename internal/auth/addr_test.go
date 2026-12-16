@@ -98,6 +98,25 @@ func TestNormalizeRejects(t *testing.T) {
 	}
 }
 
+func TestHasScheme(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"wss://chat.example":              true,
+		"  WS://localhost:8080  ":         true,
+		"https://x.example":               true,
+		"git+ssh://x.example":             true,
+		"chat.example":                    false,
+		"chat.example/ws?r=https://b":     false,
+		"ann:pw@x.example/ws?r=https://b": false,
+		"1ws://x.example":                 false,
+		"wss:x.example":                   false,
+		"":                                false,
+	} {
+		if got := HasScheme(raw); got != want {
+			t.Errorf("HasScheme(%q) = %v, want %v", raw, got, want)
+		}
+	}
+}
+
 func TestIsLoopback(t *testing.T) {
 	yes := []string{"127.0.0.1", "127.1.2.3", "::1", "[::1]", "localhost", "LOCALHOST", "a.localhost", "localhost."}
 	// S-L12: nothing is resolved.

@@ -192,6 +192,170 @@ func TestN79_OneServerDoesNotStopTheUI(t *testing.T) {
 	}
 }
 
+// N79: an entry of servers.toml that is not a valid address does not stop
+// the UI either: it is listed, in file order, as written but for its query
+// and its user name and password, not connected, with its problem, as
+// check says it; an entry with no address as "(no address)". Entries shown
+// alike are listed once. The others open as usual, and nothing is printed
+// (docs/briefs/fix-invalid-server-entry.md, decided 2026-12-15).
+//
+// The second x entry and the second and third entries with no address
+// check the dedupe; z's password holds a space, so the entry does not
+// parse as a URL and its parts are cut without url.Parse.
+func TestN79_InvalidEntryListed(t *testing.T) {
+	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
+	var r uiRun
+	entry := func(a string) string { return "[[server]]\naddress = \"" + a + "\"\n" }
+	env := uiTestEnv(t, entry("https://x.example/ws?key=SECRET")+entry("a.example")+
+		entry("https://x.example/ws?key=OTHER")+entry("wss://ann:PASSWORD@y.example")+
+		entry("")+"[[server]]\n"+entry("  ")+entry("wss://ann:PASS WORD@z.example/ws?key=SECRET"),
+		"", sd, map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	code, stderr := uiTest(t, env)
+	if code != 0 || stderr != "" || !r.called {
+		t.Fatalf("code %d, stderr %q, UI run %v: want 0, nothing, the UI open", code, stderr, r.called)
+	}
+	want := []struct{ addr, problem string }{
+		{"https://x.example/ws", "servers.toml: https://x.example/ws: " + auth.ErrScheme.Error()},
+		{"wss://a.example/", ""},
+		{"wss://…@y.example", "servers.toml: wss://…@y.example: " + auth.ErrUserinfo.Error()},
+		{"(no address)", "servers.toml: an entry has no address"},
+		{"wss://…@z.example/ws", "servers.toml: wss://…@z.example/ws: " + auth.ErrInvalid.Error()},
+	}
+	if len(r.servers) != len(want) {
+		t.Fatalf("servers %+v, want %d", r.servers, len(want))
+	}
+	for i, w := range want {
+		s := r.servers[i]
+		if s.Address != w.addr || s.Problem != w.problem {
+			t.Errorf("server %d: address %q, problem %q; want %q, %q", i, s.Address, s.Problem, w.addr, w.problem)
+		}
+		for _, secret := range []string{"SECRET", "OTHER", "PASS", "ann"} {
+			if strings.Contains(s.Address+s.Problem, secret) {
+				t.Errorf("server %d shows %q: %+v", i, secret, s)
+			}
+		}
+		if w.problem == "" {
+			continue
+		}
+		if s.Session != nil || s.Ask || s.State != nil || s.ReadLog != nil || s.Files != "" {
+			t.Errorf("%q: %+v: want no session, question, state, read log or files", w.addr, s)
+		}
+	}
+	if r.servers[1].Session == nil {
+		t.Errorf("a.example: no session")
+	}
+	if len(r.cfgs) != 1 || r.cfgs[0].Address != "wss://a.example/" {
+		t.Errorf("sessions %+v: want a.example's alone", r.cfgs)
+	}
+	ents, err := os.ReadDir(filepath.Join(sd, persist.ServersDir))
+	if err != nil || len(ents) != 1 {
+		t.Errorf("state directories %v (%v): want a.example's alone", ents, err)
+	}
+}
+
+// N79: a bad entry never takes a valid server's row: the valid entry
+// opens, in either order, and the bad one is listed beside it, shown
+// with …@ for its user name (found by the reviews of the N79 fix).
+func TestN79_BadEntryDoesNotHideAServer(t *testing.T) {
+	entry := func(a string) string { return "[[server]]\naddress = \"" + a + "\"\n" }
+	for _, servers := range []string{
+		entry("wss://ann:pw@a.example/") + entry("a.example"),
+		entry("a.example") + entry("wss://ann:pw@a.example/"),
+		entry("wss://ann@a.example/") + entry("wss://a.example/") + entry("https://x.example/"),
+	} {
+		sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
+		var r uiRun
+		code, stderr := uiTest(t, uiTestEnv(t, servers, "", sd, map[string]string{"LANG": "en_US.UTF-8"}, &r, nil))
+		if code != 0 || stderr != "" || !r.called {
+			t.Fatalf("%q: code %d, stderr %q, UI run %v", servers, code, stderr, r.called)
+		}
+		// Both are rows: the bad one shown with …@ never equals the
+		// valid address, so it neither hides nor takes its row.
+		var valid, bad int
+		for _, s := range r.servers {
+			switch {
+			case s.Address == "wss://a.example/" && s.Problem == "" && s.Session != nil:
+				valid++
+			case s.Address == "wss://…@a.example/" && s.Problem != "" && s.Session == nil:
+				bad++
+			}
+		}
+		if valid != 1 || bad != 1 {
+			t.Errorf("%q: rows %+v: want a.example connected once, and the bad row beside it", servers, r.servers)
+		}
+		if len(r.cfgs) != 1 || r.cfgs[0].Address != "wss://a.example/" {
+			t.Errorf("%q: sessions %+v: want a.example's", servers, r.cfgs)
+		}
+	}
+}
+
+// N79: an entry refused for its query alone is hidden, not shown as the
+// address it would be without the query, so a valid entry of the same
+// server is its own row.
+func TestN79_QueryOnlyFaultIsHidden(t *testing.T) {
+	entry := func(a string) string { return "[[server]]\naddress = \"" + a + "\"\n" }
+	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
+	var r uiRun
+	servers := entry("wss://a.example/?key=SE\\tCRET") + entry("a.example")
+	code, stderr := uiTest(t, uiTestEnv(t, servers, "", sd, map[string]string{"LANG": "en_US.UTF-8"}, &r, nil))
+	if code != 0 || stderr != "" || !r.called {
+		t.Fatalf("code %d, stderr %q, UI run %v", code, stderr, r.called)
+	}
+	if len(r.servers) != 2 || r.servers[0].Address == r.servers[1].Address {
+		t.Fatalf("servers %+v: want two rows with different addresses", r.servers)
+	}
+	var valid, bad int
+	for _, s := range r.servers {
+		switch {
+		case s.Address == "wss://a.example/" && s.Problem == "" && s.Session != nil:
+			valid++
+		case s.Address == "(address hidden)" && s.Problem != "" && s.Session == nil:
+			bad++
+		}
+		if strings.Contains(s.Problem, "SE") || strings.Contains(s.Address, "CRET") {
+			t.Errorf("row %+v shows the secret", s)
+		}
+	}
+	if valid != 1 || bad != 1 {
+		t.Errorf("rows %+v: want a.example connected, and the bad row hidden", r.servers)
+	}
+}
+
+// N79: with only bad entries the UI still opens, with their rows (F1:
+// the file lists servers, so no welcome screen), and makes no state
+// directory. Two entries both shown as "(address hidden)" are one row
+// (F5), as two shown alike are.
+func TestN79_OnlyBadEntriesOpenTheUI(t *testing.T) {
+	entry := func(a string) string { return "[[server]]\naddress = \"" + a + "\"\n" }
+	sd := filepath.Join(t.TempDir(), "state")
+	var r uiRun
+	env := uiTestEnv(t, entry("https://x.example/ws?key=SECRET")+entry("wss://ann:12#SECRET/x@y.example")+
+		entry("")+entry("https://ann:123/SECRET@h.example/ws"), "", sd, map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	code, stderr := uiTest(t, env)
+	if code != 0 || stderr != "" || !r.called {
+		t.Fatalf("code %d, stderr %q, UI run %v: want 0, nothing, the UI open", code, stderr, r.called)
+	}
+	want := []string{"https://x.example/ws", "(address hidden)", "(no address)"}
+	if len(r.servers) != len(want) {
+		t.Fatalf("servers %+v, want %q", r.servers, want)
+	}
+	for i, w := range want {
+		s := r.servers[i]
+		if s.Address != w || s.Problem == "" || strings.Contains(s.Problem, "SECRET") {
+			t.Errorf("server %d: %+v, want %q with its problem and no secret", i, s, w)
+		}
+		if s.Session != nil || s.Ask || s.State != nil || s.ReadLog != nil || s.Files != "" {
+			t.Errorf("%q: %+v: want no session, question, state, read log or files", w, s)
+		}
+	}
+	if len(r.cfgs) != 0 {
+		t.Errorf("sessions %+v, want none", r.cfgs)
+	}
+	if _, err := os.Stat(sd); !os.IsNotExist(err) {
+		t.Errorf("state directory %s: %v, want none", sd, err)
+	}
+}
+
 func TestUIOptions(t *testing.T) {
 	for _, tc := range []struct {
 		settings string
@@ -237,7 +401,6 @@ func TestUIErrors(t *testing.T) {
 		name, servers, settings, want string
 		runErr                        error
 	}{
-		{"bad address", "[[server]]\naddress = \"https://x.example\"\n", "", "https://x.example in servers.toml", nil},
 		{"bad setting", "", "ascii = 3\n", "ascii must be true or false", nil},
 		{"run fails", "", "", "boom \x1b[2J", errors.New("boom \x1b[2J")},
 	} {
@@ -409,5 +572,94 @@ func TestN96_UISessionGetsSavedReads(t *testing.T) {
 	}
 	if code, stderr := uiTest(t, env); code != 0 {
 		t.Errorf("code %d, stderr %q", code, stderr)
+	}
+}
+
+// N79: how a refused entry shows (F2-F4), for each kind of refusal.
+func TestN79_BadEntryShown(t *testing.T) {
+	for _, tc := range []struct{ raw, shown string }{
+		{"https://x.example/ws?key=S", "https://x.example/ws"},
+		{"ann:pw@y.example/ws?k=S", "wss://…@y.example/ws"},
+		{"wss://ann:pw@y.example/ws?k=S", "wss://…@y.example/ws"},
+		{"wss://x.example/ws#frag", "wss://x.example/ws#frag"},
+		{"wss://x.example:99999/ws?k=S", "wss://x.example:99999/ws"},
+		{"wss://a:b c@z.example/ws?k=S", "wss://…@z.example/ws"},
+		{"  wss://x.example/%zz?k=S  ", "wss://x.example/%zz"},
+		// No scheme, and :// later in the entry: wss:// is added as
+		// auth.Normalize adds it, so the user name and password show as …@.
+		{"ann:pw@x.example/ws?r=https://b", "wss://…@x.example/ws"},
+		{"ann@x.example/ws#a://b", "wss://…@x.example/ws#a://b"},
+		// An @ after the host in a query: only the query goes.
+		{"https://x.example/ws?user=ann@mail.example&token=SECRET", "https://x.example/ws"},
+		{"wss://x.example:99999/ws?k=pa@SECRET", "wss://x.example:99999/ws"},
+		{"wss://x.example/ws#f?k=a@SECRET", "wss://x.example/ws#f"},
+		// An @ left outside the query: it may end a user name or
+		// password that a / or # cut short, so none is shown, whether
+		// the part before it looks like a numeric port or not.
+		{"wss://x.example/a@b/ws#f", "(address hidden)"},
+		{"wss://ann:12#SE/CRET@y.example", "(address hidden)"},
+		{"https://ann:123/SECRET@h.example/ws", "(address hidden)"},
+		{"wss://ann#SECRET/x@y.example", "(address hidden)"},
+		{"wss://ann:12/SECRET#x@y.example", "(address hidden)"},
+		// A ? # or / in a password, or an @ in a query with no path:
+		// which part is the host is not known, so none is shown.
+		{"wss://ann:pa?SECRET@z.example/ws", "(address hidden)"},
+		{"wss://ann:12#SECRET@y.example", "(address hidden)"},
+		{"https://ann:p/SECRET@h.example/ws", "(address hidden)"},
+		{"https://x.example?k=pa@SECRET", "(address hidden)"},
+		{"https://x.example#f?k=a@SECRET", "(address hidden)"},
+		// A fragment is kept, but not a query in it; an empty one shows.
+		{"wss://x.example/ws#f?key=SECRET", "wss://x.example/ws#f"},
+		{"wss://a.example/#", "wss://a.example/#"},
+		// Nothing but a query: no address.
+		{"?k=S", "(no address)"},
+	} {
+		_, err := auth.Normalize(tc.raw)
+		if err == nil {
+			t.Errorf("%q: Normalize accepts it", tc.raw)
+			continue
+		}
+		shown, problem := badEntry(tc.raw, err)
+		if strings.Contains(problem, "SECRET") {
+			t.Errorf("%q: the problem shows a secret: %q", tc.raw, problem)
+		}
+		if shown != tc.shown || problem != "servers.toml: "+tc.shown+": "+err.Error() {
+			t.Errorf("%q: shown %q, problem %q; want %q", tc.raw, shown, problem, tc.shown)
+		}
+	}
+	for _, raw := range []string{"", "   "} {
+		if shown, problem := badEntry(raw, nil); shown != "(no address)" || problem != "servers.toml: an entry has no address" {
+			t.Errorf("%q: %q, %q", raw, shown, problem)
+		}
+	}
+}
+
+// N79: a shown bad entry never equals what auth.Normalize returns for
+// the valid spelling of the same server, so a valid entry is its own row
+// and /add-server never matches a bad one.
+func TestN79_BadEntryNeverEqualsNormalized(t *testing.T) {
+	for _, tc := range []struct{ bad, valid string }{
+		{"wss://ann:pw@a.example/", "wss://a.example/"},
+		{"wss://ann@a.example/ws?k=S", "a.example/ws"},
+		{"ann:pw@a.example", "wss://a.example"},
+		{"wss://a:b c@a.example/", "a.example"},
+		{"ws://ann@localhost:8080/ws", "ws://localhost:8080/ws"},
+		// Refused for its query alone: the cut leaves a valid address.
+		{"wss://a.example/?k=\x01SECRET", "wss://a.example/"},
+		{"a.example/?k=\x7f", "a.example"},
+		{"wss://[::1]:8080/?\x01", "wss://[::1]:8080/"},
+		{"ws://localhost:8080/ws?t=\x01", "ws://localhost:8080/ws"},
+	} {
+		want, err := auth.Normalize(tc.valid)
+		if err != nil {
+			t.Fatalf("%q: %v", tc.valid, err)
+		}
+		_, nerr := auth.Normalize(tc.bad)
+		if nerr == nil {
+			t.Fatalf("%q: Normalize accepts it", tc.bad)
+		}
+		if shown, _ := badEntry(tc.bad, nerr); shown == want {
+			t.Errorf("%q: shown %q equals Normalize(%q)", tc.bad, shown, tc.valid)
+		}
 	}
 }

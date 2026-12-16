@@ -1771,6 +1771,12 @@ UX-1. The UI connects to every server in `~/.config/apron-tui/servers.toml`:
 address = "wss://chat.example/ws"
 ```
 
+An entry that is not a valid address (or has none) is listed too, as `not
+connected` with why, shown without its query and with `…@` in place of a
+user name or password (as `(no address)` when it has none, and as
+`(address hidden)` when which part is which is not known), and the other
+servers open (N79).
+
 - `apron-tui login <addr>` (and `tail --save`) adds the address after a
   successful sign-in. `apron-tui logout <addr>` removes it. Each change is
   made under a lock file (`.servers.lock`) and rewrites the file whole:

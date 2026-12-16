@@ -233,6 +233,32 @@ func TestAddServerSignedOut(t *testing.T) {
 	}
 }
 
+// N79: a bad servers.toml entry's row, shown wss://…@a.example/, is
+// never matched by /add-server a.example: the sign-in is a new server's,
+// the bad row stays as it was and no sign-in runs on it.
+func TestN79_AddServerNeverMatchesABadRow(t *testing.T) {
+	m, _, fa := addShell(t, SignInOutcome{User: ada()})
+	problem := "servers.toml: wss://…@a.example/: the address holds a user name or password"
+	m.addServer(Server{Address: "wss://…@a.example/", Problem: problem})
+	if len(m.servers) != 3 {
+		t.Fatalf("servers %d, want the bad row listed", len(m.servers))
+	}
+	finish(t, m, addLineCmd(m, "/add-server a.example"))
+	if len(fa.runs) != 1 || fa.runs[0].addr != "wss://a.example/" {
+		t.Fatalf("sign-ins %+v: want one, to a new server", fa.runs)
+	}
+	if len(m.servers) != 4 || m.servers[3].addr != "wss://a.example/" || m.servers[3].problem != "" {
+		t.Fatalf("servers %+v: want a new last row", m.servers)
+	}
+	bad := m.servers[2]
+	if bad.addr != "wss://…@a.example/" || bad.problem != problem || bad.session != nil || bad.signedOut {
+		t.Errorf("bad row %+v: changed", bad)
+	}
+	if !slices.Equal(fa.started, []int{3}) {
+		t.Errorf("started %v, want the new row only", fa.started)
+	}
+}
+
 // insecureShell is addShell with a third server, ws:// of another machine
 // with an account, waiting for the start's N79 question.
 func insecureShell(t *testing.T) (*Shell, *fakeAccounts) {
