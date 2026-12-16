@@ -82,7 +82,9 @@ Kind: fix
 ## Symptom
 
 What goes wrong, where (`uiState.Close`, `cmd/apron-tui/state.go`), how it
-was found, and its severity. Any context the builder needs (why this is the
+was found, and its severity. It names, by its title, each
+`docs/BACKLOG.md` Bugs entry the fix closes (`fix-session` hides an
+entry by it). Any context the builder needs (why this is the
 last write) goes here: nothing comes between the header and this section.
 
 ## Reproducing test
@@ -168,12 +170,13 @@ are):
 - Show the user the Symptom, Intended behavior, Checklist and Stop and
   ask; on their OK set `Agreed:` and check again without `--draft`.
 - Branch and worktree as CLAUDE.md says (`fix/<slug>`, `make worktree
-  BRANCH=fix/<slug>`). Stage the brief and the red test alone, run
-  `check_brief.py --staged docs/briefs/fix-<slug>.md` (it refuses
-  anything else staged), and commit them together as the branch's
-  first commit, `docs(briefs): brief for fix-<slug>, with its
-  red test`. That commit fails `go test`, on purpose. Never push the
-  branch before the test has moved (below).
+  BRANCH=fix/<slug>`), unless `fix-session` made them already. Stage
+  the brief and the red test alone, run `check_brief.py --staged
+  docs/briefs/fix-<slug>.md` (it refuses anything else staged), and
+  commit them together as the branch's first commit,
+  `docs(briefs): brief for fix-<slug>, with its red test`. That
+  commit fails `go test`, on purpose. Never push the branch before
+  the test has moved (below).
 - **Build** as slice-brief's step 5 says: the planner starts the
   `brief-to-pr` workflow with `kind` `fix`, the fix's worktree, the
   brief's path, the base and `spec` (no `pr`), and when it returns

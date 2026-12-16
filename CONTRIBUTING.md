@@ -61,6 +61,8 @@ by the maintainer, but not every one can be worked now:
   for that;
 - a bug's **Fix** says its route: a bug in `internal/` or `cmd/` goes
   through the fix lane, from a fix brief (the `fix-brief` skill).
+  Agents list the Bugs entries with the `fix-session` skill, which
+  hides those already being worked on and hands over to `fix-brief`.
 
 The tooling backlog is `docs/TOOLING.md`. The test for which backlog:
 would someone using apron-tui notice the change? Yes is product, no is
@@ -298,11 +300,11 @@ PR or dropped.
 Agents follow the same rules, through three layers:
 
 - **CLAUDE.md** states the rules in a few lines and points here.
-- **Skills** carry the steps: `tools-session` lists the free items,
-  `bug-report` drafts an entry, `pr-ready` runs the checks and reviews
-  (and gives `STANDARDS.md`
-  to its reviewers), `handoff` names the next item and adds the
-  session's tooling entries.
+- **Skills** carry the steps: `tools-session` and `fix-session` list
+  the free items, `bug-report` drafts an entry, `pr-ready` runs the
+  checks and reviews (and gives `STANDARDS.md` to its reviewers),
+  `handoff` names the next item and adds the session's tooling
+  entries.
   An agent following a skill follows this guide.
 - **Checks** hold what can be checked: archtest, the docs fast path,
   and the hooks (no push to `main`, no merge, no ready PR without the
@@ -348,8 +350,8 @@ own ("Apron TUI"), with these states:
   read: the plan, briefs, the NOTES.md Tracker and `docs/review/`.
 
 The skills move with it: `bug-report` files a Triage issue,
-`tools-session` lists a Ready view, `handoff` names the next issue,
-`maintain` reads the Triage and Needs decision views. The
+`tools-session` and `fix-session` list Ready views, `handoff` names
+the next issue, `maintain` reads the Triage and Needs decision views. The
 entries of `docs/BACKLOG.md` are moved over, and the file then only says
 where the backlog went.
 

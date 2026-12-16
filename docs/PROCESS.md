@@ -29,7 +29,7 @@ maintainer merges.
 | Step | A slice | A fix in `internal/` or `cmd/` | Tooling or docs |
 |---|---|---|---|
 | Where it starts | its row in `docs/PLAN.md` | a Bugs entry in `docs/BACKLOG.md` | a Now entry in `docs/TOOLING.md`, or a docs change |
-| Skill | `slice-brief` | `fix-brief` | `tools-session` |
+| Skill | `slice-brief` | `fix-session`, then `fix-brief` | `tools-session` |
 | Brief | `docs/briefs/<row-id>.md` | `docs/briefs/fix-<slug>.md`, with its red test | none: the entry holds what was decided |
 | Claim | the brief commit pushed without `-u`, as a draft PR | the worktree and the brief; nothing is pushed | the branch pushed at the start, then a draft PR |
 | Built by | the `brief-to-pr` workflow | the same workflow | the session itself |

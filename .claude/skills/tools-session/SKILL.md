@@ -1,6 +1,6 @@
 ---
 name: tools-session
-description: Start an apron-tui tools session from `/tools-session [item]` instead of a long prompt. With no item it lists the tooling work in the Now section of docs/TOOLING.md, the tooling backlog (at most 5 entries), hiding what an open worktree or PR already touches, and asks which one; with an item it starts that one. Then it makes the branch and worktree, says what to read first, and runs the fix in fixed steps (failing tests, the fix, the area's check, the TOOLING entry removed or updated, handoff). Use when the user types /tools-session, or when a session is for tools work. Not for UI increments, slices, or bugs in `internal/` and `cmd/` (those go through the fix lane, fix-brief).
+description: Start an apron-tui tools session from `/tools-session [item]` instead of a long prompt. With no item it lists the tooling work in the Now section of docs/TOOLING.md, the tooling backlog (at most 5 entries), hiding what an open worktree or PR already touches, and asks which one; with an item it starts that one. Then it makes the branch and worktree, says what to read first, and runs the fix in fixed steps (failing tests, the fix, the area's check, the TOOLING entry removed or updated, handoff). Use when the user types /tools-session, or when a session is for tools work. Not for UI increments, slices, or bugs in `internal/` and `cmd/` (those go through the fix lane: fix-session, then fix-brief).
 argument-hint: "[item]"
 ---
 
@@ -89,7 +89,8 @@ items are fixed or hidden. Then go to step 2.
    - each worktree but the main checkout (`git worktree list`):
      `git -C <wt> diff --name-only origin/main...HEAD` and
      `git -C <wt> status --porcelain`;
-   - open PRs: `gh pr list --state open --json number,headRefName,files`
+   - open PRs: `gh pr list --state open --limit 200 --json
+     number,headRefName,files`
      (check `gh auth status` first; if it fails, say so and hide by
      worktrees and branches only, a claim's PR state unknown).
 4. **Show** a numbered list, one line each:
