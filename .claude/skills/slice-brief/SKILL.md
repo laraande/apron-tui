@@ -46,7 +46,10 @@ current"); never split without them.
 
 For a slice that changes `internal/ui`, add about 40% to the estimate
 before comparing it with 400: the pane wiring, ticks and re-anchoring
-are easy to miss (M2.4a2: 250–320 estimated, about 450 built). Write
+are easy to miss (M2.4a2: 250–320 estimated, about 450 built). A new
+`sanitize` mode threaded through `render` came to 2.7 times its
+estimate; there is no factor for it yet, so say in the estimate when a
+slice adds one. Write
 the estimate in the brief's Scope, so it can be compared with the
 built size. A brief that keeps a size stop with a named split ("past N
 lines, stop: the rest is <row>") also says which part the builder
@@ -67,7 +70,18 @@ Stop-and-ask on it:
 
 - every state the code has for that thing: read the type and its fields
   (`client.State`, a `server`'s fields in `internal/ui/shell.go`), and
-  give each its outcome;
+  give each its outcome. Three cases are easy to miss: a rule over the
+  sidebar or a cursor lists the case with no rooms; a rule keyed on
+  "the first X" (connection, page, message) says what counts when the
+  first try fails; a key that works "anywhere" lists each screen or
+  popup whose keys go elsewhere (help, the switcher, a status-bar
+  question);
+- for a decision that disables a key in one place, every place the key
+  is offered (rows, notices, hints, flags set earlier), with each one's
+  outcome;
+- for a decision on what a client field holds in a named case, the
+  client's real path for that case, read in the code: what ends the
+  connection, and what is only a notice;
 - for each deferred effect (a follow, a retry, a placement waiting for
   data: a selection set when a later view arrives), what ends it (the
   event it waits for, sign-out, close, typing, a time limit) and what
@@ -98,11 +112,20 @@ rest:
   of them changes, the user's call (M2.4a3's B13: the rule and its key
   list said different things).
 - **The earlier slices' tests.** Grep the tests of earlier slices for
-  what the decision changes. Name each test that pins the old behavior,
-  in the decision or Code, and say the builder may change it (M2.4a3's
-  B5 changed what three M2.4a2 ask-list tests pinned, and the builder
-  stopped on them). One the grep missed falls under the standing rule
-  of step 5: the builder updates it and lists it, without asking.
+  what the decision changes, by the behavior they pin: the data shape,
+  field, key or text the decision changes, not only `TestNxx_` names.
+  Name each test that pins the old behavior, in the decision or Code,
+  and say the builder may change it (M2.4a3's B5 changed what three
+  M2.4a2 ask-list tests pinned, and the builder stopped on them). Where
+  the decision changes a rule many tests pin, the brief may give a rule
+  for the ones not named in place of a Stop-and-ask on each: change
+  each to keep its other checks, with its doc comment updated; the
+  builder stops only on one it can't keep. One the grep missed falls
+  under the standing rule of step 5: the builder updates it and lists
+  it, without asking. A checklist item that cites a test already on
+  main is checked against that test's setup (its state, its data, its
+  width), not only its name: the test must reach the case the item
+  states.
 - **An ask again after a failure.** A decision on what asks again after
   a failure says whether that ask also restarts any effect another
   decision starts with it (M2.4a3: B7's ask and B6's keep-up).
@@ -139,12 +162,25 @@ rest:
   one server or several, a narrow box, a value missing). Each row of a
   panel or table names its value in every state (M2.4e1's B4: Title
   gave the title and `not yet`, and the untitled server's value went
-  to the reviews).
+  to the reviews). A list of golden sizes per mode is checked against
+  the modes each width allows: a size where a decision drops the mode
+  shows nothing of it.
 - **What the server sends.** A by-hand item that depends on a server's
   behavior is checked against what the local aprond actually sends
   (its code in the checkout `handcheck/handcheck.conf` names, or a
   run). M2.4e1's C20 expected a 1012 close on shutdown; aprond sends
-  `retry_after` and drops the connection.
+  `retry_after` and drops the connection. Each by-hand item is also
+  checked against what the client can send in this slice: no step
+  that needs a later increment's command. And it expects no exact
+  value from a random wait or jitter: it says what is seen instead
+  (the wait grows, it is at most N seconds).
+- **Bounds.** A decision that draws server-sized input each frame with
+  no cap says how the work per draw stays bounded, with a work-bound
+  test item (bytes, counts or iterations, not time). A store that keeps
+  a capped map keeps every per-key list beside it (links, pending sets)
+  bounded too, and the brief says how. A decision that "every X is
+  shown" or "every X is kept" gets a property or fuzz item over the
+  whole path the screen uses, not only the unit.
 
 Never invent a decision the user didn't make, and never move a criterion
 to another slice without the user (PLAN's "Keeping it current").
@@ -254,7 +290,9 @@ Rules for the parts:
     found). Name a test only when it
     exists or the name is decided; a prefix only when no test on main
     already matches it (`TestN79_*` would match old pins and prove
-    nothing); otherwise the kind alone.
+    nothing); otherwise the kind alone. One kind per named test
+    (`test TestA; test TestB`), or `test` alone; never a bare kind
+    beside a named one of the same kind (`test; test TestA`).
   - An `hc` item that sees a row an earlier slice's automatic behavior
     may change (a mark, a divider or a status that something else moves
     without a key, such as a read cursor set on open) names the scenario
