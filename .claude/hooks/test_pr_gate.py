@@ -658,7 +658,7 @@ class AnsiCQuotesTest(unittest.TestCase):
 class MarkedHeadTest(unittest.TestCase):
     """check() names the case where the marked commit is HEAD and only the
     push, or GitHub's view of it, is behind (pull requests #308, #318,
-    #326, #328 and #330)."""
+    #326, #328 and #332)."""
 
     @classmethod
     def setUpClass(cls):
