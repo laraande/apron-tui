@@ -302,7 +302,8 @@ func TestOpenPositions(t *testing.T) {
 // the server's directory, nor the UI's state.json.
 func TestOpenPositions_InvalidTailName(t *testing.T) {
 	sd := filepath.Join(t.TempDir(), "state")
-	for _, name := range []string{"../x", "a/b", "has space", strings.Repeat("a", 33)} {
+	// "/../../x" would clean to a path outside it, "/../state" to state.json.
+	for _, name := range []string{"/../../x", "/../state", "../x", "a/b", "has space", strings.Repeat("a", 33)} {
 		o, lockErr, readErr := OpenPositions(sd, addr, name)
 		if lockErr == nil || readErr != nil || o.Lock != nil || o.Path != "" {
 			t.Errorf("%q: %+v, %v, %v", name, o, lockErr, readErr)
