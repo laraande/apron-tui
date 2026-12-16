@@ -58,6 +58,18 @@ made at the start and closed at the end, in pr-ready step 1 and the
 runner's rex set-up.
 Size: S.
 
+### The hand-check scenario language cannot write a servers.toml entry
+
+What hurt: `fix-invalid-server-entry` needs a scenario with a bad entry
+(`https://x.example/ws?key=s`) before the local aprond's address; no
+step writes the config, and the runner (`tools/handcheck`) is protected
+from a builder.
+Evidence: fix-invalid-server-entry, 2026-12-15; hits: 1.
+Fix sketch: a step such as `servers-entry ADDRESS` that appends a
+`[[server]]` to the run's servers.toml before `start`, then
+the scenario `fix-invalid-server-entry.hc` *(planned)*.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
