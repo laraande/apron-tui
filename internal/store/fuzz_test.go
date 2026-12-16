@@ -55,6 +55,10 @@ func FuzzApplyRecord(f *testing.F) {
 	f.Add([]byte(`{"room_id":"r","log_id":"3","title":"t","latest_log_id":"9","history_log_id":null,"members":[{"user_id":"u"}],"member_count":3}`))
 	f.Add([]byte(`{"log_id":"7","message_id":"5","room_id":"r","reactions":[{"from":{"user_id":"u"},"emojis":["👍\ufe0f","👍"]},{"from":{"user_id":"v"},"emojis":[]}]}`))
 	f.Add([]byte(`{"log_id":"8","room_id":"r","members":[{"user":{"user_id":"u"},"joined":false}]}`))
+	// N29: room records with a lone surrogate, a repeated name below the
+	// top level, and an invalid UTF-8 byte reach the lenient re-marshal.
+	f.Add([]byte(`{"room_id":"r","title":"a\ud800b","ext":{"k":1,"k":2}}`))
+	f.Add([]byte("{\"room_id\":\"r\",\"log_id\":\"3\",\"title\":\"a\xffb\"}"))
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		v := jsontext.Value(raw)
 		apply := []func(*Store) bool{

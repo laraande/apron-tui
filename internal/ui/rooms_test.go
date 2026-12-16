@@ -706,3 +706,21 @@ func TestN86_YourNewName(t *testing.T) {
 		t.Errorf("after your rename: %q", got)
 	}
 }
+
+// N29, C7: a room title as the client hands it on for a record that held a
+// lone surrogate, an ESC sequence, a C1 control and U+202E (see
+// TestN29_RoomTitleWithLoneSurrogate in internal/client) is drawn in the
+// sidebar with U+FFFD and none of the controls.
+func TestN29_SidebarDrawsOddTitle(t *testing.T) {
+	m := shellWith(Options{NoColor: true}, 100, 12, oneServer(), frame("rooms"), serverMsg{0, client.RoomsListed{Joined: []client.Room{
+		{ID: "odd", Title: "a\uFFFDb\x1b[31m\u0085\u202eZ", Tracked: true}}}})
+	row := screenRow(m, "a\uFFFDbZ")
+	if row == "" {
+		t.Fatalf("no sidebar row with the title:\n%s", plainScreen(m))
+	}
+	for _, bad := range []string{"\x1b[31m", "[31m", "\u0085", "\u202e"} {
+		if strings.Contains(m.View().Content, bad) {
+			t.Errorf("the view keeps %q", bad)
+		}
+	}
+}

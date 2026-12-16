@@ -429,28 +429,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   (the Loaded and Discarded paths), with tests for busy with a newer
   file and busy with an unreadable one.
 
-### A room record with an odd string in it is dropped without a word
-
-- **Kind:** bug
-- **What goes wrong:** `ApplyRoom` (internal/store/room.go) decodes a
-  room record leniently, as N29 asks, then marshals it again with the
-  default, strict options to drop the delivery members. A record with a
-  lone surrogate escape (`"title":"a\ud800b"`, a title cut through an
-  emoji by a JavaScript server), a raw invalid UTF-8 byte, or a repeated
-  member name inside `ext` fails that marshal, and the record is
-  dropped with no log line. A new room shows untitled; a rename of a
-  stored room never lands; `recLog` and the head do not advance. N29
-  says one odd string must not lose a record.
-- **Where seen:** the M2 code review (2026-12-15, `proto` and `store`),
-  by reading the code; the three marshal errors were reproduced in a
-  scratch program. The N29 tests cover `DecodeFrame` only.
-- **Severity:** medium: a real server can send such a title; the room
-  keeps a wrong or missing name until a later clean record.
-- **Fix:** the fix lane (`internal/store`): drop the delivery members
-  without a strict marshal (the same lenient options, or cut from the
-  raw bytes), log any remaining failure, and a `TestN29_` test with a
-  surrogate in the title and a repeated name in `ext`.
-
 ### One reactions record with many emojis stalls the session
 
 - **Kind:** bug
