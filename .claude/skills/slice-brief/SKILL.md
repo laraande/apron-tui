@@ -315,7 +315,7 @@ Rules for the parts:
 
   ```sh
   git push origin <branch>
-  gh pr create --draft --fill
+  gh pr create --draft --fill --title "$(git log -1 --format=%s)"
   ```
 
   No `-u`: a builder's commits must not follow it to origin; they stay

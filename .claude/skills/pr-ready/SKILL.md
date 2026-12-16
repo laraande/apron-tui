@@ -53,7 +53,8 @@ result lines and findings.
   as a commit after the reviews: on a branch with a draft PR, as a
   fixup of the commit that set the row to `in review` (a plain commit
   if that commit is pushed); with no draft PR yet, open one first
-  (`git push -u origin <branch>`, then `gh pr create --draft --fill`),
+  (`git push -u origin <branch>`, then `gh pr create --draft --fill
+  --title "$(git log -1 --format=%s)"`),
   which pushes every commit, so the number and the review fixes are
   plain commits from then on (step 3).
 

@@ -47,7 +47,9 @@ records row), so a fresh session costs more than it saves.
    If it hasn't merged and the branch is pushed (a tooling or docs
    item's claim, CONTRIBUTING.md "Saying you're on it"):
    - push the session's new commits (`git push`), so its draft PR shows
-     the work so far; open the draft (`gh pr create --draft --fill`) if
+     the work so far; open the draft (`gh pr create --draft --fill
+     --title "$(git log -1 --format=%s)"`: with more than one commit,
+     `--fill` alone titles it with the branch name) if
      there is none yet and the branch has a commit. A fix or slice
      branch a builder built is never pushed here: a fix stays unpushed until
      pr-ready, and a slice's built commits too (its claim is the brief
