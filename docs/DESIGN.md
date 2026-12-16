@@ -936,6 +936,19 @@ Decision 4, with P-M2 and UX-5. Every write goes through the outbox: `message`
 `room_leave`, `me {name}`. Pressing Enter clears the input at once; the
 user can keep typing.
 
+An entry is a method and a builder of its params (the M2 design review's
+decision 3, D-M3). A post is the first and the default; each other write
+joins with the slice that adds it, as a write that says its method, the
+queue it waits in (its room), whether it creates or sets state, the
+"already holds" and "changed meanwhile" check below, and how its params
+are built from the current state (`internal/client/outbox.go`). A
+creating write is built once, when it is made, and a frame too large is
+refused then, as for a post (P-m8). A write that sets state is checked
+before each write (but `R` on `no reply yet`, which writes the same frame
+again, as the table says), and built from the state as it is then, once
+per request `id`: written again with that `id` it goes unchanged, and one
+never written is built again. Built too large, it fails with `too large`.
+
 The exceptions are `status` (mute, pause, idle) and `me {status}`,
 whichever key or command sends them: the Preferences' pause, the
 sidebar's mute and status menus (D§8.14, slices M2.2h3 and h5), M3's
@@ -983,11 +996,14 @@ Rules:
      brings back my own edit as a newer snapshot, and that must not be
      reported as a conflict (V-P-6).
   2. **The record has a newer snapshot than the base, and it differs from the
-     intent:** the entry is not sent. It fails with `changed meanwhile`, and
-     `e` opens the edit again on the current text (§4.4 "the later save
-     wins").
+     intent:** the entry is not sent. It fails with `changed meanwhile`
+     (the `Changed` cause), and `e` opens the edit again on the current
+     text (§4.4 "the later save wins"). One written before may have been
+     applied before the change, and says so (N4).
   3. **Otherwise:** an `unconfirmed` entry inside its 60 s is sent again
-     unchanged, with the same `id`. A `queued` entry is built from the current
+     unchanged, with the same `id`; past them at the sign-in it fails as
+     the table says. That rule waits for steps 1 and 2: one that already
+     holds is done however late. A `queued` entry is built from the current
      state and sent: a reaction intent is applied to my current set. My set
      cut at the emoji cap (D§4.6) is not my complete set: a request built
      from it would remove the rest on the server, and step 1 cannot tell
@@ -998,7 +1014,10 @@ Rules:
   when the head has its result. (The client assumes no order between replies,
   D§5.3, so it does not pipeline them.) A head that is `failed`, or waits past
   30 s, **holds the queue**: the rows behind it show `waiting for the message
-  above`. So two messages can never be posted in the wrong order.
+  above`. So two messages can never be posted in the wrong order. Another
+  write waits in the queue it names, in the code its room's, after the
+  entries made before it; whether `command` shares its room's queue is
+  the commands slice's to decide (M3.1b).
 - **Before the first sign-in** of the process an entry has no `user_id`
   yet: it takes the first sign-in's (agreed for M2.3b1). It was never
   written, so it cannot be a duplicate.
@@ -1006,7 +1025,9 @@ Rules:
   M2.3b1): queued ones are written, and an unconfirmed one that the 60 s
   rule kept is written again with its `id`. A post waits for a recovery
   that is pending or running; a post without `room_id` waits only for
-  `Live`.
+  `Live`. A write that sets state does wait there, holding its queue,
+  until a later recovery completes: its check would read the state from
+  before the drop (N143).
 - **`R` on a failed entry.** A creating write (`message` without `message_id`,
   `command`, `room_set` without `room_id`) is sent again with the same `id`:
   the user has seen the recovered room and decides. A write that sets state is

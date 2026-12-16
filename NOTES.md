@@ -103,7 +103,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved`, `TestN1_ViewShowsPlaceholders` | open, interim; the view overlay's placeholders done for the message's text (M2.4f2) |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset`, `TestN3_ReadOfOldLogDroppedAfterRestart`, `TestN3_QueuedReadsOfTwoEpochsNotMerged`, `TestN3_MarkOfOldLogDropped`, `TestN3_EpochChangesOnlyAtRestartAndAccountChange`, `TestN3_EpochKeptAcrossReconnectAndSameAccountChange`, `TestN3_GuestReconnectIsAnotherAccount`, `TestN3_EpochOfTrackedRoomAndJoin`, `TestN3_EpochsUniqueAcrossSessions`, `TestN3_ViewSumIncludesEpoch`, `TestN3_SaveTakenDropsOldEpoch`, `TestN3_MarkOfRoomWithoutReadStateNotDropped`, `TestN3_MarkUserChecked`, `TestN3_DroppedMarkKeepsThreadMark`, `TestReadAtDirectEpochAppliesWhenSettled`, `TestReadWaitsForTheViewOfTheUnreadsEpoch`, `TestReadKeepsEpochBeforeTheNextUnread`, `TestMarkDroppedSaysMarkAgain`, `TestMarkKeyDroppedSaysMarkAgain`, `TestMarkDroppedEarlierAskSaysNothing`, `TestMarkWithoutViewSendsTheUnreadsEpoch` | open, interim |
-| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent` | open, interim; a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
+| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent`, `TestN4_UnconfirmedIntentChecked` | open, interim; a write that sets state is checked before the 60 s rule, so one already done is done however late, and one changed meanwhile after a write may have been applied (refactor/outbox-writes, 2026-12-16); a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN6_RoomlessDraftMovesToFirstRoom`, `TestN6_ParkedAndRoomlessDraftsJoined`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
@@ -209,7 +209,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
 | N112 | A `you` without `status`, or with `null`, in `me`'s result | upstream | M2 | `TestN112_MeResultWithoutStatusKeeps` | open, interim; clarification needed; observed: aprond (`3b08304`) carries `status` in each `me` result, 2026-12-06; observe the demo |
-| N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow` | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
+| N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow`, `TestN141_IntentResentUnchangedAfterWait` | open, interim; a write that sets state goes again after the wait with the same `id` and params, checked first (N141); clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_OtherUserWrittenMayHaveBeenSent` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>` |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
 | N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
@@ -236,6 +236,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N138 | A reactor with no kept user object shows as its `user_id` | ours | M2 | `TestN138_ViewReactorNotKeptShowsUserID` | open, interim; found in the M2.4f2 spec review, 2026-12-14; the brief's B5 |
 | N139 | Length of room and user ids in the positions files | upstream | M2 | `TestN139_PositionsFileStaysWithinLimit`, `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`, `TestSaveOverLimitDropsLongestActiveRoomsLast`, `TestSnapshotLeftOutIsForgotten` | open, interim; found in the fix-positions-file-over-limit spec review, 2026-12-16 |
 | N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads) |
+| N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice |
+| N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | — | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check |
+| N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4088,6 +4091,78 @@ a mark read does to the mark. Decided with the M3.1a brief, 2026-12-16.
   `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`,
   `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`,
   `TestN140_ReactionWithBadFromStillCounts`.
+
+### N141. A write that sets state, resent after `retry_after`: same params, or built again (§1.1, §1.2, §4.7; D§5.4)
+
+N113's interim answer takes a write answered with `retry_after` as not
+executed (§1.1 does not say), and D§5.4 sends it again after the wait
+"with the same `id`, method, and params". For a write that sets state,
+D§5.4 step 3 builds a queued entry "from the current state". After the
+wait, a `reactions` request (§4.7: the complete set) built before it may
+be stale: another device may have changed my set meanwhile. §1.2 would
+allow either: the same `id` with the same params, or a new `id` with
+params built again ("changing the params makes a new operation").
+
+- Question (ours): after `retry_after`, is a write that sets state sent
+  again unchanged under its `id`, or built again under a new one?
+- Interim: the same `id` and params, after the check of D§5.4 steps 1
+  and 2 (`internal/client/outbox.go`, `writable`): one that already holds
+  is done, one changed meanwhile fails.
+- Cost: a reaction set built before the wait can undo a change another
+  device made to my set during it, when the check does not see that
+  change (it looks at the one emoji).
+- What would settle it: the reactions slice, which can build its check
+  to compare the whole set.
+- Tests: `TestN141_IntentResentUnchangedAfterWait`.
+
+### N142. A server that normalizes a value a write sets, and the "changed meanwhile" test (§1.1, §4.7; D§5.4)
+
+§1.1: "Servers MAY normalize … Clients use what the server sends back."
+When the server stores a value other than the one a write sent (a
+trimmed title, a fully qualified emoji, §4.7), the recovered record is
+newer than the write's base and differs from the intent. D§5.4 step 2
+then reports the client's own write, which the server ran, as `changed
+meanwhile`.
+
+- Question (upstream): which normalizations may a server apply to the
+  values of `message` saves, `reactions`, `room_set` and `me {name}`, so
+  that a client can compare its intent with the record?
+- Interim: the outbox leaves the comparison to each write's check
+  (`internal/client/outbox.go`, `write`); each slice that adds a write
+  pins how its check compares (for emoji, without U+FE0F, as §4.7 says).
+- Cost: a normalized value reads as `changed meanwhile` until a slice's
+  check knows the normalization.
+- What would settle it: the spec listing the normalizations, or saying
+  that a result carries the stored value.
+- Tests: none yet; the first slice whose write sets state adds them.
+
+### N143. A write that sets state in a room whose recovery failed (§1.2; D§5.4)
+
+D§5.4 checks a write that sets state against the current state "after
+the room's recovery", and lets a room whose recovery failed hold no
+posts. When recovery fails, the store holds the room as it was before
+the drop: a check against it cannot see a change made meanwhile, and
+could send the write again over another device's change.
+
+- Question (ours): in a room whose recovery failed, does a write that
+  sets state wait, fail, or go on the state the client has?
+- Interim: it waits, and holds its room's queue (posts behind it too),
+  until a later recovery of the room completes: at the next reconnect,
+  or on the same connection after a room record, the room's Retry, or
+  the end of a long `retry_after` wait (`internal/client/outbox.go`,
+  `writable`). Unconfirmed and past its 60 s by then, it fails as
+  expired unless its check finds it done or changed (N4). Its row stays
+  as it was meanwhile.
+- Cost: a post behind it waits as long; nothing tells the user why. A
+  room failed as too large recovers only by its Retry, also across
+  reconnects; until then, `x` on the row is the way out.
+- Decided by the user, 2026-12-16: it waits, as above (not failed, not
+  sent unchecked). The first slice whose write sets state makes its row
+  say why it waits.
+- What would settle it: the spec saying what a client may assume of a
+  room it could not recover.
+- Tests: `TestN143_IntentWaitsOnFailedRecovery`,
+  `TestN143_WaitPastWindowExpires`.
 
 ## Closed
 
