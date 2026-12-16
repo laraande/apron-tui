@@ -420,6 +420,24 @@ the entry itself. An entry is removed in the PR that fixes it.
   memory and the existing warning; a test that writes the newer file
   after `Acquire`, as `TestSavingKeepsNewerAccountUnderLock` does.
 
+### A busy tail --resume promises saved positions it then drops
+
+- **Kind:** bug
+- **What goes wrong:** when another `tail --resume` holds the lock and
+  the positions file was written by a newer apron-tui, tail prints
+  "this one starts from the saved positions but saves none", then
+  "... was written by a newer apron-tui; printing from now, and saving
+  no positions": two lines that disagree. `openResume`
+  (cmd/apron-tui/resume.go) prints the busy line before it knows
+  whether the file read.
+- **Where seen:** the code review of `refactor/command-setup`
+  (2026-12-15), by reading the code; the old code did the same.
+- **Severity:** low: only the wording; what tail does (prints from now,
+  saves nothing) is right.
+- **Fix:** the fix lane: print the busy line only once the file read
+  (the Loaded and Discarded paths), with a test for busy and newer
+  together.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
