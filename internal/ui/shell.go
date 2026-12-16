@@ -58,16 +58,14 @@ type Server struct {
 	Files string
 }
 
-// State is a server's saved state (state.json, docs/DESIGN.md §6.2), by
-// user_id: the room current in the last run (§8.4), and each room's read
-// cursor R, which places the "new messages" divider after a restart but
-// counts nothing (§4.5; slice M2.2f3). The shell calls it from its own
-// goroutine; it saves on its own schedule.
+// State is the part of a server's saved state (state.json,
+// docs/DESIGN.md §6.2) that the shell owns, by user_id: the room current
+// in the last run (§8.4). The session owns the rest (client.Saved), and
+// sends each room's saved read cursor in its Unread events. The shell
+// calls it from its own goroutine; it saves on its own schedule.
 type State interface {
 	ActiveRoom(user string) string
-	Reads(user string) map[string]store.LogID
 	SetActiveRoom(user, room string)
-	SetRead(user, room string, r store.LogID) // r 0 forgets the room's
 }
 
 // Options are the settings the shell draws with.
@@ -225,13 +223,11 @@ type server struct {
 	// people are told apart from you (N86).
 	youID, youName string
 
-	// saved is the server's saved state, nil for none; savedRead holds
-	// youID's read cursors as saved, by the last run or this one, and
-	// noSave says the identity is a guest that is new on each connection,
-	// whose state could never be used (state.go).
+	// saved is the server's saved state, nil for none, and noSave says
+	// the identity is a guest that is new on each connection, whose state
+	// could never be used (state.go).
 	saved       State
 	rlog        *slog.Logger // Server.ReadLog
-	savedRead   map[string]store.LogID
 	noSave      bool
 	restoreRead bool // the last run's room was read (state.go)
 
@@ -451,6 +447,9 @@ type Shell struct {
 	markSeq  uint64
 	marking  markAsk
 	markHook func(i int, a client.MarkAsk) bool
+	// readHook takes the Reads in place of the sessions, in tests
+	// (unread.go).
+	readHook func(i int, room string, id store.LogID)
 	// setStatus sends a status request in place of the sessions, in
 	// tests (yourstatus.go, slice M2.2h5).
 	setStatus func(i int, v string) bool

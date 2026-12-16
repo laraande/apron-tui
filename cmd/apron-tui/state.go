@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/laraande/apron-tui/internal/persist"
@@ -10,14 +11,16 @@ import (
 	"github.com/laraande/apron-tui/internal/store"
 )
 
-// uiState is a server's state.json for the UI (docs/DESIGN.md §6.2;
-// slice M2.2f3): the room current in the last run, and each room's read
-// cursor, by user_id. Checkpoints are carried through unchanged: the UI
-// saves none before M3. It writes at most every saveEvery, and on exit
-// (Close), under state.lock: one UI process per server saves. The UI's
+// uiState is a server's state.json for the UI (docs/DESIGN.md §6.2): the
+// room current in the last run, which the UI saves (ui.State), and each
+// room's read cursor and checkpoint, which the session saves
+// (client.Saved), by user_id. It writes at most every saveEvery, and on
+// exit (Close), under state.lock: one UI process per server saves. The
 // calls only change the file in memory: each write runs on a timer's
 // goroutine, as an fsync can take long on the Pi's SD card (found by the
-// code review).
+// code review). A process that saves nothing (no lock) still keeps the
+// read cursors and checkpoints it is given in memory, for the session to
+// read back in this run, and writes none.
 type uiState struct {
 	mu       sync.Mutex
 	addr     string // the server's address, for the line on a failed Close
@@ -55,6 +58,36 @@ func openState(sd, addr string) (st *uiState, note string) {
 	return &uiState{addr: addr, pos: o.Positions, lockPath: o.LockPath, lock: o.Lock, now: time.Now, write: persist.WritePrivate}, note
 }
 
+// laterSaved is the saved state of a session made before its server's
+// state.json is opened (uiServer), which it forwards to once open:
+// nothing is saved or read before. The session runs only after.
+type laterSaved struct{ st atomic.Pointer[uiState] }
+
+func (l *laterSaved) Reads(user string) map[string]store.LogID {
+	if st := l.st.Load(); st != nil {
+		return st.Reads(user)
+	}
+	return nil
+}
+
+func (l *laterSaved) SetRead(user, room string, r store.LogID) {
+	if st := l.st.Load(); st != nil {
+		st.SetRead(user, room, r)
+	}
+}
+
+func (l *laterSaved) SetCheckpoint(user, room string, c store.LogID) {
+	if st := l.st.Load(); st != nil {
+		st.SetCheckpoint(user, room, c)
+	}
+}
+
+func (l *laterSaved) CopyUser(from, to string) {
+	if st := l.st.Load(); st != nil {
+		st.CopyUser(from, to)
+	}
+}
+
 // ActiveRoom implements ui.State.
 func (s *uiState) ActiveRoom(user string) string {
 	s.mu.Lock()
@@ -65,7 +98,7 @@ func (s *uiState) ActiveRoom(user string) string {
 	return ""
 }
 
-// Reads implements ui.State. A value that is not a log_id is no cursor.
+// Reads implements client.Saved. A value that is not a log_id is no cursor.
 func (s *uiState) Reads(user string) map[string]store.LogID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -89,24 +122,71 @@ func (s *uiState) SetActiveRoom(user, room string) {
 	s.changed()
 }
 
-// SetRead implements ui.State; r 0 forgets the room's cursor.
+// SetRead implements client.Saved; r 0 forgets the room's cursor.
 func (s *uiState) SetRead(user, room string, r store.LogID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := ""
-	if r > 0 {
-		v = r.String()
-	}
-	if s.lock == nil || s.pos.Rooms(user)[room].Read == v {
+	v := idString(r)
+	if s.pos.Rooms(user)[room].Read == v {
 		return
 	}
 	s.pos.SetRead(user, room, v)
 	s.changed()
 }
 
+// SetCheckpoint implements client.Saved; c 0 forgets the room's
+// checkpoint, and its read cursor stays.
+func (s *uiState) SetCheckpoint(user, room string, c store.LogID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := idString(c)
+	if s.pos.Rooms(user)[room].Checkpoint == v {
+		return
+	}
+	s.pos.SetCheckpoint(user, room, v)
+	s.changed()
+}
+
+// CopyUser implements client.Saved: docs/DESIGN.md §5.7 step 1 (N70), the
+// same account under a new user_id takes the old one's entry (its rooms'
+// read cursors and checkpoints, and its room current) when it has none.
+func (s *uiState) CopyUser(from, to string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if from == "" || to == "" || from == to || len(s.pos.Rooms(to)) > 0 || s.pos.ActiveRoom(to) != "" {
+		return
+	}
+	rooms := s.pos.Rooms(from)
+	a := s.pos.ActiveRoom(from)
+	if len(rooms) == 0 && a == "" {
+		return
+	}
+	for room, p := range rooms {
+		s.pos.SetRead(to, room, p.Read)
+		s.pos.SetCheckpoint(to, room, p.Checkpoint)
+	}
+	if a != "" && s.lock != nil {
+		// As SetActiveRoom: kept in memory only by a process that saves.
+		s.pos.SetActiveRoom(to, a)
+	}
+	s.changed()
+}
+
+// idString is id as a file value: "" for 0, which forgets it.
+func idString(id store.LogID) string {
+	if id > 0 {
+		return id.String()
+	}
+	return ""
+}
+
 // changed marks the file dirty, and has a timer write it once saveEvery
-// has passed since the last write, at once if it has. s.mu is held.
+// has passed since the last write, at once if it has; nothing when this
+// process saves nothing (no lock). s.mu is held.
 func (s *uiState) changed() {
+	if s.lock == nil {
+		return
+	}
 	s.dirty = true
 	s.schedule()
 }

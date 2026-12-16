@@ -146,9 +146,14 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 func (l *loop) changeIdentity(you proto.User, same bool) error {
 	prev := l.st.userID
 	l.s.log.Info("identity changed", "same_account", same)
-	// The caller saves the previous user's positions first (step 1).
+	// Step 1: the new user_id takes the old one's saved entry (N70), before
+	// the change is told: the UI reads its room current then.
+	if same {
+		l.st.copySaved(prev, you.UserID)
+	}
 	l.emit(IdentityChanged{You: you, Previous: prev, SameAccount: same})
 	l.st.userID = you.UserID
+	l.st.loadSaved(prev, same)
 	l.newIdentity = true
 	if !same {
 		l.st.mutes = mutes{} // the previous account's

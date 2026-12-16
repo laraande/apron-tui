@@ -62,7 +62,7 @@ func (a *uiAccounts) accounts() *ui.Accounts {
 
 // open is addr's saved state, opened once in a run; a note says why
 // nothing is saved.
-func (a *uiAccounts) open(sd, addr string) (ui.State, string) {
+func (a *uiAccounts) open(sd, addr string) (*uiState, string) {
 	if st := a.states[addr]; st != nil {
 		return st, ""
 	}
@@ -84,7 +84,7 @@ func (a *uiAccounts) connect(addr string, insecure bool) ui.Server {
 		return ui.Server{Address: addr, Problem: err.Error()}
 	}
 	return uiServer(a.env, sd, auth.NewStore(sd), addr, insecure, a.readLog(sd, addr),
-		func() (ui.State, string) { return a.open(sd, addr) })
+		func() (*uiState, string) { return a.open(sd, addr) })
 }
 
 // signIn is a sign-in to addr from the UI (ui.Accounts.SignIn). A SIGINT

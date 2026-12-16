@@ -101,6 +101,81 @@ func TestStateSecondProcess(t *testing.T) {
 	}
 }
 
+// docs/DESIGN.md §6.2 (D-M1, decision 1a): a second UI process keeps the
+// read cursors and checkpoints its session gives it in memory, for the
+// session to read back in this run, and still writes nothing; its room
+// current is not kept.
+func TestStateSecondProcessKeepsReadsInMemory(t *testing.T) {
+	sd := stateDirFor(t)
+	first, _ := openState(sd, stateAddr)
+	first.SetRead("ada", "g", 90)
+	mustClose(t, first)
+	first, _ = openState(sd, stateAddr)
+	defer mustClose(t, first)
+	second, _ := openState(sd, stateAddr)
+	second.SetRead("ada", "g", 120)
+	second.SetRead("ada", "o", 7)
+	second.SetCheckpoint("ada", "o", 9)
+	second.SetActiveRoom("ada", "o")
+	if got := second.Reads("ada"); !maps.Equal(got, map[string]store.LogID{"g": 120, "o": 7}) || second.ActiveRoom("ada") != "" {
+		t.Errorf("in memory: %v, active %q", got, second.ActiveRoom("ada"))
+	}
+	if second.dirty || second.timer != nil {
+		t.Error("a process without the lock schedules a write")
+	}
+	mustClose(t, second)
+	p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr)
+	if r := p.Rooms("ada"); r["g"].Read != "90" || len(r) != 1 {
+		t.Errorf("the second process saved: %v", r)
+	}
+}
+
+// docs/DESIGN.md §6.2: SetCheckpoint keeps the room's read cursor, and 0
+// forgets the checkpoint only.
+func TestStateSetCheckpoint(t *testing.T) {
+	sd := stateDirFor(t)
+	st, _ := openState(sd, stateAddr)
+	st.SetRead("ada", "g", 90)
+	st.SetCheckpoint("ada", "g", 100)
+	mustClose(t, st)
+	p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr)
+	if g := p.Rooms("ada")["g"]; g.Checkpoint != "100" || g.Read != "90" {
+		t.Errorf("g %+v", g)
+	}
+	st, _ = openState(sd, stateAddr)
+	st.SetCheckpoint("ada", "g", 0)
+	mustClose(t, st)
+	p, _, _ = persist.LoadPositions(statePath(t, sd), stateAddr)
+	if g := p.Rooms("ada")["g"]; g.Checkpoint != "" || g.Read != "90" {
+		t.Errorf("g %+v after forgetting its checkpoint", g)
+	}
+}
+
+// N70, docs/DESIGN.md §5.7 step 1: the same account under a new user_id
+// takes the old one's entry when it has none, and never replaces its own.
+func TestN70_StateCopiesEntryToNewUserID(t *testing.T) {
+	sd := stateDirFor(t)
+	st, _ := openState(sd, stateAddr)
+	st.SetRead("ada", "g", 90)
+	st.SetCheckpoint("ada", "g", 100)
+	st.SetActiveRoom("ada", "g")
+	st.SetRead("eve", "o", 5)
+	st.CopyUser("ada", "ada2")
+	st.CopyUser("ada", "eve") // has its own
+	st.CopyUser("nobody", "ada3")
+	mustClose(t, st)
+	p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr)
+	if g := p.Rooms("ada2")["g"]; g.Checkpoint != "100" || g.Read != "90" || p.ActiveRoom("ada2") != "g" {
+		t.Errorf("ada2 %+v, active %q", p.Rooms("ada2"), p.ActiveRoom("ada2"))
+	}
+	if r := p.Rooms("eve"); len(r) != 1 || r["o"].Read != "5" || p.ActiveRoom("eve") != "" {
+		t.Errorf("eve replaced: %+v", r)
+	}
+	if u := p.Users(); len(u) != 3 {
+		t.Errorf("users %v", u)
+	}
+}
+
 // docs/DESIGN.md §7.7: a newer file is neither used nor written; one
 // that is not a state file of this server is replaced; values that are
 // not ids are no positions; tail's checkpoints are kept.

@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -12,23 +11,17 @@ import (
 	"github.com/laraande/apron-tui/internal/store"
 )
 
-// fakeState is a saved state in memory (ui.State).
+// fakeState is a saved state in memory (ui.State). sets also records the
+// shell's Reads, which its session saves (stateShell).
 type fakeState struct {
 	active map[string]string
-	reads  map[string]map[string]store.LogID
 	sets   []string // "active ada o", "read ada g 120"
 }
 
 func (f *fakeState) ActiveRoom(user string) string { return f.active[user] }
 
-func (f *fakeState) Reads(user string) map[string]store.LogID { return maps.Clone(f.reads[user]) }
-
 func (f *fakeState) SetActiveRoom(user, room string) {
 	f.sets = append(f.sets, "active "+user+" "+room)
-}
-
-func (f *fakeState) SetRead(user, room string, r store.LogID) {
-	f.sets = append(f.sets, "read "+user+" "+room+" "+r.String())
 }
 
 // stateShell is paneShell with a saved state for server 0, signed in as
@@ -39,6 +32,11 @@ func stateShell(t *testing.T, st *fakeState, guest bool, recs ...rec) *Shell {
 	servers[0].State = st
 	m := shellWith(Options{}, 100, 24, servers, ev...)
 	m.now, m.loc = func() time.Time { return paneNow }, time.UTC
+	// The shell's Reads, which the session saves, as the saves were
+	// recorded before the session owned them (D-M1).
+	m.readHook = func(i int, room string, id store.LogID) {
+		st.sets = append(st.sets, "read "+m.servers[i].youID+" "+room+" "+id.String())
+	}
 	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada"}, NewIdentity: guest}})
 	feed(m, serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general"}, {ID: "o", Title: "ops"}}}})
 	feed(m, serverMsg{0, viewOf(recs...)})
@@ -102,12 +100,12 @@ func TestN96_SavedReadPlacesDividerAndMark(t *testing.T) {
 		recs[i] = rec{id: at(0, 8, 0) + int64(i)*60_000, from: "bob", text: "message " + string(rune('a'+i))}
 	}
 	newest := store.LogID(recs[5].id)
-	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	st := &fakeState{}
 	m := stateShell(t, st, false, recs...)
 	// What the session sends for a saved cursor: R there, the three
 	// messages after it counted (client.TestN96_SavedReadStartsCount).
 	saved := store.LogID(recs[2].id)
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: saved, Count: 3}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: saved, Count: 3, Saved: store.LogID(recs[2].id)}})
 	s := plainScreen(m)
 	if !strings.Contains(s, "new messages") {
 		t.Fatalf("no divider at the saved cursor:\n%s", s)
@@ -129,8 +127,10 @@ func TestN96_SavedReadPlacesDividerAndMark(t *testing.T) {
 	}
 }
 
-// A read moves the saved cursor; a guest that is new on each connection
-// saves nothing, since no later run could use it (as tail, N68).
+// A read is told to the session, which saves it (D-M1); a guest that is
+// new on each connection saves no room current, since no later run could
+// use it (as tail, N68), and its session saves no cursor
+// (client.TestSessionSavesNothingForNewGuest).
 func TestStateSavesReads(t *testing.T) {
 	recs := []rec{{id: at(0, 8, 0), from: "bob", text: "one"}}
 	st := &fakeState{}
@@ -145,7 +145,7 @@ func TestStateSavesReads(t *testing.T) {
 	m = stateShell(t, st, true, recs...)
 	feed(m, serverMsg{0, client.Unread{RoomID: "g", Count: 1}})
 	keys(m, "alt+1", "a")
-	if len(st.sets) != 0 {
+	if !slices.Equal(st.sets, []string{"read ada g " + store.LogID(recs[0].id).String()}) {
 		t.Errorf("a guest saved %v", st.sets)
 	}
 }
@@ -190,11 +190,11 @@ func sixRecs() []rec {
 // from where the last run read to.
 func TestStateRestoredDividerKeptAtFirstKey(t *testing.T) {
 	recs := sixRecs()
-	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	st := &fakeState{}
 	m := stateShell(t, st, false, recs...)
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id)}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id), Saved: store.LogID(recs[2].id)}})
 	more := append(recs, rec{id: at(0, 9, 0), from: "bob", text: "message g"})
-	feed(m, serverMsg{0, viewOf(more...)}, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id), Count: 1}})
+	feed(m, serverMsg{0, viewOf(more...)}, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id), Count: 1, Saved: store.LogID(recs[2].id)}})
 	keys(m, "x")
 	s := plainScreen(m)
 	if d := strings.Index(s, "new messages"); d < 0 || d < strings.Index(s, "message c") || d > strings.Index(s, "message d") {
@@ -224,33 +224,38 @@ func TestStateActiveClearedOnLateServer(t *testing.T) {
 }
 
 // Found by the code and spec reviews: a reconnect keeps what this run
-// read, also in a process that saves nothing.
+// read, also in a process that saves nothing: the shell's divider cursor
+// stays (the session's: client.TestSavedReadsKeptAcrossReconnect).
 func TestStateReadsKeptAcrossReconnect(t *testing.T) {
 	recs := sixRecs()
-	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	st := &fakeState{}
 	m := stateShell(t, st, false, recs...)
 	newest := store.LogID(recs[5].id)
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest, Saved: store.LogID(recs[2].id)}})
 	keys(m, "x", "alt+2") // read, then away to o
 	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada"}, Previous: "ada"}})
-	if got := m.servers[0].savedRead["g"]; got != newest {
+	if got := readOf(m, "g").saved; got != newest {
 		t.Errorf("saved read %d after a reconnect, want %d", got, newest)
 	}
 }
 
 // Found by the code and spec reviews: the same account under a new
 // user_id (N70) keeps its saved room and cursors, as the session keeps
-// its checkpoints.
+// its checkpoints. The session copies the entry before it tells the
+// change (D-M1; client.TestN70_SameAccountCopiesSavedReads, cmd's
+// TestN70_StateCopiesEntryToNewUserID): the shell saves nothing for it,
+// and keeps the room's divider cursor.
 func TestStateSameAccountNewUserID(t *testing.T) {
-	st := &fakeState{active: map[string]string{"ada": "o"}, reads: map[string]map[string]store.LogID{"ada": {"g": 5}}}
-	m := stateShell(t, st, false)
+	recs := sixRecs()
+	st := &fakeState{active: map[string]string{"ada": "o"}}
+	m := stateShell(t, st, false, recs...)
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id), Saved: 5}})
 	feed(m, serverMsg{0, client.IdentityChanged{You: proto.User{UserID: "ada2"}, Previous: "ada", SameAccount: true}})
-	slices.Sort(st.sets)
-	if !slices.Equal(st.sets, []string{"active ada2 o", "read ada2 g 5"}) {
+	if len(st.sets) != 0 {
 		t.Errorf("saved %v", st.sets)
 	}
-	if m.servers[0].savedRead["g"] != 5 {
-		t.Errorf("saved read %v", m.servers[0].savedRead)
+	if got := readOf(m, "g").saved; got != 5 {
+		t.Errorf("saved read %v", got)
 	}
 }
 
@@ -270,13 +275,16 @@ func TestStateRestoreEndsAtLive(t *testing.T) {
 }
 
 // Found by the code review: a room whose log started over (N3) forgets
-// its saved cursor, which the new log's ids would not pass.
+// its saved cursor, which the new log's ids would not pass. The session
+// forgets it (client.TestN101_RestartForgetsSavedRead) and starts the
+// room's R again (Reset): the shell's divider cursor goes with it.
 func TestN101_RestartForgetsSavedRead(t *testing.T) {
-	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": 5000}}}
-	m := stateShell(t, st, false)
-	feed(m, serverMsg{0, client.RoomRestarted{RoomID: "g"}})
-	if _, ok := m.servers[0].savedRead["g"]; ok || !slices.Equal(st.sets, []string{"read ada g 0"}) {
-		t.Errorf("saved %v, %v", m.servers[0].savedRead, st.sets)
+	st := &fakeState{}
+	m := stateShell(t, st, false, sixRecs()...)
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: 6000, Saved: 5000}})
+	feed(m, serverMsg{0, client.RoomRestarted{RoomID: "g"}}, serverMsg{0, client.Unread{RoomID: "g", R: 10, Reset: true}})
+	if got := readOf(m, "g").saved; got != 0 || len(st.sets) != 0 {
+		t.Errorf("saved %v, %v", got, st.sets)
 	}
 }
 
@@ -285,15 +293,15 @@ func TestN101_RestartForgetsSavedRead(t *testing.T) {
 func TestN101_SavedReadAboveRNotLowered(t *testing.T) {
 	recs := sixRecs()
 	above := store.LogID(recs[5].id) + 1000
-	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": above}}}
+	st := &fakeState{}
 	m := stateShell(t, st, false, recs...)
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id)}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id), Saved: above}})
 	keys(m, "x")
 	if s := plainScreen(m); strings.Contains(s, "new messages") {
 		t.Errorf("a divider:\n%s", s)
 	}
-	if !slices.Equal(st.sets, []string{"active ada g"}) || m.servers[0].savedRead["g"] != above {
-		t.Errorf("lowered: %v %v", st.sets, m.servers[0].savedRead)
+	if !slices.Equal(st.sets, []string{"active ada g"}) || readOf(m, "g").saved != above {
+		t.Errorf("lowered: %v %v", st.sets, readOf(m, "g").saved)
 	}
 }
 
@@ -325,9 +333,9 @@ func TestN128_OwnMessageMovesDivider(t *testing.T) {
 	}
 	newest := store.LogID(recs[5].id)
 	// Saved at c; d is bob's, e yours (posted elsewhere), f bob's.
-	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	st := &fakeState{}
 	m := stateShell(t, st, false, recs...)
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest, Saved: store.LogID(recs[2].id)}})
 	s := plainScreen(m)
 	d, e, f := strings.Index(s, "message d"), strings.Index(s, "message e"), strings.Index(s, "message f")
 	div := strings.Index(s, "new messages")
@@ -347,9 +355,9 @@ func TestN128_OwnMessageMovesDivider(t *testing.T) {
 	for i := range recs {
 		recs[i].from = from[i]
 	}
-	st = &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	st = &fakeState{}
 	m = stateShell(t, st, false, recs...)
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest, Saved: store.LogID(recs[2].id)}})
 	s = plainScreen(m)
 	if div, c, d := strings.Index(s, "new messages"), strings.Index(s, "message c"), strings.Index(s, "message d"); div < c || div > d {
 		t.Errorf("want the divider between c and d, at the saved cursor:\n%s", s)
@@ -367,10 +375,9 @@ func TestN128_OwnMessageMovesDividerBackInView(t *testing.T) {
 	newest := store.LogID(recs[5].id)
 	st := &fakeState{
 		active: map[string]string{"ada": "g"},
-		reads:  map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}},
 	}
 	m := stateShell(t, st, false, recs...)
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest, Count: 1}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest, Count: 1, Saved: store.LogID(recs[2].id)}})
 	keys(m, "a") // the room comes into view with unread messages
 	s := plainScreen(m)
 	e, f := strings.Index(s, "message e"), strings.Index(s, "message f")
@@ -397,10 +404,10 @@ func TestN128_OwnMessageAfterViewComes(t *testing.T) {
 		"partial view": func(m *Shell) { feed(m, serverMsg{0, viewOf(recs[:4]...)}) },
 	} {
 		t.Run(name, func(t *testing.T) {
-			st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+			st := &fakeState{}
 			m := stateShell(t, st, false)
 			first(m)
-			feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
+			feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest, Saved: store.LogID(recs[2].id)}})
 			feed(m, serverMsg{0, viewOf(recs...)})
 			s := plainScreen(m)
 			e, f := strings.Index(s, "message e"), strings.Index(s, "message f")
@@ -439,8 +446,8 @@ func TestN128_OwnMessageNoCursorOrAtR(t *testing.T) {
 		"at R":      {"ada": {"g": newest}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			m := stateShell(t, &fakeState{reads: reads}, false, recs...)
-			feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
+			m := stateShell(t, &fakeState{}, false, recs...)
+			feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest, Saved: reads["ada"]["g"]}})
 			if s := plainScreen(m); strings.Contains(s, "new messages") {
 				t.Errorf("a divider, want it at R, below every message:\n%s", s)
 			}
@@ -452,9 +459,9 @@ func TestN128_OwnMessageNoCursorOrAtR(t *testing.T) {
 // (C3): with d and f yours, the divider goes after f, not d.
 func TestN128_NewestOwnMessageCounts(t *testing.T) {
 	recs := n128Recs(at(0, 8, 0), "bob", "bob", "bob", "ada", "bob", "ada", "bob")
-	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	st := &fakeState{}
 	m := stateShell(t, st, false, recs...)
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[6].id)}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[6].id), Saved: store.LogID(recs[2].id)}})
 	if s := plainScreen(m); !dividerBetween(s, "f", "g") {
 		t.Errorf("want the divider between your message f and g:\n%s", s)
 	}
@@ -466,9 +473,9 @@ func TestN128_NewestOwnMessageCounts(t *testing.T) {
 func TestN128_OwnMessageBounds(t *testing.T) {
 	t.Run("above R", func(t *testing.T) {
 		recs := n128Recs(at(0, 8, 0), "bob", "bob", "bob", "bob", "ada", "bob")
-		st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+		st := &fakeState{}
 		m := stateShell(t, st, false, recs...)
-		feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[3].id)}}) // R is d; yours, e, came after
+		feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[3].id), Saved: store.LogID(recs[2].id)}}) // R is d; yours, e, came after
 		if s := plainScreen(m); !dividerBetween(s, "c", "d") {
 			t.Errorf("want the divider at the saved cursor, between c and d:\n%s", s)
 		}
@@ -476,11 +483,11 @@ func TestN128_OwnMessageBounds(t *testing.T) {
 	t.Run("notice", func(t *testing.T) {
 		// After the pane's clock, so that the notice sorts by the view.
 		recs := n128Recs(at(0, 10, 0), "bob", "bob", "bob", "bob", "bob", "bob")
-		st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+		st := &fakeState{}
 		m := stateShell(t, st, false, recs[:4]...)
 		feed(m, serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{RoomID: "g",
 			From: &proto.User{UserID: "ada"}, Body: &proto.Body{Text: proto.Some("a notice")}}}})
-		feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id)}})
+		feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id), Saved: store.LogID(recs[2].id)}})
 		feed(m, serverMsg{0, viewOf(recs...)})
 		if s := plainScreen(m); !dividerBetween(s, "c", "d") {
 			t.Errorf("want the divider at the saved cursor, between c and d:\n%s", s)
@@ -494,10 +501,10 @@ func TestN128_OwnMessageBounds(t *testing.T) {
 // divider above it (B2).
 func TestN128_OwnMessageAfterViewMovesSelection(t *testing.T) {
 	recs := n128Recs(at(0, 8, 0), "bob", "bob", "bob", "bob", "ada", "bob")
-	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	st := &fakeState{}
 	m := stateShell(t, st, false, recs[:4]...)
 	keys(m, "esc")
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id)}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id), Saved: store.LogID(recs[2].id)}})
 	feed(m, serverMsg{0, viewOf(recs...)})
 	if s := plainScreen(m); !dividerBetween(s, "e", "f") {
 		t.Fatalf("want the divider between your message e and f:\n%s", s)
@@ -513,10 +520,10 @@ func TestN128_OwnMessageAfterViewMovesSelection(t *testing.T) {
 // the view still moves the divider.
 func TestN128_YouFromTheView(t *testing.T) {
 	recs := n128Recs(at(0, 8, 0), "bob", "bob", "bob", "bob", "ada", "bob")
-	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	st := &fakeState{}
 	m := stateShell(t, st, false, recs...)
 	m.servers[0].youID = "someone-else"
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id)}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id), Saved: store.LogID(recs[2].id)}})
 	if s := plainScreen(m); !dividerBetween(s, "e", "f") {
 		t.Errorf("want the divider between your message e and f:\n%s", s)
 	}

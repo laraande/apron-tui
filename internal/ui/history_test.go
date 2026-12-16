@@ -12,7 +12,6 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
-	"github.com/laraande/apron-tui/internal/store"
 )
 
 // histShell is the rooms' shell (inputShell) signed in as lars on both
@@ -216,14 +215,8 @@ func TestHistoryNotOnDisk(t *testing.T) {
 // recordState is a State that records each write.
 type recordState struct{ set func(string) }
 
-func (r recordState) ActiveRoom(string) string { return "" }
-func (r recordState) Reads(string) map[string]store.LogID {
-	return nil
-}
+func (r recordState) ActiveRoom(string) string        { return "" }
 func (r recordState) SetActiveRoom(user, room string) { r.set(user + " " + room) }
-func (r recordState) SetRead(user, room string, _ store.LogID) {
-	r.set(user + " " + room)
-}
 
 // B4: an entry trim drops is not kept alive by the room's slice: its
 // place in the backing array is zeroed (a memory fix: the slice keeps

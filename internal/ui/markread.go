@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"maps"
-	"slices"
 	"strconv"
 
 	tea "charm.land/bubbletea/v2"
@@ -63,17 +61,14 @@ func (m *Shell) markRead(all bool) tea.Cmd {
 	return nil
 }
 
-// markedEvent applies server i's answer to a MarkRead: each room marked
-// has its R saved to state.json (B8), and the answer to the latest ask
+// markedEvent applies server i's answer to a MarkRead: the session saved
+// each room marked to state.json (B8), and the answer to the latest ask
 // is said in the status bar: `marked read`, `marked read: N rooms on
 // <server>` with the server named as its heading names it, or `nothing
 // unread` when no room showed a mark (B5, B6; K2 of PR #206's code review:
 // a room whose R moved only past posts of yours is saved, not counted).
 func (m *Shell) markedEvent(i int, ev client.Marked) tea.Cmd {
 	s := &m.servers[i]
-	for _, room := range slices.Sorted(maps.Keys(ev.Rooms)) {
-		m.saveRead(s, room, ev.Rooms[room])
-	}
 	if m.marking.id == 0 || m.marking.id != ev.ID || m.marking.srv != i {
 		return nil
 	}

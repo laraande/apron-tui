@@ -481,8 +481,8 @@ func TestUIReportsLostStateOnExit(t *testing.T) {
 			t.Fatalf("servers %+v", s)
 		}
 		restoreMode(t, dir, 0o700)
-		mustChmod(t, dir, 0o500) // state.json cannot be written from now on
-		s[0].State.SetRead("ada", "g", 120)
+		mustChmod(t, dir, 0o500)                 // state.json cannot be written from now on
+		r.cfgs[0].Saved.SetRead("ada", "g", 120) // as the session saves
 		return nil
 	}
 	code, stderr := uiTest(t, env)
@@ -550,22 +550,25 @@ func TestUIOpensReadLog(t *testing.T) {
 	}
 }
 
-// N96 (F6): the UI's session takes the read cursors the last run saved,
-// of the user it signs in as, from the server's saved state; a server
-// without a state gives none.
+// N96 (F6, D-M1): the UI's session saves and reads the read cursors,
+// by user_id, in the server's saved state, the same one the shell keeps
+// its room in.
 func TestN96_UISessionGetsSavedReads(t *testing.T) {
 	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
 	var r uiRun
 	env := uiTestEnv(t, "[[server]]\naddress = \"a.example\"\n", "", sd, map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
 	env.run = func(_ context.Context, _ *os.File, _ io.Writer, s []ui.Server, _ ui.Options) error {
-		if len(s) != 1 || s[0].State == nil || len(r.cfgs) != 1 || r.cfgs[0].SavedReads == nil {
+		if len(s) != 1 || s[0].State == nil || len(r.cfgs) != 1 || r.cfgs[0].Saved == nil {
 			t.Fatalf("servers %+v, configs %d", s, len(r.cfgs))
 		}
-		s[0].State.SetRead("ada", "g", 120)
-		if got := r.cfgs[0].SavedReads("ada"); got["g"] != 120 || len(got) != 1 {
+		r.cfgs[0].Saved.SetRead("ada", "g", 120)
+		if s[0].State.(*uiState).Reads("ada")["g"] != 120 {
+			t.Error("the shell's state is not the session's")
+		}
+		if got := r.cfgs[0].Saved.Reads("ada"); got["g"] != 120 || len(got) != 1 {
 			t.Errorf("ada's cursors %v, want g at 120", got)
 		}
-		if got := r.cfgs[0].SavedReads("eve"); len(got) != 0 {
+		if got := r.cfgs[0].Saved.Reads("eve"); len(got) != 0 {
 			t.Errorf("eve's cursors %v, want none", got)
 		}
 		return nil

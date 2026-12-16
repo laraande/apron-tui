@@ -9,10 +9,11 @@ import (
 
 // Read cursors and unread counts (docs/DESIGN.md §4.5; slice M2.2f1). The
 // session keeps each room's read cursor R in memory: M3.x reads and sends
-// the server's (activity); M2.2f3 saves it, and a tracked room's R starts
-// at the cursor the last run saved (Config.SavedReads, N96). The UI says
-// when a room is read (Read); the session counts what the store holds
-// after R, and sends the counts as Unread events when they change.
+// the server's (activity); the session saves it (saved.go), and a tracked
+// room's R starts at the cursor the last run saved (Config.Saved, N96).
+// The UI says when a room is read (Read); the session counts what the
+// store holds after R, and sends the counts as Unread events when they
+// change.
 
 // Unread is a room's read cursor and what is unread after it. It is sent
 // when one of them changes, and once a room's R is known: for a tracked
@@ -42,6 +43,11 @@ type Unread struct {
 	// private room's messages (found by the spec review).
 	Edited         store.LogID
 	EditedMentions int
+	// Saved is the room's saved read cursor (Config.Saved): where the last
+	// run read to, raised by this run's Reads and marks; 0 for none. The
+	// UI places the room's divider there when it is below R (docs/DESIGN.md
+	// §4.5, N96, N128). It never starts the count: R does.
+	Saved store.LogID
 }
 
 func (Unread) event() {}
@@ -86,19 +92,23 @@ type readState struct {
 	savedRetry bool
 }
 
-// Read says that the room is read up to message id (docs/DESIGN.md §4.5):
-// its R moves there, never back. The UI calls it when the room's newest
-// message is drawn in its pane while the terminal is attended. It never
-// blocks; the session applies it at its next turn.
-func (s *Session) Read(room string, id store.LogID) {
-	if room == "" || id <= 0 {
+// Read says that user read the room up to message id (docs/DESIGN.md
+// §4.5): its R moves there, never back. The UI calls it when the room's
+// newest message is drawn in its pane while the terminal is attended, with
+// the user_id it acts as. It never blocks; the session applies it at its
+// next turn, and drops it when the connection acts as another account by
+// then (found by the spec review of the session-positions refactor: the
+// UI may still draw the previous account's events).
+func (s *Session) Read(user, room string, id store.LogID) {
+	if user == "" || room == "" || id <= 0 {
 		return
 	}
 	s.readMu.Lock()
 	if s.readReq == nil {
-		s.readReq = map[string]store.LogID{}
+		s.readReq = map[readKey]store.LogID{}
 	}
-	s.readReq[room] = max(s.readReq[room], id)
+	k := readKey{user, room}
+	s.readReq[k] = max(s.readReq[k], id)
 	s.readMu.Unlock()
 	s.poke()
 }
@@ -223,6 +233,7 @@ func (st *sessionState) markRead(room string) (to store.LogID, cleared, ok bool)
 	st.note("r-read", "room", room, "from", rs.r, "to", to, "why", "mark", "count", rs.count, "edited", len(rs.edited))
 	rs.userRead(to)
 	clear(rs.edited)
+	st.saveRead(room, to) // B8 of slice M2.4b
 	return to, cleared, true
 }
 
@@ -235,8 +246,12 @@ func (s *Session) takeEdited() map[string][]store.LogID {
 	return r
 }
 
-// takeReads returns the rooms read since the last call.
-func (s *Session) takeReads() map[string]store.LogID {
+// readKey is a Read's user_id and room.
+type readKey struct{ user, room string }
+
+// takeReads returns the rooms read since the last call, with who read
+// them.
+func (s *Session) takeReads() map[readKey]store.LogID {
 	s.readMu.Lock()
 	defer s.readMu.Unlock()
 	r := s.readReq
@@ -403,6 +418,7 @@ func (st *sessionState) restartRead(room string) {
 		st.joined[room] = true
 	}
 	st.forgetRead(room, "restarted-log")
+	st.forgetSaved(room)
 }
 
 // editMention notes that a live edit made message id of the room mention
@@ -664,18 +680,19 @@ func (st *sessionState) settle(room string) {
 
 // savedStart is where a saved cursor starts the room's count below r (the
 // R settle would use otherwise), or 0 for none, and the cursor itself
-// (what the log line says, F7): the cursor the UI's saved state gives for
-// the room, raised to your newest message held with an id above it and at
-// or below r (N128). None (0, 0) when there is no saved cursor, the start
+// (what the log line says, F7): the room's saved cursor (savedRead),
+// raised to your newest message held with an id above it and at or below
+// r (N128). None (0, 0) when there is no saved cursor, the start
 // would not be below r, or the room's log started over in this process
-// (N96, N3). The start is never below readTo, what a Read or a mark moved the
-// room's R to in this process: a process that saves no state keeps the
-// file's cursor for the whole run (F4).
+// (N96, N3). The start is never below readTo, what a Read or a mark moved
+// the room's R to in this process: the saved cursor of a process that
+// writes no state is the file's, raised by this run's reads (F4, N101),
+// and readTo stays the floor where it was not raised.
 func (st *sessionState) savedStart(room string, r, readTo store.LogID) (start, saved store.LogID) {
-	if st.savedReads == nil || st.userID == "" || st.restarted[room] {
+	if st.saved == nil || st.userID == "" || st.restarted[room] {
 		return 0, 0
 	}
-	sv := st.savedReads(st.userID)[room]
+	sv := st.savedRead(room)
 	if sv <= 0 || sv >= r {
 		return 0, 0
 	}
@@ -715,11 +732,9 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 			st.settle(room)
 		}
 	}
-	for room, id := range s.takeReads() {
-		if rs := st.reads[room]; rs != nil && id > rs.r {
-			st.note("r-read", "room", room, "from", rs.r, "to", id)
-			rs.userRead(id)
-		}
+	reads := s.takeReads()
+	for _, k := range sortedReads(reads) {
+		st.applyRead(k, reads[k])
 	}
 	marked := s.applyMarks(st)
 	for room, ids := range s.takeEdited() {
@@ -772,7 +787,7 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 		// counted already, as a mention.
 		n := len(rs.edited)
 		u := Unread{RoomID: room, R: rs.r, Count: rs.count + n, Mentions: rs.mentions + n,
-			Replies: rs.replies, Lower: st.lower(room, rs.r), Edited: edited, EditedMentions: n}
+			Replies: rs.replies, Lower: st.lower(room, rs.r), Edited: edited, EditedMentions: n, Saved: st.savedRead(room)}
 		sent := rs.sent
 		sent.Reset = false
 		if !rs.hasSent || u != sent {
@@ -788,7 +803,7 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 		st.sendBare(emit)
 		st.sendQuiet(emit)
 	}
-	// After the counts they changed, the UI saves each R (slice M2.4b).
+	// After the counts they changed (slice M2.4b).
 	for _, mk := range marked {
 		emit(mk)
 	}

@@ -52,7 +52,7 @@ func TestMarkReadRoom(t *testing.T) {
 			c.Notify("message", from(id, "a", "bob"))
 		}
 		markEvents(h)
-		h.s.Read("a", 120)
+		h.s.Read("ada", "a", 120)
 		c.Notify("message", edit("110", "140", "a", "bob", "ada"))
 		c.Notify("message", from("150", "a", "carol", "ada"))
 		if reads, _, _ := markEvents(h); reads["a"] != (Unread{RoomID: "a", R: 120, Count: 3, Mentions: 2, Edited: 110, EditedMentions: 1}) {

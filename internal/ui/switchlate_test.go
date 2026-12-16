@@ -281,8 +281,7 @@ func TestN128_SwitchInInputDividerAfterOwnMessage(t *testing.T) {
 	recs[10].from = "ada"
 	m := switchShell(t, 100, 24, recs[:3], 3, &now)
 	keys(m, "ctrl+n", "ctrl+p")
-	m.servers[0].savedRead = map[string]store.LogID{"o": store.LogID(recs[2].id)}
-	feed(m, serverMsg{0, client.Unread{RoomID: "o", R: store.LogID(recs[20].id), Count: 12}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "o", R: store.LogID(recs[20].id), Count: 12, Saved: store.LogID(recs[2].id)}})
 	keys(m, "ctrl+n")
 	feed(m, opsView(recs))
 	s := plainScreen(m)

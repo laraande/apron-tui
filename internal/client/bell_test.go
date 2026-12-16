@@ -140,7 +140,7 @@ func TestN99_EditMentionBelowRRingsAndIsUnread(t *testing.T) {
 		c.Notify("message", from("110", "a", "bob"))
 		c.Notify("message", from("120", "a", "bob"))
 		bellEvents(h)
-		h.s.Read("a", 120)
+		h.s.Read("ada", "a", 120)
 		c.Notify("message", edit("110", "130", "a", "bob", "ada"))
 		rings, reads := bellEvents(h)
 		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyMention, Edited: 110}}) {
@@ -303,7 +303,7 @@ func TestN99_EditedMentionClearsOnlyWhenDrawn(t *testing.T) {
 			c.Notify("message", from(id, "a", "bob"))
 		}
 		bellEvents(h)
-		h.s.Read("a", 130)
+		h.s.Read("ada", "a", 130)
 		bellEvents(h)
 		c.Notify("message", edit("110", "140", "a", "bob", "ada"))
 		c.Notify("message", edit("120", "150", "a", "bob", "ada"))
@@ -313,7 +313,7 @@ func TestN99_EditedMentionClearsOnlyWhenDrawn(t *testing.T) {
 		}
 		c.Notify("message", from("160", "a", "bob"))
 		bellEvents(h)
-		h.s.Read("a", 160)
+		h.s.Read("ada", "a", 160)
 		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160, Count: 2, Mentions: 2, Edited: 110, EditedMentions: 2}) {
 			t.Errorf("a Read cleared edited mentions: %+v", reads["a"])
 		}
@@ -478,7 +478,7 @@ func TestUnreadReplies(t *testing.T) {
 		if u := reads["a"]; u.Count != 3 || u.Mentions != 1 || u.Replies != 1 {
 			t.Errorf("unread: %+v, want 3 with 1 mention and 1 reply", u)
 		}
-		h.s.Read("a", 120)
+		h.s.Read("ada", "a", 120)
 		if _, _, reads := scopeEvents(h); reads["a"].Replies != 0 || reads["a"].Count != 2 {
 			t.Errorf("read past the reply: %+v", reads["a"])
 		}
