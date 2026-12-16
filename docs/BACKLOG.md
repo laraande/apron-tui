@@ -412,13 +412,22 @@ the entry itself. An entry is removed in the PR that fixes it.
   `fix/tail-save-unreadable`, and `login`'s `saveAccount` reads the
   file again under the lock.
 - **Where seen:** the re-check of `fix/tail-save-unreadable`'s fixes
-  (2026-12-15), by reading the code; never seen in use.
+  (2026-12-15), by reading the code; never seen in use. A second case
+  from the M2 code review (2026-12-15): `logout --yes` while a stored
+  sign-in waits for its reply removes the directory and its lock, a new
+  `login` makes both again and saves another account, and the old
+  sign-in's `Signed` then writes its token over it. The UI's state
+  writer checks `lock.Holds` before it writes for this case
+  (cmd/apron-tui/state.go); `Signed` does not.
 - **Severity:** low: it needs a writer that ignores the token lock,
   within one sign-in's round trip.
 - **Fix:** the fix lane: `Signed` reads the file again before a save
   of stored credentials and keeps a newer one, with the result in
   memory and the existing warning; a test that writes the newer file
   after `Acquire`, as `TestSavingKeepsNewerAccountUnderLock` does.
+  For the second case, `Signed` also checks that its lock still holds
+  the path before the save, with a test that removes the directory and
+  locks it again between `Acquire` and `Signed`.
 
 ### A busy tail --resume promises saved positions it then drops
 
@@ -438,6 +447,472 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** the fix lane: print the busy line only once the file read
   (the Loaded and Discarded paths), with tests for busy with a newer
   file and busy with an unreadable one.
+
+### A room record with an odd string in it is dropped without a word
+
+- **Kind:** bug
+- **What goes wrong:** `ApplyRoom` (internal/store/room.go) decodes a
+  room record leniently, as N29 asks, then marshals it again with the
+  default, strict options to drop the delivery members. A record with a
+  lone surrogate escape (`"title":"a\ud800b"`, a title cut through an
+  emoji by a JavaScript server), a raw invalid UTF-8 byte, or a repeated
+  member name inside `ext` fails that marshal, and the record is
+  dropped with no log line. A new room shows untitled; a rename of a
+  stored room never lands; `recLog` and the head do not advance. N29
+  says one odd string must not lose a record.
+- **Where seen:** the M2 code review (2026-12-15, `proto` and `store`),
+  by reading the code; the three marshal errors were reproduced in a
+  scratch program. The N29 tests cover `DecodeFrame` only.
+- **Severity:** medium: a real server can send such a title; the room
+  keeps a wrong or missing name until a later clean record.
+- **Fix:** the fix lane (`internal/store`): drop the delivery members
+  without a strict marshal (the same lenient options, or cut from the
+  raw bytes), log any remaining failure, and a `TestN29_` test with a
+  surrogate in the title and a repeated name in `ext`.
+
+### One reactions record with many emojis stalls the session
+
+- **Kind:** bug
+- **What goes wrong:** `ApplyReactions` (internal/store/reactions.go)
+  removes duplicate emojis from a user's set with `slices.Contains` on
+  the keys kept so far: quadratic. One reactions notification, or one
+  history element, listing 200,000 distinct emojis for one user (about
+  1.4 MB, well under the read limit) keeps the session loop busy for
+  about 15 s on the Mac, several times that on the Pi: no frames, pings
+  or UI commands run meanwhile. Nothing caps the emojis in one set, and
+  `Reactions()` walks them all again on every view build.
+- **Where seen:** the M2 code review (2026-12-15, `proto` and `store`),
+  timed in a scratch program (40,000 keys 0.75 s, 200,000 keys 15.3 s).
+  Not covered by "A hostile server's records can be 16 MiB each", which
+  is about size, not this CPU cost.
+- **Severity:** medium: a hostile or broken server only, but one frame
+  is enough, and the server may then drop the connection for missed
+  pings.
+- **Fix:** the fix lane (`internal/store`): a set (map) for the
+  dedupe, a cap on emojis kept per set with the rest counted, and a
+  test that bounds the work, as the unread work test does.
+
+### A room that appears while you type takes the view and the draft
+
+- **Kind:** bug
+- **What goes wrong:** typing in the first room without a key that
+  moves (`Ctrl+K`, `Ctrl+N`/`Ctrl+P`, a number, the cursor) does not
+  count as choosing the room. When a room you join, or a second
+  server's listing, sorts before it, `reorder` (internal/ui/rooms.go)
+  makes the new first row current, and `swapDraft` parks your
+  half-typed text under the old room: the text vanishes from the input
+  and the rest of what you type, Enter included, goes to the new room.
+  Also at start, when a second server lists after you began typing.
+- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
+  code; `editEndsFollow` already treats a draft change as the user's
+  choice for `/add-server`.
+- **Severity:** high: a message can go to a room you did not mean.
+- **Fix:** the fix lane (`internal/ui`): a key or paste that changes
+  the draft, or a send, sets `m.moved`; a test that types, joins a room
+  that sorts first, and checks the room and the draft.
+
+### Return sent as `\r\n` in the switcher or history popup adds a line break
+
+- **Kind:** bug
+- **What goes wrong:** when the terminal sends Return as `\r\n` (some
+  do, and a phone keyboard sends the word and its Return at once), the
+  `\r` chooses the room in the `Ctrl+K` switcher, or recalls the text in
+  the `Ctrl+R` history popup, and the `\n` that follows arrives in the
+  input as `Ctrl+J`: only the input, confirm and selection paths mark
+  it as the same press. The new room's draft gets a line break, the
+  next message starts with an empty line, and the status bar may
+  suggest `/set return lf`.
+- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
+  code against `TestBurstCRLFOnceEnhanced`.
+- **Severity:** medium: likely on the phone; a stray empty line in sent
+  messages.
+- **Fix:** the fix lane (`internal/ui`): mark every Enter in `key()`
+  before the dispatch, so any mode's Enter pairs with its `\n`; tests
+  for the switcher and the popup with `enter` then `ctrl+j`.
+
+### A draft or a paste goes to the wrong room when the room changes
+
+- **Kind:** bug
+- **What goes wrong:** two cases where the room under the input changes
+  without you (internal/ui):
+  - on a server without `rooms` that has learned no room yet, text
+    typed in the placeholder pane is parked under the room-less ref
+    when the first room is learned, and can never be reached again
+    (B16 moves the posts and the input history, not the draft;
+    input.go, events.go);
+  - a paste's y/N code-block question still open when its room is left
+    or its server signs out inserts the paste into the new current
+    room's draft (paste.go); `Ctrl+C`'s quit question carries it too.
+- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
+  code.
+- **Severity:** medium: a lost draft, or a paste in another room's
+  input (not sent without Enter).
+- **Fix:** the fix lane (`internal/ui`): move the room-less draft to
+  the first room with the posts; keep the paste's room in the question
+  and insert there, or drop it with a notice when the room is gone;
+  the draft case added to the N6 test.
+
+### A status or mute asked as the session signs out stays "asking…"
+
+- **Kind:** bug
+- **What goes wrong:** `SetStatus` and `SetMute` queue their command and
+  the UI marks the server or room as asking. If the session signs out
+  in that moment (an id-less `denied`, or your account removed, N71),
+  `Run` returns on the SignedOut path and nothing reads the queue again
+  (internal/client/session.go): no result comes, and the UI's
+  `askingStatus` and `askingFor` are never cleared, not even by a new
+  sign-in. The status and that room's mute menu answer "asking…" until
+  a restart.
+- **Where seen:** the M2 code review (2026-12-15, seams pass), by
+  reading the code.
+- **Severity:** low: needs a sign-out within the same moment; a
+  restart clears it.
+- **Fix:** the fix lane (`internal/client`, `internal/ui`): answer
+  each queued command as not live before `Run` returns for good, or
+  clear both on connect and on SignedOut; a test that queues
+  `SetStatus` just before a `denied`.
+
+### On a server without `rooms`, the UI's room list grows without bound
+
+- **Kind:** bug
+- **What goes wrong:** each message from a new room id on a server that
+  does not list rooms adds a sidebar room (`roomLearned`,
+  internal/ui/rooms.go), and each addition sorts every room of every
+  server again. The store drops untracked rooms past its room limit
+  (5,000); the UI keeps them all. A hostile server sending cheap
+  messages from 100,000 room ids stalls the Bubble Tea goroutine; the
+  relay then fills and blocks the session.
+- **Where seen:** the M2 code review (2026-12-15, seams pass), by
+  reading the code. A bound on the frozen no-`rooms` path (design-m2
+  decision 6), not a new feature.
+- **Severity:** low: a hostile or broken server only.
+- **Fix:** the fix lane (`internal/ui`): stop learning rooms from
+  messages past the store's room limit, with a log line, or learn only
+  the rooms the session reports.
+
+### A server frame without `status` keeps a pause in force
+
+- **Kind:** bug
+- **What goes wrong:** after you pause everything (or mute a room), a
+  later `server` frame on the same connection that drops the `status`
+  capability clears your chosen status but not your mutes
+  (`applyServer`, internal/client/loop.go). Nothing rings, the quiet
+  mark stays on, and you cannot undo it: `SetMute` now answers "no
+  mutes". It lasts until the next sign-in. §3.1: a later server frame
+  replaces the last one whole.
+- **Where seen:** the M2 code review (2026-12-15, `client`), by reading
+  the code.
+- **Severity:** low: needs a server to drop `status` mid-connection;
+  you miss bells until a reconnect.
+- **Fix:** the fix lane (`internal/client`): clear the mutes in the
+  same branch and mark them changed; a test beside
+  `TestStatusDroppedWithCapability` that pauses first.
+
+### Status notifications and `rooms` toggles grow client state without bound
+
+- **Kind:** bug
+- **What goes wrong:** two per-connection lists that only grow, in
+  internal/client:
+  - `statusNotice` (bell.go) stores the room of every `status`
+    notification with `mute`, without checking the id (not
+    `ValidOpaqueID`), whether the room exists, or a cap; each one also
+    makes the next turn walk every store room;
+  - `l.timers` (loop.go) keeps every request timeout until the
+    connection ends; a server frame that toggles `rooms` sends a
+    `room_list` again each time, so a hostile server grows it by one a
+    frame (view.go avoids this for the same reason).
+- **Where seen:** the M2 code review (2026-12-15, `client`), by reading
+  the code.
+- **Severity:** low: a hostile server only; memory and CPU grow for one
+  sign-in.
+- **Fix:** the fix lane (`internal/client`): ignore an invalid room
+  id and cap the muted rooms (with a log line); keep each timer with
+  its request, or in a map cleared on reply or timeout.
+
+### A positions file over 4 MiB stops every later `tail --resume`
+
+- **Kind:** bug
+- **What goes wrong:** `Save` (internal/persist/positions.go) writes a
+  positions file of any size, but `LoadPositions` refuses one over
+  4 MiB. Room ids have no length bound, so a server with a few dozen
+  rooms of 100 KiB ids makes `tail --resume` save a file it then
+  cannot read: the next run prints the size error and exits 1, and so
+  does every run after, until the user finds and deletes the file. The
+  UI stops saving state for that server.
+- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
+  `config`, `debuglog`), by reading the code.
+- **Severity:** medium: a hostile or odd server, but the failure
+  sticks across runs with no hint of the cure.
+- **Fix:** the fix lane (`internal/persist`): refuse or trim a save
+  over the read limit, or read an oversized file as discarded (DESIGN
+  §7.7: losing positions costs a fetch); a test for each.
+
+### The sign-in listener can cut off the redirect's "go back" page
+
+- **Kind:** bug
+- **What goes wrong:** the loopback listener (internal/auth/listener.go)
+  counts connection state changes, not connections. With a second,
+  idle connection from the browser open while the redirect is served,
+  `Close` closes the idle one, its StateClosed takes the redirect
+  connection's count to zero, and `Close` resets the redirect mid-reply:
+  the browser shows a connection error instead of the page that says
+  to go back to the terminal, which `closeWait` exists to prevent. The
+  sign-in itself succeeds.
+- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
+  `config`, `debuglog`), by reading the code against net/http's
+  idle-connection rules.
+- **Severity:** low: the wording in the browser only.
+- **Fix:** the fix lane (`internal/auth`): keep each connection's state
+  in a map and count only active ones; a test with an idle keep-alive
+  connection open while a redirect is served when `Close` runs.
+
+### An address's secret query shows in the CLI's lines
+
+- **Kind:** bug
+- **What goes wrong:** an address may carry a secret in its query
+  (`wss://chat.example/ws?key=…`). `check`, `debug.log`, the sidebar and
+  the server panel show it without the query, but `tail`, `login`,
+  `logout`, the ws:// question and the UI's start-up error print it
+  whole; the UI's sign-in runs `login`'s code, so the query lands in
+  the pane's scrollback, mirrored to the phone. "Without the query" is
+  decided in three copies that already differ (`withoutQuery` in
+  cmd/apron-tui/check.go and in internal/ui/serverlog.go, and
+  debuglog's `OpenServerFile`), against the STANDARDS rule on one
+  shared helper.
+- **Where seen:** the M2 code review (2026-12-15, `cmd` and the
+  security pass), by reading the code.
+- **Severity:** medium: a secret in scrollback and logs, for servers
+  that use one in the address.
+- **Fix:** the fix lane (`cmd/apron-tui`, `internal/ui`,
+  `internal/debuglog`): one exported helper beside `auth.Normalize`,
+  used for every address shown as a label; the full address only in a
+  command the user copies, with a note. Or, the user decides, DESIGN
+  §8.13 says the CLI shows it whole.
+
+### The CLI's terminal prompts mishandle Ctrl+C and pasted line breaks
+
+- **Kind:** bug
+- **What goes wrong:** in cmd/apron-tui:
+  - `tail --token-stdin`'s hidden token prompt (tail.go) ends the token
+    at the first line break, unlike `login`'s prompt (DESIGN §7.2): a
+    wrapped paste on the phone sends half a token, and the shell reads
+    the rest as a command, so part of the secret can reach shell
+    history;
+  - `Ctrl+C` at that prompt does nothing (the read ignores the
+    cancelled context), and a second one kills the process with
+    terminal echo still off;
+  - `logout`'s "Log out anyway? [y/N]" (logout.go) ignores `Ctrl+C`,
+    takes a `y` typed ahead, and asks on stderr without checking that
+    it is a terminal, unlike `askYes`.
+- **Where seen:** the M2 code review (2026-12-15, `cmd` and the
+  security pass), by reading the code.
+- **Severity:** medium: a token in shell history, or a terminal left
+  without echo.
+- **Fix:** the fix lane (`cmd/apron-tui`): one prompt helper, the
+  stoppable raw-mode reader `login` and `askYes` use, for the token
+  (line breaks removed) and for `logout`'s question; tests for
+  `Ctrl+C` and a pasted break.
+
+### `login` cannot get past an unreadable account file, even with `--replace`
+
+- **Kind:** bug
+- **What goes wrong:** with an `account.json` that is invalid, too large
+  or mode 0644, `apron-tui login --replace host` exits 1 at
+  `readAccount` before connecting, and the UI's sign-in refuses the
+  same way; `tail --save --replace` writes over it. The error names
+  neither way out (`tail --save --replace` with a token, or `logout`),
+  and README's `login` section does not say it.
+- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
+  cmd/apron-tui/login.go.
+- **Severity:** low: a damaged file only; `logout` gets past it.
+- **Fix:** with the accepted `loadAccount` set-up (docs/PLAN.md, "M2
+  review", step 3, #1): `--replace`, or yes to the replace question,
+  writes over an unreadable file, as `tail --save` does; otherwise the
+  error says to run `logout`.
+
+### `tail '#title'` with no match never finds the room later
+
+- **Kind:** bug
+- **What goes wrong:** when no joined room has the title, `tail host
+  '#general'` says it will print the room's messages if any arrive,
+  but pins the title as a room id (cmd/apron-tui/tail.go). After you
+  join the room, the next listing says "#general is not among your
+  joined rooms now", and none of its messages print.
+- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
+  the code.
+- **Severity:** low: restart `tail` after joining.
+- **Fix:** the fix lane (`cmd/apron-tui`): leave the room id empty until
+  a listing resolves the title; a `TestN44_` case.
+
+### `tail host '#'` tails every room
+
+- **Kind:** bug
+- **What goes wrong:** a `#` with no name after it, or an empty
+  `--room`, gives an empty room name, and `tail` prints every room
+  without a word (cmd/apron-tui/tail.go).
+- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
+  the code.
+- **Severity:** low: a typo prints more than asked.
+- **Fix:** the fix lane (`cmd/apron-tui`): exit 2 with "the room name
+  is empty"; a test.
+
+### `tail` loses the `)` of "(moved from #room)" for a long title
+
+- **Kind:** bug
+- **What goes wrong:** the `)` is inside the `sanitize.Ident` that cuts
+  `#` + title at 64 cells (cmd/apron-tui/tail.go), so a message moved
+  from a room with a 70-character title prints `(moved from #…` with no
+  closing parenthesis.
+- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
+  the code.
+- **Severity:** low: the wording only.
+- **Fix:** the fix lane (`cmd/apron-tui`): add the `)` after the cut
+  title; a test with a long title.
+
+### `logout` says it removed a token that was never stored
+
+- **Kind:** bug
+- **What goes wrong:** after `tail --token-stdin --resume host`, which
+  stores state but no account (N68), `apron-tui logout host` prints
+  "Removed the local token and state for host. … the token stays valid
+  there" (cmd/apron-tui/logout.go): there was no token.
+- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
+  the code.
+- **Severity:** low: the wording only.
+- **Fix:** the fix lane (`cmd/apron-tui`): say "token and state" only
+  when an account was stored, "state" otherwise; a test for each. With
+  it, README's `logout` section gets the exit status every other
+  command's section has.
+
+### The UI's sign-in names `--insecure`, a flag the user never typed
+
+- **Kind:** bug
+- **What goes wrong:** after a yes to the UI's question for a ws://
+  server, its sign-in runs `login` with `--insecure`
+  (cmd/apron-tui/signin_ui.go), so the sign-in screen prints "login:
+  insecure connection to ws://… (--insecure): …", naming a development
+  flag.
+- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
+  the code.
+- **Severity:** low: the wording only.
+- **Fix:** the fix lane (`cmd/apron-tui`): pass the yes to
+  `loginOutcome` as a field of `loginEnv`, not a flag, and print a
+  plain line for it.
+
+### One invalid `servers.toml` entry stops the whole UI
+
+- **Kind:** bug
+- **What goes wrong:** with one entry written as `https://x.example`
+  among three, `apron-tui` exits 1 and opens nothing
+  (cmd/apron-tui/ui.go), while `check` reports that entry and checks
+  the others, and the UI already lists a server it cannot connect to
+  with its problem (`TestN79_OneServerDoesNotStopTheUI`). The error also
+  prints the address with its query (see "An address's secret query
+  shows in the CLI's lines").
+- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
+  the code; maybe on purpose (the reviewer was not sure).
+- **Severity:** low: the user fixes the file and starts again.
+- **Fix:** the user decides: list the entry as a server with its
+  problem and open the UI for the rest (the fix lane), or keep the stop
+  and write down why the UI differs from `check`.
+
+### `servers.toml` over 1 MiB is cut, and the cut is saved
+
+- **Kind:** bug
+- **What goes wrong:** `decode` (internal/config/config.go) reads at most
+  1 MiB without saying so. Cut at a line break, the file parses, the
+  later servers are missing, and the next `login`, `logout` or `tail
+  --save` writes the shortened list back: those entries are lost.
+  `readLimited` cuts the same way, so a change past 1 MiB is not seen.
+  `persist.ReadPrivate` refuses an oversized file instead.
+- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
+  `config`, `debuglog`), by reading the code.
+- **Severity:** low: a very large hand-written or generated file only,
+  but the loss is silent and kept.
+- **Fix:** the fix lane (`internal/config`): read one byte more than
+  the limit and refuse a larger file, in both; a test.
+
+### `check` cuts a long sign-in row and measures runes, not cells
+
+- **Kind:** bug
+- **What goes wrong:** `wrapList` (cmd/apron-tui/check.go) wraps the
+  capabilities by rune count, so wide runes make a line twice the
+  width; and the sign-in and sign-up rows are not wrapped at all, so a
+  server listing eight or more long schemes gets the row cut at 512
+  cells with an ellipsis, which the capabilities' wrap was added to
+  prevent. `wrapList` has no property test (STANDARDS, Go: a function
+  that wraps text to a width).
+- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
+  the code.
+- **Severity:** low: `check`'s layout only.
+- **Fix:** the fix lane (`cmd/apron-tui`): measure in cells, wrap the
+  sign-in and sign-up rows the same way, and the STANDARDS property
+  test.
+
+### Help lists keys under "Anywhere" that some screens ignore
+
+- **Kind:** bug
+- **What goes wrong:** with the mute or status menu open, `Ctrl+L` does
+  not redraw and `Ctrl+T` does not reconnect (`menuKey` takes only
+  `Ctrl+C` and `Ctrl+Y`): a garbled screen on the phone cannot be fixed
+  while the menu is up. `Ctrl+K` does nothing in the history popup, and
+  `Shift+Up`/`Down` and `PgUp`/`PgDn` do nothing in ROOMS
+  (internal/ui/mute.go, keymap.go). The help lists only what works.
+- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
+  code.
+- **Severity:** low: the key does nothing; `Esc` and press it again.
+- **Fix:** the fix lane (`internal/ui`): the menus run redraw and
+  reconnect as the other popups do, and `Ctrl+K` in the popup is
+  decided; or the help notes the screens that ignore them.
+
+### An older build's save drops keys a newer build added to its files
+
+- **Kind:** bug
+- **What goes wrong:** DESIGN §7.7 says a key an older build can ignore
+  is added without a version bump, as `passkey` was. But an older build
+  that rotates a token rewrites `account.json` from the fields it knows
+  (`Held.Save`, internal/auth/store.go), and an older UI or `tail`
+  rewrites the positions file the same way (persist/positions.go,
+  despite `Position`'s comment that a writer carries such keys
+  through): the newer key is lost on every save.
+- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
+  `config`, `debuglog`), by reading the code; no such key exists yet.
+- **Severity:** low today: it bites at the first unversioned key.
+- **Fix:** the user decides: keep unknown members through a read and
+  write (an `unknown` raw field written back), or DESIGN §7.7 says such
+  a key must be safe to lose. Before the first key added that way.
+
+### A long word in an outbox row's error can never be read
+
+- **Kind:** bug
+- **What goes wrong:** `wrapWords` (internal/ui/states.go) keeps a word
+  longer than the width whole, though its comment says it is cut; the
+  caller's fit then ends it in `…`. In an outbox row, a server's error
+  with one long word (`failWords` → `wrapFirst`, outbox.go) loses its
+  end, and `openView` refuses outbox rows, so the text cannot be read
+  anywhere. `wrapWords`, `breakAt` (which adds ` ·` to a line that may
+  already be too wide), `wrapFirst` and `wrap` have no property test
+  (STANDARDS, Go: a function that wraps text to a width).
+- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
+  code.
+- **Severity:** low: a server error word longer than the pane.
+- **Fix:** the fix lane (`internal/ui`): cut long words as the comment
+  says (or wrap them over lines), or fold the four into one tested
+  wrapper; the STANDARDS property test.
+
+### The conformance adapter answers a redirect after its login ended
+
+- **Kind:** bug
+- **What goes wrong:** once a `login` has ended, its process stays in
+  `a.login` (cmd/apron-conform-adapter/adapter.go), so a later
+  `redirect --paste` replies `done`, then writes to the closed stdin
+  and replies `error: pasting the redirect: broken pipe` for the same
+  command: the driver gets two replies.
+- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
+  the code; the conformance suite does not send that order today.
+- **Severity:** low: the test driver only.
+- **Fix:** the fix lane (`cmd/apron-conform-adapter`): reply "no sign-in
+  is waiting" when the login has ended; a test.
 
 ## Before the first release
 
@@ -1230,6 +1705,69 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the three are in, their goldens and tests unchanged
   (help, status bar at narrow widths and in ASCII, pane); the item goes
   when the last one is.
+
+### Tests the M2 code review found missing
+
+- **Kind:** chore
+- **What:** tests for branches that have none, from the M2 code review
+  (2026-12-15); each names the code it pins:
+  - `client`: a long `retry_after` wait (`t.delay`) cleared at a
+    disconnect and at an identity change (live.go, identity.go); the
+    N4 expiry in `outboxIdentity` (A, then B, then A past the resend
+    window: `Failed{Expired}`, no second write) and `DiscardSend` of a
+    post being sent (outbox.go); a page load whose segment goes during
+    its short `retry_after` wait (`loadWait`, paging.go);
+  - `persist`: `TryLock`'s retry when the lock file is removed or
+    replaced between open and lock, the logout race it exists for
+    (private.go);
+  - `debuglog`: `FuzzRedact` checks only that the output is one line of
+    JSON; it should check that every token, code, code_verifier,
+    credential, write_url and state value comes out `[redacted]`, with
+    nested arrays and escaped forms among the seeds;
+  - `render`: the STANDARDS wrap property test for `Reactions`
+    (parts.go); `FuzzBody` never sets `Edited`, a label, `Notice` or
+    `Deleted`, so `addEdited`, the label lines and the tombstone are
+    checked only in goldens at width 40;
+  - `proto`: `FuzzMessageRoundTrip` decodes strictly, so the promise
+    that `Body`'s unknown members are written back unchanged is never
+    tried on leniently decoded bytes, and it fails there (a lone
+    surrogate in an unknown member does not marshal);
+  - `cmd`: `logout`'s lock race (a sign-in takes the lock after the
+    busy check) and its `servers.toml` failure after the token went.
+- **Why later:** no failure today; each pins a branch a later change
+  could break without a test noticing.
+- **Done when:** each is in and passes; for `proto`, `Body`'s comment
+  or the encoder says what happens to such a member, with a NOTES entry
+  before M4's edit slice writes a body back.
+
+### Small cleanups from the M2 code review
+
+- **Kind:** chore
+- **What:** comments that mislead and code with no caller, from the M2
+  code review (2026-12-15):
+  - `proto.Call.Done` has no caller (internal/proto/conn.go): remove it,
+    or use it in `Wait` and `Result`;
+  - two decoders decide whether a room is a thread
+    (`loop.isThread` in client/track.go and `sessionState.parent` in
+    bell.go), against the STANDARDS rule on one shared helper: one
+    calls the other;
+  - `loop.store`'s comment (client/loop.go) says it is set once the
+    first server frame came; from the second connection on it is set
+    from the start;
+  - track.go's header still says it holds the buffers and `Recover`
+    (live.go and recover.go since the split), and doc.go says the probe
+    only logs its reply, but `probeResult` applies it;
+  - debuglog's `ensure` comment says it is nil for `Open`, which is
+    never so, and `Open` has only test callers;
+  - notify's package doc says the bell comes with M4; bell.go holds it
+    and its rate limit;
+  - render's `hold` comment gives a bound on its input that the raw
+    text can pass (up to twice `MaxMarkdownBytes` with `\r\n`); the
+    conclusion still holds today.
+- **Why later:** none changes behavior; each is cheapest with the next
+  PR that touches its file.
+- **Done when:** each is fixed, or dropped with a reason; the entry
+  goes when the last one is.
 
 ## When the phone can reach the Pi
 
