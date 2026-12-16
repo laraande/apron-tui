@@ -455,12 +455,15 @@ increment is M3.1 (the slice tooling takes numbered ids: briefs `M3.1a`
 to `M3.1o`). Item numbers are those of "Design coverage", M3. Each slice
 is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
 row's scope is its own PR, merged before that slice starts. The
-workflow's trial (M2.5, Next) runs on a, b and c.
+workflow's trial (M2.5, Next) runs on a, b1 and b2.
+Row b was split in three on 2026-12-16 (the user).
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a** checkpoints | The session saves each room's `C` and each thread's `T` in `state.json` through `client.Saved` (`SetCheckpoint`), beside the read cursor; after a restart a room still opens at its newest page, never at `C` (DESIGN §6.2); a joined thread not open gets the sidebar's "changed" `◦` (DESIGN §8.4) when its newest known position (the `latest_log_id` of a listing, a join or an `updated`, or a live record not your own) is past `T` (DESIGN §6.4). The design review's D-m3: reporting `C` no longer seeds, `New` refuses `Positions` with `PageCap`, and a test pins that the UI never resumes from a known position. No mockup | item 13 [P-m5] | in review | #362 |
-| **b** commands | After the chore "The outbox takes every write" (design decision 3). A line that starts with one `/` goes as a `command` (DESIGN §8.7), "this server has no commands" without it; the server's answer shows as notices in the current room, errors as local notices; local `/nick` and `/status` (the current server only), `/mute`, `/unmute`, `/keys`, `/quit`; `/help` from the server with the local `/keys` line, and the help lists the commands. First commit: the health review's refactor #1 (the binding table the one list of commands; BACKLOG "Refactors at the start of three M3 slices"). Also fixes the Bugs entry "A command draft with a line break runs as its words joined". No mockup | item 7 (`/help`, `/keys`) [V-UX-13]; item 1 (the rows of DESIGN §8.7); item 19 (`commands.json`, `request-errors.json`'s command) | planned | |
+| **a** checkpoints | The session saves each room's `C` and each thread's `T` in `state.json` through `client.Saved` (`SetCheckpoint`), beside the read cursor; after a restart a room still opens at its newest page, never at `C` (DESIGN §6.2); a joined thread not open gets the sidebar's "changed" `◦` (DESIGN §8.4) when its newest known position (the `latest_log_id` of a listing, a join or an `updated`, or a live record not your own) is past `T` (DESIGN §6.4). The design review's D-m3: reporting `C` no longer seeds, `New` refuses `Positions` with `PageCap`, and a test pins that the UI never resumes from a known position. No mockup | item 13 [P-m5] | done | #362 |
+| **b1** command table | The health review's refactor #1 (BACKLOG "Refactors at the start of three M3 slices"): the binding table is the one list of commands, each row with the `run` of its command, and the line's first word is looked up there. Also fixes the Bugs entry "A command draft with a line break runs as its words joined": a local command with a line break inside is refused, the draft kept. No mockup | none of its own | in progress (m3/command-table) | |
+| **b2** server commands | After b1, and the chore "The outbox takes every write" (design decision 3). A line that starts with one `/` goes as a `command` (DESIGN §8.7) in its room's message queue, with a row while it waits; then a dim echo of it in the room, a refusal on the echo's line; "this server has no commands" without it; the server's answer shows as notices in the current room; one server-log line per command, naming its room, with the answer the server sent while it waited (a new NOTES entry); `/help` from the server with the local `/keys` line, `/keys`, `/quit`, and the help lists the commands. No mockup | item 7 (`/help`, `/keys`) [V-UX-13]; item 1 (the `/...`, `//` and fallback rows of DESIGN §8.7); item 19 (`commands.json`, `request-errors.json`'s command) | planned | |
+| **b3** local commands | `/nick` as `me {name}` through the outbox (the first write that sets state), `/status` and `/mute`, `/unmute` on the existing one-shot paths (the current server only); without `status` they go as a `command`. No mockup | item 1 (the local rows of DESIGN §8.7: `/nick`, `/status`, `/mute`) | planned | |
 | **c** completion | The popup and its keys, with `/` (local commands and `ext:command_list`), `#` (known rooms) and `:` (emoji) (DESIGN §8.8); nothing it inserts holds a bidi control. Mockup first | item 12 (the completion popup golden, popup keys) [UX-4, UX-13]; item 9 (completion) [S-M11, decision 6]; item 20 (`Esc` delay) | planned | |
 | **d** rooms not joined | After the chore "Sidebar rooms as one `RoomList` snapshot" (design decision 2). With `rooms`, the switcher lists the rooms not joined as a group under the joined ones, each with its member count, and `Enter` joins and opens one (DESIGN §8.4, spec 4.2.1); `/join #room`, `/leave`. The sidebar's heading for them stays in docs/BACKLOG.md. Mockup first | item 14; item 19 (`membership.json`'s join and leave) | planned | |
 | **e** room management | With `rooms` (spec 4.2.2, 4.2.4): `/create [private] <title>`, `/rename <title>`, `/describe <text>`, `/add @user`, `/remove @user`, local with `rooms` and sent as a `command` without it (N116); the private-room check; `unsupported` shown, not retried; N124, N126. Moving a message is in h. Mockup first | item 15, but moving a message (h); item 19 (`rooms.json`, `request-errors.json`'s createRoom) | planned | |
@@ -476,7 +479,9 @@ workflow's trial (M2.5, Next) runs on a, b and c.
 | **n2** links | `L` copies a message link in selection mode and a room link on the sidebar cursor (spec A.4, N125); `/log`, `/server`; `#room_id` in text shows the room's title (spec A.3). No mockup | item 17 | planned | |
 | **o** window title | `apron-tui (3)` with `title_unread = true` (DESIGN §8.1), counting what the bell counts (mentions and private messages under `notify_about`). No mockup | item 18 | planned | |
 
-**Changes:** none yet.
+**Changes:** 2026-12-16, row b split into b1 (the command table and
+the line-break bug), b2 (server commands) and b3 (local commands); its
+criteria went to b2 and b3 (the user).
 
 ## Next
 
@@ -704,8 +709,8 @@ All open but item 9's view part; the slice each goes to is in brackets
 (the slice list, "Now", 2026-12-16):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
-   is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b,
-   h, m)
+   is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
+   b3, h, m)
 2. Mentions in `body.mentions`, look-alikes not [decision 8, UX-24, P-n4].
    (M3.1f)
 3. `@mallory` shown as `@mallory` [S-M1]. (M3.1f)
@@ -717,7 +722,7 @@ All open but item 9's view part; the slice each goes to is in brackets
    look-alikes" part) [V-S-3]. (M3.1f; the member list: M4)
 7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13]; `/keys`
    opens the help and the help lists the commands (`commandsWork`, from M2.2g).
-   (M3.1b `/help`, `/keys`; M3.1i `:100`)
+   (M3.1b2 `/help`, `/keys`; M3.1i `:100`)
 8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.1n1)
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
    (M3.1c completion; M3.1h edit load; M3.1j thread prefill; the view: done
@@ -744,7 +749,7 @@ All open but item 9's view part; the slice each goes to is in brackets
 18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
     UX-N-f). (M3.1o)
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
-    `status.json`'s idle cases. (M3.1b, d, e, f, h, i, j, l, m: each slice's row
+    `status.json`'s idle cases. (M3.1b2, d, e, f, h, i, j, l, m: each slice's row
     names its fixtures)
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.1n1 OSC 52; M3.1c `Esc`
     delay)
