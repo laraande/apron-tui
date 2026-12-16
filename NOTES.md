@@ -2103,8 +2103,9 @@ tells them apart.
   and the UI's own (its ws:// questions) show an address without its
   query too, and a command printed to copy shows `?…` in its place, with
   a note once per run. In the UI the note shows once in each sign-in's
-  pane, and in the status bar beside the command (interim: the brief
-  says once per process, but each sign-in's pane is new)
+  pane, and in the status bar beside the command (decided with the
+  user, 2026-12-16, over the brief's once per process: each sign-in's
+  pane is new)
   (`TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`,
   `TestAddServerHidesAddressQuery`; fix-address-secret-query-labels).
   The server log names an untitled server by its whole address without
