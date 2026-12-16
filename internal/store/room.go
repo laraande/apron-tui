@@ -101,6 +101,13 @@ const (
 	FromHistory
 )
 
+// recordOpts lets Marshal accept what proto.Unmarshal accepts (N29).
+var recordOpts = json.JoinOptions(jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true))
+
+// marshalRecord writes a room record out again; a variable so a test can
+// make it fail (the guard in ApplyRoom).
+var marshalRecord = json.Marshal
+
 var deliveryFields = []string{"latest_log_id", "history_log_id", "members", "member_count"}
 
 // ApplyRoom applies a room record (§4.2). changed reports any change to the
@@ -143,8 +150,18 @@ func (s *Store) ApplyRoom(raw jsontext.Value, src RoomSource) (changed bool) {
 	for _, k := range deliveryFields {
 		delete(m, k)
 	}
-	rec, err := json.Marshal(m, json.Deterministic(true))
-	if err != nil || r.rec != nil && lg == r.recLog && bytes.Equal(rec, r.rec) {
+	// N29: written out with the decode's options, so an odd string does not
+	// lose the record. A lone surrogate or invalid UTF-8 is stored as U+FFFD
+	// (in ext too: raw values are re-encoded, not kept byte for byte), and a
+	// repeated name below the top level is kept. No input proto.Unmarshal
+	// accepts is known to fail here (the same options and depth limit); the
+	// drop is a guard, so a failure is never silent.
+	rec, err := marshalRecord(m, json.Deterministic(true), recordOpts)
+	if err != nil {
+		s.drop("room", "record cannot be stored")
+		return changed
+	}
+	if r.rec != nil && lg == r.recLog && bytes.Equal(rec, r.rec) {
 		return changed // N2: the same record again without log_id is no change
 	}
 	s.bytes += 2 * int64(len(rec)-len(r.rec))
