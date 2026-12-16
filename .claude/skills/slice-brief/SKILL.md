@@ -119,6 +119,15 @@ rest:
   position bound (between the read cursor and the newest message, or
   after it), and the Scope says the same as the Decisions (M2.4b's B1
   and its Scope disagreed).
+- **Where it does nothing.** For each new input or behavior (a key, a
+  tap, the wheel, a command), list where it does nothing, and for each
+  such place say how far that reaches: the whole screen, or only one
+  part of it (a pane, a row, a heading) while the rest still acts.
+  M2.4g's B7 said taps do nothing on a pane with no room, and left open
+  whether that stops taps on the whole screen or on the pane only; and
+  no decision said what a tap on a sidebar heading does when no server
+  lists a room (B6 settled it later). Each took a brief change and a
+  new run.
 - **Cases for Stop and ask.** For each case Stop and ask would name
   ("a row kind or state the rule doesn't cover"), check whether it can
   happen (the store, the client). Each that can is a question for the
@@ -286,6 +295,15 @@ Rules for the parts:
 
 ## 4. Check, show, commit
 
+- Read each checklist item that names a mode or a width, or is checked
+  at one (a `hc` item runs at the hand-check runner's default 100
+  columns, `tools/handcheck -size`), against every decision in that
+  mode and at that width: work out what the decisions put on screen
+  there. Where the item and a decision differ, ask the user which one
+  changes, and fix the brief before showing it. M2.4g's C21 said the
+  hint shows in SELECT; its hand check ran at 100 columns, where B5
+  drops it, and C21 was fixed with B7's reach, in the same brief
+  change.
 - `python3 -I -B .claude/skills/slice-brief/check_brief.py --draft docs/briefs/<row-id>.md`
   until it prints nothing. It checks the format and the coverage of the
   row's criteria and the decisions, and that no line is over 80 columns
