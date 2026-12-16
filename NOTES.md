@@ -235,6 +235,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N136 | Do a `room_update`'s joined members merge into the kept user objects? | ours | M2 | `TestN136_RoomUpdateMembersMerged` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (b) decided by the user, 2026-12-14 |
 | N137 | A kept name older than a later message's recorded `from` | upstream | M2 | `TestN137_KeptNameStaysAfterLeaving` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (a) decided by the user, 2026-12-14 |
 | N138 | A reactor with no kept user object shows as its `user_id` | ours | M2 | `TestN138_ViewReactorNotKeptShowsUserID` | open, interim; found in the M2.4f2 spec review, 2026-12-14; the brief's B5 |
+| N139 | Length of room and user ids in the positions files | upstream | M2 | `TestN139_PositionsFileStaysWithinLimit`, `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`, `TestSaveOverLimitDropsLongestActiveRoomsLast`, `TestSnapshotLeftOutIsForgotten` | open, interim; found in the fix-positions-file-over-limit spec review, 2026-12-16 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1853,8 +1854,8 @@ Two cases the spec leaves to the client:
 
 - With `--room`, `tail` still recovers every joined room, but prints one.
   Interim: only the printed room's checkpoint is saved; the others keep
-  their saved values, so a later run without `--room` prints what they got
-  meanwhile.
+  their saved values (unless the 4 MiB limit of N139 drops them), so a
+  later run without `--room` prints what they got meanwhile.
 - An account that is not stored (`--token`, `--token-stdin`,
   `$APRON_TOKEN`) is usually the same user on every run. Interim: it reads
   and writes the tail file, which holds positions, never credentials. `--guest`
@@ -2941,21 +2942,21 @@ user_id, and drops `C0` for rooms not listed; it does not say how long a
 
 - Question (ours): which saved `read` and `active_room` stay, and when do
   they go?
-- Interim (M2.2f3): `read` is keyed by room_id alone, threads included
-  (as the §6.2 example). It stays through leaving the room (§6.4
-  "Leaving") and is never pruned, so the file grows with the rooms you
-  visit. It only moves forward: a saved `read` above the room's ids (a
-  log with lower ids, the newest message deleted) places no divider and
-  waits until the room passes it. A room whose log started over (N3,
-  `RoomRestarted`) forgets it (found by the code review). The same
-  account under a new user_id (N70) takes the old entry when it has none;
-  a removed account's entry (N71) stays, and a new account given its
-  user_id (N94) would get its dividers and last room, which counts
-  nothing and sends nothing. A server that never connects in a run keeps
-  its `active_room`, so with several servers the next start may restore
-  that one. The last run's room is named to its session before the
-  listing; if it is gone, the session keeps it marked opened (N91) for
-  the run, which matters only if you rejoin it as a thread.
+- Interim (M2.2f3): `read` is keyed by room_id alone, threads included (as the
+  §6.2 example). It stays through leaving the room (§6.4 "Leaving") and is never
+  pruned, so the file grows with the rooms you visit, up to the 4 MiB limit,
+  past which the rooms with the longest ids lose theirs (N139). It only moves
+  forward: a saved `read` above the room's ids (a log with lower ids, the newest
+  message deleted) places no divider and waits until the room passes it. A room
+  whose log started over (N3, `RoomRestarted`) forgets it (found by the code
+  review). The same account under a new user_id (N70) takes the old entry when
+  it has none; a removed account's entry (N71) stays, and a new account given
+  its user_id (N94) would get its dividers and last room, which counts nothing
+  and sends nothing. A server that never connects in a run keeps its
+  `active_room`, so with several servers the next start may restore that one.
+  The last run's room is named to its session before the listing; if it is gone,
+  the session keeps it marked opened (N91) for the run, which matters only if
+  you rejoin it as a thread.
 - Revisit with M3 (server-kept read cursors, checkpoints in the UI).
 - Code: `internal/ui/state.go`, `cmd/apron-tui/state.go`.
 - Tests: `TestN101_RestartForgetsSavedRead`,
@@ -3930,6 +3931,39 @@ reactor the kept users do not hold. Found in the M2.4f2 spec review,
   with each reaction (later; not in M2.4f2's scope).
 - Code: `internal/ui/viewoverlay.go` (`whoReacted`).
 - Tests: `TestN138_ViewReactorNotKeptShowsUserID`.
+
+### N139. Length of room and user ids in the positions files (§2.4)
+
+PROTOCOL §2.4 gives opaque ids no length bound, so a server can make
+room or user ids long enough that the positions files (`state.json`,
+`tail-<name>.json`) pass the 4 MiB limit a file is read back under
+(D§7.7). Found in the fix-positions-file-over-limit spec review,
+2026-12-16.
+
+- Question (upstream): should §2.4 bound the length of an id?
+- Interim: the files stay within 4 MiB. Past it, a save leaves out, for
+  good (from memory too): unknown keys first, then user entries holding
+  nothing, then room entries, longest room id first (ties by room id,
+  then user id), then `active_room` values, then the user entries these
+  passes leave holding nothing; else the save fails and the old file stays
+  (only a huge address can still do that). An oversized file reads as
+  discarded, unless its `version` is newer.
+- Cost: a lost position costs output from now in `tail` and unread marks
+  in the UI, never a wrong resume. Known limit (decided by the user to
+  record, not fix; docs/BACKLOG.md): the tie between users is broken by
+  user id, not by which user is live, so after a `user_id` change (N70)
+  the live user's copy of a long-id room can be dropped while a dead
+  user's copy stays, and that room prints from now on the next run; the
+  same with N68's one entry per run for an unsaved invite. And a user
+  id's bytes count only once its last room goes, so a dead user with a
+  multi-MiB id costs every room with a longer id, the live user's
+  included, before its entry goes (a hostile server only).
+- What would settle it: a bound on id length in §2.4.
+- Code: `internal/persist/positions.go` (`Snapshot`, `trim`).
+- Tests: `TestN139_PositionsFileStaysWithinLimit`,
+  `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`,
+  `TestSaveOverLimitDropsLongestActiveRoomsLast`,
+  `TestSnapshotLeftOutIsForgotten`.
 
 
 ## Closed
