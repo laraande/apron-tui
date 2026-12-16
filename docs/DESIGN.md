@@ -2360,11 +2360,20 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
   removing anything.
 - **A version changes only for a key that an older build would misread.**
   A key that an older build can ignore is added without one, as `passkey`
-  was (D§7.6). A new version stops every older build on the machine, so it
-  is a last resort, and the release notes say so.
+  was (D§7.6). An older build writes such a key back unchanged beside the
+  known keys it changed (below), so it must stay true when they change (a
+  key derived from a checkpoint, a read cursor or the token records the
+  value it was derived from, so that a newer build can tell); otherwise
+  it needs a version. A new version stops every older build on the
+  machine, so it is a last resort, and the release notes say so.
 - **`account.json`**: version 1. A file of version 1 that is not an account
   file (bad JSON, unknown scheme, no version) is invalid, and the message
-  says that `apron-tui logout` removes it. Unknown keys are ignored.
+  says that `apron-tui logout` removes it. Unknown keys are ignored, and
+  written back unchanged by a save, while the account stays the same
+  user's (the file stored at that moment is read under the token lock);
+  another user's sign-in drops them, as it drops `passkey`. A save that
+  they would take past the file's size limit drops them too, so that the
+  token always lands in a file that reads.
 - **`servers.toml`**: version 1, written without a `version` key, so that
   builds from before this rule read it. Keys are only added. A key that
   this build does not know, in a version it knows, is an error, so a typo
@@ -2377,10 +2386,14 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
   older build. The starter file (D§7.1) names the build that wrote it in
   a comment only, which nothing reads (the M2.2h6 mockup's decision 8A).
 - **`state.json` and `tail-<name>.json`** (D§6.2): they hold positions only,
-  and losing them costs a fetch, never a message. An invalid file is
-  discarded and written again. A newer file is never guessed at: the older
-  build runs as if there were none, with persistence off, and says so.
-  It does not write the file.
+  and losing them costs a fetch, never a message. Unknown keys, at the
+  top, in a user's entry and in a room's, are ignored and written back
+  unchanged; a room or user entry this build forgets takes its unknown
+  keys with it, and a save that they would take past the file's size
+  limit drops them all. An invalid file is discarded and written again,
+  carrying nothing. A newer file is never guessed at: the older build
+  runs as if there were none, with persistence off, and says so. It does
+  not write the file.
 - **The folder of a server** is `servers/<key>`, made from the normalized
   address (D§6.2, D§7.6). A change to normalization or to the key that
   would move an existing folder hides the accounts people have: it needs a

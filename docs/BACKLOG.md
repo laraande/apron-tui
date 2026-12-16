@@ -776,23 +776,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   reconnect as the other popups do, and `Ctrl+K` in the popup is
   decided; or the help notes the screens that ignore them.
 
-### An older build's save drops keys a newer build added to its files
-
-- **Kind:** bug
-- **What goes wrong:** DESIGN §7.7 says a key an older build can ignore
-  is added without a version bump, as `passkey` was. But an older build
-  that rotates a token rewrites `account.json` from the fields it knows
-  (`Held.Save`, internal/auth/store.go), and an older UI or `tail`
-  rewrites the positions file the same way (persist/positions.go,
-  despite `Position`'s comment that a writer carries such keys
-  through): the newer key is lost on every save.
-- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
-  `config`, `debuglog`), by reading the code; no such key exists yet.
-- **Severity:** low today: it bites at the first unversioned key.
-- **Fix:** the user decides: keep unknown members through a read and
-  write (an `unknown` raw field written back), or DESIGN §7.7 says such
-  a key must be safe to lose. Before the first key added that way.
-
 ### A long word in an outbox row's error can never be read
 
 - **Kind:** bug

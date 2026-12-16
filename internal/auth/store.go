@@ -74,7 +74,11 @@ func (a Account) LogValue() slog.Value {
 // accountFile is account.json.
 type accountFile struct {
 	Version int `json:"version"`
-	Account `json:",inline"`
+	Account `json:",embed"`
+	// Unknown: members a newer build added without a version bump
+	// (docs/DESIGN.md §7.7). They live here, not in Account, which is
+	// compared with ==; Held.Save takes them from the stored file.
+	Unknown jsontext.Value `json:",embed"`
 }
 
 // valid reports whether a is something to sign in with.
@@ -171,6 +175,12 @@ var errInvalidAccount = errors.New("not a valid account file")
 // accountVersion, and errInvalidAccount for anything else that is not an
 // account file of this version.
 func parseAccount(b []byte, addr string) (a Account, ok bool, err error) {
+	f, ok, err := parseAccountFile(b, addr)
+	return f.Account, ok, err
+}
+
+// parseAccountFile is parseAccount with the file's unknown members.
+func parseAccountFile(b []byte, addr string) (f accountFile, ok bool, err error) {
 	// The version is read on its own first: a newer file may change any
 	// other key (docs/DESIGN.md §7.7).
 	var v struct {
@@ -180,32 +190,53 @@ func parseAccount(b []byte, addr string) (a Account, ok bool, err error) {
 	// a repeated name or bytes that are not UTF-8, must not hide its
 	// version.
 	if err := json.Unmarshal(b, &v, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)); err != nil {
-		return Account{}, false, errInvalidAccount
+		return accountFile{}, false, errInvalidAccount
 	}
 	if v.Version > accountVersion {
-		return Account{}, false, fmt.Errorf("%w (version %d)", ErrNewerFile, v.Version)
+		return accountFile{}, false, fmt.Errorf("%w (version %d)", ErrNewerFile, v.Version)
 	}
-	var f accountFile
 	if err := json.Unmarshal(b, &f); err != nil || f.Version != accountVersion {
-		return Account{}, false, errInvalidAccount
+		return accountFile{}, false, errInvalidAccount
 	}
 	if f.Address != addr {
-		return Account{}, false, nil
+		return accountFile{}, false, nil
 	}
 	if !f.valid() {
-		return Account{}, false, errInvalidAccount
+		return accountFile{}, false, errInvalidAccount
 	}
-	return f.Account, true, nil
+	return f, true, nil
 }
 
-// Save writes a as the account of the held address.
+// Save writes a as the account of the held address. The unknown members
+// of the file stored now are written back with it, when that is a valid
+// account file of this version for this address and names the same user
+// as a (docs/DESIGN.md §7.7); otherwise, or when they would take the
+// file past accountLimit, only the known keys are written.
 func (h *Held) Save(a Account) error {
 	a.Address = h.addr
-	b, err := json.Marshal(accountFile{Version: accountVersion, Account: a}, jsontext.Multiline(true), jsontext.WithIndent("  "))
+	f := accountFile{Version: accountVersion, Account: a}
+	if b, err := persist.ReadPrivate(filepath.Join(h.dir, AccountFile), accountLimit); err == nil {
+		if old, ok, err := parseAccountFile(b, h.addr); err == nil && ok && old.UserID == a.UserID {
+			f.Unknown = old.Unknown
+		}
+	}
+	b, err := marshalAccount(f)
+	if err == nil && len(b) > accountLimit && f.Unknown != nil {
+		// Written out indented, the carried members can outgrow the
+		// limit, and no build would read the token again: they go.
+		f.Unknown = nil
+		b, err = marshalAccount(f)
+	}
 	if err != nil {
 		return err
 	}
-	return persist.WritePrivate(filepath.Join(h.dir, AccountFile), append(b, '\n'))
+	return persist.WritePrivate(filepath.Join(h.dir, AccountFile), b)
+}
+
+// marshalAccount is account.json's bytes, as Save writes them.
+func marshalAccount(f accountFile) ([]byte, error) {
+	b, err := json.Marshal(f, jsontext.Multiline(true), jsontext.WithIndent("  "))
+	return append(b, '\n'), err
 }
 
 // Unlock releases the lock. It may be called more than once.
