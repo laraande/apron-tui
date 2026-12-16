@@ -175,7 +175,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms` | open, interim (as the web client, the user's call, 2026-12-03) |
-| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`, `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`, `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`, `TestN79_AddServerNeverMatchesABadRow`, `TestN79_OnlyBadEntriesOpenTheUI`, `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
@@ -2096,7 +2096,27 @@ first stopped the whole UI for any of them.
   start without it?
 - Interim: start without it. The server is listed as `not connected`, the
   status bar gives the reason, and the other servers connect as usual.
-  Two entries that normalize to one address get one session.
+  Two entries that normalize to one address get one session. An entry
+  that is not a valid address (or has none) is listed the same way, in
+  file order, with no session: shown without its query, and with `…@`
+  (U+2026, then `@`) in place of a user name or password (`(no address)`
+  for an empty one), with the problem
+  `servers.toml: <entry>: <error>` as `check` words it; entries shown
+  alike are one row (the user, 2026-12-15). A query inside the kept
+  fragment goes too. A shown entry is never an address `auth.Normalize`
+  returns, so a valid entry of the same server is its own row and
+  `/add-server` never matches a bad row (the user, 2026-12-15). An entry
+  in which any part may be a user name, password or query (its host is
+  not known, or an @ is left outside its query) shows as
+  `(address hidden)` (the user, 2026-12-15, keeping the fix's interim
+  answer; the rule's home is `entryShown`, `cmd/apron-tui/ui.go`). An
+  entry refused for its query alone (a control character in it) would
+  show as the address it is without the
+  query, which `auth.Normalize` returns, so it shows as
+  `(address hidden)` too. A row shown with `…@` does not parse as a URL
+  (Go refuses a non-ASCII user name), so its sidebar name is the whole
+  shown entry, not host and path. The `…` is drawn as it is, also under
+  the ASCII locale.
 - Decided (the user, 2026-12-03), for a `ws://` address of another
   machine: the client stops and asks "Insecure connection to <server>. Do
   you wish to continue? [y/N]", defaulting to no. A yes holds for that
@@ -2146,7 +2166,13 @@ first stopped the whole UI for any of them.
   (The web client connects any `ws://` address and leaves the blocking
   to the browser, which refuses `ws://` from an https page; a terminal
   has no such guard.)
-- Tests: `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`,
+- Tests: `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`,
+  `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`,
+  `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`,
+  `TestN79_AddServerNeverMatchesABadRow`,
+  `TestN79_OnlyBadEntriesOpenTheUI`,
+  `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`,
+  `TestServerStates`,
   `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`,
   `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`,
   `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`,

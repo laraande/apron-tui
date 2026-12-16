@@ -612,13 +612,18 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **What goes wrong:** an address may carry a secret in its query
   (`wss://chat.example/ws?key=…`). `check`, `debug.log`, the sidebar and
   the server panel show it without the query, but `tail`, `login`,
-  `logout`, the ws:// question and the UI's start-up error print it
-  whole; the UI's sign-in runs `login`'s code, so the query lands in
-  the pane's scrollback, mirrored to the phone. "Without the query" is
-  decided in three copies that already differ (`withoutQuery` in
-  cmd/apron-tui/check.go and in internal/ui/serverlog.go, and
-  debuglog's `OpenServerFile`), against the STANDARDS rule on one
-  shared helper.
+  `logout`, the ws:// question and the UI's warning on exit that the
+  read positions were not saved print it whole; the UI's sign-in runs
+  `login`'s code, so the query lands in the pane's scrollback, mirrored
+  to the phone. `check` prints an invalid `servers.toml` entry with its
+  user name and password (`withoutQuery` keeps them; the
+  fix-invalid-server-entry code review, 2026-12-15). "Without the query"
+  is decided in four copies that already differ (`withoutQuery` in
+  cmd/apron-tui/check.go and in internal/ui/serverlog.go, debuglog's
+  `OpenServerFile`, and `entryShown` in cmd/apron-tui/ui.go, which also
+  drops a user name and password and a query inside the fragment, and
+  shows some entries as `(address hidden)`), against the STANDARDS rule
+  on one shared helper.
 - **Where seen:** the M2 code review (2026-12-15, `cmd` and the
   security pass), by reading the code.
 - **Severity:** medium: a secret in scrollback and logs, for servers
@@ -721,23 +726,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** the fix lane (`cmd/apron-tui`): pass the yes to
   `loginOutcome` as a field of `loginEnv`, not a flag, and print a
   plain line for it.
-
-### One invalid `servers.toml` entry stops the whole UI
-
-- **Kind:** bug
-- **What goes wrong:** with one entry written as `https://x.example`
-  among three, `apron-tui` exits 1 and opens nothing
-  (cmd/apron-tui/ui.go), while `check` reports that entry and checks
-  the others, and the UI already lists a server it cannot connect to
-  with its problem (`TestN79_OneServerDoesNotStopTheUI`). The error also
-  prints the address with its query (see "An address's secret query
-  shows in the CLI's lines").
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code; maybe on purpose (the reviewer was not sure).
-- **Severity:** low: the user fixes the file and starts again.
-- **Fix:** the user decides: list the entry as a server with its
-  problem and open the UI for the rest (the fix lane), or keep the stop
-  and write down why the UI differs from `check`.
 
 ### `servers.toml` over 1 MiB is cut, and the cut is saved
 
