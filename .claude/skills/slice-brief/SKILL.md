@@ -119,6 +119,14 @@ rest:
   position bound (between the read cursor and the newest message, or
   after it), and the Scope says the same as the Decisions (M2.4b's B1
   and its Scope disagreed).
+- **Where it does nothing.** For each new input or behavior (a key, a
+  tap, the wheel, a command), list where it does nothing, and for each
+  such place say how far that reaches: the whole screen, or only one
+  part of it (a pane, a row, a heading) while the rest still acts.
+  M2.4g's B7 said taps do nothing on a pane with no room, and left open
+  whether that stops taps on the whole screen or on the pane only, and
+  what a tap on that pane's heading does; each was a brief change and a
+  new run.
 - **Cases for Stop and ask.** For each case Stop and ask would name
   ("a row kind or state the rule doesn't cover"), check whether it can
   happen (the store, the client). Each that can is a question for the
@@ -290,6 +298,13 @@ Rules for the parts:
   until it prints nothing. It checks the format and the coverage of the
   row's criteria and the decisions, and that no line is over 80 columns
   (`make check`'s rule), not whether the items are right.
+- Read each checklist item that names a mode or a width, or is checked
+  at one (a `hc` item runs at the runner's 100 columns), against every
+  decision in that mode and at that width: work out what the decisions
+  put on screen there. The item says the same, or one of them changes,
+  the user's call. M2.4g's C21 said the hint shows in SELECT; its
+  hand check runs at 100 columns, where B5 drops it, and the run
+  stopped on it.
 - Show the user the Decisions, the Checklist and Stop and ask, and get
   their OK. Then set `Agreed:` to that day, and run the check again
   without `--draft`: it refuses `pending`.

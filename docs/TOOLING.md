@@ -47,20 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### slice-brief asks where each new behavior does nothing
-
-What hurt: M2.4g needed three runs because the brief left the scope of its
-exceptions open (whether a pane with no room stops taps on the whole
-screen or on the pane only, B7; a heading tap with no room; a checklist
-item that contradicted decision B5 at 100 columns).
-Evidence: M2.4g, 2026-12-14; hits: 3 findings, each a brief change and a
-new run.
-Fix sketch: step 2 of slice-brief gets a bullet (for each new input or
-behavior: where does it do nothing, the whole screen or one part?), and
-step 4 reads each checklist item that names a width or a mode against the
-decisions at that width.
-Size: S.
-
 ### slice-brief lines from the sweeps
 
 What hurt: briefs left open what a run then found as a stop or a review
