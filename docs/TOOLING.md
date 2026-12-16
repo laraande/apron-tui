@@ -60,6 +60,20 @@ paths against the table's Spec column (or refuses a `false` that the
 paths contradict), so the run's own fixer takes the finding.
 Size: S.
 
+### A builder commits the trailer the user's instructions forbid
+
+What hurt: the `brief-to-pr` builder ended its fix commit with a
+session-link trailer, which the user's own instructions forbid in
+commits; the run's fixer was refused the same trailer by auto mode, but
+the builder's commit went through and was amended by hand before the
+push.
+Evidence: fix-address-secret-query-labels, #356, 2026-12-16; hits: 1.
+Fix sketch: the builder's and fixer's prompts give the exact trailer
+lines to use, and pr-ready's step 4 checks `git log --format=%B` of the
+branch for a session link before `mark-ready.sh` (or the hook refuses
+one).
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
