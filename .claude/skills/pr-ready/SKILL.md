@@ -227,10 +227,14 @@ reviews with the draft description's path.
    the result is not an empty one: the agent looks for it in the
    skill's earlier output, or asks the agent that ran the skill once
    more for those two lines only (never runs the review again for
-   them). If a line is still missing after that, the agent gives its
-   own two lines in its place, keeps the findings, checks each against
-   the worktree's diff at that HEAD itself, and says so: its lines then
-   count as the skill's. If a line is empty or differs from
+   them). An empty shortstat output is an empty line, not a missing
+   one. If both lines are still missing after that, and the review
+   returned at least one finding and every finding names a file and
+   line in the worktree's `main...HEAD` diff, the agent gives its own
+   two lines in their place, keeps the findings, and says so: its
+   lines then count as the skill's. With only one line missing, no
+   findings, or a finding outside that diff, the lines count as
+   differing. If a line is empty or differs from
    the agent's, the agent reviews `main...HEAD` in the worktree
    itself, at the table's level, with the claims list below and
    docs/review/STANDARDS.md, says so, and does not invoke the skill
@@ -286,8 +290,9 @@ cite the rule a finding breaks, and to give, before its findings, the HEAD it
 reviewed (`git -C <worktree> rev-parse HEAD`) and the line `git -C
 <worktree> diff --no-renames --shortstat main...HEAD` printed; for the
 code review, the skill's own (tell it to print both), not the agent's,
-unless the agent reviewed the worktree itself or, the skill's lines
-missing, checked each finding against its own HEAD (2, above). Before
+unless the agent reviewed the worktree itself or, both of the skill's
+lines missing, found each of its findings in the worktree's diff (2,
+above). Before
 you take its findings, compare both with your own: a review whose line
 is empty or differs read another checkout (the built-in skills fill
 their diff from the agent's working directory, often the main
