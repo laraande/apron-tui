@@ -38,35 +38,21 @@ type uiState struct {
 // non-empty note says why it is not used or not saved; st is nil when it
 // is not used.
 func openState(sd, addr string) (st *uiState, note string) {
-	dir, err := persist.EnsureServerDir(sd, addr)
-	if err != nil {
-		return nil, "the state of this server cannot be saved: " + err.Error()
+	o, lockErr, readErr := persist.OpenPositions(sd, addr, "")
+	if lockErr != nil {
+		return nil, "the state of this server cannot be saved: " + lockErr.Error()
 	}
-	st = &uiState{addr: addr, lockPath: persist.StateLock(dir), now: time.Now, write: persist.WritePrivate}
-	lock, ok, err := persist.TryLock(st.lockPath)
-	if err != nil {
-		return nil, "the state of this server cannot be saved: " + err.Error()
-	}
-	if !ok {
+	if o.Busy {
 		// docs/DESIGN.md §6.2: one writer per file.
 		note = "another apron-tui runs for this server; this one saves no state (the room you are in, where you read to)"
 	}
-	pos, _, err := persist.LoadPositions(persist.StateFile(dir), addr)
-	if err != nil {
-		if lock != nil {
-			lock.Unlock()
-		}
-		if errors.Is(err, persist.ErrNewerPositions) {
-			// docs/DESIGN.md §7.7: neither used nor written.
-			return nil, "state.json of this server was written by a newer apron-tui; it is not used or saved (update apron-tui to use it)"
-		}
-		return nil, "the state of this server cannot be read: " + err.Error()
+	if errors.Is(readErr, persist.ErrNewerPositions) {
+		// docs/DESIGN.md §7.7: neither used nor written.
+		return nil, "state.json of this server was written by a newer apron-tui; it is not used or saved (update apron-tui to use it)"
+	} else if readErr != nil {
+		return nil, "the state of this server cannot be read: " + readErr.Error()
 	}
-	st.pos = pos
-	if ok {
-		st.lock = lock
-	}
-	return st, note
+	return &uiState{addr: addr, pos: o.Positions, lockPath: o.LockPath, lock: o.Lock, now: time.Now, write: persist.WritePrivate}, note
 }
 
 // ActiveRoom implements ui.State.

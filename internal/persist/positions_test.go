@@ -225,3 +225,75 @@ func TestPositionsReadAndActiveRoom(t *testing.T) {
 		t.Errorf("users %v", got)
 	}
 }
+
+// OpenPositions: the file and lock of the UI or of a named tail, the lock
+// held for the one writer, or not when another holds it, and let go when
+// the file does not read.
+func TestOpenPositions(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	dir := ServerDir(sd, addr)
+
+	o, lockErr, readErr := OpenPositions(sd, addr, "")
+	if lockErr != nil || readErr != nil {
+		t.Fatal(lockErr, readErr)
+	}
+	if o.Path != StateFile(dir) || o.LockPath != StateLock(dir) || o.How != Missing || o.Lock == nil || o.Busy || o.Positions == nil {
+		t.Fatalf("state.json: %+v", o)
+	}
+	o.Lock.Unlock()
+
+	o, lockErr, readErr = OpenPositions(sd, addr, "default")
+	if lockErr != nil || readErr != nil {
+		t.Fatal(lockErr, readErr)
+	}
+	if o.Path != TailFile(dir, "default") || o.LockPath != TailLock(dir, "default") || o.Lock == nil || o.Busy {
+		t.Fatalf("tail: %+v", o)
+	}
+	// Another writer: read, but not held.
+	o2, lockErr, readErr := OpenPositions(sd, addr, "default")
+	if lockErr != nil || readErr != nil {
+		t.Fatal(lockErr, readErr)
+	}
+	if !o2.Busy || o2.Lock != nil || o2.Positions == nil {
+		t.Errorf("second writer: %+v", o2)
+	}
+	o.Lock.Unlock()
+
+	// A file of another server is read as empty, Discarded.
+	if err := WritePrivate(o.Path, []byte(`{"version":1,"address":"wss://other/","users":{}}`)); err != nil {
+		t.Fatal(err)
+	}
+	o, _, readErr = OpenPositions(sd, addr, "default")
+	if readErr != nil || o.How != Discarded || o.Lock == nil {
+		t.Fatalf("discarded: %+v, %v", o, readErr)
+	}
+	o.Lock.Unlock()
+
+	// A newer file: an error, and the lock let go.
+	if err := WritePrivate(o.Path, []byte(`{"version":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	o, lockErr, readErr = OpenPositions(sd, addr, "default")
+	if lockErr != nil || !errors.Is(readErr, ErrNewerPositions) || o.Lock != nil || o.Positions != nil || o.Busy {
+		t.Fatalf("newer: %+v, %v, %v", o, lockErr, readErr)
+	}
+	l, ok, err := TryLock(o.LockPath)
+	if err != nil || !ok {
+		t.Fatalf("the lock was kept: %v, %v", ok, err)
+	}
+	// Held elsewhere and newer: both are said.
+	o, _, readErr = OpenPositions(sd, addr, "default")
+	if !o.Busy || !errors.Is(readErr, ErrNewerPositions) {
+		t.Errorf("busy and newer: %+v, %v", o, readErr)
+	}
+	l.Unlock()
+
+	// A file where the state directory goes: a lock error, nothing open.
+	bad := filepath.Join(t.TempDir(), "state")
+	if err := os.WriteFile(bad, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if o, lockErr, readErr = OpenPositions(bad, addr, ""); lockErr == nil || readErr != nil || o.Lock != nil {
+		t.Errorf("bad state directory: %+v, %v, %v", o, lockErr, readErr)
+	}
+}

@@ -69,44 +69,36 @@ type resumer struct {
 // openResume takes the lock of the named tail and reads its positions
 // (docs/DESIGN.md §6.2, §7.7). A non-zero code ends tail.
 func openResume(sd, addr, name string, e *out.Printer) (*resumer, int) {
-	dir, err := persist.EnsureServerDir(sd, addr)
-	if err != nil {
-		e.Printf("tail: %s", sanitize.Line(err.Error()))
+	o, lockErr, readErr := persist.OpenPositions(sd, addr, name)
+	if lockErr != nil {
+		e.Printf("tail: %s", sanitize.Line(lockErr.Error()))
 		return nil, 1
 	}
-	r := &resumer{name: name, path: persist.TailFile(dir, name), lockPath: persist.TailLock(dir, name), told: map[string]bool{}}
-	lock, ok, err := persist.TryLock(r.lockPath)
-	if err != nil {
-		e.Printf("tail: %s", sanitize.Line(err.Error()))
-		return nil, 1
-	}
-	if !ok {
+	// The lock is let go when the file does not read.
+	r := &resumer{name: name, path: o.Path, lockPath: o.LockPath, lock: o.Lock, saving: o.Lock != nil, told: map[string]bool{}}
+	if o.Busy {
 		// docs/DESIGN.md §6.2: one writer per file.
 		e.Printf("tail: another tail --resume=%s runs for this server; this one starts from the saved positions but saves none", sanitize.Line(name))
 	}
-	r.lock, r.saving = lock, ok
-	pos, how, err := persist.LoadPositions(r.path, addr)
 	switch {
-	case errors.Is(err, persist.ErrNewerPositions):
+	case errors.Is(readErr, persist.ErrNewerPositions):
 		// docs/DESIGN.md §7.7: a newer file is never guessed at, nor
 		// written.
 		e.Printf("tail: %s was written by a newer apron-tui; printing from now, and saving no positions (update apron-tui to use it)", sanitize.Line(r.path))
-		r.release()
 		return r, 0
-	case err != nil:
-		r.release()
-		e.Printf("tail: %s", sanitize.Line(err.Error()))
+	case readErr != nil:
+		e.Printf("tail: %s", sanitize.Line(readErr.Error()))
 		return nil, 1
-	case how == persist.Discarded && r.saving:
+	case o.How == persist.Discarded && r.saving:
 		e.Printf("tail: %s is not a positions file of this server; it will be replaced", sanitize.Line(r.path))
-	case how == persist.Discarded:
+	case o.How == persist.Discarded:
 		e.Printf("tail: %s is not a positions file of this server; it is ignored", sanitize.Line(r.path))
 	}
-	r.pos = pos
+	r.pos = o.Positions
 	r.c0 = map[string]map[string]proto.LogID{}
-	for _, u := range pos.Users() {
+	for _, u := range r.pos.Users() {
 		rooms := map[string]proto.LogID{}
-		for id, p := range pos.Rooms(u) {
+		for id, p := range r.pos.Rooms(u) {
 			// A value that is not a log_id is no position.
 			if c, err := proto.ParseLogID(p.Checkpoint); err == nil && proto.ValidOpaqueID(id) {
 				rooms[id] = c
