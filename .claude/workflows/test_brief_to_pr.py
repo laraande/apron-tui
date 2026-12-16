@@ -238,6 +238,18 @@ class BriefToPr(unittest.TestCase):
         self.assertEqual(self.labels(out)[-3:], ["fix", "re-check", "second code review"])
         self.assertEqual(out["result"]["status"], "built")
 
+    def test_code_review_own_lines_count_when_the_skill_left_them_out(self):
+        # #342, #343: the skill's report had no HEAD or shortstat line.
+        changed = dict(FIXED, nontest_changed=True, fixed=["F1"])
+        results = clean(**{"code review": finding("F1"), "fix": changed,
+                           "re-check": NONE, "second code review": NONE})
+        out = self.run_script(FIX_ARGS, results)
+        for label in ("code review", "second code review"):
+            prompt = self.call(out, label)["prompt"]
+            self.assertIn("checked each finding against that HEAD", prompt, label)
+            self.assertNotIn("your own only when you reviewed the worktree yourself",
+                             prompt, label)
+
     def test_there_is_no_third_review(self):
         changed = dict(FIXED, nontest_changed=True, fixed=["F1"])
         results = clean(**{"code review": finding("F1"), "fix": changed,
