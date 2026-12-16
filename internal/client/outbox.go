@@ -11,10 +11,13 @@ import (
 )
 
 // The outbox of docs/DESIGN.md §5.4 (decision 4, P-M2, UX-5): every
-// message post waits here until its result comes, so that a post is never
-// lost, never posted twice by a blind retry, and never posted out of order.
-// M2.3b1 takes message posts only; the other writes join it with the
-// slices that add them. status and me {status} never go through it.
+// write waits here until its result comes, so that it is never lost, never
+// sent twice by a blind retry, and never sent out of order. A post is an
+// entry's default form (Send); any other write is a write (enqueue): a
+// method, a builder of its params from the current state, and, for a write
+// that sets state, the "already holds" and "changed meanwhile" tests of
+// §5.4 (V-P-6). The M3 slices add the writes. status and me {status} never
+// go through it: they stay one-shot requests.
 //
 // The entries live on the Session behind a lock, so that Send never drops
 // a post (s.cmds may be full) and returns its key at once. The session
@@ -93,10 +96,16 @@ const (
 	// InvalidReply: the server's answer fits no shape of §1.1, so whether
 	// it was posted is unknown. R sends it again with the same id.
 	InvalidReply
+	// Changed: a write that sets state found its record changed since the
+	// snapshot it was based on, to something other than it sets
+	// (docs/DESIGN.md §5.4 "changed meanwhile"). It was not sent (again):
+	// one written before may have been applied before the change
+	// (MayBePosted).
+	Changed
 )
 
 func (c FailCause) String() string {
-	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply"}[c]
+	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile"}[c]
 }
 
 // Failure is why an entry failed.
@@ -112,13 +121,17 @@ type Failure struct {
 	SameAccount bool
 }
 
-// OutboxEntry is one post in the outbox, as the UI sees it. It is a copy.
+// OutboxEntry is one entry in the outbox, a post or another write, as the
+// UI sees it. It is a copy.
 type OutboxEntry struct {
 	// Key names the entry for RetrySend and DiscardSend. It stays the same
 	// when the request id changes (R after OtherUser).
-	Key   uint64
-	Post  Post
-	State EntryState
+	Key uint64
+	// Method is the write's method: proto.MethodMessage for a post, whose
+	// Post this is; another for the writes of M3, whose Post is zero.
+	Method string
+	Post   Post
+	State  EntryState
 	// Written is when it was last written; zero when never.
 	Written time.Time
 	// NoReply: Sending for NoReplyAfter. Stalled: Sending for
@@ -141,10 +154,10 @@ type OutboxEntry struct {
 	MayBePosted bool
 }
 
-// OutboxChanged is the whole outbox, in the order the posts were sent,
-// after each change: a new post, a write, a result, a state change, the
+// OutboxChanged is the whole outbox, in the order the entries were made,
+// after each change: a new entry, a write, a result, a state change, the
 // NoReplyAfter and StalledAfter marks, and the end of a retry_after wait.
-// An entry whose post got its result is not in it any more.
+// An entry that got its result is not in it any more.
 type OutboxChanged struct {
 	Entries []OutboxEntry
 	// Confirmed are the posts whose result came since the last event. Its
@@ -204,13 +217,58 @@ func paramsOf(p Post) postParams {
 	return pp
 }
 
+// write is an outbox write other than a post (docs/DESIGN.md §5.4). check
+// and build run on the session loop, except build of a creating write,
+// which enqueue calls once with a nil state. method, queue and creates
+// may run on any goroutine: they read only the write's own fields.
+type write interface {
+	// method is the request's method.
+	method() string
+	// queue names the queue it waits in: a room_id, "" for none. A queue's
+	// head waits for its room to be ready, as a post does.
+	queue() string
+	// creates: a creating write (§5.4 "R on a failed entry"): built once,
+	// never checked, and R sends it again with the same id (a new one when
+	// made as another user, as for a post). Otherwise it sets state: it is
+	// an intent, checked before each write but R's rewrite of a stalled
+	// one, and built again, under a new id, by R on a failed one.
+	creates() bool
+	// check is steps 1 and 2 of §5.4 for a write that sets state, against
+	// the current state after the room's recovery (N143: never a failed
+	// one). N142: how it compares a value the server may normalize is the
+	// write's.
+	check(st *sessionState) verdict
+	// build returns its params: for a write that sets state, from the
+	// current state (step 3).
+	build(st *sessionState) any
+}
+
+// verdict is what check found (docs/DESIGN.md §5.4).
+type verdict uint8
+
+const (
+	// sendIt: step 3: a queued entry is built and sent, an unconfirmed one
+	// sent again unchanged.
+	sendIt verdict = iota
+	// holds: step 1: the intended state already holds; the entry is done,
+	// nothing sent and nothing reported (V-P-6).
+	holds
+	// changed: step 2: a newer snapshot than the base differs from the
+	// intent; the entry fails with Changed.
+	changed
+)
+
 type entry struct {
-	key    uint64
+	key uint64
+	// post and params are a post's; w is nil then. Any other write is w,
+	// and built holds its params, as built for its current request id.
 	post   Post
 	params postParams
+	w      write
+	built  any
 	reqID  string
 	// prevIDs are the ids it was written with before R gave it a new one
-	// (OtherUser): a late result to one of them still means it was posted.
+	// (OtherUser, or any write that sets state): a late result to one of them still means it was posted.
 	prevIDs []string
 	// user is the user_id it was made as; "" before the first sign-in of
 	// the process: it takes that sign-in's identity (agreed for M2.3b1).
@@ -228,7 +286,8 @@ type entry struct {
 	// writes counts the writes that may have reached the server.
 	writes int
 	// maybe: it failed with no usable answer after a write (Expired,
-	// InvalidReply, OtherUser once written), so it may have been posted;
+	// InvalidReply, OtherUser or Changed once written), so it may have
+	// been posted or applied;
 	// R keeps it.
 	maybe bool
 	fail  *Failure
@@ -237,6 +296,13 @@ type entry struct {
 	// sameAccount: in flight when the account's user_id changed (N114);
 	// its failure says so when its answer comes.
 	sameAccount bool
+	// late: a write that sets state, unconfirmed, whose sign-in came past
+	// ResendWindow (N4): it expires unless its check finds it done or
+	// changed (docs/DESIGN.md §5.4: the 60 s rule is step 3's).
+	late bool
+	// held: unconfirmed, it waited on its room's failed recovery (N143);
+	// the 60 s rule runs again at its check, however long that took.
+	held bool
 }
 
 // outbox is the Session's outbox. mu guards everything in it.
@@ -247,7 +313,8 @@ type outbox struct {
 	// user is the user_id of the latest sign-in; "" before the first.
 	user  string
 	dirty bool // changed since the last OutboxChanged
-	// forget are the ids of posts discarded while sending: the loop drops
+	// forget are the ids of entries discarded while sending, or answered
+	// under an id R replaced: the loop drops
 	// their calls.
 	forget []string
 	// confirmed are the results since the last OutboxChanged.
@@ -274,6 +341,27 @@ func (s *Session) Send(p Post) (uint64, error) {
 	if _, err := proto.EncodeRequest(e.reqID, proto.MethodMessage, e.params); err != nil {
 		return 0, err
 	}
+	return s.add(e), nil
+}
+
+// enqueue adds a write other than a post to the outbox and returns its key
+// at once, as Send does. A creating write is built here, once, and not
+// queued when its frame would exceed proto.MaxFrameSize (P-m8); a write
+// that sets state is built by the loop, when it can be written, from the
+// state then (docs/DESIGN.md §5.4).
+func (s *Session) enqueue(w write) (uint64, error) {
+	e := &entry{w: w, reqID: proto.NewRequestID()}
+	if w.creates() {
+		e.built = w.build(nil)
+		if _, err := proto.EncodeRequest(e.reqID, w.method(), e.built); err != nil {
+			return 0, err
+		}
+	}
+	return s.add(e), nil
+}
+
+// add puts e at the end of the outbox and returns its key.
+func (s *Session) add(e *entry) uint64 {
 	ob := &s.ob
 	ob.mu.Lock()
 	ob.seq++
@@ -282,19 +370,40 @@ func (s *Session) Send(p Post) (uint64, error) {
 	ob.dirty = true
 	ob.mu.Unlock()
 	s.pokeOutbox()
-	return e.key, nil
+	return e.key
+}
+
+// queue is the queue e waits in: its room's.
+func (e *entry) queue() string {
+	if e.w != nil {
+		return e.w.queue()
+	}
+	return e.post.RoomID
+}
+
+// method is e's request method.
+func (e *entry) method() string {
+	if e.w != nil {
+		return e.w.method()
+	}
+	return proto.MethodMessage
+}
+
+// intent reports a write that sets state (docs/DESIGN.md §5.4).
+func (e *entry) intent() bool {
+	return e.w != nil && !e.w.creates()
 }
 
 // Adopt takes over old's outbox, before Run: s is the session started for
 // the same server after old ended, as after a sign-in from inside the UI
 // to a server that was signed out (docs/DESIGN.md §7.1; slice M2.3d2).
-// Every post keeps its key and request id, as §1.2 asks of a retry also
+// Every entry keeps its key and request id, as §1.2 asks of a retry also
 // across reconnects (the server deduplicates by user_id and id), and s
 // treats them as a reconnect would (docs/DESIGN.md §5.4, §5.5): at its
 // sign-in, SignedIn.Previous is old's identity, those of another user
 // fail (docs/DESIGN.md §5.7), the unconfirmed obey the 60 s rule (N4)
 // from the time written, and the queued go once their rooms are ready. A
-// failed post stays failed until RetrySend. old must have ended: returned
+// failed entry stays failed until RetrySend. old must have ended: returned
 // from Run, or emitted its last StateChanged (SignedOut, or a failure
 // that ends it); s must not have started.
 func (s *Session) Adopt(old *Session) error {
@@ -329,9 +438,11 @@ func (s *Session) Adopt(old *Session) error {
 
 // RetrySend is R (docs/DESIGN.md §5.4). On a failed entry it sends the
 // failed entries of its queue again, from the head, oldest first: with
-// the same id, or as a new post with a new id when it was made as another
-// user than the current one. On a stalled entry it writes the same frame
-// again, with the same id. On an entry held behind its queue's head, it
+// the same id, or as a new operation with a new id when it was made as
+// another user than the current one, or is a write that sets state (built
+// again from the current state, after its check). On a stalled entry it
+// writes the same frame again, with the same id, unchecked (the §5.4
+// table's sending row). On an entry held behind its queue's head, it
 // acts on that head (V-UX-7: R on either). Otherwise it does nothing; in
 // particular during a retry_after wait.
 func (s *Session) RetrySend(key uint64) {
@@ -342,27 +453,37 @@ func (s *Session) RetrySend(key uint64) {
 	if e == nil {
 		return
 	}
-	if h := ob.head(e.post.RoomID); e.state == Queued && h != e {
+	if h := ob.head(e.queue()); e.state == Queued && h != e {
 		e = h
 	}
 	switch {
 	case e.state == Failed:
 		for _, q := range ob.entries {
-			if q.post.RoomID != e.post.RoomID || q.state != Failed {
+			if q.queue() != e.queue() || q.state != Failed {
 				continue
 			}
 			// A RateLimited entry keeps the delay of its last answer: R
 			// waits it out.
 			q.state, q.fail, q.retries = Queued, nil, 0
-			if q.user != ob.user && ob.user != "" {
-				// §1.2: deduplication is per user_id; a new operation.
+			other := q.user != ob.user && ob.user != ""
+			if other || q.intent() {
+				// §1.2: deduplication is per user_id; a new operation. A
+				// write that sets state is always one (§5.4): checked and
+				// built again from the current state before it goes. A
+				// creating write keeps its params, as a post does.
 				q.prevIDs = append(q.prevIDs, q.reqID)
-				q.user, q.reqID = ob.user, proto.NewRequestID()
+				q.reqID = proto.NewRequestID()
+				if q.intent() {
+					q.built = nil
+				}
+			}
+			if other {
+				q.user = ob.user
 				q.retryAt = time.Time{} // the previous user's wait
 			}
 			// Answered or given up: the 60 s rule runs again from its next
 			// write.
-			q.written, q.writtenWall = time.Time{}, time.Time{}
+			q.written, q.writtenWall, q.late, q.held = time.Time{}, time.Time{}, false, false
 		}
 	case e.state == Sending && e.stalled && e.user != ob.user:
 		// In flight across an identity change: written again it would be
@@ -380,7 +501,7 @@ func (s *Session) RetrySend(key uint64) {
 // head is the first entry of a room's queue; nil when it has none.
 func (ob *outbox) head(room string) *entry {
 	for _, e := range ob.entries {
-		if e.post.RoomID == room {
+		if e.queue() == room {
 			return e
 		}
 	}
@@ -428,7 +549,7 @@ func (ob *outbox) find(key uint64) *entry {
 }
 
 func (e *entry) view(held bool) OutboxEntry {
-	v := OutboxEntry{Key: e.key, Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
+	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
 	if e.fail != nil {
 		f := *e.fail
@@ -454,7 +575,7 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 	held := map[string]bool{}
 	seen := map[string]bool{}
 	for _, e := range ob.entries {
-		q := e.post.RoomID
+		q := e.queue()
 		ev.Entries = append(ev.Entries, e.view(seen[q] && held[q]))
 		if !seen[q] {
 			seen[q], held[q] = true, e.holds(now)
@@ -516,7 +637,10 @@ func (l *loop) outboxStep() {
 
 // writable returns the entries to write now: each queue's head, when the
 // connection is live and the room is ready, and a stalled head that R
-// asked to write again. They are marked Sending. ob.mu held.
+// asked to write again. A write that sets state is checked first
+// (docs/DESIGN.md §5.4): one that already holds is done, one changed
+// meanwhile fails, and a queued one is built from the current state.
+// ob.mu held.
 func (l *loop) writable(now time.Time) []*entry {
 	if l.state != Live {
 		return nil
@@ -524,8 +648,9 @@ func (l *loop) writable(now time.Time) []*entry {
 	ob := &l.s.ob
 	var todo []*entry
 	seen := map[string]bool{}
-	for _, e := range ob.entries {
-		q := e.post.RoomID
+	for i := 0; i < len(ob.entries); i++ {
+		e := ob.entries[i]
+		q := e.queue()
 		if seen[q] {
 			continue
 		}
@@ -534,6 +659,60 @@ func (l *loop) writable(now time.Time) []*entry {
 		case Queued, Unconfirmed:
 			if e.retryAt.After(now) || !l.ready(q) || e.user != ob.user {
 				continue
+			}
+			if !e.intent() {
+				break
+			}
+			if l.phase(q) == PhaseFailed {
+				// N143: its check would read the state from before the
+				// drop. It waits, and holds its queue, until a recovery
+				// completes. An unconfirmed one that waits past the 60 s
+				// expires then, unless its check finds it done or changed
+				// (N4; found by the re-check of the fixes).
+				e.held = e.state == Unconfirmed
+				continue
+			}
+			if e.held && e.elapsed(now) > ResendWindow {
+				e.late = true
+			}
+			switch e.w.check(l.st) {
+			case holds:
+				// Step 1: done; nothing sent, nothing reported (V-P-6). The
+				// entry behind it is its queue's head now.
+				ob.entries = slices.Delete(ob.entries, i, i+1)
+				ob.dirty = true
+				i--
+				seen[q] = false
+				continue
+			case changed:
+				// Step 2: not sent (again). Written before, it may have been
+				// applied before the change.
+				e.state, e.fail = Failed, &Failure{Cause: Changed}
+				e.maybe = e.maybe || !e.written.IsZero()
+				ob.dirty = true
+				continue
+			}
+			if e.late {
+				// Step 3's 60 s rule (N4), which the sign-in left to the
+				// check: neither done nor changed, and too late to send again.
+				e.state, e.fail, e.maybe, e.late = Failed, &Failure{Cause: Expired}, true, false
+				ob.dirty = true
+				continue
+			}
+			if e.built == nil {
+				// N141: kept across a retry_after wait. Step 3: built from the current state under this id, once.
+				// Written again with the same id (unconfirmed, after a
+				// retry_after) it goes unchanged (§1.2); R gives it a new id
+				// and builds it again.
+				e.built = e.w.build(l.st)
+				if _, err := proto.EncodeRequest(e.reqID, e.w.method(), e.built); err != nil {
+					// P-m8: too large to write; the user decides. Its params
+					// go, so that it is built and measured again before any
+					// write (found by the second code review).
+					e.state, e.fail, e.built = Failed, &Failure{Cause: TooLarge}, nil
+					ob.dirty = true
+					continue
+				}
 			}
 		case Sending:
 			// Never as another user than it was made as (§1.2): R that came
@@ -554,8 +733,9 @@ func (l *loop) writable(now time.Time) []*entry {
 // the recovery so that it follows what the room missed; an unconfirmed
 // one, so that the recovered room may show whether it went through
 // (docs/DESIGN.md §5.4). A failed recovery does not hold posts: the 60 s
-// rule already bounds a resend (agreed for M2.3b1). A post without
-// room_id needs only a live connection.
+// rule already bounds a resend (agreed for M2.3b1). A write that sets
+// state waits there all the same, and the posts behind it (writable,
+// N143). A post without room_id needs only a live connection.
 func (l *loop) ready(room string) bool {
 	switch l.phase(room) {
 	case PhaseDirect, PhaseLive, PhaseFailed:
@@ -574,11 +754,14 @@ func (l *loop) write(e *entry) {
 		ob.mu.Unlock()
 		return
 	}
-	prev, id, params := e.state, e.reqID, e.params
+	prev, id, method, params := e.state, e.reqID, e.method(), any(e.params)
+	if e.w != nil {
+		params = e.built
+	}
 	e.state, e.rewrite = Sending, false
 	ob.mu.Unlock()
 
-	_, err := l.request(id, proto.MethodMessage, params)
+	_, err := l.request(id, method, params)
 
 	ob.mu.Lock()
 	defer ob.mu.Unlock()
@@ -588,17 +771,22 @@ func (l *loop) write(e *entry) {
 		now := time.Now()
 		e.written, e.writtenWall = now, now.Round(0)
 		e.writes++
-		e.noReply, e.stalled, e.retryAt, e.rewrite = false, false, time.Time{}, false
+		e.noReply, e.stalled, e.retryAt, e.rewrite, e.late, e.held = false, false, time.Time{}, false, false, false
 	case errors.Is(err, proto.ErrClosed):
 		// Never written: it is as it was, and goes on the next connection.
 		e.state = prev
+		if e.intent() && e.written.IsZero() {
+			// No server saw this id: built again from the state then
+			// (§5.4 step 3).
+			e.built = nil
+		}
 		if prev == Sending {
 			e.state = Unconfirmed // a rewrite of a post written before
 		}
 	default:
 		// The write failed part way, or timed out: the server may have
 		// read it. The connection is going (wire.errWrite).
-		l.s.log.Debug("post write failed", "err", err.Error())
+		l.s.log.Debug("outbox write failed", "method", method, "err", err.Error())
 		now := time.Now()
 		e.state, e.written, e.writtenWall = Unconfirmed, now, now.Round(0)
 		e.writes++
@@ -651,7 +839,8 @@ func (l *loop) outboxDue(m outboxDueMsg) {
 	}
 }
 
-// outboxReply takes the reply to a post; false when id is no post's.
+// outboxReply takes the reply to an outbox entry; false when id is no
+// entry's.
 func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 	ob := &l.s.ob
 	ob.mu.Lock()
@@ -667,6 +856,13 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 	e := ob.entries[i]
 	var pe *proto.Error
 	switch {
+	case err == nil && e.w != nil:
+		// Done, as a post below. Its result is the write's: the slice that
+		// adds the write reports what it needs.
+		if prev && e.state == Sending {
+			ob.forget = append(ob.forget, e.reqID)
+		}
+		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case err == nil:
 		// Posted, whatever state the entry was in meanwhile (failed by an
 		// identity change, say), also under an id R replaced: its
@@ -758,8 +954,7 @@ func (l *loop) outboxSignedIn(user string) {
 			// unconfirmed falls through to the 60 s rule below.
 		case e.state == Unconfirmed && e.elapsed(now) > ResendWindow:
 			// N4: the server may have forgotten the id by now.
-			e.state, e.fail, e.maybe = Failed, &Failure{Cause: Expired}, true
-			ob.dirty = true
+			ob.expire(e)
 		}
 	}
 }
@@ -791,9 +986,23 @@ func (l *loop) outboxIdentity(user string, same bool) {
 		case e.user != user:
 			ob.otherUser(e, same)
 		case e.user == user && ob.back(e) && e.state == Unconfirmed && e.elapsed(now) > ResendWindow:
-			e.state, e.fail, e.maybe = Failed, &Failure{Cause: Expired}, true // N4
+			ob.expire(e) // N4
 		}
 	}
+}
+
+// expire applies the 60 s rule (N4) to an unconfirmed entry written too
+// long ago: it fails as Expired. A write that sets state is only marked:
+// the rule is step 3 of docs/DESIGN.md §5.4, after the check, which runs
+// once its room is ready (writable), so that one already done is not shown
+// as failed. ob.mu held.
+func (ob *outbox) expire(e *entry) {
+	if e.intent() {
+		e.late = true
+		return
+	}
+	e.state, e.fail, e.maybe = Failed, &Failure{Cause: Expired}, true
+	ob.dirty = true
 }
 
 // back returns an entry failed as another user's to where it was, now that

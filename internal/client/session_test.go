@@ -27,6 +27,8 @@ type harness struct {
 	cancel context.CancelFunc
 	// ob is the latest OutboxChanged that next or outbox passed.
 	ob []OutboxEntry
+	// confirmed are every OutboxChanged's Confirmed, in order.
+	confirmed []Confirmed
 	// epochs are the log epochs the Unread events named (epoch.go), by
 	// room, for the Reads a test makes.
 	mu     sync.Mutex
@@ -63,6 +65,7 @@ func (h *harness) epoch(room string) uint64 {
 func (h *harness) note(e Event) {
 	if oc, ok := e.(OutboxChanged); ok {
 		h.ob = oc.Entries
+		h.confirmed = append(h.confirmed, oc.Confirmed...)
 	}
 }
 

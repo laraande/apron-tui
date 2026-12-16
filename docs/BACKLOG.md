@@ -790,6 +790,24 @@ the entry itself. An entry is removed in the PR that fixes it.
   running beside it), then find what in the tap or the test still
   depends on real time or on scheduling.
 
+### A failed post is sent again on its own after a sign-in round trip
+
+- **Kind:** bug
+- **What goes wrong:** a post that failed (rejected by the server, or
+  rate limited three times) is failed again as another user's when
+  someone else signs in: `otherUser` (internal/client/outbox.go)
+  replaces its cause. When its own user signs in again, `back()`
+  returns every entry failed as another user's to queued or
+  unconfirmed, so the post goes out again, with no `R`. Writes that set
+  state, failed as `changed meanwhile`, would take the same path.
+- **Where seen:** the second code review of the outbox refactor
+  (refactor/outbox-writes), 2026-12-16; from before that branch.
+- **Severity:** low: it needs a sign-in as another account and back
+  while a post shows failed; the post the server refused may go again.
+- **Fix:** fix lane: `otherUser` keeps an earlier failure's cause (or
+  `back()` restores it), so only an entry failed for its user goes
+  back.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1570,19 +1588,30 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the sidebar is drawn from `RoomList` alone, its goldens
   and tests unchanged, and DESIGN §3 lists the events as they are.
 
-### The outbox takes every write
+### Outbox writes in the UI and their results
 
 - **Kind:** chore
-- **What:** the M2 design review's decision 3 (docs/reviews/design-m2.md,
-  D-M3, accepted 2026-12-15): an outbox entry becomes a method, a builder
-  of its params from the current state, and DESIGN §5.4's "already
-  holds" and "changed meanwhile" tests (V-P-6), in place of a `Post` and
-  its `postParams`. Posts behave as now; `status` and `mute` stay
-  one-shot requests, as §5.4 says.
-- **When:** its own PR, before the first M3 slice that sends a write
-  other than a post (`command`, in the commands slice).
-- **Done when:** the outbox tests pass unchanged, a test sends a
-  non-post write through it, and DESIGN §5.4 matches the code.
+- **What:** what the outbox refactor (its own PR, before M3.1b) left to
+  the first slices whose writes are not posts, found by its code and spec
+  reviews, 2026-12-16:
+  - The UI draws every outbox entry as a post: `postsAt` files it by
+    `Post.RoomID` (zero for another write, so the server's first room),
+    its row and `e` take `Post.Text` (empty), and `failWords` has no
+    words for `Changed`. Filter or route by `OutboxEntry.Method`
+    (DESIGN §5.4: other entries have no row, count in the status bar,
+    and fail as a local notice).
+  - A write's result is dropped: `outboxReply` removes the entry and
+    keeps nothing. `command`'s result can carry `embeds` with write URLs
+    (§4.1), `room_set` without `room_id` the new room (§4.2.4).
+  - `R` on an entry failed as `changed meanwhile` checks it against the
+    same base and fails it again at once, while the UI offers `R` on
+    every failed row. DESIGN §5.4 names only `e` for it: decide what `R`
+    does there, or hide it.
+- **When:** the UI and the result with M3.1b (commands); `R` on
+  `changed meanwhile` with the first slice whose write sets state.
+- **Done when:** a non-post entry has no post row and its failure is a
+  local notice, its result reaches the slice that needs it, and `R` on a
+  `changed meanwhile` row does what DESIGN §5.4 says, each with a test.
 
 ### Import rules per package
 
