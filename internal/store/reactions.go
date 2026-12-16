@@ -34,6 +34,44 @@ func (st *reactionState) size() int64 { return reaxCost + overCost*int64(len(st.
 // emojiKey drops U+FE0F: entries that differ only in it are one entry (§4.7).
 func emojiKey(e string) string { return strings.ReplaceAll(e, "\ufe0f", "") }
 
+// keySet holds the kept keys of one set, for the dedupe's lookups.
+type keySet struct {
+	m    map[string]struct{}
+	step func() // if not nil, called by has (tests count the work)
+}
+
+// has reports whether k is kept. It calls step once per lookup, so tests
+// count the dedupe's lookups: each is one map lookup, never a scan of the
+// kept keys.
+func (ks keySet) has(k string) bool {
+	if ks.step != nil {
+		ks.step()
+	}
+	_, ok := ks.m[k]
+	return ok
+}
+
+// dedupeEmojis returns the distinct emoji keys of one set in the order
+// given, at most limit of them, with the form of each as given (§4.7:
+// duplicates collapse). cut reports that a distinct emoji past the limit was
+// dropped (N37). Work is linear in len(emojis): each non-empty key is
+// exactly one lookup in a keySet (keySet.has calls step once per lookup).
+func dedupeEmojis(emojis []string, limit int, step func()) (keys, forms []string, cut bool) {
+	seen := keySet{m: make(map[string]struct{}, min(len(emojis), limit)), step: step}
+	for _, em := range emojis {
+		k := emojiKey(em)
+		if k == "" || seen.has(k) {
+			continue
+		}
+		if len(keys) >= limit {
+			return keys, forms, true // N37: first limit kept, rest dropped
+		}
+		seen.m[k] = struct{}{}
+		keys, forms = append(keys, k), append(forms, em)
+	}
+	return keys, forms, false
+}
+
 // ApplyReactions applies a reaction set record: the params of a reactions
 // notification, or an element of a history result's reactions (§4.7). Each
 // element of reactions[] replaces one user's set, with the record's log_id.
@@ -88,14 +126,12 @@ func (s *Store) ApplyReactions(raw jsontext.Value) (changed bool) {
 			continue
 		}
 		size := 2 * int64(len(e.From)+len(rec.RoomID)+32)
-		var keys, forms []string
-		for _, em := range e.Emojis {
-			k := emojiKey(em)
-			if k == "" || slices.Contains(keys, k) {
-				continue // duplicates collapse (§4.7)
-			}
-			keys, forms = append(keys, k), append(forms, em)
-			size += 2 * int64(len(em)+3)
+		keys, forms, cut := dedupeEmojis(e.Emojis, s.lim.ReactionEmojis, nil)
+		if cut {
+			s.drop("reactions", "emojis past limit") // N37
+		}
+		for _, f := range forms {
+			size += 2 * int64(len(f)+3)
 		}
 		if !ok && len(st.over) > 0 {
 			// A user counted while the message was full is kept now.

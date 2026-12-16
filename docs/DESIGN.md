@@ -702,14 +702,15 @@ lie in no segment (outside a running recovery), then the scrollback of rooms
 in direct mode that are not in view. Each pass stops at 9/10 of the budget. What is left
 past the budget cannot go without breaking I1 (joined room records, records
 above a checkpoint that does not move): `Evict` reports it, and the session
-decides (N38). The reaction-set and member caps below drop records inside a
-segment (N37).
+decides (N38). The reaction-set, emoji and member caps below drop records
+inside a segment (N37).
 
 | Count limit | Limit | Past it |
 |---|---|---|
 | Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops, and the older row reads `memory limit reached` (slice M2.4c). Past either, also from messages that kept coming while scrolled back: on a server with `history`, in a covered room (tracked, last recovery not failed), the store keeps what is read, from `keep` up to the last message two pane heights below the view, and the room's newest 4 000, and drops the middle as an ordinary gap row that loads again when scrolled down to (D§6.4 `LoadGap`); the pane stays where it is, `C` does not move, and loading older stays allowed (at the byte budget, its step 3 may already have stopped it). A message of the view part shown only by an edit in the cut (its `message_id` in no segment) hides until the gap loads again (N129, a known limit). While a recovery or a page load of the room runs it waits. A cut that would leave more than four segments first trims those older than `keep` (N92, slice M2.4c, `docs/briefs/M2.4c.md`). Otherwise (direct or failed mode, a server without `history`, a pane that gives no `hi` or one below `keep`, still more than four segments, or nothing between the two parts, N130) the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
 | Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. |
 | Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
+| Emojis in one user's reaction set | 256 | The first 256 distinct, in the order given, are kept; the rest are dropped with a log line, and nothing shows in the UI (N37). |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
 | Kept user objects | 50 000 | Past it, trimmed to 45 000: users who are in no kept room's member list and wrote no kept message go first, then the least recently changed; your own is never dropped (slice M2.4f1). |
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. |
@@ -947,8 +948,10 @@ Rules:
   1. **The intended state already holds: the entry is done.** Nothing is
      sent, and nothing is reported. The current snapshot has the fields the
      edit sets (text, format, mentions, embeds, `reply_to`, room, or
-     `deleted`); my reaction set already has, or no longer has, the emoji; the
-     room record or `you` already has the values. This is the usual outcome
+     `deleted`); my reaction set already has, or no longer has, the emoji
+     (my set cut at the emoji cap never counts here: its intent goes to step
+     3, add or remove alike); the room record or `you` already has the
+     values. This is the usual outcome
      when the server ran the write and only its result was lost: recovery
      brings back my own edit as a newer snapshot, and that must not be
      reported as a conflict (V-P-6).
@@ -958,7 +961,11 @@ Rules:
      wins").
   3. **Otherwise:** an `unconfirmed` entry inside its 60 s is sent again
      unchanged, with the same `id`. A `queued` entry is built from the current
-     state and sent: a reaction intent is applied to my current set.
+     state and sent: a reaction intent is applied to my current set. My set
+     cut at the emoji cap (D§4.6) is not my complete set: a request built
+     from it would remove the rest on the server, and step 1 cannot tell
+     whether an emoji past the cap is there. Such an intent, add or remove,
+     fails and is not sent (N37, decided 2026-12-16).
 - **Order** (V-UX-7). The `message` entries of one room form a queue in the
   order the user sent them. Only the head is written; the next one is written
   when the head has its result. (The client assumes no order between replies,
@@ -1243,8 +1250,8 @@ The invariants:
   the room it moved to leaves its earlier records in this room's segments
   without effect, and the store remembers it so they cannot bring it back
   (D§4.4 `Trim`), up to `Limits.Moved` such messages (D§4.6, N37). The
-  memory caps of D§4.6 on reaction sets and members are the other named
-  exceptions (N37).
+  memory caps of D§4.6 on reaction sets, the emojis of one set and members
+  are the other named exceptions (N37).
 - **I2.** `C` advances only (a) when a recovery completes, to the greatest of
   `H` and the buffered records, (b) in phase `live`, by a live record of
   that room, (c) when the page cap ends a forward fill, to the

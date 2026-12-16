@@ -429,28 +429,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   (the Loaded and Discarded paths), with tests for busy with a newer
   file and busy with an unreadable one.
 
-### One reactions record with many emojis stalls the session
-
-- **Kind:** bug
-- **What goes wrong:** `ApplyReactions` (internal/store/reactions.go)
-  removes duplicate emojis from a user's set with `slices.Contains` on
-  the keys kept so far: quadratic. One reactions notification, or one
-  history element, listing 200,000 distinct emojis for one user (about
-  1.4 MB, well under the read limit) keeps the session loop busy for
-  about 15 s on the Mac, several times that on the Pi: no frames, pings
-  or UI commands run meanwhile. Nothing caps the emojis in one set, and
-  `Reactions()` walks them all again on every view build.
-- **Where seen:** the M2 code review (2026-12-15, `proto` and `store`),
-  timed in a scratch program (40,000 keys 0.75 s, 200,000 keys 15.3 s).
-  Not covered by "A hostile server's records can be 16 MiB each", which
-  is about size, not this CPU cost.
-- **Severity:** medium: a hostile or broken server only, but one frame
-  is enough, and the server may then drop the connection for missed
-  pings.
-- **Fix:** the fix lane (`internal/store`): a set (map) for the
-  dedupe, a cap on emojis kept per set with the rest counted, and a
-  test that bounds the work, as the unread work test does.
-
 ### A status or mute asked as the session signs out stays "asking…"
 
 - **Kind:** bug
@@ -804,6 +782,26 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** the fix lane (`ui`): set `sawCR` for a legacy-mode `enter`
   on the welcome screen too; a test that signs in with Return, then
   presses `Ctrl+J` in the input and sees no hint.
+
+### A message with many reactions makes every view build slow
+
+- **Kind:** bug
+- **What goes wrong:** `Reactions()` (internal/store/reactions.go)
+  rebuilds and sorts the totals of a message on every view build. Since
+  the emoji cap (N37) one set keeps at most 256 emojis, but one message
+  can still keep 1,000 sets (`Limits.ReactionSets`) of 256 distinct
+  emojis each: up to 256,000 totals, built into a map and sorted on the
+  session loop each time the message is shown. One compacted history
+  record or a burst of notifications can carry that (about 2-3 MB, under
+  the read limit).
+- **Where seen:** the code and spec reviews of the
+  fix-reactions-many-emojis-stall run (2026-12-16); not timed.
+- **Severity:** low: a hostile or broken server only, and far below the
+  15 s stall that fix removed, but paid again on each view build, slower
+  on the Pi.
+- **Fix:** the fix lane (`internal/store`): a cap on distinct emojis per
+  message (§4.7 lets servers limit them too), or totals cached until the
+  message's sets change; a test that bounds the work in counted steps.
 
 ## Before the first release
 
