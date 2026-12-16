@@ -409,13 +409,34 @@ func (m *Shell) setReturn(v string) tea.Cmd {
 
 // swapDraft keeps each room's draft (docs/DESIGN.md §8.2: the draft is per
 // room): when the current room changed, the draft goes with the room it
-// was typed in, and the new room's comes back. It says whether it did.
-func (m *Shell) swapDraft() bool {
+// was typed in, and the new room's comes back. It says whether it did,
+// and gives the notice's command when a joined draft was cut.
+func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	if m.cur == m.draftAt {
-		return false
+		return false, nil
 	}
 	if m.drafts == nil {
 		m.drafts = map[roomRef]draftState{}
+	}
+	if len(m.draft) > 0 && m.draftAt.id == "" && m.roomOf(m.cur) != nil {
+		// Text typed where there was no room goes with the view to the
+		// room that becomes current (N6; brief fix-room-change-draft,
+		// F2). A draft already parked in that room (one left there when
+		// a sign-out cleared its server's rooms) comes first, then a
+		// line break and this one, the cursor at the end (N6, the
+		// user's answer, 2026-12-15).
+		var cmd tea.Cmd
+		m.walk = histWalk{}
+		m.draftWent.from, m.draftWent.to = m.draftAt, m.cur
+		if d := m.drafts[m.cur]; len(d.text) > 0 {
+			delete(m.drafts, m.cur)
+			typed := m.draft
+			m.draft, m.back = d.text, 0
+			cmd = m.insert("\n" + string(typed))
+			m.back = 0
+		}
+		m.inTop, m.draftAt = 0, m.cur
+		return true, cmd
 	}
 	if len(m.draft) > 0 {
 		m.drafts[m.draftAt] = draftState{m.draft, m.back}
@@ -428,7 +449,7 @@ func (m *Shell) swapDraft() bool {
 	d := m.drafts[m.cur]
 	delete(m.drafts, m.cur)
 	m.draft, m.back, m.inTop, m.draftAt = d.text, d.back, 0, m.cur
-	return true
+	return true, nil
 }
 
 // inputRow is one row of the input: the text of a line of the draft, or

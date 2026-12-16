@@ -2794,6 +2794,19 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 **Paste** (UX-9). A paste of several lines never sends.
 
 - A bracketed-paste event only inserts text, whatever it ends with.
+- The code-block question of a long paste belongs to the room it was
+  pasted in. When that room goes (left, removed by the server, or gone
+  with its server's rooms at a sign-out) the question closes at once,
+  the paste is dropped and nothing is inserted anywhere; the status bar
+  says `paste dropped: its room is gone`, and an answer key pressed in
+  the next half second is not typed into the new room's input.
+  `Ctrl+C`'s quit question over such a paste stays, without the paste's
+  preview, and its no brings no paste question back. A paste
+  made in a placeholder pane (no room yet) belongs to no room until the
+  view moves to a room: its question stays open, and from then on
+  belongs to that room as if pasted there (the room counts as chosen,
+  and the question closes when it goes). Its answer inserts into that
+  room's input, as the draft typed there goes with the view (8.4).
 - Without bracketed paste (a multiplexer passes it only if the outer terminal
   supports it), input that arrives as one burst is judged by where its line
   breaks are. A burst is one read from the terminal: the UI's input tap
@@ -2870,11 +2883,27 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   its session at the sign-in, before the listing, so that its recovery is
   queued first (D§3, `Watch`). Without one, or once its server is live
   without it, the first row is current until the user moves; a later join
-  of that room does not make it current. Only a room the user chose is
-  saved as `active_room`: on its server, with none on the others, also on
-  a server that signs in after the choice. A server that never connects
-  in a run keeps its own (N101). When the current room goes
-  (left, or signed out), the first row becomes current.
+  of that room does not make it current. What counts as the user's move: a
+  key or mouse choice of a room, and a change to the draft of the room in
+  view (typed or deleted text, a recalled line, a send, or a command that
+  empties it) or a paste that opens the code-block question (one opened
+  in a placeholder pane chooses the room the view moves to while it is
+  open, 8.3); a key that
+  changes nothing does not, nor does a command that leaves the draft as
+  it was (an unknown one, or `/add-server` until it succeeds). From then
+  on a room that is joined, listed or restored and sorts first never
+  takes the view; only the `/add-server` follow (7.1, B13), which starts
+  after its line was typed, still moves it. Where there is no room
+  (a placeholder pane, before any room is listed or learned) typing
+  chooses nothing, and the draft typed there goes with the view, cursor
+  included, to the room that becomes current (N6). When that room
+  already holds a draft (parked there when a sign-out cleared its
+  server's rooms), the two are joined: that draft, a line break, then
+  the text typed in the placeholder, the cursor at the end. Only a room
+  the user chose is saved as `active_room`: on its server, with none on the
+  others, also on a server that signs in after the choice. A server that never
+  connects in a run keeps its own (N101). When the current room goes (left, or
+  signed out), the first row becomes current.
 - **Rows.** A room is `#name` (a title that starts with `#` is shown as
   written, N82); a private room `🔒 name` (ASCII `[p] name`),
   without the `#` (an untitled top-level private room is named after its

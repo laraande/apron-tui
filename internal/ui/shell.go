@@ -281,6 +281,11 @@ type Shell struct {
 	draftAt roomRef
 	inTop   int
 	inCache inputCache
+	// draftWent: the last room-less draft that went with the view
+	// (swapDraft), from its room-less ref to the room; an /add-server
+	// line in it whose sign-in ends later leaves that room's input
+	// (addDone).
+	draftWent struct{ from, to roomRef }
 	// enhanced: the terminal granted keyboard enhancements, so Return
 	// and Ctrl+J are told apart; else Return is \r and Ctrl+J \n. sawCR:
 	// a \r came in this run; lfHint: a lone \n made a line break before
@@ -406,7 +411,10 @@ type Shell struct {
 	// whether the current room was chosen by input (decision 4B);
 	// wasInView and viewRef: the room that was in view after the last
 	// update; tickAt: when the attended timer fires.
-	focusOut   bool
+	focusOut bool
+	// droppedAt: when a paste question closed because its room went
+	// (dropPaste); an answer key right after is swallowed.
+	droppedAt  time.Time
 	focusOutAt time.Time
 	lastInput  time.Time
 	chosen     bool
@@ -519,12 +527,15 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		was := m.draft
 		cmd = m.update(msg)
 		m.editEndsFollow(msg, was)
+		m.editChoosesRoom(msg, was)
 	}
 	m.followAdded()
 	m.settleRooms()
-	if m.swapDraft() {
+	cmd = tea.Batch(cmd, m.dropPaste())
+	if swapped, c := m.swapDraft(); swapped {
 		// The sidebar's window follows the new room's input height.
 		m.settleRooms()
+		cmd = tea.Batch(cmd, c)
 	}
 	if m.cur != prev && !input {
 		// Made current on its own: not read until input (decision 4B).
