@@ -2,12 +2,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/out"
 )
 
@@ -78,5 +80,63 @@ func TestOpenDebugFails(t *testing.T) {
 	}
 	if b.Len() != 0 || ccfg.Frames != nil || ccfg.Log != nil {
 		t.Errorf("stderr %q, Frames set %v, Log set %v", b.String(), ccfg.Frames != nil, ccfg.Log != nil)
+	}
+}
+
+// resolveServer: each step's error comes back with its exit status, and
+// the state directory is looked up only when asked for.
+func TestResolveServer(t *testing.T) {
+	one := t.TempDir()
+	if err := config.WriteServers(one, []config.Server{{Address: "chat.example"}}); err != nil {
+		t.Fatal(err)
+	}
+	two := t.TempDir()
+	if err := config.WriteServers(two, []config.Server{{Address: "a.example"}, {Address: "b.example"}}); err != nil {
+		t.Fatal(err)
+	}
+	unsafe := filepath.Join(t.TempDir(), "cfg")
+	mustMkdir(t, unsafe, 0o700)
+	mustChmod(t, unsafe, 0o777)
+	errDir := errors.New("no config directory")
+	errState := errors.New("no state directory")
+	sd := t.TempDir()
+	dirOf := func(d string) func() (string, error) { return func() (string, error) { return d, nil } }
+	cases := []struct {
+		name               string
+		configDir          func() (string, error)
+		stateDir           func() (string, error)
+		arg                string
+		withState          bool
+		code               int
+		errIs              error  // the error, unchanged
+		errHas             string // or a part of it
+		addr, wantStateDir string
+	}{
+		{name: "no config directory", configDir: func() (string, error) { return "", errDir }, withState: true, code: 1, errIs: errDir},
+		{name: "unsafe config directory", configDir: dirOf(unsafe), withState: true, code: 1, errHas: unsafe},
+		{name: "no address", configDir: dirOf(t.TempDir()), withState: true, code: 2, errHas: "servers.toml lists none"},
+		{name: "several servers", configDir: dirOf(two), withState: true, code: 2, errHas: "name one"},
+		{name: "bad address", configDir: dirOf(one), arg: "http://x", withState: true, code: 2, errHas: "wss://"},
+		{name: "no state directory", configDir: dirOf(one), stateDir: func() (string, error) { return "", errState }, withState: true, code: 1, errIs: errState},
+		{name: "state not asked for", configDir: dirOf(one), stateDir: func() (string, error) { return "", errState }, addr: "wss://chat.example/"},
+		{name: "the one server", configDir: dirOf(one), stateDir: dirOf(sd), withState: true, addr: "wss://chat.example/", wantStateDir: sd},
+		{name: "the argument first", configDir: dirOf(two), stateDir: dirOf(sd), arg: "c.example", withState: true, addr: "wss://c.example/", wantStateDir: sd},
+	}
+	for _, c := range cases {
+		if c.stateDir == nil {
+			c.stateDir = func() (string, error) { t.Errorf("%s: the state directory was looked up", c.name); return "", errState }
+		}
+		s, code, err := resolveServer(c.configDir, c.stateDir, c.arg, c.withState)
+		switch {
+		case code != c.code:
+			t.Errorf("%s: code %d, want %d (err %v)", c.name, code, c.code, err)
+		case c.code == 0 && err != nil:
+			t.Errorf("%s: %v", c.name, err)
+		case c.errIs != nil && !errors.Is(err, c.errIs), c.errHas != "" && (err == nil || !strings.Contains(err.Error(), c.errHas)):
+			t.Errorf("%s: err %v", c.name, err)
+		case c.code != 0:
+		case s.addr != c.addr || s.stateDir != c.wantStateDir || (s.store != nil) != c.withState:
+			t.Errorf("%s: addr %q, state directory %q, store %v", c.name, s.addr, s.stateDir, s.store != nil)
+		}
 	}
 }

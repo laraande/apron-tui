@@ -205,28 +205,15 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 		return signInOutcome{code: 2}
 	}
 
-	// V-S-7: the config directory is checked on every run.
-	dir, err := env.configDir()
-	if err != nil {
-		return failed(e, 1, err)
-	}
-	cfg, err := config.Load(dir)
-	if err != nil {
-		return failed(e, 1, err)
-	}
 	addrArg := ""
 	if len(pos) == 1 {
 		addrArg = pos[0]
 	}
-	addr, err := pickAddress(addrArg, cfg)
+	srv, code, err := resolveServer(env.configDir, env.stateDir, addrArg, true)
 	if err != nil {
-		return failed(e, 2, err)
+		return failed(e, code, err)
 	}
-	sd, err := env.stateDir()
-	if err != nil {
-		return failed(e, 1, err)
-	}
-	store := auth.NewStore(sd)
+	dir, cfg, addr, sd, store := srv.configDir, srv.cfg, srv.addr, srv.stateDir, srv.store
 	// An unsafe account file is refused before anything is sent.
 	stored, _, err := readAccount(store, sd, addr)
 	if err != nil {

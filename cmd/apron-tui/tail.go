@@ -159,38 +159,20 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		return 2
 	}
 
-	// V-S-7: the config directory is checked on every run, also when the
-	// address is on the command line.
-	dir, err := env.configDir()
-	if err != nil {
-		e.Printf("tail: %s", sanitize.Line(err.Error()))
-		return 1
-	}
-	cfg, err := config.Load(dir)
-	if err != nil {
-		e.Printf("tail: %s", sanitize.Line(err.Error()))
-		return 1
-	}
-	addr, err := pickAddress(addrArg, cfg)
-	if err != nil {
-		e.Printf("tail: %s", sanitize.Line(err.Error()))
-		return 2
-	}
-
 	// The state directory is needed only to read or write an account, or
-	// for --debug: a run with a token or as a guest works without one.
-	var sd string
-	if given == nil || *save || *debug || resume.on {
-		if sd, err = env.stateDir(); err != nil {
-			e.Printf("tail: %s", sanitize.Line(err.Error()))
-			return 1
-		}
+	// for --debug or --resume: a run with a token or as a guest works
+	// without one.
+	srv, code, err := resolveServer(env.configDir, env.stateDir, addrArg, given == nil || *save || *debug || resume.on)
+	if err != nil {
+		e.Printf("tail: %s", sanitize.Line(err.Error()))
+		return code
 	}
+	dir, addr, sd := srv.configDir, srv.addr, srv.stateDir
 	var creds *auth.Credentials
 	storedToken := false // the account comes from the store, by token
 	switch {
 	case given != nil && *save:
-		store := auth.NewStore(sd)
+		store := srv.store
 		// docs/DESIGN.md §7.7: a newer account file is refused before
 		// connecting; the session checks again under the lock.
 		// A file that does not read is refused too, unless --replace
@@ -210,7 +192,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		// docs/DESIGN.md §7.6: an ephemeral session writes nothing.
 		creds = auth.Ephemeral(addr, *given)
 	default:
-		store := auth.NewStore(sd)
+		store := srv.store
 		a, ok, err := readAccount(store, sd, addr)
 		if err != nil {
 			e.Printf("tail: %s", sanitize.Line(err.Error()))
@@ -308,26 +290,6 @@ func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
 		pos = append(pos, rest[0])
 		args = rest[1:]
 	}
-}
-
-// pickAddress returns the normalized address from the argument, or the one
-// server of servers.toml.
-func pickAddress(arg string, cfg config.Config) (string, error) {
-	if arg == "" {
-		switch len(cfg.Servers) {
-		case 0:
-			return "", errors.New("no server address given, and servers.toml lists none")
-		case 1:
-			arg = cfg.Servers[0].Address
-		default:
-			return "", errors.New("servers.toml lists several servers; name one")
-		}
-	}
-	a, err := auth.Normalize(arg)
-	if err != nil {
-		return "", err
-	}
-	return a, nil
 }
 
 // tailer prints the events of one session (docs/DESIGN.md §8.12).

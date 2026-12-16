@@ -75,27 +75,12 @@ func logoutWith(_ context.Context, env logoutEnv, args []string, o, e *out.Print
 	if len(pos) == 1 {
 		arg = pos[0]
 	}
-	dir, err := env.configDir()
+	srv, code, err := resolveServer(env.configDir, env.stateDir, arg, true)
 	if err != nil {
 		e.Printf("logout: %s", sanitize.Line(err.Error()))
-		return 1
+		return code
 	}
-	cfg, err := config.Load(dir)
-	if err != nil {
-		e.Printf("logout: %s", sanitize.Line(err.Error()))
-		return 1
-	}
-	addr, err := pickAddress(arg, cfg)
-	if err != nil {
-		e.Printf("logout: %s", sanitize.Line(err.Error()))
-		return 2
-	}
-	sd, err := env.stateDir()
-	if err != nil {
-		e.Printf("logout: %s", sanitize.Line(err.Error()))
-		return 1
-	}
-	store := auth.NewStore(sd)
+	dir, addr, store := srv.configDir, srv.addr, srv.store
 	// docs/DESIGN.md §7.5: a process that holds the lock is asked about.
 	busy, err := store.Busy(addr)
 	if err != nil {
