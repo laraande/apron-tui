@@ -46,8 +46,11 @@ current"); never split without them.
 
 For a slice that changes `internal/ui`, add about 40% to the estimate
 before comparing it with 400: the pane wiring, ticks and re-anchoring
-are easy to miss (M2.4a2: 250–320 estimated, about 450 built). Write
-the estimate in the brief's Scope, so it can be compared with the
+are easy to miss (M2.4a2: 250–320 estimated, about 450 built). A new
+`sanitize` mode threaded through `render` came to 2.7 times its
+estimate (M2.4f2's C1–C5: about 120 estimated, 322 built); there is
+no factor for it yet, so say in the estimate when a slice adds one.
+Write the estimate in the brief's Scope, so it can be compared with the
 built size. A brief that keeps a size stop with a named split ("past N
 lines, stop: the rest is <row>") also says which part the builder
 builds last, so a stop leaves a finished first part for a PR.
@@ -67,7 +70,19 @@ Stop-and-ask on it:
 
 - every state the code has for that thing: read the type and its fields
   (`client.State`, a `server`'s fields in `internal/ui/shell.go`), and
-  give each its outcome;
+  give each its outcome. Three cases are easy to miss: a rule over the
+  sidebar or a cursor lists the case with no rooms; a rule keyed on
+  "the first X" (connection, page, message) says what counts when the
+  first try fails; a key that works "anywhere" lists each screen or
+  popup whose keys go elsewhere (each `mode` in
+  `internal/ui/shell.go`, the welcome screen, a status-bar question);
+- for a decision that disables a key in one place, every place the key
+  is offered (such as rows, notices, hints, the help overlay, flags set
+  earlier), with each one's
+  outcome;
+- for a decision on what a client field holds in a named case, the
+  client's real path for that case, read in the code: what ends the
+  connection, and what is only a notice;
 - for each deferred effect (a follow, a retry, a placement waiting for
   data: a selection set when a later view arrives), what ends it (the
   event it waits for, sign-out, close, typing, a time limit) and what
@@ -98,11 +113,19 @@ rest:
   of them changes, the user's call (M2.4a3's B13: the rule and its key
   list said different things).
 - **The earlier slices' tests.** Grep the tests of earlier slices for
-  what the decision changes. Name each test that pins the old behavior,
-  in the decision or Code, and say the builder may change it (M2.4a3's
-  B5 changed what three M2.4a2 ask-list tests pinned, and the builder
-  stopped on them). One the grep missed falls under the standing rule
-  of step 5: the builder updates it and lists it, without asking.
+  what the decision changes, by the behavior they pin: the data shape,
+  field, key or text the decision changes, not only `TestNxx_` names.
+  Name each test that pins the old behavior, in the decision or Code,
+  and say the builder may change it (M2.4a3's B5 changed what three
+  M2.4a2 ask-list tests pinned, and the builder stopped on them). Where
+  the decision changes a rule many tests pin, the brief may give a rule
+  for the ones not named in place of a Stop-and-ask on each: change
+  each to keep its other checks, with its doc comment updated, and
+  list it. One that can't keep its other checks is updated to the
+  decided behavior under step 5's standing rule, and the list says
+  which check it lost. One the grep missed falls under that rule too:
+  the builder updates it and lists it, without asking. The items that
+  cite such a test are checked in step 4.
 - **An ask again after a failure.** A decision on what asks again after
   a failure says whether that ask also restarts any effect another
   decision starts with it (M2.4a3: B7's ask and B6's keep-up).
@@ -119,6 +142,15 @@ rest:
   position bound (between the read cursor and the newest message, or
   after it), and the Scope says the same as the Decisions (M2.4b's B1
   and its Scope disagreed).
+- **Where it does nothing.** For each new input or behavior (a key, a
+  tap, the wheel, a command), list where it does nothing, and for each
+  such place say how far that reaches: the whole screen, or only one
+  part of it (a pane, a row, a heading) while the rest still acts.
+  M2.4g's B7 said taps do nothing on a pane with no room, and left open
+  whether that stops taps on the whole screen or on the pane only; and
+  no decision said what a tap on a sidebar heading does when no server
+  lists a room (B6 settled it later). Each took a brief change and a
+  new run.
 - **Cases for Stop and ask.** For each case Stop and ask would name
   ("a row kind or state the rule doesn't cover"), check whether it can
   happen (the store, the client). Each that can is a question for the
@@ -136,6 +168,16 @@ rest:
   (its code in the checkout `handcheck/handcheck.conf` names, or a
   run). M2.4e1's C20 expected a 1012 close on shutdown; aprond sends
   `retry_after` and drops the connection.
+- **By-hand items.** Each by-hand item is checked against what the
+  client can send in this slice: no step that needs a later
+  increment's command. And it expects no exact value from a random
+  wait or jitter: it says what is seen instead (the wait grows, it is
+  at most N seconds).
+- **Bounds.** A decision that draws server-sized input each frame with
+  no cap says how the work per draw stays bounded. A store that keeps
+  a capped map keeps every per-key list beside it (links, pending sets)
+  bounded too, and the brief says how. The checklist items these need
+  are checked in step 4.
 
 Never invent a decision the user didn't make, and never move a criterion
 to another slice without the user (PLAN's "Keeping it current").
@@ -245,7 +287,10 @@ Rules for the parts:
     found). Name a test only when it
     exists or the name is decided; a prefix only when no test on main
     already matches it (`TestN79_*` would match old pins and prove
-    nothing); otherwise the kind alone.
+    nothing); otherwise the kind alone. One `test <Name>` per named
+    test (`test TestA; test TestB`), or `test` alone; never a bare kind
+    beside a named one of the same kind (`test; test TestA`).
+    `check_brief.py` does not check this: you do.
   - An `hc` item that sees a row an earlier slice's automatic behavior
     may change (a mark, a divider or a status that something else moves
     without a key, such as a read cursor set on open) names the scenario
@@ -286,6 +331,27 @@ Rules for the parts:
 
 ## 4. Check, show, commit
 
+- Read each checklist item that names a mode or a width, or is checked
+  at one (a `hc` item runs at the hand-check runner's default 100
+  columns, `tools/handcheck -size`), against every decision in that
+  mode and at that width: work out what the decisions put on screen
+  there. Where the item and a decision differ, ask the user which one
+  changes, and fix the brief before showing it. M2.4g's C21 said the
+  hint shows in SELECT; its hand check ran at 100 columns, where B5
+  drops it, and C21 was fixed with B7's reach, in the same brief
+  change.
+- Read the items against these too, here and at every brief change
+  (below, "To change the brief later"):
+  - an item that cites a test already on main is checked against that
+    test's setup (its state, its data, its width), not only its name:
+    the test must reach the case the item states;
+  - a list of golden sizes per mode is checked against the modes each
+    width allows: a size where a decision drops the mode shows nothing
+    of it;
+  - a decision on bounds (step 2) has a work-bound test item (bytes,
+    counts or iterations, not time); a decision that "every X is
+    shown" or "every X is kept" has a property or fuzz item over the
+    whole path the screen uses, not only the unit.
 - `python3 -I -B .claude/skills/slice-brief/check_brief.py --draft docs/briefs/<row-id>.md`
   until it prints nothing. It checks the format and the coverage of the
   row's criteria and the decisions, and that no line is over 80 columns
@@ -342,9 +408,10 @@ Rules for the parts:
   as data.
 - To change the brief later (a builder's question, or at a rebase too:
   a decision reworded, a NOTES number moved), get the user's OK on the
-  change, check it with `check_brief.py --staged` before its commit
-  (the commands below serve a rebase too; no `Revised:` header: the
-  format is closed), and commit it on its own, right after the last
+  change, read the changed items as step 4 says, check it with
+  `check_brief.py --staged` before its commit (the commands below
+  serve a rebase too; no `Revised:` header: the format is closed),
+  and commit it on its own, right after the last
   commit that changed the brief, with the branch's later
   commits replayed onto it, so the brief's commits stay together at
   the start of the branch. In the slice's worktree,

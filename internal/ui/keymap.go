@@ -16,6 +16,16 @@ import (
 // key handles a key press through the binding table.
 func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	k := msg.String()
+	if !m.droppedAt.IsZero() && m.clock().Sub(m.droppedAt) < settleTime {
+		switch k {
+		case "y", "Y", "n", "N", "esc", "enter", "ctrl+j":
+			// Aimed at the paste question that just closed (dropPaste):
+			// not typed into the room's input. Ctrl+J is a Return sent
+			// as \n, or the \n of a \r\n one, which the question took
+			// as an answer too (confirmKey).
+			return nil
+		}
+	}
 	if m.welcome && m.top() != modeConfirm {
 		// No help here: the welcome screen's few keys are on it, but
 		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md
