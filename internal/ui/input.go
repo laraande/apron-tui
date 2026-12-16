@@ -348,7 +348,9 @@ func (m *Shell) sendDraft() tea.Cmd {
 	// A post sent during the late placement's wait ends it like a move
 	// (the user's decision, 2026-12-15; the sibling of M2.4h B8): the
 	// pane stays at the bottom with the post in view.
-	m.pv.moved, m.pv.late = true, false
+	if m.pv.late {
+		m.pv.moved, m.pv.late = true, false
+	}
 	// Enter clears the input at once (docs/DESIGN.md §5.4).
 	m.draft, m.back, m.inTop = nil, 0, 0
 	return nil

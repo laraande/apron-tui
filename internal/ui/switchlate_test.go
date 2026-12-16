@@ -394,4 +394,25 @@ func TestSwitchInInputSendEndsLateWait(t *testing.T) {
 	if badges(m) != "INSERT" || !m.pv.bottom || !strings.Contains(plainScreen(m), "hello") {
 		t.Errorf("stack %s, bottom %v; want the bottom with the post in view:\n%s", badges(m), m.pv.bottom, plainScreen(m))
 	}
+	if r := m.roomOf(m.cur); r.read.unread != 0 || r.read.r != store.LogID(recs[32].id) {
+		t.Errorf("R %v, %d unread; want the new messages read (R %v)", r.read.r, r.read.unread, store.LogID(recs[32].id))
+	}
+}
+
+// A post sent while the pane is held outside the late wait (the divider
+// is placed already) is not a move: replaceDiv's placeAgain still
+// follows a divider that moves (N128).
+func TestSwitchInInputSendWhileHeldIsNotAMove(t *testing.T) {
+	var now time.Time
+	m, recs := staleOps(t, &now)
+	m.send = func(int, client.Post) (uint64, error) { return 1, nil }
+	keys(m, "ctrl+n")
+	feed(m, opsView(recs))
+	if m.pv.late || !m.pv.held {
+		t.Fatalf("late %v, held %v; want the divider placed", m.pv.late, m.pv.held)
+	}
+	keys(m, append(typed("hello"), "enter")...)
+	if m.pv.moved {
+		t.Errorf("moved after a send outside the late wait")
+	}
 }

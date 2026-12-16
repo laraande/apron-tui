@@ -50,8 +50,9 @@ type paneView struct {
 	ahead aheadState
 	// moved: the user moved the selection in this room since it was made
 	// current (or paged the view through it), or placed it on its newest
-	// unsent post from the input; open then leaves it where it is (slice
-	// M2.4h, B7, B8).
+	// unsent post from the input, or sent a post from the input during
+	// the late wait; open then leaves it where it is (slice M2.4h, B7,
+	// B8; fix-ctrl-k-reads-at-once).
 	moved bool
 	// late: opened with unread messages its view does not hold yet (a
 	// room left holds its last view); when a view brings the first unread
