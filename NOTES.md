@@ -133,7 +133,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
 | N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount` | open, interim |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
-| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept` | open, interim |
+| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`, `TestN37_ReactionEmojisPastLimitDropped`, `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`, `TestN37_ReactionEmojiKeySetLookupOneStep`, `TestN37_ReactionEmojisCutSetReplaces` | open, interim |
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList`, `TestN39_LeftWinsInRoomUpdate` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
@@ -1049,9 +1049,10 @@ raises the same question.
 ### N37. Memory caps that drop records inside a segment (§4.2.1, §4.2.2, §4.7)
 
 The spec sets no client limits (§5.6 covers frames and `ext`). The design
-bounds memory (docs/DESIGN.md §4.6) mostly with `Trim`, which keeps I1. Two
-count caps cannot: they drop records whose `log_id` lies inside a segment, so
-for those records the client does not hold "every record" of the segment.
+bounds memory (docs/DESIGN.md §4.6) mostly with `Trim`, which keeps I1. The
+count caps below cannot: they drop records whose `log_id` lies inside a
+segment, so for those records the client does not hold "every record" of the
+segment.
 
 - Reaction sets past 1 000 on one message: further users' sets are not kept,
   only counted (`ReactionsNotKept`, distinct users with a non-empty set, up
@@ -1075,12 +1076,30 @@ for those records the client does not hold "every record" of the segment.
   goes with its floor and record `log_id`. A later frame with a bound raises
   the floor again and reports it (`FloorsRaised`); the session trims every
   room it reports, tracked or not (N5).
-- Interim: accept all four. The UI marks the totals and the member list as
-  incomplete. The rest of I1 (messages, coverage) is unaffected, and the
-  limits are configurable.
+- Emojis past 256 in one user's set: the set keeps its first 256 distinct
+  emojis in the order given (duplicates and U+FE0F variants collapse first,
+  and a duplicate of a kept emoji is no cut); the rest are dropped with one
+  `store: record dropped` log line per set cut, and the UI shows nothing.
+  Bounds the dedupe's work and the view build's work over one set; one
+  message can still hold 1 000 sets of 256 (docs/BACKLOG.md, Bugs).
+  Question for M3, which sends reactions: a `reactions` request carries my
+  complete set (§4.7), so one built from my own set cut at the cap removes
+  the rest on the server, and a "remove" of an emoji past the cap looks
+  done. Interim: such an intent, add or remove, fails and is not sent
+  (docs/DESIGN.md §5.4: a cut set never counts as "already holds" in step 1,
+  so both reach the failure in step 3); the store then needs to mark a cut
+  set. Open until M3 builds the sender.
+- Interim: accept all five. The UI marks the reaction totals past the set
+  cap and the member list as incomplete; a set cut at the emoji cap is not
+  marked (decided 2026-12-16). The rest of I1 (messages, coverage) is
+  unaffected, and the limits are configurable.
 - Tests: `TestN37_ReactionSetsPastLimitCountedNotKept`,
   `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`,
-  `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`.
+  `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`,
+  `TestN37_ReactionEmojisPastLimitDropped`,
+  `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`,
+  `TestN37_ReactionEmojiKeySetLookupOneStep`,
+  `TestN37_ReactionEmojisCutSetReplaces`.
 
 ### N38. The byte budget is not a hard bound (docs/DESIGN.md §4.6, S-M9, V-S-6)
 
