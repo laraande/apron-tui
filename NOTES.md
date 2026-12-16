@@ -2108,10 +2108,10 @@ first stopped the whole UI for any of them.
   `/add-server` never matches a bad row (the user, 2026-12-15). An entry
   in which any part may be a user name, password or query (its host is
   not known, or an @ is left outside its query) shows as
-  `(address hidden)` (interim,
-  from the fix's reviews; the rule's home is `entryShown`,
-  `cmd/apron-tui/ui.go`). An entry refused for its query alone (a
-  control character in it) would show as the address it is without the
+  `(address hidden)` (the user, 2026-12-15, keeping the fix's interim
+  answer; the rule's home is `entryShown`, `cmd/apron-tui/ui.go`). An
+  entry refused for its query alone (a control character in it) would
+  show as the address it is without the
   query, which `auth.Normalize` returns, so it shows as
   `(address hidden)` too. A row shown with `…@` does not parse as a URL
   (Go refuses a non-ASCII user name), so its sidebar name is the whole
