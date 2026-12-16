@@ -3,8 +3,6 @@ package ui
 import (
 	"context"
 	"log/slog"
-	"maps"
-	"slices"
 
 	"github.com/laraande/apron-tui/internal/store"
 )
@@ -18,48 +16,20 @@ func (s *server) note(msg string, args ...any) {
 }
 
 // The saved state (docs/DESIGN.md §6.2, §8.4; slice M2.2f3): the room
-// current in the last run comes back as current, and each room's read
-// cursor places its "new messages" divider when it opens, as where you
-// read to last time. The same cursor starts the room's count in the
-// session (Config.SavedReads, N96; fix-closed-app-unread): what came while
-// apron-tui was closed is unread.
+// current in the last run comes back as current. Each room's read cursor
+// is the session's to save (client.Saved, D-M1 of the M2 design review);
+// it comes in the room's Unread (Saved) and places its "new messages"
+// divider when it opens, as where you read to last time.
 
-// loadState reads server i's saved state for its user, once signed in
-// (prev is the user_id before; same: the same account under a new one,
-// N70): the read cursors, and the last run's room while the user has not
-// moved. The cursors of this run stay, whether saved or not (found by the
-// code and spec reviews: a process that saves nothing lost them at each
-// reconnect). Once the user chose a room elsewhere, the server's last
-// room is no longer theirs (found by the reviews).
-func (m *Shell) loadState(i int, prev string, same bool) {
+// loadState reads server i's saved room for its user, once signed in:
+// the last run's room while the user has not moved. The same account
+// under a new user_id (N70) finds the old one's, which its session copied
+// before it told the change. Once the user chose a room elsewhere, the
+// server's last room is no longer theirs (found by the reviews).
+func (m *Shell) loadState(i int) {
 	s := &m.servers[i]
 	if s.saved == nil || s.youID == "" {
-		s.savedRead = nil
 		return
-	}
-	keep := prev == s.youID || same
-	if same && prev != s.youID && s.saving() && len(s.saved.Reads(s.youID)) == 0 && s.saved.ActiveRoom(s.youID) == "" {
-		// D§5.7 step 1 (N70): the new user_id takes the old one's state,
-		// as the session's checkpoints (found by the reviews).
-		for room, id := range s.savedRead {
-			s.saved.SetRead(s.youID, room, id)
-		}
-		if a := s.saved.ActiveRoom(prev); a != "" {
-			s.saved.SetActiveRoom(s.youID, a)
-		}
-	}
-	fresh := s.saved.Reads(s.youID)
-	if fresh == nil {
-		fresh = map[string]store.LogID{}
-	}
-	if keep {
-		for room, id := range s.savedRead {
-			fresh[room] = max(fresh[room], id)
-		}
-	}
-	s.savedRead = fresh
-	for _, room := range slices.Sorted(maps.Keys(fresh)) {
-		s.note("saved", "room", room, "r", fresh[room])
 	}
 	room := s.saved.ActiveRoom(s.youID)
 	s.note("saved-active", "room", room)
@@ -83,19 +53,6 @@ func (m *Shell) restoreEnds(i int) {
 	}
 }
 
-// forgetRead forgets a room's saved cursor when its log started over
-// (N3): the new log's ids would not pass it (found by the code review).
-func (m *Shell) forgetRead(s *server, room string) {
-	if _, ok := s.savedRead[room]; !ok {
-		return
-	}
-	delete(s.savedRead, room)
-	s.note("state-forget", "room", room)
-	if s.saving() {
-		s.saved.SetRead(s.youID, room, 0)
-	}
-}
-
 // divFor is where the divider goes when the current room r comes into
 // view: at R, or where the last run read to when that is below it
 // (D§4.5), but no earlier than your newest message in (saved, R]: a
@@ -106,7 +63,7 @@ func (m *Shell) forgetRead(s *server, room string) {
 func (m *Shell) divFor(r *room) (div, own store.LogID) {
 	div = r.read.r
 	s := &m.servers[m.cur.srv]
-	sv := s.savedRead[m.cur.id]
+	sv := r.read.saved
 	if sv <= 0 || sv >= div {
 		return div, 0
 	}
@@ -135,29 +92,6 @@ func (m *Shell) divFor(r *room) (div, own store.LogID) {
 
 // saving reports whether server s saves its state.
 func (s *server) saving() bool { return s.saved != nil && s.youID != "" && !s.noSave }
-
-// saveRead saves that room of server s is read up to id, when that is
-// past what is saved: what the last run read to, or this run.
-func (m *Shell) saveRead(s *server, room string, id store.LogID) {
-	if s.savedRead[room] >= id {
-		return
-	}
-	if s.savedRead == nil {
-		s.savedRead = map[string]store.LogID{}
-	}
-	s.savedRead[room] = id
-	if s.saving() {
-		s.note("state-save", "room", room, "r", id)
-		s.saved.SetRead(s.youID, room, id)
-	}
-}
-
-// passSaved saves the current room as read up to id, its newest message,
-// drawn while in view, though R is there already, as what a room holds at
-// start (N96; found by the hand check: such a room was never saved).
-func (m *Shell) passSaved(id store.LogID) {
-	m.saveRead(&m.servers[m.cur.srv], m.cur.id, id)
-}
 
 // saveActive saves the current room once the user chose one: on its
 // server as active_room, and on the others none, so that the next start

@@ -334,7 +334,7 @@ func (m *Shell) roomsIdentity(i int, ev client.IdentityChanged) {
 		m.history.moveUser(s.addr, ev.Previous, ev.You.UserID)
 	}
 	s.you(ev.You)
-	m.loadState(i, ev.Previous, ev.SameAccount)
+	m.loadState(i)
 }
 
 // roomsListed applies a listing of s's rooms, and reports whether the
@@ -377,7 +377,7 @@ func (m *Shell) roomsSignedIn(i int, ev client.SignedIn) {
 	}
 	s.you(ev.You)
 	s.noSave = ev.NewIdentity && !ev.TokenIssued
-	m.loadState(i, ev.Previous, false)
+	m.loadState(i)
 }
 
 // roomsState applies a new connection state of server i to its rooms,

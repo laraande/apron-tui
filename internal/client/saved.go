@@ -1,0 +1,209 @@
+package client
+
+import (
+	"cmp"
+	"maps"
+	"slices"
+
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// The saved positions (docs/DESIGN.md §6.2; the M2 design review's
+// decision 1, D-M1): the session is their one owner. It reads each room's
+// saved read cursor where the room's R starts (savedStart, N96), saves R
+// as it moves by a Read or a mark, forgets it when the room's log starts
+// over (N3), and copies the entry for the same account under a new
+// user_id (docs/DESIGN.md §5.7 step 1, N70). The UI saves only its room
+// current (active_room), and gets each room's saved cursor, for its
+// divider, in the Unread event (Unread.Saved).
+
+// Saved is a server's saved positions by user_id (state.json,
+// docs/DESIGN.md §6.2), which the session owns. The caller does the
+// locking and the writes; each call only changes what it holds, and must
+// not block. The session calls it from its own goroutine.
+type Saved interface {
+	// Reads is each room's saved read cursor for user, by room_id; a copy.
+	Reads(user string) map[string]store.LogID
+	// SetRead saves a room's read cursor; 0 forgets it.
+	SetRead(user, room string, r store.LogID)
+	// SetCheckpoint saves a room's checkpoint C (T for a thread); 0
+	// forgets it, and its read cursor stays. The session calls it from
+	// the M3 checkpoints slice on.
+	SetCheckpoint(user, room string, c store.LogID)
+	// CopyUser gives user to a copy of the entry of user from, when to
+	// has none (docs/DESIGN.md §5.7 step 1).
+	CopyUser(from, to string)
+}
+
+// savedState is what the session holds of the saved read cursors: those
+// of the current user_id (savedFor), as saved, by the last run or this
+// one. Kept in step with the store, whose only writer of cursors the
+// session is, so that the Unread events need no call to it; but a
+// same-account change whose new user_id had an entry already keeps the
+// old one's cursors here only (N70), and a process that writes nothing
+// keeps this run's here (and in the store's memory, when it has one),
+// never in the file (N101).
+type savedState struct {
+	// saved is Config.Saved; nil saves nothing.
+	saved Saved
+	// noSave: the identity is a guest that is new on each connection,
+	// whose cursors no later run could use (as tail, N68).
+	noSave bool
+	// savedFor is the user_id savedReads holds the cursors of;
+	// savedReads those cursors.
+	savedFor   string
+	savedReads map[string]store.LogID
+	// restarted holds the rooms whose log started over in this process,
+	// which never take a saved cursor again (N96, N3).
+	restarted map[string]bool
+	// formerIDs are the earlier user_ids of the current account (N70),
+	// whose Reads the UI may still make; kept across reconnects as the
+	// same user_id, cleared by a change to another account.
+	formerIDs map[string]bool
+}
+
+// readsAs reports whether a Read made as user is the current account's.
+func (st *sessionState) readsAs(user string) bool {
+	return user == st.userID || st.formerIDs[user]
+}
+
+// saving reports whether the session saves the current user's cursors.
+func (st *sessionState) saving() bool {
+	return st.saved != nil && st.userID != "" && !st.noSave
+}
+
+// loadSaved takes the current user's saved cursors at a sign-in or a
+// change of identity (prev is the user_id before; same: the same account
+// under a new one, N70). The cursors of this run stay, whether saved or
+// not (found by the code and spec reviews of M2.2f3: a process that saves
+// nothing lost them at each reconnect), for the same user_id or the same
+// account.
+func (st *sessionState) loadSaved(prev string, same bool) {
+	switch {
+	case same && prev != "":
+		if st.formerIDs == nil {
+			st.formerIDs = map[string]bool{}
+		}
+		st.formerIDs[prev] = true
+	case prev != st.userID:
+		st.formerIDs = nil
+	}
+	if st.saved == nil || st.userID == "" {
+		st.savedFor, st.savedReads = st.userID, nil
+		return
+	}
+	fresh := st.saved.Reads(st.userID)
+	if fresh == nil {
+		fresh = map[string]store.LogID{}
+	}
+	if prev == st.userID || same {
+		for room, id := range st.savedReads {
+			fresh[room] = max(fresh[room], id)
+		}
+	}
+	st.savedFor, st.savedReads = st.userID, fresh
+	for _, room := range slices.Sorted(maps.Keys(fresh)) {
+		st.note("saved", "room", room, "r", fresh[room])
+	}
+}
+
+// savedRead is the room's saved read cursor for the current user_id; 0
+// for none.
+func (st *sessionState) savedRead(room string) store.LogID {
+	if st.savedFor != st.userID {
+		return 0
+	}
+	return st.savedReads[room]
+}
+
+// saveRead saves that the room is read up to id, when that is past what
+// is saved: what the last run read to, or this run. A Read the UI makes
+// as the room's newest message is drawn saves it, though R is there
+// already, as what a room holds at start (N96; found by the hand check of
+// M2.2f3: such a room was never saved). A guest that is new on each
+// connection keeps it for this connection only (noSave). A session with
+// no store (Config.Saved nil, as tail) keeps none: this run's cursor is
+// at or above R, where the divider goes without one. The UI's session
+// always has one, which writes nothing in a process without state.json
+// (N101).
+func (st *sessionState) saveRead(room string, id store.LogID) {
+	if room == "" || id <= 0 || st.saved == nil || st.userID == "" || st.savedRead(room) >= id {
+		return
+	}
+	if st.savedFor != st.userID {
+		st.savedFor, st.savedReads = st.userID, nil
+	}
+	if st.savedReads == nil {
+		st.savedReads = map[string]store.LogID{}
+	}
+	st.savedReads[room] = id
+	if st.saving() {
+		st.note("state-save", "room", room, "r", id)
+		st.saved.SetRead(st.userID, room, id)
+	}
+}
+
+// forgetSaved forgets a room's saved cursor when its log started over
+// (N3): the new log's ids would not pass it (found by the code review of
+// M2.2f3).
+func (st *sessionState) forgetSaved(room string) {
+	if _, ok := st.savedReads[room]; !ok || st.savedFor != st.userID {
+		return
+	}
+	delete(st.savedReads, room)
+	st.note("state-forget", "room", room)
+	if st.saving() {
+		st.saved.SetRead(st.userID, room, 0)
+	}
+}
+
+// copySaved is docs/DESIGN.md §5.7 step 1 for the same account under a
+// new user_id (N70): the new one takes the old one's entry when it has
+// none, before the change is told, so that the new user's rooms start
+// from it (this removed N132) and the UI finds its room current.
+func (st *sessionState) copySaved(prev, user string) {
+	if st.saved != nil && !st.noSave && prev != "" && user != "" {
+		st.saved.CopyUser(prev, user)
+	}
+}
+
+// saveTaken saves the Reads not applied yet as the session ends: one made
+// just before the program quits is saved all the same, as when the UI
+// saved it.
+func (s *Session) saveTaken(st *sessionState) {
+	reads := s.takeReads()
+	for _, k := range sortedReads(reads) {
+		st.applyRead(k, reads[k])
+	}
+}
+
+// sortedReads is the Reads taken, by room, so that they apply in the same
+// order each time.
+func sortedReads(reads map[readKey]store.LogID) []readKey {
+	return slices.SortedFunc(maps.Keys(reads), func(a, b readKey) int {
+		return cmp.Or(cmp.Compare(a.room, b.room), cmp.Compare(a.user, b.user))
+	})
+}
+
+// applyRead applies a Read the UI made (Session.Read): R moves to id and
+// is saved. It is dropped when made as another account (readsAs), or, in
+// a room whose log started over in this process (N3), when its id is
+// above the room's newest message: one of the old log, drawn before the
+// restart (found by the code review of the session-positions refactor),
+// which the new log's ids would not pass. An old-log id at or below the
+// new log's newest still applies (docs/BACKLOG.md, "A read or mark made
+// just before a log restart or account switch can be saved wrong"). Only
+// in a restarted room: elsewhere the newest message drawn may have moved
+// to another room before the Read applies, and the Read still holds
+// (found by the re-check).
+func (st *sessionState) applyRead(k readKey, id store.LogID) {
+	if !st.readsAs(k.user) || st.restarted[k.room] && st.store != nil && id > st.store.Newest(k.room) {
+		return
+	}
+	room := k.room
+	if rs := st.reads[room]; rs != nil && id > rs.r {
+		st.note("r-read", "room", room, "from", rs.r, "to", id)
+		rs.userRead(id)
+	}
+	st.saveRead(room, id)
+}

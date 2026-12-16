@@ -16,7 +16,7 @@ import (
 //  1. the server log (log…, serverlog.go), before anything changes what
 //     it reads;
 //  2. the sidebar's rooms (room… and you, rooms.go; unreadEvent,
-//     unread.go; forgetRead, state.go), then their order when they
+//     unread.go), then their order when they
 //     changed (sideRooms, below);
 //  3. the message pane (pane…, dirtyPanes and prunePanes, pane.go);
 //  4. the notices without a room (notices… and heardOn, notices.go);
@@ -29,7 +29,9 @@ import (
 //
 // StatusResult, MuteResult, Marked and OutboxChanged each end in one step
 // that returns a command. An event without a case (CheckpointMoved,
-// UserRemoved) changes nothing on screen.
+// UserRemoved, RoomRestarted) changes nothing on screen: a restarted
+// room's saved cursor is its session's to forget (D-M1), and its view
+// and Unread follow.
 func (m *Shell) event(msg serverMsg) tea.Cmd {
 	i := msg.i
 	if i < 0 || i >= len(m.servers) {
@@ -91,8 +93,6 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.noticesMessage(i, ev)
 	case client.Unread:
 		s.unreadEvent(ev)
-	case client.RoomRestarted:
-		m.forgetRead(s, ev.RoomID)
 	case client.RoomView:
 		m.paneRoomView(i, ev)
 	case client.Warning:

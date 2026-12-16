@@ -97,10 +97,10 @@ func TestReadLogRecordsCursorDecisions(t *testing.T) {
 			`{"message_id":"90","log_id":"131","room_id":"t1","from":{"user_id":"bob"},"body":{"text":"SECRET-TEXT"}}`,
 			from("110", "t1", "bob"), from("120", "t1", "bob")))
 		unreads(h)
-		h.s.Read("a", 100)
+		h.s.Read("ada", "a", 100)
 		c.Notify("message", from("150", "a", "bob"))
 		unreads(h)
-		h.s.Read("a", 150)
+		h.s.Read("ada", "a", 150)
 		unreads(h)
 		c.Notify("room_update", `{"updated":[{"room_id":"t2","log_id":"160","parent_room_id":"a","title":"Thread 2","latest_log_id":"160","history_log_id":"1"}]}`)
 		c.Notify("room_update", `{"left":[{"room_id":"a"}]}`)

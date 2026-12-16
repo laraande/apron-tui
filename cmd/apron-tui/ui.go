@@ -20,7 +20,6 @@ import (
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/sanitize"
-	apronstore "github.com/laraande/apron-tui/internal/store"
 	"github.com/laraande/apron-tui/internal/ui"
 )
 
@@ -121,7 +120,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 			}
 			seen[addr] = true
 			srv := uiServer(env, sd, store, addr, false, acc.readLog(sd, addr),
-				func() (ui.State, string) { return acc.open(sd, addr) })
+				func() (*uiState, string) { return acc.open(sd, addr) })
 			servers = append(servers, srv)
 		}
 	}
@@ -272,11 +271,11 @@ func plainHost(rest string) bool {
 // state directory: the server panel shows the server's directory in it,
 // with ~ for the home directory, in every case (slice M2.4e3, B5).
 //
-// open gives its saved state (docs/DESIGN.md §6.2, slice M2.2f3: the last
-// run's room and read cursors), once its session is made; the session
-// takes the cursors from it at each first recovery (Config.SavedReads,
-// N96).
-func uiServer(env uiEnv, sd string, store *auth.Store, addr string, insecure bool, rl *debuglog.Log, open func() (ui.State, string)) ui.Server {
+// open gives its saved state (docs/DESIGN.md §6.2: the last run's room,
+// and the read cursors and checkpoints), once its session is made; the
+// shell saves the room in it (ui.State) and the session the rest
+// (Config.Saved, D-M1).
+func uiServer(env uiEnv, sd string, store *auth.Store, addr string, insecure bool, rl *debuglog.Log, open func() (*uiState, string)) ui.Server {
 	srv := ui.Server{Address: addr, Files: tilde(env.home, persist.ServerDir(sd, addr))}
 	// docs/DESIGN.md §7.7: a newer account file is refused before
 	// connecting; for that server only.
@@ -298,25 +297,21 @@ func uiServer(env uiEnv, sd string, store *auth.Store, addr string, insecure boo
 	// Rooms and their recovery are shown from M2.2c on; the session
 	// recovers them already, newest page first.
 	var sess atomic.Pointer[client.Session]
-	var state atomic.Pointer[ui.State]
+	saved := &laterSaved{}
 	srv.ReadLog = rl.Logger()
 	srv.Session, err = env.newSession(client.Config{Address: addr, Credentials: auth.Stored(store, addr), Insecure: insecure,
 		Agent: "apron-tui/" + version, Start: client.StartNewest, Rebuild: client.StartNewest, ReadLog: srv.ReadLog,
-		PageCap: func(room string) int { return pageCap(sess.Load(), room) },
-		SavedReads: func(user string) map[string]apronstore.LogID {
-			if st := state.Load(); st != nil {
-				return (*st).Reads(user)
-			}
-			return nil
-		}})
+		PageCap: func(room string) int { return pageCap(sess.Load(), room) }, Saved: saved})
 	sess.Store(srv.Session)
 	if err != nil {
 		srv.Problem = err.Error()
 	}
 	if srv.Session != nil {
-		srv.State, srv.Note = open()
-		if st := srv.State; st != nil {
-			state.Store(&st)
+		var st *uiState
+		st, srv.Note = open()
+		if st != nil {
+			srv.State = st
+			saved.st.Store(st)
 		}
 	}
 	return srv

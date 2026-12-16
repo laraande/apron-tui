@@ -50,6 +50,10 @@ type readState struct {
 	// you (N99); 0 for none. The room opens at it, and it is read once it
 	// is drawn.
 	edited store.LogID
+	// saved: the room's saved read cursor (client.Unread.Saved), raised
+	// by the shell's own Reads until the session's next Unread has them:
+	// the divider goes there when it is below R (divFor; N96, N128).
+	saved store.LogID
 }
 
 func (m *Shell) awayAfter() time.Duration {
@@ -166,8 +170,13 @@ func (s *server) unreadEvent(ev client.Unread) {
 		// The counts are for an older R; the next event brings the new.
 		return
 	}
+	saved := ev.Saved
+	if !ev.Reset {
+		// A Read the session has not applied yet stays saved.
+		saved = max(saved, r.read.saved)
+	}
 	r.read = readState{known: true, r: ev.R, unread: ev.Count, mentions: ev.Mentions, replies: ev.Replies,
-		editedMentions: ev.EditedMentions, lower: ev.Lower, edited: ev.Edited}
+		editedMentions: ev.EditedMentions, lower: ev.Lower, edited: ev.Edited, saved: saved}
 }
 
 // readCurrent runs after each update: when the current room comes into
@@ -203,8 +212,11 @@ func (m *Shell) readCurrent() {
 	}
 	if id := items[k].key.id; id <= r.read.r && m.drawn(k) {
 		// Read already, as what a room held at start (N96): the last
-		// run's cursor is passed all the same (state.go).
-		m.passSaved(id)
+		// run's cursor is passed all the same, which the session saves.
+		if r.read.saved < id {
+			m.read(id)
+			r.read.saved = id
+		}
 	} else if id > r.read.r && m.drawn(k) && !heldBack(items, r.read.r) {
 		// N120: not across messages that are not loaded (B1, B2).
 		m.read(id)
@@ -212,7 +224,7 @@ func (m *Shell) readCurrent() {
 		// edited mentions, which stay until drawn (N99); the session's
 		// next Unread has their count.
 		e := r.read.edited
-		r.read = readState{known: true, r: id, edited: e}
+		r.read = readState{known: true, r: id, edited: e, saved: max(r.read.saved, id)}
 		if e != 0 {
 			// As edited (M2.4h waitsLate; found by the re-check).
 			r.read.unread, r.read.mentions, r.read.editedMentions = 1, 1, 1
@@ -310,17 +322,18 @@ func (m *Shell) heldInView() bool {
 func (m *Shell) noteDivider(why string, r *room, div, own store.LogID) {
 	s := &m.servers[m.cur.srv]
 	s.note("divider", "room", m.cur.id, "why", why, "div", div, "r", r.read.r,
-		"saved", s.savedRead[m.cur.id], "unread", r.read.unread, "edited", r.read.edited, "own", own)
+		"saved", r.read.saved, "unread", r.read.unread, "edited", r.read.edited, "own", own)
 }
 
-// read tells the current room's session that it is read up to id, and
-// saves it (state.go).
+// read tells the current room's session that it is read up to id; the
+// session moves R and saves it (client.Saved).
 func (m *Shell) read(id store.LogID) {
-	s := &m.servers[m.cur.srv]
-	if s.session != nil {
-		s.session.Read(m.cur.id, id)
+	switch s := &m.servers[m.cur.srv]; {
+	case m.readHook != nil:
+		m.readHook(m.cur.srv, m.cur.id, id)
+	case s.session != nil:
+		s.session.Read(s.youID, m.cur.id, id)
 	}
-	m.saveRead(s, m.cur.id, id)
 }
 
 // messageAt is the index of message id among items; -1 for none, or for

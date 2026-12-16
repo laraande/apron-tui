@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/laraande/apron-tui/internal/persist"
@@ -55,6 +56,36 @@ func openState(sd, addr string) (st *uiState, note string) {
 		return nil, "the state of this server cannot be read: " + readErr.Error()
 	}
 	return &uiState{addr: addr, pos: o.Positions, lockPath: o.LockPath, lock: o.Lock, now: time.Now, write: persist.WritePrivate}, note
+}
+
+// laterSaved is the saved state of a session made before its server's
+// state.json is opened (uiServer), which it forwards to once open:
+// nothing is saved or read before. The session runs only after.
+type laterSaved struct{ st atomic.Pointer[uiState] }
+
+func (l *laterSaved) Reads(user string) map[string]store.LogID {
+	if st := l.st.Load(); st != nil {
+		return st.Reads(user)
+	}
+	return nil
+}
+
+func (l *laterSaved) SetRead(user, room string, r store.LogID) {
+	if st := l.st.Load(); st != nil {
+		st.SetRead(user, room, r)
+	}
+}
+
+func (l *laterSaved) SetCheckpoint(user, room string, c store.LogID) {
+	if st := l.st.Load(); st != nil {
+		st.SetCheckpoint(user, room, c)
+	}
+}
+
+func (l *laterSaved) CopyUser(from, to string) {
+	if st := l.st.Load(); st != nil {
+		st.CopyUser(from, to)
+	}
 }
 
 // ActiveRoom implements ui.State.

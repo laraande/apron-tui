@@ -79,9 +79,6 @@ func TestMarkReadOnRows(t *testing.T) {
 			if got := noticeText(m); got != "marked read" {
 				t.Errorf("notice %q", got)
 			}
-			if m.servers[0].savedRead["g"] != 42 {
-				t.Errorf("saved %v", m.servers[0].savedRead)
-			}
 		})
 	}
 }
@@ -124,12 +121,13 @@ func TestMarkReadCommand(t *testing.T) {
 	if got := noticeText(m); got != "nothing unread" {
 		t.Errorf("nothing changed: notice %q", got)
 	}
-	// K2: R moved only past posts of yours: saved, and nothing unread.
+	// K2: R moved only past posts of yours: nothing unread (the session
+	// saved it: client.TestSessionSavesMarkedRooms).
 	keys(m, typed("/read")...)
 	keys(m, "enter")
 	feed(m, serverMsg{0, client.Marked{ID: rec.asks[1].ID, Rooms: map[string]store.LogID{cur.id: 5}}})
-	if got := noticeText(m); got != "nothing unread" || m.servers[0].savedRead[cur.id] != 5 {
-		t.Errorf("no mark shown: notice %q, saved %v", got, m.servers[0].savedRead)
+	if got := noticeText(m); got != "nothing unread" {
+		t.Errorf("no mark shown: notice %q", got)
 	}
 	rec.asks = rec.asks[:1] // so the asks below are asks[1] and asks[2], as before this case
 	keys(m, typed("/read")...)
@@ -137,12 +135,12 @@ func TestMarkReadCommand(t *testing.T) {
 	keys(m, typed("/read")...)
 	keys(m, "enter")
 	feed(m, serverMsg{0, marked(rec.asks[1].ID, map[string]store.LogID{cur.id: 7})})
-	if m.notice != nil || m.servers[0].savedRead[cur.id] != 7 {
-		t.Errorf("an earlier answer: notice %q, saved %v", noticeText(m), m.servers[0].savedRead)
+	if m.notice != nil {
+		t.Errorf("an earlier answer: notice %q", noticeText(m))
 	}
 	feed(m, serverMsg{0, marked(rec.asks[2].ID, map[string]store.LogID{cur.id: 9})})
-	if got := noticeText(m); got != "marked read" || m.servers[0].savedRead[cur.id] != 9 {
-		t.Errorf("notice %q, saved %v", got, m.servers[0].savedRead)
+	if got := noticeText(m); got != "marked read" {
+		t.Errorf("notice %q", got)
 	}
 	if len(s.posts) != 0 {
 		t.Errorf("sent %q", s.texts())
@@ -184,11 +182,6 @@ func TestMarkReadAllCommand(t *testing.T) {
 		feed(m, serverMsg{0, ans})
 		if got := noticeText(m); got != tc.want {
 			t.Errorf("notice %q, want %q", got, tc.want)
-		}
-		for room, r := range tc.rooms {
-			if m.servers[0].savedRead[room] != r {
-				t.Errorf("%s saved %v", room, m.servers[0].savedRead)
-			}
 		}
 		if !strings.Contains(plainScreen(m), tc.want) {
 			t.Errorf("not drawn:\n%s", plainScreen(m))
@@ -246,7 +239,9 @@ func TestN116_ReadIsLocal(t *testing.T) {
 }
 
 // C17, B8: marking read works while the terminal is not attended: the
-// ask is made, and the answer's R is saved to state.json.
+// ask is made, and its answer is said. The session saves each room's R
+// to state.json (client.TestSessionSavesMarkedRooms): the shell saves
+// nothing for it.
 func TestMarkReadNotAttended(t *testing.T) {
 	st := &fakeState{}
 	m := stateShell(t, st, false, sixRecs()...)
@@ -261,8 +256,8 @@ func TestMarkReadNotAttended(t *testing.T) {
 	}
 	st.sets = nil
 	feed(m, serverMsg{0, marked(rec.asks[0].ID, map[string]store.LogID{"g": 900, "o": 800})})
-	if !slices.Equal(st.sets, []string{"read ada g 900", "read ada o 800"}) {
-		t.Errorf("saved %v", st.sets)
+	if len(st.sets) != 0 || noticeText(m) != "marked read: 2 rooms on Example Chat" {
+		t.Errorf("saved %v, notice %q", st.sets, noticeText(m))
 	}
 }
 
@@ -398,8 +393,8 @@ func TestMarkReadDroppedNotWaited(t *testing.T) {
 		t.Fatalf("asks %+v, draft %q", rec.asks, string(m.draft))
 	}
 	feed(m, serverMsg{0, marked(rec.asks[0].ID, map[string]store.LogID{cur.id: 9})})
-	if got := noticeText(m); got != "marked read" || m.servers[0].savedRead[cur.id] != 9 {
-		t.Errorf("notice %q, saved %v", got, m.servers[0].savedRead)
+	if got := noticeText(m); got != "marked read" {
+		t.Errorf("notice %q", got)
 	}
 }
 

@@ -120,11 +120,8 @@ type sessionState struct {
 	// no record names a room), so a room has no mark (N127).
 	noRooms bool
 	joined  map[string]bool
-	// savedReads is Config.SavedReads; restarted holds the rooms whose log
-	// started over in this process, which never take a saved cursor again
-	// (N96, N3).
-	savedReads func(userID string) map[string]store.LogID
-	restarted  map[string]bool
+	// The saved positions (saved.go).
+	savedState
 	// dnd is your chosen status dnd, and mutes your mutes, as the server
 	// sent them (§4.5): both silence the bell (bell.go). status is your
 	// chosen status whole, statusKnown whether the server sent one
