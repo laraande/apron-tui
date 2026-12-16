@@ -2393,12 +2393,27 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
   older build. The starter file (D§7.1) names the build that wrote it in
   a comment only, which nothing reads (the M2.2h6 mockup's decision 8A).
 - **`state.json` and `tail-<name>.json`** (D§6.2): they hold positions only,
-  and losing them costs a fetch, never a message. Unknown keys, at the
+  and losing one costs output from now in `tail` (what was sent between
+  runs is not printed) and unread marks in the UI (the room counts what
+  it holds at start as read, N96), never a wrong resume. Unknown keys, at the
   top, in a user's entry and in a room's, are ignored and written back
   unchanged; a room or user entry this build forgets takes its unknown
   keys with it, and a save that they would take past the file's size
-  limit drops them all. An invalid file is discarded and written again,
-  carrying nothing. A newer file is never guessed at: the older build
+  limit (4 MiB) drops them all. A save that would still pass the limit,
+  because room ids have no length bound, leaves out room entries, longest
+  room id first, then `active_room` values, until it fits. User entries
+  holding nothing are removed first, and so is each one these passes
+  empty, as on every other path, with its bytes counted, so empty user
+  entries never fill the file; a user that still holds a position is
+  never left out. A huge user id's entry goes only once its rooms have,
+  after every room with a longer id, the live user's included (N139). A
+  save that still cannot fit is an error that keeps the old file. The
+  4 MiB limit is part of the file format: a later build that raises it
+  must bump the version, as an older build reads a larger file as
+  oversized and replaces it.
+  An invalid file, and a file over the limit (found by reading its
+  `version` alone, as a stream), is discarded and written again, carrying
+  nothing. A newer file, of any size, is never guessed at: the older build
   runs as if there were none, with persistence off, and says so. It does
   not write the file.
 - **The folder of a server** is `servers/<key>`, made from the normalized
@@ -3438,13 +3453,18 @@ something can be stored, N53), otherwise how to store a token.
   without a cap; without it, only live messages print: each room starts at
   its head (N63), and nothing is saved. Across a restart no change is
   skipped; the few that printed after the last save (at most 2 s, or the
-  rest of a page) print again (I3). `name` (default
+  rest of a page) print again (I3). The exception is the file's size
+  limit (D§7.7): a save that would pass 4 MiB leaves out the rooms with
+  the longest ids, and tail warns once with their count; those rooms,
+  and every room of a file found over the limit, print from now on the
+  next run, skipping what was sent in between. `name` (default
   `default`) is `[A-Za-z0-9_-]{1,32}` and picks the file
   `tail-<name>.json` (D§6.2); it takes `=`, since `--resume name` reads
   `name` as the address. A room without a saved position says `no saved
   position for #room; printing from now`; rooms with one say `resuming N
   rooms from the positions saved by --resume=name`. With `--room`, only
-  that room's position is saved; the others keep theirs (N68). An account
+  that room's position is saved; the others keep theirs (N68), unless
+  the size limit drops them. An account
   that is not stored (`--token`, `--token-stdin`, `$APRON_TOKEN`) resumes
   too: the file holds positions, never credentials. `--guest` without
   `--save` is a new identity each run, so `--resume` with it is a usage

@@ -1,6 +1,9 @@
 package persist
 
 import (
+	"bufio"
+	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -533,4 +536,387 @@ func TestSaveDropsUnknownKeysOverLimit(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A save whose rooms would take the file past positionsLimit (room ids have
+// no length bound) leaves out the rooms with the longest ids until it fits,
+// so the file still loads and the rooms with short ids keep their
+// positions (docs/DESIGN.md §7.7: a lost position costs a fetch).
+func TestSaveOverLimitDropsLongestIDRooms(t *testing.T) {
+	path := positionsPath(t)
+	p, _, err := LoadPositions(path, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	short := []string{"general", "random", "dev"}
+	for _, id := range short {
+		p.SetCheckpoint("ada", id, "7")
+		p.SetRead("bob", id, "5")
+	}
+	// 60 ids of 70 to 129 KiB: about 6 MiB in all.
+	long := map[string]int{}
+	for i := range 60 {
+		id := fmt.Sprintf("%02d", i) + strings.Repeat("r", (70+i)<<10)
+		long[id] = len(id)
+		user := "ada"
+		if i%2 == 1 {
+			user = "bob"
+		}
+		p.SetCheckpoint(user, id, "9")
+	}
+	if err := p.Save(); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if b, err := os.ReadFile(path); err != nil || len(b) > positionsLimit {
+		t.Fatalf("file %d bytes, %v: want at most %d", len(b), err, positionsLimit)
+	}
+	got, how, err := LoadPositions(path, addr)
+	if err != nil || how != Loaded {
+		t.Fatalf("load after the save: %v, %v", how, err)
+	}
+	for _, id := range short {
+		if got.Rooms("ada")[id].Checkpoint != "7" || got.Rooms("bob")[id].Read != "5" {
+			t.Errorf("room %q lost its positions", id)
+		}
+	}
+	// Every kept long id is shorter than every dropped one.
+	kept := map[string]bool{}
+	for _, u := range []string{"ada", "bob"} {
+		for id := range got.Rooms(u) {
+			if _, ok := long[id]; ok {
+				kept[id] = true
+			}
+		}
+	}
+	if len(kept) == 0 || len(kept) == len(long) {
+		t.Fatalf("kept %d of %d long rooms: want some, not all", len(kept), len(long))
+	}
+	for id, n := range long {
+		if kept[id] {
+			continue
+		}
+		for k := range kept {
+			if len(k) > n {
+				t.Errorf("kept a %d-byte id, dropped a %d-byte one", len(k), n)
+			}
+		}
+	}
+}
+
+// A positions file over positionsLimit, which earlier builds wrote, reads
+// as Discarded, not as an error that stops every later run; the next save
+// replaces it.
+func TestLoadOversizedPositionsIsDiscarded(t *testing.T) {
+	path := positionsPath(t)
+	big := `{"version":1,"address":"` + addr + `","users":{"ada":{"rooms":{"` +
+		strings.Repeat("r", positionsLimit) + `":{"checkpoint":"1"}}}}}`
+	if err := WritePrivate(path, []byte(big)); err != nil {
+		t.Fatal(err)
+	}
+	p, how, err := LoadPositions(path, addr)
+	if err != nil || how != Discarded {
+		t.Fatalf("got %v, %v: want Discarded, nil", how, err)
+	}
+	if len(p.Users()) != 0 {
+		t.Errorf("a discarded file carries users %v", p.Users())
+	}
+	p.SetCheckpoint("ada", "general", "2")
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if p, how, err := LoadPositions(path, addr); err != nil || how != Loaded || p.Rooms("ada")["general"].Checkpoint != "2" {
+		t.Errorf("after the save: %v, %v", how, err)
+	}
+}
+
+// An oversized file of a newer version is still ErrNewerPositions: it is
+// never discarded and written over (docs/DESIGN.md §7.7), wherever its
+// version key is.
+func TestLoadOversizedNewerPositionsIsNewer(t *testing.T) {
+	pad := `"bulk":"` + strings.Repeat("x", positionsLimit) + `"`
+	for name, body := range map[string]string{
+		"first": `{"version":2,` + pad + `}`,
+		"last":  `{` + pad + `,"version":2}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := positionsPath(t)
+			if err := WritePrivate(path, []byte(body)); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := LoadPositions(path, addr); !errors.Is(err, ErrNewerPositions) {
+				t.Errorf("got %v, want ErrNewerPositions", err)
+			}
+		})
+	}
+}
+
+// F1: with no room entries left, active_room values go, longest first; the
+// shorter ones stay. Rooms go before them.
+func TestSaveOverLimitDropsLongestActiveRoomsLast(t *testing.T) {
+	path := positionsPath(t)
+	p, _, err := LoadPositions(path, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.SetCheckpoint("ada", "general", "7")
+	for i := range 3 {
+		p.SetActiveRoom(fmt.Sprintf("u%d", i), strings.Repeat("a", (2<<20)+i*1000))
+	}
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(path); err != nil || len(b) > positionsLimit {
+		t.Fatalf("file %d bytes, %v", len(b), err)
+	}
+	got, how, err := LoadPositions(path, addr)
+	if err != nil || how != Loaded {
+		t.Fatalf("%v, %v", how, err)
+	}
+	// Rooms go before active rooms, so the short room is gone too.
+	if n := len(got.Rooms("ada")); n != 0 {
+		t.Errorf("%d room entries kept, want none: rooms go before active rooms", n)
+	}
+	if got.ActiveRoom("u0") == "" || got.ActiveRoom("u1") != "" || got.ActiveRoom("u2") != "" {
+		t.Errorf("active rooms kept: %d %d %d, want the shortest only", len(got.ActiveRoom("u0")), len(got.ActiveRoom("u1")), len(got.ActiveRoom("u2")))
+	}
+}
+
+// F1: a user id over the limit loses its entry instead of failing every
+// save: the room it holds goes first, then the empty user is removed. The
+// other users stay.
+func TestSaveHugeUserIDLosesItsEntry(t *testing.T) {
+	path := positionsPath(t)
+	p, _, err := LoadPositions(path, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.SetCheckpoint("ada", "general", "7")
+	p.SetCheckpoint(strings.Repeat("u", positionsLimit+1), "general-and-more", "1")
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(path); err != nil || len(b) > positionsLimit {
+		t.Fatalf("file %d bytes, %v", len(b), err)
+	}
+	got, how, err := LoadPositions(path, addr)
+	if err != nil || how != Loaded {
+		t.Fatalf("%v, %v", how, err)
+	}
+	if got.Rooms("ada")["general"].Checkpoint != "7" || len(got.f.Users) != 1 {
+		t.Errorf("users %d, ada %v: want only ada, with her room", len(got.f.Users), got.Rooms("ada"))
+	}
+}
+
+// F1: user entries left holding nothing (dead user ids, as after user_id
+// changes) are removed and counted, so they never push a live user's
+// position out.
+func TestSaveEmptiedUsersDoNotFillTheFile(t *testing.T) {
+	path := positionsPath(t)
+	var sb strings.Builder
+	sb.WriteString(`{"version":1,"address":"` + addr + `","users":{"live":{"rooms":{"general":{"checkpoint":"7"}}}`)
+	for i := range 14 {
+		fmt.Fprintf(&sb, `,"%02d%s":{"rooms":{}}`, i, strings.Repeat("d", 300<<10))
+	}
+	sb.WriteString(`}}`)
+	if sb.Len() <= positionsLimit {
+		t.Fatalf("setup: %d bytes", sb.Len())
+	}
+	p, _, err := LoadPositions(path, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The file is written as it is (over the limit it would not read
+	// back), so load the entries through the parser.
+	f, ok, err := parsePositions([]byte(sb.String()), addr)
+	if err != nil || !ok {
+		t.Fatalf("%v, %v", ok, err)
+	}
+	p.f = f
+	p.SetCheckpoint("live", "random", "9")
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if p.LeftOut() != 0 {
+		t.Errorf("%d rooms left out for dead users", p.LeftOut())
+	}
+	got, how, err := LoadPositions(path, addr)
+	if err != nil || how != Loaded {
+		t.Fatalf("%v, %v", how, err)
+	}
+	if len(got.f.Users) != 1 || len(got.Rooms("live")) != 2 {
+		t.Errorf("%d users, live rooms %v", len(got.f.Users), got.Rooms("live"))
+	}
+}
+
+// F1: what no trimming can help (here an address over the limit) is an
+// error, and the old file stays. The guard: ids alone cannot reach it.
+func TestSaveUntrimmableKeepsOldFile(t *testing.T) {
+	path := positionsPath(t)
+	p, _, err := LoadPositions(path, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.SetCheckpoint("ada", "general", "7")
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	old, _ := os.ReadFile(path)
+	p.f.Address = strings.Repeat("a", positionsLimit+1)
+	if err := p.Save(); !errors.Is(err, ErrPositionsTooLarge) {
+		t.Fatalf("Save: %v, want ErrPositionsTooLarge", err)
+	}
+	if now, _ := os.ReadFile(path); string(now) != string(old) {
+		t.Errorf("the old file changed")
+	}
+}
+
+// N139: a compact trim-then-load: the file written past the limit reads
+// back, the longest room id is the one left out, and a short one stays.
+func TestN139_PositionsFileStaysWithinLimit(t *testing.T) {
+	path := positionsPath(t)
+	p, _, err := LoadPositions(path, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.SetCheckpoint("ada", "general", "7")
+	p.SetCheckpoint("ada", strings.Repeat("r", positionsLimit), "9")
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	got, how, err := LoadPositions(path, addr)
+	if err != nil || how != Loaded {
+		t.Fatalf("%v, %v", how, err)
+	}
+	if r := got.Rooms("ada"); len(r) != 1 || r["general"].Checkpoint != "7" {
+		t.Errorf("rooms after load: %v", r)
+	}
+}
+
+// F1: what a snapshot leaves out is gone from memory, and counted; the
+// next snapshot agrees with the file. F2: the marshals do not grow with the
+// rooms left out.
+func TestSnapshotLeftOutIsForgotten(t *testing.T) {
+	p, _, err := LoadPositions(positionsPath(t), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.SetCheckpoint("ada", "general", "7")
+	for i := range 5000 {
+		p.SetCheckpoint("ada", fmt.Sprintf("%05d", i)+strings.Repeat("r", 2000), "9")
+	}
+	before := marshals.Load()
+	_, b1, err := p.Snapshot()
+	if err != nil || len(b1) > positionsLimit {
+		t.Fatalf("%d bytes, %v", len(b1), err)
+	}
+	if n := marshals.Load() - before; n > 5 {
+		t.Errorf("%d whole-file marshals", n)
+	}
+	left := p.LeftOut()
+	if left == 0 || left == 5000 {
+		t.Fatalf("left out %d", left)
+	}
+	if got := len(p.Rooms("ada")); got != 5001-left {
+		t.Errorf("%d rooms in memory, want %d", got, 5001-left)
+	}
+	_, b2, err := p.Snapshot()
+	if err != nil || string(b1) != string(b2) || p.LeftOut() != 0 {
+		t.Errorf("second snapshot differs or leaves out %d: %v", p.LeftOut(), err)
+	}
+}
+
+// F3: only a top-level version counts; a nested "version" key does not.
+func TestLoadOversizedNestedVersionIsDiscarded(t *testing.T) {
+	path := positionsPath(t)
+	body := `{"version":1,"address":"` + addr + `","users":{"ada":{"rooms":{"g":{"version":5,"version":9}}}},"bulk":"` +
+		strings.Repeat("x", positionsLimit) + `"}`
+	if err := WritePrivate(path, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	if _, how, err := LoadPositions(path, addr); err != nil || how != Discarded {
+		t.Errorf("%v, %v", how, err)
+	}
+	// An escaped top-level key still counts.
+	body = `{"vers\u0069on":3,"bulk":"` + strings.Repeat("x", positionsLimit) + `"}`
+	if err := WritePrivate(path, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadPositions(path, addr); !errors.Is(err, ErrNewerPositions) {
+		t.Errorf("got %v, want ErrNewerPositions", err)
+	}
+}
+
+// F3: an oversized newer file is not written over by a caller that opens it.
+func TestOpenPositionsOversizedNewerStaysUnwritten(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	dir, err := EnsureServerDir(sd, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := TailFile(dir, "default")
+	body := `{"version":2,"bulk":"` + strings.Repeat("x", positionsLimit) + `"}`
+	if err := WritePrivate(path, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	o, _, readErr := OpenPositions(sd, addr, "default")
+	if !errors.Is(readErr, ErrNewerPositions) || o.Positions != nil || o.Lock != nil {
+		t.Fatalf("%v %v %v", readErr, o.Positions, o.Lock)
+	}
+	if b, _ := os.ReadFile(path); string(b) != body {
+		t.Errorf("file changed")
+	}
+}
+
+// F3: the safety check still comes first, at any size.
+func TestLoadOversizedUnsafeIsUnsafe(t *testing.T) {
+	big := []byte(`{"version":1,"bulk":"` + strings.Repeat("x", positionsLimit) + `"}`)
+	t.Run("mode", func(t *testing.T) {
+		path := positionsPath(t)
+		if err := os.WriteFile(path, big, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := LoadPositions(path, addr); !errors.Is(err, ErrUnsafe) {
+			t.Errorf("got %v", err)
+		}
+	})
+	t.Run("symlink", func(t *testing.T) {
+		path := positionsPath(t)
+		target := filepath.Join(filepath.Dir(path), "target")
+		if err := os.WriteFile(target, big, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, path); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := LoadPositions(path, addr); !errors.Is(err, ErrUnsafe) {
+			t.Errorf("got %v", err)
+		}
+	})
+}
+
+// scanVersion never fails on bytes it is given, and agrees with the decoder
+// on every input the decoder reads (a null version included).
+func FuzzScanVersion(f *testing.F) {
+	for _, s := range []string{``, `{`, `{"version":2}`, `{"a":{"version":9},"version":1}`, `{"vers\u0069on":3}`, `["version",2]`, `{"version":-1e3}`, `{"version":5,"version":null}`} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, b []byte) {
+		got, err := scanVersion(bufio.NewReader(bytes.NewReader(b)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The decoder's reading, as parsePositions does it.
+		var v struct {
+			Version int `json:"version"`
+		}
+		if json.Unmarshal(b, &v, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)) != nil || v.Version > 1<<30 || v.Version < -1<<30 {
+			return
+		}
+		if got != v.Version {
+			t.Errorf("scanVersion %d, the decoder %d", got, v.Version)
+		}
+	})
 }

@@ -506,24 +506,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   id and cap the muted rooms (with a log line); keep each timer with
   its request, or in a map cleared on reply or timeout.
 
-### A positions file over 4 MiB stops every later `tail --resume`
-
-- **Kind:** bug
-- **What goes wrong:** `Save` (internal/persist/positions.go) writes a
-  positions file of any size, but `LoadPositions` refuses one over
-  4 MiB. Room ids have no length bound, so a server with a few dozen
-  rooms of 100 KiB ids makes `tail --resume` save a file it then
-  cannot read: the next run prints the size error and exits 1, and so
-  does every run after, until the user finds and deletes the file. The
-  UI stops saving state for that server.
-- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
-  `config`, `debuglog`), by reading the code.
-- **Severity:** medium: a hostile or odd server, but the failure
-  sticks across runs with no hint of the cure.
-- **Fix:** the fix lane (`internal/persist`): refuse or trim a save
-  over the read limit, or read an oversized file as discarded (DESIGN
-  §7.7: losing positions costs a fetch); a test for each.
-
 ### The sign-in listener can cut off the redirect's "go back" page
 
 - **Kind:** bug

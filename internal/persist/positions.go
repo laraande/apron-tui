@@ -1,19 +1,26 @@
 package persist
 
 import (
+	"bufio"
+	"bytes"
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
+	"sync/atomic"
 )
 
 // Positions files: tail-<name>.json, and the UI's state.json
-// (docs/DESIGN.md §6.2). They hold positions only: losing one costs a fetch, never a
-// message (docs/DESIGN.md §7.7).
+// (docs/DESIGN.md §6.2). They hold positions only: losing one costs output
+// from now in tail and unread marks in the UI, never a wrong resume
+// (docs/DESIGN.md §7.7, §8.12; N96).
 
 // PositionsVersion is the version of the positions files this build reads
 // and writes (docs/DESIGN.md §7.7).
@@ -106,11 +113,24 @@ type positionsFile struct {
 type Positions struct {
 	path string
 	f    positionsFile
+	// oversized: the file read was over positionsLimit and was discarded.
+	oversized bool
+	// leftOut: the rooms the last Snapshot left out to fit the limit.
+	leftOut int
 }
 
+// WasOversized reports whether LoadPositions discarded the file because it
+// was larger than positionsLimit (docs/DESIGN.md §7.7).
+func (p *Positions) WasOversized() bool { return p.oversized }
+
+// LeftOut is the number of rooms the last Snapshot (or Save) left out of
+// the file, longest room id first, to keep it within positionsLimit.
+func (p *Positions) LeftOut() int { return p.leftOut }
+
 // LoadPositions reads the positions file at path for the normalized
-// address addr. A missing, invalid, or other-address file gives empty
-// Positions (Missing, Discarded). A newer file is an error that matches
+// address addr. A missing, invalid, oversized (over positionsLimit), or
+// other-address file gives empty Positions (Missing, Discarded). A newer
+// file (also an oversized one) is an error that matches
 // ErrNewerPositions; so is a file that is unsafe to read (ErrUnsafe) or
 // cannot be read.
 func LoadPositions(path, addr string) (*Positions, Load, error) {
@@ -118,6 +138,20 @@ func LoadPositions(path, addr string) (*Positions, Load, error) {
 	b, err := ReadPrivate(path, positionsLimit)
 	if errors.Is(err, fs.ErrNotExist) {
 		return p, Missing, nil
+	}
+	if errors.Is(err, ErrTooLarge) {
+		// F3: too large to use, so discarded, unless it is a newer
+		// version's: that is never guessed at nor written over
+		// (docs/DESIGN.md §7.7).
+		v, verr := streamVersion(path)
+		if verr != nil {
+			return nil, 0, verr
+		}
+		if v > PositionsVersion {
+			return nil, 0, fmt.Errorf("%w (version %d)", ErrNewerPositions, v)
+		}
+		p.oversized = true
+		return p, Discarded, nil
 	}
 	if err != nil {
 		return nil, 0, err
@@ -253,14 +287,25 @@ func (p *Positions) Save() error {
 }
 
 // Snapshot is what Save writes, and where: a caller can write it later,
-// on another goroutine. The unknown members it was read with are dropped,
-// for good, when they would take the file past positionsLimit (written
-// out indented, they can grow), so that the file still reads
-// (docs/DESIGN.md §7.7).
+// on another goroutine. The file stays within positionsLimit
+// (docs/DESIGN.md §7.7), as a file over it does not read back. Past the
+// limit it leaves out, for good (from memory too), first the unknown
+// members it was read with (written out indented, they can grow), then
+// user entries holding nothing, then room entries, longest room id
+// first, then active_room values, longest first, and the user entries
+// these passes leave holding nothing. A lost position costs output from now in
+// tail and unread marks in the UI, never a wrong resume. What it still
+// cannot fit is an error, and nothing is written. The number of rooms
+// left out is LeftOut. A user that still holds a position is never left
+// out.
 func (p *Positions) Snapshot() (path string, data []byte, err error) {
+	p.leftOut = 0
 	b, err := marshalPositions(p.f)
 	if err == nil && len(b) > positionsLimit && p.dropUnknown() {
 		b, err = marshalPositions(p.f)
+	}
+	if err == nil && len(b) > positionsLimit {
+		b, err = p.trim(b)
 	}
 	if err != nil {
 		return "", nil, err
@@ -268,10 +313,124 @@ func (p *Positions) Snapshot() (path string, data []byte, err error) {
 	return p.path, b, nil
 }
 
+// marshals counts the whole-file marshals (a test hook: the work of
+// Snapshot is bounded, not timed).
+var marshals atomic.Int64
+
 // marshalPositions is a positions file's bytes, as Snapshot gives them.
 func marshalPositions(f positionsFile) ([]byte, error) {
+	marshals.Add(1)
 	b, err := json.Marshal(f, json.Deterministic(true), jsontext.Multiline(true), jsontext.WithIndent("  "))
 	return append(b, '\n'), err
+}
+
+// ErrPositionsTooLarge is Snapshot's (and Save's) error when nothing is left
+// to leave out and the file is still over positionsLimit (only a huge
+// address can do that: a guard). Nothing is
+// written; LeftOut still counts the rooms dropped from memory.
+var ErrPositionsTooLarge = fmt.Errorf("the positions would pass %d bytes even with no room in them", positionsLimit)
+
+// trimEntry is a thing Snapshot may leave out: a room or an active_room
+// value, with the bytes it takes in the file at least.
+type trimEntry struct {
+	user, room string
+	size       int
+}
+
+// trim leaves out entries until the file b, which is over the limit,
+// fits, and checks the result with one marshal for each step. The sizes
+// are worked out per entry and never more than the entry takes in the
+// file, so one pass takes enough.
+//
+// N139: the order is unknown keys, user entries holding nothing (they
+// are removed on every other path, so dead user ids never cost a live
+// position), room entries, active_room values, the user entries these
+// passes leave holding nothing. A user id's bytes count only once its
+// last room goes, so a huge dead id costs the rooms with longer ids
+// first, the live user's too (a known limit, docs/BACKLOG.md).
+func (p *Positions) trim(b []byte) ([]byte, error) {
+	var err error
+	if p.dropEmptyUsers() {
+		if b, err = marshalPositions(p.f); err != nil || len(b) <= positionsLimit {
+			return b, err
+		}
+	}
+	var rooms []trimEntry
+	for user, u := range p.f.Users {
+		for id, e := range u.Rooms {
+			rooms = append(rooms, trimEntry{user, id, len(id) + entrySize(e)})
+		}
+	}
+	p.leftOut = p.drop(rooms, len(b)-positionsLimit, func(e trimEntry) int {
+		u := p.f.Users[e.user]
+		delete(u.Rooms, e.room)
+		return emptiedBy(e.user, u)
+	})
+	p.dropEmptyUsers()
+	if b, err = marshalPositions(p.f); err != nil || len(b) <= positionsLimit {
+		return b, err
+	}
+	var actives []trimEntry
+	for user, u := range p.f.Users {
+		if u.ActiveRoom != "" {
+			actives = append(actives, trimEntry{user, u.ActiveRoom, len(u.ActiveRoom)})
+		}
+	}
+	p.drop(actives, len(b)-positionsLimit, func(e trimEntry) int {
+		u := p.f.Users[e.user]
+		u.ActiveRoom = ""
+		return emptiedBy(e.user, u)
+	})
+	p.dropEmptyUsers()
+	b, err = marshalPositions(p.f)
+	if err == nil && len(b) > positionsLimit {
+		err = ErrPositionsTooLarge
+	}
+	return b, err
+}
+
+// dropEmptyUsers removes the users that hold nothing, as put does; it
+// reports whether there were any.
+func (p *Positions) dropEmptyUsers() bool {
+	had := false
+	for id, u := range p.f.Users {
+		if len(u.Rooms) == 0 && u.ActiveRoom == "" {
+			delete(p.f.Users, id)
+			had = true
+		}
+	}
+	return had
+}
+
+// entrySize is the bytes of a room entry's known members, as the least it
+// takes in the file.
+func entrySize(e roomEntry) int { return len(e.Checkpoint) + len(e.Read) }
+
+// emptiedBy is the bytes freed once user u, which has just lost an entry,
+// holds nothing and is removed: its id, at least.
+func emptiedBy(user string, u *userPositions) int {
+	if len(u.Rooms) == 0 && u.ActiveRoom == "" {
+		return len(user)
+	}
+	return 0
+}
+
+// drop calls remove for entries, longest room id first (ties: room id,
+// then user id), until their sizes, and the bytes remove reports (of a
+// user it emptied), add up to excess; it returns how many entries.
+func (p *Positions) drop(entries []trimEntry, excess int, remove func(trimEntry) int) int {
+	slices.SortFunc(entries, func(a, b trimEntry) int {
+		return cmp.Or(cmp.Compare(len(b.room), len(a.room)), cmp.Compare(a.room, b.room), cmp.Compare(a.user, b.user))
+	})
+	n := 0
+	for _, e := range entries {
+		if excess <= 0 {
+			break
+		}
+		excess -= remove(e) + e.size
+		n++
+	}
+	return n
 }
 
 // dropUnknown forgets every unknown member; it reports whether there was
@@ -291,6 +450,110 @@ func (p *Positions) dropUnknown() bool {
 	return had
 }
 
+// streamVersion finds the top-level "version" of the JSON object in the
+// file at path, 0 when there is none, reading it through a small buffer:
+// a file over positionsLimit is never held in memory. It checks the file
+// as OpenPrivate does. It does not validate the JSON; a key is taken from
+// its first 64 bytes. The last "version" wins, as when decoding, and a
+// null one is 0.
+func streamVersion(path string) (int, error) {
+	f, err := OpenPrivate(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	return scanVersion(bufio.NewReaderSize(f, 64<<10))
+}
+
+func scanVersion(r *bufio.Reader) (int, error) {
+	const keyCap = 64
+	var (
+		depth   int
+		prev    byte // the last significant byte outside strings; '"' after a string
+		key     []byte
+		isKey   bool
+		inStr   bool
+		esc     bool
+		wantVer bool // the key just read is "version"
+		version int
+	)
+	for {
+		c, err := r.ReadByte()
+		if err == io.EOF {
+			return version, nil
+		}
+		if err != nil {
+			return 0, err
+		}
+		if inStr {
+			if isKey && len(key) <= keyCap {
+				key = append(key, c)
+			}
+			switch {
+			case esc:
+				esc = false
+			case c == '\\':
+				esc = true
+			case c == '"':
+				inStr = false
+				prev = '"'
+				wantVer = false
+				if isKey && len(key) <= keyCap {
+					var k string
+					if json.Unmarshal(append([]byte{'"'}, key...), &k) == nil {
+						wantVer = k == "version"
+					}
+				}
+			}
+			continue
+		}
+		switch c {
+		case ' ', '\t', '\n', '\r':
+			continue
+		case '"':
+			inStr = true
+			isKey = depth == 1 && (prev == '{' || prev == ',')
+			key = key[:0]
+		case '{', '[':
+			depth++
+			wantVer = false
+		case '}', ']':
+			depth--
+			wantVer = false
+		case ':':
+		case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+			if wantVer && depth == 1 && prev == ':' {
+				lit := []byte{c}
+				for {
+					d, err := r.ReadByte()
+					if err != nil {
+						break
+					}
+					if !bytes.ContainsRune([]byte("0123456789+-.eE"), rune(d)) {
+						_ = r.UnreadByte() // after a successful read: cannot fail
+						break
+					}
+					if len(lit) < 32 {
+						lit = append(lit, d)
+					}
+				}
+				if v, err := strconv.ParseFloat(string(lit), 64); err == nil {
+					version = int(max(min(v, 1<<30), -1<<30))
+				}
+				wantVer = false
+				prev = '0'
+				continue
+			}
+		default:
+			if c == 'n' && wantVer && depth == 1 && prev == ':' {
+				version = 0 // null: the decoder sets the int to zero
+			}
+			wantVer = false
+		}
+		prev = c
+	}
+}
+
 // OpenedPositions is a positions file as OpenPositions opened it.
 type OpenedPositions struct {
 	Path, LockPath string     // the file and its lock
@@ -301,6 +564,9 @@ type OpenedPositions struct {
 	// read but not saved) or the file did not read (nothing is saved).
 	Lock *FileLock
 	Busy bool // another process holds the lock
+	// Oversized: the file was over the size limit and is discarded
+	// (How is Discarded); the next save replaces it.
+	Oversized bool
 }
 
 // OpenPositions opens a positions file of the server at the normalized
@@ -335,6 +601,6 @@ func OpenPositions(stateDir, addr, tail string) (o OpenedPositions, lockErr, rea
 		}
 		return o, nil, err
 	}
-	o.Positions, o.How, o.Lock = p, how, lock
+	o.Positions, o.How, o.Lock, o.Oversized = p, how, lock, p.WasOversized()
 	return o, nil, nil
 }
