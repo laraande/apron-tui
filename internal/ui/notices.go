@@ -32,32 +32,28 @@ type barNote struct {
 // noteTickMsg wakes the shell when a notice's minute ends (B6).
 type noteTickMsg struct{ at time.Time }
 
-// noticeEvent applies what the log says of a session event of server i
-// that may carry a notice without a room. It runs after the rooms have
-// taken the event (roomEvent), so that a room learned from a message
-// counts as a room of the sidebar.
-func (m *Shell) noticeEvent(i int, ev client.Event) {
-	s := &m.servers[i]
-	switch ev := ev.(type) {
-	case client.StateChanged:
-		if ev.State == client.Connecting {
-			// B3: the server's connections in this run, counted from 1.
-			s.conns++
-		}
-	case client.ServerChanged:
-		s.heardOn()
-	case client.MessageApplied:
-		switch {
-		case ev.Change == client.ChangeNotice && !m.inSidebar(i, ev.Message.RoomID):
-			// N89: without a room of the sidebar, the log's (B1).
-			m.roomlessNotice(i, ev.Message)
-		case ev.Change == client.ChangeNew && fromServer(ev.Message) && !m.inSidebar(i, ev.Message.RoomID):
-			// N22: (B4) a logged ~server message whose room is not in the
-			// sidebar is in the store (the session applied it); its first
-			// install is logged and shown in the status bar, and an edit,
-			// move or delete of it logs nothing.
-			m.logNotice(i, ev.Message, 0, true)
-		}
+// noticesState counts server i's connections in this run, from 1 (B3).
+func (m *Shell) noticesState(i int, ev client.StateChanged) {
+	if ev.State == client.Connecting {
+		m.servers[i].conns++
+	}
+}
+
+// noticesMessage logs a message of server i that may be a notice
+// without a room. It runs after the rooms have taken the event
+// (roomLearned, in events.go's MessageApplied case), so that a room
+// learned from a message counts as a room of the sidebar.
+func (m *Shell) noticesMessage(i int, ev client.MessageApplied) {
+	switch {
+	case ev.Change == client.ChangeNotice && !m.inSidebar(i, ev.Message.RoomID):
+		// N89: without a room of the sidebar, the log's (B1).
+		m.roomlessNotice(i, ev.Message)
+	case ev.Change == client.ChangeNew && fromServer(ev.Message) && !m.inSidebar(i, ev.Message.RoomID):
+		// N22: (B4) a logged ~server message whose room is not in the
+		// sidebar is in the store (the session applied it); its first
+		// install is logged and shown in the status bar, and an edit,
+		// move or delete of it logs nothing.
+		m.logNotice(i, ev.Message, 0, true)
 	}
 }
 

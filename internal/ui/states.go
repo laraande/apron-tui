@@ -97,67 +97,73 @@ func (p *paneData) dropFailure() {
 	p.retrying = false
 }
 
-// stateEvent applies what the state rows show of a session event of
-// server i.
-func (m *Shell) stateEvent(i int, ev client.Event) {
+// The steps of the pane's state rows for a session event of server i
+// (events.go).
+
+// rowsRecovery shows a room's failed recovery.
+func (m *Shell) rowsRecovery(i int, ev client.RoomRecovery) {
+	ref := roomRef{i, ev.RoomID}
+	if m.roomOf(ref) != nil {
+		p := m.paneOf(ref)
+		p.dropFailure()
+		if ev.Phase == client.PhaseFailed {
+			// D§8.5: the server's reason, near the input; R retries.
+			m.addOwn(ref, "history unavailable: "+ev.Reason+" — R retry", true, true)
+		}
+	}
+}
+
+// rowsRecovered drops a recovered room's failure.
+func (m *Shell) rowsRecovered(i int, ev client.RoomRecovered) {
+	if p := m.panes[roomRef{i, ev.RoomID}]; p != nil {
+		p.dropFailure()
+	}
+}
+
+// rowsServer notes a server frame of another version, once per version.
+func (m *Shell) rowsServer(i int, ev client.ServerChanged) {
 	s := &m.servers[i]
-	switch ev := ev.(type) {
-	case client.RoomRecovery:
-		ref := roomRef{i, ev.RoomID}
-		if m.roomOf(ref) != nil {
-			p := m.paneOf(ref)
-			p.dropFailure()
-			if ev.Phase == client.PhaseFailed {
-				// D§8.5: the server's reason, near the input; R retries.
-				m.addOwn(ref, "history unavailable: "+ev.Reason+" — R retry", true, true)
+	if ev.OtherVersion && s.warnedVersion != ev.Server.Apron {
+		m.pend(pendNote{srv: i, text: versionNote(*s, ev)})
+		s.warnedVersion = ev.Server.Apron
+	}
+}
+
+// rowsSignedIn tells each room of server i of a tokenless guest's new
+// identity.
+func (m *Shell) rowsSignedIn(i int, ev client.SignedIn) {
+	m.servers[i].guest = ev.NewIdentity
+	if ev.NewIdentity && ev.Previous != "" && ev.Previous != ev.You.UserID {
+		// D§5.7: a guest without a token is new on every connection;
+		// each of its rooms says so once.
+		text := "you are now @" + ev.You.UserID + " · messages sent as @" + ev.Previous + " can no longer be edited from here"
+		for _, r := range m.order {
+			if r.ref.srv == i {
+				m.addOwn(r.ref, text, false, false)
 			}
 		}
-	case client.RoomRecovered:
-		if p := m.panes[roomRef{i, ev.RoomID}]; p != nil {
-			p.dropFailure()
-		}
-	case client.Warning:
-		m.pend(pendNote{srv: i, text: ev.Text})
-	case client.ServerChanged:
-		if ev.OtherVersion && s.warnedVersion != ev.Server.Apron {
-			m.pend(pendNote{srv: i, text: versionNote(*s, ev)})
-			s.warnedVersion = ev.Server.Apron
-		}
-	case client.SignedIn:
-		s.guest = ev.NewIdentity
-		if ev.NewIdentity && ev.Previous != "" && ev.Previous != ev.You.UserID {
-			// D§5.7: a guest without a token is new on every connection;
-			// each of its rooms says so once.
-			text := "you are now @" + ev.You.UserID + " · messages sent as @" + ev.Previous + " can no longer be edited from here"
-			for _, r := range m.order {
-				if r.ref.srv == i {
-					m.addOwn(r.ref, text, false, false)
-				}
+	}
+}
+
+// rowsState applies a new connection state of server i to its rows.
+func (m *Shell) rowsState(i int, ev client.StateChanged) {
+	s := &m.servers[i]
+	if ev.State == client.SignedOut {
+		s.guest = false
+	}
+	if ev.State != client.Live && ev.State != client.Listing {
+		// N95: the connection changed; a re-list keeps it (the
+		// re-check of the review fixes).
+		for ref, p := range m.panes {
+			if ref.srv == i && p.retrying {
+				p.retrying, p.dirty = false, true
 			}
 		}
-	case client.StateChanged:
-		if ev.State == client.SignedOut {
-			s.guest = false
-		}
-		if ev.State != client.Live && ev.State != client.Listing {
-			// N95: the connection changed; a re-list keeps it (the
-			// re-check of the review fixes).
-			for ref, p := range m.panes {
-				if ref.srv == i && p.retrying {
-					p.retrying, p.dirty = false, true
-				}
-			}
-		}
-		if ev.State == client.Connecting {
-			// N93: the error belongs to the connection it came on (the
-			// M2.2e code review).
-			s.lastErr = ""
-		}
-	case client.Notice:
-		// N93: D§4.6, an error that replies to no request (§1.1), logged
-		// (serverlog.go). The latest is the server's reason (statusbar.go,
-		// sidebar.go); it is never put in a room (slice M2.4e2, B5).
-		s.lastErr = serverErrText(ev.Text)
+	}
+	if ev.State == client.Connecting {
+		// N93: the error belongs to the connection it came on (the
+		// M2.2e code review).
+		s.lastErr = ""
 	}
 }
 

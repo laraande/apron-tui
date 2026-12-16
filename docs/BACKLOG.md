@@ -1022,7 +1022,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - `(*mdRenderer).table` (markdown.go, 57): collect the cells, the
     narrow fallback, the grid; when `render` is next changed.
   - `(*Shell).roomEvent` (rooms.go, 63): done in M2.4d, the long cases
-    (`RoomsListed`, `SignedIn`, `StateChanged`) a method each.
+    (`RoomsListed`, `SignedIn`, `StateChanged`) a method each; since
+    `(*Shell).event` became one switch (2026-12-15), they are its
+    `rooms…` steps in rooms.go and `roomEvent` is gone.
   - `(*Store).applyDelivery` (room.go, 56): the members block moved to
     `applyMembers`; with M4's member list.
 - **Why later:** each is due with the change that next touches it, so

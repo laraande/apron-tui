@@ -4,7 +4,6 @@ import (
 	"image/color"
 	"log/slog"
 	"os/exec"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -706,83 +705,6 @@ func (m *Shell) scrolled() {
 		s.keep, s.hi, s.up = keep, hi, !bottom
 		s.session.Scrolled(keep, hi, bottom)
 	}
-}
-
-// event applies what the shell shows of a session event.
-func (m *Shell) event(msg serverMsg) tea.Cmd {
-	if msg.i < 0 || msg.i >= len(m.servers) {
-		return nil
-	}
-	m.logEvent(msg.i, msg.ev) // before the event changes what it reads
-	roomless := !m.servers[msg.i].hasRooms && len(m.servers[msg.i].rooms) == 0
-	changed := m.roomEvent(msg.i, msg.ev)
-	switch msg.ev.(type) {
-	case client.SignedIn, client.IdentityChanged:
-		changed = true
-	}
-	if changed {
-		m.servers[msg.i].namePeople()
-		m.reorder()
-	}
-	if r, ok := m.firstRoom(msg.i); roomless && ok {
-		// N6 (B16): the placeholder pane goes, and the view and the posts
-		// sent without a room move to the first room in the sidebar,
-		// however it was learned; the history's room-less entries too.
-		m.history.moveRoomless(m.servers[msg.i].addr, r.id)
-	}
-	m.paneEvent(msg.i, msg.ev)
-	m.noticeEvent(msg.i, msg.ev)
-	m.stateEvent(msg.i, msg.ev)
-	s := &m.servers[msg.i]
-	switch ev := msg.ev.(type) {
-	case client.SignedIn:
-		s.scopesKnown = false
-		s.acct = account{scheme: ev.Scheme, id: ev.You.UserID, tokenless: ev.NewIdentity && !ev.TokenIssued, known: true}
-	case client.IdentityChanged:
-		s.acct.id = ev.You.UserID // B4: the scheme stays
-	case client.StateChanged:
-		wasLive := s.conn.liveConn
-		if ev.State == client.Live && !wasLive {
-			s.liveAt, s.liveEnd = m.clock(), time.Time{}
-		}
-		s.connEvent(ev, m.clock())
-		if wasLive && !s.conn.liveConn {
-			s.liveEnd = m.clock()
-		}
-		s.state = ev.State
-		s.signedOut = ev.State == client.SignedOut
-		if s.signedOut {
-			// B4 (the user, 2026-12-13, on the M2.4e3 code review): the
-			// denied account is forgotten, so the next sign-in's
-			// connection reads `not yet`.
-			s.acct = account{}
-		}
-		if ev.State == client.Live {
-			s.scopesKnown = true
-		}
-	case client.ServerChanged:
-		s.title = ev.Server.Title
-		s.apron, s.agent = ev.Server.Apron, ev.Server.Agent
-		s.desc, s.caps = ev.Server.Description, slices.Clone(ev.Server.Capabilities)
-		s.hasStatus, s.hasStatusKnown = ev.Server.HasCapability("status"), true
-		s.statusList = slices.Clone(ev.Server.Status)
-	case client.YourStatus:
-		s.status, s.statusKnown = ev.Value, ev.Known
-	case client.StatusResult:
-		return m.statusResult(msg.i, ev)
-	case client.Notify:
-		m.bellEvent(msg.i, ev)
-	case client.RoomScope, client.Quiet:
-		m.statusEvent(msg.i, ev)
-	case client.MuteResult:
-		return m.muteResult(msg.i, ev)
-	case client.Marked:
-		return m.markedEvent(msg.i, ev)
-	case client.OutboxChanged:
-		return m.outboxEvent(msg.i, ev)
-	}
-	m.followEvent(msg.i, msg.ev)
-	return nil
 }
 
 // key handles a key press through the binding table.

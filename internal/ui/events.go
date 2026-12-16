@@ -1,0 +1,177 @@
+package ui
+
+import (
+	"slices"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/client"
+)
+
+// event applies what the shell shows of a session event of server msg.i.
+// Each event type the shell shows has one case here, which runs the steps
+// that event needs, always in this order:
+//
+//  1. the server log (log…, serverlog.go), before anything changes what
+//     it reads;
+//  2. the sidebar's rooms (room… and you, rooms.go; unreadEvent,
+//     unread.go; forgetRead, state.go), then their order when they
+//     changed (sideRooms, below);
+//  3. the message pane (pane…, dirtyPanes and prunePanes, pane.go);
+//  4. the notices without a room (notices… and heardOn, notices.go);
+//  5. the pane's state rows (rows… and pend, states.go);
+//  6. the shell's own fields: the status bar's (connState, serverFrame,
+//     below, and the fields set in the case), the bell (bellEvent,
+//     bell.go), the record's room scopes (noteScope, record.go) and the
+//     quiet state;
+//  7. the in-UI sign-in's follow-up (follow…, signin.go).
+//
+// StatusResult, MuteResult, Marked and OutboxChanged each end in one step
+// that returns a command. An event without a case (CheckpointMoved,
+// UserRemoved) changes nothing on screen.
+func (m *Shell) event(msg serverMsg) tea.Cmd {
+	i := msg.i
+	if i < 0 || i >= len(m.servers) {
+		return nil
+	}
+	s := &m.servers[i]
+	roomless := !s.hasRooms && len(s.rooms) == 0
+	switch ev := msg.ev.(type) {
+	case client.StateChanged:
+		m.logState(i, ev)
+		m.sideRooms(i, roomless, m.roomsState(i, ev))
+		m.paneState(i, ev)
+		m.noticesState(i, ev)
+		m.rowsState(i, ev)
+		m.connState(i, ev)
+		m.followState(i, ev)
+	case client.ServerChanged:
+		m.logServer(i, ev)
+		s.roomsFrame(ev)
+		s.heardOn()
+		m.rowsServer(i, ev)
+		s.serverFrame(ev)
+	case client.SignedIn:
+		m.logSignedIn(i, ev)
+		m.roomsSignedIn(i, ev)
+		m.sideRooms(i, roomless, true)
+		m.paneSignedIn(i, ev)
+		m.rowsSignedIn(i, ev)
+		s.scopesKnown = false
+		s.acct = account{scheme: ev.Scheme, id: ev.You.UserID, tokenless: ev.NewIdentity && !ev.TokenIssued, known: true}
+	case client.IdentityChanged:
+		m.logIdentity(i, ev.You.UserID, ev.Previous)
+		m.roomsIdentity(i, ev)
+		m.sideRooms(i, roomless, true)
+		m.paneIdentity(i, ev)
+		s.acct.id = ev.You.UserID // B4: the scheme stays
+	case client.YouUpdated:
+		s.you(ev.You)
+		m.sideRooms(i, roomless, true)
+		m.dirtyPanes(i)
+	case client.RoomsListed:
+		m.logListed(i, ev)
+		m.sideRooms(i, roomless, s.roomsListed(ev))
+		m.prunePanes(i)
+		m.followListed(i, ev)
+	case client.RoomsUpdated:
+		m.sideRooms(i, roomless, s.roomsUpdated(ev))
+		m.prunePanes(i)
+	case client.RoomRecovery:
+		m.logRecovery(i, ev)
+		m.sideRooms(i, roomless, s.roomRecovery(ev))
+		m.rowsRecovery(i, ev)
+	case client.RoomRecovered:
+		m.sideRooms(i, roomless, s.roomRecovered(ev))
+		m.rowsRecovered(i, ev)
+	case client.MessageApplied:
+		m.sideRooms(i, roomless, s.roomLearned(ev))
+		m.paneNotice(i, ev)
+		m.noticesMessage(i, ev)
+	case client.Unread:
+		s.unreadEvent(ev)
+	case client.RoomRestarted:
+		m.forgetRead(s, ev.RoomID)
+	case client.RoomView:
+		m.paneRoomView(i, ev)
+	case client.Warning:
+		m.logWarning(i, ev)
+		m.pend(pendNote{srv: i, text: ev.Text})
+	case client.Notice:
+		m.logError(i, ev)
+		// N93: D§4.6, an error that replies to no request (§1.1). The
+		// latest is the server's reason (statusbar.go, sidebar.go); it
+		// is never put in a room (slice M2.4e2, B5).
+		s.lastErr = serverErrText(ev.Text)
+	case client.YourStatus:
+		s.status, s.statusKnown = ev.Value, ev.Known
+	case client.Notify:
+		m.bellEvent(i, ev)
+	case client.RoomScope:
+		s.noteScope(ev)
+	case client.Quiet:
+		s.quiet = ev
+	case client.StatusResult:
+		return m.statusResult(i, ev)
+	case client.MuteResult:
+		return m.muteResult(i, ev)
+	case client.Marked:
+		return m.markedEvent(i, ev)
+	case client.OutboxChanged:
+		return m.outboxEvent(i, ev)
+	}
+	return nil
+}
+
+// sideRooms orders the sidebar again when server i's rooms changed. When
+// the server had no room before the event (roomless) and has one now,
+// N6 (B16): the placeholder pane goes, and the view and the posts sent
+// without a room move to the first room in the sidebar, however it was
+// learned; the history's room-less entries too. Cases without a rooms
+// step don't call it: the sidebar's order (firstRoom reads it) changes
+// only in reorder, here, so a server without rooms can gain a first
+// room only in an event with a rooms step.
+func (m *Shell) sideRooms(i int, roomless, changed bool) {
+	if changed {
+		m.servers[i].namePeople()
+		m.reorder()
+	}
+	if r, ok := m.firstRoom(i); roomless && ok {
+		m.history.moveRoomless(m.servers[i].addr, r.id)
+	}
+}
+
+// connState notes server i's new connection state for the status bar.
+func (m *Shell) connState(i int, ev client.StateChanged) {
+	s := &m.servers[i]
+	wasLive := s.conn.liveConn
+	if ev.State == client.Live && !wasLive {
+		s.liveAt, s.liveEnd = m.clock(), time.Time{}
+	}
+	s.connEvent(ev, m.clock())
+	if wasLive && !s.conn.liveConn {
+		s.liveEnd = m.clock()
+	}
+	s.state = ev.State
+	s.signedOut = ev.State == client.SignedOut
+	if s.signedOut {
+		// B4 (the user, 2026-12-13, on the M2.4e3 code review): the
+		// denied account is forgotten, so the next sign-in's
+		// connection reads `not yet`.
+		s.acct = account{}
+	}
+	if ev.State == client.Live {
+		s.scopesKnown = true
+	}
+}
+
+// serverFrame notes what s's server frame says for the status bar and
+// the server panel.
+func (s *server) serverFrame(ev client.ServerChanged) {
+	s.title = ev.Server.Title
+	s.apron, s.agent = ev.Server.Apron, ev.Server.Agent
+	s.desc, s.caps = ev.Server.Description, slices.Clone(ev.Server.Capabilities)
+	s.hasStatus, s.hasStatusKnown = ev.Server.HasCapability("status"), true
+	s.statusList = slices.Clone(ev.Server.Status)
+}

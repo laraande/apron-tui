@@ -179,66 +179,74 @@ func (m *Shell) paneOf(ref roomRef) *paneData {
 	return p
 }
 
-// paneEvent applies what the pane shows of a session event of server i.
-func (m *Shell) paneEvent(i int, ev client.Event) {
-	switch ev := ev.(type) {
-	case client.RoomView:
-		ref := roomRef{i, ev.RoomID}
-		p := m.paneOf(ref)
-		if failureUntracked(&ev) {
-			// Slice M2.4c B2: nothing retries an untracked room, and no
-			// result will come for a retry it had running: its failure's
-			// notice (`— R retry`) and retrying mark go, also for a room
-			// that had no segment (Direct, no failure row).
-			p.dropFailure()
-		}
-		if ref == m.cur && m.pv.ref == ref {
-			m.pv.viewed = true // M2.4h: a lower bound ends the late selection (waitsLate)
-			m.noteLoad(&ev)    // M2.4a3 B7
-			if m.selecting() {
-				// M2.4a3 B6: a view that changed keeps the load ahead up,
-				// once the pane has settled (ahead).
-				if viewChanged(p.view, &ev) && m.pv.ahead.pend == aheadNone {
-					m.pv.ahead.pend = aheadView
-				}
-				m.keepSel(p, &ev) // M2.4a2 C9
-				break
+// The steps of the message pane for a session event of server i
+// (events.go).
+
+// paneRoomView stores a room's new view.
+func (m *Shell) paneRoomView(i int, ev client.RoomView) {
+	ref := roomRef{i, ev.RoomID}
+	p := m.paneOf(ref)
+	if failureUntracked(&ev) {
+		// Slice M2.4c B2: nothing retries an untracked room, and no
+		// result will come for a retry it had running: its failure's
+		// notice (`— R retry`) and retrying mark go, also for a room
+		// that had no segment (Direct, no failure row).
+		p.dropFailure()
+	}
+	if ref == m.cur && m.pv.ref == ref {
+		m.pv.viewed = true // M2.4h: a lower bound ends the late selection (waitsLate)
+		m.noteLoad(&ev)    // M2.4a3 B7
+		if m.selecting() {
+			// M2.4a3 B6: a view that changed keeps the load ahead up,
+			// once the pane has settled (ahead).
+			if viewChanged(p.view, &ev) && m.pv.ahead.pend == aheadNone {
+				m.pv.ahead.pend = aheadView
 			}
+			m.keepSel(p, &ev) // M2.4a2 C9
+			return
 		}
-		p.view, p.dirty = &ev, true
-	case client.MessageApplied:
-		if ev.Change == client.ChangeNotice {
-			m.addNotice(i, ev.Message)
+	}
+	p.view, p.dirty = &ev, true
+}
+
+// paneNotice adds a notice the session applied to its room's pane.
+func (m *Shell) paneNotice(i int, ev client.MessageApplied) {
+	if ev.Change == client.ChangeNotice {
+		m.addNotice(i, ev.Message)
+	}
+}
+
+// paneSignedIn applies a sign-in of server i to its panes.
+func (m *Shell) paneSignedIn(i int, ev client.SignedIn) {
+	delete(m.preAuth, i)
+	if ev.Previous != "" && ev.Previous != ev.You.UserID {
+		m.dropPanes(i)
+	}
+	m.dirtyPanes(i)
+}
+
+// paneIdentity applies a new identity of server i to its panes.
+func (m *Shell) paneIdentity(i int, ev client.IdentityChanged) {
+	if !ev.SameAccount {
+		m.dropPanes(i)
+	}
+	m.dirtyPanes(i)
+}
+
+// paneState applies a new connection state of server i to its panes.
+func (m *Shell) paneState(i int, ev client.StateChanged) {
+	switch ev.State {
+	case client.Connecting, client.AwaitServer, client.SigningIn:
+		if m.preAuth == nil {
+			m.preAuth = map[int]bool{}
 		}
-	case client.SignedIn:
+		m.preAuth[i] = true
+	default:
 		delete(m.preAuth, i)
-		if ev.Previous != "" && ev.Previous != ev.You.UserID {
-			m.dropPanes(i)
-		}
-		m.dirtyPanes(i)
-	case client.IdentityChanged:
-		if !ev.SameAccount {
-			m.dropPanes(i)
-		}
-		m.dirtyPanes(i)
-	case client.YouUpdated:
-		m.dirtyPanes(i)
-	case client.RoomsListed, client.RoomsUpdated:
-		m.prunePanes(i)
-	case client.StateChanged:
-		switch ev.State {
-		case client.Connecting, client.AwaitServer, client.SigningIn:
-			if m.preAuth == nil {
-				m.preAuth = map[int]bool{}
-			}
-			m.preAuth[i] = true
-		default:
-			delete(m.preAuth, i)
-		}
-		if ev.State == client.SignedOut {
-			// Its rooms are gone from the sidebar; so are their panes.
-			m.dropPanes(i)
-		}
+	}
+	if ev.State == client.SignedOut {
+		// Its rooms are gone from the sidebar; so are their panes.
+		m.dropPanes(i)
 	}
 }
 

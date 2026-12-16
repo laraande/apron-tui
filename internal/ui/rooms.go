@@ -251,84 +251,90 @@ func (s *server) forgetRecovered() {
 	}
 }
 
-// roomEvent applies a room event of server i, and reports whether the
-// rooms changed.
-func (m *Shell) roomEvent(i int, ev client.Event) bool {
-	s := &m.servers[i]
-	switch ev := ev.(type) {
-	case client.RoomsListed:
-		return s.roomsListed(ev)
-	case client.RoomsUpdated:
-		for _, c := range slices.Concat(ev.Joined, ev.Updated) {
-			o := s.rooms[c.ID]
-			if o == nil && !slices.Contains(ev.Joined, c) {
-				continue // an update of a room not joined
-			}
-			r := newRoom(c)
-			if o != nil {
-				r.ready, r.failed, r.read = o.ready, o.failed, o.read
-			}
-			s.addRoom(r)
+// The steps of the sidebar's rooms for a session event of server i
+// (events.go). Those that report a bool report whether the rooms may have
+// changed.
+
+// roomsUpdated applies a change to s's joined rooms.
+func (s *server) roomsUpdated(ev client.RoomsUpdated) bool {
+	for _, c := range slices.Concat(ev.Joined, ev.Updated) {
+		o := s.rooms[c.ID]
+		if o == nil && !slices.Contains(ev.Joined, c) {
+			continue // an update of a room not joined
 		}
-		for _, id := range ev.Left {
-			delete(s.rooms, id)
+		r := newRoom(c)
+		if o != nil {
+			r.ready, r.failed, r.read = o.ready, o.failed, o.read
 		}
-		return true
-	case client.Unread:
-		s.unreadEvent(ev)
-	case client.RoomRestarted:
-		m.forgetRead(s, ev.RoomID)
-	case client.RoomRecovered:
-		if r := s.rooms[ev.RoomID]; r != nil {
-			r.failed = false
-			if !r.ready {
-				r.ready = true
-				return true
-			}
-		}
-	case client.RoomRecovery:
-		// A room whose recovery failed shows no … : its failed mark comes
-		// with the pane's state rows and the counts (M2.2e, M2.2f).
-		if r := s.rooms[ev.RoomID]; r != nil && ev.Phase == client.PhaseFailed {
-			r.failed = true
-			if !r.ready {
-				r.ready = true
-				return true
-			}
-		}
-	case client.MessageApplied:
-		id := ev.Message.RoomID
-		if s.learns() && ev.Change != client.ChangeNotice && proto.ValidOpaqueID(id) && s.rooms[id] == nil {
-			s.addRoom(newRoom(client.Room{ID: id, Title: ev.RoomTitle}))
+		s.addRoom(r)
+	}
+	for _, id := range ev.Left {
+		delete(s.rooms, id)
+	}
+	return true
+}
+
+// roomRecovered marks a room of s recovered.
+func (s *server) roomRecovered(ev client.RoomRecovered) bool {
+	if r := s.rooms[ev.RoomID]; r != nil {
+		r.failed = false
+		if !r.ready {
+			r.ready = true
 			return true
 		}
-	case client.ServerChanged:
-		// A later server frame can remove history (P-M3): no room is
-		// recovered then. One that adds it tracks rooms at the next
-		// listing, which says so.
-		s.hasRooms = ev.Server.HasCapability("rooms")
-		if !ev.Server.HasCapability("history") {
-			s.untrackAll()
-		}
-	case client.SignedIn:
-		m.roomsSignedIn(i, ev)
-	case client.IdentityChanged:
-		if !ev.SameAccount {
-			s.forgetRecovered()
-		} else {
-			// N70 (B15): the same account under a new user_id keeps its
-			// input history, as its read positions (state.go).
-			m.history.moveUser(s.addr, ev.Previous, ev.You.UserID)
-		}
-		s.you(ev.You)
-		m.loadState(i, ev.Previous, ev.SameAccount)
-	case client.YouUpdated:
-		s.you(ev.You)
-		return true
-	case client.StateChanged:
-		return m.roomsState(i, ev)
 	}
 	return false
+}
+
+// roomRecovery marks a room of s whose recovery failed.
+func (s *server) roomRecovery(ev client.RoomRecovery) bool {
+	// A room whose recovery failed shows no … : its failed mark comes
+	// with the pane's state rows and the counts (M2.2e, M2.2f).
+	if r := s.rooms[ev.RoomID]; r != nil && ev.Phase == client.PhaseFailed {
+		r.failed = true
+		if !r.ready {
+			r.ready = true
+			return true
+		}
+	}
+	return false
+}
+
+// roomLearned adds the room of a message, on a server that learns its
+// rooms from messages.
+func (s *server) roomLearned(ev client.MessageApplied) bool {
+	id := ev.Message.RoomID
+	if s.learns() && ev.Change != client.ChangeNotice && proto.ValidOpaqueID(id) && s.rooms[id] == nil {
+		s.addRoom(newRoom(client.Room{ID: id, Title: ev.RoomTitle}))
+		return true
+	}
+	return false
+}
+
+// roomsFrame applies a server frame to s's rooms.
+func (s *server) roomsFrame(ev client.ServerChanged) {
+	// A later server frame can remove history (P-M3): no room is
+	// recovered then. One that adds it tracks rooms at the next
+	// listing, which says so.
+	s.hasRooms = ev.Server.HasCapability("rooms")
+	if !ev.Server.HasCapability("history") {
+		s.untrackAll()
+	}
+}
+
+// roomsIdentity applies a new identity of server i to its rooms and its
+// input history.
+func (m *Shell) roomsIdentity(i int, ev client.IdentityChanged) {
+	s := &m.servers[i]
+	if !ev.SameAccount {
+		s.forgetRecovered()
+	} else {
+		// N70 (B15): the same account under a new user_id keeps its
+		// input history, as its read positions (state.go).
+		m.history.moveUser(s.addr, ev.Previous, ev.You.UserID)
+	}
+	s.you(ev.You)
+	m.loadState(i, ev.Previous, ev.SameAccount)
 }
 
 // roomsListed applies a listing of s's rooms, and reports whether the

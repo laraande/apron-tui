@@ -540,29 +540,37 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 	}
 }
 
-// followEvent notes, for the server /add-server added, whether its first
-// room list after the sign-in came with a room (B8, B11): the move is
-// then due (followAdded). A list with no room, or the connection going
-// live without a list (N62) ends the wait: rooms that come later do not
-// take the view. A server frame without rooms does not end it: one may
-// come before the sign-in, and rooms only in the frame after it (§3.1);
-// a server with no rooms at all goes live without a list.
-func (m *Shell) followEvent(i int, ev client.Event) {
-	if !m.following || m.followDue || i != m.follow {
+// followListed and followState note, for the server /add-server added,
+// whether its first room list after the sign-in came with a room (B8,
+// B11): the move is then due (followAdded). A list with no room, or the
+// connection going live without a list (N62) ends the wait: rooms that
+// come later do not take the view. A server frame without rooms does not
+// end it: one may come before the sign-in, and rooms only in the frame
+// after it (§3.1); a server with no rooms at all goes live without a
+// list.
+func (m *Shell) followListed(i int, ev client.RoomsListed) {
+	if !m.followsServer(i) {
 		return
 	}
-	switch ev := ev.(type) {
-	case client.RoomsListed:
-		if ev.Partial {
-			return // N6: rooms learned without rooms, not a list
-		}
-		_, m.followDue = m.firstRoom(i)
-		m.following = m.followDue
-	case client.StateChanged:
-		if ev.State == client.Live && !m.servers[i].listed {
-			m.following = false
-		}
+	if ev.Partial {
+		return // N6: rooms learned without rooms, not a list
 	}
+	_, m.followDue = m.firstRoom(i)
+	m.following = m.followDue
+}
+
+// followState ends the wait when the connection goes live without a
+// room list (see followListed).
+func (m *Shell) followState(i int, ev client.StateChanged) {
+	if m.followsServer(i) && ev.State == client.Live && !m.servers[i].listed {
+		m.following = false
+	}
+}
+
+// followsServer reports whether the shell waits for server i's first
+// room list.
+func (m *Shell) followsServer(i int) bool {
+	return m.following && !m.followDue && i == m.follow
 }
 
 // editEndsFollow ends the wait for the first room of the server
