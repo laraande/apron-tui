@@ -47,6 +47,17 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
+### Parallel sessions share one hand-check window
+
+What hurt: a fix session's by-hand check found the rex `handcheck` window
+holding another session's aprond and client, so it ran in a temporary
+window instead, to leave that run alone.
+Evidence: #340, 2026-12-15 (its by-hand check); hits: 1.
+Fix sketch: the hand check names its window per branch (`hc-<slug>`),
+made at the start and closed at the end, in pr-ready step 1 and the
+runner's rex set-up.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -156,7 +167,9 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **A merge queue, in an organization.** Needs a GitHub organization;
   un-parks on a red `main` that two PRs broke together.
 - **Trim the per-call context floor (the user decides).** Waits for the
-  user; un-parks when a session's cost is raised again.
+  user; un-parks when a session's cost is raised again. Hit 2026-12-15
+  (#340: fix-session to merge in one session, main median 230k; the
+  workflow's result and the pr-ready text read whole).
 - **Docs that tests read, generated or checked as docs.** No hit; un-parks
   when an edit to a coupled doc breaks a test in CI.
 - **`make check` closer to CI's checks.** Found by the 2026-12-11 docs
