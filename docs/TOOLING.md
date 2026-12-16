@@ -47,6 +47,19 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
+### A fix run's spec review depends on the planner's `spec` flag
+
+What hurt: the planner started `brief-to-pr` with `spec: false` for a fix
+in `internal/auth` and `internal/persist`, where the review table calls
+for the spec review. pr-ready ran it after the run, and it found the
+one real bug, which was then fixed in the main thread, not by the
+run's fixer.
+Evidence: fix-keep-unknown-file-keys, #350, 2026-12-16; hits: 1.
+Fix sketch: the workflow derives `spec` from the branch's changed
+paths against the table's Spec column (or refuses a `false` that the
+paths contradict), so the run's own fixer takes the finding.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.

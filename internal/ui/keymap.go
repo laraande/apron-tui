@@ -37,6 +37,27 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	m.afterCR, m.justCR = m.justCR, false
 	// A notice goes at the next key (slice M2.2h3).
 	m.notice = nil
+	// Every Return past the welcome screen (above) marks its press, in
+	// any mode, so that a \n right after it is the same press, not a line
+	// break wherever it lands (docs/DESIGN.md §8.3). Also with keyboard
+	// enhancements, where Ctrl+J is an escape sequence and a bare \n can
+	// only be a terminal's \r\n (found by the M2.3c hand check in rex).
+	// The \n that selection mode remaps to enter below is no \r: it is
+	// not marked. Alt+Enter (a real one, or Esc then Return typed
+	// quickly) is ESC and a \r: marked too. Bubble Tea takes the \n only
+	// after this Update and the frame built after it, which a room switch
+	// may make longer than crlfWindow on the Pi: View marks the time
+	// again once that frame is built (found by the second code review).
+	switch {
+	case k == "enter" || k == "alt+enter":
+		m.lastEnter, m.justCR, m.crFrame = m.clock(), true, true
+		if !m.enhanced {
+			// A \r ends the /set return lf hint (F2).
+			m.sawCR, m.lfHint = true, false
+		}
+	case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
+		return nil // the \n of a \r\n
+	}
 	if m.top() == modeConfirm {
 		// Over a menu too: Ctrl+C's question (slice M2.3b2).
 		return m.confirmKey(msg, k)
@@ -62,11 +83,6 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	if m.top() == modeSelection {
 		switch {
-		case k == "enter":
-			// A \n right after this \r is the same press (keyNewline).
-			m.lastEnter, m.justCR = m.clock(), true
-		case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
-			return nil // the \n of a \r\n
 		case k == "ctrl+j" && !m.enhanced && m.returnLF():
 			// Return, where it sends \n: Enter on a gap or older row
 			// (slice M2.4a2 B4; found by its code review).

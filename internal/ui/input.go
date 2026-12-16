@@ -247,24 +247,15 @@ func (m *Shell) deleteLine() {
 // keyEnter is Return: \r in a terminal without keyboard enhancements, or
 // the Return key with them. It sends.
 func (m *Shell) keyEnter() tea.Cmd {
-	m.lastEnter, m.justCR = m.clock(), true
-	if !m.enhanced {
-		m.sawCR, m.lfHint = true, false
-	}
+	// key marked the press (a \n right after it is the same press).
 	return m.sendDraft()
 }
 
 // keyNewline is Ctrl+J, Alt+Enter, and Shift+Enter (docs/DESIGN.md §8.3,
-// line endings). Ctrl+J without keyboard enhancements is a \n: right after
-// a \r it is the same key press, and with return_key = "lf" it sends.
+// line endings). Ctrl+J without keyboard enhancements is a \n: with
+// return_key = "lf" it sends. One right after a \r is the same key press,
+// and key drops it before it gets here.
 func (m *Shell) keyNewline(k string) tea.Cmd {
-	if k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow {
-		// The key right before was the \r, just now: a \r\n. Also with
-		// keyboard enhancements, where Ctrl+J is an escape sequence and a
-		// bare \n can only be a terminal's \r\n (found by the M2.3c hand
-		// check in rex).
-		return nil
-	}
 	if k == "ctrl+j" && !m.enhanced {
 		if m.returnLF() {
 			return m.sendDraft()

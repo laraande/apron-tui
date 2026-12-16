@@ -298,8 +298,9 @@ type Shell struct {
 	enhanced, sawCR, lfHint bool
 	lastEnter               time.Time
 	// justCR: the last key was a \r; afterCR: the one before this key.
-	justCR, afterCR bool
-	returnSet       returnSetting
+	// crFrame: the frame after that \r is not drawn yet (View).
+	justCR, afterCR, crFrame bool
+	returnSet                returnSetting
 	// history is what Enter accepted in this run, per room (history.go,
 	// slice M2.3e).
 	history inputHistory

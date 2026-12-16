@@ -429,25 +429,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   (the Loaded and Discarded paths), with tests for busy with a newer
   file and busy with an unreadable one.
 
-### Return sent as `\r\n` in the switcher or history popup adds a line break
-
-- **Kind:** bug
-- **What goes wrong:** when the terminal sends Return as `\r\n` (some
-  do, and a phone keyboard sends the word and its Return at once), the
-  `\r` chooses the room in the `Ctrl+K` switcher, or recalls the text in
-  the `Ctrl+R` history popup, and the `\n` that follows arrives in the
-  input as `Ctrl+J`: only the input, confirm and selection paths mark
-  it as the same press. The new room's draft gets a line break, the
-  next message starts with an empty line, and the status bar may
-  suggest `/set return lf`.
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code against `TestBurstCRLFOnceEnhanced`.
-- **Severity:** medium: likely on the phone; a stray empty line in sent
-  messages.
-- **Fix:** the fix lane (`internal/ui`): mark every Enter in `key()`
-  before the dispatch, so any mode's Enter pairs with its `\n`; tests
-  for the switcher and the popup with `enter` then `ctrl+j`.
-
 ### A status or mute asked as the session signs out stays "asking…"
 
 - **Kind:** bug
@@ -782,6 +763,25 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** the fix lane (`cmd/apron-tui`): `askReplace` returns a
   cancel for `Ctrl+C`, `Ctrl+D` or a lone `Esc`, and `finishLogin`
   prints "sign-in cancelled" for it; tests at both questions.
+
+### A Return on the welcome screen does not end the `/set return lf` hint
+
+- **Kind:** bug
+- **What goes wrong:** in legacy mode (no keyboard enhancements), the
+  Return that signs in on the welcome screen goes to `welcomeKey`
+  before `key` (internal/ui/keymap.go) notes that a `\r` came
+  (`sawCR`). After the sign-in, the first `Ctrl+J` for a new line in
+  the input shows `Return made a new line? /set return lf`, though a
+  `\r` already came. docs/DESIGN.md §8.3, "The hint", shows it only
+  while no `\r` has arrived in this process.
+- **Where seen:** the second code review of the
+  fix-crlf-enter-switcher-popup run (2026-12-16), by reading the code;
+  that brief keeps the welcome screen unchanged.
+- **Severity:** low: a wrong hint in the status bar, once, until the
+  next Return.
+- **Fix:** the fix lane (`ui`): set `sawCR` for a legacy-mode `enter`
+  on the welcome screen too; a test that signs in with Return, then
+  presses `Ctrl+J` in the input and sees no hint.
 
 ### A message with many reactions makes every view build slow
 
