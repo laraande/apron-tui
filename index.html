@@ -162,8 +162,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/362">#362</a></p><ul><li><b>Code review</b> (10 findings):</li><li><b>Security review:</b> no findings.</li><li><b>Spec review</b> (7 should-fix, no must-fix): the opened thread&#39;s T (same as above), your own message through a listing (same as above, plus the open question below), a room left while apron-tui was closed kept its checkpoint (fixed, `TestSe…</li><li><b>Re-check of the fixes</b> (5): a mark read after news stopped short of your own message, so the next listing marked it again (fixed, <code>TestN140_MarkReadPastOwnMessage</code>, red first); an N140 line over 80 columns and its text about opening (fix…</li><li><b>Second code review</b> (9): a log restart while apron-tui was closed (fixed, <code>TestN140_LogRestartWhileClosedForgetsT</code>, red first); <code>/read</code> in an opened thread saving T past its tip (fixed, <code>TestN140_MarkReadInOpenedThreadSavesTAsShown</code>, red…</li><li><b>Questions to the user, and the fixes that followed:</b></li></ul>
   </details></dd>
   <dt>CI</dt><dd>35 runs: 30 passed, 4 cancelled, 1 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>34 runs: 33 passed, 1 running · median 2 min</dd>
-  <dt>Conformance</dt><dd>12 runs: 11 passed, 1 running · median 1 min</dd>
+  <dt>CodeQL</dt><dd>34 runs: 34 passed · median 2 min</dd>
+  <dt>Conformance</dt><dd>12 runs: 12 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 59 min, longest 8 h 8 min (<a href="https://github.com/laraande/apron-tui/pull/349">#349</a>)</dd>
  </dl>
 </article>
