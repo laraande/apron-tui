@@ -96,3 +96,37 @@ func TestCloseRefusesSharedWindow(t *testing.T) {
 		t.Errorf("close on main: %v", err)
 	}
 }
+
+// A pull request's own runner (RUNNER=pr) runs from a detached worktree,
+// which names no branch: it gets the window the caller's checkout names,
+// so make handcheck-close there closes it; a -window given is kept.
+func TestWithPRRunnerUsesCallersWindow(t *testing.T) {
+	_, clone := prRepos(t)
+	t.Chdir(clone)
+	orig := runChild
+	t.Cleanup(func() { runChild = orig })
+	var got string
+	runChild = func(_ string, args []string, _ io.Reader, _ io.Writer) error {
+		got = strings.Join(args, " ")
+		return nil
+	}
+	for _, c := range []struct {
+		branch string
+		args   []string
+		want   string
+	}{
+		{"", []string{"-pr", "7"}, "-window hc-pr7 -pr 7"},
+		{"fix/foo-bar", []string{"-pr", "7"}, "-window hc-foo-bar -pr 7"},
+		{"fix/foo-bar", []string{"-pr", "7", "-window", "mine"}, "-pr 7 -window mine"},
+	} {
+		if c.branch != "" {
+			pubGit(t, clone, "checkout", "-q", "-B", c.branch)
+		}
+		if err := run(append([]string{"with-pr-runner", "7"}, c.args...), strings.NewReader(""), io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		if got != c.want {
+			t.Errorf("on %q with %q: ran with %q, want %q", c.branch, c.args, got, c.want)
+		}
+	}
+}
