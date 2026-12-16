@@ -40,6 +40,7 @@ type pageSignIn struct {
 	keys      <-chan []byte // the terminal's input, read by one goroutine
 	raw       bool          // the terminal is in raw mode
 	kept      string        // the user whose stored account was kept
+	keptFile  bool          // the account file that does not read was kept
 	server    proto.Server
 	keyCancel atomic.Bool // a cancel key was pressed outside a prompt
 
@@ -898,8 +899,8 @@ func hostOf(s string) string {
 // askReplace asks whether to replace the stored account of another user
 // (S-M5). Call it only with the terminal in raw mode. A ctx that ends
 // (a signal) is a no.
-func (s *pageSignIn) askReplace(ctx context.Context, stored, newUser string) bool {
-	s.kept = stored
+func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr error, newUser string) bool {
+	s.kept, s.keptFile = stored, readErr != nil
 	// Keys typed before the question (while "Signing in..." showed) are
 	// not its answer.
 	for drained := false; !drained; {
@@ -912,7 +913,11 @@ func (s *pageSignIn) askReplace(ctx context.Context, stored, newUser string) boo
 	}
 	// The question is a plain line, which may wrap; the prompt that is
 	// redrawn stays under 40 columns (docs/DESIGN.md §7.1).
-	s.e.Printf("The stored account of this server is @%s's.", sanitize.Ident(stored))
+	if readErr != nil {
+		s.e.Printf("The stored account file of this server cannot be read: %s", sanitize.Line(readErr.Error()))
+	} else {
+		s.e.Printf("The stored account of this server is @%s's.", sanitize.Ident(stored))
+	}
 	with := "@" + shortIdent(newUser, 14)
 	if newUser == "" {
 		with = "a new guest" // B12: the session makes it

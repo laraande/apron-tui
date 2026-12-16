@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -23,6 +25,7 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
@@ -1184,7 +1187,7 @@ func TestSaveAccountAsksAgain(t *testing.T) {
 	store := auth.NewStore(sd)
 	var asked []string
 	var mu sync.Mutex
-	err := saveAccount(t.Context(), store, addr, auth.Account{Scheme: "token", Token: "A", UserID: "ada"}, func(stored, _ string) bool {
+	err := saveAccount(t.Context(), store, addr, auth.Account{Scheme: "token", Token: "A", UserID: "ada"}, func(stored string, _ error, _ string) bool {
 		mu.Lock()
 		asked = append(asked, stored)
 		mu.Unlock()
@@ -1653,5 +1656,532 @@ func TestShortIdentWidth(t *testing.T) {
 		if got != tt.want || sanitize.StringWidth(got) > 14 {
 			t.Errorf("%q: %q (%d columns)", tt.id, got, sanitize.StringWidth(got))
 		}
+	}
+}
+
+// mustConnect fails the test at once when login exits before it reaches
+// the server.
+func (r *loginRun) mustConnect(t *testing.T, srv *fakeserver.Server) {
+	t.Helper()
+	deadline := time.After(10 * time.Second)
+	for srv.Hits() == 0 {
+		select {
+		case c := <-r.code:
+			t.Fatalf("login exited %d before connecting:\n%s", c, r.stderr.String())
+		case <-deadline:
+			t.Fatal("login did not connect")
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+}
+
+// waitLoginRefused waits for login to exit and fails the test if it
+// reached the server first.
+func waitLoginRefused(t *testing.T, srv *fakeserver.Server, r *loginRun) int {
+	t.Helper()
+	code := r.wait(t)
+	if srv.Hits() != 0 {
+		t.Errorf("login connected before it refused:\n%s", r.stderr.String())
+	}
+	return code
+}
+
+// unreadableCases are the ways an account file does not read that
+// --replace, or a yes, writes over (unreadableAccount in token_test.go).
+var unreadableCases = []string{"invalid", "mode", "large", "symlink"}
+
+// BACKLOG "login cannot get past an unreadable account file, even with
+// --replace": login --replace writes over an account file that does not
+// read, as tail --save --replace does (a link is replaced, its target
+// never written). A newer file is still refused before connecting, with
+// and without --replace, and its message names neither --replace nor
+// logout (docs/DESIGN.md §7.7).
+func TestLoginReplaceWritesOverUnreadable(t *testing.T) {
+	for _, how := range unreadableCases {
+		t.Run(how, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			target := unreadableAccount(t, path, how)
+			var targetBefore []byte
+			if target != "" {
+				targetBefore, _ = os.ReadFile(target)
+			}
+			r := startLogin(t, loginOpts{stateDir: sd, noTTY: true}, "--replace", srv.URL)
+			r.mustConnect(t, srv)
+			c := begin(t, r, srv, passkeyServer)
+			q := r.link(t, 1)
+			r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+			finish(t, c, q, "C", adaResult)
+			if code := r.wait(t); code != 0 {
+				t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+			}
+			if a, _ := storedAccount(t, sd, srv.URL); a.UserID != "ada" || a.Token != "st_ADA_TOKEN" {
+				t.Errorf("stored %+v", a)
+			}
+			if target != "" {
+				if b, _ := os.ReadFile(target); string(b) != string(targetBefore) {
+					t.Errorf("the link's target changed: %s", b)
+				}
+			}
+		})
+	}
+	for _, args := range [][]string{nil, {"--replace"}} {
+		t.Run("newer"+strings.ReplaceAll(strings.Join(args, ""), "-", " "), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			if err := persist.WritePrivate(path, []byte(`{"version":2}`)); err != nil {
+				t.Fatal(err)
+			}
+			r := startLogin(t, loginOpts{stateDir: sd, noTTY: true}, append(args, srv.URL)...)
+			code := waitLoginRefused(t, srv, r)
+			e := r.stderr.String()
+			if code != 1 || !strings.Contains(e, "newer apron-tui") || strings.Contains(e, "--replace") || strings.Contains(e, "logout") {
+				t.Errorf("exit %d:\n%s", code, e)
+			}
+			if b, _ := os.ReadFile(path); string(b) != `{"version":2}` {
+				t.Errorf("the newer file changed: %s", b)
+			}
+		})
+	}
+}
+
+// On a terminal, login over an account file that does not read signs in,
+// then asks, as for another user's account (S-M5): yes writes over it; no
+// keeps it and says how to remove it.
+func TestLoginAsksOverUnreadable(t *testing.T) {
+	type tc struct {
+		how, answer string
+		replace     bool
+	}
+	var cases []tc
+	for _, how := range unreadableCases {
+		cases = append(cases, tc{how, "y", true})
+	}
+	cases = append(cases, tc{"invalid", "n", false}, tc{"mode", "\r", false})
+	for _, tt := range cases {
+		t.Run(tt.how+" "+strings.TrimSpace(tt.answer), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			addr, err := auth.Normalize(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			target := unreadableAccount(t, path, tt.how)
+			before, _ := os.ReadFile(path)
+			r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+			r.mustConnect(t, srv)
+			c := begin(t, r, srv, passkeyServer)
+			q := r.link(t, 1)
+			r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+			finish(t, c, q, "C", adaResult)
+			waitFor(t, r.stderr, "The stored account file of this server cannot be read: ")
+			waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+			r.term.typeKeys(t, tt.answer)
+			code := r.wait(t)
+			e := r.stderr.String()
+			if !strings.Contains(e, path) {
+				t.Errorf("the question does not name the file:\n%s", e)
+			}
+			if tt.replace {
+				if a, _ := storedAccount(t, sd, srv.URL); code != 0 || a.UserID != "ada" {
+					t.Errorf("exit %d, stored %+v:\n%s", code, a, e)
+				}
+				if target != "" {
+					if b, _ := os.ReadFile(target); string(b) != string(before) {
+						t.Errorf("the link's target changed: %s", b)
+					}
+				}
+				return
+			}
+			after, _ := os.ReadFile(path)
+			want := "login: not stored: the account file was kept. apron-tui logout " + addr + " removes it.\n"
+			if code != 1 || string(after) != string(before) || !strings.Contains(e, want) {
+				t.Errorf("exit %d, want %q:\n%s", code, want, e)
+			}
+			if target != "" {
+				if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+					t.Errorf("the link was replaced: %v", err)
+				}
+			}
+		})
+	}
+}
+
+// Without a terminal and --replace, nobody can say yes: login refuses an
+// account file that does not read before connecting, as today, and says
+// both ways past it. --register adds a passkey to the stored account, so
+// it refuses one, even with --replace, and names logout only.
+func TestLoginRefusesUnreadableWithoutTerminal(t *testing.T) {
+	type tc struct {
+		how  string
+		args []string
+		hint string
+	}
+	var cases []tc
+	for _, how := range unreadableCases {
+		cases = append(cases, tc{how, nil, "login: --replace writes over it, or apron-tui logout %s removes it.\n"})
+	}
+	cases = append(cases,
+		tc{"mode", []string{"--register"}, "login: apron-tui logout %s removes it.\n"},
+		tc{"invalid", []string{"--register", "--replace"}, "login: apron-tui logout %s removes it.\n"})
+	for _, tt := range cases {
+		t.Run(tt.how+strings.ReplaceAll(strings.Join(tt.args, ""), "-", " "), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			addr, err := auth.Normalize(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			unreadableAccount(t, path, tt.how)
+			before, _ := os.ReadFile(path)
+			r := startLogin(t, loginOpts{stateDir: sd, noTTY: true}, append(tt.args, srv.URL)...)
+			code := waitLoginRefused(t, srv, r)
+			e := r.stderr.String()
+			want := fmt.Sprintf(tt.hint, addr)
+			if code != 1 || !strings.Contains(e, path) || !strings.Contains(e, "\n"+want) && !strings.HasPrefix(e, want) {
+				t.Errorf("exit %d, want %q:\n%s", code, want, e)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Errorf("the account file changed")
+			}
+		})
+	}
+}
+
+// Under the token lock, saveAccount treats an account file that does not
+// read as it treats another user's account: kept without a yes (an error,
+// the file unchanged), written over with one; a newer file never. The
+// file is broken after the check before connecting, so saveAccount is
+// the code that meets it. The builder may change the ask callback's
+// signature (the question names the read error), keeping these cases.
+func TestSaveAccountUnreadableUnderLock(t *testing.T) {
+	addr := "wss://chat.example/"
+	ada := auth.Account{Scheme: "token", Token: "A", UserID: "ada"}
+	for _, how := range unreadableCases {
+		for _, answer := range []string{"none", "no", "yes"} {
+			t.Run(how+" "+answer, func(t *testing.T) {
+				sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "B", UserID: "bob"})
+				store := auth.NewStore(sd)
+				unreadableAccount(t, path, how)
+				before, _ := os.ReadFile(path)
+				asked := 0
+				var ask func(string, error, string) bool
+				if answer != "none" {
+					ask = func(string, error, string) bool { asked++; return answer == "yes" }
+				}
+				err := saveAccount(t.Context(), store, addr, ada, ask)
+				if answer == "yes" {
+					if a, _, lerr := store.Load(addr); err != nil || asked != 1 || lerr != nil || a.UserID != "ada" {
+						t.Errorf("err %v, asked %d, stored %+v %v", err, asked, a, lerr)
+					}
+					return
+				}
+				if err == nil {
+					t.Error("saved without a yes")
+				}
+				if answer == "no" && asked != 1 {
+					t.Errorf("asked %d times", asked)
+				}
+				if after, _ := os.ReadFile(path); string(after) != string(before) {
+					t.Error("the account file changed")
+				}
+			})
+		}
+	}
+	t.Run("newer", func(t *testing.T) {
+		sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "B", UserID: "bob"})
+		if err := persist.WritePrivate(path, []byte(`{"version":2}`)); err != nil {
+			t.Fatal(err)
+		}
+		asked := 0
+		err := saveAccount(t.Context(), auth.NewStore(sd), addr, ada, func(string, error, string) bool { asked++; return true })
+		if !errors.Is(err, auth.ErrNewerFile) || asked != 0 {
+			t.Errorf("err %v, asked %d", err, asked)
+		}
+		if b, _ := os.ReadFile(path); string(b) != `{"version":2}` {
+			t.Errorf("the newer file changed: %s", b)
+		}
+	})
+}
+
+// An unsafe server directory is refused before connecting, with or
+// without --replace and on a terminal or not, with today's words: neither
+// --replace nor logout helps (F1, loadAccount's dirErr).
+func TestLoginRefusesUnsafeServerDir(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		args  []string
+		noTTY bool
+	}{
+		{"no terminal", nil, true},
+		{"no terminal --replace", []string{"--replace"}, true},
+		{"terminal", nil, false},
+		{"terminal --replace", []string{"--replace"}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			dir := filepath.Dir(path)
+			mustChmod(t, dir, 0o755)
+			before, _ := os.ReadFile(path)
+			r := startLogin(t, loginOpts{stateDir: sd, noTTY: tt.noTTY}, append(tt.args, srv.URL)...)
+			code := waitLoginRefused(t, srv, r)
+			e := r.stderr.String()
+			if code != 1 || !strings.Contains(e, dir) || strings.Contains(e, "writes over it") || strings.Contains(e, "logout") {
+				t.Errorf("exit %d:\n%s", code, e)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Error("the account file changed")
+			}
+		})
+	}
+}
+
+// F3: a signal at the question over a file that does not read cancels the
+// sign-in, as at the question over another user's account
+// (TestLoginReplaceQuestionInterrupted): "sign-in cancelled", not F3's
+// line, the file kept and the terminal restored. With a new token (B7:
+// kept through a signal while it is stored) the question still cancels,
+// and warnLost's note follows.
+func TestLoginUnreadableQuestionInterrupted(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		args []string
+		lost bool
+	}{
+		{"passkey", nil, false},
+		{"new token", []string{"--token", "inv_X"}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			unreadableAccount(t, path, "mode")
+			before, _ := os.ReadFile(path)
+			r := startLogin(t, loginOpts{stateDir: sd}, append(tt.args, srv.URL)...)
+			if tt.lost {
+				c := srv.Accept()
+				c.SendServer(passkeyServer)
+				f, _ := expectAuth(t, c)
+				c.Reply(f.ID, adaResult)
+			} else {
+				c := begin(t, r, srv, passkeyServer)
+				q := r.link(t, 1)
+				r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+				finish(t, c, q, "C", adaResult)
+			}
+			waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+			r.cancel()
+			code := r.wait(t)
+			e := r.stderr.String()
+			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "the account file was kept") {
+				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+			}
+			if lost := strings.Contains(e, "login: the token of @ada was not stored"); lost != tt.lost {
+				t.Errorf("lost note %v:\n%s", lost, e)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Error("the account file changed")
+			}
+			if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o644 {
+				t.Errorf("the file's mode changed: %v", err)
+			}
+			if r.term.raw.Load() {
+				t.Error("the terminal was left in raw mode")
+			}
+		})
+	}
+}
+
+// F5 on a terminal: --register refuses a file that does not read before
+// connecting, with and without --replace, as without a terminal
+// (TestLoginRefusesUnreadableWithoutTerminal), and names logout only.
+func TestLoginRegisterRefusesUnreadableOnTerminal(t *testing.T) {
+	for _, args := range [][]string{{"--register"}, {"--register", "--replace"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			addr, err := auth.Normalize(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			unreadableAccount(t, path, "mode")
+			before, _ := os.ReadFile(path)
+			r := startLogin(t, loginOpts{stateDir: sd}, append(args, srv.URL)...)
+			code := waitLoginRefused(t, srv, r)
+			e := r.stderr.String()
+			want := "\nlogin: apron-tui logout " + addr + " removes it.\n"
+			if code != 1 || !strings.Contains(e, path) || !strings.Contains(e, want) || strings.Contains(e, "writes over it") {
+				t.Errorf("exit %d, want %q:\n%s", code, want, e)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Error("the account file changed")
+			}
+		})
+	}
+}
+
+// F6 in a login run: the file breaks after the check before connecting,
+// and nobody can be asked (no terminal, no --replace). login ends with
+// exit 1, "login: not stored: <error>", then F4's line, then warnLost's
+// note when the token was this run's only copy; the file is kept.
+func TestLoginUnreadableUnderLockWithoutTerminal(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		args   []string
+		lost   bool
+		signIn func(t *testing.T, r *loginRun, srv *fakeserver.Server)
+	}{
+		{"passkey", nil, false, func(t *testing.T, r *loginRun, srv *fakeserver.Server) {
+			c := begin(t, r, srv, passkeyServer)
+			q := r.link(t, 1)
+			r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+			finish(t, c, q, "C", adaResult)
+		}},
+		{"new token", []string{"--token", "inv_X"}, true, func(t *testing.T, r *loginRun, srv *fakeserver.Server) {
+			c := srv.Accept()
+			c.SendServer(passkeyServer)
+			f, _ := expectAuth(t, c)
+			c.Reply(f.ID, adaResult)
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			addr, err := auth.Normalize(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Ada's own account: the check before connecting reads it,
+			// and no question would be asked.
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "OLD", UserID: "ada"})
+			r := startLogin(t, loginOpts{stateDir: sd, noTTY: true}, append(tt.args, srv.URL)...)
+			r.mustConnect(t, srv)
+			unreadableAccount(t, path, "mode")
+			before, _ := os.ReadFile(path)
+			tt.signIn(t, r, srv)
+			code := r.wait(t)
+			e := r.stderr.String()
+			notStored := "login: not stored: "
+			hint := "\nlogin: --replace writes over it, or apron-tui logout " + addr + " removes it.\n"
+			i, j := strings.Index(e, notStored), strings.Index(e, hint)
+			if code != 1 || i < 0 || j < i || !strings.Contains(e[i:j], path) {
+				t.Errorf("exit %d:\n%s", code, e)
+			}
+			lostNote := "login: the token of @ada was not stored"
+			if k := strings.Index(e, lostNote); tt.lost != (k > j) || !tt.lost && k >= 0 {
+				t.Errorf("lost note at %d, want it after the hint: %v:\n%s", k, tt.lost, e)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Error("the account file changed")
+			}
+			if strings.Contains(e, "Stored the account") {
+				t.Errorf("says stored:\n%s", e)
+			}
+		})
+	}
+}
+
+// C8: after a yes over a file that does not read, the notes are those of
+// a sign-in with nothing stored: the guest note (D1), the "only way back"
+// note (N55), and no passkey note carried from the file (N59: the file's
+// passkey: true for the same user is not kept). A result with no token
+// that could sign back in (N53) stores nothing, asks nothing, and leaves
+// the file.
+func TestLoginUnreadableNotesAsNothingStored(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		args   []string
+		server string
+		result string
+		user   string // asked about; "": no question (N53)
+		note   string // "": no note; %s: the address
+		want   auth.Account
+	}{
+		{"guest", []string{"--guest"}, guestServer, `{"you":{"user_id":"g1"}}`, "g1",
+			"Stored as a guest for %s. A guest has no way back into this account: each later run signs in as a new guest.",
+			auth.Account{Scheme: "guest", UserID: "g1"}},
+		{"guest token", []string{"--guest"}, `{"apron":10,"auth":["webauthn","token","guest"]}`, `{"you":{"user_id":"g2"},"token":"st_G2"}`, "g2",
+			"This token is the only way back into this account. Add a passkey with: apron-tui login --register %s",
+			auth.Account{Scheme: "token", Token: "st_G2", UserID: "g2"}},
+		{"new token", []string{"--token", "inv_X"}, passkeyServer, `{"you":{"user_id":"ada"},"token":"st_ADA"}`, "ada",
+			"If this token is the only way back into this account, add a passkey with: apron-tui login --register %s",
+			auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"}},
+		{"no token", nil, passkeyServer, `{"you":{"user_id":"ada"}}`, "", "", auth.Account{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			// Ada's account with a passkey, unsafe by mode: its passkey
+			// note must not reach the account written over it (N59).
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "OLD", UserID: "ada", Passkey: true})
+			unreadableAccount(t, path, "mode")
+			before, _ := os.ReadFile(path)
+			r := startLogin(t, loginOpts{stateDir: sd}, append(tt.args, srv.URL)...)
+			r.mustConnect(t, srv)
+			if tt.args == nil {
+				c := begin(t, r, srv, tt.server)
+				q := r.link(t, 1)
+				r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+				finish(t, c, q, "C", tt.result)
+			} else {
+				c := srv.Accept()
+				c.SendServer(tt.server)
+				f, _ := expectAuth(t, c)
+				c.Reply(f.ID, tt.result)
+			}
+			if tt.user == "" {
+				code := r.wait(t)
+				e := r.stderr.String()
+				if code != 1 || !strings.Contains(e, "the server gave no token to sign back in with") || strings.Contains(e, "Replace it") {
+					t.Errorf("exit %d:\n%s", code, e)
+				}
+				if after, _ := os.ReadFile(path); string(after) != string(before) {
+					t.Error("the account file changed")
+				}
+				return
+			}
+			waitFor(t, r.stderr, "The stored account file of this server cannot be read: ")
+			waitFor(t, r.stderr, "Replace it with @"+tt.user+"? [y/N] ")
+			r.term.typeKeys(t, "y")
+			if code := r.wait(t); code != 0 {
+				t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+			}
+			want := []string{strings.ReplaceAll(tt.note, "%s", srv.URL)}
+			if got := noteTexts(r.outcome); !slices.Equal(got, want) {
+				t.Errorf("notes %q, want %q", got, want)
+			}
+			if a, ok := storedAccount(t, sd, srv.URL); !ok || a.Scheme != tt.want.Scheme || a.Token != tt.want.Token || a.UserID != tt.want.UserID || a.Passkey {
+				t.Errorf("stored %+v %v", a, ok)
+			}
+		})
+	}
+}
+
+// Server text on the new path is printed through sanitize (C10): a
+// hostile user id and name at the question over a file that does not
+// read, and in F3's line after a no, reach the terminal without a
+// control byte.
+func TestLoginUnreadableHostileServerPrintsNoEscapes(t *testing.T) {
+	evil := hostile.JSON(hostile.All) + "~"
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	unreadableAccount(t, path, "invalid")
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", `{"you":{"user_id":"u`+evil+`","name":"N`+evil+`"},"token":"t"}`)
+	waitFor(t, r.stderr, "The stored account file of this server cannot be read: ")
+	waitFor(t, r.stderr, "? [y/N] ")
+	r.term.typeKeys(t, "n")
+	if code := r.wait(t); code != 1 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	all := ownPrompt.ReplaceAllString(r.stdout.String()+r.stderr.String(), "$1")
+	for _, ours := range []string{"\x1b[?2004h", "\x1b[?2004l"} {
+		all = strings.ReplaceAll(all, ours, "")
+	}
+	all = strings.ReplaceAll(all, "\r\n", "\n")
+	hostile.Check(t, "unreadable", all, nil)
+	if !strings.Contains(all, "Replace it with @u") || !strings.Contains(all, "login: not stored: the account file was kept.") {
+		t.Errorf("output:\n%s", all)
 	}
 }

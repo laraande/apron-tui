@@ -214,10 +214,28 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 		return failed(e, code, err)
 	}
 	dir, cfg, addr, sd, store := srv.configDir, srv.cfg, srv.addr, srv.stateDir, srv.store
-	// An unsafe account file is refused before anything is sent.
-	stored, _, err := readAccount(store, sd, addr)
-	if err != nil {
-		return failed(e, 1, err)
+	// An unsafe directory, a directory in the file's place, or a newer
+	// file is refused before anything is sent. A file that does not read
+	// otherwise is written over with --replace or a yes (docs/DESIGN.md
+	// §7.6): refused here only where nobody could say so.
+	stored, _, fileErr, dirErr := loadAccount(store, sd, addr)
+	if dirErr != nil {
+		return failed(e, 1, dirErr)
+	}
+	if fileErr != nil {
+		stored = auth.Account{}
+		switch {
+		case errors.Is(fileErr, auth.ErrNewerFile):
+			return failed(e, 1, fileErr)
+		case f.register:
+			o := failed(e, 1, fileErr)
+			e.Printf("login: apron-tui logout %s removes it.", sanitize.Line(addr))
+			return o
+		case !f.replace && !env.term.IsTerminal():
+			o := failed(e, 1, fileErr)
+			e.Printf("login: --replace writes over it, or apron-tui logout %s removes it.", sanitize.Line(addr))
+			return o
+		}
 	}
 
 	insecure, code := confirmInsecure(ctx, "login", addr, f.insecure, env.term, env.tty != nil, e)
@@ -349,15 +367,15 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	}
 	// S-M5: another user's account is replaced when the user says so, or
 	// with --replace; without a terminal nobody is asked.
-	var ask func(string, string) bool
+	var ask func(string, error, string) bool
 	var asking atomic.Bool // the replace question is open
 	switch {
 	case s.flags.replace:
-		ask = func(string, string) bool { return true }
+		ask = func(string, error, string) bool { return true }
 	case s.raw:
-		ask = func(stored, newUser string) bool {
+		ask = func(stored string, readErr error, newUser string) bool {
 			asking.Store(true)
-			yes := s.askReplace(ctx, stored, newUser)
+			yes := s.askReplace(ctx, stored, readErr, newUser)
 			if ctx.Err() == nil {
 				// A Ctrl+C that ended the question leaves asking set, so
 				// the saving line, which may run after this, stays quiet
@@ -421,6 +439,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	release()
 	s.stopKeys()
 	var oe *auth.OtherUserError
+	var ue *unreadableError
 	switch {
 	case err != nil && ctx.Err() != nil && !keep:
 		// A signal during the question or the wait for the lock.
@@ -429,10 +448,21 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		o := s.fail("not stored: the stored account of this server is @%s's. --replace replaces it.", sanitize.Ident(oe.Stored))
 		s.warnLost(lost, you.UserID)
 		return o
+	case errors.As(err, &ue):
+		// F6: the file broke after the check before connecting, and
+		// nobody could be asked.
+		o := s.fail("not stored: %s", sanitize.Line(ue.err.Error()))
+		e.Printf("login: --replace writes over it, or apron-tui logout %s removes it.", sanitize.Line(s.addr))
+		s.warnLost(lost, you.UserID)
+		return o
 	case errors.Is(err, errNotReplaced) && ctx.Err() != nil:
 		// A signal during the question: cancelled, with nothing stored
 		// (found by the d2 fix PR's code review).
 		o := s.cancelled()
+		s.warnLost(lost, you.UserID)
+		return o
+	case errors.Is(err, errNotReplaced) && s.keptFile:
+		o := s.fail("not stored: the account file was kept. apron-tui logout %s removes it.", sanitize.Line(s.addr))
 		s.warnLost(lost, you.UserID)
 		return o
 	case errors.Is(err, errNotReplaced):
@@ -541,13 +571,24 @@ func (s *pageSignIn) mayAskReplace(user string) bool {
 // errNotReplaced: the user kept the stored account of another user.
 var errNotReplaced = errors.New("the stored account was kept")
 
+// unreadableError: the account file does not read, and nobody could say
+// to write over it.
+type unreadableError struct{ err error }
+
+func (u *unreadableError) Error() string { return u.err.Error() }
+func (u *unreadableError) Unwrap() error { return u.err }
+
 // saveAccount stores a under the token lock. A stored account of another
-// user is replaced only when ask says yes (S-M5); ask is nil when nobody
-// can be asked, and the save then fails with *auth.OtherUserError. The lock
-// is not held while asking: the account is read again afterwards, and a
-// change meanwhile to yet another user is asked about again.
-func saveAccount(ctx context.Context, store *auth.Store, addr string, a auth.Account, ask func(stored, newUser string) bool) error {
+// user, or a file that does not read (a newer one excepted, which is
+// never written), is replaced only when ask says yes (S-M5, docs/DESIGN.md
+// §7.6); ask gets the stored user, or "" and the read error. ask is nil
+// when nobody can be asked, and the save then fails with
+// *auth.OtherUserError or *unreadableError. The lock is not held while
+// asking: the account is read again afterwards, and a change meanwhile to
+// yet another user is asked about again.
+func saveAccount(ctx context.Context, store *auth.Store, addr string, a auth.Account, ask func(stored string, readErr error, newUser string) bool) error {
 	confirmed := ""
+	confirmedFile := false
 	for {
 		h, err := store.Lock(ctx, addr)
 		if err != nil {
@@ -555,15 +596,30 @@ func saveAccount(ctx context.Context, store *auth.Store, addr string, a auth.Acc
 		}
 		old, ok, err := h.Load()
 		if err != nil {
-			h.Unlock()
-			return err
+			if errors.Is(err, auth.ErrNewerFile) {
+				h.Unlock()
+				return err
+			}
+			if !confirmedFile {
+				h.Unlock()
+				if ask == nil {
+					return &unreadableError{err}
+				}
+				if !ask("", err, a.UserID) {
+					return errNotReplaced
+				}
+				confirmedFile = true
+				continue
+			}
+			// A yes covers the file as it is now; nothing of it is kept.
+			old, ok = auth.Account{}, false
 		}
 		if ok && old.UserID != "" && old.UserID != a.UserID && old.UserID != confirmed && !auth.Replaceable(old) {
 			h.Unlock()
 			if ask == nil {
 				return &auth.OtherUserError{Stored: old.UserID}
 			}
-			if !ask(old.UserID, a.UserID) {
+			if !ask(old.UserID, nil, a.UserID) {
 				return errNotReplaced
 			}
 			confirmed = old.UserID

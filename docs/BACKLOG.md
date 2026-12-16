@@ -713,23 +713,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   (line breaks removed) and for `logout`'s question; tests for
   `Ctrl+C` and a pasted break.
 
-### `login` cannot get past an unreadable account file, even with `--replace`
-
-- **Kind:** bug
-- **What goes wrong:** with an `account.json` that is invalid, too large
-  or mode 0644, `apron-tui login --replace host` exits 1 at
-  `readAccount` before connecting, and the UI's sign-in refuses the
-  same way; `tail --save --replace` writes over it. The error names
-  neither way out (`tail --save --replace` with a token, or `logout`),
-  and README's `login` section does not say it.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  cmd/apron-tui/login.go.
-- **Severity:** low: a damaged file only; `logout` gets past it.
-- **Fix:** with the accepted `loadAccount` set-up (docs/PLAN.md, "M2
-  review", step 3, #1): `--replace`, or yes to the replace question,
-  writes over an unreadable file, as `tail --save` does; otherwise the
-  error says to run `logout`.
-
 ### `tail '#title'` with no match never finds the room later
 
 - **Kind:** bug

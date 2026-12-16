@@ -11,6 +11,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 	"github.com/laraande/apron-tui/internal/ui"
 )
@@ -289,21 +290,29 @@ func TestN53_UISignInNeverAdopts(t *testing.T) {
 // the guest and stores its token, which the session then signs in with
 // (TestN53_UISignInNeverAdopts).
 func TestN118_UIGuestIsTheSessions(t *testing.T) {
-	for _, other := range []bool{false, true} {
-		t.Run(map[bool]string{false: "none stored", true: "another user stored"}[other], func(t *testing.T) {
-			testUIGuestIsTheSessions(t, other)
+	for _, how := range []string{"none stored", "another user stored", "unreadable"} {
+		t.Run(how, func(t *testing.T) {
+			testUIGuestIsTheSessions(t, how)
 		})
 	}
 }
 
-// testUIGuestIsTheSessions is TestN118_UIGuestIsTheSessions; other: the
-// stored account is another user's, and the replace question names the
-// guest to be made.
-func testUIGuestIsTheSessions(t *testing.T, other bool) {
+// testUIGuestIsTheSessions is TestN118_UIGuestIsTheSessions; how is
+// what is stored: "none stored"; "another user stored", and the replace
+// question names the guest to be made; or "unreadable", another user's
+// account file that does not read (mode 0644), and the question names
+// the file's read error first.
+func testUIGuestIsTheSessions(t *testing.T, how string) {
 	srv := fakeserver.Start(t)
 	a, _, sd := uiSignInAccounts(t, false)
+	other := how != "none stored"
 	if other {
 		storeAccount2(t, sd, srv.URL, auth.Account{Scheme: "token", Token: "st_BOB", UserID: "bob"})
+	}
+	if how == "unreadable" {
+		// BACKLOG "login cannot get past an unreadable account file": the
+		// sign-in goes past it and asks.
+		unreadableAccount(t, filepath.Join(persist.ServerDir(sd, srv.URL), auth.AccountFile), "mode")
 	}
 	ft := newFakeTerm(true)
 	t.Cleanup(func() { ft.w.Close() })
@@ -318,6 +327,9 @@ func testUIGuestIsTheSessions(t *testing.T, other bool) {
 	waitFor(t, &term, "Enter = passkey > ")
 	ft.typeKeys(t, "g")
 	if other {
+		if how == "unreadable" {
+			waitFor(t, &term, "The stored account file of this server cannot be read: ")
+		}
 		waitFor(t, &term, "Replace it with a new guest? [y/N] ")
 		ft.typeKeys(t, "y")
 	}
