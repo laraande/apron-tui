@@ -239,13 +239,19 @@ replies, reactions and commands come in the next versions. What it has:
   To mark rooms read yourself, type `/read` for the room in view, or
   `/read all` for every room of its server (threads, muted and direct
   rooms too); the status bar says `marked read`, `marked read: 3 rooms
-  on <server>`, or `nothing unread`. In selection mode, `m` on a row of
-  messages not loaded (a `not loaded: …` row between two parts of a
-  room, the `earlier messages` row at its top, or a `history
-  unavailable` row) marks the room read too, so that it does not stay
-  unread until every page is loaded. Either works while you are away from the
-  terminal, and is remembered across restarts. They are never sent to
-  the server.
+  on <server>`, or `nothing unread`. If the room's history started over
+  just as you marked it, the account changed just as you marked one room
+  or all, or apron-tui connected again as a new session (you signed in
+  again, or the connection had ended for good) just as you marked a
+  room, nothing is marked and it says `not marked: the room changed; mark
+  it again` (for `/read all`: `not marked: the rooms changed; mark them
+  again`); a room whose history started over and is not yet loaded again
+  says `nothing unread`. In selection mode, `m` on a row of messages
+  not loaded (a `not loaded: …` row between two parts of a room, the
+  `earlier messages` row at its top, or a `history unavailable` row)
+  marks the room read too, so that it does not stay unread until every
+  page is loaded. Either works while you are away from the terminal, and
+  is remembered across restarts. They are never sent to the server.
 - **Unread in Rex's panels:** in a terminal that keeps program status
   records (Rex), while a mention, a reply to you, or a message in a
   private room is unread (as the web client's "Notify me about";

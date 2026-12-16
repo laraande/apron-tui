@@ -65,8 +65,12 @@ type savedState struct {
 	// forgotten, as moved reports nothing (I3; M3.1a, B1).
 	ctx context.Context
 	// restarted holds the rooms whose log started over in this process,
-	// which never take a saved cursor again (N96, N3).
-	restarted map[string]bool
+	// which never take a saved cursor again (N96, N3), each with the log
+	// epoch it took then (epoch.go).
+	restarted map[string]uint64
+	// acctEpoch is the log epoch of the current account (epoch.go; 0
+	// until first needed).
+	acctEpoch uint64
 	// formerIDs are the earlier user_ids of the current account (N70),
 	// whose Reads the UI may still make; kept across reconnects as the
 	// same user_id, cleared by a change to another account.
@@ -251,27 +255,25 @@ func (s *Session) saveTaken(st *sessionState) {
 
 // sortedReads is the Reads taken, by room, so that they apply in the same
 // order each time.
-func sortedReads(reads map[readKey]store.LogID) []readKey {
+func sortedReads(reads map[readKey]readAsk) []readKey {
 	return slices.SortedFunc(maps.Keys(reads), func(a, b readKey) int {
 		return cmp.Or(cmp.Compare(a.room, b.room), cmp.Compare(a.user, b.user))
 	})
 }
 
-// applyRead applies a Read the UI made (Session.Read): R moves to id and
-// is saved. It is dropped when made as another account (readsAs), or, in
-// a room whose log started over in this process (N3), when its id is
-// above the room's newest message: one of the old log, drawn before the
-// restart (found by the code review of the session-positions refactor),
-// which the new log's ids would not pass. An old-log id at or below the
-// new log's newest still applies (docs/BACKLOG.md, "A read or mark made
-// just before a log restart or account switch can be saved wrong"). Only
-// in a restarted room: elsewhere the newest message drawn may have moved
-// to another room before the Read applies, and the Read still holds
-// (found by the re-check).
-func (st *sessionState) applyRead(k readKey, id store.LogID) {
-	if !st.readsAs(k.user) || st.restarted[k.room] && st.store != nil && id > st.store.Newest(k.room) {
+// applyRead applies a Read the UI made (Session.Read): R moves to its id
+// and is saved. It is dropped when made as another account (readsAs) or at
+// an epoch that is not the room's current one (epoch.go): the UI drew its
+// message from the log before a restart or the account before a change
+// (N3; docs/DESIGN.md §4.5), and the new log's ids would not mean the
+// same. Elsewhere the newest message drawn may have moved to
+// another room before the Read applies, and the Read still holds (found by
+// the re-check).
+func (st *sessionState) applyRead(k readKey, a readAsk) {
+	if !st.readsAs(k.user) || a.epoch != st.epoch(k.room) {
 		return
 	}
+	id := a.id
 	room := k.room
 	if rs := st.reads[room]; rs != nil && id > rs.r {
 		st.note("r-read", "room", room, "from", rs.r, "to", id)

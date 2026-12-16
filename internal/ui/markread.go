@@ -48,7 +48,14 @@ func (m *Shell) markRead(all bool) tea.Cmd {
 	}
 	i := m.cur.srv
 	m.markSeq++
-	a := client.MarkAsk{ID: m.markSeq, Room: m.cur.id, All: all}
+	a := client.MarkAsk{ID: m.markSeq, Room: m.cur.id, All: all, User: m.servers[i].youID}
+	// N3: the epoch of the view the pane shows, the last Unread's before it
+	// has one.
+	if p := m.panes[m.cur]; p != nil && p.view != nil {
+		a.Epoch = p.view.Epoch
+	} else {
+		a.Epoch = m.roomOf(m.cur).read.epoch
+	}
 	var queued bool
 	if m.markHook != nil {
 		queued = m.markHook(i, a)
@@ -74,6 +81,14 @@ func (m *Shell) markedEvent(i int, ev client.Marked) tea.Cmd {
 	}
 	ask := m.marking
 	m.marking = markAsk{}
+	if ev.Dropped {
+		// N3: the room's log started over, or the account changed, before
+		// the session applied the ask.
+		if ask.all {
+			return m.say("not marked: the rooms changed; mark them again", stPlain)
+		}
+		return m.say("not marked: the room changed; mark it again", stPlain)
+	}
 	n := 0 // the rooms the UI lists that showed a mark (K2): the session may hold an R for another
 	for room := range ev.Cleared {
 		if s.rooms[room] != nil {

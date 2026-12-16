@@ -8,11 +8,13 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/store"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -25,6 +27,36 @@ type harness struct {
 	cancel context.CancelFunc
 	// ob is the latest OutboxChanged that next or outbox passed.
 	ob []OutboxEntry
+	// epochs are the log epochs the Unread events named (epoch.go), by
+	// room, for the Reads a test makes.
+	mu     sync.Mutex
+	epochs map[string]uint64
+}
+
+// read is Session.Read at the room's epoch as the session last sent it.
+func (h *harness) read(user, room string, id store.LogID) {
+	h.t.Helper()
+	h.s.Read(user, room, id, h.epoch(room))
+}
+
+// mark is Session.MarkRead as ada, at the room's epoch as the session
+// last sent it.
+func (h *harness) mark(a MarkAsk) bool {
+	h.t.Helper()
+	if a.User == "" {
+		a.User = "ada"
+	}
+	if a.Epoch == 0 {
+		a.Epoch = h.epoch(a.Room)
+	}
+	return h.s.MarkRead(a)
+}
+
+// epoch is the room's log epoch of the last Unread the session sent.
+func (h *harness) epoch(room string) uint64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.epochs[room]
 }
 
 // note keeps what tests read later from an event that goes by.
@@ -56,6 +88,14 @@ func start(t *testing.T, srv *fakeserver.Server, mut func(*Config)) *harness {
 	go func() { h.done <- s.Run(ctx) }()
 	go func() {
 		for e := range s.Events() {
+			if u, ok := e.(Unread); ok {
+				h.mu.Lock()
+				if h.epochs == nil {
+					h.epochs = map[string]uint64{}
+				}
+				h.epochs[u.RoomID] = u.Epoch
+				h.mu.Unlock()
+			}
 			h.events <- e
 		}
 		close(h.events)

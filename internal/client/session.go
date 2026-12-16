@@ -163,7 +163,7 @@ type Session struct {
 	// The rooms read since the loop last took them (Read, unread.go);
 	// watchPoke pokes for them too.
 	readMu  sync.Mutex
-	readReq map[readKey]store.LogID
+	readReq map[readKey]readAsk
 	editReq map[string][]store.LogID // ReadEdited
 	markReq []MarkAsk                // MarkRead
 	// ob is the outbox (outbox.go), and obPoke pokes the loop when the UI

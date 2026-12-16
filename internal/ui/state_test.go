@@ -34,7 +34,7 @@ func stateShell(t *testing.T, st *fakeState, guest bool, recs ...rec) *Shell {
 	m.now, m.loc = func() time.Time { return paneNow }, time.UTC
 	// The shell's Reads, which the session saves, as the saves were
 	// recorded before the session owned them (D-M1).
-	m.readHook = func(i int, room string, id store.LogID) {
+	m.readHook = func(i int, room string, id store.LogID, _ uint64) {
 		st.sets = append(st.sets, "read "+m.servers[i].youID+" "+room+" "+id.String())
 	}
 	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada"}, NewIdentity: guest}})
@@ -526,5 +526,106 @@ func TestN128_YouFromTheView(t *testing.T) {
 	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id), Saved: store.LogID(recs[2].id)}})
 	if s := plainScreen(m); !dividerBetween(s, "e", "f") {
 		t.Errorf("want the divider between your message e and f:\n%s", s)
+	}
+}
+
+// N3: the UI reads a room only when its pane's view has the epoch of the
+// room's last Unread, whichever of the two came first: the view's message
+// ids may be of a log that has gone. Until then it makes no optimistic
+// update. Built in both orders, from a pane that never had an epoch and
+// from one at an earlier epoch (a restart), and for the cursor passed on
+// in a room read already (N96). The Read carries that epoch.
+func TestReadWaitsForTheViewOfTheUnreadsEpoch(t *testing.T) {
+	recs := []rec{{id: at(0, 8, 0), from: "bob", text: "one"}}
+	id := store.LogID(recs[0].id)
+	view := func(epoch uint64) client.RoomView {
+		v := viewOf(recs...)
+		v.Epoch = epoch
+		return v
+	}
+	unread := func(epoch uint64, r store.LogID, count int) client.Unread {
+		return client.Unread{RoomID: "g", R: r, Count: count, Reset: true, Epoch: epoch}
+	}
+	for _, tc := range []struct {
+		name string
+		// at1 sets up epoch 1, read there, before the change to epoch 2.
+		at1       bool
+		viewFirst bool
+		// already: the Unread at 2 has R at the message, with no saved
+		// cursor: the UI passes it on (N96) and makes no count change.
+		already bool
+	}{
+		{"unread first", false, false, false},
+		{"view first", false, true, false},
+		{"restart, unread first", true, false, false},
+		{"restart, view first", true, true, false},
+		{"read already, unread first", false, false, true},
+		{"read already, view first", false, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := stateShell(t, &fakeState{}, false, recs...)
+			var reads []uint64
+			m.readHook = func(_ int, _ string, _ store.LogID, epoch uint64) { reads = append(reads, epoch) }
+			keys(m, "a")
+			var want []uint64
+			if tc.at1 {
+				feed(m, serverMsg{0, unread(1, 0, 1)})
+				feed(m, serverMsg{0, view(1)})
+				if want = []uint64{1}; !slices.Equal(reads, want) {
+					t.Fatalf("at epoch 1: reads %v, want %v", reads, want)
+				}
+			}
+			u := unread(2, 0, 1)
+			if tc.already {
+				u = unread(2, id, 0)
+			}
+			first, second := serverMsg{0, u}, serverMsg{0, view(2)}
+			if tc.viewFirst {
+				first, second = second, first
+			}
+			feed(m, first)
+			if !slices.Equal(reads, want) {
+				t.Fatalf("read while the view's epoch and the Unread's differ: reads %v, want %v", reads, want)
+			}
+			if got := readOf(m, "g"); !tc.already && !tc.viewFirst && got.unread != 1 {
+				t.Fatalf("an optimistic update while the epochs differ: %+v", got)
+			}
+			feed(m, second)
+			if want = append(want, 2); !slices.Equal(reads, want) {
+				t.Fatalf("reads %v, want %v", reads, want)
+			}
+			if got := readOf(m, "g"); got.unread != 0 || got.epoch != 2 {
+				t.Errorf("after the Read: %+v, want nothing unread and epoch 2", got)
+			}
+		})
+	}
+}
+
+// N3, C7: the shell's optimistic update keeps the epoch, so a second Read
+// before the session's next Unread (a newer message in the view at the
+// same epoch) carries it, and a mark of the room too.
+func TestReadKeepsEpochBeforeTheNextUnread(t *testing.T) {
+	recs := []rec{{id: at(0, 8, 0), from: "bob", text: "one"}}
+	m := stateShell(t, &fakeState{}, false, recs...)
+	var reads []uint64
+	m.readHook = func(_ int, _ string, _ store.LogID, epoch uint64) { reads = append(reads, epoch) }
+	marks := recordMarks(m)
+	keys(m, "a")
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", Count: 1, Reset: true, Epoch: 2}})
+	v := viewOf(recs...)
+	v.Epoch = 2
+	feed(m, serverMsg{0, v})
+	recs = append(recs, rec{id: at(0, 8, 1), from: "bob", text: "two"})
+	v = viewOf(recs...)
+	v.Epoch = 2
+	feed(m, serverMsg{0, v})
+	if !slices.Equal(reads, []uint64{2, 2}) || readOf(m, "g").r != store.LogID(recs[1].id) {
+		t.Fatalf("reads %v, %+v, want two at epoch 2, R at the second message", reads, readOf(m, "g"))
+	}
+	keys(m, "backspace") // the "a" typed to attend
+	keys(m, typed("/read")...)
+	keys(m, "enter")
+	if len(marks.asks) != 1 || marks.asks[0].Epoch != 2 {
+		t.Errorf("mark asks %+v, want one at epoch 2", marks.asks)
 	}
 }

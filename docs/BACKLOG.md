@@ -750,32 +750,26 @@ the entry itself. An entry is removed in the PR that fixes it.
   entries of users not seen in a while are aged out; a test with a dead
   and a live user holding the same long room id past the limit.
 
-### A read or mark made just before a log restart or account switch can be saved wrong
+### An edited mention can be read from a view of a log that has gone
 
 - **Kind:** bug
-- **What goes wrong:** the UI tells the session "read up to here" (and
-  "mark read") from what it has drawn, and the session applies it at
-  its next turn. Two windows remain where the session applies one the
-  UI made from a state that is gone:
-  - a room's log starts over on the server (a restart) after the UI
-    drew an old-log message: when the old id is at or below the new
-    log's newest message, R moves there and the cursor is saved, so
-    new-log messages up to it count as read (the session drops it only
-    when the id is above the new log's newest);
-  - the connection switches to another account just before you mark a
-    room or all rooms read: the mark applies to the new account's rooms
-    and is saved under it (a Read names its user id and is dropped;
-    a mark does not).
-- **Where seen:** the second code review of the session-positions
-  refactor (2026-12-16); not seen in use. Both windows are the time
-  between the UI drawing or the keypress and the session's next turn,
-  on rare events.
-- **Severity:** low: rare; messages may show as read that were not.
-- **Fix:** the session gives each room's read state a generation in its
-  `Unread` event; the UI sends it back with each Read and mark, and the
-  session drops one whose generation is not the room's current one.
-  This replaces the restart check in `applyRead`
-  (internal/client/saved.go).
+- **What goes wrong:** `readCurrent` (internal/ui/unread.go) reads a
+  message an edit made mention you (N99) once it is drawn: it finds the
+  id the room's last `Unread` names (`Edited`) among the pane's items and
+  sends `ReadEdited`. The log epoch (N3) gates only the Reads above it,
+  not this step. If a room's log starts over and its first `Unread` at
+  the new epoch names an edited mention at id X before the new view
+  reaches the pane, an old-log message drawn with id X matches, and the
+  session clears the new log's edited mention, which was never drawn.
+  Not seen: after a restart R is forgotten, so an edited mention needs
+  R set again first, and the window is one view's throttle (33 ms).
+- **Where seen:** the second code review of fix/read-mark-generation
+  (2026-12-16); that fix's brief put `ReadEdited` out of scope.
+- **Severity:** low: rare, and one mention shows as read that was not.
+- **Fix:** the fix lane (`internal/ui`): skip the `ReadEdited` step in
+  `readCurrent` while the pane's view epoch differs from the room's last
+  `Unread` epoch (or send the epoch with `ReadEdited`); a test with the
+  `Unread` at the new epoch before its view.
 
 ## Before the first release
 

@@ -406,3 +406,101 @@ func marked(id uint64, rooms map[string]store.LogID) client.Marked {
 	}
 	return client.Marked{ID: id, Rooms: rooms, Cleared: cleared}
 }
+
+// N3 (docs/DESIGN.md §4.5): a mark of the current room names
+// the user_id the UI acts as and the log epoch of the view its pane was
+// built from; /read all names the user_id. A Marked that says the session
+// dropped the ask (the room's log started over, or the account changed,
+// before it applied) is said, asking to mark again.
+func TestMarkDroppedSaysMarkAgain(t *testing.T) {
+	m, _ := inputShell(Options{}, 100, 30)
+	rec := recordMarks(m)
+	cur := m.cur
+	m.servers[cur.srv].youID = "u-ada"
+	feed(m, serverMsg{cur.srv, client.Unread{RoomID: cur.id, R: 0, Count: 2, Reset: true, Epoch: 7}})
+	feed(m, serverMsg{cur.srv, client.RoomView{RoomID: cur.id, Mode: store.Covered, Epoch: 7}})
+	keys(m, typed("/read")...)
+	keys(m, "enter")
+	if want := (client.MarkAsk{ID: rec.asks[0].ID, Room: cur.id, User: "u-ada", Epoch: 7}); len(rec.asks) != 1 || rec.asks[0] != want {
+		t.Fatalf("asks %+v, want %+v", rec.asks, want)
+	}
+	feed(m, serverMsg{cur.srv, client.Marked{ID: rec.asks[0].ID, Dropped: true}})
+	if got, want := noticeText(m), "not marked: the room changed; mark it again"; got != want {
+		t.Errorf("room: notice %q, want %q", got, want)
+	}
+	keys(m, typed("/read all")...)
+	keys(m, "enter")
+	if a := rec.asks[1]; !a.All || a.User != "u-ada" {
+		t.Fatalf("all: ask %+v", a)
+	}
+	feed(m, serverMsg{cur.srv, client.Marked{ID: rec.asks[1].ID, Dropped: true}})
+	if got, want := noticeText(m), "not marked: the rooms changed; mark them again"; got != want {
+		t.Errorf("all: notice %q, want %q", got, want)
+	}
+}
+
+// N3, C8: a Dropped answer to an earlier ask says nothing, as other earlier
+// answers; the latest ask's answer is said.
+func TestMarkDroppedEarlierAskSaysNothing(t *testing.T) {
+	m, _ := inputShell(Options{}, 100, 30)
+	rec := recordMarks(m)
+	cur := m.cur
+	feed(m, serverMsg{cur.srv, client.Unread{RoomID: cur.id, R: 0, Count: 2, Reset: true, Epoch: 7}})
+	feed(m, serverMsg{cur.srv, client.RoomView{RoomID: cur.id, Mode: store.Covered, Epoch: 7}})
+	keys(m, typed("/read")...)
+	keys(m, "enter")
+	keys(m, typed("/read all")...)
+	keys(m, "enter")
+	if len(rec.asks) != 2 {
+		t.Fatalf("asks %+v", rec.asks)
+	}
+	before := noticeText(m)
+	feed(m, serverMsg{cur.srv, client.Marked{ID: rec.asks[0].ID, Dropped: true}})
+	if got := noticeText(m); got != before {
+		t.Errorf("the earlier ask's Dropped answer said %q", got)
+	}
+	feed(m, serverMsg{cur.srv, client.Marked{ID: rec.asks[1].ID, Dropped: true}})
+	if got, want := noticeText(m), "not marked: the rooms changed; mark them again"; got != want {
+		t.Errorf("the latest ask: notice %q, want %q", got, want)
+	}
+}
+
+// N3, F5: before the pane has a view, a mark of the current room sends the
+// epoch of the room's last Unread.
+func TestMarkWithoutViewSendsTheUnreadsEpoch(t *testing.T) {
+	m, _ := inputShell(Options{}, 100, 30)
+	rec := recordMarks(m)
+	cur := m.cur
+	if p := m.panes[cur]; p != nil && p.view != nil {
+		t.Fatalf("the pane has a view already: %+v", p.view)
+	}
+	feed(m, serverMsg{cur.srv, client.Unread{RoomID: cur.id, R: 0, Count: 2, Reset: true, Epoch: 5}})
+	keys(m, typed("/read")...)
+	keys(m, "enter")
+	if len(rec.asks) != 1 || rec.asks[0].Epoch != 5 {
+		t.Errorf("asks %+v, want one at epoch 5", rec.asks)
+	}
+}
+
+// N3, F5 (found by the second code review of this fix): m on a selected
+// row, the third form of the mark, names the user_id the UI acts as and
+// the epoch of the view the pane shows, and its Dropped answer is said.
+func TestMarkKeyDroppedSaysMarkAgain(t *testing.T) {
+	v := gapView(true, nil)
+	v.Epoch = 9
+	m, _ := pagingShell(100, 40, v)
+	rec := recordMarks(m)
+	m.servers[m.cur.srv].youID = "u-ada"
+	keys(m, "esc", "k", "k")
+	if selKind(m) != store.RowGap {
+		t.Fatalf("selected %v", selKind(m))
+	}
+	keys(m, "m")
+	if want := (client.MarkAsk{ID: rec.asks[0].ID, Room: m.cur.id, User: "u-ada", Epoch: 9}); len(rec.asks) != 1 || rec.asks[0] != want {
+		t.Fatalf("asks %+v, want %+v", rec.asks, want)
+	}
+	feed(m, serverMsg{m.cur.srv, client.Marked{ID: rec.asks[0].ID, Dropped: true}})
+	if got, want := noticeText(m), "not marked: the room changed; mark it again"; got != want {
+		t.Errorf("notice %q, want %q", got, want)
+	}
+}

@@ -41,6 +41,10 @@ type RoomView struct {
 	// recorded from; one kept with "" had the name cleared and shows the
 	// user_id (B3).
 	Names map[string]string
+	// Epoch is the room's log epoch (epoch.go), as on Unread: the UI reads
+	// a message of these rows at this epoch, so a Read made from a log
+	// that has gone is told apart (N3).
+	Epoch uint64
 }
 
 // ViewRow is a row of a RoomView: a store row, and for a message what its
@@ -166,6 +170,7 @@ func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 		v.OlderLimit = !st.store.CanLoadOlder(room)
 		v.Names = st.users.namesOf(v.Rows)
 	}
+	v.Epoch = st.epoch(room)
 	if st.view.seed == (maphash.Seed{}) {
 		st.view.seed = maphash.MakeSeed()
 	}
@@ -265,6 +270,7 @@ func viewSum(seed maphash.Seed, v RoomView) uint64 {
 		flag(m.Moved) // set in place, without a new log_id
 	}
 	n(uint64(v.Mode))
+	n(v.Epoch)
 	str(v.You)
 	flag(v.OlderLimit)
 	n(uint64(len(v.Rows)))

@@ -33,6 +33,7 @@ func unreadEvents(h *harness) []Unread {
 			case e := <-h.events:
 				read++
 				if u, ok := e.(Unread); ok {
+					u.Epoch = 0 // TestN3_* check it; the harness keeps it for Read
 					out = append(out, u)
 				}
 			default:
@@ -75,13 +76,15 @@ func TestN96_ReadStartsAfterFirstRecovery(t *testing.T) {
 		if u := unreads(h)["a"]; u != (Unread{RoomID: "a", R: 100, Count: 2, Mentions: 1}) {
 			t.Errorf("after live messages: %+v", u)
 		}
-		h.s.Read("ada", "a", 120)
+		h.read("ada", "a", 120)
 		if u := unreads(h)["a"]; u != (Unread{RoomID: "a", R: 120}) {
 			t.Errorf("after Read: %+v", u)
 		}
-		h.s.Read("ada", "a", 110)
-		h.s.Read("ada", "", 200)
-		h.s.Read("ada", "nope", 200)
+		h.read("ada", "a", 110)
+		h.read("ada", "", 200)
+		// A room never seen is at the account's epoch (a's): the Read
+		// reaches the session's turn and changes nothing.
+		h.s.Read("ada", "nope", 200, h.epoch("a"))
 		if u, ok := unreads(h)["a"]; ok {
 			t.Errorf("Read moved R back: %+v", u)
 		}
@@ -204,7 +207,7 @@ func TestUnreadResetOnNewIdentity(t *testing.T) {
 		if u := unreads(h)["a"]; u != (Unread{RoomID: "a", Count: 1}) {
 			t.Fatalf("first: %+v", u)
 		}
-		h.s.Read("guest_1", "a", 5)
+		h.read("guest_1", "a", 5)
 		if u := unreads(h)["a"]; u != (Unread{RoomID: "a", R: 5}) {
 			t.Fatalf("read: %+v", u)
 		}
@@ -245,6 +248,9 @@ func TestUnreadReset(t *testing.T) {
 	st.forgetRead("d", "test")
 	st.store.ApplyMessage([]byte(from("12", "d", "bob")))
 	sync()
+	for i := range got {
+		got[i].Epoch = 0 // TestN3_* check it
+	}
 	want := []Unread{{RoomID: "d", Count: 1, Reset: true}, {RoomID: "d", Count: 2}, {RoomID: "d", Count: 3, Reset: true}}
 	if !slices.Equal(got, want) {
 		t.Errorf("events %+v, want %+v", got, want)
@@ -536,7 +542,7 @@ func TestN96_LeftUntrackedRoomForgetsR(t *testing.T) {
 		h.waitState(Live)
 		c.Notify("message", from("5", "a", "bob"))
 		unreads(h)
-		h.s.Read("guest_1", "a", 5)
+		h.read("guest_1", "a", 5)
 		unreads(h)
 		c.Notify("room_update", `{"left":[{"room_id":"a"}]}`)
 		synctest.Wait()
@@ -562,7 +568,7 @@ func TestN96_JoinedRoomReadThenRestartedIsRead(t *testing.T) {
 		hr = c.Take("history", `{"room_id":"b"}`)
 		c.Reply(hr.ID, page("15", "20", false, "20", "1", from("15", "b", "bob"), from("20", "b", "bob")))
 		unreads(h)
-		h.s.Read("ada", "b", 20)
+		h.read("ada", "b", 20)
 		unreads(h)
 		c.Close()
 		h.nextBackoff()
@@ -1300,6 +1306,7 @@ func TestN96_SavedReadStartsCount(t *testing.T) {
 					switch e := e.(type) {
 					case Unread:
 						e.Reset = false
+						e.Epoch = 0 // TestN3_* check it
 						got[e.RoomID] = e
 					case Notify:
 						rang = append(rang, e)
@@ -1385,7 +1392,7 @@ func TestN96_SavedStartRaisedToOwnMessage(t *testing.T) {
 		t.Errorf("nil Saved: %d", got)
 	}
 	withSaved(st, map[string]store.LogID{"a": 90})
-	st.restarted = map[string]bool{"a": true}
+	st.restarted = map[string]uint64{"a": 2}
 	if got, _ := st.savedStart("a", 110, 0); got != 0 {
 		t.Errorf("a restarted room took the saved cursor: %d", got)
 	}
@@ -1455,7 +1462,7 @@ func TestN96_SavedReadNotForJoinOrReconnect(t *testing.T) {
 		if u := unreads(h)["b"]; u != (Unread{RoomID: "b", Count: 2, Saved: 15}) {
 			t.Errorf("a room joined while running: %+v", u)
 		}
-		h.s.Read("ada", "a", 120)
+		h.read("ada", "a", 120)
 		unreads(h)
 		c.Close()
 		h.nextBackoff()
@@ -1632,7 +1639,7 @@ func TestN96_SavedReadNeverBelowThisProcessReads(t *testing.T) {
 		if u := unreads(h)["t1"]; u != (Unread{RoomID: "t1", Count: 1, Saved: 90}) {
 			t.Fatalf("direct thread: %+v", u)
 		}
-		h.s.Read("ada", "t1", 110)
+		h.read("ada", "t1", 110)
 		if u := unreads(h)["t1"]; u != (Unread{RoomID: "t1", R: 110, Saved: 110}) {
 			t.Fatalf("read: %+v", u)
 		}

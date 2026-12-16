@@ -3,6 +3,7 @@ package client
 import (
 	"log/slog"
 	"maps"
+	"slices"
 	"testing"
 	"testing/synctest"
 
@@ -23,6 +24,7 @@ func markEvents(h *harness) (reads map[string]Unread, marks []Marked, order []st
 				switch e := e.(type) {
 				case Unread:
 					e.Reset = false
+					e.Epoch = 0 // TestN3_* check it
 					reads[e.RoomID] = e
 					order = append(order, "unread "+e.RoomID)
 				case Marked:
@@ -52,14 +54,14 @@ func TestMarkReadRoom(t *testing.T) {
 			c.Notify("message", from(id, "a", "bob"))
 		}
 		markEvents(h)
-		h.s.Read("ada", "a", 120)
+		h.read("ada", "a", 120)
 		c.Notify("message", edit("110", "140", "a", "bob", "ada"))
 		c.Notify("message", from("150", "a", "carol", "ada"))
 		if reads, _, _ := markEvents(h); reads["a"] != (Unread{RoomID: "a", R: 120, Count: 3, Mentions: 2, Edited: 110, EditedMentions: 1}) {
 			t.Fatalf("before: %+v", reads["a"])
 		}
 
-		h.s.MarkRead(MarkAsk{ID: 7, Room: "a"})
+		h.mark(MarkAsk{ID: 7, Room: "a"})
 		reads, marks, order := markEvents(h)
 		if reads["a"] != (Unread{RoomID: "a", R: 150}) {
 			t.Errorf("marked: %+v, want R at the newest and nothing unread", reads["a"])
@@ -74,7 +76,7 @@ func TestMarkReadRoom(t *testing.T) {
 			t.Errorf("no r-read line with why mark:\n%s", buf.b.String())
 		}
 
-		h.s.MarkRead(MarkAsk{ID: 8, Room: "a"})
+		h.mark(MarkAsk{ID: 8, Room: "a"})
 		reads, marks, _ = markEvents(h)
 		if len(reads) != 0 || len(marks) != 1 || marks[0].ID != 8 || len(marks[0].Rooms) != 0 {
 			t.Errorf("nothing unread: %+v %+v", reads, marks)
@@ -100,8 +102,8 @@ func TestMarkReadAll(t *testing.T) {
 		if reads, _, _ := markEvents(h); reads["t1"].Count != 1 || reads["a"].Count != 1 {
 			t.Fatalf("before: %+v", reads)
 		}
-		h.s.MarkRead(MarkAsk{})
-		h.s.MarkRead(MarkAsk{ID: 1, All: true})
+		h.mark(MarkAsk{})
+		h.mark(MarkAsk{ID: 1, All: true})
 		reads, marks, _ := markEvents(h)
 		if reads["a"] != (Unread{RoomID: "a", R: 120}) || reads["t1"] != (Unread{RoomID: "t1", R: 110}) {
 			t.Errorf("marked: %+v", reads)
@@ -109,11 +111,11 @@ func TestMarkReadAll(t *testing.T) {
 		if len(marks) != 1 || !maps.Equal(marks[0].Rooms, map[string]store.LogID{"a": 120, "t1": 110}) {
 			t.Errorf("Marked %+v", marks)
 		}
-		h.s.MarkRead(MarkAsk{ID: 2, All: true})
+		h.mark(MarkAsk{ID: 2, All: true})
 		if _, marks, _ := markEvents(h); len(marks) != 1 || len(marks[0].Rooms) != 0 {
 			t.Errorf("again: %+v", marks)
 		}
-		h.s.MarkRead(MarkAsk{ID: 3, Room: "nope"})
+		h.mark(MarkAsk{ID: 3, Room: "nope"})
 		if _, marks, _ := markEvents(h); len(marks) != 1 || len(marks[0].Rooms) != 0 {
 			t.Errorf("a room with no R: %+v", marks)
 		}
@@ -126,7 +128,7 @@ func TestMarkReadNeverMovesBack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, _ := liveAt100(t, nil)
 		markEvents(h)
-		h.s.MarkRead(MarkAsk{ID: 1, Room: "a"})
+		h.mark(MarkAsk{ID: 1, Room: "a"})
 		reads, marks, _ := markEvents(h)
 		if len(reads) != 0 || len(marks) != 1 || len(marks[0].Rooms) != 0 {
 			t.Errorf("%+v %+v", reads, marks)
@@ -170,7 +172,7 @@ func TestMarkReadClearedOnlyWithMark(t *testing.T) {
 		c.Notify("message", from("110", "a", "ada"))
 		c.Notify("message", from("120", "b", "bob"))
 		markEvents(h)
-		h.s.MarkRead(MarkAsk{ID: 9, All: true})
+		h.mark(MarkAsk{ID: 9, All: true})
 		_, marks, _ := markEvents(h)
 		if len(marks) != 1 {
 			t.Fatalf("Marked %+v", marks)
@@ -182,4 +184,70 @@ func TestMarkReadClearedOnlyWithMark(t *testing.T) {
 			t.Errorf("Cleared %+v, want only the room that showed a mark", marks[0].Cleared)
 		}
 	})
+}
+
+// N3 (docs/DESIGN.md §4.5): a mark of one room names the room's
+// log epoch and the user_id it was made as; a mark of every room names the
+// user_id. One made at an earlier epoch of the room, or as another
+// account, is dropped: nothing is marked or saved, and the Marked that
+// answers it says so (Dropped), for the UI to say "mark it again". The
+// same asks made now apply.
+func TestN3_MarkOfOldLogDropped(t *testing.T) {
+	saved := &memSaved{}
+	st := &sessionState{userID: "ada", store: store.New(store.Config{}), wasLive: true, noRooms: true,
+		savedState: savedState{saved: saved}}
+	st.loadSaved("", false)
+	s := &Session{}
+	var unreads []Unread
+	var marks []Marked
+	sync := func() {
+		s.syncUnread(st, func(e Event) {
+			switch e := e.(type) {
+			case Unread:
+				unreads = append(unreads, e)
+			case Marked:
+				marks = append(marks, e)
+			}
+		})
+	}
+	st.store.ApplyMessage([]byte(from("10", "d", "bob")))
+	sync()
+	st.store.ApplyMessage([]byte(from("11", "d", "bob")))
+	sync()
+	old := unreads[len(unreads)-1].Epoch
+	st.store.ResetRoom("d")
+	st.restartRead("d")
+	st.store.ApplyMessage([]byte(from("3", "d", "bob")))
+	st.store.ApplyMessage([]byte(from("4", "d", "bob")))
+	sync()
+	cur := unreads[len(unreads)-1].Epoch
+	if cur == old {
+		t.Fatalf("the epoch did not change at the restart: %d", cur)
+	}
+	saved.sets = nil
+	check := func(a MarkAsk, dropped bool, rooms map[string]store.LogID, sets []string) {
+		t.Helper()
+		marks = nil
+		if !s.MarkRead(a) {
+			t.Fatalf("%+v not queued", a)
+		}
+		sync()
+		if len(marks) != 1 || marks[0].ID != a.ID || marks[0].Dropped != dropped || !maps.Equal(marks[0].Rooms, rooms) {
+			t.Errorf("%+v: answered %+v, want Dropped %v, Rooms %v", a, marks, dropped, rooms)
+		}
+		if !slices.Equal(saved.sets, sets) {
+			t.Errorf("%+v: saved %v, want %v", a, saved.sets, sets)
+		}
+		saved.sets = nil
+	}
+	check(MarkAsk{ID: 1, Room: "d", User: "ada", Epoch: old}, true, map[string]store.LogID{}, nil)
+	check(MarkAsk{ID: 2, Room: "d", User: "ada", Epoch: cur}, false, map[string]store.LogID{"d": 4}, []string{"read ada d 4"})
+	// Another account: every room's R starts again.
+	st.store.ApplyMessage([]byte(from("5", "d", "bob")))
+	st.userID = "bob"
+	st.loadSaved("ada", false)
+	st.resetReads()
+	sync()
+	check(MarkAsk{ID: 3, All: true, User: "ada"}, true, map[string]store.LogID{}, nil)
+	check(MarkAsk{ID: 4, All: true, User: "bob"}, false, map[string]store.LogID{"d": 5}, []string{"read bob d 5"})
 }

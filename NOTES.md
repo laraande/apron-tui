@@ -102,7 +102,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 |---|---|---|---|---|---|
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved`, `TestN1_ViewShowsPlaceholders` | open, interim; the view overlay's placeholders done for the message's text (M2.4f2) |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
-| N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
+| N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset`, `TestN3_ReadOfOldLogDroppedAfterRestart`, `TestN3_QueuedReadsOfTwoEpochsNotMerged`, `TestN3_MarkOfOldLogDropped`, `TestN3_EpochChangesOnlyAtRestartAndAccountChange`, `TestN3_EpochKeptAcrossReconnectAndSameAccountChange`, `TestN3_GuestReconnectIsAnotherAccount`, `TestN3_EpochOfTrackedRoomAndJoin`, `TestN3_EpochsUniqueAcrossSessions`, `TestN3_ViewSumIncludesEpoch`, `TestN3_SaveTakenDropsOldEpoch`, `TestN3_MarkOfRoomWithoutReadStateNotDropped`, `TestN3_MarkUserChecked`, `TestN3_DroppedMarkKeepsThreadMark`, `TestReadAtDirectEpochAppliesWhenSettled`, `TestReadWaitsForTheViewOfTheUnreadsEpoch`, `TestReadKeepsEpochBeforeTheNextUnread`, `TestMarkDroppedSaysMarkAgain`, `TestMarkKeyDroppedSaysMarkAgain`, `TestMarkDroppedEarlierAskSaysNothing`, `TestMarkWithoutViewSendsTheUnreadsEpoch` | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent` | open, interim; a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN6_RoomlessDraftMovesToFirstRoom`, `TestN6_ParkedAndRoomlessDraftsJoined`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
@@ -300,8 +300,35 @@ another server took over the address. §4.3.5 does not cover it.
 - Interim: yes, as a defensive check only. Compare the `latest_log_id` of the
   current room record frame (not the greatest value ever seen) with the
   checkpoint. If it is lower, drop the checkpoint and the coverage, clear the
-  room, and recover as a new room. Keep the read cursor: it is a
-  `message_id`, which is a time, and stays meaningful. Design §6.4 step 1.
+  room, and recover as a new room. The read cursor is forgotten, with the
+  saved one (N96, N101): the new log's ids need not pass it. Design §6.4
+  step 1. (Corrected 2026-12-16: this said the cursor was kept, which the
+  code never did.)
+- The log epoch (2026-12-16; docs/DESIGN.md §4.5): the session keeps an
+  epoch for each room, from one counter of the process that only grows
+  (0 is none). It is the process's, not the session's, so a new session
+  (a sign-in again, a connection made again) never gives a room an epoch
+  the UI still holds from the one before (found by the code and spec
+  reviews of the fix). A room's epoch is the larger of the account's and
+  the room's restart epoch; it changes only when that room's log
+  restarts and, for every room, when the connection changes to another
+  account and with a new session. It travels on `Unread` and on
+  `RoomView`, the view whose message ids the UI reads from; the UI reads
+  a room only when the two agree. A Read made at another epoch, or as
+  another account, is dropped without a word, and the room is read again
+  once the view and the `Unread` agree. A mark made as another account
+  is dropped, one room or all; a one-room mark made at another epoch is
+  dropped when the room has a read state (one just restarted and not
+  settled marks nothing, `nothing unread`), and `/read all` names no
+  epoch. For a dropped mark the status bar says to mark again. A settle,
+  a join, a leave and rejoin, an eviction, a reconnect as the same
+  user_id, a same-account change of user_id (N70) and the loss of
+  `history` keep it. Interim: a tokenless guest gets a new user_id at
+  each reconnect (N4's observation), which counts as another account, so
+  every room's epoch changes then, and a `/read` made across it says
+  `not marked: the room changed; mark it again`, though the room did not
+  change (found by the spec review of the fix;
+  `TestN3_GuestReconnectIsAnotherAccount`). Tests: the Tracker row's.
 - Only a frame on the current connection counts (M2.1b): a `latest_log_id`
   kept from an earlier connection may lie below `C`, which live records
   moved since. `tail` prints `the server's history for this room
@@ -3003,7 +3030,8 @@ user_id, and drops `C0` for rooms not listed; it does not say how long a
   account change drops them, as it drops the file's. A Read names the
   user_id the UI made it as, and the session drops one of another
   account (found by the spec review: the UI may still draw the previous
-  account's events).
+  account's events). A Read or mark dropped for its epoch (N3) saves
+  nothing.
 - Revisit with M3 (server-kept read cursors, checkpoints in the UI).
 - Code: `internal/client/saved.go`, `internal/ui/state.go` (the divider),
   `cmd/apron-tui/state.go`.
