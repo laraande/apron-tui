@@ -97,13 +97,16 @@ makes none, F5). The builder may tighten it, never weaken it.
   in place of the exit; a helper for the entry as shown (F3, F4),
   shared with `check`'s line for a bad entry if it fits there (its
   output may then drop a user name and password too, never more).
-- `internal/ui/shell.go`: `Server.Address`'s comment (F6).
+- The `ui.Server` type: the doc comment of its `Address` field only, no
+  UI code (F6).
 - Docs: docs/DESIGN.md §7.1, UX-1: one sentence that an entry that is
   not a valid address is listed, not connected, with why, and the
   others open. NOTES.md N79: the same in its interim answer, and
   `TestN79_InvalidEntryListed` added to its Tests and its Tracker row,
   in the PR's `docs(notes)` commit. docs/BACKLOG.md loses the entry.
-- A hand-check scenario `handcheck/fix-invalid-server-entry.hc`.
+- No hand-check scenario: the scenario language has no step that
+  writes `servers.toml` (as m2.2h1.hc says for `config.toml`); C12 is
+  checked by hand.
 - Tests: the reproducing test; a UI golden or teatest for a bad entry's
   row, status bar and pane note (C6).
 
@@ -122,7 +125,7 @@ makes none, F5). The builder may tighten it, never weaken it.
 | C9 | DESIGN §7.1 UX-1 states the rule | F1 | design |
 | C10 | `Server.Address`'s comment says what F6 says | F6 | by-hand read the comment in the diff |
 | C11 | The BACKLOG Bugs entry removed | F1 | test |
-| C12 | `handcheck/fix-invalid-server-entry.hc`: a `servers.toml` with `https://x.example/ws?key=s` before a local aprond's address; the UI opens, the first row reads not connected, the status bar shows F2's problem without `key=s`, the aprond server connects | F1; F2 | hc handcheck/fix-invalid-server-entry.hc |
+| C12 | By hand in rex, after the PR is up: run aprond locally (a shell pane), and in another pane set `XDG_CONFIG_HOME` and `XDG_STATE_HOME` to empty folders (echo both), sign in with `apron-tui login` to the local aprond, then put an entry `https://x.example/ws?key=s` first in that `servers.toml`; start `apron-tui`: it opens, the first row reads not connected, the status bar shows F2's problem for it without `key=s`, the local aprond's server connects; quit and `echo $?` prints 0 | F1; F2 | by-hand |
 
 ## Out of scope
 
