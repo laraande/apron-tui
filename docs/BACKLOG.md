@@ -713,23 +713,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   (line breaks removed) and for `logout`'s question; tests for
   `Ctrl+C` and a pasted break.
 
-### `login` cannot get past an unreadable account file, even with `--replace`
-
-- **Kind:** bug
-- **What goes wrong:** with an `account.json` that is invalid, too large
-  or mode 0644, `apron-tui login --replace host` exits 1 at
-  `readAccount` before connecting, and the UI's sign-in refuses the
-  same way; `tail --save --replace` writes over it. The error names
-  neither way out (`tail --save --replace` with a token, or `logout`),
-  and README's `login` section does not say it.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  cmd/apron-tui/login.go.
-- **Severity:** low: a damaged file only; `logout` gets past it.
-- **Fix:** with the accepted `loadAccount` set-up (docs/PLAN.md, "M2
-  review", step 3, #1): `--replace`, or yes to the replace question,
-  writes over an unreadable file, as `tail --save` does; otherwise the
-  error says to run `logout`.
-
 ### `tail '#title'` with no match never finds the room later
 
 - **Kind:** bug
@@ -913,6 +896,25 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Severity:** low: the test driver only.
 - **Fix:** the fix lane (`cmd/apron-conform-adapter`): reply "no sign-in
   is waiting" when the login has ended; a test.
+
+### Ctrl+C at `login`'s replace question is a no, not a cancel
+
+- **Kind:** bug
+- **What goes wrong:** at "Replace it with @ada? [y/N]" (the question
+  over another user's account, and over an account file that cannot be
+  read), the `Ctrl+C` key is read as a no (`askReplace`, signin.go):
+  `login` ends with exit 1 and "not stored: the stored account of @bob
+  was kept" (or "the account file was kept"), and the UI's sign-in shows
+  that as a failure, not as cancelled. docs/DESIGN.md §7.1 says the
+  raw-mode prompts read `Ctrl+C`, `Ctrl+D` and `Esc` as cancel. A
+  `SIGINT` at the question does cancel. Nothing is stored either way.
+- **Where seen:** the fix-login-replace-unreadable run (2026-12-15),
+  checking its brief's "Ctrl+C at the question is cancelled".
+- **Severity:** low: the wording and the UI's outcome only; the file
+  is kept.
+- **Fix:** the fix lane (`cmd/apron-tui`): `askReplace` returns a
+  cancel for `Ctrl+C`, `Ctrl+D` or a lone `Esc`, and `finishLogin`
+  prints "sign-in cancelled" for it; tests at both questions.
 
 ## Before the first release
 

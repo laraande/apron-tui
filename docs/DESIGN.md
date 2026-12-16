@@ -2309,7 +2309,13 @@ Decision 5, with S-M5.
   `tail: --save --replace writes over it`), and under the token lock keeps
   it and the new token stays in memory; `--replace` writes over it (a symlink
   is replaced, its target never written). An unsafe directory is refused
-  either way. `login` without a terminal cannot ask
+  either way. `login` follows the same rule
+  (docs/briefs/fix-login-replace-unreadable.md): `--replace`, or a yes
+  to the question on a terminal ("The stored account file of this server
+  cannot be read: ..."), writes over such a file, never a newer one;
+  without a terminal or `--replace` it refuses before connecting and
+  names `--replace` and `logout`; `--register` refuses it and names
+  `logout`. `login` without a terminal cannot ask
   either: it says so before it prints the link, and then stores another
   user's account only with `--replace`. The answer is `y` or `Y` alone, or
   followed by Enter in the same read; a paste that starts with `y` is a no.

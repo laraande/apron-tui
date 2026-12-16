@@ -531,7 +531,13 @@ ssh -L 41234:127.0.0.1:41234 pi        # on the machine with the browser
 
 Logging in as another user than the one stored for the server asks before it
 replaces that account (`--replace` replaces without asking, and is needed
-without a terminal; `login` says so before it prints the link).
+without a terminal; `login` says so before it prints the link). An account
+file that cannot be read (invalid, too large, or unsafe: mode, owner or a
+symlink) is treated the same way: `--replace`, or a yes to the question,
+writes over it. Without either, `apron-tui logout <server>` removes it. A file
+written by a newer apron-tui is never written over, and `login --register`,
+which adds a passkey to the stored account, refuses a file that cannot be
+read even with `--replace`: `apron-tui logout <server>` removes it.
 
 `--register` makes a new account with a passkey, on a server that offers
 passkeys. With an account stored, it adds a passkey to that account instead:
