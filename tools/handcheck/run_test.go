@@ -1109,3 +1109,102 @@ func TestMeEmailStoreFailsLeavesNoMe(t *testing.T) {
 		t.Errorf("post me: %v", err)
 	}
 }
+
+// `servers-entry` appends a [[server]] table to the run's servers.toml
+// in step order, after what login wrote, with `"` and `\` escaped, the
+// file kept at mode 0600 (handcheck/README.md, the `servers-entry` row).
+func TestServersEntryAppendsInStepOrder(t *testing.T) {
+	r := newTestRunner(t, &fakeRex{screens: []string{""}})
+	r.c.vals["servers-file"] = []string{"{config}/c/servers.toml"}
+	path := filepath.Join(r.config, "c", "servers.toml")
+	for _, s := range mustParse(t, `servers-entry "https://x.example/ws?key=s"
+servers-entry ""
+servers-entry "a\"b\\c"
+`) {
+		if err := r.do(s); err != nil {
+			t.Fatalf("%s: %v", s, err)
+		}
+	}
+	// What login writes next keeps the entries above and adds its own;
+	// one written before is kept above them.
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "\n[[server]]\naddress = \"https://x.example/ws?key=s\"\n" +
+		"\n[[server]]\naddress = \"\"\n" +
+		"\n[[server]]\naddress = \"a\\\"b\\\\c\"\n"
+	if string(b) != want {
+		t.Errorf("servers.toml:\n%s\nwant:\n%s", b, want)
+	}
+	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode: %v, %v", fi.Mode(), err)
+	}
+	if fi, err := os.Stat(filepath.Dir(path)); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Errorf("folder mode: %v, %v", fi.Mode(), err)
+	}
+
+	r2 := newTestRunner(t, &fakeRex{screens: []string{""}})
+	r2.c.vals["servers-file"] = []string{"{config}/c/servers.toml"}
+	p2 := filepath.Join(r2.config, "c", "servers.toml")
+	mustMkdirAll(t, filepath.Dir(p2), 0o700)
+	mustWriteFile(t, p2, []byte("# login\n\n[[server]]\n  address = \"ws://127.0.0.1:1/ws\"\n"), 0o600)
+	if err := r2.do(mustParse(t, `servers-entry "wss://y.example"`)[0]); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(p2)
+	if want := "# login\n\n[[server]]\n  address = \"ws://127.0.0.1:1/ws\"\n\n[[server]]\naddress = \"wss://y.example\"\n"; string(b) != want {
+		t.Errorf("after login's file:\n%s\nwant:\n%s", b, want)
+	}
+}
+
+// A symlink inside the run's config folder that leads out of it (one a
+// pull request's client could plant) is not followed: the file it points
+// at stays as it was.
+func TestServersEntryFollowsNoSymlinkOut(t *testing.T) {
+	outside := t.TempDir()
+	for _, link := range []string{"c", "c/servers.toml"} {
+		r := newTestRunner(t, &fakeRex{screens: []string{""}})
+		r.c.vals["servers-file"] = []string{"{config}/c/servers.toml"}
+		target := filepath.Join(outside, "servers.toml")
+		mustWriteFile(t, target, []byte("# yours\n"), 0o600)
+		mustMkdirAll(t, r.config, 0o700)
+		if link == "c" {
+			if err := os.Symlink(outside, filepath.Join(r.config, "c")); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			mustMkdirAll(t, filepath.Join(r.config, "c"), 0o700)
+			if err := os.Symlink(target, filepath.Join(r.config, link)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := r.do(mustParse(t, `servers-entry "wss://x.example"`)[0]); err == nil {
+			t.Errorf("%s as a symlink out: no error", link)
+		}
+		if b, _ := os.ReadFile(target); string(b) != "# yours\n" {
+			t.Errorf("%s as a symlink out: wrote %q", link, b)
+		}
+	}
+}
+
+// The servers file must be inside the run's config folder: a
+// handcheck.conf naming one elsewhere, or none, writes nothing.
+func TestServersEntryStaysInTheRun(t *testing.T) {
+	for _, c := range []struct{ file, want string }{
+		{"", "servers-file"},
+		{"{config}/../../escape/servers.toml", "outside the run's config folder"},
+		{"{state}/c/servers.toml", "outside the run's config folder"},
+		{"{config}", "outside the run's config folder"},
+		{"relative/servers.toml", "outside the run's config folder"},
+	} {
+		r := newTestRunner(t, &fakeRex{screens: []string{""}})
+		if c.file != "" {
+			r.c.vals["servers-file"] = []string{c.file}
+		}
+		err := r.do(mustParse(t, `servers-entry "wss://y.example"`)[0])
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: %v, want %q", c.file, err, c.want)
+		}
+	}
+}

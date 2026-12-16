@@ -122,6 +122,12 @@ func TestParseFileErrors(t *testing.T) {
 		{"include missing.hc\n", "no such file"},
 		{"include loop.hc\n", "nest too deep"},
 		{"see \"open\n", "unclosed quote"},
+		{"servers-entry\n", "servers-entry ADDRESS"},
+		{"servers-entry a b\n", "servers-entry ADDRESS"},
+		{"servers-entry \"a\\tb\"\n", "a control character"},
+		{"servers-entry \"a\\nb\"\n", "a control character"},
+		{"servers-entry \"a\x7fb\"\n", "a control character"},
+		{"servers-entry \"a\xffb\"\n", "not UTF-8"},
 	} {
 		p := write(t, dir, "s.hc", c.body)
 		_, err := parseFile(p, "")
@@ -171,6 +177,8 @@ room ops by bob say "x"
 see "a" above "b" in red
 see "a" in reverse on 3
 row "#ops" has "●"
+servers-entry "https://x.example/ws?key=s"
+servers-entry ""
 pause
 `)
 	if _, err := parseFile(p, ""); err != nil {

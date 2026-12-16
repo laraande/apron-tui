@@ -31,6 +31,7 @@ var confKeys = map[string]string{
 	"server-args":   "the server's arguments; {listen} is its host:port",
 	"server-path":   "the WebSocket path the server serves, such as /ws",
 	"code-match":    "two words: text on the log line that carries an email sign-in code, and the field naming its code (to= names its address)",
+	"servers-file":  "the client's server list, under {config}, which `servers-entry` appends to",
 }
 
 func readConf(path string) (*conf, error) {
@@ -59,6 +60,9 @@ func readConf(path string) (*conf, error) {
 	}
 	if m := c.vals["code-match"]; len(m) != 2 {
 		return nil, fmt.Errorf("%s: code-match takes two words", path)
+	}
+	if f := c.vals["servers-file"]; len(f) != 1 || !strings.HasPrefix(f[0], "{config}/") {
+		return nil, fmt.Errorf("%s: servers-file %q takes one path, starting {config}/, so a scenario never writes your own", path, strings.Join(f, " "))
 	}
 	cfg, st := false, false
 	for _, kv := range c.vals["client-env"] {
