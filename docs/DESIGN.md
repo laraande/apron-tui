@@ -2813,10 +2813,20 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   mockup's decision 3A). The client does not switch by itself: a guess in
   either direction would send a half-written message or never send one.
 - A `\n` that directly follows a `\r` is the same key press: the key
-  right before it, within 30 ms (both come in one read). This holds with
+  right before it, within 30 ms (both come in one read). The 30 ms count
+  from when the screen after the `\r` is built, which the `\n` waits
+  for, and which a room switch may make slow on the Pi. This holds with
   keyboard enhancements too, where `Ctrl+J` is an escape sequence and a
   bare `\n` after a `\r` can only be a terminal's `\r\n` (found by the
-  M2.3c hand check in rex).
+  M2.3c hand check in rex). It holds in every screen and popup, wherever
+  the `\r` lands (the input, selection mode, the sidebar cursor, a
+  question, the switcher, the history popup, a menu, help, the
+  Preferences, the server panel, the view overlay), not only where the
+  `\r` sends: the `\n` is dropped and does nothing. Alt+Enter (a real
+  one, or Esc then Return, 8.2) holds a `\r` too. The welcome screen is
+  the exception, but not its sign-in question. A `\n` that
+  `return_key = "lf"` turns into Return (in the input, a question,
+  selection mode) is no `\r`.
 - The prompts of `login` (address, scheme choice, token, the paste) accept
   any of the three as "done".
 

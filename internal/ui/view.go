@@ -23,6 +23,12 @@ const (
 )
 
 func (m *Shell) View() tea.View {
+	if m.crFrame {
+		// The frame after a \r: a \n of the same read comes after it,
+		// so crlfWindow counts from its end (keymap.go). Only this
+		// frame: a later one (a record came) moves nothing.
+		defer func() { m.lastEnter, m.crFrame = m.clock(), false }()
+	}
 	lines, cursor := m.lines()
 	var b strings.Builder
 	for i, l := range lines {

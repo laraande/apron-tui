@@ -451,25 +451,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   dedupe, a cap on emojis kept per set with the rest counted, and a
   test that bounds the work, as the unread work test does.
 
-### Return sent as `\r\n` in the switcher or history popup adds a line break
-
-- **Kind:** bug
-- **What goes wrong:** when the terminal sends Return as `\r\n` (some
-  do, and a phone keyboard sends the word and its Return at once), the
-  `\r` chooses the room in the `Ctrl+K` switcher, or recalls the text in
-  the `Ctrl+R` history popup, and the `\n` that follows arrives in the
-  input as `Ctrl+J`: only the input, confirm and selection paths mark
-  it as the same press. The new room's draft gets a line break, the
-  next message starts with an empty line, and the status bar may
-  suggest `/set return lf`.
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code against `TestBurstCRLFOnceEnhanced`.
-- **Severity:** medium: likely on the phone; a stray empty line in sent
-  messages.
-- **Fix:** the fix lane (`internal/ui`): mark every Enter in `key()`
-  before the dispatch, so any mode's Enter pairs with its `\n`; tests
-  for the switcher and the popup with `enter` then `ctrl+j`.
-
 ### A status or mute asked as the session signs out stays "asking…"
 
 - **Kind:** bug
