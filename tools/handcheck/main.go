@@ -195,7 +195,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(scripts) == 1 {
 		err := runnerHint(runOne(o, scripts[0], stdin, stdout), *pr, checkout, changesRunner)
 		if err == nil || errors.Is(err, errFailed) {
-			fmt.Fprintf(stdout, "The %s window keeps the panes as they ended; the server runs there until the next run.\n", *window)
+			fmt.Fprintf(stdout, "The %s window keeps the panes as they ended; the server runs there until the next run there,\nor until make handcheck-close WINDOW=%[1]s closes them.\n", *window)
 			return offer(err)
 		}
 		return err // it did not run: nothing to report
