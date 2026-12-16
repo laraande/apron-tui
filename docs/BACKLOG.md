@@ -50,25 +50,6 @@ check-in: fix now, batch with related ones, or decline with a reason. A
 run starts only from a brief the user agreed and committed, never from
 the entry itself. An entry is removed in the PR that fixes it.
 
-### Ctrl+K to a room visited earlier reads its new messages at once
-
-- **Kind:** bug
-- **What goes wrong:** from the input, `Ctrl+K` to a room you had open
-  earlier in this run, with messages posted there since, marks all of
-  them read the moment it opens, and the "new messages" divider never
-  shows. The switch places the room on the pane's old view of it
-  (`open()`), from before the new messages; the view that brings them
-  gets no placement in input mode, so they count as read where you
-  stand.
-- **Where seen:** the M2.4h code review (2026-12-11, deferred C3),
-  reproduced on `main`; not the M2.4h change (a switch into selection
-  waits for the view that brings them).
-- **Severity:** medium: unread messages you haven't seen lose their
-  mark and their divider; nothing is lost from the room.
-- **Fix:** fix lane: a switch in input mode places the divider again
-  when the first view after it brings records past the old view, as
-  M2.4h does for selection.
-
 ### `/read` can end with no status message when its mark is dropped
 
 - **Kind:** bug

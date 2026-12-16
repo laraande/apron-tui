@@ -53,9 +53,11 @@ type paneView struct {
 	// unsent post from the input; open then leaves it where it is (slice
 	// M2.4h, B7, B8).
 	moved bool
-	// late: opened in selection with unread messages its view does not
-	// hold yet (a room left holds its last view); the first unread is
-	// selected when a view brings it, unless the user moved (M2.4h B2).
+	// late: opened with unread messages its view does not hold yet (a
+	// room left holds its last view); when a view brings the first unread
+	// it is placed as open places it, the divider in view, and selected in
+	// selection mode, unless the user moved (M2.4h B2; from the input, the
+	// input keeps the keys: fix-ctrl-k-reads-at-once).
 	// With exact counts it waits for that view (a recovery or fill may
 	// still run); with a lower bound the messages may never come, and it
 	// ends at the room's first view since it was made current.
@@ -288,7 +290,10 @@ func (m *Shell) settle() {
 		m.replaceDiv()
 		items = m.items()
 	}
-	if m.pv.late && m.selecting() && !m.pv.moved {
+	if m.pv.late && !m.pv.moved {
+		// The first unread message comes with a view: placed as open
+		// places a room, selected in selection mode (M2.4h B2), and in
+		// the input the divider in view with the input keeping the keys.
 		if p, r := m.panes[m.cur], m.roomOf(m.cur); p != nil && r != nil {
 			k := p.divK
 			e := messageAt(items, r.read.edited)
@@ -299,8 +304,10 @@ func (m *Shell) settle() {
 			// B2: on the first unread, also with posts of yours unsent
 			// (Up differs there, B8).
 			if k >= 0 {
-				m.pv.sel, m.pv.hasSel = items[k].key, true
-				m.pv.seen = m.seenAll(items)
+				if m.selecting() {
+					m.pv.sel, m.pv.hasSel = items[k].key, true
+					m.pv.seen = m.seenAll(items)
+				}
 				// The divider above it in view, as open places it (found
 				// by the code and spec reviews: it was scrolled off).
 				m.placeAt(w, n, k)
@@ -313,7 +320,12 @@ func (m *Shell) settle() {
 			return
 		}
 		// The failed rows stay the pane's (M2.4a3 B7); keep-up ends.
+		// A room opened from the input still waits for the view that
+		// brings its unread messages (late, viewed); a pane the user moved
+		// in selection mode does not, back in the input (found by the code
+		// review: the wait outlived the move and placed it under typing).
 		m.pv = paneView{ref: m.cur, seen: m.seenAll(items), bottom: true, opened: m.pv.opened, replace: m.pv.replace,
+			late: m.pv.late && !m.pv.moved, viewed: m.pv.viewed,
 			ahead: aheadState{failed: m.pv.ahead.failed, retried: m.pv.ahead.retried}}
 		return
 	}
@@ -376,6 +388,9 @@ func showRows(top, a, b, n int) int {
 // enterSelect enters selection mode on the newest message.
 func (m *Shell) enterSelect() {
 	if !m.selecting() {
+		// A late placement from the input carries into selection mode as
+		// the late selection (M2.4h B2): entering it is not a move; a key
+		// that then moves the selection or the view is (scroll, moveView).
 		m.push(modeSelection)
 	}
 	// M2.4h B7, B8: on the newest unsent post the user places this

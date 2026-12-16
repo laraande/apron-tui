@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/store"
 )
@@ -156,5 +158,218 @@ func TestPageInTallMessageIsAMove(t *testing.T) {
 	}
 	if got := plainScreen(m); got != read {
 		t.Errorf("R known: the view moved from where b left it:\n%s", got)
+	}
+}
+
+// A switch from the input to a room left earlier, whose pane holds its
+// old view without the messages posted since: the view that brings them
+// places the divider and the pane as the switch would have, so the
+// unread messages are not all read at once (brief fix-ctrl-k-reads-at-once).
+func TestSwitchInInputPlacesLateDivider(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		keys []string
+	}{
+		{"ctrl+n", []string{"ctrl+n"}},
+		{"ctrl+k", append(append([]string{"ctrl+k"}, typed("ops")...), "enter")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var now time.Time
+			m, recs := staleOps(t, &now)
+			r := store.LogID(recs[2].id)
+			keys(m, tc.keys...)
+			if m.cur.id != "o" || badges(m) != "INSERT" {
+				t.Fatalf("after %v: current %q, stack %s", tc.keys, m.cur.id, badges(m))
+			}
+			feed(m, opsView(recs))
+			if !strings.Contains(plainScreen(m), "new messages") {
+				t.Errorf("the divider is not in view:\n%s", plainScreen(m))
+			}
+			if got := readOf(m, "o"); got.r == store.LogID(recs[32].id) || got.unread == 0 {
+				t.Errorf("R %v, %d unread; want the unread messages below the pane not read (R was %v)", got.r, got.unread, r)
+			}
+		})
+	}
+}
+
+// F2, exact count: a first view that does not bring the unread messages
+// yet does not end the wait; the view that does places the divider.
+func TestSwitchInInputWaitsForUnread(t *testing.T) {
+	var now time.Time
+	m, recs := staleOps(t, &now)
+	keys(m, "ctrl+n")
+	feed(m, opsView(recs[:3])) // the store's view at the switch
+	if !m.pv.late {
+		t.Fatalf("the first view ended the wait")
+	}
+	feed(m, opsView(recs))
+	if !strings.Contains(plainScreen(m), "new messages") || badges(m) != "INSERT" {
+		t.Errorf("stack %s, the divider is not in view:\n%s", badges(m), plainScreen(m))
+	}
+	if got := readOf(m, "o"); got.unread == 0 {
+		t.Errorf("%+v; want the unread messages below the pane not read", got)
+	}
+}
+
+// F2, a lower bound: the room's first view ends the wait, so a message
+// that comes later does not move the pane from the bottom (the input's
+// twin of TestSwitchLateEndsAtFirstView).
+func TestSwitchInInputLowerBoundEndsAtFirstView(t *testing.T) {
+	var now time.Time
+	m, recs := staleOps(t, &now)
+	feed(m, serverMsg{0, client.Unread{RoomID: "o", R: store.LogID(recs[2].id), Count: 30, Lower: true}})
+	keys(m, "ctrl+n")
+	feed(m, opsView(recs[:3]))
+	if m.pv.late {
+		t.Fatalf("a lower bound: the first view did not end the wait")
+	}
+	feed(m, opsView(recs))
+	if m.pv.held || !m.pv.bottom || !strings.Contains(plainScreen(m), recs[32].text) {
+		t.Errorf("held %v, bottom %v; want a later message not to place the pane:\n%s", m.pv.held, m.pv.bottom, plainScreen(m))
+	}
+}
+
+// F3: paging the pane after the switch is the user's move; typing in the
+// draft is not.
+func TestSwitchInInputPagingIsAMove(t *testing.T) {
+	t.Run("pgup", func(t *testing.T) {
+		var now time.Time
+		m, recs := staleOps(t, &now)
+		keys(m, "ctrl+n", "pgup")
+		sel := m.pv.sel
+		feed(m, opsView(recs))
+		// The late placement would select the first unread (selection
+		// mode): the selection stays where PgUp put it.
+		if !m.pv.moved || m.pv.sel != sel {
+			t.Errorf("moved %v, selected %+v; want the selection where PgUp put it, %+v", m.pv.moved, m.pv.sel, sel)
+		}
+	})
+	t.Run("typing", func(t *testing.T) {
+		var now time.Time
+		m, recs := staleOps(t, &now)
+		keys(m, append([]string{"ctrl+n"}, typed("hi")...)...)
+		feed(m, opsView(recs))
+		if !strings.Contains(plainScreen(m), "new messages") || badges(m) != "INSERT" {
+			t.Errorf("stack %s, the divider is not in view:\n%s", badges(m), plainScreen(m))
+		}
+	})
+}
+
+// F4 (N99): the message an edit made mention you comes first, from the
+// input as from selection.
+func TestN99_SwitchInInputPlacesEditedMention(t *testing.T) {
+	var now time.Time
+	recs := opsRecs(13)
+	m := switchShell(t, 100, 24, recs[10:], 3, &now)
+	keys(m, "ctrl+n", "ctrl+p")
+	edited := store.LogID(recs[2].id)
+	feed(m, serverMsg{0, client.Unread{RoomID: "o", R: store.LogID(recs[12].id), Count: 1, Mentions: 1, Edited: edited, EditedMentions: 1}})
+	keys(m, "ctrl+n")
+	feed(m, opsView(recs))
+	if !strings.Contains(plainScreen(m), "ops c") || badges(m) != "INSERT" {
+		t.Errorf("stack %s; want the edited message in view:\n%s", badges(m), plainScreen(m))
+	}
+}
+
+// F4 (N128): your newest message past the saved cursor, at or below R,
+// puts the divider after it when the view that brings it comes, from the
+// input as from selection (replaceDiv places it; the late placement must
+// not move it back to R).
+func TestN128_SwitchInInputDividerAfterOwnMessage(t *testing.T) {
+	var now time.Time
+	recs := opsRecs(33)
+	recs[10].from = "ada"
+	m := switchShell(t, 100, 24, recs[:3], 3, &now)
+	keys(m, "ctrl+n", "ctrl+p")
+	m.servers[0].savedRead = map[string]store.LogID{"o": store.LogID(recs[2].id)}
+	feed(m, serverMsg{0, client.Unread{RoomID: "o", R: store.LogID(recs[20].id), Count: 12}})
+	keys(m, "ctrl+n")
+	feed(m, opsView(recs))
+	s := plainScreen(m)
+	a, d, b := strings.Index(s, recs[10].text), strings.Index(s, "new messages"), strings.Index(s, recs[11].text)
+	if a < 0 || d < a || b < d {
+		t.Errorf("want the divider between your message and the next:\n%s", s)
+	}
+}
+
+// F3, M2.4h B2: entering selection from the input after the switch,
+// without moving the selection (Up or Esc in an empty input, Shift+Up
+// or Shift+Down, the wheel, PgDn on the bottom row), is not the user
+// placing the pane:
+// the view that brings the unread messages selects the first of them,
+// under the divider in view, as a switch made in selection does (found
+// by the code and spec reviews: any entry into selection ended the wait).
+func TestSwitchInInputEnterSelectIsNotAMove(t *testing.T) {
+	for _, k := range []string{"up", "esc", "shift+up", "shift+down", "wheel", "pgdown"} {
+		t.Run(k, func(t *testing.T) {
+			var now time.Time
+			m, recs := staleOps(t, &now)
+			keys(m, "ctrl+n")
+			if k == "wheel" {
+				feed(m, wheelAt(tea.MouseWheelUp, m.width-3, 3))
+			} else {
+				keys(m, k)
+			}
+			if !m.selecting() {
+				t.Fatalf("%s: stack %s; want selection", k, badges(m))
+			}
+			feed(m, opsView(recs))
+			if !selIs(m, messageAt(m.items(), store.LogID(recs[3].id))) {
+				t.Errorf("selected %+v; want the first unread message", m.pv.sel)
+			}
+			if !strings.Contains(plainScreen(m), "new messages") {
+				t.Errorf("the divider is not in view:\n%s", plainScreen(m))
+			}
+			if got := readOf(m, "o"); got.unread == 0 {
+				t.Errorf("%+v; want the unread messages below the pane not read", got)
+			}
+		})
+	}
+}
+
+// F3, C11: a tap on a server's heading from the input after the switch
+// enters selection under the sidebar cursor, and is not a move: the view
+// that brings the unread messages selects the first of them, under the
+// divider in view, and the cursor keeps the heading and the keys (found
+// by the re-check: no test covered this entry into selection).
+func TestSwitchInInputHeadTapIsNotAMove(t *testing.T) {
+	var now time.Time
+	m, recs := staleOps(t, &now)
+	keys(m, "ctrl+n")
+	tapSideText(t, m, "Example Ch")
+	if m.top() != modeRooms || !m.selecting() || !m.cursorHead {
+		t.Fatalf("tap: top %v, cursor %+v head %v; want the cursor on the heading", m.top(), m.cursor, m.cursorHead)
+	}
+	feed(m, opsView(recs))
+	if m.top() != modeRooms || !m.cursorHead || m.cursor.srv != 0 {
+		t.Errorf("top %v, cursor %+v head %v; want the cursor left on the heading", m.top(), m.cursor, m.cursorHead)
+	}
+	if !selIs(m, messageAt(m.items(), store.LogID(recs[3].id))) {
+		t.Errorf("selected %+v; want the first unread message", m.pv.sel)
+	}
+	if !strings.Contains(plainScreen(m), "new messages") {
+		t.Errorf("the divider is not in view:\n%s", plainScreen(m))
+	}
+	if got := readOf(m, "o"); got.unread == 0 {
+		t.Errorf("%+v; want the unread messages below the pane not read", got)
+	}
+}
+
+// F3: a switch made in selection, a move (k), then Esc to the input
+// before the view comes: the pane the user moved is not placed again,
+// so typing in the draft does not scroll it up to the divider (found by
+// the code review: the input kept the wait and dropped the move).
+func TestSwitchMovedThenInputIsNotPlaced(t *testing.T) {
+	var now time.Time
+	m, recs := staleOps(t, &now)
+	enterOps(t, m)
+	keys(m, "k", "esc")
+	if badges(m) != "INSERT" {
+		t.Fatalf("Esc: stack %s; want the input", badges(m))
+	}
+	feed(m, opsView(recs))
+	keys(m, typed("x")...)
+	if m.pv.held || !m.pv.bottom {
+		t.Errorf("held %v, bottom %v; want the pane at the bottom:\n%s", m.pv.held, m.pv.bottom, plainScreen(m))
 	}
 }

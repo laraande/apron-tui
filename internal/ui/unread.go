@@ -414,6 +414,10 @@ func (p *paneData) divAt(you string) int {
 // unread, the bottom row. The edited mention of N99 is the exception: it
 // is selected (B3). A selection the user moved while R was not known
 // stays (B7), and so does one placed on an unsent post with Up (B8).
+//
+// Unread messages the pane does not hold yet wait for the view that
+// brings them (paneView.late, waitsLate), in either mode: settle places
+// them then, as here (fix-ctrl-k-reads-at-once).
 func (m *Shell) open(w, n int) {
 	r := m.roomOf(m.cur)
 	p := m.panes[m.cur]
@@ -443,9 +447,9 @@ func (m *Shell) open(w, n int) {
 		m.pv.hasSel = false
 	}
 	// B2: unread messages the pane does not hold yet (the room's last
-	// view, from before they came) are selected when a view brings them
-	// (settle; found by the hand check).
-	m.pv.late = pick && k < 0 && m.waitsLate(r)
+	// view, from before they came) are placed when a view brings them,
+	// and selected in selection mode (settle; found by the hand check).
+	m.pv.late = (pick || !m.selecting()) && k < 0 && m.waitsLate(r)
 	if r.read.unread == 0 && div == r.read.r || k < 0 {
 		return
 	}
@@ -507,13 +511,13 @@ func (m *Shell) placeAgain(r *room, p *paneData) {
 	m.placeAt(w, n, k)
 }
 
-// waitsLate reports whether the late selection (paneView.late) still
+// waitsLate reports whether the late placement (paneView.late) still
 // waits for a view that brings r's first unread message. With exact
 // counts the messages are coming: the first view, built from the store
 // at the switch, may not hold them while a recovery or fill runs (found
 // by the code review). With a lower bound they may never come, so the
 // first view decides: a message that arrives later does not move the
-// selection (found by the code and spec reviews). So when the count is
+// pane or the selection (found by the code and spec reviews). So when the count is
 // only edited mentions below R (N99): the message may be gone from the
 // store (a trim), and no view brings it (found by the spec review).
 func (m *Shell) waitsLate(r *room) bool {
