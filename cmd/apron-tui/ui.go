@@ -70,12 +70,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 		e.Printf("apron-tui: the UI needs a terminal for input and output; see apron-tui --help for the commands that do not")
 		return 1
 	}
-	dir, err := env.configDir()
-	if err != nil {
-		e.Printf("apron-tui: %s", sanitize.Line(err.Error()))
-		return 1
-	}
-	cfg, err := config.Load(dir)
+	dir, cfg, err := loadConfig(env.configDir)
 	if err != nil {
 		e.Printf("apron-tui: %s", sanitize.Line(err.Error()))
 		return 1

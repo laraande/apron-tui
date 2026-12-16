@@ -17,7 +17,6 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
-	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
@@ -125,13 +124,10 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 			return 2
 		}
 	}
-	// N1: what the user sends loses bidi controls; a control character in
-	// a name is a mistake, not something to send.
-	if strings.ContainsFunc(*name, func(r rune) bool { return r < 0x20 || (r >= 0x7f && r <= 0x9f) }) {
-		e.Printf("tail: --name must not contain control characters")
-		return 2
+	var code int
+	if *name, code = checkName("tail", *name, e); code != 0 {
+		return code
 	}
-	*name = sanitize.Outgoing(*name)
 	// An empty --token, such as --token "$T" with T unset, is a mistake;
 	// read as "no token", it would sign in as someone else.
 	tokenSet := false
@@ -163,38 +159,20 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		return 2
 	}
 
-	// V-S-7: the config directory is checked on every run, also when the
-	// address is on the command line.
-	dir, err := env.configDir()
-	if err != nil {
-		e.Printf("tail: %s", sanitize.Line(err.Error()))
-		return 1
-	}
-	cfg, err := config.Load(dir)
-	if err != nil {
-		e.Printf("tail: %s", sanitize.Line(err.Error()))
-		return 1
-	}
-	addr, err := pickAddress(addrArg, cfg)
-	if err != nil {
-		e.Printf("tail: %s", sanitize.Line(err.Error()))
-		return 2
-	}
-
 	// The state directory is needed only to read or write an account, or
-	// for --debug: a run with a token or as a guest works without one.
-	var sd string
-	if given == nil || *save || *debug || resume.on {
-		if sd, err = env.stateDir(); err != nil {
-			e.Printf("tail: %s", sanitize.Line(err.Error()))
-			return 1
-		}
+	// for --debug or --resume: a run with a token or as a guest works
+	// without one.
+	srv, code, err := resolveServer(env.configDir, env.stateDir, addrArg, given == nil || *save || *debug || resume.on)
+	if err != nil {
+		e.Printf("tail: %s", sanitize.Line(err.Error()))
+		return code
 	}
+	dir, addr, sd := srv.configDir, srv.addr, srv.stateDir
 	var creds *auth.Credentials
 	storedToken := false // the account comes from the store, by token
 	switch {
 	case given != nil && *save:
-		store := auth.NewStore(sd)
+		store := srv.store
 		// docs/DESIGN.md §7.7: a newer account file is refused before
 		// connecting; the session checks again under the lock.
 		// A file that does not read is refused too, unless --replace
@@ -214,7 +192,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		// docs/DESIGN.md §7.6: an ephemeral session writes nothing.
 		creds = auth.Ephemeral(addr, *given)
 	default:
-		store := auth.NewStore(sd)
+		store := srv.store
 		a, ok, err := readAccount(store, sd, addr)
 		if err != nil {
 			e.Printf("tail: %s", sanitize.Line(err.Error()))
@@ -248,16 +226,12 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		ccfg.Positions, ccfg.Checkpoints = onlyRoom(res.c0, room), res.saving
 	}
 	if *debug {
-		l, err := debuglog.OpenServer(sd, addr)
+		l, err := openDebug(sd, addr, "tail", "every frame, message text included,", &ccfg, e)
 		if err != nil {
-			e.Printf("tail: cannot open the debug log: %s", sanitize.Line(err.Error()))
+			e.Printf("tail: %s", sanitize.Line(err.Error()))
 			return 1
 		}
 		defer l.Close()
-		ccfg.Frames = l.Frame
-		ccfg.Log = l.Logger()
-		l.Note("tail started")
-		e.Printf("tail: --debug writes every frame, message text included, to %s", sanitize.Line(l.Path()))
 	}
 	s, err := env.newSession(ccfg)
 	if err != nil {
@@ -316,26 +290,6 @@ func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
 		pos = append(pos, rest[0])
 		args = rest[1:]
 	}
-}
-
-// pickAddress returns the normalized address from the argument, or the one
-// server of servers.toml.
-func pickAddress(arg string, cfg config.Config) (string, error) {
-	if arg == "" {
-		switch len(cfg.Servers) {
-		case 0:
-			return "", errors.New("no server address given, and servers.toml lists none")
-		case 1:
-			arg = cfg.Servers[0].Address
-		default:
-			return "", errors.New("servers.toml lists several servers; name one")
-		}
-	}
-	a, err := auth.Normalize(arg)
-	if err != nil {
-		return "", err
-	}
-	return a, nil
 }
 
 // tailer prints the events of one session (docs/DESIGN.md §8.12).
@@ -712,8 +666,7 @@ func givenAccount(prog string, getenv func(string) string, stdin io.Reader, gues
 // validToken: a token is sent in JSON, which needs valid UTF-8, and has no
 // control characters, C0 or C1 (as --name).
 func validToken(t string) bool {
-	return t != "" && utf8.ValidString(t) &&
-		!strings.ContainsFunc(t, func(r rune) bool { return r < 0x20 || (r >= 0x7f && r <= 0x9f) })
+	return t != "" && utf8.ValidString(t) && !sanitize.HasControl(t)
 }
 
 // readTerminalToken prompts on stderr and reads one line without echo.

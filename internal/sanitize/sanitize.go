@@ -327,6 +327,11 @@ func cut(s string, max int) string {
 	return b.String()
 }
 
+// HasControl reports whether s holds a C0 control, DEL, or a C1 control:
+// in text the user gives (a --name, a token), a mistake to refuse rather
+// than something to strip and send.
+func HasControl(s string) bool { return strings.ContainsFunc(s, isControl) }
+
 // isControl: C0 controls, DEL, and C1 controls (step 3).
 func isControl(r rune) bool {
 	return r < 0x20 || (r >= 0x7f && r <= 0x9f)

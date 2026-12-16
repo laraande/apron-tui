@@ -85,13 +85,7 @@ func checkWith(ctx context.Context, env checkEnv, args []string, o, e *out.Print
 	}
 	code := 0
 	if len(addrs) == 0 {
-		// V-S-7: the config directory is checked before it is read.
-		dir, err := env.configDir()
-		if err != nil {
-			e.Printf("check: %s", sanitize.Line(err.Error()))
-			return 1
-		}
-		cfg, err := config.Load(dir)
+		_, cfg, err := loadConfig(env.configDir)
 		if err != nil {
 			e.Printf("check: %s", sanitize.Line(err.Error()))
 			return 1

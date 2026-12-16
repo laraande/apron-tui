@@ -11,7 +11,6 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -20,7 +19,6 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
-	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -174,12 +172,10 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 		e.Printf("login: --callback-port must be a port number, 1 to 65535")
 		return signInOutcome{code: 2}
 	}
-	// N1, as in tail: a control character in a name is a mistake.
-	if strings.ContainsFunc(f.name, func(r rune) bool { return r < 0x20 || (r >= 0x7f && r <= 0x9f) }) {
-		e.Printf("login: --name must not contain control characters")
-		return signInOutcome{code: 2}
+	var code int
+	if f.name, code = checkName("login", f.name, e); code != 0 {
+		return signInOutcome{code: code}
 	}
-	f.name = sanitize.Outgoing(f.name)
 	// An empty --token, such as --token "$T" with T unset, is a mistake;
 	// read as "no token", it would sign in as someone else (as in tail).
 	tokenSet := false
@@ -209,28 +205,15 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 		return signInOutcome{code: 2}
 	}
 
-	// V-S-7: the config directory is checked on every run.
-	dir, err := env.configDir()
-	if err != nil {
-		return failed(e, 1, err)
-	}
-	cfg, err := config.Load(dir)
-	if err != nil {
-		return failed(e, 1, err)
-	}
 	addrArg := ""
 	if len(pos) == 1 {
 		addrArg = pos[0]
 	}
-	addr, err := pickAddress(addrArg, cfg)
+	srv, code, err := resolveServer(env.configDir, env.stateDir, addrArg, true)
 	if err != nil {
-		return failed(e, 2, err)
+		return failed(e, code, err)
 	}
-	sd, err := env.stateDir()
-	if err != nil {
-		return failed(e, 1, err)
-	}
-	store := auth.NewStore(sd)
+	dir, cfg, addr, sd, store := srv.configDir, srv.cfg, srv.addr, srv.stateDir, srv.store
 	// An unsafe account file is refused before anything is sent.
 	stored, _, err := readAccount(store, sd, addr)
 	if err != nil {
@@ -243,15 +226,11 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 	}
 	ccfg := client.Config{Address: addr, Insecure: insecure, Agent: "apron-tui/" + version}
 	if f.debug {
-		l, err := debuglog.OpenServer(sd, addr)
+		l, err := openDebug(sd, addr, "login", "every frame (redacted)", &ccfg, e)
 		if err != nil {
-			return failed(e, 1, fmt.Errorf("cannot open the debug log: %w", err))
+			return failed(e, 1, err)
 		}
 		defer l.Close()
-		ccfg.Frames = l.Frame
-		ccfg.Log = l.Logger()
-		l.Note("login started")
-		e.Printf("login: --debug writes every frame (redacted) to %s", sanitize.Line(l.Path()))
 	}
 
 	s := &pageSignIn{env: env, o: o, e: e, addr: addr, cfg: ccfg, flags: f,
