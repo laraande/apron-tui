@@ -184,8 +184,12 @@ e. **One commit** with the tests, the fix, its docs, and the entry
    `docs`, the file's lower-case name: `backlog`, `contributing`, ...;
    CLAUDE.md git workflow), committed with `-F` (the data rules). Then
    push it and open the draft PR, the claim's visible half:
-   `git push` and `gh pr create --draft --fill` (the title and body
-   from the commit; pr-ready writes the real description).
+   `git push` and
+   `gh pr create --draft --fill --title "$(git log -1 --format=%s)"`
+   (the title from this commit, the body from the branch's commits;
+   pr-ready writes the real description). The `--title` matters: with
+   more than one commit (an M2.5 row's PLAN commit, then this one),
+   `--fill` alone titles the PR with the branch name.
 f. **Hand off** with the `handoff` skill: pr-ready runs in a fresh
    session, or in this one for a docs-only branch (the skill says
    when).

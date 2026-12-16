@@ -78,8 +78,12 @@ won't open a PR with no commits), so other sessions can see it:
 
 ```sh
 git push -u origin <fix|chore|docs>/<slug>   # at the start: the claim
-gh pr create --draft --fill         # after the first commit
+# after the first commit:
+gh pr create --draft --fill --title "$(git log -1 --format=%s)"
 ```
+
+The `--title` takes the last commit's subject: with more than one
+commit, `--fill` alone titles the PR with the branch name.
 
 `tools-session` does both, and hides an entry when an open PR touches
 its files, or when a worktree, a local branch or a branch on origin

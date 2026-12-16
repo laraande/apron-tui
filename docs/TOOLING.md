@@ -78,20 +78,6 @@ updated and listed at the end) is already in slice-brief step 5 and
 fix-brief; what is left of R65 is the brief's own grep for such tests.
 Size: M.
 
-### tools-session's draft PR gets its branch name as title
-
-What hurt: a tools session for an M2.5 row makes two commits before the
-draft opens (the PLAN row, then the fix), and `gh pr create --draft
---fill` titles a PR of more than one commit from the branch name
-(`chore/remove chain machinery`), not a Conventional Commits title.
-Evidence: pull request #307, 2026-12-14 (set by hand with `gh pr
-edit --title`); #308, 2026-12-14 (the same two commits: opened with
-`--title` and `--body-file` in place of `--fill`); hits: 2.
-Fix sketch: step 4e of tools-session (and slice-brief's claim, if it
-has the same shape) passes the fix commit's subject as `--title`, or
-uses `--fill-first` where the first commit is the one to name.
-Size: S.
-
 ### The PR gate refuses `gh pr ready` right after a push
 
 What hurt: on a branch pushed as a draft PR, pr-ready ends with a push
@@ -127,6 +113,16 @@ Evidence: pull request #326, 2026-12-15
 Fix sketch: `check_brief.py` runs the same 80-column check on the
 brief (fenced code exempt), or fix-brief and slice-brief step 5 run
 `md_line_length.py` before the brief commit.
+Size: S.
+
+### The PR gate refuses `gh pr create --help`
+
+What hurt: reading gh's flags for a draft's title, the PR gate
+(`pr-gate.sh`, `pr-gate.py`) refused `gh pr create --help` as an
+unmarked PR creation; the flags were read from `man gh-pr-create`.
+Evidence: pull request #330, 2026-12-15; hits: 1.
+Fix sketch: the gate lets `gh pr create` and `gh pr ready` through when
+`--help` or `-h` is among their arguments, with a test for each form.
 Size: S.
 
 ## Parked
