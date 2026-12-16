@@ -1,6 +1,6 @@
 ---
 name: tools-session
-description: Start an apron-tui tools session from `/tools-session [item]` instead of a long prompt. With no item it lists the tooling work in the Now section of docs/TOOLING.md, the tooling backlog (at most 5 entries), hiding what an open worktree or PR already touches, and asks which one; with an item it starts that one. Then it makes the branch and worktree, says what to read first, and runs the fix in fixed steps (failing tests, the fix, the area's check, the TOOLING entry removed or updated, handoff). Use when the user types /tools-session, or when a session is for tools work. Not for UI increments, slices, or bugs in `internal/` and `cmd/` (those go through the fix lane, fix-brief).
+description: Start an apron-tui tools session from `/tools-session [item]` instead of a long prompt. With no item it lists the tooling work in the Now section of docs/TOOLING.md, the tooling backlog (at most 5 entries), hiding what an open worktree or PR already touches, and asks which one; with an item it starts that one. Then it makes the branch and worktree, says what to read first, and runs the fix in fixed steps (failing tests, the fix, the area's check, the TOOLING entry removed or updated, handoff). Use when the user types /tools-session, or when a session is for tools work. Not for UI increments, slices, or bugs in `internal/` and `cmd/` (those go through the fix lane: fix-session, then fix-brief).
 argument-hint: "[item]"
 ---
 

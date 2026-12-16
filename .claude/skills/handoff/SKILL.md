@@ -98,7 +98,9 @@ records row), so a fresh session costs more than it saves.
    next item is another TOOLING entry, the prompt is
    `/tools-session <item>` (or a bare `/tools-session` to choose), plus
    only what the entry doesn't hold: decisions made this session; the
-   `tools-session` skill does the rest. A session after the build
+   `tools-session` skill does the rest. Likewise a next fix from a
+   Bugs entry is `/fix-session <entry>` (or a bare `/fix-session`),
+   plus only what the entry doesn't hold. A session after the build
    (pr-ready next) uses the long form below. Otherwise it names:
    - the task, with its PLAN row, BACKLOG item or TOOLING entry;
    - the branch and worktree to use: new ones start from an up-to-date

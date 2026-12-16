@@ -164,12 +164,13 @@ protected paths and "nothing private" hold as they are):
 - Show the user the Symptom, Intended behavior, Checklist and Stop and
   ask; on their OK set `Agreed:` and check again without `--draft`.
 - Branch and worktree as CLAUDE.md says (`fix/<slug>`, `make worktree
-  BRANCH=fix/<slug>`). Stage the brief and the red test alone, run
-  `check_brief.py --staged docs/briefs/fix-<slug>.md` (it refuses
-  anything else staged), and commit them together as the branch's
-  first commit, `docs(briefs): brief for fix-<slug>, with its
-  red test`. That commit fails `go test`, on purpose. Never push the
-  branch before the test has moved (below).
+  BRANCH=fix/<slug>`), unless `fix-session` made them already. Stage
+  the brief and the red test alone, run `check_brief.py --staged
+  docs/briefs/fix-<slug>.md` (it refuses anything else staged), and
+  commit them together as the branch's first commit,
+  `docs(briefs): brief for fix-<slug>, with its red test`. That
+  commit fails `go test`, on purpose. Never push the branch before
+  the test has moved (below).
 - **Build** as slice-brief's step 5 says: the planner starts the
   `brief-to-pr` workflow with `kind` `fix`, the fix's worktree, the
   brief's path, the base and `spec` (no `pr`), and when it returns
