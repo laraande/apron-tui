@@ -102,7 +102,8 @@ test reach the code under test. The builder may tighten it, never weaken it.
 - **F1** `uiState.Close` returns the final write's error; nil when nothing
   changed, with no lock, and after a lost lock.
 - **F2** One line per failed server on stderr, after the UI exits:
-  `apron-tui: <address>: the latest room and read positions were not saved: <error>`.
+  `apron-tui: <address>: the latest room and read positions were not
+  saved: <error>`.
 
 ## Code
 

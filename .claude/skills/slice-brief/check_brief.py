@@ -10,8 +10,11 @@ every item), that every criterion id in the slice's docs/PLAN.md row and
 every decision (B<n>) appears as some item's source (a row that closes "none
 of its own" requires no ids), a `plan` item always, an `hc` item when
 the code touches the UI, a `by-hand` item when the row asks for one, no
-protected path in the code or checklist, and a best-effort scan for
-private data (tokens, session links, non-example addresses).
+protected path in the code or checklist, no line over 80 columns (the
+rule `make check` applies, from .claude/hooks/md_line_length.py, with
+its exemptions: fenced code, table rows, headings, URLs), and a
+best-effort scan for private data (tokens, session links, non-example
+addresses).
 It cannot judge whether an item says the right thing: the user does that
 when the planner shows the checklist.
 
@@ -68,9 +71,9 @@ DECISION = re.compile(r"^- \*\*(B[0-9]+)\*\* ")
 ANY_DECISION = re.compile(r"\bB[0-9]+\b")
 
 
-def _load_push_gate():
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "hooks", "push-gate.py")
-    spec = importlib.util.spec_from_file_location("push_gate", path)
+def _load_hook(name, file):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "hooks", file)
+    spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -80,7 +83,11 @@ def _load_push_gate():
 # any case, as a file or folder the brief names in backticks (`go.mod`,
 # `.claude/settings.json`, `internal/x/CLAUDE.md`, `tools`). A mention in
 # prose is not a file to change, and passes.
-is_protected = _load_push_gate().is_protected
+is_protected = _load_hook("push_gate", "push-gate.py").is_protected
+
+# make check's line-length rule for added .md lines. A brief is new in
+# its branch, so every line of it counts as added.
+md_line_length = _load_hook("md_line_length", "md_line_length.py")
 
 # A best-effort scan for the common leaks, not a guarantee: a host written
 # without a scheme, or a token in an unknown format, passes. The author and
@@ -405,6 +412,11 @@ def check(path, plan_path, draft=False):
                     problems.append("the PLAN row's criterion %s is the Source of no checklist item" % cid)
             if re.search(r"(?i)\bby hand\b", crit) and items and "by-hand" not in all_kinds:
                 problems.append("the PLAN row asks for a check by hand, but no item has 'by-hand' evidence")
+
+    every = set(range(1, text.count("\n") + 2))
+    for n, w in md_line_length.long_lines(text, every):
+        problems.append("line %d: %d columns, over %d; wrap it (make check refuses it: "
+                        ".claude/hooks/md_line_length.py)" % (n, w, md_line_length.LIMIT))
 
     for i, line in enumerate(text.splitlines(), 1):
         for rx, what in PRIVATE:
