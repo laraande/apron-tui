@@ -776,7 +776,7 @@ A client that shows only joined rooms has no pane for it.
   server log replaces that local notice. A `~server` message in a room of
   the sidebar is unchanged. On a server without `rooms` its room is
   learned from the message (design §8.4), so it is a room of the sidebar.
-  Code: `internal/ui/notices.go` (`noticeEvent`).
+  Code: `internal/ui/notices.go` (`noticesMessage`).
 - Until M2.4e2: the record was applied to the store, and was to show also
   in the per-server notice log and as a local notice in the room in view.
 - Test: `TestN22_UnlistedServerNoticeLogged`.
@@ -2516,8 +2516,9 @@ for the server's notices do not fit: an error has no sender.
   - Until M2.4e2 (M2.2e): a local notice in the current room on its
     server, else the server's first room, kept as the reason while the
     server had no room.
-- Code: `internal/ui/serverlog.go` (`logEvent`), `internal/ui/states.go`
-  (`stateEvent`), the status bar in `internal/ui/statusbar.go` and the
+- Code: `internal/ui/serverlog.go` (`logError`), `internal/ui/events.go`
+  (`client.Notice`'s case), `internal/ui/states.go` (`rowsState`), the
+  status bar in `internal/ui/statusbar.go` and the
   sidebar in `internal/ui/sidebar.go`.
 - Tests: `TestN93_ServerErrorsReported` (client: each error but `denied`
   is a `Notice`, also before the server frame and when a close follows),
@@ -3777,8 +3778,9 @@ get, and it is logged only. Found in the M2.4e2 code and spec reviews,
 - Interim (b), decided by the user, 2026-12-13: the first connection is
   the first one the server answered on, with its server frame or a
   welcome; a dial that failed before that doesn't count.
-- Code: `internal/ui/notices.go` (`noticeEvent`, `roomlessNotice`,
-  `heardOn`).
+- Code: `internal/ui/notices.go` (`noticesState`, `roomlessNotice`,
+  `heardOn`), `internal/ui/events.go` (`client.ServerChanged`'s case,
+  which calls `heardOn`).
 - Tests: `TestN134_FirstAnsweredConnectionShowsWelcome`,
   `TestN134_ServerFrameAnswers`.
 

@@ -198,18 +198,12 @@ func (m *Shell) statusCounts() statusCounts {
 	return c
 }
 
-// statusEvent notes a session event the record depends on.
-func (m *Shell) statusEvent(i int, ev client.Event) {
-	s := &m.servers[i]
-	switch ev := ev.(type) {
-	case client.RoomScope:
-		if s.scopes == nil {
-			s.scopes = map[string]client.RoomScope{}
-		}
-		s.scopes[ev.RoomID] = ev
-	case client.Quiet:
-		s.quiet = ev
+// noteScope notes a room's scope, which the record depends on.
+func (s *server) noteScope(ev client.RoomScope) {
+	if s.scopes == nil {
+		s.scopes = map[string]client.RoomScope{}
 	}
+	s.scopes[ev.RoomID] = ev
 }
 
 // syncStatus runs after each update: the record changes when the counts

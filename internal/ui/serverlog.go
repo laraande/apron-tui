@@ -80,66 +80,75 @@ func (m *Shell) logLine(i int, text string, st style) {
 	m.servers[i].log.add(logEntry{at: m.clock(), text: sanitize.Line(text), st: st})
 }
 
-// logEvent adds what server i's log says of session event ev (B6), one
-// entry per event; each Backoff adds two (its reason and the next try),
-// a server frame of another version its warning and a sign-in as
+// The log steps (B6) add what server i's log says of a session event,
+// one entry per event; each Backoff adds two (its reason and the next
+// try), a server frame of another version its warning and a sign-in as
 // another user its identity change, or a tokenless guest's its new
 // identity (slice M2.4e3, B7); a server frame while the connection is
 // live, or going live, a changed capability set (slice M2.4e3, B6); a
 // server error without a request (client.Notice) its `server error:`
 // line (slice M2.4e2, B5; the notices without a room are notices.go's).
-// It runs
-// before the shell applies ev, so that s.conn still says what the
-// connection was before it.
-func (m *Shell) logEvent(i int, ev client.Event) {
+// Each runs first for its event (events.go), before the shell applies
+// it, so that s.conn still says what the connection was before it.
+
+// logServer logs a server frame.
+func (m *Shell) logServer(i int, ev client.ServerChanged) {
 	s := &m.servers[i]
-	switch ev := ev.(type) {
-	case client.StateChanged:
-		m.logState(i, ev)
-	case client.ServerChanged:
-		name := sanitize.Ident(ev.Server.Title).String()
-		if name == "" {
-			name = s.shownAddr().String()
-		}
-		m.logLine(i, "server: "+name+", apron "+strconv.Itoa(ev.Server.Apron), stPlain)
-		if ev.OtherVersion && s.warnedVersion != ev.Server.Apron {
-			// The notice states.go shows, logged as a warning.
-			m.logLine(i, "warning: "+versionNote(*s, ev), stPlain)
-		}
-		if s.conn.liveConn {
-			// N19: (B6) a frame before the connection is live is
-			// compared when it goes live (logState), never on its own.
-			m.logCaps(i, ev.Server.Capabilities)
-		}
-	case client.SignedIn:
-		m.logLine(i, "signed in as @"+sanitize.Name("", ev.You.UserID).String(), stPlain)
-		switch {
-		case ev.Previous == "" || ev.Previous == ev.You.UserID:
-		case !ev.NewIdentity:
-			m.logIdentity(i, ev.You.UserID, ev.Previous)
-		case !ev.TokenIssued:
-			// B7: a guest without a token is new on each connection.
-			m.logLine(i, "new guest identity: @"+sanitize.Name("", ev.You.UserID).String()+" (was @"+sanitize.Name("", ev.Previous).String()+")", stPlain)
-		}
-	case client.IdentityChanged:
+	name := sanitize.Ident(ev.Server.Title).String()
+	if name == "" {
+		name = s.shownAddr().String()
+	}
+	m.logLine(i, "server: "+name+", apron "+strconv.Itoa(ev.Server.Apron), stPlain)
+	if ev.OtherVersion && s.warnedVersion != ev.Server.Apron {
+		// The notice states.go shows, logged as a warning.
+		m.logLine(i, "warning: "+versionNote(*s, ev), stPlain)
+	}
+	if s.conn.liveConn {
+		// N19: (B6) a frame before the connection is live is
+		// compared when it goes live (logState), never on its own.
+		m.logCaps(i, ev.Server.Capabilities)
+	}
+}
+
+// logSignedIn logs a sign-in, and a change of identity with it.
+func (m *Shell) logSignedIn(i int, ev client.SignedIn) {
+	m.logLine(i, "signed in as @"+sanitize.Name("", ev.You.UserID).String(), stPlain)
+	switch {
+	case ev.Previous == "" || ev.Previous == ev.You.UserID:
+	case !ev.NewIdentity:
 		m.logIdentity(i, ev.You.UserID, ev.Previous)
-	case client.RoomsListed:
-		if !s.conn.liveConn && !ev.Partial {
-			// A re-list on a live connection logs nothing, nor does a
-			// partial listing (N6): a history probe's rooms, not a
-			// room_list (§4.2.1).
-			m.logLine(i, "rooms listed: "+strconv.Itoa(len(ev.Joined))+" joined", stPlain)
-		}
-	case client.Warning:
-		m.logLine(i, "warning: "+m.serverText(ev.Text), stPlain)
-	case client.Notice:
-		// N93: (slice M2.4e2, B5) logged when it comes, so it sits above
-		// the Backoff lines of a close that follows it.
-		m.logLine(i, serverErrText(ev.Text), stWarn)
-	case client.RoomRecovery:
-		if ev.Phase == client.PhaseFailed {
-			m.logLine(i, m.roomName(i, ev.RoomID).String()+": history unavailable: "+m.serverText(ev.Reason), stPlain)
-		}
+	case !ev.TokenIssued:
+		// B7: a guest without a token is new on each connection.
+		m.logLine(i, "new guest identity: @"+sanitize.Name("", ev.You.UserID).String()+" (was @"+sanitize.Name("", ev.Previous).String()+")", stPlain)
+	}
+}
+
+// logListed logs a room list.
+func (m *Shell) logListed(i int, ev client.RoomsListed) {
+	if !m.servers[i].conn.liveConn && !ev.Partial {
+		// A re-list on a live connection logs nothing, nor does a
+		// partial listing (N6): a history probe's rooms, not a
+		// room_list (§4.2.1).
+		m.logLine(i, "rooms listed: "+strconv.Itoa(len(ev.Joined))+" joined", stPlain)
+	}
+}
+
+// logWarning logs a warning from the session.
+func (m *Shell) logWarning(i int, ev client.Warning) {
+	m.logLine(i, "warning: "+m.serverText(ev.Text), stPlain)
+}
+
+// logError logs a server error that replies to no request.
+func (m *Shell) logError(i int, ev client.Notice) {
+	// N93: (slice M2.4e2, B5) logged when it comes, so it sits above
+	// the Backoff lines of a close that follows it.
+	m.logLine(i, serverErrText(ev.Text), stWarn)
+}
+
+// logRecovery logs a room's failed recovery.
+func (m *Shell) logRecovery(i int, ev client.RoomRecovery) {
+	if ev.Phase == client.PhaseFailed {
+		m.logLine(i, m.roomName(i, ev.RoomID).String()+": history unavailable: "+m.serverText(ev.Reason), stPlain)
 	}
 }
 

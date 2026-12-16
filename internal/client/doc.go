@@ -73,39 +73,37 @@
 //  4. After the frame, run calls viewChanged (view.go): a coalesced
 //     RoomView of the watched room goes out with sendView.
 //  5. In internal/ui, RunShell's relay (run.go) passes each event to Bubble
-//     Tea as a serverMsg; (*Shell).event (shell.go) hands it on.
+//     Tea as a serverMsg; (*Shell).event (internal/ui/events.go) takes it.
 //
 // A reply takes the same road to run, then reply, which finds the request
 // it answers (authResult, applyList, historyReply, loadReply, ...).
 //
-// # Events and the ui handlers that take them
+// # Events and the ui steps that take them
 //
 // Events (events.go and the files of their topics) carry snapshots, never
 // pointers into the loop's state. Their strings are raw server data: the UI
 // sanitizes or renders each one before it draws it (D§9.1). In
-// internal/ui, (*Shell).event hands each event, in this order, to:
+// internal/ui, (*Shell).event (internal/ui/events.go) is one switch on
+// the event's type; each case calls the steps its event needs, in a fixed
+// order (event's comment names each step):
 //
-//   - logEvent (serverlog.go): the server log's lines, before anything
-//     changes: StateChanged, ServerChanged, SignedIn, IdentityChanged,
-//     RoomsListed, Warning, Notice, RoomRecovery;
-//   - roomEvent (rooms.go): the sidebar: RoomsListed, RoomsUpdated,
-//     Unread, RoomRestarted, RoomRecovered, RoomRecovery, MessageApplied,
-//     SignedIn, IdentityChanged, YouUpdated, StateChanged, ServerChanged;
-//   - paneEvent (pane.go): the message pane: RoomView, MessageApplied,
-//     SignedIn, IdentityChanged, YouUpdated, RoomsListed, RoomsUpdated,
-//     StateChanged;
-//   - noticeEvent (notices.go): StateChanged, ServerChanged, and
-//     MessageApplied (notices of a server with no rooms, and server
-//     messages);
-//   - stateEvent (states.go): the pane's state rows: RoomRecovery,
-//     RoomRecovered, Warning, ServerChanged, SignedIn, StateChanged,
-//     Notice;
-//   - its own switch (shell.go): SignedIn, IdentityChanged, StateChanged,
-//     ServerChanged and YourStatus for the status bar, Notify, RoomScope
-//     and Quiet; StatusResult, MuteResult, Marked and OutboxChanged end
-//     there;
-//   - followEvent (signin.go): a sign-in started from inside the UI:
-//     RoomsListed, StateChanged.
+//   - log… (serverlog.go): the server log's lines, before anything
+//     changes;
+//   - room… (mostly rooms.go): the sidebar's rooms, then sideRooms
+//     (internal/ui/events.go) orders them again when they changed, and
+//     moves a room-less server's input history to its first room (N6);
+//   - pane… (pane.go): the message pane;
+//   - notices… (notices.go): the connection count and the notices of a
+//     server with no rooms, and server messages;
+//   - rows… (states.go): the pane's state rows;
+//   - the shell's own fields, among them the status bar's (YourStatus,
+//     Notice's reason, and the state and frame of StateChanged and
+//     ServerChanged), the bell (Notify), the record's room scopes
+//     (RoomScope) and the quiet state (Quiet);
+//   - follow… (signin.go): a sign-in started from inside the UI.
+//
+// StatusResult, MuteResult, Marked and OutboxChanged each end in one
+// step that returns a command.
 //
 // # Commands from the UI
 //
