@@ -598,3 +598,212 @@ func TestBurstCRLFOnceEnhanced(t *testing.T) {
 		t.Errorf("Ctrl+J later: draft %q", string(m.draft))
 	}
 }
+
+// Return sent as \r\n chooses in the Ctrl+K switcher or the Ctrl+R
+// history popup once: the \r chooses, and the \n that follows it is the
+// same press, not a line break in the input it lands in, with keyboard
+// enhancements or without. A Ctrl+J a moment later is a new line again.
+func TestCRLFEnterInPopups(t *testing.T) {
+	for _, enhanced := range []bool{false, true} {
+		for _, tc := range []struct {
+			name  string
+			shell func() *Shell
+			open  []string
+			want  string // the draft after the Enter
+		}{
+			{"switcher", func() *Shell {
+				m, _ := inputShell(Options{}, 100, 26)
+				return m
+			}, append([]string{"ctrl+k"}, typed("rand")...), ""},
+			{"history popup", func() *Shell {
+				return histShellAt(Options{}, 100, 24, sample...)
+			}, []string{"ctrl+r"}, "lunch?"},
+		} {
+			m := tc.shell()
+			if enhanced {
+				feed(m, tea.KeyboardEnhancementsMsg{Flags: 1})
+			}
+			was := m.cur
+			keys(m, tc.open...)
+			keys(m, "enter", "ctrl+j")
+			if tc.name == "switcher" && m.cur == was {
+				t.Errorf("%s, enhanced %v: still in %q; want another room", tc.name, enhanced, was.id)
+			}
+			if badges(m) != "INSERT" || string(m.draft) != tc.want || m.lfHint {
+				t.Errorf("%s, enhanced %v: Enter then its \\n: stack %s, draft %q, lf hint %v; want INSERT, %q, no hint",
+					tc.name, enhanced, badges(m), string(m.draft), m.lfHint, tc.want)
+			}
+			step(m, time.Second)
+			keys(m, "ctrl+j") // a real Ctrl+J, later: a new line
+			if string(m.draft) != tc.want+"\n" {
+				t.Errorf("%s, enhanced %v: Ctrl+J later: draft %q; want %q", tc.name, enhanced, string(m.draft), tc.want+"\n")
+			}
+		}
+	}
+}
+
+// Return then its \n, in each mode that has an Enter: no line break lands
+// in any draft, and the \n has no effect of its own (F1), with keyboard
+// enhancements or without. Each case checks first that its mode is open,
+// and that its Enter is marked, also where a \n would do nothing there.
+func TestCRLFEnterEveryMode(t *testing.T) {
+	type outcome struct {
+		draft, stack string
+		mutes        int
+		cur, cursor  roomRef // the room shown, the sidebar cursor's
+		top          int     // the view overlay's scroll
+	}
+	for _, enhanced := range []bool{false, true} {
+		input := func() (*Shell, *[]sent) {
+			m, _ := inputShell(Options{}, 100, 26)
+			return m, &[]sent{}
+		}
+		mute := func() (*Shell, *[]sent) { return muteShell(Options{}, 100, 26, false) }
+		view := func() (*Shell, *[]sent) { return paneShell(Options{}, 80, 20, sampleRecs()...), &[]sent{} }
+		for _, tc := range []struct {
+			name  string
+			shell func() (*Shell, *[]sent) // the menus' records what they send
+			open  func(m *Shell)
+			top   string // the stack before the Enter
+		}{
+			{"input", input, func(m *Shell) {}, "INSERT"},
+			{"selection", input, func(m *Shell) { keys(m, "esc") }, "INSERT>SELECT"},
+			{"sidebar cursor", input, func(m *Shell) { keys(m, "esc", "left", "j") }, "INSERT>SELECT>ROOMS"},
+			{"switcher", input, func(m *Shell) { keys(m, "ctrl+k") }, "INSERT>SWITCH"},
+			{"history popup", input, func(m *Shell) { keys(m, "ctrl+r") }, "INSERT>HISTORY"},
+			{"menu", mute, func(m *Shell) { keys(m, "esc", "left", "m") }, "INSERT>SELECT>ROOMS"},
+			{"question", input, func(m *Shell) {
+				m.ask(&confirmState{question: "go? y/N", no: func() tea.Cmd { return nil }})
+			}, "INSERT>"}, // a question has no badge
+			{"help", input, func(m *Shell) { m.openHelp() }, "INSERT>HELP"},
+			{"preferences", input, func(m *Shell) { m.openPrefs() }, "INSERT>PREFS"},
+			{"server panel", input, func(m *Shell) { m.openServer() }, "INSERT>SERVER"},
+			{"view overlay", view, func(m *Shell) { keys(m, "esc", "v") }, "INSERT>SELECT>VIEW"},
+		} {
+			m, got := tc.shell()
+			if enhanced {
+				feed(m, tea.KeyboardEnhancementsMsg{Flags: 1})
+			}
+			tc.open(m)
+			if badges(m) != tc.top || (tc.name == "menu") != (m.menu != nil) {
+				t.Fatalf("%s, enhanced %v: stack %s, menu %v; want %s open", tc.name, enhanced, badges(m), m.menu != nil, tc.top)
+			}
+			keys(m, "enter")
+			if !m.justCR || !m.lastEnter.Equal(m.clock()) {
+				t.Errorf("%s, enhanced %v: Enter not marked as a \\r", tc.name, enhanced)
+			}
+			now := func() outcome {
+				return outcome{string(m.draft), badges(m), len(*got), m.cur, m.cursor, m.viewer.top}
+			}
+			want := now()
+			keys(m, "ctrl+j")
+			if have := now(); have != want || strings.Contains(have.draft, "\n") || m.lfHint {
+				t.Errorf("%s, enhanced %v: after Enter %+v, after its \\n %+v, hint %v",
+					tc.name, enhanced, want, have, m.lfHint)
+			}
+		}
+	}
+}
+
+// The welcome screen's question (N79) takes its keys before the welcome
+// screen: Enter answers it and is marked, and the \n after it does
+// nothing on the welcome screen (F1, F4; the second code review).
+func TestCRLFEnterWelcomeQuestion(t *testing.T) {
+	m := shellWith(Options{}, 72, 18, nil)
+	at := time.Now()
+	m.now = func() time.Time { return at }
+	fa := withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://chat.example/ws")...)
+	keys(m, "enter")
+	if !m.asking() {
+		t.Fatal("no question")
+	}
+	keys(settled(m), "enter")
+	if m.asking() || !m.justCR || !m.lastEnter.Equal(m.clock()) {
+		t.Fatalf("Enter on the question: asking %v, justCR %v; want it answered and marked", m.asking(), m.justCR)
+	}
+	says := slices.Clone(m.welcomeSays)
+	keys(m, "ctrl+j")
+	if !m.welcome || m.asking() || string(m.addr) != "ws://chat.example/ws" || len(fa.runs) != 0 || !slices.Equal(m.welcomeSays, says) {
+		t.Errorf("its \n: welcome %v, asking %v, addr %q, runs %d, says %q", m.welcome, m.asking(), string(m.addr), len(fa.runs), m.welcomeSays)
+	}
+}
+
+// In legacy mode a \r in a popup ends the /set return lf hint; the \n
+// that selection mode remaps to Enter (return_key = "lf") is no \r and
+// stays unmarked (F2, F1).
+func TestCRInPopupEndsLFHint(t *testing.T) {
+	m, _ := inputShell(Options{}, 100, 26)
+	keys(m, "ctrl+j") // a lone \n in the input: the hint shows
+	if !m.lfHint || m.sawCR {
+		t.Fatalf("a lone \\n: hint %v, sawCR %v; want the hint", m.lfHint, m.sawCR)
+	}
+	step(m, time.Second)
+	keys(m, "ctrl+k", "enter")
+	if m.lfHint || !m.sawCR {
+		t.Errorf("a \\r in the switcher: hint %v, sawCR %v; want it gone", m.lfHint, m.sawCR)
+	}
+	step(m, time.Second)
+	keys(m, "ctrl+j")
+	if m.lfHint {
+		t.Errorf("a \\n after a \\r in the switcher brought the hint back")
+	}
+	m, _ = inputShell(Options{ReturnLF: true}, 100, 26)
+	keys(m, "esc", "ctrl+j")
+	if m.sawCR || m.justCR {
+		t.Errorf("remapped \\n in selection mode marked as a \\r: sawCR %v, justCR %v", m.sawCR, m.justCR)
+	}
+}
+
+// Bubble Tea takes the \n of a \r\n only after the \r's Update and the
+// frame drawn after it, and a room switch and its first frame may take
+// longer than crlfWindow on the Pi: the window counts from the end of
+// that frame. A later frame moves nothing (the second code review).
+func TestCRLFEnterSlowFrame(t *testing.T) {
+	for _, enhanced := range []bool{false, true} {
+		open := func() *Shell {
+			m, _ := inputShell(Options{}, 100, 26)
+			if enhanced {
+				feed(m, tea.KeyboardEnhancementsMsg{Flags: 1})
+			}
+			keys(m, "ctrl+k")
+			keys(m, typed("rand")...)
+			keys(m, "enter")
+			return m
+		}
+		m := open()
+		step(m, 100*time.Millisecond) // the switch and its frame
+		m.View()
+		keys(m, "ctrl+j")
+		if string(m.draft) != "" || m.lfHint {
+			t.Errorf("enhanced %v: a slow switch, then its \\n: draft %q, hint %v; want \"\", no hint", enhanced, string(m.draft), m.lfHint)
+		}
+		m = open()
+		m.View()
+		step(m, time.Second)
+		m.View() // a later frame: a record came
+		keys(m, "ctrl+j")
+		if string(m.draft) != "\n" {
+			t.Errorf("enhanced %v: Ctrl+J a second after the frame: draft %q; want a new line", enhanced, string(m.draft))
+		}
+	}
+}
+
+// Esc then Return, typed quickly through a multiplexer, arrives as
+// Alt+Enter, ESC and a \r (V-UX-8): its \r is a Return like any other,
+// and the \n of a \r\n after it is the same press (the second code
+// review).
+func TestCRLFAltEnter(t *testing.T) {
+	m, _ := inputShell(Options{}, 100, 26)
+	keys(m, typed("hi")...)
+	feed(m, tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModAlt})
+	keys(m, "ctrl+j")
+	if string(m.draft) != "hi\n" || m.lfHint || !m.sawCR {
+		t.Errorf("Alt+Enter then its \\n: draft %q, hint %v, sawCR %v; want \"hi\\n\", no hint, a \\r seen", string(m.draft), m.lfHint, m.sawCR)
+	}
+	step(m, time.Second)
+	keys(m, "ctrl+j")
+	if string(m.draft) != "hi\n\n" {
+		t.Errorf("Ctrl+J later: draft %q; want \"hi\\n\\n\"", string(m.draft))
+	}
+}

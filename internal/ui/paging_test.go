@@ -407,6 +407,41 @@ func TestPagingEnterReturnLF(t *testing.T) {
 	}
 }
 
+// In selection mode, where Return sends \n (return_key = "lf"), the \n
+// that loads the gap row is no \r: a second \n right after it loads it
+// again, not dropped as its pair, and it marks no \r (F1). A \n a second
+// after an Enter does what it did before the fix (F3): with lf it loads,
+// with cr it loads nothing.
+func TestCRLFSelectionGapRow(t *testing.T) {
+	m, asks := pagingShell(100, 40, gapView(true, nil))
+	m.returnSet = returnLF
+	keys(m, "esc", "k", "k")
+	n := len(*asks)
+	keys(m, "ctrl+j")
+	if len(*asks) != n+1 || m.sawCR || m.justCR {
+		t.Fatalf("a lone \\n on the gap row: %d asks, sawCR %v, justCR %v; want 1, unmarked",
+			len(*asks)-n, m.sawCR, m.justCR)
+	}
+	keys(m, "ctrl+j")
+	if len(*asks) != n+2 {
+		t.Errorf("a \\n right after the remapped \\n: %d asks, want 2", len(*asks)-n)
+	}
+	keys(m, "enter")
+	step(m, time.Second)
+	keys(m, "ctrl+j")
+	if len(*asks) != n+4 {
+		t.Errorf("lf: Enter, then a \\n a second later: %d asks, want 4", len(*asks)-n)
+	}
+	m.returnSet = returnCR
+	keys(m, "enter")
+	step(m, time.Second)
+	keys(m, "ctrl+j")
+	if len(*asks) != n+5 || badges(m) != "INSERT>SELECT" {
+		t.Errorf("cr: Enter, then a \\n a second later: %d asks, stack %s; want 5, INSERT>SELECT",
+			len(*asks)-n, badges(m))
+	}
+}
+
 // C9, V-UX-5, UX-8: a page loaded from below adds its rows under the gap
 // row, one from above over it; the selected row stays where it was on
 // screen, in a pane full of messages.

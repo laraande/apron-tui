@@ -137,17 +137,10 @@ func (m *Shell) confirmKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	case "y", "Y":
 		return m.answer(true)
 	case "enter":
-		// A \n right after this \r is the same press (keyNewline), not a
-		// line break after the paste (found by the M2.3c code review).
-		m.lastEnter, m.justCR = m.clock(), true
 		return m.answer(false)
 	case "ctrl+j":
-		if m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow {
-			// The \n of the \r\n that opened the question (a line such as
-			// /add-server run by Return): the same press, as in
-			// keyNewline, not an answer (found by the M2.3f code review).
-			return nil
-		}
+		// A \n right after a \r was dropped in key (found by the M2.3f
+		// code review).
 		if !m.enhanced && m.returnLF() {
 			return m.answer(false) // Return, where it sends \n
 		}
