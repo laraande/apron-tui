@@ -19,7 +19,6 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
-	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -240,15 +239,11 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 	}
 	ccfg := client.Config{Address: addr, Insecure: insecure, Agent: "apron-tui/" + version}
 	if f.debug {
-		l, err := debuglog.OpenServer(sd, addr)
+		l, err := openDebug(sd, addr, "login", "every frame (redacted)", &ccfg, e)
 		if err != nil {
-			return failed(e, 1, fmt.Errorf("cannot open the debug log: %w", err))
+			return failed(e, 1, err)
 		}
 		defer l.Close()
-		ccfg.Frames = l.Frame
-		ccfg.Log = l.Logger()
-		l.Note("login started")
-		e.Printf("login: --debug writes every frame (redacted) to %s", sanitize.Line(l.Path()))
 	}
 
 	s := &pageSignIn{env: env, o: o, e: e, addr: addr, cfg: ccfg, flags: f,

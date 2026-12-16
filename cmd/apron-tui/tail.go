@@ -17,7 +17,6 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
-	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
@@ -245,16 +244,12 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		ccfg.Positions, ccfg.Checkpoints = onlyRoom(res.c0, room), res.saving
 	}
 	if *debug {
-		l, err := debuglog.OpenServer(sd, addr)
+		l, err := openDebug(sd, addr, "tail", "every frame, message text included,", &ccfg, e)
 		if err != nil {
-			e.Printf("tail: cannot open the debug log: %s", sanitize.Line(err.Error()))
+			e.Printf("tail: %s", sanitize.Line(err.Error()))
 			return 1
 		}
 		defer l.Close()
-		ccfg.Frames = l.Frame
-		ccfg.Log = l.Logger()
-		l.Note("tail started")
-		e.Printf("tail: --debug writes every frame, message text included, to %s", sanitize.Line(l.Path()))
 	}
 	s, err := env.newSession(ccfg)
 	if err != nil {
