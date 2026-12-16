@@ -348,6 +348,25 @@ func TestStateOversizedFileIsDiscarded(t *testing.T) {
 	}
 }
 
+// F1: a user id over the limit loses its entry: Close succeeds and the
+// file holds the other users.
+func TestStateCloseHugeUserDropsItsEntry(t *testing.T) {
+	sd := stateDirFor(t)
+	st, note := openState(sd, stateAddr)
+	if st == nil || note != "" {
+		t.Fatalf("%v, %q", st, note)
+	}
+	st.SetRead("ada", "g", 120)
+	st.SetRead(strings.Repeat("u", 4<<20+1), "gg", 120)
+	if err := st.Close(); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+	p, how, err := persist.LoadPositions(statePath(t, sd), stateAddr)
+	if err != nil || how != persist.Loaded || p.Rooms("ada")["g"].Read != "120" {
+		t.Errorf("after the write: %v, %v", how, err)
+	}
+}
+
 // F3: an oversized state.json of a newer version is not used nor written
 // over, as a small one (TestStateFileRules).
 func TestStateOversizedNewerFile(t *testing.T) {

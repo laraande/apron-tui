@@ -131,7 +131,7 @@ func (s *uiState) flush() {
 		s.mu.Unlock()
 		return
 	}
-	path, b, ok := s.take()
+	path, b, ok, _ := s.take() // a failed snapshot stays dirty: tried again
 	if ok {
 		s.writing.Add(1)
 		s.inFlight = true
@@ -157,23 +157,24 @@ func (s *uiState) flush() {
 }
 
 // take is what to write, if anything changed: ok is false with nothing
-// to write. A lock file that went, as with a logout, stops the saving:
-// another process may own the new file. s.mu is held.
-func (s *uiState) take() (path string, b []byte, ok bool) {
+// to write, and err says why when the snapshot failed (a file that cannot
+// fit the size limit). A lock file that went, as with a logout, stops the
+// saving: another process may own the new file. s.mu is held.
+func (s *uiState) take() (path string, b []byte, ok bool, err error) {
 	if s.lock == nil || !s.dirty {
-		return "", nil, false
+		return "", nil, false, nil
 	}
 	s.last = s.now()
 	if !s.lock.Holds(s.lockPath) {
 		s.release()
-		return "", nil, false
+		return "", nil, false, nil
 	}
-	path, b, err := s.pos.Snapshot()
+	path, b, err = s.pos.Snapshot()
 	if err != nil {
-		return "", nil, false
+		return "", nil, false, err
 	}
 	s.dirty = false
-	return path, b, true
+	return path, b, true, nil
 }
 
 // release stops saving and lets the lock go. s.mu is held.
@@ -189,7 +190,8 @@ func (s *uiState) release() {
 }
 
 // Close writes what changed and lets the lock go (docs/DESIGN.md §6.2: on
-// exit), after a write in progress. It returns the final write's error: nil
+// exit), after a write in progress. It returns the final write's error,
+// or the snapshot's when the file cannot fit (docs/DESIGN.md §7.7): nil
 // when nothing changed, when this process saves nothing (no lock), and
 // when the lock went (a logout), none of which is a failure.
 func (s *uiState) Close() error {
@@ -199,8 +201,8 @@ func (s *uiState) Close() error {
 	s.writing.Wait()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var err error
-	if path, b, ok := s.take(); ok {
+	path, b, ok, err := s.take()
+	if ok {
 		err = s.write(path, b)
 	}
 	s.release()
