@@ -1,7 +1,8 @@
 package ui
 
 // The key dispatch: a key press looked up in the binding table
-// (bindings.go) and the action it names done.
+// (bindings.go) and the action it names done. keys.go is another thing:
+// the `keys` diagnostic command.
 
 import (
 	"strings"

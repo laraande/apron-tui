@@ -16,8 +16,9 @@ import (
 )
 
 // The UI shell (docs/DESIGN.md §8.1, §8.2; slice M2.2b): the layouts by
-// terminal size, the status bar, the stack of modes with its badge and the
-// one rule for Esc, and the welcome screen of a first run. The rooms, the
+// terminal size, the status bar, the stack of modes with its badge, and
+// the welcome screen of a first run. The keys, the rule for Esc among them,
+// are in keymap.go, beside the binding table (bindings.go). The rooms, the
 // sidebar and the switcher are slice M2.2c (rooms.go, switcher.go).
 // Messages (M2.2d), sending and sign-in (M2.3) come later; their keys are in
 // the binding table already and do nothing yet. The help (slice M2.2g,
