@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -175,7 +176,7 @@ func (m *Shell) rowsState(i int, ev client.StateChanged) {
 func versionNote(s server, ev client.ServerChanged) string {
 	name := sanitize.Ident(ev.Server.Title).String()
 	if strings.TrimSpace(name) == "" {
-		name = withoutQuery(s.addr)
+		name = auth.Label(s.addr)
 	}
 	return name + " speaks Apron v" + strconv.Itoa(ev.Server.Apron) + "; some features may not work"
 }

@@ -566,7 +566,7 @@ func (s *pageSignIn) dial(ctx context.Context) (*client.Bare, error) {
 	if err != nil {
 		var de *client.DialError
 		if errors.As(err, &de) {
-			msg := s.addr + ": " + de.Reason
+			msg := auth.Label(s.addr) + ": " + de.Reason
 			if de.RetryAfter > 0 {
 				// N43: a server at capacity says when to try again.
 				msg += " (the server asks to wait " + de.RetryAfter.String() + ")"
@@ -636,9 +636,9 @@ func beginError(err error) error {
 func (s *pageSignIn) header(srv proto.Server) {
 	title := sanitize.Ident(srv.Title)
 	if strings.TrimSpace(title.String()) == "" {
-		s.e.Printf("Sign in to %s", sanitize.Line(s.addr))
+		s.e.Printf("Sign in to %s", addrLabel(s.addr))
 	} else {
-		s.e.Printf("Sign in to %s (%s)", title, sanitize.Line(s.addr))
+		s.e.Printf("Sign in to %s (%s)", title, addrLabel(s.addr))
 	}
 	// The welcome is CommonMark (§3.2): rendered, at most 80 columns, with
 	// render's own SGR on a terminal (docs/DESIGN.md §7.2).

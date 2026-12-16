@@ -292,3 +292,34 @@ func LoopbackDialAddrs(hostport string) []string {
 	}
 	return []string{net.JoinHostPort("127.0.0.1", port), net.JoinHostPort("::1", port)}
 }
+
+// Label is addr as a label: without its query, which may carry a secret
+// (docs/DESIGN.md §8.13). An empty "?" goes too; an address that does not
+// parse loses everything from its first "?". It is for what is shown;
+// the key of a server and the dial keep the whole address.
+func Label(addr string) string {
+	if !strings.Contains(addr, "?") {
+		return addr
+	}
+	u, err := url.Parse(addr)
+	if err != nil {
+		before, _, _ := strings.Cut(addr, "?")
+		return before
+	}
+	u.RawQuery, u.ForceQuery = "", false
+	return u.String()
+}
+
+// HiddenQueryNote is said once after a command whose address
+// CommandLabel gave with "?…".
+const HiddenQueryNote = "(the address's query is hidden: type it in place of ?…)"
+
+// CommandLabel is addr as part of a command printed to be copied: its
+// Label and "?…" in the query's place, and true, when addr has a "?";
+// else addr whole and false. On true the caller says HiddenQueryNote.
+func CommandLabel(addr string) (string, bool) {
+	if !strings.Contains(addr, "?") {
+		return addr, false
+	}
+	return Label(addr) + "?…", true
+}

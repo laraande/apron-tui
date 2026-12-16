@@ -56,6 +56,14 @@ no. What you typed before the question is not taken as the answer. The
 answer is never saved. Without a terminal to ask on (stdin and stderr), the
 answer is no. `--insecure` answers yes ahead of time, for development.
 
+An address may carry a secret in its query (`wss://chat.example/ws?key=…`).
+`login`, `tail`, `logout` and `check` print an address without its query,
+and so do the UI's own lines. A command printed for you to copy shows `?…`
+in its place, and the first one in a run is followed by `(the address's
+query is hidden: type it in place of ?…)`. In the UI the note shows in
+each sign-in's pane, and in the status bar beside the command. What is
+stored and what is dialed keep the whole address.
+
 ## `apron-tui` (the UI)
 
 ```text
@@ -479,7 +487,9 @@ apron-tui's own keys cannot be changed yet.
 apron-tui login [flags] [<address>]
 ```
 
-Signs in, stores the account, and adds the server to `servers.toml`. After
+Signs in, stores the account, and adds the server to `servers.toml` (the
+lines it prints show the address without its query, see
+[Server addresses](#server-addresses)). After
 that, `apron-tui tail <address>` signs in on its own. `login` signs in with a
 passkey (or with the server's own sign-in page, for a server that offers
 `external` sign-in), as a guest, or with a token:
@@ -593,7 +603,8 @@ Prints each new, edited, moved, or deleted message as one line, until Ctrl-C:
 A notice has `*` instead of a name. `(updated)` marks a later version of a
 message that has an upload, append, or terminal embed. Status lines (the
 server, who you are signed in as, `live`, errors) go to stderr, so stdout holds
-only these lines; for scripts, `--json` is easier to parse.
+only these lines; for scripts, `--json` is easier to parse. They show the
+address without its query ([Server addresses](#server-addresses)).
 
 ### Signing in
 
@@ -708,7 +719,8 @@ and its entry in `servers.toml`. It is local only: the server is not told, and
 the token stays valid there. To end it, use what the server offers. On apron-go
 a device token does not expire; sending `/invite-device <name>` again, with
 the same name, replaces it. That does not remove a passkey or session that
-someone added while signed in with the old token.
+someone added while signed in with the old token. Its lines show the
+address without its query ([Server addresses](#server-addresses)).
 
 While another apron-tui process is signing in to that server, `logout` asks
 first. Without a terminal it does not ask: it exits 1 and removes nothing.
@@ -750,7 +762,9 @@ wss://chat.example/ws
 Without an address, every server in `servers.toml` is checked, with a
 blank line between them; two spellings of one address are checked once,
 and an entry that is not a valid address is reported and skipped. An address is printed without its query
-(`?...`), which may carry a secret. A server that cannot be reached, or
+(`?...`), which may carry a secret. An entry that is not a valid address
+is printed as the UI shows it: without a user name or password (`…@` in
+their place), or as `(address hidden)`. A server that cannot be reached, or
 that is not an Apron server, is reported on stderr, and the next one is
 checked. The exit code is 0 when every server answered; 1 when one could
 not be reached, or you said no to an insecure address; and 2 for a usage

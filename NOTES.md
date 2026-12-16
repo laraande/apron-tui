@@ -174,7 +174,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N75 | Markdown shown as written when it is long | ours | M2 | `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten` | open, interim |
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
-| N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms` | open, interim (as the web client, the user's call, 2026-12-03) |
+| N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`, `TestAddServerHidesAddressQuery`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms` | open, interim (as the web client, the user's call, 2026-12-03) |
 | N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`, `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`, `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`, `TestN79_AddServerNeverMatchesABadRow`, `TestN79_OnlyBadEntriesOpenTheUI`, `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
@@ -2084,9 +2084,13 @@ tells them apart.
   notice in the status bar, so a long title or a long host can leave
   only the host's start, the part a copycat can share, or none of it
   (BACKLOG, Bugs). The whole address
-  is in the switcher (M2.2c), on the sign-in screen (M2.3) and in the server
+  is in the switcher (M2.2c), on the sign-in screen (M2.3; without its
+  query since fix-address-secret-query-labels) and in the server
   panel's `Address` row (M2.4e1, without its query), which meets the
-  SHOULD where the user picks or signs in. A host too long for its room
+  SHOULD where the user picks or signs in. Interim reading: the address
+  without its query still meets it, since the scheme, host and path are
+  what a copycat cannot share (§5.3); two addresses that differ only by
+  query show alike, as below. A host too long for its room
   is cut from the left (`…attacker.net`), however long (not first cut at
   Ident's 64 cells): its end is the part a copycat cannot share. In the
   header the host has the room before the title. An untitled server's
@@ -2095,12 +2099,22 @@ tells them apart.
   As in the web client, two addresses that differ only by scheme, query
   or a trailing `/` show the same name; servers.toml rarely lists such a
   pair, and the switcher shows the whole address.
+  The CLI's lines (`tail`, `login`, `logout`, `check`, the ws:// question)
+  and the UI's own (its ws:// questions) show an address without its
+  query too, and a command printed to copy shows `?…` in its place, with
+  a note once per run. In the UI the note shows once in each sign-in's
+  pane, and in the status bar beside the command (interim: the brief
+  says once per process, but each sign-in's pane is new)
+  (`TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`,
+  `TestAddServerHidesAddressQuery`; fix-address-secret-query-labels).
   The server log names an untitled server by its whole address without
   the query, in the `server:` line and the other-version warning, while
   the panel's first row and the status bar use the name above (M2.4e1,
   decided with the user on the slice's brief).
 - Tests: `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`,
-  `TestN78_StatusBarKeepsTheHostsEnd`; the server panel's forms:
+  `TestN78_StatusBarKeepsTheHostsEnd`, `TestLoginHidesAddressQuery`,
+  `TestSignInNotesHideAddressQuery`, `TestAddServerHidesAddressQuery`; the
+  server panel's forms:
   `TestServerPanelHidesQuery`, `TestServerPanelUntitled`,
   `TestServerLogUntitled`; the `already listed` notice:
   `TestAddServerAlreadyListedNamesHost`,

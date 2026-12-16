@@ -211,3 +211,37 @@ func TestIsInsecure(t *testing.T) {
 		}
 	}
 }
+
+func TestLabel(t *testing.T) {
+	for in, want := range map[string]string{
+		"wss://chat.example/ws?token=s3cr3t":  "wss://chat.example/ws",
+		"wss://chat.example/ws?":              "wss://chat.example/ws",
+		"wss://chat.example/ws":               "wss://chat.example/ws",
+		"wss://chat.example/ws?a=1#frag":      "wss://chat.example/ws#frag",
+		"wss://chat.example/%zz?token=x":      "wss://chat.example/%zz",
+		"wss://chat.example/a%3Fb":            "wss://chat.example/a%3Fb",
+		"wss://chat.example/a%3Fb?key=s3cr3t": "wss://chat.example/a%3Fb",
+		"::not a url?key=s3cr3t":              "::not a url",
+	} {
+		if got := Label(in); got != want {
+			t.Errorf("Label(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestCommandLabel(t *testing.T) {
+	for _, tt := range []struct {
+		in, want string
+		hidden   bool
+	}{
+		{"wss://chat.example/ws?key=s3cr3t", "wss://chat.example/ws?…", true},
+		{"wss://chat.example/ws?", "wss://chat.example/ws?…", true},
+		{"wss://chat.example/ws", "wss://chat.example/ws", false},
+		{"wss://chat.example/a%3Fb", "wss://chat.example/a%3Fb", false},
+		{"::not a url?key=s3cr3t", "::not a url?…", true},
+	} {
+		if got, hidden := CommandLabel(tt.in); got != tt.want || hidden != tt.hidden {
+			t.Errorf("CommandLabel(%q) = %q, %v, want %q, %v", tt.in, got, hidden, tt.want, tt.hidden)
+		}
+	}
+}

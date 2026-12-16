@@ -3571,7 +3571,13 @@ mockup; this is what it must cover.
   selection mode and the sidebar cursor; a `/log` or `/server` command can
   open it too from M3, added then to the local commands of D§8.7).
   Its top shows the server: address (without its
-  query, which may carry a secret, as in `debug.log`, D§9.6), `title`, its `description` (spec 3.1; CommonMark through `internal/render`), protocol version, state and when it last went live,
+  query, which may carry a secret, as in `debug.log`, D§9.6; the CLI's
+  lines and the UI's ws:// questions show it so too, and a command
+  printed to copy shows `?…` in its place, with a note: once per CLI
+  run, once in each UI sign-in's pane, and with each status-bar notice:
+  fix-address-secret-query-labels),
+  `title`, its `description` (spec 3.1; CommonMark through
+  `internal/render`), protocol version, state and when it last went live,
   the account (scheme and `user_id`, never the token), the capabilities,
   where its files are, and, from M5 (with `pipe`'s `write_origins`, its
   first key), its section of `config.toml` (its header names the address

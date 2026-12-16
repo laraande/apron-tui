@@ -22,7 +22,7 @@ func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t termina
 	if !auth.IsInsecure(addr) {
 		return false, 0
 	}
-	c, a := sanitize.Line(cmd), sanitize.Line(addr)
+	c, a := sanitize.Line(cmd), addrLabel(addr)
 	if flag {
 		e.Printf("%s: insecure connection to %s (--insecure): %s", c, a, sanitize.Line(insecureRisk(cmd, false)))
 		return true, 0
@@ -32,7 +32,7 @@ func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t termina
 		return false, 2
 	}
 	e.Printf("ws:// to another machine is not encrypted: %s", sanitize.Line(insecureRisk(cmd, true)))
-	yes, err := askYes(ctx, t, e, sanitize.Line("Insecure connection to "+addr+". Do you wish to continue? [y/N] "))
+	yes, err := askYes(ctx, t, e, sanitize.Line("Insecure connection to "+auth.Label(addr)+". Do you wish to continue? [y/N] "))
 	switch {
 	case err != nil:
 		e.Printf("")

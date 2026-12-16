@@ -1,12 +1,12 @@
 package ui
 
 import (
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -294,18 +294,5 @@ func (m *Shell) logState(i int, ev client.StateChanged) {
 // shownAddr is s's address as the panel and its log show it: without its
 // query, which may carry a secret (B4, B8), through sanitize.
 func (s server) shownAddr() sanitize.Safe {
-	return sanitize.Line(withoutQuery(s.addr))
-}
-
-// withoutQuery is addr without its query (docs/DESIGN.md §8.13, as
-// debug.log and `apron-tui check` name the server); an address that does
-// not parse loses everything from its first `?`.
-func withoutQuery(addr string) string {
-	u, err := url.Parse(addr)
-	if err != nil {
-		before, _, _ := strings.Cut(addr, "?")
-		return before
-	}
-	u.RawQuery, u.ForceQuery = "", false
-	return u.String()
+	return sanitize.Line(auth.Label(s.addr))
 }
