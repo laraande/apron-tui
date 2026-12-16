@@ -777,6 +777,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   This replaces the restart check in `applyRead`
   (internal/client/saved.go).
 
+### `TestPasteTap` fails now and then under a loaded `go test -race`
+
+- **Kind:** bug
+- **What goes wrong:** `TestPasteTap` (internal/ui/paste_tap_test.go)
+  failed in 2 of 3 runs of the whole suite with `go test -race ./...`
+  on a busy Mac: its "hello cr sends" case got `""` where it wants
+  `"hello\r"`. The test runs the paste tap on a fake clock, so load
+  should not change what it reads; the cause is not known.
+- **Where seen:** three runs of `go test -race ./...` made to find a
+  `make check` failure whose output was lost, on the branch of the log
+  epoch fix (PR #363), 2026-12-16. That branch does not touch the paste
+  tap. The later `make check` runs there passed.
+- **Severity:** low: a red `make check` or CI run that passes again;
+  no sign of a fault in the app.
+- **Fix:** fix lane: first make it fail on purpose (`go test -race
+  -count=50 -run TestPasteTap ./internal/ui` with the other packages
+  running beside it), then find what in the tap or the test still
+  depends on real time or on scheduling.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
