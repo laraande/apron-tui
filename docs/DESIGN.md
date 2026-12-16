@@ -536,15 +536,16 @@ Per room, `R` is my read cursor, a `message_id`:
   server without `rooms` no record names a room: there it starts at 0. A top-level room you join while apron-tui runs (a
   membership change, or a later listing that names a room the account's
   listings and joins have not named, as after a reconnect) starts at `R`
-  0: all it holds counts as unread. M2.2f3 saves `R` (state.json's
-  `read`, D§6.2). Since fix-closed-app-unread (the user's decision,
-  2026-12-12) the saved `R` also starts the count: a tracked room's `R`
+  0: all it holds counts as unread. The session saves `R` (state.json's
+  `read`, D§6.2), and the saved `R` also starts the count (the user's
+  decision, 2026-12-12): a tracked room's `R`
   starts at the lower of the `R` above and the saved one, raised to your
   newest message after it that the room holds and that is at or below the
   `R` above (N128: you posted it from another client, so you read up to
   it); messages that came while apron-tui was closed count as unread, as
-  a lower bound when the room does not hold all of them. Config.SavedReads
-  gives the UI's saved cursors to the session; it is not set for `tail`.
+  a lower bound when the room does not hold all of them. The session
+  reads the saved cursors from the store the UI's command gives it
+  (`Config.Saved`); `tail` gives none.
   A room whose log started over in this process (N3) never takes a saved
   cursor again, and an account change takes the new user_id's. Settling
   from a saved cursor rings nothing, as a first recovery rings nothing.
@@ -1177,10 +1178,13 @@ switch). "The connection acts as the new identity. It receives the deliveries
 for the rooms of the new identity" (§3.3.3). One procedure handles all cases
 (P-M4):
 
-1. Write the state file for the old `user_id`, then switch to the entry of the
-   new one (D§6.2). If the change came with `old` (the same account under a
-   new `user_id`, §3.3.3) and the new user has no entry yet, the old entry is
-   copied.
+1. Switch to the saved entry of the new `user_id` (D§6.2). If the change
+   came with `old` (the same account under a new `user_id`, §3.3.3) and the
+   new user has no entry yet, the UI's session copies the old entry in
+   `state.json` first, before it tells the change: the new user's rooms
+   start from its cursors, and the UI finds its last room there. A guest
+   that is new on each connection copies nothing. `tail` copies the
+   positions it holds after it tells the change (`CheckpointMoved`).
 2. Fail every outbox entry of the old identity (D§5.4).
 3. Derive per-user state again: mutes, statuses, the command list, read
    cursors, unread counts (§3.3.3).
@@ -1307,27 +1311,37 @@ D§7.7.
 }
 ```
 
-- **When it advances:** the session loop marks the file dirty whenever a
-  room's `C`, `T`, or `R` changes under I2. It writes at most every 2 s, on
-  disconnect, on an identity change, and on exit. A write is: temp file in the
-  same directory (`os.CreateTemp`), mode 0600, `fsync`, `rename`.
-- **What the UI writes** (M2.2f3): `active_room` and each room's `read`,
-  at most every 2 s and on exit; it carries `checkpoint` through unchanged
-  until M3 saves it, with the thread "changed" mark that needs it. In the
-  UI `C0` is never a resume point (below), so nothing else uses it before
-  then. The writes run on a timer's goroutine, never the UI's (an fsync
-  on the Pi's SD card can take long); a failed one is tried again at the
-  next change, and one that fails on exit is reported on stderr, a line per
+- **Who owns what:** the session owns each room's `read`, `checkpoint`
+  (`C`, `T` for a thread), and the copy of an entry for a new `user_id`
+  (D§5.7 step 1), through one store the UI's command gives it
+  (`client.Saved`: `Reads`, `SetRead`, `SetCheckpoint`, `CopyUser`; the
+  client imports no `persist`). The UI owns only `active_room`. The UI
+  learns a room's saved `read`, which places its divider, from the room's
+  `Unread` event.
+- **When it advances:** the session saves `R` as it moves by a Read or a
+  mark, and as the UI draws a room's newest message while `R` is there
+  already; it never lowers a saved `read`. A room whose log started over
+  (N3) forgets its `read`. The UI saves `active_room` once the user moves.
+  The session saves no `checkpoint` yet: M3's checkpoints slice does, with
+  the thread "changed" mark that needs it; until then the file's are
+  carried through unchanged. In the UI `C0` is never a resume point
+  (below). A guest that is new on every connection saves nothing (as
+  `tail`, N68). What `read` is kept for, and its limits: N101.
+- **When it is written:** the command's store marks the file dirty at each
+  change and writes it at most every 2 s, and on exit, after the sessions
+  have stopped (a Read not yet applied is saved then). The writes run on a
+  timer's goroutine, never the UI's (an fsync on the Pi's SD card can take
+  long). A write is: temp file in the same directory (`os.CreateTemp`),
+  mode 0600, `fsync`, `rename`. A failed write is tried again at the next
+  change, and one that fails on exit is reported on stderr, a line per
   server, after the UI has given the terminal back (the exit code stays 0).
-  A guest that is new on every connection saves nothing (as
-  `tail`, N68). The same account under a new user_id (N70) takes the old
-  one's entry when it has none, as the client does for `C`; a room whose
-  log started over (N3) forgets its `read`. What `read` is kept for, and
-  its limits: N101.
 - **Single writer:** the UI process takes `state.lock`. A second UI process on
-  the same server runs with persistence off, and says so. `tail` writes only
-  its own file, `tail-<name>.json`, which has the shape above without
-  `active_room`; it carries `read` through unchanged (G11). It takes
+  the same server runs with persistence off, and says so; it keeps the
+  `read` and `checkpoint` its session saves in memory for that run, and
+  writes nothing (so does a process whose `state.json` did not open, and a
+  guest new on each connection, but they keep only `read`, N101). `tail`
+  writes only its own file, `tail-<name>.json`, which has the shape above
+  without `active_room`; it carries `read` through unchanged (G11). It takes
   `tail-<name>.lock` with a non-blocking try; a second `tail --resume` with
   the same name starts from the saved positions, saves none, and says so.
   The client reports each move of `C` (`CheckpointMoved`, after the records
@@ -4361,7 +4375,8 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   creation, `moved` when it was moved in), each count again at another
   user_id (`recounted`, one line a room), each ring (its triggers by
   name), each divider placed (with the message of yours it went after, `own`),
-  and each cursor saved to `state.json`. Ids, counts and reasons only: no
+  and each cursor saved (`state-save`; to `state.json` when the process
+  writes it, N101). Ids, counts and reasons only: no
   message text or tokens, and no user names beyond what a room's title
   holds. A log that cannot be opened is skipped, as a debug log is; a
   write error is dropped.
@@ -4935,12 +4950,12 @@ Recovery is built and proven headless first, then the shell on top.
 - Reply, edit, thread title, reaction picker, and completion popup: golden
   tests per mode [UX-4, UX-16]. Popup navigation keys [UX-13]. `up_edits_last`
   [decision 1]. Long messages fold [UX-N-e].
-- The UI saves each room's checkpoint `C` and each thread's position `T` in
-  `state.json`, beside the read cursor (N101). After a restart it still
-  opens each room at its newest page, never resuming from `C` (D§6.2). A
-  thread not open is marked changed when its `latest_log_id`, from a
-  listing, history or a live record (D§6.4), is past `T` (thread messages cause no `updated`,
-  spec 4.2.3) [P-m5].
+- The UI's session saves each room's checkpoint `C` and each thread's position
+  `T` in `state.json`, beside the read cursor (N101; D§6.2). After a restart
+  it still opens each room at its newest page, never resuming from `C`
+  (D§6.2). A thread not open is marked changed when its `latest_log_id`, from
+  a listing, history or a live record (D§6.4), is past `T` (thread messages
+  cause no `updated`, spec 4.2.3) [P-m5].
 - With `rooms`, the switcher lists rooms not joined (`room_list
   {filter:"not_joined"}`, and with `parent_room_id` for a room's
   threads), and Enter joins one (`room_join`). The list may be partial,
