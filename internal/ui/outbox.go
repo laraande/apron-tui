@@ -542,7 +542,7 @@ func (m *Shell) quit() tea.Cmd {
 	q := &confirmState{quit: true,
 		yes: func() tea.Cmd { return tea.Quit },
 		no: func() tea.Cmd {
-			if prev != nil {
+			if prev != nil && !prev.dropped {
 				m.ask(prev)
 			}
 			return nil
@@ -551,7 +551,7 @@ func (m *Shell) quit() tea.Cmd {
 	if prev != nil {
 		// The paste that waits stays in the input, so the pane does not
 		// move (found in the code review).
-		q.paste = prev.paste
+		q.paste, q.room, q.pasteOf = prev.paste, prev.room, prev
 	}
 	if prev != nil && m.top() == modeConfirm {
 		m.confirm = q

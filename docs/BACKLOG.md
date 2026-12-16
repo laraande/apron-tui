@@ -492,25 +492,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   dedupe, a cap on emojis kept per set with the rest counted, and a
   test that bounds the work, as the unread work test does.
 
-### A room that appears while you type takes the view and the draft
-
-- **Kind:** bug
-- **What goes wrong:** typing in the first room without a key that
-  moves (`Ctrl+K`, `Ctrl+N`/`Ctrl+P`, a number, the cursor) does not
-  count as choosing the room. When a room you join, or a second
-  server's listing, sorts before it, `reorder` (internal/ui/rooms.go)
-  makes the new first row current, and `swapDraft` parks your
-  half-typed text under the old room: the text vanishes from the input
-  and the rest of what you type, Enter included, goes to the new room.
-  Also at start, when a second server lists after you began typing.
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code; `editEndsFollow` already treats a draft change as the user's
-  choice for `/add-server`.
-- **Severity:** high: a message can go to a room you did not mean.
-- **Fix:** the fix lane (`internal/ui`): a key or paste that changes
-  the draft, or a send, sets `m.moved`; a test that types, joins a room
-  that sorts first, and checks the room and the draft.
-
 ### Return sent as `\r\n` in the switcher or history popup adds a line break
 
 - **Kind:** bug
@@ -529,28 +510,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** the fix lane (`internal/ui`): mark every Enter in `key()`
   before the dispatch, so any mode's Enter pairs with its `\n`; tests
   for the switcher and the popup with `enter` then `ctrl+j`.
-
-### A draft or a paste goes to the wrong room when the room changes
-
-- **Kind:** bug
-- **What goes wrong:** two cases where the room under the input changes
-  without you (internal/ui):
-  - on a server without `rooms` that has learned no room yet, text
-    typed in the placeholder pane is parked under the room-less ref
-    when the first room is learned, and can never be reached again
-    (B16 moves the posts and the input history, not the draft;
-    input.go, events.go);
-  - a paste's y/N code-block question still open when its room is left
-    or its server signs out inserts the paste into the new current
-    room's draft (paste.go); `Ctrl+C`'s quit question carries it too.
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code.
-- **Severity:** medium: a lost draft, or a paste in another room's
-  input (not sent without Enter).
-- **Fix:** the fix lane (`internal/ui`): move the room-less draft to
-  the first room with the posts; keep the paste's room in the question
-  and insert there, or drop it with a notice when the room is gone;
-  the draft case added to the N6 test.
 
 ### A status or mute asked as the session signs out stays "asking…"
 
