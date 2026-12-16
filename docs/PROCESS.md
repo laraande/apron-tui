@@ -331,7 +331,8 @@ Two hooks act in every session, and a third on builder agents only
   branches are allowed: a slice claim's rebase and a draft mockup PR's
   fold need one.
 - **`pr-gate.py`** (Bash) refuses `gh pr create` (except `--draft`)
-  and `gh pr ready` (both except `--help`) until
+  and `gh pr ready` (both except a request for gh's usage, `-h` or
+  `--help`; the docstring says which forms count) until
   `.claude/hooks/mark-ready.sh` has passed on HEAD, a create whose
   commit isn't pushed, and every API call that marks a PR ready.
   `gh pr ready` checks the PR's head as GitHub shows it: when HEAD is

@@ -6,8 +6,9 @@ tracked files:
   - gh pr create / gh pr new, unless -d or --draft (a mockup draft);
   - gh pr ready, unless --undo; with a PR number, URL or branch, the
     PR's head commit is the one checked;
-  - neither of those with -h or --help before any `--`, which prints
-    gh's usage and acts on nothing;
+  - neither of those with -h or --help before any `--` and not after
+    a flag word (where gh may take it as that flag's value), which
+    prints gh's usage and acts on nothing;
   - gh api calls that mark a PR ready: one that writes (by api_method)
     with ready_for_review in its words, and any gh api call in a command
     whose text holds markPullRequestReadyForReview anywhere (its words,
@@ -835,10 +836,27 @@ def has_flag(args, *names):
 
 
 def asks_help(args):
-    """Whether args hold -h or --help (or --help=true) before any `--`:
-    gh then prints the command's usage and acts on nothing."""
+    """Whether gh would print the command's usage and act on nothing:
+    -h, --help or --help=<bool> before any `--`, the last one winning.
+    gh takes the word after a flag that wants a value as that value,
+    even one that starts with a dash (`--title --help`), so a help word
+    counts only after a word that is no flag or that holds its own
+    value (`--title=x`); after a flag with no value (`--fill --help`)
+    it is refused too, which costs only a usage text. A false
+    --help=<bool> turns help off wherever it stands."""
     end = args.index("--") if "--" in args else len(args)
-    return has_flag(args[:end], "-h", "--help")
+    want = False
+    for i, a in enumerate(args[:end]):
+        on = a in ("-h", "--help")
+        if a.startswith("--help="):
+            on = a.split("=", 1)[1].lower() in ("true", "t", "1")
+            if not on:
+                # turns help off even where it may be a value
+                want = False
+        prev = args[i - 1] if i else ""
+        if on and not (prev.startswith("-") and "=" not in prev):
+            want = True
+    return want
 
 
 def positional(args):
