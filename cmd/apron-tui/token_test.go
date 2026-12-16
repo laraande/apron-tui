@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -349,15 +350,24 @@ func TestTailNewerAccountFileMidway(t *testing.T) {
 	}
 }
 
+// readerTerm is a terminal whose input is a fixed string.
+type readerTerm struct {
+	io.Reader
+	tty bool
+}
+
+func (r readerTerm) IsTerminal() bool         { return r.tty }
+func (r readerTerm) MakeRaw() (func(), error) { return func() {}, nil }
+
 // logoutRun runs logout with the given environment.
 func logoutRun(t *testing.T, cfg, sd string, interactive bool, stdin string, args ...string) (int, string, string) {
 	t.Helper()
 	var o, e bytes.Buffer
 	env := logoutEnv{
-		configDir:   func() (string, error) { return cfg, nil },
-		stateDir:    func() (string, error) { return sd, nil },
-		stdin:       strings.NewReader(stdin),
-		interactive: func() bool { return interactive },
+		configDir: func() (string, error) { return cfg, nil },
+		stateDir:  func() (string, error) { return sd, nil },
+		term:      readerTerm{strings.NewReader(stdin), interactive},
+		errTTY:    interactive,
 	}
 	code := logoutWith(t.Context(), env, args, out.New(&o), out.New(&e))
 	return code, o.String(), e.String()

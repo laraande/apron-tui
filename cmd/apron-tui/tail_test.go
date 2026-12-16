@@ -72,6 +72,7 @@ type tailOpts struct {
 	stateDir string            // "": a fresh one
 	env      map[string]string // the environment
 	stdin    string
+	term     *fakeTerm // stdin is this terminal; nil: stdin is the string above
 }
 
 func startTailWith(t *testing.T, opts tailOpts, args ...string) *tailRun {
@@ -92,6 +93,9 @@ func startTailWith(t *testing.T, opts tailOpts, args ...string) *tailRun {
 		newSession: client.New,
 		now:        func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) },
 		loc:        time.UTC,
+	}
+	if opts.term != nil {
+		env.stdin, env.term, env.errTTY = opts.term, opts.term, true
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	r.cancel = cancel

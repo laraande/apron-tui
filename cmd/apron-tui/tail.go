@@ -136,7 +136,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		e.Printf("tail: --token is empty")
 		return 2
 	}
-	given, code := givenAccount("tail", env.getenv, env.stdin, *guest, *tokenFlag, *tokenStdin, e)
+	given, code := givenAccount(ctx, "tail", env.getenv, env.stdin, env.term, *guest, *tokenFlag, *tokenStdin, e)
 	if code != 0 {
 		return code
 	}
@@ -615,7 +615,7 @@ const maxToken = 16 << 10
 // --token, --token-stdin, or $APRON_TOKEN, or a guest (docs/DESIGN.md
 // §7.2, rows 1 and 2). nil: use the stored account. A non-zero code ends
 // the command.
-func givenAccount(prog string, getenv func(string) string, stdin io.Reader, guest bool, token string, fromStdin bool, e *out.Printer) (*auth.Account, int) {
+func givenAccount(ctx context.Context, prog string, getenv func(string) string, stdin io.Reader, tm terminal, guest bool, token string, fromStdin bool, e *out.Printer) (*auth.Account, int) {
 	n := 0
 	for _, b := range []bool{guest, token != "", fromStdin} {
 		if b {
@@ -631,10 +631,17 @@ func givenAccount(prog string, getenv func(string) string, stdin io.Reader, gues
 		return &auth.Account{Scheme: "guest"}, 0
 	case fromStdin:
 		var err error
-		if f, ok := stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		if tm != nil && tm.IsTerminal() {
 			// docs/DESIGN.md §7.2: a token typed or pasted is not echoed,
-			// so it stays out of the pane's scrollback.
-			token, err = readTerminalToken(f, e)
+			// so it stays out of the pane's scrollback; Ctrl+C cancels.
+			token, err = promptTerminalToken(ctx, tm, e)
+			if errors.Is(err, errCancelled) || (err != nil && ctx.Err() != nil) {
+				if ctx.Err() != nil {
+					e.Printf("") // the signal left the prompt's line open
+				}
+				e.Printf("%s: cancelled", sanitize.Line(prog))
+				return nil, 1
+			}
 		} else {
 			token, err = readToken(stdin)
 		}
@@ -672,22 +679,28 @@ func validToken(t string) bool {
 	return t != "" && utf8.ValidString(t) && !sanitize.HasControl(t)
 }
 
-// readTerminalToken prompts on stderr and reads one line without echo.
-func readTerminalToken(f *os.File, e *out.Printer) (string, error) {
-	_, _ = io.WriteString(e.Writer(), "token (not shown): ") // prompt text: nothing to do if it fails
-	b, err := term.ReadPassword(int(f.Fd()))
-	_, _ = io.WriteString(e.Writer(), "\n") // prompt text: nothing to do if it fails
+// promptTerminalToken is login's token prompt on tm: raw mode, no echo, a
+// wrapped paste joined. Raw mode is off and the key reader stopped when it
+// returns, so what is asked next reads the terminal as usual.
+func promptTerminalToken(ctx context.Context, tm terminal, e *out.Printer) (string, error) {
+	restore, err := tm.MakeRaw()
 	if err != nil {
 		return "", err
 	}
-	if len(b) > maxToken {
-		return "", errors.New("the token is too long")
+	e.SetRaw(true)
+	e.BracketedPaste(true)
+	undo := func() {
+		e.BracketedPaste(false)
+		restore()
+		e.SetRaw(false)
 	}
-	t := strings.TrimSpace(string(b))
-	if t == "" {
-		return "", errors.New("no token was entered")
+	k, err := startKeys(tm)
+	if err != nil {
+		undo()
+		return "", err
 	}
-	return t, nil
+	defer func() { k.stop(); undo() }()
+	return promptToken(ctx, k.keys, e, func() { e.Printf("") })
 }
 
 // readToken reads the first line of r.

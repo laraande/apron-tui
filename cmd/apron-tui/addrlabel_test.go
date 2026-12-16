@@ -433,7 +433,7 @@ func TestLogoutLinesHideAddressQuery(t *testing.T) {
 	}
 	noSecret(t, "logout, busy", stderr)
 	code, _, stderr = logoutRun(t, cfg, sd, true, "n\n", addr)
-	if code != 1 || !strings.Contains(stderr, "signing in to wss://chat.example/. Log out anyway? [y/N]") {
+	if code != 1 || !strings.Contains(stderr, "signing in to wss://chat.example/.\n") || !strings.Contains(stderr, "Log out anyway? [y/N]") {
 		t.Errorf("asked: exit %d: %s", code, stderr)
 	}
 	noSecret(t, "logout, asked", stderr)

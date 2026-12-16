@@ -543,30 +543,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   in a map and count only active ones; a test with an idle keep-alive
   connection open while a redirect is served when `Close` runs.
 
-### The CLI's terminal prompts mishandle Ctrl+C and pasted line breaks
-
-- **Kind:** bug
-- **What goes wrong:** in cmd/apron-tui:
-  - `tail --token-stdin`'s hidden token prompt (tail.go) ends the token
-    at the first line break, unlike `login`'s prompt (DESIGN §7.2): a
-    wrapped paste on the phone sends half a token, and the shell reads
-    the rest as a command, so part of the secret can reach shell
-    history;
-  - `Ctrl+C` at that prompt does nothing (the read ignores the
-    cancelled context), and a second one kills the process with
-    terminal echo still off;
-  - `logout`'s "Log out anyway? [y/N]" (logout.go) ignores `Ctrl+C`,
-    takes a `y` typed ahead, and asks on stderr without checking that
-    it is a terminal, unlike `askYes`.
-- **Where seen:** the M2 code review (2026-12-15, `cmd` and the
-  security pass), by reading the code.
-- **Severity:** medium: a token in shell history, or a terminal left
-  without echo.
-- **Fix:** the fix lane (`cmd/apron-tui`): one prompt helper, the
-  stoppable raw-mode reader `login` and `askYes` use, for the token
-  (line breaks removed) and for `logout`'s question; tests for
-  `Ctrl+C` and a pasted break.
-
 ### `tail '#title'` with no match never finds the room later
 
 - **Kind:** bug

@@ -73,7 +73,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	case "login":
 		return runLogin(ctx, rest[1:], o, e, stderr)
 	case "logout":
-		return runLogout(ctx, rest[1:], o, e)
+		return runLogout(ctx, rest[1:], o, e, stderr)
 	case "check":
 		return runCheck(ctx, rest[1:], o, e, stderr)
 	case "keys":
