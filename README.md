@@ -191,11 +191,11 @@ replies, reactions and commands come in the next versions. What it has:
   opens with a red `new messages` rule in the upper part of the pane, above
   the first message you have not read; a room you had open earlier gets
   it when its new messages arrive, unless you move through the messages
-  or send a post first. When apron-tui may have missed messages there (for example after
-  a reconnect whose recovery failed), or when all it counts is an older
-  message edited to mention you, it waits only for the room's first
-  messages to arrive: if none of the unread ones are among them, the room
-  opens at the bottom.
+  or send a post first. When apron-tui may have missed messages there
+  (for example after a reconnect whose recovery failed), or when all it
+  counts is an older message edited to mention you, it waits only for
+  the room's first messages to arrive: if none of the unread ones are
+  among them, the room opens at the bottom.
   A room counts as read once its newest message has been on screen while
   you were using the terminal, unless messages you have not read are not
   loaded (a row of messages not loaded lies between where you read to
