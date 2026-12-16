@@ -450,7 +450,9 @@ slices runs on the first M3 slices (Next).
 
 ## Now
 
-The M2 review (steps 2 to 4 of "M2 review" under Next), then M3.
+Closing the M2 review (step 5 of "M2 review" under Next): the session
+owns the saved positions (design review decision 1), in its own PR; then
+the M3 slice proposal, and M3's first slice, checkpoints.
 
 ## Next
 
@@ -499,13 +501,37 @@ The M2 review (steps 2 to 4 of "M2 review" under Next), then M3.
      every place server bytes come in), and one security pass against
      CLAUDE.md's Security rules: tokens never logged and redacted in `--debug`,
      files mode 0600, OAuth `state` and PKCE.
-  4. The fixes go in as small PRs, as any others.
+  4. The fixes go in as small PRs, as any others. Done for every major
+     and medium finding (#340 to #357). The low Bugs entries of
+     docs/BACKLOG.md do not hold M3 back: they stay in the fix lane
+     (`/fix-session`) beside M3 (the user, 2026-12-16).
+  5. The design review's decisions (docs/reviews/design-m2.md) not yet
+     built. Decisions 4 and 5 are done (one request type, and the 16 MiB
+     read limit with one halving rule); 6 and 8 are standing rules for
+     M3. **Decision 1 (D-M1)**, before the checkpoints slice: the
+     session owns `R`, `C` and `T` through one injected store
+     (`Reads(user)`, `SetRead`, `SetCheckpoint`, and the copy of D§5.7
+     step 1); the UI keeps `active_room` only and gets the last run's
+     cursor in the `Unread` event; `tail` keeps `CheckpointMoved`;
+     `client` still imports no `persist`. It removes N132 and the merge
+     code in `ui/state.go`. Its own refactor PR, with the spec-architect
+     review (positions, reconnects). D-m3 (`Config.Checkpoints` reports
+     and seeds) goes into the checkpoints slice's brief. Decisions 2, 3
+     and 7 are docs/BACKLOG.md chores, each due before the M3 work it
+     names: "Sidebar rooms as one `RoomList` snapshot", "The outbox
+     takes every write" and "Import rules per package". The M2 review is
+     done when decision 1 is merged.
 - **M2.5** The tooling milestone is done (Done, above): row d's
   acceptance run passed (#310). The workflow's trial over three slices
   runs on the first three M3 slices: the workflow stays if at least 2
   of the 3 runs finish without a stop whose cause is its own tooling.
   Each slice PR's Reviews names such a stop; fix runs don't count.
 - **M3.x** Checkpoints first, at the user's request (2026-12-11); then commands and completion, with rooms not joined and room management; mentions; replies; edit and delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count.
+  Before the first slice that sends a write other than a post (commands
+  is the first), the outbox takes every write (BACKLOG "The outbox takes
+  every write", design review decision 3); before rooms not joined (item
+  14), the sidebar as one `RoomList` snapshot (BACKLOG, decision 2). The
+  slice list is proposed and agreed before the checkpoints brief.
 - **M4.x** Upload embeds (the card and `/upload`); append embeds, with `actions` embeds; VT pre-filter and terminal embeds; notifications; member list and status, with room descriptions.
 - **M5** `pipe`, `send` and `login --qr` (in M2 instead if OSC 52 doesn't reach the phone).
   With it, the phone hand checks owed from M2.2, M2.3 and M2.4, moved
