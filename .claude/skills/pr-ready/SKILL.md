@@ -54,7 +54,8 @@ result lines and findings.
   fixup of the commit that set the row to `in review` (a plain commit
   if that commit is pushed); with no draft PR yet, open one first
   (`git push -u origin <branch>`, then `gh pr create --draft --fill
-  --title "$(git log -1 --format=%s)"`),
+  --title '<type>(<scope>): <description> (<row-id>)'`, the slice
+  PR's title: the last commit is the Tracker's or the PLAN row's),
   which pushes every commit, so the number and the review fixes are
   plain commits from then on (step 3).
 
@@ -472,8 +473,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
 - Push with `git push -u origin <branch>`, then `gh pr create` (or,
   for a PR opened earlier as a draft, a mockup's or a claim's,
   `gh pr edit --title '<type>(<scope>): <description>' --body-file`
-  and `gh pr ready`: a draft opened with `--fill` may carry the branch
-  name as its title). For a mockup
+  and `gh pr ready`: a draft's title may be a commit's subject or, on
+  one opened with `--fill` alone, the branch name). For a mockup
   or Pages PR, add the direct preview links with `gh pr edit`.
 - Standalone mockup: open it with `gh pr create --draft`, since its Pages
   preview exists only once the PR does. Add the preview links, then do

@@ -48,7 +48,9 @@ records row), so a fresh session costs more than it saves.
    item's claim, CONTRIBUTING.md "Saying you're on it"):
    - push the session's new commits (`git push`), so its draft PR shows
      the work so far; open the draft (`gh pr create --draft --fill
-     --title "$(git log -1 --format=%s)"`: with more than one commit,
+     --title '<type>(<scope>): <description>'`, the subject of the
+     branch's fix commit, not of a later `docs(backlog)` note, which
+     `/maintain` would list as a backlog PR; with more than one commit,
      `--fill` alone titles it with the branch name) if
      there is none yet and the branch has a commit. A fix or slice
      branch a builder built is never pushed here: a fix stays unpushed until

@@ -315,8 +315,13 @@ Rules for the parts:
 
   ```sh
   git push origin <branch>
-  gh pr create --draft --fill --title "$(git log -1 --format=%s)"
+  gh pr create --draft --fill --title '<type>(<scope>): <description> (<row-id>)'
   ```
+
+  The `--title` is the slice PR's title (CLAUDE.md, "Git workflow"),
+  such as `feat(ui): sidebar (M2.2c)`: `--fill` alone titles a PR of
+  more than one commit with the branch name, and the last commit here
+  is the brief's.
 
   No `-u`: a builder's commits must not follow it to origin; they stay
   local until pr-ready (and `rebase.py` refuses a branch with an
