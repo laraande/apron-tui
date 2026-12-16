@@ -1082,13 +1082,12 @@ segment.
   `store: record dropped` log line per set cut, and the UI shows nothing.
   Bounds the dedupe's work and the view build's work over one set; one
   message can still hold 1 000 sets of 256 (docs/BACKLOG.md, Bugs).
-  Question for M3, which sends reactions: a `reactions` request carries my
-  complete set (§4.7), so one built from my own set cut at the cap removes
-  the rest on the server, and a "remove" of an emoji past the cap looks
-  done. Interim: such an intent, add or remove, fails and is not sent
+  For M3, which sends reactions: a `reactions` request carries my complete
+  set (§4.7), so one built from my own set cut at the cap removes the rest
+  on the server, and a "remove" of an emoji past the cap looks done.
+  Decided 2026-12-16: such an intent, add or remove, fails and is not sent
   (docs/DESIGN.md §5.4: a cut set never counts as "already holds" in step 1,
-  so both reach the failure in step 3); the store then needs to mark a cut
-  set. Open until M3 builds the sender.
+  so both reach the failure in step 3); M3 makes the store mark a cut set.
 - Interim: accept all five. The UI marks the reaction totals past the set
   cap and the member list as incomplete; a set cut at the emoji cap is not
   marked (decided 2026-12-16). The rest of I1 (messages, coverage) is

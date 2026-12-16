@@ -964,8 +964,8 @@ Rules:
      state and sent: a reaction intent is applied to my current set. My set
      cut at the emoji cap (D§4.6) is not my complete set: a request built
      from it would remove the rest on the server, and step 1 cannot tell
-     whether an emoji past the cap is there. Interim: such an intent, add or
-     remove, fails and is not sent (N37, an open question for M3).
+     whether an emoji past the cap is there. Such an intent, add or remove,
+     fails and is not sent (N37, decided 2026-12-16).
 - **Order** (V-UX-7). The `message` entries of one room form a queue in the
   order the user sent them. Only the head is written; the next one is written
   when the head has its result. (The client assumes no order between replies,
