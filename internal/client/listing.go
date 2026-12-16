@@ -31,7 +31,7 @@ func (l *loop) applyList(res jsontext.Value) error {
 	l.noteMembers(rl.Joined, rl.NotJoined)
 	l.noteNames(rl.Users)
 	l.capUsers()
-	l.noteHeads(rl.Joined)
+	l.noteHeads(rl.Joined, true)
 	// docs/DESIGN.md §5.2 step 6: the listing is full. A room kept from an
 	// earlier connection that is not in joined goes, with its messages: a
 	// new identity (a guest, D1) may not see it (§5.7 step 4, N39).

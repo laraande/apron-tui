@@ -83,14 +83,18 @@ type Config struct {
 	// other commands).
 	Saved Saved
 	// Checkpoints: emit CheckpointMoved when a tracked room's C moves, so
-	// the caller can save it (docs/DESIGN.md §6.2).
+	// the caller can save it (docs/DESIGN.md §6.2): tail's file. It only
+	// reports; the positions known in the process seed a room only with
+	// Positions (D-m3). The UI sets it not: its session saves C itself
+	// (Saved, M3.1a).
 	Checkpoints bool
 	// PageCap is the most forward pages one recovery of the room loads
 	// before it loads the newest page instead, leaving a gap between
 	// (docs/DESIGN.md §6.4 step 3, I2c, decision 3). nil or 0: no cap.
 	// The UI: 20 for the room in view, 5 for others. tail: nil, since it
 	// prints every change. C then reaches H (step 5), past the gap, so a
-	// caller that resumes from saved checkpoints (Positions) sets no cap.
+	// caller that resumes from saved checkpoints (Positions) sets no cap:
+	// New refuses both (D-m3).
 	PageCap func(roomID string) int
 	// Limits bound the store's memory (docs/DESIGN.md §4.6); zero fields
 	// take the defaults. Tests set them.
@@ -186,6 +190,11 @@ func New(cfg Config) (*Session, error) {
 	if l == nil {
 		l = slog.New(slog.DiscardHandler)
 	}
+	if cfg.Positions != nil && cfg.PageCap != nil {
+		// D-m3: C reaches H past the gap a cap leaves (§6.4 step 5), so a
+		// resume from saved positions takes no cap.
+		return nil, errors.New("client: Positions and PageCap cannot be used together")
+	}
 	if cfg.Credentials == nil {
 		cfg.Credentials = auth.Ephemeral(cfg.Address, auth.Account{Scheme: "guest"})
 	}
@@ -211,7 +220,7 @@ func (s *Session) Run(ctx context.Context) error {
 	}
 	defer s.ended.Store(true)
 	defer close(s.events)
-	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved}}
+	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved, ctx: ctx}}
 	defer s.saveTaken(st) // before the events close
 	s.st = st
 	s.runCtx = ctx

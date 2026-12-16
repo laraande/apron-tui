@@ -581,7 +581,9 @@ func (m *Shell) divider(w int) line {
 // mark is a room's unread mark at its row's end (the M2.2f mockup's
 // decision 1A): … while the count is not known, (2) for mentions, (2+)
 // for a lower bound, ● (ASCII o) for unread messages; none when read, or
-// when nothing held is unread, even with a lower bound (N98).
+// when nothing held is unread, even with a lower bound (N98). A thread
+// that is not open with news since its saved position has ◦ (ASCII ~)
+// when none of these shows (slice M3.1a, B6).
 // cur: the room is current, and the mark takes its row's reverse video.
 func (m *Shell) mark(r *room, cur bool) (seg, bool) {
 	mk, ok := m.markOnly(r, cur)
@@ -615,6 +617,15 @@ func (m *Shell) markOnly(r *room, cur bool) (seg, bool) {
 			st = stCurBold
 		}
 		return glyph(g.dot, st), true
+	}
+	if r.changed {
+		// M3.1a B6: a thread not open with news since its saved position,
+		// when the row has no other mark; faint, and no bold name.
+		st := stFaint
+		if cur {
+			st = stCurrent
+		}
+		return glyph(g.changed, st), true
 	}
 	return seg{}, false
 }

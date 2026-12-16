@@ -151,9 +151,35 @@ func (l *loop) liveMessage(m *proto.Message, raw jsontext.Value) {
 	if moved {
 		l.counted(m.PrevRoomID, lg)
 	}
+	switch {
+	case m.Transient():
+	case m.From != nil && l.st.readsAs(m.From.UserID):
+		l.st.ownThreadPos(m.RoomID, lg) // M3.1a B3: your own is no news
+	default:
+		l.st.noteThreadPos(m.RoomID, lg) // M3.1a B3: not your own message
+	}
 	if r != nil && len(r.buf) > BufferMax {
 		l.overflow(r)
 	}
+}
+
+// reactor is the user_id of the one reaction set a live reactions record
+// carries (§4.7: live broadcasts carry one element), or "" when it holds
+// another number of sets or does not decode. It decodes apart from the
+// record's routing, so a malformed `from` changes only whether the record
+// is your own, never whether it is applied.
+func reactor(raw jsontext.Value) string {
+	var x struct {
+		Reactions []struct {
+			From struct {
+				UserID string `json:"user_id"`
+			} `json:"from"`
+		} `json:"reactions"`
+	}
+	if proto.Unmarshal(raw, &x) != nil || len(x.Reactions) != 1 {
+		return ""
+	}
+	return x.Reactions[0].From.UserID
 }
 
 // liveReactions routes a reactions notification (§4.7).
@@ -174,6 +200,14 @@ func (l *loop) liveReactions(raw jsontext.Value) {
 		l.store.ApplyReactions(raw)
 	}
 	l.counted(h.RoomID, lg)
+	// N140: every live record past T is news, a reactions record too,
+	// except your own: a live broadcast carries one element, its acting
+	// user (§4.7).
+	if u := reactor(raw); u != "" && l.st.readsAs(u) {
+		l.st.ownThreadPos(h.RoomID, lg)
+	} else {
+		l.st.noteThreadPos(h.RoomID, lg)
+	}
 	if r != nil && len(r.buf) > BufferMax {
 		l.overflow(r)
 	}
@@ -227,7 +261,7 @@ func (l *loop) overflow(r *recovery) {
 
 // noteHeads remembers the latest_log_id of each room record in a frame of
 // this connection: the H of a recovery (§4.3.5 step 2).
-func (l *loop) noteHeads(recs []jsontext.Value) {
+func (l *loop) noteHeads(recs []jsontext.Value, greatest bool) {
 	for _, raw := range recs {
 		var h struct {
 			RoomID string `json:"room_id"`
@@ -238,6 +272,7 @@ func (l *loop) noteHeads(recs []jsontext.Value) {
 		}
 		if lg, err := proto.ParseLogID(h.Latest); err == nil && lg > 0 {
 			l.heads[h.RoomID] = lg
+			l.st.headThreadPos(h.RoomID, lg, greatest) // M3.1a B3, N3
 		}
 	}
 }
@@ -254,7 +289,8 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	// N136: the joined rooms' members merge before the frame's users.
 	renamed := slices.Concat(l.noteMembers(u.Joined), l.noteNames(u.Users), l.noteJoiners(u.Memberships))
 	l.capUsers()
-	l.noteHeads(slices.Concat(u.Joined, u.Updated))
+	l.noteHeads(u.Joined, true)
+	l.noteHeads(u.Updated, false)
 	recs := slices.Concat(u.Joined, u.Updated, u.Memberships)
 	for _, raw := range recs {
 		var h struct {
@@ -264,6 +300,17 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		if proto.Unmarshal(raw, &h) == nil {
 			lg, _ := proto.ParseLogID(h.LogID)
 			l.counted(h.RoomID, lg)
+		}
+	}
+	// N140: a membership record (a join or leave) past T is news.
+	for _, raw := range u.Memberships {
+		var h struct {
+			LogID  string `json:"log_id"`
+			RoomID string `json:"room_id"`
+		}
+		if proto.Unmarshal(raw, &h) == nil {
+			lg, _ := proto.ParseLogID(h.LogID)
+			l.st.noteThreadPos(h.RoomID, lg)
 		}
 	}
 	left := roomIDs(u.Left)

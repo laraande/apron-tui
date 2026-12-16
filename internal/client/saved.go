@@ -2,6 +2,7 @@ package client
 
 import (
 	"cmp"
+	"context"
 	"maps"
 	"slices"
 
@@ -26,9 +27,13 @@ type Saved interface {
 	Reads(user string) map[string]store.LogID
 	// SetRead saves a room's read cursor; 0 forgets it.
 	SetRead(user, room string, r store.LogID)
+	// Checkpoints is each room's saved checkpoint C (T for a thread) for
+	// user, by room_id; a copy. The session reads a thread's T from it
+	// (threadpos.go); it never resumes a room from a C (docs/DESIGN.md
+	// §6.2).
+	Checkpoints(user string) map[string]store.LogID
 	// SetCheckpoint saves a room's checkpoint C (T for a thread); 0
-	// forgets it, and its read cursor stays. The session calls it from
-	// the M3 checkpoints slice on.
+	// forgets it, and its read cursor stays (M3.1a, B1).
 	SetCheckpoint(user, room string, c store.LogID)
 	// CopyUser gives user to a copy of the entry of user from, when to
 	// has none (docs/DESIGN.md §5.7 step 1).
@@ -53,6 +58,12 @@ type savedState struct {
 	// savedReads those cursors.
 	savedFor   string
 	savedReads map[string]store.LogID
+	// savedCPs are the checkpoints of savedFor in the same way: as saved,
+	// raised by this run's (M3.1a, B1).
+	savedCPs map[string]store.LogID
+	// ctx is the session's (Run's): once it is done nothing is saved or
+	// forgotten, as moved reports nothing (I3; M3.1a, B1).
+	ctx context.Context
 	// restarted holds the rooms whose log started over in this process,
 	// which never take a saved cursor again (N96, N3).
 	restarted map[string]bool
@@ -89,8 +100,17 @@ func (st *sessionState) loadSaved(prev string, same bool) {
 		st.formerIDs = nil
 	}
 	if st.saved == nil || st.userID == "" {
-		st.savedFor, st.savedReads = st.userID, nil
+		st.savedFor, st.savedReads, st.savedCPs = st.userID, nil, nil
 		return
+	}
+	freshCP := st.saved.Checkpoints(st.userID)
+	if freshCP == nil {
+		freshCP = map[string]store.LogID{}
+	}
+	if prev == st.userID || same {
+		for room, id := range st.savedCPs {
+			freshCP[room] = max(freshCP[room], id)
+		}
 	}
 	fresh := st.saved.Reads(st.userID)
 	if fresh == nil {
@@ -101,7 +121,7 @@ func (st *sessionState) loadSaved(prev string, same bool) {
 			fresh[room] = max(fresh[room], id)
 		}
 	}
-	st.savedFor, st.savedReads = st.userID, fresh
+	st.savedFor, st.savedReads, st.savedCPs = st.userID, fresh, freshCP
 	for _, room := range slices.Sorted(maps.Keys(fresh)) {
 		st.note("saved", "room", room, "r", fresh[room])
 	}
@@ -140,6 +160,58 @@ func (st *sessionState) saveRead(room string, id store.LogID) {
 	if st.saving() {
 		st.note("state-save", "room", room, "r", id)
 		st.saved.SetRead(st.userID, room, id)
+	}
+}
+
+// savedCP is the room's saved checkpoint (T for a thread) for the current
+// user_id; 0 for none.
+func (st *sessionState) savedCP(room string) store.LogID {
+	if st.savedFor != st.userID {
+		return 0
+	}
+	return st.savedCPs[room]
+}
+
+// saveCheckpoint saves the room's checkpoint c (a thread's T): it moves
+// forward as the room's tip does, and a thread's T is never lowered (the
+// caller passes the greater). A guest that is new on each connection
+// keeps it for this connection only (noSave); a session with no store
+// keeps none (M3.1a, B1).
+func (st *sessionState) saveCheckpoint(room string, c store.LogID) {
+	if room == "" || c <= 0 || st.saved == nil || st.userID == "" || st.savedCP(room) == c || st.ended() {
+		return
+	}
+	if st.savedFor != st.userID {
+		st.savedFor, st.savedReads, st.savedCPs = st.userID, nil, nil
+	}
+	if st.savedCPs == nil {
+		st.savedCPs = map[string]store.LogID{}
+	}
+	st.savedCPs[room] = c
+	if st.saving() {
+		st.note("state-save", "room", room, "c", c)
+		st.saved.SetCheckpoint(st.userID, room, c)
+	}
+}
+
+// ended reports whether the session's context is done: no checkpoint is
+// saved or forgotten after it (I3; M3.1a, B1). The Reads taken are saved
+// all the same (saveTaken).
+func (st *sessionState) ended() bool {
+	return st.ctx != nil && st.ctx.Err() != nil
+}
+
+// forgetCheckpoint forgets the room's saved checkpoint, as the room is
+// left or no listing names it any more; its read cursor stays (B1).
+func (st *sessionState) forgetCheckpoint(room string) {
+	delete(st.threadNewest, room)
+	if _, ok := st.savedCPs[room]; !ok || st.savedFor != st.userID || st.ended() {
+		return
+	}
+	delete(st.savedCPs, room)
+	st.note("state-forget", "room", room, "c", true)
+	if st.saving() {
+		st.saved.SetCheckpoint(st.userID, room, 0)
 	}
 }
 

@@ -427,18 +427,16 @@ func (l *loop) startFill(t *track, r *recovery) {
 
 // fillTarget is where step 7 pages back to (B4): R + 1 for a room whose
 // read cursor is known; 1 for a room joined while running, whose every
-// message counts (N96); else C0 + 1 of a saved checkpoint
-// (Config.Positions). With none of these, what the room holds after its
-// first recovery is read (N96), and nothing needs filling.
+// message counts (N96). With none of these, what the room holds after
+// its first recovery is read (N96), and nothing needs filling. (A saved
+// checkpoint C0 gave a third target while Positions could go with a
+// PageCap; New refuses both now, D-m3.)
 func (l *loop) fillTarget(room string) (store.LogID, bool) {
 	if rs := l.st.reads[room]; rs != nil && !rs.direct {
 		return rs.r + 1, true
 	}
 	if l.st.joined[room] {
 		return 1, true
-	}
-	if c0 := l.s.cfg.Positions[l.st.userID][room]; c0 > 0 {
-		return c0 + 1, true
 	}
 	return 0, false
 }

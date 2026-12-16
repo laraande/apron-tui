@@ -217,13 +217,22 @@ replies, reactions and commands come in the next versions. What it has:
   those before a message of yours posted from another client, which
   count as read. A room it has no saved mark for counts what it holds at
   start as read. Past 4 MiB, the rooms with the longest ids lose their
-  saved read position.
+  saved read position and checkpoint.
   Messages that arrive while it runs are unread. On a server with rooms,
   an edit of an older message, or older messages moved into a thread,
   does not make a room unread (on one without, an edit of an older
   message counts). After a restart a room opens with the `new messages`
   rule where you left off, and shows the mark for what came since. A room
   you are added to while it runs is unread in full.
+  A joined thread you have not opened shows a faint `◦` (ASCII `~`) at
+  the end of its row, its name not bold, once something new has come in
+  it since you last saw it (any new record in it: a message from someone
+  else, a reaction, a join or leave, an edit, or messages moved into
+  it), also while apron-tui was closed. Your own
+  messages and reactions don't set it. Opening the thread, or marking it
+  read, clears it. It shows only when the row has no other mark, in the
+  switcher too, rings no bell, and is not counted in `unread elsewhere`.
+  It needs a server with history and rooms.
   When someone edits a message you have read so that it mentions you,
   the room shows the mention again and opens at that message, which
   stays unread until it has been on screen.
@@ -912,7 +921,7 @@ a typo. `NO_COLOR` in the environment, not a setting, turns colour off.
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
 | `~/.config/apron-tui/config.toml` | The [settings](#settings). The program never rewrites it: `apron-tui config init`, or `e` in the Preferences when there is none, creates it with every setting commented out (mode 0600). Settings it does not know are ignored (and named in the Preferences). `F2` in the UI shows what is in effect; `e` there edits it and `r` applies it without a restart. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
-| `~/.local/state/apron-tui/servers/<key>/state.json` | The room you were in and where you read to in each room, mode 0600, no token. One apron-tui per server writes it (`state.lock`). Past 4 MiB the rooms with the longest ids lose their saved read position. `logout` removes it with the rest of the server's state. |
+| `~/.local/state/apron-tui/servers/<key>/state.json` | The room you were in, where you read to in each room, and each room's checkpoint (the thread marks use it; a room still opens at its newest messages), mode 0600, no token. One apron-tui per server writes it (`state.lock`). Past 4 MiB the rooms with the longest ids lose their saved read position and checkpoint. `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/logs/<key>/reads.log` | Always written by the UI: one line per decision about a room's read position and its "new messages" divider (where a room's position started and why, what an unopened thread counted, each read, what was saved, where the divider went), so an unexpected divider can be traced back across runs. JSON lines, mode 0600, rotated at 1 MiB to `reads.log.1`. Room ids, message ids and reasons only, with each room's title on its `listed` line: no message text or tokens, and no user names beyond what a room's title holds (a title can be a person's name). It stays after `logout`; delete `logs/<key>/` to remove it. To follow one room: `grep '"room":"<room_id>"' reads.log`; the `run` field tells apart the runs. `logout` does not remove it. |
 | `~/.local/state/apron-tui/logs/<key>/debug.log` | Only with `--debug`: one log per server (`<key>` is a hash of the address; the first line of each file names the server, and `tail` and `login` print the path). Every line has a `run` field to tell apart two commands on the same server. `logout` does not remove it. A `debug.log` directly in `~/.local/state/apron-tui/` is from an older version and can be deleted. |

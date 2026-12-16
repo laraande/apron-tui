@@ -1,0 +1,23 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m            [2m│[m                                                                           
+[7m1 [m[7m🔒 ada, bob[m[7m       [m┌──────────────────────────────────────────────────────────┐                    
+[2m2 [m#design-reviews   │ [1mGo to [m                                                   │                    
+[2m3 [m#general          │ [2m────────────────────────────────────────────────────────[m │                    
+[2m4 [m#ops              │ [7m▶ [m[7m#design-reviews[m[7m                         [m[7m  [m[7mExample Chat[m │                    
+[2m5 [m[2m ↳ [mdeploy friday  │   #general                                  [2mExample Chat[m │                    
+[2m6 [m[2m ↳ [m[1mpager rota[m     │   #ops                                      [2mExample Chat[m │                    
+[2m7 [m#random           │   #ops › deploy friday                  [2m ◦[m  [2mExample Chat[m │                    
+                    │   #ops › pager rota                     [1m ●[m  [2mExample Chat[m │                    
+[1mHome Lab[m            │   #random                               [2m …[m  [2mExample Chat[m │                    
+[2mhome.example[m        │   #rm-1a07d4                                    [2mHome Lab[m │                    
+[2m8 [m#rm-1a07d4        │   #rm-4f2a91                                    [2mHome Lab[m │                    
+[2m9 [m#rm-4f2a91        │   #rm-8c11e0                                    [2mHome Lab[m │                    
+[2m  [m#rm-8c11e0        │   #rm-c07e3b                                    [2mHome Lab[m │                    
+[2m  [m#rm-c07e3b        └──────────────────────────────────────────────────────────┘                    
+[2m  [m#rm-f3d2a6            [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[2m› [m                                                                                                  
+[1;42;30m SWITCH [m live[2m · [mExample Chat                                                    [2mEnter go · Esc close[m
+-- cursor 28,3

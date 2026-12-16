@@ -151,6 +151,36 @@ func TestStateSetCheckpoint(t *testing.T) {
 	}
 }
 
+// M3.1a B1: Checkpoints is each room's saved checkpoint (a thread's T), as
+// the session reads it back, in a process that saves and in one that does
+// not (kept in memory); a value that is not a log_id is none.
+func TestStateCheckpoints(t *testing.T) {
+	sd := stateDirFor(t)
+	st, _ := openState(sd, stateAddr)
+	st.SetRead("ada", "r", 5)
+	st.SetCheckpoint("ada", "g", 100)
+	st.SetCheckpoint("ada", "t", 130)
+	mustClose(t, st)
+	first, _ := openState(sd, stateAddr)
+	defer mustClose(t, first)
+	if got := first.Checkpoints("ada"); !maps.Equal(got, map[string]store.LogID{"g": 100, "t": 130}) {
+		t.Errorf("checkpoints %v", got)
+	}
+	second, _ := openState(sd, stateAddr) // no lock: saves nothing
+	second.SetCheckpoint("ada", "g", 140)
+	if got := second.Checkpoints("ada"); got["g"] != 140 || second.dirty {
+		t.Errorf("in memory: %v, dirty %v", got, second.dirty)
+	}
+	var later laterSaved
+	if later.Checkpoints("ada") != nil {
+		t.Error("a state not open gave checkpoints")
+	}
+	later.st.Store(first)
+	if got := later.Checkpoints("ada"); got["t"] != 130 {
+		t.Errorf("laterSaved: %v", got)
+	}
+}
+
 // N70, docs/DESIGN.md §5.7 step 1: the same account under a new user_id
 // takes the old one's entry when it has none, and never replaces its own.
 func TestN70_StateCopiesEntryToNewUserID(t *testing.T) {

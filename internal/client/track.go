@@ -285,6 +285,14 @@ func (l *loop) trackListed(joined map[string]bool) {
 			l.st.leftRead(id, "not-listed") // §4.2.1
 		}
 	}
+	// M3.1a B1: a saved checkpoint of a room left while the program was
+	// closed, which no listing of this process named (found by the spec
+	// review).
+	for _, id := range sortedKeys(l.st.savedCPs) {
+		if !joined[id] {
+			l.st.forgetCheckpoint(id)
+		}
+	}
 	for _, id := range sortedKeys(joined) {
 		l.st.noteListed(id)
 		l.st.markRecord(id) // N96: first seen at this listing, or kept
@@ -338,6 +346,7 @@ func (l *loop) forget(room string) {
 	// A room left already forgot its R (leftRead); one a full listing
 	// no longer names gets here first (§4.2.1).
 	l.st.forgetRead(room, "not-listed")
+	l.st.forgetCheckpoint(room) // M3.1a B1; never after the context ends (I3)
 	if l.st.known != nil {
 		delete(l.knownOf(l.st.userID), room)
 	}
@@ -359,8 +368,8 @@ func (l *loop) forget(room string) {
 // user's position, since the previous one's C says nothing of what the new
 // user was shown.
 func (l *loop) seed() {
-	if l.s.cfg.Positions == nil && !l.s.cfg.Checkpoints {
-		return
+	if l.s.cfg.Positions == nil {
+		return // D-m3: reporting C seeds nothing; only Positions does
 	}
 	if l.st.known == nil {
 		l.st.known = map[string]map[string]proto.LogID{}

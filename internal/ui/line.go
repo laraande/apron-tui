@@ -21,8 +21,9 @@ type glyphs struct {
 	// with their up arrow (slice M2.2d4); the key hints' arrows.
 	mark, down, up string
 	left, right    string
-	// The unread mark (slice M2.2f1).
-	dot string
+	// The unread mark (slice M2.2f1), and the changed mark of a thread
+	// that is not open (slice M3.1a).
+	dot, changed string
 	// A setting a reload changed, in the Preferences (slice M2.2h2).
 	applied string
 	// A muted room's mark in the sidebar (slice M2.2h3).
@@ -39,9 +40,9 @@ type glyphs struct {
 
 var (
 	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
-		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", applied: "✓ ", muted: "\U0001F515 ", chosen: "●", pend: "┆", fail: "✗", dash: " — ", ret: "↵"}
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", changed: "◦", applied: "✓ ", muted: "\U0001F515 ", chosen: "●", pend: "┆", fail: "✗", dash: " — ", ret: "↵"}
 	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
-		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", applied: "* ", muted: "[m] ", chosen: "*", pend: ".", fail: "!", dash: " - "}
+		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", changed: "~", applied: "* ", muted: "[m] ", chosen: "*", pend: ".", fail: "!", dash: " - "}
 )
 
 func (m *Shell) glyphs() glyphs {

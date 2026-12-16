@@ -31,6 +31,7 @@ func (l *loop) serverChanged(prev, srv *proto.Server) error {
 		return nil
 	}
 	l.st.noRooms = !srv.HasCapability("rooms") // N127: in step with the frame
+	l.st.noHistory = !srv.HasCapability("history")
 	hadH, hasH := prev.HasCapability("history"), srv.HasCapability("history")
 	hadR, hasR := prev.HasCapability("rooms"), srv.HasCapability("rooms")
 	if hadH && !hasH {

@@ -82,7 +82,8 @@ type sessionState struct {
 	// known is the latest position of each room, by user_id: the saved
 	// C0 of Config.Positions, then each C reported in this process. A
 	// sign-in seeds the user's untracked rooms from it (G7), so an
-	// identity that comes back resumes where it was in this process.
+	// identity that comes back resumes where it was in this process. Kept
+	// only with Config.Positions (D-m3).
 	known map[string]map[string]proto.LogID
 	// view is what was last sent of the watched room (view.go).
 	view viewSent
@@ -122,6 +123,14 @@ type sessionState struct {
 	joined  map[string]bool
 	// The saved positions (saved.go).
 	savedState
+	// threadNewest is the newest position known of each joined thread
+	// that the session may mark "changed" (threadpos.go, M3.1a B3);
+	// threadSent the ThreadChanged last sent for each, by room.
+	// noHistory: the server lacks the history capability, so no thread
+	// is marked (B6).
+	threadNewest map[string]store.LogID
+	threadSent   map[string]bool
+	noHistory    bool
 	// dnd is your chosen status dnd, and mutes your mutes, as the server
 	// sent them (§4.5): both silence the bell (bell.go). status is your
 	// chosen status whole, statusKnown whether the server sent one

@@ -121,26 +121,6 @@ func TestFillForUnread(t *testing.T) {
 			})
 		}
 	})
-	// C0 + 1 of a saved checkpoint, with no R known yet.
-	t.Run("C0", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			srv := fakeserver.StartMem(t)
-			h := start(t, srv, func(cfg *Config) {
-				cfg.PageCap = func(string) int { return 5 }
-				cfg.Positions = map[string]map[string]proto.LogID{"ada": {"a": 300}}
-			})
-			c := srv.Accept()
-			// F above C0 + 1: step 2 clears the room, which starts again
-			// from the newest page.
-			connect(t, c, listing(roomRec("a", "1000", "350")), nil)
-			hr := c.Take("history", `{"room_id":"a","before":"1000"}`)
-			c.Reply(hr.ID, page("801", "1000", true, "1000", "350"))
-			hr = c.Take("history", `{"room_id":"a","before":"800"}`)
-			c.Reply(hr.ID, page("350", "800", false, "1000", "350"))
-			noRequest(t, c, "history")
-			wantSegs(t, h, "a", "[350 1000]")
-		})
-	})
 }
 
 // C12, B5: the room in view when its recovery starts recovers with a cap
