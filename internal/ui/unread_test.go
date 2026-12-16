@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/exp/golden"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -473,5 +474,150 @@ func TestN98_LowerWithNothingUnreadHasNoMark(t *testing.T) {
 		if got := mk.text.String(); ok != (tc.want != "") || got != tc.want {
 			t.Errorf("%+v: mark %q, %v; want %q", tc.ev, got, ok, tc.want)
 		}
+	}
+}
+
+// TestThreadChangedGolden pins the changed mark of a thread that is not
+// open (slice M3.1a, B6): ◦ at the row's end, faint, the name not bold; ~
+// in ASCII; in the switcher's rows too. A thread with an unread count
+// keeps its ●, and a mention its count: ◦ shows only when the row has no
+// other mark.
+func TestThreadChangedGolden(t *testing.T) {
+	servers, ev := roomServers()
+	ev = append(ev,
+		serverMsg{0, client.ThreadChanged{RoomID: "o1", Changed: true}},
+		serverMsg{0, client.ThreadChanged{RoomID: "o2", Changed: true}},
+		serverMsg{0, client.Unread{RoomID: "o2", R: 10, Count: 2}},
+	)
+	for _, tc := range []struct {
+		name string
+		o    Options
+		w, h int
+		keys []string
+	}{
+		{"full", Options{}, 100, 22, nil},
+		{"ascii", Options{ASCII: true}, 72, 22, nil},
+		{"nocolor", Options{NoColor: true}, 72, 22, nil},
+		{"switcher", Options{}, 100, 22, []string{"ctrl+k"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := shellWith(tc.o, tc.w, tc.h, servers, ev...)
+			feed(m, tea.BlurMsg{})
+			keysNoInput(m, tc.keys...)
+			checkGrid(t, m, tc.w, tc.h)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+}
+
+// M3.1a B6: the mark's rules in the row's decision: ◦ (ASCII ~) only with
+// no other mark, faint (the current row's style on the current row), not
+// a bold name, not counted as unread elsewhere; it goes with
+// ThreadChanged{false}, and stays across a rebuilt row (the next listing).
+func TestThreadChangedMark(t *testing.T) {
+	servers, ev := roomServers()
+	m := shellWith(Options{}, 100, 22, servers, ev...)
+	r := m.roomOf(roomRef{0, "o1"})
+	if _, ok := m.markOnly(r, false); ok {
+		t.Fatal("a mark before any news")
+	}
+	feed(m, serverMsg{0, client.ThreadChanged{RoomID: "o1", Changed: true}})
+	mk, ok := m.markOnly(r, false)
+	if !ok || mk.text.String() != "◦" || mk.st != stFaint {
+		t.Errorf("mark %q %v faint %v", mk.text.String(), ok, mk.st == stFaint)
+	}
+	if mk, _ = m.markOnly(r, true); mk.st != stCurrent {
+		t.Errorf("current row style %v", mk.st)
+	}
+	if r.unreadName() {
+		t.Error("the name is bold")
+	}
+	if n, men := m.elsewhere(); n != 0 || men != 0 {
+		t.Errorf("elsewhere counts it: %d, %d", n, men)
+	}
+	asc := shellWith(Options{ASCII: true}, 100, 22, servers, ev...)
+	feed(asc, serverMsg{0, client.ThreadChanged{RoomID: "o1", Changed: true}})
+	if mk, _ := asc.markOnly(asc.roomOf(roomRef{0, "o1"}), false); mk.text.String() != "~" {
+		t.Errorf("ASCII mark %q", mk.text.String())
+	}
+	// Another mark wins.
+	feed(m, serverMsg{0, client.Unread{RoomID: "o1", R: 1, Count: 1}})
+	if mk, _ := m.markOnly(m.roomOf(roomRef{0, "o1"}), false); mk.text.String() != m.glyphs().dot {
+		t.Errorf("with unread: %q", mk.text.String())
+	}
+	// A rebuilt row keeps it: the next listing, or an update.
+	feed(m, serverMsg{0, client.RoomsUpdated{Updated: []client.Room{{ID: "o1", Title: "deploy friday", Parent: "ops"}}}})
+	if !m.roomOf(roomRef{0, "o1"}).changed {
+		t.Error("an updated row lost its mark")
+	}
+	feed(m, serverMsg{0, client.ThreadChanged{RoomID: "o1"}})
+	if m.roomOf(roomRef{0, "o1"}).changed {
+		t.Error("the mark stays after ThreadChanged{false}")
+	}
+}
+
+// M3.1a B6, C8: the changed mark rings no bell and is not counted in the
+// Rex status record.
+func TestThreadChangedRingsNothing(t *testing.T) {
+	servers, ev := roomServers()
+	m := shellWith(Options{Bell: true}, 100, 22, servers, ev...)
+	feed(m, tea.BlurMsg{})
+	feed(m, serverMsg{0, client.ThreadChanged{RoomID: "o1", Changed: true}})
+	if m.ring || m.rang != 0 {
+		t.Error("the mark rang the bell")
+	}
+	if c := m.statusCounts(); c != (statusCounts{}) {
+		t.Errorf("the status record counts it: %v", c)
+	}
+}
+
+// M3.1a B3: a mark the previous session sent goes when the session forgets
+// the account's state (another user), or a new session takes over (the
+// same user too): a new session never sends ThreadChanged{false} for a mark
+// it did not set (found by the code reviews).
+func TestThreadChangedGoesWithSession(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		do   func(t *testing.T, m *Shell)
+	}{
+		{"signed in as another user", func(t *testing.T, m *Shell) {
+			feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "bob"}, Previous: "ada"}})
+		}},
+		{"identity of another account", func(t *testing.T, m *Shell) {
+			feed(m, serverMsg{0, client.IdentityChanged{You: proto.User{UserID: "bob"}, Previous: "ada"}})
+		}},
+		{"sign-in after sign-out as another user", func(t *testing.T, m *Shell) {
+			s := &m.servers[0]
+			s.session, s.youID = ended(t, s.addr), "bob"
+			m.dropOtherUsers(0, Server{Address: s.addr, Session: ended(t, s.addr)}, SignInOutcome{User: ada()})
+		}},
+		{"sign-in again as the same user", func(t *testing.T, m *Shell) {
+			// The new session sends no false for a mark it does not set
+			// (found by the second code review).
+			s := &m.servers[0]
+			s.session, s.youID = ended(t, s.addr), "ada"
+			next, err := client.New(client.Config{Address: s.addr})
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv := Server{Address: s.addr, Session: next}
+			if m.dropOtherUsers(0, srv, SignInOutcome{User: ada()}) != "" {
+				t.Fatal("the same user dropped")
+			}
+			m.connect(0, srv)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			servers, ev := roomServers()
+			m := shellWith(Options{}, 100, 22, servers, ev...)
+			feed(m, serverMsg{0, client.ThreadChanged{RoomID: "o1", Changed: true}})
+			if r := m.roomOf(roomRef{0, "o1"}); r == nil || !r.changed {
+				t.Fatal("no mark to start with")
+			}
+			tc.do(t, m)
+			if r := m.roomOf(roomRef{0, "o1"}); r == nil || r.changed {
+				t.Error("the mark stayed with the new session")
+			}
+		})
 	}
 }

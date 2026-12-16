@@ -41,6 +41,10 @@ type room struct {
 	key    string        // the sort key (sortKey)
 	// read is its read cursor and unread counts (unread.go).
 	read readState
+	// changed: a joined thread that is not open has news since its saved
+	// position (client.ThreadChanged, the sidebar's ◦; slice M3.1a). The
+	// session decides it; it comes back with each rebuilt row.
+	changed bool
 }
 
 // roomRef names a room: the server's index and the room_id.
@@ -248,6 +252,9 @@ func (s *server) forgetRecovered() {
 	for _, r := range s.rooms {
 		r.ready = r.failed
 		r.read = readState{} // the session forgot the account's cursors
+		// M3.1a: and its threads' marks; a new session sends only the
+		// marks it sets (found by the code review).
+		r.changed = false
 	}
 }
 
@@ -264,7 +271,7 @@ func (s *server) roomsUpdated(ev client.RoomsUpdated) bool {
 		}
 		r := newRoom(c)
 		if o != nil {
-			r.ready, r.failed, r.read = o.ready, o.failed, o.read
+			r.ready, r.failed, r.read, r.changed = o.ready, o.failed, o.read, o.changed
 		}
 		s.addRoom(r)
 	}
@@ -356,7 +363,7 @@ func (s *server) roomsListed(ev client.RoomsListed) bool {
 	for _, c := range ev.Joined {
 		r := newRoom(c)
 		if o := old[c.ID]; o != nil {
-			r.ready, r.failed, r.read = o.ready, o.failed, o.read
+			r.ready, r.failed, r.read, r.changed = o.ready, o.failed, o.read, o.changed
 		}
 		s.addRoom(r)
 	}

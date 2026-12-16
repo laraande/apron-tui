@@ -213,6 +213,10 @@ Work that can be slow never runs on the Bubble Tea goroutine: terminal
 emulation (D§9.4) and markdown rendering of large texts run in workers with a
 budget, and deliver finished lines or grids as messages.
 
+`ThreadChanged` (M3.1a) tells the UI that a joined thread that is not open
+has, or no longer has, news past its saved position `T` (D§6.4 "Threads");
+the sidebar's `◦` follows it.
+
 `tail` and `pipe` use the same `client.Session` without `ui`.
 
 ---
@@ -1314,19 +1318,25 @@ D§7.7.
 - **Who owns what:** the session owns each room's `read`, `checkpoint`
   (`C`, `T` for a thread), and the copy of an entry for a new `user_id`
   (D§5.7 step 1), through one store the UI's command gives it
-  (`client.Saved`: `Reads`, `SetRead`, `SetCheckpoint`, `CopyUser`; the
-  client imports no `persist`). The UI owns only `active_room`. The UI
-  learns a room's saved `read`, which places its divider, from the room's
-  `Unread` event.
+  (`client.Saved`: `Reads`, `Checkpoints`, `SetRead`, `SetCheckpoint`,
+  `CopyUser`; the client imports no `persist`). The UI owns only
+  `active_room`. The UI learns a room's saved `read`, which places its
+  divider, from the room's `Unread` event.
 - **When it advances:** the session saves `R` as it moves by a Read or a
   mark, and as the UI draws a room's newest message while `R` is there
   already; it never lowers a saved `read`. A room whose log started over
   (N3) forgets its `read`. The UI saves `active_room` once the user moves.
-  The session saves no `checkpoint` yet: M3's checkpoints slice does, with
-  the thread "changed" mark that needs it; until then the file's are
-  carried through unchanged. In the UI `C0` is never a resume point
-  (below). A guest that is new on every connection saves nothing (as
-  `tail`, N68). What `read` is kept for, and its limits: N101.
+  Since M3.1a the session also saves a tracked room's `checkpoint` each
+  time `C` moves (a thread's `T`: below and D§6.4 "Threads"), never once
+  its context is done (I3). After a capped recovery `C` is past the gap
+  it left (D§6.4 step 5), so the saved `C` is no gap-free position and is
+  never used as one: only as a thread's `T`, and in the reset check
+  (below). It forgets
+  the `checkpoint` when the room is left, when a full listing no longer
+  names it (a room left while apron-tui was closed too), or when its log
+  started over (N3); the `read` stays. In the UI `C0` is never a resume
+  point (below). A guest that is new on every connection saves nothing
+  (as `tail`, N68). What `read` is kept for, and its limits: N101.
 - **When it is written:** the command's store marks the file dirty at each
   change and writes it at most every 2 s, and on exit, after the sessions
   have stopped (a Read not yet applied is saved then). The writes run on a
@@ -1339,7 +1349,8 @@ D§7.7.
   the same server runs with persistence off, and says so; it keeps the
   `read` and `checkpoint` its session saves in memory for that run, and
   writes nothing (so does a process whose `state.json` did not open, and a
-  guest new on each connection, but they keep only `read`, N101). `tail`
+  guest new on each connection, which keeps both for that connection,
+  N101). `tail`
   writes only its own file, `tail-<name>.json`, which has the shape above
   without `active_room`; it carries `read` through unchanged (G11). It takes
   `tail-<name>.lock` with a non-blocking try; a second `tail --resume` with
@@ -1350,12 +1361,15 @@ D§7.7.
   that was not written (I3); once a line fails to write (a full disk), or
   the lock file is gone (a logout), nothing more is saved. Once the
   session ends, the client reports no move: a record dropped at shutdown
-  must not be passed by a saved checkpoint. The client keeps the latest
-  `C` of each user it saw in the process; a sign-in seeds from it, so an
-  identity that comes back resumes where it was, and after a change of
-  identity a room the previous user tracked starts again from the new
-  user's position. With `--room` given by id, only that room is seeded
-  (N68).
+  must not be passed by a saved checkpoint. With `Config.Positions` (`tail
+  --resume`) the client keeps the latest `C` of each user it saw in the
+  process; a sign-in seeds from it, so an identity that comes back
+  resumes where it was, and after a change of identity a room the
+  previous user tracked starts again from the new user's position. With
+  `--room` given by id, only that room is seeded (N68). Reporting `C`
+  (`Config.Checkpoints`) seeds nothing by itself, and `New` refuses
+  `Positions` together with a `PageCap`, whose gap `C` would jump over
+  (the M2 design review's D-m3, M3.1a).
 - **What it is used for.** The store is not persisted, so after a restart `C0`
   is a position, not a checkpoint in the sense of I1. It is used as:
   1. the resume point of `apron-tui tail --resume` (everything after `C0`,
@@ -1366,10 +1380,10 @@ D§7.7.
      catch-up, and its recovery runs steps 1 to 3 against `C0` as against
      any `C`. The empty tip claims no record, so I1 holds. A room with a
      `C0` that the listing does not show as joined loses it;
-  2. the fallback for the read cursor when the server keeps none (D§6.4
-     step 7);
-  3. the "changed" mark of a thread that is not open (D§6.4);
-  4. the defensive reset check (D§6.4 step 1, N3).
+  2. the "changed" mark of a thread that is not open (D§6.4);
+  3. the defensive reset check (D§6.4 step 1, N3); for a thread, also a
+     room record's `latest_log_id` below its saved `T` (D§6.4 "Threads").
+  Step 7 of D§6.4 fills from `R` only: a `C0` may pass a gap (D-m3).
 - Within one process, across reconnects, `C` is a true checkpoint and recovery
   resumes from `C + 1`.
 
@@ -1510,7 +1524,9 @@ Recover(room):
 
   6. Evict.  If F grew: Trim(room, F).                    -- N5
 
-  7. Fill for unread counts.  target := R + 1, or C0 + 1 when no R is known.
+  7. Fill for unread counts.  target := R + 1 (1 for a room joined while running, N96).
+     -- no R known: nothing fills. C0 gave a target only while Positions could go
+     -- with a page cap; New refuses both (D-m3, M3.1a)
      While tip.lo > max(target, F) and fewer than `cap` pages: LoadOlder(room, tip).
      -- each page takes one of the four slots, after the rooms that wait to recover
      -- never into a gap: with a segment below the tip (a capped recovery left a gap),
@@ -1608,10 +1624,33 @@ How the steps map to §4.3.5:
 it"):
 
 - A thread that was never opened is `direct`. Live records apply. The sidebar
-  marks it "changed", without a count, when a room record frame reports
-  `latest_log_id` above the persisted `T`, or when a live record arrived for
-  it (P-m5). §4.2.3 says messages in a thread do not cause `updated`, so the
-  listing and live delivery are the only signals.
+  marks it "changed" (`◦`), without a count, while its newest known position
+  is above its `T` (P-m5; M3.1a B3). That position is the greatest of the
+  `latest_log_id` of a room record (a listing, a join, an `updated`) and the
+  `log_id` of a live record for it that is not your own message or reaction
+  (from this or another client of yours): another user's reactions or
+  membership record marks it too, and so does another user's edit or move
+  of your message after a listing (spec §4.4 keeps `from`, so live it
+  reads as yours; N140). §4.2.3 says messages in a thread do not cause
+  `updated`, so these are the only signals. The session sends the mark
+  as `ThreadChanged` (D§3), when it appears and when it goes. Only a joined
+  thread has it, on a server with `rooms` and `history`.
+- A thread with no saved `T` (a first run of this build, or one never
+  opened) takes its newest known position when first seen as its `T`, and
+  saves it: only what comes after marks it (B4, N140). The mark goes, and
+  `T` moves to the thread's newest known position and is saved, when a
+  mark read covers it (`m`, `/read`, `/read all`; B5, N140). An opened
+  thread is tracked, so it has no mark, and its `T` is its `C`, saved as
+  its records come (never from a head its recovery has not reached, I3; a
+  mark read leaves it to them).
+  Your own message, when nothing unseen lies before it, moves `T` to it,
+  so the listing that later carries it as `latest_log_id` marks nothing;
+  after news it marks nothing new, but a mark read moves `T` past it.
+  A thread whose log started over (N3) takes its first position again:
+  when a listing's or a join's `latest_log_id` (the log's greatest, §4.2.1)
+  is below the saved `T`, whatever the process saw before; an `updated`
+  record's (§4.2.3: from its last record change) keeps `T`. An opened
+  thread's restart is found by its recovery.
 - Opening a thread runs `Recover`: in the UI, the pane watching a joined
   thread opens it. Its checkpoint is `T`, persisted like `C`. Its H is the
   greater of the frame's `latest_log_id` and the newest record that came
@@ -2937,7 +2976,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Joined threads nested under their room | `parent_room_id` (§4.2) | `rooms` | Not shown |
 | Private marker `🔒` (ASCII `[p]`) | `private: true` (§4.2.4) | `rooms` | None |
 | Unread `●` and bold; mentions `(3)`; lower bound `(3+)`; not yet known `…` | D§4.5; `body.mentions` (§3.5.5) | cursor sync needs `activity` | Cursor kept locally only |
-| Thread "changed" `◦` | D§6.4 | `rooms` | - |
+| Thread "changed" `◦` (ASCII `~`): a joined thread that is not open with news past its saved `T` (D§6.4); at the row's end, faint, only when the row has no other mark, the name not bold; in the switcher's rows too; no bell, and not counted in "unread elsewhere" or the Rex status record (M3.1a B6) | D§6.4 | `rooms` and `history` | None |
 | Muted `🔕` (ASCII `[m]`) before the name, after a lock, and the row dim; a thread muted with its room dim only (M2.2h3) | `status` notifications `{room_id?, mute}` (§4.5.3); a room mute covers its threads | `status` | No mutes |
 | Signed-out server | D§7.1 | - | - |
 | Number `1`–`9` next to the first nine rows of the sidebar, threads included, across servers | Local | - | - |

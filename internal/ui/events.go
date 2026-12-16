@@ -93,6 +93,10 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.noticesMessage(i, ev)
 	case client.Unread:
 		s.unreadEvent(ev)
+	case client.ThreadChanged:
+		if r := s.rooms[ev.RoomID]; r != nil {
+			r.changed = ev.Changed
+		}
 	case client.RoomView:
 		m.paneRoomView(i, ev)
 	case client.Warning:

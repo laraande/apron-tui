@@ -17,6 +17,7 @@ import (
 // its reads never change; the calls are recorded all the same.
 type memSaved struct {
 	reads  map[string]map[string]store.LogID
+	cps    map[string]map[string]store.LogID // saved checkpoints
 	frozen bool
 	sets   []string // "read ada g 120", "copy ada ada2"
 }
@@ -41,8 +42,24 @@ func (m *memSaved) SetRead(user, room string, r store.LogID) {
 	}
 }
 
+func (m *memSaved) Checkpoints(user string) map[string]store.LogID { return maps.Clone(m.cps[user]) }
+
 func (m *memSaved) SetCheckpoint(user, room string, c store.LogID) {
 	m.sets = append(m.sets, "checkpoint "+user+" "+room+" "+c.String())
+	if m.frozen {
+		return
+	}
+	if m.cps == nil {
+		m.cps = map[string]map[string]store.LogID{}
+	}
+	if m.cps[user] == nil {
+		m.cps[user] = map[string]store.LogID{}
+	}
+	if c == 0 {
+		delete(m.cps[user], room)
+	} else {
+		m.cps[user][room] = c
+	}
 }
 
 func (m *memSaved) CopyUser(from, to string) {
@@ -114,7 +131,8 @@ func TestSessionSavesReads(t *testing.T) {
 		h.s.Read("ada", "a", 100) // below what is saved
 		h.s.Read("ada", "a", 120) // saved already
 		unreads(h)
-		want := []string{"read ada a 120", "read ada b 1120"}
+		// The checkpoints as the rooms recovered (M3.1a B1), then the reads.
+		want := []string{"checkpoint ada a 120", "checkpoint ada b 1120", "read ada a 120", "read ada b 1120"}
 		if !slices.Equal(saved.sets, want) {
 			t.Errorf("saved %v, want %v", saved.sets, want)
 		}
@@ -140,7 +158,7 @@ func TestSessionSavesMarkedRooms(t *testing.T) {
 		if u := unreads(h)["a"]; u.R != 120 || u.Saved != 120 {
 			t.Errorf("marked: %+v", u)
 		}
-		if !slices.Equal(saved.sets, []string{"read ada a 120"}) {
+		if !slices.Equal(saved.sets, []string{"checkpoint ada a 120", "read ada a 120"}) {
 			t.Errorf("saved %v", saved.sets)
 		}
 	})
@@ -186,7 +204,7 @@ func TestSessionSavesReadAtEnd(t *testing.T) {
 		if err := <-h.done; !errors.Is(err, context.Canceled) {
 			t.Fatalf("run: %v", err)
 		}
-		if !slices.Equal(saved.sets, []string{"read ada a 120"}) {
+		if !slices.Equal(saved.sets, []string{"checkpoint ada a 120", "read ada a 120"}) {
 			t.Errorf("saved %v", saved.sets)
 		}
 	})

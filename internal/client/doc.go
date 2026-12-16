@@ -99,7 +99,8 @@
 //   - the shell's own fields, among them the status bar's (YourStatus,
 //     Notice's reason, and the state and frame of StateChanged and
 //     ServerChanged), the bell (Notify), the record's room scopes
-//     (RoomScope) and the quiet state (Quiet);
+//     (RoomScope), the quiet state (Quiet) and a thread's changed mark
+//     (ThreadChanged, threadpos.go);
 //   - follow… (signin.go): a sign-in started from inside the UI.
 //
 // StatusResult, MuteResult, Marked and OutboxChanged each end in one

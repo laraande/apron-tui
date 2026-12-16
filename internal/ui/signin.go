@@ -372,6 +372,12 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	if srv.Session == nil {
 		return nil
 	}
+	// M3.1a B3: a new session sends ThreadChanged only for the marks it
+	// sets, never a false for one the old session sent, so the old marks
+	// go now, the same user's too (found by the second code review).
+	for _, r := range s.rooms {
+		r.changed = false
+	}
 	var cmd tea.Cmd
 	if old != nil {
 		if err := srv.Session.Adopt(old); err != nil {

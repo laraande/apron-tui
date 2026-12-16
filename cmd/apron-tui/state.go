@@ -70,6 +70,13 @@ func (l *laterSaved) Reads(user string) map[string]store.LogID {
 	return nil
 }
 
+func (l *laterSaved) Checkpoints(user string) map[string]store.LogID {
+	if st := l.st.Load(); st != nil {
+		return st.Checkpoints(user)
+	}
+	return nil
+}
+
 func (l *laterSaved) SetRead(user, room string, r store.LogID) {
 	if st := l.st.Load(); st != nil {
 		st.SetRead(user, room, r)
@@ -106,6 +113,20 @@ func (s *uiState) Reads(user string) map[string]store.LogID {
 	for room, p := range s.pos.Rooms(user) {
 		if r, err := proto.ParseLogID(p.Read); err == nil && r > 0 && proto.ValidOpaqueID(room) {
 			out[room] = r
+		}
+	}
+	return out
+}
+
+// Checkpoints implements client.Saved. A value that is not a log_id is no
+// checkpoint.
+func (s *uiState) Checkpoints(user string) map[string]store.LogID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]store.LogID{}
+	for room, p := range s.pos.Rooms(user) {
+		if c, err := proto.ParseLogID(p.Checkpoint); err == nil && c > 0 && proto.ValidOpaqueID(room) {
+			out[room] = c
 		}
 	}
 	return out

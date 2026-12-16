@@ -310,14 +310,18 @@ func TestPM4_UserFrameChangesIdentity(t *testing.T) {
 
 // N70: the same account under a new user_id (old names the previous one),
 // sent as you with old or as new with old: the positions are copied to
-// the new user_id, and the rooms keep their rows.
+// the new user_id, and the rooms keep their rows. Only a session with
+// Positions (tail) keeps the positions known in the process to copy
+// (D-m3): reporting them alone (Checkpoints) copies nothing.
 func TestN70_SameAccountCopiesPositions(t *testing.T) {
 	for _, notice := range []string{
 		`{"you":{"user_id":"ada2"},"old":{"user_id":"ada"}}`,
 		`{"new":{"user_id":"ada2"},"old":{"user_id":"ada"}}`,
 	} {
 		synctest.Test(t, func(t *testing.T) {
-			_, h, c := liveAt100(t, func(c *Config) { c.Checkpoints = true })
+			_, h, c := liveAt100(t, func(c *Config) {
+				c.Checkpoints, c.Positions = true, map[string]map[string]proto.LogID{}
+			})
 			c.Notify("message", m("110", "110", "a"))
 			drain(h)
 			c.Notify("user", notice)

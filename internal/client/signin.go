@@ -156,6 +156,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	// N84: another account; its rows come with its listing.
 	l.st.unlisted = l.st.unlisted || l.newIdentity && l.server.HasCapability("rooms")
 	l.st.noRooms = !l.server.HasCapability("rooms")
+	l.st.noHistory = !l.server.HasCapability("history")
 	issued := ar.Token != "" && offers(l.server, "token")
 	l.st.noSave = scheme == "guest" && !issued // as tail (N68)
 	l.st.loadSaved(prev, false)

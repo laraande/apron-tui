@@ -87,7 +87,7 @@ and adds something the user can run or check.
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | done |
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | done |
 | **M2.5** | Tooling, alongside the M2 review and the first M3 PRs (it holds neither back): the docs describe how work is done now (`docs/PROCESS.md`); the parked slice-build chain's machinery removed; the gaps it left closed; a thin workflow from a brief to an open PR (`docs/TOOLING.md`, "Now") — sliced | One real backlog bug goes from its fix brief to an open PR in a single run | done |
-| **M3.x** | After the M2 review (see Next). One PR each, checkpoints first: checkpoints (saved, not resumed); commands + completion, with rooms not joined and room management; mentions; replies; edit/delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count — sliced | Each feature as it lands | next |
+| **M3.1** | After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands + completion, with rooms not joined and room management; mentions; replies; edit/delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count — sliced | Each feature as it lands | in progress |
 | **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr` (in M2 instead if OSC 52 doesn't reach the phone); the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 
@@ -448,11 +448,35 @@ slices runs on the first M3 slices (Next).
 | #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 
-## Now
+## Now: M3.1, commands, mentions, replies, edits, threads
 
-Closing the M2 review (step 5 of "M2 review" under Next): the session
-owns the saved positions (design review decision 1), in its own PR; then
-the M3 slice proposal, and M3's first slice, checkpoints.
+Agreed 2026-12-16 (the user), after the M2 review (done, #361); the
+increment is M3.1 (the slice tooling takes numbered ids: briefs `M3.1a`
+to `M3.1o`). Item numbers are those of "Design coverage", M3. Each slice
+is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
+row's scope is its own PR, merged before that slice starts. The
+workflow's trial (M2.5, Next) runs on a, b and c.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** checkpoints | The session saves each room's `C` and each thread's `T` in `state.json` through `client.Saved` (`SetCheckpoint`), beside the read cursor; after a restart a room still opens at its newest page, never at `C` (DESIGN §6.2); a joined thread not open gets the sidebar's "changed" `◦` (DESIGN §8.4) when its newest known position (the `latest_log_id` of a listing, a join or an `updated`, or a live record not your own) is past `T` (DESIGN §6.4). The design review's D-m3: reporting `C` no longer seeds, `New` refuses `Positions` with `PageCap`, and a test pins that the UI never resumes from a known position. No mockup | item 13 [P-m5] | in review | #362 |
+| **b** commands | After the chore "The outbox takes every write" (design decision 3). A line that starts with one `/` goes as a `command` (DESIGN §8.7), "this server has no commands" without it; the server's answer shows as notices in the current room, errors as local notices; local `/nick` and `/status` (the current server only), `/mute`, `/unmute`, `/keys`, `/quit`; `/help` from the server with the local `/keys` line, and the help lists the commands. First commit: the health review's refactor #1 (the binding table the one list of commands; BACKLOG "Refactors at the start of three M3 slices"). Also fixes the Bugs entry "A command draft with a line break runs as its words joined". No mockup | item 7 (`/help`, `/keys`) [V-UX-13]; item 1 (the rows of DESIGN §8.7); item 19 (`commands.json`, `request-errors.json`'s command) | planned | |
+| **c** completion | The popup and its keys, with `/` (local commands and `ext:command_list`), `#` (known rooms) and `:` (emoji) (DESIGN §8.8); nothing it inserts holds a bidi control. Mockup first | item 12 (the completion popup golden, popup keys) [UX-4, UX-13]; item 9 (completion) [S-M11, decision 6]; item 20 (`Esc` delay) | planned | |
+| **d** rooms not joined | After the chore "Sidebar rooms as one `RoomList` snapshot" (design decision 2). With `rooms`, the switcher lists the rooms not joined as a group under the joined ones, each with its member count, and `Enter` joins and opens one (DESIGN §8.4, spec 4.2.1); `/join #room`, `/leave`. The sidebar's heading for them stays in docs/BACKLOG.md. Mockup first | item 14; item 19 (`membership.json`'s join and leave) | planned | |
+| **e** room management | With `rooms` (spec 4.2.2, 4.2.4): `/create [private] <title>`, `/rename <title>`, `/describe <text>`, `/add @user`, `/remove @user`, local with `rooms` and sent as a `command` without it (N116); the private-room check; `unsupported` shown, not retried; N124, N126. Moving a message is in h. Mockup first | item 15, but moving a message (h); item 19 (`rooms.json`, `request-errors.json`'s createRoom) | planned | |
+| **f** mentions | `@` completion; a mention shown as typed; `body.mentions` from members only, never a look-alike or `@&role`; `@mallory` shown as `@mallory`; an ID with a zero-width character inserts nothing and says why; look-alikes marked in the popup and in message text (the member list's mark comes with M4's member list) | item 2 [decision 8, UX-24, P-n4]; item 3 [S-M1]; item 6 [V-S-3], but the member list (M4), with M0's "both marked look-alikes"; item 19 (`users.json`, `membership.json`'s members) | planned | |
+| **g** replies | `r` and the reply bar; long messages fold (DESIGN §8.5). First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once). Mockup first | item 12 (the reply golden, folding) [UX-N-e] | planned | |
+| **h** edit and delete | `e`, `d` with its confirm, `up_edits_last`; an edit sends no `ext`, `ext:settings` ignored without it; a queued edit against the current state, a lost edit result; keys hidden in the help without `edit` (the first key a capability hides); an edit's load holds no bidi control; moving a message to another room: `M` in selection mode, then the switcher's picker, hidden without `edit`. No mockup | item 1 (hidden by capability) [UX-N-c]; item 4 [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 9 (edit load); item 12 (the edit golden, `up_edits_last`) [decision 1]; item 15 (moving a message); item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | planned | |
+| **i** reactions | The `+` picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; `:` searches, `:100` picks no recent; a queued reaction applies to the current set. Mockup first | item 7 (`:100`) [V-UX-10]; item 5 (reaction) [P-M2]; item 12 (the picker golden) [UX-16]; item 19 (`reactions.json`) | planned | |
+| **j** threads | `t` and `/thread`, with the thread title; a prefill holds no bidi control; N12; a thread's `loadRoom`; by hand, slice a's `◦` (M3.1a B7). No mockup | item 12 (the thread title golden); item 9 (thread prefill); item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | planned | |
+| **k** read cursor sync | `read_message_id` through `activity` (DESIGN §4.5), sent whenever the server allows it, with no setting; counts survive a reconnect and a restart; other users' cursors ignored; N122 and N107 decided again. First commit: the Bugs entry "A read or mark made just before a log restart or account switch can be saved wrong" (the generation in `Unread`). No mockup | item 11 [P-n6 (cursors), N14] | planned | |
+| **l** idle status | With `status`: `status {idle}` after `idle_after` without input, `idle: false` at the next; coming back from the editor sends `idle: false` and reads nothing (N107). First commit: refactor #3 (`fitStatus` as a list of parts) unless m came first. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | planned | |
+| **m** typing | Typing sent and shown, never your own echo; shown as a status bar part, the first dropped when narrow; always sent, no setting. Mockup first | item 1 (the typing rows of DESIGN §8.9); [P-n6] (typing echo); item 19 (`core-session.json`'s typing) | planned | |
+| **n1** copy and links view | `y` copies the drawn text and asks before more than one line; the `o` view (a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies); Apron links (first `server`, none with `token` offers a join); `y` on a failed outbox row (from M2.3b2). No mockup | item 8 [V-S-7, V-UX-9]; item 10 [S-M10, S-M4, S-L9]; item 20 (OSC 52 by hand) | planned | |
+| **n2** links | `L` copies a message link in selection mode and a room link on the sidebar cursor (spec A.4, N125); `/log`, `/server`; `#room_id` in text shows the room's title (spec A.3). No mockup | item 17 | planned | |
+| **o** window title | `apron-tui (3)` with `title_unread = true` (DESIGN §8.1), counting what the bell counts (mentions and private messages under `notify_about`). No mockup | item 18 | planned | |
+
+**Changes:** none yet.
 
 ## Next
 
@@ -520,18 +544,14 @@ the M3 slice proposal, and M3's first slice, checkpoints.
      and 7 are docs/BACKLOG.md chores, each due before the M3 work it
      names: "Sidebar rooms as one `RoomList` snapshot", "The outbox
      takes every write" and "Import rules per package". The M2 review is
-     done when decision 1 is merged.
+     done when decision 1 is merged: done 2026-12-16 (#361).
 - **M2.5** The tooling milestone is done (Done, above): row d's
   acceptance run passed (#310). The workflow's trial over three slices
   runs on the first three M3 slices: the workflow stays if at least 2
   of the 3 runs finish without a stop whose cause is its own tooling.
   Each slice PR's Reviews names such a stop; fix runs don't count.
-- **M3.x** Checkpoints first, at the user's request (2026-12-11); then commands and completion, with rooms not joined and room management; mentions; replies; edit and delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count.
-  Before the first slice that sends a write other than a post (commands
-  is the first), the outbox takes every write (BACKLOG "The outbox takes
-  every write", design review decision 3); before rooms not joined (item
-  14), the sidebar as one `RoomList` snapshot (BACKLOG, decision 2). The
-  slice list is proposed and agreed before the checkpoints brief.
+- **M3.1** Sliced and in progress: the slice list is under "Now"
+  (agreed 2026-12-16).
 - **M4.x** Upload embeds (the card and `/upload`); append embeds, with `actions` embeds; VT pre-filter and terminal embeds; notifications; member list and status, with room descriptions.
 - **M5** `pipe`, `send` and `login --qr` (in M2 instead if OSC 52 doesn't reach the phone).
   With it, the phone hand checks owed from M2.2, M2.3 and M2.4, moved
@@ -680,29 +700,54 @@ places lists each part.
 
 ### M3
 
-All open, for the M3.x PRs (sliced when M3 starts):
+All open but item 9's view part; the slice each goes to is in brackets
+(the slice list, "Now", 2026-12-16):
 
-1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow is left out of the help, per row, with a test (UX-N-c, from M2.2g).
+1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
+   is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b,
+   h, m)
 2. Mentions in `body.mentions`, look-alikes not [decision 8, UX-24, P-n4].
-3. `@mallory` shown as `@mallory` [S-M1].
-4. Edit sends no `ext`; `ext:settings` ignored [P-m7].
-5. Queued edit and reaction against the current state; a lost edit result [P-M2, V-P-6].
-6. Completion with zero-width and look-alike IDs; look-alikes marked in the popup, the member list, and message text (also the M0 "both marked look-alikes" part) [V-S-3].
-7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13]; `/keys` opens the help and the help lists the commands (`commandsWork`, from M2.2g).
-8. `o` view and copy limits [V-S-7, V-UX-9].
+   (M3.1f)
+3. `@mallory` shown as `@mallory` [S-M1]. (M3.1f)
+4. Edit sends no `ext`; `ext:settings` ignored [P-m7]. (M3.1h)
+5. Queued edit and reaction against the current state; a lost edit result [P-M2,
+   V-P-6]. (M3.1h edit; M3.1i reaction)
+6. Completion with zero-width and look-alike IDs; look-alikes marked in the
+   popup, the member list, and message text (also the M0 "both marked
+   look-alikes" part) [V-S-3]. (M3.1f; the member list: M4)
+7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13]; `/keys`
+   opens the help and the help lists the commands (`commandsWork`, from M2.2g).
+   (M3.1b `/help`, `/keys`; M3.1i `:100`)
+8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.1n1)
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
-10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4, S-L9].
-11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14]; the thread mark from `T`: item 13.
-12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13, decision 1, UX-N-e].
-13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in `state.json` (N101), never a resume point (D§6.2); a thread's changed mark from `T` [P-m5].
-14. Rooms not joined, with commands: listed in the switcher and joined on Enter, with `rooms` (spec 4.2.1).
-15. Room management, with commands: create, rename, describe, add and remove people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4; open: N124, N126).
-16. Idle status with `status` (spec 4.5.3, N107).
-17. Links: copy a room or message link without the address's query (spec A.4; open: N125); `/log` or `/server`; `#room_id` with its title (spec A.3).
-18. The unread count in the window title, opt-in with `title_unread` (D§8.1, UX-N-f).
-19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and `status.json`'s idle cases.
-20. By hand: OSC 52 from `y` and `o`; `Esc` delay.
-
+   (M3.1c completion; M3.1h edit load; M3.1j thread prefill; the view: done
+   #293, `TestViewGolden`)
+10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
+    S-L9]. (M3.1n1)
+11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
+    the thread mark from `T`: item 13. (M3.1k)
+12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13,
+    decision 1, UX-N-e]. (M3.1c popup; M3.1g reply, folding; M3.1h edit,
+    `up_edits_last`; M3.1i picker; M3.1j thread title)
+13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in
+    `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
+    from `T` [P-m5]. (M3.1a)
+14. Rooms not joined, with commands: listed in the switcher and joined on Enter,
+    with `rooms` (spec 4.2.1). (M3.1d)
+15. Room management, with commands: create, rename, describe, add and remove
+    people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4;
+    open: N124, N126). (M3.1e; moving a message: M3.1h)
+16. Idle status with `status` (spec 4.5.3, N107). (M3.1l)
+17. Links: copy a room or message link without the address's query (spec A.4;
+    open: N125); `/log` or `/server`; `#room_id` with its title (spec A.3).
+    (M3.1n2)
+18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
+    UX-N-f). (M3.1o)
+19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
+    `status.json`'s idle cases. (M3.1b, d, e, f, h, i, j, l, m: each slice's row
+    names its fixtures)
+20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.1n1 OSC 52; M3.1c `Esc`
+    delay)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4

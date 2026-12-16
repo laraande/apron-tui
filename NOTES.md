@@ -235,6 +235,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N137 | A kept name older than a later message's recorded `from` | upstream | M2 | `TestN137_KeptNameStaysAfterLeaving` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (a) decided by the user, 2026-12-14 |
 | N138 | A reactor with no kept user object shows as its `user_id` | ours | M2 | `TestN138_ViewReactorNotKeptShowsUserID` | open, interim; found in the M2.4f2 spec review, 2026-12-14; the brief's B5 |
 | N139 | Length of room and user ids in the positions files | upstream | M2 | `TestN139_PositionsFileStaysWithinLimit`, `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`, `TestSaveOverLimitDropsLongestActiveRoomsLast`, `TestSnapshotLeftOutIsForgotten` | open, interim; found in the fix-positions-file-over-limit spec review, 2026-12-16 |
+| N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3998,6 +3999,67 @@ room or user ids long enough that the positions files (`state.json`,
   `TestSaveOverLimitDropsLongestActiveRoomsLast`,
   `TestSnapshotLeftOutIsForgotten`.
 
+### N140. A thread's `T` before it was opened, and a mark read (§4.2.3; D§6.4 "Threads")
+
+§4.2.3 says messages in a thread cause no `updated`, so a joined thread
+that is not open has no signal of news but its room record's
+`latest_log_id` and the live records for it. The design (P-m5) compares
+that with a saved position `T`, but a thread never opened has no `T` (an
+opened thread's `T` is its `C`, saved as it moves), and nothing says what
+a mark read does to the mark. Decided with the M3.1a brief, 2026-12-16.
+
+- Question (ours): what is `T` of a thread that was never opened (the
+  first run of this build, or a thread joined later), and what clears the
+  mark?
+- Interim: a thread with no saved `T` takes its newest known position when
+  the session first sees it as its `T`, and saves it, so only what comes
+  after marks it (B4). A mark read over it (`m`, `/read`, `/read all`)
+  moves `T` to its newest known position and saves it (B5). Opening it
+  clears the mark; an opened thread's `T` then follows its tip as its
+  records come, never to a head its recovery has not reached (I3), by a
+  mark read neither. A live record that is your own message does not
+  count as news: when nothing unseen lies before it, it moves `T` to it,
+  so the next listing, whose `latest_log_id` it is, marks nothing; after
+  news, a mark read moves `T` past it (found by the code and spec
+  reviews, and the re-check of the fixes). The newest known position of
+  a thread is the greatest of its room record's `latest_log_id` and the
+  `log_id` of a live record for it;
+  a thread with neither has no position and no mark (when its first
+  position comes, it is taken as `T`). Every live record past `T` marks
+  the thread, a reactions record and a membership record (a join or
+  leave) too, as the next listing's `latest_log_id` would (§4.2 table:
+  it counts every record); only your own messages and reactions are
+  skipped. An edit
+  or move of your message by another user keeps `from` = you (§4.4), so
+  live it is read as yours and marks only through a later listing (the
+  known limit). Decided by the user, 2026-12-16. A thread whose log
+  started over (N3) forgets `T` when a listing's or a join's
+  `latest_log_id` (the log's greatest, §4.2.1) is below it, in the process
+  too; an `updated` record's (§4.2.3) keeps `T`; an opened thread's
+  restart is found by its recovery. A live reactions
+  record carries one element, its acting user (§4.7), so your own
+  reaction is skipped like your own message (decided by the user,
+  2026-12-16).
+- Cost: after the first run of this build, or for a thread joined while
+  the client was closed, news from before the session first saw the thread
+  is not marked.
+- What would settle it: the web client's rule for a thread's unread mark,
+  or the spec naming one.
+- Code: `internal/client/threadpos.go` (`syncThreads`, `markThreads`),
+  `internal/client/saved.go` (`saveCheckpoint`), `internal/ui/unread.go`
+  (`markOnly`).
+- Tests: `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`,
+  `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`,
+  `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`,
+  `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`,
+  `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`,
+  `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`,
+  `TestN140_LogRestartWhileClosedForgetsT`,
+  `TestN140_MarkReadInOpenedThreadSavesTAsShown`,
+  `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`,
+  `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`,
+  `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`,
+  `TestN140_ReactionWithBadFromStillCounts`.
 
 ## Closed
 

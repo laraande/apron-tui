@@ -145,10 +145,12 @@ type MarkAsk struct {
 // Marked answers a MarkRead, after the Unread events of the rooms it
 // changed: Rooms holds each room whose R moved or whose edited mentions
 // were cleared, with its R now. A room already read to its newest message,
-// with nothing unread, is not in it. Cleared names the rooms of Rooms that
-// showed a mark (an unread count or an edited mention): what the status
-// bar counts (K2 of PR #206's code review); a room whose R moved only past
-// posts of yours is in Rooms, to be saved, and not in Cleared.
+// with nothing unread, is not in it. Cleared names the rooms that showed a
+// mark (an unread count or an edited mention) among Rooms, and the
+// threads whose "changed" mark it cleared (M3.1a B5), which need not be in
+// Rooms: what the status bar counts (K2 of PR #206's code review); a room
+// whose R moved only past posts of yours is in Rooms, to be saved, and not
+// in Cleared.
 type Marked struct {
 	ID      uint64
 	Rooms   map[string]store.LogID
@@ -202,8 +204,14 @@ func (s *Session) applyMarks(st *sessionState) []Marked {
 		rooms := []string{a.Room}
 		if a.All {
 			rooms = slices.Sorted(maps.Keys(st.reads))
+			for _, t := range st.markThreads("", true) { // M3.1a B5
+				mk.Cleared[t] = true
+			}
 		}
 		for _, room := range rooms {
+			for _, t := range st.markThreads(room, false) { // M3.1a B5
+				mk.Cleared[t] = true
+			}
 			if r, cleared, ok := st.markRead(room); ok {
 				mk.Rooms[room] = r
 				if cleared {
@@ -419,6 +427,9 @@ func (st *sessionState) restartRead(room string) {
 	}
 	st.forgetRead(room, "restarted-log")
 	st.forgetSaved(room)
+	// M3.1a B1, B4: so is its C (a thread's T): the new log takes its
+	// first position again (found by the code and spec reviews).
+	st.forgetCheckpoint(room)
 }
 
 // editMention notes that a live edit made message id of the room mention
@@ -450,7 +461,8 @@ func (st *sessionState) editMention(room string, id store.LogID) {
 // no longer names it, §4.2.1).
 func (st *sessionState) leftRead(room, why string) {
 	st.forgetRead(room, why)
-	delete(st.marks, room) // N96: taken again when the room is next first seen
+	st.forgetCheckpoint(room) // M3.1a B1: its read cursor went above, as leaving does
+	delete(st.marks, room)    // N96: taken again when the room is next first seen
 	delete(st.provisional, room)
 	delete(st.joined, room)
 	delete(st.listedRooms, room)
@@ -803,6 +815,7 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 		st.sendBare(emit)
 		st.sendQuiet(emit)
 	}
+	st.syncThreads(emit) // M3.1a
 	// After the counts they changed (slice M2.4b).
 	for _, mk := range marked {
 		emit(mk)

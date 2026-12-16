@@ -603,9 +603,9 @@ func (l *loop) complete(t *track, r *recovery) {
 	l.pump()
 }
 
-// moved reports the room's C when it changed (Config.Checkpoints). A
-// room without a tip reports nothing: a saved value that lags is safe
-// (I3).
+// moved saves the room's C when it changed (Saved.SetCheckpoint, a
+// thread's T; M3.1a B1), and reports it (Config.Checkpoints). A room
+// without a tip reports nothing: a saved value that lags is safe (I3).
 //
 // Once the session's context is done, emit may have dropped a
 // MessageApplied, so nothing is reported: a checkpoint must never pass a
@@ -620,6 +620,11 @@ func (l *loop) moved(room string) {
 		return
 	}
 	t.reported = tip.Hi
+	c := tip.Hi
+	if l.st.parent(room) != "" {
+		c = max(c, l.st.savedCP(room)) // a thread's T never goes back
+	}
+	l.st.saveCheckpoint(room, c)
 	if l.st.known != nil {
 		l.knownOf(l.st.userID)[room] = tip.Hi
 	}
