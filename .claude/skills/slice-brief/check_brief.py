@@ -12,9 +12,8 @@ of its own" requires no ids), a `plan` item always, an `hc` item when
 the code touches the UI, a `by-hand` item when the row asks for one, no
 protected path in the code or checklist, no line over 80 columns (the
 rule `make check` applies, from .claude/hooks/md_line_length.py, with
-its exemptions: fenced code, table rows, headings, URLs), and a
-best-effort scan for private data (tokens, session links, non-example
-addresses).
+the exemptions its docstring lists), and a best-effort scan for private
+data (tokens, session links, non-example addresses).
 It cannot judge whether an item says the right thing: the user does that
 when the planner shows the checklist.
 
@@ -23,7 +22,7 @@ A fix brief (docs/briefs/fix-<slug>.md, `Kind: fix`; its format is in
 `plan` item and no Mockup; instead each intended behavior (F<n>) is the
 Source of some item, the Reproducing test section names its test(s) as
 `TestX`, and an item with that Source has `test` evidence. The checklist,
-protected-path and private-data checks are the same.
+protected-path, line-length and private-data checks are the same.
 
 --staged also checks what git has staged, right before the brief's commit:
 the brief alone (a fix brief's with its red test, `*_test.go` and
@@ -85,8 +84,9 @@ def _load_hook(name, file):
 # prose is not a file to change, and passes.
 is_protected = _load_hook("push_gate", "push-gate.py").is_protected
 
-# make check's line-length rule for added .md lines. A brief is new in
-# its branch, so every line of it counts as added.
+# make check's line-length rule for added .md lines, applied to every
+# line of the brief, not only the changed ones: a new brief is all added
+# lines, and a revised one is held to the same width.
 md_line_length = _load_hook("md_line_length", "md_line_length.py")
 
 # A best-effort scan for the common leaks, not a guarantee: a host written

@@ -332,7 +332,8 @@ class LineLength(Base):
         long = "x " * 50
         text = GOOD.replace(
             "## Stop and ask\n",
-            "## Stop and ask\n\n```sh\n%s\n```\n\nSee https://github.com/%s\n\n| %s |\n" % (long, long, long),
+            "## Stop and ask\n\n```sh\n%s\n```\n\nSee https://github.com/%s\n\n| %s |\n\n### %s\n"
+            % (long, long, long, long),
         )
         self.assertEqual(self.problems(text), [])
 
@@ -507,6 +508,7 @@ class FixBrief(Base):
         self.assertFixProblem(FIX.replace("`cmd/apron-tui/state.go`", "`go.mod`"), "names a protected path")
         self.assertFixProblem(FIX + "\nghp_0123456789abcdefghij\n", "a GitHub token")
         self.assertFixProblem(FIX.replace("`cmd/apron-tui/state.go`", "`internal/ui/model.go`"), "no item has 'hc' evidence")
+        self.assertFixProblem(FIX + "\n" + "x " * 45 + "\n", "columns, over 80")
 
     def test_the_fix_brief_skill_template_passes(self):
         with open(os.path.join(REPO, ".claude", "skills", "fix-brief", "SKILL.md"), encoding="utf-8") as f:

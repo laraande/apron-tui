@@ -288,7 +288,8 @@ Rules for the parts:
 
 - `python3 -I -B .claude/skills/slice-brief/check_brief.py --draft docs/briefs/<row-id>.md`
   until it prints nothing. It checks the format and the coverage of the
-  row's criteria and the decisions, not whether the items are right.
+  row's criteria and the decisions, and that no line is over 80 columns
+  (`make check`'s rule), not whether the items are right.
 - Show the user the Decisions, the Checklist and Stop and ask, and get
   their OK. Then set `Agreed:` to that day, and run the check again
   without `--draft`: it refuses `pending`.
