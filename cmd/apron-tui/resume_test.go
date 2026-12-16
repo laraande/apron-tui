@@ -393,3 +393,228 @@ func TestTailResumeStopsSavingAfterOutputFails(t *testing.T) {
 		t.Errorf("saved past a lost line: %v", err)
 	}
 }
+
+// A positions file over 4 MiB (an earlier build saved it: room ids have no
+// length bound) does not stop tail --resume: it is discarded, said once,
+// and replaced by the next save (docs/DESIGN.md §7.7).
+func TestTailResumeOversizedFileReplaced(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(state, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.TailFile(dir, "default")
+	big := `{"version":1,"address":"` + srv.URL + `","users":{"ada":{"rooms":{"` +
+		strings.Repeat("r", 4<<20) + `":{"checkpoint":"1"}}}}}`
+	if err := persist.WritePrivate(path, []byte(big)); err != nil {
+		t.Fatal(err)
+	}
+	r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
+	// Said before connecting; today tail exits 1 here instead.
+	waitFor(t, r.stderr, path+" is larger than 4 MiB; it will be replaced")
+	c := srv.Accept()
+	resumeSignIn(c, generalAt("100"))
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"x"}`))
+	waitFor(t, r.stdout, "x")
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d, want 0", code)
+	}
+	if b, err := os.ReadFile(path); err != nil || len(b) >= len(big) {
+		t.Errorf("file not replaced: %d bytes, %v", len(b), err)
+	}
+}
+
+// F4: with another tail holding the lock, an oversized file is ignored,
+// and left alone.
+func TestTailResumeOversizedFileBusy(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(state, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.TailFile(dir, "default")
+	big := `{"version":1,"address":"` + srv.URL + `","users":{"ada":{"rooms":{"` +
+		strings.Repeat("r", 4<<20) + `":{"checkpoint":"1"}}}}}`
+	if err := persist.WritePrivate(path, []byte(big)); err != nil {
+		t.Fatal(err)
+	}
+	l, ok, err := persist.TryLock(persist.TailLock(dir, "default"))
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	defer l.Unlock()
+	r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
+	waitFor(t, r.stderr, path+" is larger than 4 MiB; it is ignored")
+	c := srv.Accept()
+	resumeSignIn(c, generalAt("100"))
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d, want 0", code)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != big {
+		t.Errorf("file changed: %v", err)
+	}
+}
+
+// F5: a save that leaves rooms out is warned of once, with the count
+// (TestTailResumeNothingLeftOutNoWarning: a run that leaves none out says
+// nothing).
+func TestTailResumeLeftOutWarning(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(state, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.TailFile(dir, "default")
+	// Just under the limit as stored compactly; the save writes it
+	// indented, with the room that moves, and it no longer fits. The long
+	// room is another user's: tail forgets none of its own user's rooms
+	// here.
+	long := strings.Repeat("r", 4<<20-200)
+	body := `{"version":1,"address":"` + srv.URL + `","users":{"bob":{"rooms":{"` + long + `":{"checkpoint":"1"}}}}}`
+	if len(body) >= 4<<20 {
+		t.Fatalf("stored file %d bytes", len(body))
+	}
+	if err := persist.WritePrivate(path, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
+	c := srv.Accept()
+	resumeSignIn(c, generalAt("100"))
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"x"}`))
+	waitFor(t, r.stdout, "x")
+	c.Notify("message", msg("201", "201", "general", `{"user_id":"bob"}`, `,"body":{"text":"y"}`))
+	waitFor(t, r.stdout, "y")
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d, want 0", code)
+	}
+	want := "tail: warning: the positions of 1 rooms with long ids were not saved: the file would pass 4 MiB"
+	if n := strings.Count(r.stderr.String(), want); n != 1 {
+		t.Errorf("warning said %d times, want 1; stderr:\n%.2000s", n, r.stderr)
+	}
+}
+
+// F5: a save that leaves rooms out and then fails to write still says
+// they were left out: the rooms are gone from memory, so no later save
+// leaves them out again to say it.
+func TestTailResumeLeftOutWarningOnFailedSave(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(state, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.TailFile(dir, "default")
+	long := strings.Repeat("r", 4<<20-200)
+	body := `{"version":1,"address":"` + srv.URL + `","users":{"bob":{"rooms":{"` + long + `":{"checkpoint":"1"}}}}}`
+	if err := persist.WritePrivate(path, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
+	c := srv.Accept()
+	// tail has read the file. A folder in its place, not empty, makes
+	// every save's last step (the rename) fail: each one leaves the long
+	// room out, then fails.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(path, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	resumeSignIn(c, generalAt("100"))
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"x"}`))
+	waitFor(t, r.stdout, "x")
+	waitFor(t, r.stderr, "could not save the positions")
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d, want 0", code)
+	}
+	want := "tail: warning: the positions of 1 rooms with long ids were not saved: the file would pass 4 MiB"
+	if n := strings.Count(r.stderr.String(), want); n != 1 {
+		t.Errorf("warning said %d times, want 1; stderr:\n%.2000s", n, r.stderr)
+	}
+}
+
+// F5: a save that leaves nothing out says nothing of it.
+func TestTailResumeNothingLeftOutNoWarning(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(state, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.TailFile(dir, "default")
+	r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
+	c := srv.Accept()
+	resumeSignIn(c, generalAt("100"))
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"x"}`))
+	waitFor(t, r.stdout, "x")
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d, want 0", code)
+	}
+	if b, err := os.ReadFile(path); err != nil || len(b) == 0 {
+		t.Fatalf("nothing saved: %v", err)
+	}
+	if strings.Contains(r.stderr.String(), "were not saved") {
+		t.Errorf("warned with nothing left out; stderr:\n%.2000s", r.stderr)
+	}
+}
+
+// F5: a user entry of a user id near 4 MiB that holds nothing is removed
+// by the save: the save succeeds and says nothing was left out.
+func TestTailResumeEmptyHugeUserSavesNoWarning(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(state, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.TailFile(dir, "default")
+	// Within the limit as written; with the signed-in user's entry and
+	// the indentation of a save, over it.
+	head := `{"version":1,"address":"` + srv.URL + `","users":{"`
+	tail := `":{"rooms":{}}}}`
+	long := strings.Repeat("u", 4<<20-len(head)-len(tail))
+	if err := persist.WritePrivate(path, []byte(head+long+tail)); err != nil {
+		t.Fatal(err)
+	}
+	r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
+	c := srv.Accept()
+	resumeSignIn(c, generalAt("100"))
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"x"}`))
+	waitFor(t, r.stdout, "x")
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d, want 0", code)
+	}
+	if s := r.stderr.String(); strings.Contains(s, "were not saved") || strings.Contains(s, "could not save") {
+		t.Errorf("warned about a save that fits; stderr:\n%.2000s", s)
+	}
+	if b, err := os.ReadFile(path); err != nil || len(b) > 4<<20 || strings.Contains(string(b), long) {
+		t.Errorf("the huge empty user stayed (%d bytes, %v)", len(b), err)
+	}
+	// The signed-in user's room was saved, not dropped with the empty one.
+	p, how, err := persist.LoadPositions(path, srv.URL)
+	if err != nil || how != persist.Loaded {
+		t.Fatalf("load: %v, %v", how, err)
+	}
+	saved := false
+	for _, u := range p.Users() {
+		saved = saved || p.Rooms(u)["general"].Checkpoint != ""
+	}
+	if !saved {
+		t.Errorf("general has no saved position; users %v", p.Users())
+	}
+}

@@ -321,3 +321,69 @@ func TestStateCloseAfterLostLock(t *testing.T) {
 		t.Errorf("lost lock: %v", err)
 	}
 }
+
+// F6: an oversized state.json is used as discarded: no note, saving on,
+// and the next write replaces it.
+func TestStateOversizedFileIsDiscarded(t *testing.T) {
+	sd := stateDirFor(t)
+	dir, err := persist.EnsureServerDir(sd, stateAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.StateFile(dir)
+	big := `{"version":1,"address":"` + stateAddr + `","users":{"ada":{"rooms":{"` +
+		strings.Repeat("r", 4<<20) + `":{"read":"1"}}}}}`
+	if err := persist.WritePrivate(path, []byte(big)); err != nil {
+		t.Fatal(err)
+	}
+	st, note := openState(sd, stateAddr)
+	if st == nil || note != "" {
+		t.Fatalf("%v, %q", st, note)
+	}
+	st.SetRead("ada", "g", 120)
+	mustClose(t, st)
+	p, how, err := persist.LoadPositions(path, stateAddr)
+	if err != nil || how != persist.Loaded || p.Rooms("ada")["g"].Read != "120" {
+		t.Errorf("after the write: %v, %v", how, err)
+	}
+}
+
+// F1: a user id over the limit loses its entry: Close succeeds and the
+// file holds the other users.
+func TestStateCloseHugeUserDropsItsEntry(t *testing.T) {
+	sd := stateDirFor(t)
+	st, note := openState(sd, stateAddr)
+	if st == nil || note != "" {
+		t.Fatalf("%v, %q", st, note)
+	}
+	st.SetRead("ada", "g", 120)
+	st.SetRead(strings.Repeat("u", 4<<20+1), "gg", 120)
+	if err := st.Close(); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+	p, how, err := persist.LoadPositions(statePath(t, sd), stateAddr)
+	if err != nil || how != persist.Loaded || p.Rooms("ada")["g"].Read != "120" {
+		t.Errorf("after the write: %v, %v", how, err)
+	}
+}
+
+// F3: an oversized state.json of a newer version is not used nor written
+// over, as a small one (TestStateFileRules).
+func TestStateOversizedNewerFile(t *testing.T) {
+	sd := stateDirFor(t)
+	dir, err := persist.EnsureServerDir(sd, stateAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.StateFile(dir)
+	big := `{"version":2,"bulk":"` + strings.Repeat("x", 4<<20) + `"}`
+	if err := persist.WritePrivate(path, []byte(big)); err != nil {
+		t.Fatal(err)
+	}
+	if st, note := openState(sd, stateAddr); st != nil || !strings.Contains(note, "written by a newer apron-tui") {
+		t.Fatalf("%v, %q", st, note)
+	}
+	if b, _ := os.ReadFile(path); string(b) != big {
+		t.Error("the newer file was changed")
+	}
+}

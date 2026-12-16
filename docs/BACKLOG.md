@@ -506,24 +506,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   id and cap the muted rooms (with a log line); keep each timer with
   its request, or in a map cleared on reply or timeout.
 
-### A positions file over 4 MiB stops every later `tail --resume`
-
-- **Kind:** bug
-- **What goes wrong:** `Save` (internal/persist/positions.go) writes a
-  positions file of any size, but `LoadPositions` refuses one over
-  4 MiB. Room ids have no length bound, so a server with a few dozen
-  rooms of 100 KiB ids makes `tail --resume` save a file it then
-  cannot read: the next run prints the size error and exits 1, and so
-  does every run after, until the user finds and deletes the file. The
-  UI stops saving state for that server.
-- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
-  `config`, `debuglog`), by reading the code.
-- **Severity:** medium: a hostile or odd server, but the failure
-  sticks across runs with no hint of the cure.
-- **Fix:** the fix lane (`internal/persist`): refuse or trim a save
-  over the read limit, or read an oversized file as discarded (DESIGN
-  §7.7: losing positions costs a fetch); a test for each.
-
 ### The sign-in listener can cut off the redirect's "go back" page
 
 - **Kind:** bug
@@ -750,6 +732,28 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** the fix lane (`internal/store`): a cap on distinct emojis per
   message (§4.7 lets servers limit them too), or totals cached until the
   message's sets change; a test that bounds the work in counted steps.
+
+### The positions trim can drop the live user's room and keep a dead user's
+
+- **Kind:** bug
+- **What goes wrong:** past the 4 MiB limit, the positions save leaves
+  out room entries longest room id first, and breaks a tie by room id,
+  then user id (N139). It does not know which user is live. After a
+  `user_id` change (N70), or with N68's one entry per run for an
+  unsaved invite, the live user's copy of a long-id room can be dropped
+  while a dead user's copy of it stays, so that room prints from now (in
+  `tail`) or comes up read (in the UI) on the next run. Likewise a dead
+  user with a multi-MiB id and a short room id: its bytes count only
+  once its last room goes, so every room with a longer id, the live
+  user's included, goes first (seen in a probe by the re-check).
+- **Where seen:** the spec review of fix/positions-file-over-limit
+  (2026-12-16); recorded as a known limit in N139, not fixed there.
+- **Severity:** low: it needs a `user_id` change, or unsaved invite runs,
+  plus room ids long enough to pass 4 MiB.
+- **Fix:** the fix lane (`internal/persist`, `cmd/apron-tui`): `Snapshot`
+  takes the user ids to keep last (`tail` and the UI know theirs), or
+  entries of users not seen in a while are aged out; a test with a dead
+  and a live user holding the same long room id past the limit.
 
 ## Before the first release
 

@@ -60,8 +60,10 @@ type resumer struct {
 	saving bool
 	dirty  bool
 	last   time.Time
-	failed bool            // the last write failed, and it was said
-	told   map[string]bool // user_ids whose start was reported
+	failed bool // the last write failed, and it was said
+	// toldLeftOut: a save that left rooms out was said (F5).
+	toldLeftOut bool
+	told        map[string]bool // user_ids whose start was reported
 	// toldNoList: "no room list" was said (resumeLive).
 	toldNoList bool
 }
@@ -89,6 +91,10 @@ func openResume(sd, addr, name string, e *out.Printer) (*resumer, int) {
 	case readErr != nil:
 		e.Printf("tail: %s", sanitize.Line(readErr.Error()))
 		return nil, 1
+	case o.Oversized && r.saving:
+		e.Printf("tail: %s is larger than 4 MiB; it will be replaced", sanitize.Line(r.path))
+	case o.Oversized:
+		e.Printf("tail: %s is larger than 4 MiB; it is ignored", sanitize.Line(r.path))
 	case o.How == persist.Discarded && r.saving:
 		e.Printf("tail: %s is not a positions file of this server; it will be replaced", sanitize.Line(r.path))
 	case o.How == persist.Discarded:
@@ -161,7 +167,16 @@ func (t *tailer) flush() {
 		r.release()
 		return
 	}
-	if err := r.pos.Save(); err != nil {
+	err := r.pos.Save()
+	// Said whether or not the write worked: the rooms are gone from
+	// memory, so no later save leaves them out to say it (F5). Not when
+	// nothing could fit (F1's error): nothing was saved, and the
+	// failed-save warning says so.
+	if n := r.pos.LeftOut(); n > 0 && !r.toldLeftOut && !errors.Is(err, persist.ErrPositionsTooLarge) {
+		r.toldLeftOut = true
+		t.e.Printf("tail: warning: the positions of %s rooms with long ids were not saved: the file would pass 4 MiB", sanitize.Line(strconv.Itoa(n)))
+	}
+	if err != nil {
 		if !r.failed {
 			t.e.Printf("tail: warning: could not save the positions: %s", sanitize.Line(err.Error()))
 		}

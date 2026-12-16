@@ -87,11 +87,27 @@ func CheckServerDir(stateDir, addr string) (string, error) {
 	return dir, nil
 }
 
-// ReadPrivate reads a file of at most limit bytes without following a
-// symlink, after checking the file it opened: a regular file owned by the
-// current user, mode 0600 (docs/DESIGN.md §9.6). A missing file is an
-// error that matches fs.ErrNotExist.
-func ReadPrivate(path string, limit int64) ([]byte, error) {
+// ErrTooLarge: a file is larger than the limit given to ReadPrivate.
+var ErrTooLarge = errors.New("file is too large")
+
+// tooLargeError is the error of ReadPrivate for a file over its limit; it
+// matches ErrTooLarge and keeps its own text.
+type tooLargeError struct {
+	path  string
+	limit int64
+}
+
+func (e *tooLargeError) Error() string {
+	return fmt.Sprintf("%s is larger than %d bytes", e.path, e.limit)
+}
+
+func (e *tooLargeError) Is(target error) bool { return target == ErrTooLarge }
+
+// OpenPrivate opens a file without following a symlink, after checking
+// the file it opened: a regular file owned by the current user, mode 0600
+// (docs/DESIGN.md §9.6). A missing file is an error that matches
+// fs.ErrNotExist. The caller closes it.
+func OpenPrivate(path string) (*os.File, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		if errors.Is(err, syscall.ELOOP) {
@@ -99,20 +115,31 @@ func ReadPrivate(path string, limit int64) ([]byte, error) {
 		}
 		return nil, err
 	}
-	defer f.Close()
 	fi, err := f.Stat()
+	if err == nil {
+		err = checkPrivate(path, fi, false)
+	}
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// ReadPrivate reads a file of at most limit bytes (OpenPrivate). A larger
+// file is an error that matches ErrTooLarge.
+func ReadPrivate(path string, limit int64) ([]byte, error) {
+	f, err := OpenPrivate(path)
 	if err != nil {
 		return nil, err
 	}
-	if err := checkPrivate(path, fi, false); err != nil {
-		return nil, err
-	}
+	defer f.Close()
 	b, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
 		return nil, err
 	}
 	if int64(len(b)) > limit {
-		return nil, fmt.Errorf("%s is larger than %d bytes", path, limit)
+		return nil, &tooLargeError{path, limit}
 	}
 	return b, nil
 }
