@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -627,6 +628,37 @@ func TestRoomUpdateTitle(t *testing.T) {
 	c.Notify("message", `{"message_id":"60","log_id":"60","room_id":"new","from":{"user_id":"a"},"body":{"text":"x"}}`)
 	if m := waitFor[MessageApplied](h); m.RoomTitle != "New Room" {
 		t.Errorf("title %q", m.RoomTitle)
+	}
+}
+
+// N29, C6/C7: a room whose record holds a lone surrogate (with an ESC
+// sequence, a C1 control and U+202E in the title) is kept. The title reaches
+// the UI with U+FFFD for the surrogate and the controls as sent. The
+// sidebar's room (roomOf) shows it whether or not the store kept the record,
+// as roomOf falls back to the frame's object; the listing's title
+// (roomTitle) reads only the store, so its check is the one that shows the
+// record is kept. sanitize.Ident, which the sidebar draws the title with,
+// removes the controls (drawn in TestN29_SidebarDrawsOddTitle in
+// internal/ui).
+func TestN29_RoomTitleWithLoneSurrogate(t *testing.T) {
+	const want = "a\uFFFDb\x1b[31m\u0085\u202eZ"
+	srv := fakeserver.Start(t)
+	h := start(t, srv, nil)
+	c := srv.Accept()
+	signIn(t, c, guestServer, `{"joined":[]}`)
+	h.waitState(Live)
+	c.Notify("room_update", `{"joined":[{"room_id":"odd","title":"a\ud800b\u001b[31m\u0085\u202eZ","log_id":"50"}]}`)
+	if u := waitFor[RoomsUpdated](h); len(u.Joined) != 1 || u.Joined[0].Title != want {
+		t.Errorf("sidebar room %+v, want title %q", u.Joined, want)
+	}
+	answerEmpty(t, c)
+	c.Notify("message", `{"message_id":"60","log_id":"60","room_id":"odd","from":{"user_id":"a"},"body":{"text":"x"}}`)
+	m := waitFor[MessageApplied](h)
+	if m.RoomTitle != want {
+		t.Errorf("title %q, want %q", m.RoomTitle, want)
+	}
+	if got := sanitize.Ident(m.RoomTitle).String(); got != "a\uFFFDbZ" {
+		t.Errorf("sanitized title %q keeps a control", got)
 	}
 }
 

@@ -110,6 +110,7 @@ server-build ./cmd/s
 server-args --addr {listen}
 server-path /ws
 code-match "code" code=
+servers-file {config}/c/servers.toml
 `
 
 // A pull request's handcheck.conf can name the server commit, and nothing
@@ -117,7 +118,8 @@ code-match "code" code=
 func TestPRConfTakesOnlyTheServerCommit(t *testing.T) {
 	local := write(t, t.TempDir(), "handcheck.conf", testConf)
 	theirs := strings.NewReplacer("client-run {bin}", "client-run /bin/sh -c evil",
-		"XDG_STATE_HOME={state}", "STATE={state}", "server-commit 1111111", "server-commit 2222222").Replace(testConf)
+		"XDG_STATE_HOME={state}", "STATE={state}", "server-commit 1111111", "server-commit 2222222",
+		"servers-file {config}/c/servers.toml", "servers-file {config}/../../escape/servers.toml").Replace(testConf)
 	pr := write(t, t.TempDir(), "handcheck.conf", theirs)
 	c, err := prConf(local, pr)
 	if err != nil {
@@ -125,6 +127,9 @@ func TestPRConfTakesOnlyTheServerCommit(t *testing.T) {
 	}
 	if got := strings.Join(c.vals["client-run"], " "); got != "{bin}" {
 		t.Errorf("client-run %q", got)
+	}
+	if got := strings.Join(c.vals["servers-file"], " "); got != "{config}/c/servers.toml" {
+		t.Errorf("servers-file %q", got)
 	}
 	if got := strings.Join(c.vals["client-env"], " "); !strings.Contains(got, "XDG_STATE_HOME") {
 		t.Errorf("client-env %q", got)

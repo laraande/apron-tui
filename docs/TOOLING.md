@@ -47,18 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### The hand-check scenario language cannot write a servers.toml entry
-
-What hurt: `fix-invalid-server-entry` needs a scenario with a bad entry
-(`https://x.example/ws?key=s`) before the local aprond's address; no
-step writes the config, and the runner (`tools/handcheck`) is protected
-from a builder.
-Evidence: fix-invalid-server-entry, 2026-12-15; hits: 1.
-Fix sketch: a step such as `servers-entry ADDRESS` that appends a
-`[[server]]` to the run's servers.toml before `start`, then
-the scenario `fix-invalid-server-entry.hc` *(planned)*.
-Size: S.
-
 ### A fix run's spec review depends on the planner's `spec` flag
 
 What hurt: the planner started `brief-to-pr` with `spec: false` for a fix

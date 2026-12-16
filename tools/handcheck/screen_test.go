@@ -191,6 +191,7 @@ server-build ./cmd/s
 server-args --addr {listen}
 server-path /ws
 code-match "sign-in code" code=
+servers-file {config}/c/servers.toml
 `
 	p := write(t, dir, "sub/handcheck.conf", good)
 	write(t, dir, "sub/deeper/s.hc", "")
@@ -212,6 +213,8 @@ code-match "sign-in code" code=
 		{"client-env NOEQUALS\n", "NAME=VALUE"},
 		{"code-match one\n", "two words"},
 		{"colour red\n", "unknown key"},
+		{"servers-file /Users/me/.config/c/servers.toml\n", "servers-file"},
+		{"servers-file {config}/a {config}/b\n", "servers-file"},
 		{"client-run \"open\n", "unclosed quote"},
 	} {
 		q := write(t, dir, "bad/handcheck.conf", good+c.edit)
