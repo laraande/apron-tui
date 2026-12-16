@@ -1518,6 +1518,55 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a tap on any visible row of a draft, wrapped or with
   wide characters, puts the cursor at the tapped place, pinned by tests.
 
+### Sidebar rooms as one `RoomList` snapshot
+
+- **Kind:** chore
+- **What:** the M2 design review's decision 2 (docs/reviews/design-m2.md,
+  D-M2, accepted 2026-12-15): what the UI draws comes as a snapshot per
+  thing, as DESIGN §3 says. The sidebar's rooms become one `RoomList`
+  snapshot per server, in place of the second model `internal/ui/rooms.go`
+  keeps in step from six event types (`RoomsListed`, `RoomsUpdated`,
+  `RoomRecovered`, `RoomRecovery`, `RoomRestarted`, and `MessageApplied`
+  without `rooms`). Record events (`MessageApplied`, `CheckpointMoved`)
+  stay for `tail` and the bell. New M3 events (members, typing) are
+  snapshots from the start.
+- **When:** its own PR, before M3's rooms-not-joined slice (PLAN, M3
+  item 14), which changes what a room row is.
+- **Done when:** the sidebar is drawn from `RoomList` alone, its goldens
+  and tests unchanged, and DESIGN §3 lists the events as they are.
+
+### The outbox takes every write
+
+- **Kind:** chore
+- **What:** the M2 design review's decision 3 (docs/reviews/design-m2.md,
+  D-M3, accepted 2026-12-15): an outbox entry becomes a method, a builder
+  of its params from the current state, and DESIGN §5.4's "already
+  holds" and "changed meanwhile" tests (V-P-6), in place of a `Post` and
+  its `postParams`. Posts behave as now; `status` and `mute` stay
+  one-shot requests, as §5.4 says.
+- **When:** its own PR, before the first M3 slice that sends a write
+  other than a post (`command`, in the commands slice).
+- **Done when:** the outbox tests pass unchanged, a test sends a
+  non-post write through it, and DESIGN §5.4 matches the code.
+
+### Import rules per package
+
+- **Kind:** chore
+- **What:** the M2 design review's decision 7 (docs/reviews/design-m2.md,
+  D-m1, accepted 2026-12-15): correct DESIGN §2's diagram to the real
+  imports (`client` does not import `persist`; `auth` imports `persist`
+  only; `notify` imports nothing of the module; what `ui` and
+  `cmd/apron-tui` import), and give archtest one allow-list per package
+  that mirrors it, so a new import is a decision. Today
+  `internal/archtest/imports_test.go` checks `out`, `config`, `persist`,
+  `auth`, `notify` and `render`, not `store`, `client`, `debuglog` or
+  `ui`, nor that only `cmd` imports `out` and `debuglog`, nor that `ui`
+  never touches a `proto.Conn`.
+- **Why later:** no import breaks a rule today; due before M3 adds
+  packages (`vtembed`, `livetext` in M4 at the latest).
+- **Done when:** the diagram matches `go list`, and the test fails on an
+  import a package's list does not hold.
+
 ### Refactors at the start of three M3 slices
 
 - **Kind:** chore
