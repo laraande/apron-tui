@@ -2000,18 +2000,17 @@ underline, strikethrough). A long welcome is not cut (text over
   an empty `--token` is an error. A run that uses `$APRON_TOKEN` says so,
   since an exported variable outlives the run it was meant for.
 - `--token` on the command line is visible to other processes (`ps`), so the
-  help text recommends `--token-stdin`, and `pipe` refuses `--token`
-  altogether (D§9.7). On a terminal, `login --token-stdin` is the token
-  prompt: raw mode, no echo, a paste whose wrap the paste reader removes.
-  `--register` excludes the three token and guest flags, and with
-  `--register` `$APRON_TOKEN` is not used. An empty `--token` exits 2.
-  The token prompt refuses what it would change (longer than the paste
-  limit, or other than printable ASCII) and asks again. When the given
-  token is the stored one, the sign-in holds the token lock and stores a
-  rotated token before releasing it (D§7.6, S-M5). When another process
-  rotated the same user's stored token meanwhile, the current one is sent
-  and stored; another user's account, or none, stored meanwhile is not
-  used, and the given token is sent.
+  help text recommends `--token-stdin`, and `pipe` refuses `--token` altogether
+  (D§9.7). On a terminal, `login --token-stdin` and `tail --token-stdin` are the
+  token prompt: raw mode, no echo, a paste whose wrap the paste reader removes.
+  `--register` excludes the three token and guest flags, and with `--register`
+  `$APRON_TOKEN` is not used. An empty `--token` exits 2. The token prompt
+  refuses what it would change (longer than the paste limit, or other than
+  printable ASCII) and asks again. When the given token is the stored one, the
+  sign-in holds the token lock and stores a rotated token before releasing it
+  (D§7.6, S-M5). When another process rotated the same user's stored token
+  meanwhile, the current one is sent and stored; another user's account, or
+  none, stored meanwhile is not used, and the given token is sent.
 - **Adding a passkey to an account** (`login --register` when an account is
   stored): the connection first signs in with the stored token, then runs the
   `register` flow, because "the code of an addition works only on a connection
@@ -2272,11 +2271,11 @@ The server was not told: the token stays valid there. To end it, use what the se
 ```
 
 When another process holds the `token.lock` of that address (a sign-in is
-running), it says so and asks before it goes on; without a terminal it
-refuses, and `--yes` goes on. A UI or `tail` that is connected but not signing
-in holds no lock and is not asked about; its next sign-in finds no account
-and ends signed out. While it removes, `logout` holds the lock itself, so no
-sign-in saves into the directory meanwhile.
+running), it says so and asks before it goes on; unless stdin and stderr are
+both terminals it refuses, and `--yes` goes on. A UI or `tail` that is
+connected but not signing in holds no lock and is not asked about; its next
+sign-in finds no account and ends signed out. While it removes, `logout`
+holds the lock itself, so no sign-in saves into the directory meanwhile.
 
 ### 7.6 Account and token store
 

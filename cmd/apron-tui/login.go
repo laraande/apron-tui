@@ -196,7 +196,7 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 	if !f.register && !promptToken {
 		getenv = env.getenv // a flag beats $APRON_TOKEN
 	}
-	given, code := givenAccount("login", getenv, env.term, f.guest, *tokenFlag, fromStdin, e)
+	given, code := givenAccount(ctx, "login", getenv, env.term, nil, f.guest, *tokenFlag, fromStdin, e)
 	if code != 0 {
 		return signInOutcome{code: code}
 	}
