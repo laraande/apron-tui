@@ -1,32 +1,32 @@
 {
  "date": "2026-12-16",
- "commit": "465c05745ec397f6f9e805cb3d00b047ec0fcf3f",
+ "commit": "598390822b18c32f44fd7c09b39b3ca1ba55fb60",
  "lines": {
   "ci": 1476,
-  "docs": 31943,
+  "docs": 32024,
   "integration": 427,
-  "production": 31732,
+  "production": 31859,
   "testdata": 10470,
   "testinfra": 2153,
-  "tests": 56008,
+  "tests": 56387,
   "tooling": 17076,
   "website": 16782
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 12803,
-   "tests": 20769
+   "code": 12752,
+   "tests": 20749
   },
   {
    "path": "internal/client",
-   "code": 6101,
-   "tests": 13609
+   "code": 6225,
+   "tests": 13941
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4263,
-   "tests": 9039
+   "code": 4317,
+   "tests": 9106
   },
   {
    "path": "internal/store",
@@ -105,10 +105,14 @@
   [
    "internal/ui/help.go:536,541",
    "internal/ui/switcher.go:179,184"
+  ],
+  [
+   "cmd/apron-tui/state.go:126,135",
+   "cmd/apron-tui/state.go:139,148"
   ]
  ],
- "funcs": 1754,
- "avg_cyclo": 5.34,
+ "funcs": 1768,
+ "avg_cyclo": 5.32,
  "hot": [
   {
    "score": 106,
@@ -159,10 +163,10 @@
    "at": "internal/ui/pane.go:342"
   },
   {
-   "score": 50,
+   "score": 47,
    "pkg": "client",
    "func": "(*Session).syncUnread",
-   "at": "internal/client/unread.go:695"
+   "at": "internal/client/unread.go:712"
   },
   {
    "score": 47,
@@ -200,7 +204,7 @@
   },
   {
    "file": "internal/client/unread.go",
-   "lines": 873
+   "lines": 888
   },
   {
    "file": "cmd/apron-tui/tail.go",
