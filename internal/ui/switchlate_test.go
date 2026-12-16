@@ -373,3 +373,25 @@ func TestSwitchMovedThenInputIsNotPlaced(t *testing.T) {
 		t.Errorf("held %v, bottom %v; want the pane at the bottom:\n%s", m.pv.held, m.pv.bottom, plainScreen(m))
 	}
 }
+
+// Q3 (the user's decision, 2026-12-15): a post sent from the input during
+// the wait ends it like a move: the view that brings the unread messages
+// does not place the pane, which stays at the bottom with the post in
+// view, and they count as read (the sibling of M2.4h B8).
+func TestSwitchInInputSendEndsLateWait(t *testing.T) {
+	var now time.Time
+	m, recs := staleOps(t, &now)
+	m.send = func(int, client.Post) (uint64, error) { return 1, nil }
+	keys(m, "ctrl+k")
+	keys(m, append(typed("ops"), "enter")...)
+	keys(m, append(typed("hello"), "enter")...)
+	feed(m, serverMsg{0, client.OutboxChanged{Entries: []client.OutboxEntry{
+		{Key: 1, Post: client.Post{RoomID: "o", Text: "hello", Format: "markdown"}, State: client.Sending}}}})
+	feed(m, opsView(recs))
+	if m.pv.late || m.pv.held {
+		t.Errorf("late %v, held %v; want the wait ended by the send", m.pv.late, m.pv.held)
+	}
+	if badges(m) != "INSERT" || !m.pv.bottom || !strings.Contains(plainScreen(m), "hello") {
+		t.Errorf("stack %s, bottom %v; want the bottom with the post in view:\n%s", badges(m), m.pv.bottom, plainScreen(m))
+	}
+}

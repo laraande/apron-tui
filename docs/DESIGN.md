@@ -603,7 +603,10 @@ Per room, `R` is my read cursor, a `message_id`:
   brings it, unless the count is only edited mentions below `R`, N99; a
   lower bound, the room's first view only), and a pane the user moved
   (the selection or the view; entering selection mode alone is not a
-  move) is not placed again, nor after it returns to the input.
+  move) is not placed again, nor after it returns to the input. Sending
+  a post from the input during the wait ends it like a move: the pane
+  stays at the bottom with the post in view, and the new messages count
+  as read.
 - The "new messages" divider sits after message `R`, at the value `R` had when
   the room was opened or the terminal became attended again; on coming
   back, only if something arrived meanwhile, so a short switch to another
