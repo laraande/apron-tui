@@ -63,8 +63,11 @@ The builder may tighten them, never weaken them.
   limit it first drops the unknown keys (as today), then leaves out room
   entries, longest room id first, across all users (ties: by room id,
   then user id), until the file fits. If it still doesn't fit with no
-  room entries left, it clears `active_room` values, longest first. If it
-  still doesn't fit (a huge user id), it returns an error and nothing is
+  room entries left, it clears `active_room` values, longest first. A
+  user entry these passes leave holding nothing (no room, no
+  `active_room`) is removed, as `put` removes one on every other path,
+  and its bytes count towards the fit: user ids alone never fill the
+  file. If it still doesn't fit, it returns an error and nothing is
   written: `Save` keeps the old file. What it left out is dropped from
   memory too, as the unknown keys are, so a later `Rooms` and the next
   snapshot agree with the file.
@@ -126,7 +129,7 @@ The builder may tighten them, never weaken them.
 |---|---|---|---|
 | C1 | The four reproducing tests fail at the brief commit and pass at HEAD, not weakened | Reproducing test | test |
 | C2 | Past the limit, unknown keys go first: a file whose unknown keys alone take it over keeps every room (`TestSaveDropsUnknownKeysOverLimit` unchanged) | F1 | test |
-| C3 | With no room entries left, `active_room` values go, longest first; with a user id over the limit, `Save` returns an error and the old file is unchanged on disk | F1 | test |
+| C3 | With no room entries left, `active_room` values go, longest first; a user entry left holding nothing is removed, so a file whose emptied user ids alone would pass the limit saves, and a user id over the limit loses its entry instead of failing every save; when nothing left can be removed and the file still doesn't fit, `Save` returns an error and the old file is unchanged on disk | F1 | test |
 | C4 | Left-out rooms are gone from memory: `Rooms` after the save and a second `Snapshot` match the file | F1 | test |
 | C5 | 5,000 rooms with long ids: whole-file marshals in one `Snapshot` stay under a fixed count the test asserts (a test hook counts them), not time | F2 | test |
 | C6 | An oversized file whose top-level `version` is newer is `ErrNewerPositions`, key first and last, and is not written by a later `OpenPositions` caller; a `"version"` key nested in a room is not taken for it | F3 | test |
@@ -149,7 +152,8 @@ The builder may tighten them, never weaken them.
 - If a newer file's version cannot be found by streaming without
   reading more than the file's size bound into memory at once, do not
   read it whole: stop and say what you found.
-- If F1's order (rooms, then active rooms, then an error) cannot keep a
-  file within the limit for a case the tests show, do not drop users or
-  other keys: stop and say which case.
+- If F1's order (rooms, then active rooms, then user entries left
+  holding nothing, then an error) cannot keep a file within the limit
+  for a case the tests show, do not drop a user that still holds a
+  position, nor other keys: stop and say which case.
 - Any wording other than F4's and F5's.
