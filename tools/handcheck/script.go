@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // step is one line of a scenario.
@@ -318,6 +319,18 @@ func validate(s step) error {
 	case "status":
 		if len(a) != 1 {
 			return fmt.Errorf("status TEXT|none")
+		}
+	case "servers-entry":
+		if len(a) != 1 {
+			return fmt.Errorf("servers-entry ADDRESS")
+		}
+		// It goes into a TOML basic string (tomlString), which holds
+		// neither a raw control character nor bytes other than UTF-8.
+		if !utf8.ValidString(a[0]) {
+			return fmt.Errorf("the address is not UTF-8")
+		}
+		if strings.ContainsFunc(a[0], func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+			return fmt.Errorf("the address holds a control character")
 		}
 	default:
 		return errUnknownCommand

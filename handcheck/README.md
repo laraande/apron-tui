@@ -230,6 +230,7 @@ scenario.
 | `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner |
 | `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. USER may be `me` (after `me email`): the room is made by your account. Without `with`, the room is one you have not joined, unless USER is `me` |
 | `post USER ROOM TEXT [mention NAME...]` | USER posts in the room (joining it first if needed), mentioning the names (`me` too) in `body.mentions`. `post me ROOM TEXT` posts as you from the runner's own connection (after `me email`): your own message, sent from another client |
+| `servers-entry ADDRESS` | adds a `[[server]]` with `address = ADDRESS`, as written, to the end of apron-tui's `servers.toml` in the run's config folder: before `me`, it comes before the account's own address (login keeps it, adds its own after); a running apron-tui reads it at its next `start`. For an entry apron-tui refuses, such as `servers-entry "https://x.example/ws?key=s"`; no control characters |
 | `start` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced) |
 | `quit` | presses the quit keys and waits for apron-tui to exit; fails if it had exited already, or exits with an error |
 | `key KEY...` | presses keys: rex names such as `ctrl+k`, `enter`, `esc`, `up`, `g` |
@@ -268,7 +269,8 @@ on the phone, how something feels) stays a checkbox without a scenario.
 ## `handcheck.conf`
 
 How the runner builds and runs apron-tui and aprond: the packages, the
-commands that store an account, the quit keys, the server's repository,
+commands that store an account, the quit keys, where apron-tui's
+`servers.toml` is (`servers-file`, inside `{config}`), the server's repository,
 commit, flags and WebSocket path, and the log line that carries an email
 sign-in code. Change `server-commit` in a commit of its own, and say why
 (such as the last commit with v10 behavior).

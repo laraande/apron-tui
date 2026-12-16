@@ -297,6 +297,8 @@ func (r *runner) do(s step) error {
 		fmt.Fprint(r.out, "  paused — look at the panes, then press Enter ")
 		_, _ = r.in.ReadString('\n') // Enter, or end of input
 		return nil
+	case "servers-entry":
+		return r.doServersEntry(s.args[0])
 	case "start":
 		return r.doStart(s.pane)
 	case "quit":
@@ -620,6 +622,43 @@ func (r *runner) userID(name string) (string, error) {
 		return r.actors[name].userID, nil
 	}
 	return "", fmt.Errorf("no user %s", name)
+}
+
+// doServersEntry appends a [[server]] table naming addr, as written, to
+// the client's server list (handcheck.conf's servers-file), creating it
+// at mode 0600 in a folder of 0700 when it is missing. Steps run in
+// order, so an entry before `me` comes before the account's address
+// (login keeps the entries it finds and adds its own after them); a
+// client already started reads it at its next `start`. The file must be inside the
+// run's config folder, so a scenario never writes the user's own.
+func (r *runner) doServersEntry(addr string) error {
+	f := r.c.vals["servers-file"]
+	if len(f) != 1 {
+		return fmt.Errorf("handcheck.conf names no servers-file")
+	}
+	path := expand(f, r.ph(nil))[0]
+	rel, err := filepath.Rel(r.config, path)
+	if !filepath.IsAbs(path) || err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return fmt.Errorf("servers-file %s is outside the run's config folder %s", path, r.config)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	fh, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(fh, "\n[[server]]\naddress = %s\n", tomlString(addr))
+	if cerr := fh.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// tomlString is s as a TOML basic string: `"` and `\` escaped. validate
+// refuses control characters and bytes other than UTF-8 in it.
+func tomlString(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
 func (r *runner) doStart(pane string) error {

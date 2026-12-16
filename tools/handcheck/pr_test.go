@@ -110,6 +110,7 @@ server-build ./cmd/s
 server-args --addr {listen}
 server-path /ws
 code-match "code" code=
+servers-file {config}/c/servers.toml
 `
 
 // A pull request's handcheck.conf can name the server commit, and nothing
