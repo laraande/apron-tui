@@ -64,6 +64,14 @@ updated and listed at the end) is already in slice-brief step 5 and
 fix-brief; what is left of R65 is the brief's own grep for such tests.
 Size: M.
 
+### A workflow code review can come back without its HEAD line
+
+What hurt: the forked `code-review` skill printed no HEAD or shortstat
+line, so pr-ready's rule said to run the review again.
+Evidence: #342, 2026-12-15 (brief-to-pr's first code review); hits: 1.
+Fix sketch: the agent's own two lines count when it checked each finding
+against that HEAD. Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
