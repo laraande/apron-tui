@@ -163,9 +163,9 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/362">#362</a></p><ul><li><b>Code review</b> (10 findings):</li><li><b>Security review:</b> no findings.</li><li><b>Spec review</b> (7 should-fix, no must-fix): the opened thread&#39;s T (same as above), your own message through a listing (same as above, plus the open question below), a room left while apron-tui was closed kept its checkpoint (fixed, `TestSe…</li><li><b>Re-check of the fixes</b> (5): a mark read after news stopped short of your own message, so the next listing marked it again (fixed, <code>TestN140_MarkReadPastOwnMessage</code>, red first); an N140 line over 80 columns and its text about opening (fix…</li><li><b>Second code review</b> (9): a log restart while apron-tui was closed (fixed, <code>TestN140_LogRestartWhileClosedForgetsT</code>, red first); <code>/read</code> in an opened thread saving T past its tip (fixed, <code>TestN140_MarkReadInOpenedThreadSavesTAsShown</code>, red…</li><li><b>Questions to the user, and the fixes that followed:</b></li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/363">#363</a></p><ul><li><b>Checklist pass:</b> 3 of 12 items lacked tests: an account change of a</li><li><b>Code review</b> (the skill returned no result, so the agent reviewed the</li><li><b>Security review:</b> no findings.</li><li><b>Spec review:</b> no must-fix.</li><li><b>Re-check of the fixes:</b> 2 findings.</li><li><b>Second code review:</b> 8 findings.</li><li><b>After the reviews:</b> the branch was rebased onto main, which now has</li><li><b>After the answers:</b> both open questions were answered by keeping</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>39 runs: 33 passed, 5 cancelled, 1 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>38 runs: 37 passed, 1 running · median 2 min</dd>
-  <dt>Conformance</dt><dd>13 runs: 12 passed, 1 running · median 1 min</dd>
+  <dt>CI</dt><dd>40 runs: 34 passed, 5 cancelled, 1 running · median 3 min</dd>
+  <dt>CodeQL</dt><dd>39 runs: 38 passed, 1 running · median 2 min</dd>
+  <dt>Conformance</dt><dd>14 runs: 13 passed, 1 running · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 42 min, longest 8 h 8 min (<a href="https://github.com/laraande/apron-tui/pull/349">#349</a>)</dd>
  </dl>
 </article>
