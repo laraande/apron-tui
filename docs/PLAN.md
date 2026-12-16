@@ -749,8 +749,8 @@ All open but item 9's view part; the slice each goes to is in brackets
 18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
     UX-N-f). (M3.1o)
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
-    `status.json`'s idle cases. (M3.1b2, d, e, f, h, i, j, l, m: each slice's row
-    names its fixtures)
+    `status.json`'s idle cases. (M3.1b2, d, e, f, h, i, j, l, m: each slice's
+    row names its fixtures)
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.1n1 OSC 52; M3.1c `Esc`
     delay)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
