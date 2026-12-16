@@ -4,8 +4,8 @@ Each pull request's "Try it by hand" can come with a scenario here, a
 short script that `tools/handcheck` plays in rex: it builds apron-tui and
 aprond (at the commit in `handcheck.conf`), starts the server with
 nothing in it, sets up accounts, rooms and messages, runs apron-tui in
-panes of the `handcheck` window, and checks what each pane shows. It
-prints PASS or FAIL per check, and the link to a report.
+panes of a rex window of its own (below), and checks what each pane
+shows. It prints PASS or FAIL per check, and the link to a report.
 
 ```sh
 # inside rex, from any checkout of this repository
@@ -155,7 +155,7 @@ flags (`-timeout`, `-size`, `-window`, `-client`, `-ref`, ...).
 
 ## Judging a run: the report, not the panes
 
-Don't open the `handcheck` window while a run is going: a rex app that
+Don't open the run's window while a run is going: a rex app that
 shows a pane takes over its size and sends it focus, and apron-tui marks
 rooms read by focus, so watching changes what is checked. Read the
 report instead. At the end the runner prints `report: file://…`, a page
@@ -188,9 +188,17 @@ there, and that every variable of it points into that folder, so
 apron-tui never reads your own config, accounts or servers. aprond makes a
 `#General` room of its own.
 
-The window keeps the panes as they ended, and the server runs on until
-the next run, so the last screens can be read. The next run closes the
-panes the runner made (labeled `hc …`) and leaves any others alone.
+The window is the branch's: `hc-<slug>`, the slug being the checked-out
+branch's name after its last `/` (`fix/foo-bar` → `hc-foo-bar`), so
+sessions working in parallel, each in its own worktree, never share one.
+On `main` or a detached HEAD it is `hc-pr<n>` for `PR=<n>`, else
+`handcheck`; `-window` names another. The runner makes the window when
+it is not there. It keeps the panes as they ended, and the server runs
+on until the next run in that window, so the last screens can be read.
+The next run closes the panes the runner made (labeled `hc …`) and
+leaves any others alone. When you are done with it, `make
+handcheck-close` closes the window and every pane in it, which stops
+the server (`rex window close` alone leaves the programs running).
 
 ## The scenario language
 

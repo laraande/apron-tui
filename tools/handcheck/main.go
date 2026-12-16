@@ -5,7 +5,8 @@
 // failure the screen it saw, and writes a report page with the screen
 // each check was judged on.
 //
-//	handcheck [-pr N | -ref BRANCH] [-client DIR] [-step] [-timeout 5s] [-size 100x30] [-window handcheck] <scenario.hc>
+//	handcheck [-pr N | -ref BRANCH] [-client DIR] [-step] [-timeout 5s] [-size 100x30] [-window hc-<branch>] <scenario.hc>
+//	handcheck close [-client DIR] [-pr N] [-window LABEL]
 //
 // The scenario language and the project file are described in
 // handcheck/README.md of the project that uses it; the project file,
@@ -47,6 +48,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) > 0 && args[0] == "publish" {
 		return publishLater(args[1:], stdin, stdout)
 	}
+	if len(args) > 0 && args[0] == "close" {
+		return closeCmd(args[1:], stdout)
+	}
 	if len(args) > 0 && args[0] == "with-pr-runner" {
 		return withPRRunner(args[1:], stdin, stdout)
 	}
@@ -62,7 +66,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	stepMode := fs.Bool("step", false, "stop before each step until Enter is pressed")
 	timeout := fs.Duration("timeout", 5*time.Second, "how long a check waits for the screen")
 	size := fs.String("size", "100x30", "the client panes' size, COLUMNSxROWS")
-	window := fs.String("window", "handcheck", "the label of the rex window to use")
+	window := fs.String("window", "", "the label of the rex window to use (default hc-<slug> of the checkout's branch; on main or a detached HEAD, hc-pr<N> with -pr, else handcheck)")
 	session := fs.String("session", "", "the rex session, or the full ID of a block in it, block:<uuid> (default $REX_BLOCK: this terminal's)")
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), "usage: handcheck [flags] [scenario.hc...]\n\nWith no scenario: those the pull request (-pr) or this checkout adds or changes.")
@@ -125,6 +129,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	if len(scripts) == 0 {
 		return fmt.Errorf("%s adds or changes no %s/*.hc against %s: name a scenario (make handcheck HC=%s/<name>.hc)", what, *folder, *baseBranch, *folder)
+	}
+	if *window == "" {
+		*window = windowLabel(checkoutBranch(checkout), *pr)
 	}
 	o := options{checkout: checkout, ref: *ref, stepMode: *stepMode, prDir: prDir,
 		timeout: *timeout, cols: cols, rows: rows, session: *session, window: *window}
