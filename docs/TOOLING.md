@@ -78,33 +78,6 @@ updated and listed at the end) is already in slice-brief step 5 and
 fix-brief; what is left of R65 is the brief's own grep for such tests.
 Size: M.
 
-### The PR gate refuses `gh pr ready` right after a push
-
-What hurt: on a branch pushed as a draft PR, pr-ready ends with a push
-of the fixes and then `gh pr edit` and `gh pr ready`. The PR gate
-(`pr-gate.py`) reads the PR's head from GitHub before the command
-runs, so it refuses the pair in one command with the push (the push
-has not run yet), and still a few seconds after the push, while GitHub
-shows the old head. Its message says the marked commit and HEAD are
-the same and to finish pr-ready, not that GitHub is behind.
-Evidence: pull request #308, 2026-12-15 (refused twice; passed after a
-loop that waited for `gh pr view --json headRefOid` to give HEAD);
-pull request #318, 2026-12-15 (refused once in one command with the
-push, once a few seconds after a push of its own; passed on a retry);
-pull request #326, 2026-12-15 (`git push` and `gh pr create` in one
-command: refused, passed once the push ran on its own); pull request
-#328, 2026-12-15 (`git push`, `gh pr edit` and `gh pr ready` in one
-command: refused, passed once the push ran on its own); pull request
-#332, 2026-12-15 (refused in one command with the push, then again in
-a command of its own right after the push, since a `sleep` in the
-command runs after the gate; passed once `gh pr view` showed the new
-head); hits: 5.
-Fix sketch: pr-ready step 5 says to push in a command of its own and
-wait for the PR's head to be HEAD before `gh pr ready`; or the gate's
-message names the case when the marked commit is HEAD and only
-GitHub's head differs.
-Size: S.
-
 ### check_brief.py passes a brief line that `make check` refuses
 
 What hurt: a fix brief passed `check_brief.py --draft` and `--staged`

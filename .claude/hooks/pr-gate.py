@@ -747,7 +747,17 @@ def strip_env(words):
 
 
 def check(d, sha=None, what="HEAD", pushed=False):
-    """Blocks unless the marker in checkout d names sha (default: HEAD)."""
+    """Blocks unless the marker in checkout d names sha (default: HEAD).
+
+    When HEAD is marked and only sha (the PR's head on GitHub) differs,
+    and sha is an older commit of HEAD's branch, the message says why:
+    HEAD is not pushed yet (a push in the same command runs after the
+    gate), or GitHub still shows the old head for a few seconds after
+    the push. Pushed or not is read from the local refs: the upstream,
+    or origin/<branch> for a branch pushed without -u (a slice's claim,
+    rebase.py's push). Any other sha (another branch's PR, a head ahead
+    of HEAD) gets the plain refusal. With pushed, HEAD must also be its
+    upstream's commit."""
     try:
         top = git(d, "rev-parse", "--show-toplevel")
         head = git(top, "rev-parse", "HEAD")
@@ -763,6 +773,23 @@ def check(d, sha=None, what="HEAD", pushed=False):
             marked = f.read().strip()
     except OSError:
         marked = ""
+    if dirty:
+        block("%s has uncommitted changes; commit them and run .claude/hooks/mark-ready.sh again." % top)
+    up = rev(top, "@{upstream}")
+    if marked == head and sha != head and behind(top, sha, head):
+        # HEAD is marked; only the PR's head on GitHub is behind it
+        branch = rev(top, "--abbrev-ref", "HEAD") or "<branch>"
+        if (up or rev(top, "refs/remotes/origin/" + branch)) != head:
+            block(
+                "HEAD %s is marked but not pushed (%s is %s): run git push origin %s "
+                "in a command of its own (the gate runs before any part of a command), "
+                "then retry." % (head[:12], what, sha[:12], branch)
+            )
+        block(
+            "HEAD %s is marked and pushed, but GitHub still shows the old head (%s is "
+            "%s). Wait until gh pr view --json headRefOid gives %s, then retry."
+            % (head[:12], what, sha[:12], head[:12])
+        )
     if marked != sha or sha != head:
         block(
             "%s %s has not passed .claude/hooks/mark-ready.sh in %s (marked: %s, HEAD: %s). "
@@ -770,15 +797,29 @@ def check(d, sha=None, what="HEAD", pushed=False):
             "fixups folded in), then run the mark script in that worktree."
             % (what, sha[:12], top, marked[:12] or "none", head[:12])
         )
-    if dirty:
-        block("%s has uncommitted changes; commit them and run .claude/hooks/mark-ready.sh again." % top)
-    if pushed:
-        try:
-            up = git(top, "rev-parse", "@{upstream}")
-        except Exception:
-            up = ""
-        if up != head:
-            block("push %s first (git push -u origin <branch>): the PR is made from the pushed branch." % head[:12])
+    if pushed and up != head:
+        block(
+            "push %s first (git push -u origin <branch>), in a command of its own: "
+            "the PR is made from the pushed branch." % head[:12]
+        )
+
+
+def rev(top, *args):
+    """git rev-parse args in top, or "" when it fails (no such ref)."""
+    try:
+        return git(top, "rev-parse", *args)
+    except Exception:
+        return ""
+
+
+def behind(top, sha, head):
+    """True when sha is a commit before head on head's history; False
+    when it is not, or is not known here (never fetched)."""
+    try:
+        git(top, "merge-base", "--is-ancestor", sha, head)
+        return True
+    except Exception:
+        return False
 
 
 def has_flag(args, *names):

@@ -148,8 +148,9 @@ asking whether to go on. What the run returned says where to start:
      Deferred from the fixes' `deferred` and from `questions`.
   8. **Open questions decide how the PR opens.** With `questions`
      empty: ready (`gh pr create`; a slice's draft claim, `gh pr edit`
-     and `gh pr ready`). With any: a draft (`gh pr create --draft`
-     with the title and the body file; a slice's claim stays a draft,
+     and `gh pr ready`, after step 5's push and wait). With any: a
+     draft (`gh pr create --draft` with the title and the body file;
+     a slice's claim stays a draft,
      `gh pr edit` only), and the questions go to the user at once,
      each with its interim answer and where it is recorded
      (AskUserQuestion). An answer that changes something is a new
@@ -160,7 +161,8 @@ asking whether to go on. What the run returned says where to start:
      before the commit that builds it: the branch is pushed, so
      slice-brief's replay of the later commits is not used, and a
      fix's test, already moved, changes with the code. When every
-     question is answered, `gh pr ready`. Then the watch, as step 5
+     question is answered, the push and the wait of step 5, then
+     `gh pr ready`. Then the watch, as step 5
      says, and `handoff` after the merge.
 - **`status` `red`** (the checks were red after one fix round) or
   **`stopped`** (an agent did not return, or the builder could build
@@ -470,18 +472,26 @@ gap, records, test, nit) and impact, not by the reviewer's label
   claude.ai URLs. Fix what it finds in the file. Each later edit of
   the body (preview links, a Reviews line after a records commit or a
   CI fix) gets the same read of the lines it adds.
-- Push with `git push -u origin <branch>`, then `gh pr create` (or,
-  for a PR opened earlier as a draft, a mockup's or a claim's,
+- Push with `git push -u origin <branch>`, in a command of its own
+  (the PR gate runs before any part of a command, so a push in the
+  same command has not run yet when it looks), then `gh pr create`
+  (or, for a PR opened earlier as a draft, a mockup's or a claim's,
   `gh pr edit --title '<type>(<scope>): <description>' --body-file`
   and `gh pr ready`: a draft's title may be a commit's subject or, on
-  one opened with `--fill` alone, the branch name). For a mockup
+  one opened with `--fill` alone, the branch name). Before
+  `gh pr ready`, wait until `gh pr view --json headRefOid` gives
+  HEAD: GitHub can show the old head for a few seconds after the
+  push, and the gate checks the head GitHub shows (`until [ "$(gh pr
+  view <n> --json headRefOid -q .headRefOid)" = "$(git rev-parse
+  HEAD)" ]; do sleep 5; done`). For a mockup
   or Pages PR, add the direct preview links with `gh pr edit`.
 - Standalone mockup: open it with `gh pr create --draft`, since its Pages
   preview exists only once the PR does. Add the preview links, then do
   the browser check: open the preview in Chrome, check the console for
   errors, try a key, and click a link inside a framed page. A fix found
   there is a new commit, then
-  `mark-ready.sh` again, a line in Reviews, and only then `gh pr ready`.
+  `mark-ready.sh` again, a line in Reviews, and only then the push and
+  the wait of step 5, and `gh pr ready`.
 - Give the user the summary at once, then watch CI in the background
   with `gh event listen`. An event is only a wake-up,
   never a result: on each wake, and once when the watch starts, read
