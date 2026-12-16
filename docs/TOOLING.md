@@ -78,16 +78,6 @@ updated and listed at the end) is already in slice-brief step 5 and
 fix-brief; what is left of R65 is the brief's own grep for such tests.
 Size: M.
 
-### The PR gate refuses `gh pr create --help`
-
-What hurt: reading gh's flags for a draft's title, the PR gate
-(`pr-gate.sh`, `pr-gate.py`) refused `gh pr create --help` as an
-unmarked PR creation; the flags were read from `man gh-pr-create`.
-Evidence: pull request #330, 2026-12-15; hits: 1.
-Fix sketch: the gate lets `gh pr create` and `gh pr ready` through when
-`--help` or `-h` is among their arguments, with a test for each form.
-Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

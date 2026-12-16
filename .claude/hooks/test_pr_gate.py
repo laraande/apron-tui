@@ -482,6 +482,33 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertEqual({d for d, _ in pr.gh_calls(cmd, "/r/n/sub")}, want)
 
+    def test_allows_help_for_create_and_ready(self):
+        # gh prints the usage and acts on nothing: the scratch directory
+        # is no checkout, so anything the gate checked would be refused
+        for cmd in (
+            "gh pr create --help",
+            "gh pr create -h",
+            "gh pr new --help",
+            "gh pr create --title x --help",
+            "gh pr create --help=true",
+            "gh pr ready --help",
+            "gh pr ready -h",
+            "gh pr ready 12 --help",
+            "gh pr ready -R o/r -h",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
+    def test_refuses_help_that_is_no_flag(self):
+        # after `--` the word is an argument, and --help=false asks for none
+        for cmd in (
+            "gh pr create -- --help",
+            "gh pr create --help=false",
+            "gh pr ready -- -h",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+
 
 def load(name, file):
     import importlib.util
