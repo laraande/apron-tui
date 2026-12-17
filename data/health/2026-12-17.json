@@ -1,27 +1,27 @@
 {
  "date": "2026-12-17",
- "commit": "c5623b1590e3c2bb168105f0c6408da9097b4689",
+ "commit": "9b763230a5a691da79b57f2ecdce58aef3db5b6b",
  "lines": {
   "ci": 1476,
-  "docs": 34790,
+  "docs": 35081,
   "integration": 427,
-  "production": 33798,
-  "testdata": 11497,
+  "production": 34218,
+  "testdata": 11833,
   "testinfra": 2153,
-  "tests": 62840,
+  "tests": 64111,
   "tooling": 17076,
   "website": 17197
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 14125,
-   "tests": 24932
+   "code": 14412,
+   "tests": 25991
   },
   {
    "path": "internal/client",
-   "code": 6773,
-   "tests": 16185
+   "code": 6906,
+   "tests": 16397
   },
   {
    "path": "cmd/apron-tui",
@@ -99,7 +99,7 @@
    "internal/persist/private.go:286,303"
   ],
   [
-   "internal/ui/input.go:506,513",
+   "internal/ui/input.go:516,523",
    "internal/ui/mouse.go:344,351"
   ],
   [
@@ -119,7 +119,7 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 1887,
+ "funcs": 1914,
  "avg_cyclo": 5.33,
  "hot": [
   {
@@ -191,6 +191,12 @@
   {
    "score": 47,
    "pkg": "ui",
+   "func": "(*Shell).overlayComplete",
+   "at": "internal/ui/completion.go:728"
+  },
+  {
+   "score": 47,
+   "pkg": "ui",
    "func": "(*Shell).do",
    "at": "internal/ui/keymap.go:139"
   },
@@ -231,12 +237,12 @@
    "lines": 939
   },
   {
-   "file": "cmd/apron-tui/tail.go",
-   "lines": 847
+   "file": "internal/ui/completion.go",
+   "lines": 852
   },
   {
-   "file": "internal/ui/input.go",
-   "lines": 780
+   "file": "cmd/apron-tui/tail.go",
+   "lines": 847
   }
  ]
 }
