@@ -199,8 +199,16 @@ func (l *loop) statusReply(id string, res jsontext.Value, err error) bool {
 			// §3.3.1: you in a result is complete (slice M2.4f1 B2).
 			you := *mr.You
 			you.UserID = l.st.userID
+			was, _ := l.st.users.name(you.UserID)
 			l.st.users.replace(you)
 			l.capUsers()
+			if n, _ := you.Name.Get(); n != was {
+				// The name kept for you changed (another device's, with
+				// no user notification, §3.3.3): the UI shows the name
+				// the client holds (found by the spec review of slice
+				// M3.1b3).
+				l.emit(YouUpdated{You: you})
+			}
 			// §4.5.2: your chosen status, from you only; null as None
 			// (N112).
 			if v, ok := mr.You.Status.Get(); ok || mr.You.Status.Null {
