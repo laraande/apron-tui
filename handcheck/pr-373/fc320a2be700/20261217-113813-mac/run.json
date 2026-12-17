@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 373,
+  "head": "fc320a2be700ed31c770b4e0d44a55818c4e2edd",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "31249d7993a7a37cb518648416dc7e72480e6440",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-17T11:38:13-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.1c2.hc",
+      "sha256": "1f9ed2547453019f397f4b256cb76b0a9f802c88a6bd8f2fe577d4337d5bb094",
+      "checks": [
+        {
+          "label": "typing # opens the list of rooms above the input, with its hint",
+          "result": "pass"
+        },
+        {
+          "label": "typing narrows it to the rooms whose ID or name starts with the text",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes it for the word and keeps the text, a new # opens it again",
+          "result": "pass"
+        },
+        {
+          "label": "Down moves the ▶ and Enter puts #general and a space in the draft",
+          "result": "pass"
+        },
+        {
+          "label": "a # inside a word opens nothing",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=373",
+  "published_by": "laraande"
+}
