@@ -89,6 +89,32 @@ before the PLAN commit and the brief commit (or `check_brief.py`
 checks the staged PLAN's lines too).
 Size: S.
 
+### check_brief.py refuses a row id with a letter after the digit
+
+What hurt: when the user split slice b2 in two at its brief, the
+planner named the parts b2a and b2b; `check_brief.py` refused the brief
+file `M3.1b2a.md` (a row id is a letter and at most one digit), so the
+PLAN rows were renamed (b2 kept, the second part became b4) and the
+PLAN commit redone.
+Evidence: M3.1b2, #368, 2026-12-16; hits: 1.
+Fix sketch: slice-brief, step 1 says how to name a part of a split
+slice (the next free letter, or a digit), or `check_brief.py` takes a
+trailing letter.
+Size: S.
+
+### A fixup can target the pushed claim commit
+
+What hurt: a builder fixing the run's questions after the workflow made
+a `fixup!` of the slice's pushed PLAN commit (the claim); a fixup of a
+pushed commit can't be folded without rewriting origin, so the planner
+redid it as a fixup of an unpushed commit.
+Evidence: M3.1b2, #368, 2026-12-16; hits: 1.
+Fix sketch: the builder's prompt names the claim commits as pushed and
+never a fixup target (a PLAN change goes into the built commit that set
+the row), or `rebase.py --pushed-brief` refuses such a fixup early with
+that advice.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
