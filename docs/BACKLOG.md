@@ -829,6 +829,46 @@ the entry itself. An entry is removed in the PR that fixes it.
   help here, or the server's commands), or a row text that follows the
   server's frame.
 
+### A `#room_id` typed in full past the first 200 matches is not sent
+
+- **Kind:** bug
+- **What goes wrong:** the `#` completion popup keeps the first 200
+  rooms that match the typed text, in sidebar order (slice M3.1c2,
+  B4). When more than 200 rooms match before the room whose ID is
+  typed in full, that room is not listed, so the `▶` starts on the
+  first row and `Enter` puts that row's ID in place of the typed one
+  instead of sending the draft. The fix changes which rows the popup
+  lists, which B4 settles, so it waits for the user's decision: for
+  example, keep a room whose ID is typed in full in place of the 200th
+  row.
+- **Where seen:** the second code review of slice M3.1c2
+  (m3/completion-rooms), 2026-12-17.
+- **Severity:** low: it needs more than 200 rooms whose ID or name
+  starts with the typed ID before that room; `Esc`, then `Enter`,
+  sends the draft.
+- **Fix:** fix lane, once the rows are decided: `compRoomRows`
+  (internal/ui/completion.go) goes on past the cap looking for an ID
+  equal to the typed text, still visiting each room once, with a test
+  of 300 matching rooms where the typed room sorts last.
+
+### The `#` popup works out its rows several times per update
+
+- **Kind:** bug
+- **What goes wrong:** with the cursor in a `#` word, one key press
+  works out the popup's rows about eight times (`compSet` from
+  `compKey`, `compSync`, `compShown`, `overlayComplete` and the status
+  bar), each a pass over all of the server's rooms with
+  `sanitize.Ident` and the room's name. Each pass visits a room once
+  (slice M3.1c2, B4), but a key press visits it about eight times.
+- **Where seen:** the code reviews of slice M3.1c2
+  (m3/completion-rooms), 2026-12-17; not measured.
+- **Severity:** low until measured: with 10,000 rooms it is about
+  80,000 room visits per key, which may lag on the Pi.
+- **Fix:** fix lane: measure on the Pi with 10,000 rooms; if it lags,
+  work out the set once per update (in `compSync`), cached on the
+  draft, the cursor and a generation that each room change bumps, and
+  count visits per key press in `TestCompletionRoomsCap`.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
