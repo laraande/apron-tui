@@ -349,7 +349,7 @@ func TestCompletionRoomsUnsafe(t *testing.T) {
 	listRooms(m, client.Room{ID: "ab\u202ecd", Title: "t"})
 	rows, _, _, _ := compRoomRows(m.order, &m.servers[0], 0, "ab\u202ec", "[≈] ")
 	if len(rows) != 0 {
-		t.Errorf("matched the removed character: %q", rows)
+		t.Errorf("matched the removed character: %v", rows)
 	}
 }
 

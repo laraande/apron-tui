@@ -70,11 +70,12 @@ type MuteResult struct {
 type NotSent uint8
 
 const (
-	Sent       NotSent = iota
-	NotLive            // the connection is not live
-	NoMutes            // the server has no status capability
-	SendFailed         // the request could not be written
-	NotTaken           // the server does not take the status (§4.5.1)
+	Sent          NotSent = iota
+	NotLive               // the connection is not live
+	NoMutes               // the server has no status capability
+	SendFailed            // the request could not be written
+	NotTaken              // the server does not take the status (§4.5.1)
+	NoCommandList         // the server frame lacks ext:command_list or command (commandlist.go)
 )
 
 func (MuteResult) event() {}

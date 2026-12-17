@@ -221,6 +221,11 @@ type server struct {
 	// hasCommand: the latest server frame has the command capability;
 	// hasCommandKnown: this run had a server frame (slice M3.1b2, B7, B8).
 	hasCommand, hasCommandKnown bool
+	// hasCmdList: the latest server frame lists both ext:command_list and
+	// command; cl is the server's command list for the `/` popup
+	// (completion_server.go, slice M3.1c4).
+	hasCmdList bool
+	cl         cmdList
 	// cmds are the commands in the outbox, by key, for their echoes
 	// (outbox.go).
 	cmds map[uint64]cmdNote
@@ -464,6 +469,9 @@ type Shell struct {
 	// setStatus sends a status request in place of the sessions, in
 	// tests (yourstatus.go, slice M2.2h5).
 	setStatus func(i int, v string) bool
+	// askCmds asks for the server's command list in place of the sessions,
+	// in tests (completion_server.go, slice M3.1c4).
+	askCmds func(i int) (uint64, bool)
 
 	// mouseOff: mouse capture is off for the session, by config.toml's
 	// mouse or Ctrl+Y and /mouse; pressed: the left button's press a tap

@@ -1,0 +1,25 @@
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m      
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+[2m┌─ commands ─────────────────── Esc close ─┐[m
+[2m│[m[7m▶ [m[7m/status[m[7m               [m[7m  [m[7mYour status, on…[m[2m│[m
+[2m│[m  [1m/set return[m             [2mWhat Return doe…[m[2m│[m
+[2m│[m  [1m/server[m                 [2mShow this serve…[m[2m│[m
+[2m│[m  [1m/server title[m [2m[<text>][m  [2mSet this server…[m[2m│[m
+[2m│[m  [1m/set[m [2m<name> <value>[m     [2mA setting[m       [2m│[m
+[2m└──────────────────────────────────────────┘[m
+[1m› [m/s                                        
+[1;44;30m INSERT [m live[2m · [mExample Chat                
+-- cursor 4,22

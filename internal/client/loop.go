@@ -208,6 +208,9 @@ type loop struct {
 	// statusApplied is the number of the latest whose result set your
 	// status (status.go).
 	statusSent, statusApplied int
+	// cmdListReqs are the ext:command_list requests that wait for their
+	// reply, by id (commandlist.go).
+	cmdListReqs map[string]*commandListReq
 
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery
@@ -582,7 +585,7 @@ func (l *loop) stopTimers() {
 }
 
 func (l *loop) timeout(id string) error {
-	if l.muteTimeout(id) || l.statusTimeout(id) {
+	if l.muteTimeout(id) || l.statusTimeout(id) || l.commandListTimeout(id) {
 		return nil
 	}
 	switch id {
@@ -606,7 +609,7 @@ func (l *loop) timeout(id string) error {
 
 func (l *loop) reply(call *proto.Call) error {
 	res, err := call.Result()
-	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
+	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
 	}
 	if r, ok := l.byReq[call.ID]; ok {

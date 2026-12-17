@@ -132,6 +132,15 @@ func (m *Shell) logSignedIn(i int, ev client.SignedIn) {
 	}
 }
 
+// logCommandList logs the failure of a command list request (slice
+// M3.1c4, B6); an answer, or one that is not the one waited for, logs
+// nothing.
+func (m *Shell) logCommandList(i int, ev client.CommandList) {
+	if text := m.servers[i].commandListFailed(ev); text != "" {
+		m.logLine(i, text, stPlain)
+	}
+}
+
 // logListed logs a room list.
 func (m *Shell) logListed(i int, ev client.RoomsListed) {
 	if !m.servers[i].conn.liveConn && !ev.Partial {

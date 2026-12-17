@@ -142,6 +142,8 @@ type Session struct {
 	// cmds runs a function on the session loop (Retry); with nil between
 	// connections.
 	cmds chan func(*loop)
+	// cmdSeq numbers the AskCommands requests (commandlist.go).
+	cmdSeq atomic.Uint64
 	// runCtx is Run's context, for the events of a command run between
 	// connections (SetMute).
 	runCtx context.Context
