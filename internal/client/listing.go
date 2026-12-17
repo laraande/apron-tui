@@ -28,8 +28,10 @@ func (l *loop) applyList(res jsontext.Value) error {
 	// goes, joined or not (docs/DESIGN.md §5.7 step 4).
 	before := l.store.RoomIDs(!l.newIdentity)
 	l.store.ApplyRoomList(rl)
+	name, was := l.yourName()
 	l.noteMembers(rl.Joined, rl.NotJoined)
 	l.noteNames(rl.Users)
+	l.noteYou(name, was)
 	l.capUsers()
 	l.noteHeads(rl.Joined, true)
 	// docs/DESIGN.md §5.2 step 6: the listing is full. A room kept from an

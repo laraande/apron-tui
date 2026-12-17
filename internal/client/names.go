@@ -89,6 +89,23 @@ func (l *loop) peopleRooms(uids []string) []string {
 	return out
 }
 
+// yourName is the name kept for you, and whether one is kept.
+func (l *loop) yourName() (string, bool) { return l.st.users.name(l.st.userID) }
+
+// noteYou sends YouUpdated when the name kept for you is no longer
+// before (was: one was kept): a listing or a room_update that names you
+// changes it as a user notification does (§3.3.3: the server MAY send
+// none), and the UI's name, which /nick compares with (slice M3.1b3 B4),
+// is the kept one (found by the second code review).
+func (l *loop) noteYou(before string, was bool) {
+	if l.st.userID == "" {
+		return
+	}
+	if n, ok := l.yourName(); ok && (!was || n != before) {
+		l.emit(YouUpdated{You: proto.User{UserID: l.st.userID, Name: proto.Some(n)}})
+	}
+}
+
 // noteNames applies the complete objects of a listing's or a room_update's
 // users to the kept users (slice M2.4f1 B2): one without name clears it
 // (N85: room_update's users are taken as complete as the listing's). It

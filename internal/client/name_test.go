@@ -220,3 +220,61 @@ func TestSetNameQueuedOffline(t *testing.T) {
 		h.runEnded()
 	})
 }
+
+// Your name changed by a room_update's users, a joined room's members or
+// a membership's joiner reaches the UI as YouUpdated, as a user
+// notification's does: the name /nick compares with is the name kept
+// (B4; found by the second code review). The same name again sends
+// nothing.
+func TestYourNameFromARoomUpdate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAs(t, bothServer, false, `{"user_id":"ada","name":"Ada"}`)
+		youUpdates(h)
+		c.Notify("room_update", `{"users":[{"user_id":"ada","name":"Bob"}]}`)
+		if y := youUpdates(h); len(y) != 1 || y[0].You.UserID != "ada" || y[0].You.Name.V != "Bob" {
+			t.Fatalf("users: %+v", y)
+		}
+		c.Notify("room_update", `{"users":[{"user_id":"ada","name":"Bob"}]}`)
+		if y := youUpdates(h); len(y) != 0 {
+			t.Fatalf("same name: %+v", y)
+		}
+		c.Notify("room_update", `{"memberships":[{"room_id":"a","log_id":"101","members":[{"user":{"user_id":"ada","name":"Cy"},"joined":true}]}]}`)
+		if y := youUpdates(h); len(y) != 1 || y[0].You.Name.V != "Cy" {
+			t.Fatalf("memberships: %+v", y)
+		}
+		c.Notify("room_update", `{"users":[{"user_id":"bea","name":"Bea"}]}`)
+		if y := youUpdates(h); len(y) != 0 {
+			t.Fatalf("another user: %+v", y)
+		}
+		// A joined room's members merge into the kept users (found by
+		// the re-check of the fixes).
+		c.Notify("room_update", `{"joined":[{"room_id":"dm","log_id":"102","private":true,"members":[{"user_id":"ada","name":"Di"},{"user_id":"bea"}]}]}`)
+		if y := youUpdates(h); len(y) != 1 || y[0].You.Name.V != "Di" {
+			t.Fatalf("joined members: %+v", y)
+		}
+		// users is complete: you without a name clears it (N85), and the
+		// UI shows the user_id.
+		c.Notify("room_update", `{"users":[{"user_id":"ada"}]}`)
+		if y := youUpdates(h); len(y) != 1 || y[0].You.Name.V != "" {
+			t.Fatalf("no name: %+v", y)
+		}
+	})
+}
+
+// A listing that names you otherwise than auth's you sends YouUpdated
+// after SignedIn (found by the second code review).
+func TestYourNameFromAListing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		c.SendServer(guestServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"u1","name":"Ada"}}`)
+		rl := c.Expect("room_list")
+		c.Reply(rl.ID, `{"joined":[],"users":[{"user_id":"u1","name":"Bob"}]}`)
+		if y := youUpdates(h); len(y) != 1 || y[0].You.UserID != "u1" || y[0].You.Name.V != "Bob" {
+			t.Fatalf("listing: %+v", y)
+		}
+	})
+}
