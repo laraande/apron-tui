@@ -207,8 +207,30 @@ replies and reactions come in the next versions. What it has:
   open; `Ctrl+K`, `F1`, `F2` and `F3` close it and open their overlay;
   `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; `Alt` with a key it has
   no use for is `Esc`, then the key. Taps and the mouse wheel do nothing
-  while it is open. The server's own commands, rooms and emoji join the
-  list in later versions.
+  while it is open. The server's own commands and emoji join the list in
+  later versions.
+- **Completing a room, `#`:** typing `#` at the start of a word (the
+  start of the draft, or after anything but an ASCII letter or digit, or
+  another `#`: `(#ops` and `see #ops` open it, `tag#ops` does not; a
+  paste never opens it) opens the same kind of list, titled `rooms`,
+  above the input at the `#`: the joined rooms and threads of the server
+  in view, in the sidebar's order, each as `#room_id` and its name. A
+  room matches when its ID or its name starts with what you typed after
+  the `#`, ignoring case (`#des` finds `design-reviews`); `#` alone
+  lists them all, and a server with many rooms lists the first 200 (`1–8
+  of 200+`). The keys are those of the command list: `Enter` puts
+  `#room_id` and a space in place of the text from the `#` to the cursor
+  (the text after the cursor stays) and sends nothing, `Esc` closes it
+  for that word, `Tab` opens it again, and a `#room_id` typed in full,
+  as the server writes it, sends with `Enter` (the `▶` starts on that
+  room, when it is among the rooms listed; typed in another case,
+  `Enter` puts the server's form). Moving the cursor onto a `#` word,
+  recalling a message from the input history, or moving to another
+  room whose draft ends in one does not open the list; typing in the
+  word or `Tab` does. A room whose ID cannot be typed safely, or
+  cannot be written as `#id`, is marked `[≈]` (`[~=]` with `--ascii`);
+  `Enter` on it, also with its ID typed in full, inserts nothing, sends
+  nothing, and the status bar says why.
 - **Your name, `/nick <name>`:** sets your name on the server in view.
   It waits in the outbox with no row of its own: the status bar says
   `› /nick Ada` and counts it in `1 unsent` until the server answers,

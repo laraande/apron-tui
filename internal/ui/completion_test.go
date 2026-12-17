@@ -665,6 +665,44 @@ func TestCompletionGolden(t *testing.T) {
 			golden.RequireEqual(t, screen(m))
 		})
 	}
+	// The `#` rooms (slice M3.1c2, C9): the box at the `#`, the unsafe
+	// IDs marked, a cut ID, and the sizes of the `/` cases.
+	for _, tc := range []struct {
+		name  string
+		o     Options
+		w, h  int
+		draft string
+		at    int // the cursor's place, when not the end
+		rooms bool
+		keys  []string
+	}{
+		{"rooms_100x30", Options{}, 100, 30, "#", -1, false, nil},
+		{"rooms_72x24", Options{}, 72, 24, "see #o", -1, false, []string{"down"}},
+		{"rooms_44x24", Options{}, 44, 24, "see #", -1, false, nil},
+		{"rooms_twoRows100", Options{}, 100, 30, "some words to fill a row, then #d and more text that wraps onto a second input row of it, with a few more words to be sure", 33, false, nil},
+		{"rooms_unsafe72", Options{}, 72, 24, "#", -1, true, []string{"down", "down"}},
+		{"rooms_ascii", Options{ASCII: true}, 72, 24, "#", -1, true, nil},
+		{"rooms_nocolor", Options{NoColor: true}, 72, 24, "#", -1, true, []string{"down"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _ := outShell(tc.o, tc.w, tc.h)
+			if tc.rooms {
+				goldenRooms(m)
+			}
+			m.draft = []rune(tc.draft)
+			m.setPos(len(m.draft))
+			if tc.at >= 0 {
+				m.setPos(tc.at)
+			}
+			feed(m)
+			cpress(m, tc.keys...)
+			if !m.compShown() {
+				t.Fatal("not shown")
+			}
+			checkGrid(t, m, tc.w, tc.h)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
 }
 
 // C4 (B5), where Return sends \n: without keyboard enhancements a Ctrl+J

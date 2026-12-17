@@ -1,0 +1,25 @@
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m      
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+[2m┌─ rooms ────────────────────── Esc close ─┐[m
+[2m│[m[7m▶ [m[7m#dm[m[7m     [m[7m  [m[7mada, bob[m[7m                      [m[2m│[m
+[2m│[m  [1m#design[m   [2mdesign-reviews[m                [2m│[m
+[2m│[m  [1m#general[m  [2m[m                              [2m│[m
+[2m│[m  [1m#ops[m      [2m[m                              [2m│[m
+[2m│[m  [1m#o1[m       [2mdeploy friday[m                 [2m│[m
+[2m│[m  [1m#o2[m       [2mpager rota[m                    [2m│[m
+[2m│[m  [1m#random[m   [2m[m                              [2m│[m
+[2m└──────────────────────────────────────────┘[m
+[1m› [msee #                                     
+[1;44;30m INSERT [m live[2m · [mExample Chat                
+-- cursor 7,22

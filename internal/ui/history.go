@@ -242,6 +242,10 @@ type histWalk struct {
 	back   int
 	recall []rune
 	gen    uint64 // the history's change count when it began
+	// comp is the completion popup's state when it began, put back with
+	// held: an Esc on held's word holds, and a shown popup shows again
+	// (slice M3.1c2, B1 and B7; found by the third re-check).
+	comp completion
 }
 
 // walking reports whether a walk is on: begun in the current room, its
@@ -270,11 +274,13 @@ func (m *Shell) walkHistory(step int) bool {
 			m.walk = histWalk{}
 			return false
 		}
-		*w = histWalk{on: true, room: m.cur, at: -1, held: m.draft, back: m.back, gen: m.history.gen}
+		*w = histWalk{on: true, room: m.cur, at: -1, held: m.draft, back: m.back, gen: m.history.gen, comp: m.comp}
 	}
 	w.at = min(w.at+step, len(list)-1)
 	if w.at < 0 {
 		m.draft, m.back, m.inTop = w.held, w.back, 0
+		m.comp = w.comp
+		m.comp.draft = slices.Clone(m.draft) // as left: no change to follow
 		m.walk = histWalk{}
 		return true
 	}

@@ -183,6 +183,7 @@ func (m *Shell) useHistory(text string) {
 	m.draft = []rune(text)
 	m.draft = m.draft[:min(len(m.draft), maxDraft)]
 	m.back, m.inTop = 0, 0
+	m.compUntyped()
 }
 
 // histGeom is where the popup goes: the switcher's box, sized by the

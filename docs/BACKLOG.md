@@ -1765,7 +1765,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   shows the rows as `/help`, `/keys`, `/quit`, … with a hint
   (`<name>`, `cr|lf`, `online|dnd|invisible|none`) and a short text
   (`Set your name`) apart, which also leaves room for the server's
-  commands in c3 (`name`, `hint`, `description`).
+  commands in c4 (`name`, `hint`, `description`).
 - **Why later:** c1 took the simplest source, the table's help text
   (the builder's interim answer, 2026-12-17), so the table stays the one
   list of commands; a hint and a text per command need a new field of the

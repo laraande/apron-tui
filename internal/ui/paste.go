@@ -67,10 +67,12 @@ func (m *Shell) paste(s string) tea.Cmd {
 		m.ask(&confirmState{
 			question: fmt.Sprintf("paste %d lines as a code block? y/N", lines),
 			short:    "paste as a code block? y/N",
-			yes:      func() tea.Cmd { return m.insertBlock(body) },
-			no:       func() tea.Cmd { return m.insert(text) },
-			paste:    []rune(body),
-			room:     m.cur,
+			// The paste goes in later: it opens the completion popup on
+			// no word it starts (slice M3.1c2, B1).
+			yes:   func() tea.Cmd { m.compPasted(); return m.insertBlock(body) },
+			no:    func() tea.Cmd { m.compPasted(); return m.insert(text) },
+			paste: []rune(body),
+			room:  m.cur,
 		})
 		return nil
 	}

@@ -550,6 +550,13 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if swapped, c := m.swapDraft(); swapped {
 		// The sidebar's window follows the new room's input height.
 		m.settleRooms()
+		if input || prev.id != "" {
+			// Another room's draft is not typed (completion.go), whoever
+			// made the switch. A room that comes back after its rooms
+			// went, with no key, keeps the popup following the rooms
+			// (c2, B9).
+			m.compUntyped()
+		}
 		cmd = tea.Batch(cmd, c)
 	}
 	if m.cur != prev && !input {
@@ -637,8 +644,9 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 		if !m.welcome && m.top() == modeInput && m.menu == nil {
 			// A paste never opens the completion popup, and closes an
-			// open one (slice M3.1c1, B1).
-			m.comp.closed = true
+			// open one (slice M3.1c1, B1), also on a word it starts
+			// (slice M3.1c2, B1).
+			m.compPasted()
 			// A paste only inserts, bracketed or found by the burst rule
 			// (pasteTap), and more than 20 lines ask (paste.go; UX-9).
 			return m.paste(msg.Content)
