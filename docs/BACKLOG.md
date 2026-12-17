@@ -794,6 +794,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   `back()` restores it), so only an entry failed for its user goes
   back.
 
+### A written command or `/nick` with no row and no answer can't be ended
+
+- **Kind:** bug
+- **What goes wrong:** a command with no room (slice M3.1b2, B9) or a
+  `/nick` name write (M3.1b3, B1) that was written and gets no answer
+  stays Sending in the outbox. It has no row, so there is nothing to
+  press `R` or `x` on; the status bar shows `1 unsent · no reply`. A
+  stalled `/nick` also holds its queue, so every later `/nick` waits
+  behind it, until the connection drops (or `/reconnect`), or the user
+  quits with `quit and drop 2 unsent, 1 may still post?`.
+- **Where seen:** the code review of slice M3.1b3 (m3/local-commands),
+  2026-12-16; the command with no room has behaved so since M3.1b2.
+- **Severity:** low: it needs a server that never answers a written
+  request on a connection that stays up.
+- **Fix:** fix lane: end such an entry after `StalledAfter` as a
+  failure that `commandsFailed` reports (it is discarded, its line in
+  the input history), or let `R` and `x` reach an entry with no row,
+  for example from the status bar.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
