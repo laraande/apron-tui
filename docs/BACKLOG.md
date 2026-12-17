@@ -869,6 +869,26 @@ the entry itself. An entry is removed in the PR that fixes it.
   draft, the cursor and a generation that each room change bumps, and
   count visits per key press in `TestCompletionRoomsCap`.
 
+### A completion past the draft's limit closes the popup with no word
+
+- **Kind:** bug
+- **What goes wrong:** when a choice in the completion popup would make
+  the draft longer than its limit (256 KiB of runes), `Enter` inserts
+  nothing, closes the popup and the status bar says nothing, so the key
+  seems to do nothing (`compChoose` returns without a word, and
+  `compKey` then holds the popup closed). The code came with slice
+  M3.1c1; emoji make the limit easier to reach, as many are longer than
+  the `:` word they replace (`:m` gives two runes and a space).
+  `TestEmojiChoose` pins the silent no-op.
+- **Where seen:** the second code review of slice M3.1c3
+  (m3/completion-emoji), 2026-12-17; traced from the code, not run.
+- **Severity:** low: only a draft within a few runes of 256 KiB hits it,
+  and the draft is unchanged.
+- **Fix:** fix lane: `compChoose` reports that it inserted nothing, and
+  `compKey` keeps the popup open and puts a reason in the status bar, as
+  for the `[≈]` rows; update `TestEmojiChoose` and add the same case for
+  `/` and `#`.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
