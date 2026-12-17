@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 376,
+  "head": "332a77f4da2be714c944cebd9cce7a072245c7aa",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "c5623b1590e3c2bb168105f0c6408da9097b4689",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-17T15:25:00-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.1c1.hc",
+      "sha256": "262e37f2b52a5c84a0ecff770a6501106239b8a031ef6ab3bd9cf903c95359ef",
+      "checks": [
+        {
+          "label": "typing / opens the list above the input, with the badge INSERT and its hint",
+          "result": "pass"
+        },
+        {
+          "label": "typing narrows it to the names that start with the text",
+          "result": "pass"
+        },
+        {
+          "label": "Down, Tab and Ctrl+N move the ▶ and wrap",
+          "result": "pass"
+        },
+        {
+          "label": "Enter puts the chosen name in the draft with a space and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes it and keeps the text; typing on keeps it closed; Tab opens it again",
+          "result": "pass"
+        },
+        {
+          "label": "a command typed in full runs with Enter, the popup or not",
+          "result": "pass"
+        }
+      ],
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.1c4.hc",
+      "sha256": "765283d03787f0aef8026177b5e02537b75aa0e96633b6b2f40e0ea3f3afdf07",
+      "checks": [
+        {
+          "label": "the first / asks aprond, and its commands come after apron-tui's",
+          "result": "pass"
+        },
+        {
+          "label": "/help is listed once",
+          "result": "pass"
+        },
+        {
+          "label": "Enter on /emb puts the name in the draft and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "a name typed in full sends it as a command",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=376",
+  "published_by": "laraande"
+}
