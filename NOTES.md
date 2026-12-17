@@ -212,7 +212,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow`, `TestN141_IntentResentUnchangedAfterWait` | open, interim; a write that sets state goes again after the wait with the same `id` and params, checked first (N141); clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_OtherUserWrittenMayHaveBeenSent` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>` |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
-| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
@@ -3484,7 +3484,10 @@ return cr|lf` or `/add-server` can never be reached from this client.
   Any other line whose first word is `/read` says `/read or /read all`,
   the draft kept; one whose first word is `/reconnect` or `/mouse` with
   words after it says `/reconnect takes nothing after it` or `/mouse
-  takes nothing after it`, the draft kept.
+  takes nothing after it`, the draft kept. A line whose first word is
+  one of these local commands and that has a line break inside says
+  `<name> takes one line` instead, nothing sent and the draft kept, as
+  design §8.7 states it (M3.1b1, 2026-12-16).
   `/read` matches nothing the client sends only until M3.x sends
   `activity.read_message_id` (§4.6; `activity` is a notification, not a
   request, so the bullet's "matches a request" applies to it by
@@ -3509,13 +3512,15 @@ return cr|lf` or `/add-server` can never be reached from this client.
   `/` (the client turns `//shrug` into `/shrug`) as a message, not a
   command, and a message with a line break as one message with `\n`
   (`handcheck/m2.3a.hc`), 2026-12-08.
-- Code and tests: `internal/ui/input.go` (`command`),
-  `internal/ui/signin.go` (`addServerLine`), `internal/ui/markread.go`
-  (`markLine`), `internal/ui/connstate.go` (`reconnectLine`),
-  `internal/ui/mouse.go` (`mouseLine`);
-  `TestN116_SetReturnAndAddServerAreLocal`, `TestAddServerNeverSent`,
-  `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`,
-  `TestN116_MouseIsLocal`.
+- Code and tests: `internal/ui/bindings.go` (`commandRow` and each
+  row's `run`: which first words are local), `internal/ui/input.go`
+  (`command`, `setReturnLine`), `internal/ui/signin.go`
+  (`addServerLine`), `internal/ui/markread.go` (`markLine`),
+  `internal/ui/connstate.go` (`reconnectLine`), `internal/ui/mouse.go`
+  (`mouseLine`); `TestN116_SetReturnAndAddServerAreLocal`,
+  `TestAddServerNeverSent`, `TestN116_ReadIsLocal`,
+  `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`,
+  `TestCommandLineBreakRefused`.
 
 ### N117. A confirmed post to no room, or to a room gone since (§3.5.1)
 
