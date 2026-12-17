@@ -287,7 +287,9 @@ func (l *loop) noteHeads(recs []jsontext.Value, greatest bool) {
 func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	l.store.ApplyRoomUpdate(u)
 	// N136: the joined rooms' members merge before the frame's users.
+	name, was := l.yourName()
 	renamed := slices.Concat(l.noteMembers(u.Joined), l.noteNames(u.Users), l.noteJoiners(u.Memberships))
+	l.noteYou(name, was)
 	l.capUsers()
 	l.noteHeads(u.Joined, true)
 	l.noteHeads(u.Updated, false)

@@ -183,6 +183,52 @@ func TestSetStatusOnlyFromYou(t *testing.T) {
 	})
 }
 
+// youUpdates drains the events so far and returns the YouUpdated ones.
+func youUpdates(h *harness) []YouUpdated {
+	var out []YouUpdated
+	for {
+		synctest.Wait()
+		select {
+		case e := <-h.events:
+			if y, ok := e.(YouUpdated); ok {
+				out = append(out, y)
+			}
+		default:
+			return out
+		}
+	}
+}
+
+// §3.3.1: a me result's you is complete; when it changes the name kept for
+// you (another device's, with no user notification, §3.3.3 MAY), the UI
+// is told, so that it shows the name the client holds (found by the spec
+// review of slice M3.1b3). The same name says nothing.
+func TestSetStatusResultUpdatesYourName(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAs(t, bothServer, false, `{"user_id":"ada","name":"Ada","status":"online"}`)
+		youUpdates(h)
+		h.s.SetStatus(StatusDND)
+		f := c.Take("me", `{"status":"dnd"}`)
+		c.Reply(f.ID, `{"you":{"user_id":"ada","name":"Ada","status":"dnd"}}`)
+		if y := youUpdates(h); len(y) != 0 {
+			t.Fatalf("same name: %+v", y)
+		}
+		h.s.SetStatus(StatusNone)
+		f = c.Take("me", `{"status":""}`)
+		c.Reply(f.ID, `{"you":{"user_id":"ada","name":"Bea","status":""}}`)
+		if y := youUpdates(h); len(y) != 1 || y[0].You.Name.V != "Bea" {
+			t.Fatalf("renamed: %+v", y)
+		}
+		// No name: cleared, shown as the user_id.
+		h.s.SetStatus(StatusDND)
+		f = c.Take("me", `{"status":"dnd"}`)
+		c.Reply(f.ID, `{"you":{"user_id":"ada","status":"dnd"}}`)
+		if y := youUpdates(h); len(y) != 1 || y[0].You.Name.Set {
+			t.Fatalf("cleared: %+v", y)
+		}
+	})
+}
+
 // Errors change nothing; a retry_after says its wait; nothing is retried.
 func TestSetStatusErrors(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

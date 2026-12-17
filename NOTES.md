@@ -200,7 +200,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered`, `TestSavedReadsKeptAcrossReconnect`, `TestSessionSavesMarkedRooms`, `TestSessionSavesNothingForNewGuest`, `TestStateSecondProcessKeepsReadsInMemory`, `TestN101_NoWriteKeepsThisRunsReads`, `TestSessionReadOfAnotherAccountNotSaved` | open, interim; the session saves it since D-M1, 2026-12-16; revisit with M3 |
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo |
-| N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom` | open, interim; clarification needed |
+| N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
 | N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
 | N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing` | open, interim; decide with M3's `status {idle}` and `read_message_id` |
@@ -212,7 +212,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow`, `TestN141_IntentResentUnchangedAfterWait` | open, interim; a write that sets state goes again after the wait with the same `id` and params, checked first (N141); clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_OtherUserWrittenMayHaveBeenSent` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>` |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
-| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16 |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame`, `TestStatusLinesWithoutStatus` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16; `/nick`, and `/status`, `/mute`, `/unmute` unless the frame lacks `status` and the server has commands, run in the client as the requests they match (§4.1's own case, no departure), M3.1b3, 2026-12-16 (`TestStatusLinesWithoutStatus`) |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
@@ -237,7 +237,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N139 | Length of room and user ids in the positions files | upstream | M2 | `TestN139_PositionsFileStaysWithinLimit`, `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`, `TestSaveOverLimitDropsLongestActiveRoomsLast`, `TestSnapshotLeftOutIsForgotten` | open, interim; found in the fix-positions-file-over-limit spec review, 2026-12-16 |
 | N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads) |
 | N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice |
-| N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | — | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check |
+| N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile` |
 | N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why |
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
 | N145 | The link from a `~private` notice to the command it answers | upstream | M3 | — | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim: no link, the notice shows as other notices do; revisit with M3.1b4 (the command log) |
@@ -3122,10 +3122,14 @@ room's.
   room's since slice h3: the sidebar marks a thread with its own mute,
   dims one muted with its room, and `m` on the latter offers only to
   unmute the room, which unmutes its threads, as the web client does.
+  `/unmute` there does the same, and `/mute` there is refused with
+  `<thread> is muted with <room>: /unmute unmutes the room` (M3.1b3,
+  2026-12-16).
 - Code: `internal/client/bell.go` (`sendScope`), `internal/ui/prefs.go`
-  (`mutedRooms`).
+  (`mutedRooms`), `internal/ui/localcmd.go` (`muteLine`).
 - Tests: `TestN104_ThreadsOfMutedRoomNotListed`,
-  `TestN104_ThreadOwnMuteApartFromRoom`.
+  `TestN104_ThreadOwnMuteApartFromRoom`,
+  `TestN104_UnmuteLineUnmutesTheRoom`.
 
 ### N105. The `Content-Type` of an upload's `PUT` (§4.8.3, §4.8.4)
 
@@ -3508,7 +3512,17 @@ return cr|lf` or `/add-server` can never be reached from this client.
   `/set` lines included (only a line whose first two words are `/set
   return` is local), and is never sent as a message where it does not
   (the status bar says `this server has no commands (// sends it as a
-  message)`; §4's fallback, design §8.3, §8.7). `/upload` and `/notify`
+  message)`; §4's fallback, design §8.3, §8.7). Since M3.1b3
+  (2026-12-16) `/nick` (`me {name}`, §3.3.2) always runs in the client,
+  and `/status` (`me {status}`, §4.5.1), `/mute` and `/unmute`
+  (`status`, §4.5.3) do too, unless the `server` frame is known to lack
+  `status` and the server has `command`: then they go as a `command`.
+  These four match requests, the bullet's own case (its example is
+  `/nick` as `me`), so they depart from nothing.
+  What follows: a server's own `/nick`, and its `/status`, `/mute` and
+  `/unmute` where it has `status`, cannot be reached from the input; and
+  the argument forms the client takes (`none`; `90`, `30m`, `2h`,
+  `1h30m`) are its own, not the server's. `/upload` and `/notify`
   are kept back until M4: never sent as a `command` (a local path must
   not reach the server). A `\n` on a one-line command runs it as Enter
   does (design §8.3). This is for lines the
@@ -4159,7 +4173,27 @@ meanwhile`.
   check knows the normalization.
 - What would settle it: the spec listing the normalizations, or saying
   that a result carries the stored value.
-- Tests: none yet; the first slice whose write sets state adds them.
+- `me {name}` (slice M3.1b3, B4; decided by the user, 2026-12-16): the
+  check compares the name held for `you` with the name sent, exactly (no
+  trimming, no case folding). Equal: the entry is done, nothing sent and
+  nothing said (the input says `your name on <server> is already
+  <name>; nothing sent` when it is so at typing and no earlier name
+  write waits; while one waits, the line is queued behind it and the
+  check decides when its turn comes). Not equal: sent, and
+  the name in the result's `you` is shown and kept, whatever form the
+  server stored. It never fails as `changed meanwhile`: the newest
+  `/nick` wins, so a name another device set meanwhile is overwritten by
+  design. Cost: a name the server normalizes (trimmed, say) is sent
+  again each time it is typed, and answered with the stored form.
+  Observed against apron-go/11 or the demo: not yet (`handcheck/m3.1b3.hc`
+  tries `/nick` against aprond).
+- Tests: `TestN142_NickComparesExact` (`internal/client`: the check
+  and the queued write), `TestN142_NickIsAlreadyYours` (`internal/ui`:
+  the input's words), `TestN142_NickNewestWinsOverAWaitingWrite`
+  (`internal/ui`: queued behind a waiting name write),
+  `TestN142_NickAfterTheOutboxIsDropped` (`internal/ui`: a write the
+  outbox dropped no longer waits). Emoji and `room_set` pin theirs with
+  their slices.
 
 ### N143. A write that sets state in a room whose recovery failed (§1.2; D§5.4)
 

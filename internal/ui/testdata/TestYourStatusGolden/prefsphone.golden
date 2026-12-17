@@ -1,6 +1,5 @@
  [1mPreferences[m                        [2m↑ above[m 
                                             
-     [2mHow much the input history (Ctrl+R)[m    
      [2mkeeps of what you sent, in MiB across[m  
      [2mall rooms, in memory only: a whole[m     
      [2mnumber from 0 to 64. 0 keeps none.[m     
@@ -33,9 +32,10 @@
    notifications  on                        
    muted rooms    none                      
                                             
- [2mp pauses every server; in the sidebar (60[m  
- [2mcolumns or wider), s on a server's heading[m 
- [2msets your status and m mutes a room.[m       
+ [2mp pauses every server; /status sets your[m   
+ [2mstatus; /mute and /unmute mute this room.[m  
+ [2mThe sidebar (60 columns or wider) has s[m    
+ [2mand m.[m                                     
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
 -- no cursor

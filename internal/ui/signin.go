@@ -277,7 +277,9 @@ func (m *Shell) dropOtherUsers(i int, srv Server, o SignInOutcome) string {
 			maybe++
 		}
 	}
-	s.session, s.outbox = nil, nil
+	// The commands' notes go with their entries: a name write left
+	// noted would keep nameWaits true (N142).
+	s.session, s.outbox, s.cmds = nil, nil, nil
 	// DESIGN §5.7 (N84), as a reconnect as another user does: the new
 	// session's first SignedIn names no previous user (it adopted
 	// nothing), so the old user's panes, sent rows, and rooms' ready and
@@ -382,7 +384,7 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	var cmd tea.Cmd
 	if old != nil {
 		if err := srv.Session.Adopt(old); err != nil {
-			s.outbox = nil
+			s.outbox, s.cmds = nil, nil // the notes go with their entries (N142)
 			cmd = m.sayErr("the unsent messages of " + s.name().String() + " could not be kept")
 		}
 	}

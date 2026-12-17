@@ -515,8 +515,8 @@ func (m *Shell) prefsRows(w int) []line {
 		gap()
 		how := "s on a server's heading in the sidebar sets your status; p pauses every server; m in the sidebar mutes a room."
 		if m.width < narrowWidth {
-			// No sidebar: /status and /mute come with the commands (M3).
-			how = "p pauses every server; in the sidebar (60 columns or wider), s on a server's heading sets your status and m mutes a room."
+			// No sidebar: the commands do it (slice M3.1b3, B12).
+			how = "p pauses every server; /status sets your status; /mute and /unmute mute this room. The sidebar (60 columns or wider) has s and m."
 		}
 		text(how, stFaint)
 	}

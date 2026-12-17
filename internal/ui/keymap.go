@@ -157,8 +157,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.lineDown()
 	case actDeleteLine:
 		m.deleteLine()
-	case actSetReturn, actAddServer:
-		// A command (/set return, /add-server), run from the input
+	case actSetReturn, actAddServer, actNick:
+		// A command (/set return, /add-server, /nick), run from the input
 		// (input.go).
 	case actRedraw:
 		return tea.ClearScreen, true

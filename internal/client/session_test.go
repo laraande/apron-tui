@@ -30,6 +30,8 @@ type harness struct {
 	// confirmed are every OutboxChanged's Confirmed, in order.
 	confirmed []Confirmed
 	commands  []CommandDone
+	names     []NameDone
+	youUpd    []YouUpdated
 	// epochs are the log epochs the Unread events named (epoch.go), by
 	// room, for the Reads a test makes.
 	mu     sync.Mutex
@@ -68,6 +70,10 @@ func (h *harness) note(e Event) {
 		h.ob = oc.Entries
 		h.confirmed = append(h.confirmed, oc.Confirmed...)
 		h.commands = append(h.commands, oc.Commands...)
+		h.names = append(h.names, oc.Names...)
+	}
+	if y, ok := e.(YouUpdated); ok {
+		h.youUpd = append(h.youUpd, y)
 	}
 }
 

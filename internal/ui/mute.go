@@ -212,13 +212,8 @@ func (m *Shell) openMute() tea.Cmd {
 		return nil
 	}
 	s := &m.servers[ref.srv]
-	switch {
-	case !s.mutes() && s.hasStatusKnown:
-		return m.sayErr(s.name().String() + " has no mutes.")
-	case !s.live || (s.session == nil && m.setMute == nil):
-		return m.sayErr(s.name().String() + " is not connected: nothing sent.")
-	case !s.mutes():
-		return m.sayErr(s.name().String() + " has no mutes.")
+	if cmd, no := m.statusGate(ref.srv, "mutes", m.setMute != nil); no {
+		return cmd
 	}
 	now := m.clock()
 	sc := s.scopes[ref.id]
@@ -308,16 +303,7 @@ func (m *Shell) choose(n int) tea.Cmd {
 		return m.chooseStatus(mn.ref.srv, it)
 	}
 	if !mn.pause {
-		s := &m.servers[mn.ref.srv]
-		if !m.sendMute(mn.ref.srv, it.room, it.mute) {
-			return m.sayErr(s.name().String() + " is busy: nothing sent.")
-		}
-		what := "muting "
-		if !it.mute.On {
-			what = "unmuting "
-		}
-		cmd := m.say(what+m.roomName(mn.ref.srv, it.room).String()+" on "+s.name().String()+m.glyphs().ell, stFaint)
-		m.notice.asks = []roomRef{{mn.ref.srv, it.room}}
+		cmd, _ := m.requestMute(mn.ref.srv, it.room, it.mute)
 		return cmd
 	}
 	to, _ := m.pauseTargets()
@@ -350,6 +336,23 @@ func (m *Shell) choose(n int) tea.Cmd {
 		m.notice.asks = append(m.notice.asks, roomRef{i, ""})
 	}
 	return cmd
+}
+
+// requestMute asks server i for mute mu of room and says what it waits
+// for (the m menu's choice, and /mute and /unmute: slice M3.1b3, B7); ok
+// is false when nothing was sent, which it says.
+func (m *Shell) requestMute(i int, room string, mu client.Mute) (cmd tea.Cmd, ok bool) {
+	s := &m.servers[i]
+	if !m.sendMute(i, room, mu) {
+		return m.sayErr(s.name().String() + " is busy: nothing sent."), false
+	}
+	what := "muting "
+	if !mu.On {
+		what = "unmuting "
+	}
+	cmd = m.say(what+m.roomName(i, room).String()+" on "+s.name().String()+m.glyphs().ell, stFaint)
+	m.notice.asks = []roomRef{{i, room}}
+	return cmd, true
 }
 
 // roomName is how a notice names room of server i: its sidebar label, a

@@ -71,6 +71,9 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	for _, d := range ev.Commands {
 		cmds = append(cmds, m.commandDone(i, d))
 	}
+	for _, d := range ev.Names {
+		cmds = append(cmds, m.nameDone(i, d))
+	}
 	for _, c := range ev.Confirmed {
 		id, err := proto.ParseLogID(c.MessageID)
 		if c.Held || err != nil || (c.User != "" && c.User != s.youID) {
@@ -213,14 +216,15 @@ func entryMessage(e client.OutboxEntry) proto.Message {
 }
 
 // postsAt are the outbox entries that show in ref's pane, in the order
-// sent. A command with no room has no row (B9).
+// sent. A command with no room has no row (B9), nor has a name write
+// (slice M3.1b3, B1).
 func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 	if ref.srv < 0 || ref.srv >= len(m.servers) {
 		return nil
 	}
 	var out []client.OutboxEntry
 	for _, e := range m.servers[ref.srv].outbox {
-		if isCommandEntry(e) && e.Command.RoomID == "" {
+		if isNickEntry(e) || isCommandEntry(e) && e.Command.RoomID == "" {
 			continue
 		}
 		if m.postRoom(ref.srv, entryRoom(e)) == ref {
