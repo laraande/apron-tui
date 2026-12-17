@@ -42,6 +42,15 @@ type logEntry struct {
 	// welcome is the connection (server.conns) whose welcome this entry
 	// is; 0 for an entry that is not a welcome (B3).
 	welcome int
+	// under is an answer drawn under the text, part of this one entry
+	// (slice M3.1b4, B6, B8): at most answerLines lines and a count line.
+	under []logUnder
+}
+
+// logUnder is one line under a log entry's text.
+type logUnder struct {
+	text sanitize.Safe
+	st   style
 }
 
 // serverLog is a server's ring of entries, oldest first. dropped counts

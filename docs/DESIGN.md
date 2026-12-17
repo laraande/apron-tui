@@ -3313,7 +3313,7 @@ a middle trim keeps (D§4.6).
 |---|---|---|---|
 | `Enter` sends | `message {room_id, body:{text, format:"markdown", mentions?}, reply_to?}` (§3.5.1). Through the outbox (D§5.4). Confirmed by the result's `message_id`; shown when the broadcast arrives. | - | - |
 | Newline | `Ctrl+J`; extras in D§8.3 | - | - |
-| `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1); M3.1b2 sends `room_id` only, the others come with their slices (a command that names a user, such as aprond's `/kick`, waits for mentions). Through the outbox, in its room's queue (D§5.4; slice M3.1b2). | `command` | Status bar: `this server has no commands (// sends it as a message)`, nothing sent, the draft kept and not saved. Never sent as a message. |
+| `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1); M3.1b2 sends `room_id` only, the others come with their slices (a command that names a user, such as aprond's `/kick`, waits for mentions). Through the outbox, in its room's queue (D§5.4; slice M3.1b2). | `command` | Status bar: `this server has no commands (// sends it as a message)`, nothing sent, the draft kept and not saved. Never sent as a message. Its end is one entry of the server's log, with the answer under it (D§8.13; slice M3.1b4, brief docs/briefs/M3.1b4.md). |
 | `//...` | A `message` whose text starts with one `/` (§4.1) | - | - |
 | Empty text | Not sent (§3.5.1: `invalid_params`) | - | - |
 | Outgoing text | Bidirectional controls are removed from what the user sends as well (decision 6; D§9.1) | - | - |
@@ -3785,8 +3785,36 @@ mockup; this is what it must cover.
   that `1012 service restart` is told from a drop; backoff and the next
   try; reconnected after how long), a server frame that changes the
   capabilities, an identity change and a new guest identity, the server's
-  notices without a room, the session's warnings, and why a room's
-  recovery failed.
+  notices without a room, the session's warnings, why a room's
+  recovery failed, and the commands run on the server (below).
+- **The commands in the log** (slice M3.1b4, brief docs/briefs/M3.1b4.md,
+  B1-B8; N145): each command sent as a `command` (D§8.7: `/help`, every
+  `/set` line but `/set return`, the names that still go to the server,
+  and `/status`, `/mute`, `/unmute` when they fall back to one) gets one
+  entry when it ends, at the time it ended: `#general › /kick @bob
+  spamming`, the room as it was named when the command was queued, cut to
+  24 cells with `…`, `(no room)` for a command typed where the pane has
+  no room; a command of several lines shows its first, with `…`. How it
+  ended follows ` — `: a result adds nothing (plain); an error adds its
+  words (warning style); `x` adds `discarded`, `e` `back in the input`,
+  each with `; it may still run` or `; it may have run` where the status
+  bar's words say so (faint); a command with no room that fails adds
+  `failed: <words>` (warning). A failed row that waits for `R` has no
+  entry yet. Local commands get none (among them `/nick`, `/keys`, and
+  `/status`, `/mute`, `/unmute` on their local paths), nor does the
+  `apron-tui keys:` line. A `~private`
+  notice that comes while the command is written and has no result is
+  its answer (N145's interim): linked by the room (or both having none),
+  shown in its room as before, and in the log under the command's
+  line, without the sender: its first 3 lines (split at its line
+  breaks; several notices count together), then `… N more lines in
+  #general`, or `… N more lines` when a linked notice was in no room of
+  the sidebar. A linked notice with no room of the sidebar (none, or one
+  left meanwhile) is no entry of its own, and still shows in the status
+  bar. The
+  line and its answer are one entry of the 500, dropped together, and
+  keep at most 3 lines and a count while the command waits. Every server
+  string on it is drawn through `sanitize`.
 - Every server-supplied string in it (the title, a close reason, a
   notice's text, an error's `message`, the capabilities) is drawn through
   `sanitize`. No token or code is ever in it, and no room's messages: the

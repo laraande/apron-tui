@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +34,11 @@ type cmdNote struct {
 	key     itemKey
 	unsaved bool
 	name    bool // a name write's (slice M3.1b3)
+	// room is how the log names its room, taken when the command was
+	// queued (M3.1b4, B1); answer is what the server said while it was
+	// written (B5, B6, B8).
+	room   sanitize.Safe
+	answer cmdAnswer
 }
 
 // echoNote is a command that ended, as its room shows it: in memory only,
@@ -51,7 +57,7 @@ func (m *Shell) noteCommand(i int, key uint64, c client.Command, saved bool) {
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
-	n := cmdNote{unsaved: !saved}
+	n := cmdNote{unsaved: !saved, room: m.logRoom(i, c.RoomID)}
 	if c.RoomID != "" { // B9: no echo without a room
 		m.seq++
 		n.key = itemKey{m.noticeAfter(m.paneOf(m.postRoom(i, c.RoomID))), m.seq, 0}
@@ -94,6 +100,12 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 	words := ""
 	if d.Err != nil {
 		words = m.errWords(d.Err)
+	}
+	// M3.1b4, B2: its entry in the server's log, also with no room.
+	if d.Err != nil {
+		m.logCommand(i, note, d.Command, m.glyphs().dash+words, stWarn)
+	} else {
+		m.logCommand(i, note, d.Command, "", stPlain)
 	}
 	ref := m.postRoom(i, d.Command.RoomID)
 	if d.Command.RoomID == "" || m.roomOf(ref) == nil {
@@ -142,18 +154,25 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		if slices.ContainsFunc(prev, func(o client.OutboxEntry) bool { return o.Key == e.Key && o.State == client.Failed }) {
 			continue // said already
 		}
-		words := strings.TrimPrefix(m.failWords(e), "failed: ")
-		if !s.cmds[e.Key].unsaved {
+		failed := strings.TrimPrefix(m.failWords(e), "failed: ")
+		words := failed
+		// Read before dropOut, which forgets it: its answer goes on the entry.
+		note := s.cmds[e.Key]
+		if !note.unsaved {
 			words += "; it is in the input history"
 		}
 		if _, ok := m.discardPost(i, e.Key); ok {
 			m.dropOut(i, e.Key)
 		}
-		delete(s.cmds, e.Key)
 		line := e.Command.Text
 		if isNickEntry(e) {
 			line = "/nick " + e.Name // B1
+		} else {
+			// M3.1b4, B2: a command with no room that fails gets its entry
+			// now; B4: a name write gets none.
+			m.logCommand(i, note, e.Command, m.glyphs().dash+"failed: "+failed, stWarn)
 		}
+		delete(s.cmds, e.Key)
 		cmds = append(cmds, m.say(m.oneLine(line)+" failed: "+words, stWarn))
 	}
 	return cmds
@@ -179,4 +198,123 @@ func (m *Shell) echoLines(it *item, w int) []line {
 		out = append(out, l.split(w)...)
 	}
 	return out
+}
+
+// logRoom is how the log names room of server i for a command: its name as
+// roomName gives it, cut to logRoomW cells with the ellipsis (M3.1b4, B1);
+// `(no room)` for a command with none.
+func (m *Shell) logRoom(i int, room string) sanitize.Safe {
+	if room == "" {
+		return sanitize.Line("(no room)")
+	}
+	return cutCells(m.roomName(i, room), logRoomW, m.glyphs().ell)
+}
+
+// logRoomW is how many cells a command's room takes in the log (B1).
+const logRoomW = 24
+
+// cutCells is t cut to at most n cells, ending in ell when it was cut; at
+// a width below ell's it is cut without it, so it never passes n.
+func cutCells(t sanitize.Safe, n int, ell string) sanitize.Safe {
+	if t.Width() <= n {
+		return t
+	}
+	room := n - sanitize.StringWidth(ell)
+	if room < 0 {
+		room, ell = max(n, 0), ""
+	}
+	var b strings.Builder
+	w := 0
+	sanitize.Clusters(t.String(), func(c string, cw int) bool {
+		if w+cw > room {
+			return false
+		}
+		b.WriteString(c)
+		w += cw
+		return true
+	})
+	return sanitize.Line(b.String() + ell)
+}
+
+// logCommand adds the entry of command c of server i, which ended, to its
+// log (M3.1b4, B1, B2): `<room> › <line>`, then how it ended after ` — `
+// in end (empty for a result), with the answer the server sent while it
+// was written under it (B6), in style st. A note with no room name (the
+// command was never noted) takes the room's name as it is now. Every part
+// is sanitized (B8).
+func (m *Shell) logCommand(i int, n cmdNote, c client.Command, end string, st style) {
+	g := m.glyphs()
+	room := n.room
+	if room.String() == "" {
+		room = m.logRoom(i, c.RoomID)
+	}
+	line := room.String() + " " + strings.TrimSpace(g.prompt) + " " + m.oneLine(c.Text) + end
+	e := logEntry{at: m.clock(), text: sanitize.Line(line), st: st}
+	for _, a := range n.answer.lines {
+		e.under = append(e.under, logUnder{text: a, st: stNoticeText})
+	}
+	if n.answer.more > 0 {
+		more := g.ell + " " + strconv.Itoa(n.answer.more) + " more line"
+		if n.answer.more != 1 {
+			more += "s"
+		}
+		if c.RoomID != "" && !n.answer.unshown {
+			more += " in " + room.String()
+		}
+		e.under = append(e.under, logUnder{text: sanitize.Line(more), st: stFaint})
+	}
+	m.servers[i].log.add(e)
+}
+
+// cmdAnswer is what a command's linked notices said (B6, B8): the first
+// answerLines lines, each sanitized, and a count of the rest. A count and
+// three short texts are all it keeps, whatever the server sends.
+type cmdAnswer struct {
+	lines []sanitize.Safe
+	more  int
+	// unshown: a linked notice was in no room of the sidebar (its room
+	// was left, or it had none), so the count names no room (B7).
+	unshown bool
+}
+
+// answerLines is how many lines of a command's answer its entry shows (B6).
+const answerLines = 3
+
+// add takes notice msg's lines into a (B6): its text split at its line
+// breaks, each through sanitize.Line; a notice with no text is one line of
+// its embeds' labels, as logNoticeText gives it. Only the first
+// answerLines lines are kept; the work is a pass over the text, and the
+// memory is bounded.
+func (a *cmdAnswer) add(msg proto.Message) {
+	text, _ := bodyText(msg.Body)
+	text = strings.TrimRight(text, "\n")
+	if strings.TrimSpace(sanitize.Line(text).String()) == "" {
+		var labels []string
+		for _, l := range embedLabels(msg.Body) {
+			labels = append(labels, "["+l.String()+"]")
+		}
+		a.put(strings.Join(labels, " "))
+		return
+	}
+	for {
+		if len(a.lines) >= answerLines {
+			a.more += strings.Count(text, "\n") + 1
+			return
+		}
+		line, rest, found := strings.Cut(text, "\n")
+		a.put(line)
+		if !found {
+			return
+		}
+		text = rest
+	}
+}
+
+// put keeps one line, or counts it past answerLines.
+func (a *cmdAnswer) put(line string) {
+	if len(a.lines) < answerLines {
+		a.lines = append(a.lines, sanitize.Line(line))
+	} else {
+		a.more++
+	}
 }

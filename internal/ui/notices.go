@@ -44,7 +44,13 @@ func (m *Shell) noticesState(i int, ev client.StateChanged) {
 // (roomLearned, in events.go's MessageApplied case), so that a room
 // learned from a message counts as a room of the sidebar.
 func (m *Shell) noticesMessage(i int, ev client.MessageApplied) {
+	linked := ev.Change == client.ChangeNotice && m.linkAnswer(i, ev.Message)
 	switch {
+	case linked && !m.inSidebar(i, ev.Message.RoomID):
+		// N145 (slice M3.1b4, B7): a linked notice with no room of the
+		// sidebar is not an entry of its own, only under its command's
+		// line; it still shows in the status bar.
+		m.barNotice(i, logNoticeText(ev.Message))
 	case ev.Change == client.ChangeNotice && !m.inSidebar(i, ev.Message.RoomID):
 		// N89: without a room of the sidebar, the log's (B1).
 		m.roomlessNotice(i, ev.Message)
@@ -112,11 +118,54 @@ func (m *Shell) logNotice(i int, msg proto.Message, welcome int, bar bool) {
 	s := &m.servers[i]
 	text := logNoticeText(msg)
 	s.log.add(logEntry{at: m.clock(), text: text, st: stNoticeText, welcome: welcome})
-	if bar && !m.panelShows(i) {
+	if bar {
+		m.barNotice(i, text)
+	}
+}
+
+// barNotice puts text in server i's status-bar notice slot.
+func (m *Shell) barNotice(i int, text sanitize.Safe) {
+	if !m.panelShows(i) {
 		// N133: one that comes while its server's panel is open is seen
 		// there, at the log's end (the user, 2026-12-13).
-		s.latest = &barNote{text: text, at: m.clock()}
+		m.servers[i].latest = &barNote{text: text, at: m.clock()}
 	}
+}
+
+// linkAnswer links notice msg of server i to the command it answers
+// (N145, slice M3.1b4, B5): a `~private` notice that comes while a command
+// is written on the connection with no result yet (its outbox entry is
+// Sending), and whose room_id is the command's, or both have none. Its
+// lines go to the command's note (B6, B8), which the entry takes when the
+// command ends. It reports whether msg was linked. A notice that comes
+// while the command is queued, after its result, or while the room's
+// written entry is a post is not linked; at most one entry per room (or
+// with no room) is written at a time (DESIGN §5.4, "Order"), so there is
+// at most one candidate once name writes, in their own queue, are skipped.
+func (m *Shell) linkAnswer(i int, msg proto.Message) bool {
+	if msg.From == nil || msg.From.UserID != "~private" || noticeEmpty(msg) {
+		return false
+	}
+	s := &m.servers[i]
+	for _, e := range s.outbox {
+		if e.State != client.Sending || isNickEntry(e) || entryRoom(e) != msg.RoomID {
+			// A name write has its own queue (client.nameQueue): it is
+			// no room's written entry, and no command's.
+			continue
+		}
+		if !isCommandEntry(e) {
+			return false // a post is the room's written entry
+		}
+		n, ok := s.cmds[e.Key]
+		if !ok {
+			return false
+		}
+		n.answer.add(msg)
+		n.answer.unshown = n.answer.unshown || !m.inSidebar(i, msg.RoomID)
+		s.cmds[e.Key] = n
+		return true
+	}
+	return false
 }
 
 // barNote is the notice the status bar shows (B6, B7): the current

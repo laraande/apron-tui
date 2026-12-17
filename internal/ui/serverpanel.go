@@ -407,6 +407,16 @@ func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 			}
 			add(line{lead, sp(t, e.st)}, panelRef{seq, k})
 		}
+		// M3.1b4, B6: a command's answer, under its line, indented by two
+		// cells, rows of the same entry (so the panel keeps its place by
+		// the same seq).
+		off := len(wrapSafe(e.text, textW))
+		for _, u := range e.under {
+			for _, t := range wrapSafe(u.text, max(textW-2, 1)) {
+				add(line{glyph(strings.Repeat(" ", logTimeW+2), stPlain), sp(t, u.st)}, panelRef{seq, off})
+				off++
+			}
+		}
 	}
 	return rows, refs
 }
