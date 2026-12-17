@@ -457,7 +457,8 @@ is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
 row's scope is its own PR, merged before that slice starts. The
 workflow's trial (M2.5, Next) runs on a, b1 and b2.
 Row b was split in three on 2026-12-16 (the user); b2's command log
-became b4 the same day.
+became b4 the same day. Row c was split in three on 2026-12-17 (the
+user): c1 the popup and `/`, c2 `#` and `:`, c3 the server's commands.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
@@ -465,8 +466,10 @@ became b4 the same day.
 | **b1** command table | The health review's refactor #1 (BACKLOG "Refactors at the start of three M3 slices"): the binding table is the one list of commands, each row with the `run` of its command, and the line's first word is looked up there. Also fixes the Bugs entry "A command draft with a line break runs as its words joined": a local command with a line break inside is refused, the draft kept. No mockup | none of its own | done | #366 |
 | **b2** server commands | After b1, and the chore "The outbox takes every write" (design decision 3). A line that starts with one `/` goes as a `command` (DESIGN §8.7) in its room's message queue, with a row while it waits; then a dim echo of it in the room, a refusal on the echo's line; "this server has no commands" without it; the server's answer shows as notices in its room; `/set` lines other than `/set return` go to the server; line breaks kept in a `command` (a new NOTES entry); `/upload` and `/notify` kept back until M4; `/help` from the server with the local `/keys` line, `/keys`, `/quit`, and the help lists the commands. No mockup | item 7 (`/help`, `/keys`) [V-UX-13]; item 1 (the `/...`, `//` and fallback rows of DESIGN §8.7); item 19 (`commands.json`, `request-errors.json`'s command) | done | #368 |
 | **b3** local commands | `/nick` as `me {name}` through the outbox (the first write that sets state), `/status` and `/mute`, `/unmute` on the existing one-shot paths (the current server only); without `status` they go as a `command`. No mockup | item 1 (the local rows of DESIGN §8.7: `/nick`, `/status`, `/mute`) | done; brief `docs/briefs/M3.1b3.md`; closes item 1's local rows (`/nick`, `/status`, `/mute`, `/unmute`) | #370 |
-| **b4** command log | One server-log entry per command that ended, naming its room and how it ended, with the `~private` notice that came while it was written under it (N145's new interim answer). No mockup | none of its own | in review; brief `docs/briefs/M3.1b4.md`; closes no criterion of its own | #371 |
-| **c** completion | The popup and its keys, with `/` (local commands and `ext:command_list`), `#` (known rooms) and `:` (emoji) (DESIGN §8.8); nothing it inserts holds a bidi control. Mockup first | item 12 (the completion popup golden, popup keys) [UX-4, UX-13]; item 9 (completion) [S-M11, decision 6]; item 20 (`Esc` delay) | planned | |
+| **b4** command log | One server-log entry per command that ended, naming its room and how it ended, with the `~private` notice that came while it was written under it (N145's new interim answer). No mockup | none of its own | done; brief `docs/briefs/M3.1b4.md`; closes no criterion of its own | #371 |
+| **c1** popup and `/` | The completion popup above the input and its keys (DESIGN §8.2, §8.3, §8.8), with `/` and the commands that run here (the help's rows). Mockup first, `docs/mockups/m3.1c-completion.html`, for c1–c3 | item 12 (the completion popup golden, popup keys) [UX-4, UX-13]; item 20 (`Esc` delay) | in progress (m3/completion) | |
+| **c2** `#` and `:` | After c1. `#` lists the known rooms of the current server, `:` the built-in gemoji names; an ID that can't be typed is marked `[≈]` and inserts nothing; nothing it inserts holds a bidi control | item 9 (completion) [S-M11, decision 6] | planned | |
+| **c3** server commands | After c1. `ext:command_list` in the `/` popup: asked at the first `/` on a connection, kept for one `user_id`, its wait and its failure shown; the local commands without it (DESIGN §8.8) | none of its own | planned | |
 | **d** rooms not joined | After the chore "Sidebar rooms as one `RoomList` snapshot" (design decision 2). With `rooms`, the switcher lists the rooms not joined as a group under the joined ones, each with its member count, and `Enter` joins and opens one (DESIGN §8.4, spec 4.2.1); `/join #room`, `/leave`. The sidebar's heading for them stays in docs/BACKLOG.md. Mockup first | item 14; item 19 (`membership.json`'s join and leave) | planned | |
 | **e** room management | With `rooms` (spec 4.2.2, 4.2.4): `/create [private] <title>`, `/rename <title>`, `/describe <text>`, `/add @user`, `/remove @user`, local with `rooms` and sent as a `command` without it (N116); the private-room check; `unsupported` shown, not retried; N124, N126. Moving a message is in h. Mockup first | item 15, but moving a message (h); item 19 (`rooms.json`, `request-errors.json`'s createRoom) | planned | |
 | **f** mentions | `@` completion; a mention shown as typed; `body.mentions` from members only, never a look-alike or `@&role`; `@mallory` shown as `@mallory`; an ID with a zero-width character inserts nothing and says why; look-alikes marked in the popup and in message text (the member list's mark comes with M4's member list) | item 2 [decision 8, UX-24, P-n4]; item 3 [S-M1]; item 6 [V-S-3], but the member list (M4), with M0's "both marked look-alikes"; item 19 (`users.json`, `membership.json`'s members) | planned | |
@@ -730,14 +733,14 @@ All open but item 9's view part; the slice each goes to is in brackets
    (M3.1b2 `/help`, `/keys`; M3.1i `:100`)
 8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.1n1)
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
-   (M3.1c completion; M3.1h edit load; M3.1j thread prefill; the view: done
+   (M3.1c2 completion; M3.1h edit load; M3.1j thread prefill; the view: done
    #293, `TestViewGolden`)
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
     S-L9]. (M3.1n1)
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
     the thread mark from `T`: item 13. (M3.1k)
 12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13,
-    decision 1, UX-N-e]. (M3.1c popup; M3.1g reply, folding; M3.1h edit,
+    decision 1, UX-N-e]. (M3.1c1 popup; M3.1g reply, folding; M3.1h edit,
     `up_edits_last`; M3.1i picker; M3.1j thread title)
 13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in
     `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
@@ -756,7 +759,7 @@ All open but item 9's view part; the slice each goes to is in brackets
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
     `status.json`'s idle cases. (M3.1b2, d, e, f, h, i, j, l, m: each slice's
     row names its fixtures)
-20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.1n1 OSC 52; M3.1c `Esc`
+20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.1n1 OSC 52; M3.1c1 `Esc`
     delay)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
