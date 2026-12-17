@@ -66,20 +66,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** fix lane: when an ask is dropped and nothing waits on this
   server, say so (a status text to agree), or keep the draft.
 
-### A command draft with a line break runs as its words joined
-
-- **Kind:** bug
-- **What goes wrong:** a draft whose words are `/read` and `all` on
-  two lines runs as `/read all`: `command` splits the whole draft with
-  `strings.Fields`, which takes `\n` as a space, and the input history
-  saves the two-line draft. `/set` has done the same since M2.3a.
-- **Where seen:** PR #206's code review (2026-12-11, K4), pre-existing
-  for `/set`.
-- **Severity:** low: it needs Ctrl+J (or a pasted line break) inside a
-  command; `/read all` then marks every room of the server read.
-- **Fix:** fix lane: a command draft with a line break is refused with
-  a warning, the draft kept, for every local command.
-
 ### `tail --resume` tests can stop before the last checkpoint is reported
 
 - **Kind:** bug

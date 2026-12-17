@@ -360,7 +360,16 @@ func (m *Shell) command(text string) tea.Cmd {
 	f := strings.Fields(text)
 	name := f[0]
 	if r := commandRow(name); r != nil {
-		return r.run(m, text, f)
+		// A local command is one line (M3.1b1, B3, B4): spaces and line
+		// breaks at the end do not count, and its run gets the line
+		// without them, so the history saves one line. U+2028 and U+2029
+		// break a line too: cleanTyped keeps them, and Fields splits on
+		// them as on \n.
+		line := strings.TrimRightFunc(text, unicode.IsSpace)
+		if strings.ContainsAny(line, "\n\u2028\u2029") {
+			return m.say(name+" takes one line", stWarn)
+		}
+		return r.run(m, line, f)
 	}
 	if utf8.RuneCountInString(name) > 24 {
 		name = string([]rune(name)[:23]) + m.glyphs().ell

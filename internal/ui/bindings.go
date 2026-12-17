@@ -121,7 +121,8 @@ type row struct {
 	// run is the step of a row whose commands the client runs itself
 	// (N116): /set return, slice M2.3a; /add-server, slice M2.3f; /read
 	// and /read all, slice M2.4b; /reconnect, slice M2.4d; /mouse, slice
-	// M2.4g. It takes the line as typed and its words. A row with a run
+	// M2.4g. It takes the line as typed, less the spaces and line breaks
+	// at its end, and its words. A row with a run
 	// is found by the first word of its commands (commandRow), and its
 	// commands are listed in the help (commandsWork). It is set in init,
 	// since the steps read the table.

@@ -113,14 +113,14 @@ func TestAddServerWarnings(t *testing.T) {
 	}
 }
 
-// C2 (B2): the address is on the command's own line: a line break
-// between the command and a word is the usage warning, and nothing runs.
-func TestAddServerLineBreakIsUsage(t *testing.T) {
+// M3.1b1 B3: a line break between the command and a word is `takes one
+// line` (command refuses it), and nothing runs.
+func TestAddServerLineBreakIsOneLine(t *testing.T) {
 	for _, line := range []string{"/add-server\nchat2.example", "/add-server chat2.example\nmore"} {
 		m, s, fa := addShell(t, SignInOutcome{User: ada()})
 		m.draft = []rune(line)
 		keys(m, "enter")
-		if m.notice == nil || m.notice.text.String() != addUsage || len(fa.runs) != 0 || m.asking() || len(s.posts) != 0 {
+		if m.notice == nil || m.notice.text.String() != "/add-server takes one line" || len(fa.runs) != 0 || m.asking() || len(s.posts) != 0 {
 			t.Errorf("%q: notice %+v, runs %d, asking %v", line, m.notice, len(fa.runs), m.asking())
 		}
 		if string(m.draft) != line || len(m.historyHere()) != 0 {
@@ -1172,5 +1172,22 @@ func TestAddServerHidesAddressQuery(t *testing.T) {
 	_, says, ok := strings.Cut(v, "not available")
 	if !ok || !strings.Contains(says, "login wss://lab.example/?…") || strings.Contains(says, secret) {
 		t.Errorf("welcome screen:\n%s", v)
+	}
+}
+
+// M3.1b1 B4: a successful /add-server with spaces or a line break at its
+// end leaves the input as one without them does, and the history saves
+// the line without them.
+func TestAddServerTrailingSpaceClears(t *testing.T) {
+	for _, line := range []string{"/add-server chat2.example ", "/add-server chat2.example\n "} {
+		m, _, fa := addShell(t, SignInOutcome{User: ada()})
+		m.draft = []rune(line)
+		finish(t, m, keys(m, "enter"))
+		if len(fa.runs) != 1 || len(m.servers) != 3 {
+			t.Fatalf("%q: sign-ins %+v, servers %d", line, fa.runs, len(m.servers))
+		}
+		if len(m.draft) != 0 || !slices.Equal(m.historyHere(), []string{"/add-server chat2.example"}) {
+			t.Errorf("%q: draft %q, history %q", line, string(m.draft), m.historyHere())
+		}
 	}
 }
