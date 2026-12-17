@@ -1579,16 +1579,18 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Kind:** chore
 - **What:** what the outbox refactor (its own PR, before M3.1b) left to
   the first slices whose writes are not posts, found by its code and spec
-  reviews, 2026-12-16:
-  - The UI draws every outbox entry as a post: `postsAt` files it by
-    `Post.RoomID` (zero for another write, so the server's first room),
-    its row and `e` take `Post.Text` (empty), and `failWords` has no
-    words for `Changed`. Filter or route by `OutboxEntry.Method`
-    (DESIGN §5.4: other entries have no row, count in the status bar,
-    and fail as a local notice).
+  reviews, 2026-12-16. Done for `command` in slice M3.1b2 (its row, its
+  filing by `Method`, its words, its result reaching the UI as
+  `OutboxChanged.Commands`); left for the other writes:
+  - The UI draws every other outbox entry as a post: `postsAt` files it
+    by `Post.RoomID` (zero for another write, so the server's first
+    room), its row and `e` take `Post.Text` (empty), and `failWords` has
+    no words for `Changed`. Route by `OutboxEntry.Method`, as `command`
+    now is (DESIGN §5.4).
   - A write's result is dropped: `outboxReply` removes the entry and
-    keeps nothing. `command`'s result can carry `embeds` with write URLs
-    (§4.1), `room_set` without `room_id` the new room (§4.2.4).
+    keeps nothing, for every write but `command`. `command`'s result can
+    carry `embeds` with write URLs (§4.1, M4's uploads: its body is not
+    read yet), `room_set` without `room_id` the new room (§4.2.4).
   - A write that sets state waiting on its room's failed recovery
     (N143, decided 2026-12-16: it waits) shows a plain waiting row;
     the row says why it waits.
@@ -1596,9 +1598,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     same base and fails it again at once, while the UI offers `R` on
     every failed row. DESIGN §5.4 names only `e` for it: decide what `R`
     does there, or hide it.
-- **When:** the UI and the result with M3.1b (commands); `R` on
-  `changed meanwhile` and the N143 row with the first slice whose write
-  sets state.
+- **When:** the rest with M3.1b3 (the local commands) or the first slice
+  whose write is not a post or a command; `R` on `changed meanwhile` and
+  the N143 row with the first slice whose write sets state.
 - **Done when:** a non-post entry has no post row and its failure is a
   local notice, its result reaches the slice that needs it, `R` on a
   `changed meanwhile` row does what DESIGN §5.4 says, and a write waiting

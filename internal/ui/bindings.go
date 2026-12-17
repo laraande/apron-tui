@@ -121,11 +121,13 @@ type row struct {
 	// run is the step of a row whose commands the client runs itself
 	// (N116): /set return, slice M2.3a; /add-server, slice M2.3f; /read
 	// and /read all, slice M2.4b; /reconnect, slice M2.4d; /mouse, slice
-	// M2.4g. It takes the line as typed, less the spaces and line breaks
-	// at its end, and its words. A row with a run
-	// is found by the first word of its commands (commandRow), and its
-	// commands are listed in the help (commandsWork). It is set in init,
-	// since the steps read the table.
+	// M2.4g; /keys, /help and /quit, slice M3.1b2. It takes the line as
+	// typed, less the spaces and line breaks at its end, and its words.
+	// A row with a run is found by the first word of its commands
+	// (commandRow), and its commands are listed in the help: what runs
+	// locally (slice M3.1b2, B15), /help too, though a server with
+	// commands gets it (localRow). It is set in init, since the
+	// steps read the table.
 	run func(m *Shell, text string, f []string) tea.Cmd
 }
 
@@ -153,14 +155,12 @@ func init() {
 		actMarkRead:  (*Shell).markLine,
 		actReconnect: (*Shell).reconnectLine,
 		actMouse:     (*Shell).mouseLine,
+		actHelp:      (*Shell).helpLine,
+		actQuit:      (*Shell).quitLine,
 	} {
 		rowOf(act).run = run
 	}
 }
-
-// commandsWork reports whether slash commands can be typed yet; they come
-// with M3, and until then the help lists only the rows with a run.
-const commandsWork = false
 
 // rowOf is the table's row of a; nil for none.
 func rowOf(a action) *row {
@@ -228,7 +228,7 @@ var bindings = []row{
 	// nothing; e on your own message is M3's edit.
 	{act: actDiscard, name: "Discard", keys: []binding{always("x", inSelection)}, works: true, help: "Discard unsent message"},
 	{act: actEditPost, name: "Edit and resend", keys: []binding{always("e", inSelection)}, works: true, help: "Edit unsent message"},
-	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys"}, works: true, help: "This help"},
+	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help"},
 	// F2, as htop's setup next to F1's help; , where a comma is not
 	// typed, for the phone (the M2.2h1 mockup's decision 1A).
 	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, works: true},

@@ -118,7 +118,7 @@ leaves the server `not connected` until the next run, or until you ask
 again with `/add-server` and its address.
 
 So far the UI lists your rooms, shows their messages, and sends yours;
-replies, reactions and commands come in the next versions. What it has:
+replies and reactions come in the next versions. What it has:
 
 - **Typing and sending:** type in the input at the bottom and `Enter`
   sends to the room in view. `Ctrl+J` (or `Shift+Enter` and `Alt+Enter`,
@@ -144,18 +144,37 @@ replies, reactions and commands come in the next versions. What it has:
   `Ctrl+C` with unsent messages asks in the status bar
   `quit and drop 2 unsent? y/N`; a second
   `Ctrl+C` quits too, and the unsent messages are lost.
-- **A line that starts with `/`** is a command. Commands come in a later
-  version, so for now such a line is not sent, and the status bar says
-  so; start it with `//` to send a message that starts with `/`. The
-  commands so far are `/add-server <address>` (above), `/read` and
+- **A line that starts with `/`** is a command. The commands that run
+  in apron-tui are `/add-server <address>` (above), `/read` and
   `/read all` (under "Unread messages", below), `/reconnect` (as
   `Ctrl+T`, under "Other keys"), `/mouse` (as `Ctrl+Y`, under "Mouse"),
-  and `/set return
-  lf` (and `/set return cr`), for a
+  `/keys` (the help, as `?` or `F1`), `/quit` (as `Ctrl+C`, with its
+  question when messages are unsent), and `/set return lf` (and `/set
+  return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
   `Return made a new line? /set return lf`). It lasts until apron-tui
-  quits; `return_key` in [Settings](#settings) keeps it.
+  quits; `return_key` in [Settings](#settings) keeps it. Any other line
+  that starts with `/` goes to the server as a command, with its line
+  breaks, in the room in view: `/help`, say, which asks the server for
+  its commands (and adds a line that names `/keys`). A command that
+  names someone, such as `/kick @bob`, needs mentions, which come in a
+  later version: until then the server answers with its usage. A
+  command waits in the room's queue behind what you sent before it,
+  with a row like a message's: `R` retries it, `x` discards it, `e`
+  puts it back in the input. When the server has run it, the row
+  becomes a dim line `› /help`; the server's answer comes as a notice
+  under it, and an error from the server goes on that line (`› /nosuch
+  — Unknown command /nosuch; try /help` from aprond). When you are
+  still in that room and the input is empty, the error also puts the
+  command back in the input; otherwise it is in the input history
+  (`Alt+Up`), unless you typed it before the sign-in finished. A
+  server with no commands says
+  `this server has no commands (// sends it as a message)` for a line
+  it would send, and
+  nothing is sent; `/help`, `/keys` and `/quit` run in apron-tui there.
+  Start a line with `//` to send a message that starts with `/`.
+  `/upload` and `/notify` come in a later version.
 - **Pasting:** a paste goes into the input and is never sent by itself:
   look it over and press `Enter`. A paste of more than 20 lines asks in
   the status bar `paste 21 lines as a code block? y/N`: `y` puts it in between two ` ``` ` lines,

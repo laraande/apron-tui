@@ -69,15 +69,9 @@ const lastKey = store.LogID(1<<63 - 1)
 // item it has, or with last at the very end.
 func (m *Shell) addOwn(ref roomRef, text string, retry, last bool) {
 	p := m.paneOf(ref)
-	after := store.LogID(m.clock().UnixMilli())
-	if last {
-		after = lastKey
-	} else if p.view != nil {
-		for _, r := range p.view.Rows {
-			if r.Kind == store.RowMessage {
-				after = max(after, r.Msg.ID)
-			}
-		}
+	after := lastKey
+	if !last {
+		after = m.noticeAfter(p)
 	}
 	m.seq++
 	p.own = append(p.own, ownNote{key: itemKey{after, m.seq, 0}, at: m.clock(), text: text, retry: retry})

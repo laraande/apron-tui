@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// C1, C3 (M3.1b1 B1, B2): each local command is found by its first word
-// and reaches its row's run; a first word no row runs gets the `not
-// sent` warning and the draft is kept.
+// C1, C3 (M3.1b1 B1, B2; M3.1b2 B1, B14): each local command is found by
+// its first word and reaches its row's run; a first word no row runs goes
+// to the server as a command, and the draft clears.
 func TestCommandTableRuns(t *testing.T) {
 	for _, c := range []struct {
 		word string
@@ -16,6 +16,7 @@ func TestCommandTableRuns(t *testing.T) {
 	}{
 		{"/read", actMarkRead}, {"/set", actSetReturn}, {"/mouse", actMouse},
 		{"/reconnect", actReconnect}, {"/add-server", actAddServer},
+		{"/keys", actHelp}, {"/help", actHelp}, {"/quit", actQuit},
 	} {
 		r := commandRow(c.word)
 		if r == nil || r.act != c.act || r.run == nil {
@@ -37,15 +38,15 @@ func TestCommandTableRuns(t *testing.T) {
 			seen[w] = r.act
 		}
 	}
-	for _, w := range []string{"/topic", "/keys", "/quit", "/mute", "/nick", "/readx", "/"} {
+	for _, w := range []string{"/topic", "/mute", "/unmute", "/nick", "/status", "/join", "/leave", "/thread", "/members", "/log", "/server", "/readx", "/"} {
 		if commandRow(w) != nil {
 			t.Errorf("%s has a row that runs", w)
 		}
 		m, s := outShell(Options{}, 100, 30)
 		keys(m, typed(w)...)
 		keys(m, "enter")
-		if m.notice == nil || m.notice.text.String() != w+" not sent: commands come with M3 (// sends it)" || string(m.draft) != w || len(s.posts) != 0 {
-			t.Errorf("%s: notice %+v, draft %q", w, m.notice, string(m.draft))
+		if !slices.Equal(s.cmdTexts(), []string{w}) || len(m.draft) != 0 || len(s.posts) != 0 {
+			t.Errorf("%s: commands %q, draft %q, notice %+v", w, s.cmdTexts(), string(m.draft), m.notice)
 		}
 	}
 }
@@ -104,14 +105,18 @@ func TestCommandLineBreakRefused(t *testing.T) {
 			t.Errorf("%q: notice %q, one line %q; history %q, one line %q", line, n2, n1, m2.historyHere(), m1.historyHere())
 		}
 	}
-	// B5: a first word no row runs.
-	for _, line := range []string{"/topic\nnew", "/quit\n"} {
-		m, s := outShell(Options{}, 100, 30)
-		m.draft = []rune(line)
-		keys(m, "enter")
-		w := strings.Fields(line)[0]
-		if m.notice == nil || m.notice.text.String() != w+" not sent: commands come with M3 (// sends it)" || string(m.draft) != line || len(s.posts) != 0 {
-			t.Errorf("%q: notice %+v, draft %q", line, m.notice, string(m.draft))
-		}
+	// A first word no row runs goes to the server, line breaks kept
+	// (M3.1b2, B4); a local /quit with a line break inside is refused.
+	m, s := outShell(Options{}, 100, 30)
+	m.draft = []rune("/topic\nnew\n ")
+	keys(m, "enter")
+	if !slices.Equal(s.cmdTexts(), []string{"/topic\nnew"}) || len(m.draft) != 0 {
+		t.Errorf("/topic: commands %q, draft %q", s.cmdTexts(), string(m.draft))
+	}
+	m, s = outShell(Options{}, 100, 30)
+	m.draft = []rune("/quit\nx")
+	keys(m, "enter")
+	if m.notice == nil || m.notice.text.String() != "/quit takes one line" || len(s.cmds) != 0 || string(m.draft) != "/quit\nx" {
+		t.Errorf("/quit: notice %+v, draft %q", m.notice, string(m.draft))
 	}
 }

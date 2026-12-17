@@ -29,6 +29,7 @@ type harness struct {
 	ob []OutboxEntry
 	// confirmed are every OutboxChanged's Confirmed, in order.
 	confirmed []Confirmed
+	commands  []CommandDone
 	// epochs are the log epochs the Unread events named (epoch.go), by
 	// room, for the Reads a test makes.
 	mu     sync.Mutex
@@ -66,6 +67,7 @@ func (h *harness) note(e Event) {
 	if oc, ok := e.(OutboxChanged); ok {
 		h.ob = oc.Entries
 		h.confirmed = append(h.confirmed, oc.Confirmed...)
+		h.commands = append(h.commands, oc.Commands...)
 	}
 }
 
@@ -189,7 +191,7 @@ func waitFor[T Event](h *harness) T {
 	}
 }
 
-const guestServer = `{"apron":11,"auth":["guest"],"capabilities":["rooms","history"],"title":"Fake"}`
+const guestServer = `{"apron":11,"auth":["guest"],"capabilities":["rooms","history","command"],"title":"Fake"}`
 
 // signIn plays the server side of a guest sign-in and the room listing.
 func signIn(t *testing.T, c *fakeserver.Conn, server string, rooms string) {

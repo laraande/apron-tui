@@ -13,32 +13,13 @@ import (
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
-// The outbox's writes other than posts (docs/DESIGN.md §5.4). No slice
-// sends one yet, so these are stand-ins: a creating write shaped as
-// §4.1's command, and a write that sets state, a room's title.
+// The outbox's writes other than posts (docs/DESIGN.md §5.4): a creating
+// write, §4.1's command (slice M3.1b2), and a stand-in for a write that sets
+// state, a room's title.
 
-// testCommand is a creating write: §4.1's command.
-type testCommand struct{ room, text string }
-
-type commandParams struct {
-	RoomID string      `json:"room_id,omitzero"`
-	Body   commandBody `json:"body"`
-}
-
-type commandBody struct {
-	Text string `json:"text"`
-}
-
-func (c testCommand) method() string            { return "command" }
-func (c testCommand) queue() string             { return c.room }
-func (testCommand) creates() bool               { return true }
-func (testCommand) check(*sessionState) verdict { panic("a creating write is never checked") }
-func (c testCommand) build(st *sessionState) any {
-	if st != nil {
-		panic("a creating write is built once, by enqueue")
-	}
-	return commandParams{RoomID: c.room, Body: commandBody{Text: c.text}}
-}
+// testCommand is a command as an outbox write (§4.1; Session.SendCommand
+// makes the same).
+func testCommand(room, text string) write { return commandWrite{Command{RoomID: room, Text: text}} }
 
 // testTitle sets a room's title: an intent based on the record at base.
 // Its params carry the title it replaces, as it is when built, so a test
@@ -115,7 +96,7 @@ func TestOutboxSendsACommand(t *testing.T) {
 		h := start(t, srv, nil)
 		c := srv.Accept()
 		pk := send(t, h, "general", "first")
-		k := enqueueT(t, h, testCommand{room: "general", text: "/kick @bob"})
+		k := enqueueT(t, h, testCommand("general", "/kick @bob"))
 		if e := h.entryOf(k); e.State != Queued || e.Method != "command" || e.Post.Text != "" {
 			t.Fatalf("queued: %+v", e)
 		}
@@ -162,7 +143,7 @@ func TestOutboxCommandTooLarge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = s.enqueue(testCommand{room: "general", text: strings.Repeat("x", proto.MaxFrameSize)})
+	_, err = s.enqueue(testCommand("general", strings.Repeat("x", proto.MaxFrameSize)))
 	var tl *proto.TooLargeError
 	if !errors.As(err, &tl) {
 		t.Fatalf("err %v", err)
@@ -392,7 +373,7 @@ func TestOutboxWriteRetriedAsOtherUser(t *testing.T) {
 		method string
 		want   string
 	}{
-		{"command", testCommand{room: "general", text: "/kick @bob"}, "command", `{"room_id":"general","body":{"text":"/kick @bob"}}`},
+		{"command", testCommand("general", "/kick @bob"), "command", `{"room_id":"general","body":{"text":"/kick @bob"}}`},
 		{"intent", testTitle{"general", "Mine", 100}, "room_set", `{"room_id":"general","title":"Mine","was":"General"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

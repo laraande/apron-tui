@@ -56,14 +56,13 @@ var fixtureSkips = map[string]string{
 	"history-recovery-failure.json":                          "docs/DESIGN.md §6.8 row 4: after a failure, resume from the unchanged C",
 	"live-checkpoint.json/thread-live-records-move-its-load": "threads: loadRoom arrives with M3",
 	"thread-recovery.json":                                   "threads: loadRoom arrives with M3",
-	"commands.json":                                          "the command operation: M3",
 	"core-session.json":                                      "typing (M3.x) and notices state; without rooms, the visible set from messages",
 	"ext-merge.json":                                         "saves (edit, move, delete): M3",
 	"ext-without-capability.json":                            "saves: M3",
 	"membership.json":                                        "join and leave operations, members state: M3",
 	"message-saves.json":                                     "saves: M3",
 	"reactions.json":                                         "the react operation: M3",
-	"request-errors.json":                                    "editMessage, createRoom, and command: M3; its sends are TestRequestErrorsSends",
+	"request-errors.json":                                    "editMessage and createRoom: M3; its sends and its command are TestRequestErrorsSends",
 	"rooms.json":                                             "room operations: M3",
 	"sign-in.json":                                           "users state and the token resume: M2.4 and M3",
 	"status-seen.json":                                       "status, seen, and users state: M4",
@@ -85,8 +84,8 @@ type fixtureVariant struct {
 // supportedSteps and supportedState are what the runner can drive and
 // check in this increment.
 var (
-	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true}
-	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true}
+	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true}
+	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true}
 )
 
 func TestSessionFixtures(t *testing.T) {
@@ -200,6 +199,9 @@ type fxRun struct {
 	ops    map[string]string
 	opKeys map[uint64]string
 	seen   map[uint64]bool
+	// notices are the transient notices received, in arrival order
+	// (wire README, `notices`).
+	notices []any
 }
 
 func runVariant(t *testing.T, v fixtureVariant, expected map[string]jsontext.Value, rpc bool) *fxRun {
@@ -235,7 +237,7 @@ func (r *fxRun) untaken(where string) {
 			r.t.Fatalf("%s: the resume of %s was skipped, but the client sent %s", where, room, f.Raw)
 		}
 	}
-	for _, method := range []string{"auth", "room_list", "history", "message"} {
+	for _, method := range []string{"auth", "room_list", "history", "message", "command"} {
 		if f, ok := r.c.TryTake(method, ""); ok {
 			r.t.Fatalf("%s: no step took %s", where, f.Raw)
 		}
@@ -263,6 +265,8 @@ func (r *fxRun) step(i int) {
 			r.you, r.caps, r.listed, r.skipRooms = nil, []string{}, false, nil
 		case "send":
 			r.post(arg)
+		case "command":
+			r.command(arg)
 		case "expect":
 			synctest.Wait()
 			r.drain()
@@ -293,11 +297,39 @@ func (r *fxRun) post(arg jsontext.Value) {
 	r.ops[p.As], r.opKeys[k] = "pending", p.As
 }
 
+// command runs a command operation: it goes to the outbox like a post,
+// pending until its result or error (wire README, operations).
+func (r *fxRun) command(arg jsontext.Value) {
+	r.t.Helper()
+	var p struct {
+		As       string   `json:"as"`
+		Room     string   `json:"room"`
+		Text     string   `json:"text"`
+		Mentions []string `json:"mentions"`
+	}
+	unmarshalT(r.t, arg, &p)
+	k, err := r.h.s.SendCommand(Command{RoomID: p.Room, Text: p.Text, Mentions: p.Mentions})
+	if err != nil {
+		r.t.Fatalf("command %s: %v", p.As, err)
+	}
+	r.ops[p.As], r.opKeys[k] = "pending", p.As
+}
+
 // outbox takes the outcomes of the posts from the outbox: a post that
 // left it was fulfilled; a failed one was rejected, and is discarded, as
 // the user would (x): a failed post holds its room's queue
 // (docs/DESIGN.md §6.8).
 func (r *fxRun) outbox(oc OutboxChanged) {
+	for _, d := range oc.Commands {
+		// A command ends with its result or an error, never failed.
+		if as, ok := r.opKeys[d.Key]; ok {
+			r.ops[as] = "fulfilled"
+			if d.Err != nil {
+				r.ops[as] = "rejected"
+			}
+			delete(r.opKeys, d.Key)
+		}
+	}
 	in := map[uint64]bool{}
 	for _, e := range oc.Entries {
 		in[e.Key] = true
@@ -441,11 +473,31 @@ func (r *fxRun) drain() {
 				r.listed = true
 			case OutboxChanged:
 				r.outbox(e)
+			case MessageApplied:
+				if e.Change == ChangeNotice {
+					r.notice(e.Raw)
+				}
 			}
 		default:
 			return
 		}
 	}
+}
+
+// notice keeps a transient notice as the wire README projects it:
+// {room_id, from, body?}.
+func (r *fxRun) notice(raw jsontext.Value) {
+	var all map[string]jsontext.Value
+	unmarshalT(r.t, raw, &all)
+	n := map[string]any{}
+	for _, k := range []string{"room_id", "from", "body"} {
+		if v, ok := all[k]; ok {
+			var x any
+			unmarshalT(r.t, v, &x)
+			n[k] = x
+		}
+	}
+	r.notices = append(r.notices, n)
 }
 
 // check compares the given keys of the session state.
@@ -476,7 +528,7 @@ func inspect(h *harness, fn func(*store.Store)) {
 
 // state is the normalized session state (wire README, "Session state").
 func (r *fxRun) state() map[string]any {
-	st := map[string]any{"you": r.you, "capabilities": r.caps, "operations": r.ops}
+	st := map[string]any{"you": r.you, "capabilities": r.caps, "operations": r.ops, "notices": append([]any{}, r.notices...)}
 	rooms := []any{}
 	inspect(r.h, func(s *store.Store) {
 		if !r.listed {
@@ -579,11 +631,18 @@ func TestReconnectHistoryOurOrder(t *testing.T) {
 	}
 }
 
-// request-errors is skipped for its edit, room, and command operations
-// (M3). Its sends run here: the fixture without those operations and the
-// steps that answer them. A rejected post fails and is discarded (the
-// runner's x); the next post in the room goes on (wire README,
-// operations).
+// request-errors is skipped for its edit and room operations (M3). Its
+// sends and its command run here: the fixture without those two
+// operations and the steps that answer them. A rejected post fails and is
+// discarded (the runner's x); the next post in the room goes on (wire
+// README, operations).
+//
+// Its command goes to a server without the command capability, and the
+// fixture has the server answer unsupported. N146: ours is never written
+// there (slice M3.1b2 B8): it ends at once as an error
+// result, which the runner reads as rejected, and nothing is sent. So the
+// command's request and its reply are dropped, and the test checks that no
+// command was written.
 func TestRequestErrorsSends(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "protocol", "tests", "fixtures", "wire", "session", "request-errors.json"))
 	if err != nil {
@@ -594,7 +653,7 @@ func TestRequestErrorsSends(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := fx.Variants[0]
-	m3 := map[string]bool{"editMessage": true, "createRoom": true, "command": true}
+	m3 := map[string]bool{"editMessage": true, "createRoom": true}
 	drop := map[string]bool{} // their labels, and their requests' labels
 	var steps []map[string]jsontext.Value
 	for _, st := range v.Steps {
@@ -608,8 +667,12 @@ func TestRequestErrorsSends(t *testing.T) {
 			switch {
 			case m3[op]:
 				drop[lbl.As], keep = true, false
+			case op == "command":
+				drop[lbl.As+"-request"] = true // the command stays; its request and reply go
 			case op == "request" && drop[strings.TrimSuffix(lbl.As, "-request")]:
 				drop[lbl.As], keep = true, false
+			case op == "request" && drop[lbl.As]:
+				keep = false
 			case op == "reply" && drop[lbl.To]:
 				keep = false
 			}
@@ -618,13 +681,13 @@ func TestRequestErrorsSends(t *testing.T) {
 			steps = append(steps, st)
 		}
 	}
-	if len(drop) != 6 {
-		t.Fatalf("dropped %v, want 3 operations and their requests: the fixture changed", drop)
+	if len(drop) != 5 {
+		t.Fatalf("dropped %v, want 2 operations and their requests, and the command's request: the fixture changed", drop)
 	}
 	v.Steps = steps
 	var ops map[string]string
 	unmarshalT(t, fx.Expected["operations"], &ops)
-	for as := range drop {
+	for _, as := range []string{"edit-denied", "room-denied"} {
 		delete(ops, as)
 	}
 	want := map[string]jsontext.Value{}
@@ -632,8 +695,8 @@ func TestRequestErrorsSends(t *testing.T) {
 		want[k] = val
 	}
 	want["operations"], _ = json.Marshal(ops)
-	if len(ops) != 4 {
-		t.Fatalf("operations %v, want the 4 sends", ops)
+	if len(ops) != 5 || ops["unsupported"] != "rejected" {
+		t.Fatalf("operations %v, want the 4 sends and the command", ops)
 	}
 	for _, rpc := range []bool{false, true} {
 		synctest.Test(t, func(t *testing.T) { runVariant(t, v, want, rpc) })

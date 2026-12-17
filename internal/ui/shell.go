@@ -218,7 +218,13 @@ type server struct {
 	rooms    map[string]*room
 	listed   bool // a full listing came on this connection
 	hasRooms bool // the latest server frame lists rooms
-	live     bool // the connection is live
+	// hasCommand: the latest server frame has the command capability;
+	// hasCommandKnown: this run had a server frame (slice M3.1b2, B7, B8).
+	hasCommand, hasCommandKnown bool
+	// cmds are the commands in the outbox, by key, for their echoes
+	// (outbox.go).
+	cmds map[uint64]cmdNote
+	live bool // the connection is live
 	// youID and youName are yours, from the latest sign-in: a room's
 	// people are told apart from you (N86).
 	youID, youName string
@@ -314,6 +320,7 @@ type Shell struct {
 	confirm *confirmState
 	// send, discard and retrySend stand in for the sessions in tests.
 	send      func(i int, p client.Post) (uint64, error)
+	sendCmd   func(i int, c client.Command) (uint64, error)
 	discard   func(i int, key uint64) (client.OutboxEntry, bool)
 	retrySend func(i int, key uint64)
 	// outTicking: an outTickMsg is on its way (outbox.go).

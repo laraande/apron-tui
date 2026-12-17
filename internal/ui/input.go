@@ -333,33 +333,41 @@ func (m *Shell) sendDraft() tea.Cmd {
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error())
 	}
-	// Accepted: saved in the room's history (history.go, B1), also if
-	// it fails later or is discarded.
-	m.remember(typed)
-	// A post sent during the late placement's wait ends it like a move
-	// (the user's decision, 2026-12-15; the sibling of M2.4h B8): the
-	// pane stays at the bottom with the post in view.
-	if m.pv.late {
-		m.pv.moved, m.pv.late = true, false
-	}
-	// Enter clears the input at once (docs/DESIGN.md §5.4).
-	m.draft, m.back, m.inTop = nil, 0, 0
+	m.accepted(typed)
 	return nil
 }
 
-// command runs a line that starts with one /. N116: the client runs only
-// /set return cr|lf, /add-server, /read, /read all, /reconnect and /mouse
-// itself; none matches a request, so running them here departs from §4.1, which
+// accepted ends Enter on a line the outbox took, a post's or a command's:
+// it is saved in the room's history (history.go, B1), also if it fails
+// later or is discarded, and the input clears at once (docs/DESIGN.md
+// §5.4). It reports whether the history saved it. A line sent during the
+// late placement's wait ends it like a move (the user's decision,
+// 2026-12-15; the sibling of M2.4h B8): the pane stays at the bottom with
+// its row in view.
+func (m *Shell) accepted(typed string) bool {
+	saved := m.remember(typed)
+	if m.pv.late {
+		m.pv.moved, m.pv.late = true, false
+	}
+	m.draft, m.back, m.inTop = nil, 0, 0
+	return saved
+}
+
+// command runs a line that starts with one /. N116: the client runs
+// /set return cr|lf, /add-server, /read, /read all, /reconnect, /mouse,
+// /keys and /quit itself, and /help where the server has no commands;
+// none matches a request, so running them here departs from §4.1, which
 // lets a client handle only a command that matches one and sends the
-// others as a command. Until M3's commands the others are not sent (the
-// mockup's decision 6A), and the draft stays. /add-server is never sent,
-// now or after M3 (slice M2.3f, B9), and neither are /read and /read all
-// (slice M2.4b, B7), nor /reconnect (slice M2.4d, B10), nor /mouse
-// (slice M2.4g, B4).
+// others as a command. Every other line goes to the server as a command
+// (serverCommand; slice M3.1b2, B1), and keeps its line breaks (B4,
+// N144). /add-server is never sent (slice M2.3f, B9), nor /read and /read
+// all (slice M2.4b, B7), /reconnect (slice M2.4d, B10), /mouse (slice
+// M2.4g, B4), /keys and /quit (slice M3.1b2, B11); /upload and /notify
+// are kept back until M4 (B13).
 func (m *Shell) command(text string) tea.Cmd {
 	f := strings.Fields(text)
 	name := f[0]
-	if r := commandRow(name); r != nil {
+	if r := m.localRow(name, f); r != nil {
 		// A local command is one line (M3.1b1, B3, B4): spaces and line
 		// breaks at the end do not count, and its run gets the line
 		// without them, so the history saves one line. U+2028 and U+2029
@@ -371,19 +379,138 @@ func (m *Shell) command(text string) tea.Cmd {
 		}
 		return r.run(m, line, f)
 	}
-	if utf8.RuneCountInString(name) > 24 {
-		name = string([]rune(name)[:23]) + m.glyphs().ell
+	switch name {
+	case "/upload", "/notify":
+		// B13: DESIGN §8.7: a local path must not reach the server.
+		return m.say(name+" comes with M4", stWarn)
 	}
-	return m.say(name+" not sent: commands come with M3 (// sends it)", stWarn)
+	return m.serverCommand(strings.TrimRightFunc(text, unicode.IsSpace))
 }
 
-// setReturnLine is /set: /set return cr|lf (the row's run).
+// localRow is the row whose run takes the line that starts with name, or
+// nil when the line goes to the server: only /set return is local among
+// the /set lines (B12), and /help runs locally unless the current server
+// is known to have commands and has a session (B10; the user's answer,
+// 2026-12-16: signed out, or capabilities not known yet, it is local too).
+func (m *Shell) localRow(name string, f []string) *row {
+	r := commandRow(name)
+	switch {
+	case r == nil:
+	case name == "/set" && (len(f) < 2 || f[1] != "return"):
+		return nil
+	case name == "/help" && (m.helpToServer() || len(f) > 1 && !m.noCommands()):
+		// B10: a bare /help is local unless the server can take it now;
+		// with words it goes the way of any command (its wording for
+		// each state), unless the server is known to have no commands.
+		return nil
+	}
+	return r
+}
+
+// helpToServer reports a current server that can take /help as a command:
+// its server frame is known to have command, and it has a session.
+func (m *Shell) helpToServer() bool {
+	i := m.cur.srv
+	if i < 0 || i >= len(m.servers) {
+		return false
+	}
+	s := &m.servers[i]
+	return s.hasCommandKnown && s.hasCommand && (s.session != nil || m.sendCmd != nil)
+}
+
+// noCommands reports a current server known to lack the command
+// capability (B7). One whose frame is not known yet is not: its command is
+// queued, and ends as an error if the connection lacks it (B8).
+func (m *Shell) noCommands() bool {
+	i := m.cur.srv
+	return i >= 0 && i < len(m.servers) && m.servers[i].hasCommandKnown && !m.servers[i].hasCommand
+}
+
+// noCommandsText is B7's warning.
+const noCommandsText = "this server has no commands (// sends it as a message)"
+
+// serverCommand sends line to the current server as a command, through the
+// outbox (B1, B2): in its room's queue, saved to the input history, the
+// draft cleared. A server without commands gets nothing, and the draft is
+// kept and not saved (B7).
+func (m *Shell) serverCommand(line string) tea.Cmd {
+	i, room := m.cur.srv, m.cur.id
+	if m.roomOf(m.cur) == nil {
+		room = "" // no room in the pane: no room_id (B9)
+	}
+	if i < 0 || i >= len(m.servers) {
+		return m.sayErr("no server to send to: nothing sent")
+	}
+	s := &m.servers[i]
+	if m.noCommands() {
+		return m.say(noCommandsText, stWarn)
+	}
+	if s.session == nil && m.sendCmd == nil {
+		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
+	}
+	c := client.Command{RoomID: room, Text: sanitize.Outgoing(line)}
+	var key uint64
+	var err error
+	if m.sendCmd != nil {
+		key, err = m.sendCmd(i, c)
+	} else {
+		key, err = s.session.SendCommand(c)
+	}
+	if tl, ok := errors.AsType[*proto.TooLargeError](err); ok {
+		return m.sayErr(fmt.Sprintf("too long to send: %d KiB, at most %d KiB", (tl.Size+1023)/1024, proto.MaxFrameSize/1024))
+	}
+	if err != nil {
+		return m.sayErr("not sent: " + err.Error())
+	}
+	saved := m.accepted(line) // B2: saved when queued, also if it fails later
+	m.noteCommand(i, key, c, saved)
+	if room == "" {
+		// B9: no row and no echo; the bar says it waits.
+		return m.say(m.glyphs().prompt+m.oneLine(line), stPlain)
+	}
+	return nil
+}
+
+// oneLine is a command's first line, with an ellipsis when it has more.
+func (m *Shell) oneLine(text string) string {
+	first, rest, more := strings.Cut(text, "\n")
+	if more && strings.TrimSpace(rest) != "" {
+		return first + m.glyphs().ell
+	}
+	return first
+}
+
+// helpLine is /keys, and /help where the server has no commands (B10,
+// B11): it opens the help overlay, saved to the input history and the
+// draft cleared. A word after it is refused.
+func (m *Shell) helpLine(text string, f []string) tea.Cmd {
+	if len(f) != 1 {
+		return m.say(f[0]+" takes nothing after it", stWarn)
+	}
+	m.remember(text)
+	m.draft, m.back, m.inTop = nil, 0, 0
+	m.openHelp()
+	return nil
+}
+
+// quitLine is /quit: it does what Ctrl+C does (B11).
+func (m *Shell) quitLine(text string, f []string) tea.Cmd {
+	if len(f) != 1 {
+		return m.say("/quit takes nothing after it", stWarn)
+	}
+	m.remember(text)
+	m.draft, m.back, m.inTop = nil, 0, 0
+	return m.quit()
+}
+
+// setReturnLine is /set: /set return cr|lf (the row's run). Only a line
+// whose first two words are /set return gets here (localRow, B12).
 func (m *Shell) setReturnLine(text string, f []string) tea.Cmd {
 	if len(f) == 3 && f[1] == "return" && (f[2] == "cr" || f[2] == "lf") {
 		m.remember(text) // it ran: saved (history.go, B1)
 		return m.setReturn(f[2])
 	}
-	return m.say("/set return cr|lf is the one setting for now", stWarn)
+	return m.say("/set return cr|lf", stWarn)
 }
 
 // setReturn is /set return cr|lf (docs/DESIGN.md §8.3): until quit, and a

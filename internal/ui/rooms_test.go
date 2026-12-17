@@ -20,7 +20,7 @@ func roomServers() ([]Server, []tea.Msg) {
 	s := []Server{{Address: "wss://chat.example/", Session: &client.Session{}}, {Address: "wss://home.example/", Session: &client.Session{}}}
 	ev := []tea.Msg{
 		serverMsg{0, client.StateChanged{State: client.Live}},
-		serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat", Capabilities: []string{"rooms", "history"}}}},
+		serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat", Capabilities: []string{"rooms", "history", "command"}}}},
 		serverMsg{1, client.StateChanged{State: client.Live}},
 		serverMsg{1, client.ServerChanged{Server: proto.Server{Title: "Home Lab", Capabilities: []string{"history"}}}},
 		serverMsg{0, client.RoomsListed{Joined: []client.Room{
