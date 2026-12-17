@@ -3282,6 +3282,15 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/upload <path> [caption]` | `message` with `embeds: [{kind: "upload", title}]`, then a `PUT` of the file to `write_url` (§4.8.3, §4.8.4). Below. | `embed:upload` | Local notice `this server takes no attachments`. **Never sent as a `command`**: that would send a local path to the server. So a server's own `/upload` cannot be reached from the input (§4.1: which commands exist is server policy); `//upload` sends a message. |
 | `/help` | With `command`: sent to the server, which knows its commands; under the server's answer the client adds one local line, `apron-tui keys: /keys (or Esc, then ?)`. Without: the local help overlay. | - | - |
 
+The commands the client runs itself in this table, so far `/read`,
+`/set`, `/mouse`, `/reconnect` and `/add-server`, are one line each: a
+draft that starts with one and has a line break inside (`\n`, U+2028 or
+U+2029) says `<name> takes one line`, nothing runs, and the draft is
+kept and not saved to the history; line breaks and spaces at the end do
+not count (slice M3.1b1, brief docs/briefs/M3.1b1.md). A line sent to
+the server as a `command`, a fallback in this table included, is not
+checked this way.
+
 **Commands from a server.** The tables above are for what the user
 types. A command that comes from a server, as a button of an `actions`
 embed (C.3), never runs a client-side command (such as `/add-server`,

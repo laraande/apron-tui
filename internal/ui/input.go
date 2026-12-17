@@ -359,31 +359,31 @@ func (m *Shell) sendDraft() tea.Cmd {
 func (m *Shell) command(text string) tea.Cmd {
 	f := strings.Fields(text)
 	name := f[0]
-	if name == "/add-server" {
-		return m.addServerLine(text, f) // signin.go
-	}
-	if name == "/read" {
-		return m.markLine(text, f) // markread.go
-	}
-	if name == "/reconnect" {
-		// N116: local, never sent as a command (slice M2.4d, B10).
-		return m.reconnectLine(text, f) // connstate.go
-	}
-	if name == "/mouse" {
-		// N116: local, never sent as a command (slice M2.4g, B4).
-		return m.mouseLine(text, f) // mouse.go
-	}
-	if name == "/set" {
-		if len(f) == 3 && f[1] == "return" && (f[2] == "cr" || f[2] == "lf") {
-			m.remember(text) // it ran: saved (history.go, B1)
-			return m.setReturn(f[2])
+	if r := commandRow(name); r != nil {
+		// A local command is one line (M3.1b1, B3, B4): spaces and line
+		// breaks at the end do not count, and its run gets the line
+		// without them, so the history saves one line. U+2028 and U+2029
+		// break a line too: cleanTyped keeps them, and Fields splits on
+		// them as on \n.
+		line := strings.TrimRightFunc(text, unicode.IsSpace)
+		if strings.ContainsAny(line, "\n\u2028\u2029") {
+			return m.say(name+" takes one line", stWarn)
 		}
-		return m.say("/set return cr|lf is the one setting for now", stWarn)
+		return r.run(m, line, f)
 	}
 	if utf8.RuneCountInString(name) > 24 {
 		name = string([]rune(name)[:23]) + m.glyphs().ell
 	}
 	return m.say(name+" not sent: commands come with M3 (// sends it)", stWarn)
+}
+
+// setReturnLine is /set: /set return cr|lf (the row's run).
+func (m *Shell) setReturnLine(text string, f []string) tea.Cmd {
+	if len(f) == 3 && f[1] == "return" && (f[2] == "cr" || f[2] == "lf") {
+		m.remember(text) // it ran: saved (history.go, B1)
+		return m.setReturn(f[2])
+	}
+	return m.say("/set return cr|lf is the one setting for now", stWarn)
 }
 
 // setReturn is /set return cr|lf (docs/DESIGN.md §8.3): until quit, and a

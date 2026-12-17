@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -471,10 +472,9 @@ const addUsage = "/add-server needs an address, for example /add-server chat.exa
 
 // addServerLine runs /add-server <address>, typed as text and split into
 // f (slice M2.3f, B1–B3, B10). It is never sent to a server (B9, N116).
+// A line break inside never reaches it: command refuses it (M3.1b1, B3).
 func (m *Shell) addServerLine(text string, f []string) tea.Cmd {
-	if len(f) != 2 || strings.Contains(text, "\n") {
-		// One address on the command's own line: a line break is not a
-		// space between words (B2).
+	if len(f) != 2 {
 		return m.say(addUsage, stWarn)
 	}
 	// As the welcome screen reads it (B2).
@@ -526,7 +526,9 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 	// strip is d without the line: the whole draft, or its end after a
 	// line break (a joined draft, swapDraft); ok false when not there.
 	strip := func(d []rune) ([]rune, bool) {
-		s := strings.TrimRight(string(d), "\n")
+		// command gave the run the line without the spaces and line
+		// breaks at its end (M3.1b1, B4): compare the draft so too.
+		s := strings.TrimRightFunc(string(d), unicode.IsSpace)
 		if s == a.text {
 			return nil, true
 		}

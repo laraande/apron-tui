@@ -66,20 +66,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** fix lane: when an ask is dropped and nothing waits on this
   server, say so (a status text to agree), or keep the draft.
 
-### A command draft with a line break runs as its words joined
-
-- **Kind:** bug
-- **What goes wrong:** a draft whose words are `/read` and `all` on
-  two lines runs as `/read all`: `command` splits the whole draft with
-  `strings.Fields`, which takes `\n` as a space, and the input history
-  saves the two-line draft. `/set` has done the same since M2.3a.
-- **Where seen:** PR #206's code review (2026-12-11, K4), pre-existing
-  for `/set`.
-- **Severity:** low: it needs Ctrl+J (or a pasted line break) inside a
-  command; `/read all` then marks every room of the server read.
-- **Fix:** fix lane: a command draft with a line break is refused with
-  a warning, the draft kept, for every local command.
-
 ### `tail --resume` tests can stop before the last checkpoint is reported
 
 - **Kind:** bug
@@ -1641,13 +1627,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Kind:** chore
 - **What:** from the 2026-12-15 repo health review
   (docs/health/2026-12-15-m2.md), three refactors, each the first
-  commit of the M3 slice that needs it (or in its brief):
-  - **#1, M3's commands slice:** the binding table as the one list of
-    commands. Each row gets a `run` for its command (the
-    `addServerLine`, `markLine`, `reconnectLine`, `mouseLine` and
-    `setReturn` steps), `(*Shell).command` looks the name up in the
-    table instead of its `if name ==` chain (input.go), and `cmdWorks`
-    becomes "has a `run`"; completion and the help read the same list.
+  commit of the M3 slice that needs it (or in its brief). #1, the
+  binding table as the one list of commands, is done (M3.1b1); two are
+  left:
   - **#3, the M3 slice with the typing line or idle status, whichever
     is first:** `(*Shell).fitStatus` (statusbar.go, cognitive complexity
     63) as a list of parts, each with its text, style, the least it may
@@ -1660,9 +1642,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     on every build and draw.
 - **Why later:** each is due with the slice that next changes that
   code, so it is reviewed with a reason to read it; the slice decides
-  the shape (a server command's row, the typing part, a reply's quote).
-- **Done when:** the three are in, their goldens and tests unchanged
-  (help, status bar at narrow widths and in ASCII, pane); the item goes
+  the shape (the typing part, a reply's quote).
+- **Done when:** #3 and #4 are in, their goldens and tests unchanged
+  (status bar at narrow widths and in ASCII, pane); the item goes
   when the last one is.
 
 ### Tests the M2 code review found missing

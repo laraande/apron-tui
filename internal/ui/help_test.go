@@ -40,7 +40,7 @@ func TestHelpListsWorkingBindings(t *testing.T) {
 			}
 		}
 		for _, c := range r.commands {
-			if in := len(listed[c]) > 0; in != (r.works && (commandsWork || r.cmdWorks)) {
+			if in := len(listed[c]) > 0; in != (r.works && (commandsWork || r.run != nil)) {
 				t.Errorf("%s: command %s listed %v", r.name, c, in)
 			}
 		}

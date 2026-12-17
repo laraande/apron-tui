@@ -68,7 +68,7 @@ func helpGroups() []helpGroup {
 		add(3, by[inRooms], name)
 		add(4, by[inPrefs], name)
 		add(5, by[inServer], name)
-		if commandsWork || r.cmdWorks {
+		if commandsWork || r.run != nil {
 			var cs []binding
 			for _, c := range r.commands {
 				cs = append(cs, always(c, anywhere))

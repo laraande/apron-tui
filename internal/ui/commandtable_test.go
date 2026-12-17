@@ -1,0 +1,117 @@
+package ui
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// C1, C3 (M3.1b1 B1, B2): each local command is found by its first word
+// and reaches its row's run; a first word no row runs gets the `not
+// sent` warning and the draft is kept.
+func TestCommandTableRuns(t *testing.T) {
+	for _, c := range []struct {
+		word string
+		act  action
+	}{
+		{"/read", actMarkRead}, {"/set", actSetReturn}, {"/mouse", actMouse},
+		{"/reconnect", actReconnect}, {"/add-server", actAddServer},
+	} {
+		r := commandRow(c.word)
+		if r == nil || r.act != c.act || r.run == nil {
+			t.Errorf("%s: row %+v", c.word, r)
+		}
+	}
+	// No two rows with a run share a first word: commandRow would find
+	// only the first.
+	seen := map[string]action{}
+	for _, r := range bindings {
+		if r.run == nil {
+			continue
+		}
+		for _, c := range r.commands {
+			w, _, _ := strings.Cut(c, " ")
+			if a, ok := seen[w]; ok && a != r.act {
+				t.Errorf("%s: rows %v and %v", w, a, r.act)
+			}
+			seen[w] = r.act
+		}
+	}
+	for _, w := range []string{"/topic", "/keys", "/quit", "/mute", "/nick", "/readx", "/"} {
+		if commandRow(w) != nil {
+			t.Errorf("%s has a row that runs", w)
+		}
+		m, s := outShell(Options{}, 100, 30)
+		keys(m, typed(w)...)
+		keys(m, "enter")
+		if m.notice == nil || m.notice.text.String() != w+" not sent: commands come with M3 (// sends it)" || string(m.draft) != w || len(s.posts) != 0 {
+			t.Errorf("%s: notice %+v, draft %q", w, m.notice, string(m.draft))
+		}
+	}
+}
+
+// C4-C6 (B3, B4, B5): a local command with a line break inside is
+// refused; a break or spaces at the end do not count; a first word no row
+// runs keeps B2's warning.
+func TestCommandLineBreakRefused(t *testing.T) {
+	for _, line := range []string{
+		"/read\nall", "/read all\nmore", "/set\nreturn lf", "/set return\nlf",
+		"/mouse\n  off", "/reconnect\nnow", "/add-server\nchat2.example",
+		"/read\n  all", "/mouse\nx\n",
+		// U+2028 and U+2029 stay in a draft (cleanTyped) and Fields
+		// splits on them: they break the line as \n does.
+		"/read\u2028all", "/mouse\u2029off",
+	} {
+		m, s := outShell(Options{}, 100, 30)
+		m.draft = []rune(line)
+		keys(m, "enter")
+		want := strings.Fields(line)[0] + " takes one line"
+		if m.notice == nil || m.notice.text.String() != want || m.notice.st != stWarn {
+			t.Errorf("%q: notice %+v, want %q", line, m.notice, want)
+		}
+		if string(m.draft) != line || len(m.historyHere()) != 0 || len(s.posts) != 0 || m.mouseOff || m.returnSet != 0 {
+			t.Errorf("%q: draft %q, history %q, posts %q, mouseOff %v, return %v", line, string(m.draft), m.historyHere(), s.texts(), m.mouseOff, m.returnSet)
+		}
+	}
+	// B4: a break or spaces at the end do not count, a no-break space
+	// among them; the history saves the line without them.
+	for _, line := range []string{"/mouse\n", "/mouse  \n  ", "/mouse \n\n", "/mouse\n\u00a0", "/mouse\u2028"} {
+		m, _ := outShell(Options{}, 100, 30)
+		m.draft = []rune(line)
+		keys(m, "enter")
+		if !m.mouseOff || len(m.draft) != 0 || !slices.Equal(m.historyHere(), []string{"/mouse"}) {
+			t.Errorf("%q: mouseOff %v, draft %q, history %q", line, m.mouseOff, string(m.draft), m.historyHere())
+		}
+	}
+	// B4 for each local command: a trailing break reaches its run, which
+	// then answers as it does for the one line.
+	for _, line := range []string{"/read\n ", "/read all\n ", "/set return lf\n ", "/reconnect\n ", "/add-server\n ", "/mouse x\n "} {
+		one := strings.TrimRight(line, "\n ")
+		m1, _ := outShell(Options{}, 100, 30)
+		m1.draft = []rune(one)
+		keys(m1, "enter")
+		m2, _ := outShell(Options{}, 100, 30)
+		m2.draft = []rune(line)
+		keys(m2, "enter")
+		n1, n2 := "", ""
+		if m1.notice != nil {
+			n1 = m1.notice.text.String()
+		}
+		if m2.notice != nil {
+			n2 = m2.notice.text.String()
+		}
+		if n1 != n2 || strings.Contains(n2, "takes one line") || m1.returnSet != m2.returnSet || !slices.Equal(m1.historyHere(), m2.historyHere()) {
+			t.Errorf("%q: notice %q, one line %q; history %q, one line %q", line, n2, n1, m2.historyHere(), m1.historyHere())
+		}
+	}
+	// B5: a first word no row runs.
+	for _, line := range []string{"/topic\nnew", "/quit\n"} {
+		m, s := outShell(Options{}, 100, 30)
+		m.draft = []rune(line)
+		keys(m, "enter")
+		w := strings.Fields(line)[0]
+		if m.notice == nil || m.notice.text.String() != w+" not sent: commands come with M3 (// sends it)" || string(m.draft) != line || len(s.posts) != 0 {
+			t.Errorf("%q: notice %+v, draft %q", line, m.notice, string(m.draft))
+		}
+	}
+}

@@ -1,5 +1,11 @@
 package ui
 
+import (
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+)
+
 // The binding table of docs/DESIGN.md §8.3 (decision 9, UX-3): every action
 // has at least one binding that every terminal delivers ("always"), from
 // the legacy-safe set: Ctrl+letter, Enter, Tab, Esc, the arrow keys, plain
@@ -112,15 +118,48 @@ type row struct {
 	// action up sets it.
 	works bool
 	help  string // the help's name for it, when not name
-	// cmdWorks marks a row whose commands work before M3's commands
-	// (commandsWork): /set return, slice M2.3a; /add-server, slice M2.3f;
-	// /read and /read all, slice M2.4b; /reconnect, slice M2.4d; /mouse,
-	// slice M2.4g.
-	cmdWorks bool
+	// run is the step of a row whose commands the client runs itself
+	// (N116): /set return, slice M2.3a; /add-server, slice M2.3f; /read
+	// and /read all, slice M2.4b; /reconnect, slice M2.4d; /mouse, slice
+	// M2.4g. It takes the line as typed, less the spaces and line breaks
+	// at its end, and its words. A row with a run
+	// is found by the first word of its commands (commandRow), and its
+	// commands are listed in the help (commandsWork). It is set in init,
+	// since the steps read the table.
+	run func(m *Shell, text string, f []string) tea.Cmd
+}
+
+// commandRow is the row whose run takes a line that starts with word;
+// nil for none.
+func commandRow(word string) *row {
+	for i := range bindings {
+		r := &bindings[i]
+		if r.run == nil {
+			continue
+		}
+		for _, c := range r.commands {
+			if first, _, _ := strings.Cut(c, " "); first == word {
+				return r
+			}
+		}
+	}
+	return nil
+}
+
+func init() {
+	for act, run := range map[action]func(*Shell, string, []string) tea.Cmd{
+		actSetReturn: (*Shell).setReturnLine,
+		actAddServer: (*Shell).addServerLine,
+		actMarkRead:  (*Shell).markLine,
+		actReconnect: (*Shell).reconnectLine,
+		actMouse:     (*Shell).mouseLine,
+	} {
+		rowOf(act).run = run
+	}
 }
 
 // commandsWork reports whether slash commands can be typed yet; they come
-// with M3, and until then the help lists only the rows marked cmdWorks.
+// with M3, and until then the help lists only the rows with a run.
 const commandsWork = false
 
 // rowOf is the table's row of a; nil for none.
@@ -210,17 +249,17 @@ var bindings = []row{
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},
-	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true, cmdWorks: true},
+	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
 	// session; nothing in the view overlay, the server panel or a question.
-	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, works: true, cmdWorks: true},
+	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, works: true},
 	// Enter loads a selected gap or older row, and tries again after a
 	// failure (slice M2.4a2 B4); on other rows it does nothing yet.
 	{act: actLoad, name: "Load the gap or earlier messages", keys: []binding{always("enter", inSelection)}, works: true},
 	// m acts on a selected gap, older or failure row only, and /read and
 	// /read all run locally (slice M2.4b, B4, B7); m in the sidebar
 	// cursor mutes.
-	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}, works: true, cmdWorks: true},
+	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}, works: true},
 	// The input history (slice M2.3e): Ctrl+R its popup; Alt+Up and
 	// Alt+Down step through it in the input.
 	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput), extra("alt+up", inInput), extra("alt+down", inInput)}, works: true},
@@ -234,8 +273,8 @@ var bindings = []row{
 	{act: actLineUp, name: "Edit the input", keys: []binding{always("up", inInput)}, works: true, help: "Line above, in a draft"},
 	{act: actLineDown, name: "Edit the input", keys: []binding{always("down", inInput)}, works: true, help: "Line below, in a draft"},
 	{act: actDeleteLine, name: "Edit the input", keys: []binding{always("ctrl+u", inInput)}, works: true, help: "Delete the line"},
-	{act: actSetReturn, name: "Return key", commands: []string{"/set return"}, works: true, cmdWorks: true, help: "What Return does: cr, or lf where it sends \\n"},
-	{act: actAddServer, name: "Add a server", commands: []string{"/add-server"}, works: true, cmdWorks: true, help: "Sign in to the server at <address>"},
+	{act: actSetReturn, name: "Return key", commands: []string{"/set return"}, works: true, help: "What Return does: cr, or lf where it sends \\n"},
+	{act: actAddServer, name: "Add a server", commands: []string{"/add-server"}, works: true, help: "Sign in to the server at <address>"},
 	{act: actRedraw, name: "Redraw", keys: []binding{always("ctrl+l", anywhere)}, works: true, help: "Redraw the screen"},
 	{act: actQuit, name: "Quit", keys: []binding{always("ctrl+c", anywhere)}, commands: []string{"/quit"}, works: true},
 }
