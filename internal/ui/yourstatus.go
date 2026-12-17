@@ -174,14 +174,10 @@ func (m *Shell) openStatus() tea.Cmd {
 	i := m.cursor.srv
 	s := &m.servers[i]
 	name := s.name().String()
-	switch {
-	case s.hasStatusKnown && !s.mutes():
-		return m.sayErr(name + " has no status.")
-	case !s.live || (s.session == nil && m.setStatus == nil):
-		return m.sayErr(name + " is not connected: nothing sent.")
-	case !s.mutes():
-		return m.sayErr(name + " has no status.")
-	case s.askingStatus:
+	if cmd, no := m.statusGate(i, "status", m.setStatus != nil); no {
+		return cmd
+	}
+	if s.askingStatus {
 		return m.say(name+": asking"+m.glyphs().ell, stFaint)
 	}
 	var items []menuItem

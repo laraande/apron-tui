@@ -212,13 +212,8 @@ func (m *Shell) openMute() tea.Cmd {
 		return nil
 	}
 	s := &m.servers[ref.srv]
-	switch {
-	case !s.mutes() && s.hasStatusKnown:
-		return m.sayErr(s.name().String() + " has no mutes.")
-	case !s.live || (s.session == nil && m.setMute == nil):
-		return m.sayErr(s.name().String() + " is not connected: nothing sent.")
-	case !s.mutes():
-		return m.sayErr(s.name().String() + " has no mutes.")
+	if cmd, no := m.statusGate(ref.srv, "mutes", m.setMute != nil); no {
+		return cmd
 	}
 	now := m.clock()
 	sc := s.scopes[ref.id]

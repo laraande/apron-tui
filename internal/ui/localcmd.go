@@ -48,10 +48,11 @@ func (m *Shell) statusToServer() bool {
 	return ok && m.lacksStatus(i) && !m.noCommands()
 }
 
-// statusGate is B10's refusals of a line that runs here: the server lacks
-// status (and commands, or it would have gone as one), or is not live.
-// noun is the menus' word: "status" or "mutes"; hooked: a test stands in
-// for the session.
+// statusGate is the refusals of a status or mute request of server i, the
+// s and m menus' and B10's for a line that runs here: the server lacks
+// status (for a line, and commands, or it would have gone as one), or is
+// not live. noun is the menus' word: "status" or "mutes"; hooked: a test
+// stands in for the session.
 func (m *Shell) statusGate(i int, noun string, hooked bool) (tea.Cmd, bool) {
 	s := &m.servers[i]
 	name := s.name().String()
