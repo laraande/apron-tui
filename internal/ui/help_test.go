@@ -141,7 +141,7 @@ func TestHelpFilter(t *testing.T) {
 	}{
 		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Room by number",
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty",
-			"Input history", "Open the list, on a / or # word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
+			"Input history", "Open the list, on a /, # or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
 			"Preferences", "Server panel", "View as plain text", "Load the gap or earlier messages", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Edit config.toml, then apply it",
@@ -169,7 +169,7 @@ func TestHelpFilter(t *testing.T) {
 		{"pgup", []string{"Page up"}},
 		{"f2", []string{"Preferences"}},
 		{"f3", []string{"Server panel"}},
-		{"tab", []string{"Open the list, on a / or # word", "Move in the list", "Next or previous server"}},
+		{"tab", []string{"Open the list, on a /, # or : word", "Move in the list", "Next or previous server"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
 		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
 		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",

@@ -567,25 +567,25 @@ func TestCompletionBox(t *testing.T) {
 	for i := range rows {
 		rows[i] = compRow{"/c" + strings.Repeat("x", i), "text"}
 	}
-	g, ok := compBox(rows, 0, 2, 100, 24, 26)
+	g, ok := compBox(rows, 0, 2, 100, 24, 26, compColMax)
 	if !ok || g.list != 8 || g.x != 26 || g.bw > 60 || g.bottom != 26 || g.first != 0 {
 		t.Errorf("100 wide: %+v", g)
 	}
-	if g, _ := compBox(rows, 10, 2, 100, 24, 26); g.first != 3 {
+	if g, _ := compBox(rows, 10, 2, 100, 24, 26, compColMax); g.first != 3 {
 		t.Errorf("▶ on row 10: first %d", g.first)
 	}
 	// Under 60 columns the whole width, from the first cell.
-	if g, _ := compBox(rows, 0, 2, 44, 0, 20); g.x != 0 || g.bw != 44 {
+	if g, _ := compBox(rows, 0, 2, 44, 0, 20, compColMax); g.x != 0 || g.bw != 44 {
 		t.Errorf("44 wide: %+v", g)
 	}
 	// Fewer rows where the pane is short, and none where it has no room.
-	if g, _ := compBox(rows, 0, 2, 100, 24, 6); g.list != 5 {
+	if g, _ := compBox(rows, 0, 2, 100, 24, 6, compColMax); g.list != 5 {
 		t.Errorf("short pane: %+v", g)
 	}
-	if g, _ := compBox(rows, 0, 2, 44, 0, 4); g.list != 2 {
+	if g, _ := compBox(rows, 0, 2, 44, 0, 4, compColMax); g.list != 2 {
 		t.Errorf("no sidebar, header: %+v", g)
 	}
-	if _, ok := compBox(rows, 0, 2, 100, 24, 1); ok {
+	if _, ok := compBox(rows, 0, 2, 100, 24, 1, compColMax); ok {
 		t.Error("a box in one row")
 	}
 	// The smallest box: one row, its top border on the pane's first
@@ -600,7 +600,7 @@ func TestCompletionBox(t *testing.T) {
 		{0, 4, 2, 1, true},
 		{24, 26, 8, 0, true},
 	} {
-		g, ok := compBox(rows, 0, 2, 100, c.side, c.rule)
+		g, ok := compBox(rows, 0, 2, 100, c.side, c.rule, compColMax)
 		if ok != c.ok || ok && g.list != c.list {
 			t.Errorf("side %d rule %d: ok %v, %+v", c.side, c.rule, ok, g)
 			continue
@@ -611,10 +611,10 @@ func TestCompletionBox(t *testing.T) {
 		}
 	}
 	// Moved left to fit, never over the sidebar.
-	if g, _ := compBox(rows[:2], 0, 90, 100, 24, 26); g.x != 100-g.bw {
+	if g, _ := compBox(rows[:2], 0, 90, 100, 24, 26, compColMax); g.x != 100-g.bw {
 		t.Errorf("at the right edge: %+v", g)
 	}
-	if g, _ := compBox(rows, 0, 0, 100, 24, 26); g.x != 26 {
+	if g, _ := compBox(rows, 0, 0, 100, 24, 26, compColMax); g.x != 26 {
 		t.Errorf("at column 0: %+v", g)
 	}
 }
@@ -695,6 +695,34 @@ func TestCompletionGolden(t *testing.T) {
 				m.setPos(tc.at)
 			}
 			feed(m)
+			cpress(m, tc.keys...)
+			if !m.compShown() {
+				t.Fatal("not shown")
+			}
+			checkGrid(t, m, tc.w, tc.h)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+	// The `:` emoji (slice M3.1c3, C4, C12): the box at the `:`, moved left
+	// to fit, at the sizes of the other kinds; a long name takes the box's
+	// width, cut at its edge only (found by the code review).
+	for _, tc := range []struct {
+		name  string
+		w, h  int
+		draft string
+		keys  []string
+	}{
+		{"emoji_100x30", 100, 30, "great :ta", nil},
+		{"emoji_72x24", 72, 24, "great :smi", []string{"down"}},
+		{"emoji_44x24", 44, 24, "great :ta", nil},
+		{"emoji_long_100x30", 100, 30, "x :family_woman_woman_gi", nil},
+		{"emoji_long_44x24", 44, 24, "x :face_with_open", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _ := outShell(Options{}, tc.w, tc.h)
+			m.draft = []rune(tc.draft)
+			m.setPos(len(m.draft))
+			m.compSync() // as after a key: the word is typed, not reached
 			cpress(m, tc.keys...)
 			if !m.compShown() {
 				t.Fatal("not shown")
