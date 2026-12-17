@@ -1,0 +1,25 @@
+[1mExample Chat[m  [2m|[m                                                         
+[2mchat.example[m  [2m|[m                                                         
+[7m1 [m[7m#A long one[m [2m|[m                                                         
+[2m2 [m#evil       [2m|[m                                                         
+[2m3 [m#ops        [2m|[m                                                         
+[2m4 [m#plain      [2m|[m                                                         
+[2m5 [m#spacey     [2m|[m                                                         
+              [2m|[m                                                         
+[1mHome Lab[m      [2m|[m                                                         
+[2mhome.example[m  [2m|[m                                                         
+[2m6 [m#rm-1a07d4  [2m|[m                                                         
+[2m7 [m#rm-4f2a91  [2m|[m                                                         
+[2m8 [m#rm-8c11e0  [2m|[m                                                         
+[2m9 [m#rm-c07e3b  [2m|[m                                                         
+[2m  [m#rm-f3d2a6  [2m|[m                                                         
+              [2m|[m [2m+- rooms --------------------- Esc close -+[m             
+              [2m|[m [2m|[m[7m> [m[7m#a-room-with-a-very-long-…[m[7m  [m[7mA long one[m[7m [m[2m|[m             
+              [2m|[m [2m|[m  [2m[~=] #evilid[m                [2mevil[m       [2m|[m             
+              [2m|[m [2m|[m  [1m#ops[m                        [2m[m           [2m|[m             
+              [2m|[m [2m|[m  [1m#plain[m                      [2m[m           [2m|[m             
+              [2m|[m [2m|[m  [2m[~=] #has space[m             [2mspacey[m     [2m|[m             
+[2m--------------+-[m[2m+-----------------------------------------+[m[2m-------------[m
+[1m> [m#                                                                     
+[1;44;30m INSERT [m live[2m - [mExample Chat          [2m^v move - Enter choose - Esc close[m
+-- cursor 3,22

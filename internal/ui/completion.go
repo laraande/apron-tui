@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -16,23 +19,54 @@ import (
 // runs itself. It is not a mode: the badge stays INSERT, and the popup
 // is shown while the draft's text up to the cursor starts a listed name
 // (compState) and Esc has not closed it (B7). compKey, called before
-// the binding table, has its keys (B5–B9). Every row is apron-tui's own
-// text: no server bytes are drawn here (c2 has the first).
+// the binding table, has its keys (B5–B9). Every `/` row is apron-tui's
+// own text.
+//
+// Slice M3.1c2 (docs/briefs/M3.1c2.md) adds a second source: `#` at the
+// start of a word lists the current server's joined rooms and threads.
+// Those rows are server bytes (room IDs and names), drawn only through
+// sanitize; an ID that cannot be typed safely is marked and inserts
+// nothing (docs/DESIGN.md §8.8, V-S-3).
 
 const (
-	compRowsMax = 8  // the most rows the popup lists (B12)
-	compBoxMax  = 60 // the box is at most this wide, borders included
-	compColMax  = 26 // the name column is at most this wide
+	compRowsMax = 8   // the most rows the popup lists (B12)
+	compBoxMax  = 60  // the box is at most this wide, borders included
+	compColMax  = 26  // the name column is at most this wide
+	compRooms   = 200 // the most `#` rows kept (c2, B4)
+)
+
+// The two kinds of word the popup completes: the trigger rune.
+const (
+	kindCommand = '/'
+	kindRoom    = '#'
 )
 
 // completion is the popup's state: closed by Esc (or by a key that
 // closes it) until the word ends (B7), the row with the ▶, and the text
 // it was last worked out for, so that typing puts the ▶ on the first row
-// again.
+// again (for `#`, on the room whose ID is typed in full, if one is
+// listed: c2, B6).
+//
+// kind and start name the word it was last worked out for (the trigger
+// rune and its offset in the draft): a different word opens afresh, and
+// closed holds per word (c2, B7). selID is the room ID under the ▶ of a
+// `#` list, so that the ▶ stays on its room when the rooms change (B9).
+// pasted says that the draft's last change was a paste, which never
+// opens the popup, also on a word it starts (B1); compSync clears it.
+// draft is the draft's text when compSync last ran; waiting says that a
+// cursor move, the text unchanged, reached the `#` word, which then opens
+// only once the word is edited or on Tab (B1: it opens as the user types
+// and on Tab).
 type completion struct {
-	closed bool
-	sel    int
-	prefix string
+	closed  bool
+	waiting bool
+	pasted  bool
+	sel     int
+	prefix  string
+	kind    rune
+	start   int
+	selID   string
+	draft   []rune
 }
 
 // compRow is one row of the list: a name and its help text.
@@ -57,45 +91,311 @@ func compCommands() []compRow {
 	return out
 }
 
-// compState is the word at the cursor: the text from the `/` to the
-// cursor and the rows that start with it (B3), and whether the draft is
-// one that B1 opens the popup for, with or without a row. A draft that
-// does not start with a single `/`, that holds a line break, or whose
-// cursor stands on the `/` or before it is not; nor is a later word
-// that no listed name starts (B4).
+// compMeta is what a `#` row keeps besides its text: the room's ID as the
+// server sent it, and whether it can be inserted (compOK, or why not).
+type compMeta struct {
+	id  string
+	bad int
+}
+
+const (
+	compOK      = iota
+	compUnsafe  // sanitize.IdentUnchanged refuses the ID (V-S-3)
+	compNotAnID // not one whole A.3 ID: cannot be written as #id
+)
+
+// compSet is the word at the cursor and its rows: the trigger's kind and
+// offset, the text from the trigger to the cursor (the trigger included),
+// the rows that start with it, for `#` their meta in step, and whether
+// more rooms matched than the 200 kept (B4). ok is false when the draft
+// holds no such word.
+type compSet struct {
+	kind   rune
+	start  int
+	prefix string
+	rows   []compRow
+	meta   []compMeta
+	more   bool
+	ok     bool
+}
+
+// compSet works out the word at the cursor: the `/` of a command first,
+// else a `#` word (c2, B1).
+func (m *Shell) compSet() compSet {
+	s := m.commandSet()
+	if s.ok && len(s.rows) > 0 {
+		return s
+	}
+	if r := m.roomSet(); r.ok {
+		return r
+	}
+	return s
+}
+
+// compState is the word at the cursor: the text from the trigger to the
+// cursor and the rows that start with it, and whether the draft is one
+// that B1 opens the popup for, with or without a row.
 func (m *Shell) compState() (prefix string, rows []compRow, ok bool) {
+	s := m.compSet()
+	return s.prefix, s.rows, s.ok
+}
+
+// commandSet is the `/` word (c1): the draft's text up to the cursor,
+// and the commands that start with it (B3). A draft that does not start
+// with a single `/`, that holds a line break, or whose cursor stands on
+// the `/` or before it is not one; nor is a later word that no listed
+// name starts (B4).
+func (m *Shell) commandSet() compSet {
 	d := m.draft
 	p := m.pos()
 	if !isCommand(string(d)) || p < 1 {
-		return "", nil, false
+		return compSet{}
 	}
 	for _, r := range d {
 		if r == '\n' {
-			return "", nil, false
+			return compSet{}
 		}
 	}
-	prefix = string(d[:p])
+	s := compSet{kind: kindCommand, prefix: string(d[:p]), ok: true}
 	for _, r := range compCommands() {
-		if strings.HasPrefix(r.name, prefix) {
-			rows = append(rows, r)
+		if strings.HasPrefix(r.name, s.prefix) {
+			s.rows = append(s.rows, r)
 		}
 	}
-	if len(rows) == 0 && strings.Contains(prefix, " ") {
-		return "", nil, false
+	if len(s.rows) == 0 && strings.Contains(s.prefix, " ") {
+		return compSet{}
 	}
-	return prefix, rows, true
+	return s
+}
+
+// asciiAlnum reports whether r is an ASCII letter or digit.
+func asciiAlnum(r rune) bool {
+	return r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
+}
+
+// roomWord is where the `#` word at the cursor starts (c2, B1): the
+// nearest `#` before the cursor with no white space between, standing at
+// the draft's start or after a character that is no ASCII letter or digit
+// (`tag#ops` opens nothing) and no `#` (`##` opens nothing), the cursor
+// after it. A.3: "The prefix is not preceded by a letter or digit"; N147:
+// read as ASCII, as A.3's ID characters are.
+func (m *Shell) roomWord() (int, bool) {
+	d := m.draft
+	i := m.pos() - 1
+	for ; i >= 0 && d[i] != '#'; i-- {
+		if unicode.IsSpace(d[i]) {
+			return 0, false
+		}
+	}
+	if i < 0 || i > 0 && (asciiAlnum(d[i-1]) || d[i-1] == '#') {
+		return 0, false
+	}
+	return i, true
+}
+
+// roomSet is the `#` word and the rooms of the current server that match
+// it (c2, B2–B5): the open room's server, or the first one when no room
+// is open.
+func (m *Shell) roomSet() compSet {
+	start, ok := m.roomWord()
+	if !ok {
+		return compSet{}
+	}
+	s := compSet{kind: kindRoom, start: start, prefix: string(m.draft[start:m.pos()]), ok: true}
+	if len(m.servers) == 0 {
+		return s
+	}
+	srv := m.currentIndex() // the server the status bar is about (B2)
+	mark := "[≈] "
+	if m.opts.ASCII {
+		mark = "[~=] "
+	}
+	s.rows, s.meta, s.more, _ = compRoomRows(m.order, &m.servers[srv], srv, s.prefix[1:], mark)
+	return s
+}
+
+// compRoomRows lists the rooms of server s (index srv) among order, in
+// that order, whose ID or name as shown starts with text (B3); it stops
+// at the 200 first matches and says whether another matched (B4). It
+// visits each room of s at most once, and says how many it visited.
+func compRoomRows(order []sideRow, s *server, srv int, text, mark string) (rows []compRow, meta []compMeta, more bool, visits int) {
+	for _, sr := range order {
+		if sr.ref.srv != srv {
+			continue
+		}
+		r := s.rooms[sr.ref.id]
+		if r == nil {
+			continue
+		}
+		visits++
+		id := sanitize.Ident(r.id).String()
+		name := r.name().String()
+		if !foldPrefix(id, text) && !foldPrefix(name, text) {
+			continue
+		}
+		if len(rows) == compRooms {
+			return rows, meta, true, visits
+		}
+		bad := compOK
+		switch {
+		case !sanitize.IdentUnchanged(r.id):
+			bad = compUnsafe
+		case !wholeID(r.id):
+			bad = compNotAnID
+		}
+		label := "#" + id
+		if bad != compOK {
+			label = mark + label
+		}
+		desc := name
+		if name == id {
+			desc = ""
+		}
+		rows = append(rows, compRow{label, desc})
+		meta = append(meta, compMeta{r.id, bad})
+	}
+	return rows, meta, false, visits
+}
+
+// typedRow is the row the ▶ starts on: the room whose ID is the text
+// after the `#` as the server sent it, else one equal to it ignoring
+// case, as rows match, else the first row. So an ID typed in full sends
+// with Enter (c2, B6) wherever its room is in the list.
+func (s compSet) typedRow() int {
+	fold := -1
+	for i, mt := range s.meta {
+		switch {
+		case "#"+mt.id == s.prefix:
+			return i
+		case fold < 0 && strings.EqualFold("#"+mt.id, s.prefix):
+			fold = i
+		}
+	}
+	return max(fold, 0)
+}
+
+// wholeID reports whether id is one whole A.3 ID: only [A-Za-z0-9_.+@:-],
+// starting and ending with a letter, a digit or `_`, so that `#id`
+// writes all of it.
+func wholeID(id string) bool {
+	if id == "" {
+		return false
+	}
+	for i := range len(id) {
+		c := id[i]
+		edge := asciiAlnum(rune(c)) || c == '_'
+		if !edge && !strings.ContainsRune(".+@:-", rune(c)) || (i == 0 || i == len(id)-1) && !edge {
+			return false
+		}
+	}
+	return true
+}
+
+// foldPrefix reports whether s starts with p, ignoring case (Unicode
+// simple case folding).
+func foldPrefix(s, p string) bool {
+	for _, pr := range p {
+		if s == "" {
+			return false
+		}
+		sr, n := utf8.DecodeRuneInString(s)
+		s = s[n:]
+		if !foldEq(sr, pr) {
+			return false
+		}
+	}
+	return true
+}
+
+// foldEq reports whether a and b are the same rune under simple folding.
+func foldEq(a, b rune) bool {
+	for r := unicode.SimpleFold(a); ; r = unicode.SimpleFold(r) {
+		if a == b || r == b {
+			return true
+		}
+		if r == a {
+			return false
+		}
+	}
 }
 
 // compSync follows the draft after each update: the ▶ goes back to the
-// first row when the word changed, and the popup closed by Esc or by a
-// choice starts afresh once the draft is no word of its kind (B7).
+// first row when the word changed (for `#`, to the room typed in full),
+// and the popup closed by Esc or by a choice starts afresh once the
+// draft is no word of its kind (B7), or another word (c2, B7). A `#`
+// word that only a cursor move reached, the text unchanged, stays
+// closed (c2, B1). In the same `#` word the ▶ stays on its room when
+// the rooms change, and goes to the first row if that room left (c2,
+// B9).
 func (m *Shell) compSync() {
-	prefix, _, ok := m.compState()
+	s := m.compSet()
+	c := &m.comp
+	pasted := c.pasted
+	c.pasted = false
+	draft, moved := c.draft, slices.Equal(c.draft, m.draft)
+	if !moved {
+		draft = slices.Clone(m.draft)
+	}
+	defer func() { c.draft = draft }()
 	switch {
-	case !ok:
-		m.comp = completion{}
-	case prefix != m.comp.prefix:
-		m.comp.sel, m.comp.prefix = 0, prefix
+	case !s.ok:
+		*c = completion{}
+	case s.kind != c.kind || s.start != c.start:
+		// Another word opens afresh; the first word after none keeps what
+		// a paste or a key set before it was seen, and a word a paste
+		// started stays closed (B1, found by the code and spec reviews).
+		// A `#` word the cursor moved to stays closed: Up or Down in a
+		// draft of several lines would otherwise move the ▶ instead of
+		// the cursor (B1, found by the second code review).
+		closed := c.closed && (c.kind == 0 || pasted)
+		waiting := s.kind == kindRoom && moved
+		*c = completion{kind: s.kind, start: s.start, prefix: s.prefix, closed: closed, waiting: waiting}
+		m.compPut(s, s.typedRow())
+	case s.prefix != c.prefix:
+		c.prefix = s.prefix
+		c.waiting = c.waiting && moved
+		m.compPut(s, s.typedRow())
+	case s.kind == kindRoom:
+		for i, mt := range s.meta {
+			if mt.id == c.selID {
+				c.sel = i
+				return
+			}
+		}
+		m.compPut(s, 0)
+	}
+}
+
+// compUntyped marks the draft as put in the input by the shell, not
+// typed (a recalled history entry, another room's saved draft): a `#`
+// word it ends in waits for typing or Tab, as one a cursor move reached
+// (c2, B1; found by the re-check of the review fixes).
+//
+// It forgets the word last seen, so the next sync takes the draft's word
+// as another one, also where it starts at the same place (found by the
+// re-check: back to a room with such a draft, a recall while shown).
+// An Esc on a `#` word before does not carry over, as a room switch's
+// does not (found by the second re-check); a `/` word keeps c1's rule
+// (its B7: closed while the draft is a `/` word), so a recall from one
+// changes nothing there (found by the third re-check).
+func (m *Shell) compUntyped() {
+	m.comp.draft = slices.Clone(m.draft)
+	if m.comp.kind == kindRoom {
+		m.comp.kind, m.comp.closed = 0, false
+	}
+}
+
+// compPasted holds the popup closed for a paste (B1): on the word it is
+// in, and on a word the paste starts.
+func (m *Shell) compPasted() {
+	m.comp.closed, m.comp.pasted = true, true
+}
+
+// compPut puts the ▶ on row i of s.
+func (m *Shell) compPut(s compSet, i int) {
+	m.comp.sel, m.comp.selID = i, ""
+	if i < len(s.meta) {
+		m.comp.selID = s.meta[i].id
 	}
 }
 
@@ -114,7 +414,7 @@ func (m *Shell) compInput() bool {
 
 // compShown reports whether the popup is drawn now (B1, B3, B7).
 func (m *Shell) compShown() bool {
-	if !m.compInput() || m.comp.closed {
+	if !m.compInput() || m.comp.closed || m.comp.waiting {
 		return false
 	}
 	_, rows, ok := m.compState()
@@ -125,7 +425,7 @@ func (m *Shell) compShown() bool {
 // for, it opens it, also after Esc; elsewhere nothing.
 func (m *Shell) compTab() {
 	if _, rows, ok := m.compState(); ok && len(rows) > 0 {
-		m.comp.closed = false
+		m.comp.closed, m.comp.waiting = false, false
 	}
 }
 
@@ -137,7 +437,8 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 	if !m.compShown() {
 		return nil, false
 	}
-	prefix, rows, _ := m.compState()
+	set := m.compSet()
+	prefix, rows := set.prefix, set.rows
 	n := len(rows)
 	sel := min(m.comp.sel, n-1)
 	if k == "ctrl+j" && !m.enhanced {
@@ -149,19 +450,31 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 	}
 	switch k {
 	case "up", "ctrl+p", "shift+tab":
-		m.comp.sel = (sel + n - 1) % n
+		m.compPut(set, (sel+n-1)%n)
 		return nil, true
 	case "down", "ctrl+n", "tab":
-		m.comp.sel = (sel + 1) % n
+		m.compPut(set, (sel+1)%n)
 		return nil, true
 	case "esc":
 		m.comp.closed = true // the text stays (DESIGN §8.2, rule 1)
 		return nil, true
 	case "enter":
-		if rows[sel].name == prefix {
+		name := rows[sel].name
+		if set.kind == kindRoom {
+			// c2, B5: an ID that cannot be typed safely, or written as
+			// #id, inserts nothing; the popup stays open on it.
+			switch set.meta[sel].bad {
+			case compUnsafe:
+				return m.sayErr("this ID holds characters that cannot be typed safely; not inserted"), true
+			case compNotAnID:
+				return m.sayErr("this room's ID cannot be written as #id; not inserted"), true
+			}
+			name = "#" + set.meta[sel].id // B6: as the server sent it
+		}
+		if name == prefix {
 			return nil, false // typed in full: Enter sends, as with no popup
 		}
-		m.compChoose(rows[sel].name)
+		m.compChoose(set.start, name)
 		// Held closed (B7), so that the next Enter sends what was
 		// chosen: `/read ` would list /read all (found by the code
 		// review). Tab opens it again (B6).
@@ -184,18 +497,19 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 }
 
 // compChoose puts name, and one space, in place of the text from the
-// `/` to the cursor; the cursor goes after the space, the text after it
-// stays (B5). The draft is a new array (insert's rule).
-func (m *Shell) compChoose(name string) {
+// trigger at start to the cursor; the cursor goes after the space, the
+// text after it stays (B5; c2, B6). The draft is a new array (insert's
+// rule). A choice that would pass the draft's limit inserts nothing.
+func (m *Shell) compChoose(start int, name string) {
 	p := m.pos()
 	add := []rune(name + " ")
-	if len(m.draft)-p+len(add) > maxDraft {
+	if len(m.draft)-(p-start)+len(add) > maxDraft {
 		return
 	}
-	d := make([]rune, 0, len(add)+len(m.draft)-p)
-	d = append(append(d, add...), m.draft[p:]...)
+	d := make([]rune, 0, start+len(add)+len(m.draft)-p)
+	d = append(append(append(d, m.draft[:start]...), add...), m.draft[p:]...)
 	m.draft = d
-	m.setPos(len(add))
+	m.setPos(start + len(add))
 }
 
 // compLayout is where the popup goes on a w × h screen: the box with its
@@ -243,11 +557,18 @@ func compBox(rows []compRow, sel, col, w, side, rule int) (g compLayout, ok bool
 
 // overlayComplete draws the popup over the shell's lines.
 func (m *Shell) overlayComplete(out []line, w, h int) {
-	_, rows, _ := m.compState()
+	set := m.compSet()
+	rows := set.rows
 	gl := m.glyphs()
 	rule := len(out) - 2 - m.inputHeight()
 	pw := sanitize.Line(gl.prompt).Width()
-	g, ok := compBox(rows, m.comp.sel, pw, w, sidebarWidth(w), rule)
+	col, title := pw, " commands "
+	if set.kind == kindRoom {
+		// The box's left edge is at the screen column of the `#` (c2, B8).
+		_, _, cc := inputLayout(m.draft, set.start, w-pw)
+		col, title = pw+cc, " rooms "
+	}
+	g, ok := compBox(rows, m.comp.sel, col, w, sidebarWidth(w), rule)
 	if !ok {
 		return
 	}
@@ -260,7 +581,7 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 	}
 	faint := func(s string) line { return line{glyph(s, stFaint)} }
 
-	head, tail := gl.tl+gl.hrule+" commands ", " Esc close "+gl.hrule+gl.tr
+	head, tail := gl.tl+gl.hrule+title, " Esc close "+gl.hrule+gl.tr
 	fill := max(g.bw-sanitize.Line(head).Width()-sanitize.Line(tail).Width(), 0)
 	top := g.bottom - g.list - 1
 	over(top, faint(head+strings.Repeat(gl.hrule, fill)+tail))
@@ -273,8 +594,15 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 			plain, name, mark = stChosen, stChosen, gl.sel
 		}
 		r := rows[j]
-		l := line{glyph(mark, plain), sp(sanitize.Line(r.name), name)}
-		if pad := g.colW - sanitize.Line(r.name).Width(); pad > 0 {
+		nm := sanitize.Line(r.name)
+		if nm.Width() > g.colW {
+			nm = sanitize.Fit(nm, g.colW) // ends in …; Fit pads, so only a cut
+		}
+		if set.kind == kindRoom && set.meta[j].bad != compOK && j != sel {
+			name = stFaint // an ID that is not inserted (B5)
+		}
+		l := line{glyph(mark, plain), sp(nm, name)}
+		if pad := g.colW - nm.Width(); pad > 0 {
 			l = append(l, glyph(strings.Repeat(" ", pad), plain))
 		}
 		desc := stFaint
@@ -294,7 +622,11 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 		if m.opts.ASCII {
 			dash = "-"
 		}
-		more = " " + strconv.Itoa(g.first+1) + dash + strconv.Itoa(g.first+g.list) + " of " + strconv.Itoa(len(rows)) + " "
+		plus := ""
+		if set.more {
+			plus = "+" // 200 rows kept, more matched (c2, B4)
+		}
+		more = " " + strconv.Itoa(g.first+1) + dash + strconv.Itoa(g.first+g.list) + " of " + strconv.Itoa(len(rows)) + plus + " "
 	}
 	over(g.bottom, faint(gl.bl+strings.Repeat(gl.hrule, max(g.bw-3-sanitize.Line(more).Width(), 0))+more+gl.hrule+gl.br))
 }

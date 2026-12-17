@@ -288,7 +288,7 @@ var bindings = []row{
 	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput), extra("alt+up", inInput), extra("alt+down", inInput)}, works: true},
 	// The completion popup (slice M3.1c1, B14): Tab opens it on a word it
 	// completes; its own keys are compKey's, before the table.
-	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}, works: true, help: "Open the command list, on a / word"},
+	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}, works: true, help: "Open the list, on a / or # word"},
 	{act: actCompleteMove, name: "Complete", keys: []binding{always("up", inComplete), always("down", inComplete), always("ctrl+p", inComplete), always("ctrl+n", inComplete), always("tab", inComplete), extra("shift+tab", inComplete)}, works: true, help: "Move in the list"},
 	{act: actCompleteChoose, name: "Complete", keys: []binding{always("enter", inComplete)}, works: true, help: "Put the name in the draft"},
 	{act: actCompleteClose, name: "Complete", keys: []binding{always("esc", inComplete)}, works: true, help: "Close the list, the text stays"},
