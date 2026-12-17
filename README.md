@@ -338,7 +338,8 @@ replies and reactions come in the next versions. What it has:
   error the server sends that answers nothing you asked is its reason,
   `server error: <message>`, until the next connection starts.
 - **Notices without a room** (such as a server's welcome or
-  announcement) go to the server log, never into a room. The current
+  announcement) go to the server log, never into a room (one that
+  answers a command goes under that command's line). The current
   server's latest one shows in the status bar for a minute,
   `~server: <text>`, with `F3 log` (or `S log`) as the hint; opening
   that server's panel clears it, and one that comes while that panel is
@@ -421,7 +422,11 @@ replies and reactions come in the next versions. What it has:
   guest's new identity on a new connection; the capabilities the server
   added or removed; warnings;
   a room whose history could not be recovered; the server's notices
-  without a room; and its errors, `server error: <message>`. The log keeps a
+  without a room; its errors, `server error: <message>`; and each command
+  sent to the server once it ends, with its room and how it ended
+  (`#general › /kick @bob — Only moderators can kick`), and under it the
+  first 3 lines of the server's private answer that came while it waited
+  (the answer still shows in its room). The log keeps a
   server's last 500 lines while apron-tui runs, in memory only. It opens
   on the server of the sidebar cursor's row, else the current room's,
   else the first server.

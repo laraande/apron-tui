@@ -507,14 +507,16 @@ func (m *Shell) discardRow(o *outRow) tea.Cmd {
 	if !ok {
 		return nil
 	}
+	words := "discarded"
+	switch {
+	case e.State == client.Sending || e.State == client.Unconfirmed:
+		words += "; it may still " + m.do1(e)
+	case e.MayBePosted:
+		words += "; it may have " + m.did(e)
+	}
+	m.logEnded(m.cur.srv, e, m.glyphs().dash+words)
 	m.dropOut(m.cur.srv, e.Key)
-	if e.State == client.Sending || e.State == client.Unconfirmed {
-		return m.say("discarded; it may still "+m.do1(e), stWarn)
-	}
-	if e.MayBePosted {
-		return m.say("discarded; it may have "+m.did(e), stWarn)
-	}
-	return m.say("discarded", stWarn)
+	return m.say(words, stWarn)
 }
 
 // editRow is e: the post leaves the outbox and its text goes into the
@@ -545,6 +547,14 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	if !ok {
 		return nil
 	}
+	end := "back in the input"
+	switch {
+	case e.State == client.Sending || e.State == client.Unconfirmed:
+		end += "; it may still " + m.do1(e)
+	case e.MayBePosted:
+		end += "; it may have " + m.did(e)
+	}
+	m.logEnded(m.cur.srv, e, m.glyphs().dash+end)
 	m.dropOut(m.cur.srv, e.Key)
 	m.draft, m.inTop = join, 0
 	m.setPos(len(back))
@@ -559,6 +569,16 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 		return m.say("it may have "+m.did(e)+": check the room before sending it again", stWarn)
 	}
 	return nil
+}
+
+// logEnded adds the log entry of entry e of server i, when x or e ends it
+// (slice M3.1b4, B2): faint, with end after ` — `, and the answer it had
+// so far; a post and a name write get none (B3, B4). What comes later for
+// its key is ignored: its note is gone with dropOut.
+func (m *Shell) logEnded(i int, e client.OutboxEntry, end string) {
+	if isCommandEntry(e) {
+		m.logCommand(i, m.servers[i].cmds[e.Key], e.Command, end, stFaint)
+	}
 }
 
 // did and do1 are the words of what may have happened to an entry: a
