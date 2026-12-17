@@ -2106,15 +2106,28 @@ legacy-safe set (docs/DESIGN.md §8.3).
 - **Kind:** feature
 - **What:** show `og.image` (the server's thumbnail) inside the message
   pane, instead of only the file card.
-- **Proposal:** where the terminal supports a graphics protocol (kitty,
-  iTerm2, sixel), draw the thumbnail through it; elsewhere, nothing, or a
-  coarse half-block picture. Only `og.image` on the server's origin
-  (spec 4.8.1), never the file itself, with a size and decode budget.
+- **Proposal:** draw the thumbnail through the kitty graphics protocol
+  where the terminal supports it, and as a coarse half-block picture
+  (`▀`, two pixels a cell, in 24-bit color) elsewhere. apron-tui decodes
+  the thumbnail, scales it to the pane and encodes a new PNG of its own:
+  the sender's bytes never reach the terminal. Only `og.image` on the
+  server's origin (spec 4.8.1), never the file itself, with a size and
+  decode budget (check the header's dimensions before decoding). The
+  user leans to kitty, given how many images are shared (2026-12-17).
+- **Observed (2026-12-17):** a test script drew the same pictures as
+  half-blocks, through iTerm2's inline images and through kitty's
+  protocol. In rex, kitty's draws on the Mac and on the phone; half-blocks
+  give the gist of a photo but not faces or text. Not tried, from the
+  terminals' docs: Ghostty supports kitty's protocol; Terminal.app has no
+  image protocol (half-blocks); Windows Terminal has sixel only, so WSL
+  gets half-blocks unless sixel is added too.
 - **Why later:** it fetches media, which DESIGN §9.5 rules out today, so it
   needs the same decision as saving to disk ("Save an attachment to
-  disk (the user decides)": one decision for both); rex on the phone
-  may support no graphics protocol; and image decoding is new attack surface on the Pi
-  (decoders in the standard library only, with size limits).
+  disk (the user decides)": one decision for both); and image decoding is
+  new attack surface on the Pi (with size limits). The spec's example
+  thumbnail is WebP, which Go's standard library cannot decode: it needs
+  `golang.org/x/image/webp` (pure Go), or no WebP previews.
+  Also to decide: draw previews as they arrive, or on a key per card.
 - **Done when:** decided on a mockup; previews show in the terminals of
   the matrix that support them and nothing breaks in the others; a
   decompression bomb stays within its budget.
