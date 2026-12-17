@@ -1,0 +1,31 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m            [2m│[m                                                                           
+[2m1 [m🔒 ada, bob           [2m│[m                                                                           
+[2m2 [m#design-reviews       [2m│[m                                                                           
+[7m3 [m[7m#general[m[7m             [m [2m│[m                                                                           
+[2m4 [m#ops                  [2m│[m                                                                           
+[2m5 [m[2m ↳ [mdeploy friday      [2m│[m                                                                           
+[2m6 [m[2m ↳ [mpager rota         [2m│[m                                                                           
+[2m7 [m#random            [2m …[m [2m│[m                                                                           
+                        [2m│[m                                                                           
+[1mHome Lab[m                [2m│[m                                                                           
+[2mhome.example[m            [2m│[m                                                                           
+[2m8 [m#rm-1a07d4            [2m│[m                                                                           
+[2m9 [m#rm-4f2a91            [2m│[m                                                                           
+[2m  [m#rm-8c11e0            [2m│[m                                                                           
+[2m  [m#rm-c07e3b            [2m│[m                                                                           
+[2m  [m#rm-f3d2a6            [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m [2m┌─ emoji ────────────── Esc close ─┐[m                                      
+                        [2m│[m [2m│[m[7m▶ [m[7m🌮 :taco:[m[7m                    [m[7m  [m[7m[m[7m [m[2m│[m                                      
+                        [2m│[m [2m│[m  [1m🎉 :tada:[m                      [2m[m [2m│[m                                      
+                        [2m│[m [2m│[m  [1mTW :taiwan:[m                    [2m[m [2m│[m[1mday [m[2m──────────────────────────────────[m
+                        [2m│[m [2m│[m  [1mTJ :tajikistan:[m                [2m[m [2m│[m                                      
+                        [2m│[m [2m│[m  [1m🥡 :takeout_box:[m               [2m[m [2m│[mrs?                                   
+                        [2m│[m [2m│[m  [1m🫔 :tamale:[m                    [2m[m [2m│[m                                      
+                        [2m│[m [2m│[m  [1m🎋 :tanabata_tree:[m             [2m[m [2m│[m                                      
+                        [2m│[m [2m│[m  [1m🍊 :tangerine:[m                 [2m[m [2m│[m                                      
+[2m────────────────────────┴─[m[2m└────────────────────── 1–8 of 76 ─┘[m[2m──────────────────────────────────────[m
+[1m› [mgreat :ta                                                                                         
+[1;44;30m INSERT [m live[2m · [mExample Chat                                      [2m↑↓ move · Enter choose · Esc close[m
+-- cursor 11,28

@@ -27,18 +27,25 @@ import (
 // Those rows are server bytes (room IDs and names), drawn only through
 // sanitize; an ID that cannot be typed safely is marked and inserts
 // nothing (docs/DESIGN.md §8.8, V-S-3).
+//
+// Slice M3.1c3 (docs/briefs/M3.1c3.md) adds a third: `:` at the start of
+// a word lists the names of apron-tui's own emoji table (emoji.go). It
+// opens as the user types at two characters after the `:`, on Tab at
+// one (completion.opened), and the popup is shown per compShown.
 
 const (
 	compRowsMax = 8   // the most rows the popup lists (B12)
 	compBoxMax  = 60  // the box is at most this wide, borders included
-	compColMax  = 26  // the name column is at most this wide
+	compColMax  = 26  // the name column is at most this wide, with help text
+	compRowPad  = 7   // a box's cells besides the name column: borders, ▶, gaps
 	compRooms   = 200 // the most `#` rows kept (c2, B4)
 )
 
-// The two kinds of word the popup completes: the trigger rune.
+// The kinds of word the popup completes: the trigger rune.
 const (
 	kindCommand = '/'
 	kindRoom    = '#'
+	kindEmoji   = ':'
 )
 
 // completion is the popup's state: closed by Esc (or by a key that
@@ -54,12 +61,16 @@ const (
 // pasted says that the draft's last change was a paste, which never
 // opens the popup, also on a word it starts (B1); compSync clears it.
 // draft is the draft's text when compSync last ran; waiting says that a
-// cursor move, the text unchanged, reached the `#` word, which then opens
-// only once the word is edited or on Tab (B1: it opens as the user types
-// and on Tab).
+// cursor move, the text unchanged, reached the `#` or `:` word, which
+// then opens only once the word is edited or on Tab (B1: it opens as the
+// user types and on Tab). opened says that a `:` word was shown: at two
+// characters after the `:` with a row, neither closed nor waiting
+// (emojiShows), or on Tab; it then stays down to one (c3,
+// B2, B3), and compShown draws no `:` word without it.
 type completion struct {
 	closed  bool
 	waiting bool
+	opened  bool
 	pasted  bool
 	sel     int
 	prefix  string
@@ -67,6 +78,13 @@ type completion struct {
 	start   int
 	selID   string
 	draft   []rune
+	// hash is the start of the `#` word the word lies in (the `#` word
+	// itself, or the one a `:` word is inside), -1 for none; listed says
+	// that the word was drawn when compSync last ran. They carry the state
+	// over when the rows move the popup between a `#` word and a `:` word
+	// inside it (c3, B7).
+	hash   int
+	listed bool
 }
 
 // compRow is one row of the list: a name and its help text.
@@ -92,7 +110,8 @@ func compCommands() []compRow {
 }
 
 // compMeta is what a `#` row keeps besides its text: the room's ID as the
-// server sent it, and whether it can be inserted (compOK, or why not).
+// server sent it, and whether it can be inserted (compOK, or why not). A
+// `:` row keeps the emoji it inserts in id (c3, B5).
 type compMeta struct {
 	id  string
 	bad int
@@ -106,7 +125,8 @@ const (
 
 // compSet is the word at the cursor and its rows: the trigger's kind and
 // offset, the text from the trigger to the cursor (the trigger included),
-// the rows that start with it, for `#` their meta in step, and whether
+// the rows that match it (for `/` and `#` they start with it; for `:`
+// see emojiSet), for `#` and `:` their meta in step, and whether
 // more rooms matched than the 200 kept (B4). ok is false when the draft
 // holds no such word.
 type compSet struct {
@@ -120,21 +140,31 @@ type compSet struct {
 }
 
 // compSet works out the word at the cursor: the `/` of a command first,
-// else a `#` word (c2, B1).
+// else the `#` word when it lists at least one room, closed or not (c2,
+// B1, B3), else the `:` word (c3, B7). So a `:` inside a `#` word (`#:ta`,
+// `#ops-:e`) lists emoji only when no room matches the `#` word.
 func (m *Shell) compSet() compSet {
 	s := m.commandSet()
 	if s.ok && len(s.rows) > 0 {
 		return s
 	}
-	if r := m.roomSet(); r.ok {
+	r := m.roomSet()
+	if r.ok && len(r.rows) > 0 {
+		return r
+	}
+	if _, ok := m.emojiWord(); ok {
+		return m.emojiSet()
+	}
+	if r.ok {
 		return r
 	}
 	return s
 }
 
 // compState is the word at the cursor: the text from the trigger to the
-// cursor and the rows that start with it, and whether the draft is one
-// that B1 opens the popup for, with or without a row.
+// cursor and the rows that match it, and whether the draft is one that
+// B1 opens the popup for, with or without a row. Tests use it;
+// compShown also needs the kind and opened.
 func (m *Shell) compState() (prefix string, rows []compRow, ok bool) {
 	s := m.compSet()
 	return s.prefix, s.rows, s.ok
@@ -257,6 +287,21 @@ func compRoomRows(order []sideRow, s *server, srv int, text, mark string) (rows 
 	return rows, meta, false, visits
 }
 
+// emojiOpen reports whether a `:` word has two or more characters after
+// the `:`, which opens it as the user types (c3, B2).
+func (s compSet) emojiOpen() bool {
+	return s.kind == kindEmoji && len(s.prefix) >= 3
+}
+
+// emojiShows reports whether s, a `:` word of two characters or more, is
+// drawn now: it has a row, and c is neither closed nor waiting. Only a
+// word that was shown stays open down to one character (B2, B3; found by
+// the second code review: `:qx` then Backspace, or a word a cursor move
+// reached, opened at one).
+func (s compSet) emojiShows(c *completion) bool {
+	return s.emojiOpen() && len(s.rows) > 0 && !c.closed && !c.waiting
+}
+
 // typedRow is the row the ▶ starts on: the room whose ID is the text
 // after the `#` as the server sent it, else one equal to it ignoring
 // case, as rows match, else the first row. So an ID typed in full sends
@@ -323,8 +368,8 @@ func foldEq(a, b rune) bool {
 // first row when the word changed (for `#`, to the room typed in full),
 // and the popup closed by Esc or by a choice starts afresh once the
 // draft is no word of its kind (B7), or another word (c2, B7). A `#`
-// word that only a cursor move reached, the text unchanged, stays
-// closed (c2, B1). In the same `#` word the ▶ stays on its room when
+// or `:` word that only a cursor move reached, the text unchanged, stays
+// closed (c2, B1; c3, B2). In the same `#` word the ▶ stays on its room when
 // the rooms change, and goes to the first row if that room left (c2,
 // B9).
 func (m *Shell) compSync() {
@@ -336,10 +381,31 @@ func (m *Shell) compSync() {
 	if !moved {
 		draft = slices.Clone(m.draft)
 	}
-	defer func() { c.draft = draft }()
+	hash := -1
+	if s.kind == kindRoom {
+		hash = s.start
+	} else if h, ok := m.roomWord(); ok && s.kind == kindEmoji {
+		hash = h
+	}
+	// A `#` word and a `:` word inside it are one word for the popup's
+	// state (c3, B7): the rows moving it from one to the other carry closed,
+	// waiting and shown over, and a flip never starts a wait.
+	flip := s.ok && hash >= 0 && c.hash == hash && s.kind != c.kind &&
+		(c.kind == kindRoom || c.kind == kindEmoji) && (s.kind == kindRoom || s.kind == kindEmoji)
+	wasListed := c.listed
+	defer func() {
+		c.draft = draft
+		c.hash = hash
+		c.listed = s.ok && len(s.rows) > 0 && !c.closed && !c.waiting && (s.kind == kindRoom || s.kind == kindEmoji && c.opened)
+	}()
 	switch {
 	case !s.ok:
 		*c = completion{}
+	case flip:
+		closed, waiting := c.closed, c.waiting && moved
+		*c = completion{kind: s.kind, start: s.start, prefix: s.prefix, closed: closed, waiting: waiting}
+		c.opened = s.kind == kindEmoji && (wasListed || s.emojiShows(c))
+		m.compPut(s, s.typedRow())
 	case s.kind != c.kind || s.start != c.start:
 		// Another word opens afresh; the first word after none keeps what
 		// a paste or a key set before it was seen, and a word a paste
@@ -348,12 +414,14 @@ func (m *Shell) compSync() {
 		// draft of several lines would otherwise move the ▶ instead of
 		// the cursor (B1, found by the second code review).
 		closed := c.closed && (c.kind == 0 || pasted)
-		waiting := s.kind == kindRoom && moved
+		waiting := (s.kind == kindRoom || s.kind == kindEmoji) && moved
 		*c = completion{kind: s.kind, start: s.start, prefix: s.prefix, closed: closed, waiting: waiting}
+		c.opened = s.emojiShows(c)
 		m.compPut(s, s.typedRow())
 	case s.prefix != c.prefix:
 		c.prefix = s.prefix
 		c.waiting = c.waiting && moved
+		c.opened = c.opened || s.emojiShows(c)
 		m.compPut(s, s.typedRow())
 	case s.kind == kindRoom:
 		for i, mt := range s.meta {
@@ -368,8 +436,8 @@ func (m *Shell) compSync() {
 
 // compUntyped marks the draft as put in the input by the shell, not
 // typed (a recalled history entry, another room's saved draft): a `#`
-// word it ends in waits for typing or Tab, as one a cursor move reached
-// (c2, B1; found by the re-check of the review fixes).
+// or `:` word it ends in waits for typing or Tab, as one a cursor move
+// reached (c2, B1; c3, B2; found by the re-check of the review fixes).
 //
 // It forgets the word last seen, so the next sync takes the draft's word
 // as another one, also where it starts at the same place (found by the
@@ -380,7 +448,7 @@ func (m *Shell) compSync() {
 // changes nothing there (found by the third re-check).
 func (m *Shell) compUntyped() {
 	m.comp.draft = slices.Clone(m.draft)
-	if m.comp.kind == kindRoom {
+	if m.comp.kind == kindRoom || m.comp.kind == kindEmoji {
 		m.comp.kind, m.comp.closed = 0, false
 	}
 }
@@ -417,15 +485,19 @@ func (m *Shell) compShown() bool {
 	if !m.compInput() || m.comp.closed || m.comp.waiting {
 		return false
 	}
-	_, rows, ok := m.compState()
-	return ok && len(rows) > 0
+	s := m.compSet()
+	if s.kind == kindEmoji && !m.comp.opened {
+		return false // one character after the `:`, not yet asked for (B2)
+	}
+	return s.ok && len(s.rows) > 0
 }
 
 // compTab is Tab with the popup closed (B6): on a word it would open
 // for, it opens it, also after Esc; elsewhere nothing.
 func (m *Shell) compTab() {
-	if _, rows, ok := m.compState(); ok && len(rows) > 0 {
+	if s := m.compSet(); s.ok && len(s.rows) > 0 {
 		m.comp.closed, m.comp.waiting = false, false
+		m.comp.opened = m.comp.opened || s.kind == kindEmoji
 	}
 }
 
@@ -471,7 +543,9 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 			}
 			name = "#" + set.meta[sel].id // B6: as the server sent it
 		}
-		if name == prefix {
+		if set.kind == kindEmoji {
+			name = set.meta[sel].id // c3, B5: as the table has it; never sends
+		} else if name == prefix {
 			return nil, false // typed in full: Enter sends, as with no popup
 		}
 		m.compChoose(set.start, name)
@@ -526,8 +600,11 @@ type compLayout struct {
 // and never over the sidebar; at most 60 columns, narrower when its rows
 // are, the whole width under 60 columns; at most 8 rows, fewer where the
 // pane is shorter, scrolled to keep the ▶ in view. rule is the rule's
-// row among the w × h lines.
-func compBox(rows []compRow, sel, col, w, side, rule int) (g compLayout, ok bool) {
+// row among the w × h lines. colMax caps the name column: compColMax
+// for rows with help text, more for `:` rows, which have none, so that
+// a long name takes the box's width and is cut only at its edge (c3,
+// B4; found by the code review).
+func compBox(rows []compRow, sel, col, w, side, rule, colMax int) (g compLayout, ok bool) {
 	minX := 0
 	avail := rule - 1 // the room header takes a row without a sidebar
 	if side > 0 {
@@ -541,13 +618,16 @@ func compBox(rows []compRow, sel, col, w, side, rule int) (g compLayout, ok bool
 	}
 	descW := 0
 	for _, r := range rows {
-		g.colW = min(max(g.colW, sanitize.Line(r.name).Width()), compColMax)
+		g.colW = min(max(g.colW, sanitize.Line(r.name).Width()), colMax)
 		descW = max(descW, sanitize.Line(r.desc).Width())
 	}
 	natural := max(24, 2+g.colW+2+descW+1) + 2
 	g.bw = min(natural, compBoxMax, w-minX)
 	if w < narrowWidth {
 		g.bw = w
+	}
+	if colMax > compColMax {
+		g.colW = min(g.colW, max(g.bw-4, 1)) // cut at the box's edge: borders and ▶
 	}
 	g.x = max(minX, min(col, w-g.bw))
 	g.bottom = rule
@@ -563,12 +643,20 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 	rule := len(out) - 2 - m.inputHeight()
 	pw := sanitize.Line(gl.prompt).Width()
 	col, title := pw, " commands "
-	if set.kind == kindRoom {
-		// The box's left edge is at the screen column of the `#` (c2, B8).
+	if set.kind == kindRoom || set.kind == kindEmoji {
+		// The box's left edge is at the screen column of the `#` or `:`
+		// (c2, B8; c3, B8).
 		_, _, cc := inputLayout(m.draft, set.start, w-pw)
 		col, title = pw+cc, " rooms "
+		if set.kind == kindEmoji {
+			title = " emoji "
+		}
 	}
-	g, ok := compBox(rows, m.comp.sel, col, w, sidebarWidth(w), rule)
+	colMax := compColMax
+	if set.kind == kindEmoji {
+		colMax = compBoxMax - compRowPad // no help text (c3, B4)
+	}
+	g, ok := compBox(rows, m.comp.sel, col, w, sidebarWidth(w), rule, colMax)
 	if !ok {
 		return
 	}

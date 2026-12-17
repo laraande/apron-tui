@@ -207,8 +207,8 @@ replies and reactions come in the next versions. What it has:
   open; `Ctrl+K`, `F1`, `F2` and `F3` close it and open their overlay;
   `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; `Alt` with a key it has
   no use for is `Esc`, then the key. Taps and the mouse wheel do nothing
-  while it is open. The server's own commands and emoji join the list in
-  later versions.
+  while it is open. The server's own commands join the list in a later
+  version.
 - **Completing a room, `#`:** typing `#` at the start of a word (the
   start of the draft, or after anything but an ASCII letter or digit, or
   another `#`: `(#ops` and `see #ops` open it, `tag#ops` does not; a
@@ -230,7 +230,29 @@ replies and reactions come in the next versions. What it has:
   word or `Tab` does. A room whose ID cannot be typed safely, or
   cannot be written as `#id`, is marked `[≈]` (`[~=]` with `--ascii`);
   `Enter` on it, also with its ID typed in full, inserts nothing, sends
-  nothing, and the status bar says why.
+  nothing, and the status bar says why. An ID may hold a `:`
+  (`#ops-:eu`): while the word lists a room, it is the `#` word, so
+  `#ops-:e` lists that room. A `:` inside a `#` word lists emoji only
+  when no room matches the `#` word, and emoji show from two
+  characters (as elsewhere), unless the list was already shown on that
+  word. The two are one word: `Esc` closes both, and the list follows
+  when rooms join or leave.
+- **Completing an emoji, `:`:** typing `:` at the start of the draft
+  or after anything but an ASCII letter or digit (`(:ta` and `::ta`
+  open it, `10:30` and `https:` do not) and then two
+  characters of `a-z`, `0-9`, `_`, `+` or `-` opens a list titled
+  `emoji`, above the input at the `:`, of the emoji whose names match
+  (`:ta` lists `:tada:` and `:taco:`); `Tab` opens it after one
+  character. Each row is the emoji and its `:name:`: the name equal to
+  what you typed first, then the names that start with it, then those
+  that contain it, each in byte order (`+`, `-`, digits and `_` before
+  letters: `flag_*` before `flags`), all of them (`1–8 of 40`).
+  Once open it stays open down to one character, and closes at a bare
+  `:`. `Enter` puts the emoji and a space in place of the text from the
+  `:` to the cursor and sends nothing, also when you typed the whole
+  name (`:tada` and `Enter` give `🎉 `); the other keys are those of the
+  `#` list. Typing the whole `:tada:` yourself stays text. The names
+  are gemoji's; each alias is a row (`:+1:` and `:thumbsup:`).
 - **Your name, `/nick <name>`:** sets your name on the server in view.
   It waits in the outbox with no row of its own: the status bar says
   `› /nick Ada` and counts it in `1 unsent` until the server answers,
@@ -1146,4 +1168,6 @@ next run on `main` that no longer finds it.
 ## License
 
 MIT: see [LICENSE](LICENSE). The Apron protocol in `protocol/` has its own
-license files.
+license files. The emoji names of the `:` completion are gemoji's table,
+v4.1.0 (MIT), kept in `internal/ui/gemoji/` with its notice in
+`internal/ui/gemoji/LICENSE`.
