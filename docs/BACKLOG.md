@@ -889,6 +889,31 @@ the entry itself. An entry is removed in the PR that fixes it.
   for the `[≈]` rows; update `TestEmojiChoose` and add the same case for
   `/` and `#`.
 
+### A server command's name has no length limit in the `/` popup
+
+- **Kind:** bug
+- **What goes wrong:** the `/` popup cuts a server command's hint and
+  description to 200 characters once, when the answer comes, but not
+  its name: a name that passes the extension's shape rules can be as
+  long as the frame (256 KiB). The box runs `sanitize.Line` over the
+  name of every kept row (at most 200) on each draw, not only the 8
+  shown, so a hostile server can make each key press sanitize up to
+  the whole frame. `Enter` on such a name inserts nothing and closes
+  the popup with no word (the draft's limit, the entry above). The
+  extension sets no length limit, and slice M3.1c4's brief none of its
+  own (B2).
+- **Where seen:** the spec review of slice M3.1c4
+  (m3/completion-server-commands), 2026-12-17; traced from the code,
+  not run.
+- **Severity:** low: only a hostile or broken server sends such names;
+  the work is bounded by the frame, and the screen shows nothing
+  unsafe.
+- **Fix:** fix lane, once the user picks the rule (a product decision):
+  a name over a limit (200 characters, say) is not listed, or is a
+  `[≈]` row that inserts nothing; or the name column's text is built
+  once per answer, as the hint is. Add a long-name case to
+  `TestCompletionServerCap` and a line to N149 or the brief's B2.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
