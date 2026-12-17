@@ -56,6 +56,34 @@ type Post struct {
 	Mentions []string
 }
 
+// Command is a command line to run on the server (§4.1: a message's params,
+// with the line as typed in body.text; docs/DESIGN.md §5.4, slice M3.1b2).
+type Command struct {
+	// RoomID is the room or thread it is for; "" for none (left out).
+	RoomID string
+	// Text is the line as typed, slash included; line breaks are kept
+	// (N144).
+	Text string
+	// Mentions are user_ids; none until the mentions slice.
+	Mentions []string
+}
+
+// ErrNoCommands is the message of the error a command ends with when the
+// connection it would be written to lacks the command capability (§4: a
+// capability's request is never sent without it; B8 of slice M3.1b2).
+const ErrNoCommands = "this server has no commands"
+
+// CommandDone is a command that ended: its result came (Err nil), or it
+// ended with an error, which is no failed entry (docs/DESIGN.md §5.4).
+type CommandDone struct {
+	Key     uint64
+	Command Command
+	// Err is the server's error, or the client's own for a connection
+	// without commands (ErrNoCommands as its message). Its message is
+	// server text: sanitize it before display.
+	Err *proto.Error
+}
+
 // EntryState is where an outbox entry is (docs/DESIGN.md §5.4).
 type EntryState uint8
 
@@ -102,10 +130,14 @@ const (
 	// one written before may have been applied before the change
 	// (MayBePosted).
 	Changed
+	// NoCommands: a command written on an earlier connection, with no
+	// answer, and the connection it would be written to again lacks the
+	// command capability (slice M3.1b2, B8). It may have run (MayBePosted).
+	NoCommands
 )
 
 func (c FailCause) String() string {
-	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile"}[c]
+	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands"}[c]
 }
 
 // Failure is why an entry failed.
@@ -131,7 +163,10 @@ type OutboxEntry struct {
 	// Post this is; another for the writes of M3, whose Post is zero.
 	Method string
 	Post   Post
-	State  EntryState
+	// Command is the line of a command (Method proto.MethodCommand), whose
+	// Post is zero.
+	Command Command
+	State   EntryState
 	// Written is when it was last written; zero when never.
 	Written time.Time
 	// NoReply: Sending for NoReplyAfter. Stalled: Sending for
@@ -165,6 +200,8 @@ type OutboxChanged struct {
 	// that the server deduplicated, or in a room without history. The UI
 	// tells when the store lacks the message.
 	Confirmed []Confirmed
+	// Commands are the commands that ended since the last event.
+	Commands []CommandDone
 }
 
 // Confirmed is a post that got its result: it was posted.
@@ -280,7 +317,10 @@ type entry struct {
 	writtenWall time.Time
 	noReply     bool
 	stalled     bool
-	retryAt     time.Time
+	// pending: a command that failed as NoCommands, whose write may still
+	// be answered on this connection (N146).
+	pending bool
+	retryAt time.Time
 	// retries counts the retry_after replies in a row (N113).
 	retries waitCount
 	// writes counts the writes that may have reached the server.
@@ -319,6 +359,8 @@ type outbox struct {
 	forget []string
 	// confirmed are the results since the last OutboxChanged.
 	confirmed []Confirmed
+	// commands are the commands that ended since then.
+	commands []CommandDone
 }
 
 // ErrEmptyPost: a post without text is invalid_params (§3.5.1).
@@ -342,6 +384,49 @@ func (s *Session) Send(p Post) (uint64, error) {
 		return 0, err
 	}
 	return s.add(e), nil
+}
+
+// SendCommand adds a command to the outbox and returns its key at once:
+// it waits in its room's queue with the posts (docs/DESIGN.md §5.4,
+// "Order"), and is written when it is its queue's head. A frame over
+// proto.MaxFrameSize is not queued (*proto.TooLargeError; P-m8).
+func (s *Session) SendCommand(c Command) (uint64, error) {
+	if c.Text == "" {
+		return 0, ErrEmptyPost
+	}
+	c.Mentions = slices.Clone(c.Mentions)
+	return s.enqueue(commandWrite{c})
+}
+
+// commandWrite is a command as an outbox write: a creating one, whose
+// result is {} (§4.1) and which an error ends.
+type commandWrite struct{ c Command }
+
+type commandParams struct {
+	RoomID string      `json:"room_id,omitzero"`
+	Body   commandBody `json:"body"`
+}
+
+type commandBody struct {
+	Text     string   `json:"text"`
+	Mentions []string `json:"mentions,omitzero"`
+}
+
+func (commandWrite) method() string              { return proto.MethodCommand }
+func (w commandWrite) queue() string             { return w.c.RoomID }
+func (commandWrite) creates() bool               { return true }
+func (commandWrite) check(*sessionState) verdict { panic("a creating write is never checked") }
+func (w commandWrite) build(st *sessionState) any {
+	if st != nil {
+		panic("a creating write is built once, by enqueue")
+	}
+	return commandParams{RoomID: w.c.RoomID, Body: commandBody{Text: w.c.Text, Mentions: slices.Clone(w.c.Mentions)}}
+}
+
+// command is e's command; false for any other entry.
+func (e *entry) command() (Command, bool) {
+	w, ok := e.w.(commandWrite)
+	return w.c, ok
 }
 
 // enqueue adds a write other than a post to the outbox and returns its key
@@ -549,7 +634,9 @@ func (ob *outbox) find(key uint64) *entry {
 }
 
 func (e *entry) view(held bool) OutboxEntry {
-	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
+	cmd, _ := e.command()
+	cmd.Mentions = slices.Clone(cmd.Mentions)
+	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, Command: cmd, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
 	if e.fail != nil {
 		f := *e.fail
@@ -570,8 +657,8 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 		return OutboxChanged{}, false
 	}
 	ob.dirty = false
-	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed}
-	ob.confirmed = nil
+	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed, Commands: ob.commands}
+	ob.confirmed, ob.commands = nil, nil
 	held := map[string]bool{}
 	seen := map[string]bool{}
 	for _, e := range ob.entries {
@@ -660,6 +747,28 @@ func (l *loop) writable(now time.Time) []*entry {
 			if e.retryAt.After(now) || !l.ready(q) || e.user != ob.user {
 				continue
 			}
+			if c, ok := e.command(); ok && (l.server == nil || !l.server.HasCapability("command")) {
+				// N146: never written to a connection without the
+				// capability (§4 names only the fallback, no commands).
+				if e.pending || !e.written.IsZero() {
+					// Written on an earlier connection with no answer: it
+					// may have run, so it fails as an entry that says so
+					// (N4), and the user decides. Also one whose first write
+					// is still pending on this connection: it may be
+					// answered, so it is not ended as never written.
+					e.state, e.fail, e.maybe = Failed, &Failure{Cause: NoCommands}, true
+					ob.dirty = true
+					continue
+				}
+				// Never written: it ends as an error result (slice
+				// M3.1b2, B8); the entry behind it is the head now.
+				ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: &proto.Error{Message: ErrNoCommands}})
+				ob.entries = slices.Delete(ob.entries, i, i+1)
+				ob.dirty = true
+				i--
+				seen[q] = false
+				continue
+			}
 			if !e.intent() {
 				break
 			}
@@ -720,6 +829,15 @@ func (l *loop) writable(now time.Time) []*entry {
 			if !e.rewrite || e.user != ob.user {
 				continue
 			}
+			if _, ok := e.command(); ok && (l.server == nil || !l.server.HasCapability("command")) {
+				// N146: R on a stalled command, after a server frame
+				// dropped command (§3.1 replaces the last): not written
+				// again. It was written, so it may have run (N4).
+				e.state, e.fail, e.maybe, e.pending = Failed, &Failure{Cause: NoCommands}, true, true
+				e.sendEnded()
+				ob.dirty = true
+				continue
+			}
 		default:
 			continue
 		}
@@ -771,7 +889,7 @@ func (l *loop) write(e *entry) {
 		now := time.Now()
 		e.written, e.writtenWall = now, now.Round(0)
 		e.writes++
-		e.noReply, e.stalled, e.retryAt, e.rewrite, e.late, e.held = false, false, time.Time{}, false, false, false
+		e.noReply, e.stalled, e.retryAt, e.rewrite, e.late, e.held, e.pending = false, false, time.Time{}, false, false, false, false
 	case errors.Is(err, proto.ErrClosed):
 		// Never written: it is as it was, and goes on the next connection.
 		e.state = prev
@@ -862,6 +980,11 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 		if prev && e.state == Sending {
 			ob.forget = append(ob.forget, e.reqID)
 		}
+		if c, ok := e.command(); ok {
+			// §4.1: the result is {} or embeds with write URLs (M4); the
+			// body is not read.
+			ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c})
+		}
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case err == nil:
 		// Posted, whatever state the entry was in meanwhile (failed by an
@@ -887,6 +1010,13 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 		}
 		ob.confirmed = append(ob.confirmed, done)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
+	case !prev && e.pending && e.state != Sending && errors.As(err, &pe):
+		// N146: the late error of a write that failed as NoCommands on
+		// this connection, failed still or queued again by an R the loop
+		// has not stepped yet: the command is done, with its error (B6).
+		c, _ := e.command()
+		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: pe})
+		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case prev, e.state != Sending:
 		// An error for an id R replaced, or for an entry the user or an
 		// identity change already dealt with.
@@ -909,14 +1039,25 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 			// (agreed for M2.3b1, after the spec review).
 			e.state, e.fail = Failed, &Failure{Cause: RateLimited, Err: pe}
 		}
+	case e.w != nil && isCommandWrite(e.w):
+		// Slice M3.1b2, B6: any other error ends a command; no failed
+		// entry, the UI shows the error on its echo.
+		c, _ := e.command()
+		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: pe})
+		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case pe.Code == proto.CodeTooLarge:
 		e.state, e.fail = Failed, &Failure{Cause: TooLarge, Err: pe}
 	default:
 		e.state, e.fail = Failed, &Failure{Cause: Rejected, Err: pe}
 	}
-	e.noReply, e.stalled, e.rewrite = false, false, false
+	e.sendEnded()
 	ob.dirty = true
 	return true
+}
+
+func isCommandWrite(w write) bool {
+	_, ok := w.(commandWrite)
+	return ok
 }
 
 // outboxLost runs when the connection ended: what was written and not
@@ -926,8 +1067,10 @@ func (s *Session) outboxLost() {
 	ob.mu.Lock()
 	defer ob.mu.Unlock()
 	for _, e := range ob.entries {
+		e.pending = false // the call went with the connection
 		if e.state == Sending {
-			e.state, e.noReply, e.stalled, e.rewrite = Unconfirmed, false, false, false
+			e.state = Unconfirmed
+			e.sendEnded()
 			ob.dirty = true
 		}
 	}
@@ -1029,6 +1172,12 @@ func (ob *outbox) otherUser(e *entry, same bool) {
 	e.maybe = e.maybe || !e.written.IsZero()
 	// A retry_after wait is kept: if its user comes back, it still holds
 	// (found by the re-check of the review fixes).
-	e.noReply, e.stalled, e.rewrite = false, false, false
+	e.sendEnded()
 	ob.dirty = true
+}
+
+// sendEnded clears what describes a write in flight, when a Sending entry
+// ends (answered, failed, lost, or another user's).
+func (e *entry) sendEnded() {
+	e.noReply, e.stalled, e.rewrite = false, false, false
 }

@@ -17,6 +17,8 @@ const (
 	MethodPing    = "ping"
 	MethodPong    = "pong"
 	MethodStatus  = "status" // §4.5.3: mutes
+	// MethodCommand is §4.1's request (capability command).
+	MethodCommand = "command"
 )
 
 // Server is the params of a server frame (§3.1). Each one fully replaces
