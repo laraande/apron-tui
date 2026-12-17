@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 371,
+  "head": "c56bfc133a83b1815d5173c9a23cb333c735a681",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "7e9707825c1fab7a5b2faee10c4d38fccba876d4",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-17T07:18:43-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.1b4.hc",
+      "sha256": "bc1acaa3f557c092be451adbd868ae7ed7c1d7e2d242ee859cd735ea83fb06db",
+      "checks": [
+        {
+          "label": "/help's answer shows under its line in the log, with the count of the rest",
+          "result": "pass"
+        },
+        {
+          "label": "/kick @bob adds aprond's usage after the dash, in the log",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=371",
+  "published_by": "laraande"
+}
