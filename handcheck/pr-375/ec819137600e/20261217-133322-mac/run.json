@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 375,
+  "head": "ec819137600e698cb8a64b5904f60f6aedda4e3a",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "0800673053aafed329d8c7ac98c3efe973d1d076",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-17T13:33:22-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.1c3.hc",
+      "sha256": "b09027487e0340d28a600c9e6663cbff8ea14dc1a51094e0f2273e880a61bfff",
+      "checks": [
+        {
+          "label": "great :ta lists the names that start with ta, titled emoji",
+          "result": "pass"
+        },
+        {
+          "label": "narrowing it keeps it open down to one character",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes it for the word and keeps the text",
+          "result": "pass"
+        },
+        {
+          "label": "Enter puts the emoji and a space in the draft and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "a : after a digit opens nothing",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=375",
+  "published_by": "laraande"
+}
