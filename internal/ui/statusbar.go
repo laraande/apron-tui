@@ -188,10 +188,11 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 		hints, hintSt = []string{a + g.sep + "not marking read" + g.sep + "any key", a + g.sep + "any key", a}, stWarn
 	}
 	switch {
-	case m.lfHint && top == modeInput && m.menu == nil:
+	case m.lfHint && top == modeInput && m.menu == nil && !m.compShown():
+		// The popup's keys come first while it is shown (B13).
 		// A lone \n made a line break (docs/DESIGN.md §8.3; decision 3A).
 		hints, hintSt = []string{"Return made a new line? /set return lf", "/set return lf"}, stWarn
-	case top == modeInput && m.menu == nil && m.outAttention():
+	case top == modeInput && m.menu == nil && m.outAttention() && !m.compShown():
 		// A post of this room failed or has no reply for 30 s: Up
 		// reaches it first (the M2.3b2 mockup's decision 2B).
 		hints, hintSt = []string{g.up + "retry or discard"}, stWarn
@@ -232,6 +233,11 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		return []string{"Tab next server" + g.sep + "Esc close", "Esc close"}
 	case modeView:
 		return []string{"q close"} // slice M2.4f2, B9
+	}
+	if top == modeInput && m.compShown() {
+		// The completion popup (slice M3.1c1, B13): the badge stays INSERT;
+		// the hint wins over a notice's.
+		return []string{g.up[:len(g.up)-1] + g.down[:len(g.down)-1] + " move" + g.sep + "Enter choose" + g.sep + "Esc close"}
 	}
 	if note {
 		// B8: F3 opens the log anywhere.

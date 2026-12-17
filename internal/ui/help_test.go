@@ -63,8 +63,8 @@ func otherWorkingRowHas(a action, key string) bool {
 }
 
 // A key of an action that does not work yet does nothing: Ctrl+U (the
-// member list, M4) and Tab (completion, M3) neither type nor change the
-// mode.
+// member list, M4) neither types nor changes the mode. Tab on an empty
+// draft has no word to complete (M3.1c1, B6): it does nothing either.
 func TestKeysOfLaterSlicesDoNothing(t *testing.T) {
 	m := NewShell(oneServer(), Options{})
 	if cmd := keys(m, "ctrl+u", "tab", "ctrl+y", "enter", "esc", "j", "G", "m"); cmd != nil {
@@ -141,7 +141,7 @@ func TestHelpFilter(t *testing.T) {
 	}{
 		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Room by number",
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty",
-			"Input history", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
+			"Input history", "Open the command list, on a / word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
 			"Preferences", "Server panel", "View as plain text", "Load the gap or earlier messages", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Edit config.toml, then apply it",
@@ -169,9 +169,9 @@ func TestHelpFilter(t *testing.T) {
 		{"pgup", []string{"Page up"}},
 		{"f2", []string{"Preferences"}},
 		{"f3", []string{"Server panel"}},
-		{"tab", []string{"Next or previous server"}},
+		{"tab", []string{"Open the command list, on a / word", "Move in the list", "Next or previous server"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
-		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line"}},
+		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
 		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
 			"Room by number", "Last room", "Mute or unmute this room", "Mute or unmute this room"}},
 		{"status", []string{"Your status, on a server's heading", "Your status, on a server's heading"}},

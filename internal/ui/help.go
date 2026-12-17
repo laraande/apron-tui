@@ -39,11 +39,11 @@ type helpGroup struct {
 
 // helpGroups lists the working rows of the binding table, grouped by where
 // their keys work (the mockup's decision 2): anywhere, while typing, in
-// selection mode, in the sidebar cursor (M2.2d4), in the Preferences
+// the completion popup (M3.1c1), in selection mode, in the sidebar cursor (M2.2d4), in the Preferences
 // (M2.2h2), in the server panel (M2.4e1), then commands once they
 // exist. In the table's order.
 func helpGroups() []helpGroup {
-	groups := []helpGroup{{title: "Anywhere"}, {title: "While typing"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
+	groups := []helpGroup{{title: "Anywhere"}, {title: "While typing"}, {title: "Command list (/)"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
 	for _, r := range bindings {
 		if !r.works {
 			continue
@@ -52,10 +52,7 @@ func helpGroups() []helpGroup {
 		for _, b := range r.keys {
 			by[b.scope] = append(by[b.scope], b)
 		}
-		name := r.name
-		if r.help != "" {
-			name = r.help
-		}
+		name := r.helpText()
 		add := func(g int, keys []binding, name string) {
 			if len(keys) > 0 {
 				groups[g].entries = append(groups[g].entries, helpEntry{keys, name})
@@ -64,16 +61,17 @@ func helpGroups() []helpGroup {
 		add(0, by[anywhere], name)
 		add(1, by[inInput], name)
 		add(1, by[emptyInput], name+", input empty")
-		add(2, by[inSelection], name)
-		add(3, by[inRooms], name)
-		add(4, by[inPrefs], name)
-		add(5, by[inServer], name)
+		add(2, by[inComplete], name)
+		add(3, by[inSelection], name)
+		add(4, by[inRooms], name)
+		add(5, by[inPrefs], name)
+		add(6, by[inServer], name)
 		if r.run != nil {
 			var cs []binding
 			for _, c := range r.commands {
 				cs = append(cs, always(c, anywhere))
 			}
-			add(6, cs, name)
+			add(7, cs, name)
 		}
 	}
 	// An entry of extras only goes last in its group: the keys that always

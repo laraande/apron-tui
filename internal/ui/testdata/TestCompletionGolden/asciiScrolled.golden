@@ -1,0 +1,25 @@
+[1mExample Chat[m  [2m|[m                                                         
+[2mchat.example[m  [2m|[m                                                         
+[2m1 [m[p] ada, b… [2m|[m                                                         
+[2m2 [m#design-re… [2m|[m                                                         
+[7m3 [m[7m#general[m[7m   [m [2m|[m                                                         
+[2m4 [m#ops        [2m|[m                                                         
+[2m5 [m[2m -> [mdeploy… [2m|[m                                                         
+[2m6 [m[2m -> [mpager … [2m|[m                                                         
+[2m7 [m#random[2m ...[m [2m|[m                                                         
+              [2m|[m                                                         
+[1mHome Lab[m      [2m|[m                                                         
+[2mhome.example[m  [2m|[m                                                         
+[2m8 [m#rm-1a07d4  [2m|[m [2m+- commands ------------------------------- Esc close -+[m
+[2m9 [m#rm-4f2a91  [2m|[m [2m|[m  [1m/nick[m        [2mSet your name: /nick <name>[m            [2m|[m
+[2m  [m#rm-8c11e0  [2m|[m [2m|[m  [1m/reconnect[m   [2mReconnect now[m                          [2m|[m
+[2m  [m#rm-c07e3b  [2m|[m [2m|[m  [1m/mouse[m       [2mMouse capture on/off[m                   [2m|[m
+[2m  [m#rm-f3d2a6  [2m|[m [2m|[m  [1m/read[m        [2mMark read past unloaded messages[m       [2m|[m
+              [2m|[m [2m|[m  [1m/read all[m    [2mMark read past unloaded messages[m       [2m|[m
+              [2m|[m [2m|[m  [1m/set return[m  [2mWhat Return does: cr, or lf where it s…[m[2m|[m
+              [2m|[m [2m|[m  [1m/add-server[m  [2mSign in to the server at <address>[m     [2m|[m
+              [2m|[m [2m|[m[7m> [m[7m/quit[m[7m      [m[7m  [m[7mQuit[m[7m                                   [m[2m|[m
+[2m--------------+-[m[2m+----------------------------------------- 6-13 of 13 -+[m
+[1m> [m/                                                                     
+[1;44;30m INSERT [m live[2m - [mExample Chat          [2m^v move - Enter choose - Esc close[m
+-- cursor 3,22

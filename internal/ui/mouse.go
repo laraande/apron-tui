@@ -77,8 +77,9 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 // is open, or while an overlay or a menu is open; only in INSERT, SELECT
 // and ROOMS. On a pane with no room or still loading, only the pane
 // ignores them (wheel, tap): taps on the sidebar and the input work.
+// Nor while the completion popup is shown (slice M3.1c1, B11).
 func (m *Shell) mouseTakes() bool {
-	if m.welcome || m.width < minWidth || m.height < minHeight || m.menu != nil || m.asking() {
+	if m.welcome || m.width < minWidth || m.height < minHeight || m.menu != nil || m.asking() || m.compShown() {
 		return false
 	}
 	switch m.top() {

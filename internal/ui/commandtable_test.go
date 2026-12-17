@@ -45,6 +45,9 @@ func TestCommandTableRuns(t *testing.T) {
 		}
 		m, s := outShell(Options{}, 100, 30)
 		keys(m, typed(w)...)
+		if m.compShown() {
+			keys(m, "esc") // "/" lists every command: Enter would choose one (M3.1c1, B5)
+		}
 		keys(m, "enter")
 		if !slices.Equal(s.cmdTexts(), []string{w}) || len(m.draft) != 0 || len(s.posts) != 0 {
 			t.Errorf("%s: commands %q, draft %q, notice %+v", w, s.cmdTexts(), string(m.draft), m.notice)

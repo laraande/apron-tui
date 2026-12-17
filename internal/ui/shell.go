@@ -316,6 +316,9 @@ type Shell struct {
 	histSel   int
 	// walk is the Alt+Up and Alt+Down walk through it (history.go).
 	walk histWalk
+	// comp is the completion popup's state over INSERT (completion.go,
+	// slice M3.1c1).
+	comp completion
 	// confirm is the question of confirm mode, while it is open (paste.go).
 	confirm *confirmState
 	// send, discard and retrySend stand in for the sessions in tests.
@@ -561,6 +564,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.readCurrent()
 	m.saveActive()
 	m.settleInput()
+	m.compSync()
 	if t := m.attendTimer(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}
@@ -632,6 +636,9 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 			m.addHistQuery(msg.Content)
 		}
 		if !m.welcome && m.top() == modeInput && m.menu == nil {
+			// A paste never opens the completion popup, and closes an
+			// open one (slice M3.1c1, B1).
+			m.comp.closed = true
 			// A paste only inserts, bracketed or found by the burst rule
 			// (pasteTap), and more than 20 lines ask (paste.go; UX-9).
 			return m.paste(msg.Content)

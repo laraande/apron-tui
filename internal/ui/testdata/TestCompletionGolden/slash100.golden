@@ -1,0 +1,31 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m            [2m│[m                                                                           
+[2m1 [m🔒 ada, bob           [2m│[m                                                                           
+[2m2 [m#design-reviews       [2m│[m                                                                           
+[7m3 [m[7m#general[m[7m             [m [2m│[m                                                                           
+[2m4 [m#ops                  [2m│[m                                                                           
+[2m5 [m[2m ↳ [mdeploy friday      [2m│[m                                                                           
+[2m6 [m[2m ↳ [mpager rota         [2m│[m                                                                           
+[2m7 [m#random            [2m …[m [2m│[m                                                                           
+                        [2m│[m                                                                           
+[1mHome Lab[m                [2m│[m                                                                           
+[2mhome.example[m            [2m│[m                                                                           
+[2m8 [m#rm-1a07d4            [2m│[m                                                                           
+[2m9 [m#rm-4f2a91            [2m│[m                                                                           
+[2m  [m#rm-8c11e0            [2m│[m                                                                           
+[2m  [m#rm-c07e3b            [2m│[m                                                                           
+[2m  [m#rm-f3d2a6            [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m [2m┌─ commands ─────────────────────────────────── Esc close ─┐[m              
+                        [2m│[m [2m│[m[7m▶ [m[7m/keys[m[7m      [m[7m  [m[7mThis help[m[7m                                  [m[2m│[m              
+                        [2m│[m [2m│[m  [1m/help[m        [2mThis help[m                                  [2m│[m              
+                        [2m│[m [2m│[m  [1m/mute[m        [2mMute or unmute this room[m                   [2m│[m[2m──────────────[m
+                        [2m│[m [2m│[m  [1m/unmute[m      [2mMute or unmute this room[m                   [2m│[m              
+                        [2m│[m [2m│[m  [1m/status[m      [2mYour status, on a server's heading[m         [2m│[m              
+                        [2m│[m [2m│[m  [1m/nick[m        [2mSet your name: /nick <name>[m                [2m│[m              
+                        [2m│[m [2m│[m  [1m/reconnect[m   [2mReconnect now[m                              [2m│[m              
+                        [2m│[m [2m│[m  [1m/mouse[m       [2mMouse capture on/off[m                       [2m│[m              
+[2m────────────────────────┴─[m[2m└────────────────────────────────────────────── 1–8 of 13 ─┘[m[2m──────────────[m
+[1m› [m/                                                                                                 
+[1;44;30m INSERT [m live[2m · [mExample Chat                                      [2m↑↓ move · Enter choose · Esc close[m
+-- cursor 3,28

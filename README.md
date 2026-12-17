@@ -180,6 +180,35 @@ replies and reactions come in the next versions. What it has:
   or no mutes when its server frame lists no `status` either).
   Start a line with `//` to send a message that starts with `/`.
   `/upload` and `/notify` come in a later version.
+- **Completing a command:** typing `/` as the first character of the
+  draft opens a small list right above the input of apron-tui's own
+  commands, each with its help text (some of them go to the server
+  instead when it takes them, as above); typing narrows it to the
+  names that start with what you typed (`/re` lists `/reconnect`,
+  `/read` and `/read all`), and a space keeps it open only while the
+  text still starts a listed name (`/set ` lists `/set return`; `/nick `
+  closes it). `↑`/`↓`, `Ctrl+P`/`Ctrl+N` and `Tab`/`Shift+Tab` move the
+  `▶` and wrap at the ends (`Ctrl+N` and `Ctrl+P` switch no room while
+  the list is open), `Enter` puts the chosen name in the draft, followed
+  by a space, and sends nothing, and `Esc` closes it and keeps your
+  text. After a choice the list stays closed, so the next `Enter` sends
+  what you chose (`/read`, not `/read all`). With the whole name typed
+  (`/quit`), `Enter` sends the line as it does with no list. Once closed
+  with `Esc`, it stays closed while you go on typing that word; `Tab`
+  opens it again on a word it completes, and does nothing elsewhere. No
+  list opens for `//`, a draft with a line break, a paste (which closes
+  an open one), or when no name starts with what you typed: `Enter` then
+  sends the line as before. A paste the terminal does not mark (see
+  Pasting) arrives as typed keys, so it can open the list, and a line
+  break at its end then chooses a row instead of sending. `←`, `→`,
+  `Ctrl+U`, `Ctrl+J`, `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` close it and
+  do what they do in the input; where the terminal cannot tell `Ctrl+J`
+  from a Return that sends `\n`, `Ctrl+J` is `Enter` while the list is
+  open; `Ctrl+K`, `F1`, `F2` and `F3` close it and open their overlay;
+  `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; `Alt` with a key it has
+  no use for is `Esc`, then the key. Taps and the mouse wheel do nothing
+  while it is open. The server's own commands, rooms and emoji join the
+  list in later versions.
 - **Your name, `/nick <name>`:** sets your name on the server in view.
   It waits in the outbox with no row of its own: the status bar says
   `› /nick Ada` and counts it in `1 unsent` until the server answers,
@@ -203,7 +232,9 @@ replies and reactions come in the next versions. What it has:
   not, for example a multiplexer whose outer terminal does not,
   apron-tui finds the paste by the line breaks that arrive together with
   more text. One case it cannot tell from typing: there, a paste of a
-  single line that ends in a line break is sent, as in a shell.
+  single line that ends in a line break is sent, as in a shell, unless
+  it opened the command list (a strict start of a command's name, such
+  as `/se`): the line break then chooses a row and sends nothing.
 
 - **Rooms:** the sidebar lists each server's joined rooms, alphabetically,
   with threads indented under their room (`↳`) and `🔒` on private rooms.
@@ -538,15 +569,15 @@ In zellij, until you lock it, its default keys take `Ctrl+T`, `Ctrl+N`,
 `Ctrl+P`, `Ctrl+H`, `Alt+Up` and `Alt+Down` for zellij itself, so they
 don't reach apron-tui. Each has another way: `/reconnect` in the input for
 `Ctrl+T`; `Ctrl+K`, `1`–`9` in selection mode or the sidebar cursor to
-change rooms; `↑`/`↓` in the switcher and the history list; `Ctrl+R` for
-the input history; `Backspace` for `Ctrl+H`, except in a terminal that
-sends `^H` for Backspace. zellij also takes `Alt` with `h`, `j`, `k`, `l`
-and a few other letters, so `Esc` then one of them typed quickly can move
-zellij's focus instead (`Up` in an empty input enters selection mode
-without `Esc`), and in `apron-tui keys --record` it takes `Ctrl+B`. To
-pass every key but `Ctrl+G` to apron-tui, press `Ctrl+G` to lock zellij
-(again to unlock it); zellij's "Unlock first" key preset starts locked.
-apron-tui's own keys cannot be changed yet.
+change rooms; `↑`/`↓` in the switcher, the history list and the command
+list; `Ctrl+R` for the input history; `Backspace` for `Ctrl+H`, except in
+a terminal that sends `^H` for Backspace. zellij also takes `Alt` with
+`h`, `j`, `k`, `l` and a few other letters, so `Esc` then one of them
+typed quickly can move zellij's focus instead (`Up` in an empty input
+enters selection mode without `Esc`), and in `apron-tui keys --record` it
+takes `Ctrl+B`. To pass every key but `Ctrl+G` to apron-tui, press
+`Ctrl+G` to lock zellij (again to unlock it); zellij's "Unlock first" key
+preset starts locked. apron-tui's own keys cannot be changed yet.
 
 ## `apron-tui login`
 
