@@ -96,7 +96,9 @@ planner named the parts b2a and b2b; `check_brief.py` refused the brief
 file `M3.1b2a.md` (a row id is a letter and at most one digit), so the
 PLAN rows were renamed (b2 kept, the second part became b4) and the
 PLAN commit redone.
-Evidence: M3.1b2, #368, 2026-12-16; hits: 1.
+Evidence: M3.1b2, #368, 2026-12-16; M3.1c2, #373, 2026-12-17 (the
+user split c2 in two; the parts became c2 and c3, and the server's
+commands c3 → c4); hits: 2.
 Fix sketch: slice-brief, step 1 says how to name a part of a split
 slice (the next free letter, or a digit), or `check_brief.py` takes a
 trailing letter.
