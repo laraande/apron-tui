@@ -166,7 +166,10 @@ type OutboxEntry struct {
 	// Command is the line of a command (Method proto.MethodCommand), whose
 	// Post is zero.
 	Command Command
-	State   EntryState
+	// Name is the name a name write (Method proto.MethodMe) sets; its
+	// Post and Command are zero.
+	Name  string
+	State EntryState
 	// Written is when it was last written; zero when never.
 	Written time.Time
 	// NoReply: Sending for NoReplyAfter. Stalled: Sending for
@@ -202,6 +205,9 @@ type OutboxChanged struct {
 	Confirmed []Confirmed
 	// Commands are the commands that ended since the last event.
 	Commands []CommandDone
+	// Names are the name writes that ended since the last event (slice
+	// M3.1b3).
+	Names []NameDone
 }
 
 // Confirmed is a post that got its result: it was posted.
@@ -361,6 +367,8 @@ type outbox struct {
 	confirmed []Confirmed
 	// commands are the commands that ended since then.
 	commands []CommandDone
+	// names are the name writes that ended since then.
+	names []NameDone
 }
 
 // ErrEmptyPost: a post without text is invalid_params (§3.5.1).
@@ -636,7 +644,8 @@ func (ob *outbox) find(key uint64) *entry {
 func (e *entry) view(held bool) OutboxEntry {
 	cmd, _ := e.command()
 	cmd.Mentions = slices.Clone(cmd.Mentions)
-	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, Command: cmd, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
+	name, _ := e.name()
+	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, Command: cmd, Name: name, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
 	if e.fail != nil {
 		f := *e.fail
@@ -657,8 +666,8 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 		return OutboxChanged{}, false
 	}
 	ob.dirty = false
-	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed, Commands: ob.commands}
-	ob.confirmed, ob.commands = nil, nil
+	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names}
+	ob.confirmed, ob.commands, ob.names = nil, nil, nil
 	held := map[string]bool{}
 	seen := map[string]bool{}
 	for _, e := range ob.entries {
@@ -787,7 +796,12 @@ func (l *loop) writable(now time.Time) []*entry {
 			switch e.w.check(l.st) {
 			case holds:
 				// Step 1: done; nothing sent, nothing reported (V-P-6). The
-				// entry behind it is its queue's head now.
+				// entry behind it is its queue's head now. A name write
+				// ends as a NameDone with no name and no error, which says
+				// nothing, so that the UI drops its note (slice M3.1b3).
+				if n, ok := e.name(); ok {
+					ob.names = append(ob.names, NameDone{Key: e.key, Name: n})
+				}
 				ob.entries = slices.Delete(ob.entries, i, i+1)
 				ob.dirty = true
 				i--
@@ -960,6 +974,17 @@ func (l *loop) outboxDue(m outboxDueMsg) {
 // outboxReply takes the reply to an outbox entry; false when id is no
 // entry's.
 func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
+	var after func()
+	ok := l.outboxReplyLocked(id, res, err, &after)
+	if after != nil {
+		after() // the events of a result, never sent under the lock
+	}
+	return ok
+}
+
+// outboxReplyLocked is outboxReply under the outbox's lock; after is set
+// to what to do once it is released.
+func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after *func()) bool {
 	ob := &l.s.ob
 	ob.mu.Lock()
 	defer ob.mu.Unlock()
@@ -984,6 +1009,13 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 			// §4.1: the result is {} or embeds with write URLs (M4); the
 			// body is not read.
 			ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c})
+		}
+		if name, ok := e.name(); ok {
+			// Slice M3.1b3, B3: its you is applied, and its words reach the
+			// UI.
+			d, apply := l.nameResult(e, name, res)
+			ob.names = append(ob.names, d)
+			*after = apply
 		}
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case err == nil:
@@ -1045,6 +1077,12 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 		c, _ := e.command()
 		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: pe})
 		ob.entries = slices.Delete(ob.entries, i, i+1)
+	case e.w != nil && isNameWrite(e.w):
+		// Slice M3.1b3, B3: any other error ends a name write; no failed
+		// entry, the UI says the error.
+		name, _ := e.name()
+		ob.names = append(ob.names, NameDone{Key: e.key, Name: name, Err: pe})
+		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case pe.Code == proto.CodeTooLarge:
 		e.state, e.fail = Failed, &Failure{Cause: TooLarge, Err: pe}
 	default:
@@ -1057,6 +1095,11 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 
 func isCommandWrite(w write) bool {
 	_, ok := w.(commandWrite)
+	return ok
+}
+
+func isNameWrite(w write) bool {
+	_, ok := w.(nameWrite)
 	return ok
 }
 
