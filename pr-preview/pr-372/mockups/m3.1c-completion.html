@@ -124,12 +124,14 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><kbd>Up</kbd>/<kbd>Down</kbd>, <kbd>Ctrl+P</kbd>/<kbd>Ctrl+N</kbd> and <kbd>Tab</kbd>/<kbd>Shift+Tab</kbd> move the <code>▶</code>. While it is open, <kbd>Ctrl+N</kbd> and <kbd>Ctrl+P</kbd> move in it instead of switching rooms.</li>
 <li><kbd>Enter</kbd> puts the choice in the draft, followed by a space, and never sends. When the word already equals the chosen row (<code>/quit</code> typed in full), <kbd>Enter</kbd> sends.</li>
 <li><kbd>Esc</kbd> closes it and keeps the text. <kbd>Alt+&lt;key&gt;</kbd> counts as <kbd>Esc</kbd>, then the key (DESIGN §8.2), so <kbd>Esc</kbd> then <kbd>k</kbd> typed quickly closes it and types <code>k</code>. <kbd>Ctrl+K</kbd> closes it and opens the switcher; <kbd>Ctrl+C</kbd> quits.</li>
-<li>A tap on a row chooses it, and the wheel moves, as in the switcher. If the rooms or the commands change while it is open, it redraws and keeps the chosen row if that row is still there.</li>
+<li>Taps and the wheel do nothing while it is open, as in the switcher and the history popup; taps on its rows join the BACKLOG item "Taps in the room switcher". If the rooms or the commands change while it is open, it redraws and keeps the chosen row if that row is still there.</li>
+<li>It completes the text from its trigger to the cursor, and a choice replaces that text, keeping what follows the cursor. <kbd>Left</kbd>, <kbd>Right</kbd> and <kbd>Ctrl+U</kbd> close it. <kbd>F1</kbd>–<kbd>F3</kbd> close it and open their overlay, as <kbd>Ctrl+K</kbd> does; <kbd>Ctrl+L</kbd>, <kbd>Ctrl+T</kbd> and <kbd>Ctrl+Y</kbd> act and keep it open. A paste closes it and never opens it. <kbd>Ctrl+J</kbd> closes a <code>/</code> popup, as a command is one line. A question in the status bar goes over it, and it is back after the answer.</li>
 <li>The status bar keeps the mode's badge (<code>INSERT</code>), and its hint becomes <code>↑↓ move · Enter choose · Esc close</code>.</li>
 </ul></section>
 <section class="dec"><h3><code>/</code> rows (c1 and c3)</h3>
 <ul class="plain">
-<li><b>c1: the commands that run here</b>, as the help lists them, each with its help text, dim. <code>/upload</code> and <code>/notify</code> are not listed until M4.</li>
+<li><b><code>/</code> matches the start of a name</b>, with case as typed, as the command is looked up: <code>/con</code> lists nothing, so <kbd>Enter</kbd> sends it to the server.</li>
+<li><b>c1: the commands that run here</b>, as the help lists them and in its order, each with its help text, dim. <code>/upload</code> and <code>/notify</code> are not listed until M4.</li>
 <li><b>c3: then the server's</b>, in its order, each with its <code>hint</code> and <code>description</code>, after the local ones. The list is asked for at the first <code>/</code> typed on each connection. While it is on its way, a dim <code>asking Example Chat…</code> row shows under the local ones. If it fails, only the local rows show, the server's log gets one line, and it is not asked again on that connection. It is dropped when your identity changes. It is capped at 200 commands.</li>
 <li>A server command with the name of one that apron-tui never sends (<code>/keys</code>, <code>/quit</code>, <code>/mouse</code>, …) is not listed. A name that <code>sanitize.Ident</code> would change is marked <code>[≈]</code> and inserts nothing. <code>requires</code> filters nothing yet. <code>/join</code>, <code>/leave</code>, <code>/thread</code>, <code>/members</code>, <code>/log</code> and <code>/server</code> show only when the server lists them.</li>
 </ul></section>
@@ -231,7 +233,7 @@ function rank(items,q,keyOf){
   return a.concat(b);
 }
 function rowsFor(t){
-  if(t.kind==="/")return rank(cmdRows(),t.q,r=>[shown(r.name)]).map(r=>({...r,ins:"/"+r.name}));
+  if(t.kind==="/")return cmdRows().filter(r=>shown(r.name).startsWith(t.q)).map(r=>({...r,ins:"/"+r.name}));
   if(t.kind==="#")return rank(ROOMS,t.q,r=>[shown(r.id),r.title]).map(r=>{const zw=shown(r.id)!==r.id,a3=A3.test(r.id);return{name:r.id,title:r.title,bad:zw||!a3,why:zw?"this ID holds characters that cannot be typed safely; not inserted":"this room's ID cannot be written as #id; not inserted",ins:"#"+r.id}});
   return rank(EMOJI,t.q,r=>[r[0]]).map(([n,e])=>({name:n,emoji:e,ins:e}));
 }
