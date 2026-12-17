@@ -101,7 +101,9 @@ func TestCommandErrorMovesQueueOn(t *testing.T) {
 		h := start(t, srv, nil)
 		c := srv.Accept()
 		liveRooms(h, c, "guest_1")
-		h.s.SendCommand(Command{RoomID: "general", Text: "/x"})
+		if _, err := h.s.SendCommand(Command{RoomID: "general", Text: "/x"}); err != nil {
+			t.Fatal(err)
+		}
 		pk := send(t, h, "general", "after")
 		synctest.Wait()
 		f := c.Take("command", "")
