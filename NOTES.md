@@ -242,6 +242,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
 | N145 | The link from a `~private` notice to the command it answers | upstream | M3 | `TestN145_PrivateNoticeWhileWritten`, `TestN145_RoomlessAnswerUnderItsLine`, `TestN145_RoomlessAnswerKeptOnFailure`, `TestN145_RoomlessAnswerWithNameWritten`, `TestN145_AnswerAfterTheRoomLeft` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim, set in M3.1b4 (B5): linked while the command is written with no result and the rooms are the same (or both none), shown under its line in the server log; observed: aprond sends `/help`'s notice before its result, in the command's room, by reading its source, 2026-12-17; the live check is `handcheck/m3.1b4.hc`; linking while stalled and a roomless answer's 3 lines kept by the user, 2026-12-17 (N145's Cost) |
 | N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends` | open, interim; clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
+| N147 | A.3's "not preceded by a letter or digit": ASCII or any Unicode letter | upstream | M3 | `TestN147_HashAfterNonASCIILetterOpens` | open, interim; the user's OK on the interim answer pending; found in the M3.1c2 code and spec reviews, 2026-12-17; interim: ASCII letters and digits (brief M3.1c2, B1): `é#o` opens the `#` popup, `tag#ops` does not |
+| N148 | A legal `room_id` with no `#` form (§2.4 against A.3) | upstream | M3 | `TestN148_IDWithNoHashFormNotInserted`, `TestCompletionRoomsUnsafe` | open, interim; the user's OK on recording it pending; found in the M3.1c2 spec review, 2026-12-17; interim: the user's B5 (M3.1c2, 2026-12-17): listed, marked `[≈]`, and never inserted, with its own notice |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4336,6 +4338,43 @@ Unsupported method` as the rejection (wire README, operations).
   `TestN146_StalledCommandRetryAfterCapabilityGone`,
   `TestN146_StalledCommandSecondRetryKeepsPendingCall`,
   `TestRequestErrorsSends`.
+
+### N147. A `#` reference after a letter that is not ASCII (A.3)
+
+A.3: a `#` reference's "prefix is not preceded by a letter or digit".
+It does not say whether a letter is an ASCII one or any Unicode letter.
+A.3's ID characters are ASCII (`[A-Za-z0-9_.+@:-]`), so `é#ops` is a
+reference under the first reading and not under the second.
+
+- Question (upstream, clarification needed): which letters and digits
+  stop a `#` (and an `@`) reference?
+- Interim (M3.1c2, B1, the user, 2026-12-17; recorded at the reviews,
+  the user's OK on it pending): ASCII letters and digits only, and a
+  `#` before stops it too. `é#o` opens the completion popup, `tag#ops`
+  and `2#ops` do not.
+- Cost: a client that reads "letter" as Unicode would not take `é#ops`
+  as a reference; the text still sends as typed, so only the popup
+  differs.
+- What would settle it: A.3 naming the character class.
+- Code and tests: `internal/ui/completion.go` (`roomWord`,
+  `asciiAlnum`); `TestN147_HashAfterNonASCIILetterOpens`.
+
+### N148. A legal `room_id` with no `#` form (§2.4, A.3)
+
+§2.4 makes a `room_id` any string without white space or controls. A.3
+can reference only an ID that is one run of `[A-Za-z0-9_.+@:-]`
+starting and ending with a letter, a digit or `_`. A legal ID such as
+`ops.` or `a/b` therefore has no `#` form, and the spec gives no escape.
+
+- Question (upstream, clarification needed): should A.3 have a form for
+  every legal `room_id`, or §2.4 limit the IDs a server makes?
+- Interim (M3.1c2, B5, the user, 2026-12-17): the completion popup lists
+  such a room marked `[≈]`; `Enter` on it inserts nothing and the status
+  bar says `this room's ID cannot be written as #id; not inserted`.
+- Cost: such a room cannot be referenced from message text.
+- What would settle it: the spec giving the form, or limiting the IDs.
+- Code and tests: `internal/ui/completion.go` (`wholeID`, `compNotAnID`);
+  `TestN148_IDWithNoHashFormNotInserted`, `TestCompletionRoomsUnsafe`.
 
 ## Closed
 
