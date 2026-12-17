@@ -383,13 +383,23 @@ func (m *Shell) command(text string) tea.Cmd {
 		}
 		return r.run(m, line, f)
 	}
-	switch name {
-	case "/upload", "/notify":
+	if keptBack(name) {
 		// B13: DESIGN §8.7: a local path must not reach the server.
 		return m.say(name+" comes with M4", stWarn)
 	}
 	return m.serverCommand(strings.TrimRightFunc(text, unicode.IsSpace))
 }
+
+// keptBack reports a command kept back until M4, never sent (B13); the
+// `/` popup does not list it either (slice M3.1c4, B1).
+func keptBack(name string) bool { return name == "/upload" || name == "/notify" }
+
+// localMaySend are the commands with a local row whose lines localRow may
+// send to the server: /set but /set return, /help, /status, /mute and
+// /unmute. The `/` popup lists a server's command of such a first word
+// (slice M3.1c4, B1); TestCompletionServerHiddenFollowsLocalRow ties the
+// two.
+var localMaySend = []string{"/set", "/help", "/status", "/mute", "/unmute"}
 
 // localRow is the row whose run takes the line that starts with name, or
 // nil when the line goes to the server: only /set return is local among

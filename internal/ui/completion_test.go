@@ -565,7 +565,7 @@ func TestCompletionMouse(t *testing.T) {
 func TestCompletionBox(t *testing.T) {
 	rows := make([]compRow, 13)
 	for i := range rows {
-		rows[i] = compRow{"/c" + strings.Repeat("x", i), "text"}
+		rows[i] = compRow{name: "/c" + strings.Repeat("x", i), desc: "text"}
 	}
 	g, ok := compBox(rows, 0, 2, 100, 24, 26, compColMax)
 	if !ok || g.list != 8 || g.x != 26 || g.bw > 60 || g.bottom != 26 || g.first != 0 {

@@ -87,9 +87,16 @@ type completion struct {
 	listed bool
 }
 
-// compRow is one row of the list: a name and its help text.
+// compRow is one row of the list: a name and its help text. A server's
+// command (slice M3.1c4) also has its hint, shown after the name, and bad:
+// its name holds characters that cannot be typed safely (B2).
 type compRow struct {
 	name, desc string
+	hint       string
+	bad        bool
+	// label is what a bad row draws in place of its name: the mark and the
+	// name sanitize.Ident leaves of it (c4, B2).
+	label string
 }
 
 // compCommands are the rows of `/`: one for each slash command of a
@@ -103,10 +110,28 @@ func compCommands() []compRow {
 			continue
 		}
 		for _, c := range r.commands {
-			out = append(out, compRow{c, r.helpText()})
+			out = append(out, compRow{name: c, desc: r.helpText()})
 		}
 	}
 	return out
+}
+
+// shown is the text drawn for the row's name: its label when it has one.
+func (r compRow) shown() string {
+	if r.label != "" {
+		return r.label
+	}
+	return r.name
+}
+
+// labelWidth is the cells of the row's name column: its name, and a
+// space and its hint when it has one.
+func (r compRow) labelWidth() int {
+	w := sanitize.Line(r.shown()).Width()
+	if r.hint != "" {
+		w += 1 + sanitize.Line(r.hint).Width()
+	}
+	return w
 }
 
 // compMeta is what a `#` row keeps besides its text: the room's ID as the
@@ -137,6 +162,11 @@ type compSet struct {
 	meta   []compMeta
 	more   bool
 	ok     bool
+	// asking: the `/` popup's last row is the `asking <server>…` row (c4,
+	// B4); it is never chosen, and counts in no edge.
+	asking bool
+	// local: the `/` popup's first rows that are apron-tui's own (c4).
+	local int
 }
 
 // compSet works out the word at the cursor: the `/` of a command first,
@@ -155,7 +185,7 @@ func (m *Shell) compSet() compSet {
 	if _, ok := m.emojiWord(); ok {
 		return m.emojiSet()
 	}
-	if r.ok {
+	if r.ok && !(s.ok && s.asking) {
 		return r
 	}
 	return s
@@ -191,6 +221,21 @@ func (m *Shell) commandSet() compSet {
 		if strings.HasPrefix(r.name, s.prefix) {
 			s.rows = append(s.rows, r)
 		}
+	}
+	s.local = len(s.rows)
+	if len(m.servers) > 0 {
+		// The server's commands, after apron-tui's, in its order (c4, B2).
+		// At most 200 of them (B2); `+` when one left out matches.
+		cl := &m.servers[m.currentIndex()].cl
+		if cl.have {
+			for _, r := range cl.rows {
+				if strings.HasPrefix(r.name, s.prefix) {
+					s.rows = append(s.rows, r)
+				}
+			}
+			s.more = cl.more(s.prefix)
+		}
+		s.asking = cl.asking()
 	}
 	if len(s.rows) == 0 && strings.Contains(s.prefix, " ") {
 		return compSet{}
@@ -236,12 +281,16 @@ func (m *Shell) roomSet() compSet {
 		return s
 	}
 	srv := m.currentIndex() // the server the status bar is about (B2)
-	mark := "[≈] "
-	if m.opts.ASCII {
-		mark = "[~=] "
-	}
-	s.rows, s.meta, s.more, _ = compRoomRows(m.order, &m.servers[srv], srv, s.prefix[1:], mark)
+	s.rows, s.meta, s.more, _ = compRoomRows(m.order, &m.servers[srv], srv, s.prefix[1:], m.compMark())
 	return s
+}
+
+// compMark is the mark of a row that is not inserted (c2, B5; c4, B2).
+func (m *Shell) compMark() string {
+	if m.opts.ASCII {
+		return "[~=] "
+	}
+	return "[≈] "
 }
 
 // compRoomRows lists the rooms of server s (index srv) among order, in
@@ -281,7 +330,7 @@ func compRoomRows(order []sideRow, s *server, srv int, text, mark string) (rows 
 		if name == id {
 			desc = ""
 		}
-		rows = append(rows, compRow{label, desc})
+		rows = append(rows, compRow{name: label, desc: desc})
 		meta = append(meta, compMeta{r.id, bad})
 	}
 	return rows, meta, false, visits
@@ -305,8 +354,19 @@ func (s compSet) emojiShows(c *completion) bool {
 // typedRow is the row the ▶ starts on: the room whose ID is the text
 // after the `#` as the server sent it, else one equal to it ignoring
 // case, as rows match, else the first row. So an ID typed in full sends
-// with Enter (c2, B6) wherever its room is in the list.
+// with Enter (c2, B6) wherever its room is in the list. For `/`, with no
+// local row listed (a local one keeps the ▶: N116), the server's command
+// named as typed, so it sends with Enter also when the server lists a
+// longer name first (c4, B10; found by the second code review).
 func (s compSet) typedRow() int {
+	if s.kind == kindCommand {
+		for i := s.local; s.local == 0 && i < len(s.rows); i++ {
+			if s.rows[i].name == s.prefix {
+				return i
+			}
+		}
+		return 0
+	}
 	fold := -1
 	for i, mt := range s.meta {
 		switch {
@@ -396,6 +456,13 @@ func (m *Shell) compSync() {
 	defer func() {
 		c.draft = draft
 		c.hash = hash
+		if s.ok && s.kind == kindCommand && !moved && !c.closed {
+			// c4, B3: the first `/` word typed asks for the server's
+			// commands, where c1 would show the popup, with or without a
+			// row; a word reached without typing (the draft unchanged)
+			// asks nothing until it is typed in or Tab opens it.
+			m.askCommands()
+		}
 		c.listed = s.ok && len(s.rows) > 0 && !c.closed && !c.waiting && (s.kind == kindRoom || s.kind == kindEmoji && c.opened)
 	}()
 	switch {
@@ -459,6 +526,11 @@ func (m *Shell) compPasted() {
 	m.comp.closed, m.comp.pasted = true, true
 }
 
+// compSel is the row the ▶ is on among n rows: the index kept, or the
+// last row when the rows are fewer (-1 with none). Drawing, the keys and
+// the CommandList handler all place the ▶ with it.
+func (m *Shell) compSel(n int) int { return min(m.comp.sel, n-1) }
+
 // compPut puts the ▶ on row i of s.
 func (m *Shell) compPut(s compSet, i int) {
 	m.comp.sel, m.comp.selID = i, ""
@@ -489,13 +561,18 @@ func (m *Shell) compShown() bool {
 	if s.kind == kindEmoji && !m.comp.opened {
 		return false // one character after the `:`, not yet asked for (B2)
 	}
-	return s.ok && len(s.rows) > 0
+	return s.ok && (len(s.rows) > 0 || s.asking)
 }
 
 // compTab is Tab with the popup closed (B6): on a word it would open
 // for, it opens it, also after Esc; elsewhere nothing.
 func (m *Shell) compTab() {
-	if s := m.compSet(); s.ok && len(s.rows) > 0 {
+	s := m.compSet()
+	if s.ok && s.kind == kindCommand {
+		m.askCommands() // c4, B3: Tab opens it, so it asks
+		s = m.compSet()
+	}
+	if s.ok && (len(s.rows) > 0 || s.asking) {
 		m.comp.closed, m.comp.waiting = false, false
 		m.comp.opened = m.comp.opened || s.kind == kindEmoji
 	}
@@ -512,7 +589,7 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 	set := m.compSet()
 	prefix, rows := set.prefix, set.rows
 	n := len(rows)
-	sel := min(m.comp.sel, n-1)
+	sel := m.compSel(n)
 	if k == "ctrl+j" && !m.enhanced {
 		// Without keyboard enhancements a \n is Return where it sends
 		// one (return_key lf, or a terminal not yet set), and a typed
@@ -522,16 +599,28 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 	}
 	switch k {
 	case "up", "ctrl+p", "shift+tab":
-		m.compPut(set, (sel+n-1)%n)
+		if n > 0 { // the `asking` row alone is never chosen (c4, B4)
+			m.compPut(set, (sel+n-1)%n)
+		}
 		return nil, true
 	case "down", "ctrl+n", "tab":
-		m.compPut(set, (sel+1)%n)
+		if n > 0 {
+			m.compPut(set, (sel+1)%n)
+		}
 		return nil, true
 	case "esc":
 		m.comp.closed = true // the text stays (DESIGN §8.2, rule 1)
 		return nil, true
 	case "enter":
+		if n == 0 {
+			return nil, false // only the `asking` row: Enter sends the draft as typed (c4, B4)
+		}
 		name := rows[sel].name
+		if rows[sel].bad {
+			// c4, B2: the name cannot be typed safely; the popup stays
+			// open on it.
+			return m.sayErr("this command's name holds characters that cannot be typed safely; not inserted"), true
+		}
 		if set.kind == kindRoom {
 			// c2, B5: an ID that cannot be typed safely, or written as
 			// #id, inserts nothing; the popup stays open on it.
@@ -618,7 +707,7 @@ func compBox(rows []compRow, sel, col, w, side, rule, colMax int) (g compLayout,
 	}
 	descW := 0
 	for _, r := range rows {
-		g.colW = min(max(g.colW, sanitize.Line(r.name).Width()), colMax)
+		g.colW = min(max(g.colW, r.labelWidth()), colMax)
 		descW = max(descW, sanitize.Line(r.desc).Width())
 	}
 	natural := max(24, 2+g.colW+2+descW+1) + 2
@@ -656,11 +745,27 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 	if set.kind == kindEmoji {
 		colMax = compBoxMax - compRowPad // no help text (c3, B4)
 	}
-	g, ok := compBox(rows, m.comp.sel, col, w, sidebarWidth(w), rule, colMax)
+	lay := rows
+	if set.asking {
+		// The `asking` row is the last line of the box, under the rows (c4,
+		// B4): the box is laid out with one more row, of no width.
+		lay = append(slices.Clone(rows), compRow{})
+	}
+	g, ok := compBox(lay, m.comp.sel, col, w, sidebarWidth(w), rule, colMax)
 	if !ok {
 		return
 	}
-	sel := min(m.comp.sel, len(rows)-1)
+	sel := m.compSel(len(rows))
+	lines := g.list // the lines of rows, then the `asking` row
+	// With room for one line only, a row goes before the `asking` row
+	// (found by the second code review: no row, and a ` 2–1 of N` edge).
+	asking := set.asking && (len(rows) == 0 || g.list > 1)
+	if asking {
+		lines--
+		// The window of rows keeps the ▶ in view above the asking row.
+		g.first = max(0, min(sel, len(rows)-1)-lines+1)
+	}
+	g.first = max(0, min(g.first, len(rows)-lines))
 	inner := g.bw - 2
 	over := func(i int, mid line) {
 		if i >= 0 && i < len(out) {
@@ -673,8 +778,9 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 	fill := max(g.bw-sanitize.Line(head).Width()-sanitize.Line(tail).Width(), 0)
 	top := g.bottom - g.list - 1
 	over(top, faint(head+strings.Repeat(gl.hrule, fill)+tail))
+	edge := func(l line) line { return line{glyph(gl.vrule, stFaint)}.cat(l).cat(faint(gl.vrule)) }
 
-	for i := range g.list {
+	for i := range lines {
 		j := g.first + i
 		plain, name := stPlain, stBold
 		mark := "  "
@@ -682,15 +788,35 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 			plain, name, mark = stChosen, stChosen, gl.sel
 		}
 		r := rows[j]
-		nm := sanitize.Line(r.name)
-		if nm.Width() > g.colW {
-			nm = sanitize.Fit(nm, g.colW) // ends in …; Fit pads, so only a cut
+		nm := sanitize.Line(r.shown())
+		var hint sanitize.Safe
+		if r.hint != "" {
+			hint = sanitize.Line(r.hint)
 		}
-		if set.kind == kindRoom && set.meta[j].bad != compOK && j != sel {
-			name = stFaint // an ID that is not inserted (B5)
+		if r.labelWidth() > g.colW {
+			// A server command's hint gives way first (c4, B2); the name
+			// is cut at the column's edge. Fit pads, so only a cut.
+			if rest := g.colW - nm.Width() - 1; hint.Width() > 0 && rest > 0 {
+				hint = sanitize.Fit(hint, rest)
+			} else {
+				hint = sanitize.Safe{}
+				nm = sanitize.Fit(nm, min(g.colW, nm.Width()))
+			}
+		}
+		if set.kind == kindRoom && set.meta[j].bad != compOK && j != sel || r.bad && j != sel {
+			name = stFaint // an ID or name that is not inserted (B5)
 		}
 		l := line{glyph(mark, plain), sp(nm, name)}
-		if pad := g.colW - nm.Width(); pad > 0 {
+		used := nm.Width()
+		if hint.Width() > 0 {
+			hs := stFaint
+			if j == sel {
+				hs = stChosen
+			}
+			l = append(l, glyph(" ", plain), sp(hint, hs))
+			used += 1 + hint.Width()
+		}
+		if pad := g.colW - used; pad > 0 {
 			l = append(l, glyph(strings.Repeat(" ", pad), plain))
 		}
 		desc := stFaint
@@ -701,11 +827,17 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 		if j == sel {
 			l[len(l)-1].st = restyle(l[len(l)-1].st)
 		}
-		over(top+1+i, line{glyph(gl.vrule, stFaint)}.cat(l).cat(faint(gl.vrule)))
+		over(top+1+i, edge(l))
+	}
+	if asking {
+		// B4: dim, never chosen, not counted in the edge. The server's
+		// name as the status bar shows it, cut to the box.
+		say := sanitize.Fit(sanitize.Line("  asking "+m.servers[m.currentIndex()].name().String()+gl.ell), inner)
+		over(top+1+lines, edge(line{sp(say, stFaint)}))
 	}
 
 	more := ""
-	if len(rows) > g.list {
+	if len(rows) > lines {
 		dash := "–"
 		if m.opts.ASCII {
 			dash = "-"
@@ -714,7 +846,7 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 		if set.more {
 			plus = "+" // 200 rows kept, more matched (c2, B4)
 		}
-		more = " " + strconv.Itoa(g.first+1) + dash + strconv.Itoa(g.first+g.list) + " of " + strconv.Itoa(len(rows)) + plus + " "
+		more = " " + strconv.Itoa(g.first+1) + dash + strconv.Itoa(g.first+lines) + " of " + strconv.Itoa(len(rows)) + plus + " "
 	}
 	over(g.bottom, faint(gl.bl+strings.Repeat(gl.hrule, max(g.bw-3-sanitize.Line(more).Width(), 0))+more+gl.hrule+gl.br))
 }

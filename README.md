@@ -207,8 +207,35 @@ replies and reactions come in the next versions. What it has:
   open; `Ctrl+K`, `F1`, `F2` and `F3` close it and open their overlay;
   `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; `Alt` with a key it has
   no use for is `Esc`, then the key. Taps and the mouse wheel do nothing
-  while it is open. The server's own commands join the list in a later
-  version.
+  while it is open. When the server offers its commands (the
+  `ext:command_list` extension), they are listed after apron-tui's own,
+  each as `/name hint` with its description: the server is asked at
+  the first `/` you type or open with `Tab` on each connection, and
+  again at the next `/` after the list is dropped (below), except when
+  it is dropped because the server stopped offering its commands: then
+  nothing is asked until the server offers them again, and a dim
+  `asking <server>…` row shows under the list until it answers, unless a
+  list kept from an earlier connection is shown (shown alone, as for
+  `/emb`, `Enter` sends the line as typed). A server command whose
+  first word is one apron-tui always runs itself
+  (`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`,
+  `/nick`), `/upload`, `/notify` or `/set return` is not listed;
+  `/help`, `/status`, `/mute` and `/unmute` show once, as apron-tui's;
+  other forms, such as `/set` and `/help topics`, are listed. A
+  name with characters that cannot be typed safely is marked `[≈]`
+  (`[~=]` with `--ascii`) and `Enter` on it inserts nothing. `Enter` on
+  the start of a listed name (`/emb`) puts the whole name in the draft
+  and sends nothing; the name in full sends it, unless it also starts
+  one of apron-tui's own names: `/set` puts `/set return ` in the draft,
+  and `Esc`, then `Enter` sends the server's `/set`. The list is kept
+  across a reconnect with the same user id, and asked again at the
+  first `/`; it is dropped when the user id changes (also for the same
+  account, and on each connection of a guest without a token), on
+  sign-out, and when the server stops offering its commands.
+  If the server does not answer within 30 s, or answers badly, the
+  server's log (`F3`) has a line, and until the next connection only
+  apron-tui's commands are listed, or the list kept from an earlier
+  connection.
 - **Completing a room, `#`:** typing `#` at the start of a word (the
   start of the draft, or after anything but an ASCII letter or digit, or
   another `#`: `(#ops` and `see #ops` open it, `tag#ops` does not; a

@@ -47,6 +47,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.noticesState(i, ev)
 		m.rowsState(i, ev)
 		m.connState(i, ev)
+		s.cl.onState(ev.State)
 		m.followState(i, ev)
 	case client.ServerChanged:
 		m.logServer(i, ev)
@@ -61,12 +62,14 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.paneSignedIn(i, ev)
 		m.rowsSignedIn(i, ev)
 		s.scopesKnown = false
+		s.cl.signedIn(ev.You.UserID, ev.Previous)
 		s.acct = account{scheme: ev.Scheme, id: ev.You.UserID, tokenless: ev.NewIdentity && !ev.TokenIssued, known: true}
 	case client.IdentityChanged:
 		m.logIdentity(i, ev.You.UserID, ev.Previous)
 		m.roomsIdentity(i, ev)
 		m.sideRooms(i, roomless, true)
 		m.paneIdentity(i, ev)
+		s.cl.drop()               // c4, B8
 		s.acct.id = ev.You.UserID // B4: the scheme stays
 	case client.YouUpdated:
 		s.you(ev.You)
@@ -108,6 +111,33 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		// latest is the server's reason (statusbar.go, sidebar.go); it
 		// is never put in a room (slice M2.4e2, B5).
 		s.lastErr = serverErrText(ev.Text)
+	case client.CommandList:
+		m.logCommandList(i, ev)
+		before := m.compSet()
+		chosen := ""
+		if i := m.compSel(len(before.rows)); before.kind == kindCommand && i >= 0 {
+			chosen = before.rows[i].name
+		}
+		s.commandList(ev, m.compMark())
+		if after := m.compSet(); before.kind == kindCommand && after.kind == kindCommand {
+			// The ▶ stays on its command by name when the rows change (c1);
+			// with no such row, or none before (the `asking` row alone), it
+			// starts as on a typed word, so a name typed in full sends
+			// (c4, B10).
+			row := -1
+			for i, r := range after.rows {
+				if chosen != "" && r.name == chosen {
+					row = i
+					break
+				}
+			}
+			if row < 0 && (chosen != "" || len(before.rows) == 0) {
+				row = after.typedRow()
+			}
+			if row >= 0 {
+				m.compPut(after, row)
+			}
+		}
 	case client.YourStatus:
 		s.status, s.statusKnown = ev.Value, ev.Known
 	case client.Notify:
@@ -178,5 +208,9 @@ func (s *server) serverFrame(ev client.ServerChanged) {
 	s.desc, s.caps = ev.Server.Description, slices.Clone(ev.Server.Capabilities)
 	s.hasStatus, s.hasStatusKnown = ev.Server.HasCapability("status"), true
 	s.hasCommand, s.hasCommandKnown = ev.Server.HasCapability("command"), true
+	// c4, B8: a frame without ext:command_list or command drops the list;
+	// one with ext:command_list and without command is never asked (N149).
+	s.hasCmdList = ev.Server.HasCapability("ext:command_list") && s.hasCommand
+	s.cl.serverFrame(s.hasCmdList)
 	s.statusList = slices.Clone(ev.Server.Status)
 }
