@@ -1,27 +1,27 @@
 {
  "date": "2026-12-16",
- "commit": "4429b0b5d00d73ede26c4d31e3d36dd3f049e835",
+ "commit": "87f0531c13b388425f2ca8d7276b97964750a1fa",
  "lines": {
   "ci": 1476,
-  "docs": 32923,
+  "docs": 33377,
   "integration": 427,
-  "production": 32291,
-  "testdata": 10562,
+  "production": 32651,
+  "testdata": 10763,
   "testinfra": 2153,
-  "tests": 58445,
+  "tests": 59442,
   "tooling": 17076,
   "website": 16782
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 12807,
-   "tests": 21153
+   "code": 13079,
+   "tests": 21811
   },
   {
    "path": "internal/client",
-   "code": 6585,
-   "tests": 15569
+   "code": 6672,
+   "tests": 15908
   },
   {
    "path": "cmd/apron-tui",
@@ -50,7 +50,7 @@
   },
   {
    "path": "internal/proto",
-   "code": 805,
+   "code": 806,
    "tests": 1696
   },
   {
@@ -99,6 +99,10 @@
    "internal/persist/private.go:286,303"
   ],
   [
+   "internal/ui/input.go:497,504",
+   "internal/ui/mouse.go:343,350"
+  ],
+  [
    "cmd/apron-tui/logout.go:47,53",
    "cmd/apron-tui/tail.go:79,86"
   ],
@@ -115,8 +119,8 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 1793,
- "avg_cyclo": 5.33,
+ "funcs": 1821,
+ "avg_cyclo": 5.32,
  "hot": [
   {
    "score": 106,
@@ -161,10 +165,16 @@
    "at": "cmd/apron-tui/tail.go:88"
   },
   {
-   "score": 52,
+   "score": 53,
+   "pkg": "client",
+   "func": "(*loop).writable",
+   "at": "internal/client/outbox.go:731"
+  },
+  {
+   "score": 53,
    "pkg": "ui",
    "func": "(*paneData).build",
-   "at": "internal/ui/pane.go:342"
+   "at": "internal/ui/pane.go:347"
   },
   {
    "score": 47,
@@ -177,6 +187,12 @@
    "pkg": "ui",
    "func": "(*Shell).do",
    "at": "internal/ui/keymap.go:127"
+  },
+  {
+   "score": 45,
+   "pkg": "ui",
+   "func": "(*Shell).layoutItems",
+   "at": "internal/ui/pane.go:563"
   },
   {
    "score": 44,
@@ -200,11 +216,11 @@
  "biggest": [
   {
    "file": "internal/client/outbox.go",
-   "lines": 1034
+   "lines": 1183
   },
   {
    "file": "internal/ui/pane.go",
-   "lines": 1030
+   "lines": 1045
   },
   {
    "file": "cmd/apron-tui/signin.go",
@@ -219,8 +235,8 @@
    "lines": 847
   },
   {
-   "file": "internal/client/paging.go",
-   "lines": 744
+   "file": "internal/ui/input.go",
+   "lines": 769
   }
  ]
 }
