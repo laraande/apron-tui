@@ -212,7 +212,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow`, `TestN141_IntentResentUnchangedAfterWait` | open, interim; a write that sets state goes again after the wait with the same `id` and params, checked first (N141); clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_OtherUserWrittenMayHaveBeenSent` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>` |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
-| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16 |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
@@ -239,6 +239,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice |
 | N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | — | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check |
 | N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why |
+| N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
+| N145 | The link from a `~private` notice to the command it answers | upstream | M3 | — | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim: no link, the notice shows as other notices do; revisit with M3.1b4 (the command log) |
+| N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends` | open, interim; clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3493,13 +3496,22 @@ return cr|lf` or `/add-server` can never be reached from this client.
   request, so the bullet's "matches a request" applies to it by
   extension): from then it is the bullet's case of a command that
   matches what the client sends, as `/nick` is `me`, and its
-  departure ends; decide again then, with N122. Until M3's commands, any
-  other line that starts with one `/`
-  is not sent (the status bar says so, and the draft stays); from M3 it
-  goes to the server as a `command` where `server.capabilities` has
-  `command`, other `/set` lines included, and is never sent as a message
-  where it does not (§4's fallback, design §8.3). A `\n` on a one-line
-  command runs it as Enter does (design §8.3). This is for lines the
+  departure ends; decide again then, with N122. `/keys` (the help) and
+  `/quit` (what `Ctrl+C` does) are local too, never sent as a `command`
+  (M3.1b2, 2026-12-16), and `/help` is local where the server has no
+  `command`, has no session (signed out) or has sent no `server` frame
+  yet in this run (agreed by the user, 2026-12-16; with `command` it goes
+  to the server, and the client adds
+  one local line, `apron-tui keys: /keys (or Esc, then ?)`). Since M3.1b2
+  (2026-12-16) any other line that starts with one `/` goes to the
+  server as a `command` where `server.capabilities` has `command`, other
+  `/set` lines included (only a line whose first two words are `/set
+  return` is local), and is never sent as a message where it does not
+  (the status bar says `this server has no commands (// sends it as a
+  message)`; §4's fallback, design §8.3, §8.7). `/upload` and `/notify`
+  are kept back until M4: never sent as a `command` (a local path must
+  not reach the server). A `\n` on a one-line command runs it as Enter
+  does (design §8.3). This is for lines the
   user types: a command that comes from a server, as a button of an
   `actions` embed (C.3), never runs a client-side command (`/add-server`,
   `/set return`, `/read`, `/reconnect`, `/mouse`, `/upload`). It goes to the
@@ -3511,7 +3523,12 @@ return cr|lf` or `/add-server` can never be reached from this client.
 - Observed: aprond (`3b08304`) accepts a `message` whose text starts with
   `/` (the client turns `//shrug` into `/shrug`) as a message, not a
   command, and a message with a line break as one message with `\n`
-  (`handcheck/m2.3a.hc`), 2026-12-08.
+  (`handcheck/m2.3a.hc`), 2026-12-08. aprond (`3b08304`) answers a
+  `/kick @bob` sent without `body.mentions` with its usage, `Usage: /kick
+  @user [<reason>], mentioning exactly one user` (`kickCommand`, read
+  from its source; `handcheck/m3.1b2.hc` expects it), 2026-12-16: M3.1b2
+  sends no mentions, so a command that names a user waits for the
+  mentions slice.
 - Code and tests: `internal/ui/bindings.go` (`commandRow` and each
   row's `run`: which first words are local), `internal/ui/input.go`
   (`command`, `setReturnLine`), `internal/ui/signin.go`
@@ -3520,7 +3537,10 @@ return cr|lf` or `/add-server` can never be reached from this client.
   (`mouseLine`); `TestN116_SetReturnAndAddServerAreLocal`,
   `TestAddServerNeverSent`, `TestN116_ReadIsLocal`,
   `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`,
-  `TestCommandLineBreakRefused`.
+  `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`,
+  `TestCommandHelpWithoutSessionOrFrame`,
+  `TestSlashLineGoesToServer`, `TestCommandKeysAndQuit`,
+  `TestCommandKeptBackUntilM4`.
 
 ### N117. A confirmed post to no room, or to a room gone since (§3.5.1)
 
@@ -4168,6 +4188,88 @@ could send the write again over another device's change.
   room it could not recover.
 - Tests: `TestN143_IntentWaitsOnFailedRecovery`,
   `TestN143_WaitPastWindowExpires`.
+
+### N144. Line breaks in a `command`'s `body.text` (§4.1)
+
+§4.1: `body.text` "is the command line as the user typed it, slash
+included. The server parses it." The spec does not say whether the line
+may hold a line break, or what the server makes of one. A composer
+keeps line breaks (a draft of several lines), and a command such as
+`/server description <text>` may want several lines.
+
+- Question (upstream, clarification needed): may a command line contain
+  line breaks, and does the server read them as whitespace or as part of
+  an argument?
+- Interim (M3.1b2, the user, 2026-12-16): a `command` keeps its line
+  breaks: `body.text` is the line as typed, less the spaces and line
+  breaks at its end. A local command stays one line (`<name> takes one
+  line`, M3.1b1), so this is for the lines the server runs.
+- Observed: apron-server-go `3b08304` reads the command line by its
+  source (`commands.Parse` and `Cut`): the text is trimmed, the name
+  ends at the first whitespace of any kind, a line break too, and the
+  arguments are the rest, trimmed, with their line breaks. Read from the
+  code, 2026-12-16; `handcheck/m3.1b2.hc` runs commands against aprond,
+  and a line break by hand is on the PR's list.
+- Cost: a server that reads a line break as the end of the command
+  would run the first line only; nothing tells the user.
+- What would settle it: the spec saying what a command line may hold.
+- Code and tests: `internal/ui/input.go` (`command`, `serverCommand`);
+  `TestN144_CommandKeepsLineBreaks`.
+
+### N145. The link from a `~private` notice to the command it answers (§4.1, A.1)
+
+§4.1's examples send the server's answer to a command as a `~private`
+notice in the room, and then the command's result. Nothing in the notice
+names the request it answers, so a client cannot tell which notice
+belongs to which command when two run at once.
+
+- Question (upstream, clarification needed): may a client link a
+  `~private` notice to a command, and by what?
+- Interim (M3.1b2, B16): no link. The notice shows in its room as other
+  notices do, never stored; the echo sorts where the command was sent,
+  so a notice that comes before the result shows under it.
+- Cost: with two commands running in one room, their answers may read as
+  each other's.
+- What would settle it: the spec giving the notice the request's `id`,
+  or saying the notice comes only between the request and its result.
+- Revisit with M3.1b4 (the command log).
+
+### N146. A `command` to a connection without the capability (§4, §4.1)
+
+§4 says a client without a capability "uses the fallback: no commands".
+The fixture `wire/session/request-errors.json` has the client write
+`command` to a server without the capability and take its `-32601
+Unsupported method` as the rejection (wire README, operations).
+
+- Question (upstream): may a client write a capability's request to a
+  server that lacks it, as the fixture does, or never?
+- Interim (M3.1b2, B7, B8): never. A line typed where the server is known
+  to lack `command` is not sent; one queued earlier, whose connection
+  lacks it when it would be written, ends as the client's own error,
+  `this server has no commands`, on its echo. One written before, on a
+  connection that dropped with no answer, may have run: it fails as a
+  row that says so, or with no room in the status bar (found by the
+  M3.1b2 reviews). `R` on that row, while the server still lacks it,
+  ends it as the error on its echo. A stalled one, still unanswered on
+  a connection whose later `server` frame dropped `command`, is not
+  written again by `R`: it fails the same way, and no longer shows as
+  stalled or without a reply (found by the second code review and its
+  re-check). That first write is still pending on the live connection:
+  a second `R` writes nothing and leaves the row failed (it may have
+  run), and a late result, or error, of that write resolves the command
+  as done, with its error on the echo (B6) (found by the re-check of the
+  fixes). Agreed by the user, 2026-12-16.
+- Cost: none against a server; the fixture's command step runs in a
+  changed form (`TestRequestErrorsSends` drops its request and reply).
+- What would settle it: the fixture or the spec naming one.
+- Code and tests: `internal/client/outbox.go` (`writable`),
+  `internal/ui/input.go` (`serverCommand`);
+  `TestN146_CommandNeverWrittenWithoutCapability`,
+  `TestN146_CommandWrittenThenCapabilityGone`,
+  `TestN146_CommandWithoutRoomCapabilityGone`,
+  `TestN146_StalledCommandRetryAfterCapabilityGone`,
+  `TestN146_StalledCommandSecondRetryKeepsPendingCall`,
+  `TestRequestErrorsSends`.
 
 ## Closed
 
