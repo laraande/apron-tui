@@ -527,7 +527,7 @@ func TestCommandKeptBackUntilM4(t *testing.T) {
 
 // C17 (B14): the names that become local in later slices go as a command.
 func TestCommandLaterNamesGoToServer(t *testing.T) {
-	for _, w := range []string{"/join #ops", "/leave", "/thread x", "/members", "/log", "/server title x", "/nick bo", "/status away", "/mute", "/unmute"} {
+	for _, w := range []string{"/join #ops", "/leave", "/thread x", "/members", "/log", "/server title x"} {
 		m, s := outShell(Options{}, 100, 30)
 		m.draft = []rune(w)
 		keys(m, "enter")
@@ -555,7 +555,12 @@ func TestHelpListsLocalCommands(t *testing.T) {
 			t.Errorf("%s is not listed: %q", w, cmds)
 		}
 	}
-	for _, w := range []string{"/mute", "/unmute", "/status", "/members", "/log", "/server"} {
+	for _, w := range []string{"/nick", "/mute", "/unmute", "/status"} {
+		if !slices.Contains(cmds, w) {
+			t.Errorf("%s is not listed (M3.1b3, B12): %q", w, cmds)
+		}
+	}
+	for _, w := range []string{"/members", "/log", "/server"} {
 		if slices.Contains(cmds, w) {
 			t.Errorf("%s is listed, and goes to the server", w)
 		}

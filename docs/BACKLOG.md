@@ -1581,7 +1581,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the first slices whose writes are not posts, found by its code and spec
   reviews, 2026-12-16. Done for `command` in slice M3.1b2 (its row, its
   filing by `Method`, its words, its result reaching the UI as
-  `OutboxChanged.Commands`); left for the other writes:
+  `OutboxChanged.Commands`) and for `me {name}` in slice M3.1b3 (no post
+  row, filed by `Method`, its result and its error reaching the UI as
+  `OutboxChanged.Names`, its words in the status bar); left for the other
+  writes:
   - The UI draws every other outbox entry as a post: `postsAt` files it
     by `Post.RoomID` (zero for another write, so the server's first
     room), its row and `e` take `Post.Text` (empty), and `failWords` has
@@ -1598,9 +1601,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     same base and fails it again at once, while the UI offers `R` on
     every failed row. DESIGN §5.4 names only `e` for it: decide what `R`
     does there, or hide it.
-- **When:** the rest with M3.1b3 (the local commands) or the first slice
-  whose write is not a post or a command; `R` on `changed meanwhile` and
-  the N143 row with the first slice whose write sets state.
+- **When:** the rest with the first slice whose write is not a post, a
+  command or `me {name}`; `R` on `changed meanwhile` and the N143 row with
+  the first slice whose write sets state in a room (e or h): `me {name}`
+  is never `changed meanwhile` and waits in no room's queue (M3.1b3, B4).
 - **Done when:** a non-post entry has no post row and its failure is a
   local notice, its result reaches the slice that needs it, `R` on a
   `changed meanwhile` row does what DESIGN §5.4 says, and a write waiting

@@ -321,6 +321,7 @@ type Shell struct {
 	// send, discard and retrySend stand in for the sessions in tests.
 	send      func(i int, p client.Post) (uint64, error)
 	sendCmd   func(i int, c client.Command) (uint64, error)
+	sendName  func(i int, name string) (uint64, error)
 	discard   func(i int, key uint64) (client.OutboxEntry, bool)
 	retrySend func(i int, key uint64)
 	// outTicking: an outTickMsg is on its way (outbox.go).

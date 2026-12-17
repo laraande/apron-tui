@@ -83,6 +83,8 @@ const (
 	actServerStep  // Tab and Shift+Tab in it: the next or previous server
 	// The view overlay (slice M2.4f2).
 	actView // v on a selected message: open it
+	// /nick <name> (slice M3.1b3).
+	actNick
 )
 
 // scope is where a key has its binding.
@@ -121,7 +123,8 @@ type row struct {
 	// run is the step of a row whose commands the client runs itself
 	// (N116): /set return, slice M2.3a; /add-server, slice M2.3f; /read
 	// and /read all, slice M2.4b; /reconnect, slice M2.4d; /mouse, slice
-	// M2.4g; /keys, /help and /quit, slice M3.1b2. It takes the line as
+	// M2.4g; /keys, /help and /quit, slice M3.1b2; /nick, /status, /mute
+	// and /unmute, slice M3.1b3. It takes the line as
 	// typed, less the spaces and line breaks at its end, and its words.
 	// A row with a run is found by the first word of its commands
 	// (commandRow), and its commands are listed in the help: what runs
@@ -157,6 +160,9 @@ func init() {
 		actMouse:     (*Shell).mouseLine,
 		actHelp:      (*Shell).helpLine,
 		actQuit:      (*Shell).quitLine,
+		actNick:      (*Shell).nickLine,
+		actMute:      (*Shell).muteLine,
+		actStatus:    (*Shell).statusLine,
 	} {
 		rowOf(act).run = run
 	}
@@ -235,11 +241,11 @@ var bindings = []row{
 	{act: actPrefsEdit, name: "Edit config.toml", keys: []binding{always("e", inPrefs)}, works: true, help: "Edit config.toml, then apply it"},
 	{act: actPrefsReload, name: "Reload config.toml", keys: []binding{always("r", inPrefs)}, works: true, help: "Read config.toml again, apply it"},
 	// The server's mutes (§4.5.3; slice M2.2h3, the mockup's decisions 1A
-	// and 6A). /mute and /unmute come with the commands (M3).
+	// and 6A). /mute and /unmute run the same request (slice M3.1b3).
 	{act: actPause, name: "Pause notifications", keys: []binding{always("p", inPrefs)}, works: true, help: "Pause notifications, or resume"},
 	{act: actMute, name: "Mute a room", keys: []binding{always("m", inRooms)}, commands: []string{"/mute", "/unmute"}, works: true, help: "Mute or unmute this room"},
 	// Your status, on the server's heading (§4.5.1; slice M2.2h5, the
-	// mockup's decision 2A). /status comes with the commands (M3).
+	// mockup's decision 2A). /status runs the same request (slice M3.1b3).
 	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading"},
 	// The server panel (slice M2.4e1, B1, B2): S where a capital letter
 	// is not typed, F3 anywhere as F2 opens the Preferences; Tab and
@@ -249,6 +255,9 @@ var bindings = []row{
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},
+	// Your name (slice M3.1b3, B1): the outbox's first write that sets
+	// state.
+	{act: actNick, name: "Your name", commands: []string{"/nick"}, works: true, help: "Set your name: /nick <name>"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
 	// session; nothing in the view overlay, the server panel or a question.

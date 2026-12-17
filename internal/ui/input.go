@@ -358,7 +358,11 @@ func (m *Shell) accepted(typed string) bool {
 // /keys and /quit itself, and /help where the server has no commands;
 // none matches a request, so running them here departs from §4.1, which
 // lets a client handle only a command that matches one and sends the
-// others as a command. Every other line goes to the server as a command
+// others as a command. /nick (me, §3.3.2), /status (me {status}, §4.5.1)
+// and /mute, /unmute (status, §4.5.3) match requests, as §4.1 allows
+// (slice M3.1b3): /nick always runs here, and the other three unless the
+// frame is known to lack status and the server has commands, or may
+// (statusToServer). Every other line goes to the server as a command
 // (serverCommand; slice M3.1b2, B1), and keeps its line breaks (B4,
 // N144). /add-server is never sent (slice M2.3f, B9), nor /read and /read
 // all (slice M2.4b, B7), /reconnect (slice M2.4d, B10), /mouse (slice
@@ -389,14 +393,19 @@ func (m *Shell) command(text string) tea.Cmd {
 
 // localRow is the row whose run takes the line that starts with name, or
 // nil when the line goes to the server: only /set return is local among
-// the /set lines (B12), and /help runs locally unless the current server
-// is known to have commands and has a session (B10; the user's answer,
+// the /set lines (B12), /status, /mute and /unmute run locally unless the
+// server is known to lack status and has commands, or may
+// (statusToServer; M3.1b3, B10), and /help runs locally unless the current
+// server is known to have commands and has a session (B10; the user's answer,
 // 2026-12-16: signed out, or capabilities not known yet, it is local too).
 func (m *Shell) localRow(name string, f []string) *row {
 	r := commandRow(name)
 	switch {
 	case r == nil:
 	case name == "/set" && (len(f) < 2 || f[1] != "return"):
+		return nil
+	case (name == "/status" || name == "/mute" || name == "/unmute") && m.statusToServer():
+		// B10: a server known to lack status takes them as any command.
 		return nil
 	case name == "/help" && (m.helpToServer() || len(f) > 1 && !m.noCommands()):
 		// B10: a bare /help is local unless the server can take it now;

@@ -32,6 +32,7 @@ const helpKeysLine = "apron-tui keys: /keys (or Esc, then ?)"
 type cmdNote struct {
 	key     itemKey
 	unsaved bool
+	name    bool // a name write's (slice M3.1b3)
 }
 
 // echoNote is a command that ended, as its room shows it: in memory only,
@@ -125,8 +126,9 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 	return nil
 }
 
-// commandsFailed says, for each command with no room in server i's outbox
-// that failed since prev, the outbox before this event (B3's kinds), its
+// commandsFailed says, for each command with no room, and each name write
+// (slice M3.1b3, B1), in server i's outbox that failed since prev, the
+// outbox before this event (M3.1b2's B3 kinds), its
 // words in the status bar, and discards it, out of the outbox too, so it
 // no longer counts as unsent: it has no row to act on, and would hold its
 // queue (B9).
@@ -134,7 +136,7 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 	var cmds []tea.Cmd
 	s := &m.servers[i]
 	for _, e := range slices.Clone(s.outbox) {
-		if !isCommandEntry(e) || e.Command.RoomID != "" || e.State != client.Failed {
+		if !(isNickEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") || e.State != client.Failed {
 			continue
 		}
 		if slices.ContainsFunc(prev, func(o client.OutboxEntry) bool { return o.Key == e.Key && o.State == client.Failed }) {
@@ -148,7 +150,11 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 			m.dropOut(i, e.Key)
 		}
 		delete(s.cmds, e.Key)
-		cmds = append(cmds, m.say(m.oneLine(e.Command.Text)+" failed: "+words, stWarn))
+		line := e.Command.Text
+		if isNickEntry(e) {
+			line = "/nick " + e.Name // B1
+		}
+		cmds = append(cmds, m.say(m.oneLine(line)+" failed: "+words, stWarn))
 	}
 	return cmds
 }

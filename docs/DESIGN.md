@@ -982,7 +982,11 @@ Rules:
 - **Writes that set state are stored as intents**: a reaction is "add 👍" or
   "remove 👍" (§4.7: the request carries the complete set); an edit, delete,
   or `room_set` holds the fields it sets and the `log_id` of the snapshot it
-  was based on; `me {name}` holds the name it sets. Before such an
+  was based on; `me {name}` holds the name it sets, and is the first of
+  them (slice M3.1b3, brief docs/briefs/M3.1b3.md): it compares the name
+  held for `you` with the name exactly (N142), so a name the server
+  normalized is sent again, and it is never `changed meanwhile`, since
+  the newest `/nick` wins. Before such an
   entry is written, or written again, the client looks at the current state,
   after the room's recovery, in this order:
   1. **The intended state already holds: the entry is done.** Nothing is
@@ -1020,7 +1024,9 @@ Rules:
   posts: it waits behind that room's posts and commands typed before it,
   and what is typed after it waits behind it (slice M3.1b2, brief
   docs/briefs/M3.1b2.md, B2). A command with no room is in the queue
-  of posts with none.
+  of posts with none. `me {name}` waits in a queue of its own, no
+  room's: never behind a room's posts or commands, and a failure of it
+  holds no room (slice M3.1b3, B1).
 - **Before the first sign-in** of the process an entry has no `user_id`
   yet: it takes the first sign-in's (agreed for M2.3b1). It was never
   written, so it cannot be a duplicate.
@@ -3319,10 +3325,10 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 |---|---|---|---|
 | `/join #room` | `room_join {room_id}`; `#room` resolves to a known `room_id`, else a unique title (§4.2.2, A.3) | `rooms` | Sent as `command` if the server has `command` |
 | `/leave` | `room_leave {room_id}` | `rooms` | as above |
-| `/nick <name>` | `me {name}` (§3.3.2) | - | - |
-| `/status <value>` | `me {status}`; only `online`, `""`, and the values in `server.status` are offered (§4.5.1) | `status` | as above |
+| `/nick <name>` | `me {name}` (§3.3.2), through the outbox, in a queue of its own that waits behind no room's posts or commands (D§5.4; slice M3.1b3, brief docs/briefs/M3.1b3.md, B1). The name is the rest of the line, trimmed, with bidi controls removed. Saved to the input history, the draft cleared; no row and no echo: the status bar says `› /nick Ada` while it waits, it counts in `N unsent`, and quitting asks about it. On its result the `you` it carries is applied (your name changes everywhere) and the bar says `<server>: your name is <name>.` with the name that came back, sanitized (B3); an error says `› /nick Ada — <message>` as a warning, nothing back in the input; a failure of the kinds of a command with no room says `/nick Ada failed: <words>; it is in the input history`, and the entry leaves the outbox. With no name: `/nick <name>`, nothing sent, the draft kept (B2). Your name already the one typed, exactly (N142): `your name on <server> is already <name>; nothing sent`, the line saved (B4); while an earlier name write waits it is queued behind it instead, and the check decides when its turn comes, so the newest `/nick` wins. Signed out: `<server> is not signed in: nothing sent`, the draft kept; offline or before the first sign-in it is queued as a post is (B5). | - | - |
+| `/status <value>` | `me {status}`, on the `s` menu's path: `online`, `dnd`, `invisible` or `none`, in any case, and only what the server takes (§4.5.1). Words as the menu's (`setting your status on <server>…`); a value not taken: `<server> does not take Do not disturb: nothing sent.`; the status in effect: `<server>: already Online; nothing sent.`, the line saved; anything else: `/status online, dnd, invisible or none` (only what the server takes), the draft kept (slice M3.1b3, B6). | `status` | Known to lack `status` in its `server` frame: sent as a `command` as typed, with its line breaks (slice M3.1b2's rule); without `command` too: `<server> has no status.`, the draft kept (B10). Not live: `<server> is not connected: nothing sent.`, never queued (D§5.4's exceptions). |
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
-| `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
+| `/mute [time]`, `/unmute` | `status {room_id, mute}` (§4.5.3) for the room or thread in view, on the `m` menu's path (slice M3.1b3, B7-B9): `muting #general on <server>…`. The time is a positive whole number of seconds (`90`) or of hours and minutes (`30m`, `2h`, `1h30m`); none mutes until unmuted; anything else says `/mute [30m, 2h or seconds]`, the draft kept. In a thread muted with its room (N104) `/unmute` unmutes the room, and `/mute` says `<thread> is muted with <room>: /unmute unmutes the room`, nothing sent. `/unmute` of a room that is not muted says `<room> is not muted; nothing sent`, the line saved. With no room in the pane: `no room here: p in Preferences pauses every server`. | `status` | As `/status` (B10). A request of the same kind that waits: `<server>: asking…`, nothing sent, the draft kept and not saved (B11). |
 | `/members`, `/set return cr\|lf` | Local; `/set return` is local, and every other `/set` line goes to the server as a `command` (N116; slice M3.1b2, B12). Its usage warning is `/set return cr\|lf`. | - | - |
 | `/keys` | Local: opens the help overlay (D§8.2; slice M3.1b2, B11). Saved to the input history, the draft cleared. With anything after it, `/keys takes nothing after it`, the draft kept. | - | **Never sent as a `command`**: so a server's own `/keys` cannot be reached from the input; `//keys` sends a message. |
 | `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
@@ -3335,9 +3341,11 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/help` | With `command`: sent to the server, which knows its commands; under the server's answer, or its error, the client adds one local line, `apron-tui keys: /keys (or Esc, then ?)` (slice M3.1b2, B10). With words after it (`/help kick`) it goes as typed, without the line. Without `command`, or when the current server has no session (signed out) or its capabilities are not known yet (no `server` frame in this run): the local help overlay, saved and the draft cleared, nothing queued (agreed by the user, 2026-12-16). With words after it, `/help` goes the way of any command (signed out: `<server> is not signed in: nothing sent`; before the `server` frame: queued, B8), and only without `command` says `/help takes nothing after it`, the draft kept. | - | - |
 
 The commands the client runs itself in this table, so far `/read`,
-`/set return`, `/mouse`, `/reconnect`, `/add-server`, `/keys` and
-`/quit` (and `/help` without `command`, a session or a known `server`
-frame), are one line each: a
+`/set return`, `/mouse`, `/reconnect`, `/add-server`, `/keys`, `/quit`,
+`/nick`, and `/status`, `/mute` and `/unmute` unless the server's
+frame is known to lack `status` and the server has `command` (B10),
+(and `/help` without `command`,
+a session or a known `server` frame), are one line each: a
 draft that starts with one and has a line break inside (`\n`, U+2028 or
 U+2029) says `<name> takes one line`, nothing runs, and the draft is
 kept and not saved to the history; line breaks and spaces at the end do
@@ -3346,8 +3354,8 @@ the server as a `command` is not checked this way: it keeps its line
 breaks, and loses only the spaces and line breaks at its end (slice
 M3.1b2, B4; N144). The names of the table's other rows go to the server
 as a `command` until their slices make them local: `/join`, `/leave`,
-`/thread`, `/members`, `/log`, `/server`, `/nick`, `/status`, `/mute` and
-`/unmute` (B14). `/upload` and `/notify` are kept back until M4: a line
+`/thread`, `/members`, `/log` and `/server` (B14). `/upload` and
+`/notify` are kept back until M4: a line
 whose first word is one of them says `/upload comes with M4` (or
 `/notify comes with M4`) as a warning, is never sent, and the draft is
 kept and not saved, a line break inside or not (B13). The help lists the
@@ -4077,7 +4085,8 @@ it (D§7.1).
   naming the others (`Home Lab has no mutes`, `is not connected`); a
   server that connects later is sent nothing. `m` on the sidebar cursor
   (D§8.4) opens the room's menu; under 60 columns there is no sidebar,
-  and `/mute` comes with the commands (M3; the user's choice). A menu is
+  and `/mute` and `/unmute` do it for the room in view (slice M3.1b3;
+  the user's choice). A menu is
   a numbered box (decision 5A): a digit, or `j`/`k` and `Enter`, chooses;
   `Esc` or `q` sends nothing. The pause menu: `Resume all` first while a
   server is paused (also by another client), then `For 1 hour`, `For 8
@@ -4125,7 +4134,7 @@ it (D§7.1).
   first. A `you` without `status` keeps the status shown (N112). Another
   account (§3.3.3), or a server frame without `status`, drops it. One request at a time
   per server, `asking…` on the heading meanwhile. Under 60 columns there
-  is no sidebar: `/status` comes with M3's commands. Idle reports do not
+  is no sidebar: `/status` does it (slice M3.1b3). Idle reports do not
   change: they report the presence, which is apart from the chosen status.
 
 ---

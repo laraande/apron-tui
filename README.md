@@ -149,7 +149,10 @@ replies and reactions come in the next versions. What it has:
   `/read all` (under "Unread messages", below), `/reconnect` (as
   `Ctrl+T`, under "Other keys"), `/mouse` (as `Ctrl+Y`, under "Mouse"),
   `/keys` (the help, as `?` or `F1`), `/quit` (as `Ctrl+C`, with its
-  question when messages are unsent), and `/set return lf` (and `/set
+  question when messages are unsent), `/nick` (below), `/status`,
+  `/mute` and `/unmute` (below; on a server whose server frame lists no
+  `status` but that takes commands, these three go to the server as
+  commands instead), and `/set return lf` (and `/set
   return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
@@ -172,9 +175,24 @@ replies and reactions come in the next versions. What it has:
   server with no commands says
   `this server has no commands (// sends it as a message)` for a line
   it would send, and
-  nothing is sent; `/help`, `/keys` and `/quit` run in apron-tui there.
+  nothing is sent; the commands above that run in apron-tui still run
+  there (`/status`, `/mute` and `/unmute` say the server has no status
+  or no mutes when its server frame lists no `status` either).
   Start a line with `//` to send a message that starts with `/`.
   `/upload` and `/notify` come in a later version.
+- **Your name, `/nick <name>`:** sets your name on the server in view.
+  It waits in the outbox with no row of its own: the status bar says
+  `› /nick Ada` and counts it in `1 unsent` until the server answers,
+  and `Ctrl+C` asks about it as about a message. The server's answer
+  changes your name everywhere (`<server>: your name is Ada.`; an
+  answer without your name says nothing), or its error
+  says why not (`› /nick Ada — <message>`). When the outbox gives it up
+  (for example rate limited three times in a row, no answer before the
+  connection dropped, or a sign-in as another user), the bar says
+  `/nick Ada failed: <why>; it is in the input history`. Typing the
+  name you already have sends nothing; while an earlier `/nick` still
+  waits, it waits behind it, so the last name you typed wins. `/nick`
+  alone says `/nick <name>`.
 - **Pasting:** a paste goes into the input and is never sent by itself:
   look it over and press `Enter`. A paste of more than 20 lines asks in
   the status bar `paste 21 lines as a code block? y/N`: `y` puts it in between two ` ``` ` lines,
@@ -438,8 +456,13 @@ replies and reactions come in the next versions. What it has:
   `m` on such a thread offers to unmute the room. Nothing changes on the
   screen until the server confirms it, and if it refuses (too many
   requests, too many muted rooms) the status bar says so and that nothing
-  changed. Under 60 columns there is no sidebar: `/mute` comes with the
-  commands.
+  changed. `/mute` and `/unmute` in the input do the same for the room or
+  thread in view, which is how it works under 60 columns, where there is
+  no sidebar: `/mute` mutes it until you unmute, `/mute 90` for 90
+  seconds, `/mute 30m` for 30 minutes, `/mute 2h` or `/mute 1h30m`. In a
+  thread muted with its room, `/unmute` unmutes the room. A server whose
+  server frame lists no `status` gets them as commands if it takes
+  commands; if it takes none either, they say `<server> has no mutes.`
 - **Your status:** Online, Do not disturb, Invisible or None. It is kept
   by each server with your account, others see it, and it can differ
   from one server to the next, so you set it on the server's heading in
@@ -451,8 +474,12 @@ replies and reactions come in the next versions. What it has:
   (nothing for Online), and the status bar says `dnd` while Do not
   disturb is on. Nothing changes on the screen until the server answers;
   a server that keeps another value is shown as it is, and the status
-  bar says so. Under 60 columns there is no sidebar: `/status` comes
-  with the commands.
+  bar says so. `/status online`, `/status dnd`, `/status invisible` or
+  `/status none` in the input does the same for the server in view, which
+  is how it works under 60 columns, where there is no sidebar; a value the
+  server does not take says so and sends nothing. As for `/mute`, a
+  server whose server frame lists no `status` gets it as a command if it
+  takes commands, and otherwise it says `<server> has no status.`
 - **Mouse:** the wheel, or a swipe on the phone, scrolls the messages:
   each step up or down is `k` or `j` in selection mode, wherever the
   pointer is on the main screen; from the input the first step selects
