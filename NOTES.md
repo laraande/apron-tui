@@ -240,7 +240,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile` |
 | N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why |
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
-| N145 | The link from a `~private` notice to the command it answers | upstream | M3 | — | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim: no link, the notice shows as other notices do; revisit with M3.1b4 (the command log) |
+| N145 | The link from a `~private` notice to the command it answers | upstream | M3 | `TestN145_PrivateNoticeWhileWritten`, `TestN145_RoomlessAnswerUnderItsLine`, `TestN145_RoomlessAnswerKeptOnFailure`, `TestN145_RoomlessAnswerWithNameWritten`, `TestN145_AnswerAfterTheRoomLeft` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim, set in M3.1b4 (B5): linked while the command is written with no result and the rooms are the same (or both none), shown under its line in the server log; observed: aprond sends `/help`'s notice before its result, in the command's room, by reading its source, 2026-12-17; the live check is `handcheck/m3.1b4.hc`; open for the user: linking while stalled, and a roomless answer's lines past 3 (N145's Cost) |
 | N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends` | open, interim; clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
@@ -4259,14 +4259,40 @@ belongs to which command when two run at once.
 
 - Question (upstream, clarification needed): may a client link a
   `~private` notice to a command, and by what?
-- Interim (M3.1b2, B16): no link. The notice shows in its room as other
-  notices do, never stored; the echo sorts where the command was sent,
-  so a notice that comes before the result shows under it.
-- Cost: with two commands running in one room, their answers may read as
-  each other's.
+- Interim (M3.1b4, B5-B7, replacing M3.1b2's "no link", B16): a
+  `~private` notice is linked to a command when it comes while that
+  command is written on the connection and has no result yet (its outbox
+  entry is `Sending`), and its `room_id` is the command's, or both have
+  none. A notice that comes while the command is queued, after its
+  result, or while the room's written entry is a post, or from another
+  sender, is not linked. A linked notice still shows in its room as
+  other notices do, never stored; in the server's log it shows under the
+  command's line (its first 3 lines and a count of the rest); one with no
+  room is no entry of its own. Code: `linkAnswer` (notices.go).
+- Cost: it rests on the queue writing one entry per room at a time and
+  waiting for its result (D§5.4, "Order"), and on the server sending the
+  answer before the result, in the command's room. A server that sends
+  the notice after the result, or with another `room_id`, loses the
+  link: the notice is then a notice as before. Two commands of
+  different rooms written together are told apart by the room only.
+  Neither §4.1 nor A.1 gives the notice the request's id or an order,
+  and A.1 sends `~private` notices for other things too (welcomes,
+  errors, reminders): any `~private` notice of the same room, or with
+  no room, that comes while the command is written is taken as its
+  answer. A roomless one is then no log entry of its own, only lines
+  under the command's (3 and a count), and it is in no log until the
+  command ends; a command that stays written (stalled, with no answer:
+  BACKLOG, "A written command or `/nick` with no row and no answer
+  can't be ended") takes every roomless `~private` notice until then.
+  With the server panel open such a notice shows nowhere until then
+  (N133). Open for the user: stop linking once the entry is stalled,
+  and keep all of a roomless answer's lines (or N89's own entry too);
+  interim: as above (B7 as agreed).
 - What would settle it: the spec giving the notice the request's `id`,
   or saying the notice comes only between the request and its result.
-- Revisit with M3.1b4 (the command log).
+- Observed: aprond sends `/help`'s notice before its result, in the
+  command's room (its source, read 2026-12-17); the live check is
+  `handcheck/m3.1b4.hc`.
 
 ### N146. A `command` to a connection without the capability (§4, §4.1)
 
