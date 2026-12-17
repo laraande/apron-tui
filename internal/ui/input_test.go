@@ -21,6 +21,8 @@ import (
 // outbox is what a test shell sent, by server.
 type outbox struct {
 	posts    []client.Post
+	cmds     []client.Command
+	cmdSrv   []int
 	srv      []int
 	discards []uint64
 	retries  []uint64
@@ -46,6 +48,14 @@ func inputShell(o Options, w, h int) (*Shell, *outbox) {
 		s.posts, s.srv = append(s.posts, p), append(s.srv, i)
 		return uint64(len(s.posts)), nil
 	}
+	m.sendCmd = func(i int, c client.Command) (uint64, error) {
+		if err := s.err; err != nil {
+			s.err = nil
+			return 0, err
+		}
+		s.cmds, s.cmdSrv = append(s.cmds, c), append(s.cmdSrv, i)
+		return uint64(100 + len(s.cmds)), nil
+	}
 	m.discard = func(i int, key uint64) (client.OutboxEntry, bool) {
 		s.discards = append(s.discards, key)
 		srv := &m.servers[i]
@@ -61,6 +71,15 @@ func inputShell(o Options, w, h int) (*Shell, *outbox) {
 	}
 	m.retrySend = func(_ int, key uint64) { s.retries = append(s.retries, key) }
 	return m, s
+}
+
+// cmdTexts are the commands' texts.
+func (s *outbox) cmdTexts() []string {
+	var out []string
+	for _, c := range s.cmds {
+		out = append(out, c.Text)
+	}
+	return out
 }
 
 // texts are the posts' texts.
@@ -108,23 +127,47 @@ func TestSendDraft(t *testing.T) {
 	}
 }
 
-// A line that starts with one / is not sent (commands are M3; the M2.3a
-// mockup's decision 6A): the status bar says so, and the draft stays.
-func TestSlashLineNotSent(t *testing.T) {
-	m, s := inputShell(Options{}, 100, 30)
+// A line that starts with one / goes to the server as a command, in the
+// current room, through the outbox (slice M3.1b2, B1, B2): the draft
+// clears, the history saves it, and nothing is sent as a message. /set
+// return with a bad value is local: its usage warning, the draft kept.
+func TestSlashLineGoesToServer(t *testing.T) {
+	m, s := outShell(Options{}, 100, 30)
 	keys(m, typed("/topic hello")...)
 	keys(m, "enter")
-	if len(s.posts) != 0 || string(m.draft) != "/topic hello" {
-		t.Fatalf("sent %q, draft %q", s.texts(), string(m.draft))
+	if len(s.posts) != 0 || len(m.draft) != 0 || !slices.Equal(s.cmdTexts(), []string{"/topic hello"}) {
+		t.Fatalf("posts %q, commands %q, draft %q", s.texts(), s.cmdTexts(), string(m.draft))
 	}
-	if bar := ansi.Strip(m.status(100).styled(false, true)); !strings.Contains(bar, "/topic not sent: commands come with M3 (// sends it)") {
-		t.Errorf("status bar %q", bar)
+	if c := s.cmds[0]; c.RoomID != m.cur.id || len(c.Mentions) != 0 || s.cmdSrv[0] != m.cur.srv {
+		t.Errorf("command %+v to server %d", c, s.cmdSrv[0])
 	}
-	keys(m, "ctrl+u")
+	if !slices.Equal(m.historyHere(), []string{"/topic hello"}) {
+		t.Errorf("history %q", m.historyHere())
+	}
 	keys(m, typed("/set return x")...)
 	keys(m, "enter")
-	if bar := ansi.Strip(m.status(100).styled(false, true)); !strings.Contains(bar, "/set return cr|lf is the one setting") || len(s.posts) != 0 {
+	if bar := ansi.Strip(m.status(100).styled(false, true)); !strings.Contains(bar, "/set return cr|lf") || len(s.posts) != 0 || len(s.cmds) != 1 {
 		t.Errorf("status bar %q, sent %q", bar, s.texts())
+	}
+}
+
+// N116 (B12): a /set line other than /set return goes to the server as a
+// command, its line breaks kept (B4); only a line whose first two words
+// are /set return runs here.
+func TestN116_OtherSetGoesToServer(t *testing.T) {
+	for _, line := range []string{"/set", "/set theme dark", "/set\ntheme dark", "/setx return", "/set returns lf", "/set  theme"} {
+		m, s := inputShell(Options{}, 100, 30)
+		m.draft = []rune(line)
+		keys(m, "enter")
+		if !slices.Equal(s.cmdTexts(), []string{line}) || len(m.draft) != 0 || m.returnSet != returnFromConfig {
+			t.Errorf("%q: commands %q, draft %q, return %v", line, s.cmdTexts(), string(m.draft), m.returnSet)
+		}
+	}
+	m, s := inputShell(Options{}, 100, 30)
+	m.draft = []rune("/set return lf")
+	keys(m, "enter")
+	if len(s.cmds) != 0 || m.returnSet != returnLF {
+		t.Errorf("/set return lf: commands %q, return %v", s.cmdTexts(), m.returnSet)
 	}
 }
 
@@ -434,15 +477,16 @@ func FuzzInputLayout(f *testing.F) {
 }
 
 // N116: the client runs exactly /set return cr|lf and /add-server itself
-// (slice M2.3f); every other / line, another /set included, is not sent
-// until M3, when it goes to the server as a command (§4.1). /add-server is
-// never sent, now or after M3 (B9).
+// (slice M2.3f); every other / line, another /set included, goes to the
+// server as a command (§4.1; slice M3.1b2, B12). /add-server is never
+// sent (B9).
 func TestN116_SetReturnAndAddServerAreLocal(t *testing.T) {
 	const (
-		ran    = iota // /set return ran: the draft is cleared
-		signIn        // /add-server ran its sign-in
-		usage         // /add-server ran, and gave its usage warning (B2)
-		kept          // not run: the M3 notice, or /set's own; the draft stays
+		ran      = iota // /set return ran: the draft is cleared
+		signIn          // /add-server ran its sign-in
+		usage           // /add-server ran, and gave its usage warning (B2)
+		kept            // not run: /set return's usage; the draft stays
+		toServer        // sent as a command: the draft is cleared
 	)
 	for _, tc := range []struct {
 		line string
@@ -455,10 +499,11 @@ func TestN116_SetReturnAndAddServerAreLocal(t *testing.T) {
 		{"/add-server a b", usage},
 		{"/set return LF", kept},
 		{"/set return lf now", kept},
-		{"/set theme dark", kept},
-		{"/settings", kept},
-		{"/add-servers chat2.example", kept},
-		{"/me waves", kept},
+		{"/set theme dark", toServer},
+		{"/set", toServer},
+		{"/settings", toServer},
+		{"/add-servers chat2.example", toServer},
+		{"/me waves", toServer},
 	} {
 		m, s := inputShell(Options{}, 100, 30)
 		fa := withAccounts(m, SignInOutcome{Cancelled: true})
@@ -477,8 +522,9 @@ func TestN116_SetReturnAndAddServerAreLocal(t *testing.T) {
 		case usage:
 			ok = notice == addUsage && len(fa.runs) == 0
 		case kept:
-			ok = string(m.draft) == tc.line && len(fa.runs) == 0 &&
-				(strings.Contains(notice, "commands come with M3") || strings.Contains(notice, "is the one setting for now"))
+			ok = string(m.draft) == tc.line && len(fa.runs) == 0 && notice == "/set return cr|lf" && len(s.cmds) == 0
+		case toServer:
+			ok = len(m.draft) == 0 && len(fa.runs) == 0 && slices.Equal(s.cmdTexts(), []string{tc.line})
 		}
 		if !ok || len(s.posts) != 0 {
 			t.Errorf("%q: draft %q, notice %q, sign-ins %d, sent %q; want outcome %d",

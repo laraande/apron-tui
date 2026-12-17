@@ -210,11 +210,14 @@ func (m *Shell) histKeyAs(ref roomRef, user string) (histKey, bool) {
 }
 
 // remember saves text, as Enter accepted it, in the current room's
-// history (B1).
-func (m *Shell) remember(text string) {
-	if k, ok := m.histKeyOf(m.cur); ok {
+// history (B1), and reports whether it did: not while the user_id is not
+// known (B12).
+func (m *Shell) remember(text string) bool {
+	k, ok := m.histKeyOf(m.cur)
+	if ok {
 		m.history.add(k, text, m.historyLimit())
 	}
+	return ok
 }
 
 // historyHere is the current room's history, newest first; empty while

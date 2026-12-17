@@ -40,7 +40,7 @@ func TestHelpListsWorkingBindings(t *testing.T) {
 			}
 		}
 		for _, c := range r.commands {
-			if in := len(listed[c]) > 0; in != (r.works && (commandsWork || r.run != nil)) {
+			if in := len(listed[c]) > 0; in != (r.works && r.run != nil) {
 				t.Errorf("%s: command %s listed %v", r.name, c, in)
 			}
 		}
@@ -145,8 +145,8 @@ func TestHelpFilter(t *testing.T) {
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
 			"Preferences", "Server panel", "View as plain text", "Load the gap or earlier messages", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Edit config.toml, then apply it",
-			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
-			"Sign in to the server at <address>"}},
+			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
+			"Sign in to the server at <address>", "Quit"}},
 		{"add-server", []string{"Sign in to the server at <address>"}},
 		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
 		{"config", []string{"Edit config.toml, then apply it", "Read config.toml again, apply it"}},
@@ -157,6 +157,13 @@ func TestHelpFilter(t *testing.T) {
 		{"/reconnect", []string{"Reconnect now"}},
 		// Ctrl+Y and /mouse (slice M2.4g, B4).
 		{"/mouse", []string{"Mouse capture on/off"}},
+		// /keys, /help and /quit (slice M3.1b2, B15); /mute and /status
+		// are listed for their keys only.
+		{"/keys", []string{"This help"}},
+		{"/help", []string{"This help"}},
+		{"/quit", []string{"Quit"}},
+		{"/mute", nil},
+		{"/status", nil},
 		{"pgup", []string{"Page up"}},
 		{"f2", []string{"Preferences"}},
 		{"f3", []string{"Server panel"}},

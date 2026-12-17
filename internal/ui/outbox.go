@@ -65,7 +65,12 @@ const maxSent = 50
 // (N115).
 func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	s := &m.servers[i]
+	prev := s.outbox
 	s.outbox = ev.Entries
+	cmds := m.commandsFailed(i, prev)
+	for _, d := range ev.Commands {
+		cmds = append(cmds, m.commandDone(i, d))
+	}
 	for _, c := range ev.Confirmed {
 		id, err := proto.ParseLogID(c.MessageID)
 		if c.Held || err != nil || (c.User != "" && c.User != s.youID) {
@@ -96,7 +101,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 		}
 		c.question, c.short = m.quitQuestion()
 	}
-	return nil // Update asks for outTick
+	return tea.Batch(cmds...) // Update asks for outTick
 }
 
 // outTickMsg redraws the rows that count down a retry_after wait.
@@ -187,15 +192,38 @@ func (m *Shell) postRoom(i int, room string) roomRef {
 	return roomRef{i, ""}
 }
 
+// isCommandEntry reports an entry that is a command (slice M3.1b2).
+func isCommandEntry(e client.OutboxEntry) bool { return e.Method == proto.MethodCommand }
+
+// entryRoom is the room an entry is for: a post's or a command's.
+func entryRoom(e client.OutboxEntry) string {
+	if isCommandEntry(e) {
+		return e.Command.RoomID
+	}
+	return e.Post.RoomID
+}
+
+// entryMessage is what an entry's row draws as its text: a post as
+// markdown as it will be posted, a command's line as typed.
+func entryMessage(e client.OutboxEntry) proto.Message {
+	if isCommandEntry(e) {
+		return postMessage(e.Command.Text, "plain")
+	}
+	return postMessage(e.Post.Text, e.Post.Format)
+}
+
 // postsAt are the outbox entries that show in ref's pane, in the order
-// sent.
+// sent. A command with no room has no row (B9).
 func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 	if ref.srv < 0 || ref.srv >= len(m.servers) {
 		return nil
 	}
 	var out []client.OutboxEntry
 	for _, e := range m.servers[ref.srv].outbox {
-		if m.postRoom(ref.srv, e.Post.RoomID) == ref {
+		if isCommandEntry(e) && e.Command.RoomID == "" {
+			continue
+		}
+		if m.postRoom(ref.srv, entryRoom(e)) == ref {
 			out = append(out, e)
 		}
 	}
@@ -264,7 +292,7 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 		}
 		if e.MayBePosted {
 			// N4: sent again after a failure that may have posted it.
-			o.words += g.dash + "it may have been posted already"
+			o.words += g.dash + "it may have " + m.did(e) + " already"
 		}
 		o.keys = keys("x discard", "e edit")
 	case e.Stalled:
@@ -299,6 +327,9 @@ func (m *Shell) failWords(e client.OutboxEntry) string {
 		return "may not have been sent: no answer before the connection dropped"
 	case client.InvalidReply:
 		return "may not have been sent: the server's answer was not understood"
+	case client.NoCommands:
+		// B8: written on an earlier connection, which may have run it.
+		return "failed: this server has no commands now; it may have " + m.did(e) + " already"
 	case client.OtherUser:
 		// N4, N114: one written under the old user_id may have been
 		// posted; one never written was not.
@@ -340,7 +371,7 @@ func (p *paneData) outItems() []item {
 	}
 	for k := range p.outs {
 		o := &p.outs[k]
-		items = append(items, item{key: itemKey{lastKey, postBase + int(o.e.Key), 0}, at: o.e.Written, out: o, m: postMessage(o.e.Post.Text, o.e.Post.Format)})
+		items = append(items, item{key: itemKey{lastKey, postBase + int(o.e.Key), 0}, at: o.e.Written, out: o, m: entryMessage(o.e)})
 	}
 	return items
 }
@@ -474,10 +505,10 @@ func (m *Shell) discardRow(o *outRow) tea.Cmd {
 	}
 	m.dropOut(m.cur.srv, e.Key)
 	if e.State == client.Sending || e.State == client.Unconfirmed {
-		return m.say("discarded; it may still be posted", stWarn)
+		return m.say("discarded; it may still "+m.do1(e), stWarn)
 	}
 	if e.MayBePosted {
-		return m.say("discarded; it may have been posted", stWarn)
+		return m.say("discarded; it may have "+m.did(e), stWarn)
 	}
 	return m.say("discarded", stWarn)
 }
@@ -491,8 +522,12 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 		return nil
 	}
 	// S-M11: text back into the input goes through Block.
-	back := []rune(cleanTyped(sanitize.Block(o.e.Post.Text).String()))
-	if len(back) > 0 && back[0] == '/' {
+	text := o.e.Post.Text
+	if isCommandEntry(o.e) {
+		text = o.e.Command.Text // as typed (B3)
+	}
+	back := []rune(cleanTyped(sanitize.Block(text).String()))
+	if len(back) > 0 && back[0] == '/' && !isCommandEntry(o.e) {
 		back = append([]rune{'/'}, back...) // typed as //x: Enter sends it as a message again
 	}
 	join := back
@@ -513,13 +548,29 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	if e.State == client.Sending || e.State == client.Unconfirmed {
 		// Written since the row was drawn: the call is forgotten, and the
 		// server may still post it.
-		return m.say("back in the input; it may still be posted: check the room before sending it again", stWarn)
+		return m.say("back in the input; it may still "+m.do1(e)+": check the room before sending it again", stWarn)
 	}
 	if e.MayBePosted {
 		// N4: the failure left it unknown whether the room has it.
-		return m.say("it may have been posted: check the room before sending it again", stWarn)
+		return m.say("it may have "+m.did(e)+": check the room before sending it again", stWarn)
 	}
 	return nil
+}
+
+// did and do1 are the words of what may have happened to an entry: a
+// post's `been posted` and `post`, a command's `run` (B3).
+func (m *Shell) did(e client.OutboxEntry) string {
+	if isCommandEntry(e) {
+		return "run"
+	}
+	return "been posted"
+}
+
+func (m *Shell) do1(e client.OutboxEntry) string {
+	if isCommandEntry(e) {
+		return "run"
+	}
+	return "be posted"
 }
 
 // dropOut takes an entry out of server i's outbox as the shell holds it,
@@ -527,6 +578,7 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 func (m *Shell) dropOut(i int, key uint64) {
 	s := &m.servers[i]
 	s.outbox = slices.DeleteFunc(slices.Clone(s.outbox), func(e client.OutboxEntry) bool { return e.Key == key })
+	delete(s.cmds, key) // a command's note goes with it
 }
 
 // quit is Ctrl+C: with posts in any outbox it asks first (decision 4A), in

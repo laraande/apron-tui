@@ -1016,8 +1016,11 @@ Rules:
   30 s, **holds the queue**: the rows behind it show `waiting for the message
   above`. So two messages can never be posted in the wrong order. Another
   write waits in the queue it names, in the code its room's, after the
-  entries made before it; whether `command` shares its room's queue is
-  the commands slice's to decide (M3.1b).
+  entries made before it. A `command` shares its room's queue with the
+  posts: it waits behind that room's posts and commands typed before it,
+  and what is typed after it waits behind it (slice M3.1b2, brief
+  docs/briefs/M3.1b2.md, B2). A command with no room is in the queue
+  of posts with none.
 - **Before the first sign-in** of the process an entry has no `user_id`
   yet: it takes the first sign-in's (agreed for M2.3b1). It was never
   written, so it cannot be a duplicate.
@@ -1133,7 +1136,7 @@ Rules:
     view. A post to the default room or to a room gone since gets no
     such row (N117), nor does a late result for a user signed out since;
     a sign-in as another account drops the rows.
-  - **Quitting** (decision 4A): `Ctrl+C` (and `/quit`, M3) with any entry
+  - **Quitting** (decision 4A): `Ctrl+C` (and `/quit`) with any entry
     asks in the status bar (D§8.2 Confirm): `quit and drop 2 unsent, 1
     may still post? y/N` (`may still post`: written with no answer; it
     goes when the bar is too narrow). The count follows the
@@ -1141,10 +1144,52 @@ Rules:
     question closes. `n`, `Esc` and Enter keep
     them; a second `Ctrl+C` quits; a question open before it (a paste)
     comes back on no.
+  - A `command` has a row like a post's (slice M3.1b2, B3): the same
+    states (`queued`, `waiting for the message above`, `no reply`,
+    `no reply yet`), with `R`, `x` and `e`; `e` puts the line back as
+    typed. Where a post's words say `posted`, a command's say `run`:
+    `it may have run already`, `discarded; it may still run`,
+    `discarded; it may have run`, `back in the input; it may still
+    run: check the room before sending it again`, `it may have run:
+    check the room before sending it again`. It counts in the status
+    bar and in the quit question as a post does.
+  - **A command's end** (B5, B6). On its result the row becomes a dim
+    echo of the line in the room, `› /kick @bob spamming`, with every
+    line of the command, placed after the newest message the room had
+    when it was queued, so what came while it waited shows under it.
+    It is the client's own line, in memory only. The result's body is
+    ignored (M4's uploads read its `embeds`). An `error` answer ends the
+    entry (a `retry_after` waits, as for a post, and a third fails it):
+    no failed row, and the echo gets the error's `message`, sanitized,
+    after its last line: `› /kick @bob spamming — Only moderators can
+    kick`. With the input empty the line also goes back into it
+    (UX-10); with a draft there, the draft is left. The server's answer
+    is a `~private` notice in the room (spec A.1), shown as notices are
+    and never stored.
+  - **A command with no room** (B9) has no row and no echo: the status
+    bar says `› /kick @bob` while it waits, and its result the same way;
+    its error says `› /kick @bob — Only moderators can kick` as a
+    warning; a failure of B3's kinds says `/kick @bob failed:
+    <words>; it is in the input history`, and the entry is discarded
+    (it has no row for `x`).
+  - **Without `command`** (B7, B8). A line that would be a command says
+    `this server has no commands (// sends it as a message)` in the
+    status bar when the server's frame is known to lack `command`:
+    nothing is sent, the draft is kept and not saved. A command typed
+    before any server frame is queued; one whose connection, when it is
+    written, lacks `command` is not written (never a request without its
+    capability) and ends as an error whose message is `this server has
+    no commands`, on its echo. One written before, on a connection that
+    dropped with no answer, may have run: it becomes a failed row,
+    `failed: this server has no commands now; it may have run already`.
   - Other entries (M3, M4) have no row: they count in the status bar,
     and a failure is a local notice in the room.
-- A command that fails puts its text back into the input when the input is
-  empty (UX-10).
+- A command whose error comes while its room is in view puts its text back
+  into the input when the input is empty (UX-10). Otherwise, and for a
+  failed row or a command with no room, the line is in the input history
+  when the history saved it: it saves none before the user_id is known
+  (B12), and a failed command with no room says `it is in the input
+  history` only when it is.
 - `auth` is never in the outbox. It is executed again on each connection, with
   a new `id` (§1.2). Reads are never in the outbox; recovery sends new ones.
   `activity` and `ping` are dropped on disconnect; current typing and read
@@ -2768,12 +2813,13 @@ A test walks the binding table and fails if an action has only extras.
   draft through the outbox (§5.4) with `format: "markdown"` and, until
   M3's completion, no `mentions`; line breaks at its end are dropped, and
   a draft of spaces and line breaks sends nothing. A line that starts
-  with one `/` is a command: until M3 only `/set return cr|lf`,
+  with one `/` is a command: `/set return cr|lf`,
   `/add-server <address>` (D§7.1, slice M2.3f), `/read` and `/read all`
-  (D§4.5, slice M2.4b), `/reconnect` (D§8.7, slice M2.4d) and `/mouse`
-  (D§8.1, slice M2.4g) run, and any other is not sent, the status bar
-  saying `/topic not sent: commands come with M3 (// sends it)` with the
-  draft kept (6A); `//` sends the
+  (D§4.5, slice M2.4b), `/reconnect` (D§8.7, slice M2.4d), `/mouse`
+  (D§8.1, slice M2.4g), `/keys`, `/quit` and, where the server has no
+  commands, `/help` (slice M3.1b2) run here, and any other goes to the
+  server as a `command` (D§8.7, slice M3.1b2, brief
+  docs/briefs/M3.1b2.md); `//` sends the
   line without its first `/`. A paste only inserts (Paste, below).
   Rooms with a draft have no mark in the sidebar (7A).
 - **`Up` in an empty input** (decision 1) enters selection mode on the newest
@@ -2784,7 +2830,8 @@ A test walks the binding table and fails if an action has only extras.
   outbox (`//topic` as `//topic`), `/set return cr|lf`, `/read
   [all]`, `/reconnect` and `/mouse` when they ran, and
   `/add-server <address>` when it succeeded (D§7.1, slice M2.3f).
-  A line Enter refused (a command not sent, too long, no room, not
+  A command is saved when it is queued (slice M3.1b2, B2). A line Enter
+  refused (a server without commands, too long, no room, not
   signed in) is not; a post that later fails, or is discarded with `x`,
   stays. One history per room, keyed by the server's normalized address
   (as the token store keys it), the account's `user_id` on it and the
@@ -2921,8 +2968,11 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   that starts with one `/` runs it as Enter does, whatever `return_key`
   says: a command is one line, and otherwise `/set return lf` could not
   be run where Return sends `\n` (found in the browser check of the M2.3a
-  mockup). The Preferences show `return_key` from `/set, until quit`;
-  a reload that changes `return_key` in the file wins over `/set`.
+  mockup). This also sends a one-line server command, so in a terminal
+  without keyboard enhancements a multi-line command is typed with
+  Alt+Enter or Shift+Enter (slice M3.1b2). The Preferences show `return_key`
+  from `/set, until quit`; a reload that changes `return_key` in the file
+  wins over `/set`.
 - **The hint.** In legacy mode, when a lone `\n` inserted a line break and no
   `\r` has arrived in this process, the status bar shows `Return made a new
   line? /set return lf`, on its right in place of the key hint and in the
@@ -3257,7 +3307,7 @@ a middle trim keeps (D§4.6).
 |---|---|---|---|
 | `Enter` sends | `message {room_id, body:{text, format:"markdown", mentions?}, reply_to?}` (§3.5.1). Through the outbox (D§5.4). Confirmed by the result's `message_id`; shown when the broadcast arrives. | - | - |
 | Newline | `Ctrl+J`; extras in D§8.3 | - | - |
-| `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1) | `command` | Message: "this server has no commands". Never sent as a message. |
+| `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1); M3.1b2 sends `room_id` only, the others come with their slices (a command that names a user, such as aprond's `/kick`, waits for mentions). Through the outbox, in its room's queue (D§5.4; slice M3.1b2). | `command` | Status bar: `this server has no commands (// sends it as a message)`, nothing sent, the draft kept and not saved. Never sent as a message. |
 | `//...` | A `message` whose text starts with one `/` (§4.1) | - | - |
 | Empty text | Not sent (§3.5.1: `invalid_params`) | - | - |
 | Outgoing text | Bidirectional controls are removed from what the user sends as well (decision 6; D§9.1) | - | - |
@@ -3273,23 +3323,36 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/status <value>` | `me {status}`; only `online`, `""`, and the values in `server.status` are offered (§4.5.1) | `status` | as above |
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
 | `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
-| `/members`, `/keys`, `/quit`, `/set return cr\|lf` | Local | - | - |
+| `/members`, `/set return cr\|lf` | Local; `/set return` is local, and every other `/set` line goes to the server as a `command` (N116; slice M3.1b2, B12). Its usage warning is `/set return cr\|lf`. | - | - |
+| `/keys` | Local: opens the help overlay (D§8.2; slice M3.1b2, B11). Saved to the input history, the draft cleared. With anything after it, `/keys takes nothing after it`, the draft kept. | - | **Never sent as a `command`**: so a server's own `/keys` cannot be reached from the input; `//keys` sends a message. |
+| `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
 | `/mouse` | Local: what `Ctrl+Y` does, mouse capture off or on until apron-tui quits, with a notice (D§8.1; slice M2.4g, brief docs/briefs/M2.4g.md) | - | **Never sent as a `command`**, now or after M3 (N116): so a server's own `/mouse` cannot be reached from the input; `//mouse` sends a message. It is saved to the input history, the draft cleared. With anything after it, it says `/mouse takes nothing after it`, the draft kept. |
 | `/reconnect` | Local: what `Ctrl+T` does, every server that waits to reconnect connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
 | `/read`, `/read all` | Local: mark the current room read, or every room of its server (D§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
 | `/upload <path> [caption]` | `message` with `embeds: [{kind: "upload", title}]`, then a `PUT` of the file to `write_url` (§4.8.3, §4.8.4). Below. | `embed:upload` | Local notice `this server takes no attachments`. **Never sent as a `command`**: that would send a local path to the server. So a server's own `/upload` cannot be reached from the input (§4.1: which commands exist is server policy); `//upload` sends a message. |
-| `/help` | With `command`: sent to the server, which knows its commands; under the server's answer the client adds one local line, `apron-tui keys: /keys (or Esc, then ?)`. Without: the local help overlay. | - | - |
+| `/help` | With `command`: sent to the server, which knows its commands; under the server's answer, or its error, the client adds one local line, `apron-tui keys: /keys (or Esc, then ?)` (slice M3.1b2, B10). With words after it (`/help kick`) it goes as typed, without the line. Without `command`, or when the current server has no session (signed out) or its capabilities are not known yet (no `server` frame in this run): the local help overlay, saved and the draft cleared, nothing queued (agreed by the user, 2026-12-16). With words after it, `/help` goes the way of any command (signed out: `<server> is not signed in: nothing sent`; before the `server` frame: queued, B8), and only without `command` says `/help takes nothing after it`, the draft kept. | - | - |
 
 The commands the client runs itself in this table, so far `/read`,
-`/set`, `/mouse`, `/reconnect` and `/add-server`, are one line each: a
+`/set return`, `/mouse`, `/reconnect`, `/add-server`, `/keys` and
+`/quit` (and `/help` without `command`, a session or a known `server`
+frame), are one line each: a
 draft that starts with one and has a line break inside (`\n`, U+2028 or
 U+2029) says `<name> takes one line`, nothing runs, and the draft is
 kept and not saved to the history; line breaks and spaces at the end do
 not count (slice M3.1b1, brief docs/briefs/M3.1b1.md). A line sent to
-the server as a `command`, a fallback in this table included, is not
-checked this way.
+the server as a `command` is not checked this way: it keeps its line
+breaks, and loses only the spaces and line breaks at its end (slice
+M3.1b2, B4; N144). The names of the table's other rows go to the server
+as a `command` until their slices make them local: `/join`, `/leave`,
+`/thread`, `/members`, `/log`, `/server`, `/nick`, `/status`, `/mute` and
+`/unmute` (B14). `/upload` and `/notify` are kept back until M4: a line
+whose first word is one of them says `/upload comes with M4` (or
+`/notify comes with M4`) as a warning, is never sent, and the draft is
+kept and not saved, a line break inside or not (B13). The help lists the
+commands that run here (B15): `/help` is among them, though on a server
+with `command` it goes to the server, which lists its own.
 
 **Commands from a server.** The tables above are for what the user
 types. A command that comes from a server, as a button of an `actions`

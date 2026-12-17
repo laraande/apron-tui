@@ -38,7 +38,8 @@ func sendText(m *Shell, text string) {
 }
 
 // B1: what Enter accepted is saved as typed (//x as //x), and /set
-// return when it ran; a line Enter refused is not, and its draft stays.
+// return when it ran, and a command when it was queued (M3.1b2, B2); a
+// line Enter refused is not, and its draft stays.
 func TestHistorySavesAccepted(t *testing.T) {
 	m, s := histShell(Options{})
 	sendText(m, "hello")
@@ -51,7 +52,7 @@ func TestHistorySavesAccepted(t *testing.T) {
 	keys(m, "ctrl+u")
 	sendText(m, "/set return maybe")
 	keys(m, "ctrl+u")
-	if want := []string{"/set return lf", "//topic", "hello"}; !slices.Equal(m.historyHere(), want) {
+	if want := []string{"/topic refused", "/set return lf", "//topic", "hello"}; !slices.Equal(m.historyHere(), want) {
 		t.Errorf("history %q, want %q", m.historyHere(), want)
 	}
 	if want := []string{"hello", "/topic"}; !slices.Equal(s.texts(), want) {

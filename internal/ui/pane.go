@@ -86,11 +86,14 @@ type item struct {
 	// out is an outbox row (outbox.go): a post that waits, or one posted
 	// whose message the room lacks; nil for anything else.
 	out *outRow
+	// echo is a command that ended, shown as its echo (command.go); nil
+	// for anything else.
+	echo *echoNote
 }
 
 // block reports an item drawn as a block of its own, in no day or group:
 // a state row or an outbox row.
-func (it *item) block() bool { return it.local != nil || it.out != nil }
+func (it *item) block() bool { return it.local != nil || it.out != nil || it.echo != nil }
 
 // message reports an item that is a message of the room.
 func (it *item) message() bool { return !it.block() && !it.notice }
@@ -100,6 +103,8 @@ type paneData struct {
 	view    *client.RoomView // the latest; nil until the first
 	notices []notice
 	own     []ownNote // the client's own notices (states.go)
+	// echoes are the commands that ended in this room (command.go).
+	echoes []echoNote
 	// retrying: R ran the room's recovery again, and no result came yet.
 	retrying bool
 	// The outbox's rows (outbox.go): the posts that wait, as of the last
@@ -423,6 +428,10 @@ func (p *paneData) build(youID, youName string) {
 		}
 		p.items = append(p.items, ownItem(o))
 	}
+	for k := range p.echoes {
+		e := &p.echoes[k]
+		p.items = append(p.items, item{key: e.key, at: e.at, echo: e})
+	}
 	p.items = append(p.items, p.outItems()...)
 	slices.SortStableFunc(p.items, func(a, b item) int { return a.key.cmp(b.key) })
 	you := p.you() // the session's user_id, as for reactions
@@ -573,6 +582,10 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 				for _, l := range m.outLines(p, it, w) {
 					add(l, k, partOut)
 				}
+			} else if it.echo != nil {
+				for _, l := range m.echoLines(it, w) {
+					add(l, k, partLocal)
+				}
 			} else {
 				for _, l := range m.localLines(it, w) {
 					add(l, k, partLocal)
@@ -656,6 +669,8 @@ func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
 		var rows int
 		if it.out != nil {
 			rows = len(m.outLines(p, it, w))
+		} else if it.echo != nil {
+			rows = len(m.echoLines(it, w))
 		} else {
 			rows = len(m.localLines(it, w))
 		}

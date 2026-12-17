@@ -568,9 +568,9 @@ func (m *Shell) newer(c *paneLayout, end int) int {
 	}
 	k := 0
 	for i, f := range c.first {
-		// Past the window's end is below the view too. An outbox row is
-		// yours, not news.
-		if (f >= end || i >= c.end) && items[i].out == nil && !m.pv.seen.has(items[i].key) {
+		// Past the window's end is below the view too. An outbox row or an
+		// echo is yours, not news.
+		if (f >= end || i >= c.end) && items[i].out == nil && items[i].echo == nil && !m.pv.seen.has(items[i].key) {
 			k++
 		}
 	}

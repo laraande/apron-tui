@@ -177,5 +177,6 @@ func (s *server) serverFrame(ev client.ServerChanged) {
 	s.apron, s.agent = ev.Server.Apron, ev.Server.Agent
 	s.desc, s.caps = ev.Server.Description, slices.Clone(ev.Server.Capabilities)
 	s.hasStatus, s.hasStatusKnown = ev.Server.HasCapability("status"), true
+	s.hasCommand, s.hasCommandKnown = ev.Server.HasCapability("command"), true
 	s.statusList = slices.Clone(ev.Server.Status)
 }

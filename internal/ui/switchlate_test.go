@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -395,6 +396,27 @@ func TestSwitchInInputSendEndsLateWait(t *testing.T) {
 	}
 	if r := m.roomOf(m.cur); r.read.unread != 0 || r.read.r != store.LogID(recs[32].id) {
 		t.Errorf("R %v, %d unread; want the new messages read (R %v)", r.read.r, r.read.unread, store.LogID(recs[32].id))
+	}
+}
+
+// A command sent from the input during the wait ends it as a post does
+// (found by the code review): its row stays in view at the bottom.
+func TestSwitchInInputCommandEndsLateWait(t *testing.T) {
+	var now time.Time
+	m, recs := staleOps(t, &now)
+	m.sendCmd = func(int, client.Command) (uint64, error) { return 1, nil }
+	m.servers[0].hasCommand, m.servers[0].hasCommandKnown = true, true
+	keys(m, "ctrl+k")
+	keys(m, append(typed("ops"), "enter")...)
+	keys(m, append(typed("/kick @bob"), "enter")...)
+	feed(m, serverMsg{0, client.OutboxChanged{Entries: []client.OutboxEntry{
+		{Key: 1, Method: proto.MethodCommand, Command: client.Command{RoomID: "o", Text: "/kick @bob"}, State: client.Sending}}}})
+	feed(m, opsView(recs))
+	if m.pv.late || m.pv.held {
+		t.Errorf("late %v, held %v; want the wait ended by the command", m.pv.late, m.pv.held)
+	}
+	if !m.pv.bottom || !strings.Contains(plainScreen(m), "/kick @bob") {
+		t.Errorf("bottom %v; want the bottom with the command's row in view:\n%s", m.pv.bottom, plainScreen(m))
 	}
 }
 
