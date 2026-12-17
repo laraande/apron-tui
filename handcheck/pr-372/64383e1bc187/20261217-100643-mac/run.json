@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 372,
+  "head": "64383e1bc18797586d58a6adbe0d7b4cccd4c946",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "39022ece999e92dfbaf6b046b050c35e66051ef1",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-17T10:06:43-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.1c1.hc",
+      "sha256": "de109cee88ea4b2212e311c2279e9e6d1730df33976eebf6fed052d071d1d940",
+      "checks": [
+        {
+          "label": "typing / opens the list above the input, with the badge INSERT and its hint",
+          "result": "pass"
+        },
+        {
+          "label": "typing narrows it to the names that start with the text",
+          "result": "pass"
+        },
+        {
+          "label": "Down, Tab and Ctrl+N move the ▶ and wrap",
+          "result": "pass"
+        },
+        {
+          "label": "Enter puts the chosen name in the draft with a space and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes it and keeps the text; typing on keeps it closed; Tab opens it again",
+          "result": "pass"
+        },
+        {
+          "label": "a command typed in full runs with Enter, the popup or not",
+          "result": "pass"
+        }
+      ],
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=372",
+  "published_by": "laraande"
+}
