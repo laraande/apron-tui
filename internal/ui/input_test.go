@@ -158,6 +158,9 @@ func TestN116_OtherSetGoesToServer(t *testing.T) {
 	for _, line := range []string{"/set", "/set theme dark", "/set\ntheme dark", "/setx return", "/set returns lf", "/set  theme"} {
 		m, s := inputShell(Options{}, 100, 30)
 		m.draft = []rune(line)
+		if feed(m); m.compShown() {
+			keys(m, "esc") // "/set" starts "/set return": Enter would choose it (M3.1c1, B5)
+		}
 		keys(m, "enter")
 		if !slices.Equal(s.cmdTexts(), []string{line}) || len(m.draft) != 0 || m.returnSet != returnFromConfig {
 			t.Errorf("%q: commands %q, draft %q, return %v", line, s.cmdTexts(), string(m.draft), m.returnSet)
@@ -508,6 +511,9 @@ func TestN116_SetReturnAndAddServerAreLocal(t *testing.T) {
 		m, s := inputShell(Options{}, 100, 30)
 		fa := withAccounts(m, SignInOutcome{Cancelled: true})
 		keys(m, typed(tc.line)...)
+		if m.compShown() {
+			keys(m, "esc") // "/set" starts "/set return": Enter would choose it (M3.1c1, B5)
+		}
 		keys(m, "enter")
 		notice := ""
 		if m.notice != nil {

@@ -90,6 +90,9 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 		m.overlayView(out, w, h)
 		cur = nil
 	}
+	if m.compShown() {
+		m.overlayComplete(out, w, h) // over the input, under a menu (M3.1c1)
+	}
 	if m.menu != nil {
 		m.overlayMenu(out, w, h)
 		cur = nil

@@ -89,6 +89,13 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 			k = "enter"
 		}
 	}
+	if m.top() == modeInput {
+		// The completion popup, when shown, has its keys before the
+		// table (slice M3.1c1, B5–B9).
+		if cmd, ok := m.compKey(msg, k); ok {
+			return cmd
+		}
+	}
 	a := lookup(k, m.top(), len(m.draft) == 0)
 	if a == 0 && m.top() == modeInput && msg.Mod&tea.ModAlt != 0 {
 		// One without a binding (V-UX-8).
@@ -114,12 +121,17 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 // (docs/DESIGN.md §8.2, V-UX-8).
 func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
 	m.escape()
+	return m.key(withoutAlt(msg))
+}
+
+// withoutAlt is Alt+key as the key alone, with its text.
+func withoutAlt(msg tea.KeyPressMsg) tea.KeyPressMsg {
 	plain := msg
 	plain.Mod &^= tea.ModAlt
 	if plain.Text == "" && plain.Mod == 0 && unicode.IsPrint(plain.Code) {
 		plain.Text = string(plain.Code)
 	}
-	return m.key(plain)
+	return plain
 }
 
 // do runs action a, pressed as key k, and reports whether the shell
@@ -160,6 +172,10 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actSetReturn, actAddServer, actNick:
 		// A command (/set return, /add-server, /nick), run from the input
 		// (input.go).
+	case actComplete:
+		m.compTab()
+	case actCompleteMove, actCompleteChoose, actCompleteClose:
+		// The popup's keys (compKey); nothing elsewhere.
 	case actRedraw:
 		return tea.ClearScreen, true
 	case actHelp:
@@ -285,7 +301,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 }
 
 // escape is the one rule for Esc (docs/DESIGN.md §8.2), in order:
-//  1. close the topmost overlay, popup, or confirm: the help, whose
+//  1. close the topmost overlay, popup, or confirm: the completion
+//     popup, over the input, the text kept (M3.1c1); the help, whose
 //     filter is cleared first; the Preferences (M2.2h1); the switcher, at once, also with text typed
 //     (agreed on the M2.2c mockup); the input history's popup, the draft
 //     as it was (M2.3e); the server panel (M2.4e1); confirm, as its no
@@ -309,6 +326,10 @@ func (m *Shell) escape() {
 	case modeConfirm:
 		m.answer(false)
 	case modeInput:
+		if m.compShown() {
+			m.comp.closed = true // rule 1: the popup first (M3.1c1, B7)
+			return
+		}
 		m.enterSelect()
 	case modeSelection, modeRooms:
 		m.toInput()

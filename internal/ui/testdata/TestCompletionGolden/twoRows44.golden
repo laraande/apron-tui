@@ -1,0 +1,25 @@
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m      
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+[2m──────────────────[m[1m Today [m[2m───────────────────[m
+[1;32mAda[m  [2m14:21[m                                  
+[2m┌─ commands ─────────────────── Esc close ─┐[m
+[2m│[m[7m▶ [m[7m/reconnect[m[7m  [m[7mReconnect now[m[7m               [m[2m│[m
+[2m│[m  [1m/read[m       [2mMark read past unloaded mes…[m[2m│[m
+[2m│[m  [1m/read all[m   [2mMark read past unloaded mes…[m[2m│[m
+[2m└──────────────────────────────────────────┘[m
+[1m› [m/re and some more text to fill the row and
+   some more text to fill the row and some m
+  ore text to fill the row and some more tex
+  t to fill the row                         
+[1;44;30m INSERT [m live[2m · [mExample Chat                
+-- cursor 5,19

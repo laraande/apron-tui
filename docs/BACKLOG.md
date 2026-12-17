@@ -813,6 +813,22 @@ the entry itself. An entry is removed in the PR that fixes it.
   the input history), or let `R` and `x` reach an entry with no row,
   for example from the status bar.
 
+### `/help` says "This help" where the server answers it
+
+- **Kind:** bug
+- **What goes wrong:** the help and the completion popup describe
+  `/help` as "This help", but on a server whose `server` frame lists
+  `command`, a bare `/help` goes to the server (`localRow`, M3.1b2),
+  which answers with its command list as notices; the help overlay
+  does not open.
+- **Where seen:** the code review of slice M3.1c1 (m3/completion),
+  2026-12-17; the help has shown this text since M3.1b2.
+- **Severity:** low: the text is wrong, not the action; the server's
+  answer is shown.
+- **Fix:** fix lane: give `/help` a text that covers both cases (the
+  help here, or the server's commands), or a row text that follows the
+  server's frame.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1550,7 +1566,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   room, as `Enter` on it does; the wheel moves the switcher's selection.
   Today taps and the wheel do nothing while the switcher is open (slice
   M2.4g, docs/briefs/M2.4g.md, B7), as in the help, Preferences and the
-  history popup.
+  history popup. The completion popup (slice M3.1c1) takes none either
+  (the user, 2026-12-17): a tap on one of its rows chooses it as
+  `Enter` does, and the wheel moves its `▶`, with the same hit test.
 - **Why later:** out of scope for M2.4g, which took the taps on the
   sidebar, the pane and the input (2026-12-14). Under 60 columns there
   is no sidebar, so on the phone the switcher is the only way to tap a
@@ -1558,8 +1576,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Proposal:** a hit test from the switcher's drawn rows, as the
   sidebar's reads the rows it draws (DESIGN §8.1: no second layout).
 - **Done when:** a tap on a switcher row switches to its room and keeps
-  the mode the switcher came from, the wheel moves its selection, and
-  tests at 100, 72 and 44 columns pin both.
+  the mode the switcher came from, a tap on a completion popup row
+  chooses it, the wheel moves the selection of each, and tests at 100,
+  72 and 44 columns pin both.
 
 ### A tap in the input puts the cursor at the tapped column
 
@@ -1734,6 +1753,29 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   PR that touches its file.
 - **Done when:** each is fixed, or dropped with a reason; the entry
   goes when the last one is.
+
+### The `/` list's rows with their hints and their own texts
+
+- **Kind:** enhancement
+- **What:** the completion popup's `/` rows (slice M3.1c1,
+  docs/briefs/M3.1c1.md, B2) are the binding table's commands in the
+  help's order, each with the help's text, so `/keys` comes before
+  `/help`, `/nick`'s text repeats its hint (`Set your name: /nick
+  <name>`), and no row has a hint column of its own. The M3.1c mockup
+  shows the rows as `/help`, `/keys`, `/quit`, … with a hint
+  (`<name>`, `cr|lf`, `online|dnd|invisible|none`) and a short text
+  (`Set your name`) apart, which also leaves room for the server's
+  commands in c3 (`name`, `hint`, `description`).
+- **Why later:** c1 took the simplest source, the table's help text
+  (the builder's interim answer, 2026-12-17), so the table stays the one
+  list of commands; a hint and a text per command need a new field of the
+  table's rows.
+- **Proposal:** a `hint` and a `desc` on each command of a row that has
+  a `run`, drawn as the mockup does, in the order the mockup has; the
+  help's text unchanged.
+- **Done when:** the `/` rows show each command's hint dim after its
+  name, as the mockup does, with a test that every command of a working
+  row that runs has both, and the goldens are updated.
 
 ## When the phone can reach the Pi
 

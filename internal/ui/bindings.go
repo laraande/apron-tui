@@ -85,6 +85,10 @@ const (
 	actView // v on a selected message: open it
 	// /nick <name> (slice M3.1b3).
 	actNick
+	// The completion popup's keys (slice M3.1c1): move in it, choose, close.
+	actCompleteMove
+	actCompleteChoose
+	actCompleteClose
 )
 
 // scope is where a key has its binding.
@@ -98,6 +102,7 @@ const (
 	inRooms           // the sidebar cursor (ROOMS, slice M2.2d4)
 	inPrefs           // the Preferences overlay (PREFS, slice M2.2h2)
 	inServer          // the server panel (SERVER, slice M2.4e1)
+	inComplete        // the completion popup over the input (slice M3.1c1): compKey has these keys
 )
 
 // binding is one key of an action.
@@ -105,6 +110,15 @@ type binding struct {
 	key   string // as tea.Key.String() names it: "ctrl+k", "esc", "j", "G"
 	scope scope
 	extra bool // only where the terminal reports it (§8.3, right column)
+}
+
+// helpText is the row's text in the help and the command list: its
+// help's name for it, or else its name.
+func (r row) helpText() string {
+	if r.help != "" {
+		return r.help
+	}
+	return r.name
 }
 
 // row is one action of the table.
@@ -272,7 +286,12 @@ var bindings = []row{
 	// The input history (slice M2.3e): Ctrl+R its popup; Alt+Up and
 	// Alt+Down step through it in the input.
 	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput), extra("alt+up", inInput), extra("alt+down", inInput)}, works: true},
-	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}},
+	// The completion popup (slice M3.1c1, B14): Tab opens it on a word it
+	// completes; its own keys are compKey's, before the table.
+	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}, works: true, help: "Open the command list, on a / word"},
+	{act: actCompleteMove, name: "Complete", keys: []binding{always("up", inComplete), always("down", inComplete), always("ctrl+p", inComplete), always("ctrl+n", inComplete), always("tab", inComplete), extra("shift+tab", inComplete)}, works: true, help: "Move in the list"},
+	{act: actCompleteChoose, name: "Complete", keys: []binding{always("enter", inComplete)}, works: true, help: "Put the name in the draft"},
+	{act: actCompleteClose, name: "Complete", keys: []binding{always("esc", inComplete)}, works: true, help: "Close the list, the text stays"},
 	{act: actDeleteBack, name: "Delete backward", keys: []binding{always("backspace", inInput), always("ctrl+h", inInput)}, works: true},
 	// The input's editing keys (slice M2.3a, the mockup's smaller
 	// choices). Up in an empty input is selection mode (actSelect, the
@@ -336,6 +355,8 @@ func lookup(key string, md mode, empty bool) action {
 				if md != modeServer {
 					continue
 				}
+			case inComplete:
+				continue // compKey's, while the popup is shown
 			case anywhere:
 				if found == 0 {
 					found = r.act

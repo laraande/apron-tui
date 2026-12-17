@@ -2716,7 +2716,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Thread title | `THREAD` | `t` in selection, `/thread` | `Esc`, Enter | A one-line prompt |
 | Selection | `SELECT` | `Esc` or `Up` in an empty input | `Esc`, `i` | The selected row has a `▶` marker |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then selection mode in the new room); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile. A switch keeps the mode it came from, and the cursor counts as selection (slice M2.4h, `docs/briefs/M2.4h.md`) |
-| Completion popup | (as below it) | typing `/`, `@`, `#`, `:` | `Esc`, a choice | |
+| Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `INSERT` and its keys come before the binding table. Only `/` with the commands that run in apron-tui is built (slice M3.1c1, `docs/briefs/M3.1c1.md`; `#` and `:` are c2's, the server's commands c3's, `@` f's) |
 | Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
@@ -2795,7 +2795,7 @@ A test walks the binding table and fails if an action has only extras.
 | Load the gap or earlier messages | `Enter` in selection mode, on a selected gap or older row: loads a page, or tries again after a failure (D§6.4) | - |
 | Mark read past unloaded messages | `/read`, `/read all`; `m` in selection mode, on a selected gap, failure or older row (D§4.5; slice M2.4b) | - |
 | Input history | `Ctrl+R` (a search popup, as in a shell) | `Alt+Up`/`Alt+Down` |
-| Complete | `Tab` | - |
+| Complete | `Tab` opens the popup on a word it completes (slice M3.1c1); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
 | Edit the input | `Left`, `Right`; `Up`, `Down` in a draft that holds text; `Ctrl+U` deletes the cursor's line | - |
 | Return key | `/set return cr`, `/set return lf` (until quit; `return_key` keeps it) | - |
@@ -2900,7 +2900,18 @@ A test walks the binding table and fails if an action has only extras.
   the key is `Esc`, then the key, as for any `Alt` key without a
   binding (D§8.2).
 - **While a popup is open**, `Ctrl+N`/`Ctrl+P`, `Up`/`Down`, and
-  `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13).
+  `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13). The
+  completion popup (slice M3.1c1, `docs/briefs/M3.1c1.md`, B5–B9) also
+  closes on `Left`, `Right`, `Ctrl+U`, `Ctrl+J`, `Shift+Up`/`Shift+Down`
+  and `PgUp`/`PgDn`, and on `Ctrl+K`, `F1`, `F2` and `F3`, which then
+  do what they do; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; an
+  `Alt+<key>` with no binding is `Esc`, then the key, so it closes the
+  popup and types the key. Without keyboard enhancements, a `Ctrl+J`
+  on the popup is `Enter` (a `\n` may be Return, and a typed one runs a
+  one-line command there anyway), as in selection mode; a chosen name
+  holds the popup closed (as `Esc` does) until `Tab`, a room switch, or
+  a draft that is no longer a command word (`compSync`), so the next
+  `Enter` sends it.
 - **`?` is an ordinary character in the input.** It opens help only in
   selection mode (UX-11), whose status-bar hint names it (`? help · i or
   Esc back`); the input's hint says `Esc select`, the way there.
@@ -3510,7 +3521,7 @@ Images pasted from a clipboard cannot be sent: a terminal pastes text only.
 
 | Trigger | Source | Capability | Fallback |
 |---|---|---|---|
-| `/` | Local commands plus `ext:command_list` `commands[]` (name, hint, description), asked when the user first types `/` on a connection, kept for one `user_id` (ext_command_list) | `ext:command_list` | Local commands and `/help` |
+| `/` | Local commands plus `ext:command_list` `commands[]` (name, hint, description), asked when the user first types `/` on a connection, kept for one `user_id` (ext_command_list). The local commands, the rows of the binding table that the help lists (apron-tui's own commands; `localRow` sends some of them to a server that takes them), with the help's text, are built (slice M3.1c1, `docs/briefs/M3.1c1.md`: the popup opens on `/` as the draft's first character, matches the start of a name, case as typed, and shows nothing for `//`, a line break or no match); the server's commands are slice c3's | `ext:command_list` | Local commands and `/help` |
 | `@` | The room's members and kept user objects (§4.2.2, §3.3.1). Each choice shows `user_id` and name. | member lists need `rooms` | Users seen as `from` in the room |
 | `#` | Known rooms | - | - |
 | `:` | Embedded emoji shortcode table; inserts the emoji itself | - | - |
