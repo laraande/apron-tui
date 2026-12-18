@@ -317,12 +317,15 @@ While they run, fill in what the draft still lacks.
 One review pass per branch: after the fixes, only what the review
 table's last column names looks again (step 4). Triage each finding
 by its kind (bug,
-gap, records, test, nit) and impact, not by the reviewer's label
-(docs/PROCESS.md, "Triage"):
+gap, records, test, nit) and impact, not by the reviewer's label.
+This step is the rules' one home; docs/PROCESS.md, "Triage", says why
+they are what they are, and other guides point here:
 
-- Fix: a bug a user can meet; anything that reaches the wrong account,
-  server or data; security; a spec rule; the user guide; a guide claim
-  the branch made false (STANDARDS.md, Docs). Each as a
+- Fix: a bug a user can meet (a "nit" that describes a wait that never
+  ends, or a silent no-op after a side effect, is one); anything that
+  reaches the wrong account, server or data; security; a spec rule;
+  the user guide; a guide claim the branch made false (STANDARDS.md,
+  Docs). Each as a
   fixup commit (`git commit --fixup=<sha>`) of the commit that
   introduced the lines it changes (`git log -L`, `git blame`), each fix
   testing each unchanged case it newly reaches (STANDARDS.md, Tests),

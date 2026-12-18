@@ -90,11 +90,14 @@ skills, the workflow prompt, PROCESS, STANDARDS, BACKLOG); the copies
 disagreed ("data lost" against "lost or changed"), and two code reviews
 spent most of their findings on the drift.
 Evidence: #400, 2026-12-18; hits: 1.
-Fix sketch: a script that lists sentences repeated or closely
-paraphrased across the guides, then one home per rule (reference,
-how-to or explanation) with one-line pointers elsewhere, and short
-always-loaded files (CLAUDE.md, agent prompts) that point to the rest.
-Size: L.
+Done: `.claude/scripts/guide_dupes.py` lists the copies; the triage
+and review-depth rules have one home, pr-ready (the PR that added it).
+Left, in this order (the script's groups): the builder's rules
+(builder.md against docs/PROCESS.md, "The builder agent and its
+limits"); the workflow's questions and rebasing (CLAUDE.md,
+CONTRIBUTING.md against docs/PROCESS.md); the hand-check runner
+(docs/HANDCHECK.md against handcheck/README.md).
+Size: M.
 
 ## Parked
 

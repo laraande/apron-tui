@@ -22,7 +22,7 @@ instead; a rule here could also reach the chain's builder as a prompt
 line, named in its "Checked by".
 
 From 2026-12-14 (chain review) no new patterns and no per-branch nit
-files are recorded: a nit is fixed in its PR or dropped. This file
+files are recorded (what happens to a nit: `pr-ready`, step 3). This file
 stays and is still followed; the open patterns were closed as not
 pursued.
 
