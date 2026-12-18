@@ -143,6 +143,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		// The user moves, or goes to choose a room: a server /add-server
 		// added no longer takes the view (B8). A key that moves nothing
 		// (a number with no row, a heading, the room in view) does not.
+		// /join's follow ends only with the view's move (goTo; M3.1d4 B3,
+		// B5).
 		cur, cursor, head, top := m.cur, m.cursor, m.cursorHead, m.top()
 		defer func() {
 			moved := top == modeRooms && (m.cursor != cursor || m.cursorHead != head)

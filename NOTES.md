@@ -251,6 +251,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N153 | A `not_joined` answer can't say it is partial, and there is no lookup by title | upstream | M3 | `TestN153_PartialListingNoRoom` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` (M3.1d3) |
 | N154 | Where the position of missing messages sits when the tip's top is above every record delivered | ours | M2 | `TestN154_MissingAtTipTop`, `TestN154_LowerAtSeededTipNoHistory` | open, interim; found by the reviews of `fix/missing-after-position`; interim: no lower than the tip's top, as the no-history row; decided by the user, 2026-12-18 |
 | N155 | Whether a recovery that queues another for a newer head clears the position of missing messages | ours | M2 | `TestN155_LowerUntilFollowUpRecovered` | open, interim; found by the second code review of `fix/missing-after-position`; interim: no, the queued recovery's completion clears it; decided by the user, 2026-12-18 |
+| N156 | The order of a join's `room_update joined` and its answer, and a join of a room already joined | upstream | M3 | `TestN156_EitherOrderOpens` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` opening (M3.1d4) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4635,6 +4636,24 @@ everything after `P`.
   rule, as for any room behind its head.
 - Code: `internal/client/recover.go` (`complete`).
 - Tests: `TestN155_LowerUntilFollowUpRecovered`.
+
+### N156. The order of `room_update joined` and a join's answer, and a join of a room already joined (§4.2.2, §4.2.3)
+
+Clarification needed (upstream).
+
+- Spec: the §4.2.2 example shows the `room_update` with `joined`
+  before the `room_join` answer, but no rule in §4.2.2 or §4.2.3
+  requires that order, and neither says
+  what a server sends for a join of a room the account has already
+  joined (an empty answer, a row, an error).
+- Interim answer (M3.1d4, B4, B8, B10, decided by the user,
+  2026-12-18): either order opens the room, with no `joined` text. After
+  an empty answer with no row, the follow waits with no time limit while
+  the connection lasts, and shows no text.
+- What would settle it: the spec fixing the order, and saying what a
+  join of a joined room answers.
+- Code and test: `internal/ui/joinfollow.go` (`followJoined`,
+  `// N156:`); `TestN156_EitherOrderOpens`.
 
 ## Closed
 

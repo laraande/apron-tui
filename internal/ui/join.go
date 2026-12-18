@@ -19,7 +19,8 @@ import (
 // among the joined rooms, then in the last listing of the rooms not
 // joined; when neither has it, the listing is asked for once and the name
 // looked up again (B4, B5). The room joins the sidebar with its
-// room_update joined; this slice does not move the view to it (d4).
+// room_update joined; slice M3.1d4 (docs/briefs/M3.1d4.md) opens it then,
+// unless the user edited the draft or moved first (joinfollow.go).
 
 // joinWait is a /join line that waits for the listing of the rooms not
 // joined (B5, B6).
@@ -30,6 +31,7 @@ type joinWait struct {
 	// begun: the listing's wait was seen, so an event that ends it ends
 	// this line too; an event from before the ask does not.
 	begun bool
+	f     *joinFollow // the follow it started (B1, joinfollow.go)
 }
 
 // joinName is the name /join takes (B1): the rest of the line, spaces at
@@ -68,7 +70,7 @@ func (m *Shell) joinLine(text string, _ []string) tea.Cmd {
 	if m.joinSignedOut(s) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
-	w := joinWait{ref: m.cur, text: text, name: name}
+	w := joinWait{ref: m.cur, text: text, name: name, f: m.startJoinFollow(i)}
 	if cmd, found := m.joinFind(i, w, s.nj); found {
 		return cmd
 	}
@@ -91,7 +93,12 @@ func (m *Shell) joinFind(i int, w joinWait, nj client.NotJoined) (cmd tea.Cmd, f
 		ref := refs[0]
 		name := m.roomName(i, ref.id)
 		m.joinAccepted(w)
-		m.goTo(ref)
+		// B11: the view moves only while this line's follow lasts; after
+		// an edit or a move, or for an older line, it stays, and the
+		// newest /join's follow is not ended by a move that is not made.
+		if w.f != nil && w.f == m.jf {
+			m.goTo(ref)
+		}
 		return m.say("already in "+name.String(), stFaint), true
 	}
 	if rooms := listedMatches(nj, w.name); len(rooms) > 1 {
@@ -175,9 +182,11 @@ func (m *Shell) asksListing(i int) bool {
 func (m *Shell) joinAsk(i int, w joinWait) tea.Cmd {
 	s := &m.servers[i]
 	looking := m.say("looking for "+typedName(w.name).String()+m.glyphs().ell, stFaint)
-	if slices.ContainsFunc(s.joins, func(o joinWait) bool { return o.ref == w.ref && o.text == w.text }) {
+	if k := slices.IndexFunc(s.joins, func(o joinWait) bool { return o.ref == w.ref && o.text == w.text }); k >= 0 {
 		// Enter again on the line that waits (B6 keeps it in the input):
-		// it waits once (found by the M3.1d3 reviews).
+		// it waits once (found by the M3.1d3 reviews), and the new Enter's
+		// follow is the one that waits (M3.1d4, B1).
+		s.joins[k].f = w.f
 		return looking
 	}
 	switch {
@@ -293,6 +302,7 @@ func (m *Shell) dropJoins(i int, signedOut bool) tea.Cmd {
 	s := &m.servers[i]
 	n := len(s.joins)
 	s.joins, s.nj = nil, client.NotJoined{}
+	m.endJoinFollow(i) // B9: a sign-out, a closed or replaced session
 	if n == 0 || !signedOut {
 		return nil
 	}
@@ -320,11 +330,18 @@ func (m *Shell) queueJoin(i int, room string, name sanitize.Safe, w joinWait) te
 		return m.sayErr("not sent: " + err.Error())
 	}
 	saved := m.joinAccepted(w)
+	if f := w.f; f != nil && f == m.jf {
+		f.room, f.key, f.keyed = room, key, true // B8: the entry's key
+	}
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
 	s.cmds[key] = cmdNote{unsaved: !saved, room: name}
-	return m.say("joining "+name.String()+m.glyphs().ell, stPlain)
+	cmd := m.say("joining "+name.String()+m.glyphs().ell, stPlain)
+	if f := w.f; f != nil && f == m.jf {
+		f.bar = m.notice
+	}
+	return cmd
 }
 
 // joinAccepted ends a /join line typed in w.ref (B6): the line goes to

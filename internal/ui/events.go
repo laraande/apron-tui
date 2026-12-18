@@ -54,17 +54,24 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.connState(i, ev)
 		s.cl.onState(ev.State)
 		m.followState(i, ev)
+		m.joinState(i, ev)
 		if ev.State == client.SignedOut || ev.State == client.Closed {
 			return m.dropJoins(i, true) // B12 for Closed
 		}
 	case client.ServerChanged:
 		m.logServer(i, ev)
 		s.roomsFrame(ev)
+		if !s.hasRooms {
+			m.endJoinFollow(i) // B9: a frame without rooms
+		}
 		s.heardOn()
 		m.rowsServer(i, ev)
 		s.serverFrame(ev)
 	case client.SignedIn:
 		m.logSignedIn(i, ev)
+		if ev.AnotherAccount() {
+			m.endJoinFollow(i) // B9
+		}
 		m.roomsSignedIn(i, ev)
 		m.sideRooms(i, roomless, true)
 		m.paneSignedIn(i, ev)
@@ -74,6 +81,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		s.acct = account{scheme: ev.Scheme, id: ev.You.UserID, tokenless: ev.NewIdentity && !ev.TokenIssued, known: true}
 	case client.IdentityChanged:
 		m.logIdentity(i, ev.You.UserID, ev.Previous)
+		m.endJoinFollow(i) // B9: another user_id
 		m.roomsIdentity(i, ev)
 		m.sideRooms(i, roomless, true)
 		m.paneIdentity(i, ev)

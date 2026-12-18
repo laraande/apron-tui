@@ -77,6 +77,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	for _, d := range ev.Memberships {
 		cmds = append(cmds, m.membershipDone(i, d))
 	}
+	m.joinOutbox(i, ev.Memberships)
 	for _, c := range ev.Confirmed {
 		id, err := proto.ParseLogID(c.MessageID)
 		if c.Held || err != nil || (c.User != "" && c.User != s.youID) {

@@ -297,16 +297,29 @@ replies and reactions come in the next versions. What it has:
 - **Joining a room, `/join`:** `/join ops` (or `/join #ops`, or a
   room's ID) joins a room of the current server by its name, case
   ignored. It looks among the rooms you are in first: for one of them
-  it moves the view there and says `already in #ops`. Then it looks in
+  it moves the view there and says `already in #ops` (when the room
+  came only after `looking for`, below, and you typed or moved since,
+  the view stays). Then it looks in
   the last list of rooms you have not joined; when the name is in
   neither, it asks the server for that list once, with `looking for
   #ops…` in the status bar while it waits (the line stays in the input).
   Two rooms of one name say `#general matches 2 rooms: use the room_id`
   and send nothing. A found room waits in the outbox as a `/leave`
   does: the bar says `joining #ops…` and counts it in `1 unsent`. The
-  room appears in the sidebar when the server says so, and the bar says
-  `joined #ops` (or `could not join #ops: <why>`) for 10 seconds or
-  until the next key; it does not open the room yet. A name with no
+  room appears in the sidebar when the server says so, and opens, with
+  no text; under an overlay (help, the switcher, the sidebar cursor,
+  Preferences, …), a menu or a question it opens once that closes.
+  If you type or move to another room before it opens, it doesn't: if
+  you did so before the server answered, the bar says `joined #ops` for
+  10 seconds or until the next key; after that, it says nothing, as
+  when the connection ends after the server answered, unless the room
+  was in the sidebar at that moment and is still there after the
+  reconnect: then it opens.
+  Scrolling, selection mode, help, and the switcher or sidebar cursor
+  closed without moving to another room don't count as moving. An
+  error always shows: `could not join #ops: <why>`, or, when the
+  outbox gives it up, `/join #ops failed: <why>; it is in the input
+  history`. A name with no
   spaces that no room has is joined as a room ID, as typed, and the
   server says whether it has one (`could not join #opps: <why>`); the
   list of rooms you have not joined may be cut short without saying so,

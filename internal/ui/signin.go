@@ -662,6 +662,14 @@ func (m *Shell) editChoosesRoom(msg tea.Msg, was []rune) {
 	}
 }
 
+// viewMayMove reports whether a follow may move the view now: the input
+// or selection mode on top and no popup open. Under an overlay, a popup
+// or a question the move waits (B11 here; M3.1d4's B5 for /join).
+func (m *Shell) viewMayMove() bool {
+	top := m.top()
+	return (top == modeInput || top == modeSelection) && m.menu == nil
+}
+
 // followAdded moves the view to the first room of the server /add-server
 // added, once its first room list came with a room, when the input or
 // selection mode is on top: under an overlay, a popup or a question it
@@ -682,7 +690,7 @@ func (m *Shell) followAdded() {
 	if !m.followDue {
 		return
 	}
-	if top := m.top(); (top != modeInput && top != modeSelection) || m.menu != nil {
+	if !m.viewMayMove() {
 		return // B11: after the overlay, popup or question
 	}
 	m.following = false

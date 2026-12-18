@@ -440,8 +440,9 @@ func (m *Shell) leaveName(i int, room string, n cmdNote) string {
 // membershipDone applies the end of join or leave d of server i in the
 // status bar (B6; M3.1d3, B8): `left #ops` or `joined #ops`, dim, or the
 // server's error as a warning. The room goes from the sidebar, and joins
-// it, only with its room_update (spec 4.2.3); a joined room is not opened
-// here (slice M3.1d4).
+// it, only with its room_update (spec 4.2.3). A join whose follow lasts
+// (joinfollow.go, slice M3.1d4) says no `joined`: its room opens, or the
+// follow ends with the row there.
 func (m *Shell) membershipDone(i int, d client.MembershipDone) tea.Cmd {
 	s := &m.servers[i]
 	note := s.cmds[d.Key]
@@ -451,10 +452,14 @@ func (m *Shell) membershipDone(i int, d client.MembershipDone) tea.Cmd {
 	if d.Join {
 		verb = "join"
 	}
+	mine := d.Join && m.joinAnswered(i, d, d.Err != nil)
 	if d.Err != nil {
 		return m.say("could not "+verb+" "+name+": "+m.errWords(d.Err), stWarn)
 	}
 	if d.Join {
+		if mine || note.quiet {
+			return nil // B10: its room opens, or is a row already
+		}
 		return m.say("joined "+name, stFaint)
 	}
 	return m.say("left "+name, stFaint)
