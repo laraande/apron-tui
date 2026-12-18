@@ -21,8 +21,17 @@ class Units(unittest.TestCase):
         got = guide_dupes.units(text)
         self.assertEqual(
             got,
-            [(1, "First line of a sentence goes on."), (1, "Second one!"), (4, "Third?")],
+            [(1, "First line of a sentence goes on."), (2, "Second one!"), (4, "Third?")],
         )
+
+    def test_each_sentence_gets_the_line_it_starts_on(self):
+        text = "One sentence here. Two\nstarts on line one. Three\n\nx.\nFour starts here.\n"
+        got = guide_dupes.units(text)
+        self.assertEqual([n for n, _ in got], [1, 1, 2, 4, 5])
+
+    def test_front_matter_and_html_comments_are_skipped(self):
+        text = "---\nname: x\ndescription: a long one.\n---\n<!-- a\nhidden. -->\nprose.\n"
+        self.assertEqual(guide_dupes.units(text), [(7, "prose.")])
 
     def test_list_items_and_table_cells_are_their_own_units(self):
         text = "- one item\n  wraps here\n- two\n\n| a cell | b cell |\n"
@@ -33,9 +42,30 @@ class Units(unittest.TestCase):
         text = "# Title\n\n```sh\nmake check. go test.\n```\nprose.\n"
         self.assertEqual(guide_dupes.units(text), [(6, "prose.")])
 
-    def test_js_reads_only_multiline_template_literals(self):
-        text = 'const p = "x";\nconst a = `path`;\nconst b = `line one.\nline two.`;\n'
-        self.assertEqual(guide_dupes.units(text, js=True), [(3, "line one."), (3, "line two.")])
+    def test_js_reads_string_and_template_literals(self):
+        text = (
+            "// don't read comments.\n"
+            "const a = 'Run `go test` first. It\\'s a rule.\\nNext line.' + X\n"
+            'const b = "Double quoted one."\n'
+            "const c = `line one.\nline two.`;\n"
+        )
+        self.assertEqual(
+            guide_dupes.units(text, js=True),
+            [
+                (2, "Run `go test` first."),
+                (2, "It's a rule."),
+                (2, "Next line."),
+                (3, "Double quoted one."),
+                (4, "line one."),
+                (5, "line two."),
+            ],
+        )
+
+    def test_js_reads_the_real_workflow_prompts(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with open(os.path.join(root, ".claude/workflows/brief-to-pr.js"), encoding="utf-8") as f:
+            got = [s for _, s in guide_dupes.units(f.read(), js=True)]
+        self.assertTrue(any("Triage by kind and impact" in s for s in got))
 
 
 class Words(unittest.TestCase):
@@ -82,15 +112,21 @@ class Main(unittest.TestCase):
                 f.write(RULE.replace("Security rules", "Security\x1b[31m rules"))
             with open(os.path.join(d, ".claude/skills/x/SKILL.md"), "w") as f:
                 f.write(RULE)
-            with open(os.path.join(d, "NOTES.md"), "w") as f:
-                f.write(RULE)  # a record, not a guide
+            os.makedirs(os.path.join(d, "docs"))
+            for rec in ("NOTES.md", "docs/PLAN.md", "docs/BACKLOG.md"):
+                with open(os.path.join(d, rec), "w") as f:
+                    f.write(RULE)  # a record, not a guide
+            with open(os.path.join(d, "README.md"), "w") as f:
+                f.write(REWORD)
             code, out, _ = self.run_main(["--root", d])
         self.assertEqual(code, 0)
         self.assertIn(".claude/skills/x/SKILL.md:1:", out)
         self.assertIn("CLAUDE.md:1:", out)
-        self.assertNotIn("NOTES.md", out)
+        self.assertIn("README.md:1:", out)
+        for rec in ("NOTES.md", "PLAN.md", "BACKLOG.md"):
+            self.assertNotIn(rec, out)
         self.assertNotIn("\x1b", out)
-        self.assertIn("1 groups in 2 files", out)
+        self.assertIn("1 groups in 3 files", out)
 
     def test_unreadable_file_exits_2(self):
         with tempfile.TemporaryDirectory() as d:
@@ -102,6 +138,11 @@ class Main(unittest.TestCase):
         with self.assertRaises(SystemExit):
             with contextlib.redirect_stderr(io.StringIO()):
                 guide_dupes.main(["--threshold", "0"])
+
+    def test_negative_limit_refused(self):
+        with self.assertRaises(SystemExit):
+            with contextlib.redirect_stderr(io.StringIO()):
+                guide_dupes.main(["--limit", "-1"])
 
 
 if __name__ == "__main__":
