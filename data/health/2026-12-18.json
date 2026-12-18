@@ -1,14 +1,14 @@
 {
  "date": "2026-12-18",
- "commit": "afce01407223062cee234e03c698a4e7ab00fe35",
+ "commit": "0a4ba84aeb917c83753f9bded418a8e45698ab56",
  "lines": {
   "ci": 1476,
-  "docs": 36535,
+  "docs": 36708,
   "integration": 556,
-  "production": 34954,
+  "production": 34964,
   "testdata": 11916,
   "testinfra": 2153,
-  "tests": 67223,
+  "tests": 67395,
   "tooling": 17076,
   "website": 17593
  },
@@ -20,8 +20,8 @@
   },
   {
    "path": "internal/client",
-   "code": 7497,
-   "tests": 18269
+   "code": 7500,
+   "tests": 18397
   },
   {
    "path": "cmd/apron-tui",
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/store",
-   "code": 1950,
-   "tests": 3267
+   "code": 1957,
+   "tests": 3311
   },
   {
    "path": "internal/render",
@@ -123,7 +123,7 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 1972,
+ "funcs": 1973,
  "avg_cyclo": 5.29,
  "hot": [
   {
@@ -190,7 +190,7 @@
    "score": 47,
    "pkg": "client",
    "func": "(*Session).syncUnread",
-   "at": "internal/client/unread.go:761"
+   "at": "internal/client/unread.go:762"
   },
   {
    "score": 47,
@@ -238,7 +238,7 @@
   },
   {
    "file": "internal/client/unread.go",
-   "lines": 939
+   "lines": 946
   },
   {
    "file": "internal/ui/completion.go",
