@@ -362,7 +362,11 @@ Rules for the parts:
 - Commit it on the slice's branch as the first commit (after a PLAN row
   edit, if any, below), `docs: brief for M2.3e`, holding the brief alone. It goes in the
   slice's PR. The PLAN row edit is a commit of its own before
-  it, `docs(plan): ...` (a brief commit holds nothing else), and
+  it, `docs(plan): ...` (a brief commit holds nothing else). Before
+  that commit, run
+  `python3 -I -B .claude/hooks/md_line_length.py origin/main` until it
+  prints nothing: a PLAN line over 80 columns turns the run's checks
+  red, which stopped one run before its reviews (M3.1b1). It
   holds:
   this slice's row set to `in progress (<branch>)`; what the brief
   brings (a rename, the a3 criteria); and every merged slice's row
@@ -371,10 +375,6 @@ Rules for the parts:
   `python3 -I -B .claude/scripts/maintain.py plan --rev HEAD` (it reads
   the commit's PLAN, so run it again after the commit: it prints
   `none` and exits 0 when no merged row is left `in review`).
-  Before the PLAN commit, run
-  `python3 -I -B .claude/hooks/md_line_length.py origin/main` until it
-  prints nothing: a PLAN line over 80 columns turns the run's checks
-  red, and the run's agents may not edit docs/PLAN.md (M3.1b1).
   Stage the brief alone and run
   `check_brief.py --staged docs/briefs/<row-id>.md` right before the
   commit; it refuses anything else staged, and a PLAN line the branch

@@ -30,9 +30,9 @@ the brief alone (a fix brief's with its red test, `*_test.go` and
 goes in a commit of its own first. It also checks the docs/PLAN.md
 lines the branch adds from its merge base with origin/main (as it is
 locally, no fetch) to the working tree against the same 80 columns:
-that PLAN commit is not pushed yet and can still be fixed, and once
-the brief is built a long line turns the run's checks red where its
-agents may not edit PLAN (M3.1b1, #366).
+once the brief is built, a long line turns the run's checks red, which
+stopped one run before its reviews (M3.1b1, #366). Without an
+origin/main ref it refuses: it cannot tell which lines the branch adds.
 
 Exit status 0 with no output (or the brief as JSON with --json) when the
 brief passes; 1 with one problem per line on stderr when it does not; 2 on
@@ -495,8 +495,8 @@ def plan_line_problems(root, env, base="origin/main"):
                               capture_output=True, text=True, env=env, errors="replace")
     mb = git("merge-base", base, "HEAD")
     if mb.returncode != 0:
-        return ["--staged: git merge-base %s HEAD failed, so the PLAN lines are not "
-                "checked (git fetch origin main): %s" % (base, mb.stderr.strip())]
+        return ["--staged: cannot check the %s lines the branch adds: git merge-base %s "
+                "HEAD failed (git fetch origin main): %s" % (PLAN_PATH, base, mb.stderr.strip())]
     diff = git("diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames",
                mb.stdout.strip(), "--", PLAN_PATH)
     if diff.returncode != 0:
@@ -514,8 +514,9 @@ def plan_line_problems(root, env, base="origin/main"):
             text = f.read()
     except OSError as e:
         return ["--staged: cannot read %s: %s" % (PLAN_PATH, e)]
-    return ["--staged: %s:%d: %d columns, over %d (make check's rule): wrap it and fix "
-            "the PLAN commit before the brief's" % (PLAN_PATH, n, w, md_line_length.LIMIT)
+    return ["--staged: %s:%d: %d columns, over %d (make check's rule): wrap it before "
+            "the brief's commit (in the PLAN commit while the branch is unpushed, else in "
+            "a new docs(plan) commit)" % (PLAN_PATH, n, w, md_line_length.LIMIT)
             for n, w in md_line_length.long_lines(text, added)]
 
 

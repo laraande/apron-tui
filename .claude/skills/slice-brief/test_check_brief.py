@@ -640,6 +640,9 @@ class Staged(unittest.TestCase):
         got = self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md")
         self.assertEqual(len(got), 1, got)
         self.assertIn("docs/PLAN.md:2: 81 columns", got[0])
+        # One wording for each state: unpushed, pushed, uncommitted.
+        self.assertIn("in the PLAN commit while the branch is unpushed, else in a new "
+                      "docs(plan) commit", got[0])
 
     def test_a_long_plan_line_main_already_has(self):
         self.commit_plan("x\n" + "a" * 81 + "\n")
@@ -658,16 +661,19 @@ class Staged(unittest.TestCase):
         self.git("update-ref", "-d", "refs/remotes/origin/main")
         got = self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md")
         self.assertEqual(len(got), 1, got)
-        self.assertIn("origin/main", got[0])
+        self.assertIn("cannot check the docs/PLAN.md lines the branch adds", got[0])
+        self.assertIn("git fetch origin main", got[0])
 
     def test_the_skill_checks_the_plan_lines_before_the_plan_commit(self):
         with open(os.path.join(HERE, "SKILL.md")) as f:
             skill = f.read()
         step = skill[skill.index("## 4. Check, show, commit"):skill.index("## 5. Build")]
         bullet = step[step.index("- Commit it on the slice's branch"):step.index("- **Claim it**")]
-        self.assertIn("md_line_length.py origin/main", bullet)
-        self.assertLess(bullet.index("md_line_length.py origin/main"),
-                        bullet.index("Stage the brief alone"))
+        at = bullet.index("md_line_length.py origin/main")
+        # Before the PLAN commit's contents and its rerun after the commit.
+        self.assertLess(at, bullet.index("run it again after the commit"))
+        self.assertLess(at, bullet.index("Stage the brief alone"))
+        self.assertNotIn("may not edit docs/PLAN.md", bullet)
 
     def test_main_staged(self):
         self.git("add", "docs/briefs/M9.9a.md", "docs/PLAN.md")
