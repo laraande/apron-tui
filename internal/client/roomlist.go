@@ -25,10 +25,12 @@ type RoomList struct {
 // RoomRow is one room of a RoomList.
 type RoomRow struct {
 	Room
-	// Ready: what the room shows is caught up as far as it goes: it is
-	// direct (not Tracked), or it recovered once since the account
-	// signed in, or its recovery failed. Until then the sidebar shows …
-	// in place of a count (docs/DESIGN.md §4.5).
+	// Ready: a Tracked room recovered once since the account signed
+	// in, or its recovery failed: what it shows is caught up as far as
+	// it goes. Until then the sidebar shows … in place of a count
+	// (docs/DESIGN.md §4.5). It matters only for a Tracked row: a
+	// direct room shows no … whatever Ready says, and nothing sets it
+	// for one.
 	Ready bool
 	// Failed: its last recovery failed. A failure is reported once until
 	// a recovery completes, so another account does not bring its …
