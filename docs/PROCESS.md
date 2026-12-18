@@ -75,7 +75,7 @@ What a run does, in order:
 |---|---|---|
 | Build | one `builder` (`sonnet`) | it built something; its questions are kept |
 | Checks | one agent (`sonnet`): `make check`, on a Mac `GOOS=linux go vet ./...`, `make conform`, the coverage, and `make handcheck` when the branch changes a `.hc` scenario or the checklist's `hc` item names one | every command exited 0; red gets one fix round by a `builder`, and red again ends the run |
-| Review | at once: the checklist pass (`sonnet`, read-only), the code review, the security review (`security-reviewer`), and the spec review (`spec-architect`) for a slice, or for a fix when pr-ready's review table calls for it | nothing: findings go to the fixer; a review that did not return is named in the result |
+| Review | at once: the checklist pass (`sonnet`, read-only), the code review, the security review (`security-reviewer`), and the spec review (`spec-architect`) for a slice, or for a fix when the planner's `spec` says pr-ready's review table calls for it or a path the checks list as changed is in its Spec column | nothing: findings go to the fixer; a review that did not return is named in the result |
 | Fix | one `builder` (`opus`), only when something was found: triage and fixes as pr-ready, step 3, says | its fixes, deferred findings and questions are kept |
 | Re-check | only when a fix changed non-test code: a re-check of the fixes, a second code review, each with one fix round | there is no third review |
 
@@ -91,6 +91,7 @@ planner's, in the session that started the run.
 The run returns one object: `status` (`built`; `red`, the checks after
 their fix round; `stopped`, an agent that did not return or a builder
 that could build nothing; `args`), the `stage` and `reason` of a stop,
+`spec_paths` (a fix's changed paths that called for the spec review),
 and what each phase returned (`build`, `checks`, `checklist`,
 `by_hand`, `reviews`, `not_run`, `fixes`, `questions`). pr-ready,
 "After a workflow run", says what the planner does with each.
