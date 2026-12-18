@@ -202,7 +202,10 @@ and events are named there as they land.
 Events carry snapshots, never pointers into live state. `RoomList` is the
 joined rooms of a server, sent whole when they change, just before the event
 that changed them: the sidebar is drawn from it (each row: the room, whether
-it is tracked, ready and failed, and a thread's changed mark). `Unread` comes
+it is tracked, ready and failed, and a thread's changed mark). A new session
+for the server (a sign-in from the UI) is seeded with the rooms the sidebar
+shows (`SeedRooms`), and goes on from them as one session does across a
+reconnect. `Unread` comes
 per room, with its read cursor and counts. The UI names the room its pane
 shows with `Watch`: that room's `RoomView` (rows of messages, gaps,
 pending posts and local notices, D§4.4) comes at once, also between

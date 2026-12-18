@@ -138,7 +138,10 @@ type Session struct {
 	// adopted is the identity of the session Adopt took the outbox of:
 	// the first sign-in compares with it, as a reconnect would.
 	adopted string
-	now     chan struct{} // ReconnectNow
+	// seed is the rooms the sidebar shows when Run starts (SeedRooms);
+	// nil for none.
+	seed *RoomList
+	now  chan struct{} // ReconnectNow
 	// cmds runs a function on the session loop (Retry); with nil between
 	// connections.
 	cmds chan func(*loop)
@@ -208,6 +211,19 @@ func New(cfg Config) (*Session, error) {
 	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
 }
 
+// SeedRooms gives the session the rooms the sidebar shows, as the RoomList
+// last drawn (Listed included): the session goes on from them as one
+// session does across a reconnect, and its first RoomList says what
+// changed of them, such as an empty one at a sign-out before the first
+// listing (docs/DESIGN.md §3). Call it before Run; it does nothing once
+// Run has started.
+func (s *Session) SeedRooms(rl RoomList) {
+	if s.ran.Load() {
+		return
+	}
+	s.seed = &rl
+}
+
 // Events delivers the session's events. It is closed when Run returns.
 func (s *Session) Events() <-chan Event { return s.events }
 
@@ -224,6 +240,9 @@ func (s *Session) Run(ctx context.Context) error {
 	defer close(s.events)
 	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved, ctx: ctx}}
 	defer s.saveTaken(st) // before the events close
+	if s.seed != nil {
+		st.side.seed(*s.seed)
+	}
 	s.st = st
 	s.runCtx = ctx
 	var bo backoff

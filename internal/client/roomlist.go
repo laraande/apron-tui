@@ -66,6 +66,17 @@ func (sb *sidebar) put(r Room) {
 	sb.rows[r.ID] = row
 }
 
+// seed puts in place the rooms a RoomList holds, as the one last sent
+// (Session.SeedRooms).
+func (sb *sidebar) seed(rl RoomList) {
+	sb.rows, sb.listed = map[string]*RoomRow{}, rl.Listed
+	for _, r := range rl.Rooms {
+		sb.rows[r.ID] = &r
+	}
+	sb.sent = RoomList{Listed: rl.Listed, Rooms: slices.Clone(rl.Rooms)}
+	slices.SortFunc(sb.sent.Rooms, func(a, b RoomRow) int { return strings.Compare(a.ID, b.ID) })
+}
+
 // listing applies a listing of the joined rooms. A full one replaces the
 // rooms (docs/DESIGN.md §5.2 step 6); a room that recovered once keeps
 // its marks. A partial one (N6: rooms found without rooms; more may

@@ -87,7 +87,8 @@
 // pointers into the loop's state. What the UI draws comes as a snapshot of
 // the whole thing, sent when it changes: RoomList, the joined rooms
 // (roomlist.go), which comes just before the event that changed them, if
-// any; RoomView, the watched room (view.go). Unread is sent per room;
+// any (a new session starts from the rooms the UI shows, SeedRooms);
+// RoomView, the watched room (view.go). Unread is sent per room;
 // record events (MessageApplied, CheckpointMoved) stay for tail and the
 // bell. The strings in events are raw server data: the UI sanitizes or
 // renders each one before it draws it (D§9.1). In internal/ui, (*Shell).event (internal/ui/events.go) is one switch on

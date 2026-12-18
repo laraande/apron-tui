@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -313,4 +314,77 @@ func TestRoomListThreadChanged(t *testing.T) {
 			t.Errorf("room lists %+v", rls)
 		}
 	})
+}
+
+// seedA is the rooms a sidebar showed: room a, tracked and recovered, of
+// a full listing.
+var seedA = RoomList{Rooms: []RoomRow{{Room: Room{ID: "a", Tracked: true}, Ready: true}}, Listed: true}
+
+// untilEnd is h's events until Run ends.
+func untilEnd(h *harness) []Event {
+	var evs []Event
+	for e := range h.events {
+		evs = append(evs, e)
+	}
+	return evs
+}
+
+// A new session seeded with the rooms the sidebar shows goes on from
+// them: its new connection is not listed, and a sign-out before its first
+// listing sends no rooms before it says so (docs/DESIGN.md §3).
+func TestRoomListSeededSignOutBeforeListing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := startWith(t, srv, nil, func(s *Session) { s.SeedRooms(seedA) })
+		c := srv.Accept()
+		c.SendServer(histServer)
+		a := c.Expect("auth")
+		c.ReplyError(a.ID, -32001, "no")
+		evs := untilEnd(h)
+		rls := eventsOf[RoomList](evs)
+		if len(rls) != 2 || rls[0].Listed || !slices.Equal(rowsOf(rls[0]), []string{"a:tr"}) || rls[1].Listed || len(rls[1].Rooms) != 0 {
+			t.Fatalf("room lists %+v", rls)
+		}
+		at := slices.IndexFunc(evs, func(e Event) bool { rl, ok := e.(RoomList); return ok && len(rl.Rooms) == 0 })
+		out := slices.IndexFunc(evs, func(e Event) bool { sc, ok := e.(StateChanged); return ok && sc.State == SignedOut })
+		if out < at {
+			t.Errorf("empty RoomList at %d, SignedOut at %d", at, out)
+		}
+	})
+}
+
+// On a server without rooms, a seeded session adds a room learned from a
+// message to the rooms it was seeded with (§3.4).
+func TestRoomListSeededLearnsBesideSeed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := startWith(t, srv, nil, func(s *Session) {
+			s.SeedRooms(RoomList{Rooms: []RoomRow{{Room: Room{ID: "a"}, Ready: true}}})
+		})
+		c := srv.Accept()
+		c.SendServer(plainServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		collect(h)
+		c.Notify("message", m("200", "200", "b"))
+		rls := eventsOf[RoomList](collect(h))
+		if len(rls) != 1 || !slices.Equal(rowsOf(rls[0]), []string{"a:r", "b:"}) {
+			t.Errorf("learned %+v", rls)
+		}
+	})
+}
+
+// SeedRooms after Run does nothing.
+func TestSeedRoomsAfterRun(t *testing.T) {
+	s, err := New(Config{Address: "wss://chat.example/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_ = s.Run(ctx)
+	s.SeedRooms(seedA)
+	if s.seed != nil {
+		t.Errorf("seeded after Run: %+v", s.seed)
+	}
 }

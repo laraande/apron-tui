@@ -83,6 +83,12 @@ func (h *harness) note(e Event) {
 // start runs a session against srv. mut may change the config.
 func start(t *testing.T, srv *fakeserver.Server, mut func(*Config)) *harness {
 	t.Helper()
+	return startWith(t, srv, mut, nil)
+}
+
+// startWith is start, with before run on the session before Run.
+func startWith(t *testing.T, srv *fakeserver.Server, mut func(*Config), before func(*Session)) *harness {
+	t.Helper()
 	cfg := Config{Address: srv.URL, Agent: "apron-tui/test", DialContext: nil}
 	if srv.URL == "ws://localhost/" {
 		cfg.DialContext = srv.Dial
@@ -95,6 +101,9 @@ func start(t *testing.T, srv *fakeserver.Server, mut func(*Config)) *harness {
 		t.Fatal(err)
 	}
 	s.rand = func() float64 { return 0.5 } // the middle of each backoff range
+	if before != nil {
+		before(s)
+	}
 	// The buffer holds a start with thousands of rooms (a RoomRecovered
 	// each): a test reads its events after the loop has run.
 	ctx, cancel := context.WithCancel(t.Context())
