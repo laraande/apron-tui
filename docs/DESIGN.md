@@ -4772,7 +4772,7 @@ S-L6. Each is clamped before use:
 | `typing` seconds (§4.6) | at most 30 s |
 | mute expiry (§4.5.3) | display only; at most the range of a timer |
 | frame size (§1) | 16 MiB read limit (N13) |
-| counts and sizes in memory | D§4.6, D§9.4 |
+| counts and sizes in memory | D§4.6, D§9.4; the known gaps: §9.10 |
 
 ### 9.9 Other rules from §5
 
@@ -4784,6 +4784,42 @@ S-L6. Each is clamped before use:
 - Frames above the read limit close the connection; the client reconnects with
   backoff (§1, §5.6).
 - After `denied` the client does not reconnect on its own (§5.6).
+
+### 9.10 A hostile or broken server: accepted limits
+
+Decided by the user, 2026-12-18. A server that sends what no honest
+server would (records at the read limit, millions of names or room
+ids, frames that toggle a capability) may make apron-tui slow, large
+or stuck for the rest of that sign-in. That risk is accepted, provided
+each known case is listed below. The user picks the servers they sign
+in to, and quitting or signing out ends the cost.
+
+The acceptance covers only the client's own use of CPU, memory and
+connections. It never covers, and a finding of any of these is a bug
+whatever the server:
+
+- a Security rule (CLAUDE.md; §9.1–§9.7): what reaches the screen,
+  tokens, links, embeds;
+- reaching the wrong account, server or room;
+- losing or changing the user's data: files on disk, posts, read state.
+
+A review finding that only a hostile or broken server can cause, that
+the acceptance covers, and that no one has seen in use is not a
+BACKLOG bug: it gets a row in this table, in the PR whose review found
+it (pr-ready, step 3). A cost an honest server can cause (many rooms,
+a slow Pi) is a bug as before. A row goes back to BACKLOG Bugs when a
+real server is seen doing it, or when the risk is decided again: say,
+before apron-tui lists or joins servers the user did not pick.
+
+| Limit | Where | Worst case | Found |
+|---|---|---|---|
+| A record may be as large as the read limit (16 MiB, N13). Message bodies are rendered and wrapped whole (only our own draft is capped); a terminal `output` is kept whole. The recovery buffer (10 000 records a room) and the loop's frame queue (256 frames) are bounded by count, not bytes. | `internal/ui` view build; `internal/client` recovery buffer and loop | Each view build over one such body costs about 16 times the 1 MiB worst case, more on the Pi; the buffer can hold far more than the 128 MiB a server's records may take. | Code and spec reviews of the read-limit PR, 2026-12-15 |
+| The server panel builds and fits every row of its page on each draw: the description (no cap) and every capability name. | `panelRows`, `internal/ui` | A 16 MiB description rebuilds about 8M rows per key while the panel is open; about 2M capability names are sanitized, sorted and wrapped per key. | M2.4e3 spec review (P1), 2026-12-13 |
+| One message can keep 1 000 reaction sets (`Limits.ReactionSets`) of 256 distinct emojis each (N37); `Reactions()` builds and sorts the totals on each view build. | `internal/store/reactions.go` | Up to 256 000 totals per view build of that message, from about 2–3 MB of records. | Reviews of fix-reactions-many-emojis-stall, 2026-12-16 |
+| A server command's name in the `/` popup has no length cap (the hint and description are cut at 200 characters); each draw sanitizes the name of every kept row (up to 200), not only the 8 shown. | `internal/ui` completion | Each key sanitizes up to a whole 256 KiB frame. | M3.1c4 spec review, 2026-12-17 |
+| `statusNotice` keeps the room of every `status` notification with `mute`, with no id check (`ValidOpaqueID`) and no cap, and the next turn walks every store room. `l.timers` keeps each request timeout until the connection ends, and a server frame that toggles `rooms` sends another `room_list`. | `internal/client` bell.go, loop.go | Memory and CPU grow for one sign-in, by one entry a frame. | M2 code review, 2026-12-15 |
+| On a server without `rooms`, each message from a new room id adds a sidebar room and sorts every room of every server again; the store's limit of 5 000 untracked rooms does not apply to the UI's list. | `roomLearned`, internal/ui/rooms.go | 100 000 room ids stall the UI's goroutine; the relay then fills and blocks the session. | M2 code review, 2026-12-15 |
+| On a server with `history` and without `rooms`, a reply to the probe (N6) above the read limit closes the connection, and each new connection asks for the same 200-record page. | `probe`, internal/client/identity.go | A reconnect loop, slowed only by the backoff. | Re-check of the read-limit PR, 2026-12-15 |
 
 ---
 
