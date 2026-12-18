@@ -196,7 +196,7 @@ td.miss{padding:5px 8px}
  <ul class="prs"><li class="off"><a href="https://github.com/laraande/apron-tui/pull/28" title="Close code and error in `tail` and the debug log">#28</a> fix, ahead of M2.1</li><li><a href="https://github.com/laraande/apron-tui/pull/29" title="Reconnect with backoff">#29</a> M2.1a</li><li><a href="https://github.com/laraande/apron-tui/pull/31" title="Per-room recovery in one process">#31</a> M2.1b</li><li><a href="https://github.com/laraande/apron-tui/pull/33" title="`tail --resume`, persisted checkpoints">#33</a> M2.1c</li><li><a href="https://github.com/laraande/apron-tui/pull/34" title="Recovery limits: buffer overflow, page halving, page cap, eviction">#34</a> M2.1d2</li><li><a href="https://github.com/laraande/apron-tui/pull/35" title="Later `server` frames, identity changes, account removal, history without `rooms`">#35</a> M2.1d1</li></ul>
 </section>
 <section class="inc">
- <header><span class="id">M2.2</span><span class="tag done">done</span> <a class="mock" href="mockups/m2.2h1-preferences.html">mockup</a> <a class="mock" href="mockups/m2.2h2-reload.html">mockup</a> <a class="mock" href="mockups/m2.2h3-mute.html">mockup</a> <a class="mock" href="mockups/m2.2h5-status.html">mockup</a> <a class="mock" href="mockups/m2.2h6-config.html">mockup</a></header>
+ <header><span class="id">M2.2</span><span class="tag done">done</span></header>
  <p class="scope"><code>internal/render</code> (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced</p>
  <ul class="prs"><li><a href="https://github.com/laraande/apron-tui/pull/40" title="`internal/render`: markdown and message bodies as styled lines, gutter, reply marker, links as `text &lt;url&gt;`, `NO_COLOR` and ASCII mode">#40</a> M2.2a</li><li><a href="https://github.com/laraande/apron-tui/pull/47" title="The shell and welcome screen: the four layouts and &#34;terminal too small&#34;, status bar, mode stack, badge and the `Esc` rule, binding table">#47</a> M2.2b</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/51" title="Servers named as the web client does">#51</a> M2.2b follow-up</li><li><a href="https://github.com/laraande/apron-tui/pull/55" title="The help overlay: only the keys that work, grouped, with a filter">#55</a> M2.2g</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/56" title="One width table for the layout and the renderer, before the sidebar shows room names">#56</a> fix</li><li><a href="https://github.com/laraande/apron-tui/pull/57" title="Sidebar and switcher">#57</a> M2.2c</li><li><a href="https://github.com/laraande/apron-tui/pull/60" title="The message pane">#60</a> M2.2d2</li><li><a href="https://github.com/laraande/apron-tui/pull/61" title="The watched room&#39;s view (`Session.Watch`, `RoomView`) and the parts of a message row">#61</a> M2.2d1</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/62" title="An untitled private room is named after its people (N85)">#62</a> fix</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/64" title="The pane loads a thread when it opens it">#64</a> fix, M2.2d</li><li><a href="https://github.com/laraande/apron-tui/pull/66" title="Selection mode in the message pane">#66</a> M2.2d3</li><li><a href="https://github.com/laraande/apron-tui/pull/67" title="The sidebar cursor">#67</a> M2.2d4</li><li><a href="https://github.com/laraande/apron-tui/pull/68" title="The pane&#39;s state rows; the server&#39;s warnings; server errors that reply to no request (N93)">#68</a> M2.2e</li><li><a href="https://github.com/laraande/apron-tui/pull/70" title="Unread marks, the attended rule, and the new messages divider">#70</a> M2.2f1</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/71" title="A room joined while running counts as unread">#71</a> fix, M2.2f1</li><li><a href="https://github.com/laraande/apron-tui/pull/72" title="The bell, with `notify` and `notify_about` in config.toml">#72</a> M2.2f2</li><li><a href="https://github.com/laraande/apron-tui/pull/73" title="`state.json` and the last run&#39;s room, with the divider where you read to">#73</a> M2.2f3</li><li><a href="https://github.com/laraande/apron-tui/pull/80" title="Unread in the terminal&#39;s program status (OSC 7501)">#80</a> M2.2f4</li><li><a href="https://github.com/laraande/apron-tui/pull/88" title="Read-only Preferences overlay">#88</a> M2.2h1</li><li><a href="https://github.com/laraande/apron-tui/pull/90" title="Reload and edit config.toml from Preferences">#90</a> M2.2h2</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/94" title="The help filter is labelled while it is typed">#94</a> fix, M2.2g</li><li><a href="https://github.com/laraande/apron-tui/pull/96" title="Pause notifications and mute rooms">#96</a> M2.2h3</li><li><a href="https://github.com/laraande/apron-tui/pull/97" title="A starter config.toml, and `apron-tui config init`">#97</a> M2.2h6</li><li><a href="https://github.com/laraande/apron-tui/pull/100" title="Your status">#100</a> M2.2h5</li></ul>
  <ul class="slices">
@@ -208,6 +208,7 @@ td.miss{padding:5px 8px}
   <li><span class="id">d4</span><span class="name">sidebar cursor</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/67">#67</a> <a class="mock" href="mockups/m2.2d4-sidebar-cursor.html">mockup</a></li>
   <li><span class="id">e</span><span class="name">pane state rows</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/68">#68</a> <a class="mock" href="mockups/m2.2e-pane-states.html">mockup</a></li>
   <li><span class="id">f</span><span class="name">unread</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/70">#70</a> <a href="https://github.com/laraande/apron-tui/pull/71">#71</a> <a href="https://github.com/laraande/apron-tui/pull/72">#72</a> <a href="https://github.com/laraande/apron-tui/pull/73">#73</a> <a href="https://github.com/laraande/apron-tui/pull/80">#80</a> <a class="mock" href="mockups/m2.2f-unread.html">mockup</a> <a class="mock" href="mockups/m2.2f4-program-status.html">mockup</a><details class="detail"><summary>details</summary><ul><li>f1 done (#70, #71)</li><li>f2 done (#72)</li><li>f3 done (#73)</li><li>f4 done (#80)</li></ul></details></li>
+  <li><span class="id">h</span><span class="name">preferences</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/88">#88</a> <a href="https://github.com/laraande/apron-tui/pull/90">#90</a> <a href="https://github.com/laraande/apron-tui/pull/96">#96</a> <a href="https://github.com/laraande/apron-tui/pull/97">#97</a> <a href="https://github.com/laraande/apron-tui/pull/100">#100</a> <a class="mock" href="mockups/m2.2h1-preferences.html">mockup</a> <a class="mock" href="mockups/m2.2h2-reload.html">mockup</a> <a class="mock" href="mockups/m2.2h3-mute.html">mockup</a> <a class="mock" href="mockups/m2.2h5-status.html">mockup</a> <a class="mock" href="mockups/m2.2h6-config.html">mockup</a><details class="detail"><summary>details</summary><ul><li>h1 done (#88)</li><li>h2 done (#90)</li><li>h3 done (#96)</li><li>h6 done (#97)</li><li>h5 done (#100)</li><li>h4 deferred</li></ul></details></li>
  </ul>
 </section>
 <section class="inc">
@@ -271,43 +272,43 @@ td.miss{padding:5px 8px}
 </section>
 <section class="inc">
  <header><span class="id">M3.2</span><span class="tag later">next</span></header>
- <p class="scope">Room management: <code>/create</code>, <code>/rename</code>, <code>/describe</code>, <code>/add</code>, <code>/remove</code></p>
+ <p class="scope">Room management: <code>/create</code>, <code>/rename</code>, <code>/describe</code>, <code>/add</code>, <code>/remove</code> — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M3.3</span><span class="tag later">next</span></header>
- <p class="scope">Mentions: <code>@</code> completion and <code>body.mentions</code></p>
+ <p class="scope">Mentions: <code>@</code> completion and <code>body.mentions</code> — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M3.4</span><span class="tag later">next</span></header>
- <p class="scope">Replies: <code>r</code>, the reply bar, long messages folded</p>
+ <p class="scope">Replies: <code>r</code>, the reply bar, long messages folded — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M3.5</span><span class="tag later">next</span></header>
- <p class="scope">Edit and delete, moving a message</p>
+ <p class="scope">Edit and delete, moving a message — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M3.6</span><span class="tag later">next</span></header>
- <p class="scope">Reactions: the <code>+</code> picker</p>
+ <p class="scope">Reactions: the <code>+</code> picker — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M3.7</span><span class="tag later">next</span></header>
- <p class="scope">Threads: <code>t</code>, <code>/thread</code></p>
+ <p class="scope">Threads: <code>t</code>, <code>/thread</code> — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M3.8</span><span class="tag later">next</span></header>
- <p class="scope">Read cursor sync through <code>activity</code></p>
+ <p class="scope">Read cursor sync through <code>activity</code> — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M3.9</span><span class="tag later">next</span></header>
- <p class="scope">Presence: idle status and typing</p>
+ <p class="scope">Presence: idle status and typing — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M3.10</span><span class="tag later">next</span></header>
- <p class="scope">Copy and links: <code>y</code>, the <code>o</code> view, <code>L</code>, <code>/log</code>, <code>/server</code></p>
+ <p class="scope">Copy and links: <code>y</code>, the <code>o</code> view, <code>L</code>, <code>/log</code>, <code>/server</code> — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M3.11</span><span class="tag later">next</span></header>
- <p class="scope">The window title&#39;s unread count</p>
+ <p class="scope">The window title&#39;s unread count — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M4.x</span><span class="tag later">next</span></header>
