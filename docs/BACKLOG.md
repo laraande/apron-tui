@@ -883,9 +883,14 @@ the entry itself. An entry is removed in the PR that fixes it.
   it catches up again. `listing`, `put` and `untrackAll` in
   `internal/client/roomlist.go` keep the marks on purpose; nothing
   resets them when the row is tracked again. The UI before the
-  RoomList refactor did the same.
+  RoomList refactor did the same. Its counts read exact meanwhile, too:
+  the room drops its "no history" rows when it is tracked again, and its
+  old tip still reaches `R`, though what was sent while history was gone
+  loads only when its recovery completes.
 - **Where seen:** the second code review of the RoomList refactor
-  (PR #380), 2026-12-17; pre-existing.
+  (PR #380), 2026-12-17; pre-existing. The exact counts: the code review
+  of fix-untracked-room-counts, 2026-12-18
+  (`TestUnreadLowerCoveredTrackedAgain` pins them).
 - **Severity:** low: the history capability rarely comes and goes.
 - **Fix:** with the deferred questions on losing and regaining the
   history capability (M2.4): reset `Ready` and `Failed` when a row goes
