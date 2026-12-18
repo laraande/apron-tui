@@ -29,6 +29,10 @@ class Units(unittest.TestCase):
         got = guide_dupes.units(text)
         self.assertEqual([n for n, _ in got], [1, 1, 2, 4, 5])
 
+    def test_wrapped_line_starting_with_hash_number_is_prose(self):
+        text = "A rule from\n#400 goes on.\n## Heading\n"
+        self.assertEqual(guide_dupes.units(text), [(1, "A rule from #400 goes on.")])
+
     def test_front_matter_and_html_comments_are_skipped(self):
         text = "---\nname: x\ndescription: a long one.\n---\n<!-- a\nhidden. -->\nprose.\n"
         self.assertEqual(guide_dupes.units(text), [(7, "prose.")])
@@ -138,6 +142,23 @@ class Main(unittest.TestCase):
         with self.assertRaises(SystemExit):
             with contextlib.redirect_stderr(io.StringIO()):
                 guide_dupes.main(["--threshold", "0"])
+
+    def test_root_with_no_guides_exits_2(self):
+        with tempfile.TemporaryDirectory() as d:
+            code, _, err = self.run_main(["--root", d])
+        self.assertEqual(code, 2)
+        self.assertIn("no guides under", err)
+
+    def test_root_with_glob_characters_is_read(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = os.path.join(t, "a[1]")
+            os.makedirs(d)
+            for name in ("CLAUDE.md", "README.md"):
+                with open(os.path.join(d, name), "w") as f:
+                    f.write(RULE)
+            code, out, _ = self.run_main(["--root", d])
+        self.assertEqual(code, 0)
+        self.assertIn("1 groups in 2 files", out)
 
     def test_negative_limit_refused(self):
         with self.assertRaises(SystemExit):

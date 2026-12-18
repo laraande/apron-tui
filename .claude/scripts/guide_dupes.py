@@ -11,7 +11,7 @@ is a path relative to the root too. It prints groups of sentences from two
 or more files that share most of their words, the group spread over the
 most files first, each sentence as `path:line: text`, the line the one it
 starts on. Exit 0 whatever it finds: a report, not a check. Exit 2 when a
-file can't be read or an option is wrong.
+file can't be read, the root holds no guide, or an option is wrong.
 
 A sentence is a piece of a paragraph, a list item or a table cell, outside
 fenced code, HTML comments and YAML front matter, ended by `.`, `!` or `?`
@@ -62,6 +62,7 @@ STOP = frozenset(
 )
 
 _FENCE = re.compile(r"^\s*(```|~~~)")
+_HEADING = re.compile(r"#{1,6}(\s|$)")
 _ITEM = re.compile(r"^\s*([-*+]|\d+[.)]|[a-z][.)])\s+")
 _SPLIT = re.compile(r"(?<=[.!?])\s+")
 _WORD = re.compile(r"[a-z0-9][a-z0-9_'./-]*[a-z0-9]|[a-z0-9]")
@@ -108,7 +109,7 @@ def units(text, js=False):
             flush()
             in_comment = "-->" not in s
             continue
-        if not s or s.startswith("#"):
+        if not s or _HEADING.match(s):
             flush()
             continue
         if s.startswith("|"):
@@ -175,7 +176,7 @@ def guide_paths(root):
     """The guides under root that exist, as paths relative to root, sorted."""
     found = set()
     for pat in GUIDES:
-        for p in glob.glob(os.path.join(root, pat)):
+        for p in glob.glob(os.path.join(glob.escape(root), pat)):
             rel = os.path.relpath(p, root)
             if os.path.isfile(p) and rel not in RECORDS:
                 found.add(rel)
@@ -250,6 +251,9 @@ def main(argv=None):
     if a.limit < 0:
         ap.error("--limit must be 0 or more")
     paths = a.files or guide_paths(a.root)
+    if not paths:
+        print(f"guide_dupes: no guides under {clean(a.root)}", file=sys.stderr)
+        return 2
     docs = {}
     for p in paths:
         try:
