@@ -181,10 +181,19 @@ class Refusals(Base):
         self.assertProblem(GOOD, "the file name must be", name="history.md")
 
     def test_split_part_with_a_letter(self):
-        # M3.1b2 (#368): the parts of a split slice were named b2a and
-        # b2b; the refusal names the rule, slice-brief step 1.
-        for bad in ("M3.1b2a.md", "M3.1ba.md", "M3.1b23.md"):
-            self.assertProblem(GOOD, "a part of a split slice takes a digit", name=bad)
+        # M3.1b2 (#368), M3.1c2 (#373), M3.1d2 (#394): the parts of a
+        # split slice were named with a letter after the slice's own
+        # (b2a, b2b); the refusal names the id and the rule, slice-brief
+        # step 1.
+        for bad in ("M3.1b2a.md", "M3.1ba.md"):
+            self.assertProblem(GOOD, "'%s' has a letter after its slice's letter" % bad[:-3], name=bad)
+            self.assertProblem(GOOD, "its PLAN row takes the same id", name=bad)
+        # Other wrong names get the plain refusal only: two digits, no
+        # .md, a dash, no slice id at all.
+        for other in ("M3.1b23.md", "M3.1b2a", "M3.1b2.txt", "M3.1b2-a.md", "history.md"):
+            got = self.problems(GOOD, other)
+            self.assertTrue(any("the file name must be" in p for p in got), got)
+            self.assertFalse(any("split slice" in p for p in got), got)
 
     def test_title(self):
         self.assertProblem(GOOD.replace("# M2.9e: input history", "# input history"), "the first line must be")
