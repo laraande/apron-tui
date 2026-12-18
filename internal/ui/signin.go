@@ -381,6 +381,10 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	for _, r := range s.rooms {
 		r.changed = false
 	}
+	// The new session goes on from the rooms shown, as one session does
+	// across a reconnect: its RoomList says what changes of them, such as
+	// none left at a sign-out before its listing.
+	srv.Session.SeedRooms(s.roomList())
 	var cmd tea.Cmd
 	if old != nil {
 		if err := srv.Session.Adopt(old); err != nil {

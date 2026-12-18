@@ -12,7 +12,8 @@ import (
 // sidebar's rooms as a RoomList, just before the event that changed them
 // (internal/client/roomlist.go); sideSim stands in for that part of each
 // server's session: feed shows it every event it passes on, and passes on
-// the RoomList it would send first. Its rules are the session's.
+// the RoomList it would send first. Its rules are the session's, and a
+// new session's sideSim starts from the rooms shown, as connect seeds it.
 
 // roomsUpdated is a room_update's change to the joined rooms, which a
 // session sends as a RoomList alone; feed takes it in a simMsg.
@@ -35,6 +36,9 @@ type simMsg struct {
 
 // sideSim is server i's rooms as its session keeps them for RoomList.
 type sideSim struct {
+	// sess is the session it stands in for: a new one starts from the
+	// rooms shown, as connect seeds it (client.Session.SeedRooms).
+	sess                   *client.Session
 	rows                   map[string]*client.RoomRow
 	listed, live, hasRooms bool
 	sent                   client.RoomList
@@ -43,14 +47,34 @@ type sideSim struct {
 // sims are the sideSims of each shell the tests feed, by server.
 var sims = map[*Shell]map[int]*sideSim{}
 
+// simOf is the sideSim of server i's session; a new session's starts
+// from the rooms m shows.
 func simOf(m *Shell, i int) *sideSim {
 	if sims[m] == nil {
 		sims[m] = map[int]*sideSim{}
 	}
-	if sims[m][i] == nil {
-		sims[m][i] = &sideSim{}
+	var sess *client.Session
+	if i >= 0 && i < len(m.servers) {
+		sess = m.servers[i].session
 	}
-	return sims[m][i]
+	if s := sims[m][i]; s != nil && s.sess == sess {
+		return s
+	}
+	s := &sideSim{sess: sess}
+	if sess != nil {
+		s.seed(m.servers[i].roomList())
+	}
+	sims[m][i] = s
+	return s
+}
+
+// seed is sidebar.seed.
+func (s *sideSim) seed(rl client.RoomList) {
+	s.rows, s.listed = map[string]*client.RoomRow{}, rl.Listed
+	for _, r := range rl.Rooms {
+		s.rows[r.ID] = &r
+	}
+	s.sent = rl
 }
 
 func (s *sideSim) put(r client.Room) {

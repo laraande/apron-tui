@@ -267,6 +267,20 @@ func (s *server) roomsList(ev client.RoomList) {
 	}
 }
 
+// roomList is s's rooms as the RoomList they were drawn from, sorted by
+// room_id: what a new session of s is seeded with (connect).
+func (s *server) roomList() client.RoomList {
+	rl := client.RoomList{Listed: s.listed, Rooms: make([]client.RoomRow, 0, len(s.rooms))}
+	for _, r := range s.rooms {
+		rl.Rooms = append(rl.Rooms, client.RoomRow{
+			Room:  client.Room{ID: r.id, Title: r.title, Parent: r.parent, Private: r.private, Tracked: r.tracked, People: r.people},
+			Ready: r.ready, Failed: r.failed, Changed: r.changed,
+		})
+	}
+	slices.SortFunc(rl.Rooms, func(a, b client.RoomRow) int { return strings.Compare(a.ID, b.ID) })
+	return rl
+}
+
 // roomsFrame applies a server frame to s's rooms: whether it has rooms.
 func (s *server) roomsFrame(ev client.ServerChanged) {
 	s.hasRooms = ev.Server.HasCapability("rooms")
