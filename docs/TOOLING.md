@@ -96,6 +96,19 @@ how-to or explanation) with one-line pointers elsewhere, and short
 always-loaded files (CLAUDE.md, agent prompts) that point to the rest.
 Size: L.
 
+### A claim commit that touches BACKLOG.md blocks the rebase
+
+What hurt: slice-brief lets the claim's `docs(plan)` commit hold "what
+the brief brings"; a BACKLOG rename and a decided entry went in it, so
+`rebase.py --pushed-brief yes` refused the branch (only PLAN and brief
+files allowed), and the planner folded the fixups by hand and merged
+main in for a PLAN conflict.
+Evidence: M3.1d3, #399, 2026-12-18; hits: 1.
+Fix sketch: slice-brief step 4 says the claim commits change only
+docs/PLAN.md and the brief, a BACKLOG change going in the build's
+docs commit; or `--pushed-brief` also accepts docs/BACKLOG.md.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
