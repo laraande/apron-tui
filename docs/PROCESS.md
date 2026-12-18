@@ -250,12 +250,13 @@ through the fix lane. What differs from a slice:
 rewrites the claim's pushed commits every time, conflict or not, so
 the flag is needed whenever origin holds them. `rebase.py` asks origin fresh
   and goes on only when origin holds nothing but the branch's
-  leading pre-build commits (each changes `docs/PLAN.md` or slice
-  briefs and nothing else; no merge, no fixup, nothing HEAD lacks). It
-  refuses a fix branch, and a rebase that drops one of those commits
-  or folds other files into one. Once the branch has moved, its JSON's
-  `push` is the `git push --force-with-lease=...` that puts the
-  rebased counterparts of origin's commits there; the built commits
+  leading pre-build commits (each changes `docs/PLAN.md`,
+  `docs/BACKLOG.md` or slice briefs and nothing else; no merge, no
+  fixup, nothing HEAD lacks). It refuses a fix branch, and a rebase
+  that drops one of those commits or folds other files into one. Once
+  the branch has moved, its JSON's `push` is the `git push
+  --force-with-lease=...` that puts the rebased counterparts of
+  origin's commits there; the built commits
   stay local. The planner runs it on the user's go; if the user
   declines, `git reset --keep <old_head>` undoes the rebase before
   anything else is committed.

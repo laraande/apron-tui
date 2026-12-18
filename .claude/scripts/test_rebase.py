@@ -432,6 +432,38 @@ class RebaseTest(unittest.TestCase):
         self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
                          % (plan, self.rev("HEAD~2")))
 
+    def test_a_pushed_plan_edit_with_a_backlog_change_rebases(self):
+        # M3.1d3, #399: the claim's PLAN commit also renamed a BACKLOG
+        # entry; it is still the claim, not a built commit.
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")
+        self.write("docs/PLAN.md", "| e3 |\n")
+        self.write("docs/BACKLOG.md", "## Bugs\n")
+        plan = self.commit("docs(plan): e3 row")
+        self.write("docs/briefs/M2.9a.md", "# brief\n")
+        brief = self.commit("docs(briefs): M2.9a")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        self.push_to_origin(brief)
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual(code, 0, err)
+        self.assertEqual((got["verdict"], got["applied"], got["remote_head"]), ("ok", True, brief))
+        self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
+                         % (brief, self.rev("HEAD~1")))
+        self.assertClean()
+
+    def test_a_pushed_backlog_change_with_code_is_built(self):
+        _, brief = self.built_on_a_pushed_brief()
+        sh(self.wt, "git", "reset", "-q", "--hard", brief)
+        self.write("docs/BACKLOG.md", "## Bugs\n")
+        self.write("pkg/c.go", "package pkg\n")
+        built = self.commit("feat(pkg): c")
+        self.push_to_origin(built)
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, _, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual(code, 2, err)
+        self.assertIn("built commit", err)
+
     def test_a_pushed_fix_branch_is_refused(self):
         # A fix branch stays unpushed until its fold (fix-brief): the flag
         # is for slices, and a fix brief's commit carries code (its test).
@@ -595,7 +627,7 @@ class RebaseTest(unittest.TestCase):
         old = self.rev("HEAD")
         code, _, err = self.run_it("--pushed-brief", "yes", fetch=True)
         self.assertEqual(code, 2, err)
-        self.assertIn("not only the PLAN edit and the brief", err)
+        self.assertIn("not only the claim (PLAN, BACKLOG and brief edits)", err)
         self.assertEqual(self.rev("HEAD"), old)
         self.assertClean()
 

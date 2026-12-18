@@ -380,7 +380,9 @@ Rules for the parts:
   red, which stopped one run before its reviews (M3.1b1). It
   holds:
   this slice's row set to `in progress (<branch>)`; what the brief
-  brings (a split's new row and its criteria, step 1); and every
+  brings (a split's new row and its criteria, step 1, and a change to
+  a BACKLOG entry the slice takes, which `rebase.py --pushed-brief`
+  accepts in a claim commit); and every
   merged slice's row still `in review` set to `done`. Find those with
   `git fetch origin` and
   `python3 -I -B .claude/scripts/maintain.py plan --rev HEAD` (it reads
