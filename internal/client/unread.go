@@ -29,9 +29,9 @@ type Unread struct {
 	// do not mention you (the record of M2.2f4 counts each message once).
 	Count, Mentions, Replies int
 	// Lower: the counts are a lower bound. The room's tip does not reach
-	// back to R, its last recovery failed, a direct room lost messages, or
-	// a covered room reconnected without history with R at or below the
-	// newest message it held or the top of its tip (docs/DESIGN.md §4.5).
+	// back to R, its last recovery failed, or messages may be missing after a
+	// position at or above R: a reconnect without history, or eviction of a
+	// direct room, until a recovery completes (docs/DESIGN.md §4.5).
 	Lower bool
 	// Reset: the room's R started again (the room restarted on another
 	// log, was left, or the account changed), so it may be below the R the
@@ -917,30 +917,28 @@ func (st *sessionState) ringMissed(room string, rs *readState, mentions, count i
 }
 
 // lower reports whether the room's counts at r are a lower bound
-// (docs/DESIGN.md §4.5): its last recovery failed, it is covered and its
-// tip does not reach back to r, nor to the floor, or it holds the "no
-// history" row at or after r (a reconnect without history or without
-// rooms: its segments stay, but what came in while away is missing), or
-// it is direct and lost messages after r (eviction, or a reconnect without
-// history; the M2.2f mockup's #lobby). A covered room asks only the row:
-// the memory flag eviction set while it was direct outlives Cover.
+// (docs/DESIGN.md §4.5): its last recovery failed; or the store holds a
+// position P of missing messages with r at or below it (MissingAfter: a
+// reconnect without history or without rooms sets it to the newest position
+// the room reached, or its tip's top if higher (N154), and so does eviction
+// of a direct room; only a completed recovery that queues no other, or the
+// room starting over or being forgotten, clears it); or the room is
+// covered and its tip does not reach back to r, nor to the floor. The "no
+// history" row and the memory flag are display only and not asked here.
 func (st *sessionState) lower(room string, r store.LogID) bool {
 	if t := st.tracks[room]; t != nil && t.phase == PhaseFailed {
 		return true
 	}
-	switch st.store.Mode(room) {
-	case store.Failed:
+	if st.store.Mode(room) == store.Failed || st.store.MissingAfter(room, r) {
 		return true
-	case store.Covered:
-		tip, ok := st.store.Tip(room)
-		if !ok {
-			return true
-		}
-		ri, _ := st.store.Room(room)
-		if tip.Lo > r+1 && !(ri.Floor > 0 && tip.Lo <= ri.Floor) {
-			return true
-		}
-		return st.store.NoHistoryAfter(room, r)
 	}
-	return st.store.Incomplete(room, r)
+	if st.store.Mode(room) != store.Covered {
+		return false
+	}
+	tip, ok := st.store.Tip(room)
+	if !ok {
+		return true
+	}
+	ri, _ := st.store.Room(room)
+	return tip.Lo > r+1 && !(ri.Floor > 0 && tip.Lo <= ri.Floor)
 }

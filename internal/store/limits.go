@@ -303,6 +303,7 @@ func (s *Store) dropRoom(id string) {
 	s.Trim(id, proto.MaxLogID+1)
 	r := s.rooms[id]
 	r.cov, r.mode.marks, r.mode.failed, r.mode.memory = nil, nil, false, false
+	r.mode.missing, r.mode.missingAfter = false, 0
 	s.dropRecord(id)
 }
 
@@ -612,6 +613,7 @@ func (s *Store) trimTo(roomID string, x LogID) bool {
 func (s *Store) markMemory(r *room, trimmed bool) {
 	if trimmed && len(r.cov) == 0 && !r.mode.tracked {
 		r.mode.memory = true
+		r.markMissing()
 	}
 }
 

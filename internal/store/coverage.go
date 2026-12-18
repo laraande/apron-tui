@@ -81,8 +81,9 @@ func (s *Store) ClearCoverage(roomID string) {
 }
 
 // ResetRoom forgets a room's messages, their reaction sets, its segments,
-// its pane marks (their positions are in the old log), its failed flag, and
-// its head: for a log that is not the one the checkpoint came from (N3,
+// its pane marks (their positions are in the old log), its failed flag, its
+// position of missing messages, the position it reached, and its head: for
+// a log that is not the one the checkpoint came from (N3,
 // docs/DESIGN.md §6.4 step 1) and for a room the user left (§6.4
 // "Leaving"). The room record, member state, and floor stay (the floor
 // never decreases, §4.3.3; only eviction drops a whole room, N37). Whether the room is tracked is the session's
@@ -93,9 +94,11 @@ func (s *Store) ResetRoom(roomID string) {
 		r.cov = nil
 		r.mode.marks = nil
 		r.mode.memory = false
+		r.mode.missing, r.mode.missingAfter = false, 0
 		r.mode.failed = false // a later join starts as a new room (§6.4)
 		r.limited = false
 		r.head = r.latest
+		r.reached = 0 // a position in the old log (N3), like head
 	}
 }
 

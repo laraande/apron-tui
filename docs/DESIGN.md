@@ -651,14 +651,21 @@ Per room, `R` is my read cursor, a `message_id`:
   the tip reached the floor. Otherwise the sidebar shows the count with a `+`
   (a lower bound). Recovery tries to make it exact (D§6.4 step 7). A room in
   failed mode always shows `+`. A room in direct mode shows the plain count of
-  what was delivered: there is nothing more to learn, unless eviction trimmed
-  it or it reconnected without history (or without rooms) while `R` was at or
-  below the newest message it held (the "no history" row at or after `R`),
-  when messages may be missing and the count is a lower bound (the M2.2f
-  mockup's #lobby). A room in covered mode that reconnected so (its segments
-  stay, but it is no longer tracked; its row sits no lower than the top of its
-  tip) is a lower bound too, whatever its tip says, until it is tracked again
-  (docs/BACKLOG.md, "A room tracked again keeps its old ready mark"). Only a
+  what was delivered: there is nothing more to learn, unless messages may be
+  missing. The store keeps for each room the newest position it reached (the
+  greatest `log_id` of a record delivered to it, a move out included; not a
+  `latest_log_id`) and an optional position `P`, "messages may be missing
+  after `P`". A reconnect without history (or without rooms) sets `P` to
+  that position, or to the top of the room's tip if higher (N154), and so
+  does eviction trimming a direct room; `P` is never lowered while set.
+  Only a completed recovery of the room clears it (when a frame during it
+  reported a newer head, the recovery it queues), or the room starting
+  over (`ResetRoom`: another log, a room left or no longer listed, another
+  account) or being forgotten; tracking the room again or covering it does
+  not. A count at `R <= P` is a lower bound in any mode (the M2.2f mockup's
+  #lobby); past `P`, a direct room's count is exact and a covered room's
+  falls to the tip and floor rule above. The "no history" row
+  and the memory row are display only (D§4.4). Only a
   mention count draws the `+`; a lower bound with nothing unread held draws no
   mark (N98). Until a tracked room has recovered once, the sidebar shows `…`
   in place of a count.

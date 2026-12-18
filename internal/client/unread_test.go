@@ -1764,8 +1764,10 @@ func TestUnreadLowerCoveredNoHistory(t *testing.T) {
 	}
 }
 
-// A room tracked again after the "no history" row drops the row
-// (SetTracked), so its counts follow the tip again.
+// A room tracked again after a reconnect without history stays a lower
+// bound until its recovery completes: SetTracked drops the "no history"
+// row, and the old tip still reaches R, but what was sent while history
+// was gone loads only with that recovery (docs/DESIGN.md §4.5).
 func TestUnreadLowerCoveredTrackedAgain(t *testing.T) {
 	st := &sessionState{store: store.New(store.Config{History: true})}
 	s := st.store
@@ -1776,15 +1778,19 @@ func TestUnreadLowerCoveredTrackedAgain(t *testing.T) {
 		t.Fatal("row at 100, R 100: exact")
 	}
 	s.SetTracked("a", true)
-	if st.lower("a", 100) {
-		t.Error("tracked again, tip reaches R: lower")
+	if !st.lower("a", 100) {
+		t.Error("tracked again, not recovered: exact")
+	}
+	s.Cover("a", 101, 100) // the empty tip a recovery's start leaves
+	if !st.lower("a", 100) {
+		t.Error("tracked again, covered, not recovered: exact")
 	}
 }
 
-// A room that eviction trimmed while it was direct (RowMemory) and that is
-// then tracked and recovered is exact once its tip reaches R: its covered
-// counts follow the tip and the "no history" row, not the direct room's
-// memory flag (found by the code review).
+// A room that eviction trimmed while it was direct (RowMemory) may have
+// lost messages after any R up to the newest position it had reached then
+// (50): tracked and covered, it stays a lower bound there until a
+// recovery completes, and is exact for an R past that position.
 func TestUnreadLowerCoveredAfterDirectTrim(t *testing.T) {
 	st := &sessionState{store: store.New(store.Config{History: true,
 		Limits: store.Limits{RoomMessages: 3, RoomMessagesKeep: 2}})}
@@ -1799,9 +1805,32 @@ func TestUnreadLowerCoveredAfterDirectTrim(t *testing.T) {
 	s.SetTracked("d", true)
 	s.Cover("d", 1, 60)
 	s.ApplyMessage([]byte(from("60", "d", "bob")))
-	for _, r := range []store.LogID{0, 60} {
-		if st.lower("d", r) {
-			t.Errorf("covered from 1, trimmed while direct, R %d: lower", r)
+	if !st.lower("d", 0) {
+		t.Error("covered from 1, trimmed while direct, not recovered, R 0: exact")
+	}
+	if st.lower("d", 60) {
+		t.Error("covered from 1, trimmed while direct at 50, R 60: lower")
+	}
+}
+
+// A direct room that eviction trimmed is exact again once R is past the
+// newest position it had reached when it was trimmed: nothing after R went
+// (N98 noted the + kept for the rest of the run).
+func TestUnreadLowerDirectTrimPastR(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{
+		Limits: store.Limits{RoomMessages: 3, RoomMessagesKeep: 2}})}
+	s := st.store
+	for _, id := range []string{"10", "20", "30", "40", "50"} {
+		s.ApplyMessage([]byte(from(id, "d", "bob")))
+	}
+	s.Evict()
+	s.ApplyMessage([]byte(from("60", "d", "bob")))
+	for _, tc := range []struct {
+		r    store.LogID
+		want bool
+	}{{0, true}, {50, true}, {60, false}} {
+		if got := st.lower("d", tc.r); got != tc.want {
+			t.Errorf("trimmed at 50, R %d: lower %v", tc.r, got)
 		}
 	}
 }
@@ -1841,5 +1870,91 @@ func TestUnreadLowerCoveredNoHistoryAfterMove(t *testing.T) {
 	s.MarkNoHistory("a")
 	if !st.lower("a", 100) {
 		t.Error("message at R moved out, then no history: exact")
+	}
+}
+
+// The message at R, live above an untracked covered room's tip, moves to
+// another room before a reconnect without history: the room reached its
+// position (the move's log_id is in both logs), so what came in while away
+// may be missing after R, and the counts are a lower bound (docs/DESIGN.md
+// §4.5).
+func TestUnreadLowerCoveredReadMovedOut(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{History: true})}
+	s := st.store
+	s.Cover("a", 50, 100)
+	s.ApplyMessage([]byte(from("100", "a", "bob")))
+	s.MarkNoHistory("a") // the first reconnect without history: row at 100
+	s.ApplyMessage([]byte(from("110", "a", "bob")))
+	s.ApplyMessage([]byte(`{"message_id":"110","log_id":"200","room_id":"b","prev_room_id":"a","from":{"user_id":"bob"},"body":{"text":"x"}}`))
+	s.MarkNoHistory("a") // the second
+	if !st.lower("a", 110) {
+		t.Error("R 110 moved out above the tip, then no history: exact")
+	}
+}
+
+// The same in a direct room: the message at R moved out (or was
+// forgotten) before the reconnect without history, below any message the
+// room still holds.
+func TestUnreadLowerDirectReadMovedOut(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{})}
+	s := st.store
+	s.ApplyMessage([]byte(from("10", "d", "bob")))
+	s.ApplyMessage([]byte(from("20", "d", "bob")))
+	s.ApplyMessage([]byte(`{"message_id":"20","log_id":"30","room_id":"b","prev_room_id":"d","from":{"user_id":"bob"},"body":{"text":"x"}}`))
+	s.MarkNoHistory("d")
+	if !st.lower("d", 20) {
+		t.Error("R 20 moved out, then no history: exact")
+	}
+}
+
+// N154: a quiet room restarted at a saved checkpoint (its tip seeded empty
+// at C0, nothing delivered in this run) and then reconnected without
+// history is a lower bound at R = C0: what was sent while away is missing.
+func TestN154_LowerAtSeededTipNoHistory(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{History: true})}
+	s := st.store
+	s.Cover("a", 101, 100)
+	s.MarkNoHistory("a")
+	if !st.lower("a", 100) {
+		t.Error("seeded tip at 100, no history, R 100: exact")
+	}
+}
+
+// C7: R at or below P is a lower bound in loading mode too (tracked, no
+// segment yet); past P a loading room is exact.
+func TestUnreadLowerLoadingMissing(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{History: true})}
+	s := st.store
+	s.ApplyMessage([]byte(from("10", "a", "bob")))
+	s.MarkNoHistory("a")
+	s.SetTracked("a", true)
+	if m := s.Mode("a"); m != store.Loading {
+		t.Fatalf("mode %v, want loading", m)
+	}
+	if !st.lower("a", 10) {
+		t.Error("loading, R 10 at P: exact")
+	}
+	if st.lower("a", 11) {
+		t.Error("loading, R 11 past P: lower")
+	}
+}
+
+// C6: a room left (ResetRoom) and joined again counts exact once its tip
+// reaches R, though it had a position of missing messages before it left;
+// without the reset the same tip is still a lower bound.
+func TestUnreadLowerRejoinedExact(t *testing.T) {
+	for _, left := range []bool{false, true} {
+		st := &sessionState{store: store.New(store.Config{History: true})}
+		s := st.store
+		s.ApplyMessage([]byte(from("10", "a", "bob")))
+		s.MarkNoHistory("a")
+		if left {
+			s.ResetRoom("a")
+		}
+		s.SetTracked("a", true)
+		s.Cover("a", 5, 20)
+		if got := st.lower("a", 10); got != !left {
+			t.Errorf("left %v, tip 5..20, R 10: lower %v", left, got)
+		}
 	}
 }

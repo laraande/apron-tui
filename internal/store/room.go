@@ -26,6 +26,8 @@ type room struct {
 	listBytes int64                 // accounted size of list
 	mships    map[string]membership // user_id -> winning membership (§4.2.2)
 
+	reached LogID // newest log_id of a record delivered to the room; lowered only by ResetRoom
+
 	cov  coverage
 	mode modeState // display-mode inputs and marks (docs/DESIGN.md §4.4)
 
@@ -55,6 +57,16 @@ func (s *Store) room(id string) *room {
 }
 
 func (r *room) seeLog(l LogID) { r.head = max(r.head, l) }
+
+// reach notes a record delivered to the room's log with its own log_id l:
+// it raises head and the room's reached position, the newest position the
+// room got a record at (F1). A latest_log_id, which counts what was missed,
+// and an embedded reply_to snapshot, which was not delivered, only seeLog
+// or nothing.
+func (r *room) reach(l LogID) {
+	r.seeLog(l)
+	r.reached = max(r.reached, l)
+}
 
 // raiseFloor sets the room's F to max(F, b) and reports whether it grew; a
 // grown floor is remembered for FloorsRaised.
@@ -166,7 +178,7 @@ func (s *Store) ApplyRoom(raw jsontext.Value, src RoomSource) (changed bool) {
 	}
 	s.bytes += 2 * int64(len(rec)-len(r.rec))
 	r.rec, r.recLog = rec, lg
-	r.seeLog(lg)
+	r.reach(lg)
 	return true
 }
 
@@ -313,7 +325,7 @@ func (s *Store) ApplyMembership(raw jsontext.Value) (changed bool) {
 		return false
 	}
 	r := s.room(rec.RoomID)
-	r.seeLog(lg)
+	r.reach(lg)
 	if r.mships == nil {
 		r.mships = map[string]membership{}
 	}

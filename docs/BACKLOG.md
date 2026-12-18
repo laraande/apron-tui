@@ -808,14 +808,9 @@ also says which such costs stay here.
   it catches up again. `listing`, `put` and `untrackAll` in
   `internal/client/roomlist.go` keep the marks on purpose; nothing
   resets them when the row is tracked again. The UI before the
-  RoomList refactor did the same. Its counts read exact meanwhile, too:
-  the room drops its "no history" rows when it is tracked again, and its
-  old tip still reaches `R`, though what was sent while history was gone
-  loads only when its recovery completes.
+  RoomList refactor did the same.
 - **Where seen:** the second code review of the RoomList refactor
-  (PR #380), 2026-12-17; pre-existing. The exact counts: the code review
-  of fix-untracked-room-counts, 2026-12-18
-  (`TestUnreadLowerCoveredTrackedAgain` pins them).
+  (PR #380), 2026-12-17; pre-existing.
 - **Severity:** low: the history capability rarely comes and goes.
 - **Fix:** with the deferred questions on losing and regaining the
   history capability (M2.4): reset `Ready` and `Failed` when a row goes
@@ -882,32 +877,6 @@ also says which such costs stay here.
   recovery buffer (an overflow past it, as at the count limit, V-P-4),
   and the frame queue's worst case in docs/DESIGN.md §4.6; a test with the
   fake server.
-
-### A read message moved out above an untracked room's tip hides the lower bound
-
-- **Kind:** bug
-- **What goes wrong:** a room that keeps its segments but is no longer
-  tracked (history gone) shows live messages above its tip, and its
-  `C` no longer moves (`counted`, `internal/client/live.go`). When the
-  newest of them is read (`R` on it) and then moved to another room or
-  forgotten, the next reconnect without history places the "no
-  history" row at the newest message the room still holds or the top
-  of its tip (`MarkNoHistory`, `internal/store/view.go`), below `R`;
-  if that is the key of the earlier row, no row is added at all. The
-  counts then read exact (`NoHistoryAfter` false), though messages
-  sent while away are missing. A direct room has the same gap, below
-  any tip.
-- **Where seen:** the re-check of fix-untracked-room-counts,
-  2026-12-18 (a scratch test through `go test -overlay`). It predates
-  that fix in direct rooms.
-- **Severity:** low: it needs two reconnects without history and a
-  move or removal of the message the user last read in between.
-- **Fix:** fix lane: the store keeps the newest position each room
-  reached (the newest `log_id` of a record delivered to it, not the
-  listing's `latest_log_id`, which counts what was missed), and
-  `MarkNoHistory` places the row no lower than it; with a test that
-  moves the read message out between two reconnects, for a covered and
-  a direct room.
 
 ### `/join` while the room list syncs skips the lookup
 
