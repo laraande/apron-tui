@@ -428,7 +428,7 @@ func (m *Shell) leaveAccepted(ref roomRef, text string) bool {
 	return true
 }
 
-// leaveName is the room's name for a leave's texts: as the line ran
+// leaveName is the room's name for a leave's or join's texts: as the line ran
 // (B6), or as it is now when the note is gone.
 func (m *Shell) leaveName(i int, room string, n cmdNote) string {
 	if n.room.Width() > 0 {
@@ -438,19 +438,28 @@ func (m *Shell) leaveName(i int, room string, n cmdNote) string {
 }
 
 // membershipDone applies the end of join or leave d of server i in the
-// status bar (B6): `left #ops`, dim, or the server's error as a warning.
-// The room goes from the sidebar only with its room_update left. A join
-// has no text yet (slice M3.1d3).
+// status bar (B6; M3.1d3, B8): `left #ops` or `joined #ops`, dim, or the
+// server's error as a warning. The room goes from the sidebar, and joins
+// it, only with its room_update (spec 4.2.3); a joined room is not opened
+// here (slice M3.1d4).
 func (m *Shell) membershipDone(i int, d client.MembershipDone) tea.Cmd {
 	s := &m.servers[i]
 	note := s.cmds[d.Key]
 	delete(s.cmds, d.Key)
-	if d.Join {
-		return nil
-	}
 	name := m.leaveName(i, d.Room, note)
+	verb := "leave"
+	if d.Join {
+		verb = "join"
+	}
 	if d.Err != nil {
-		return m.say("could not leave "+name+": "+m.errWords(d.Err), stWarn)
+		return m.say("could not "+verb+" "+name+": "+m.errWords(d.Err), stWarn)
+	}
+	if d.Join {
+		return m.say("joined "+name, stFaint)
 	}
 	return m.say("left "+name, stFaint)
 }
+
+// isJoinEntry reports an entry that is a join (slice M3.1d3): it has no
+// row, as a leave has none.
+func isJoinEntry(e client.OutboxEntry) bool { return e.Method == proto.MethodRoomJoin }

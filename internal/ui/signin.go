@@ -280,6 +280,7 @@ func (m *Shell) dropOtherUsers(i int, srv Server, o SignInOutcome) string {
 	// The commands' notes go with their entries: a name write left
 	// noted would keep nameWaits true (N142).
 	s.session, s.outbox, s.cmds = nil, nil, nil
+	m.dropJoins(i, false) // the old user's waits and listing go too
 	// DESIGN §5.7 (N84), as a reconnect as another user does: the new
 	// session's first SignedIn names no previous user (it adopted
 	// nothing), so the old user's panes, sent rows, and rooms' ready and
@@ -359,6 +360,9 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 		return nil
 	}
 	s.session, s.problem, s.askInsecure = srv.Session, srv.Problem, false
+	// No answer comes from the old session for the lines that wait for
+	// its listing, nor is that listing the new one's (B5).
+	m.dropJoins(i, false)
 	s.signedOut = srv.Session == nil && srv.Problem == ""
 	s.state, s.conn = client.Idle, connWords{}
 	// The new session is told the room in view afresh (watchCurrent).

@@ -235,9 +235,18 @@ server's order (at most 500, and how many more there were), each with its
 the last error. The answer's `users` are taken into the kept users, under
 their cap, as the joined listing's are. A `room_update` `joined` takes a
 room out. It is kept across a reconnect as the same `user_id`, and emptied
-on another `user_id`, a sign-out and a server frame without `rooms`; a
-connection that ends while an ask waits ends the wait with no error. The UI
-asks for it from slice M3.1d3.
+on another `user_id`, a sign-out and a server frame without `rooms`; any
+of these, or a connection that ends, while an ask waits ends the wait, and
+the snapshot says it is `Lost` and why: the connection, another
+`user_id` (a sign-in as another account, or a user notification on a live
+connection), a frame without `rooms`, or a sign-out
+(slice M3.1d3). An answer, a server error and a timeout are not `Lost`.
+The snapshot comes before the `ServerChanged`, `StateChanged`,
+`IdentityChanged` or `SignedIn` that says what changed, so the UI reads
+the cause from it. The UI asks for it
+when `/join` finds no room of the name in the sidebar or the last
+listing (slice M3.1d3, §8.7), and keeps the last snapshot of each
+server.
 
 `tail` and `pipe` use the same `client.Session` without `ui`.
 
@@ -3395,7 +3404,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 
 | Typed | Request | Capability | Without it |
 |---|---|---|---|
-| `/join #room` | `room_join {room_id}`; `#room` resolves to a known `room_id`, else a unique title (§4.2.2, A.3) | `rooms` | Sent as `command` if the server has `command` |
+| `/join <name>` | `room_join {room_id}` (§4.2.2) for a room of the current server (the view's; with no room in view, the first server), through the outbox, in that room's queue (D§5.4; slice M3.1d3, brief docs/briefs/M3.1d3.md, B1-B11). The name is the rest of the line, spaces at either end dropped and one leading `#` dropped; none says `/join takes a room name`, the draft kept and not saved. The gates, first match wins: the frame is known to lack `rooms`: sent as a `command`, as typed, or without `command` too `<server> has no rooms`; no name; no server, `no server to send to: nothing sent`; signed out or a session that ended before any sign-in (`Closed`, B12), `<server> is not signed in: nothing sent`; then the lookup: among the joined rooms and threads, by `room_id` exactly, then by the name the sidebar shows (case, a leading `#` or lock ignored): one match moves the view to it as the switcher does, `already in #ops` dim, the line saved and nothing sent; then in the last listing of the rooms not joined (§3 `NotJoined`), by `room_id`, then by title (case and a leading `#` ignored; a room with no title matches by its ID only): one match is queued; two or more at either step say `#general matches 2 rooms: use the room_id`, the draft kept. With no match the listing is asked for once per line (`looking for #ops…` while it waits, the line staying in the input), and the name is looked up again with the gates checked again (a frame without `rooms` or a sign-out that ended the wait counts, from the snapshot's `Lost`, and says `<server> has no rooms` even on a server with `command`, sending nothing): no match and a valid `room_id` (no space or control character) is queued as typed and the server answers it; a name that is no valid `room_id` says `no room #no such on <server>`, the draft kept (the listing may be partial without saying so, N153, B14). Enter again on a line that waits waits with it; a sign-out or a `Closed` session ends the lines that wait with the signed-out text, and a new session drops them and the listing kept. When the listing could not be had, a valid `room_id` is queued as typed and any other name says `could not look up #ops on <server>: <reason>` (`not connected`, `no answer`, `the answer was not understood`, `the connection ended before it answered`, `the request could not be sent`, or the server's error; a wait that another `user_id` ended says `you are signed in as another account now` and queues nothing, a valid `room_id` included (B13)): a listing that waits already is waited for, with no second ask. When a join is queued after a wait, the line goes to the history of the room it was typed in, and that room's draft clears only if it still holds the line. Queued: the bar says `joining #ops…`, it counts in `N unsent`, quitting asks about it, and it has no row in any room. The room joins the sidebar with its `room_update joined` (§4.2.3); this slice does not open it (slice M3.1d4). On its end the bar says `joined #ops`, dim, or `could not join #ops: <message>` as a warning, for 10 s or until the next key; a failure of the outbox's kinds says `/join #ops failed: <words>; it is in the input history` (one written before a reconnect whose frame lacks `rooms`: `failed: this server has no rooms now; it may have joined already`, N146), and the entry leaves the outbox. | `rooms` | Sent as `command` if the server has `command`, else `<server> has no rooms` |
 | `/leave` | `room_leave {room_id}` (§4.2.2) for the room or thread in view (a thread leaves only itself), through the outbox, in that room's queue behind its unsent posts (D§5.4; slice M3.1d2, brief docs/briefs/M3.1d2.md, B1-B9). It takes nothing after it: `/leave takes nothing after it`, the draft kept and not saved. The gates, first match wins: the frame is known to lack `rooms`: sent as a `command`, as typed, or without `command` too `<server> has no rooms`; words after it; no room in view, `no room to leave`; signed out, `<server> is not signed in: nothing sent`; a private room or a thread of one asks `leave 🔒 ada, bob? you can only come back if a member adds you y/N` (short: `leave 🔒 ada, bob? y/N`): `y` queues it, any other key (`Esc` and `Ctrl+C` too) says `nothing sent` and keeps the draft; `y` after a sign-in as another account (the server's `user_id` changed while it asked) sends nothing and says `nothing sent: you are signed in as another account now`; otherwise it is queued. Offline or before the first server frame it is queued as a post is. Queued: the line is saved, the draft cleared, no row; the bar says `leaving #ops…`, it counts in `N unsent`, and quitting asks about it. The room goes from the sidebar only with its `room_update left` (§4.2.3), and the view then moves as it does for any room that leaves (the first row becomes current). On its end the bar says `left #ops`, dim, or `could not leave #ops: <message>` as a warning, for 10 s or until the next key; a failure of the outbox's kinds says `/leave #ops failed: <words>; it is in the input history` (one written before a reconnect whose frame lacks `rooms`: `failed: this server has no rooms now; it may have left already`, N146), and the entry leaves the outbox. The name is the room's as the sidebar draws it, taken when the line ran. | `rooms` | Sent as `command` if the server has `command`, else `<server> has no rooms` |
 | `/nick <name>` | `me {name}` (§3.3.2), through the outbox, in a queue of its own that waits behind no room's posts or commands (D§5.4; slice M3.1b3, brief docs/briefs/M3.1b3.md, B1). The name is the rest of the line, trimmed, with bidi controls removed. Saved to the input history, the draft cleared; no row and no echo: the status bar says `› /nick Ada` while it waits, it counts in `N unsent`, and quitting asks about it. On its result the `you` it carries is applied (your name changes everywhere) and the bar says `<server>: your name is <name>.` with the name that came back, sanitized (B3); an error says `› /nick Ada — <message>` as a warning, nothing back in the input; a failure of the kinds of a command with no room says `/nick Ada failed: <words>; it is in the input history`, and the entry leaves the outbox. With no name: `/nick <name>`, nothing sent, the draft kept (B2). Your name already the one typed, exactly (N142): `your name on <server> is already <name>; nothing sent`, the line saved (B4); while an earlier name write waits it is queued behind it instead, and the check decides when its turn comes, so the newest `/nick` wins. Signed out: `<server> is not signed in: nothing sent`, the draft kept; offline or before the first sign-in it is queued as a post is (B5). | - | - |
 | `/status <value>` | `me {status}`, on the `s` menu's path: `online`, `dnd`, `invisible` or `none`, in any case, and only what the server takes (§4.5.1). Words as the menu's (`setting your status on <server>…`); a value not taken: `<server> does not take Do not disturb: nothing sent.`; the status in effect: `<server>: already Online; nothing sent.`, the line saved; anything else: `/status online, dnd, invisible or none` (only what the server takes), the draft kept (slice M3.1b3, B6). | `status` | Known to lack `status` in its `server` frame: sent as a `command` as typed, with its line breaks (slice M3.1b2's rule); without `command` too: `<server> has no status.`, the draft kept (B10). Not live: `<server> is not connected: nothing sent.`, never queued (D§5.4's exceptions). |
@@ -3416,8 +3425,8 @@ The commands the client runs itself in this table, so far `/read`,
 `/set return`, `/mouse`, `/reconnect`, `/add-server`, `/keys`, `/quit`,
 `/nick`, and `/status`, `/mute` and `/unmute` unless the server's
 frame is known to lack `status` and the server has `command` (B10),
-and `/leave` unless the frame is known to lack `rooms` and the server
-has `command` (slice M3.1d2, B2),
+and `/leave` and `/join` unless the frame is known to lack `rooms` and
+the server has `command` (slice M3.1d2, B2; slice M3.1d3, B3),
 (and `/help` without `command`,
 a session or a known `server` frame), are one line each: a
 draft that starts with one and has a line break inside (`\n`, U+2028 or
@@ -3427,9 +3436,9 @@ not count (slice M3.1b1, brief docs/briefs/M3.1b1.md). A line sent to
 the server as a `command` is not checked this way: it keeps its line
 breaks, and loses only the spaces and line breaks at its end (slice
 M3.1b2, B4; N144). The names of the table's other rows go to the server
-as a `command` until their slices make them local: `/join`,
-`/thread`, `/members`, `/log` and `/server` (B14; `/leave` is local
-from slice M3.1d2). `/upload` and
+as a `command` until their slices make them local: `/thread`,
+`/members`, `/log` and `/server` (B14; `/leave` is local from slice
+M3.1d2, `/join` from slice M3.1d3). `/upload` and
 `/notify` are kept back until M4: a line
 whose first word is one of them says `/upload comes with M4` (or
 `/notify comes with M4`) as a warning, is never sent, and the draft is

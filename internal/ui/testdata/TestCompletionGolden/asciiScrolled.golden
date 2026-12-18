@@ -19,7 +19,7 @@
               [2m|[m [2m|[m  [1m/set return[m  [2mWhat Return does: cr, or lf where it s…[m[2m|[m
               [2m|[m [2m|[m  [1m/add-server[m  [2mSign in to the server at <address>[m     [2m|[m
               [2m|[m [2m|[m[7m> [m[7m/quit[m[7m      [m[7m  [m[7mQuit[m[7m                                   [m[2m|[m
-[2m--------------+-[m[2m+----------------------------------------- 7-14 of 14 -+[m
+[2m--------------+-[m[2m+----------------------------------------- 8-15 of 15 -+[m
 [1m> [m/                                                                     
 [1;44;30m INSERT [m live[2m - [mExample Chat          [2m^v move - Enter choose - Esc close[m
 -- cursor 3,22

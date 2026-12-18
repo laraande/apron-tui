@@ -950,25 +950,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   flight is applied; with tests held over a reconnect whose recovery
   brings the room to its limit, and over a short wait.
 
-### A join in the outbox would show as an empty post
-
-- **Kind:** bug
-- **What goes wrong:** the UI's outbox rows know posts, commands,
-  name writes and, since slice M3.1d2, leaves only (`entryRoom` and
-  `postsAt`, `internal/ui/outbox.go`). A `room_join` entry (slice
-  M3.1d1) has no post and no command, so it maps to the server's first
-  room and would show there as a blank pending row, or a blank failed
-  row after a third `retry_after`, which `x` discards.
-- **Where seen:** the M3.1d1 code review, 2026-12-17. Latent: no UI
-  code calls `JoinRoom` until slice M3.1d3. M3.1d2 fixed the leave
-  half (`isLeaveEntry`), 2026-12-18.
-- **Severity:** medium once d3 lands: a blank row in an unrelated room.
-- **Fix:** in slice M3.1d3, which draws these entries: leave join
-  entries out of `postsAt` and the failed-entry lists, as d2 does for
-  leaves, and show them as d3's brief decides, with a test; give a
-  join its own words in `did()`, which `failWords` uses for a join
-  failed without `rooms` (it says `been posted` today).
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

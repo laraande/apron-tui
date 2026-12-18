@@ -152,8 +152,8 @@ replies and reactions come in the next versions. What it has:
   question when messages are unsent), `/nick` (below), `/status`,
   `/mute` and `/unmute` (below; on a server whose server frame lists no
   `status` but that takes commands, these three go to the server as
-  commands instead), `/leave` (below), and `/set return lf` (and `/set
-  return cr`), for a
+  commands instead), `/join` and `/leave` (below), and `/set return lf`
+  (and `/set return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
   `Return made a new line? /set return lf`). It lasts until apron-tui
@@ -220,7 +220,7 @@ replies and reactions come in the next versions. What it has:
   first word is one apron-tui always runs itself
   (`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`,
   `/nick`), `/upload`, `/notify` or `/set return` is not listed;
-  `/help`, `/status`, `/mute`, `/unmute` and `/leave` show once, as
+  `/help`, `/status`, `/mute`, `/unmute`, `/join` and `/leave` show once, as
   apron-tui's;
   other forms, such as `/set` and `/help topics`, are listed. A
   name with characters that cannot be typed safely is marked `[≈]`
@@ -294,6 +294,36 @@ replies and reactions come in the next versions. What it has:
   name you already have sends nothing; while an earlier `/nick` still
   waits, it waits behind it, so the last name you typed wins. `/nick`
   alone says `/nick <name>`.
+- **Joining a room, `/join`:** `/join ops` (or `/join #ops`, or a
+  room's ID) joins a room of the current server by its name, case
+  ignored. It looks among the rooms you are in first: for one of them
+  it moves the view there and says `already in #ops`. Then it looks in
+  the last list of rooms you have not joined; when the name is in
+  neither, it asks the server for that list once, with `looking for
+  #ops…` in the status bar while it waits (the line stays in the input).
+  Two rooms of one name say `#general matches 2 rooms: use the room_id`
+  and send nothing. A found room waits in the outbox as a `/leave`
+  does: the bar says `joining #ops…` and counts it in `1 unsent`. The
+  room appears in the sidebar when the server says so, and the bar says
+  `joined #ops` (or `could not join #ops: <why>`) for 10 seconds or
+  until the next key; it does not open the room yet. A name with no
+  spaces that no room has is joined as a room ID, as typed, and the
+  server says whether it has one (`could not join #opps: <why>`); the
+  list of rooms you have not joined may be cut short without saying so,
+  so a room it lacks, a thread you have not joined among them, is
+  joined by its ID. If you signed in as another account while it waited
+  for the list, nothing is queued, a valid ID included, and the bar
+  says `could not look up #ops on <server>: you are signed in as
+  another account now`. A name with spaces that no room has says `no
+  room #no such on <server>`; when the list could not be had, `could
+  not look up #no such on <server>: <why>`. `/join` alone says `/join
+  takes a room name`. A server whose session ended before any sign-in
+  says `<server> is not signed in: nothing sent`. On a server without
+  rooms the whole line goes to
+  the server as a command, or, if the server takes no commands either,
+  the bar says `<server> has no rooms`; a server that drops rooms while
+  the list is asked for says `<server> has no rooms` too, and sends
+  nothing. `//join` sends a message.
 - **Leaving a room, `/leave`:** leaves the room or thread in view on
   its server (a thread leaves only itself). It waits in the outbox
   behind the room's unsent messages: the status bar says

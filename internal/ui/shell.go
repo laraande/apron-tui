@@ -219,6 +219,10 @@ type server struct {
 	rooms    map[string]*room
 	listed   bool // a full listing came on this connection
 	hasRooms bool // the latest server frame lists rooms
+	// nj is the last snapshot of the rooms not joined, and joins the
+	// /join lines that wait for a listing (join.go, slice M3.1d3).
+	nj    client.NotJoined
+	joins []joinWait
 	// hasCommand: the latest server frame has the command capability;
 	// hasCommandKnown: this run had a server frame (slice M3.1b2, B7, B8).
 	hasCommand, hasCommandKnown bool
@@ -333,8 +337,12 @@ type Shell struct {
 	sendName func(i int, name string) (uint64, error)
 	// leaveRoom stands in for the session's LeaveRoom (slice M3.1d2).
 	leaveRoom func(i int, room string) (uint64, error)
-	discard   func(i int, key uint64) (client.OutboxEntry, bool)
-	retrySend func(i int, key uint64)
+	// joinRoom and askNotJoined stand in for the session's JoinRoom and
+	// AskNotJoined (slice M3.1d3).
+	joinRoom     func(i int, room string) (uint64, error)
+	askNotJoined func(i int) bool
+	discard      func(i int, key uint64) (client.OutboxEntry, bool)
+	retrySend    func(i int, key uint64)
 	// outTicking: an outTickMsg is on its way (outbox.go).
 	outTicking bool
 	// loadPage asks for a page in place of the sessions, in tests;

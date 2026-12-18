@@ -191,7 +191,7 @@ func TestCompletionServerHiddenFollowsLocalRow(t *testing.T) {
 			w, _, _ := strings.Cut(c, " ")
 			mays := slices.Contains(localMaySend, w)
 			mk := m
-			if w == "/leave" {
+			if w == "/leave" || w == "/join" {
 				mk = norooms
 			}
 			if sends := mk.localRow(w, []string{w, "x"}) == nil; sends != mays {
@@ -571,8 +571,8 @@ func TestCompletionServerAsking(t *testing.T) {
 	if !strings.Contains(scr, "asking Example Chat…") {
 		t.Fatalf("no asking row:\n%s", scr)
 	}
-	// Not counted: 14 rows, not 15, and the ▶ wraps over the local rows.
-	if !strings.Contains(scr, "1–7 of 14") {
+	// Not counted: 15 rows, not 16, and the ▶ wraps over the local rows.
+	if !strings.Contains(scr, "1–7 of 15") {
 		t.Errorf("the edge:\n%s", scr)
 	}
 	for range len(helpOrder) {
