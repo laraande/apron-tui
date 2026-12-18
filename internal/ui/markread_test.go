@@ -398,6 +398,91 @@ func TestMarkReadDroppedNotWaited(t *testing.T) {
 	}
 }
 
+// fix-read-dropped-mark, F1-F2: an ask MarkRead drops is said at once,
+// whether or not an earlier ask waits; the earlier one is still waited
+// on, and its answer is still said when it comes.
+func TestMarkReadDroppedSaysSo(t *testing.T) {
+	const one, all = "not marked: too busy; mark it again", "not marked: too busy; mark them again"
+	for _, line := range []string{"/read", "/read all"} {
+		want := one
+		if line == "/read all" {
+			want = all
+		}
+		// Nothing waits: the drop is the only answer.
+		m, _ := inputShell(Options{}, 100, 30)
+		m.servers[m.cur.srv].youID = "u-ada" // the history is kept
+		rec := recordMarks(m)
+		rec.drop = true
+		keys(m, typed(line)...)
+		keys(m, "enter")
+		if len(rec.asks) != 1 {
+			t.Fatalf("%q: asks %+v", line, rec.asks)
+		}
+		if got := noticeText(m); got != want {
+			t.Errorf("%q, nothing waits: notice %q, want %q", line, got, want)
+		}
+		if m.marking != (markAsk{}) {
+			t.Errorf("%q: waits on the dropped ask: %+v", line, m.marking)
+		}
+		// F3: the line is saved to the input history and the draft cleared.
+		if h := m.historyHere(); len(m.draft) != 0 || !slices.Equal(h, []string{line}) || m.notice.st != stPlain {
+			t.Errorf("%q dropped: draft %q, history %q, style %v", line, string(m.draft), h, m.notice.st)
+		}
+		// An earlier ask waits: the drop is said, and the earlier answer
+		// still comes (B12 of M2.4b).
+		m, _ = inputShell(Options{}, 100, 30)
+		m.servers[m.cur.srv].youID = "u-ada"
+		rec = recordMarks(m)
+		cur := m.cur
+		keys(m, typed("/read")...)
+		keys(m, "enter")
+		rec.drop = true
+		keys(m, typed(line)...)
+		keys(m, "enter")
+		if got := noticeText(m); got != want || m.notice.st != stPlain {
+			t.Errorf("%q, one waits: notice %q, want %q", line, got, want)
+		}
+		if h := m.historyHere(); len(m.draft) != 0 || len(h) == 0 || h[0] != line {
+			t.Errorf("%q, one waits: draft %q, history %q", line, string(m.draft), h)
+		}
+		feed(m, serverMsg{0, marked(rec.asks[0].ID, map[string]store.LogID{cur.id: 9})})
+		if got := noticeText(m); got != "marked read" {
+			t.Errorf("%q: the earlier answer: notice %q", line, got)
+		}
+	}
+	// m on a gap row says the same as /read.
+	m, _ := pagingShell(100, 40, gapView(true, nil))
+	rec := recordMarks(m)
+	rec.drop = true
+	keys(m, "esc", "k", "k")
+	if selKind(m) != store.RowGap {
+		t.Fatalf("selected %v", selKind(m))
+	}
+	keys(m, "m")
+	if got := noticeText(m); len(rec.asks) != 1 || got != one || m.notice.st != stPlain {
+		t.Errorf("m: asks %d, notice %q, want %q", len(rec.asks), got, one)
+	}
+	// m while an earlier m waits: the drop is said, and the earlier
+	// answer still comes.
+	m, _ = pagingShell(100, 40, gapView(true, nil))
+	rec = recordMarks(m)
+	cur := m.cur
+	keys(m, "esc", "k", "k")
+	if selKind(m) != store.RowGap {
+		t.Fatalf("selected %v", selKind(m))
+	}
+	keys(m, "m")
+	rec.drop = true
+	keys(m, "m")
+	if got := noticeText(m); len(rec.asks) != 2 || got != one {
+		t.Errorf("m, one waits: asks %d, notice %q, want %q", len(rec.asks), got, one)
+	}
+	feed(m, serverMsg{0, marked(rec.asks[0].ID, map[string]store.LogID{cur.id: 9})})
+	if got := noticeText(m); got != "marked read" {
+		t.Errorf("m: the earlier answer: notice %q", got)
+	}
+}
+
 // marked is the session's answer to a mark whose rooms all showed a mark.
 func marked(id uint64, rooms map[string]store.LogID) client.Marked {
 	cleared := map[string]bool{}

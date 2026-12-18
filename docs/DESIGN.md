@@ -517,6 +517,11 @@ Per room, `R` is my read cursor, a `message_id`:
   `nothing unread`); `/read all` names no epoch. For a dropped mark the
   status bar says `not marked: the room changed; mark it again`
   (`/read all`: `not marked: the rooms changed; mark them again`).
+  When the session drops the ask because `maxMarks` asks wait already
+  (internal/client/unread.go), the status bar says `not marked: too
+  busy; mark it again` (`/read all`: `not marked: too busy; mark them
+  again`) at once; an earlier ask that waits keeps its answer, which
+  replaces it.
 - **Marking read on purpose.** While the room in view is held back and
   its newest message is drawn, the status bar says `unread messages above
   are not loaded · /read marks this room read` (under 60 columns, or
@@ -546,7 +551,8 @@ Per room, `R` is my read cursor, a `message_id`:
   counted), or `nothing unread` when no room showed a mark; with no
   room open, `no room open`; on a server with
   no session, `not connected` (the draft stays, out of the input
-  history). Marking read was
+  history); when the session is too busy to take the ask, `not marked:
+  too busy; mark it again` (above, at the epoch). Marking read was
   asked for, so it works whether or not the terminal is attended; the
   new `R` is saved (state.json) and logged (`reads.log`, why `mark`) as
   any read (slice M2.4b, `docs/briefs/M2.4b.md`). Without this, a room

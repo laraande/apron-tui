@@ -50,22 +50,6 @@ check-in: fix now, batch with related ones, or decline with a reason. A
 run starts only from a brief the user agreed and committed, never from
 the entry itself. An entry is removed in the PR that fixes it.
 
-### `/read` can end with no status message when its mark is dropped
-
-- **Kind:** bug
-- **What goes wrong:** `/read` saves the line to the input history and
-  clears the draft before it asks the session to mark. The session
-  keeps at most 16 mark asks while it connects (`maxMarks`,
-  internal/client/unread.go); past that it drops the ask, and the
-  status bar answers only the ask it waits on. If that one was already
-  answered, or belongs to another server, nothing is said.
-- **Where seen:** the M2.4b slice-build code review (run 3, deferred
-  C3), on PR #206.
-- **Severity:** low: it needs 16 asks queued during one connection
-  attempt; nothing is marked wrongly, only the message is missing.
-- **Fix:** fix lane: when an ask is dropped and nothing waits on this
-  server, say so (a status text to agree), or keep the draft.
-
 ### `tail --resume` tests can stop before the last checkpoint is reported
 
 - **Kind:** bug
