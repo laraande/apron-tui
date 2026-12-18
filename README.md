@@ -382,15 +382,20 @@ replies and reactions come in the next versions. What it has:
   just as you marked it, the account changed just as you marked one room
   or all, or apron-tui connected again as a new session (you signed in
   again, or the connection had ended for good) just as you marked a
-  room, nothing is marked and it says `not marked: the room changed; mark
-  it again` (for `/read all`: `not marked: the rooms changed; mark them
-  again`); a room whose history started over and is not yet loaded again
-  says `nothing unread`. In selection mode, `m` on a row of messages
-  not loaded (a `not loaded: …` row between two parts of a room, the
-  `earlier messages` row at its top, or a `history unavailable` row)
-  marks the room read too, so that it does not stay unread until every
-  page is loaded. Either works while you are away from the terminal, and
-  is remembered across restarts. They are never sent to the server.
+  room, nothing is marked and it says `not marked: the room changed;
+  mark it again` (for `/read all`: `not marked: the rooms changed; mark
+  them again`); a room whose history started over and is not yet loaded
+  again says `nothing unread`. If the session is too busy to take the
+  ask, it says `not marked: too busy; mark it again` (for `/read all`:
+  `not marked: too busy; mark them again`), and the line is in the input
+  history for Up; an earlier mark still waiting then says its own answer
+  in its place when it comes. In selection mode, `m` on a row of
+  messages not loaded (a `not loaded: …` row between two parts of a
+  room, the `earlier messages` row at its top, or a `history
+  unavailable` row) marks the room read too, so that it does not stay
+  unread until every page is loaded, and answers as `/read` does. Either
+  works while you are away from the terminal, and is remembered across
+  restarts. They are never sent to the server.
 - **Unread in Rex's panels:** in a terminal that keeps program status
   records (Rex), while a mention, a reply to you, or a message in a
   private room is unread (as the web client's "Notify me about";

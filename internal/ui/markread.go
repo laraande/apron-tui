@@ -41,7 +41,8 @@ func (m *Shell) markCheck() string {
 // markRead asks the current room's session to mark the room read, or
 // with all every room of its server (B5, B6). An ask the session drops
 // is not waited on: the status bar still answers the last one queued
-// (B12).
+// (B12), but it says at once that the dropped one was not marked: too
+// busy, mark it again.
 func (m *Shell) markRead(all bool) tea.Cmd {
 	if why := m.markCheck(); why != "" {
 		return m.say(why, stPlain)
@@ -64,8 +65,13 @@ func (m *Shell) markRead(all bool) tea.Cmd {
 	}
 	if queued {
 		m.marking = markAsk{id: a.ID, srv: i, all: all}
+		return nil
 	}
-	return nil
+	// B12: m.marking keeps the last ask queued, whose answer replaces this.
+	if all {
+		return m.say("not marked: too busy; mark them again", stPlain)
+	}
+	return m.say("not marked: too busy; mark it again", stPlain)
 }
 
 // markedEvent applies server i's answer to a MarkRead: the session saved
