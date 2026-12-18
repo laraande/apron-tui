@@ -32,6 +32,9 @@ type confirmState struct {
 	yes, no         func() tea.Cmd
 	// quit: Ctrl+C's question; a second Ctrl+C quits.
 	quit bool
+	// anyNo: any key but y answers no, Esc and Ctrl+C too (slice M3.1d2,
+	// B4: the /leave question).
+	anyNo bool
 	// paste is the text that waits for the answer, shown dim in the
 	// input at the cursor meanwhile; nil for a question about something
 	// else.
@@ -130,10 +133,23 @@ func (m *Shell) ask(c *confirmState) {
 // confirmKey answers the open question: y yes; n, Esc and Enter no, as
 // the capital N says (and \n where return_key = "lf" makes it Return);
 // Ctrl+C quits, as everywhere (docs/DESIGN.md §8.2).
-// Other keys do nothing, so that typing does not answer it.
+// Other keys do nothing, so that typing does not answer it. An anyNo
+// question (/leave's, slice M3.1d2, B4) is the exception: any key but y
+// answers no, Ctrl+C included; a \n that is no Return does nothing there
+// too.
 func (m *Shell) confirmKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	if c := m.confirm; c != nil && c.settle && k != "ctrl+c" && m.clock().Sub(c.opened) < settleTime {
 		return nil // B8: too early to be an answer to it; Ctrl+C is none
+	}
+	lfReturn := !m.enhanced && m.returnLF()
+	if c := m.confirm; c != nil && c.anyNo && k != "y" && k != "Y" {
+		if k == "ctrl+j" && !lfReturn {
+			// The \n of a \r\n that came after crlfWindow (key): the
+			// Return that asked, not an answer (found by the code
+			// review).
+			return nil
+		}
+		return m.answer(false)
 	}
 	switch k {
 	case "y", "Y":
@@ -143,7 +159,7 @@ func (m *Shell) confirmKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	case "ctrl+j":
 		// A \n right after a \r was dropped in key (found by the M2.3f
 		// code review).
-		if !m.enhanced && m.returnLF() {
+		if lfReturn {
 			return m.answer(false) // Return, where it sends \n
 		}
 	case "n", "N", "esc":

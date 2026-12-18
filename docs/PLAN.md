@@ -463,6 +463,8 @@ At its brief c2 was split in two (the user, 2026-12-17): c2 `#` rooms,
 c3 `:` emoji; the server's commands, c3 in the mockup, became c4.
 Row d was split in three on 2026-12-17 (the user): d1 the client's
 writes and listing, d2 `/join` and `/leave`, d3 the switcher's group.
+At its brief d2 was split in two (the user, 2026-12-18): d2 `/leave`,
+d3 `/join`; the switcher's group became d4.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
@@ -475,9 +477,10 @@ writes and listing, d2 `/join` and `/leave`, d3 the switcher's group.
 | **c2** `#` rooms | After c1. `#` lists the joined rooms and threads of the current server, in sidebar order, matched on the start of the ID or the name shown, case ignored, at most 200; an ID that can't be typed is marked `[≈]` and inserts nothing; nothing it inserts holds a bidi control | item 9 (completion) [S-M11, decision 6] | done; brief `docs/briefs/M3.1c2.md`; closes item 9's completion part | #373 |
 | **c3** `:` emoji | After c2. `:` lists the built-in gemoji names (MIT, with its notice); a choice inserts the emoji as the table has it, not through `sanitize.Ident`, which would change a joined emoji (the user, 2026-12-17), with a test that no entry holds a control, escape or bidi character | none of its own | done; brief `docs/briefs/M3.1c3.md`; closes no criterion of its own | #375 |
 | **c4** server commands | After c1. `ext:command_list` in the `/` popup: asked at the first `/` on a connection, kept for one `user_id`, its wait and its failure shown; the local commands without it (DESIGN §8.8) | none of its own | done; brief `docs/briefs/M3.1c4.md`; closes no criterion of its own | #376 |
-| **d1** join, leave and rooms not joined | `internal/client`, no UI: the session's `room_join` and `room_leave` writes through the outbox, and the listing of rooms not joined (`room_list {filter:"not_joined", members:true}`) as a snapshot of its own, with member counts, at most 500 rooms (DESIGN §3, §5.4, §8.4, spec 4.2.1, 4.2.2). Mockup `docs/mockups/m3.1d-rooms-not-joined.html` (agreed 2026-12-17) | item 19 (`membership.json`'s join and leave) | in review; brief `docs/briefs/M3.1d1.md`; closes item 19's join and leave, `membership.json`'s `users` state left out (N150) | #384 |
-| **d2** `/join` and `/leave` | After d1 and the chore "UI tests feed `RoomList` themselves". `/join #room` and `/leave` (DESIGN §8.7): a room looked up by ID, then title, asking for the listing when not found; a joined room opening once its join lands; a question before leaving a private room | item 14 (joining and leaving, with commands) | planned | |
-| **d3** switcher group | After d2. With `rooms`, the switcher lists the rooms not joined as a group under the joined ones, each with its member count, and `Enter` joins and opens one (DESIGN §8.4). The sidebar's heading for them stays in docs/BACKLOG.md; threads not joined go to j | item 14 (the switcher's rooms not joined) | planned | |
+| **d1** join, leave and rooms not joined | `internal/client`, no UI: the session's `room_join` and `room_leave` writes through the outbox, and the listing of rooms not joined (`room_list {filter:"not_joined", members:true}`) as a snapshot of its own, with member counts, at most 500 rooms (DESIGN §3, §5.4, §8.4, spec 4.2.1, 4.2.2). Mockup `docs/mockups/m3.1d-rooms-not-joined.html` (agreed 2026-12-17) | item 19 (`membership.json`'s join and leave) | done; brief `docs/briefs/M3.1d1.md`; closes item 19's join and leave, `membership.json`'s `users` state left out (N150) | #384 |
+| **d2** `/leave` | `/leave` (DESIGN §8.7) leaves the room or thread in view through the outbox, with a question before leaving a private one; the paths `/join` shares: without `rooms` sent as a `command`, or a notice; signed out; offline, queued | item 14 (leaving, with commands) | in review; brief `docs/briefs/M3.1d2.md`; closes item 14's leaving (with commands) | #394 |
+| **d3** `/join` | After d2. `/join #room` (DESIGN §8.7): a room looked up by ID, then title, asking for the listing when not found; a joined room opening once its join lands | item 14 (joining, with commands) | planned | |
+| **d4** switcher group | After d3. With `rooms`, the switcher lists the rooms not joined as a group under the joined ones, each with its member count, and `Enter` joins and opens one (DESIGN §8.4). The sidebar's heading for them stays in docs/BACKLOG.md; threads not joined go to j | item 14 (the switcher's rooms not joined) | planned | |
 | **e** room management | With `rooms` (spec 4.2.2, 4.2.4): `/create [private] <title>`, `/rename <title>`, `/describe <text>`, `/add @user`, `/remove @user`, local with `rooms` and sent as a `command` without it (N116); the private-room check; `unsupported` shown, not retried; N124, N126. Moving a message is in h. Mockup first | item 15, but moving a message (h); item 19 (`rooms.json`, `request-errors.json`'s createRoom) | planned | |
 | **f** mentions | `@` completion; a mention shown as typed; `body.mentions` from members only, never a look-alike or `@&role`; `@mallory` shown as `@mallory`; an ID with a zero-width character inserts nothing and says why; look-alikes marked in the popup and in message text (the member list's mark comes with M4's member list) | item 2 [decision 8, UX-24, P-n4]; item 3 [S-M1]; item 6 [V-S-3], but the member list (M4), with M0's "both marked look-alikes"; item 19 (`users.json`, `membership.json`'s members) | planned | |
 | **g** replies | `r` and the reply bar; long messages fold (DESIGN §8.5). First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once). Mockup first | item 12 (the reply golden, folding) [UX-N-e] | planned | |
@@ -663,7 +666,11 @@ places lists each part.
 16. Outbox [decision 4, P-M2, UX-5, P-m8, V-UX-7, V-UX-12]: done #115 (the client) and #118 (the rows, R, x, e, the count, `no reply`: `TestOutboxGolden`, `TestOutboxKeys`, `TestOutboxCount`, `TestN113_RateLimitedRow`, `TestN115_SentRowUntilMessage`); `y` on a failed row comes with `y` copy (M3.x).
 17. `tail --resume` prints each message once: done #33.
 18. Conformance `token.shape.latest` without the note: done #29.
-19. Works without `history` and without `rooms`: done #12, #29, #35 (client and `tail`). UI without `rooms`: done #57 (`TestRoomEvents`, `TestSidebarGolden`: rooms learned from messages); without `history`: done #68 (`TestStateRowsGolden/lobby`, `TestNoHistoryTopRow`).
+19. Works without `history` and without `rooms`: done #12, #29, #35 (client
+    and `tail`). UI without `rooms`: done #57
+    (`TestRoomListLearnsFromMessages`, `TestRoomRulesApply`,
+    `TestSidebarGolden`: rooms learned from messages); without `history`:
+    done #68 (`TestStateRowsGolden/lobby`, `TestNoHistoryTopRow`).
 20. Markdown goldens, gutter and reply marker [S-M3]: done #40.
 21. The shell:
     - sidebar, pane, input and status bar at four sizes [UX-7]: done #47 (`TestShellGolden`); the growing input: done #116 (`TestInputLayout`, `TestInputGolden`);
@@ -678,7 +685,9 @@ places lists each part.
       (`TestViewGolden`, `TestViewKeys`, `TestEscRule`);
     - binding table test [UX-3, decision 9]: done #47 (`TestBindingTable`; `i` assumed until the terminals are recorded again, docs/BACKLOG.md);
     - `Ctrl+K` among joined rooms: done #57 (`TestSwitcherKeys`, `TestSwitcherStartsOnPreviousRoom`, `TestSwitcherMatch`);
-    - loading rows and `…` counts [UX-19]: `…` done #57 (`TestSidebarGolden`, `TestRoomEvents`, `TestRoomRecovered`); rows done #68 (`TestStateRowsGolden/loading`);
+    - loading rows and `…` counts [UX-19]: `…` done #57 (`TestSidebarGolden`,
+      `TestEllipsisFollowsTracked`, `TestRoomRecovered`); rows done #68
+      (`TestStateRowsGolden/loading`);
     - reconnect status shows the reason [UX-23]: done #244
       (`TestConnStateGolden`, `TestReconnectCommand`, `TestStateBrief`);
     - the server panel and log, a restart told from a drop, the server's
@@ -754,7 +763,8 @@ All open but item 9's view part; the slice each goes to is in brackets
     `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
     from `T` [P-m5]. (M3.1a)
 14. Rooms not joined, with commands: listed in the switcher and joined on Enter,
-    with `rooms` (spec 4.2.1). (M3.1d2 commands; M3.1d3 switcher)
+    with `rooms` (spec 4.2.1). (M3.1d2 `/leave`; M3.1d3 `/join`; M3.1d4
+    switcher)
 15. Room management, with commands: create, rename, describe, add and remove
     people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4;
     open: N124, N126). (M3.1e; moving a message: M3.1h)

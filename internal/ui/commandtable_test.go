@@ -18,6 +18,7 @@ func TestCommandTableRuns(t *testing.T) {
 		{"/reconnect", actReconnect}, {"/add-server", actAddServer},
 		{"/keys", actHelp}, {"/help", actHelp}, {"/quit", actQuit},
 		{"/nick", actNick}, {"/status", actStatus}, {"/mute", actMute}, {"/unmute", actMute},
+		{"/leave", actLeave},
 	} {
 		r := commandRow(c.word)
 		if r == nil || r.act != c.act || r.run == nil {
@@ -39,7 +40,7 @@ func TestCommandTableRuns(t *testing.T) {
 			seen[w] = r.act
 		}
 	}
-	for _, w := range []string{"/topic", "/join", "/leave", "/thread", "/members", "/log", "/server", "/readx", "/"} {
+	for _, w := range []string{"/topic", "/join", "/thread", "/members", "/log", "/server", "/readx", "/"} {
 		if commandRow(w) != nil {
 			t.Errorf("%s has a row that runs", w)
 		}

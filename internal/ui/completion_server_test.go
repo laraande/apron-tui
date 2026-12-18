@@ -180,6 +180,9 @@ func TestCompletionServerHiddenFollowsLocalRow(t *testing.T) {
 	if !m.helpToServer() || !m.statusToServer() {
 		t.Fatalf("help to the server %v, status %v", m.helpToServer(), m.statusToServer())
 	}
+	// /leave goes to a server whose frame lacks rooms (M3.1d2, B2).
+	norooms, _, _ := cmdShell(Options{}, 100, 30)
+	srvFrame(norooms, 0, "Example Chat", "history", "command")
 	for i := range bindings {
 		if bindings[i].run == nil {
 			continue
@@ -187,7 +190,11 @@ func TestCompletionServerHiddenFollowsLocalRow(t *testing.T) {
 		for _, c := range bindings[i].commands {
 			w, _, _ := strings.Cut(c, " ")
 			mays := slices.Contains(localMaySend, w)
-			if sends := m.localRow(w, []string{w, "x"}) == nil; sends != mays {
+			mk := m
+			if w == "/leave" {
+				mk = norooms
+			}
+			if sends := mk.localRow(w, []string{w, "x"}) == nil; sends != mays {
 				t.Errorf("%s: localRow sends %v, in localMaySend %v", w, sends, mays)
 			}
 			if hidden := hiddenCommand(w[1:] + " x"); hidden == mays {
@@ -564,8 +571,8 @@ func TestCompletionServerAsking(t *testing.T) {
 	if !strings.Contains(scr, "asking Example Chat…") {
 		t.Fatalf("no asking row:\n%s", scr)
 	}
-	// Not counted: 13 rows, not 14, and the ▶ wraps over the local rows.
-	if !strings.Contains(scr, "1–7 of 13") {
+	// Not counted: 14 rows, not 15, and the ▶ wraps over the local rows.
+	if !strings.Contains(scr, "1–7 of 14") {
 		t.Errorf("the edge:\n%s", scr)
 	}
 	for range len(helpOrder) {

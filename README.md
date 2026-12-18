@@ -152,7 +152,7 @@ replies and reactions come in the next versions. What it has:
   question when messages are unsent), `/nick` (below), `/status`,
   `/mute` and `/unmute` (below; on a server whose server frame lists no
   `status` but that takes commands, these three go to the server as
-  commands instead), and `/set return lf` (and `/set
+  commands instead), `/leave` (below), and `/set return lf` (and `/set
   return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
@@ -220,7 +220,8 @@ replies and reactions come in the next versions. What it has:
   first word is one apron-tui always runs itself
   (`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`,
   `/nick`), `/upload`, `/notify` or `/set return` is not listed;
-  `/help`, `/status`, `/mute` and `/unmute` show once, as apron-tui's;
+  `/help`, `/status`, `/mute`, `/unmute` and `/leave` show once, as
+  apron-tui's;
   other forms, such as `/set` and `/help topics`, are listed. A
   name with characters that cannot be typed safely is marked `[≈]`
   (`[~=]` with `--ascii`) and `Enter` on it inserts nothing. `Enter` on
@@ -293,6 +294,25 @@ replies and reactions come in the next versions. What it has:
   name you already have sends nothing; while an earlier `/nick` still
   waits, it waits behind it, so the last name you typed wins. `/nick`
   alone says `/nick <name>`.
+- **Leaving a room, `/leave`:** leaves the room or thread in view on
+  its server (a thread leaves only itself). It waits in the outbox
+  behind the room's unsent messages: the status bar says
+  `leaving #ops…` and counts it in `1 unsent`. A private room, or a
+  thread of one, asks first in the status bar:
+  `leave 🔒 ada, bob? you can only come back if a member adds you y/N`;
+  `y` leaves, any other key sends nothing. If you signed in as another
+  account while it asked, `y` sends nothing too and the bar says
+  `nothing sent: you are signed in as another account now`. The room
+  goes from the sidebar when the server says so, and the bar says
+  `left #ops` (or `could not leave #ops: <why>`) for 10 seconds or
+  until the next key. Anything after `/leave` says `/leave takes
+  nothing after it`.
+  On a server without rooms the whole line goes to the server as a
+  command, or, if the server takes no commands either, the bar says
+  `<server> has no rooms`. Before apron-tui has heard from the server
+  (offline, connecting) the leave waits in the outbox; if the server
+  then has no rooms, the bar says `could not leave #ops: this server
+  has no rooms to join or leave`. `//leave` sends a message.
 - **Pasting:** a paste goes into the input and is never sent by itself:
   look it over and press `Enter`. A paste of more than 20 lines asks in
   the status bar `paste 21 lines as a code block? y/N`: `y` puts it in between two ` ``` ` lines,
@@ -629,7 +649,8 @@ replies and reactions come in the next versions. What it has:
   and the wheel do nothing, while taps on the sidebar and the input
   work. `mouse = false` in [Settings](#settings) starts with it off.
 - **Other keys:** `Ctrl+C` quits (except while the Preferences' editor
-  runs: there it goes to the editor), `Ctrl+T` reconnects at once instead
+  runs: there it goes to the editor; and under `/leave`'s question about a
+  private room: there it answers no), `Ctrl+T` reconnects at once instead
   of waiting, `Ctrl+L` redraws. `/reconnect` in the input does what
   `Ctrl+T` does; when no server is waiting to reconnect it says so and
   keeps the line.
