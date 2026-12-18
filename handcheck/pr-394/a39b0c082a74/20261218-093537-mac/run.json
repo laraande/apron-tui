@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 394,
+  "head": "a39b0c082a74336dac7cd92281a24467d1e13f57",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "415531e9f40650cde58431e973cea24b8cd8063f",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-18T09:35:37-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.1d2.hc",
+      "sha256": "4d9d8a355283e15f74af71122fe388b07411c68c793921dbc65015852b588434",
+      "checks": [
+        {
+          "label": "/leave with a word after it warns and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "/leave leaves the room, the bar says so, and the row goes",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=394",
+  "published_by": "laraande"
+}
