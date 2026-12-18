@@ -50,27 +50,6 @@ check-in: fix now, batch with related ones, or decline with a reason. A
 run starts only from a brief the user agreed and committed, never from
 the entry itself. An entry is removed in the PR that fixes it.
 
-### A gap row at the memory limit offers a load that does nothing
-
-- **Kind:** bug
-- **What goes wrong:** when a room is at its memory limit (the store
-  allows no older pages, `CanLoadOlder` false), a gap row reached from
-  below still reads `Enter to load`. Enter asks for nothing:
-  `loadAt` in `internal/client/paging.go` returns false for an older
-  load, and nothing on screen says why. The older row at the top
-  already reads `memory limit reached` in this state; the gap row
-  doesn't.
-- **Where seen:** the code and spec reviews of M2.4c (memory limits
-  and history loss, m2/history-loss, #225), 2026-12-12. It predates
-  the PR; the PR's middle trim makes a gap at the byte budget easier
-  to reach.
-- **Severity:** low: a load that silently does nothing; no message is
-  lost, and moving onto the gap row from above it (from the older
-  messages) loads it.
-- **Fix:** fix lane: the gap row reads `memory limit reached` (or the
-  ask loads newer instead) while the store refuses older pages, with a
-  test of the row and of Enter on it.
-
 ### After history goes, an untracked room's counts read exact
 
 - **Kind:** bug
