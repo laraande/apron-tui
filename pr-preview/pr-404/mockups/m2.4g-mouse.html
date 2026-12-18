@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: the mouse (M2.4g mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review of one UI slice (the mouse), for colleagues to give feedback on; same system as the M2.4e page
+   IDEA a terminal that takes taps, the wheel and swipes the way apron-tui will, with a log that says what each gesture did
+   PICTURE terminal screens drawn by one small renderer
+   COLOUR aluminium ground, black ink, orange frame for the live terminal
+   TYPE Geist for the page, JetBrains Mono inside the terminals
+   LAYOUT controls across the top; the live terminal with its keys and the gesture log; then what was decided; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;font-weight:700}
+.lede{max-width:75ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 0 0;align-items:center;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.keys button:focus-visible,.act:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start;margin-top:22px}
+@media(max-width:1100px){.livegrid{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.box p{font-size:14px;color:var(--mut);margin:0 0 6px}
+.box p b{color:var(--ink);font-weight:500}
+.log{font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;padding:0;list-style:none;min-height:4em;max-height:420px;overflow-y:auto;overflow-wrap:anywhere}
+.log li{border-bottom:1px solid var(--line);padding:3px 0}
+.log li.old{color:var(--mut)}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.keys button{font:13px "JetBrains Mono",ui-monospace,monospace;min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.keys button:active{background:var(--acc);color:#fff}
+.act{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.cap{display:inline-flex;align-items:center;gap:8px;font-size:14px;margin:0 0 8px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
+.cap i{width:10px;height:10px;border-radius:50%;background:var(--acc);display:inline-block}
+.cap.off i{background:var(--mut)}
+.term{--tbg:#16181b;--tfg:#d7dade;--red:#ff6b6b;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px;border-radius:10px;border:2px solid transparent}
+.term.liveterm{outline:none}
+.term.liveterm:focus{border-color:var(--acc)}
+.term.capon{user-select:none;-webkit-user-select:none;touch-action:none;cursor:default}
+.term.capoff{user-select:text;-webkit-user-select:text;cursor:text}
+.term pre{margin:0;padding:0 14px;font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.term.phone pre{font-size:13px}
+.size{display:block;font:12px "JetBrains Mono",ui-monospace,monospace;color:color-mix(in srgb,var(--tfg) 40%,transparent);padding:0 14px 6px;user-select:none;-webkit-user-select:none}
+.ln{display:block;height:1.4em;overflow:hidden}
+.w2{display:inline-block;width:2ch;height:1.4em;line-height:1.4em;text-align:left;overflow:hidden;vertical-align:top}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+.b{font-weight:700}.f{opacity:.55}.bf{font-weight:700;opacity:.55}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--yel);color:var(--tbg);font-weight:700}
+.bh{background:#e6e6e6;color:var(--tbg);font-weight:700}
+.bc{background:var(--cyn);color:var(--tbg);font-weight:700}
+.sel{background:color-mix(in srgb,var(--blu) 16%,transparent)}
+.pt{color:var(--acc);font-weight:700}
+.y{color:var(--yel)}.r{color:var(--red)}.g{color:var(--grn)}.c{color:var(--cyn)}
+.a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--grn);font-weight:700}.a4{color:var(--yel);font-weight:700}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+ul.plain{padding-left:20px;max-width:85ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:600px){.bar{gap:8px;position:static}.seg button{padding:0 9px}}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #404 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M2.4g mouse</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>The mouse</h1>
+<p class="lede">Slice <b>g</b> of M2.4 (DESIGN §8.1, decision D2). Mouse capture is <b>on by default</b>. The wheel, or a swipe on the phone, scrolls the pane. A tap selects a room or a message, and a second tap on the selected row acts as <kbd>Enter</kbd>. A tap on parts of a message does more: on the reactions it opens <kbd>v</kbd> at who reacted, on a reply's <code>↪</code> quote it goes to the quoted message, and on <code>↓ N newer messages · G</code> it acts as <kbd>G</kbd>. On a phone, a tap is the way to the selection keys, which are plain letters a phone keyboard has.</p>
+<p class="lede"><kbd>Ctrl+Y</kbd>, or <code>/mouse</code>, turns capture off and on, so that the terminal's own selection and copy work. The <kbd>v</kbd> view and the server panel turn it off while they are open.</p>
+<p class="lede"><b>Try it:</b> click or tap the terminal, scroll it with the wheel or a swipe, and press <kbd>Ctrl+Y</kbd> (or the button) to drag over text. The log on the right says what each gesture did. The decisions were agreed on 2026-12-14, before this mockup. The two choices in the bar let you compare the option that was picked (first) with the one that was not.</p>
+
+<div class="bar" role="group" aria-label="Settings">
+  <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×24</button></div></div>
+  <div class="ctl"><span>A wheel step</span><div class="seg" data-k="wheel"><button data-v="msg">one message (agreed)</button><button data-v="rows">three rows</button></div></div>
+  <div class="ctl"><span>Reactions</span><div class="seg" data-k="react"><button data-v="one">one tap opens v (agreed)</button><button data-v="two">select, then a second tap</button></div></div>
+  <div class="ctl"><button class="act" id="reset" type="button">Start again</button></div>
+</div>
+
+<div class="livegrid">
+  <div>
+    <p class="cap" id="cap"><i></i><span id="capt"></span></p>
+    <div class="term liveterm capon" id="term" tabindex="0" aria-label="apron-tui; click or tap to select, wheel or swipe to scroll, Ctrl+Y turns mouse capture off"><span class="size" id="sz"></span><pre id="scr"></pre></div>
+    <p class="hint" id="hint"></p>
+    <div class="keys" id="keys"></div>
+  </div>
+  <div class="side">
+    <div class="box"><h3>Look at</h3>
+      <p>The <b>reactions</b> of Bob's 09:15 message open the view at who reacted. Its <b>↪ quote</b> goes to Carol's message above it. Dave's quote names a message that is not loaded.</p>
+      <p>A tap on the <b>gap</b> or the <b>older</b> row selects it, which loads it (as moving onto it with <kbd>k</kbd> does). The <b>day separators</b>, the <b>new messages</b> divider and blank rows do nothing.</p>
+      <p>On the sidebar, a room switches and keeps the mode you were in. A <b>server's heading</b> puts the sidebar cursor on it; a second tap is <kbd>Enter</kbd>, which signs in to the signed-out Home Lab.</p>
+      <p>At phone width, the status bar has no room for the <code>Ctrl+Y</code> hint, as it has none for the other keys. Is that all right?</p></div>
+    <div class="box"><h3>What each gesture did</h3><ul class="log" id="glog" aria-live="polite"></ul></div>
+  </div>
+</div>
+
+<h2 class="sec">What was decided</h2>
+<section class="dec"><h3>The wheel and swipes</h3>
+<ul class="plain">
+<li><b>One wheel event moves one message</b>, as <kbd>k</kbd> and <kbd>j</kbd> do, with the load ahead they already have. Three rows per event read better in long messages, but the pane would need a scroll position inside a message, which it does not have: its position is the selection. Compare both with "A wheel step".</li>
+<li><b>From the input, the wheel enters selection mode</b> first, as <kbd>Shift+Up</kbd> does today. A tap on the input goes back to typing.</li>
+<li>The wheel scrolls the pane <b>wherever the pointer is</b>, over the sidebar too, because aim on a phone is rough.</li>
+</ul></section>
+<section class="dec"><h3>What a tap is, and what it does</h3>
+<ul class="plain">
+<li><b>A tap</b> is a release of the left button with no movement since the press, on the row where it was pressed. So a swipe that the terminal reports as a press, a drag and a release selects nothing. Other buttons and drags do nothing.</li>
+<li><b>Sidebar:</b> a tap on a room switches to it and keeps the mode it came from (slice M2.4h): from the input you stay in the input; from selection mode or the sidebar cursor you are in selection mode, on the first unread message or the newest. A tap on a server's heading puts the sidebar cursor on it; a second tap acts as <kbd>Enter</kbd>, which signs in to a signed-out server. A single tap never starts a sign-in.</li>
+<li><b>Pane:</b> a tap on a message's header or body, a state row, an unsent message, or the gap or older row selects it. A tap on the row already selected acts as <kbd>Enter</kbd> (load, retry a failed page; expand and unfold once they exist). It is a second tap on the selected row, not a double click: there is no time limit.</li>
+<li><b>Reactions:</b> one tap selects the message and opens <kbd>v</kbd> at who reacted. Compare it with "select, then a second tap".</li>
+<li><b>The <code>↪</code> quote:</b> selects the quoted message when it is loaded. When it is not, the reply is selected and the status bar says <code>quoted message not loaded</code> for a few seconds. The tap sends no history request.</li>
+<li><b><code>↓ N newer messages · G</code></b> acts as <kbd>G</kbd>. A day separator, the <code>new messages</code> divider and blank rows do nothing.</li>
+<li><b>The input:</b> a tap goes back to it. It does not move the cursor to the place tapped; placing the cursor in a wrapped draft goes to docs/BACKLOG.md.</li>
+<li>A tap <b>never opens a link, never joins, and never sends</b>. The <code>(edited)</code> tap waits for the earlier versions (docs/BACKLOG.md).</li>
+</ul></section>
+<section class="dec"><h3>Capture on and off</h3>
+<ul class="plain">
+<li><b><kbd>Ctrl+Y</kbd> and <code>/mouse</code></b> turn capture off and on for the session. <code>/mouse</code> takes no argument, and the change is never written to <code>config.toml</code>.</li>
+<li><b><code>mouse = true</code> or <code>false</code></b> in <code>config.toml</code> sets the default. It is listed in Preferences, and <kbd>r</kbd> there applies a changed value.</li>
+<li><b>The hint</b> in the status bar says <code>Ctrl+Y select text</code> while capture is on and <code>mouse off · Ctrl+Y</code> while it is off. When the bar is narrow, it goes before the mode's own keys.</li>
+<li><b>The <kbd>v</kbd> view and the server panel turn capture off</b> while they are open, as they hold text worth copying (the <kbd>o</kbd> view will too, in M3). <kbd>Ctrl+Y</kbd> does nothing there, and closing them brings the session's setting back. In the help, Preferences, the switcher, the history popup and a question in the status bar, capture stays on, and the mouse does nothing in this slice. Taps in the switcher go to docs/BACKLOG.md.</li>
+</ul></section>
+<section class="dec"><h3>Checked by hand, on the phone and the Mac</h3>
+<ul class="plain">
+<li>Whether rex reports a swipe on the phone as wheel events, or as a press, a drag and a release.</li>
+<li>That a tap arrives as a press and a release in the same cell.</li>
+<li>What the wheel sends while capture is off: many terminals turn it into <kbd>Up</kbd> and <kbd>Down</kbd> in the alternate screen, which would move the selection or the view.</li>
+<li>One PR, split into g1 (capture, the wheel, the toggle and hint, the config, the overlays) and g2 (the taps) only if it grows past about 800 lines of code. It closes item 24 [D2] of DESIGN §12, and item 29's swipe and tap on the phone by hand.</li>
+</ul></section>
+
+<p class="foot">A hand-written mockup for slice M2.4g, <code>docs/mockups/m2.4g-mouse.html</code>. The screens are drawn by a script in this page. Names and times are made up. The browser stands in for the terminal: a click or a tap is a tap, the wheel or a swipe is the wheel, and with capture off you can select the terminal's text as a terminal would let you.</p>
+</div></div>
+
+<script>
+"use strict";
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const WIDE=new Set(["🎉","👀","👍","🚀"]);
+const wid=s=>[...s].reduce((a,ch)=>a+(WIDE.has(ch)?2:1),0);
+function cut(s,w){let o="",n=0;for(const ch of s){const c=WIDE.has(ch)?2:1;if(n+c>w)break;o+=ch;n+=c}return o}
+// fit pads or cuts a run of [text, class] pieces to exactly w columns.
+function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;let p=t;if(wid(t)>room)p=cut(t,room-1)+"…";o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
+function wrapText(s,w){const out=[];let ln="";for(const word of s.split(" ")){if(!ln)ln=word;else if(wid(ln)+1+wid(word)<=w)ln+=" "+word;else{out.push(ln);ln=word}while(wid(ln)>w){out.push(cut(ln,w));ln=ln.slice(cut(ln,w).length)}}out.push(ln);return out}
+const center=(s,w)=>{const n=Math.max(0,w-wid(s));return " ".repeat(n>>1)+s+" ".repeat(n-(n>>1))};
+
+// ---- the rooms ------------------------------------------------------------
+const AUTH={Alice:"a1",Bob:"a2",Carol:"a3",Dave:"a4",Erin:"a1",Ada:"a3",Lars:"a2"};
+const M=(id,who,time,body,o={})=>({k:"msg",id,who,time,body,...o});
+function general(){return[
+  {k:"older",st:"idle"},
+  {k:"day",text:"Yesterday"},
+  M("m1","Bob","17:40",["Shipping the v0.4 build tonight. Notes are in the runbook."]),
+  M("m2","Alice","17:42",["go for it"],{re:[["👍",1,false,"Carol"]]}),
+  {k:"gap",text:"18:02 – 08:55",st:"idle"},
+  {k:"day",text:"Today"},
+  M("m3","Carol","09:12",["morning! did the deploy go out?"]),
+  M("m4","Bob","09:15",["Yes, `v0.4.0` is live."],{quote:{who:"Carol",text:"morning! did the deploy go out?",to:"m3"},re:[["🎉",2,true,"Lars, Ada"],["👀",1,false,"Carol"]]}),
+  M("m5","Dave","09:20",["that link moved, it is status.example/dash now"],{quote:{who:"Erin",text:"the old dashboard link",to:null}}),
+  {k:"divider"},
+  M("m6","Erin","09:31",["Release notes are up. Highlights:","• the sidebar lists threads","• Ctrl+K opens the switcher","• a tap on a message selects it, on phones too"],{re:[["🚀",3,false,"Bob, Carol, Dave"],["🎉",1,false,"Alice"]]}),
+  M("m7","Alice","09:33",["nice, trying it on the phone now"]),
+  {k:"out",who:"Lars",state:"failed: too many messages, try again in 5s",body:"shipped it, thanks all"},
+]}
+function ops(){return[
+  {k:"day",text:"Today"},
+  M("o1","Ada","08:50",["pager rota for next week is up"]),
+  M("o2","Bob","09:05",["I'll take Tuesday"],{re:[["👍",1,false,"Ada"]]}),
+  {k:"divider"},
+  M("o3","Ada","09:40",["thanks! deploy window is 14:00"]),
+]}
+const SIDE=[ // what each sidebar row holds
+  {t:"Example Chat",c:"b",head:0},{t:"chat.example",c:"f",head:0},
+  {t:"1 #general",room:0},{t:"2 #ops",room:1},{t:"",c:""},
+  {t:"Home Lab",c:"b",head:1},{t:"home.example:8443",c:"f",head:1},{t:"signed out",c:"r",head:1}];
+const SERVERS=["Example Chat","Home Lab"];
+
+// ---- state ----------------------------------------------------------------
+const S={size:"100",wheel:"msg",react:"one"};
+let R; // the session
+function reset(){
+  R={rooms:[{name:"#general",items:general(),sel:-1,top:null},{name:"#ops",items:ops(),sel:-1,top:null}],
+     cur:0,mode:"insert",overlay:null,vscroll:0,vitem:-1,cursor:null,capture:true,draft:"",flash:null,flashT:0,log:[]};
+}
+reset();
+const room=()=>R.rooms[R.cur];
+const capOn=()=>R.capture&&!R.overlay;
+function dims(){const W=+S.size,H=W===100?30:24,sb=W===100?24:W===72?14:0;return{W,H,sb,pw:sb?W-sb-1:W,rows:H-3-(sb?0:1)}}
+function say(s){R.log.unshift(s);R.log=R.log.slice(0,40)}
+function flash(s,c="y"){R.flash=[s,c];const t=++R.flashT;setTimeout(()=>{if(R.flashT===t){R.flash=null;draw()}},4000)}
+
+// ---- layout of the pane: rows that know their item and part ---------------
+function layout(){
+  const {pw}=dims();const lead=dims().sb?" ":"";const w=pw-lead.length;const rm=room();const rows=[];
+  const add=(l,item,part)=>rows.push({l:[[lead,""],...fit(l,w)],item,part});
+  rm.items.forEach((it,i)=>{
+    const sel=R.mode!=="insert"&&rm.sel===i;const S2=sel?"sel":"";
+    const gut=sel?["▶ ","pt "+S2]:["▏ ","f "+S2];
+    if(it.k==="day"){const t=" "+it.text+" ";const n=w-wid(t);add([["─".repeat(n>>1)+t+"─".repeat(n-(n>>1)),"f"]],i,"day");return}
+    if(it.k==="divider"){const t=" new messages";add([["━".repeat(w-wid(t)),"r"],[t,"r"]],i,"divider");return}
+    if(it.k==="older"){const t=it.st==="loading"?"··· loading earlier messages ···":"··· earlier messages · scroll up to load ···";add([[center(t,w),"f "+S2]],i,"older");add([],-1,"none");return}
+    if(it.k==="gap"){const t=it.st==="loading"?"··· loading 18:02 – 08:55 ···":"··· not loaded: "+it.text+" · Enter to load ···";add([[center(t,w),"y "+S2]],i,"gap");add([],-1,"none");return}
+    if(it.k==="out"){add([[it.who,"b "+S2],["  "+it.state,"r "+S2]],i,"header");add([sel?gut:["✗ ","r"],[it.body,S2]],i,"out");return}
+    add([[it.who,AUTH[it.who]+" "+S2],["  "+it.time,"f "+S2]],i,"header");
+    if(it.quote){const q=it.quote;add([["↪ "+q.who+": "+q.text,"f "+S2]],i,"quote")}
+    for(const b of it.body)for(const ln of wrapText(b,w-2))add([gut,[ln,S2]],i,"body");
+    if(it.re){const l=[gut];it.re.forEach(([e,n,mine],j)=>{if(j)l.push(["  ",S2]);l.push([mine?"["+e+" "+n+"]":e+" "+n,(mine?"c ":"")+S2])});add(l,i,"reactions")}
+    add([],-1,"none");
+  });
+  return rows;
+}
+const selectable=it=>["msg","out","gap","older"].includes(it.k);
+function itemRows(rows,i){let f=-1,l=-1;rows.forEach((r,j)=>{if(r.item===i){if(f<0)f=j;l=j}});return[f,l]}
+function windowOf(rows){const n=dims().rows;const max=Math.max(0,rows.length-n);const rm=room();let top=rm.top===null?max:Math.min(rm.top,max);return{top,n,max,pad:Math.max(0,n-rows.length)}}
+function ensureVisible(){
+  const rm=room(),rows=layout();if(rm.sel<0){rm.top=null;return}
+  const {n,max}=windowOf(rows);let top=rm.top===null?max:rm.top;const[f,l]=itemRows(rows,rm.sel);
+  const last=rm.items.length-1-[...rm.items].reverse().findIndex(selectable);
+  if(rm.sel===last){rm.top=null;return}
+  const room2=n-1; // the newer row may take the last row
+  if(f<top)top=f;else if(l>=top+room2)top=Math.min(f,l-room2+1);
+  rm.top=top>=max?null:Math.max(0,top);
+}
+
+// ---- actions --------------------------------------------------------------
+function placeSel(){const rm=room();if(rm.sel<0){for(let i=rm.items.length-1;i>=0;i--)if(selectable(rm.items[i])){rm.sel=i;break}}}
+function enterSelect(){if(R.mode==="insert"){R.mode="select";placeSel();ensureVisible();return true}if(R.mode==="rooms"){R.mode="select"}return false}
+function toInput(){R.mode="insert";room().sel=-1;room().top=null;R.cursor=null}
+function step(d){const rm=room();let i=rm.sel;for(let j=i+d;j>=0&&j<rm.items.length;j+=d)if(selectable(rm.items[j])){i=j;break}const moved=i!==rm.sel;rm.sel=i;ensureVisible();onLanding();return moved}
+function onLanding(){const it=room().items[room().sel];if(it&&(it.k==="gap"||it.k==="older")&&it.st==="idle")load(room().sel)}
+function load(i){
+  const rm=room(),it=rm.items[i];if(!it||it.st!=="idle")return;it.st="loading";
+  say(it.k==="gap"?"the gap row asks for its page":"the older row asks for an older page");
+  setTimeout(()=>{const k=rm.items.indexOf(it);if(k<0)return;
+    if(it.k==="gap"){rm.items.splice(k,1,M("g1","Alice","18:05",["build is green"]),M("g2","Bob","18:20",["packages are uploaded"]));if(rm.sel>=k)rm.sel=Math.min(k,rm.items.length-1)}
+    else{rm.items.splice(k,1,{k:"day",text:"Saturday 12 December"},M("s1","Ada","16:02",["weekend deploy freeze starts now"]),M("s2","Bob","16:10",["ack"]));if(rm.sel>=k)rm.sel+=2}
+    ensureVisible();draw()},900);
+}
+function bottom(){const rm=room();rm.sel=-1;placeSel();rm.top=null}
+function openView(i,atReactions){R.vitem=i;R.overlay="view";R.vscroll=0;R.atRe=!!atReactions}
+function enterOn(i){
+  const it=room().items[i];
+  if(it.k==="gap"||it.k==="older"){if(it.st==="idle"){load(i);return "Enter: loads it"}return "Enter: it is already loading"}
+  if(it.k==="out")return "Enter: nothing on an unsent message (R retries, x discards, e edits)";
+  return "Enter: nothing on a message yet (expand and unfold come later)";
+}
+function switchRoom(r){
+  const from=R.mode;R.cur=r;const rm=room();
+  if(from==="insert"){rm.sel=-1;rm.top=null;return "switch to "+rm.name+", still in the input"}
+  R.mode="select";R.cursor=null;const d=rm.items.findIndex(x=>x.k==="divider");
+  rm.sel=-1;if(d>=0){for(let j=d+1;j<rm.items.length;j++)if(selectable(rm.items[j])){rm.sel=j;break}}if(rm.sel<0)placeSel();ensureVisible();
+  return "switch to "+rm.name+", selection mode on "+(d>=0?"the first unread message":"the newest");
+}
+
+// ---- gestures -------------------------------------------------------------
+function wheel(dir){ // dir -1 up (older), +1 down (newer)
+  if(!capOn())return;
+  const rm=room();let what="";
+  if(R.mode!=="select"){if(R.mode==="insert"){enterSelect();what="enters selection mode, then "}else{R.mode="select";R.cursor=null}}
+  if(S.wheel==="msg"){const moved=step(dir);what+=moved?(dir<0?"k (older message)":"j (newer message)"):"stays: no message "+(dir<0?"above":"below")}
+  else{const rows=layout();const {top,n,max}=windowOf(rows);let t=Math.max(0,Math.min(max,top+3*dir));rm.top=t>=max?null:t;
+    const [f,l]=itemRows(rows,rm.sel);if(l<t||f>=t+n-1){const vis=rows.slice(t,t+n-1).map(r=>r.item).filter(i=>i>=0&&selectable(rm.items[i]));if(vis.length)rm.sel=dir<0?vis[0]:vis[vis.length-1];onLanding()}
+    if(t===0){const o=rm.items.findIndex(x=>x.k==="older"&&x.st==="idle");if(o>=0)load(o)}
+    what+="three rows "+(dir<0?"up":"down")}
+  say("wheel "+(dir<0?"up":"down")+": "+what);draw();
+}
+function tap(x,y){
+  const d=dims();
+  if(!capOn()||y<0||x<0){return}
+  const statusY=d.H-1,inputY=d.H-2,ruleY=d.H-3;
+  if(y===inputY){const was=R.mode;toInput();say("tap on the input: "+(was==="insert"?"already typing":"back to the input"));draw();return}
+  if(y===statusY||y===ruleY){say("tap on the "+(y===statusY?"status bar":"rule")+": nothing");return}
+  if(!d.sb&&y===0){say("tap on the top line: nothing (Ctrl+K opens the switcher)");return}
+  if(d.sb&&x<d.sb){const s=SIDE[y];
+    if(!s||(!s.t)){say("tap on an empty sidebar row: nothing");return}
+    if(s.room!==undefined){say("tap on "+R.rooms[s.room].name+": "+switchRoom(s.room));draw();return}
+    if(s.head!==undefined){
+      if(R.mode==="rooms"&&R.cursor===s.head){say("second tap on "+SERVERS[s.head]+"'s heading: Enter: "+(s.head===1?"the sign-in to Home Lab starts (not drawn here)":"the status bar says “s sets your status here”"));if(s.head===0)flash("s sets your status here","f");draw();return}
+      if(R.mode==="insert"){R.mode="select";placeSel()}R.mode="rooms";R.cursor=s.head;say("tap on "+SERVERS[s.head]+"'s heading: the sidebar cursor on it (ROOMS)");draw();return}
+    return}
+  if(d.sb&&x===d.sb){say("tap on the sidebar's edge: nothing");return}
+  const rows=layout();const {top,n,pad}=windowOf(rows);const py=y-(d.sb?0:1);
+  const newer=newerCount(rows);
+  if(newer&&py===n-1){bottom();R.mode="select";say("tap on “↓ "+newer+" newer messages · G”: G, the newest message");draw();return}
+  const r=py<pad?null:rows[top+py-pad];if(!r||r.item<0){say("tap on a blank row: nothing");return}
+  const rm=room(),it=rm.items[r.item];
+  if(r.part==="day"){say("tap on the day separator: nothing");return}
+  if(r.part==="divider"){say("tap on the new messages divider: nothing");return}
+  const already=R.mode==="select"&&rm.sel===r.item;
+  if(r.part==="reactions"&&(S.react==="one"||already)){R.mode="select";rm.sel=r.item;ensureVisible();openView(r.item,true);say("tap on the reactions: v, at who reacted (capture off while it is open)");draw();return}
+  if(r.part==="quote"){const q=it.quote;const t=q.to?rm.items.findIndex(z=>z.id===q.to):-1;
+    R.mode="select";if(t>=0){rm.sel=t;ensureVisible();say("tap on the ↪ quote: selects "+q.who+"'s message")}
+    else{rm.sel=r.item;ensureVisible();flash("quoted message not loaded");say("tap on the ↪ quote: not loaded, so the reply is selected; no request is sent")}draw();return}
+  if(already){say("second tap on the selected row: "+enterOn(r.item));draw();return}
+  const was=R.mode;R.mode="select";R.cursor=null;rm.sel=r.item;ensureVisible();onLanding();
+  say("tap on "+describe(it,r.part)+": "+(was==="insert"?"selection mode, ":"")+"selects it");draw();
+}
+function describe(it,part){if(it.k==="gap")return "the gap row";if(it.k==="older")return "the older row";if(it.k==="out")return "the unsent message";return it.who+"'s "+(part==="header"?"header":part==="reactions"?"reactions":"message")}
+function newerCount(rows){const rm=room();if(rm.top===null)return 0;const {top,n}=windowOf(rows);if(top+n>=rows.length)return 0;const seen=new Set();for(let j=top+n-1;j<rows.length;j++){const i=rows[j].item;if(i>=0&&(rm.items[i].k==="msg"||rm.items[i].k==="out"))seen.add(i)}return seen.size}
+
+// ---- keys -----------------------------------------------------------------
+function key(k){
+  if(R.overlay){
+    if(k==="Escape"||k==="q"||(k==="v"&&R.overlay==="view")){say(k+": closes "+(R.overlay==="view"?"the view":"the server panel")+"; capture is "+(R.capture?"on":"off")+" again");R.overlay=null;draw();return}
+    if(k==="ctrl+y"){say("Ctrl+Y in "+(R.overlay==="view"?"VIEW":"SERVER")+": nothing (capture is already off here)");return}
+    if(R.overlay==="view"&&(k==="j"||k==="k")){R.vscroll=Math.max(0,R.vscroll+(k==="j"?1:-1));draw();return}
+    return}
+  if(k==="ctrl+y"){R.capture=!R.capture;say("Ctrl+Y: capture "+(R.capture?"on: taps and the wheel go to apron-tui":"off: drag to select text"));draw();return}
+  if(k==="F3"||(k==="S"&&R.mode!=="insert")){R.overlay="server";say(k+": the server panel (capture off while it is open)");draw();return}
+  if(R.mode==="insert"){
+    if(k==="Escape"){enterSelect();say("Esc: selection mode");draw();return}
+    if(k==="Enter"){if(R.draft){say("Enter: (sending is not part of this mockup)");R.draft=""}draw();return}
+    if(k==="Backspace"){R.draft=R.draft.slice(0,-1);draw();return}
+    if(k.length===1){R.draft+=k;draw()}return}
+  if(R.mode==="rooms"){
+    if(k==="Escape"||k==="i"){toInput();say(k+": back to the input");draw();return}
+    if(k==="l"||k==="ArrowRight"){R.mode="select";R.cursor=null;draw();return}
+    if(k==="Enter"&&R.cursor!==null){say("Enter on "+SERVERS[R.cursor]+"'s heading: "+(R.cursor===1?"the sign-in starts (not drawn here)":"“s sets your status here”"));return}
+    return}
+  // selection mode
+  if(k==="Escape"||k==="i"){toInput();say(k+": back to the input");draw();return}
+  if(k==="k"||k==="ArrowUp"){step(-1);draw();return}
+  if(k==="j"||k==="ArrowDown"){step(1);draw();return}
+  if(k==="G"){bottom();draw();return}
+  if(k==="Enter"){say(enterOn(room().sel));draw();return}
+  if(k==="v"){const it=room().items[room().sel];if(it&&it.k==="msg"){openView(room().sel,false);say("v: the view (capture off while it is open)");draw()}return}
+}
+
+// ---- drawing --------------------------------------------------------------
+function statusLine(W){
+  const top=R.overlay?(R.overlay==="view"?"VIEW":"SERVER"):{insert:"INSERT",select:"SELECT",rooms:"ROOMS"}[R.mode];
+  const bc={INSERT:"bi",SELECT:"bs",ROOMS:"bc",VIEW:"bh",SERVER:"bh"}[top];
+  const left=[[" "+top+" ",bc],[" ",""]];
+  if(R.flash)left.push(R.flash);else left.push(["live · Example Chat",""]);
+  let keys={INSERT:"Esc select · Ctrl+K rooms",SELECT:"j/k move · ← rooms · ? help · i back",ROOMS:"j/k move · Enter go · → messages · ? help · i back",VIEW:"q close",SERVER:"Tab next server · Esc close"}[top];
+  const hint=R.overlay?"":(R.capture?"Ctrl+Y select text":"mouse off · Ctrl+Y");
+  const lw=left.reduce((a,[t])=>a+wid(t),0);
+  const parts=[];
+  if(lw+1+wid(keys)+(hint?3+wid(hint):0)<=W){parts.push([keys,""]);if(hint)parts.push([" · ",""],[hint,R.capture?"":"y"])}
+  else if(lw+1+wid(keys)<=W)parts.push([keys,""]);
+  const rw=parts.reduce((a,[t])=>a+wid(t),0);
+  return fit([...left,[" ".repeat(Math.max(0,W-lw-rw)),""],...parts],W);
+}
+function screen(){
+  const d=dims(),{W,H,sb}=d;const L=[];
+  if(R.overlay==="view")return viewScreen(d);
+  const rows=layout();const {top,n,pad}=windowOf(rows);const newer=newerCount(rows);
+  const pane=[];for(let j=0;j<n;j++){const r=j<pad?null:rows[top+j-pad];pane.push(r?r.l:fit([],d.pw))}
+  if(newer){pane[n-1]=fit([[(sb?" ":"")+" ".repeat(Math.max(0,d.pw-(sb?1:0)-wid("↓ "+newer+" newer messages · G")-1)),""],["↓ "+newer+" newer messages · G","c"]],d.pw)}
+  if(!sb)L.push(fit([[room().name,"b"],[" · Example Chat · Ctrl+K rooms","f"]],W));
+  for(let j=0;j<n;j++){
+    if(sb){const s=SIDE[j]||{t:""};let t=s.t,c=s.c||"";
+      if(s.room!==undefined)c=s.room===R.cur?"b":"";
+      if(R.mode==="rooms"&&s.head!==undefined&&R.cursor===s.head&&(s.c==="b"))t="▶ "+t,c="pt";
+      L.push([...fit([[t,c]],sb),["│","f"],...pane[j]])}
+    else L.push(pane[j]);
+  }
+  L.push(sb?[["─".repeat(sb),"f"],["┴","f"],["─".repeat(W-sb-1),"f"]]:[["─".repeat(W),"f"]]);
+  L.push(fit([["› ",""],[R.draft,""],[R.mode==="insert"?"▏":"","pt"]],W));
+  L.push(statusLine(W));
+  if(R.overlay==="server"){const bw=Math.min(W-4,60),x=Math.max(0,(W-bw)>>1);
+    const lines=[["Example Chat · live · server 1 of 2","b"],["",""],["09:20:00  connecting",""],["09:20:01  server: Example Chat, apron 11",""],["09:20:01  signed in as @lars",""],["09:20:02  live",""],["",""],["j/k scroll · g top · G end · Tab next · Esc close","f"]];
+    const box=[[["┌"+"─".repeat(bw-2)+"┐","f"]],...lines.map(([t,c])=>[["│ ","f"],...fit([[t,c]],bw-4),[" │","f"]]),[["└"+"─".repeat(bw-2)+"┘","f"]]];
+    box.forEach((b,j)=>{const y=1+j;if(y<H-1)L[y]=[[" ".repeat(x),""],...b,[" ".repeat(Math.max(0,W-x-bw)),""]]})}
+  return L;
+}
+function viewScreen(d){
+  const {W,H}=d;const it=room().items[R.vitem];const L=[];const body=[];
+  let day="Today";for(let j=R.vitem;j>=0;j--)if(room().items[j].k==="day"){day=room().items[j].text;break}
+  body.push([[it.who+"  "+day+" "+it.time,"f"]]);
+  for(const b of it.body)for(const ln of wrapText(b,W))body.push([[ln,""]]);
+  let reIdx=-1;
+  if(it.re){body.push([]);reIdx=body.length;const s=it.re.map(([e,,,who])=>e+" "+who).join(" · ");for(const ln of wrapText(s,W))body.push([[ln,""]])}
+  const n=H-1;if(R.atRe&&reIdx>=0){R.vscroll=Math.max(0,Math.min(reIdx-1,body.length-n));R.atRe=false}
+  R.vscroll=Math.min(R.vscroll,Math.max(0,body.length-n));
+  for(let j=0;j<n;j++)L.push(fit(body[R.vscroll+j]||[],W));
+  L.push(statusLine(W));return L;
+}
+function html(L){return L.map(l=>l.map(([t,c])=>{const s=[...t].map(ch=>WIDE.has(ch)?'<span class="w2">'+ch+'</span>':esc(ch)).join("");return c?'<span class="'+c+'">'+s+"</span>":s}).join("")).map(l=>'<span class="ln">'+(l||" ")+"</span>").join("")}
+function draw(){
+  const d=dims();const term=$("term");
+  $("scr").innerHTML=html(screen());
+  $("sz").textContent=d.W+"×"+d.H+(d.sb?"":" · phone");
+  term.classList.toggle("phone",!d.sb);term.classList.toggle("capon",capOn());term.classList.toggle("capoff",!capOn());
+  $("cap").classList.toggle("off",!capOn());
+  $("capt").textContent=capOn()?"Mouse capture on: taps and the wheel go to apron-tui":R.overlay?"Mouse capture off while "+(R.overlay==="view"?"the view":"the server panel")+" is open: drag to select text":"Mouse capture off (Ctrl+Y): drag to select text, as the terminal would";
+  $("hint").textContent=R.overlay?"Esc or q closes it. Ctrl+Y does nothing here.":R.mode==="insert"?"Type, or tap a message, or scroll. Esc enters selection mode.":"Tap a row, or use j/k, Enter, v, G; i or a tap on the input goes back.";
+  $("glog").innerHTML=R.log.map((s,i)=>'<li class="'+(i?"old":"")+'">'+esc(s)+"</li>").join("")||'<li class="old">nothing yet</li>';
+  document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(S[g.dataset.k]===b.dataset.v))));
+}
+
+// ---- pointer: cells, taps, swipes and the wheel ----------------------------
+function cellAt(ev){const pre=$("scr");const r=pre.getBoundingClientRect();const cs=getComputedStyle(pre);
+  const pl=parseFloat(cs.paddingLeft);const probe=document.createElement("span");probe.textContent="0".repeat(20);probe.style.visibility="hidden";pre.appendChild(probe);const cw=probe.getBoundingClientRect().width/20;probe.remove();
+  const lns=[...pre.querySelectorAll(".ln")];const lh=lns.length?lns[0].getBoundingClientRect().height:20;
+  const y=lns.findIndex(e=>{const b=e.getBoundingClientRect();return ev.clientY>=b.top&&ev.clientY<b.bottom});
+  return{x:Math.floor((ev.clientX-r.left-pl)/cw),y,lh}}
+let P=null;
+const term=$("term");
+term.addEventListener("pointerdown",ev=>{if(!capOn()||ev.button!==0){if(capOn()&&ev.button!==0)say("button "+ev.button+": nothing");return}const c=cellAt(ev);P={x0:ev.clientX,y0:ev.clientY,c,moved:false,acc:0,type:ev.pointerType,id:ev.pointerId};term.focus({preventScroll:true})});
+term.addEventListener("pointermove",ev=>{if(!P||ev.pointerId!==P.id)return;const dy=ev.clientY-P.y0,dx=ev.clientX-P.x0;
+  if(!P.moved&&Math.hypot(dx,dy)>6){P.moved=true;if(P.type==="mouse")say("drag: nothing (capture is on; Ctrl+Y to select text)")}
+  if(P.moved&&P.type!=="mouse"){const want=Math.trunc(-dy/P.c.lh);while(P.acc<want){P.acc++;wheel(1)}while(P.acc>want){P.acc--;wheel(-1)}}});
+term.addEventListener("pointerup",ev=>{if(!P||ev.pointerId!==P.id)return;const p=P;P=null;if(!p.moved)tap(p.c.x,p.c.y)});
+term.addEventListener("pointercancel",()=>{P=null});
+let wacc=0;
+term.addEventListener("wheel",ev=>{if(!capOn())return;ev.preventDefault();const dy=ev.deltaMode===1?ev.deltaY*40:ev.deltaY;wacc+=dy;while(wacc>=40){wacc-=40;wheel(1)}while(wacc<=-40){wacc+=40;wheel(-1)}},{passive:false});
+term.addEventListener("keydown",ev=>{let k=ev.key;if(ev.ctrlKey&&(k==="y"||k==="Y"))k="ctrl+y";else if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
+  if(k.length>1&&!["Escape","Enter","Backspace","ArrowUp","ArrowDown","ArrowRight","F3","ctrl+y"].includes(k))return;ev.preventDefault();key(k)});
+
+// ---- controls -------------------------------------------------------------
+const KEYS=[["Esc","Escape"],["i","i"],["k","k"],["j","j"],["G","G"],["Enter","Enter"],["v","v"],["q","q"],["S","S"],["F3","F3"],["Ctrl+Y","ctrl+y"]];
+$("keys").innerHTML=KEYS.map(([l,k])=>'<button type="button" data-key="'+esc(k)+'">'+esc(l)+"</button>").join("");
+$("keys").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b){key(b.dataset.key);term.focus({preventScroll:true})}});
+document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;S[g.dataset.k]=b.dataset.v;if(g.dataset.k==="size"){R.rooms.forEach(r=>r.top=null);if(dims().sb===0&&R.mode==="rooms"){R.mode="select";R.cursor=null}ensureVisible()}draw()}));
+$("reset").addEventListener("click",()=>{reset();draw()});
+draw();
+})();
+</script>
+</body>
+</html>
