@@ -1,27 +1,27 @@
 {
  "date": "2026-12-18",
- "commit": "77e446c2e3c20dfb046b027d4680bbc82c0d6b07",
+ "commit": "7cdfc6f10fa03c3c18d2795e891d304a0fbe1177",
  "lines": {
   "ci": 1476,
-  "docs": 37054,
+  "docs": 37462,
   "integration": 556,
-  "production": 35260,
+  "production": 35456,
   "testdata": 11916,
   "testinfra": 2153,
-  "tests": 68243,
+  "tests": 69001,
   "tooling": 17076,
   "website": 17593
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 14820,
-   "tests": 27797
+   "code": 14988,
+   "tests": 28231
   },
   {
    "path": "internal/client",
-   "code": 7515,
-   "tests": 18484
+   "code": 7517,
+   "tests": 18641
   },
   {
    "path": "cmd/apron-tui",
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/store",
-   "code": 1957,
-   "tests": 3311
+   "code": 1983,
+   "tests": 3478
   },
   {
    "path": "internal/render",
@@ -123,8 +123,8 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 1992,
- "avg_cyclo": 5.29,
+ "funcs": 2007,
+ "avg_cyclo": 5.28,
  "hot": [
   {
    "score": 106,
@@ -166,7 +166,7 @@
    "score": 56,
    "pkg": "store",
    "func": "(*Store).applyDelivery",
-   "at": "internal/store/room.go:174"
+   "at": "internal/store/room.go:186"
   },
   {
    "score": 53,
@@ -214,7 +214,7 @@
    "score": 44,
    "pkg": "store",
    "func": "(*Store).evictSteps",
-   "at": "internal/store/limits.go:327"
+   "at": "internal/store/limits.go:328"
   },
   {
    "score": 42,
@@ -238,7 +238,7 @@
   },
   {
    "file": "internal/client/unread.go",
-   "lines": 946
+   "lines": 944
   },
   {
    "file": "internal/ui/completion.go",
