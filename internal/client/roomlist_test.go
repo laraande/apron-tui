@@ -41,7 +41,7 @@ func sent(sb *sidebar) []RoomList {
 // sidebarRows is sb's rows, as rowsOf gives them.
 func sidebarRows(t *testing.T, sb *sidebar) []string {
 	t.Helper()
-	sb.sent = RoomList{Listed: !sb.listed} // send it whatever it holds
+	sb.sent, sb.dirty = RoomList{Listed: !sb.listed}, true // send it whatever it holds
 	got := sent(sb)
 	if len(got) != 1 {
 		t.Fatalf("sent %d RoomLists", len(got))
@@ -483,6 +483,42 @@ func TestRoomListRecoveryFailedThenRecovered(t *testing.T) {
 		rl, ok = lastBefore(evs, func(e Event) bool { _, ok := e.(RoomRecovered); return ok })
 		if !ok || !slices.Equal(rowsOf(rl), []string{"a:tr"}) {
 			t.Errorf("before RoomRecovered: %+v (%v)", rl, evs)
+		}
+	})
+}
+
+// A sidebar nothing changed since its last send does not build the
+// RoomList again: send does nothing, even when sent no longer matches.
+func TestRoomListSendCleanDoesNothing(t *testing.T) {
+	var sb sidebar
+	sb.listing([]Room{{ID: "a"}}, false)
+	if got := sent(&sb); len(got) != 1 {
+		t.Fatalf("listed: %+v", got)
+	}
+	sb.message(ChangeNew, "a", "") // listed: nothing learned
+	sb.recovered("nothing")
+	sb.threadChanged("nothing", true)
+	sb.update(nil, nil, []string{"nothing"})
+	sb.sent = RoomList{} // would differ, if it were built
+	if got := sent(&sb); len(got) != 0 || sb.dirty {
+		t.Errorf("clean: %+v, dirty %v", got, sb.dirty)
+	}
+}
+
+// Messages that change no room send no RoomList.
+func TestRoomListMessagesChangeNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		collect(h)
+		for _, id := range []string{"110", "111", "112"} {
+			c.Notify("message", m(id, id, "a"))
+		}
+		evs := collect(h)
+		if n := len(eventsOf[MessageApplied](evs)); n != 3 {
+			t.Fatalf("%d messages applied", n)
+		}
+		if rls := eventsOf[RoomList](evs); len(rls) != 0 {
+			t.Errorf("room lists %+v", rls)
 		}
 	})
 }

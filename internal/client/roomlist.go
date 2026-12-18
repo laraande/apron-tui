@@ -50,8 +50,11 @@ type sidebar struct {
 	// listed: a full listing came on this connection; live: the
 	// connection is Live; hasRooms: the latest server frame has rooms.
 	listed, live, hasRooms bool
-	// sent is the RoomList last sent.
-	sent RoomList
+	// sent is the RoomList last sent. dirty: the rooms may differ from
+	// it; each change sets it, so that send costs nothing when nothing
+	// changed (a history page applies many messages; the Pi budget).
+	sent  RoomList
+	dirty bool
 }
 
 // put sets the row of r, keeping its marks when it has one.
@@ -64,6 +67,7 @@ func (sb *sidebar) put(r Room) {
 		row.Ready, row.Failed, row.Changed = o.Ready, o.Failed, o.Changed
 	}
 	sb.rows[r.ID] = row
+	sb.dirty = true
 }
 
 // seed puts in place the rooms a RoomList holds, as the one last sent
@@ -75,6 +79,7 @@ func (sb *sidebar) seed(rl RoomList) {
 	}
 	sb.sent = RoomList{Listed: rl.Listed, Rooms: slices.Clone(rl.Rooms)}
 	slices.SortFunc(sb.sent.Rooms, func(a, b RoomRow) int { return strings.Compare(a.ID, b.ID) })
+	sb.dirty = true
 }
 
 // listing applies a listing of the joined rooms. A full one replaces the
@@ -91,7 +96,7 @@ func (sb *sidebar) listing(joined []Room, partial bool) {
 		return
 	}
 	old := sb.rows
-	sb.rows, sb.listed = map[string]*RoomRow{}, true
+	sb.rows, sb.listed, sb.dirty = map[string]*RoomRow{}, true, true
 	for _, r := range joined {
 		row := &RoomRow{Room: r}
 		if o := old[r.ID]; o != nil {
@@ -113,7 +118,10 @@ func (sb *sidebar) update(joined, updated []Room, left []string) {
 		sb.put(r)
 	}
 	for _, id := range left {
-		delete(sb.rows, id)
+		if sb.rows[id] != nil {
+			delete(sb.rows, id)
+			sb.dirty = true
+		}
 	}
 }
 
@@ -121,6 +129,7 @@ func (sb *sidebar) update(joined, updated []Room, left []string) {
 func (sb *sidebar) recovered(id string) {
 	if r := sb.rows[id]; r != nil {
 		r.Ready, r.Failed = true, false
+		sb.dirty = true
 	}
 }
 
@@ -129,6 +138,7 @@ func (sb *sidebar) recovered(id string) {
 func (sb *sidebar) recoveryFailed(id string) {
 	if r := sb.rows[id]; r != nil {
 		r.Ready, r.Failed = true, true
+		sb.dirty = true
 	}
 }
 
@@ -152,6 +162,7 @@ func (sb *sidebar) untrackAll() {
 	for _, r := range sb.rows {
 		r.Tracked = false
 	}
+	sb.dirty = true
 }
 
 // server applies a server frame. A later one can remove history (P-M3):
@@ -172,11 +183,12 @@ func (sb *sidebar) newAccount() {
 	for _, r := range sb.rows {
 		r.Ready, r.Changed = r.Failed, false
 	}
+	sb.dirty = true
 }
 
 // state applies a new connection state.
 func (sb *sidebar) state(st State) {
-	sb.live = st == Live
+	sb.live, sb.dirty = st == Live, true
 	switch st {
 	case Live:
 		if !sb.listed {
@@ -198,12 +210,17 @@ func (sb *sidebar) state(st State) {
 func (sb *sidebar) threadChanged(id string, changed bool) {
 	if r := sb.rows[id]; r != nil {
 		r.Changed = changed
+		sb.dirty = true
 	}
 }
 
 // send sends the rooms as a RoomList when they differ from the last one
-// sent.
+// sent. When nothing changed them since (dirty), it does nothing.
 func (sb *sidebar) send(emit func(Event)) {
+	if !sb.dirty {
+		return
+	}
+	sb.dirty = false
 	now := RoomList{Listed: sb.listed, Rooms: make([]RoomRow, 0, len(sb.rows))}
 	for _, r := range sb.rows {
 		now.Rooms = append(now.Rooms, *r)
