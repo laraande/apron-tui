@@ -247,6 +247,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N149 | A command list kept for one `user_id`, asked per connection (`ext:command_list`) | upstream | M3 | `TestN149_KeptForOneUserID` | open, interim (the user, 2026-12-17: M3.1c4, B7, B8); found in M3.1c4's brief; interim: a list is kept across a reconnect as the same `user_id`, shown until the new connection's first `/` asks again, replaced by the answer and kept on a failure; dropped on another `user_id` (a tokenless guest's every connection included), sign-out, and a server frame without `ext:command_list` or `command`; a frame with `ext:command_list` and without `command` breaks the extension's rule and is never asked; observed: aprond (`3b08304`) lists `help`, `avatar`, `embed-terminal [<title>]` and `embed-append [<markdown>]` to every user, `kick` only to a room's creator or a moderator, `emoji add` only to a connection offered `ext:emoji`, by reading its source, 2026-12-17; the live check is `handcheck/m3.1c4.hc` |
 | N150 | A live joiner's name is kept (N85) against `membership.json` step 27 | upstream | M3 | `TestN150_JoinerNameKept` | open, interim (the user, 2026-12-17: M3.1d1, B6); found by M3.1d1 when `membership.json` first ran; interim: keep N85's behavior; `TestSessionFixtures` leaves the fixture's `users` state out (`fixtureIgnored`) |
 | N151 | What aprond answers to `room_join` of an unknown room and to `room_list` `not_joined` | observe | M3 | `TestIntegrationJoinLeave` | observed: aprond (a checkout 13 commits after the hand-check pin `3b08304`, at `b9ca7aa`) answers `room_join` of an unknown room with `invalid_params` and the message `Unknown room "x"`, and `room_list` `not_joined` in its own order with `members`, 2026-12-17; the demo not observed; still open |
+| N152 | A gap row asked from below at the memory limit loads from above | ours | M2 | `TestN152_GapFromBelowAtLimitLoadsNewer`, `TestN152_GapFromBelowAfterViewTrimLoadsNewer`, `TestN152_GapFromAboveAtLimitTrimsToNewest`, `TestN152_HeldGapLoadAtLimitStaysForward`, `TestN152_HeldGapLoadAtLimitOverReconnect`, `TestN152_GapRowFromBelowAtLimitAsks`, `TestN152_GapShrunkFromAboveHoldsR`, `TestN152_LoadAheadFromBelowAtLimitAsksOnce` | open, interim; decided by the user, 2026-12-18; spec-architect checked; a choice of ours, no spec rule; from the fix `fix/gap-row-memory-limit` |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4493,6 +4494,43 @@ does not say how a server answers `room_join` of a room it does not show.
 - The session keeps the order the server gives and ends a join with the
   server's error, whatever its code.
 - Test: `TestIntegrationJoinLeave` (`-tags integration`).
+
+### N152. A gap row asked from below at the memory limit loads from above (ours)
+
+Not a spec question: the protocol has no memory limit. Design choice
+(the user, 2026-12-18; found by the M2.4c reviews).
+
+- A gap row asked from below loads an older page of the segment under it
+  (`LoadOlder`). At the memory limit (`store.CanLoadOlder` false: the room
+  holds `RoomMessagesMax`, or Evict trimmed it in view) older pages are
+  refused, so the row's `Enter to load` did nothing.
+- Interim (decided by the user): at the limit, `LoadGap` from below
+  loads from above, the same forward request as `FromAbove`, so the page
+  lands above the row. Newer loads stay open at the limit (D§4.6, M2.4c
+  B5 stop only older ones), and no trim drops the page just loaded so
+  that the same page is asked again: `trimMiddle` cuts only above the
+  view's `hi`, and the trims to the newest (`trimNewest`, N130, and the
+  byte budget's `trimTo`) take the gap row with what they drop of the
+  page. A load held over a wait or a reconnect stays forward.
+- The load ahead (M2.4a3 B5, B6) would then page a whole gap it reached
+  from below: each page lands above the row, so the row stays in range
+  and keep-up asks again until the segments merge, though the row was
+  never selected (F6). Interim (decided by the user, 2026-12-18): at the
+  limit the load ahead asks such a row, while it is not selected, for one
+  page per move (asked again only if the session dropped the ask); once
+  that page has landed keep-up does not ask again by itself, a later
+  move asks once more, and Enter or a move onto the row keeps paging it.
+- Tests: `TestN152_GapFromBelowAtLimitLoadsNewer`,
+  `TestN152_GapFromBelowAfterViewTrimLoadsNewer`,
+  `TestN152_GapFromAboveAtLimitTrimsToNewest`,
+  `TestN152_HeldGapLoadAtLimitStaysForward`,
+  `TestN152_HeldGapLoadAtLimitOverReconnect`,
+  `TestN152_GapRowFromBelowAtLimitAsks`,
+  `TestN152_GapShrunkFromAboveHoldsR`,
+  `TestN152_LoadAheadFromBelowAtLimitAsksOnce`,
+  `TestN152_LoadAheadFromBelowAtLimitDroppedAsk`,
+  `TestN152_LoadAheadFromAboveAtLimitKeepsUp`,
+  `TestN152_LoadAheadFromBelowAtLimitTap`.
 
 ## Closed
 
