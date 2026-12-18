@@ -260,8 +260,8 @@ class FoldTest(Repo):
 
 
 class PushedTest(Repo):
-    """fold.py pushed: a slice claimed as a draft PR pushes its PLAN edit
-    and brief without -u, so the fold asks origin which commits it holds
+    """fold.py pushed: a slice claimed as a draft PR pushes its claim
+    (PLAN, BACKLOG and brief edits) without -u, so the fold asks origin which commits it holds
     and refuses a fixup or amend! that would fold into one of them. Each
     case also checks git's own autosquash agrees: origin's head stays on
     the folded branch exactly when the check lets the fold go on."""

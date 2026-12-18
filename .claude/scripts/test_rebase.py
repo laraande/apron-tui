@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -432,6 +433,95 @@ class RebaseTest(unittest.TestCase):
         self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
                          % (plan, self.rev("HEAD~2")))
 
+    def test_a_pushed_plan_edit_with_a_backlog_change_rebases(self):
+        # M3.1d3, #399: the claim's PLAN commit also renamed a BACKLOG
+        # entry; it is still the claim, not a built commit.
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")
+        self.write("docs/PLAN.md", "| e3 |\n")
+        self.write("docs/BACKLOG.md", "## Bugs\n")
+        plan = self.commit("docs(plan): e3 row")
+        self.write("docs/briefs/M2.9a.md", "# brief\n")
+        brief = self.commit("docs(briefs): M2.9a")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        self.push_to_origin(brief)
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual(code, 0, err)
+        self.assertEqual((got["verdict"], got["applied"], got["remote_head"]), ("ok", True, brief))
+        self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
+                         % (brief, self.rev("HEAD~1")))
+        self.assertClean()
+
+    def test_a_dropped_unpushed_backlog_commit_after_the_claim_rebases(self):
+        # A builder's docs(backlog) commit after the pushed claim, which
+        # main also made: the rebase drops it, but origin's commits and
+        # their places are intact.
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")
+        self.write("docs/PLAN.md", "| e3 |\n")
+        self.commit("docs(plan): e3 row")
+        self.write("docs/briefs/M2.9a.md", "# brief\n")
+        brief = self.commit("docs(briefs): M2.9a")
+        self.write("docs/BACKLOG.md", "## Bugs\n\n### X\n")
+        self.commit("docs(backlog): X")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        self.push_to_origin(brief)
+        self.on_main("docs/BACKLOG.md", "## Bugs\n\n### X\n")
+        code, got, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual((code, got["verdict"], got["changed"]), (1, "changed", ["docs/BACKLOG.md"]), err)
+        code, got, err = self.run_it("--pushed-brief", "yes", "--accept-changed", "yes", fetch=True)
+        self.assertEqual(code, 0, err)
+        self.assertEqual((got["verdict"], got["applied"]), ("ok", True), got)
+        self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
+                         % (brief, self.rev("HEAD~1")))
+
+    def test_a_claim_that_renames_a_backlog_entry_main_also_changed(self):
+        # M3.1d3, #399: the claim renames an entry of an existing BACKLOG
+        # while main adds one, merged by the BACKLOG driver.
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")
+        sh(self.wt, "git", "switch", "-q", "main")
+        self.write(".gitattributes", "docs/BACKLOG.md merge=backlog\n")
+        self.write("docs/BACKLOG.md", "## Bugs\n\n### A\n\na\n\n### B\n\nb\n\n### C\n\nc\n")
+        self.commit("backlog")
+        sh(self.wt, "git", "switch", "-q", "m2/x")
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")
+        driver = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backlog_merge.py")
+        sh(self.wt, "git", "config", "merge.backlog.driver",
+           "python3 -I -B %s driver %%O %%A %%B %%L %%S %%X %%Y" % shlex.quote(driver))
+        self.write("docs/PLAN.md", "| e3 |\n")
+        self.write("docs/BACKLOG.md", "## Bugs\n\n### A\n\na\n\n### B (taken by e3)\n\nb\n\n### C\n\nc\n")
+        self.commit("docs(plan): e3 row")
+        self.write("docs/briefs/M2.9a.md", "# brief\n")
+        brief = self.commit("docs(briefs): M2.9a")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        self.push_to_origin(brief)
+        self.on_main("docs/BACKLOG.md", "## Bugs\n\n### A\n\na\n\n### B\n\nb\n\n### C\n\nc\n\n### D\n\nd\n")
+        # The driver knows an entry by its title: the renamed one is a
+        # removal and an addition at the end of its section, so the
+        # rebase stops for a look (docs/PROCESS.md, "Rebasing a branch").
+        code, got, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual((code, got["verdict"], got["changed"]), (1, "changed", ["docs/BACKLOG.md"]), err)
+        code, got, err = self.run_it("--pushed-brief", "yes", "--accept-changed", "yes", fetch=True)
+        self.assertEqual((code, got["verdict"], got["applied"]), (0, "ok", True), err)
+        self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
+                         % (brief, self.rev("HEAD~1")))
+        self.assertEqual(sh(self.wt, "git", "show", "HEAD~1:docs/BACKLOG.md"),
+                         "## Bugs\n\n### A\n\na\n\n### C\n\nc\n\n### D\n\nd\n\n### B (taken by e3)\n\nb\n")
+
+    def test_a_pushed_backlog_change_with_code_is_built(self):
+        _, brief = self.built_on_a_pushed_brief()
+        sh(self.wt, "git", "reset", "-q", "--hard", brief)
+        self.write("docs/BACKLOG.md", "## Bugs\n")
+        self.write("pkg/c.go", "package pkg\n")
+        built = self.commit("feat(pkg): c")
+        self.push_to_origin(built)
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, _, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual(code, 2, err)
+        self.assertIn("built commit", err)
+
     def test_a_pushed_fix_branch_is_refused(self):
         # A fix branch stays unpushed until its fold (fix-brief): the flag
         # is for slices, and a fix brief's commit carries code (its test).
@@ -595,7 +685,7 @@ class RebaseTest(unittest.TestCase):
         old = self.rev("HEAD")
         code, _, err = self.run_it("--pushed-brief", "yes", fetch=True)
         self.assertEqual(code, 2, err)
-        self.assertIn("not only the PLAN edit and the brief", err)
+        self.assertIn("not only the claim (PLAN, BACKLOG and brief edits)", err)
         self.assertEqual(self.rev("HEAD"), old)
         self.assertClean()
 

@@ -246,14 +246,18 @@ through the fix lane. What differs from a slice:
   brief commit) takes `--pushed-brief yes` at that rebase: its rebase
   rewrites commits origin holds, and it may conflict with
   `origin/main` in one of them (a PLAN row edit against a plan PR),
-  which merging main in can't resolve. The rebase onto `origin/main`
-rewrites the claim's pushed commits every time, conflict or not, so
-the flag is needed whenever origin holds them. `rebase.py` asks origin fresh
-  and goes on only when origin holds nothing but the branch's
-  leading pre-build commits (each changes `docs/PLAN.md` or slice
-  briefs and nothing else; no merge, no fixup, nothing HEAD lacks). It
-  refuses a fix branch, and a rebase that drops one of those commits
-  or folds other files into one. Once the branch has moved, its JSON's
+    which merging main in can't resolve. The rebase onto `origin/main`
+  rewrites the claim's pushed commits every time, conflict or not, so
+  the flag is needed whenever origin holds them. `rebase.py` asks
+  origin fresh and goes on only when origin holds nothing but the
+  branch's leading pre-build commits (each changes `docs/PLAN.md`,
+  `docs/BACKLOG.md` or slice briefs and nothing else; no merge, no
+  fixup, nothing HEAD lacks). It refuses a fix branch, and a rebase
+  that drops one of those commits or folds other files into one. A
+  claim that renames a BACKLOG entry, when main has changed BACKLOG
+  too, stops as `changed`: the merge driver knows an entry by its
+  title, so the renamed entry moves to the end of its section; look,
+  then `--accept-changed yes`. Once the branch has moved, its JSON's
   `push` is the `git push --force-with-lease=...` that puts the
   rebased counterparts of origin's commits there; the built commits
   stay local. The planner runs it on the user's go; if the user
