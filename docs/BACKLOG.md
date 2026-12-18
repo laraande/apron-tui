@@ -50,6 +50,10 @@ check-in: fix now, batch with related ones, or decline with a reason. A
 run starts only from a brief the user agreed and committed, never from
 the entry itself. An entry is removed in the PR that fixes it.
 
+A cost that only a hostile or broken server can cause, not seen in
+use, is not filed here: it is a row of docs/DESIGN.md §9.10, which
+also says which such costs stay here.
+
 ### Each room's first count at start walks the room for your newest message
 
 - **Kind:** bug
@@ -85,26 +89,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** end those paths with `l.retryLeft()` and `l.retryBrief`, as
   the close and the dead-connection ends do, with a test per path. The
   fix lane (`internal/client`).
-
-### The server panel's work per draw grows with a hostile server's data
-
-- **Kind:** bug
-- **What goes wrong:** the server panel (slice M2.4e3) builds and fits
-  every row of its page on each draw, the description's rendered lines
-  and the capabilities included, and B2 put no cap on the description.
-  A hostile server's 16 MiB `description` (the read limit since N13's
-  change, 2026-12-15; 1 MiB before) makes each key with the panel open
-  rebuild about 8M rows; about 2M capability names make each key
-  sanitize, sort and wrap all of them again.
-- **Where seen:** the M2.4e3 spec review (P1, 2026-12-13), by reading
-  `panelRows`; deferred from the slice as a refactor.
-- **Severity:** low: only a hostile server, and only while its panel is
-  open; likely many seconds per key on the Pi.
-- **Fix:** the fix lane (`internal/ui`): bound the work per draw, by
-  caching the fitted description rows and the capabilities' text by
-  frame and width, or by building only the visible rows, with a test
-  that asserts the work bound (rows built and names sanitized per draw),
-  not time.
 
 ### The capability log line flaps on a server without `rooms`
 
@@ -211,27 +195,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   golden and an `out` test with a mark and a joiner at a style edge.
   Fix lane.
 
-### A hostile server's records can be 16 MiB each
-
-- **Kind:** bug
-- **What goes wrong:** since the read limit went from 1 MiB to 16 MiB
-  (N13, 2026-12-15), one record can be 16 MiB. The UI renders and wraps
-  a message body of that size whole (nothing caps body text for
-  display; only our own draft is capped), and a terminal `output` can
-  be that large. The recovery buffer is bounded by count only (10 000
-  records a room, outside the store's byte budget), and the loop's frame
-  queue (256) by count too, so their worst case grew 16 times.
-- **Where seen:** the code and spec reviews of the read-limit PR
-  (2026-12-15), by reading the code; deferred by the user.
-- **Severity:** low: only a hostile or broken server. A view build over
-  one 16 MiB body takes about 16 times the old worst case, worst on the
-  Pi; the buffer can hold far more than the 128 MiB a server's records
-  may take.
-- **Fix:** the fix lane: a display cap on a message's body text (cut,
-  with a marker, as for other long server strings), with a golden; a byte
-  bound on the recovery buffer (an overflow past it, as at the count
-  limit, V-P-4); and the frame queue's worst case in DESIGN §4.6.
-
 ### A probe reply above the read limit is asked for again on every reconnect
 
 - **Kind:** bug
@@ -244,9 +207,10 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Where seen:** the re-check of the read-limit PR (2026-12-15), by
   reading `probe` (internal/client/identity.go); not caused by that PR
   (the same at 1 MiB).
-- **Severity:** low: no server without `rooms` is known, the path is
-  frozen (the M2 design review, decision 6), and at 16 MiB the reply must
-  pass 16 MiB.
+- **Severity:** low: no server without `rooms` is known, and the path
+  is frozen (the M2 design review, decision 6). An honest server can
+  cause it: 200 records at the 256 KiB frame size the spec allows are
+  about 50 MiB, past the 16 MiB read limit.
 - **Fix:** the fix lane: halve the probe's limit on such a close, as for
   a room's request, or give up the probe at the least limit; a test with
   the fake server.
@@ -357,10 +321,13 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Where seen:** the M2 code review (2026-12-15, seams pass), by
   reading the code. A bound on the frozen no-`rooms` path (design-m2
   decision 6), not a new feature.
-- **Severity:** low: a hostile or broken server only.
+- **Severity:** low: a hostile or broken server only, but the stall
+  lasts until the process is killed, which loses unsent posts (so not
+  a known gap of docs/DESIGN.md §9.10).
 - **Fix:** the fix lane (`internal/ui`): stop learning rooms from
   messages past the store's room limit, with a log line, or learn only
   the rooms the session reports.
+
 
 ### A server frame without `status` keeps a pause in force
 
@@ -396,10 +363,13 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Where seen:** the M2 code review (2026-12-15, `client`), by reading
   the code.
 - **Severity:** low: a hostile server only; memory and CPU grow for one
-  sign-in.
+  sign-in, by up to a whole frame (16 MiB) of room id a notification,
+  so it can end in running out of memory (not a known gap of
+  docs/DESIGN.md §9.10).
 - **Fix:** the fix lane (`internal/client`): ignore an invalid room
   id and cap the muted rooms (with a log line); keep each timer with
   its request, or in a map cleared on reply or timeout.
+
 
 ### The sign-in listener can cut off the redirect's "go back" page
 
@@ -608,26 +578,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   on the welcome screen too; a test that signs in with Return, then
   presses `Ctrl+J` in the input and sees no hint.
 
-### A message with many reactions makes every view build slow
-
-- **Kind:** bug
-- **What goes wrong:** `Reactions()` (internal/store/reactions.go)
-  rebuilds and sorts the totals of a message on every view build. Since
-  the emoji cap (N37) one set keeps at most 256 emojis, but one message
-  can still keep 1,000 sets (`Limits.ReactionSets`) of 256 distinct
-  emojis each: up to 256,000 totals, built into a map and sorted on the
-  session loop each time the message is shown. One compacted history
-  record or a burst of notifications can carry that (about 2-3 MB, under
-  the read limit).
-- **Where seen:** the code and spec reviews of the
-  fix-reactions-many-emojis-stall run (2026-12-16); not timed.
-- **Severity:** low: a hostile or broken server only, and far below the
-  15 s stall that fix removed, but paid again on each view build, slower
-  on the Pi.
-- **Fix:** the fix lane (`internal/store`): a cap on distinct emojis per
-  message (§4.7 lets servers limit them too), or totals cached until the
-  message's sets change; a test that bounds the work in counted steps.
-
 ### The positions trim can drop the live user's room and keep a dead user's
 
 - **Kind:** bug
@@ -803,31 +753,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   for the `[≈]` rows; update `TestEmojiChoose` and add the same case for
   `/` and `#`.
 
-### A server command's name has no length limit in the `/` popup
-
-- **Kind:** bug
-- **What goes wrong:** the `/` popup cuts a server command's hint and
-  description to 200 characters once, when the answer comes, but not
-  its name: a name that passes the extension's shape rules can be as
-  long as the frame (256 KiB). The box runs `sanitize.Line` over the
-  name of every kept row (at most 200) on each draw, not only the 8
-  shown, so a hostile server can make each key press sanitize up to
-  the whole frame. `Enter` on such a name inserts nothing and closes
-  the popup with no word (the draft's limit, the entry above). The
-  extension sets no length limit, and slice M3.1c4's brief none of its
-  own (B2).
-- **Where seen:** the spec review of slice M3.1c4
-  (m3/completion-server-commands), 2026-12-17; traced from the code,
-  not run.
-- **Severity:** low: only a hostile or broken server sends such names;
-  the work is bounded by the frame, and the screen shows nothing
-  unsafe.
-- **Fix:** fix lane, once the user picks the rule (a product decision):
-  a name over a limit (200 characters, say) is not listed, or is a
-  `[≈]` row that inserts nothing; or the name column's text is built
-  once per answer, as the hint is. Add a long-name case to
-  `TestCompletionServerCap` and a line to N149 or the brief's B2.
-
 ### The paging rows' hand check fails at its first check
 
 - **Kind:** bug
@@ -955,6 +880,27 @@ the entry itself. An entry is removed in the PR that fixes it.
   leaves, and show them as d3's brief decides, with a test; give a
   join its own words in `did()`, which `failWords` uses for a join
   failed without `rooms` (it says `been posted` today).
+
+### The recovery buffer and the frame queue have no byte bound
+
+- **Kind:** bug
+- **What goes wrong:** since the read limit went from 1 MiB to 16 MiB
+  (N13, 2026-12-15), one record can be 16 MiB. The recovery buffer is
+  bounded by count only (10 000 records a room, outside the store's
+  byte budget), and the loop's frame queue (256 frames) by count too,
+  so their worst case grew 16 times: far more than the 128 MiB a
+  server's records may take. Running out of memory kills apron-tui,
+  and the posts not yet sent, which live only in memory, are lost.
+- **Where seen:** the code and spec reviews of the read-limit PR
+  (2026-12-15), by reading the code; deferred by the user. Split from
+  the display cost (now docs/DESIGN.md §9.10) on 2026-12-18: a crash is never
+  a known gap.
+- **Severity:** low: needs a server sending records near the read
+  limit during a recovery; worst on the Pi.
+- **Fix:** the fix lane (`internal/client`): a byte bound on the
+  recovery buffer (an overflow past it, as at the count limit, V-P-4),
+  and the frame queue's worst case in docs/DESIGN.md §4.6; a test with the
+  fake server.
 
 ### A read message moved out above an untracked room's tip hides the lower bound
 

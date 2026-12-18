@@ -1129,7 +1129,7 @@ segment.
   and a duplicate of a kept emoji is no cut); the rest are dropped with one
   `store: record dropped` log line per set cut, and the UI shows nothing.
   Bounds the dedupe's work and the view build's work over one set; one
-  message can still hold 1 000 sets of 256 (docs/BACKLOG.md, Bugs).
+  message can still hold 1 000 sets of 256 (a known gap, DESIGN §9.10).
   For M3, which sends reactions: a `reactions` request carries my complete
   set (§4.7), so one built from my own set cut at the cap removes the rest
   on the server, and a "remove" of an emoji past the cap looks done.

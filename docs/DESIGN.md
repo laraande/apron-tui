@@ -727,7 +727,9 @@ also a larger exposure than a token. So after a start every pane loads from
 the server, and the UI shows that it is loading (D§8.5).
 
 **Memory limits** (§5.6; S-M9, V-S-6). A server or a spammer must not be able
-to grow the process without bound. Counts alone do not bound memory (50 000
+to grow the process without bound. Where the code does not hold to this yet,
+the cases that only slow it down are listed in D§9.10; those that can crash
+it are BACKLOG bugs. Counts alone do not bound memory (50 000
 users with 64 KiB each are 3.2 GiB), so **bytes are the binding limit** and
 the counts keep single structures small. All limits are configurable.
 
@@ -4777,7 +4779,7 @@ S-L6. Each is clamped before use:
 | `typing` seconds (§4.6) | at most 30 s |
 | mute expiry (§4.5.3) | display only; at most the range of a timer |
 | frame size (§1) | 16 MiB read limit (N13) |
-| counts and sizes in memory | D§4.6, D§9.4 |
+| counts and sizes in memory | D§4.6, D§9.4; the known gaps: D§9.10 |
 
 ### 9.9 Other rules from §5
 
@@ -4789,6 +4791,42 @@ S-L6. Each is clamped before use:
 - Frames above the read limit close the connection; the client reconnects with
   backoff (§1, §5.6).
 - After `denied` the client does not reconnect on its own (§5.6).
+
+### 9.10 A hostile or broken server: known gaps
+
+D§4.6's rule stands: a server must not be able to grow the process
+without bound. This table lists the known cases where the code does
+not meet it yet and only slows apron-tui down: its own use of CPU,
+memory or connections, for that sign-in, which quitting ends. A
+hostile-server milestone after M5 closes them (the user, 2026-12-18).
+Until then, a review finding of such a cost that only a hostile or
+broken server can cause, and that no one has seen in use, gets a row
+here, whatever the reviewer called it, and is never dropped as a nit
+(pr-ready, step 3).
+
+None of these is ever a row; each is a BACKLOG bug, whatever the
+server:
+
+- any security finding, a Security rule (CLAUDE.md; D§9.1–D§9.7)
+  broken or not;
+- the wrong account, server or room reached;
+- the user's data lost or changed: files on disk, posts (unsent ones
+  included), read state;
+- a crash, running out of memory included, or a stall that only
+  killing the process ends;
+- a cost an honest server can cause (many rooms, large frames the spec
+  allows, a slow Pi).
+
+A row goes back to BACKLOG Bugs when a real server is seen doing it.
+A PR that removes a row's cost removes the row; a PR that makes a
+listed cost worse updates its Worst case, and its review reports it.
+
+| Limit | Where | Worst case | Fix | Found |
+|---|---|---|---|---|
+| A record may be as large as the read limit (16 MiB, N13). Message bodies are rendered and wrapped whole (only our own draft is capped); a terminal `output` is kept whole. | `internal/ui` view build | Each view build over one such body costs about 16 times the 1 MiB worst case, more on the Pi. | A display cap on a message's body text (cut, with a marker, as for other long server strings), with a golden. | Code and spec reviews of the read-limit PR, 2026-12-15 |
+| The server panel builds and fits every row of its page on each draw: the description (no cap) and every capability name. | `panelRows`, `internal/ui` | A 16 MiB description rebuilds about 8M rows per key while the panel is open; about 2M capability names are sanitized, sorted and wrapped per key: many seconds per key on the Pi. | Cache the fitted description rows and the capabilities' text by frame and width, or build only the visible rows; a test of the work per draw (rows built, names sanitized), not time. | M2.4e3 spec review (P1), 2026-12-13 |
+| One message can keep 1 000 reaction sets (`Limits.ReactionSets`) of 256 distinct emojis each (N37); `Reactions()` builds and sorts the totals on each view build. | `internal/store/reactions.go` | Up to 256 000 totals per view build of that message, from about 2–3 MB of records. | A cap on distinct emojis per message (§4.7 lets servers limit them too), or totals cached until the message's sets change; a test of the work in counted steps. | Reviews of fix-reactions-many-emojis-stall, 2026-12-16 |
+| A server command's name in the `/` popup has no length cap (the hint and description are cut at 200 characters); each draw sanitizes the name of every kept row (up to 200), not only the 8 shown. `Enter` on such a name inserts nothing and closes the popup with no word (BACKLOG "A completion past the draft's limit closes the popup with no word"). | `internal/ui` completion | Each key sanitizes up to a whole 256 KiB frame. | The user decides the rule first: a name over a limit (200 characters, say) is not listed, or is a `[≈]` row that inserts nothing; or the name column's text is built once per answer, as the hint is. A long-name case in `TestCompletionServerCap`, and a line in N149. | M3.1c4 spec review, 2026-12-17 |
 
 ---
 
@@ -5478,7 +5516,7 @@ N19 added.
 | S-M6 | WebSocket library follows redirects | fixed | D§5.2, D§9.5, D§7.4 | M1. |
 | S-M7 | Secrets in errors and the debug log | fixed | D§9.6 | M1, M5. |
 | S-M8 | `pipe`: room, title, `write_url`, fence, stdin | fixed | D§9.7 | Decision D3: same origin, or the per-server `write_origins`. M5. |
-| S-M9 | Unbounded memory | fixed | D§4.6, D§8.10 | Revision 2 limited counts only; byte budgets added under V-S-6. M0, M4. |
+| S-M9 | Unbounded memory | fixed | D§4.6, D§8.10 | Revision 2 limited counts only; byte budgets added under V-S-6. M0, M4. Known gaps since: D§9.10. |
 | S-M10 | `y` copies what is not shown | fixed | D§9.3, D§8.6 | M3. |
 | S-M11 | Input bypasses `sanitize.Safe` | fixed | D§2, D§9.1 | Decision 6. M2, M3. |
 | S-L1 | Loopback listener edge cases | fixed | D§7.3 | M1. |

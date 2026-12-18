@@ -209,11 +209,13 @@ renderer: feed each case whole and one byte at a time; screens must match).
 
 ## Milestones and increments
 
-Deliver in **small PRs**. Each increment is one PR that leaves `main` working,
-adds something the user can run or check, and meets the testing standard
-below. The detailed acceptance criteria are in `docs/DESIGN.md` §12; each
+Deliver in **small PRs**. An increment is one feature a user could name
+(a line in release notes, with its own §12 criteria); a sliced increment
+is built as several PRs (below). Each PR leaves `main` working, adds
+something the user can run or check, and meets the testing standard below.
+The detailed acceptance criteria are in `docs/DESIGN.md` §12; each
 increment takes the §12 criteria for the code it adds. Don't start the next
-increment until the current PR is merged.
+increment until the current increment's last PR is merged.
 
 The increments (M0.1 … M5), what the user can try after each, and their
 status are in `docs/PLAN.md`. M2.5 there is a tooling milestone: its
@@ -227,8 +229,8 @@ row in `docs/PLAN.md` goes into the row of the code it touches, never dropped.
 spec-architect review (at the product depth in "Git workflow"),
 `go test -race`, and a NOTES.md Tracker update.
 
-Splitting further is fine; merging increments is not. If an increment grows
-past ~800 changed lines of non-test code, split it.
+Splitting further is fine; merging increments is not. If a PR grows past
+~800 changed lines of non-test code, split it.
 
 **UI work is built in small slices** so it can be iterated on quickly. This
 applies to every increment from M2.2 on that adds code to `internal/ui` or

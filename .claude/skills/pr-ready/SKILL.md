@@ -332,7 +332,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
   commit can't be folded and would reach `main` as `fixup! ...`.
 - Nits: fix at most 5, about 15 minutes, in a batch, no failing-first
   test each; **drop** the rest. Only a finding the reviewer called
-  minor (nit, minor, low, style, cosmetic, trivial) is dropped; one
+  minor (nit, minor, low, style, cosmetic, trivial) is dropped, never
+  a known gap (DESIGN §9.10); one
   rated higher that you judge a nit is fixed or deferred, with its why.
   A nit is fixed in the PR or dropped, and nothing more is recorded:
   no nits file under `docs/review/nits/`, no new pattern file, no
@@ -343,7 +344,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
   why. Each deferred
   bug becomes a small fix/ PR candidate: a `docs/BACKLOG.md` entry
   under Bugs (its Kind line and fields: the BACKLOG intro), in this
-  PR's docs commit.
+  PR's docs commit; a finding docs/DESIGN.md §9.10 makes a known gap,
+  whatever its label, gets a row there instead, in that commit.
 - In a tooling PR, an edge case the review finds is fixed in this PR
   or dropped, with a one-line why in Reviews. It becomes a
   `docs/TOOLING.md` entry only if a real run or PR ran into it (that
@@ -481,8 +483,10 @@ gap, records, test, nit) and impact, not by the reviewer's label
     one line `Nits: 3 fixed, 2 dropped`, or `Nits: none`;
   - **Deferred**: each finding deferred (a product PR's; a tooling
     PR's findings are fixed or dropped): its id, kind, a line on its impact,
-    why it waits, and where it went (the BACKLOG line); and each question taken with an interim answer, with its
-    record. "None" when there are none.
+    why it waits, and where it went (the BACKLOG line, or "a known gap
+    in DESIGN 9.10" and the row's first words); and each question
+    taken with an interim answer, with its record. "None" when there
+    are none.
 - Each item above is a `## ` heading, named as written (`## Why`,
   `## What this PR does`, ..., `## Deferred`), except the line on
   whether the app changes, a plain line after What this PR does.
