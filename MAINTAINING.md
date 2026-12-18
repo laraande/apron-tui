@@ -31,7 +31,7 @@ the Makefile, `tools/`, process docs). Work reaches them from four places:
 | Source | How it arrives |
 |---|---|
 | Something odd seen while using apron-tui | the `bug-report` skill reads the logs and code and drafts an entry |
-| A review finding not fixed in its PR | listed under "Deferred" in that PR, and drafted as an entry |
+| A review finding not fixed in its PR | listed under "Deferred" in that PR, and drafted as an entry (or, for a known gap, a row of docs/DESIGN.md §9.10) |
 | An idea or request, from anyone | an entry drafted by hand |
 | A tooling problem a run or PR ran into | an entry in `docs/TOOLING.md`, or one more hit on an existing one, where the `handoff` skill's step 4 puts it |
 
@@ -133,11 +133,11 @@ below says what ran and what it found. The maintainer checks:
 2. **The nits stayed within the budget**: about five, or fifteen minutes
    of fixing, per PR. The rest are dropped, with no record.
    Deferred is for bugs.
-3. **Deferred bugs have entries.** Each product bug not fixed in the PR is a
-   backlog entry, drafted in the PR or right after it, so it can be
-   worked in parallel. An edge case a tooling review found is fixed
-   in that PR or dropped; it is a `docs/TOOLING.md` entry only if a
-   real run or PR ran into it.
+3. **Deferred bugs have entries.** Each product bug not fixed in the PR
+   is a backlog entry (or a known gap in docs/DESIGN.md §9.10), drafted
+   in the PR or right after it, so it can be worked in parallel. An edge
+   case a tooling review found is fixed in that PR or dropped; it is a
+   `docs/TOOLING.md` entry only if a real run or PR ran into it.
 4. **What to try by hand.** For UI changes, the hand-check report
    (`make handcheck PR=<n>`); otherwise the steps the description gives.
    `make handcheck PR=<n>` builds and runs the PR's code as your user

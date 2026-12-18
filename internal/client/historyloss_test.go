@@ -120,3 +120,60 @@ func TestN92_MiddleTrimWaitsForPageLoad(t *testing.T) {
 		}
 	})
 }
+
+// After a later server frame drops history and the client reconnects, a
+// room that keeps its segments, untracked (Covered), may have missed what
+// was sent while it was away: its counts are a lower bound, as a direct
+// room's are (docs/DESIGN.md §4.5; docs/briefs/fix-untracked-room-counts.md).
+func TestUnreadLowerAfterHistoryGoes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c.Notify("message", from("110", "a", "bob"))
+		c.SendServer(roomsServer) // history gone (N19)
+		u := unreads(h)["a"]
+		if u.Count != 1 || u.Lower {
+			t.Fatalf("live, history gone: %+v, want 1 exact", u)
+		}
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		signInUser(t, c, roomsServer, "ada", listing(roomRec("a", "120", "1")))
+		h.waitState(Live)
+		// The counts change only through a new Unread: none keeps the last.
+		if v, ok := unreads(h)["a"]; ok {
+			u = v
+		}
+		if u.Count != 1 || !u.Lower {
+			t.Errorf("reconnected without history: %+v, want 1, a lower bound", u)
+		}
+		if mode, _ := h.s.st.store.View("a"); mode != store.Covered {
+			t.Errorf("mode %v, want Covered", mode)
+		}
+	})
+}
+
+// N98: with nothing unread (the last message is yours), the room's Unread
+// after a reconnect without history is count 0, a lower bound; the UI
+// draws no mark for it.
+func TestUnreadLowerAfterHistoryGoesNothingUnread(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c.Notify("message", from("110", "a", "ada"))
+		c.SendServer(roomsServer) // history gone (N19)
+		if u, ok := unreads(h)["a"]; ok && (u.Count != 0 || u.Lower) {
+			t.Fatalf("live, history gone: %+v, want 0 exact", u)
+		}
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		signInUser(t, c, roomsServer, "ada", listing(roomRec("a", "120", "1")))
+		h.waitState(Live)
+		// The row makes the counts a lower bound: a new Unread says so.
+		if u := unreads(h)["a"]; u.RoomID != "a" || u.Count != 0 || !u.Lower {
+			t.Errorf("reconnected without history: %+v, want 0, a lower bound", u)
+		}
+		if mode, _ := h.s.st.store.View("a"); mode != store.Covered {
+			t.Errorf("mode %v, want Covered", mode)
+		}
+	})
+}

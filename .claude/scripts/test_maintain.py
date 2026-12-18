@@ -519,6 +519,19 @@ class ReportTest(unittest.TestCase):
         _, out = self.report()
         self.assertIn('C1: entry "No size here"', out)
 
+    def test_a_deferred_item_may_name_a_known_gap_row(self):
+        for name in ("DESIGN §9.10", "DESIGN 9.10", "DESIGN.md, §9.10", "design section 9.10", "DESIGN D§9.10"):
+            with self.subTest(name=name):
+                self.open_prs[0]["body"] = "## Deferred\n\n- C2: panel work per draw, a known gap in %s.\n" % name
+                _, out = self.report()
+                self.assertIn("C2: known gap, DESIGN §9.10", out)
+                self.assertNotIn("no entry found", out)
+
+    def test_another_design_section_is_no_known_gap(self):
+        self.open_prs[0]["body"] = "## Deferred\n\n- C3: see DESIGN 9.1.\n"
+        _, out = self.report()
+        self.assertIn("C3: no entry found", out)
+
     def test_plan_rows_in_review_with_every_pr_merged(self):
         code, out = self.report()
         seven = out.split("7. PLAN rows")[1]
