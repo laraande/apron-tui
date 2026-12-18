@@ -17,9 +17,9 @@
 [2m│[m  [1m/unmute[m      [2mMute or unmute this room[m   [2m│[m
 [2m│[m  [1m/status[m      [2mYour status, on a server's…[m[2m│[m
 [2m│[m  [1m/nick[m        [2mSet your name: /nick <name>[m[2m│[m
+[2m│[m  [1m/leave[m       [2mLeave this room or thread:…[m[2m│[m
 [2m│[m  [1m/reconnect[m   [2mReconnect now[m              [2m│[m
-[2m│[m  [1m/mouse[m       [2mMouse capture on/off[m       [2m│[m
-[2m└────────────────────────────── 1–8 of 13 ─┘[m
+[2m└────────────────────────────── 1–8 of 14 ─┘[m
 [1m› [m/                                         
 [1;44;30m INSERT [m live[2m · [mExample Chat                
 -- cursor 3,22

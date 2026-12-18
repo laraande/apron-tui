@@ -148,7 +148,7 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 	var cmds []tea.Cmd
 	s := &m.servers[i]
 	for _, e := range slices.Clone(s.outbox) {
-		if !(isNickEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") || e.State != client.Failed {
+		if !(isNickEntry(e) || isLeaveEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") || e.State != client.Failed {
 			continue
 		}
 		if slices.ContainsFunc(prev, func(o client.OutboxEntry) bool { return o.Key == e.Key && o.State == client.Failed }) {
@@ -165,9 +165,14 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 			m.dropOut(i, e.Key)
 		}
 		line := e.Command.Text
-		if isNickEntry(e) {
+		switch {
+		case isNickEntry(e):
 			line = "/nick " + e.Name // B1
-		} else {
+		case isLeaveEntry(e):
+			// M3.1d2, B7: the room's name as the line ran, and no log
+			// entry, as a name write has none.
+			line = "/leave " + m.leaveName(i, e.Room, note)
+		default:
 			// M3.1b4, B2: a command with no room that fails gets its entry
 			// now; B4: a name write gets none.
 			m.logCommand(i, note, e.Command, m.glyphs().dash+"failed: "+failed, stWarn)

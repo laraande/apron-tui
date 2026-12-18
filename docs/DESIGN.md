@@ -2762,7 +2762,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Selection | `SELECT` | `Esc` or `Up` in an empty input | `Esc`, `i` | The selected row has a `▶` marker |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then selection mode in the new room); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile. A switch keeps the mode it came from, and the cursor counts as selection (slice M2.4h, `docs/briefs/M2.4h.md`) |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `INSERT` and its keys come before the binding table. Built: `/` with the commands that run in apron-tui (slice M3.1c1, `docs/briefs/M3.1c1.md`), `#` with the current server's rooms (slice M3.1c2, `docs/briefs/M3.1c2.md`) and `:` with the emoji names (slice M3.1c3, `docs/briefs/M3.1c3.md`); the server's commands are c4's, `@` f's |
-| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits |
+| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy, `/leave` in a private room or a thread of one (D§8.7) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4) |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft) | The switcher's box, D§8.3 |
@@ -2797,8 +2797,11 @@ key.
 
 - **`Ctrl+C` is always "quit"**, in every mode and with any overlay open. It
   asks first when the outbox is not empty (D§5.4). It never closes an
-  overlay; `Esc` does. The one exception: while the Preferences' editor
-  runs (`e`), the editor gets the `Ctrl+C`, and apron-tui stays.
+  overlay; `Esc` does. Two exceptions: while the Preferences' editor
+  runs (`e`), the editor gets the `Ctrl+C`, and apron-tui stays; and
+  while `/leave` asks about a private room, `Ctrl+C` answers no
+  (`nothing sent`), as any key but `y` does (a `\n` that is not
+  Return does nothing; slice M3.1d2, B4).
 - `Ctrl+K` while the switcher is open closes it.
 - Selection can land on every row, also pending rows, local notices, and gap
   rows. `Up` in an empty input selects the bottom row, which is a pending or
@@ -3381,7 +3384,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | Typed | Request | Capability | Without it |
 |---|---|---|---|
 | `/join #room` | `room_join {room_id}`; `#room` resolves to a known `room_id`, else a unique title (§4.2.2, A.3) | `rooms` | Sent as `command` if the server has `command` |
-| `/leave` | `room_leave {room_id}` | `rooms` | as above |
+| `/leave` | `room_leave {room_id}` (§4.2.2) for the room or thread in view (a thread leaves only itself), through the outbox, in that room's queue behind its unsent posts (D§5.4; slice M3.1d2, brief docs/briefs/M3.1d2.md, B1-B9). It takes nothing after it: `/leave takes nothing after it`, the draft kept and not saved. The gates, first match wins: the frame is known to lack `rooms`: sent as a `command`, as typed, or without `command` too `<server> has no rooms`; words after it; no room in view, `no room to leave`; signed out, `<server> is not signed in: nothing sent`; a private room or a thread of one asks `leave 🔒 ada, bob? you can only come back if a member adds you y/N` (short: `leave 🔒 ada, bob? y/N`): `y` queues it, any other key (`Esc` and `Ctrl+C` too) says `nothing sent` and keeps the draft; `y` after a sign-in as another account (the server's `user_id` changed while it asked) sends nothing and says `nothing sent: you are signed in as another account now`; otherwise it is queued. Offline or before the first server frame it is queued as a post is. Queued: the line is saved, the draft cleared, no row; the bar says `leaving #ops…`, it counts in `N unsent`, and quitting asks about it. The room goes from the sidebar only with its `room_update left` (§4.2.3), and the view then moves as it does for any room that leaves (the first row becomes current). On its end the bar says `left #ops`, dim, or `could not leave #ops: <message>` as a warning, for 10 s or until the next key; a failure of the outbox's kinds says `/leave #ops failed: <words>; it is in the input history` (one written before a reconnect whose frame lacks `rooms`: `failed: this server has no rooms now; it may have left already`, N146), and the entry leaves the outbox. The name is the room's as the sidebar draws it, taken when the line ran. | `rooms` | Sent as `command` if the server has `command`, else `<server> has no rooms` |
 | `/nick <name>` | `me {name}` (§3.3.2), through the outbox, in a queue of its own that waits behind no room's posts or commands (D§5.4; slice M3.1b3, brief docs/briefs/M3.1b3.md, B1). The name is the rest of the line, trimmed, with bidi controls removed. Saved to the input history, the draft cleared; no row and no echo: the status bar says `› /nick Ada` while it waits, it counts in `N unsent`, and quitting asks about it. On its result the `you` it carries is applied (your name changes everywhere) and the bar says `<server>: your name is <name>.` with the name that came back, sanitized (B3); an error says `› /nick Ada — <message>` as a warning, nothing back in the input; a failure of the kinds of a command with no room says `/nick Ada failed: <words>; it is in the input history`, and the entry leaves the outbox. With no name: `/nick <name>`, nothing sent, the draft kept (B2). Your name already the one typed, exactly (N142): `your name on <server> is already <name>; nothing sent`, the line saved (B4); while an earlier name write waits it is queued behind it instead, and the check decides when its turn comes, so the newest `/nick` wins. Signed out: `<server> is not signed in: nothing sent`, the draft kept; offline or before the first sign-in it is queued as a post is (B5). | - | - |
 | `/status <value>` | `me {status}`, on the `s` menu's path: `online`, `dnd`, `invisible` or `none`, in any case, and only what the server takes (§4.5.1). Words as the menu's (`setting your status on <server>…`); a value not taken: `<server> does not take Do not disturb: nothing sent.`; the status in effect: `<server>: already Online; nothing sent.`, the line saved; anything else: `/status online, dnd, invisible or none` (only what the server takes), the draft kept (slice M3.1b3, B6). | `status` | Known to lack `status` in its `server` frame: sent as a `command` as typed, with its line breaks (slice M3.1b2's rule); without `command` too: `<server> has no status.`, the draft kept (B10). Not live: `<server> is not connected: nothing sent.`, never queued (D§5.4's exceptions). |
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
@@ -3401,6 +3404,8 @@ The commands the client runs itself in this table, so far `/read`,
 `/set return`, `/mouse`, `/reconnect`, `/add-server`, `/keys`, `/quit`,
 `/nick`, and `/status`, `/mute` and `/unmute` unless the server's
 frame is known to lack `status` and the server has `command` (B10),
+and `/leave` unless the frame is known to lack `rooms` and the server
+has `command` (slice M3.1d2, B2),
 (and `/help` without `command`,
 a session or a known `server` frame), are one line each: a
 draft that starts with one and has a line break inside (`\n`, U+2028 or
@@ -3410,8 +3415,9 @@ not count (slice M3.1b1, brief docs/briefs/M3.1b1.md). A line sent to
 the server as a `command` is not checked this way: it keeps its line
 breaks, and loses only the spaces and line breaks at its end (slice
 M3.1b2, B4; N144). The names of the table's other rows go to the server
-as a `command` until their slices make them local: `/join`, `/leave`,
-`/thread`, `/members`, `/log` and `/server` (B14). `/upload` and
+as a `command` until their slices make them local: `/join`,
+`/thread`, `/members`, `/log` and `/server` (B14; `/leave` is local
+from slice M3.1d2). `/upload` and
 `/notify` are kept back until M4: a line
 whose first word is one of them says `/upload comes with M4` (or
 `/notify comes with M4`) as a warning, is never sent, and the draft is
@@ -3852,8 +3858,8 @@ mockup; this is what it must cover.
 - **The commands in the log** (slice M3.1b4, brief docs/briefs/M3.1b4.md,
   B1-B8; N145): each command sent as a `command` (D§8.7: `/help`, every
   `/set` line but `/set return`, the names that still go to the server,
-  and `/status`, `/mute`, `/unmute` when they fall back to one) gets one
-  entry when it ends, at the time it ended: `#general › /kick @bob
+  and `/status`, `/mute`, `/unmute`, `/leave` when they fall back to
+  one) gets one entry when it ends, at the time it ended: `#general › /kick @bob
   spamming`, the room as it was named when the command was queued, cut to
   24 cells with `…`, `(no room)` for a command typed where the pane has
   no room; a command of several lines shows its first, with `…`. How it
@@ -3863,7 +3869,7 @@ mockup; this is what it must cover.
   bar's words say so (faint); a command with no room that fails adds
   `failed: <words>` (warning). A failed row that waits for `R` has no
   entry yet. Local commands get none (among them `/nick`, `/keys`, and
-  `/status`, `/mute`, `/unmute` on their local paths), nor does the
+  `/status`, `/mute`, `/unmute`, `/leave` on their local paths), nor does the
   `apron-tui keys:` line. A `~private`
   notice that comes while the command is written and has no result is
   its answer (N145's interim): linked by the room (or both having none),
@@ -5570,7 +5576,7 @@ journeys, and key-conflict section.
 | V-UX-11 | Guest when a passkey is also offered; an address that does not answer | fixed | D§7.1, D§7.2 | A scheme choice; named errors. M1, M2. |
 | V-UX-12 | `live` over a dead link; `R` on a `sending` row | fixed | D§5.1, D§5.4 | `no reply for 8s`; `R` writes the same frame again. M2. |
 | V-UX-13 | Digits after `:` in the reaction picker | fixed | D§8.6 | M3. |
-| V-UX-14 | `Ctrl+C` and `Ctrl+K` with an overlay open; selection on pending rows (UX-10) | fixed | D§8.2 | `Ctrl+C` is always quit; `Ctrl+K` closes the switcher; `Up` reaches the bottom row first. M2. |
+| V-UX-14 | `Ctrl+C` and `Ctrl+K` with an overlay open; selection on pending rows (UX-10) | fixed | D§8.2 | `Ctrl+C` is always quit (the exceptions: D§8.2); `Ctrl+K` closes the switcher; `Up` reaches the bottom row first. M2. |
 | V-UX-15 | zellij takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P`, `Ctrl+H`, `Alt+Up`, `Alt+Down` | partly | D§8.3 | Each action has another path; the README notes them and zellij's locked mode (2026-12-15). Bindings in the config wait for BACKLOG "Key profiles". |
 | V-UX-16 | Hand checks: OSC 52 on the phone and `--qr`; capitalization of `r`/`R`; wheel for a swipe; focus events | fixed | D§12 M1, M2; D§7.3; D§8.6 | Listed in the hand checks, with what each result changes. **Declined for now:** printing the sign-in URL inside a box. It does not help a long-press select a wrapped URL, and OSC 52 or `--qr` is the real path. |
 | V-UX-17 | A room recovered with the 5-page cap, then opened | fixed | D§6.4 | It keeps its gap; no top-up. |
