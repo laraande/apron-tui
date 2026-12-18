@@ -214,6 +214,9 @@ type loop struct {
 	// cmdListReqs are the ext:command_list requests that wait for their
 	// reply, by id (commandlist.go).
 	cmdListReqs map[string]*commandListReq
+	// njReq is the id of the not_joined room_list request that waits for
+	// its reply; "" when none (notjoined.go).
+	njReq string
 
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery
@@ -592,7 +595,7 @@ func (l *loop) stopTimers() {
 }
 
 func (l *loop) timeout(id string) error {
-	if l.muteTimeout(id) || l.statusTimeout(id) || l.commandListTimeout(id) {
+	if l.muteTimeout(id) || l.statusTimeout(id) || l.commandListTimeout(id) || l.notJoinedTimeout(id) {
 		return nil
 	}
 	switch id {
@@ -616,7 +619,7 @@ func (l *loop) timeout(id string) error {
 
 func (l *loop) reply(call *proto.Call) error {
 	res, err := call.Result()
-	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
+	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
 	}
 	if r, ok := l.byReq[call.ID]; ok {
@@ -655,6 +658,11 @@ func (l *loop) reply(call *proto.Call) error {
 					// rooms pending: nothing recovers them now.
 					l.untrackAll()
 					l.dropUnlisted()
+					// No listing on this connection now: a listing for
+					// the previous account no longer says which rooms are
+					// joined (N84; the join and leave check reads it).
+					l.st.side.listed = false
+					l.listed = false // as a first connection: nothing tracks
 					l.goLive()
 					return nil
 				}

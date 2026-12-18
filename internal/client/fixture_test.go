@@ -59,7 +59,6 @@ var fixtureSkips = map[string]string{
 	"core-session.json":                                      "typing (M3.x) and notices state; without rooms, the visible set from messages",
 	"ext-merge.json":                                         "saves (edit, move, delete): M3",
 	"ext-without-capability.json":                            "saves: M3",
-	"membership.json":                                        "join and leave operations, members state: M3",
 	"message-saves.json":                                     "saves: M3",
 	"reactions.json":                                         "the react operation: M3",
 	"request-errors.json":                                    "editMessage and createRoom: M3; its sends and its command are TestRequestErrorsSends",
@@ -68,6 +67,40 @@ var fixtureSkips = map[string]string{
 	"status-seen.json":                                       "status, seen, and users state: M4",
 	"status.json":                                            "status and mute: M4",
 	"users.json":                                             "users state: M3",
+}
+
+// fixtureIgnored are the state keys a fixture's expectations leave out here,
+// and why. Each is a part of the runner that is left undone, not a
+// supported state: the rest of the fixture runs (slice M3.1d1, B6).
+var fixtureIgnored = map[string]map[string]string{
+	"membership.json": {"users": "its step 27 expects no user for carol, who joined by a live membership; the session keeps a joining member's name from one (N85, M2.4f1 B4), where the wire README says a recorded object never merges (N150, TestN150_JoinerNameKept; the user kept N85's behavior, 2026-12-17)"},
+}
+
+// withoutIgnored drops the ignored keys of file from the expectations of
+// fx, its steps' included.
+func withoutIgnored(t *testing.T, file string, fx *fixture) {
+	ign := fixtureIgnored[file]
+	if len(ign) == 0 {
+		return
+	}
+	for k := range ign {
+		delete(fx.Expected, k)
+	}
+	for _, v := range fx.Variants {
+		for _, st := range v.Steps {
+			arg, ok := st["expect"]
+			if !ok {
+				continue
+			}
+			var m map[string]jsontext.Value
+			unmarshalT(t, arg, &m)
+			for k := range ign {
+				delete(m, k)
+			}
+			b, _ := json.Marshal(m)
+			st["expect"] = b
+		}
+	}
 }
 
 type fixture struct {
@@ -84,8 +117,8 @@ type fixtureVariant struct {
 // supportedSteps and supportedState are what the runner can drive and
 // check in this increment.
 var (
-	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true}
-	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true}
+	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true}
+	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true}
 )
 
 func TestSessionFixtures(t *testing.T) {
@@ -105,6 +138,7 @@ func TestSessionFixtures(t *testing.T) {
 		if err := json.Unmarshal(b, &fx); err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
+		withoutIgnored(t, file, &fx)
 		for _, v := range fx.Variants {
 			key := file + "/" + v.Name
 			reason, listed := fixtureSkips[key]
@@ -202,6 +236,11 @@ type fxRun struct {
 	// notices are the transient notices received, in arrival order
 	// (wire README, `notices`).
 	notices []any
+	// browse is the label of the listRooms operation that waits, and
+	// directory the room_ids of the latest one's answer, in order
+	// (wire README, `directory`).
+	browse    string
+	directory []string
 }
 
 func runVariant(t *testing.T, v fixtureVariant, expected map[string]jsontext.Value, rpc bool) *fxRun {
@@ -267,6 +306,10 @@ func (r *fxRun) step(i int) {
 			r.post(arg)
 		case "command":
 			r.command(arg)
+		case "joinRoom", "leaveRoom":
+			r.membership(op == "joinRoom", arg)
+		case "listRooms":
+			r.listRooms(arg)
 		case "expect":
 			synctest.Wait()
 			r.drain()
@@ -315,6 +358,58 @@ func (r *fxRun) command(arg jsontext.Value) {
 	r.ops[p.As], r.opKeys[k] = "pending", p.As
 }
 
+// membership runs a joinRoom or leaveRoom operation: it goes to the outbox
+// like a post, pending until its result or error (wire README, operations).
+func (r *fxRun) membership(join bool, arg jsontext.Value) {
+	r.t.Helper()
+	var p struct {
+		As   string `json:"as"`
+		Room string `json:"room"`
+	}
+	unmarshalT(r.t, arg, &p)
+	do := r.h.s.LeaveRoom
+	if join {
+		do = r.h.s.JoinRoom
+	}
+	k, err := do(p.Room)
+	if err != nil {
+		r.t.Fatalf("membership %s: %v", p.As, err)
+	}
+	r.ops[p.As], r.opKeys[k] = "pending", p.As
+}
+
+// listRooms runs a listRooms operation without parent_room_id: the ask for
+// the rooms not joined, pending until the snapshot (wire README).
+func (r *fxRun) listRooms(arg jsontext.Value) {
+	r.t.Helper()
+	var p struct {
+		As string `json:"as"`
+	}
+	unmarshalT(r.t, arg, &p)
+	if !r.h.s.AskNotJoined() {
+		r.t.Fatalf("listRooms %s: the command queue is full", p.As)
+	}
+	r.ops[p.As], r.browse = "pending", p.As
+}
+
+// notJoined takes the end of a listRooms operation from the snapshot.
+func (r *fxRun) notJoined(e NotJoined) {
+	if e.Waiting || r.browse == "" {
+		return
+	}
+	switch {
+	case e.NotSent != Sent || e.Err != nil || e.NoAnswer || e.Bad:
+		r.ops[r.browse] = "rejected"
+	default:
+		r.ops[r.browse] = "fulfilled"
+		r.directory = []string{}
+		for _, nr := range e.Rooms {
+			r.directory = append(r.directory, nr.ID)
+		}
+	}
+	r.browse = ""
+}
+
 // outbox takes the outcomes of the posts from the outbox: a post that
 // left it was fulfilled; a failed one was rejected, and is discarded, as
 // the user would (x): a failed post holds its room's queue
@@ -322,6 +417,16 @@ func (r *fxRun) command(arg jsontext.Value) {
 func (r *fxRun) outbox(oc OutboxChanged) {
 	for _, d := range oc.Commands {
 		// A command ends with its result or an error, never failed.
+		if as, ok := r.opKeys[d.Key]; ok {
+			r.ops[as] = "fulfilled"
+			if d.Err != nil {
+				r.ops[as] = "rejected"
+			}
+			delete(r.opKeys, d.Key)
+		}
+	}
+	for _, d := range oc.Memberships {
+		// A join or leave ends with its result or an error, never failed.
 		if as, ok := r.opKeys[d.Key]; ok {
 			r.ops[as] = "fulfilled"
 			if d.Err != nil {
@@ -473,6 +578,8 @@ func (r *fxRun) drain() {
 				r.listed = true
 			case OutboxChanged:
 				r.outbox(e)
+			case NotJoined:
+				r.notJoined(e)
 			case MessageApplied:
 				if e.Change == ChangeNotice {
 					r.notice(e.Raw)
@@ -529,16 +636,28 @@ func inspect(h *harness, fn func(*store.Store)) {
 // state is the normalized session state (wire README, "Session state").
 func (r *fxRun) state() map[string]any {
 	st := map[string]any{"you": r.you, "capabilities": r.caps, "operations": r.ops, "notices": append([]any{}, r.notices...)}
-	rooms := []any{}
+	rooms, members := []any{}, map[string][]string{}
 	inspect(r.h, func(s *store.Store) {
 		if !r.listed {
 			return
 		}
 		for _, id := range s.RoomIDs(true) {
 			rooms = append(rooms, projectRoom(r.t, s, id))
+			if ms, ok := s.Members(id); ok {
+				ids := []string{}
+				for _, m := range ms {
+					ids = append(ids, m.UserID)
+				}
+				members[id] = ids // Members sorts by user_id
+			}
 		}
 	})
-	st["rooms"] = rooms
+	st["rooms"], st["members"] = rooms, members
+	dir := r.directory
+	if dir == nil {
+		dir = []string{}
+	}
+	st["directory"] = dir
 	return st
 }
 

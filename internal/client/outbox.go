@@ -73,6 +73,11 @@ type Command struct {
 // capability's request is never sent without it; B8 of slice M3.1b2).
 const ErrNoCommands = "this server has no commands"
 
+// ErrNoRooms is the message of the error a join or leave ends with when
+// the connection it would be written to lacks the rooms capability (§4,
+// as ErrNoCommands; N146).
+const ErrNoRooms = "this server has no rooms to join or leave"
+
 // CommandDone is a command that ended: its result came (Err nil), or it
 // ended with an error, which is no failed entry (docs/DESIGN.md §5.4).
 type CommandDone struct {
@@ -134,10 +139,15 @@ const (
 	// answer, and the connection it would be written to again lacks the
 	// command capability (slice M3.1b2, B8). It may have run (MayBePosted).
 	NoCommands
+	// NoRoomsCapability: a join or leave written on an earlier connection,
+	// with no answer, and the connection it would be written to again
+	// lacks the rooms capability (N146, as NoCommands). It may have run
+	// (MayBePosted).
+	NoRoomsCapability
 )
 
 func (c FailCause) String() string {
-	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands"}[c]
+	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms"}[c]
 }
 
 // Failure is why an entry failed.
@@ -168,7 +178,10 @@ type OutboxEntry struct {
 	Command Command
 	// Name is the name a name write (Method proto.MethodMe) sets; its
 	// Post and Command are zero.
-	Name  string
+	Name string
+	// Room is the room of a join or leave (Method proto.MethodRoomJoin or
+	// proto.MethodRoomLeave); its Post and Command are zero.
+	Room  string
 	State EntryState
 	// Written is when it was last written; zero when never.
 	Written time.Time
@@ -208,6 +221,9 @@ type OutboxChanged struct {
 	// Names are the name writes that ended since the last event (slice
 	// M3.1b3).
 	Names []NameDone
+	// Memberships are the joins and leaves that ended since the last
+	// event (slice M3.1d1).
+	Memberships []MembershipDone
 }
 
 // Confirmed is a post that got its result: it was posted.
@@ -323,8 +339,9 @@ type entry struct {
 	writtenWall time.Time
 	noReply     bool
 	stalled     bool
-	// pending: a command that failed as NoCommands, whose write may still
-	// be answered on this connection (N146).
+	// pending: a command, join or leave that failed as NoCommands or
+	// NoRoomsCapability, whose write may still be answered on this
+	// connection (N146).
 	pending bool
 	retryAt time.Time
 	// retries counts the retry_after replies in a row (N113).
@@ -369,6 +386,8 @@ type outbox struct {
 	commands []CommandDone
 	// names are the name writes that ended since then.
 	names []NameDone
+	// memberships are the joins and leaves that ended since then.
+	memberships []MembershipDone
 }
 
 // ErrEmptyPost: a post without text is invalid_params (§3.5.1).
@@ -573,6 +592,9 @@ func (s *Session) RetrySend(key uint64) {
 			if other {
 				q.user = ob.user
 				q.retryAt = time.Time{} // the previous user's wait
+				// The call pending under the replaced id was the previous
+				// user's: its late answer is not this entry's (N146).
+				q.pending = false
 			}
 			// Answered or given up: the 60 s rule runs again from its next
 			// write.
@@ -645,7 +667,8 @@ func (e *entry) view(held bool) OutboxEntry {
 	cmd, _ := e.command()
 	cmd.Mentions = slices.Clone(cmd.Mentions)
 	name, _ := e.name()
-	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, Command: cmd, Name: name, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
+	mw, _ := e.membership()
+	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, Command: cmd, Name: name, Room: mw.room, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
 	if e.fail != nil {
 		f := *e.fail
@@ -666,8 +689,8 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 		return OutboxChanged{}, false
 	}
 	ob.dirty = false
-	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names}
-	ob.confirmed, ob.commands, ob.names = nil, nil, nil
+	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships}
+	ob.confirmed, ob.commands, ob.names, ob.memberships = nil, nil, nil, nil
 	held := map[string]bool{}
 	seen := map[string]bool{}
 	for _, e := range ob.entries {
@@ -756,22 +779,23 @@ func (l *loop) writable(now time.Time) []*entry {
 			if e.retryAt.After(now) || !l.ready(q) || e.user != ob.user {
 				continue
 			}
-			if c, ok := e.command(); ok && (l.server == nil || !l.server.HasCapability("command")) {
+			if l.lacks(e) {
 				// N146: never written to a connection without the
-				// capability (§4 names only the fallback, no commands).
+				// capability (§4 names only the fallback: no commands; one
+				// default room, which no join or leave names).
 				if e.pending || !e.written.IsZero() {
 					// Written on an earlier connection with no answer: it
 					// may have run, so it fails as an entry that says so
 					// (N4), and the user decides. Also one whose first write
 					// is still pending on this connection: it may be
 					// answered, so it is not ended as never written.
-					e.state, e.fail, e.maybe = Failed, &Failure{Cause: NoCommands}, true
+					e.state, e.fail, e.maybe = Failed, &Failure{Cause: e.noCapability()}, true
 					ob.dirty = true
 					continue
 				}
 				// Never written: it ends as an error result (slice
-				// M3.1b2, B8); the entry behind it is the head now.
-				ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: &proto.Error{Message: ErrNoCommands}})
+				// M3.1b2, B8; M3.1d1); the entry behind it is the head now.
+				ob.endWithout(e)
 				ob.entries = slices.Delete(ob.entries, i, i+1)
 				ob.dirty = true
 				i--
@@ -781,8 +805,10 @@ func (l *loop) writable(now time.Time) []*entry {
 			if !e.intent() {
 				break
 			}
-			if l.phase(q) == PhaseFailed {
-				// N143: its check would read the state from before the
+			if _, isMembership := e.membership(); !isMembership && l.phase(q) == PhaseFailed {
+				// N143: a join or leave is no exception to hold: its check
+				// reads only the sidebar rows, no history (M3.1d1, B1).
+				// Another write's check would read the state from before the
 				// drop. It waits, and holds its queue, until a recovery
 				// completes. An unconfirmed one that waits past the 60 s
 				// expires then, unless its check finds it done or changed
@@ -798,9 +824,14 @@ func (l *loop) writable(now time.Time) []*entry {
 				// Step 1: done; nothing sent, nothing reported (V-P-6). The
 				// entry behind it is its queue's head now. A name write
 				// ends as a NameDone with no name and no error, which says
-				// nothing, so that the UI drops its note (slice M3.1b3).
+				// nothing, so that the UI drops its note (slice M3.1b3); a
+				// join or leave as a result, with nothing sent (slice
+				// M3.1d1, B2).
 				if n, ok := e.name(); ok {
 					ob.names = append(ob.names, NameDone{Key: e.key, Name: n})
+				}
+				if m, ok := e.membership(); ok {
+					ob.memberships = append(ob.memberships, m.done(e.key, nil))
 				}
 				ob.entries = slices.Delete(ob.entries, i, i+1)
 				ob.dirty = true
@@ -843,11 +874,12 @@ func (l *loop) writable(now time.Time) []*entry {
 			if !e.rewrite || e.user != ob.user {
 				continue
 			}
-			if _, ok := e.command(); ok && (l.server == nil || !l.server.HasCapability("command")) {
-				// N146: R on a stalled command, after a server frame
-				// dropped command (§3.1 replaces the last): not written
-				// again. It was written, so it may have run (N4).
-				e.state, e.fail, e.maybe, e.pending = Failed, &Failure{Cause: NoCommands}, true, true
+			if l.lacks(e) {
+				// N146: R on a stalled command, join or leave, after a
+				// server frame dropped its capability (§3.1 replaces the
+				// last): not written again. It was written, so it may have
+				// run (N4).
+				e.state, e.fail, e.maybe, e.pending = Failed, &Failure{Cause: e.noCapability()}, true, true
 				e.sendEnded()
 				ob.dirty = true
 				continue
@@ -858,6 +890,56 @@ func (l *loop) writable(now time.Time) []*entry {
 		todo = append(todo, e)
 	}
 	return todo
+}
+
+// capability is the capability e's write is never written without (§4;
+// N146): command for a command, rooms for a join or leave; "" for any
+// other entry.
+func (e *entry) capability() string {
+	if _, ok := e.command(); ok {
+		return "command"
+	}
+	if _, ok := e.membership(); ok {
+		return "rooms"
+	}
+	return ""
+}
+
+// lacks reports an entry whose capability the connection's server frame
+// lacks (N146).
+func (l *loop) lacks(e *entry) bool {
+	c := e.capability()
+	return c != "" && (l.server == nil || !l.server.HasCapability(c))
+}
+
+// noCapability is the failure of an entry that lacks its capability after
+// a write that may have run (N146).
+func (e *entry) noCapability() FailCause {
+	if _, ok := e.membership(); ok {
+		return NoRoomsCapability
+	}
+	return NoCommands
+}
+
+// ended reports e's command, join or leave as done with err (nil for a
+// result). ob.mu held.
+func (ob *outbox) ended(e *entry, err *proto.Error) {
+	if c, ok := e.command(); ok {
+		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: err})
+	}
+	if m, ok := e.membership(); ok {
+		ob.memberships = append(ob.memberships, m.done(e.key, err))
+	}
+}
+
+// endWithout ends e, never written, with the client's own error for a
+// server without its capability (N146).
+func (ob *outbox) endWithout(e *entry) {
+	msg := ErrNoCommands
+	if e.capability() == "rooms" {
+		msg = ErrNoRooms
+	}
+	ob.ended(e, &proto.Error{Message: msg})
 }
 
 // ready reports a room whose posts may be written: one that is not
@@ -1017,6 +1099,11 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 			ob.names = append(ob.names, d)
 			*after = apply
 		}
+		if m, ok := e.membership(); ok {
+			// Slice M3.1d1, B2: the result is {} (§4.2.2); the room
+			// comes or goes by room_update.
+			ob.memberships = append(ob.memberships, m.done(e.key, nil))
+		}
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case err == nil:
 		// Posted, whatever state the entry was in meanwhile (failed by an
@@ -1042,12 +1129,18 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		}
 		ob.confirmed = append(ob.confirmed, done)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
-	case !prev && e.pending && e.state != Sending && errors.As(err, &pe):
-		// N146: the late error of a write that failed as NoCommands on
-		// this connection, failed still or queued again by an R the loop
-		// has not stepped yet: the command is done, with its error (B6).
-		c, _ := e.command()
-		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: pe})
+	case (!prev || isMembershipWrite(e.w)) && e.pending && e.state != Sending && errors.As(err, &pe):
+		// N146: the late error of a write that failed as NoCommands or
+		// NoRoomsCapability on this connection, failed still or queued
+		// again by an R the loop has not stepped yet: the command, join or
+		// leave is done, with its error (B6). A join or leave also under an
+		// id R replaced: R gives it a new id (§5.4), and the pending call
+		// is the only one this connection can answer. R as another user
+		// clears pending (the call was the old user's), so that user's
+		// error does not end the new user's entry (found by the second
+		// code review and its re-check). A command gets a new id only for
+		// another user.
+		ob.ended(e, pe)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case prev, e.state != Sending:
 		// An error for an id R replaced, or for an entry the user or an
@@ -1083,6 +1176,12 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		name, _ := e.name()
 		ob.names = append(ob.names, NameDone{Key: e.key, Name: name, Err: pe})
 		ob.entries = slices.Delete(ob.entries, i, i+1)
+	case e.w != nil && isMembershipWrite(e.w):
+		// Slice M3.1d1, B2: any other error ends a join or leave; no
+		// failed entry, the UI says the error.
+		m, _ := e.membership()
+		ob.memberships = append(ob.memberships, m.done(e.key, pe))
+		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case pe.Code == proto.CodeTooLarge:
 		e.state, e.fail = Failed, &Failure{Cause: TooLarge, Err: pe}
 	default:
@@ -1100,6 +1199,11 @@ func isCommandWrite(w write) bool {
 
 func isNameWrite(w write) bool {
 	_, ok := w.(nameWrite)
+	return ok
+}
+
+func isMembershipWrite(w write) bool {
+	_, ok := w.(membershipWrite)
 	return ok
 }
 

@@ -129,6 +129,17 @@ func TestN85_JoinerNameForEveryUser(t *testing.T) {
 	})
 }
 
+// N150, slice M3.1d1 (C16): a live membership that joins keeps the
+// joiner's name, as N85 does, though membership.json step 27 expects no
+// kept user for one (the fixture runner leaves its users state out).
+func TestN150_JoinerNameKept(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", `{"memberships":[{"log_id":"101","room_id":"a","members":[{"user":{"user_id":"carol","name":"Carol"},"joined":true}]}]}`)
+		wantKept(t, h, "joiner", map[string]string{"carol": "Carol"})
+	})
+}
+
 // Slice M2.4f1 B5 (C6): past MaxUsers, a user in no kept member list who
 // wrote no kept message goes first, the least recently changed of them;
 // one who wrote a kept message stays though older, and so does your own.

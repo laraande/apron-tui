@@ -461,6 +461,8 @@ became b4 the same day. Row c was split in three on 2026-12-17 (the
 user): c1 the popup and `/`, c2 `#` and `:`, c3 the server's commands.
 At its brief c2 was split in two (the user, 2026-12-17): c2 `#` rooms,
 c3 `:` emoji; the server's commands, c3 in the mockup, became c4.
+Row d was split in three on 2026-12-17 (the user): d1 the client's
+writes and listing, d2 `/join` and `/leave`, d3 the switcher's group.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
@@ -472,14 +474,16 @@ c3 `:` emoji; the server's commands, c3 in the mockup, became c4.
 | **c1** popup and `/` | The completion popup above the input and its keys (DESIGN §8.2, §8.3, §8.8), with `/` and the commands that run here (the help's rows). Mockup first, `docs/mockups/m3.1c-completion.html`, for c1–c4 | item 12 (the completion popup golden, popup keys) [UX-4, UX-13]; item 20 (`Esc` delay) | done; brief `docs/briefs/M3.1c1.md`; closes item 12's popup golden and keys and item 20's `Esc` delay (by hand) | #372 |
 | **c2** `#` rooms | After c1. `#` lists the joined rooms and threads of the current server, in sidebar order, matched on the start of the ID or the name shown, case ignored, at most 200; an ID that can't be typed is marked `[≈]` and inserts nothing; nothing it inserts holds a bidi control | item 9 (completion) [S-M11, decision 6] | done; brief `docs/briefs/M3.1c2.md`; closes item 9's completion part | #373 |
 | **c3** `:` emoji | After c2. `:` lists the built-in gemoji names (MIT, with its notice); a choice inserts the emoji as the table has it, not through `sanitize.Ident`, which would change a joined emoji (the user, 2026-12-17), with a test that no entry holds a control, escape or bidi character | none of its own | done; brief `docs/briefs/M3.1c3.md`; closes no criterion of its own | #375 |
-| **c4** server commands | After c1. `ext:command_list` in the `/` popup: asked at the first `/` on a connection, kept for one `user_id`, its wait and its failure shown; the local commands without it (DESIGN §8.8) | none of its own | in review; brief `docs/briefs/M3.1c4.md`; closes no criterion of its own | #376 |
-| **d** rooms not joined | After the chore "Sidebar rooms as one `RoomList` snapshot" (design decision 2). With `rooms`, the switcher lists the rooms not joined as a group under the joined ones, each with its member count, and `Enter` joins and opens one (DESIGN §8.4, spec 4.2.1); `/join #room`, `/leave`. The sidebar's heading for them stays in docs/BACKLOG.md. Mockup first | item 14; item 19 (`membership.json`'s join and leave) | planned | |
+| **c4** server commands | After c1. `ext:command_list` in the `/` popup: asked at the first `/` on a connection, kept for one `user_id`, its wait and its failure shown; the local commands without it (DESIGN §8.8) | none of its own | done; brief `docs/briefs/M3.1c4.md`; closes no criterion of its own | #376 |
+| **d1** join, leave and rooms not joined | `internal/client`, no UI: the session's `room_join` and `room_leave` writes through the outbox, and the listing of rooms not joined (`room_list {filter:"not_joined", members:true}`) as a snapshot of its own, with member counts, at most 500 rooms (DESIGN §3, §5.4, §8.4, spec 4.2.1, 4.2.2). Mockup `docs/mockups/m3.1d-rooms-not-joined.html` (agreed 2026-12-17) | item 19 (`membership.json`'s join and leave) | in review; brief `docs/briefs/M3.1d1.md`; closes item 19's join and leave, `membership.json`'s `users` state left out (N150) | #384 |
+| **d2** `/join` and `/leave` | After d1 and the chore "UI tests feed `RoomList` themselves". `/join #room` and `/leave` (DESIGN §8.7): a room looked up by ID, then title, asking for the listing when not found; a joined room opening once its join lands; a question before leaving a private room | item 14 (joining and leaving, with commands) | planned | |
+| **d3** switcher group | After d2. With `rooms`, the switcher lists the rooms not joined as a group under the joined ones, each with its member count, and `Enter` joins and opens one (DESIGN §8.4). The sidebar's heading for them stays in docs/BACKLOG.md; threads not joined go to j | item 14 (the switcher's rooms not joined) | planned | |
 | **e** room management | With `rooms` (spec 4.2.2, 4.2.4): `/create [private] <title>`, `/rename <title>`, `/describe <text>`, `/add @user`, `/remove @user`, local with `rooms` and sent as a `command` without it (N116); the private-room check; `unsupported` shown, not retried; N124, N126. Moving a message is in h. Mockup first | item 15, but moving a message (h); item 19 (`rooms.json`, `request-errors.json`'s createRoom) | planned | |
 | **f** mentions | `@` completion; a mention shown as typed; `body.mentions` from members only, never a look-alike or `@&role`; `@mallory` shown as `@mallory`; an ID with a zero-width character inserts nothing and says why; look-alikes marked in the popup and in message text (the member list's mark comes with M4's member list) | item 2 [decision 8, UX-24, P-n4]; item 3 [S-M1]; item 6 [V-S-3], but the member list (M4), with M0's "both marked look-alikes"; item 19 (`users.json`, `membership.json`'s members) | planned | |
 | **g** replies | `r` and the reply bar; long messages fold (DESIGN §8.5). First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once). Mockup first | item 12 (the reply golden, folding) [UX-N-e] | planned | |
 | **h** edit and delete | `e`, `d` with its confirm, `up_edits_last`; an edit sends no `ext`, `ext:settings` ignored without it; a queued edit against the current state, a lost edit result; keys hidden in the help without `edit` (the first key a capability hides); an edit's load holds no bidi control; moving a message to another room: `M` in selection mode, then the switcher's picker, hidden without `edit`. No mockup | item 1 (hidden by capability) [UX-N-c]; item 4 [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 9 (edit load); item 12 (the edit golden, `up_edits_last`) [decision 1]; item 15 (moving a message); item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | planned | |
 | **i** reactions | The `+` picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; `:` searches, `:100` picks no recent; a queued reaction applies to the current set. Mockup first | item 7 (`:100`) [V-UX-10]; item 5 (reaction) [P-M2]; item 12 (the picker golden) [UX-16]; item 19 (`reactions.json`) | planned | |
-| **j** threads | `t` and `/thread`, with the thread title; a prefill holds no bidi control; N12; a thread's `loadRoom`; by hand, slice a's `◦` (M3.1a B7). No mockup | item 12 (the thread title golden); item 9 (thread prefill); item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | planned | |
+| **j** threads | `t` and `/thread`, with the thread title; a prefill holds no bidi control; N12; a thread's `loadRoom`; by hand, slice a's `◦` (M3.1a B7); the switcher's threads not joined (`room_list {parent_room_id, filter:"not_joined"}`, DESIGN §8.4; moved from d, 2026-12-17). No mockup | item 12 (the thread title golden); item 9 (thread prefill); item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | planned | |
 | **k** read cursor sync | `read_message_id` through `activity` (DESIGN §4.5), sent whenever the server allows it, with no setting; counts survive a reconnect and a restart; other users' cursors ignored; N122 and N107 decided again. First commit: the Bugs entry "A read or mark made just before a log restart or account switch can be saved wrong" (the generation in `Unread`). No mockup | item 11 [P-n6 (cursors), N14] | planned | |
 | **l** idle status | With `status`: `status {idle}` after `idle_after` without input, `idle: false` at the next; coming back from the editor sends `idle: false` and reads nothing (N107). First commit: refactor #3 (`fitStatus` as a list of parts) unless m came first. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | planned | |
 | **m** typing | Typing sent and shown, never your own echo; shown as a status bar part, the first dropped when narrow; always sent, no setting. Mockup first | item 1 (the typing rows of DESIGN §8.9); [P-n6] (typing echo); item 19 (`core-session.json`'s typing) | planned | |
@@ -557,9 +561,10 @@ b2 keeps its criteria (the user).
      review (positions, reconnects). D-m3 (`Config.Checkpoints` reports
      and seeds) goes into the checkpoints slice's brief. Decisions 2, 3
      and 7 are docs/BACKLOG.md chores, each due before the M3 work it
-     names: "Sidebar rooms as one `RoomList` snapshot", "The outbox
-     takes every write" and "Import rules per package". The M2 review is
-     done when decision 1 is merged: done 2026-12-16 (#361).
+     names: "Sidebar rooms as one `RoomList` snapshot" (done, #380),
+     "The outbox takes every write" and "Import rules per package". The
+     M2 review is done when decision 1 is merged: done 2026-12-16
+     (#361).
 - **M2.5** The tooling milestone is done (Done, above): row d's
   acceptance run passed (#310). The workflow's trial over three slices
   runs on the first three M3 slices: the workflow stays if at least 2
@@ -749,7 +754,7 @@ All open but item 9's view part; the slice each goes to is in brackets
     `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
     from `T` [P-m5]. (M3.1a)
 14. Rooms not joined, with commands: listed in the switcher and joined on Enter,
-    with `rooms` (spec 4.2.1). (M3.1d)
+    with `rooms` (spec 4.2.1). (M3.1d2 commands; M3.1d3 switcher)
 15. Room management, with commands: create, rename, describe, add and remove
     people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4;
     open: N124, N126). (M3.1e; moving a message: M3.1h)
@@ -760,7 +765,7 @@ All open but item 9's view part; the slice each goes to is in brackets
 18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
     UX-N-f). (M3.1o)
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
-    `status.json`'s idle cases. (M3.1b2, d, e, f, h, i, j, l, m: each slice's
+    `status.json`'s idle cases. (M3.1b2, d1, e, f, h, i, j, l, m: each slice's
     row names its fixtures)
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.1n1 OSC 52; M3.1c1 `Esc`
     delay)

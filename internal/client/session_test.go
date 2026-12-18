@@ -31,7 +31,11 @@ type harness struct {
 	confirmed []Confirmed
 	commands  []CommandDone
 	names     []NameDone
-	youUpd    []YouUpdated
+	// memberships are the joins and leaves that ended; notJoined the
+	// NotJoined events, in order.
+	memberships []MembershipDone
+	notJoined   []NotJoined
+	youUpd      []YouUpdated
 	// changed are the threads the RoomLists read so far marked changed
 	// (threadpos_test.go).
 	changed map[string]bool
@@ -74,6 +78,10 @@ func (h *harness) note(e Event) {
 		h.confirmed = append(h.confirmed, oc.Confirmed...)
 		h.commands = append(h.commands, oc.Commands...)
 		h.names = append(h.names, oc.Names...)
+		h.memberships = append(h.memberships, oc.Memberships...)
+	}
+	if n, ok := e.(NotJoined); ok {
+		h.notJoined = append(h.notJoined, n)
 	}
 	if y, ok := e.(YouUpdated); ok {
 		h.youUpd = append(h.youUpd, y)

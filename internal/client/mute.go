@@ -66,7 +66,8 @@ type MuteResult struct {
 	Echoed bool
 }
 
-// NotSent is why a SetMute sent nothing.
+// NotSent is why an ask sent nothing: SetMute, SetStatus, AskCommands or
+// AskNotJoined.
 type NotSent uint8
 
 const (
@@ -76,6 +77,8 @@ const (
 	SendFailed            // the request could not be written
 	NotTaken              // the server does not take the status (§4.5.1)
 	NoCommandList         // the server frame lacks ext:command_list or command (commandlist.go)
+	NoRooms               // the server frame lacks rooms (notjoined.go)
+	AlreadyAsked          // a listing of the rooms not joined waits (notjoined.go)
 )
 
 func (MuteResult) event() {}
