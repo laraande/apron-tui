@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 385,
+  "head": "84ed58b670c444973a65747237038c360aa844d6",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "7176a46f6c0f13b17b5f704efc74c81d49f97872",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-17T21:41:57-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/editor-ctrl-c.hc",
+      "sha256": "3712fa7e787199276f29e00bd1d3a12382c57316b392fc5bc7f6ef9ae96c71f1",
+      "checks": [
+        {
+          "label": "F2, e, ctrl+c in vi, :q!: back on the Preferences, still up",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 0,
+    "paths": 1
+  },
+  "again": "make handcheck PR=385",
+  "published_by": "laraande"
+}
