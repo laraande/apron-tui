@@ -1751,7 +1751,8 @@ new identity each time).
   backoff; a `retry_after` there is the least wait. Going live without a
   listing also ends `/add-server`'s wait for the new server's first room
   (M2.3f): rooms that come later do not take the view.
-- Tests: `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`,
+- Tests: `TestN62_RoomListDeniedSignsOut`,
+  `TestN62_AddServerFollowsOnlyFirstList`,
   `TestN62_UnsupportedListingUntracksRooms` (unsupported: the last
   connection's rooms stay, direct, in the RoomList before Live).
 
