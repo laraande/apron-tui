@@ -233,17 +233,26 @@ func newRoom(c client.Room) *room {
 	return r
 }
 
-// forgetRecovered brings back the … of every tracked room: for a new
-// identity, what it shows is worked out again (docs/DESIGN.md §5.7). The
-// session's RoomList, which comes before its SignedIn or IdentityChanged,
-// says so already; a new session's says it only at its listing, and the
-// rows stay until then (dropOtherUsers).
+// forgetReads forgets the read state of every room: the session forgot
+// the account's cursors (docs/DESIGN.md §5.7). The rooms' … and marks
+// are the session's: its RoomList before SignedIn or IdentityChanged
+// says them.
+func (s *server) forgetReads() {
+	for _, r := range s.rooms {
+		r.read = readState{}
+	}
+}
+
+// forgetRecovered is forgetReads, and brings back the … of every tracked
+// room and drops the threads' marks, as a session does for another
+// account (client sidebar.newAccount): for a new session that adopts
+// nothing (dropOtherUsers), which connect seeds with these rows.
 func (s *server) forgetRecovered() {
+	s.forgetReads()
 	for _, r := range s.rooms {
 		r.ready = r.failed
-		r.read = readState{} // the session forgot the account's cursors
-		// M3.1a: and its threads' marks; a new session sends only the
-		// marks it sets (found by the code review).
+		// M3.1a: a new session sends only the marks it sets (found by
+		// the code review).
 		r.changed = false
 	}
 }
@@ -291,7 +300,7 @@ func (s *server) roomsFrame(ev client.ServerChanged) {
 func (m *Shell) roomsIdentity(i int, ev client.IdentityChanged) {
 	s := &m.servers[i]
 	if !ev.SameAccount {
-		s.forgetRecovered()
+		s.forgetReads()
 	} else {
 		// N70 (B15): the same account under a new user_id keeps its
 		// input history, as its read positions (state.go).
@@ -306,7 +315,7 @@ func (m *Shell) roomsIdentity(i int, ev client.IdentityChanged) {
 func (m *Shell) roomsSignedIn(i int, ev client.SignedIn) {
 	s := &m.servers[i]
 	if ev.Previous != "" && ev.Previous != ev.You.UserID {
-		s.forgetRecovered()
+		s.forgetReads()
 	}
 	if ev.NewIdentity && !ev.TokenIssued && ev.Previous != "" {
 		// B15: a guest without a token is new at each connection; the

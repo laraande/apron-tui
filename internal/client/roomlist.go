@@ -51,6 +51,10 @@ type sidebar struct {
 	rows map[string]*RoomRow
 	// listed: a full listing came on this connection; live: the
 	// connection is Live; hasRooms: the latest server frame has rooms.
+	// hasRooms follows every server frame, as the UI's rule did
+	// (ServerChanged); sessionState.noRooms follows them only once
+	// signed in (serverChanged, authResult), since it decides the
+	// account's marks (N127).
 	listed, live, hasRooms bool
 	// sent is the RoomList last sent. dirty: the rooms may differ from
 	// it; each change sets it, so that send costs nothing when nothing
