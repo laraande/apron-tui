@@ -33,6 +33,7 @@ func TestN70_TailCopiesPositionsToNewUserID(t *testing.T) {
 	c.Reply(rl.ID, `{"joined":[`+generalAt("1724803200042")+`]}`)
 	c.Notify("message", msg("1724803300000", "1724803300000", "general", bob, `,"body":{"text":"two"}`))
 	waitFor(t, r.stdout, "two")
+	waitCheckpoint(t, state, srv.URL, "default", "ada2", "general", "1724803300000")
 	r.cancel()
 	r.wait(t)
 	for _, line := range []string{
