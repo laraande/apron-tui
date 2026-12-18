@@ -14,8 +14,9 @@ Seven lists:
    (only Markdown no line of docs-coupled.txt lists), then by lines changed. Each
    with its CI state, whether it conflicts with main, and its Deferred
    section's items, each with the entry it names (a BACKLOG entry, found
-   at origin/main or on the PR's branch, or a Now entry of the tooling
-   backlog) or "no entry found".
+   at origin/main or on the PR's branch, a Now entry of the tooling
+   backlog, or a known gap: a row of docs/DESIGN.md §9.10) or "no entry
+   found".
 2. Backlog PRs waiting to be accepted: a `docs(backlog)` title, or
    docs/BACKLOG.md as the only file.
 3. Entries waiting on a decision: "(the user decides)" in the title, or
@@ -165,6 +166,10 @@ def deferred_items(body):
             items[-1] += " " + line.strip()
         blank = not line.strip()
     return [] if len(items) == 1 and re.fullmatch(r"None\.?", items[0]) else items
+
+
+# A Deferred item filed as a known gap names its table (pr-ready step 3).
+KNOWN_GAP = re.compile(r"DESIGN(?:\.md)?,?\s+(?:D?§\s*|section\s+)?9\.10\b", re.I)
 
 
 def backlog_titles(text):
@@ -429,6 +434,8 @@ def report(run, snap, now, days, worktrees=None):
                     print("      note: %s" % c(item, 90))
                 elif t:
                     print('      %s: entry "%s"' % (label, c(t, 90)))
+                elif KNOWN_GAP.search(item):
+                    print("      %s: known gap, DESIGN §9.10" % label)
                 else:
                     print("      %s: no entry found (%s)" % (label, c(item, 90)))
 

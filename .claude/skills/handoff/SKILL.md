@@ -77,9 +77,8 @@ records row), so a fresh session costs more than it saves.
    queued, never put in the prompt ("after this, separately: ..."):
    - a product bug: the `bug-report` skill drafts its BACKLOG entry for
      the user to accept, in its own `docs(backlog)` PR (a bug a product
-     review found goes straight into a Bugs entry, as pr-ready step 3
-     says); another product follow-up: a BACKLOG entry of its Kind,
-     the same way;
+     review found is filed as pr-ready step 3 says); another product
+     follow-up: a BACKLOG entry of its Kind, the same way;
    - a tooling problem (skills, hooks, the workflow, the hand-check
      runner, CI, the Makefile, `tools/`, process docs) that this
      session actually ran into: `docs/TOOLING.md`, under the rules in
