@@ -103,6 +103,17 @@ the row), or `rebase.py --pushed-brief` refuses such a fixup early with
 that advice.
 Size: S.
 
+### No hand-check step signs the account out
+
+What hurt: a PR whose sign-out behavior had to be checked found no
+scenario step that ends the session's sign-in; the planner played a
+temporary scenario with `pause`, killed its aprond and started a fresh
+one on the same port by hand (the memory store forgets the token).
+Evidence: pr-ready of #380 (2026-12-17); hits: 1.
+Fix sketch: a `server restart` step that restarts aprond with an empty
+store on the same address, so the client's token is refused.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -214,7 +225,9 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **Trim the per-call context floor (the user decides).** Waits for the
   user; un-parks when a session's cost is raised again. Hit 2026-12-15
   (#340: fix-session to merge in one session, main median 230k; the
-  workflow's result and the pr-ready text read whole).
+  workflow's result and the pr-ready text read whole), and 2026-12-17
+  (pr-ready of #380: main median 189k, two fix rounds and a by-hand
+  check in the main thread).
 - **Docs that tests read, generated or checked as docs.** No hit; un-parks
   when an edit to a coupled doc breaks a test in CI.
 - **`make check` closer to CI's checks.** Found by the 2026-12-11 docs
