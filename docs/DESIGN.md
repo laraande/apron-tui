@@ -4798,7 +4798,8 @@ D§4.6's rule stands: a server must not be able to grow the process
 without bound. This table lists the known cases where the code does
 not meet it yet and only slows apron-tui down: its own use of CPU,
 memory or connections, for that sign-in, which quitting ends. A
-hostile-server milestone after M5 closes them (the user, 2026-12-18).
+hostile-server milestone after M5, M6 (docs/PLAN.md), closes them
+(the user, 2026-12-18).
 Until then, a review finding of such a cost that only a hostile or
 broken server can cause, and that no one has seen in use, gets a row
 here, whatever the reviewer called it, and is never dropped as a nit

@@ -100,8 +100,10 @@ and adds something the user can run or check.
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
 | **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr` (in M2 instead if OSC 52 doesn't reach the phone); the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
+| **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
+| **M7** | Pi performance and compatibility: M5's owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6's load mode (see Next) — sliced | Run the load scenarios on the Pi; each budget's number is in its PR | next |
 
-After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
+After M7: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 
 ## Done
 
@@ -654,20 +656,43 @@ out. Item numbers are those of "Design coverage", M3.
   phone (rex app); the phone boxes left open in #88, #90, #94, #96, #97
   and #100 (M2.2), typing on the phone keyboard (M2.3), and #172, #195,
   #250, #254, #260 and #293 (M2.4); swipe and tap (#296, item 29).
-  Also the Terminal.app and Pi hand checks owed from M2.2 and M2.3, moved
-  here from the M2 review on 2026-12-15 (the user): Terminal.app over the
-  whole M2.2 and M2.3 UI; on the Pi, the timing of view builds (#60),
-  resizing a busy room still instant (#60), `g` in a large room quick
-  (#66) and `login --guest` with stdin `/dev/null` (#126). Also on the
-  Pi, the 16 MiB read limit of N13 (`BenchmarkLargePage`; 8 MiB if a
-  16 MiB page is slow there), not measured when it was set (the user,
-  2026-12-15: no Pi work until after M5). The LXTerminal
+  Also the Terminal.app hand checks owed from M2.2 and M2.3, moved here
+  from the M2 review on 2026-12-15 (the user): Terminal.app over the
+  whole M2.2 and M2.3 UI. The Pi checks moved here with them went on to
+  M7 (the user, 2026-12-18). The LXTerminal
   checks of M2.2 slices a, b and d (#40, #47, #60, #56) and M2.3 slices
   a, c, b2, d and e (#116, #117, #118, #129, #142) are deferred
   indefinitely (the user, 2026-12-15; BACKLOG "LXTerminal
   compatibility").
+- **M6** Hostile server, agreed 2026-12-18 (the user), first after M5,
+  since its load mode drives M7's measurements. A load mode for the test
+  server that runs against the built binary: records up to the 16 MiB
+  read limit, many room ids, capabilities switched on and off, long
+  command names. Where it lives (a dev command, or a test that starts
+  the binary) is decided when M6 is sliced: `fakeserver` works only
+  inside a test today. M6 closes every row of DESIGN §9.10, and the load
+  mode reproduces the two Bugs entries that only a hostile server causes
+  ("On a server without `rooms`, the UI's room list grows without bound"
+  and "Status notifications and `rooms` toggles grow client state without
+  bound"), which stay in Bugs until then. **Done when** §9.10 has no rows
+  left, each closed row with a test that counts the work (rows built,
+  names sanitized, bytes), not time, and the load mode runs each §9.10
+  case against the built binary.
+- **M7** Pi performance and compatibility, agreed 2026-12-18 (the user),
+  on the Pi 5 (`linux/arm64`, Raspberry Pi OS) in rex, driven by M6's
+  load mode. It takes the Pi hand checks owed from M2.2 and M2.3 (moved
+  to M5 on 2026-12-15, then here): the timing of view builds and a busy
+  room resized still instant (#60), `g` in a large room quick (#66), and
+  `login --guest` with stdin `/dev/null` (#126); and the 16 MiB read
+  limit of N13 (`BenchmarkLargePage`; 8 MiB if a 16 MiB page is slow
+  there), not measured when it was set. It takes the measurement two
+  Bugs entries wait for ("Each room's first count at start walks the
+  room for your newest message" and "The `#` popup works out its rows
+  several times per update"), which stay in Bugs. **Done when** each
+  owed Pi check passed or has a BACKLOG entry, and each time budget's
+  number on the Pi is in its PR.
 
-After M5: `docs/BACKLOG.md`.
+After M7: `docs/BACKLOG.md`.
 
 ## Design coverage
 

@@ -1941,7 +1941,7 @@ legacy-safe set (docs/DESIGN.md §8.3).
   `internal/ui/testdata/terminals/`, so CI checks no key against it, and
   it has never been checked by hand. The Pi checks that are not
   LXTerminal's (the timing of view builds, `login --guest` with stdin
-  `/dev/null`) wait for M5 (PLAN, Next).
+  `/dev/null`) wait for M7 (PLAN, Next).
 - **Proposal:** record LXTerminal with `apron-tui keys --record` (with the
   steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s`
   and `S`" above), measure its widths with the script in TERMINALS.md,
