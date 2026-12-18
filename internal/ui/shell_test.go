@@ -59,9 +59,23 @@ func TestKeyHelper(t *testing.T) {
 	}
 }
 
+// feed passes msgs to m in order. A session's event goes after the
+// RoomList its session sends before it, if any (sideSim,
+// roomlist_test.go); a simMsg becomes that RoomList alone.
 func feed(m *Shell, msgs ...tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
 	for _, msg := range msgs {
+		switch x := msg.(type) {
+		case serverMsg:
+			if rl, ok := simOf(m, x.i).before(x.ev); ok {
+				m.Update(serverMsg{x.i, rl})
+			}
+		case simMsg:
+			if rl, ok := simOf(m, x.i).before(x.ev); ok {
+				_, cmd = m.Update(serverMsg{x.i, rl})
+			}
+			continue
+		}
 		_, cmd = m.Update(msg)
 	}
 	return cmd

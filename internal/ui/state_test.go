@@ -268,7 +268,7 @@ func TestStateRestoreEndsAtLive(t *testing.T) {
 	if w := m.servers[0].watching; w != "g" {
 		t.Errorf("watching %q on a reconnect", w)
 	}
-	feed(m, serverMsg{0, client.RoomsUpdated{Joined: []client.Room{{ID: "left", Title: "zz back"}}}})
+	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "left", Title: "zz back"}}}})
 	if m.cur != (roomRef{0, "g"}) {
 		t.Errorf("moved to %v", m.cur)
 	}

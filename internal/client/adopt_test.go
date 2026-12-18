@@ -107,11 +107,8 @@ func adopt(t *testing.T, h *harness) *harness {
 	ctx, cancel := context.WithCancel(t.Context())
 	h2.cancel = cancel
 	go func() { h2.done <- s2.Run(ctx) }()
-	see, seen := watchRooms(t, ctx, cancel)
 	go func() {
-		defer seen()
 		for e := range s2.Events() {
-			see(e)
 			h2.events <- e
 		}
 		close(h2.events)

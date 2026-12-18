@@ -46,6 +46,9 @@
 //     the outbox shares; an auth or room-list reply's retry_after, and a
 //     page sign-in's closing notice, take the same wait.
 //   - events.go: the events.
+//   - roomlist.go: the joined rooms as the sidebar draws them, sent whole
+//     as RoomList when they change: listings, room_update, rooms learned
+//     from messages, the ready and failed marks, a thread's changed mark.
 //   - outbox.go, unread.go, view.go, bell.go, identity.go, users.go,
 //     mute.go, status.go, readlog.go, classify.go: the topics they name.
 //   - bare.go: the bare connection of a page sign-in. wire.go, ws.go: the
@@ -81,17 +84,22 @@
 // # Events and the ui steps that take them
 //
 // Events (events.go and the files of their topics) carry snapshots, never
-// pointers into the loop's state. Their strings are raw server data: the UI
-// sanitizes or renders each one before it draws it (D§9.1). In
-// internal/ui, (*Shell).event (internal/ui/events.go) is one switch on
+// pointers into the loop's state. What the UI draws comes as a snapshot of
+// the whole thing, sent when it changes: RoomList, the joined rooms
+// (roomlist.go), which comes just before the event that changed them, if
+// any; RoomView, the watched room (view.go). Unread is sent per room;
+// record events (MessageApplied, CheckpointMoved) stay for tail and the
+// bell. The strings in events are raw server data: the UI sanitizes or
+// renders each one before it draws it (D§9.1). In internal/ui, (*Shell).event (internal/ui/events.go) is one switch on
 // the event's type; each case calls the steps its event needs, in a fixed
 // order (event's comment names each step):
 //
 //   - log… (serverlog.go): the server log's lines, before anything
 //     changes;
-//   - room… (mostly rooms.go): the sidebar's rooms, then sideRooms
-//     (internal/ui/events.go) orders them again when they changed, and
-//     moves a room-less server's input history to its first room (N6);
+//   - room… (mostly rooms.go): the sidebar's rooms, put in place whole
+//     from RoomList (roomsList), then sideRooms (internal/ui/events.go)
+//     orders them again, and moves a room-less server's input history to
+//     its first room (N6); the read state of each room (Unread, unread.go);
 //   - pane… (pane.go): the message pane;
 //   - notices… (notices.go): the connection count and the notices of a
 //     server with no rooms, and server messages;
@@ -99,8 +107,7 @@
 //   - the shell's own fields, among them the status bar's (YourStatus,
 //     Notice's reason, and the state and frame of StateChanged and
 //     ServerChanged), the bell (Notify), the record's room scopes
-//     (RoomScope), the quiet state (Quiet) and a thread's changed mark
-//     (ThreadChanged, threadpos.go);
+//     (RoomScope) and the quiet state (Quiet);
 //   - follow… (signin.go): a sign-in started from inside the UI.
 //
 // StatusResult, MuteResult, Marked and OutboxChanged each end in one

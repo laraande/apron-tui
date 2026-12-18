@@ -125,7 +125,7 @@ type sessionState struct {
 	savedState
 	// threadNewest is the newest position known of each joined thread
 	// that the session may mark "changed" (threadpos.go, M3.1a B3);
-	// threadSent the ThreadChanged last sent for each, by room.
+	// threadSent the threads marked, as RoomList sends them (Changed).
 	// noHistory: the server lacks the history capability, so no thread
 	// is marked (B6).
 	threadNewest map[string]store.LogID

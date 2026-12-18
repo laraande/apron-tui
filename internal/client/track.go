@@ -194,10 +194,8 @@ func (l *loop) openWatched() {
 	}
 	l.trackJoined(room)
 	// The sidebar shows … while it loads (found by the code review).
-	r := l.roomOf(room, nil)
-	l.st.side.update(nil, []Room{r}, nil)
+	l.st.side.update(nil, []Room{l.roomOf(room, nil)}, nil)
 	l.sendRooms()
-	l.emit(RoomsUpdated{Updated: []Room{r}})
 	l.pump()
 }
 

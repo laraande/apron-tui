@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -36,11 +37,32 @@ func threadLive(t *testing.T, cps map[string]store.LogID, mut ...func(*Config)) 
 	return srv, h, c, saved
 }
 
-// threadMarks is the ThreadChanged events so far, as "t=true".
-func threadMarks(h *harness) []string {
+// threadMarks is the changes of the threads' marks in the RoomLists so
+// far, as "t=true" (a room that goes has none).
+func threadMarks(h *harness) []string { return markChanges(h, collect(h)) }
+
+// markChanges is the changes of the threads' marks in the RoomLists of
+// evs, as threadMarks gives them.
+func markChanges(h *harness, evs []Event) []string {
 	var out []string
-	for _, e := range eventsOf[ThreadChanged](collect(h)) {
-		out = append(out, e.RoomID+"="+map[bool]string{true: "true", false: "false"}[e.Changed])
+	for _, rl := range eventsOf[RoomList](evs) {
+		now := map[string]bool{}
+		for _, r := range rl.Rooms {
+			if r.Changed {
+				now[r.ID] = true
+			}
+		}
+		for _, id := range slices.Sorted(maps.Keys(h.changed)) {
+			if !now[id] {
+				out = append(out, id+"=false")
+			}
+		}
+		for _, id := range slices.Sorted(maps.Keys(now)) {
+			if !h.changed[id] {
+				out = append(out, id+"=true")
+			}
+		}
+		h.changed = now
 	}
 	return out
 }
@@ -165,10 +187,7 @@ func TestN140_MarkReadOfThreadClearsMark(t *testing.T) {
 		threadMarks(h)
 		h.mark(MarkAsk{ID: 1, Room: "t"})
 		evs := collect(h)
-		var got []string
-		for _, e := range eventsOf[ThreadChanged](evs) {
-			got = append(got, e.RoomID+"="+map[bool]string{true: "true", false: "false"}[e.Changed])
-		}
+		got := markChanges(h, evs)
 		if !slices.Equal(got, []string{"t=false"}) {
 			t.Fatalf("mark read: %v", got)
 		}
@@ -190,10 +209,7 @@ func TestN140_MarkReadAllClearsThreadMark(t *testing.T) {
 		threadMarks(h)
 		h.mark(MarkAsk{ID: 1, All: true})
 		evs := collect(h)
-		var got []string
-		for _, e := range eventsOf[ThreadChanged](evs) {
-			got = append(got, e.RoomID+"="+map[bool]string{true: "true", false: "false"}[e.Changed])
-		}
+		got := markChanges(h, evs)
 		if !slices.Equal(got, []string{"t=false"}) {
 			t.Fatalf("/read all: %v", got)
 		}
@@ -218,7 +234,7 @@ func TestN3_DroppedMarkKeepsThreadMark(t *testing.T) {
 		for i, a := range []MarkAsk{{ID: 1, Room: "t", User: "bob"}, {ID: 2, All: true, User: "bob"}} {
 			h.mark(a)
 			evs := collect(h)
-			if got := eventsOf[ThreadChanged](evs); len(got) != 0 {
+			if got := markChanges(h, evs); len(got) != 0 {
 				t.Fatalf("ask %d: thread marks %+v", i+1, got)
 			}
 			if mk := eventsOf[Marked](evs); len(mk) != 1 || !mk[0].Dropped || len(mk[0].Cleared) != 0 {

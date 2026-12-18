@@ -67,7 +67,7 @@ func TestRoomOrder(t *testing.T) {
 	if got := order(m); !slices.Equal(got, want) {
 		t.Errorf("order %q\nwant  %q", got, want)
 	}
-	feed(m, serverMsg{0, client.RoomsUpdated{Joined: []client.Room{
+	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{
 		{ID: "z", Title: "#Alpha"},
 		{ID: "orphan", Title: "lost thread", Parent: "gone"},
 		{ID: "deep", Title: "deeper", Parent: "o1"},
@@ -286,7 +286,7 @@ func TestRoomEvents(t *testing.T) {
 	if m.roomOf(roomRef{1, "bad id"}) != nil {
 		t.Error("a room with an invalid id")
 	}
-	feed(m, serverMsg{0, client.RoomsUpdated{
+	feed(m, simMsg{0, roomsUpdated{
 		Joined:  []client.Room{{ID: "t", Title: "thread", Parent: "general"}},
 		Updated: []client.Room{{ID: "general", Title: "General Chat"}, {ID: "unknown", Title: "x"}},
 		Left:    []string{"new"},
@@ -304,7 +304,7 @@ func TestRoomEvents(t *testing.T) {
 	if m.cur.id != "general" {
 		t.Errorf("current %q", m.cur.id)
 	}
-	feed(m, serverMsg{0, client.RoomsUpdated{Left: []string{"general"}}})
+	feed(m, simMsg{0, roomsUpdated{Left: []string{"general"}}})
 	if m.cur.id != "t" {
 		t.Errorf("after the current room left: %q, want the first row", m.cur.id)
 	}
@@ -407,7 +407,7 @@ func TestSwitcherSizes(t *testing.T) {
 func TestEllipsisFollowsTracked(t *testing.T) {
 	dots := func(m *Shell) int { return strings.Count(ansi.Strip(m.View().Content), "…") }
 	listed := serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "ops", Tracked: true}, {ID: "t", Title: "thread", Parent: "ops"}, {ID: "self", Title: "self"}}}}
-	joined := serverMsg{0, client.RoomsUpdated{Joined: []client.Room{{ID: "t2", Title: "later", Parent: "ops"}, {ID: "new", Title: "new", Tracked: true}}}}
+	joined := simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "t2", Title: "later", Parent: "ops"}, {ID: "new", Title: "new", Tracked: true}}}}
 	live := serverMsg{0, client.StateChanged{State: client.Live}}
 	m := shellWith(Options{}, 100, 12, oneServer(), frame("rooms", "history"), listed, live, joined)
 	for id, want := range map[string]bool{"ops": true, "t": false, "self": false, "t2": false, "new": true} {
@@ -419,8 +419,8 @@ func TestEllipsisFollowsTracked(t *testing.T) {
 		t.Errorf("want … on ops and new, got %d", n)
 	}
 	// A recovery that fails takes the … away too (its mark comes later).
-	m.Update(serverMsg{0, client.RoomRecovery{RoomID: "new", Phase: client.PhaseLive}})
-	m.Update(serverMsg{0, client.RoomRecovery{RoomID: "ops", Phase: client.PhaseFailed}})
+	feed(m, serverMsg{0, client.RoomRecovery{RoomID: "new", Phase: client.PhaseLive}})
+	feed(m, serverMsg{0, client.RoomRecovery{RoomID: "ops", Phase: client.PhaseFailed}})
 	if n := dots(m); n != 1 {
 		t.Errorf("after ops failed: %d …", n)
 	}
@@ -440,11 +440,11 @@ func TestEllipsisFollowsTracked(t *testing.T) {
 	}
 	// Another identity: the … comes back on what is tracked.
 	m = shellWith(Options{}, 100, 12, oneServer(), frame("rooms", "history"), listed, live, serverMsg{0, client.RoomRecovered{RoomID: "ops"}})
-	m.Update(serverMsg{0, client.IdentityChanged{SameAccount: true}})
+	feed(m, serverMsg{0, client.IdentityChanged{SameAccount: true}})
 	if n := dots(m); n != 0 {
 		t.Errorf("same account: %d …", n)
 	}
-	m.Update(serverMsg{0, client.IdentityChanged{}})
+	feed(m, serverMsg{0, client.IdentityChanged{}})
 	if n := dots(m); n != 1 {
 		t.Errorf("another account: %d …", n)
 	}
@@ -462,9 +462,9 @@ func TestRoomsLearnedFromMessages(t *testing.T) {
 	if m.roomOf(roomRef{0, "early"}) != nil {
 		t.Error("a message before the listing made a room")
 	}
-	m.Update(live) // N62: the listing was refused
-	m.Update(msg("late", client.ChangeNew))
-	m.Update(msg("notice", client.ChangeNotice))
+	feed(m, live) // N62: the listing was refused
+	feed(m, msg("late", client.ChangeNew))
+	feed(m, msg("notice", client.ChangeNotice))
 	if m.roomOf(roomRef{0, "late"}) == nil || m.roomOf(roomRef{0, "notice"}) != nil {
 		t.Errorf("live without a listing: %v", order(m))
 	}
@@ -490,19 +490,19 @@ func TestFirstRowCurrentUntilMoved(t *testing.T) {
 	m := shellWith(Options{}, 100, 26, servers)
 	for _, e := range ev {
 		if sm, ok := e.(serverMsg); ok && sm.i == 1 {
-			m.Update(e)
+			feed(m, e)
 		}
 	}
 	for _, e := range ev {
 		if sm, ok := e.(serverMsg); ok && sm.i == 0 {
-			m.Update(e)
+			feed(m, e)
 		}
 	}
 	if m.cur != m.order[0].ref {
 		t.Errorf("current %+v, want the first row %+v", m.cur, m.order[0].ref)
 	}
 	keys(m, "ctrl+n")
-	m.Update(serverMsg{0, client.RoomsUpdated{Joined: []client.Room{{ID: "aaa", Title: "aaa"}}}})
+	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "aaa", Title: "aaa"}}}})
 	if m.cur.id == "aaa" {
 		t.Error("a new first row took the current room after the user moved")
 	}
@@ -601,9 +601,9 @@ func TestFailedRoomNoEllipsisAfterIdentityChange(t *testing.T) {
 		t.Errorf("want … on y only:\n%s", got)
 	}
 	// A completed recovery ends the failure: the next identity brings … back.
-	m.Update(serverMsg{0, client.RoomRecovered{RoomID: "x"}})
-	m.Update(serverMsg{0, client.RoomRecovered{RoomID: "y"}})
-	m.Update(serverMsg{0, client.IdentityChanged{}})
+	feed(m, serverMsg{0, client.RoomRecovered{RoomID: "x"}})
+	feed(m, serverMsg{0, client.RoomRecovered{RoomID: "y"}})
+	feed(m, serverMsg{0, client.IdentityChanged{}})
 	if got := ansi.Strip(m.View().Content); strings.Count(got, "…") != 2 {
 		t.Errorf("want … on x and y:\n%s", got)
 	}

@@ -171,16 +171,6 @@ type RoomsListed struct {
 	Partial bool
 }
 
-// RoomsUpdated reports a room_update (§4.2.3): rooms joined, room records
-// that changed, and rooms left. Joined and Updated hold the rooms as
-// stored after the update, Tracked as the session tracks them after it. A
-// room in both joined and left is left (N39).
-type RoomsUpdated struct {
-	Joined  []Room
-	Updated []Room
-	Left    []string // room_ids
-}
-
 // RoomRecovered reports that a tracked room's recovery completed: what it
 // shows is caught up (docs/DESIGN.md §6.4). It comes after each recovery,
 // also after a reconnect.
@@ -251,7 +241,6 @@ func (StateChanged) event()    {}
 func (ServerChanged) event()   {}
 func (SignedIn) event()        {}
 func (RoomsListed) event()     {}
-func (RoomsUpdated) event()    {}
 func (RoomRecovered) event()   {}
 func (MessageApplied) event()  {}
 func (Notice) event()          {}
