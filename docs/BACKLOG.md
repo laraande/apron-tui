@@ -930,22 +930,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   history capability (M2.4): reset `Ready` and `Failed` when a row goes
   from direct to tracked, with a failing test first.
 
-### A join or leave in the outbox would show as an empty post
-
-- **Kind:** bug
-- **What goes wrong:** the UI's outbox rows know posts, commands and
-  name writes only (`entryRoom` and `postsAt`, `internal/ui/outbox.go`).
-  A `room_join` or `room_leave` entry (slice M3.1d1) has no post and no
-  command, so it maps to the server's first room and would show there
-  as a blank pending row, or a blank failed row after a third
-  `retry_after`, which `x` discards.
-- **Where seen:** the M3.1d1 code review, 2026-12-17. Latent: no UI
-  code calls `JoinRoom` or `LeaveRoom` until slice M3.1d2.
-- **Severity:** medium once d2 lands: a blank row in an unrelated room.
-- **Fix:** in slice M3.1d2, which draws these entries: leave join and
-  leave entries out of `postsAt` and the failed-entry lists, and show
-  them as d2's brief decides, with a test.
-
 ### A room not joined can show another member count once joined
 
 - **Kind:** bug
@@ -957,11 +941,30 @@ the entry itself. An entry is removed in the PR that fixes it.
   switcher and another once joined.
 - **Where seen:** the M3.1d1 spec review, 2026-12-17. The brief's B4
   ("the length of `members`") allows the raw count.
-- **Severity:** low: only a server that sends such lists; d3 is the
-  first to show the count.
-- **Fix:** in slice M3.1d3, or the fix lane: one counting helper for
+- **Severity:** low: only a server that sends such lists; d4 (the
+  switcher's group of rooms not joined) is the first to show the count.
+- **Fix:** in slice M3.1d4, or the fix lane: one counting helper for
   both (distinct valid `user_id`s, still decoding no more than the
   ids), bounded as `TestNotJoinedCap` checks.
+
+### A join in the outbox would show as an empty post
+
+- **Kind:** bug
+- **What goes wrong:** the UI's outbox rows know posts, commands,
+  name writes and, since slice M3.1d2, leaves only (`entryRoom` and
+  `postsAt`, `internal/ui/outbox.go`). A `room_join` entry (slice
+  M3.1d1) has no post and no command, so it maps to the server's first
+  room and would show there as a blank pending row, or a blank failed
+  row after a third `retry_after`, which `x` discards.
+- **Where seen:** the M3.1d1 code review, 2026-12-17. Latent: no UI
+  code calls `JoinRoom` until slice M3.1d3. M3.1d2 fixed the leave
+  half (`isLeaveEntry`), 2026-12-18.
+- **Severity:** medium once d3 lands: a blank row in an unrelated room.
+- **Fix:** in slice M3.1d3, which draws these entries: leave join
+  entries out of `postsAt` and the failed-entry lists, as d2 does for
+  leaves, and show them as d3's brief decides, with a test; give a
+  join its own words in `did()`, which `failWords` uses for a join
+  failed without `rooms` (it says `been posted` today).
 
 ## Before the first release
 
