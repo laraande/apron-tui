@@ -184,9 +184,13 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 		changed = s.applyMessage(h.ReplyTo, false, depth+1)
 	}
 	r := s.room(h.RoomID)
-	r.seeLog(lg)
+	see := (*room).reach
+	if !delivered {
+		see = (*room).seeLog // F1: an embedded reply_to snapshot was not delivered to its room
+	}
+	see(r, lg)
 	if h.PrevRoom != "" && proto.ValidOpaqueID(h.PrevRoom) {
-		s.room(h.PrevRoom).seeLog(lg) // a move is in both logs (§4.3.1, docs/DESIGN.md §6.3)
+		see(s.room(h.PrevRoom), lg) // a move is in both logs (§4.3.1, docs/DESIGN.md §6.3)
 	}
 	if s.removed[h.From.UserID] {
 		// N74: the account was removed with its records; a page or

@@ -340,10 +340,10 @@ func TestJoinFollowWaitsForOverlay(t *testing.T) {
 	}
 }
 
-// N154 (B4, B8, B10): the spec does not say whether room_update joined
+// N156 (B4, B8, B10): the spec does not say whether room_update joined
 // comes before or with the join's answer: either order opens the room, and
 // the bar says no `joined`.
-func TestN154_EitherOrderOpens(t *testing.T) {
+func TestN156_EitherOrderOpens(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		msgs []tea.Msg

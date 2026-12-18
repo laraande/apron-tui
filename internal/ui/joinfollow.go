@@ -175,7 +175,7 @@ func (m *Shell) joinAnswered(i int, d client.MembershipDone, failed bool) bool {
 // overlay, a popup or a question it waits (B5). The open moves the view as
 // the switcher does, keeps the mode (B6), and shows no `joined` (B10).
 //
-// N154: the spec does not say whether room_update joined comes before or
+// N156: the spec does not say whether room_update joined comes before or
 // with the join's answer; either order opens the room, with no text.
 func (m *Shell) followJoined() {
 	f := m.jf

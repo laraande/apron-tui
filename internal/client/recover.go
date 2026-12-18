@@ -586,6 +586,15 @@ func (l *loop) complete(t *track, r *recovery) {
 	t.minH, t.dropLo = 0, 0
 	l.store.SetRecovering(room, false)
 	l.store.SetFailed(room, false)
+	// F3: the recovery loaded what was missing. N155: unless a frame
+	// during it reported a head past C (below): the records between were
+	// neither delivered nor loaded, so P stays until that recovery
+	// completes.
+	tip, tipped := l.tip(room)
+	again := tipped && l.heads[room] > tip.Hi
+	if !again {
+		l.store.ClearMissing(room)
+	}
 	l.moved(room)
 	if wasFailed {
 		l.emit(RoomRecovery{RoomID: room, Phase: PhaseLive})
@@ -597,7 +606,7 @@ func (l *loop) complete(t *track, r *recovery) {
 	// A frame during the recovery reported a head past C: the records
 	// between were not delivered live. Recover again; a page load waits
 	// for that recovery (B3, found by the code review).
-	if tip, ok := l.tip(room); ok && l.heads[room] > tip.Hi {
+	if again {
 		l.enqueue(room)
 	}
 	// pump starts the next recoveries, then sends a load asked meanwhile

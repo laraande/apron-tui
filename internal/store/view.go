@@ -83,6 +83,13 @@ type modeState struct {
 	marks           []Row // RowDiscarded, RowNoHistory and RowRemoved, with their keys
 	// memory: eviction trimmed the room while it had no segment (RowMemory).
 	memory bool
+	// missing: messages may be missing after missingAfter (F2): set by a
+	// reconnect without history and by eviction of a direct room, cleared
+	// by a completed recovery (ClearMissing), ResetRoom and dropRoom. It is
+	// what the counts' lower bound asks (MissingAfter); the row and the
+	// memory flag are display only.
+	missing      bool
+	missingAfter LogID
 }
 
 const maxMarks = 32
@@ -127,9 +134,10 @@ func (s *Store) MarkDiscarded(roomID string) {
 // MarkNoHistory adds the "no history" row after the newest message the
 // room shows, at a reconnect on a server without history (docs/DESIGN.md §4.4).
 // The row sits at least at the top of the room's tip: a message there that
-// moved out or was forgotten was still reached, so a read cursor on it is
-// at or below the row (NoHistoryAfter), and the row still draws after
-// every message the room held at the reconnect.
+// moved out or was forgotten was still reached, and the row still draws
+// after every message the room held at the reconnect. The counts do not ask
+// the row: MarkNoHistory also sets the room's position of missing messages
+// (MissingAfter).
 func (s *Store) MarkNoHistory(roomID string) {
 	var newest LogID
 	for id, m := range s.homed[roomID] {
@@ -138,6 +146,7 @@ func (s *Store) MarkNoHistory(roomID string) {
 		}
 	}
 	r := s.room(roomID)
+	r.markMissing() // F2, N154: the counts ask the position reached, not the row
 	if len(r.cov) > 0 {
 		newest = max(newest, r.cov[len(r.cov)-1].Hi)
 	}
@@ -308,4 +317,36 @@ func (c coverage) holds(l LogID) bool {
 		}
 	}
 	return false
+}
+
+// markMissing sets the room's position of missing messages to the newest
+// position it reached (MarkNoHistory: a reconnect without history or
+// without rooms; eviction of a direct room), and no lower than the top of
+// its tip, the checkpoint C (§4.3.5 step 4), which the room reached though
+// no record there may have come in this run (N154: a tip seeded at a saved
+// checkpoint). A later call never lowers it.
+func (r *room) markMissing() {
+	p := r.reached
+	if len(r.cov) > 0 {
+		p = max(p, r.cov[len(r.cov)-1].Hi)
+	}
+	r.mode.missingAfter = max(r.mode.missingAfter, p)
+	r.mode.missing = true
+}
+
+// ClearMissing forgets the room's position of missing messages: its
+// recovery completed and loaded them, and queued no other for a newer
+// head. SetTracked, Cover, a failed recovery and a page load leave it.
+func (s *Store) ClearMissing(roomID string) {
+	if r := s.rooms[roomID]; r != nil {
+		r.mode.missing, r.mode.missingAfter = false, 0
+	}
+}
+
+// MissingAfter reports whether messages may be missing from the room after
+// r: r is at or below its position of missing messages (MarkNoHistory, or
+// eviction of a direct room). The counts at r are then a lower bound.
+func (s *Store) MissingAfter(roomID string, r LogID) bool {
+	rm := s.rooms[roomID]
+	return rm != nil && rm.mode.missing && r <= rm.mode.missingAfter
 }

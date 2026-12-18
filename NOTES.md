@@ -249,7 +249,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N151 | What aprond answers to `room_join` of an unknown room and to `room_list` `not_joined` | observe | M3 | `TestIntegrationJoinLeave` | observed: aprond (a checkout 13 commits after the hand-check pin `3b08304`, at `b9ca7aa`) answers `room_join` of an unknown room with `invalid_params` and the message `Unknown room "x"`, and `room_list` `not_joined` in its own order with `members`, 2026-12-17; the demo not observed; still open |
 | N152 | A gap row asked from below at the memory limit loads from above | ours | M2 | `TestN152_GapFromBelowAtLimitLoadsNewer`, `TestN152_GapFromBelowAfterViewTrimLoadsNewer`, `TestN152_GapFromAboveAtLimitTrimsToNewest`, `TestN152_HeldGapLoadAtLimitStaysForward`, `TestN152_HeldGapLoadAtLimitOverReconnect`, `TestN152_GapRowFromBelowAtLimitAsks`, `TestN152_GapShrunkFromAboveHoldsR`, `TestN152_LoadAheadFromBelowAtLimitAsksOnce` | open, interim; decided by the user, 2026-12-18; spec-architect checked; a choice of ours, no spec rule; from the fix `fix/gap-row-memory-limit` |
 | N153 | A `not_joined` answer can't say it is partial, and there is no lookup by title | upstream | M3 | `TestN153_PartialListingNoRoom` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` (M3.1d3) |
-| N154 | The order of a join's `room_update joined` and its answer, and a join of a room already joined | upstream | M3 | `TestN154_EitherOrderOpens` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` opening (M3.1d4) |
+| N154 | Where the position of missing messages sits when the tip's top is above every record delivered | ours | M2 | `TestN154_MissingAtTipTop`, `TestN154_LowerAtSeededTipNoHistory` | open, interim; found by the reviews of `fix/missing-after-position`; interim: no lower than the tip's top, as the no-history row; decided by the user, 2026-12-18 |
+| N155 | Whether a recovery that queues another for a newer head clears the position of missing messages | ours | M2 | `TestN155_LowerUntilFollowUpRecovered` | open, interim; found by the second code review of `fix/missing-after-position`; interim: no, the queued recovery's completion clears it; decided by the user, 2026-12-18 |
+| N156 | The order of a join's `room_update joined` and its answer, and a join of a room already joined | upstream | M3 | `TestN156_EitherOrderOpens` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` opening (M3.1d4) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2933,10 +2935,8 @@ messages may have been missed, and the room looks read.
   and an unread room without mentions whose count is a lower bound?
 - Interim: no mark for the first, `●` for the second; only the mention
   count takes the `+`. The failed row in the pane (M2.2e) says that
-  history is missing. A direct room that eviction trimmed keeps its `+`
-  for the rest of the run, even once `R` is past what went (found by the
-  re-check of the review fixes; left until the failed mark is decided). To be decided with the failed mark of design §8.4
-  (M2.4).
+  history is missing. To be decided with the failed mark of
+  design §8.4 (M2.4).
 - Code: `internal/ui/unread.go` (`markOnly`).
 - Tests: `TestN98_LowerWithNothingUnreadHasNoMark`.
 
@@ -4596,7 +4596,48 @@ Clarification needed (upstream).
 - Code and test: `internal/ui/join.go` (`joinEnded`, `// N153:`);
   `TestN153_PartialListingNoRoom`.
 
-### N154. The order of `room_update joined` and a join's answer, and a join of a room already joined (§4.2.2, §4.2.3)
+### N154. Where the position of missing messages sits when the tip's top is above every record delivered (ours)
+
+Not a spec question: a choice of ours on how the client counts (found by
+the reviews of `fix/missing-after-position`).
+
+- The fix keeps, per room, a position `P` ("messages may be missing after
+  `P`", design §4.5), set at a reconnect without history to the newest
+  position the room reached: the greatest `log_id` of a record delivered
+  to it. A tip's top, the checkpoint C, is the room's `latest_log_id`
+  (§4.3.5 step 4) and may be above every record delivered in this run: a
+  quiet room restarted at a saved checkpoint seeds an empty tip there.
+  With `R` at C, `P` below `R` would read the counts exact while what was
+  sent while away is missing; before the fix the "no history" row sat no
+  lower than the tip's top, so these counts were a lower bound.
+- Question (ours): is the tip's top a position the room reached, for `P`?
+- Interim, decided by the user (2026-12-18): yes. `P` is set no lower
+  than the top of the room's tip, as the row is placed. Eviction sets `P`
+  only for a room without a tip, so it is unchanged.
+- Code: `internal/store/view.go` (`markMissing`).
+- Tests: `TestN154_MissingAtTipTop`, `TestN154_LowerAtSeededTipNoHistory`.
+
+### N155. Whether a recovery that queues another for a newer head clears the position of missing messages (ours)
+
+Not a spec question: a choice of ours on how the client counts (found by
+the second code review of `fix/missing-after-position`). The brief's Stop
+and ask names the case: a recovery that completes without having loaded
+everything after `P`.
+
+- A frame during a recovery (a `room_update`) may report a
+  `latest_log_id` above the recovery's H. The recovery completes at H and
+  queues another for the records between, which were neither delivered
+  live nor loaded. Clearing `P` at the first completion read the counts
+  exact (the tip reaches `R`) while those records are missing.
+- Question (ours): does that first completion clear `P`?
+- Interim, decided by the user (2026-12-18): no. `P` stays until a
+  recovery completes that queues no other; until then a count at
+  `R <= P` is a lower bound. A count past `P` falls to the tip and floor
+  rule, as for any room behind its head.
+- Code: `internal/client/recover.go` (`complete`).
+- Tests: `TestN155_LowerUntilFollowUpRecovered`.
+
+### N156. The order of `room_update joined` and a join's answer, and a join of a room already joined (§4.2.2, §4.2.3)
 
 Clarification needed (upstream).
 
@@ -4612,7 +4653,7 @@ Clarification needed (upstream).
 - What would settle it: the spec fixing the order, and saying what a
   join of a joined room answers.
 - Code and test: `internal/ui/joinfollow.go` (`followJoined`,
-  `// N154:`); `TestN154_EitherOrderOpens`.
+  `// N156:`); `TestN156_EitherOrderOpens`.
 
 ## Closed
 
