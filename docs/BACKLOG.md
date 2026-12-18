@@ -127,24 +127,6 @@ also says which such costs stay here.
 - **Fix:** the fix lane (`internal/ui`): the outbox rows use the pane's
   twin check (`p.twin`), with a test where another author has your name.
 
-### A tap can act on a row that moved under it between press and release
-
-- **Kind:** bug
-- **What goes wrong:** a tap is a left-button press and release in the
-  same cell; the hit test runs at the release (`internal/ui/mouse.go`,
-  `tap`), against the layout at that moment. When the pane moves between
-  the two, say a message arrives in a room followed at the bottom, the
-  release hits the row now in that cell: another message is selected,
-  or a gap row asks for its page.
-- **Where seen:** the code review of slice M2.4g (PR #296, 2026-12-14).
-  Not seen by hand.
-- **Severity:** low: a press and release within one redraw usually, so
-  the window is short; a wrong selection is undone by a second tap, and
-  a stray page load is harmless.
-- **Fix:** the fix lane: resolve the target at the press (item key and
-  part, or the sidebar row) and act at the release only if the same
-  cell still holds it, with a test that moves the pane between the two.
-
 ### A long title or host leaves only the host's start in "already listed"
 
 - **Kind:** bug

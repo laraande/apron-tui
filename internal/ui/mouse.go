@@ -24,15 +24,111 @@ import (
 // as Enter, the reactions open the view at who reacted (B3), a quote goes
 // to the quoted message, the newer row acts as G; a tap on the input goes
 // back to it. Hit tests read the rows shellLines draws (sideLayout,
-// paneWindow; DESIGN §8.1: no second layout). Taps and the wheel do
+// paneWindow; DESIGN §8.1: no second layout). A tap acts only when the
+// cell still holds what the press found there (tapTarget: the same message
+// and part, newer row, sidebar room or server heading); anything else that
+// moved in between is not acted on. Taps and the wheel do
 // nothing where B7 says (mouseTakes), and the pane takes neither while
 // it has no room or is still loading (paneIdle).
 
 // mousePress is the left button's press a tap may end, kept from the press to
-// its release (B8).
+// its release (B8). It keeps what the cell held (tapTarget, F1 of
+// fix/tap-moved-row): the release acts only when the cell still holds it, so
+// a row of anything else that moved in under the finger is not acted on.
 type mousePress struct {
 	x, y  int
 	moved bool // the pointer left the cell since the press
+	what  tapTarget
+}
+
+// tapTarget is what a cell holds, read from the layout the rows are drawn
+// from (sideLayout, paneWindow): a pane row's item and part, the newer row,
+// a sidebar room or a server heading, the input, or nothing. It is the one
+// hit test: the press records it and the release acts on it (tap). A pane
+// row and the newer row keep the room in view too: item keys are only
+// unique in one room (every room's older row has the same key), and a room
+// listed between the press and the release can take the view (DESIGN §8.4).
+type tapTarget struct {
+	region string  // "input", "room", "head", "pane", "newer", or "" for nothing
+	srv    int     // room, head: the server
+	room   string  // room: the room's id
+	pane   roomRef // pane, newer: the room in view
+	key    itemKey // pane: the item
+	part   part    // pane: the item's row
+}
+
+// tapTarget reads what cell x, y holds now (B8): the input's rows; a
+// sidebar room, or a heading for the heading, its host and its state row;
+// a pane row of an item the selection stops on, or the newer row. The
+// rule, the status bar, the narrow layout's header, the sidebar's rule and
+// the space after it, the more rows, blank rows and the rows of no item
+// hold nothing, and so does the pane while it has no room or is still
+// loading (B7), and every cell while taps do nothing (mouseTakes).
+func (m *Shell) tapTarget(x, y int) tapTarget {
+	if !m.mouseTakes() {
+		return tapTarget{}
+	}
+	body := m.bodyHeight()
+	switch {
+	case y >= body+1 && y < m.height-1:
+		return tapTarget{region: "input"}
+	case y >= body:
+		return tapTarget{}
+	}
+	side := sidebarWidth(m.width)
+	switch {
+	case side > 0 && x < side:
+		return m.sideTarget(side, y)
+	case side > 0 && x < side+2:
+		return tapTarget{}
+	case side == 0 && y == 0:
+		return tapTarget{}
+	case m.paneIdle():
+		return tapTarget{}
+	case side == 0:
+		y-- // under the header
+	}
+	return m.paneTarget(y)
+}
+
+// sideTarget is what row y of a sidebar side wide holds, read from the rows
+// sidebar draws (sideLayout, sideWindow).
+func (m *Shell) sideTarget(side, y int) tapTarget {
+	n := m.bodyHeight()
+	_, room, at, focus := m.sideLayout(side)
+	first, up, down := sideWindow(room, n, focus, m.sideTop)
+	if (y == 0 && up) || (y == n-1 && down) || first+y >= len(at) {
+		return tapTarget{}
+	}
+	switch a := at[first+y]; {
+	case a.srv < 0:
+		return tapTarget{}
+	case a.k >= 0:
+		ref := m.order[a.k].ref
+		return tapTarget{region: "room", srv: ref.srv, room: ref.id}
+	default:
+		return tapTarget{region: "head", srv: a.srv}
+	}
+}
+
+// paneTarget is what row y of the pane holds, read from the rows paneLines
+// draws (paneWindow). A day separator, the divider, a blank row and a
+// state row the selection does not stop on hold nothing.
+func (m *Shell) paneTarget(y int) tapTarget {
+	w, n := m.paneSize()
+	c, top, pad, newer := m.paneWindow(w, n)
+	r := top + y - pad
+	switch {
+	case y == n-1 && newer > 0:
+		return tapTarget{region: "newer", pane: m.cur}
+	case y < pad || r >= len(c.rows) || c.rows[r].item < 0:
+		return tapTarget{}
+	}
+	items := m.items()
+	if k := c.rows[r].item; k < len(items) && items[k].selectable() {
+		return tapTarget{region: "pane", pane: m.cur, key: items[k].key, part: c.rows[r].part}
+	}
+	return tapTarget{}
 }
 
 // mouse handles a mouse message: the wheel at once, a tap at its
@@ -45,7 +141,7 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 	case tea.MouseClickMsg:
 		m.pressed = nil
 		if mo.Button == tea.MouseLeft && plain {
-			m.pressed = &mousePress{x: mo.X, y: mo.Y}
+			m.pressed = &mousePress{x: mo.X, y: mo.Y, what: m.tapTarget(mo.X, mo.Y)}
 		}
 	case tea.MouseMotionMsg:
 		if p := m.pressed; p != nil && (mo.X != p.x || mo.Y != p.y) {
@@ -57,7 +153,10 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 		p := m.pressed
 		m.pressed = nil
 		if p != nil && !p.moved && mo.X == p.x && mo.Y == p.y && plain && m.capturing() && m.mouseTakes() {
-			return m.tap(mo.X, mo.Y)
+			// F2: the cell must still hold what the press found.
+			if t := m.tapTarget(mo.X, mo.Y); t == p.what {
+				return m.tap(t)
+			}
 		}
 	case tea.MouseWheelMsg:
 		if plain && m.capturing() && m.mouseTakes() {
@@ -118,68 +217,43 @@ func (m *Shell) wheel(a action) {
 	m.scroll(a)
 }
 
-// tap is a tap at cell x, y (B8), on the rows shellLines draws: the input's
-// rows go back to the input; a sidebar row and a pane row as tapSide and
-// tapPane say. The rule, the status bar, the narrow layout's header, the
-// sidebar's rule and the space after it do nothing, and so does the pane
-// while it has no room or is still loading (B7).
-func (m *Shell) tap(x, y int) tea.Cmd {
-	body := m.bodyHeight()
-	switch {
-	case y >= body+1 && y < m.height-1:
+// tap acts on what the tapped cell holds (B8; tapTarget): the input's
+// rows go back to the input; a sidebar room and heading and a pane row as
+// tapSide and tapPane say; anything else does nothing.
+func (m *Shell) tap(t tapTarget) tea.Cmd {
+	switch t.region {
+	case "input":
 		m.toInput()
 		return nil
-	case y >= body:
-		return nil
+	case "room", "head":
+		return m.tapSide(t)
+	case "pane", "newer":
+		return m.tapPane(t)
 	}
-	side := sidebarWidth(m.width)
-	switch {
-	case side > 0 && x < side:
-		return m.tapSide(y)
-	case side > 0 && x < side+2:
-		return nil
-	case side == 0 && y == 0:
-		return nil
-	case m.paneIdle():
-		return nil
-	case side == 0:
-		y-- // under the header
-	}
-	return m.tapPane(y)
+	return nil
 }
 
-// tapSide is a tap on row y of the sidebar (B6), read from the rows
-// sidebar draws (sideLayout, sideWindow): a room switches to it, keeping
-// the mode (cursorGo: from the cursor, selection mode), and is the user
-// moving when it changed the room or the mode, as the keys (do): a server
-// /add-server added no longer takes the view (B8 of M2.3f); a tap on the
-// room in view from the input or selection mode changes nothing and keeps
-// it, as that room's number key does; a heading, its
-// host or its state row puts the cursor on the heading, and a second tap
-// there acts as the cursor's Enter; with no room listed on any server a
-// heading tap does nothing (the cursor cannot open). The more rows and
-// blank rows do nothing.
-func (m *Shell) tapSide(y int) tea.Cmd {
-	n := m.bodyHeight()
-	_, room, at, focus := m.sideLayout(sidebarWidth(m.width))
-	first, up, down := sideWindow(room, n, focus, m.sideTop)
-	if (y == 0 && up) || (y == n-1 && down) || first+y >= len(at) {
-		return nil
-	}
-	a := at[first+y]
+// tapSide is a tap on a sidebar room or heading (B6): a room switches to
+// it, keeping the mode (cursorGo: from the cursor, selection mode), and is
+// the user moving when it changed the room or the mode, as the keys (do): a
+// server /add-server added no longer takes the view (B8 of M2.3f); a tap on
+// the room in view from the input or selection mode changes nothing and
+// keeps it, as that room's number key does; a heading, its host or its
+// state row puts the cursor on the heading, and a second tap there acts as
+// the cursor's Enter; with no room listed on any server a heading tap does
+// nothing (the cursor cannot open).
+func (m *Shell) tapSide(t tapTarget) tea.Cmd {
 	switch {
-	case a.srv < 0:
-		return nil
-	case a.k >= 0:
+	case t.region == "room":
 		cur, top := m.cur, m.top()
-		m.cursorGo(m.order[a.k].ref)
+		m.cursorGo(roomRef{srv: t.srv, id: t.room})
 		if m.cur != cur || m.top() != top {
 			// From the cursor also on the room already open (goTo keeps
 			// it): leaving the cursor is the user moving, as in do.
 			m.following = false
 		}
 		return nil
-	case m.top() == modeRooms && m.cursorHead && m.cursor.srv == a.srv:
+	case m.top() == modeRooms && m.cursorHead && m.cursor.srv == t.srv:
 		return m.cursorKey(actCursorGo)
 	case len(m.order) == 0:
 		// B6: the cursor cannot open with no room listed (settleRooms, as
@@ -194,66 +268,51 @@ func (m *Shell) tapSide(y int) tea.Cmd {
 	if m.top() != modeRooms {
 		m.push(modeRooms)
 	}
-	m.cursor, m.cursorHead = roomRef{srv: a.srv}, true
+	m.cursor, m.cursorHead = roomRef{srv: t.srv}, true
 	m.following = false // the user moved (B8 of M2.4e1, as the keys)
 	return nil
 }
 
-// tapPane is a tap on row y of the pane, read from the rows paneLines
-// draws (paneWindow). From the sidebar cursor it leaves the cursor first,
-// as from selection mode (B8), and as the cursor's Right that is the user
-// moving: a server /add-server added no longer takes the view (B8 of
-// M2.3f; do). The newer row acts as G; a message's
-// reactions select it and open the view at who reacted (B3); a reply's
-// quote goes to the quoted message (B8); any other row of an item selects
-// it (tapSelect). A day separator, the divider, a blank row and a state row
-// the selection does not stop on do nothing, in every mode.
-func (m *Shell) tapPane(y int) tea.Cmd {
-	w, n := m.paneSize()
-	c, top, pad, newer := m.paneWindow(w, n)
-	r := top + y - pad
-	var pr prow
-	switch {
-	case y == n-1 && newer > 0:
-	case y < pad || r >= len(c.rows) || c.rows[r].item < 0:
-		return nil
-	case !m.items()[c.rows[r].item].selectable():
-		// A state row the selection does not stop on: left alone, the
-		// sidebar cursor too.
-		return nil
-	default:
-		pr = c.rows[r]
-	}
+// tapPane is a tap on a pane row or the newer row. From the sidebar cursor
+// it leaves the cursor first, as from selection mode (B8), and as the
+// cursor's Right that is the user moving: a server /add-server added no
+// longer takes the view (B8 of M2.3f; do). The newer row acts as G; a
+// message's reactions select it and open the view at who reacted (B3); a
+// reply's quote goes to the quoted message (B8); any other row of an item
+// selects it (tapSelect).
+func (m *Shell) tapPane(t tapTarget) tea.Cmd {
 	if m.top() == modeRooms {
 		m.pop() // the cursor's Right: selection mode under it
 		m.following = false
 	}
-	items := m.items()
-	switch {
-	case y == n-1 && newer > 0:
+	if t.region == "newer" {
 		// G: the newest message.
 		if !m.selecting() {
 			m.enterSelect()
 		}
 		m.scroll(actBottom)
 		return nil
-	case pr.part == partQuote:
-		it := &items[pr.item]
+	}
+	items := m.items()
+	k := index(items, t.key) // the target's item: the release found it
+	switch t.part {
+	case partQuote:
+		it := &items[k]
 		want := itemKey{id: store.LogID(it.row.Msg.ReplyTo)}
-		if k := index(items, want); items[k].key == want {
-			m.tapSelect(k, false)
+		if q := index(items, want); items[q].key == want {
+			m.tapSelect(q, false)
 			return nil
 		}
 		// N25: a target held only as an embedded snapshot, or in another
 		// room, is no row of the pane: the reply is selected, no page asked.
-		m.tapSelect(pr.item, false)
+		m.tapSelect(k, false)
 		return m.say("quoted message not loaded", stPlain)
-	case pr.part == partReactions:
-		m.tapSelect(pr.item, false)
+	case partReactions:
+		m.tapSelect(k, false)
 		m.openView(true)
 		return nil
 	}
-	return m.tapSelect(pr.item, true)
+	return m.tapSelect(k, true)
 }
 
 // tapSelect selects item k, entering selection mode from the input, and

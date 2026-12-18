@@ -2731,8 +2731,14 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     selects the newest message and moves no further, as `Shift+Up` does;
     from the sidebar cursor it leaves the cursor, then moves.
   - A tap is a release of the left button in the cell of its press, with
-    no movement between. Middle and right buttons, the horizontal wheel,
-    and a click or wheel with Shift, Ctrl or Alt do nothing.
+    no movement between, and the cell must still hold what the press
+    found there (`tapTarget`, `internal/ui/mouse.go`): the same message
+    and part of it in the same room, the newer row of the same room, the
+    same sidebar room, or the same server's heading. Anything else that
+    moved in between (a message arrived, a room was listed) is not acted
+    on, and the release does nothing. Middle and right buttons, the
+    horizontal wheel, and a click or wheel with Shift, Ctrl or Alt do
+    nothing.
   - Sidebar: a tap on a room switches to it and keeps the mode, as the
     number keys do (from the cursor, selection mode). A heading, its host
     row and its state row count as the heading: a tap puts the cursor on
