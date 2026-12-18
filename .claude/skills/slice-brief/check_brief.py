@@ -298,7 +298,12 @@ def check(path, plan_path, draft=False):
     row_id = name[:-3] if name.endswith(".md") else name
     kind = kind_of(name)
     if kind is None:
-        return ["%s: the file name must be <row-id>.md, the row id like M2.3e or M2.3d2, or fix-<slug>.md for a fix" % path], None
+        msg = "%s: the file name must be <row-id>.md, the row id like M2.3e or M2.3d2, or fix-<slug>.md for a fix" % path
+        if re.match(r"M[0-9]+\.[0-9]+[a-z]", row_id):
+            # A slice id with more after its letter: most likely a split
+            # part named b2a (#368); slice-brief, step 1 names the parts.
+            msg += "; a part of a split slice takes a digit, never a letter: d → d1, d2; b2 → b2 and the next free digit, b4 when b3 exists (slice-brief, step 1)"
+        return [msg], None
     fix = kind == "fix"
     with open(path, encoding="utf-8") as f:
         text = f.read()

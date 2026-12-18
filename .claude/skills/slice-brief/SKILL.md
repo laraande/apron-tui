@@ -42,7 +42,12 @@ machine): each part gets its own row, brief and build. M2.4a1 was both
 stopped on came from one of its steps (DESIGN 6.4 step 7, a server wait
 and its limit), which could have been a slice of its own. A split is
 the user's to agree, and goes into the PLAN row (PLAN's "Keeping it
-current"); never split without them.
+current"); never split without them. A part takes a digit, never a
+letter (a row id is the increment, a letter and at most one digit:
+`check_brief.py` refuses `M3.1b2a`), and no other row is renamed: a
+slice `d` splits into `d1` and `d2`; a slice `b2` keeps `b2` for its
+first part and gives the second the next free digit under its letter
+(`b4` when `b3` exists).
 
 For a slice that changes `internal/ui`, add about 40% to the estimate
 before comparing it with 400: the pane wiring, ticks and re-anchoring

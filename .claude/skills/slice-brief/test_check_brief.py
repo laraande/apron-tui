@@ -180,6 +180,12 @@ class Refusals(Base):
     def test_file_name(self):
         self.assertProblem(GOOD, "the file name must be", name="history.md")
 
+    def test_split_part_with_a_letter(self):
+        # M3.1b2 (#368): the parts of a split slice were named b2a and
+        # b2b; the refusal names the rule, slice-brief step 1.
+        for bad in ("M3.1b2a.md", "M3.1ba.md", "M3.1b23.md"):
+            self.assertProblem(GOOD, "a part of a split slice takes a digit", name=bad)
+
     def test_title(self):
         self.assertProblem(GOOD.replace("# M2.9e: input history", "# input history"), "the first line must be")
 
