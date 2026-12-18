@@ -708,12 +708,15 @@ func TestJoinWhileWaiting(t *testing.T) {
 }
 
 // C13 (B8): the end says `joined #ops` dim, or the server's error as a
-// warning, ErrNoRooms too; the view stays; each goes after 10 s or at the
-// next key.
+// warning, ErrNoRooms too; each goes after 10 s or at the next key. M3.1d4
+// (B10, C12): when the follow ended first (here by an edit of the draft)
+// the view stays; with it lasting the room opens and nothing is said
+// (TestJoinFollowOpens).
 func TestJoinEnd(t *testing.T) {
 	m, _, _ := joinShell(Options{}, 100, 30)
 	joinLineRun(m, "/join lab")
 	feed(m, outboxOf(joinEntry(401, "lab", client.Queued)))
+	keys(m, "x", "backspace") // an edit ends the follow (B2)
 	feed(m, roomsPut(0, client.Room{ID: "lab", Title: "Lab"}), joinEnd(401, "lab", nil), outboxOf())
 	if noteText(m) != "joined #Lab" || m.notice.st != stFaint {
 		t.Errorf("bar %q (%v)", noteText(m), m.notice.st)
@@ -805,7 +808,9 @@ func TestJoinHostileName(t *testing.T) {
 	feed(m, listing(0, client.NotJoinedRoom{ID: "bad", Title: title, Members: -1}, client.NotJoinedRoom{ID: "bad2", Title: title, Private: true, Members: -1}))
 	joinLineRun(m, "/join bad")
 	check("joining", noteText(m))
-	feed(m, outboxOf(joinEntry(401, "bad", client.Queued)), joinEnd(401, "bad", nil))
+	feed(m, outboxOf(joinEntry(401, "bad", client.Queued)))
+	keys(m, "x") // an edit ends the follow: the answer says `joined` (M3.1d4, B10)
+	feed(m, joinEnd(401, "bad", nil))
 	check("joined", noteText(m))
 	joinLineRun(m, "/join bad2")
 	if !strings.Contains(noteText(m), m.glyphs().lock) {

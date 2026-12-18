@@ -528,6 +528,10 @@ type Shell struct {
 	follow    int
 	following bool
 	followDue bool
+	// jf: the follow of the newest /join (joinfollow.go, slice M3.1d4);
+	// openedNow: the update opened its room, a choice of the user's.
+	jf        *joinFollow
+	openedNow bool
 	// insecureYes: the new addresses /add-server had a yes to the N79
 	// question for, this run, by normalized address (B4; signin.go).
 	insecureYes map[string]bool
@@ -569,15 +573,19 @@ func (m *Shell) pop() {
 
 func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	prev := m.cur
+	m.openedNow = false
 	input := m.attend(msg)
 	var cmd tea.Cmd
 	if !m.statusAnswerMsg(msg) && !m.statusTickMsg(msg) {
-		was := m.draft
+		was, jf := m.draft, m.jf
 		cmd = m.update(msg)
 		m.editEndsFollow(msg, was)
+		m.editEndsJoinFollow(msg, was, jf)
 		m.editChoosesRoom(msg, was)
 	}
 	m.followAdded()
+	m.joinSettle()
+	m.followJoined()
 	m.settleRooms()
 	cmd = tea.Batch(cmd, m.dropPaste())
 	if swapped, c := m.swapDraft(); swapped {
@@ -592,7 +600,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		cmd = tea.Batch(cmd, c)
 	}
-	if m.cur != prev && !input {
+	if m.cur != prev && !input && !m.openedNow {
 		// Made current on its own: not read until input (decision 4B).
 		m.chosen = false
 	}
