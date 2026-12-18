@@ -34,8 +34,8 @@ import (
 // and Unread follow.
 //
 // The sidebar's rooms are the session's RoomList, whole (roomsList): it
-// comes just before the event that changed them, so each case sees the
-// rooms as that event left them.
+// comes just before the event that changed them, if any, so each case
+// sees the rooms as that event left them.
 func (m *Shell) event(msg serverMsg) tea.Cmd {
 	i := msg.i
 	if i < 0 || i >= len(m.servers) {

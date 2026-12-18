@@ -9,8 +9,8 @@ import (
 )
 
 // The tests feed a shell session events by hand. A session sends the
-// sidebar's rooms as a RoomList, just before the event that changed them
-// (internal/client/roomlist.go); sideSim stands in for that part of each
+// sidebar's rooms as a RoomList, just before the event that changed them,
+// if any (internal/client/roomlist.go); sideSim stands in for that part of each
 // server's session: feed shows it every event it passes on, and passes on
 // the RoomList it would send first. Its rules are the session's, and a
 // new session's sideSim starts from the rooms shown, as connect seeds it.
