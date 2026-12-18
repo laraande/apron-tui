@@ -171,8 +171,9 @@ class BriefToPr(unittest.TestCase):
 
     def test_fix_spec_review_when_its_paths_call_for_it(self):
         # pr-ready's review table, Spec column: a fix run started with
-        # `spec: false` still gets the spec review when its changed paths
-        # are in a package the column names (#350, #357).
+        # `spec: false` still gets the spec review when a changed path is in
+        # a package the column names (#350, #357: auth, persist), is the
+        # `protocol` submodule, or is NOTES.md.
         for path in ("internal/persist/state.go", "internal/auth/store_test.go",
                      "internal/proto/frame.go", "internal/client/loop.go",
                      "internal/store/replay.go", "internal/sanitize/text.go",
@@ -200,7 +201,18 @@ class BriefToPr(unittest.TestCase):
     def test_checks_report_the_changed_paths(self):
         prompt = self.call(self.run_script(FIX_ARGS, clean()), "checks")["prompt"]
         self.assertIn("`changed`", prompt)
-        self.assertIn("git -C " + WT + " diff --name-only " + "a" * 40 + "...HEAD", prompt)
+        # --no-renames: a file moved out of a Spec-column package lists its
+        # old path too; core.quotePath=false: a non-ASCII path is not quoted.
+        self.assertIn("git -C " + WT + " -c core.quotePath=false diff --no-renames --name-only "
+                      + "a" * 40 + "...HEAD", prompt)
+
+    def test_fix_checks_without_changed_leave_it_to_spec(self):
+        # A run resumed from one whose checks result predates `changed`.
+        checks = {k: v for k, v in GREEN.items() if k != "changed"}
+        out = self.run_script(FIX_ARGS, clean(checks=checks))
+        self.assertEqual(out["result"]["status"], "built")
+        self.assertNotIn("spec review", self.labels(out))
+        self.assertEqual(out["result"]["spec_paths"], [])
 
     def test_red_checks_get_one_fix_round(self):
         results = clean(checks=[{"__seq": 1}, RED, GREEN], **{"fix checks": FIXED})
