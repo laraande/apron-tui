@@ -526,12 +526,12 @@ func TestCompletionRoomsFollow(t *testing.T) {
 		t.Fatalf("chosen %q", chosen)
 	}
 	// A room joined before it: the ▶ stays on general.
-	feed(m, serverMsg{0, client.RoomsUpdated{Joined: []client.Room{{ID: "aaa", Title: "aaa"}}}})
+	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "aaa", Title: "aaa"}}}})
 	if ids, chosen := roomIDs(m); chosen != "general" || ids[0] != "aaa" {
 		t.Errorf("joined: rows %q, chosen %q", ids, chosen)
 	}
 	// Renamed: the row's name follows.
-	feed(m, serverMsg{0, client.RoomsUpdated{Joined: []client.Room{{ID: "general", Title: "main hall", Tracked: true}}}})
+	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "general", Title: "main hall", Tracked: true}}}})
 	if got := plainScreen(m); !strings.Contains(got, "main hall") {
 		t.Errorf("rename not shown:\n%s", got)
 	}

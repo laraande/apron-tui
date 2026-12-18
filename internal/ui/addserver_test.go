@@ -449,7 +449,7 @@ func TestN62_AddServerFollowsOnlyFirstList(t *testing.T) {
 	}{
 		{"empty list",
 			[]tea.Msg{withRooms, serverMsg{2, client.RoomsListed{}}, serverMsg{2, client.StateChanged{State: client.Live}}},
-			[]tea.Msg{serverMsg{2, client.RoomsUpdated{Joined: lobby}}},
+			[]tea.Msg{simMsg{2, roomsUpdated{Joined: lobby}}},
 		},
 		{"empty list, then a new connection's",
 			[]tea.Msg{withRooms, serverMsg{2, client.RoomsListed{}}, serverMsg{2, client.StateChanged{State: client.Live}}},

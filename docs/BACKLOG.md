@@ -935,6 +935,69 @@ the entry itself. An entry is removed in the PR that fixes it.
   calls around `editPrefs`' exec); a test that sends SIGINT during the
   exec and sees the UI keep running.
 
+### The paging rows' hand check fails at its first check
+
+- **Kind:** bug
+- **What goes wrong:** `make handcheck` fails `handcheck/m2.4a2.hc`
+  at its first check, "scrolling to the top loads the page before,
+  under the older row": its last step, `see-not "m020"`, finds `m020`
+  on screen, since the whole history had loaded by then. The cause is
+  not confirmed: it may be the load ahead while scrolling (slice
+  M2.4a3, PR #187, 2026-12-11), which loads the next page when `g`
+  reaches the top, added after the scenario was written (2026-12-10).
+  Then the scenario is stale and the app is right; otherwise the pane
+  loads more than one page on `g`, a product bug.
+- **Where seen:** the hand check of the RoomList refactor
+  (refactor/roomlist-snapshot, PR #380), 2026-12-17; it fails the
+  same way on main (PR #378's head).
+- **Severity:** low: the paging works; the hand check of a PR that
+  runs this scenario reports a failure that is not its own.
+- **Fix:** fix lane: find which it is (the `--debug` frame log shows
+  each history request the pane makes on `g`); then change the
+  scenario's checks to what the load ahead shows, or fix the extra
+  load with a failing test first.
+
+### A RoomList for each room that catches up
+
+- **Kind:** bug
+- **What goes wrong:** the session sends a whole `RoomList` each time a
+  room's marks change, so at start, with n tracked rooms, each first
+  recovery sends a list of n rows: the client builds, sorts and
+  compares n rows n times (the UI keeps unchanged rows since the
+  RoomList refactor, so its share is small). While the shell is
+  blocked (an editor from Preferences), the relay in
+  `internal/ui/run.go` holds every one of them, up to 4096 lists, where
+  it holds at most one `RoomView` per room. Also, `recovered`,
+  `untrackAll`, `state`, `recoveryFailed`, `newAccount` and
+  `threadChanged` in `internal/client/roomlist.go` mark the list dirty
+  even when nothing changed, so the dirty flag's shortcut misses them.
+- **Where seen:** the second code review of the RoomList refactor
+  (refactor/roomlist-snapshot, PR #380), 2026-12-17; not seen in use.
+- **Severity:** low: it costs only with hundreds of rooms (memory
+  while blocked, start time on the Raspberry Pi).
+- **Fix:** fix lane: send at most one `RoomList` per loop turn, before
+  the first event of the turn that changed the rooms, or let the relay
+  keep one held `RoomList` per session where no event depends on the
+  older one; mark dirty only on a real change. A test with many rooms
+  asserting the number of lists sent.
+
+### A room tracked again keeps its old ready mark
+
+- **Kind:** bug
+- **What goes wrong:** a room that was tracked, became direct (a server
+  frame without `history`), and is tracked again (history back, the
+  next listing) keeps the `Ready` it had: the sidebar shows no … while
+  it catches up again. `listing`, `put` and `untrackAll` in
+  `internal/client/roomlist.go` keep the marks on purpose; nothing
+  resets them when the row is tracked again. The UI before the
+  RoomList refactor did the same.
+- **Where seen:** the second code review of the RoomList refactor
+  (PR #380), 2026-12-17; pre-existing.
+- **Severity:** low: the history capability rarely comes and goes.
+- **Fix:** with the deferred questions on losing and regaining the
+  history capability (M2.4): reset `Ready` and `Failed` when a row goes
+  from direct to tracked, with a failing test first.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1716,23 +1779,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a tap on any visible row of a draft, wrapped or with
   wide characters, puts the cursor at the tapped place, pinned by tests.
 
-### Sidebar rooms as one `RoomList` snapshot
-
-- **Kind:** chore
-- **What:** the M2 design review's decision 2 (docs/reviews/design-m2.md,
-  D-M2, accepted 2026-12-15): what the UI draws comes as a snapshot per
-  thing, as DESIGN §3 says. The sidebar's rooms become one `RoomList`
-  snapshot per server, in place of the second model `internal/ui/rooms.go`
-  keeps in step from six event types (`RoomsListed`, `RoomsUpdated`,
-  `RoomRecovered`, `RoomRecovery`, `RoomRestarted`, and `MessageApplied`
-  without `rooms`). Record events (`MessageApplied`, `CheckpointMoved`)
-  stay for `tail` and the bell. New M3 events (members, typing) are
-  snapshots from the start.
-- **When:** its own PR, before M3's rooms-not-joined slice (PLAN, M3
-  item 14), which changes what a room row is.
-- **Done when:** the sidebar is drawn from `RoomList` alone, its goldens
-  and tests unchanged, and DESIGN §3 lists the events as they are.
-
 ### Outbox writes in the UI and their results
 
 - **Kind:** chore
@@ -1897,6 +1943,23 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the `/` rows show each command's hint dim after its
   name, as the mockup does, with a test that every command of a working
   row that runs has both, and the goldens are updated.
+
+### UI tests feed `RoomList` themselves
+
+- **Kind:** chore
+- **What:** the RoomList refactor (2026-12-17) kept the UI tests'
+  inputs: a test stand-in, `sideSim` (`internal/ui/roomlist_test.go`),
+  turns the old room events into `RoomList` as the session did, so the
+  goldens were proven unchanged. It is a second copy of the session's
+  room rules in test code: the UI's rule tests (`TestRoomEvents`,
+  `TestEllipsisFollowsTracked`) exercise the copy, and the real rules
+  are pinned only by `internal/client/roomlist_test.go`.
+- **When:** before or in M3's rooms-not-joined slice (PLAN, M3 item
+  14), which changes what a room row is (decided 2026-12-17).
+- **Done when:** each UI test feeds `client.RoomList` (a helper that
+  builds rows), `sideSim` and the `simMsg` inputs are gone, the UI's
+  rule tests that only checked the session's rules move to or are
+  covered by client tests, and the goldens are unchanged.
 
 ## When the phone can reach the Pi
 

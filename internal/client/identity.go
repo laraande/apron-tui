@@ -152,6 +152,10 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	if same {
 		l.st.copySaved(prev, you.UserID)
 	}
+	if !same {
+		l.st.side.newAccount()
+	}
+	l.sendRooms()
 	l.emit(IdentityChanged{You: you, Previous: prev, SameAccount: same})
 	l.st.userID = you.UserID
 	l.st.loadSaved(prev, same)
@@ -338,5 +342,7 @@ func (l *loop) probeResult(res jsontext.Value, err error) {
 	for i, id := range ids {
 		rooms[i] = l.roomOf(id, nil)
 	}
+	l.st.side.listing(rooms, true)
+	l.sendRooms()
 	l.emit(RoomsListed{Joined: rooms, Partial: true})
 }

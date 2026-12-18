@@ -125,7 +125,7 @@ type sessionState struct {
 	savedState
 	// threadNewest is the newest position known of each joined thread
 	// that the session may mark "changed" (threadpos.go, M3.1a B3);
-	// threadSent the ThreadChanged last sent for each, by room.
+	// threadSent the threads marked, as RoomList sends them (Changed).
 	// noHistory: the server lacks the history capability, so no thread
 	// is marked (B6).
 	threadNewest map[string]store.LogID
@@ -154,6 +154,9 @@ type sessionState struct {
 	// bound the work (the Pi budget).
 	recordWork int
 	mutes      mutes
+	// side is the joined rooms the sidebar draws, sent as RoomList
+	// (roomlist.go).
+	side sidebar
 }
 
 // loop is the state of one connection.
@@ -261,6 +264,8 @@ func (l *loop) emit(e Event) {
 
 func (l *loop) setState(st State, reason string) {
 	l.state = st
+	l.st.side.state(st)
+	l.sendRooms()
 	l.emit(StateChanged{State: st, Reason: reason})
 }
 
@@ -516,6 +521,8 @@ func (l *loop) applyServer(srv proto.Server) error {
 	first := l.server == nil
 	prev := l.server
 	l.server = &srv
+	l.st.side.server(&srv)
+	l.sendRooms()
 	l.emit(ServerChanged{Server: srv, OtherVersion: srv.Apron != 10 && srv.Apron != 11})
 	if !srv.HasCapability("status") && l.st.statusKnown {
 		// §3.1: the frame fully replaces the last; without status there

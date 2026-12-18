@@ -355,22 +355,22 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 			}
 		}
 	}
-	// After the tracking above, so each room's Tracked is current.
-	ev := RoomsUpdated{Joined: l.roomsOf(u.Joined, left...), Updated: l.roomsOf(u.Updated, left...), Left: left}
+	// After the tracking above, so each room's Tracked is current. N39: a
+	// room in both joined and left is left.
+	joined, updated := l.roomsOf(u.Joined, left...), l.roomsOf(u.Updated, left...)
 	// N85: a membership, or a new name in users, changes the name of a
 	// room named after its people.
 	sent := roomIDs(slices.Concat(u.Joined, u.Updated, u.Left))
 	for _, id := range slices.Concat(roomIDs(u.Memberships), renamed) {
 		if !slices.Contains(sent, id) {
 			if r := l.roomOf(id, nil); namedByPeople(r) {
-				ev.Updated = append(ev.Updated, r)
+				updated = append(updated, r)
 				sent = append(sent, id)
 			}
 		}
 	}
-	if len(ev.Joined)+len(ev.Updated)+len(ev.Left) > 0 {
-		l.emit(ev)
-	}
+	l.st.side.update(joined, updated, left)
+	l.sendRooms()
 	for _, id := range roomIDs(slices.Concat(u.Joined, u.Updated)) {
 		t := l.tracked(id)
 		if t == nil {

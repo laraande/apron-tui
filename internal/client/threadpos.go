@@ -16,18 +16,6 @@ import (
 // messages (ownThreadPos), and compares it with the thread's saved T. Opened threads are tracked, and their T
 // follows the tip (moved).
 
-// ThreadChanged says that a joined thread that is not open has, or no
-// longer has, news since its saved position T: the sidebar's ◦ mark
-// (docs/DESIGN.md §8.4, M3.1a B3). It is sent when the mark appears and
-// when it goes (the thread was opened, marked read, left, or the server
-// lost history or rooms); a thread without it has never had one sent.
-type ThreadChanged struct {
-	RoomID  string
-	Changed bool
-}
-
-func (ThreadChanged) event() {}
-
 // noteThreadPos notes lg as a position of the thread room, from a room
 // record's latest_log_id, a live record that is not your own message, or
 // your own (ownThreadPos).
@@ -81,7 +69,7 @@ func (st *sessionState) ownThreadPos(room string, lg store.LogID) {
 
 // syncThreads decides each joined thread's mark, saves the T of a thread
 // that has none yet (B4: its newest known position when first seen), and
-// sends ThreadChanged for each mark that changed. It runs with the unread
+// sends the RoomList whose Changed marks changed. It runs with the unread
 // counts (syncUnread).
 func (st *sessionState) syncThreads(emit func(Event)) {
 	if st.store == nil {
@@ -118,7 +106,7 @@ func (st *sessionState) syncThreads(emit func(Event)) {
 	for _, room := range slices.Sorted(maps.Keys(st.threadSent)) {
 		if !now[room] {
 			delete(st.threadSent, room)
-			emit(ThreadChanged{RoomID: room})
+			st.side.threadChanged(room, false)
 		}
 	}
 	for _, room := range slices.Sorted(maps.Keys(now)) {
@@ -127,9 +115,10 @@ func (st *sessionState) syncThreads(emit func(Event)) {
 				st.threadSent = map[string]bool{}
 			}
 			st.threadSent[room] = true
-			emit(ThreadChanged{RoomID: room, Changed: true})
+			st.side.threadChanged(room, true)
 		}
 	}
+	st.side.send(emit)
 }
 
 // markThreads is a mark read (MarkRead) over the thread room, or with all

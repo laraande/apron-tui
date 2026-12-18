@@ -40,9 +40,8 @@ func (m *Shell) noticesState(i int, ev client.StateChanged) {
 }
 
 // noticesMessage logs a message of server i that may be a notice
-// without a room. It runs after the rooms have taken the event
-// (roomLearned, in events.go's MessageApplied case), so that a room
-// learned from a message counts as a room of the sidebar.
+// without a room. The RoomList that adds a room learned from the message
+// comes before it, so that room counts as a room of the sidebar.
 func (m *Shell) noticesMessage(i int, ev client.MessageApplied) {
 	linked := ev.Change == client.ChangeNotice && m.linkAnswer(i, ev.Message)
 	switch {

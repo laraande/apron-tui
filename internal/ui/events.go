@@ -32,6 +32,10 @@ import (
 // UserRemoved, RoomRestarted) changes nothing on screen: a restarted
 // room's saved cursor is its session's to forget (D-M1), and its view
 // and Unread follow.
+//
+// The sidebar's rooms are the session's RoomList, whole (roomsList): it
+// comes just before the event that changed them, if any, so each case
+// sees the rooms as that event left them.
 func (m *Shell) event(msg serverMsg) tea.Cmd {
 	i := msg.i
 	if i < 0 || i >= len(m.servers) {
@@ -42,7 +46,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	switch ev := msg.ev.(type) {
 	case client.StateChanged:
 		m.logState(i, ev)
-		m.sideRooms(i, roomless, m.roomsState(i, ev))
+		m.roomsState(i, ev)
 		m.paneState(i, ev)
 		m.noticesState(i, ev)
 		m.rowsState(i, ev)
@@ -75,31 +79,23 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		s.you(ev.You)
 		m.sideRooms(i, roomless, true)
 		m.dirtyPanes(i)
+	case client.RoomList:
+		s.roomsList(ev)
+		m.sideRooms(i, roomless, true)
+		m.prunePanes(i)
 	case client.RoomsListed:
 		m.logListed(i, ev)
-		m.sideRooms(i, roomless, s.roomsListed(ev))
-		m.prunePanes(i)
 		m.followListed(i, ev)
-	case client.RoomsUpdated:
-		m.sideRooms(i, roomless, s.roomsUpdated(ev))
-		m.prunePanes(i)
 	case client.RoomRecovery:
 		m.logRecovery(i, ev)
-		m.sideRooms(i, roomless, s.roomRecovery(ev))
 		m.rowsRecovery(i, ev)
 	case client.RoomRecovered:
-		m.sideRooms(i, roomless, s.roomRecovered(ev))
 		m.rowsRecovered(i, ev)
 	case client.MessageApplied:
-		m.sideRooms(i, roomless, s.roomLearned(ev))
 		m.paneNotice(i, ev)
 		m.noticesMessage(i, ev)
 	case client.Unread:
 		s.unreadEvent(ev)
-	case client.ThreadChanged:
-		if r := s.rooms[ev.RoomID]; r != nil {
-			r.changed = ev.Changed
-		}
 	case client.RoomView:
 		m.paneRoomView(i, ev)
 	case client.Warning:

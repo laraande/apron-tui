@@ -160,6 +160,10 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	issued := ar.Token != "" && offers(l.server, "token")
 	l.st.noSave = scheme == "guest" && !issued // as tail (N68)
 	l.st.loadSaved(prev, false)
+	if l.newIdentity {
+		l.st.side.newAccount()
+	}
+	l.sendRooms()
 	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: issued, Previous: prev, Scheme: scheme})
 	l.seed()
 	if l.server.HasCapability("rooms") {

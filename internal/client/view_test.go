@@ -419,15 +419,13 @@ func TestN91_OpenedThreadSentTracked(t *testing.T) {
 		h.s.Watch("t")
 		c.Take("history", `{"room_id":"t"}`)
 		tracked := false
-		for _, e := range collect(h) {
-			if u, ok := e.(RoomsUpdated); ok {
-				for _, r := range u.Updated {
-					tracked = tracked || r.ID == "t" && r.Tracked
-				}
+		for _, rl := range eventsOf[RoomList](collect(h)) {
+			for _, r := range rl.Rooms {
+				tracked = tracked || r.ID == "t" && r.Tracked
 			}
 		}
 		if !tracked {
-			t.Error("no RoomsUpdated with the thread tracked")
+			t.Error("no RoomList with the thread tracked")
 		}
 	})
 }

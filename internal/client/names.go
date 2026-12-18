@@ -198,7 +198,7 @@ func oldID(u *proto.User) string {
 // resendPeople sends again the rooms among ids that are named after their
 // people, whose members or names changed (N85).
 func (l *loop) resendPeople(ids []string) {
-	var ev RoomsUpdated
+	var updated []Room
 	seen := map[string]bool{}
 	for _, id := range ids {
 		if seen[id] {
@@ -206,10 +206,9 @@ func (l *loop) resendPeople(ids []string) {
 		}
 		seen[id] = true
 		if r := l.roomOf(id, nil); namedByPeople(r) {
-			ev.Updated = append(ev.Updated, r)
+			updated = append(updated, r)
 		}
 	}
-	if len(ev.Updated) > 0 {
-		l.emit(ev)
-	}
+	l.st.side.update(nil, updated, nil)
+	l.sendRooms()
 }

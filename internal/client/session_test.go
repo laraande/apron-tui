@@ -32,6 +32,9 @@ type harness struct {
 	commands  []CommandDone
 	names     []NameDone
 	youUpd    []YouUpdated
+	// changed are the threads the RoomLists read so far marked changed
+	// (threadpos_test.go).
+	changed map[string]bool
 	// epochs are the log epochs the Unread events named (epoch.go), by
 	// room, for the Reads a test makes.
 	mu     sync.Mutex
@@ -80,6 +83,12 @@ func (h *harness) note(e Event) {
 // start runs a session against srv. mut may change the config.
 func start(t *testing.T, srv *fakeserver.Server, mut func(*Config)) *harness {
 	t.Helper()
+	return startWith(t, srv, mut, nil)
+}
+
+// startWith is start, with before run on the session before Run.
+func startWith(t *testing.T, srv *fakeserver.Server, mut func(*Config), before func(*Session)) *harness {
+	t.Helper()
 	cfg := Config{Address: srv.URL, Agent: "apron-tui/test", DialContext: nil}
 	if srv.URL == "ws://localhost/" {
 		cfg.DialContext = srv.Dial
@@ -92,6 +101,9 @@ func start(t *testing.T, srv *fakeserver.Server, mut func(*Config)) *harness {
 		t.Fatal(err)
 	}
 	s.rand = func() float64 { return 0.5 } // the middle of each backoff range
+	if before != nil {
+		before(s)
+	}
 	// The buffer holds a start with thousands of rooms (a RoomRecovered
 	// each): a test reads its events after the loop has run.
 	ctx, cancel := context.WithCancel(t.Context())
@@ -699,8 +711,8 @@ func TestN29_RoomTitleWithLoneSurrogate(t *testing.T) {
 	signIn(t, c, guestServer, `{"joined":[]}`)
 	h.waitState(Live)
 	c.Notify("room_update", `{"joined":[{"room_id":"odd","title":"a\ud800b\u001b[31m\u0085\u202eZ","log_id":"50"}]}`)
-	if u := waitFor[RoomsUpdated](h); len(u.Joined) != 1 || u.Joined[0].Title != want {
-		t.Errorf("sidebar room %+v, want title %q", u.Joined, want)
+	if u := waitFor[RoomList](h); len(u.Rooms) != 1 || u.Rooms[0].Title != want {
+		t.Errorf("sidebar room %+v, want title %q", u.Rooms, want)
 	}
 	answerEmpty(t, c)
 	c.Notify("message", `{"message_id":"60","log_id":"60","room_id":"odd","from":{"user_id":"a"},"body":{"text":"x"}}`)

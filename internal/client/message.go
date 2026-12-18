@@ -20,10 +20,19 @@ func (l *loop) messageFrame(raw jsontext.Value) {
 		return
 	}
 	if m.Transient() {
-		l.emit(MessageApplied{Change: ChangeNotice, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
+		l.applied(MessageApplied{Change: ChangeNotice, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
 		return
 	}
 	l.liveMessage(&m, raw)
+}
+
+// applied reports a message that changed what is shown, or a transient
+// notice: on a server that learns its rooms from messages, its room is
+// one from now on, sent before it (RoomList).
+func (l *loop) applied(ev MessageApplied) {
+	l.st.side.message(ev.Change, ev.Message.RoomID, ev.RoomTitle)
+	l.sendRooms()
+	l.emit(ev)
 }
 
 // applyMessage applies a message notification (§3.5.3) and reports it when
@@ -40,7 +49,7 @@ func (l *loop) applyMessage(raw jsontext.Value) {
 		return
 	}
 	if m.Transient() {
-		l.emit(MessageApplied{Change: ChangeNotice, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
+		l.applied(MessageApplied{Change: ChangeNotice, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
 		return
 	}
 	l.applyDecoded(&m, raw)
@@ -68,12 +77,12 @@ func (l *loop) applyDecoded(m *proto.Message, raw jsontext.Value) *candidate {
 	}
 	if inner != nil {
 		if ch, ok := inner.after(l, false); ok {
-			l.emit(MessageApplied{Change: ch, Message: inner.m, Raw: inner.raw, RoomTitle: l.roomTitle(inner.m.RoomID)})
+			l.applied(MessageApplied{Change: ch, Message: inner.m, Raw: inner.raw, RoomTitle: l.roomTitle(inner.m.RoomID)})
 		}
 	}
 	if outer != nil {
 		if ch, ok := outer.after(l, true); ok {
-			l.emit(MessageApplied{Change: ch, Message: *m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
+			l.applied(MessageApplied{Change: ch, Message: *m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
 		}
 	}
 	return outer

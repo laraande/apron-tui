@@ -133,7 +133,8 @@ type Room struct {
 	Parent  string
 	Private bool // private: true (§4.2.4)
 	// Tracked: the session recovers the room (docs/DESIGN.md §6.3): until
-	// a RoomRecovered for it, what it shows is not caught up. A thread
+	// its RoomRow in a RoomList is Ready, what it shows is not caught up.
+	// A thread
 	// that was not opened, and every room on a server without history,
 	// is not tracked (direct).
 	Tracked bool
@@ -169,16 +170,6 @@ type RoomsListed struct {
 	// Partial: the rooms of a history page without room_id (N6), not a
 	// full listing: a room missing from it may still be joined.
 	Partial bool
-}
-
-// RoomsUpdated reports a room_update (§4.2.3): rooms joined, room records
-// that changed, and rooms left. Joined and Updated hold the rooms as
-// stored after the update, Tracked as the session tracks them after it. A
-// room in both joined and left is left (N39).
-type RoomsUpdated struct {
-	Joined  []Room
-	Updated []Room
-	Left    []string // room_ids
 }
 
 // RoomRecovered reports that a tracked room's recovery completed: what it
@@ -251,7 +242,6 @@ func (StateChanged) event()    {}
 func (ServerChanged) event()   {}
 func (SignedIn) event()        {}
 func (RoomsListed) event()     {}
-func (RoomsUpdated) event()    {}
 func (RoomRecovered) event()   {}
 func (MessageApplied) event()  {}
 func (Notice) event()          {}

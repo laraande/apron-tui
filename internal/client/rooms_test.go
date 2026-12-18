@@ -46,24 +46,47 @@ func TestN80_RoomsListedCarryParentAndPrivate(t *testing.T) {
 	})
 }
 
-// A room_update reaches the UI as RoomsUpdated, with the rooms as stored
+// roomsIn is the rooms of a RoomList.
+func roomsIn(rl RoomList) []Room {
+	var out []Room
+	for _, r := range rl.Rooms {
+		out = append(out, r.Room)
+	}
+	return out
+}
+
+// lastRoom is room id as the last RoomList among evs that holds it sent
+// it, and whether one did.
+func lastRoom(evs []Event, id string) (Room, bool) {
+	var r Room
+	found := false
+	for _, rl := range eventsOf[RoomList](evs) {
+		for _, x := range rl.Rooms {
+			if x.ID == id {
+				r, found = x.Room, true
+			}
+		}
+	}
+	return r, found
+}
+
+// A room_update reaches the UI as a RoomList, with the rooms as stored
 // after it (§4.2.3); a frame with no room in it sends nothing.
 func TestRoomsUpdated(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
 		c.Notify("room_update", `{"joined":[{"room_id":"t","log_id":"101","title":"T","parent_room_id":"a","private":true},{"room_id":"x","log_id":"102","title":"X"}],"updated":[`+roomRec("a", "100", "1")+`]}`)
-		got := waitFor[RoomsUpdated](h)
-		if !slices.Equal(got.Joined, []Room{{ID: "t", Title: "T", Parent: "a", Private: true}, {ID: "x", Title: "X", Tracked: true}}) ||
-			!slices.Equal(got.Updated, []Room{{ID: "a", Title: "A", Tracked: true}}) || len(got.Left) != 0 {
+		got := waitFor[RoomList](h)
+		if !slices.Equal(roomsIn(got), []Room{{ID: "a", Title: "A", Tracked: true}, {ID: "t", Title: "T", Parent: "a", Private: true}, {ID: "x", Title: "X", Tracked: true}}) {
 			t.Errorf("updated %+v", got)
 		}
 		c.Notify("room_update", `{"left":[{"room_id":"a"}]}`)
-		if got := waitFor[RoomsUpdated](h); !slices.Equal(got.Left, []string{"a"}) {
+		if got := waitFor[RoomList](h); slices.ContainsFunc(got.Rooms, func(r RoomRow) bool { return r.ID == "a" }) {
 			t.Errorf("left %+v", got)
 		}
 		c.Notify("room_update", `{"users":[{"user_id":"u"}]}`)
-		c.Notify("room_update", `{"updated":[`+roomRec("t", "101", "1")+`]}`)
-		if got := waitFor[RoomsUpdated](h); len(got.Updated) != 1 || got.Updated[0].ID != "t" {
+		c.Notify("room_update", `{"updated":[{"room_id":"t","log_id":"102","title":"T2","parent_room_id":"x"}]}`)
+		if got := waitFor[RoomList](h); !slices.ContainsFunc(got.Rooms, func(r RoomRow) bool { return r.ID == "t" && r.Title == "T2" }) {
 			t.Errorf("an update without rooms sent an event; next %+v", got)
 		}
 	})
@@ -93,15 +116,14 @@ func TestRoomRecovered(t *testing.T) {
 
 // N39 in room_update: a room in both joined and left is left. It is not
 // reported joined, and the session does not track it (it started a
-// recovery for a room nobody shows).
+// recovery for a room nobody shows). The RoomList that leaves it out is
+// TestN39_LeftWinsInRoomUpdateRoomList's: here the rooms do not change,
+// so none is sent.
 func TestN39_LeftWinsInRoomUpdate(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
 		c.Notify("room_update", `{"joined":[{"room_id":"y","log_id":"101","title":"Y"}],"left":[{"room_id":"y"}]}`)
-		got := waitFor[RoomsUpdated](h)
-		if len(got.Joined) != 0 || !slices.Equal(got.Left, []string{"y"}) {
-			t.Errorf("updated %+v", got)
-		}
+		collect(h)
 		onLoop(h, func(l *loop) {
 			if l.tracked("y") != nil {
 				t.Error("y is tracked")
@@ -172,9 +194,8 @@ func TestN85_PeopleOfUntitledPrivateRoom(t *testing.T) {
 			}
 		})
 		c.Notify("room_update", `{"memberships":[{"log_id":"9","room_id":"me","members":[{"user":{"user_id":"cy","name":"Cy"},"joined":true}]}]}`)
-		up := waitFor[RoomsUpdated](h)
-		if len(up.Updated) != 1 || up.Updated[0].ID != "me" || up.Updated[0].People == nil ||
-			!reflect.DeepEqual(up.Updated[0].People.Others, []Person{{"cy", "Cy"}}) {
+		up, ok := lastRoom(collect(h), "me")
+		if !ok || up.People == nil || !reflect.DeepEqual(up.People.Others, []Person{{"cy", "Cy"}}) {
 			t.Errorf("after a membership %+v", up)
 		}
 	})
@@ -193,16 +214,8 @@ func TestN85_MembersFollowMemberships(t *testing.T) {
 		c.Reply(hr.ID, `{"rooms":[{"room_id":"r1","log_id":"1006","private":true}],"memberships":[{"log_id":"1007","room_id":"r1","members":[{"user":{"user_id":"ken","name":"Ken"},"joined":true}]},{"log_id":"1008","room_id":"r1","members":[{"user":{"user_id":"ada","name":"Ada"},"joined":true}]}],"messages":[],"more":false,"first_log_id":"1006","last_log_id":"1008","latest_log_id":"1008","history_log_id":"1006"}`)
 		c.Notify("room_update", `{"memberships":[{"log_id":"1510","room_id":"r1","members":[{"user":{"user_id":"mal","name":"Mal"},"joined":true}]}]}`)
 		c.Notify("room_update", `{"memberships":[{"log_id":"2011","room_id":"r1","members":[{"user":{"user_id":"ken","name":"Ken"},"joined":false}]}]}`)
-		var last *People
-		for _, e := range collect(h) {
-			if u, ok := e.(RoomsUpdated); ok {
-				for _, r := range slices.Concat(u.Joined, u.Updated) {
-					if r.ID == "r1" {
-						last = r.People
-					}
-				}
-			}
-		}
+		r1, _ := lastRoom(collect(h), "r1")
+		last := r1.People
 		if last == nil || !reflect.DeepEqual(last.Others, []Person{{"mal", "Mal"}}) {
 			t.Errorf("last people %+v", last)
 		}
@@ -219,16 +232,8 @@ func TestN85_NamesFollowUsers(t *testing.T) {
 		c.Notify("room_update", `{"joined":[{"room_id":"r1","log_id":"1006","latest_log_id":"1006","history_log_id":"1006","private":true,"members":[{"user_id":"ada"},{"user_id":"ken","name":"Ken L"}]}],"users":[{"user_id":"ken","name":"Ken"}]}`)
 		hr := c.Take("history", "")
 		others := func() []Person {
-			var p *People
-			for _, e := range collect(h) {
-				if u, ok := e.(RoomsUpdated); ok {
-					for _, r := range slices.Concat(u.Joined, u.Updated) {
-						if r.ID == "r1" {
-							p = r.People
-						}
-					}
-				}
-			}
+			r, _ := lastRoom(collect(h), "r1")
+			p := r.People
 			if p == nil {
 				return nil
 			}
@@ -261,17 +266,8 @@ func TestN85_KnownTruncatedCleared(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
 		last := func(id string) *People {
-			var p *People
-			for _, e := range collect(h) {
-				if u, ok := e.(RoomsUpdated); ok {
-					for _, r := range slices.Concat(u.Joined, u.Updated) {
-						if r.ID == id {
-							p = r.People
-						}
-					}
-				}
-			}
-			return p
+			r, _ := lastRoom(collect(h), id)
+			return r.People
 		}
 		c.Notify("room_update", `{"memberships":[{"log_id":"200","room_id":"a","members":[{"user":{"user_id":"x"},"joined":true}]}]}`)
 		c.Notify("room_update", `{"joined":[{"room_id":"big","log_id":"300","latest_log_id":"300","history_log_id":"300","private":true,"member_count":40,"members":[{"user_id":"ada"},{"user_id":"ken"},{"user_id":"bo"}]}],"users":[{"user_id":"ken","name":"Ken"},{"user_id":"bo","name":"Bo"}]}`)
@@ -299,20 +295,9 @@ func TestN85_RejoinAndYourName(t *testing.T) {
 		c.Notify("room_update", `{"memberships":[{"log_id":"201","room_id":"r","members":[{"user":{"user_id":"bob","name":"Bob"},"joined":false}]}]}`)
 		c.Notify("room_update", `{"memberships":[{"log_id":"202","room_id":"r","members":[{"user":{"user_id":"bob","name":"Robert"},"joined":true}]}]}`)
 		c.Notify("user", `{"you":{"user_id":"ada","name":"Ada L"}}`)
-		var p *People
-		var you []YouUpdated
-		for _, e := range collect(h) {
-			switch e := e.(type) {
-			case RoomsUpdated:
-				for _, r := range slices.Concat(e.Joined, e.Updated) {
-					if r.ID == "r" {
-						p = r.People
-					}
-				}
-			case YouUpdated:
-				you = append(you, e)
-			}
-		}
+		evs := collect(h)
+		r, _ := lastRoom(evs, "r")
+		p, you := r.People, eventsOf[YouUpdated](evs)
 		if p == nil || !reflect.DeepEqual(p.Others, []Person{{"bob", "Robert"}, {"cy", "Cy"}}) {
 			t.Errorf("after the rejoin %+v", p)
 		}

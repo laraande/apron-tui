@@ -14,7 +14,7 @@ import (
 
 // The rooms of the sidebar and the switcher (docs/DESIGN.md §8.4; slice
 // M2.2c, the mockup's agreed options): each server's joined rooms, from
-// its session's events, in one order across servers: servers in
+// its session's RoomList, in one order across servers: servers in
 // servers.toml order, rooms alphabetically, threads under their room. The
 // first nine rows are numbered. Which room is current, and the rooms
 // visited before it, are the shell's.
@@ -25,10 +25,10 @@ type room struct {
 	id, title, parent string
 	private           bool
 	// tracked: the session recovers it (client.Room.Tracked). Until it has
-	// recovered once, or its recovery failed (ready), the sidebar shows …
-	// in place of a count (docs/DESIGN.md §4.5). Every other room is
-	// direct (§6.3: a thread never opened, a room learned from a message,
-	// any room without history): nothing more to learn.
+	// recovered once, or its recovery failed (ready, client.RoomRow), the
+	// sidebar shows … in place of a count (docs/DESIGN.md §4.5). Every
+	// other room is direct (§6.3: a thread never opened, a room learned
+	// from a message, any room without history): nothing more to learn.
 	tracked, ready bool
 	// failed: its last recovery failed. The session reports a failure
 	// once, until a recovery completes, so a new identity does not bring
@@ -42,8 +42,8 @@ type room struct {
 	// read is its read cursor and unread counts (unread.go).
 	read readState
 	// changed: a joined thread that is not open has news since its saved
-	// position (client.ThreadChanged, the sidebar's ◦; slice M3.1a). The
-	// session decides it; it comes back with each rebuilt row.
+	// position (client.RoomRow.Changed, the sidebar's ◦; slice M3.1a).
+	// The session decides it.
 	changed bool
 }
 
@@ -233,100 +233,79 @@ func newRoom(c client.Room) *room {
 	return r
 }
 
-// learns reports whether s's rooms are learned from messages (§3.4,
-// docs/DESIGN.md §8.4 fallback): the latest server frame has no rooms, or
-// the connection went live without a listing (N62).
-func (s *server) learns() bool { return !s.hasRooms || (s.live && !s.listed) }
-
-// untrackAll marks every room of s direct: the session recovers none of
-// them now, so none shows ….
-func (s *server) untrackAll() {
+// forgetReads forgets the read state of every room: the session forgot
+// the account's cursors (docs/DESIGN.md §5.7). The rooms' … and marks
+// are the session's: its RoomList before SignedIn or IdentityChanged
+// says them.
+func (s *server) forgetReads() {
 	for _, r := range s.rooms {
-		r.tracked = false
+		r.read = readState{}
 	}
 }
 
-// forgetRecovered brings back the … of every tracked room: for a new
-// identity, what it shows is worked out again (docs/DESIGN.md §5.7).
+// forgetRecovered is forgetReads, and brings back the … of every tracked
+// room and drops the threads' marks, as a session does for another
+// account (client sidebar.newAccount): for a new session that adopts
+// nothing (dropOtherUsers), which connect seeds with these rows.
 func (s *server) forgetRecovered() {
+	s.forgetReads()
 	for _, r := range s.rooms {
 		r.ready = r.failed
-		r.read = readState{} // the session forgot the account's cursors
-		// M3.1a: and its threads' marks; a new session sends only the
-		// marks it sets (found by the code review).
+		// M3.1a: a new session sends only the marks it sets (found by
+		// the code review).
 		r.changed = false
 	}
 }
 
 // The steps of the sidebar's rooms for a session event of server i
-// (events.go). Those that report a bool report whether the rooms may have
-// changed.
+// (events.go).
 
-// roomsUpdated applies a change to s's joined rooms.
-func (s *server) roomsUpdated(ev client.RoomsUpdated) bool {
-	for _, c := range slices.Concat(ev.Joined, ev.Updated) {
-		o := s.rooms[c.ID]
-		if o == nil && !slices.Contains(ev.Joined, c) {
-			continue // an update of a room not joined
+// roomsList puts the rooms of s's RoomList in place: the session decides
+// them (docs/DESIGN.md §3); each room keeps its read state, which is the
+// shell's (unread.go). A room whose name and place did not change is
+// kept as it is, its sort key too: a RoomList comes for each room that
+// catches up, and working out every name again for each would cost the
+// square of the rooms at start (found by the second code review).
+func (s *server) roomsList(ev client.RoomList) {
+	old := s.rooms
+	s.rooms, s.listed = nil, ev.Listed
+	for _, c := range ev.Rooms {
+		r := old[c.ID]
+		if r == nil || !sameName(r, c.Room) {
+			r = newRoom(c.Room)
+			if o := old[c.ID]; o != nil {
+				r.read = o.read
+			}
 		}
-		r := newRoom(c)
-		if o != nil {
-			r.ready, r.failed, r.read, r.changed = o.ready, o.failed, o.read, o.changed
-		}
+		r.tracked, r.ready, r.failed, r.changed = c.Tracked, c.Ready, c.Failed, c.Changed
 		s.addRoom(r)
 	}
-	for _, id := range ev.Left {
-		delete(s.rooms, id)
-	}
-	return true
 }
 
-// roomRecovered marks a room of s recovered.
-func (s *server) roomRecovered(ev client.RoomRecovered) bool {
-	if r := s.rooms[ev.RoomID]; r != nil {
-		r.failed = false
-		if !r.ready {
-			r.ready = true
-			return true
-		}
-	}
-	return false
+// sameName reports whether r already holds what c says of its name and
+// place, so its sort key stands. People are the same only as the same
+// pointer: a session makes them anew when they change.
+func sameName(r *room, c client.Room) bool {
+	return r.title == c.Title && r.parent == c.Parent && r.private == c.Private && r.people == c.People
 }
 
-// roomRecovery marks a room of s whose recovery failed.
-func (s *server) roomRecovery(ev client.RoomRecovery) bool {
-	// A room whose recovery failed shows no … : its failed mark comes
-	// with the pane's state rows and the counts (M2.2e, M2.2f).
-	if r := s.rooms[ev.RoomID]; r != nil && ev.Phase == client.PhaseFailed {
-		r.failed = true
-		if !r.ready {
-			r.ready = true
-			return true
-		}
+// roomList is s's rooms as the RoomList they were drawn from, sorted by
+// room_id: what a new session of s is seeded with (connect).
+func (s *server) roomList() client.RoomList {
+	rl := client.RoomList{Listed: s.listed, Rooms: make([]client.RoomRow, 0, len(s.rooms))}
+	for _, r := range s.rooms {
+		rl.Rooms = append(rl.Rooms, client.RoomRow{
+			Room:  client.Room{ID: r.id, Title: r.title, Parent: r.parent, Private: r.private, Tracked: r.tracked, People: r.people},
+			Ready: r.ready, Failed: r.failed, Changed: r.changed,
+		})
 	}
-	return false
+	slices.SortFunc(rl.Rooms, func(a, b client.RoomRow) int { return strings.Compare(a.ID, b.ID) })
+	return rl
 }
 
-// roomLearned adds the room of a message, on a server that learns its
-// rooms from messages.
-func (s *server) roomLearned(ev client.MessageApplied) bool {
-	id := ev.Message.RoomID
-	if s.learns() && ev.Change != client.ChangeNotice && proto.ValidOpaqueID(id) && s.rooms[id] == nil {
-		s.addRoom(newRoom(client.Room{ID: id, Title: ev.RoomTitle}))
-		return true
-	}
-	return false
-}
-
-// roomsFrame applies a server frame to s's rooms.
+// roomsFrame applies a server frame to s's rooms: whether it has rooms.
 func (s *server) roomsFrame(ev client.ServerChanged) {
-	// A later server frame can remove history (P-M3): no room is
-	// recovered then. One that adds it tracks rooms at the next
-	// listing, which says so.
 	s.hasRooms = ev.Server.HasCapability("rooms")
-	if !ev.Server.HasCapability("history") {
-		s.untrackAll()
-	}
 }
 
 // roomsIdentity applies a new identity of server i to its rooms and its
@@ -334,7 +313,7 @@ func (s *server) roomsFrame(ev client.ServerChanged) {
 func (m *Shell) roomsIdentity(i int, ev client.IdentityChanged) {
 	s := &m.servers[i]
 	if !ev.SameAccount {
-		s.forgetRecovered()
+		s.forgetReads()
 	} else {
 		// N70 (B15): the same account under a new user_id keeps its
 		// input history, as its read positions (state.go).
@@ -344,38 +323,12 @@ func (m *Shell) roomsIdentity(i int, ev client.IdentityChanged) {
 	m.loadState(i)
 }
 
-// roomsListed applies a listing of s's rooms, and reports whether the
-// rooms changed.
-func (s *server) roomsListed(ev client.RoomsListed) bool {
-	if ev.Partial {
-		// N6: rooms found without rooms; more may come.
-		for _, c := range ev.Joined {
-			if s.rooms[c.ID] == nil {
-				s.addRoom(newRoom(c))
-			}
-		}
-		return len(ev.Joined) > 0
-	}
-	// A full listing replaces the rooms (docs/DESIGN.md §5.2 step 6);
-	// a room that recovered once keeps its mark.
-	old := s.rooms
-	s.rooms, s.listed = map[string]*room{}, true
-	for _, c := range ev.Joined {
-		r := newRoom(c)
-		if o := old[c.ID]; o != nil {
-			r.ready, r.failed, r.read, r.changed = o.ready, o.failed, o.read, o.changed
-		}
-		s.addRoom(r)
-	}
-	return true
-}
-
 // roomsSignedIn applies a sign-in of server i to its rooms and its input
 // history.
 func (m *Shell) roomsSignedIn(i int, ev client.SignedIn) {
 	s := &m.servers[i]
 	if ev.Previous != "" && ev.Previous != ev.You.UserID {
-		s.forgetRecovered()
+		s.forgetReads()
 	}
 	if ev.NewIdentity && !ev.TokenIssued && ev.Previous != "" {
 		// B15: a guest without a token is new at each connection; the
@@ -387,36 +340,21 @@ func (m *Shell) roomsSignedIn(i int, ev client.SignedIn) {
 	m.loadState(i)
 }
 
-// roomsState applies a new connection state of server i to its rooms,
-// and reports whether the rooms changed.
-func (m *Shell) roomsState(i int, ev client.StateChanged) bool {
+// roomsState applies a new connection state of server i to its rooms.
+// The RoomList before it says what it changed of them.
+func (m *Shell) roomsState(i int, ev client.StateChanged) {
 	s := &m.servers[i]
 	s.live = ev.State == client.Live
 	switch ev.State {
 	case client.Live:
 		m.restoreEnds(i)
-		if !s.listed {
-			// No listing on this connection: the session tracks no
-			// room now (docs/DESIGN.md §5.2, N62).
-			s.untrackAll()
-		}
-	case client.Listing:
 	case client.SignedOut:
-		s.listed = false
 		if errors.Is(ev.Err, client.ErrAccountRemoved) {
 			// N94: the server removed the account and forgot its
 			// records (§3.3.3); its input history here goes too.
 			m.history.drop(s.addr, s.youID)
 		}
-		if len(s.rooms) > 0 {
-			s.rooms = nil
-			return true
-		}
-	default:
-		// A new connection lists again.
-		s.listed = false
 	}
-	return false
 }
 
 // you notes your user_id and name, which a room's people are compared

@@ -115,7 +115,6 @@ func TestEventOneSwitch(t *testing.T) {
 		case strings.HasPrefix(name, "log"):
 			return 1
 		case strings.HasPrefix(name, "rooms") && name != "roomsHints",
-			name == "roomRecovery", name == "roomRecovered", name == "roomLearned",
 			name == "sideRooms", name == "you", name == "unreadEvent", name == "forgetRead":
 			return 2
 		case strings.HasPrefix(name, "pane"), name == "dirtyPanes", name == "prunePanes":
@@ -134,7 +133,7 @@ func TestEventOneSwitch(t *testing.T) {
 	// M2.4d (C1): the long room cases stay steps of their own: their
 	// sidebar work is that step and sideRooms, nothing else.
 	wantStep := map[string]string{
-		"RoomsListed":  "roomsListed",
+		"RoomList":     "roomsList",
 		"SignedIn":     "roomsSignedIn",
 		"StateChanged": "roomsState",
 	}
