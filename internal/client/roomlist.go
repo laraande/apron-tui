@@ -85,7 +85,8 @@ func (sb *sidebar) seed(rl RoomList) {
 	}
 	sb.sent = RoomList{Listed: rl.Listed, Rooms: slices.Clone(rl.Rooms)}
 	slices.SortFunc(sb.sent.Rooms, func(a, b RoomRow) int { return strings.Compare(a.ID, b.ID) })
-	sb.dirty = true
+	// The rows are what was sent: nothing to send until one changes.
+	sb.dirty = false
 }
 
 // listing applies a listing of the joined rooms. A full one replaces the

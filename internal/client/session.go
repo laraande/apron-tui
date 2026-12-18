@@ -215,8 +215,9 @@ func New(cfg Config) (*Session, error) {
 // last drawn (Listed included): the session goes on from them as one
 // session does across a reconnect, and its first RoomList says what
 // changed of them, such as an empty one at a sign-out before the first
-// listing (docs/DESIGN.md §3). Call it before Run; it does nothing once
-// Run has started.
+// listing (docs/DESIGN.md §3). Call it before Run, from the goroutine
+// that starts Run: it is not safe while Run starts. Once Run has started
+// it does nothing.
 func (s *Session) SeedRooms(rl RoomList) {
 	if s.ran.Load() {
 		return
