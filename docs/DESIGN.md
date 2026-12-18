@@ -2761,7 +2761,8 @@ key.
 
 - **`Ctrl+C` is always "quit"**, in every mode and with any overlay open. It
   asks first when the outbox is not empty (D§5.4). It never closes an
-  overlay; `Esc` does.
+  overlay; `Esc` does. The one exception: while the Preferences' editor
+  runs (`e`), the editor gets the `Ctrl+C`, and apron-tui stays.
 - `Ctrl+K` while the switcher is open closes it.
 - Selection can land on every row, also pending rows, local notices, and gap
   rows. `Up` in an empty input selects the bottom row, which is a pending or
@@ -4093,23 +4094,24 @@ it (D§7.1).
   notify.`; any other status adds `config.toml was created, every
   setting commented out.`, and the file stays (it sets nothing): `e`
   then edits it. The terminal goes to the editor (Bubble Tea's
-  `tea.ExecProcess`); status 0 reloads as `r` does, any other applies
-  nothing, as `git commit` aborts: `! Your editor (nano) exited with
-  status 1: nothing applied.`; 127 (not found) says to set `$VISUAL` or
-  `$EDITOR`. An editor back within a second with the file as it was
-  (one that opens a window and does not wait): `! Your editor (code)
-  returned at once. If it opens a window, set $VISUAL to a command that
-  waits for it, such as "code -w".` Coming back counts as input, but
-  reads nothing: the overlay still covers the pane (N107). While the
-  editor has the terminal, Bubble Tea's loop waits for it, so each
-  session's events are held in a queue of up to 4 096 events, a room's
-  views coalesced to its latest (`relay` in `run.go`): the sessions keep
-  reading their connections and answering pings, and the screen, the
-  bell and the status record catch up on return. The events held are
-  judged by the settings in effect when they are taken, which on return
-  may be before the edit's reload: at most one bell (the rate rule) for
-  a `bell` just taken out. A transient notice held is placed when it is
-  taken (N17).
+  `tea.ExecProcess`), and a Ctrl+C there goes to the editor, not to
+  apron-tui (it ignores SIGINT until the editor's exit is reported);
+  status 0 reloads as `r` does, any other applies nothing, as `git
+  commit` aborts: `! Your editor (nano) exited with status 1: nothing
+  applied.`; 127 (not found) says to set `$VISUAL` or `$EDITOR`. An
+  editor back within a second with the file as it was (one that opens a
+  window and does not wait): `! Your editor (code) returned at once. If
+  it opens a window, set $VISUAL to a command that waits for it, such as
+  "code -w".` Coming back counts as input, but reads nothing: the
+  overlay still covers the pane (N107). While the editor has the
+  terminal, Bubble Tea's loop waits for it, so each session's events are
+  held in a queue of up to 4 096 events, a room's views coalesced to its
+  latest (`relay` in `run.go`): the sessions keep reading their
+  connections and answering pings, and the screen, the bell and the
+  status record catch up on return. The events held are judged by the
+  settings in effect when they are taken, which on return may be before
+  the edit's reload: at most one bell (the rate rule) for a `bell` just
+  taken out. A transient notice held is placed when it is taken (N17).
 - **Each server** (decision 3A): a section per server of
   `servers.toml`, its name drawn as in the sidebar, marked `on the
   server` (`set in another client` before slice h3): `status`, your

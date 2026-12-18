@@ -21,7 +21,8 @@ import (
 //
 // SIGINT and SIGTERM are the caller's: it ends ctx for them, except a
 // SIGINT during a sign-in, which cancels the sign-in only (cmd/apron-tui
-// signals.go; docs/DESIGN.md §7.1, V-UX-1). Bubble Tea's own handler is
+// signals.go; docs/DESIGN.md §7.1, V-UX-1), and a SIGINT while the
+// Preferences' editor runs, which it ignores (Prefs.IgnoreInterrupt). Bubble Tea's own handler is
 // off: it would quit on a SIGINT that comes while tea.Exec hands the
 // terminal back after a sign-in, after it stops ignoring signals and
 // before the terminal is raw again (found by the M2.3d2 code review).
@@ -53,6 +54,12 @@ func RunShell(parent context.Context, in *os.File, out io.Writer, servers []Serv
 	m.start = run
 	_, err := p.Run()
 	cancel()
+	if m.prefsUndo != nil {
+		// An e whose exec Bubble Tea never took: SIGINT ends the program
+		// again, and the next one kills a stalled shutdown (F2 of
+		// fix-editor-ctrl-c-quits).
+		m.prefsUndo()
+	}
 	if m.record.answer == statusYes {
 		// A done record outlives the program: it goes on every exit, a
 		// quit, a signal, or an error (docs/DESIGN.md §8.11).

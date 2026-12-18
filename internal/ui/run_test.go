@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -281,5 +282,58 @@ func TestEditorGetsTerminal(t *testing.T) {
 	}
 	if f, ok := cmd.Stdin.(*os.File); !ok || f != r {
 		t.Errorf("the editor's Stdin = %T, want the terminal's *os.File (%v)", cmd.Stdin, r.Name())
+	}
+}
+
+// The SIGINT ignore that e sets (fix-editor-ctrl-c-quits, F1, F2) is
+// lifted when the UI ends before the editor runs: e and a quit in the
+// same read, or the context ending, can end Bubble Tea before it takes
+// the exec, and then the exec's callback never runs. Without the lift,
+// every later SIGINT is dropped and none kills a stalled shutdown (found
+// by the code review). Here the hook ends the context, so the program
+// ends before it gets to the exec.
+func TestRunShellLiftsEditorIgnore(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	ran := filepath.Join(t.TempDir(), "ran")
+	var set, undone atomic.Int32
+	p, o := samplePrefs()
+	p.Edit = func() (*exec.Cmd, bool, error) { return exec.Command("touch", ran), false, nil }
+	p.IgnoreInterrupt = func() func() {
+		set.Add(1)
+		cancel()
+		return func() { undone.Add(1) }
+	}
+	done := make(chan error, 1)
+	go func() {
+		done <- RunShell(ctx, r, io.Discard, []Server{{Address: "wss://home.example:8443/ws"}}, o)
+	}()
+	time.Sleep(200 * time.Millisecond)                     // the program reads its input
+	if _, err := io.WriteString(w, "\x1bOQ"); err != nil { // F2
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if _, err := io.WriteString(w, "e"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("RunShell = %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("RunShell did not return")
+	}
+	if _, err := os.Stat(ran); err == nil {
+		t.Log("the editor ran before the program ended: the callback lifted the ignore")
+	}
+	if set.Load() != 1 || undone.Load() != 1 {
+		t.Errorf("ignore set %d, undone %d, want 1 and 1", set.Load(), undone.Load())
 	}
 }

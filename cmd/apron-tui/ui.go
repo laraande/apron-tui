@@ -418,6 +418,7 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 			}
 			return ui.PrefsReload{Opts: uiOptions(env, dir, n), Same: n.Same(cfg)}
 		},
+		IgnoreInterrupt: interrupts.ignore,
 		Edit: func() (*exec.Cmd, bool, error) {
 			// Without a config.toml, the starter file first, every
 			// setting commented out (slice M2.2h6); one that is there,

@@ -65,7 +65,7 @@ func TestUIPrefsReload(t *testing.T) {
 	got := p.Reload()
 	o := got.Opts
 	if got.Err != "" || got.Same || !o.Bell || !o.Status || !o.ASCII || o.Note == "" || o.Prefs == nil ||
-		!slices.Equal(o.Prefs.Unknown, []string{"notfy"}) || o.Prefs.Reload == nil || o.Prefs.Edit == nil {
+		!slices.Equal(o.Prefs.Unknown, []string{"notfy"}) || o.Prefs.Reload == nil || o.Prefs.Edit == nil || o.Prefs.IgnoreInterrupt == nil {
 		t.Errorf("changed: %+v", got)
 	}
 	// The new Preferences compare with the file as now read.

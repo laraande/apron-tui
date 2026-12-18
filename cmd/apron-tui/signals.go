@@ -9,7 +9,8 @@ import (
 )
 
 // interruptRouter decides what SIGINT does. Normally it ends the program,
-// as SIGTERM does; while a sign-in runs from inside the UI, it cancels
+// as SIGTERM does; while the Preferences' editor runs it does nothing
+// (ignore); while a sign-in runs from inside the UI, it cancels
 // that sign-in only (docs/DESIGN.md §7.1, V-UX-1: cancelling never quits
 // the app). The sign-in reads Ctrl+C as a byte in raw mode; the signal
 // comes from a Ctrl+C typed while the terminal is in its usual mode, just
@@ -20,11 +21,14 @@ import (
 //
 // A signal after the one that ended the program kills the process, in
 // case shutdown stalls, except while something holds the router: then it
-// is dropped (hold).
+// is dropped (hold). A SIGINT while the editor runs is dropped also after
+// the end: the editor still has the terminal, and the Ctrl+C is its own.
+// The UI undoes the ignore when it ends (ui.RunShell).
 type interruptRouter struct {
 	mu    sync.Mutex
 	to    func() // the sign-in's cancel; nil: none runs
 	holds int    // holds not released
+	quiet int    // ignores not undone
 }
 
 // interrupts is the process's router (main).
@@ -39,6 +43,25 @@ func (r *interruptRouter) divert(cancel func()) (undo func()) {
 		r.mu.Lock()
 		r.to = nil
 		r.mu.Unlock()
+	}
+}
+
+// ignore makes SIGINT do nothing until undo is called: the editor of the
+// Preferences has the terminal, and a Ctrl+C there is its own (the
+// terminal sends it to the editor too). SIGTERM still ends the program.
+// A divert set meanwhile still gets its SIGINT, and undo touches only
+// what ignore set. undo may be called more than once.
+func (r *interruptRouter) ignore() (undo func()) {
+	r.mu.Lock()
+	r.quiet++
+	r.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			r.mu.Lock()
+			r.quiet--
+			r.mu.Unlock()
+		})
 	}
 }
 
@@ -62,9 +85,10 @@ func (r *interruptRouter) hold() (release func()) {
 }
 
 // route reads sigs until done is closed: a SIGINT while one is diverted
-// goes there; the first other signal calls end; a signal after that is
-// dropped while the router is held, and otherwise goes to kill, which
-// returns it its usual action.
+// goes there; a SIGINT while ignored is dropped, before or after the end;
+// the first other signal calls end; a signal after that is dropped while
+// the router is held, and otherwise goes to kill, which returns it its
+// usual action.
 func (r *interruptRouter) route(sigs <-chan os.Signal, done <-chan struct{}, end func(), kill func(os.Signal)) {
 	ended := false
 	for {
@@ -73,11 +97,13 @@ func (r *interruptRouter) route(sigs <-chan os.Signal, done <-chan struct{}, end
 			return
 		case s := <-sigs:
 			r.mu.Lock()
-			to, held := r.to, r.holds > 0
+			to, held, quiet := r.to, r.holds > 0, r.quiet > 0
 			r.mu.Unlock()
 			switch {
 			case s == os.Interrupt && to != nil:
 				to()
+			case s == os.Interrupt && quiet:
+				// The editor's.
 			case !ended:
 				ended = true
 				end()
@@ -93,8 +119,8 @@ func (r *interruptRouter) route(sigs <-chan os.Signal, done <-chan struct{}, end
 
 // notifyContext is signal.NotifyContext for SIGINT and SIGTERM, with
 // SIGINT routed by r. After the signal that ends ctx, the next one kills
-// the process as usual, in case shutdown stalls, unless r is held. stop
-// ends ctx and the routing.
+// the process as usual, in case shutdown stalls, unless r is held (or,
+// for a SIGINT, ignored: the editor's). stop ends ctx and the routing.
 func notifyContext(parent context.Context, r *interruptRouter) (ctx context.Context, stop func()) {
 	ctx, cancel := context.WithCancel(parent)
 	sigs := make(chan os.Signal, 1)
