@@ -93,7 +93,7 @@ class ScriptTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn(sha[:12] + " fix(ui): two: Claude-Session: " + LINK, r.stdout)
         self.assertNotIn("one", r.stdout)
-        self.assertIn("--fixup=reword:", r.stderr)
+        self.assertIn("git commit --allow-empty -m 'amend! <subject>'", r.stderr)
 
     def test_commits_on_the_base_do_not_count(self):
         self.git("switch", "-q", "main")
@@ -108,15 +108,9 @@ class ScriptTest(unittest.TestCase):
     def test_a_folded_reword_clears_it(self):
         sha = self.commit("fix(ui): one\n\n" + CO + "\nClaude-Session: " + LINK)
         self.assertEqual(self.run_script("origin/main").returncode, 1)
-        # --fixup=reword takes no -m: an editor writes the new message,
-        # keeping the amend! subject git put on its first line.
-        editor = os.path.join(self.root, ".git", "editor.sh")
-        with open(editor, "w") as f:
-            f.write('#!/bin/sh\nhead -n 1 "$1" > "$1.new"\nprintf "\\nfix(ui): one\\n\\n%s\\n" "$CO" >> "$1.new"\n'
-                    'mv "$1.new" "$1"\n')
-        os.chmod(editor, 0o755)
-        self.env.update(GIT_EDITOR=editor, CO=CO)
-        self.git("commit", "-q", "--allow-empty", "--fixup=reword:" + sha)
+        # The form the message names, which needs no editor.
+        self.assertEqual(sha, self.git("rev-parse", "HEAD").strip())
+        self.git("commit", "-q", "--allow-empty", "-m", "amend! fix(ui): one", "-m", "fix(ui): one\n\n" + CO)
         self.git("-c", "sequence.editor=true", "rebase", "-q", "-i", "--autosquash", "origin/main")
         r = self.run_script("origin/main")
         self.assertEqual(r.returncode, 0, r.stdout)

@@ -84,8 +84,9 @@ docs/PLAN.md; the files it marks `full`, such as CLAUDE.md, `.claude/`,
 CONTRIBUTING.md and README.md, are not docs-only), the checks are
 `go test -count=1 ./internal/archtest` (uncached: a cached pass can
 miss a new file), the commands on the lines after `true` (what CI's
-`docs` job runs) and `python3 -I -B
-.claude/hooks/md_line_length.py origin/main` (not in CI), as
+`docs` job runs), `python3 -I -B
+.claude/hooks/md_line_length.py origin/main` and `python3 -I -B
+.claude/hooks/commit_trailers.py origin/main` (neither in CI), as
 `mark-ready.sh` runs them; skip `make check` and the coverage (`make
 conform` finds no sign-in change and runs nothing). A docs PR that
 touches a `full` file gets the full checks.
@@ -410,9 +411,12 @@ gap, records, test, nit) and impact, not by the reviewer's label
   the check that no commit message of the branch carries a session
   link (`commit_trailers.py`: a `Claude-Session` trailer or a
   claude.ai session link, which the user's instructions forbid), and
-  records the commit. A commit it names is reworded before the push
-  (`git commit --fixup=reword:<sha>`, folded by `rebase.py` or
-  `git rebase --autosquash @{u}`); one already pushed: ask the user.
+  records the commit. A commit it names is reworded before the push,
+  with an `amend!` commit that needs no editor (`git commit
+  --allow-empty -m 'amend! <subject>' -m '<new message>'`), folded by
+  `rebase.py` on an unpushed branch, or by `git rebase --autosquash
+  @{u}` on a pushed one (as "Fold and rebase" says); a commit already
+  pushed: ask the user.
   Once it passes, one agent (model `sonnet`) runs the two it doesn't,
   `make conform` and `go test -cover ./...`, and
   returns each conform mode's result line and the coverage of each

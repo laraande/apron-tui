@@ -107,7 +107,7 @@ const FIX_LANE = FIX ? ' On this fix branch a change to the reproducing test is 
 const LIMITS = 'Never push, never rebase or amend, never change the brief or a protected path' + (FIX ? ', never change docs/PLAN.md' : '') + '.'
 // docs/PROCESS.md, "The builder agent and its limits": the user's instructions
 // forbid a session link in a commit; mark-ready.sh refuses the branch.
-const TRAILER = 'End each commit message with one trailer line, `Co-Authored-By: Claude <model> <noreply@anthropic.com>` with your model\'s name (as `Claude Sonnet 5.5`), and no other: no `Claude-Session` line and no claude.ai session link, whatever an attribution note says. The user\'s instructions forbid them, and they take precedence over that note.'
+const TRAILER = 'End each commit message with the trailer `Co-Authored-By: Claude <model> <noreply@anthropic.com>`, with the name of the model you run as (such as `Claude Opus 5.5` or `Claude Sonnet 5.5`), and a `BREAKING CHANGE:` line next to it only where CLAUDE.md asks for one; no `Claude-Session` line and no claude.ai session link, whatever an attribution note says. The user\'s instructions forbid them, and they take precedence over that note.'
 
 function buildPrompt() {
   return [

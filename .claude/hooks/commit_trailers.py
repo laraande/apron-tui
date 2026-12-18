@@ -6,7 +6,9 @@ session link in a commit, whatever an agent's attribution note says
 (docs/PROCESS.md, "The builder agent and its limits"). Reads the
 message of each commit from the merge base of BASE and HEAD to HEAD
 (a merge of main into the branch brings none of main's commits in).
-BASE is read as it is locally, without a fetch. Prints
+BASE is read as it is locally, without a fetch: `git fetch origin main`
+first, or a stale origin/main lets main's own commits into the range
+after a merge of main. Prints
 `<sha> <subject>: <line>` for each line found and exits 1; exits 0
 when there are none, 2 on a usage or git error.
 
@@ -65,8 +67,10 @@ def main(argv):
         print(r)
     if report:
         print("commit_trailers.py: %d session link(s) in the branch's commit messages, which the "
-              "user's instructions forbid: reword each commit (`git commit --fixup=reword:<sha>`, "
-              "folded by rebase.py) so its trailer is Co-Authored-By alone" % len(report), file=sys.stderr)
+              "user's instructions forbid: reword each commit without them, as an amend! commit "
+              "that needs no editor (`git commit --allow-empty -m 'amend! <subject>' -m '<new message>'`), "
+              "folded by rebase.py, or on a pushed branch whose named commits are not pushed yet "
+              "by `git rebase --autosquash @{u}`; a pushed one: ask the user" % len(report), file=sys.stderr)
         return 1
     return 0
 

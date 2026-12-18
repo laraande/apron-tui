@@ -114,8 +114,9 @@ told is in its definition and the script's prompts. Its limits:
 - It never pushes, never rebases or amends, and never changes the
   brief, a protected path ("Protected paths", below) or, in a fix,
   `docs/PLAN.md`.
-- Each of its commit messages ends with one trailer,
-  `Co-Authored-By` with its model's name, and never a
+- Each of its commit messages ends with the `Co-Authored-By`
+  trailer, with its model's name (and `BREAKING CHANGE:` where
+  CLAUDE.md asks for it), and never a
   `Claude-Session` line or a claude.ai session link, whatever an
   attribution note says: the user's instructions forbid them.
   `mark-ready.sh` refuses a branch whose commits carry one

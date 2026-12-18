@@ -349,6 +349,7 @@ class BriefToPr(unittest.TestCase):
                 p = self.call(out, label)["prompt"]
                 self.assertIn("`Co-Authored-By: Claude <model> <noreply@anthropic.com>`", p, label)
                 self.assertIn("no `Claude-Session` line and no claude.ai session link", p, label)
+                self.assertIn("a `BREAKING CHANGE:` line next to it only where CLAUDE.md asks", p, label)
             for label in ("checks", "checklist", "code review", "security review"):
                 self.assertNotIn("Co-Authored-By", self.call(out, label)["prompt"], label)
 
