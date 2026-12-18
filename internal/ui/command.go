@@ -138,9 +138,9 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 	return nil
 }
 
-// commandsFailed says, for each command with no room, and each name write
-// (slice M3.1b3, B1), in server i's outbox that failed since prev, the
-// outbox before this event (M3.1b2's B3 kinds), its
+// commandsFailed says, for each command with no room, each name write
+// (slice M3.1b3, B1), each leave and each join (M3.1d2, M3.1d3), in
+// server i's outbox that failed since prev, the outbox before this event (M3.1b2's B3 kinds), its
 // words in the status bar, and discards it, out of the outbox too, so it
 // no longer counts as unsent: it has no row to act on, and would hold its
 // queue (B9).
@@ -148,7 +148,7 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 	var cmds []tea.Cmd
 	s := &m.servers[i]
 	for _, e := range slices.Clone(s.outbox) {
-		if !(isNickEntry(e) || isLeaveEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") || e.State != client.Failed {
+		if !(isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") || e.State != client.Failed {
 			continue
 		}
 		if slices.ContainsFunc(prev, func(o client.OutboxEntry) bool { return o.Key == e.Key && o.State == client.Failed }) {
@@ -172,6 +172,9 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 			// M3.1d2, B7: the room's name as the line ran, and no log
 			// entry, as a name write has none.
 			line = "/leave " + m.leaveName(i, e.Room, note)
+		case isJoinEntry(e):
+			// M3.1d3, B9: as a leave's.
+			line = "/join " + m.leaveName(i, e.Room, note)
 		default:
 			// M3.1b4, B2: a command with no room that fails gets its entry
 			// now; B4: a name write gets none.

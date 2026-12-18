@@ -13,7 +13,8 @@ import (
 // docs/briefs/M3.1d1.md; spec 4.2.1, docs/DESIGN.md §3, §8.4): the answer
 // to room_list {filter:"not_joined", members:true}, kept by the session as
 // a snapshot of its own beside RoomList and sent whole each time it
-// changes. The UI asks (AskNotJoined); nothing asks until slice d3.
+// changes. The UI asks (AskNotJoined): /join does, once per line, when a
+// name is in no listing yet (slice M3.1d3).
 
 // NotJoinedTimeout is how long the listing waits for its reply, as
 // ext:command_list does (CommandListTimeout; B3). A reply after it is
@@ -35,17 +36,43 @@ type NotJoined struct {
 	Waiting bool
 	// The last ask's failure, which keeps Rooms of the last answer: Err is
 	// the server's error (its message is server text: sanitize it),
-	// NoAnswer a wait that timed out, Bad a reply that is no result object.
-	// The next ask clears them.
+	// NoAnswer a wait that timed out, Bad a reply that is no result object,
+	// Lost why a wait ended with no reply (slice M3.1d3, C10: told from an
+	// answer, which has none of these). The next ask clears them.
 	Err      *proto.Error
 	NoAnswer bool
 	Bad      bool
+	Lost     LostWhy
 	// NotSent says why the ask that came with this event sent nothing; it
 	// is Sent for the other events.
 	NotSent NotSent
 }
 
 func (NotJoined) event() {}
+
+// LostWhy says why the listing's wait ended with no reply (slice M3.1d3,
+// C10). The event carries it because it comes before the event that says
+// what changed (ServerChanged, StateChanged, IdentityChanged, SignedIn):
+// the UI can't read the cause from its own state yet (found by the M3.1d3
+// code review).
+type LostWhy int
+
+const (
+	NotLost LostWhy = iota
+	// LostConnection: the connection ended.
+	LostConnection
+	// LostNoRooms: a server frame without rooms (spec 3.1).
+	LostNoRooms
+	// LostSignedOut: the session signed out.
+	LostSignedOut
+	// LostAccount: another user_id came: a sign-in as another account,
+	// or a user notification that changes you to another account on a
+	// connection that stays live (§3.3.3). The UI queues no join for it,
+	// as the line was typed as the account before (second M3.1d3 code
+	// review); the UI says `you are signed in as another account now`
+	// (B13).
+	LostAccount
+)
 
 // NotJoinedRoom is a room not joined. Strings are server text.
 type NotJoinedRoom struct {
@@ -66,6 +93,7 @@ type notJoined struct {
 	err      *proto.Error
 	noAnswer bool
 	bad      bool
+	lost     LostWhy
 	dirty    bool
 	// decoded counts the records read in full, for the test of the work
 	// bound.
@@ -73,7 +101,7 @@ type notJoined struct {
 }
 
 func (n *notJoined) event(notSent NotSent) NotJoined {
-	return NotJoined{Rooms: slices.Clone(n.rooms), More: n.more, Waiting: n.waiting, Err: n.err, NoAnswer: n.noAnswer, Bad: n.bad, NotSent: notSent}
+	return NotJoined{Rooms: slices.Clone(n.rooms), More: n.more, Waiting: n.waiting, Err: n.err, NoAnswer: n.noAnswer, Bad: n.bad, Lost: n.lost, NotSent: notSent}
 }
 
 // send sends the snapshot when it changed.
@@ -86,18 +114,23 @@ func (n *notJoined) send(emit func(Event)) {
 }
 
 // clear empties the snapshot: no rooms, no error, no wait (B5).
-func (n *notJoined) clear() {
+// A wait that clear ends is Lost, for why.
+func (n *notJoined) clear(why LostWhy) {
 	if n.rooms == nil && n.more == 0 && !n.waiting && n.err == nil && !n.noAnswer && !n.bad {
 		return
+	}
+	n.lost = NotLost
+	if n.waiting {
+		n.lost = why
 	}
 	n.rooms, n.more, n.waiting, n.err, n.noAnswer, n.bad = nil, 0, false, nil, false, false
 	n.dirty = true
 }
 
-// endWait ends a wait with no error (B5).
+// endWait ends a wait with no error (B5): Lost with the connection.
 func (n *notJoined) endWait() {
 	if n.waiting {
-		n.waiting, n.dirty = false, true
+		n.waiting, n.lost, n.dirty = false, LostConnection, true
 	}
 }
 
@@ -152,7 +185,7 @@ func (s *Session) notJoinedCmd(l *loop) {
 		} else {
 			l.njReq = call.ID
 			l.after(NotJoinedTimeout, call.ID)
-			nj.waiting, nj.err, nj.noAnswer, nj.bad = true, nil, false, false
+			nj.waiting, nj.err, nj.noAnswer, nj.bad, nj.lost = true, nil, false, false, NotLost
 			nj.dirty = false
 			l.emit(nj.event(Sent))
 			return
@@ -195,7 +228,8 @@ func (l *loop) notJoinedReply(id string, res jsontext.Value, err error) bool {
 	case errors.Is(err, proto.ErrInvalidReply):
 		nj.bad = true // a reply that fits no shape of §1.1
 	case err != nil:
-		// The connection went: the wait ends with no error (B5).
+		// The connection went: the wait ends with no error (B5), Lost.
+		nj.lost = LostConnection
 	default:
 		rooms, more, users, ok := nj.parse(res)
 		if ok {
@@ -211,7 +245,7 @@ func (l *loop) notJoinedReply(id string, res jsontext.Value, err error) bool {
 			l.noteYou(name, was)
 			l.capUsers()
 			l.resendPeople(renamed)
-			nj.err, nj.noAnswer, nj.bad = nil, false, false
+			nj.err, nj.noAnswer, nj.bad, nj.lost = nil, false, false, NotLost
 		} else {
 			nj.bad = true
 		}

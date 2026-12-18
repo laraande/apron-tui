@@ -203,7 +203,7 @@ func isCommandEntry(e client.OutboxEntry) bool { return e.Method == proto.Method
 
 // entryRoom is the room an entry is for: a post's or a command's.
 func entryRoom(e client.OutboxEntry) string {
-	if isLeaveEntry(e) {
+	if isLeaveEntry(e) || isJoinEntry(e) {
 		return e.Room
 	}
 	if isCommandEntry(e) {
@@ -223,14 +223,14 @@ func entryMessage(e client.OutboxEntry) proto.Message {
 
 // postsAt are the outbox entries that show in ref's pane, in the order
 // sent. A command with no room has no row (B9), nor has a name write
-// (slice M3.1b3, B1) or a leave (slice M3.1d2, B3).
+// (slice M3.1b3, B1), a leave (slice M3.1d2, B3) or a join (M3.1d3, B7).
 func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 	if ref.srv < 0 || ref.srv >= len(m.servers) {
 		return nil
 	}
 	var out []client.OutboxEntry
 	for _, e := range m.servers[ref.srv].outbox {
-		if isNickEntry(e) || isLeaveEntry(e) || isCommandEntry(e) && e.Command.RoomID == "" {
+		if isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isCommandEntry(e) && e.Command.RoomID == "" {
 			continue
 		}
 		if m.postRoom(ref.srv, entryRoom(e)) == ref {
@@ -593,13 +593,16 @@ func (m *Shell) logEnded(i int, e client.OutboxEntry, end string) {
 
 // did and do1 are the words of what may have happened to an entry: a
 // post's `been posted` and `post`, a command's `run` (B3), a leave's
-// `left` (slice M3.1d2, B7).
+// `left` (slice M3.1d2, B7), a join's `joined` (M3.1d3, B9).
 func (m *Shell) did(e client.OutboxEntry) string {
 	if isCommandEntry(e) {
 		return "run"
 	}
 	if isLeaveEntry(e) {
 		return "left"
+	}
+	if isJoinEntry(e) {
+		return "joined"
 	}
 	return "been posted"
 }

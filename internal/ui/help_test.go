@@ -145,7 +145,7 @@ func TestHelpFilter(t *testing.T) {
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
 			"Preferences", "Server panel", "View as plain text", "Load the gap or earlier messages", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Edit config.toml, then apply it",
-			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "Mute or unmute this room", "Your status, on a server's heading", "Set your name: /nick <name>", "Leave this room or thread: /leave", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
+			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "Mute or unmute this room", "Your status, on a server's heading", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Leave this room or thread: /leave", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
 			"Sign in to the server at <address>", "Quit"}},
 		{"add-server", []string{"Sign in to the server at <address>"}},
 		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
@@ -173,7 +173,7 @@ func TestHelpFilter(t *testing.T) {
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
 		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
 		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
-			"Room by number", "Last room", "Mute or unmute this room", "Mute or unmute this room", "Leave this room or thread: /leave"}},
+			"Room by number", "Last room", "Mute or unmute this room", "Mute or unmute this room", "Join a room by its name: /join <name>", "Leave this room or thread: /leave"}},
 		{"status", []string{"Your status, on a server's heading", "Your status, on a server's heading"}},
 		{"?", []string{"This help", "This help"}},
 		{"1-9", []string{"Room by number", "Room by number", "Room by number"}}, // as drawn (the M2.2c code review)

@@ -85,6 +85,8 @@ const (
 	actView // v on a selected message: open it
 	// /nick <name> (slice M3.1b3).
 	actNick
+	// /join (slice M3.1d3).
+	actJoin
 	// /leave (slice M3.1d2).
 	actLeave
 	// The completion popup's keys (slice M3.1c1): move in it, choose, close.
@@ -177,6 +179,7 @@ func init() {
 		actHelp:      (*Shell).helpLine,
 		actQuit:      (*Shell).quitLine,
 		actNick:      (*Shell).nickLine,
+		actJoin:      (*Shell).joinLine,
 		actLeave:     (*Shell).leaveLine,
 		actMute:      (*Shell).muteLine,
 		actStatus:    (*Shell).statusLine,
@@ -275,6 +278,8 @@ var bindings = []row{
 	// Your name (slice M3.1b3, B1): the outbox's first write that sets
 	// state.
 	{act: actNick, name: "Your name", commands: []string{"/nick"}, works: true, help: "Set your name: /nick <name>"},
+	// Join a room by its name or ID (slice M3.1d3, B1).
+	{act: actJoin, name: "Join a room", commands: []string{"/join"}, works: true, help: "Join a room by its name: /join <name>"},
 	// Leave the room in view (slice M3.1d2, B1): a private room asks first.
 	{act: actLeave, name: "Leave the room", commands: []string{"/leave"}, works: true, help: "Leave this room or thread: /leave"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},

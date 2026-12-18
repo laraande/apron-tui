@@ -832,9 +832,9 @@ also says which such costs stay here.
   switcher and another once joined.
 - **Where seen:** the M3.1d1 spec review, 2026-12-17. The brief's B4
   ("the length of `members`") allows the raw count.
-- **Severity:** low: only a server that sends such lists; d4 (the
+- **Severity:** low: only a server that sends such lists; d5 (the
   switcher's group of rooms not joined) is the first to show the count.
-- **Fix:** in slice M3.1d4, or the fix lane: one counting helper for
+- **Fix:** in slice M3.1d5, or the fix lane: one counting helper for
   both (distinct valid `user_id`s, still decoding no more than the
   ids), bounded as `TestNotJoinedCap` checks.
 
@@ -861,25 +861,6 @@ also says which such costs stay here.
   keeps its id only for the same request), and a reply already in
   flight is applied; with tests held over a reconnect whose recovery
   brings the room to its limit, and over a short wait.
-
-### A join in the outbox would show as an empty post
-
-- **Kind:** bug
-- **What goes wrong:** the UI's outbox rows know posts, commands,
-  name writes and, since slice M3.1d2, leaves only (`entryRoom` and
-  `postsAt`, `internal/ui/outbox.go`). A `room_join` entry (slice
-  M3.1d1) has no post and no command, so it maps to the server's first
-  room and would show there as a blank pending row, or a blank failed
-  row after a third `retry_after`, which `x` discards.
-- **Where seen:** the M3.1d1 code review, 2026-12-17. Latent: no UI
-  code calls `JoinRoom` until slice M3.1d3. M3.1d2 fixed the leave
-  half (`isLeaveEntry`), 2026-12-18.
-- **Severity:** medium once d3 lands: a blank row in an unrelated room.
-- **Fix:** in slice M3.1d3, which draws these entries: leave join
-  entries out of `postsAt` and the failed-entry lists, as d2 does for
-  leaves, and show them as d3's brief decides, with a test; give a
-  join its own words in `did()`, which `failWords` uses for a join
-  failed without `rooms` (it says `been posted` today).
 
 ### The recovery buffer and the frame queue have no byte bound
 
@@ -927,6 +908,43 @@ also says which such costs stay here.
   `MarkNoHistory` places the row no lower than it; with a test that
   moves the read message out between two reconnects, for a covered and
   a direct room.
+
+### `/join` while the room list syncs skips the lookup
+
+- **Kind:** bug
+- **What goes wrong:** a `/join` typed while the connection is up but
+  still syncing (state Listing, at start or just after a reconnect) is
+  treated as `not connected`: `notJoinedCmd` in
+  `internal/client/notjoined.go` asks only when Live. A name that is a
+  valid room ID (`/join Ops`) is then sent as `room_id` `Ops`, and the
+  server answers not found, though the room titled Ops would have been
+  found a moment later; a name with spaces says `could not look up
+  #my room on <server>: not connected` while the bar says syncing.
+- **Where seen:** the second code review of M3.1d3 (`/join`,
+  m3/join), 2026-12-18.
+- **Severity:** low: only in the seconds of a sync; the server's error
+  says the join failed and the line can be run again.
+- **Fix:** fix lane: in Listing the line waits for Live and asks then
+  (or the session asks in Listing), with a UI test of `/join` during a
+  sync.
+
+### `/leave` after a sign-out queues into the ended session
+
+- **Kind:** bug
+- **What goes wrong:** `leaveLine` and `queueLeave`
+  (`internal/ui/localcmd.go`) decide "signed out" from
+  `s.session == nil` only, while the UI keeps the ended session after a
+  sign-out. So after the token is denied, `/leave` says `leaving #ops…`
+  and queues into the dead session's outbox, against DESIGN §8.7's
+  `/leave` row (`<server> is not signed in: nothing sent`); `/join` on
+  the same server says the signed-out text (`joinSignedOut` in
+  `internal/ui/join.go`, which also reads `s.signedOut`).
+- **Where seen:** the second code review of M3.1d3 (`/join`,
+  m3/join), 2026-12-18. It predates the PR (M3.1d2).
+- **Severity:** low: the leave is never sent; the bar wrongly says it
+  waits.
+- **Fix:** fix lane: one signed-out helper for `/join` and `/leave`,
+  with a test of `/leave` after `StateChanged{SignedOut}`.
 
 ## Before the first release
 
@@ -1873,6 +1891,21 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the `/` rows show each command's hint dim after its
   name, as the mockup does, with a test that every command of a working
   row that runs has both, and the goldens are updated.
+
+### Read a room before joining
+
+- **Kind:** feature
+- **What:** open a room you have not joined and read its messages
+  before you join it, as the web client does: the room shows with a
+  Join action in its header, and joining is a choice, not a side
+  effect of opening it.
+- **Why later:** `/join` (slice M3.1d3) and the switcher's rooms not
+  joined (M3.1d5) join first and open after. Reading needs `history`
+  on a room not joined; whether a server answers it is to be checked
+  against the spec and aprond first, and may need a NOTES entry.
+- **Done when:** a room not joined can be opened read-only from the
+  switcher, with a way to join it from there, and a server that
+  refuses the history says so in the pane.
 
 ## When the phone can reach the Pi
 

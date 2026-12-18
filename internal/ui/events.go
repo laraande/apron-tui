@@ -27,12 +27,12 @@ import (
 //     quiet state;
 //  7. the in-UI sign-in's follow-up (follow…, signin.go).
 //
-// StatusResult, MuteResult, Marked and OutboxChanged each end in one step
-// that returns a command. An event without a case (CheckpointMoved,
-// UserRemoved, RoomRestarted, NotJoined) changes nothing on screen: a
-// restarted room's saved cursor is its session's to forget (D-M1), and
-// its view and Unread follow; nothing asks for the rooms not joined
-// until slice M3.1d3.
+// StatusResult, MuteResult, Marked, OutboxChanged and NotJoined each end
+// in one step that returns a command (NotJoined keeps the last listing of
+// the rooms not joined and ends the /join lines that wait for it, join.go).
+// An event without a case (CheckpointMoved, UserRemoved, RoomRestarted)
+// changes nothing on screen: a restarted room's saved cursor is its
+// session's to forget (D-M1), and its view and Unread follow.
 //
 // The sidebar's rooms are the session's RoomList, whole (roomsList): it
 // comes just before the event that changed them, if any, so each case
@@ -54,6 +54,9 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.connState(i, ev)
 		s.cl.onState(ev.State)
 		m.followState(i, ev)
+		if ev.State == client.SignedOut || ev.State == client.Closed {
+			return m.dropJoins(i, true) // B12 for Closed
+		}
 	case client.ServerChanged:
 		m.logServer(i, ev)
 		s.roomsFrame(ev)
@@ -151,6 +154,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		return m.markedEvent(i, ev)
 	case client.OutboxChanged:
 		return m.outboxEvent(i, ev)
+	case client.NotJoined:
+		return m.notJoinedEvent(i, ev)
 	}
 	return nil
 }

@@ -185,7 +185,7 @@ func (sb *sidebar) untrackAll() {
 func (sb *sidebar) server(srv *proto.Server) {
 	sb.hasRooms = srv.HasCapability("rooms")
 	if !sb.hasRooms {
-		sb.nj.clear() // B5
+		sb.nj.clear(LostNoRooms) // B5
 	}
 	if !srv.HasCapability("history") {
 		sb.untrackAll()
@@ -201,7 +201,7 @@ func (sb *sidebar) newAccount() {
 		r.Ready, r.Changed = r.Failed, false
 	}
 	sb.dirty = true
-	sb.nj.clear() // B5: another user_id
+	sb.nj.clear(LostAccount) // B5: another user_id
 }
 
 // state applies a new connection state.
@@ -218,7 +218,7 @@ func (sb *sidebar) state(st State) {
 	case SignedOut:
 		sb.listed = false
 		sb.rows = nil
-		sb.nj.clear()
+		sb.nj.clear(LostSignedOut)
 	default:
 		// A new connection lists again.
 		sb.listed = false
