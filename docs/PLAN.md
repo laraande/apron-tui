@@ -87,7 +87,17 @@ and adds something the user can run or check.
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | done |
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | done |
 | **M2.5** | Tooling, alongside the M2 review and the first M3 PRs (it holds neither back): the docs describe how work is done now (`docs/PROCESS.md`); the parked slice-build chain's machinery removed; the gaps it left closed; a thin workflow from a brief to an open PR (`docs/TOOLING.md`, "Now") — sliced | One real backlog bug goes from its fix brief to an open PR in a single run | done |
-| **M3.1** | After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands + completion, with rooms not joined and room management; mentions; replies; edit/delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count — sliced | Each feature as it lands | in progress |
+| **M3.1** | After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands and completion; rooms not joined, `/join` and `/leave` — sliced | Each feature as it lands | in progress |
+| **M3.2** | Room management: `/create`, `/rename`, `/describe`, `/add`, `/remove` | `/create` a room and rename it | next |
+| **M3.3** | Mentions: `@` completion and `body.mentions` | Mention someone; their client counts it | next |
+| **M3.4** | Replies: `r`, the reply bar, long messages folded | Reply to a message | next |
+| **M3.5** | Edit and delete, moving a message | Edit and delete your message | next |
+| **M3.6** | Reactions: the `+` picker | React to a message | next |
+| **M3.7** | Threads: `t`, `/thread` | Start a thread and post in it | next |
+| **M3.8** | Read cursor sync through `activity` | Read on the web; the count clears here | next |
+| **M3.9** | Presence: idle status and typing | Others see you idle and typing | next |
+| **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log`, `/server` | Copy a message link | next |
+| **M3.11** | The window title's unread count | `apron-tui (3)` in the tab | next |
 | **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr` (in M2 instead if OSC 52 doesn't reach the phone); the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 
@@ -196,7 +206,6 @@ done. Every slice had an interactive mockup except the width-table fix:
 | **d4** sidebar cursor | Added 2026-12-04 from hand-check feedback (the current room's bar looked like a cursor, so the arrow keys seemed to move it). From selection mode, `Left` or `h` moves a `▶` cursor into the sidebar, starting on the current room, in a `ROOMS` mode; `Up`/`Down` or `k`/`j` move it without switching (passing rooms must not mark them read, DESIGN §4.5, or open threads, N91); `Enter` switches and puts you in the input of the new room, as chat clients do (chosen on the mockup, 2026-12-04); `1`–`9` still jump, the same way; `Right` or `l` goes back to the messages without switching; `Esc` goes back to typing; the reverse-video bar stays on the current room. Under 60 columns, with no sidebar, `Left` opens the switcher. Selection mode's hint gains `← rooms`; help lists the keys. Agreed on the mockup (2026-12-04): the cursor is `▶` (ASCII `*`) in place of the row's number, the row tinted; the selected message's `▶` dims while the cursor is in the sidebar; the pane stays on the current room; a dim `↑ N more` / `↓ N more` row where rooms are cut off; the sidebar scrolls only as far as the cursor needs. DESIGN §8.2, §8.3, §8.4, §8.6. After d3. | none of its own (a new feature, not in §12) | done | #67 |
 | **e** pane state rows | `loading…`, no-history row, the start row (`··· start of the history the server keeps ···`) and the older row (`··· earlier messages · scroll up to load ···`; its loading is M2.4) above the oldest message, as DESIGN §4 lists them (left out by d2, found by hand), failure row and `R`, "3 messages from a removed account", guest new identity in the status bar and a notice per room; a row for a server that is not connected and why (N79); the server's warnings: another protocol version (spec 3.1, DESIGN §1, as `tail` prints it) and a token that could not be saved (`Warning`, DESIGN §7.6); a server error that replies to no request (spec 1.1), shown as `server error: <message>` where N93 places it (DESIGN §4.6): a `client` fakeserver test that it is reported (also when a close follows) and a `ui` test that it is shown. Agreed on the mockup (2026-12-04): rows centered `··· text ···` from column 0, outside the gutter, the failure and removed-account rows in the warning color, a long row broken at its `·`; `loading…` in the middle of the pane; a failure shows both the row and a notice with the server's reason above the input, `R` on either; a removed account's messages become one row per run, without the name; a message about a server (not connected, another version, a token not saved) is a notice in the room in view; local notices have an `apron-tui` header; `R` only on a selected row that offers it, and selection stops on those rows and on notices; the older row reads `earlier messages not loaded` until M2.4; a top row for a server without history; the memory-limit row on a server without history, the older row on one with it. One PR (the user, 2026-12-04) | [V-P-1] pane part and `R`; [UX-19] loading rows; [P-m3, UX-10] retry notice and `R`; [N71, N74] other account; [D1] UI part; works without `history` (UI); the memory-limit row also for a room trimmed while the pane is at the bottom (M2.2d2 spec review); version and token warnings in the UI (found in the M2.2b spec review); server errors without a request shown, not dropped (from outside feedback, 2026-12-04) | done | #68 |
 | **f** unread | Restoring the last run's current room (`active_room` in `state.json`, DESIGN §8.4; moved from c, 2026-12-04); local cursor, `●` and bold, mention counts, the "new messages" divider, bell on mentions and private rooms, focus and idle rule; decide whether a room made current without a key press (the first row at start, until a room is chosen, or after the current room is left) counts as in view for marking read (found in the M2.2d4 spec review). Agreed on the mockup (2026-12-04): the mark at the row's end (`●`, `(2)`, `(1+)`, `…`), a heavy red divider with `new messages` at the right, `away`/`idle` in the status bar with `away_after` and `idle_after` in config.toml, a room made current without a key not read until input, and, as the web client does, a room read only when its newest message is drawn, what it holds at start counting as read (N96, N97). Four PRs, merged in order, **f1** the read cursor, the attended rule, the sidebar and header marks, the divider and where a room opens (#70, with the mockup); **f2** the bell, and `notify = []` to turn it off; **f3** `state.json` (single writer, `state.lock`) and the last run's room; **f4** Rex's Program Status Protocol (OSC 7501: `done` with a fixed-words message while mentions or private messages are unread, cleared when read, on exit, and at the next start; only where the terminal answers the query), added 2026-12-04 at the user's request, a new feature not in §12, with its own mockup. Decided 2026-12-05, after a test in Rex 1.0.1: `done` rather than `blocked` (Rex drops `blocked` at the next prompt, and nothing is blocked); the message holds counts only, never names; its own record `id`; sent only when the counts change, at most once a second; `status` becomes the default output and the bell opt-in (`notify = ["status"]`; `["status", "bell"]` for both), because a bell by default annoys | [UX-25]; [UX-6, V-UX-6]; [V-UX-5] divider in view; by hand: phone app in the background does not mark read. f1 closes [UX-25] unread `●` from the local cursor (the bell: f2), [UX-6, V-UX-6] (the bell rings for the room in view while not attended: f2; no `read_message_id` is sent until M3.x), [V-UX-5] divider in view, and the by-hand check; f2 closes the bell of [UX-25] (mentions, replies, private rooms) and of [UX-6, V-UX-6] (the room on screen rings while not attended), with the rate rule (its 1 000-mention test stays in M4 [S-L7]) and `notify = []`; a live edit that mentions you in a read message rings and counts as unread until drawn (N99, the user's decision); added 2026-12-05 at the user's request, after the web client's Preferences: `notify_about` (mentions, replies, private, joined, as its "Notify me about"), and honoring the pause, `dnd` and room mutes the server sends (part of M4's [S-L7] "follow dnd and mutes"; setting them waits for slice h) ; f3 closes the last run's room (`active_room`, DESIGN §8.4), recovered first, and the saved `R` placing the divider after a restart (not the counts, N96); checkpoints are saved with M3 (the user's decision, 2026-12-05); f4 closes no §12 criterion (a new feature): the record counts what the bell rings for under `notify_about`, replies included, and Bubble Tea's own OSC 7501 support writes it and reads the terminal's answer | done; f1 done (#70, #71); f2 done (#72); f3 done (#73); f4 done (#80) | #70, #71, #72, #73, #80 |
-| **h** preferences | A preferences screen in the UI, as the web client's Preferences dialog (added 2026-12-05 at the user's request; a new feature not in §12). Split agreed 2026-12-06 into slices, each its own PR: **h1** a read-only Preferences overlay, as help (`F2` anywhere, `,` in selection and rooms; `Esc` closes; scrolls): each `config.toml` setting (`notify`, `notify_about`, `away_after`, `idle_after`, `ascii`) with the value in effect, where it comes from (default, `config.toml`, locale, `NO_COLOR`), what it does and its values; `To change: edit <path>, then restart apron-tui`; when the file was read, and a notice when it has changed since; whether the status record is on (or why not); and, read-only, what the server has set (`dnd`, notifications paused and until when, muted rooms), marked as set in another client. Mockup first. **h2** reload and edit, agreed 2026-12-06 (moved here from docs/BACKLOG.md): in Preferences, `r` reads `config.toml` again and applies it, and `e` opens it in `$VISUAL`, else `$EDITOR`, else `vi` (run as `sh -c '<editor> "$1"'`, on the file itself) and applies it when the editor exits with status 0. All five settings apply at once (`notify`: the bell, and the status record cleared or asked for again; `notify_about`: the counts again; `away_after`, `idle_after`: measured again from the last key or focus change; `ascii`: drawn again); `servers.toml`, the locale and `NO_COLOR` still need a restart. A file that does not load (parse, or ownership V-S-7) keeps every setting and says why; the overlay stays open and marks the rows that changed; a file changed since it was read is noted, and `r` applies it (never on opening). The program still never writes `config.toml`. Agreed on the mockup (2026-12-06), with: unknown keys named as a possible typo (not an error: the file has no version, DESIGN §7.7), "e edits it again" after a file that does not load, a hint for an editor that returns at once (`code -w`), and the sessions' events held while the editor has the terminal; starting on the defaults when the file does not load at the start goes to docs/BACKLOG.md. **h3** pause notifications and mute rooms from the terminal (§4.5.3 `status` `mute`: the server's, never `config.toml`), planned 2026-12-06: in Preferences, `p` pauses notifications on every connected server that has `status`, with the web client's Pause menu (for 1 hour, for 8 hours, until 9:00, until I resume), and offers *Resume all* while one is paused; a server that connects later is sent nothing. In the sidebar cursor, `m` mutes the room or thread under it, with the web client's Mute menu (for 1, 2 or 8 hours, until I unmute), or unmutes it. Muted rows get the sidebar's muted mark (the DESIGN §8.4 sidebar table's "Muted" row, which no earlier slice built). The screen changes only when the server's `status` comes back (§4.5.3: clients apply the `status` they receive); a `{}` without it changes nothing on screen and goes to the debug log (a new NOTES row); `retry_after`, `denied` and other errors say that nothing changed; a server that is not live is sent nothing, with a notice (no queue: the outbox is M2.3; changed 2026-12-08: these writes never join the outbox, DESIGN §5.4). `/mute` and `/unmute` stay with M3's commands. Mockup first. Agreed on the mockup (2026-12-06): the muted mark `🔕` before the name, as `🔒` (ASCII `[m]`), the row dim; a numbered menu for how long (a digit, or `j`/`k` and `Enter`); unmuting with `m` in the sidebar, Preferences listing what is muted; and `paused` in the status bar while a pause is on (with every server that has mutes paused, the earliest end; with some, how many). Closes the setting side of the mutes of M4's [S-L7] (f2 took the honoring side). Built (2026-12-06) with the user's answers to three points the mockup left open: under 60 columns (no sidebar) rooms are muted with M3's `/mute`; a result stays in the status bar 10 s or until the next key; a connection that ends before the answer says so, with no timer of its own; a request with no answer ends after 30 s (the user's choice on #96). New NOTES row N110. **h4** changing settings on the screen and writing `config.toml`, keeping comments and unknown keys: deferred by the user; DESIGN §7.1 says the program never rewrites it, and a write can lose a hand edit made meanwhile, so it is decided after h2 is in use. **h5** your status, planned 2026-12-06 to follow h3 (the user's choice): the web client's status picker in Preferences, `me {status}` (§4.5.1): Online, Do not disturb, Invisible, None, offering only what `server.status` lists, sent to every server that lists the choice. Unlike a pause, `dnd` shows to others. Mockup first. Planned 2026-12-06 (mockup `docs/mockups/m2.2h5-status.html`, branch `m2/prefs-status`). Moved out of Preferences on the mockup's first version (the user's choice, 2026-12-06): your status is the server's and public, and can differ by server, while Preferences is this client's, so it is set on the server's heading in the sidebar: with the sidebar cursor on a heading, `s` opens a numbered menu, as h3's (a digit, or `j`/`k` and `Enter`; `Esc` sends nothing), for that server only, offering what it takes (Online and None always, Do not disturb and Invisible when its `server.status` lists them, §4.5.1). Only the `you` that comes back (in `me`'s result, or a later `user` notification) changes the screen (§4.5.2), so a value the server stored instead is shown as it is (aprond stores None for one it does not take); errors, a server that is not live, a connection that ends before the answer, and no answer in 30 s say that nothing changed, as in h3, with one request at a time per server. Under 60 columns (no sidebar) it waits for M3's `/status`, as h3's `/mute`. No §12 criterion (a new feature). Agreed on the mockup's second version (2026-12-06): the heading is a cursor stop (`k` from the server's first room; `Enter` and the digits do nothing there); your status after the host, `chat.example · dnd`, the host cut first (Online shows nothing, None `no status`); each choice in the menu with what others see; only the `you` that comes back changes the screen; and a read-only `status` row in Preferences' server section, with `dnd` in the status bar beside h3's `paused`. A value of `server.status` other than `dnd` and `invisible` is not offered (new NOTES row N111); a status message in your own words goes to docs/BACKLOG.md. Built (2026-12-06) with the user's answers on the code: the digits on a heading do nothing, as the mockup says, and a long host is cut from the left, as hosts are (N78). A late answer still changes the screen unless a newer one came first; another account or a server frame without `status` drops the status; a `me` result without `status` keeps it (new NOTES row N112). **h6** a starter `config.toml`, proposed by the user and planned 2026-12-06 to come before h5 (the user's choice): in Preferences, `e` with no `config.toml` first creates one (`O_EXCL`, mode 0600, the config directory 0700 when missing), then opens it in the editor as h2 does. It lists every setting commented out, each with its default and a line on what it does, in the overlay's sections, built from the same settings table as the Preferences overlay, so the two cannot drift apart. Commented out, so every source still says `default` and the locale's choice of `ascii` is not pinned. `apron-tui config init` writes the same file and refuses one that is there; README.md gets a section for it. DESIGN §7.1 changes to: the program may create `config.toml`, and never rewrites it. Mockup first. Agreed on the mockup (2026-12-06): a comment block per setting, in the overlay's sections; `# ascii = true` with the locale's rule; `config init` refuses a file that is there with status 1 and points at `F2`; comments wrapped at 64 columns; a header that links to a new README.md Settings section, and names the build that wrote the file in a comment (no format version, DESIGN §7.7). Later, in docs/BACKLOG.md: a `#:schema` line for editors and `config init --print` (the user's calls). | — | done; h1 done (#88); h2 done (#90); h3 done (#96); h6 done (#97); h5 done (#100); h4 deferred | #88, #90, #96, #97, #100 |
 
 Not in M2.2: joining a room that is not joined from the switcher (M3.x,
 commands); the `v` view overlay, gaps and mouse (M2.4); input,
@@ -450,9 +459,10 @@ slices runs on the first M3 slices (Next).
 
 ## Now: M3.1, commands, mentions, replies, edits, threads
 
-Agreed 2026-12-16 (the user), after the M2 review (done, #361); the
-increment is M3.1 (the slice tooling takes numbered ids: briefs `M3.1a`
-to `M3.1o`). Item numbers are those of "Design coverage", M3. Each slice
+Agreed 2026-12-16 (the user), after the M2 review (done, #361), as
+one increment with rows a to o; on 2026-12-18 rows e to o became the
+increments M3.2 to M3.11 (the user; "Planned: M3.2 to M3.11"), so M3.1
+holds a to d. Item numbers are those of "Design coverage", M3. Each slice
 is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
 row's scope is its own PR, merged before that slice starts. The
 workflow's trial (M2.5, Next) runs on a, b1 and b2.
@@ -481,24 +491,85 @@ d3 `/join`; the switcher's group became d4.
 | **d2** `/leave` | `/leave` (DESIGN §8.7) leaves the room or thread in view through the outbox, with a question before leaving a private one; the paths `/join` shares: without `rooms` sent as a `command`, or a notice; signed out; offline, queued | item 14 (leaving, with commands) | in review; brief `docs/briefs/M3.1d2.md`; closes item 14's leaving (with commands) | #394 |
 | **d3** `/join` | After d2. `/join #room` (DESIGN §8.7): a room looked up by ID, then title, asking for the listing when not found; a joined room opening once its join lands | item 14 (joining, with commands) | planned | |
 | **d4** switcher group | After d3. With `rooms`, the switcher lists the rooms not joined as a group under the joined ones, each with its member count, and `Enter` joins and opens one (DESIGN §8.4). The sidebar's heading for them stays in docs/BACKLOG.md; threads not joined go to j | item 14 (the switcher's rooms not joined) | planned | |
-| **e** room management | With `rooms` (spec 4.2.2, 4.2.4): `/create [private] <title>`, `/rename <title>`, `/describe <text>`, `/add @user`, `/remove @user`, local with `rooms` and sent as a `command` without it (N116); the private-room check; `unsupported` shown, not retried; N124, N126. Moving a message is in h. Mockup first | item 15, but moving a message (h); item 19 (`rooms.json`, `request-errors.json`'s createRoom) | planned | |
-| **f** mentions | `@` completion; a mention shown as typed; `body.mentions` from members only, never a look-alike or `@&role`; `@mallory` shown as `@mallory`; an ID with a zero-width character inserts nothing and says why; look-alikes marked in the popup and in message text (the member list's mark comes with M4's member list) | item 2 [decision 8, UX-24, P-n4]; item 3 [S-M1]; item 6 [V-S-3], but the member list (M4), with M0's "both marked look-alikes"; item 19 (`users.json`, `membership.json`'s members) | planned | |
-| **g** replies | `r` and the reply bar; long messages fold (DESIGN §8.5). First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once). Mockup first | item 12 (the reply golden, folding) [UX-N-e] | planned | |
-| **h** edit and delete | `e`, `d` with its confirm, `up_edits_last`; an edit sends no `ext`, `ext:settings` ignored without it; a queued edit against the current state, a lost edit result; keys hidden in the help without `edit` (the first key a capability hides); an edit's load holds no bidi control; moving a message to another room: `M` in selection mode, then the switcher's picker, hidden without `edit`. No mockup | item 1 (hidden by capability) [UX-N-c]; item 4 [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 9 (edit load); item 12 (the edit golden, `up_edits_last`) [decision 1]; item 15 (moving a message); item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | planned | |
-| **i** reactions | The `+` picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; `:` searches, `:100` picks no recent; a queued reaction applies to the current set. Mockup first | item 7 (`:100`) [V-UX-10]; item 5 (reaction) [P-M2]; item 12 (the picker golden) [UX-16]; item 19 (`reactions.json`) | planned | |
-| **j** threads | `t` and `/thread`, with the thread title; a prefill holds no bidi control; N12; a thread's `loadRoom`; by hand, slice a's `◦` (M3.1a B7); the switcher's threads not joined (`room_list {parent_room_id, filter:"not_joined"}`, DESIGN §8.4; moved from d, 2026-12-17). No mockup | item 12 (the thread title golden); item 9 (thread prefill); item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | planned | |
-| **k** read cursor sync | `read_message_id` through `activity` (DESIGN §4.5), sent whenever the server allows it, with no setting; counts survive a reconnect and a restart; other users' cursors ignored; N122 and N107 decided again. First commit: the Bugs entry "A read or mark made just before a log restart or account switch can be saved wrong" (the generation in `Unread`). No mockup | item 11 [P-n6 (cursors), N14] | planned | |
-| **l** idle status | With `status`: `status {idle}` after `idle_after` without input, `idle: false` at the next; coming back from the editor sends `idle: false` and reads nothing (N107). First commit: refactor #3 (`fitStatus` as a list of parts) unless m came first. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | planned | |
-| **m** typing | Typing sent and shown, never your own echo; shown as a status bar part, the first dropped when narrow; always sent, no setting. Mockup first | item 1 (the typing rows of DESIGN §8.9); [P-n6] (typing echo); item 19 (`core-session.json`'s typing) | planned | |
-| **n1** copy and links view | `y` copies the drawn text and asks before more than one line; the `o` view (a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies); Apron links (first `server`, none with `token` offers a join); `y` on a failed outbox row (from M2.3b2). No mockup | item 8 [V-S-7, V-UX-9]; item 10 [S-M10, S-M4, S-L9]; item 20 (OSC 52 by hand) | planned | |
-| **n2** links | `L` copies a message link in selection mode and a room link on the sidebar cursor (spec A.4, N125); `/log`, `/server`; `#room_id` in text shows the room's title (spec A.3). No mockup | item 17 | planned | |
-| **o** window title | `apron-tui (3)` with `title_unread = true` (DESIGN §8.1), counting what the bell counts (mentions and private messages under `notify_about`). No mockup | item 18 | planned | |
 
 **Changes:** 2026-12-16, row b split into b1 (the command table and
 the line-break bug), b2 (server commands) and b3 (local commands); its
 criteria went to b2 and b3 (the user).
 2026-12-16, b2's command log moved to a new row b4, for b2's size;
 b2 keeps its criteria (the user).
+
+## Planned: M3.2 to M3.11
+
+The rest of M3, agreed 2026-12-16 as rows e to o of M3.1 and made
+increments of their own on 2026-12-18 (the user): one feature each,
+built in this order. Each row is the increment's agreed scope; its
+slice list is proposed at its start, and its table moves under
+`## Now:` then, each row named by its letter again (`**a**`). Until
+then a row carries its full id (`**M3.2a**`), which `check_brief.py`
+reads and the Pages index leaves out. Item numbers are those of
+"Design coverage", M3.
+
+### M3.2: room management
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.2a** room management | With `rooms` (spec 4.2.2, 4.2.4): `/create [private] <title>`, `/rename <title>`, `/describe <text>`, `/add @user`, `/remove @user`, local with `rooms` and sent as a `command` without it (N116); the private-room check; `unsupported` shown, not retried; N124, N126. Moving a message is in h. Mockup first | item 15, but moving a message (M3.5a); item 19 (`rooms.json`, `request-errors.json`'s createRoom) | planned | |
+
+### M3.3: mentions
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.3a** mentions | `@` completion; a mention shown as typed; `body.mentions` from members only, never a look-alike or `@&role`; `@mallory` shown as `@mallory`; an ID with a zero-width character inserts nothing and says why; look-alikes marked in the popup and in message text (the member list's mark comes with M4's member list) | item 2 [decision 8, UX-24, P-n4]; item 3 [S-M1]; item 6 [V-S-3], but the member list (M4), with M0's "both marked look-alikes"; item 19 (`users.json`, `membership.json`'s members) | planned | |
+
+### M3.4: replies
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.4a** replies | `r` and the reply bar; long messages fold (DESIGN §8.5). First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once). Mockup first | item 12 (the reply golden, folding) [UX-N-e] | planned | |
+
+### M3.5: edit and delete
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.5a** edit and delete | `e`, `d` with its confirm, `up_edits_last`; an edit sends no `ext`, `ext:settings` ignored without it; a queued edit against the current state, a lost edit result; keys hidden in the help without `edit` (the first key a capability hides); an edit's load holds no bidi control; moving a message to another room: `M` in selection mode, then the switcher's picker, hidden without `edit`. No mockup | item 1 (hidden by capability) [UX-N-c]; item 4 [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 9 (edit load); item 12 (the edit golden, `up_edits_last`) [decision 1]; item 15 (moving a message); item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | planned | |
+
+### M3.6: reactions
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.6a** reactions | The `+` picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; `:` searches, `:100` picks no recent; a queued reaction applies to the current set. Mockup first | item 7 (`:100`) [V-UX-10]; item 5 (reaction) [P-M2]; item 12 (the picker golden) [UX-16]; item 19 (`reactions.json`) | planned | |
+
+### M3.7: threads
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.7a** threads | `t` and `/thread`, with the thread title; a prefill holds no bidi control; N12; a thread's `loadRoom`; by hand, M3.1a's `◦` (M3.1a B7); the switcher's threads not joined (`room_list {parent_room_id, filter:"not_joined"}`, DESIGN §8.4; moved from d, 2026-12-17). No mockup | item 12 (the thread title golden); item 9 (thread prefill); item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | planned | |
+
+### M3.8: read cursor sync
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.8a** read cursor sync | `read_message_id` through `activity` (DESIGN §4.5), sent whenever the server allows it, with no setting; counts survive a reconnect and a restart; other users' cursors ignored; N122 and N107 decided again. First commit: the Bugs entry "A read or mark made just before a log restart or account switch can be saved wrong" (the generation in `Unread`). No mockup | item 11 [P-n6 (cursors), N14] | planned | |
+
+### M3.9: presence: idle and typing
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.9a** idle status | With `status`: `status {idle}` after `idle_after` without input, `idle: false` at the next; coming back from the editor sends `idle: false` and reads nothing (N107). First commit: refactor #3 (`fitStatus` as a list of parts) unless m came first. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | planned | |
+| **M3.9b** typing | Typing sent and shown, never your own echo; shown as a status bar part, the first dropped when narrow; always sent, no setting. Mockup first | item 1 (the typing rows of DESIGN §8.9); [P-n6] (typing echo); item 19 (`core-session.json`'s typing) | planned | |
+
+### M3.10: copy and links
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.10a** copy and links view | `y` copies the drawn text and asks before more than one line; the `o` view (a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies); Apron links (first `server`, none with `token` offers a join); `y` on a failed outbox row (from M2.3b2). No mockup | item 8 [V-S-7, V-UX-9]; item 10 [S-M10, S-M4, S-L9]; item 20 (OSC 52 by hand) | planned | |
+| **M3.10b** links | `L` copies a message link in selection mode and a room link on the sidebar cursor (spec A.4, N125); `/log`, `/server`; `#room_id` in text shows the room's title (spec A.3). No mockup | item 17 | planned | |
+
+### M3.11: window title
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.11a** window title | `apron-tui (3)` with `title_unread = true` (DESIGN §8.1), counting what the bell counts (mentions and private messages under `notify_about`). No mockup | item 18 | planned | |
 
 ## Next
 
@@ -736,29 +807,29 @@ All open but item 9's view part; the slice each goes to is in brackets
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
    b3, h, m)
 2. Mentions in `body.mentions`, look-alikes not [decision 8, UX-24, P-n4].
-   (M3.1f)
-3. `@mallory` shown as `@mallory` [S-M1]. (M3.1f)
-4. Edit sends no `ext`; `ext:settings` ignored [P-m7]. (M3.1h)
+   (M3.3a)
+3. `@mallory` shown as `@mallory` [S-M1]. (M3.3a)
+4. Edit sends no `ext`; `ext:settings` ignored [P-m7]. (M3.5a)
 5. Queued edit and reaction against the current state; a lost edit result [P-M2,
-   V-P-6]. (M3.1h edit; M3.1i reaction)
+   V-P-6]. (M3.5a edit; M3.6a reaction)
 6. Completion with zero-width and look-alike IDs; look-alikes marked in the
    popup, the member list, and message text (also the M0 "both marked
-   look-alikes" part) [V-S-3]. (M3.1f; the member list: M4)
+   look-alikes" part) [V-S-3]. (M3.3a; the member list: M4)
 7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13]; `/keys`
    opens the help and the help lists the commands that run locally (rows
    with a `run`).
-   (M3.1b2 `/help`, `/keys`; M3.1i `:100`)
-8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.1n1)
+   (M3.1b2 `/help`, `/keys`; M3.6a `:100`)
+8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.10a)
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
-   (M3.1c2 completion; M3.1h edit load; M3.1j thread prefill; the view: done
+   (M3.1c2 completion; M3.5a edit load; M3.7a thread prefill; the view: done
    #293, `TestViewGolden`)
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
-    S-L9]. (M3.1n1)
+    S-L9]. (M3.10a)
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
-    the thread mark from `T`: item 13. (M3.1k)
+    the thread mark from `T`: item 13. (M3.8a)
 12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13,
-    decision 1, UX-N-e]. (M3.1c1 popup; M3.1g reply, folding; M3.1h edit,
-    `up_edits_last`; M3.1i picker; M3.1j thread title)
+    decision 1, UX-N-e]. (M3.1c1 popup; M3.4a reply, folding; M3.5a edit,
+    `up_edits_last`; M3.6a picker; M3.7a thread title)
 13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in
     `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
     from `T` [P-m5]. (M3.1a)
@@ -767,17 +838,17 @@ All open but item 9's view part; the slice each goes to is in brackets
     switcher)
 15. Room management, with commands: create, rename, describe, add and remove
     people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4;
-    open: N124, N126). (M3.1e; moving a message: M3.1h)
-16. Idle status with `status` (spec 4.5.3, N107). (M3.1l)
+    open: N124, N126). (M3.2a; moving a message: M3.5a)
+16. Idle status with `status` (spec 4.5.3, N107). (M3.9a)
 17. Links: copy a room or message link without the address's query (spec A.4;
     open: N125); `/log` or `/server`; `#room_id` with its title (spec A.3).
-    (M3.1n2)
+    (M3.10b)
 18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
-    UX-N-f). (M3.1o)
+    UX-N-f). (M3.11a)
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
     `status.json`'s idle cases. (M3.1b2, d1, e, f, h, i, j, l, m: each slice's
     row names its fixtures)
-20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.1n1 OSC 52; M3.1c1 `Esc`
+20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a OSC 52; M3.1c1 `Esc`
     delay)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
