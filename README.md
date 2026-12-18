@@ -492,7 +492,8 @@ replies and reactions come in the next versions. What it has:
   and, for each server, what it holds: your status, notifications
   paused, muted rooms. In it, `e` opens
   `config.toml` in your editor (`$VISUAL`, else `$EDITOR`, else `vi`) and
-  applies it when the editor exits; when there is no `config.toml`, it
+  applies it when the editor exits (a `Ctrl+C` there goes to the
+  editor, and apron-tui stays); when there is no `config.toml`, it
   first creates one with every setting commented out (as
   [`apron-tui config init`](#apron-tui-config) does); `r` reads the file again and applies
   it, after you edit it somewhere else. The settings that changed are
@@ -619,8 +620,9 @@ replies and reactions come in the next versions. What it has:
   a menu; on a room still loading, or with no room, taps on the messages
   and the wheel do nothing, while taps on the sidebar and the input
   work. `mouse = false` in [Settings](#settings) starts with it off.
-- **Other keys:** `Ctrl+C` quits, `Ctrl+T` reconnects at once instead of
-  waiting, `Ctrl+L` redraws. `/reconnect` in the input does what
+- **Other keys:** `Ctrl+C` quits (except while the Preferences' editor
+  runs: there it goes to the editor), `Ctrl+T` reconnects at once instead
+  of waiting, `Ctrl+L` redraws. `/reconnect` in the input does what
   `Ctrl+T` does; when no server is waiting to reconnect it says so and
   keeps the line.
 

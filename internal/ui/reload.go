@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -95,7 +96,25 @@ func (m *Shell) editPrefs() tea.Cmd {
 	if run == nil {
 		run = tea.ExecProcess
 	}
-	return run(c, func(err error) tea.Msg { return prefsEditedMsg{err, start} })
+	// F1: a SIGINT is the editor's from here until its exit is reported,
+	// including the moment before it takes the terminal raw.
+	undo := func() {}
+	if p.IgnoreInterrupt != nil {
+		undo = sync.OnceFunc(p.IgnoreInterrupt())
+		// An earlier e whose exec Bubble Tea has not taken yet keeps its
+		// undo too: RunShell lifts each ignore still in force.
+		prev, this := m.prefsUndo, undo
+		m.prefsUndo = func() {
+			if prev != nil {
+				prev()
+			}
+			this()
+		}
+	}
+	return run(c, func(err error) tea.Msg {
+		undo()
+		return prefsEditedMsg{err, start}
+	})
 }
 
 // prefsEdited takes the editor's exit: status 0 reloads, any other

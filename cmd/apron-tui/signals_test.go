@@ -96,3 +96,100 @@ func TestInterruptRouterHold(t *testing.T) {
 		t.Errorf("holds %d", r.holds)
 	}
 }
+
+// TestInterruptRouterIgnore: while the editor runs (ignore), SIGINT does
+// nothing and SIGTERM still ends the program (F3); the editor's undo does
+// not clear a divert it did not set, and a divert set meanwhile or after
+// the undo still gets its SIGINT (F4); after the end a SIGINT while ignored
+// is dropped, not a kill, and kills again once undone; after the undo
+// SIGINT ends the program (F2).
+func TestInterruptRouterIgnore(t *testing.T) {
+	r := &interruptRouter{}
+	sigs := make(chan os.Signal)
+	ended := make(chan struct{})
+	killed := make(chan os.Signal, 1)
+	go r.route(sigs, make(chan struct{}), func() { close(ended) },
+		func(s os.Signal) { killed <- s })
+
+	undo := r.ignore()
+	sigs <- os.Interrupt
+	cancelled := make(chan struct{}, 1)
+	undoDivert := r.divert(func() { cancelled <- struct{}{} })
+	sigs <- os.Interrupt
+	select {
+	case <-cancelled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a divert set during the editor got no SIGINT")
+	}
+	undo()
+	undo() // once only
+	sigs <- os.Interrupt
+	select {
+	case <-cancelled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the editor's undo cleared the sign-in's divert")
+	}
+	undoDivert()
+	// A divert set after the editor's undo still gets its SIGINT (F4).
+	undoDivert = r.divert(func() { cancelled <- struct{}{} })
+	sigs <- os.Interrupt
+	select {
+	case <-cancelled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a divert set after the editor's undo got no SIGINT")
+	}
+	undoDivert()
+	select {
+	case <-ended:
+		t.Fatal("SIGINT ended the program while ignored or diverted")
+	case s := <-killed:
+		t.Fatalf("%v killed the process", s)
+	default:
+	}
+	undo = r.ignore()
+	sigs <- syscall.SIGTERM
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("SIGTERM did not end the program while the editor runs")
+	}
+	// After the end, a SIGINT while the editor runs is still its own:
+	// dropped, not a kill. The second send returns once the router has
+	// taken the first.
+	sigs <- os.Interrupt
+	sigs <- os.Interrupt
+	select {
+	case s := <-killed:
+		t.Fatalf("%v killed the process while the editor runs", s)
+	default:
+	}
+	undo()
+	r.mu.Lock()
+	quiet := r.quiet
+	r.mu.Unlock()
+	if quiet != 0 {
+		t.Errorf("quiet %d", quiet)
+	}
+	// Undone: the next SIGINT kills a stalled shutdown again.
+	sigs <- os.Interrupt
+	select {
+	case s := <-killed:
+		if s != os.Interrupt {
+			t.Errorf("killed by %v", s)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a SIGINT after the end and the undo did not kill")
+	}
+
+	r2 := &interruptRouter{}
+	sigs2 := make(chan os.Signal)
+	ended2 := make(chan struct{})
+	go r2.route(sigs2, make(chan struct{}), func() { close(ended2) }, func(os.Signal) {})
+	r2.ignore()()
+	sigs2 <- os.Interrupt
+	select {
+	case <-ended2:
+	case <-time.After(5 * time.Second):
+		t.Fatal("SIGINT after the editor did not end the program")
+	}
+}

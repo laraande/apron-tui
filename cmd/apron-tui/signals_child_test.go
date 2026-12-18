@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -139,5 +140,81 @@ func TestUIReleasesHoldWhenTerminalRestored(t *testing.T) {
 	}
 	if code := uiWith(t.Context(), env, out.New(io.Discard), out.New(io.Discard), io.Discard); code != 0 || held != 0 {
 		t.Errorf("exit %d, holds after the terminal is restored: %d", code, held)
+	}
+}
+
+// A SIGINT while the Preferences' editor runs (e) does not end the UI:
+// a Ctrl+C reaches apron-tui as a signal when the editor keeps ISIG on
+// (code -w, emacsclient) or before it goes raw. The editor here sends
+// SIGINT to apron-tui only (not to itself, as a Ctrl+C would: the
+// editor's own exit statuses are TestPrefsEditorIgnoresInterrupt's),
+// then finishes its edit and exits 0; the UI is still running after it,
+// and a SIGINT once the editor has exited ends the UI as before. Runs
+// the real ui.RunShell and tea.ExecProcess on a pipe, as
+// TestEditorGetsTerminal.
+func TestUIEditorSurvivesSIGINT(t *testing.T) {
+	if !inChild(t, "TestUIEditorSurvivesSIGINT") {
+		return
+	}
+	ctx, stop := notifyContext(context.Background(), interrupts)
+	defer stop()
+	ran := filepath.Join(t.TempDir(), "ran")
+	ed := editorScript(t, fmt.Sprintf(`kill -INT %d
+sleep 1
+printf 'notify = ["bell"]\n' >> "$1"
+touch %q`, os.Getpid(), ran))
+	var r uiRun
+	env := uiTestEnv(t, "", "", "", map[string]string{"VISUAL": ed, "LANG": "en_US.UTF-8"}, &r, nil)
+	in, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	defer w.Close()
+	env.run = func(ctx context.Context, _ *os.File, _ io.Writer, _ []ui.Server, o ui.Options) error {
+		// A server with no session: the shell past the welcome screen.
+		return ui.RunShell(ctx, in, io.Discard, []ui.Server{{Address: "wss://home.example:8443/ws"}}, o)
+	}
+	done := make(chan int, 1)
+	go func() { done <- uiWith(ctx, env, out.New(io.Discard), out.New(io.Discard), io.Discard) }()
+	time.Sleep(200 * time.Millisecond)                     // the program reads its input
+	if _, err := io.WriteString(w, "\x1bOQ"); err != nil { // F2
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if _, err := io.WriteString(w, "e"); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(ran); err == nil {
+			break
+		}
+		select {
+		case code := <-done:
+			t.Fatalf("the UI ended (exit %d) while the editor ran", code)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the editor never finished")
+		}
+	}
+	time.Sleep(300 * time.Millisecond) // the UI takes the terminal back
+	select {
+	case code := <-done:
+		t.Fatalf("the UI ended (exit %d) after a SIGINT during the editor", code)
+	default:
+	}
+	if ctx.Err() != nil {
+		t.Fatal("a SIGINT during the editor ended the program's context")
+	}
+	// The editor has exited: SIGINT ends the program again.
+	raise(t, syscall.SIGINT)
+	select {
+	case code := <-done:
+		if code != 0 {
+			t.Errorf("exit %d", code)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a SIGINT after the editor did not end the UI")
 	}
 }

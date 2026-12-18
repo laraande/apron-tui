@@ -914,27 +914,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   once per answer, as the hint is. Add a long-name case to
   `TestCompletionServerCap` and a line to N149 or the brief's B2.
 
-### Ctrl+C while the Preferences' editor runs can quit apron-tui
-
-- **Kind:** bug
-- **What goes wrong:** `e` on the Preferences gives the terminal to
-  the editor, but SIGINT still ends apron-tui: only the UI's sign-in
-  diverts it (`interruptRouter`, cmd/apron-tui/signals.go). A `Ctrl+C`
-  reaches apron-tui as a signal whenever the terminal is not in raw
-  mode: with an editor that keeps ISIG on (`code -w` waiting for its
-  window, `emacsclient`), or in the moment between Bubble Tea letting
-  the terminal go and vi or nano going raw. apron-tui then quits with
-  the editor still running.
-- **Where seen:** the code review of fix-editor-gets-terminal
-  (2026-12-17), by reading the code; that brief's by-hand check covers
-  vi and nano, which turn ISIG off.
-- **Severity:** medium: the app quits under the user, with a window
-  editor still open; nothing is lost but the session.
-- **Fix:** the fix lane (`cmd/apron-tui`, `ui`): divert SIGINT to a
-  no-op while the editor runs, as the sign-in does (an option the UI
-  calls around `editPrefs`' exec); a test that sends SIGINT during the
-  exec and sees the UI keep running.
-
 ### The paging rows' hand check fails at its first check
 
 - **Kind:** bug

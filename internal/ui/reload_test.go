@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -477,6 +478,99 @@ func TestEditorStdin(t *testing.T) {
 			}
 			if got.Stdin != tc.want {
 				t.Errorf("Stdin = %#v, want %#v", got.Stdin, tc.want)
+			}
+		})
+	}
+}
+
+// TestPrefsEditorIgnoresInterrupt pins the SIGINT hook of e (F1, F2): in
+// force before the command goes to Bubble Tea, undone before the editor's
+// exit reaches Update, on each path out; not set when Edit fails.
+func TestPrefsEditorIgnoresInterrupt(t *testing.T) {
+	status1 := exec.Command("/bin/sh", "-c", "exit 1").Run()
+	if status1 == nil {
+		t.Fatal("no exit error")
+	}
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"exit0", nil},
+		{"status1", status1},
+		{"signal", signalled(t)},
+		{"execerror", errors.New("no terminal")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var set, undone int
+			o := reloadable(func() PrefsReload { _, o := samplePrefs(); return PrefsReload{Opts: o, Same: true} })
+			o.Prefs.IgnoreInterrupt = func() func() { set++; return func() { undone++ } }
+			m := prefsShell(o, 100, 26)
+			inForce := false
+			m.exec = func(_ *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+				inForce = set == 1 && undone == 0 // before the command is returned
+				return func() tea.Msg {
+					if undone != 0 {
+						t.Error("undone before the editor ended")
+					}
+					return fn(tc.err)
+				}
+			}
+			cmd := keys(m, "f2", "e")
+			if !inForce {
+				t.Error("the hook was not in force when the command was made")
+			}
+			msg := cmd()
+			if undone != 1 {
+				t.Errorf("undone %d times before the message reached Update", undone)
+			}
+			feed(m, msg)
+			if set != 1 || undone != 1 {
+				t.Errorf("set %d, undone %d", set, undone)
+			}
+		})
+	}
+	var set int
+	o := reloadable(nil)
+	o.Prefs.IgnoreInterrupt = func() func() { set++; return func() {} }
+	o.Prefs.Edit = func() (*exec.Cmd, bool, error) { return nil, false, errors.New("mkdir: permission denied") }
+	m := prefsShell(o, 100, 26)
+	run(m, keys(m, "f2", "e"))
+	if set != 0 {
+		t.Error("the hook was set although Edit failed")
+	}
+}
+
+// TestPrefsUndoEachIgnore pins the undo RunShell calls when the program
+// ends before Bubble Tea takes the exec (F2): after two e presses whose
+// execs never ran, it lifts both ignores, and an ignore the exec's
+// callback already lifted is not lifted again.
+func TestPrefsUndoEachIgnore(t *testing.T) {
+	for _, ran := range []int{0, 1, 2} {
+		t.Run("ran"+strconv.Itoa(ran), func(t *testing.T) {
+			var set, undone int
+			o := reloadable(func() PrefsReload { _, o := samplePrefs(); return PrefsReload{Opts: o, Same: true} })
+			o.Prefs.IgnoreInterrupt = func() func() { set++; return func() { undone++ } }
+			m := prefsShell(o, 100, 26)
+			var callbacks []tea.ExecCallback
+			m.exec = func(_ *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+				callbacks = append(callbacks, fn)
+				return func() tea.Msg { return nil }
+			}
+			keys(m, "f2", "e")
+			keys(m, "e")
+			if set != 2 || len(callbacks) != 2 {
+				t.Fatalf("set %d, execs %d, want 2 and 2", set, len(callbacks))
+			}
+			for _, fn := range callbacks[:ran] {
+				fn(nil)
+			}
+			if m.prefsUndo == nil {
+				t.Fatal("no undo kept")
+			}
+			m.prefsUndo()
+			m.prefsUndo()
+			if undone != 2 {
+				t.Errorf("undone %d, want 2", undone)
 			}
 		})
 	}

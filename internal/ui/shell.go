@@ -404,6 +404,13 @@ type Shell struct {
 	// exec gives the terminal to a command (tea.ExecProcess when nil; the
 	// tests run it on their own).
 	exec func(*exec.Cmd, tea.ExecCallback) tea.Cmd
+	// prefsUndo undoes the SIGINT ignore of each e so far (Prefs.
+	// IgnoreInterrupt); one already undone, by its exec's callback or an
+	// earlier call, is not undone again. RunShell calls it
+	// when the program ends: Bubble Tea may end before it takes the
+	// exec, and then the exec's callback, which undoes it otherwise,
+	// never runs (found by the code review).
+	prefsUndo func()
 	// term is the terminal RunShell was given (nil without it). The editor
 	// of e (editPrefs) is handed this *os.File as Stdin: os/exec passes
 	// only an *os.File straight through, and for any other reader, such as
