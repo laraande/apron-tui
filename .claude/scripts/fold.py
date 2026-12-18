@@ -42,10 +42,10 @@ Exit 0 ok, 1 conflict, a commit that fails, or the deadline, 2 a usage error or 
 command that could not run.
 
 pushed: run by the fold before its rebase. A slice claimed as a draft PR
-pushes its PLAN edit and brief without -u, so the branch has no upstream
-and origin's branch is asked for fresh (git ls-remote). Origin's branch is
-the line for refs/heads/<branch> itself (ls-remote's pattern matches the
-end of a name), read with no prompt and a 30-second bound. Refused (exit
+pushes its claim (PLAN, BACKLOG and brief edits) without -u, so the
+branch has no upstream and origin's branch is asked for fresh (git
+ls-remote). Origin's branch is the line for refs/heads/<branch> itself
+(ls-remote's pattern matches the end of a name), read with no prompt and a 30-second bound. Refused (exit
 1, one line saying why and what to do):
 - origin's head is not on HEAD (origin holds commits HEAD doesn't:
   rebase by hand);
@@ -295,7 +295,7 @@ def pushed(wt, base):
     # rebase.py --pushed-brief yes folds them and prints the push that
     # replaces origin's claim, for the user's go (docs/PROCESS.md).
     return ("origin's %s holds commits a fold would rewrite (a slice's draft PR claim, pushed without -u): %s, "
-            "which origin holds; when origin holds only the PLAN edit and brief, fold them with rebase.py "
+            "which origin holds; when origin holds only the claim (PLAN, BACKLOG and brief edits), fold them with rebase.py "
             "--pushed-brief yes (docs/PROCESS.md, \"Rebasing a branch\"), else rebase by hand" % (branch, "; ".join(why)))
 
 

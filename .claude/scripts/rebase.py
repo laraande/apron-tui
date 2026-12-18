@@ -308,7 +308,7 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
     pushed = ("the branch was pushed (claimed, or its PR open): merge main in only if it conflicts "
               "(git merge origin/main; after one that touched docs/BACKLOG.md, "
               "python3 -I -B .claude/scripts/backlog_merge.py check)")
-    pushed_hint = ("; if origin holds only its PLAN edit and brief (a slice claimed as a draft PR, nothing "
+    pushed_hint = ("; if origin holds only its claim (PLAN, BACKLOG and brief edits; a slice claimed as a draft PR, nothing "
                    "built pushed), --pushed-brief yes")
     if pushed_brief and not fetch:
         raise UsageError("--pushed-brief yes asks origin fresh: not with --no-fetch")
