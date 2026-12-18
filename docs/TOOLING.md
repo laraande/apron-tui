@@ -240,3 +240,9 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   pr-ready of #328 (hits: 1). Parked: Now is full; un-parks on a second
   hit, with the binary that `go build` writes in a command's folder
   ignored.
+- **check_brief.py passes a backticked test that is not red.** A fix
+  brief's Reproducing test named a passing test in backticks; the
+  check said nothing, and `rebase.py` then refused the branch as
+  `not_red` in pr-ready of #387 (hits: 1). Parked: Now is full;
+  un-parks on a second hit, with check_brief warning that every
+  backticked name there must fail.
