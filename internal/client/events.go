@@ -133,7 +133,8 @@ type Room struct {
 	Parent  string
 	Private bool // private: true (§4.2.4)
 	// Tracked: the session recovers the room (docs/DESIGN.md §6.3): until
-	// a RoomRecovered for it, what it shows is not caught up. A thread
+	// its RoomRow in a RoomList is Ready, what it shows is not caught up.
+	// A thread
 	// that was not opened, and every room on a server without history,
 	// is not tracked (direct).
 	Tracked bool
