@@ -487,7 +487,8 @@ replies and reactions come in the next versions. What it has:
   a row `··· not loaded: 14:02 – 16:40 · messages above may be out of
   date · Enter to load ···` marks what it skipped: moving onto it, or
   `Enter`, loads a page of it, under the row when you came from below,
-  over it when you came from above. Both rows say while a page loads, and
+  over it when you came from above (at the memory limit, described below,
+  over it from either side). Both rows say while a page loads, and
   when it could not load, why; `Enter` tries again (or the row says
   `try again in 12s` while the server asks to wait). Once the server
   stops keeping history, both rows say `not available` and load
@@ -497,7 +498,8 @@ replies and reactions come in the next versions. What it has:
   keeps, or apron-tui trimmed it while you read it to stay within its
   memory budget, its top row says `earlier messages · memory limit
   reached` and loads nothing while that lasts (`not available` instead,
-  once its history is unavailable). Left scrolled far back in a busy room
+  once its history is unavailable); a `not loaded: …` row still loads,
+  from above. Left scrolled far back in a busy room
   on a server that keeps history, apron-tui keeps what you are reading
   and the newest messages, and drops those between as a `not loaded: …`
   row that loads again when you scroll down to it; otherwise (for
@@ -625,7 +627,8 @@ replies and reactions come in the next versions. What it has:
   selects it, and a second tap acts as `Enter`. A tap on a gap
   row or the earlier-messages row selects it and asks for its messages,
   and a second tap asks again, as `Enter` does, while the row can load
-  (not at the memory limit, nor once it says `not available`). A tap on
+  (not the earlier-messages row at the memory limit, nor once a row says
+  `not available`). A tap on
   a failure row (`history unavailable`) selects it, for `R` where it
   offers `R retry`. A tap on a message's
   reactions shows who reacted (the `v` view), a tap on a reply's `↪`

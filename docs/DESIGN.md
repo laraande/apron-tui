@@ -762,7 +762,7 @@ inside a segment (N37).
 
 | Count limit | Limit | Past it |
 |---|---|---|
-| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops, and the older row reads `memory limit reached` (slice M2.4c). Past either, also from messages that kept coming while scrolled back: on a server with `history`, in a covered room (tracked, last recovery not failed), the store keeps what is read, from `keep` up to the last message two pane heights below the view, and the room's newest 4 000, and drops the middle as an ordinary gap row that loads again when scrolled down to (D§6.4 `LoadGap`); the pane stays where it is, `C` does not move, and loading older stays allowed (at the byte budget, its step 3 may already have stopped it). A message of the view part shown only by an edit in the cut (its `message_id` in no segment) hides until the gap loads again (N129, a known limit). While a recovery or a page load of the room runs it waits. A cut that would leave more than four segments first trims those older than `keep` (N92, slice M2.4c, `docs/briefs/M2.4c.md`). Otherwise (direct or failed mode, a server without `history`, a pane that gives no `hi` or one below `keep`, still more than four segments, or nothing between the two parts, N130) the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
+| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops, and the older row reads `memory limit reached` (slice M2.4c). Past either, also from messages that kept coming while scrolled back: on a server with `history`, in a covered room (tracked, last recovery not failed), the store keeps what is read, from `keep` up to the last message two pane heights below the view, and the room's newest 4 000, and drops the middle as an ordinary gap row that loads again when scrolled down to (D§6.4 `LoadGap`); the pane stays where it is, `C` does not move, and loading older stays allowed (at the byte budget, its step 3 may already have stopped it). Where loading older has stopped, a gap row asked from below loads from above instead (N152, D§6.4 `LoadGap`). A message of the view part shown only by an edit in the cut (its `message_id` in no segment) hides until the gap loads again (N129, a known limit). While a recovery or a page load of the room runs it waits. A cut that would leave more than four segments first trims those older than `keep` (N92, slice M2.4c, `docs/briefs/M2.4c.md`). Otherwise (direct or failed mode, a server without `history`, a pane that gives no `hi` or one below `keep`, still more than four segments, or nothing between the two parts, N130) the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
 | Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. |
 | Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
 | Emojis in one user's reaction set | 256 | The first 256 distinct, in the order given, are kept; the rest are dropped with a log line, and nothing shows in the UI (N37). |
@@ -1698,6 +1698,11 @@ rows appear where the user is reading (V-UX-5):
 | reads **down** to the gap row from `A` (scrolling down, or `Enter` after moving down onto it; also the default for `Enter`) | `LoadNewer(room, A)`: forward from `A.hi + 1`, as step 3 pages | directly above the gap row, continuing `A` |
 | scrolls **up** into the gap row from `B` | `LoadOlder(room, B)`: backward from `B.lo - 1` | directly below the gap row, on top of `B` |
 
+At the memory limit (`CanLoadOlder` false, §4.6) an older page is refused, so
+a gap asked from below loads from above, as `LoadNewer(room, A)` does: the
+row's `Enter to load` stays true, and the new rows appear directly above the
+gap row, not where the user is reading (N152).
+
 It repeats while the user stays at the row, one page per step, until `A` and
 `B` merge. In selection mode the pane also loads ahead (slice M2.4a3, brief
 `docs/briefs/M2.4a3.md`): a move that leaves the older row or a gap row, the
@@ -1710,6 +1715,12 @@ page failed; after a failure only `Enter` on the row or a move onto it asks
 again, never a timer. The key that lands the selection on a gap row sets its
 side: `j`, Down, `G` and the selection placed when selection mode starts
 from above; `k`, Up, `b`, `g`, Space and PgDn from below; `Enter` takes the last move's side, from above with no move yet.
+At the memory limit (`OlderLimit`) the load ahead asks a gap row it reached
+from below, while the row is not selected, for one page per move: that page
+lands above the row, which stays within the distance, so keep-up does not ask
+again by itself once the row shows its load or the page lands; an ask the
+session dropped is asked again at the next view change (N152). A later move
+asks once more, and `Enter` or a move onto the row keeps paging it, as above.
 Loading forward also brings the edits, deletes, and moves of
 messages in `A` that lay in the gap. `LoadOlder`, `LoadNewer`, and `LoadGap`
 run only while the room is `live`; in another phase they wait for the
@@ -2714,12 +2725,13 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     that row does: with the older or a gap row within one pane height of the
     view, its page is asked for. A gap row tapped asks for its page from below
     when the selection was below it or there was none, from above when it was
-    above (B2). The reactions row opens the `v` view with the blank line above
-    who reacted as its first row, or its last page when what follows is shorter
-    (B3). A quote whose message the pane does not hold selects the reply and
-    says `quoted message not loaded`, asking for nothing. The divider and blank
-    rows do nothing, as do the rule, the status bar and the header without a
-    sidebar. A state row the selection does not stop on is left alone.
+    above (B2), and from above at the memory limit too (N152). The reactions
+    row opens the `v` view with the blank line above who reacted as its first
+    row, or its last page when what follows is shorter (B3). A quote whose
+    message the pane does not hold selects the reply and says `quoted message
+    not loaded`, asking for nothing. The divider and blank rows do nothing,
+    as do the rule, the status bar and the header without a sidebar. A state
+    row the selection does not stop on is left alone.
   - Taps and the wheel do nothing on the welcome screen, a terminal too
     small, under a question, and under help, Preferences, the switcher,
     the history popup or a menu; capture still follows the setting
@@ -5081,7 +5093,8 @@ Recovery is built and proven headless first, then the shell on top.
   between them, and Enter on it loads until the segments merge [decision 3,
   UX-8]. Reached from above, the gap sends `history` with `after` (forward)
   and the new rows appear above the gap row; scrolled into from below, it
-  sends `before` only [V-UX-5]. A message above the gap whose delete lies in
+  sends `before` only, except at the memory limit, where it loads forward as
+  from above (N152) [V-UX-5]. A message above the gap whose delete lies in
   the gap is a tombstone after the forward load; the gap row carries `may be
   out of date` [V-P-5]. Opening a room that recovered with the 5-page cap
   sends no request by itself.
