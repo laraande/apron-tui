@@ -87,7 +87,8 @@ build the list and confirm the title first. Then step 2.
   only in that worktree (`parallel-agents-own-worktree`). Push
   nothing: the claim is the worktree and the brief (docs/PROCESS.md,
   "Fixes").
-- `rex session rename <slug>`.
+- Name the rex tab: `rex window rename fix-<slug>` (docs/PROCESS.md,
+  "Session names").
 
 ## 3. Read, then fix-brief
 

@@ -332,7 +332,8 @@ they are what they are.
 ## Hooks
 
 Two hooks act in every session, and a third on builder agents only
-(`.claude/settings.json`):
+(`.claude/settings.json`); a fourth only names the session ("Session
+names", below):
 
 - **`push-gate.py`** (every tool) refuses a push to `main` (and
   `--all`, `--mirror`), deleting a remote branch (`--delete`,
@@ -397,6 +398,41 @@ What no hook checks:
   tool runs, not what a script, a test or a Makefile target it starts
   does. GitHub's ruleset on `main` (the required checks `ci-ok` and
   `codeql-ok`) is the boundary.
+
+## Session names
+
+Each session's rex tab and its Claude Code session (the name
+`/resume` lists) carry one name, which says what kind of work the
+session does:
+
+| Session | Name | Example |
+|---|---|---|
+| a slice (slice-brief, its run, pr-ready) | `slice-<row-id>-<slug>` | `slice-m31d5-switcher` |
+| a product fix (fix-session, fix-brief), or any other branch that changes `internal/` or `cmd/` (a refactor, a product chore) | `fix-<slug>` | `fix-missing-after-position` |
+| tooling (tools-session), and any other branch | `tools-<slug>` | `tools-session-names` |
+| docs only (bug-report, a `docs/` or `design/` branch) | `docs-<slug>` | `docs-backlog-divider` |
+
+`<row-id>` is the PLAN row's id in lower case without dots (`M3.1d5`
+gives `m31d5`), and `<slug>` the branch's slug. Once the branch has a
+PR, `-pr<n>` goes on the end (`tools-session-names-pr413`). A name is
+lower-case letters, digits and single hyphens, at most 64 characters:
+any other character in a slug (a dot in `go-1.27.5`) becomes a
+hyphen, and a slug too long is cut to fit, `-pr<n>` included.
+
+The skill that starts the session names the tab: `rex window rename
+<name>` (with no window named, rex takes the one holding the pane).
+The skill that opens the PR (slice-brief's or tools-session's draft,
+or pr-ready) renames the tab with the number, and pr-ready, step 0,
+names a fresh session's tab. A skill run inside a session that works
+on another branch (bug-report in a slice session) leaves the tab's
+name alone. The rex session is left alone: it holds many tabs.
+
+`.claude/hooks/session_title.py` (SessionStart and UserPromptSubmit)
+copies the tab's name to the Claude Code session, on the next prompt
+after a rename, since Claude can't rename its own session. It copies
+only a name in this format, so rex's own tab names are never copied,
+and it never replaces a title out of this format, so a name given
+with `/rename` is kept; outside rex it does nothing.
 
 ## Safety
 

@@ -137,7 +137,9 @@ nothing is written.
 - A new worktree from `origin/main` (CLAUDE.md, git workflow; never the
   main checkout): `make worktree BRANCH=docs/backlog-<slug>`, which
   makes `../apron-tui-backlog-<slug>` with the submodule from the local
-  copy.
+  copy. Name the rex tab `rex window rename docs-backlog-<slug>`
+  (docs/PROCESS.md, "Session names"), unless this session works on
+  another branch (a slice, a fix): then its tab keeps its name.
 - One commit changing only `docs/BACKLOG.md`:
   `docs(backlog): <what goes wrong>`, or for a sighting
   `docs(backlog): <entry>, seen again`.

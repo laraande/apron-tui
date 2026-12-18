@@ -24,6 +24,9 @@ path from the PLAN row to the merged PR.
 
 ## 1. Read
 
+First name the rex tab: `rex window rename slice-<row-id>-<slug>`,
+the row id in lower case without dots (docs/PROCESS.md, "Session names").
+
 - The slice's row in `docs/PLAN.md` (`## Now: <increment>`): its scope,
   its §12 criteria cell, and what it says is decided at the start.
 - The `docs/DESIGN.md` sections the row and its criteria name, and the
@@ -406,7 +409,8 @@ Rules for the parts:
   The `--title` is the slice PR's title (CLAUDE.md, "Git workflow"),
   such as `feat(ui): sidebar (M2.2c)`: `--fill` alone titles a PR of
   more than one commit with the branch name, and the last commit here
-  is the brief's.
+  is the brief's. Then add the PR's number to the tab's name:
+  `rex window rename slice-<row-id>-<slug>-pr<n>`.
 
   No `-u`: a builder's commits must not follow it to origin; they stay
   local until pr-ready (and `rebase.py` refuses a branch with an
