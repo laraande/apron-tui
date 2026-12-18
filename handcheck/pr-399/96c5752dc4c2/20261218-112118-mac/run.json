@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 399,
+  "head": "96c5752dc4c22168bf2873bf9144c57738113ca7",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "0a4ba84aeb917c83753f9bded418a8e45698ab56",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-18T11:21:18-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.1d3.hc",
+      "sha256": "56d117966b513e6a3b404dbdeab34d5110e34e654c7e5af34d29582c6e125e3c",
+      "checks": [
+        {
+          "label": "/join alone says what it takes and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "/join ops asks for the list, joins, and the row comes",
+          "result": "pass"
+        },
+        {
+          "label": "/join Ops again moves to the room you are in",
+          "result": "pass"
+        },
+        {
+          "label": "/join no such says no room has the name",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=399",
+  "published_by": "laraande"
+}
