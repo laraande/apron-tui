@@ -12,7 +12,7 @@ func (l *loop) list() error {
 	l.setState(Listing, "")
 	call, err := l.request("", proto.MethodRoomList, map[string]any{"filter": "joined", "members": true})
 	if err != nil {
-		return l.end(Closed, "connection lost", 0)
+		return l.endLost()
 	}
 	l.listID = call.ID
 	l.after(ReadTimeout, call.ID)

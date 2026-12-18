@@ -62,7 +62,7 @@ func (l *loop) granted(g *auth.Grant, err error) error {
 	call, err := l.request("", proto.MethodAuth, req)
 	if err != nil {
 		l.releaseGrant()
-		return l.end(Closed, "connection lost", 0)
+		return l.endLost()
 	}
 	l.authID = call.ID
 	l.after(ReadTimeout, call.ID)

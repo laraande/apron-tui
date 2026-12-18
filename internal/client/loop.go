@@ -372,8 +372,7 @@ func (l *loop) run() error {
 				break
 			}
 			const why = "the server stopped answering"
-			left := l.retryLeft()
-			return l.endWith(&EndError{State: Closed, Reason: why, Brief: l.retryBrief(left, why), RetryAfter: left})
+			return l.endRetry(why, why)
 		case <-l.pingTick():
 			// §1: exactly {"method":"ping"}. A failed write shows up as a
 			// lost connection.
@@ -435,8 +434,7 @@ func (l *loop) handle(m any) error {
 		// capacity") tells the caller how long to wait.
 		l.cause, l.endAt = m.err, m.at
 		reason, brief := l.lostReason(m.err)
-		left := l.retryLeft()
-		return l.endWith(&EndError{State: Closed, Reason: reason, Brief: l.retryBrief(left, brief), RetryAfter: left})
+		return l.endRetry(reason, brief)
 	case timeoutMsg:
 		return l.timeout(m.id)
 	case historyTimeoutMsg:
@@ -691,6 +689,21 @@ func (l *loop) retryLeft() time.Duration {
 		return 0
 	}
 	return max(l.retry-time.Since(l.retryAt), 0)
+}
+
+// endRetry ends the connection Closed with reason. Within the wait of an
+// id-less retry_after (N61) it waits for what is left and shows the
+// server's message; otherwise no wait, and brief.
+func (l *loop) endRetry(reason, brief string) error {
+	left := l.retryLeft()
+	return l.endWith(&EndError{State: Closed, Reason: reason, Brief: l.retryBrief(left, brief), RetryAfter: left})
+}
+
+// endLost ends the connection after a failed request write, the way the
+// close path does (endRetry), with Reason and Brief "connection lost".
+func (l *loop) endLost() error {
+	const why = "connection lost"
+	return l.endRetry(why, why)
 }
 
 // connError handles an error without an id (§1.1). N43: one that arrives
