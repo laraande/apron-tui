@@ -914,6 +914,28 @@ the entry itself. An entry is removed in the PR that fixes it.
   once per answer, as the hint is. Add a long-name case to
   `TestCompletionServerCap` and a line to N149 or the brief's B2.
 
+### The paging rows' hand check fails at its first check
+
+- **Kind:** bug
+- **What goes wrong:** `make handcheck` fails `handcheck/m2.4a2.hc`
+  at its first check, "scrolling to the top loads the page before,
+  under the older row": its last step, `see-not "m020"`, finds `m020`
+  on screen, since the whole history had loaded by then. The cause is
+  not confirmed: it may be the load ahead while scrolling (slice
+  M2.4a3, PR #187, 2026-12-11), which loads the next page when `g`
+  reaches the top, added after the scenario was written (2026-12-10).
+  Then the scenario is stale and the app is right; otherwise the pane
+  loads more than one page on `g`, a product bug.
+- **Where seen:** the hand check of the RoomList refactor
+  (refactor/roomlist-snapshot, PR #380), 2026-12-17; it fails the
+  same way on main (PR #378's head).
+- **Severity:** low: the paging works; the hand check of a PR that
+  runs this scenario reports a failure that is not its own.
+- **Fix:** fix lane: find which it is (the `--debug` frame log shows
+  each history request the pane makes on `g`); then change the
+  scenario's checks to what the load ahead shows, or fix the extra
+  load with a failing test first.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
