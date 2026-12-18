@@ -77,6 +77,15 @@ it.
   limit from below too, now that the pages land above the row. Each page
   may make Evict trim (N92's middle trim, or N130's trim to the newest
   when nothing lies between); that is the limits working, not a fault.
+- **F6** At the limit, the load ahead (slice M2.4a3, B5 and B6) asks a
+  gap row it reaches from below, while the row is not selected, for one
+  page only: it does not ask that row again after the page lands, though
+  the row stays within its distance (the page lands above the row, so
+  the row no longer moves away). Keep-up goes on paging such a row only
+  while the selection is on it (Enter or a move onto it, F4). Below the
+  limit, and for a gap reached from above, the load ahead is unchanged.
+  Decided by the user, 2026-12-18, after the code review of the first
+  run found the load ahead paging a whole gap no one selected.
 - **F5** A load held over a server's wait or a recovery (B3, N65) and
   made again (`again`) stays a forward load of the same gap, and does not
   turn back into a refused backward one if the limit holds; if the limit
@@ -93,11 +102,13 @@ it.
 - NOTES: a new entry N152 (a choice of ours: the gap from below at the
   memory limit loads from above), with its Tracker row naming the tests,
   in the PR's `docs(notes)` commit.
-- The UI package: no code change; the gap row's words and the asks stay
-  as they are (F2). If the builder finds it needs one, it stops and asks.
-  No hand-check scenario: neither aprond nor the runner can reach a
-  memory limit (`handcheck/m2.4c.hc`, its header), so the row is pinned
-  by tests only.
+- The UI package's `paging.go`: at `OlderLimit` the load ahead
+  (`ahead`, `keepUp`) asks a gap row it reaches from below, while the
+  row is not selected, for one page only (F6). No other UI code change;
+  the gap row's words stay as they are (F2). No hand-check scenario:
+  neither aprond nor the runner can reach a memory limit
+  (`handcheck/m2.4c.hc`, its header), so the rule is pinned by a test
+  that counts asks (C9).
 - DESIGN 6.4 (`LoadGap`) gains a sentence for F1; DESIGN 4.6's limit
   paragraph names the gap row's fallback.
 - Tests: the reproducing test; a case for F5 (a held load made again at
@@ -117,7 +128,9 @@ it.
 | C6 | A load from below at the limit held over a `retry_after` wait (N65) is sent again as the same forward request | F5; N65 | test |
 | C7 | Staying at the row at the limit pages the gap from above until the segments merge, one page per step; a page landed above the row survives a middle trim (N92), and `R` stays held while the gap shrinks from above (N120) | F4; N92; N120 | test |
 | C8 | At the limit with nothing between the view and the newest part, a page loaded from above reaches N130's trim to the newest without an error or a repeated request for the same page | F4; N130 | test |
-| C9 | DESIGN 6.4 and 4.6 state the fallback | F1 | design |
+| C9 | At `OlderLimit`, with the selection on a message below a gap row within the load ahead's distance, the load ahead sends exactly one ask for that row over at least five view changes in which the gap shrinks from above (a count of asks, not time); with the selection on the row, keep-up asks once per view change until the merge; below the limit the load ahead's tests on main pass unchanged | F6 | test |
+| C10 | The BACKLOG Bugs entry "At the memory limit the load ahead pages a whole gap from below", added by the first run, is gone; DESIGN 6.4's load-ahead text and N152 state F6 | F6 | design |
+| C11 | DESIGN 6.4 and 4.6 state the fallback | F1 | design |
 
 ## Out of scope
 
@@ -130,4 +143,5 @@ it.
 - If a forward page loaded at the limit is dropped again at once by
   Evict, so that the same page is asked for again, stop: the spec review
   found no such path, and a bound on that loop is the user's choice.
-- Any change to the gap row's words, or a UI code change.
+- Any change to the gap row's words, or a UI code change beyond the
+  load ahead's rule in F6.
