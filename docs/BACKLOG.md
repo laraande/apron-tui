@@ -1695,23 +1695,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a tap on any visible row of a draft, wrapped or with
   wide characters, puts the cursor at the tapped place, pinned by tests.
 
-### Sidebar rooms as one `RoomList` snapshot
-
-- **Kind:** chore
-- **What:** the M2 design review's decision 2 (docs/reviews/design-m2.md,
-  D-M2, accepted 2026-12-15): what the UI draws comes as a snapshot per
-  thing, as DESIGN §3 says. The sidebar's rooms become one `RoomList`
-  snapshot per server, in place of the second model `internal/ui/rooms.go`
-  keeps in step from six event types (`RoomsListed`, `RoomsUpdated`,
-  `RoomRecovered`, `RoomRecovery`, `RoomRestarted`, and `MessageApplied`
-  without `rooms`). Record events (`MessageApplied`, `CheckpointMoved`)
-  stay for `tail` and the bell. New M3 events (members, typing) are
-  snapshots from the start.
-- **When:** its own PR, before M3's rooms-not-joined slice (PLAN, M3
-  item 14), which changes what a room row is.
-- **Done when:** the sidebar is drawn from `RoomList` alone, its goldens
-  and tests unchanged, and DESIGN §3 lists the events as they are.
-
 ### Outbox writes in the UI and their results
 
 - **Kind:** chore
@@ -1876,6 +1859,23 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the `/` rows show each command's hint dim after its
   name, as the mockup does, with a test that every command of a working
   row that runs has both, and the goldens are updated.
+
+### UI tests feed `RoomList` themselves
+
+- **Kind:** chore
+- **What:** the RoomList refactor (2026-12-17) kept the UI tests'
+  inputs: a test stand-in, `sideSim` (`internal/ui/roomlist_test.go`),
+  turns the old room events into `RoomList` as the session did, so the
+  goldens were proven unchanged. It is a second copy of the session's
+  room rules in test code: the UI's rule tests (`TestRoomEvents`,
+  `TestEllipsisFollowsTracked`) exercise the copy, and the real rules
+  are pinned only by `internal/client/roomlist_test.go`.
+- **When:** before or in M3's rooms-not-joined slice (PLAN, M3 item
+  14), which changes what a room row is (decided 2026-12-17).
+- **Done when:** each UI test feeds `client.RoomList` (a helper that
+  builds rows), `sideSim` and the `simMsg` inputs are gone, the UI's
+  rule tests that only checked the session's rules move to or are
+  covered by client tests, and the goldens are unchanged.
 
 ## When the phone can reach the Pi
 
