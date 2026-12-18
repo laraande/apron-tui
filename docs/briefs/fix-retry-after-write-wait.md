@@ -46,7 +46,7 @@ before it writes). Each expects an `*EndError` that is Closed, has the
 `retry_after`'s message as its Brief, and has a RetryAfter above 0 and at
 most 30 s.
 
-`TestN61_FailedWriteAfterRetryAfterExpired`, in the same file, passes at
+TestN61_FailedWriteAfterRetryAfterExpired, in the same file, passes at
 the brief commit and must still pass after the fix. It sets a
 `retry_after` that came a minute ago, so its wait is over, and expects the
 end as today: no wait, and a Brief that is empty or the Reason itself.
