@@ -133,7 +133,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		}
 	}
 	prev := l.st.userID
-	l.newIdentity = prev != "" && prev != ar.You.UserID
+	l.newIdentity = anotherAccount(prev, ar.You.UserID)
 	if l.newIdentity {
 		// Another account: the read cursors were the previous one's
 		// (found by the code review: only changeIdentity forgot them).

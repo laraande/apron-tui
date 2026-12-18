@@ -5,191 +5,98 @@ import (
 	"strings"
 
 	"github.com/laraande/apron-tui/internal/client"
-	"github.com/laraande/apron-tui/internal/proto"
 )
 
 // The tests feed a shell session events by hand. A session sends the
-// sidebar's rooms as a RoomList, just before the event that changed them,
-// if any (internal/client/roomlist.go); sideSim stands in for that part of each
-// server's session: feed shows it every event it passes on, and passes on
-// the RoomList it would send first. Its rules are the session's, and a
-// new session's sideSim starts from the rooms shown, as connect seeds it.
+// sidebar's rooms as a RoomList, just before the event that changed
+// them, if any (internal/client/roomlist.go). feed works that RoomList
+// out with the session's own rules (client.RoomRules), one per server's
+// session; a new session's start from the rooms shown, as connect seeds
+// it. A RoomList a test feeds itself becomes the rules' rooms.
 
-// roomsUpdated is a room_update's change to the joined rooms, which a
-// session sends as a RoomList alone; feed takes it in a simMsg.
-type roomsUpdated struct {
-	Joined, Updated []client.Room
-	Left            []string
+// rules is server i's room rules for the shell's tests.
+type rules struct {
+	// sess is the session they stand for: a new one starts from the rooms
+	// shown, as connect seeds it (client.Session.SeedRooms).
+	sess *client.Session
+	rr   client.RoomRules
 }
 
-// threadChanged is a thread's ◦ mark (client.RoomRow.Changed).
-type threadChanged struct {
-	RoomID  string
-	Changed bool
-}
+// rulesBy are the rules of each shell the tests feed, by server.
+var rulesBy = map[*Shell]map[int]*rules{}
 
-// simMsg is a change of server i's rooms that comes only in a RoomList.
-type simMsg struct {
-	i  int
-	ev any
-}
-
-// sideSim is server i's rooms as its session keeps them for RoomList.
-type sideSim struct {
-	// sess is the session it stands in for: a new one starts from the
-	// rooms shown, as connect seeds it (client.Session.SeedRooms).
-	sess                   *client.Session
-	rows                   map[string]*client.RoomRow
-	listed, live, hasRooms bool
-	sent                   client.RoomList
-}
-
-// sims are the sideSims of each shell the tests feed, by server.
-var sims = map[*Shell]map[int]*sideSim{}
-
-// simOf is the sideSim of server i's session; a new session's starts
+// rulesOf is the rules of server i's session; a new session's start
 // from the rooms m shows.
-func simOf(m *Shell, i int) *sideSim {
-	if sims[m] == nil {
-		sims[m] = map[int]*sideSim{}
+func rulesOf(m *Shell, i int) *client.RoomRules {
+	if rulesBy[m] == nil {
+		rulesBy[m] = map[int]*rules{}
 	}
 	var sess *client.Session
 	if i >= 0 && i < len(m.servers) {
 		sess = m.servers[i].session
 	}
-	if s := sims[m][i]; s != nil && s.sess == sess {
-		return s
+	if r := rulesBy[m][i]; r != nil && r.sess == sess {
+		return &r.rr
 	}
-	s := &sideSim{sess: sess}
+	r := &rules{sess: sess}
 	if sess != nil {
-		s.seed(m.servers[i].roomList())
+		r.rr.Seed(m.servers[i].roomList())
 	}
-	sims[m][i] = s
-	return s
+	rulesBy[m][i] = r
+	return &r.rr
 }
 
-// seed is sidebar.seed.
-func (s *sideSim) seed(rl client.RoomList) {
-	s.rows, s.listed = map[string]*client.RoomRow{}, rl.Listed
+// roomEdit is a change of server i's rows that comes only in a RoomList
+// (a room_update, a thread's ◦, among others: client.RoomRules): feed
+// sends the rooms m shows, changed by edit, as server i's RoomList, and
+// nothing when the edit changed none, as the session sends none then.
+type roomEdit struct {
+	i    int
+	edit func(rows map[string]client.RoomRow)
+}
+
+// list is the RoomList of the rooms m shows of server i, changed by e.
+func (e roomEdit) list(m *Shell) client.RoomList {
+	rl := m.servers[e.i].roomList()
+	rows := map[string]client.RoomRow{}
 	for _, r := range rl.Rooms {
-		s.rows[r.ID] = &r
+		rows[r.ID] = r
 	}
-	s.sent = rl
+	e.edit(rows)
+	rl.Rooms = make([]client.RoomRow, 0, len(rows))
+	for _, r := range rows {
+		rl.Rooms = append(rl.Rooms, r)
+	}
+	slices.SortFunc(rl.Rooms, func(a, b client.RoomRow) int { return strings.Compare(a.ID, b.ID) })
+	return rl
 }
 
-func (s *sideSim) put(r client.Room) {
-	if s.rows == nil {
-		s.rows = map[string]*client.RoomRow{}
-	}
-	row := &client.RoomRow{Room: r}
-	if o := s.rows[r.ID]; o != nil {
-		row.Ready, row.Failed, row.Changed = o.Ready, o.Failed, o.Changed
-	}
-	s.rows[r.ID] = row
+// roomsPut sets the rows of rooms on server i: a new row has no marks, a
+// row there keeps its own.
+func roomsPut(i int, rooms ...client.Room) roomEdit {
+	return roomEdit{i, func(rows map[string]client.RoomRow) {
+		for _, r := range rooms {
+			o := rows[r.ID]
+			rows[r.ID] = client.RoomRow{Room: r, Ready: o.Ready, Failed: o.Failed, Changed: o.Changed}
+		}
+	}}
 }
 
-func (s *sideSim) untrackAll() {
-	for _, r := range s.rows {
-		r.Tracked = false
-	}
+// roomsLeave takes the rows of ids away from server i.
+func roomsLeave(i int, ids ...string) roomEdit {
+	return roomEdit{i, func(rows map[string]client.RoomRow) {
+		for _, id := range ids {
+			delete(rows, id)
+		}
+	}}
 }
 
-func (s *sideSim) newAccount() {
-	for _, r := range s.rows {
-		r.Ready, r.Changed = r.Failed, false
-	}
-}
-
-// apply is what ev changes of the rooms.
-func (s *sideSim) apply(ev any) {
-	switch ev := ev.(type) {
-	case client.StateChanged:
-		s.live = ev.State == client.Live
-		switch ev.State {
-		case client.Live:
-			if !s.listed {
-				s.untrackAll()
-			}
-		case client.Listing:
-		case client.SignedOut:
-			s.listed, s.rows = false, nil
-		default:
-			s.listed = false
+// roomsMark sets the ◦ of server i's thread id (client.RoomRow.Changed).
+func roomsMark(i int, id string, changed bool) roomEdit {
+	return roomEdit{i, func(rows map[string]client.RoomRow) {
+		if r, ok := rows[id]; ok {
+			r.Changed = changed
+			rows[id] = r
 		}
-	case client.ServerChanged:
-		s.hasRooms = ev.Server.HasCapability("rooms")
-		if !ev.Server.HasCapability("history") {
-			s.untrackAll()
-		}
-	case client.SignedIn:
-		if ev.Previous != "" && ev.Previous != ev.You.UserID {
-			s.newAccount()
-		}
-	case client.IdentityChanged:
-		if !ev.SameAccount {
-			s.newAccount()
-		}
-	case client.RoomsListed:
-		if ev.Partial {
-			for _, r := range ev.Joined {
-				if s.rows[r.ID] == nil {
-					s.put(r)
-				}
-			}
-			return
-		}
-		old := s.rows
-		s.rows, s.listed = map[string]*client.RoomRow{}, true
-		for _, r := range ev.Joined {
-			row := &client.RoomRow{Room: r}
-			if o := old[r.ID]; o != nil {
-				row.Ready, row.Failed, row.Changed = o.Ready, o.Failed, o.Changed
-			}
-			s.rows[r.ID] = row
-		}
-	case roomsUpdated:
-		for _, r := range slices.Concat(ev.Joined, ev.Updated) {
-			if s.rows[r.ID] == nil && !slices.Contains(ev.Joined, r) {
-				continue
-			}
-			s.put(r)
-		}
-		for _, id := range ev.Left {
-			delete(s.rows, id)
-		}
-	case client.RoomRecovered:
-		if r := s.rows[ev.RoomID]; r != nil {
-			r.Ready, r.Failed = true, false
-		}
-	case client.RoomRecovery:
-		if r := s.rows[ev.RoomID]; r != nil && ev.Phase == client.PhaseFailed {
-			r.Ready, r.Failed = true, true
-		}
-	case client.MessageApplied:
-		id := ev.Message.RoomID
-		learns := !s.hasRooms || (s.live && !s.listed)
-		if learns && ev.Change != client.ChangeNotice && proto.ValidOpaqueID(id) && s.rows[id] == nil {
-			s.put(client.Room{ID: id, Title: ev.RoomTitle})
-		}
-	case threadChanged:
-		if r := s.rows[ev.RoomID]; r != nil {
-			r.Changed = ev.Changed
-		}
-	}
-}
-
-// before applies ev, and returns the RoomList the session sends before
-// it, if any.
-func (s *sideSim) before(ev any) (client.RoomList, bool) {
-	s.apply(ev)
-	now := client.RoomList{Listed: s.listed, Rooms: []client.RoomRow{}}
-	for _, r := range s.rows {
-		now.Rooms = append(now.Rooms, *r)
-	}
-	slices.SortFunc(now.Rooms, func(a, b client.RoomRow) int { return strings.Compare(a.ID, b.ID) })
-	if now.Listed == s.sent.Listed && slices.Equal(now.Rooms, s.sent.Rooms) {
-		return client.RoomList{}, false
-	}
-	s.sent = now
-	return now, true
+	}}
 }

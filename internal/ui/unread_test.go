@@ -175,7 +175,7 @@ func TestRoomMadeCurrentWithoutKeyNotRead(t *testing.T) {
 		t.Fatalf("not read after a key: %+v", got)
 	}
 	feed(m, serverMsg{0, client.Unread{RoomID: "o", R: 1, Count: 1}})
-	feed(m, simMsg{0, roomsUpdated{Left: []string{"g"}}})
+	feed(m, roomsLeave(0, "g"))
 	if m.cur.id != "o" || m.chosen {
 		t.Fatalf("after #general left: current %q, chosen %v", m.cur.id, m.chosen)
 	}
@@ -485,8 +485,8 @@ func TestN98_LowerWithNothingUnreadHasNoMark(t *testing.T) {
 func TestThreadChangedGolden(t *testing.T) {
 	servers, ev := roomServers()
 	ev = append(ev,
-		simMsg{0, threadChanged{RoomID: "o1", Changed: true}},
-		simMsg{0, threadChanged{RoomID: "o2", Changed: true}},
+		roomsMark(0, "o1", true),
+		roomsMark(0, "o2", true),
 		serverMsg{0, client.Unread{RoomID: "o2", R: 10, Count: 2}},
 	)
 	for _, tc := range []struct {
@@ -521,7 +521,7 @@ func TestThreadChangedMark(t *testing.T) {
 	if _, ok := m.markOnly(r, false); ok {
 		t.Fatal("a mark before any news")
 	}
-	feed(m, simMsg{0, threadChanged{RoomID: "o1", Changed: true}})
+	feed(m, roomsMark(0, "o1", true))
 	r = m.roomOf(roomRef{0, "o1"}) // the RoomList rebuilt the row
 	mk, ok := m.markOnly(r, false)
 	if !ok || mk.text.String() != "◦" || mk.st != stFaint {
@@ -537,7 +537,7 @@ func TestThreadChangedMark(t *testing.T) {
 		t.Errorf("elsewhere counts it: %d, %d", n, men)
 	}
 	asc := shellWith(Options{ASCII: true}, 100, 22, servers, ev...)
-	feed(asc, simMsg{0, threadChanged{RoomID: "o1", Changed: true}})
+	feed(asc, roomsMark(0, "o1", true))
 	if mk, _ := asc.markOnly(asc.roomOf(roomRef{0, "o1"}), false); mk.text.String() != "~" {
 		t.Errorf("ASCII mark %q", mk.text.String())
 	}
@@ -547,11 +547,11 @@ func TestThreadChangedMark(t *testing.T) {
 		t.Errorf("with unread: %q", mk.text.String())
 	}
 	// A rebuilt row keeps it: the next listing, or an update.
-	feed(m, simMsg{0, roomsUpdated{Updated: []client.Room{{ID: "o1", Title: "deploy friday", Parent: "ops"}}}})
+	feed(m, roomsPut(0, client.Room{ID: "o1", Title: "deploy friday", Parent: "ops"}))
 	if !m.roomOf(roomRef{0, "o1"}).changed {
 		t.Error("an updated row lost its mark")
 	}
-	feed(m, simMsg{0, threadChanged{RoomID: "o1"}})
+	feed(m, roomsMark(0, "o1", false))
 	if m.roomOf(roomRef{0, "o1"}).changed {
 		t.Error("the mark stays after a RoomList without it")
 	}
@@ -563,7 +563,7 @@ func TestThreadChangedRingsNothing(t *testing.T) {
 	servers, ev := roomServers()
 	m := shellWith(Options{Bell: true}, 100, 22, servers, ev...)
 	feed(m, tea.BlurMsg{})
-	feed(m, simMsg{0, threadChanged{RoomID: "o1", Changed: true}})
+	feed(m, roomsMark(0, "o1", true))
 	if m.ring || m.rang != 0 {
 		t.Error("the mark rang the bell")
 	}
@@ -611,7 +611,7 @@ func TestThreadChangedGoesWithSession(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			servers, ev := roomServers()
 			m := shellWith(Options{}, 100, 22, servers, ev...)
-			feed(m, simMsg{0, threadChanged{RoomID: "o1", Changed: true}})
+			feed(m, roomsMark(0, "o1", true))
 			if r := m.roomOf(roomRef{0, "o1"}); r == nil || !r.changed {
 				t.Fatal("no mark to start with")
 			}

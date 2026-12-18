@@ -100,8 +100,8 @@ func TestN19_CapabilitiesNotComparedBeforeLive(t *testing.T) {
 			serverMsg{0, client.RoomsListed{}}, st(client.Live))
 	}
 	connect()
-	feed(m, capsFrame("history", "rooms", "auth", "rooms")) // the same set, a duplicate
-	feed(m, st(client.Listing), st(client.Live))            // a re-list
+	feed(m, capsFrame("history", "rooms", "auth", "rooms"))                          // the same set, a duplicate
+	feed(m, st(client.Listing), serverMsg{0, client.RoomsListed{}}, st(client.Live)) // a re-list
 	feed(m, backoffWhy(reasonReset, 0))
 	connect()
 	for _, l := range logTexts(m, 0) {

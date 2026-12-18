@@ -351,7 +351,7 @@ func TestStatusScopesPruned(t *testing.T) {
 	var now time.Time
 	m := statusShell(t, &now)
 	feed(m, roomScope("o", true, true, true))
-	feed(m, simMsg{0, roomsUpdated{Left: []string{"o"}}})
+	feed(m, roomsLeave(0, "o"))
 	if _, ok := m.servers[0].scopes["o"]; ok {
 		t.Error("the scope of a room left is kept")
 	}

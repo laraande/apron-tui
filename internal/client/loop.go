@@ -658,10 +658,7 @@ func (l *loop) reply(call *proto.Call) error {
 					// rooms pending: nothing recovers them now.
 					l.untrackAll()
 					l.dropUnlisted()
-					// No listing on this connection now: a listing for
-					// the previous account no longer says which rooms are
-					// joined (N84; the join and leave check reads it).
-					l.st.side.listed = false
+					l.st.side.listingRefused()
 					l.listed = false // as a first connection: nothing tracks
 					l.goLive()
 					return nil

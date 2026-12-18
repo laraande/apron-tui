@@ -224,7 +224,7 @@ func (m *Shell) paneNotice(i int, ev client.MessageApplied) {
 // paneSignedIn applies a sign-in of server i to its panes.
 func (m *Shell) paneSignedIn(i int, ev client.SignedIn) {
 	delete(m.preAuth, i)
-	if ev.Previous != "" && ev.Previous != ev.You.UserID {
+	if ev.AnotherAccount() {
 		m.dropPanes(i)
 	}
 	m.dirtyPanes(i)

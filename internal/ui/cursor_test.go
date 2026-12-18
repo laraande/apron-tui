@@ -165,7 +165,7 @@ func TestCursorRoomLeaves(t *testing.T) {
 	if m.cursor.id != "general" {
 		t.Fatalf("cursor %q", m.cursor.id)
 	}
-	feed(m, simMsg{0, roomsUpdated{Left: []string{"general"}}})
+	feed(m, roomsLeave(0, "general"))
 	if m.cursor != m.cur || badges(m) != "INSERT>SELECT>ROOMS" {
 		t.Errorf("after the cursor's room left: cursor %+v, current %+v, stack %s", m.cursor, m.cur, badges(m))
 	}

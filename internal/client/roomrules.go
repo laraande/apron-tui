@@ -1,0 +1,79 @@
+package client
+
+// RoomRules works out the RoomList a session sends before each of its
+// events, with the session's own room rules (roomlist.go), for tests
+// that feed a UI a session's events by hand. The session does not use
+// it: its loop runs the same rules on the frames themselves. The zero
+// value starts with no rooms.
+//
+// It sends only the RoomList: the rooms not joined (NotJoined), which
+// the session sends after it, are not worked out here. Nor are the
+// RoomLists that no event follows (a room_update, a thread's ◦, among
+// others): a test feeds those itself.
+type RoomRules struct {
+	sb sidebar
+	// relisting: the connection went Listing and no full listing came
+	// yet. Live then means the listing was refused (the loop's listID
+	// reply, N62, N84): applyList always sends RoomsListed first.
+	relisting bool
+}
+
+// Seed puts in place the rooms rl holds, as the RoomList last sent:
+// what Session.SeedRooms gives a new session, or a RoomList a test feeds
+// itself. It ends no listing under way: in the session only the
+// listing's reply does (RoomsListed, or a refusal at Live). Apply does
+// not take a RoomList; Seed does.
+func (rr *RoomRules) Seed(rl RoomList) { rr.sb.seed(rl) }
+
+// Apply applies ev to the rooms, as the session does just before it
+// sends ev, and returns the RoomList it sends first, if the rooms
+// changed. Each event takes the rules the loop runs before it:
+// StateChanged (setState, and Run's own state changes), ServerChanged
+// (applyServer), SignedIn (authResult), IdentityChanged
+// (changeIdentity), RoomsListed (applyList, probeResult), RoomRecovered
+// (complete), RoomRecovery (failWith) and MessageApplied (applied).
+// Other events change no room.
+func (rr *RoomRules) Apply(ev Event) (RoomList, bool) {
+	sb := &rr.sb
+	switch ev := ev.(type) {
+	case StateChanged:
+		if ev.State == Live && rr.relisting {
+			sb.listingRefused()
+		}
+		rr.relisting = ev.State == Listing
+		sb.state(ev.State)
+	case ServerChanged:
+		sb.server(&ev.Server)
+	case SignedIn:
+		if ev.AnotherAccount() {
+			sb.newAccount()
+		}
+	case IdentityChanged:
+		if !ev.SameAccount {
+			sb.newAccount()
+		}
+	case RoomsListed:
+		if !ev.Partial {
+			rr.relisting = false
+		}
+		sb.listing(ev.Joined, ev.Partial)
+	case RoomRecovered:
+		sb.recovered(ev.RoomID)
+	case RoomRecovery:
+		if ev.Phase == PhaseFailed {
+			sb.recoveryFailed(ev.RoomID)
+		}
+	case MessageApplied:
+		sb.message(ev.Change, ev.Message.RoomID, ev.RoomTitle)
+	}
+	var (
+		rl   RoomList
+		sent bool
+	)
+	sb.send(func(e Event) {
+		if l, ok := e.(RoomList); ok {
+			rl, sent = l, true
+		}
+	})
+	return rl, sent
+}
