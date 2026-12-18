@@ -1075,3 +1075,215 @@ func TestN119_WaitHoldsItsRoomOnly(t *testing.T) {
 		noRequest(t, c, "history")
 	})
 }
+
+// N152: at the memory limit (CanLoadOlder false) a
+// gap asked from below loads from above, the side the store still takes,
+// as a newer page: the backward ask would be refused and nothing load.
+// The view shows the load on the gap row.
+func TestN152_GapFromBelowAtLimitLoadsNewer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := gapRoom(t, func(cfg *Config) {
+			// gapRoom keeps three messages (300, 400, 1000): the room is
+			// at RoomMessagesMax, and nothing is past RoomMessages.
+			cfg.Limits = store.Limits{RoomMessages: 3, RoomMessagesKeep: 2, RoomMessagesMax: 3}
+		})
+		var older bool
+		inspect(h, func(s *store.Store) { older = s.CanLoadOlder("a") })
+		if older {
+			t.Fatal("setup: CanLoadOlder true, want the room at its memory limit")
+		}
+		h.s.LoadGap("a", 501, FromBelow)
+		hr := c.Take("history", `{"room_id":"a","after":"501","before":"800","limit":200}`)
+		v := lastView(t, h, "a")
+		if v.Load == nil || v.Load.Row != 501 {
+			t.Errorf("view load %+v, want the gap row's (501)", v.Load)
+		}
+		// The page is applied; with these small limits Evict then trims
+		// the room, so the segments are not checked here.
+		c.Reply(hr.ID, page("501", "700", true, "1000", "1", m("600", "600", "a")))
+		if got := applied(h); strings.Join(got, " ") != "600@600" {
+			t.Errorf("applied %v, want the page's 600@600", got)
+		}
+	})
+}
+
+// gapRows is the view's gap rows, as "[from to] ...".
+func gapRows(v RoomView) string {
+	var out []string
+	for _, r := range v.Rows {
+		if r.Kind == store.RowGap {
+			out = append(out, fmt.Sprintf("[%d %d]", r.From, r.To))
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// seenView is the last RoomView of room sent once ViewEvery passed,
+// without watching it again (lastView's Watch puts the pane at the bottom,
+// where Evict trims as there).
+func seenView(t *testing.T, h *harness, room string) RoomView {
+	t.Helper()
+	time.Sleep(ViewEvery)
+	var v RoomView
+	got := false
+	for _, rv := range views(h) {
+		if rv.RoomID == room {
+			v, got = rv, true
+		}
+	}
+	if !got {
+		t.Fatalf("no view of %s", room)
+	}
+	return v
+}
+
+// N152, F1, F4, C2, C7: the limit also holds after Evict trimmed the room
+// in view (the store's `limited`, with fewer than RoomMessagesMax homed):
+// a gap asked from below loads from above. The view is scrolled to
+// 1000-1035, above the gap, so the pages land under it: each shrinks the
+// row from above. A page past RoomMessagesMax makes Evict cut the middle
+// above the view's hi (N92), and the page, among the newest, survives it;
+// each ask is for the next page, once, until the segments merge and the
+// row goes. (That the row stays in the view, so R stays held, is N120:
+// TestN152_GapShrunkFromAboveHoldsR.)
+func TestN152_GapFromBelowAfterViewTrimLoadsNewer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const max = 21
+		srv, h, c := gapRoom(t, func(cfg *Config) {
+			cfg.Limits = store.Limits{RoomMessages: 10, RoomMessagesKeep: 8, RoomMessagesMax: max}
+		})
+		h.s.Watch("a")
+		h.s.Scrolled(1000, 1035, false)
+		views(h)
+		// Scrolled back with nothing between the view and the newest, the
+		// flood trims the room as at the bottom (N130): limited.
+		flood(h, c, "a", 1001, 1040)
+		var older bool
+		inspect(h, func(s *store.Store) { older = s.CanLoadOlder("a") })
+		if older {
+			t.Fatalf("setup: CanLoadOlder true after the view trim; segments %s", segsOf(h, "a"))
+		}
+		// A reconnect finds the room far ahead: two capped pages, then the
+		// newest, leave a gap above the trimmed room, which is still limited.
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "2000", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a","after":"1041","before":"2000"}`)
+		c.Reply(hr.ID, page("1041", "1240", true, "2000", "1", m("1100", "1100", "a")))
+		hr = c.Take("history", `{"room_id":"a","after":"1241","before":"2000"}`)
+		c.Reply(hr.ID, page("1241", "1440", true, "2000", "1", m("1300", "1300", "a")))
+		hr = c.Take("history", `{"room_id":"a","before":"2000"}`)
+		c.Reply(hr.ID, page("1801", "2000", true, "2000", "1", m("2000", "2000", "a")))
+		wantSegs(t, h, "a", "[1026 1440] [1801 2000]")
+		var homed int
+		inspect(h, func(s *store.Store) { older, homed = s.CanLoadOlder("a"), len(s.Homed("a")) })
+		if older || homed >= max {
+			t.Fatalf("setup: CanLoadOlder %v with %d homed, want it false by `limited` alone (under %d)", older, homed, max)
+		}
+		h.s.LoadGap("a", 1441, FromBelow)
+		hr = c.Take("history", `{"room_id":"a","after":"1441","before":"1800","limit":200}`)
+		// Four messages put the room past RoomMessagesMax: the middle above
+		// the view's hi (1035) goes, and the page, among the newest, stays.
+		c.Reply(hr.ID, page("1441", "1640", true, "2000", "1",
+			m("1450", "1450", "a"), m("1500", "1500", "a"), m("1550", "1550", "a"), m("1600", "1600", "a")))
+		wantSegs(t, h, "a", "[1026 1035] [1040 1640] [1801 2000]")
+		if v := seenView(t, h, "a"); gapRows(v) != "[1036 1039] [1641 1800]" || v.Load != nil {
+			t.Fatalf("after the first page: gap rows %s, load %+v; want the row shrunk from above, idle", gapRows(v), v.Load)
+		}
+		noRequest(t, c, "history") // one page per ask
+		h.s.LoadGap("a", 1641, FromBelow)
+		hr = c.Take("history", `{"room_id":"a","after":"1641","before":"1800","limit":200}`)
+		c.Reply(hr.ID, page("1641", "1800", false, "2000", "1", m("1700", "1700", "a")))
+		wantSegs(t, h, "a", "[1026 1035] [1040 2000]")
+		if v := seenView(t, h, "a"); gapRows(v) != "[1036 1039]" || v.Load != nil {
+			t.Errorf("after the last page: gap rows %s, load %+v; want the row gone (merged), idle", gapRows(v), v.Load)
+		}
+		noRequest(t, c, "history")
+	})
+}
+
+// N152, F4, C8, N130: at the limit, with nothing between the view and the
+// newest, a page loaded from above makes Evict trim the room to its newest
+// (N130's interim rule): the messages older than the newest go, with what
+// the page brought, and the gap row stays only above what is kept of the
+// page. No failure, and the same page is not asked again: the next ask is
+// for the rest of the gap.
+func TestN152_GapFromAboveAtLimitTrimsToNewest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := gapRoom(t, func(cfg *Config) {
+			cfg.Limits = store.Limits{RoomMessages: 3, RoomMessagesKeep: 1, RoomMessagesMax: 3}
+		})
+		h.s.Watch("a")
+		h.s.Scrolled(300, 1000, false) // the view reaches the newest: nothing between
+		views(h)
+		var older bool
+		inspect(h, func(s *store.Store) { older = s.CanLoadOlder("a") })
+		if older {
+			t.Fatal("setup: CanLoadOlder true, want the room at its memory limit")
+		}
+		h.s.LoadGap("a", 501, FromBelow)
+		hr := c.Take("history", `{"room_id":"a","after":"501","before":"800","limit":200}`)
+		c.Reply(hr.ID, page("501", "700", true, "1000", "1", m("600", "600", "a")))
+		wantSegs(t, h, "a", "[601 700] [801 1000]")
+		var homed int
+		inspect(h, func(s *store.Store) { older, homed = s.CanLoadOlder("a"), len(s.Homed("a")) })
+		if older || homed != 1 {
+			t.Fatalf("after the page: CanLoadOlder %v with %d homed, want the room trimmed to its newest (1), limited", older, homed)
+		}
+		v := seenView(t, h, "a")
+		if gapRows(v) != "[701 800]" || v.Load != nil {
+			t.Errorf("gap rows %s, load %+v; want the rest of the gap, no failure", gapRows(v), v.Load)
+		}
+		noRequest(t, c, "history")
+		h.s.LoadGap("a", 701, FromBelow)
+		c.Take("history", `{"room_id":"a","after":"701","before":"800","limit":200}`)
+		noRequest(t, c, "history")
+	})
+}
+
+// N152, F5, C6: a gap load from below at the limit, held over a short
+// retry_after wait (N65), is sent again as the same forward request.
+func TestN152_HeldGapLoadAtLimitStaysForward(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := gapRoom(t, func(cfg *Config) {
+			cfg.Limits = store.Limits{RoomMessages: 3, RoomMessagesKeep: 2, RoomMessagesMax: 3}
+		})
+		h.s.LoadGap("a", 501, FromBelow)
+		first := c.Take("history", `{"room_id":"a","after":"501","before":"800","limit":200}`)
+		c.Send(fmt.Sprintf(`{"id":"%s","error":{"code":-32002,"message":"slow down","data":{"retry_after":2}}}`, first.ID))
+		time.Sleep(time.Second)
+		noRequest(t, c, "history")
+		if v := lastView(t, h, "a"); v.Load == nil || v.Load.Older || v.Load.Row != 501 {
+			t.Errorf("load while waiting %+v, want the forward load of row 501", v.Load)
+		}
+		time.Sleep(time.Second)
+		again := c.Take("history", `{"room_id":"a","after":"501","before":"800","limit":200}`)
+		if again.ID != first.ID {
+			t.Errorf("asked again %s, first %s", again.Raw, first.Raw)
+		}
+	})
+}
+
+// N152, F5, B3: a gap load from below at the limit, held over a reconnect
+// (its request in flight when the connection went), is sent again as the
+// same forward request once the room is live again, not as a refused
+// older one.
+func TestN152_HeldGapLoadAtLimitOverReconnect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := gapRoom(t, func(cfg *Config) {
+			cfg.Limits = store.Limits{RoomMessages: 3, RoomMessagesKeep: 2, RoomMessagesMax: 3}
+		})
+		h.s.LoadGap("a", 501, FromBelow)
+		c.Take("history", `{"room_id":"a","after":"501","before":"800","limit":200}`)
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1000", "1")), nil)
+		var older bool
+		inspect(h, func(s *store.Store) { older = s.CanLoadOlder("a") })
+		if older {
+			t.Fatal("setup: CanLoadOlder true after the reconnect, want the room at its memory limit")
+		}
+		c.Take("history", `{"room_id":"a","after":"501","before":"800","limit":200}`)
+		noRequest(t, c, "history")
+	})
+}

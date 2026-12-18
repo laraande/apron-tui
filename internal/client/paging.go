@@ -23,7 +23,9 @@ const (
 	// gap row.
 	FromAbove Side = iota
 	// FromBelow: scrolling up into the gap row: LoadOlder of the segment
-	// below it, whose rows grow on top of it, below the gap row.
+	// below it, whose rows grow on top of it, below the gap row. N152: at
+	// the memory limit (CanLoadOlder false) it loads as FromAbove does
+	// (LoadGap).
 	FromBelow
 )
 
@@ -98,36 +100,42 @@ type (
 // never blocks: an ask made while 16 commands wait is dropped, and the UI
 // asks again.
 func (s *Session) LoadOlder(room string, lo store.LogID) {
-	s.askLoad(room, func(segs []store.Segment) (int, bool) {
+	s.askLoad(room, func(_ *sessionState, segs []store.Segment) (int, bool, bool) {
 		if lo == 0 {
-			return 0, len(segs) > 0
+			return 0, true, len(segs) > 0
 		}
-		return segIndex(segs, func(g store.Segment) bool { return g.Lo == lo })
-	}, true)
+		i, ok := segIndex(segs, func(g store.Segment) bool { return g.Lo == lo })
+		return i, true, ok
+	})
 }
 
 // LoadNewer loads one page forward from the room's segment that ends at
 // hi, toward the next newer segment (docs/DESIGN.md §6.4). The tip has
 // none: it does nothing for it.
 func (s *Session) LoadNewer(room string, hi store.LogID) {
-	s.askLoad(room, func(segs []store.Segment) (int, bool) {
-		return segIndex(segs, func(g store.Segment) bool { return g.Hi == hi })
-	}, false)
+	s.askLoad(room, func(_ *sessionState, segs []store.Segment) (int, bool, bool) {
+		i, ok := segIndex(segs, func(g store.Segment) bool { return g.Hi == hi })
+		return i, false, ok
+	})
 }
 
 // LoadGap loads one page of the gap row whose From is from, from the side
 // the user came (docs/DESIGN.md §6.4 LoadGap, V-UX-5).
+// N152: from below at the memory limit (CanLoadOlder false), an older page
+// would be refused, so the gap loads from above instead, as FromAbove
+// does; the row's "Enter to load" stays true. The side is decided here, on
+// the loop, where the limit may be read.
 func (s *Session) LoadGap(room string, from store.LogID, side Side) {
-	s.askLoad(room, func(segs []store.Segment) (int, bool) {
+	s.askLoad(room, func(st *sessionState, segs []store.Segment) (int, bool, bool) {
 		i, ok := segIndex(segs, func(g store.Segment) bool { return g.Hi+1 == from })
 		if !ok || i+1 >= len(segs) {
-			return 0, false
+			return 0, false, false
 		}
-		if side == FromBelow {
-			return i + 1, true
+		if side == FromBelow && st.store.CanLoadOlder(room) {
+			return i + 1, true, true
 		}
-		return i, true
-	}, side == FromBelow)
+		return i, false, true
+	})
 }
 
 func segIndex(segs []store.Segment, f func(store.Segment) bool) (int, bool) {
@@ -141,7 +149,9 @@ func segIndex(segs []store.Segment, f func(store.Segment) bool) (int, bool) {
 
 // askLoad runs an ask on the loop, or between connections, where it is
 // held (B3).
-func (s *Session) askLoad(room string, pick func([]store.Segment) (int, bool), older bool) {
+// pick returns the segment's index, whether the load pages backward, and
+// whether there is one.
+func (s *Session) askLoad(room string, pick func(*sessionState, []store.Segment) (int, bool, bool)) {
 	select {
 	case s.cmds <- func(l *loop) {
 		st := s.st
@@ -152,7 +162,7 @@ func (s *Session) askLoad(room string, pick func([]store.Segment) (int, bool), o
 		if t == nil || t.load != nil && !t.load.held() {
 			return // not tracked; or one in flight (B6)
 		}
-		i, ok := pick(st.store.Segments(room))
+		i, older, ok := pick(st, st.store.Segments(room))
 		if !ok {
 			return
 		}
