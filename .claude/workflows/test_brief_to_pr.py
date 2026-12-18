@@ -337,6 +337,22 @@ class BriefToPr(unittest.TestCase):
             "spec review": NONE, "code review": finding("F1"), "fix": FIXED}))
         self.assertNotIn("never of the brief commit", self.call(out, "fix")["prompt"])
 
+    def test_every_committing_agent_gets_the_trailer_and_no_session_link(self):
+        # The user's instructions forbid a session link in a commit
+        # (docs/PROCESS.md, "The builder agent and its limits").
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1"), "fix": FIXED})
+        for args in (FIX_ARGS, SLICE_ARGS):
+            r = dict(results, **({"spec review": NONE} if args is SLICE_ARGS else {}))
+            out = self.run_script(args, r)
+            for label in ("build", "fix checks", "fix"):
+                p = self.call(out, label)["prompt"]
+                self.assertIn("`Co-Authored-By: Claude <model> <noreply@anthropic.com>`", p, label)
+                self.assertIn("no `Claude-Session` line and no claude.ai session link", p, label)
+                self.assertIn("a `BREAKING CHANGE:` line next to it only where CLAUDE.md asks", p, label)
+            for label in ("checks", "checklist", "code review", "security review"):
+                self.assertNotIn("Co-Authored-By", self.call(out, label)["prompt"], label)
+
     def test_every_git_command_in_a_prompt_names_the_worktree(self):
         # An agent's shell starts in the session's directory, not the worktree.
         changed = dict(FIXED, nontest_changed=True)

@@ -476,6 +476,7 @@ class MarkReadyTest(unittest.TestCase):
             files[".github/scripts/" + name] = read(os.path.join(SCRIPTS, name))
         files[".claude/hooks/mark-ready.sh"] = read(MARK_READY)
         files[".claude/hooks/md_line_length.py"] = read(os.path.join(HERE, "md_line_length.py"))
+        files[".claude/hooks/commit_trailers.py"] = read(os.path.join(HERE, "commit_trailers.py"))
         self.repo = Repo(root, {})
         self.repo.git("switch", "-q", "main")
         self.repo.write(files)
@@ -581,6 +582,21 @@ class MarkReadyTest(unittest.TestCase):
                 r, calls, marked = self.mark()
                 self.assertNotEqual(r.returncode, 0)
                 self.assertIn("docs/BACKLOG.md:1: 100 columns", r.stdout)
+                self.assertEqual(calls, [])
+                self.assertIsNone(marked)
+
+    def test_a_session_link_in_a_commit_marks_nothing_on_either_path(self):
+        # The user's instructions forbid a session link in a commit message.
+        for files in ({"docs/BACKLOG.md": "x\n"}, {"docs/BACKLOG.md": "x\n", "main.go": "package x\n"}):
+            with self.subTest(files=sorted(files)):
+                self.repo.git("reset", "-q", "--hard", "origin/main")
+                if os.path.exists(self.log):
+                    os.remove(self.log)
+                self.repo.write(files)
+                self.repo.commit("fix: x\n\nClaude-Session: https://claude.ai/code/session_01")
+                r, calls, marked = self.mark()
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("Claude-Session: https://claude.ai/code/session_01", r.stdout)
                 self.assertEqual(calls, [])
                 self.assertIsNone(marked)
 

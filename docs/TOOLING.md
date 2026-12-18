@@ -47,22 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A builder commits the trailer the user's instructions forbid
-
-What hurt: the `brief-to-pr` builder ended its fix commit with a
-session-link trailer, which the user's own instructions forbid in
-commits; the run's fixer was refused the same trailer by auto mode, but
-the builder's commit went through and was amended by hand before the
-push.
-Evidence: fix-address-secret-query-labels, #356, 2026-12-16;
-fix-editor-gets-terminal, #381, 2026-12-17 (the run's fixer reworded
-it out with an `amend!` commit, folded by `rebase.py`); hits: 2.
-Fix sketch: the builder's and fixer's prompts give the exact trailer
-lines to use, and pr-ready's step 4 checks `git log --format=%B` of the
-branch for a session link before `mark-ready.sh` (or the hook refuses
-one).
-Size: S.
-
 ### slice-brief commits a PLAN line the checks refuse
 
 What hurt: the planner's PLAN commit at a slice's start (slice-brief,
@@ -113,6 +97,18 @@ Evidence: pr-ready of #380 (2026-12-17); hits: 1.
 Fix sketch: a `server restart` step that restarts aprond with an empty
 store on the same address, so the client's token is refused.
 Size: S.
+
+### A planner commit carries a session link past every check
+
+What hurt: a planner session's own commit ended with a session-link
+trailer, which the user's instructions forbid, and reached main; the
+check of #386 runs only in `mark-ready.sh`, and no push is checked.
+Evidence: 79ae1768, a docs(backlog) commit merged in #363,
+2026-12-16 (found by #386's review); hits: 1.
+Fix sketch: push-gate.py runs `commit_trailers.py` on `git push` and
+`gh pr create --draft`, and the planner's committing skills state the
+trailer rule.
+Size: M.
 
 ## Parked
 

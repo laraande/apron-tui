@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""commit_trailers.py BASE: the branch's commit messages that carry a session link.
+
+The user's instructions forbid a Claude-Session trailer or a claude.ai
+session link in a commit, whatever an agent's attribution note says
+(docs/PROCESS.md, "The builder agent and its limits"). Reads the
+message of each commit from the merge base of BASE and HEAD to HEAD
+(a merge of main into the branch brings none of main's commits in).
+BASE is read as it is locally, without a fetch: `git fetch origin main`
+first, or a stale origin/main lets main's own commits into the range
+after a merge of main. Prints
+`<sha> <subject>: <line>` for each line found and exits 1; exits 0
+when there are none, 2 on a usage or git error.
+
+Found: a line whose trailer key is Claude-Session (any case), and a
+claude.ai/code/session link anywhere. Prose that names the trailer
+mid-line is no trailer and passes.
+
+Run by .claude/hooks/mark-ready.sh on both of its paths; tests:
+test_commit_trailers.py (make hooktest). Standard library only.
+"""
+
+import re
+import subprocess
+import sys
+
+TRAILER = re.compile(r"^\s*claude-session\s*:", re.IGNORECASE)
+LINK = re.compile(r"claude\.ai/code/session", re.IGNORECASE)
+
+
+def session_links(message):
+    """The lines of message that carry a session trailer or link, stripped."""
+    return [line.strip() for line in message.split("\n") if TRAILER.match(line) or LINK.search(line)]
+
+
+def git(*args):
+    return subprocess.run(["git", *args], check=True, capture_output=True).stdout
+
+
+def commits(base):
+    """(sha, message) of each commit in base..HEAD, from `git log -z`."""
+    out = git("log", "-z", "--format=%H%n%B", base + "..HEAD", "--").decode(errors="replace")
+    found = []
+    for entry in out.split("\0"):
+        if entry:
+            sha, _, message = entry.partition("\n")
+            found.append((sha, message))
+    return found
+
+
+def main(argv):
+    if len(argv) != 2:
+        print("usage: commit_trailers.py BASE", file=sys.stderr)
+        return 2
+    base = argv[1]
+    try:
+        merge_base = git("merge-base", base, "HEAD").decode().strip()
+        report = []
+        for sha, message in commits(merge_base):
+            subject = message.split("\n", 1)[0]
+            report += ["%s %s: %s" % (sha[:12], subject, line) for line in session_links(message)]
+    except subprocess.CalledProcessError as e:
+        print("commit_trailers.py: git %s failed (is %s a ref?): %s"
+              % (e.cmd[1], base, e.stderr.decode(errors="replace").strip()), file=sys.stderr)
+        return 2
+    for r in report:
+        print(r)
+    if report:
+        print("commit_trailers.py: %d session link(s) in the branch's commit messages, which the "
+              "user's instructions forbid: reword each commit without them, as an amend! commit "
+              "that needs no editor (`git commit --allow-empty -m 'amend! <subject>' -m '<new message>'`), "
+              "folded by rebase.py, or on a pushed branch whose named commits are not pushed yet "
+              "by `git rebase --autosquash @{u}`; a pushed one: ask the user" % len(report), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

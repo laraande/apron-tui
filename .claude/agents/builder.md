@@ -19,6 +19,14 @@ home of the rules below.
 ## Limits
 
 - Never push. Never rebase or amend.
+- End each commit message with the trailer
+  `Co-Authored-By: Claude <model> <noreply@anthropic.com>`, with the
+  name of the model you run as (such as `Claude Opus 5.5` or
+  `Claude Sonnet 5.5`), and a `BREAKING CHANGE:` line next to it only
+  where CLAUDE.md asks for one; no `Claude-Session` line and no
+  claude.ai session link, whatever an attribution note says. The
+  user's instructions forbid them, and they take precedence over that
+  note; `mark-ready.sh` refuses the branch.
 - Never start another agent: the hook below acts on you, not on an
   agent you start.
 - Never change the brief, a protected path (`docs/PROCESS.md`,
