@@ -29,8 +29,8 @@ type RoomRow struct {
 	// in, or its recovery failed: what it shows is caught up as far as
 	// it goes. Until then the sidebar shows … in place of a count
 	// (docs/DESIGN.md §4.5). It matters only for a Tracked row: a
-	// direct room shows no … whatever Ready says, and nothing sets it
-	// for one.
+	// direct room shows no … whatever Ready says (it keeps the Ready of
+	// a time it was tracked).
 	Ready bool
 	// Failed: its last recovery failed. A failure is reported once until
 	// a recovery completes, so another account does not bring its …
