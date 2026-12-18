@@ -249,6 +249,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N151 | What aprond answers to `room_join` of an unknown room and to `room_list` `not_joined` | observe | M3 | `TestIntegrationJoinLeave` | observed: aprond (a checkout 13 commits after the hand-check pin `3b08304`, at `b9ca7aa`) answers `room_join` of an unknown room with `invalid_params` and the message `Unknown room "x"`, and `room_list` `not_joined` in its own order with `members`, 2026-12-17; the demo not observed; still open |
 | N152 | A gap row asked from below at the memory limit loads from above | ours | M2 | `TestN152_GapFromBelowAtLimitLoadsNewer`, `TestN152_GapFromBelowAfterViewTrimLoadsNewer`, `TestN152_GapFromAboveAtLimitTrimsToNewest`, `TestN152_HeldGapLoadAtLimitStaysForward`, `TestN152_HeldGapLoadAtLimitOverReconnect`, `TestN152_GapRowFromBelowAtLimitAsks`, `TestN152_GapShrunkFromAboveHoldsR`, `TestN152_LoadAheadFromBelowAtLimitAsksOnce` | open, interim; decided by the user, 2026-12-18; spec-architect checked; a choice of ours, no spec rule; from the fix `fix/gap-row-memory-limit` |
 | N153 | A `not_joined` answer can't say it is partial, and there is no lookup by title | upstream | M3 | `TestN153_PartialListingNoRoom` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` (M3.1d3) |
+| N154 | The order of a join's `room_update joined` and its answer, and a join of a room already joined | upstream | M3 | `TestN154_EitherOrderOpens` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` opening (M3.1d4) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4594,6 +4595,24 @@ Clarification needed (upstream).
   by title.
 - Code and test: `internal/ui/join.go` (`joinEnded`, `// N153:`);
   `TestN153_PartialListingNoRoom`.
+
+### N154. The order of `room_update joined` and a join's answer, and a join of a room already joined (§4.2.2, §4.2.3)
+
+Clarification needed (upstream).
+
+- Spec: the §4.2.2 example shows the `room_update` with `joined`
+  before the `room_join` answer, but no rule in §4.2.2 or §4.2.3
+  requires that order, and neither says
+  what a server sends for a join of a room the account has already
+  joined (an empty answer, a row, an error).
+- Interim answer (M3.1d4, B4, B8, B10, decided by the user,
+  2026-12-18): either order opens the room, with no `joined` text. After
+  an empty answer with no row, the follow waits with no time limit while
+  the connection lasts, and shows no text.
+- What would settle it: the spec fixing the order, and saying what a
+  join of a joined room answers.
+- Code and test: `internal/ui/joinfollow.go` (`followJoined`,
+  `// N154:`); `TestN154_EitherOrderOpens`.
 
 ## Closed
 
