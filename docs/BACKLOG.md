@@ -50,24 +50,6 @@ check-in: fix now, batch with related ones, or decline with a reason. A
 run starts only from a brief the user agreed and committed, never from
 the entry itself. An entry is removed in the PR that fixes it.
 
-### After history goes, an untracked room's counts read exact
-
-- **Kind:** bug
-- **What goes wrong:** when a server stops offering `history` and the
-  client reconnects, an untracked room that was Covered keeps exact
-  counts, though messages sent while it was disconnected are missing.
-  `lower` in `internal/client/unread.go` checks only the tip in
-  Covered mode and never `Incomplete`, so the counts don't show as a
-  lower bound (`5+`). M2.4c makes the gap visible as a row; the counts
-  still read exact.
-- **Where seen:** the code review of M2.4c (memory limits and history
-  loss, m2/history-loss, #225), 2026-12-12. It predates the PR.
-- **Severity:** low: unread counts too low after a rare server change;
-  the gap row shows that messages are missing.
-- **Fix:** fix lane: `lower` also reports a lower bound for a Covered
-  room whose messages after `r` are incomplete, with a test of a
-  reconnect without history.
-
 ### Each room's first count at start walks the room for your newest message
 
 - **Kind:** bug

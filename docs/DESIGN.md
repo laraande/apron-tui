@@ -430,7 +430,7 @@ server's notices (M2.2e mockup):
 | **Start** `··· start of the history the server keeps ···` | When the oldest segment reached the floor `F`. | - |
 | **Discarded** `··· earlier messages are no longer kept by the server ···` | Where a room was cleared for a moved floor (D§6.5), above the start row. | - |
 | **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`); in a room that is not tracked (`history` gone), without ` · R retry` (slice M2.4c) | Failed mode, at the position of `C`, or at the top. | Selectable. `R` runs `Recover` (D§6.5), in a tracked room only; `m` marks the room read (D§4.5). |
-| **No history** `··· reconnected; messages sent meanwhile are not available ···` | A room that is not tracked, in any mode, on a server without `history`: after the newest message that the room showed at each reconnect (slice M2.4c). | - |
+| **No history** `··· reconnected; messages sent meanwhile are not available ···` | A room that is not tracked, in any mode, on a server without `history`, or at a reconnect without `rooms`: after the newest message that the room showed at each reconnect, and in a room with segments no lower than the top of its tip (slice M2.4c). | - |
 | **No history, top** `··· this server keeps no history; earlier messages are not shown ···` | Direct mode on a server without `history`: at the top of the room (M2.2e mockup). | - |
 | **Memory limit** `··· memory limit reached; older messages are not kept ···` | At the top of a room on a server without `history` that was trimmed for memory (D§4.6, N92), in place of the row above. | - |
 | **Removed account** `··· 3 messages from a removed account ···` | One row for each run of messages of another account the server removed, where they were, without the name (N74). | - |
@@ -641,13 +641,18 @@ Per room, `R` is my read cursor, a `message_id`:
 - Counts are **exact** when the tip reaches the cursor: `tip.lo <= R + 1`, or
   the tip reached the floor. Otherwise the sidebar shows the count with a `+`
   (a lower bound). Recovery tries to make it exact (D§6.4 step 7). A room in
-  failed mode always shows `+`. A room in direct mode shows the plain count
-  of what was delivered: there is nothing more to learn, unless eviction
-  trimmed it or it reconnected without history after a message past `R`,
+  failed mode always shows `+`. A room in direct mode shows the plain count of
+  what was delivered: there is nothing more to learn, unless eviction trimmed
+  it or it reconnected without history (or without rooms) while `R` was at or
+  below the newest message it held (the "no history" row at or after `R`),
   when messages may be missing and the count is a lower bound (the M2.2f
-  mockup's #lobby). Only a mention count draws the `+`; a lower bound
-  with nothing unread held draws no mark (N98). Until a tracked room
-  has recovered once, the sidebar shows `…` in place of a count.
+  mockup's #lobby). A room in covered mode that reconnected so (its segments
+  stay, but it is no longer tracked; its row sits no lower than the top of its
+  tip) is a lower bound too, whatever its tip says, until it is tracked again
+  (docs/BACKLOG.md, "A room tracked again keeps its old ready mark"). Only a
+  mention count draws the `+`; a lower bound with nothing unread held draws no
+  mark (N98). Until a tracked room has recovered once, the sidebar shows `…`
+  in place of a count.
 - **Where a room opens.** With unread messages, the pane opens with the "new
   messages" divider in its upper third, not at the bottom, so that the unread
   part is read in order and a gap below it is met from above (D§6.4
