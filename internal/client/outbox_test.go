@@ -64,6 +64,16 @@ func resumeGeneral(t *testing.T, c *fakeserver.Conn) {
 	c.Reply(hr.ID, page("101", "101", false, "101", "1", m("101", "101", "general")))
 }
 
+// membershipsByKey is the join and leave results noted so far, by key:
+// their order across rooms is not fixed by the client.
+func (h *harness) membershipsByKey() map[uint64]MembershipDone {
+	m := make(map[uint64]MembershipDone, len(h.memberships))
+	for _, d := range h.memberships {
+		m[d.Key] = d
+	}
+	return m
+}
+
 // outbox returns the latest OutboxChanged, once the session is idle.
 func (h *harness) outbox() []OutboxEntry {
 	h.t.Helper()

@@ -123,7 +123,8 @@ func TestLeaveWrite(t *testing.T) {
 		if ob := h.outbox(); len(ob) != 0 {
 			t.Fatalf("after the results: %+v", ob)
 		}
-		if len(h.memberships) != 2 || h.memberships[0].Key != kj || h.memberships[1] != (MembershipDone{Key: k, Room: "general"}) {
+		got := h.membershipsByKey()
+		if len(h.memberships) != 2 || got[kj].Key != kj || got[k] != (MembershipDone{Key: k, Room: "general"}) {
 			t.Fatalf("memberships %+v", h.memberships)
 		}
 		h.cancel()
@@ -150,8 +151,53 @@ func TestJoinLeaveHold(t *testing.T) {
 		if ob := h.outbox(); len(ob) != 0 {
 			t.Fatalf("entries left: %+v", ob)
 		}
-		if len(h.memberships) != 2 || h.memberships[0] != (MembershipDone{Key: kj, Room: "general", Join: true}) || h.memberships[1] != (MembershipDone{Key: kl, Room: "ops"}) {
+		got := h.membershipsByKey()
+		if len(h.memberships) != 2 || got[kj] != (MembershipDone{Key: kj, Room: "general", Join: true}) || got[kl] != (MembershipDone{Key: kl, Room: "ops"}) {
 			t.Fatalf("memberships %+v", h.memberships)
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}
+
+// C3 (B1): a join waits while its room still recovers, and a leave of a
+// room not tracked ends at once: the leave's result comes first. Each
+// result is found by its key, since their order across rooms means
+// nothing. general's recovery is held open so the order is certain.
+func TestJoinLeaveHoldWhileRoomRecovers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		c.SendServer(guestServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"u1","name":"Ada"}}`)
+		rl := c.Expect("room_list")
+		c.Reply(rl.ID, generalList)
+		h.waitState(Live)
+		synctest.Wait()
+		hg := c.Take("history", `{"room_id":"general"}`)
+		ho := c.Take("history", `{"room_id":"other"}`)
+		c.Reply(ho.ID, `{"more":false,"latest_log_id":"100","history_log_id":"1"}`)
+		kj, _ := h.s.JoinRoom("general")
+		kl, _ := h.s.LeaveRoom("ops")
+		synctest.Wait()
+		c.Reply(hg.ID, `{"more":false,"latest_log_id":"100","history_log_id":"1"}`)
+		synctest.Wait()
+		for _, m := range []string{"room_join", "room_leave"} {
+			if f, ok := c.TryTake(m, ""); ok {
+				t.Fatalf("sent %s", f.Raw)
+			}
+		}
+		if ob := h.outbox(); len(ob) != 0 {
+			t.Fatalf("entries left: %+v", ob)
+		}
+		got := h.membershipsByKey()
+		if len(h.memberships) != 2 || got[kj] != (MembershipDone{Key: kj, Room: "general", Join: true}) || got[kl] != (MembershipDone{Key: kl, Room: "ops"}) {
+			t.Fatalf("memberships %+v", h.memberships)
+		}
+		if h.memberships[0].Key != kl {
+			t.Fatalf("the join ended before general recovered: %+v", h.memberships)
 		}
 		h.cancel()
 		h.runEnded()
@@ -259,8 +305,9 @@ func TestN146_JoinLeaveNeverWrittenWithoutRooms(t *testing.T) {
 		if len(h.memberships) != 2 {
 			t.Fatalf("memberships %+v", h.memberships)
 		}
+		got := h.membershipsByKey()
 		for i, k := range []uint64{kj, kl} {
-			if d := h.memberships[i]; d.Key != k || d.Err == nil || d.Err.Message != ErrNoRooms {
+			if d, ok := got[k]; !ok || d.Err == nil || d.Err.Message != ErrNoRooms {
 				t.Fatalf("membership %d: %+v", i, d)
 			}
 		}
