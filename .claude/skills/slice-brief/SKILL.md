@@ -451,8 +451,11 @@ checklist pass, the reviews and their fixes:
   all 40 characters) and `pr` (the draft PR's number, a number). A fix
   gives `kind` `fix`, no `pr`, and `spec`: `true` when pr-ready's
   review table calls for the spec review of the code the brief's Code
-  section names, else `false`. The tool reads the script from the
-  session's own checkout, by its name.
+  section names, else `false`. The run adds the spec review itself
+  when a path the branch changes before the reviews is in the table's
+  Spec column (its `spec_paths`), so `true` matters most for
+  reconnects, history and snapshots in other code. The tool reads the
+  script from the session's own checkout, by its name.
 - When the run returns, go on at once with pr-ready, "After a workflow
   run", in this session: it says what each result means and does the
   fold, `mark-ready.sh`, the description and the PR.
