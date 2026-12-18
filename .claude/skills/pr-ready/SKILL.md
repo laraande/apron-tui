@@ -24,9 +24,10 @@ result lines and findings.
   <kind>-<slug>`, or with the PR's number once there is one,
   `<kind>-<slug>-pr<n>`. The kind:
   `slice` for an `m<N>/` branch (`slice-<row-id>-<slug>`), `docs` for
-  `docs/`, `fix` for a `fix/` branch that changes `internal/` or
-  `cmd/`, `tools` for the rest. When the PR opens (step 5), rename it
-  again with the number, if it has none yet.
+  `docs/` and `design/`, `fix` for any other branch that changes
+  `internal/` or `cmd/`, `tools` for the rest. Whenever this skill
+  opens the PR (the draft below, or step 5), rename it again with the
+  number, if it has none yet.
 - `git fetch origin`. Local `main` must equal `origin/main`, since
   `make conform` uses it. If it is behind, update it
   only if the main checkout is on `main`, has a clean tree, and no other

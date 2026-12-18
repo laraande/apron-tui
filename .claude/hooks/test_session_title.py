@@ -5,6 +5,7 @@ and valid_label; the script cases run the real hook with a fake `rex`
 first on PATH.
 """
 
+import io
 import json
 import os
 import stat
@@ -61,6 +62,9 @@ class TitleOutputTest(unittest.TestCase):
         self.assertIsNone(m.title_output(prompt("my own name"), "Window aa9e87a1"))
         self.assertIsNone(m.title_output(prompt(), None))
 
+    def test_a_users_rename_is_kept_under_a_session_name(self):
+        self.assertIsNone(m.title_output(prompt("debug the gate"), "tools-session-names"))
+
     def test_session_start_names_its_event(self):
         out = m.title_output(prompt(event="SessionStart"), "slice-m31d5-switcher")
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "SessionStart")
@@ -88,7 +92,7 @@ class ScriptTest(unittest.TestCase):
                               capture_output=True, text=True, env=env or self.env, timeout=30)
 
     def test_prints_the_title_from_rex(self):
-        self.fake_rex("""[ "$1 $2 $3" = "window inspect --json" ] || exit 9
+        self.fake_rex("""[ "$*" = "window inspect --json --autostart=false --timeout 3s" ] || exit 9
 printf '{"label":"fix-lower-bound","windows":[]}'""")
         r = self.run_hook(json.dumps(prompt()))
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -106,6 +110,21 @@ printf '{"label":"fix-lower-bound","windows":[]}'""")
             self.fake_rex(body)
             r = self.run_hook(json.dumps(prompt()))
             self.assertEqual((r.returncode, r.stdout), (0, ""), body)
+
+    def test_rex_hanging_past_the_timeout_prints_nothing(self):
+        # rex ignores its own --timeout and sleeps; the hook gives up at REX_TIMEOUT + 1.
+        self.fake_rex("exec sleep 30")
+        r = self.run_hook(json.dumps(prompt()))
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+
+    def test_an_unexpected_error_prints_nothing(self):
+        def boom(stdin, env):
+            raise RuntimeError("boom")
+        real, m.main = m.main, boom
+        self.addCleanup(setattr, m, "main", real)
+        out = io.StringIO()
+        m.run(io.StringIO(json.dumps(prompt())), {}, out)
+        self.assertEqual(out.getvalue(), "")
 
     def test_no_rex_on_path_prints_nothing(self):
         r = self.run_hook(json.dumps(prompt()))

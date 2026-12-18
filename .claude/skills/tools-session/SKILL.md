@@ -131,8 +131,9 @@ items are fixed or hidden. Then go to step 2.
   `docs/BACKLOG.md`, `backlog_merge.py check`: CONTRIBUTING.md, "Pull
   requests and CI"). The draft PR opens after the first commit
   (step 4e).
-- Name the rex tab: `rex window rename tools-<slug>`
-  (docs/PROCESS.md, "Session names").
+- Name the rex tab: `rex window rename tools-<slug>`, or
+  `docs-<slug>` for a `docs/` branch (docs/PROCESS.md, "Session
+  names").
 
 ## 3. Read first
 
@@ -193,7 +194,7 @@ e. **One commit** with the tests, the fix, its docs, and the entry
    more than one commit (an M2.5 row's PLAN commit, then this one),
    `--fill` alone titles the PR with the branch name. Then add the
    PR's number to the tab's name: `rex window rename
-   tools-<slug>-pr<n>`.
+   tools-<slug>-pr<n>` (`docs-<slug>-pr<n>` for a `docs/` branch).
 f. **Hand off** with the `handoff` skill: pr-ready runs in a fresh
    session, or in this one for a docs-only branch (the skill says
    when).
