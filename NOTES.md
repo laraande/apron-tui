@@ -249,8 +249,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N151 | What aprond answers to `room_join` of an unknown room and to `room_list` `not_joined` | observe | M3 | `TestIntegrationJoinLeave` | observed: aprond (a checkout 13 commits after the hand-check pin `3b08304`, at `b9ca7aa`) answers `room_join` of an unknown room with `invalid_params` and the message `Unknown room "x"`, and `room_list` `not_joined` in its own order with `members`, 2026-12-17; the demo not observed; still open |
 | N152 | A gap row asked from below at the memory limit loads from above | ours | M2 | `TestN152_GapFromBelowAtLimitLoadsNewer`, `TestN152_GapFromBelowAfterViewTrimLoadsNewer`, `TestN152_GapFromAboveAtLimitTrimsToNewest`, `TestN152_HeldGapLoadAtLimitStaysForward`, `TestN152_HeldGapLoadAtLimitOverReconnect`, `TestN152_GapRowFromBelowAtLimitAsks`, `TestN152_GapShrunkFromAboveHoldsR`, `TestN152_LoadAheadFromBelowAtLimitAsksOnce` | open, interim; decided by the user, 2026-12-18; spec-architect checked; a choice of ours, no spec rule; from the fix `fix/gap-row-memory-limit` |
 | N153 | A `not_joined` answer can't say it is partial, and there is no lookup by title | upstream | M3 | `TestN153_PartialListingNoRoom` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` (M3.1d3) |
-| N154 | Where the position of missing messages sits when the tip's top is above every record delivered | ours | M2 | `TestN154_MissingAtTipTop`, `TestN154_LowerAtSeededTipNoHistory` | open, interim; found by the reviews of `fix/missing-after-position`; interim: no lower than the tip's top, as the no-history row; the user decides |
-| N155 | Whether a recovery that queues another for a newer head clears the position of missing messages | ours | M2 | `TestN155_LowerUntilFollowUpRecovered` | open, interim; found by the second code review of `fix/missing-after-position`; interim: no, the queued recovery's completion clears it; the user decides |
+| N154 | Where the position of missing messages sits when the tip's top is above every record delivered | ours | M2 | `TestN154_MissingAtTipTop`, `TestN154_LowerAtSeededTipNoHistory` | open, interim; found by the reviews of `fix/missing-after-position`; interim: no lower than the tip's top, as the no-history row; decided by the user, 2026-12-18 |
+| N155 | Whether a recovery that queues another for a newer head clears the position of missing messages | ours | M2 | `TestN155_LowerUntilFollowUpRecovered` | open, interim; found by the second code review of `fix/missing-after-position`; interim: no, the queued recovery's completion clears it; decided by the user, 2026-12-18 |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4610,9 +4610,9 @@ the reviews of `fix/missing-after-position`).
   sent while away is missing; before the fix the "no history" row sat no
   lower than the tip's top, so these counts were a lower bound.
 - Question (ours): is the tip's top a position the room reached, for `P`?
-- Interim: yes. `P` is set no lower than the top of the room's tip, as
-  the row is placed. Eviction sets `P` only for a room without a tip, so
-  it is unchanged.
+- Interim, decided by the user (2026-12-18): yes. `P` is set no lower
+  than the top of the room's tip, as the row is placed. Eviction sets `P`
+  only for a room without a tip, so it is unchanged.
 - Code: `internal/store/view.go` (`markMissing`).
 - Tests: `TestN154_MissingAtTipTop`, `TestN154_LowerAtSeededTipNoHistory`.
 
@@ -4629,9 +4629,10 @@ everything after `P`.
   live nor loaded. Clearing `P` at the first completion read the counts
   exact (the tip reaches `R`) while those records are missing.
 - Question (ours): does that first completion clear `P`?
-- Interim: no. `P` stays until a recovery completes that queues no other;
-  until then a count at `R <= P` is a lower bound. A count past `P` falls
-  to the tip and floor rule, as for any room behind its head.
+- Interim, decided by the user (2026-12-18): no. `P` stays until a
+  recovery completes that queues no other; until then a count at
+  `R <= P` is a lower bound. A count past `P` falls to the tip and floor
+  rule, as for any room behind its head.
 - Code: `internal/client/recover.go` (`complete`).
 - Tests: `TestN155_LowerUntilFollowUpRecovered`.
 
