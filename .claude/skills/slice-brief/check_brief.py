@@ -27,7 +27,12 @@ protected-path, line-length and private-data checks are the same.
 --staged also checks what git has staged, right before the brief's commit:
 the brief alone (a fix brief's with its red test, `*_test.go` and
 `testdata/`). A brief commit changes nothing else, so a PLAN row edit
-goes in a commit of its own first.
+goes in a commit of its own first. It also checks the docs/PLAN.md
+lines the branch adds from its merge base with origin/main (as it is
+locally, no fetch) to the working tree against the same 80 columns:
+once the brief is built, a long line turns the run's checks red, which
+stopped one run before its reviews (M3.1b1, #366). Without an
+origin/main ref it refuses: it cannot tell which lines the branch adds.
 
 Exit status 0 with no output (or the brief as JSON with --json) when the
 brief passes; 1 with one problem per line on stderr when it does not; 2 on
@@ -447,7 +452,8 @@ def staged_problems(path):
     """--staged: what git has staged must be the brief alone, a fix brief's
     with its red test (`*_test.go`, `testdata/`). The brief commit changes
     nothing else: a PLAN row edit is a commit of its own, before the
-    brief's."""
+    brief's. The PLAN lines the branch adds must fit 80 columns
+    (plan_line_problems)."""
     path = os.path.abspath(path)
     # A GIT_DIR inherited from `git rebase --exec` in a worktree would
     # point git at another repository's index.
@@ -473,7 +479,45 @@ def staged_problems(path):
         problems.append("--staged: the brief's commit would also change %s; the brief goes in a "
                         "commit of its own%s (a PLAN row edit first, as `docs(plan): ...`)"
                         % (", ".join(other), ", with its red test" if fix else ""))
-    return problems
+    return problems + plan_line_problems(root, env)
+
+
+PLAN_PATH = "docs/PLAN.md"
+
+
+def plan_line_problems(root, env, base="origin/main"):
+    """The docs/PLAN.md lines added from the merge base of base and HEAD to
+    the working tree that are over md_line_length's limit, by its rules
+    (tables, fences, headings and URLs pass), as problem lines; a git
+    failure is one problem line."""
+    def git(*args):
+        return subprocess.run(["git", "-C", root, "--literal-pathspecs", *args],
+                              capture_output=True, text=True, env=env, errors="replace")
+    mb = git("merge-base", base, "HEAD")
+    if mb.returncode != 0:
+        return ["--staged: cannot check the %s lines the branch adds: git merge-base %s "
+                "HEAD failed (git fetch origin main): %s" % (PLAN_PATH, base, mb.stderr.strip())]
+    diff = git("diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames",
+               mb.stdout.strip(), "--", PLAN_PATH)
+    if diff.returncode != 0:
+        return ["--staged: git diff of %s failed: %s" % (PLAN_PATH, diff.stderr.strip())]
+    added = set()
+    for line in diff.stdout.splitlines():
+        h = md_line_length.HUNK.match(line)
+        if h:
+            start, count = int(h.group(1)), int(h.group(2) or "1")
+            added.update(range(start, start + count))
+    if not added:
+        return []
+    try:
+        with open(os.path.join(root, PLAN_PATH), encoding="utf-8", errors="replace", newline="") as f:
+            text = f.read()
+    except OSError as e:
+        return ["--staged: cannot read %s: %s" % (PLAN_PATH, e)]
+    return ["--staged: %s:%d: %d columns, over %d (make check's rule): wrap it before "
+            "the brief's commit (in the PLAN commit while the branch is unpushed, else in "
+            "a new docs(plan) commit)" % (PLAN_PATH, n, w, md_line_length.LIMIT)
+            for n, w in md_line_length.long_lines(text, added)]
 
 
 def main(argv):

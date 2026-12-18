@@ -570,9 +570,24 @@ class Staged(unittest.TestCase):
             os.makedirs(os.path.join(self.repo, os.path.dirname(rel)), exist_ok=True)
             with open(os.path.join(self.repo, rel), "w") as f:
                 f.write("x\n")
+        # main as origin has it: the PLAN check reads the lines the
+        # branch adds from the merge base with origin/main.
+        self.git("add", "docs/PLAN.md")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com",
+                 "-c", "commit.gpgsign=false", "commit", "-q", "-m", "main")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        with open(os.path.join(self.repo, "docs/PLAN.md"), "w") as f:
+            f.write("y\n")
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def commit_plan(self, text):
+        with open(os.path.join(self.repo, "docs/PLAN.md"), "w") as f:
+            f.write(text)
+        self.git("add", "docs/PLAN.md")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com",
+                 "-c", "commit.gpgsign=false", "commit", "-q", "-m", "docs(plan): row")
 
     def staged(self, brief, *paths):
         self.git("add", "--", *paths)
@@ -617,6 +632,48 @@ class Staged(unittest.TestCase):
     def test_slice_brief_with_a_test(self):
         got = self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md", "internal/ui/x_test.go")
         self.assertTrue(any("internal/ui/x_test.go" in p for p in got), got)
+
+    def test_a_long_plan_line_the_branch_adds(self):
+        # M3.1b1 (#366): the PLAN commit before the brief's left a line of
+        # 81 columns, and the run's checks went red on it.
+        self.commit_plan("x\n" + "a" * 81 + "\n" + "b" * 80 + "\n")
+        got = self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md")
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("docs/PLAN.md:2: 81 columns", got[0])
+        # One wording for each state: unpushed, pushed, uncommitted.
+        self.assertIn("in the PLAN commit while the branch is unpushed, else in a new "
+                      "docs(plan) commit", got[0])
+
+    def test_a_long_plan_line_main_already_has(self):
+        self.commit_plan("x\n" + "a" * 81 + "\n")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.commit_plan("x\n" + "a" * 81 + "\n" + "| " + "c" * 90 + " |\n")
+        self.assertEqual(self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md"), [])
+
+    def test_a_long_plan_line_not_yet_committed(self):
+        # The working tree counts, as in make check.
+        with open(os.path.join(self.repo, "docs/PLAN.md"), "a") as f:
+            f.write("a" * 81 + "\n")
+        got = self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md")
+        self.assertTrue(any("docs/PLAN.md:2: 81 columns" in p for p in got), got)
+
+    def test_no_origin_main(self):
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        got = self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md")
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("cannot check the docs/PLAN.md lines the branch adds", got[0])
+        self.assertIn("git fetch origin main", got[0])
+
+    def test_the_skill_checks_the_plan_lines_before_the_plan_commit(self):
+        with open(os.path.join(HERE, "SKILL.md")) as f:
+            skill = f.read()
+        step = skill[skill.index("## 4. Check, show, commit"):skill.index("## 5. Build")]
+        bullet = step[step.index("- Commit it on the slice's branch"):step.index("- **Claim it**")]
+        at = bullet.index("md_line_length.py origin/main")
+        # Before the PLAN commit's contents and its rerun after the commit.
+        self.assertLess(at, bullet.index("run it again after the commit"))
+        self.assertLess(at, bullet.index("Stage the brief alone"))
+        self.assertNotIn("may not edit docs/PLAN.md", bullet)
 
     def test_main_staged(self):
         self.git("add", "docs/briefs/M9.9a.md", "docs/PLAN.md")

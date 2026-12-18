@@ -47,18 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### slice-brief commits a PLAN line the checks refuse
-
-What hurt: the planner's PLAN commit at a slice's start (slice-brief,
-step 4) left a line of 81 columns; the run's checks went red on it, and
-its agents may not edit docs/PLAN.md, so the run stopped before the
-reviews, which the planner then ran by hand.
-Evidence: M3.1b1, #366, 2026-12-16 (workflow trial run 2); hits: 1.
-Fix sketch: slice-brief, step 4 runs `md_line_length.py origin/main`
-before the PLAN commit and the brief commit (or `check_brief.py`
-checks the staged PLAN's lines too).
-Size: S.
-
 ### check_brief.py refuses a row id with a letter after the digit
 
 What hurt: when the user split slice b2 in two at its brief, the

@@ -172,7 +172,9 @@ are):
 - Branch and worktree as CLAUDE.md says (`fix/<slug>`, `make worktree
   BRANCH=fix/<slug>`), unless `fix-session` made them already. Stage
   the brief and the red test alone, run `check_brief.py --staged
-  docs/briefs/fix-<slug>.md` (it refuses anything else staged), and
+  docs/briefs/fix-<slug>.md` (it refuses anything else staged, and
+  works only with an `origin/main` ref, to find the PLAN lines the
+  branch adds), and
   commit them together as the branch's first commit,
   `docs(briefs): brief for fix-<slug>, with its red test`. That
   commit fails `go test`, on purpose. Never push the branch before
