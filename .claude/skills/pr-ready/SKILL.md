@@ -6,7 +6,9 @@ description: Take an apron-tui branch from "code written" to an open, ready PR. 
 # pr-ready: checks, reviews, and the PR
 
 The rules behind each step are in CLAUDE.md ("Git workflow", "Testing
-standard"). This skill is the order to run them in. Keep the main thread
+standard"), except two this skill holds: how deep each kind of PR is
+reviewed (the "Review table") and what is done with the findings (step
+3). This skill is the order to run them in. Keep the main thread
 for decisions and fixes; send long output to agents and take back only
 result lines and findings.
 
@@ -29,10 +31,13 @@ result lines and findings.
   guides for the old behavior's wording and its names, and fix each
   claim that is no longer true (docs/review/STANDARDS.md, Docs). The
   guides: README.md, CLAUDE.md and the other top-level `*.md`,
-  `docs/*.md`, `handcheck/README.md`, `.claude/skills/`,
-  `.claude/agents/`, and scripts' usage text and
-  docstrings. Never the records: `docs/review/` nits and pattern files,
-  merged briefs, `docs/journal/`, `docs/reviews/`, `docs/health/`,
+  `docs/*.md`, `docs/review/STANDARDS.md`, `handcheck/README.md`,
+  `tools/README.md`, `.claude/skills/`, `.claude/agents/`, the
+  workflow's prompts (`.claude/workflows/`), and scripts' usage text
+  and docstrings (`.claude/scripts/guide_dupes.py` lists a rule's
+  copies across them, docstrings aside). Never the records:
+  `docs/review/` nits and pattern files, merged briefs,
+  `docs/journal/`, `docs/reviews/`, `docs/health/`,
   `docs/chain/` (the ledger and the archived chain design), merged
   mockups. Each fix is a fixup of the
   commit that changed the behavior (`git commit --fixup=<sha>`, folded
@@ -356,7 +361,9 @@ they are what they are, and other guides point here:
 - A question the brief doesn't settle: take the simplest interim
   answer, record it (NOTES entry and Tracker row, or a BACKLOG item
   with its Kind line and fields),
-  and ask the user once, before the PR opens.
+  and ask the user once, before the PR opens; after a workflow run,
+  with the PR a draft until it is answered ("After a workflow run",
+  item 8).
 - A finding not fixed and not deferred (not a bug): write down why.
 - A finding on the draft description: fix it in the draft. It is not
   a commit or a nit, and the re-check doesn't look at it

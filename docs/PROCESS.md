@@ -6,7 +6,9 @@ their own, and this page points to them instead of restating them:
 
 - `CLAUDE.md`: the rules for the code, the tests, the commits and the
   pull requests ("Git workflow", "Testing standard", "Security rules").
-- The skills under `.claude/skills/`: the steps, in order.
+- The skills under `.claude/skills/`: the steps, in order; and
+  pr-ready's "Review table" and step 3: how deep each kind of PR is
+  reviewed and what is done with the findings.
 - CONTRIBUTING.md and MAINTAINING.md: claims, the two backlogs, who
   decides what.
 - `docs/review/STANDARDS.md`: what code and reviews follow.
@@ -304,9 +306,9 @@ the nit budget, a tooling PR's edge cases, questions), and its "Review
 table" says what looks again after the fixes. This section restates
 none of them; it says why they are what they are.
 
-- **Kind and impact, not the reviewer's label.** Two reviewers label
-  the same finding differently (the ledger's R73: important to one,
-  a nit to the other), and a "nit" can describe a hang. What the
+- **Kind and impact, not the reviewer's label.** Two reviewers can
+  label the same finding differently (important to one, a nit to the
+  other), and a "nit" can describe a hang. What the
   finding does to a user decides, not the word next to it.
 - **Nits cost more to record than to fix.** Until 2026-12-14 every nit
   was filed under a pattern so repeats could become rules; those files
