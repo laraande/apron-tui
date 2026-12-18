@@ -42,7 +42,18 @@ machine): each part gets its own row, brief and build. M2.4a1 was both
 stopped on came from one of its steps (DESIGN 6.4 step 7, a server wait
 and its limit), which could have been a slice of its own. A split is
 the user's to agree, and goes into the PLAN row (PLAN's "Keeping it
-current"); never split without them.
+current"); never split without them. A part takes a digit, never a
+letter (a row id is the increment, a letter and at most one digit:
+`check_brief.py` refuses `M3.1b2a`), and no row already in the plan is
+renamed. A slice `d` splits into `d1` and `d2`: rows of their own, or
+part marks in `d`'s criteria cell (below, the brief's checklist). A
+slice `b2` keeps `b2` for its first part, and the second gets a row of
+its own with the next free digit under its letter, counting rows,
+part marks and briefs (`b4` when `b3` exists); never a mark inside
+`b2`'s row, which `check_brief.py` doesn't read for `b4`. The new row
+goes right after its first part's: the table's order, not the digit,
+is the build order, and a row whose `After <id>` waited on the split
+slice names the part it needs. With no digit free, ask the user.
 
 For a slice that changes `internal/ui`, add about 40% to the estimate
 before comparing it with 400: the pane wiring, ticks and re-anchoring
@@ -369,8 +380,8 @@ Rules for the parts:
   red, which stopped one run before its reviews (M3.1b1). It
   holds:
   this slice's row set to `in progress (<branch>)`; what the brief
-  brings (a rename, the a3 criteria); and every merged slice's row
-  still `in review` set to `done`. Find those with
+  brings (a split's new row and its criteria, step 1); and every
+  merged slice's row still `in review` set to `done`. Find those with
   `git fetch origin` and
   `python3 -I -B .claude/scripts/maintain.py plan --rev HEAD` (it reads
   the commit's PLAN, so run it again after the commit: it prints
