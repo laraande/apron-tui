@@ -262,18 +262,31 @@ func (s *server) forgetRecovered() {
 
 // roomsList puts the rooms of s's RoomList in place: the session decides
 // them (docs/DESIGN.md §3); each room keeps its read state, which is the
-// shell's (unread.go).
+// shell's (unread.go). A room whose name and place did not change is
+// kept as it is, its sort key too: a RoomList comes for each room that
+// catches up, and working out every name again for each would cost the
+// square of the rooms at start (found by the second code review).
 func (s *server) roomsList(ev client.RoomList) {
 	old := s.rooms
 	s.rooms, s.listed = nil, ev.Listed
 	for _, c := range ev.Rooms {
-		r := newRoom(c.Room)
-		r.ready, r.failed, r.changed = c.Ready, c.Failed, c.Changed
-		if o := old[c.ID]; o != nil {
-			r.read = o.read
+		r := old[c.ID]
+		if r == nil || !sameName(r, c.Room) {
+			r = newRoom(c.Room)
+			if o := old[c.ID]; o != nil {
+				r.read = o.read
+			}
 		}
+		r.tracked, r.ready, r.failed, r.changed = c.Tracked, c.Ready, c.Failed, c.Changed
 		s.addRoom(r)
 	}
+}
+
+// sameName reports whether r already holds what c says of its name and
+// place, so its sort key stands. People are the same only as the same
+// pointer: a session makes them anew when they change.
+func sameName(r *room, c client.Room) bool {
+	return r.title == c.Title && r.parent == c.Parent && r.private == c.Private && r.people == c.People
 }
 
 // roomList is s's rooms as the RoomList they were drawn from, sorted by
