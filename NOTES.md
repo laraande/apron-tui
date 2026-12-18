@@ -131,7 +131,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N32 | A snapshot with `log_id` below its `message_id` | ours | M0 | `TestN32_SnapshotBelowMessageIDDropped` | open, interim |
 | N33 | Reaction order "as first appeared" vs compaction | upstream | M0 | `TestReactionOrderByLeastLogID` | open, interim |
 | N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
-| N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount` | open, interim |
+| N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount`, `TestN35_NotJoinedCount` | open, interim; the rooms not joined (M3.1d1): the length of `members`, or `member_count` when larger |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
 | N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`, `TestN37_ReactionEmojisPastLimitDropped`, `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`, `TestN37_ReactionEmojiKeySetLookupOneStep`, `TestN37_ReactionEmojisCutSetReplaces` | open, interim |
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
@@ -158,7 +158,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SavingSameUserKeepsPasskey`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
 | N60 | A signal for a planned restart, and where to reconnect | upstream | M2 | `TestN60_PlannedRestartReconnectsAtOnce`, `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`, `TestN60_RepeatedRestartBacksOff` | open, interim; observed: on the demo and a friend's apron-go/10, drops with pings answered right before; one apron-go/10 drop was `write: broken pipe` 58 min in, no close code seen yet; the conformance driver closes with 1012, 2026-12-02 |
 | N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow`, `TestReconnectCommand`, `TestStateBrief`, `TestStateBriefDeadWithinRetryAfter`, `TestN61_RetryAfterWaitOffersSkip` | open, interim; M2.4d, 2026-12-12: the status bar offers the skip during the wait (`Ctrl+T now`, and `/reconnect`), with the error's message as the reason (kept by the user after the spec review, 2026-12-12) |
-| N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN62_UnsupportedListingUntracksRooms` | open, interim |
+| N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN62_UnsupportedListingUntracksRooms`, `TestN62_JoinLeaveSentWithoutListing` | open, interim; live without a listing, a join or leave is sent unchecked (M3.1d1, found by its second code review) |
 | N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
 | N65 | `retry_after` on `history` during a recovery or a page load | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`, `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`, `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad` | open, interim; M2.4a1: a held page load takes a new `id`; an ask during the wait of a failed load is held until the wait ends; M2.4a2: that held ask shows in the room's view as the load, with when it is sent, rather than the failure; M2.4a3: after a page load failed, only Enter or a move onto its row asks again, never the load ahead (`TestN65_LoadAheadNeverRetriesFailedRow`, `TestAheadAfterFailure`) |
@@ -180,8 +180,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
-| N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows`, `TestSignInOtherUserDropsPanes` | open, interim; a UI sign-in as another user drops the old user's panes (2026-12-09) |
-| N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople`, `TestN85_JoinerNameForEveryUser`, `TestN85_NullNameClears` | open, interim; clarification needed, the user raises it |
+| N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows`, `TestSignInOtherUserDropsPanes`, `TestN84_LeaveSentUntilListed`, `TestN84_RefusedRelistingLearnsFromMessages`, `TestN84_RefusedRelistingTracksNoJoined` | open, interim; after a refused re-listing the sidebar is unlisted, untracked and learns rooms from messages, as N62's first connection; a UI sign-in as another user drops the old user's panes (2026-12-09) |
+| N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople`, `TestN85_JoinerNameForEveryUser`, `TestN85_NullNameClears` | open, interim; clarification needed, the user raises it; observed (M3.1d1): the normative fixture `membership.json` step 27 expects no kept user for a live joiner, against the joiner's name this interim keeps, so `TestSessionFixtures` leaves its `users` state out (docs/BACKLOG.md; the user decides) |
 | N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`, `TestN86_ViewReactorsToldApart` | open, interim; authors from the kept user object (M2.4f1); reactors in the view overlay (M2.4f2) |
 | N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename), `TestN87_NewUserIDAndRemovedAccount`, `TestN87_RenameAfterNewUserID`, `TestN87_NewUserIDWithoutName`, `TestN87_YourNewUserID`, `TestN87_NewUserIDLinkedBeforeNamed` | open, interim |
 | N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
@@ -238,10 +238,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads) |
 | N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice |
 | N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile` |
-| N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why |
+| N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires`, `TestN143_LeaveWaitsOnFailedRecovery` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why; a join or leave waits too (M3.1d1), though its check reads only the sidebar: the user's question whether it goes |
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
 | N145 | The link from a `~private` notice to the command it answers | upstream | M3 | `TestN145_PrivateNoticeWhileWritten`, `TestN145_RoomlessAnswerUnderItsLine`, `TestN145_RoomlessAnswerKeptOnFailure`, `TestN145_RoomlessAnswerWithNameWritten`, `TestN145_AnswerAfterTheRoomLeft` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim, set in M3.1b4 (B5): linked while the command is written with no result and the rooms are the same (or both none), shown under its line in the server log; observed: aprond sends `/help`'s notice before its result, in the command's room, by reading its source, 2026-12-17; the live check is `handcheck/m3.1b4.hc`; linking while stalled and a roomless answer's 3 lines kept by the user, 2026-12-17 (N145's Cost) |
-| N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends` | open, interim; clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
+| N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends`, `TestN146_JoinLeaveNeverWrittenWithoutRooms`, `TestN146_JoinWrittenThenRoomsGone`, `TestN146_StalledLeaveRetryAfterRoomsGone`, `TestN146_StalledLeaveSecondRetryKeepsPendingCall`, `TestN146_JoinLateErrorAfterSecondRetryBeforeStep`, `TestN146_CommandLateErrorUnderReplacedIDIgnored`, `TestN146_JoinLateErrorUnderReplacedIDIgnored` | open, interim; `room_join` and `room_leave` without `rooms` the same way (M3.1d1, found by its code and spec reviews: `this server has no rooms to join or leave`, or a failed row as `NoRoomsCapability`); clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
 | N147 | A.3's "not preceded by a letter or digit": ASCII or any Unicode letter | upstream | M3 | `TestN147_HashAfterNonASCIILetterOpens` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 code and spec reviews, 2026-12-17; interim: ASCII letters and digits (brief M3.1c2, B1): `é#o` opens the `#` popup, `tag#ops` does not |
 | N148 | A legal `room_id` with no `#` form (§2.4 against A.3) | upstream | M3 | `TestN148_IDWithNoHashFormNotInserted`, `TestCompletionRoomsUnsafe` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 spec review, 2026-12-17; interim: the user's B5 (M3.1c2, 2026-12-17): listed, marked `[≈]`, and never inserted, with its own notice |
 | N149 | A command list kept for one `user_id`, asked per connection (`ext:command_list`) | upstream | M3 | `TestN149_KeptForOneUserID` | open, interim (the user, 2026-12-17: M3.1c4, B7, B8); found in M3.1c4's brief; interim: a list is kept across a reconnect as the same `user_id`, shown until the new connection's first `/` asks again, replaced by the answer and kept on a failure; dropped on another `user_id` (a tokenless guest's every connection included), sign-out, and a server frame without `ext:command_list` or `command`; a frame with `ext:command_list` and without `command` breaks the extension's rule and is never asked; observed: aprond (`3b08304`) lists `help`, `avatar`, `embed-terminal [<title>]` and `embed-append [<markdown>]` to every user, `kick` only to a room's creator or a moderator, `emoji add` only to a connection offered `ext:emoji`, by reading its source, 2026-12-17; the live check is `handcheck/m3.1c4.hc` |
@@ -1069,7 +1069,10 @@ position apply to users cut from it.
   count describes the list it came with). `members: null` changes nothing.
   A truncated list is still stored as complete as of its position (matters
   in M4, the member list).
-- Test: `TestN35_MemberCount`.
+- The rooms not joined (slice M3.1d1, B4): the count is the length of
+  `members`, or `member_count` when larger (the size of a truncated
+  list); a room without `members` has none.
+- Tests: `TestN35_MemberCount`, `TestN35_NotJoinedCount`.
 
 ### N36. Where a message sits in a room's pane (§2.2, §3.5.3, §4.4)
 
@@ -1754,7 +1757,10 @@ new identity each time).
 - Tests: `TestN62_RoomListDeniedSignsOut`,
   `TestN62_AddServerFollowsOnlyFirstList`,
   `TestN62_UnsupportedListingUntracksRooms` (unsupported: the last
-  connection's rooms stay, direct, in the RoomList before Live).
+  connection's rooms stay, direct, in the RoomList before Live),
+  `TestN62_JoinLeaveSentWithoutListing` (M3.1d1: those rows do not say
+  which rooms are joined, so a join or leave is sent unchecked and the
+  server decides; found by its second code review).
 
 ### N63. Where `tail` starts a room without a saved position (§4.3.5 step 3)
 
@@ -2371,7 +2377,14 @@ first.
   show again. A server without `rooms` from the start is N81.
 - Found by the spec review of M2.2d1.
 - Tests: `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`,
-  `TestN84_UnsupportedListingShowsRows`.
+  `TestN84_UnsupportedListingShowsRows`, `TestN84_LeaveSentUntilListed`
+  (M3.1d1: a leave waits for the new account's listing; when it is
+  refused, the rows are no listing of this account, and the leave is
+  sent unchecked), `TestN84_RefusedRelistingLearnsFromMessages`,
+  `TestN84_RefusedRelistingTracksNoJoined` (after a refused re-listing
+  the sidebar is unlisted and untracked and learns rooms from messages,
+  and a `room_update` joined tracks nothing, as a first connection
+  without a listing, N62).
 ### N85. The name of an untitled private room: `room_id` or its people (§4.2, §4.2.4)
 
 The spec's field table (§4.2) says of `title`: "optional plain string;
@@ -4238,8 +4251,16 @@ could send the write again over another device's change.
   say why it waits.
 - What would settle it: the spec saying what a client may assume of a
   room it could not recover.
+- Join and leave (slice M3.1d1): `room_join` and `room_leave` are writes
+  that set state, so they wait too, and a leave of the broken room waits
+  until its recovery completes (`x` discards it). Their check reads only
+  the sidebar's rows, which this connection's listing refreshed, not the
+  room's history, so the reason above does not apply to them; on a
+  connection live without a listing (N62) they are sent unchecked. The
+  question to the user (found by the M3.1d1 code and spec reviews): let
+  them go on a failed recovery? Interim: they wait, as decided above.
 - Tests: `TestN143_IntentWaitsOnFailedRecovery`,
-  `TestN143_WaitPastWindowExpires`.
+  `TestN143_WaitPastWindowExpires`, `TestN143_LeaveWaitsOnFailedRecovery`.
 
 ### N144. Line breaks in a `command`'s `body.text` (§4.1)
 
@@ -4337,6 +4358,12 @@ Unsupported method` as the rejection (wire README, operations).
   run), and a late result, or error, of that write resolves the command
   as done, with its error on the echo (B6) (found by the re-check of the
   fixes). Agreed by the user, 2026-12-16.
+- Join and leave (slice M3.1d1; found by its code and spec reviews):
+  `room_join` and `room_leave` need `rooms` (§4) and go the same way.
+  Never written, one ends as a `MembershipDone` with the client's own
+  error, `this server has no rooms to join or leave`; one written before
+  fails as `NoRoomsCapability`, which may have run, and `R` and a late
+  answer work as for a command.
 - Cost: none against a server; the fixture's command step runs in a
   changed form (`TestRequestErrorsSends` drops its request and reply).
 - What would settle it: the fixture or the spec naming one.
@@ -4347,7 +4374,18 @@ Unsupported method` as the rejection (wire README, operations).
   `TestN146_CommandWithoutRoomCapabilityGone`,
   `TestN146_StalledCommandRetryAfterCapabilityGone`,
   `TestN146_StalledCommandSecondRetryKeepsPendingCall`,
-  `TestRequestErrorsSends`.
+  `TestRequestErrorsSends`, `TestN146_JoinLeaveNeverWrittenWithoutRooms`,
+  `TestN146_JoinWrittenThenRoomsGone`,
+  `TestN146_StalledLeaveRetryAfterRoomsGone`,
+  `TestN146_StalledLeaveSecondRetryKeepsPendingCall`,
+  `TestN146_JoinLateErrorAfterSecondRetryBeforeStep` (R gives a join or
+  leave a new id; the first write's late error still ends it),
+  `TestN146_CommandLateErrorUnderReplacedIDIgnored` (a command's old id
+  is another user's: its late error is ignored),
+  `TestN146_JoinLateErrorUnderReplacedIDIgnored` (R gives a join or leave
+  a new id also as another user; the pending call is then the old user's,
+  and its late error does not end the new user's entry; a same-user
+  retry keeps the call pending, as above).
 
 ### N147. A `#` reference after a letter that is not ASCII (A.3)
 
