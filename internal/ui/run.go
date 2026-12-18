@@ -29,6 +29,7 @@ func RunShell(parent context.Context, in *os.File, out io.Writer, servers []Serv
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	m := NewShell(servers, o)
+	m.term = in
 	// The tap finds a paste in a terminal without bracketed paste
 	// (paste_tap.go; docs/DESIGN.md §8.3, UX-9).
 	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(&pasteTap{File: in}), tea.WithOutput(out),
