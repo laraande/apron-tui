@@ -1961,6 +1961,23 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   rule tests that only checked the session's rules move to or are
   covered by client tests, and the goldens are unchanged.
 
+### Run `membership.json`'s `users` expectation
+
+- **Kind:** chore
+- **What:** the fixture runner (`internal/client/fixture_test.go`) leaves
+  out the `users` expectation of `membership.json`: at its step 27 it
+  expects no user for carol, who joined by a live membership, while the
+  session keeps the name a joining member's membership gives (N85,
+  slice M2.4f1 B4), and the wire README says a recorded object never
+  merges into the kept users. Found by slice M3.1d1, whose brief names
+  it in Stop and ask. The rest of the fixture runs.
+- **Why later:** either the session stops keeping those names (a change
+  to N85's interim answer, with the people names of private rooms) or
+  the deviation is written as a NOTES entry with a test; the user
+  decides, and `users.json` needs the same state (M3).
+- **Done when:** the user decided; `fixtureIgnored` has no entry for
+  `membership.json`, and `TestSessionFixtures` checks its `users`.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the

@@ -49,6 +49,9 @@
 //   - roomlist.go: the joined rooms as the sidebar draws them, sent whole
 //     as RoomList when they change: listings, room_update, rooms learned
 //     from messages, the ready and failed marks, a thread's changed mark.
+//   - membership.go: the join and leave writes (room_join, room_leave).
+//     notjoined.go: the rooms not joined, kept as the NotJoined snapshot
+//     beside RoomList (its state lives in the sidebar of roomlist.go).
 //   - outbox.go, unread.go, view.go, bell.go, identity.go, users.go,
 //     mute.go, status.go, readlog.go, classify.go: the topics they name.
 //   - bare.go: the bare connection of a page sign-in. wire.go, ws.go: the
@@ -129,9 +132,11 @@
 //     false for an ask it drops (16 already wait, or it names no room and
 //     not All). ReconnectNow pokes only.
 //   - The outbox, for every post the user makes: Send, RetrySend and
-//     DiscardSend (outbox.go). The outbox survives a reconnect, and Adopt
-//     moves it from a session that has ended to a new one.
-//   - A queue of functions the loop runs, 16 deep, for one-off asks. SetMute
-//     and SetStatus answer false when it is full; Retry, LoadOlder, LoadNewer
-//     and LoadGap drop the ask without a word.
+//     DiscardSend (outbox.go); the writes beside them, SendCommand,
+//     SetName, JoinRoom and LeaveRoom. The outbox survives a reconnect,
+//     and Adopt moves it from a session that has ended to a new one.
+//   - A queue of functions the loop runs, 16 deep, for one-off asks.
+//     SetMute, SetStatus, AskCommands and AskNotJoined answer false when
+//     it is full; Retry, LoadOlder, LoadNewer and LoadGap drop the ask
+//     without a word.
 package client

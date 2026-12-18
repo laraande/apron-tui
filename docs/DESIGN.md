@@ -225,6 +225,18 @@ A `RoomList` row's `Changed` (M3.1a) says that a joined thread that is not
 open has news past its saved position `T` (D§6.4 "Threads"); the sidebar's
 `◦` follows it.
 
+`NotJoined` (slice M3.1d1, brief docs/briefs/M3.1d1.md) is the rooms the
+account has not joined, a snapshot of its own beside `RoomList`, sent whole
+each time it changes: the answer to `AskNotJoined`, one
+`room_list {filter:"not_joined", members:true}` on a live connection whose
+server frame lists `rooms`, with a 30 s wait. It holds the rooms in the
+server's order (at most 500, and how many more there were), each with its
+`room_id`, title, private flag and member count; whether an ask waits; and
+the last error. A `room_update` `joined` takes a room out. It is kept across
+a reconnect as the same `user_id`, and emptied on another `user_id`, a
+sign-out and a server frame without `rooms`; a connection that ends while an
+ask waits ends the wait with no error. The UI asks for it from slice M3.1d3.
+
 `tail` and `pipe` use the same `client.Session` without `ui`.
 
 ---
@@ -987,7 +999,22 @@ Rules:
   forgets it on restart. A late blind retry could post twice, or, for a write
   that sets state, undo a newer change. The limit applies to **every** kind of
   write, also to those that revision 1 called idempotent (N4).
-- **Writes that set state are stored as intents**: a reaction is "add 👍" or
+- **Writes that set state are stored as intents**: `room_join {room_id}` and
+  `room_leave {room_id}` are the second and third of them built (slice M3.1d1,
+  brief docs/briefs/M3.1d1.md): each waits in the queue of its room, so a
+  leave waits behind the room's unsent posts; a join is done when the room is
+  a row of the session's `RoomList`, a leave when it is not, and then nothing
+  is sent (on a connection that went live without a listing, N62, it is sent
+  and the server decides); its result or the server's error ends it with one
+  event, a `MembershipDone` naming the key, the room and how it ended (no
+  failed entry), but the failures of any outbox entry (a third `retry_after`,
+  an invalid reply, the 60 s rule, another user, too large to write) leave a
+  failed entry, and one the user discards ends with no event; neither is
+  written to a connection whose server frame lacks `rooms` (N146, as a
+  command); a room whose recovery failed holds them as any write that sets
+  state (N143); the room
+  joins or leaves the sidebar only through `room_update` `joined` and `left`;
+  a reaction is "add 👍" or
   "remove 👍" (§4.7: the request carries the complete set); an edit, delete,
   or `room_set` holds the fields it sets and the `log_id` of the snapshot it
   was based on; `me {name}` holds the name it sets, and is the first of

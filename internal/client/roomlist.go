@@ -61,6 +61,9 @@ type sidebar struct {
 	// changed (a history page applies many messages; the Pi budget).
 	sent  RoomList
 	dirty bool
+	// nj is the rooms not joined (notjoined.go); the hooks below that
+	// empty the sidebar empty it too (slice M3.1d1, B5).
+	nj notJoined
 }
 
 // put sets the row of r, keeping its marks when it has one.
@@ -105,6 +108,7 @@ func (sb *sidebar) listing(joined []Room, partial bool) {
 	old := sb.rows
 	sb.rows, sb.listed, sb.dirty = map[string]*RoomRow{}, true, true
 	for _, r := range joined {
+		sb.nj.joined(r.ID)
 		row := &RoomRow{Room: r}
 		if o := old[r.ID]; o != nil {
 			row.Ready, row.Failed, row.Changed = o.Ready, o.Failed, o.Changed
@@ -118,6 +122,9 @@ func (sb *sidebar) listing(joined []Room, partial bool) {
 // room in both joined and left is left (the caller leaves it out of
 // joined).
 func (sb *sidebar) update(joined, updated []Room, left []string) {
+	for _, r := range joined {
+		sb.nj.joined(r.ID) // B5
+	}
 	for _, r := range slices.Concat(joined, updated) {
 		if sb.rows[r.ID] == nil && !slices.Contains(joined, r) {
 			continue
@@ -177,6 +184,9 @@ func (sb *sidebar) untrackAll() {
 // listing, which says so.
 func (sb *sidebar) server(srv *proto.Server) {
 	sb.hasRooms = srv.HasCapability("rooms")
+	if !sb.hasRooms {
+		sb.nj.clear() // B5
+	}
 	if !srv.HasCapability("history") {
 		sb.untrackAll()
 	}
@@ -191,6 +201,7 @@ func (sb *sidebar) newAccount() {
 		r.Ready, r.Changed = r.Failed, false
 	}
 	sb.dirty = true
+	sb.nj.clear() // B5: another user_id
 }
 
 // state applies a new connection state.
@@ -207,9 +218,11 @@ func (sb *sidebar) state(st State) {
 	case SignedOut:
 		sb.listed = false
 		sb.rows = nil
+		sb.nj.clear()
 	default:
 		// A new connection lists again.
 		sb.listed = false
+		sb.nj.endWait() // B5: a connection that ends ends the wait
 	}
 }
 
@@ -222,8 +235,11 @@ func (sb *sidebar) threadChanged(id string, changed bool) {
 }
 
 // send sends the rooms as a RoomList when they differ from the last one
-// sent. When nothing changed them since (dirty), it does nothing.
+// sent, and then the rooms not joined, so that a room_update joined adds
+// the row before the snapshot drops the room. When nothing changed them
+// since (dirty), it does nothing.
 func (sb *sidebar) send(emit func(Event)) {
+	defer sb.nj.send(emit)
 	if !sb.dirty {
 		return
 	}

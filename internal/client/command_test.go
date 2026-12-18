@@ -353,3 +353,19 @@ func TestN146_LateErrorAfterSecondRetryBeforeStep(t *testing.T) {
 		t.Fatalf("commands %+v", s.ob.commands)
 	}
 }
+
+// N146: a command R gave a new id (the user changed) that failed again as
+// NoCommands, its new call pending: the late error of its write under the
+// old id is ignored, and the entry stays failed for R (found by the second
+// code review: the join and leave rule must not reach commands).
+func TestN146_CommandLateErrorUnderReplacedIDIgnored(t *testing.T) {
+	s := &Session{obPoke: make(chan struct{}, 1)}
+	l := &loop{s: s}
+	e := &entry{key: 1, user: "b", reqID: "r2", prevIDs: []string{"r1"}, w: commandWrite{c: Command{RoomID: "general", Text: "/ban @x"}}, written: time.Now(), state: Failed, fail: &Failure{Cause: NoCommands}, maybe: true, pending: true}
+	s.ob.entries = []*entry{e}
+	s.ob.user = "b"
+	l.outboxReply("r1", nil, &proto.Error{Code: -32000, Message: "no such user"})
+	if len(s.ob.entries) != 1 || e.state != Failed || len(s.ob.commands) != 0 {
+		t.Fatalf("entries %+v commands %+v", s.ob.entries, s.ob.commands)
+	}
+}

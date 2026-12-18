@@ -9,6 +9,8 @@ import (
 const (
 	MethodRoomList   = "room_list"
 	MethodRoomUpdate = "room_update"
+	MethodRoomJoin   = "room_join"  // §4.2.2
+	MethodRoomLeave  = "room_leave" // §4.2.2
 	MethodHistory    = "history"
 	MethodReactions  = "reactions"
 )
