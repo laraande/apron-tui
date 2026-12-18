@@ -308,3 +308,149 @@ func (m *Shell) nameDone(i int, d client.NameDone) tea.Cmd {
 	got := authorName(&proto.User{UserID: s.youID, Name: proto.Some(d.Got)}, false)
 	return m.say(s.name().String()+": your name is "+got.String()+".", stPlain)
 }
+
+// /leave (slice M3.1d2, docs/DESIGN.md §8.7; spec 4.2.2): a leave of the
+// room or thread in view, a write in the room's queue behind its unsent
+// posts (client.Session.LeaveRoom). The row goes from the sidebar only
+// with the server's room_update left (spec 4.2.3).
+
+// lacksRooms reports server i's frame known to lack rooms (B2 step 1).
+func (m *Shell) lacksRooms(i int) bool {
+	s := &m.servers[i]
+	return s.hasCommandKnown && !s.hasRooms
+}
+
+// leaveToServer reports a /leave line that goes to the server as a
+// command (B2 step 1): the current server's frame is known to lack
+// rooms, and it has commands, or may.
+func (m *Shell) leaveToServer() bool {
+	i, ok := m.serverAt()
+	return ok && m.lacksRooms(i) && !m.noCommands()
+}
+
+// isLeaveEntry reports an entry that is a leave (slice M3.1d2): it has no
+// row, as a name write has none.
+func isLeaveEntry(e client.OutboxEntry) bool { return e.Method == proto.MethodRoomLeave }
+
+// leaveLine is /leave (B1-B5), through the gates of B2 in order.
+func (m *Shell) leaveLine(text string, f []string) tea.Cmd {
+	i, ok := m.serverAt()
+	if ok && m.lacksRooms(i) {
+		// The line would have gone as a command, were there commands.
+		return m.say(m.servers[i].name().String()+" has no rooms", stWarn)
+	}
+	if len(f) > 1 {
+		return m.say("/leave takes nothing after it", stWarn)
+	}
+	ref := m.cur
+	r := m.roomOf(ref)
+	if !ok || r == nil {
+		return m.say("no room to leave", stWarn)
+	}
+	s := &m.servers[i]
+	if s.session == nil && m.leaveRoom == nil {
+		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
+	}
+	name := m.roomName(i, ref.id)
+	private := r.private
+	if p := m.roomOf(roomRef{i, r.parent}); r.parent != "" && p != nil && p.private {
+		private = true // decision H: a thread of a private room counts
+	}
+	if !private {
+		return m.queueLeave(i, ref.id, name, text)
+	}
+	no := func() tea.Cmd { return m.say("nothing sent", stPlain) }
+	you := s.youID
+	m.ask(&confirmState{
+		question: "leave " + name.String() + "? you can only come back if a member adds you y/N",
+		short:    "leave " + name.String() + "? y/N",
+		anyNo:    true,
+		// B5: the room asked about, wherever the view is by then; and
+		// the account asked for: a user_id that changed meanwhile (a
+		// guest's new one, another account) sends nothing and says why,
+		// as a leave of a private room cannot be undone (spec 4.2.4;
+		// found by the spec review).
+		yes: func() tea.Cmd {
+			if i < len(m.servers) && you != "" && m.servers[i].youID != you {
+				return m.say("nothing sent: you are signed in as another account now", stPlain)
+			}
+			return m.queueLeave(i, ref.id, name, text)
+		},
+		no: no,
+	})
+	return nil
+}
+
+// queueLeave puts the leave of room of server i into the outbox (B3):
+// the line is saved, the draft clears, and the bar says it waits.
+func (m *Shell) queueLeave(i int, room string, name sanitize.Safe, text string) tea.Cmd {
+	if i < 0 || i >= len(m.servers) {
+		return m.sayErr("no server to send to: nothing sent")
+	}
+	s := &m.servers[i]
+	if s.session == nil && m.leaveRoom == nil {
+		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
+	}
+	var key uint64
+	var err error
+	if m.leaveRoom != nil {
+		key, err = m.leaveRoom(i, room)
+	} else {
+		key, err = s.session.LeaveRoom(room)
+	}
+	if err != nil {
+		return m.sayErr("not sent: " + err.Error())
+	}
+	saved := m.leaveAccepted(roomRef{i, room}, text)
+	if s.cmds == nil {
+		s.cmds = map[uint64]cmdNote{}
+	}
+	s.cmds[key] = cmdNote{unsaved: !saved, room: name}
+	return m.say("leaving "+name.String()+m.glyphs().ell, stPlain)
+}
+
+// leaveAccepted ends a leave's line typed in ref (B3, B5): as accepted
+// does while the input holds ref's draft. When the view moved while the
+// question asked, the line goes to ref's history and ref's parked draft
+// (the line) clears; the input, another room's, is left as it is (found
+// by the code review). A room gone from the sidebar keeps its own key.
+func (m *Shell) leaveAccepted(ref roomRef, text string) bool {
+	if m.draftAt == ref {
+		return m.accepted(text)
+	}
+	delete(m.drafts, ref)
+	k, ok := m.histKeyOf(ref)
+	if !ok {
+		return false
+	}
+	k.room = ref.id
+	m.history.add(k, text, m.historyLimit())
+	return true
+}
+
+// leaveName is the room's name for a leave's texts: as the line ran
+// (B6), or as it is now when the note is gone.
+func (m *Shell) leaveName(i int, room string, n cmdNote) string {
+	if n.room.Width() > 0 {
+		return n.room.String()
+	}
+	return m.roomName(i, room).String()
+}
+
+// membershipDone applies the end of join or leave d of server i in the
+// status bar (B6): `left #ops`, dim, or the server's error as a warning.
+// The room goes from the sidebar only with its room_update left. A join
+// has no text yet (slice M3.1d3).
+func (m *Shell) membershipDone(i int, d client.MembershipDone) tea.Cmd {
+	s := &m.servers[i]
+	note := s.cmds[d.Key]
+	delete(s.cmds, d.Key)
+	if d.Join {
+		return nil
+	}
+	name := m.leaveName(i, d.Room, note)
+	if d.Err != nil {
+		return m.say("could not leave "+name+": "+m.errWords(d.Err), stWarn)
+	}
+	return m.say("left "+name, stFaint)
+}

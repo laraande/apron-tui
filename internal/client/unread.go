@@ -29,8 +29,9 @@ type Unread struct {
 	// do not mention you (the record of M2.2f4 counts each message once).
 	Count, Mentions, Replies int
 	// Lower: the counts are a lower bound. The room's tip does not reach
-	// back to R, its last recovery failed, or a direct room lost messages
-	// (docs/DESIGN.md §4.5).
+	// back to R, its last recovery failed, a direct room lost messages, or
+	// a covered room reconnected without history with R at or below the
+	// newest message it held or the top of its tip (docs/DESIGN.md §4.5).
 	Lower bool
 	// Reset: the room's R started again (the room restarted on another
 	// log, was left, or the account changed), so it may be below the R the
@@ -917,9 +918,12 @@ func (st *sessionState) ringMissed(room string, rs *readState, mentions, count i
 
 // lower reports whether the room's counts at r are a lower bound
 // (docs/DESIGN.md §4.5): its last recovery failed, it is covered and its
-// tip does not reach back to r, nor to the floor, or it is direct and lost
-// messages after r (eviction, or a reconnect without history; the M2.2f
-// mockup's #lobby).
+// tip does not reach back to r, nor to the floor, or it holds the "no
+// history" row at or after r (a reconnect without history or without
+// rooms: its segments stay, but what came in while away is missing), or
+// it is direct and lost messages after r (eviction, or a reconnect without
+// history; the M2.2f mockup's #lobby). A covered room asks only the row:
+// the memory flag eviction set while it was direct outlives Cover.
 func (st *sessionState) lower(room string, r store.LogID) bool {
 	if t := st.tracks[room]; t != nil && t.phase == PhaseFailed {
 		return true
@@ -933,7 +937,10 @@ func (st *sessionState) lower(room string, r store.LogID) bool {
 			return true
 		}
 		ri, _ := st.store.Room(room)
-		return tip.Lo > r+1 && !(ri.Floor > 0 && tip.Lo <= ri.Floor)
+		if tip.Lo > r+1 && !(ri.Floor > 0 && tip.Lo <= ri.Floor) {
+			return true
+		}
+		return st.store.NoHistoryAfter(room, r)
 	}
 	return st.store.Incomplete(room, r)
 }

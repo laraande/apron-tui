@@ -64,7 +64,7 @@ func compNames(m *Shell) ([]string, string) {
 }
 
 // helpOrder is the commands apron-tui runs itself, in the help's order.
-var helpOrder = []string{"/keys", "/help", "/mute", "/unmute", "/status", "/nick", "/reconnect", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
+var helpOrder = []string{"/keys", "/help", "/mute", "/unmute", "/status", "/nick", "/leave", "/reconnect", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
 
 // C1 (B1, B2, B13): `/` as the first character shows the popup with the
 // help's commands in its order, the badge stays INSERT and the status

@@ -74,6 +74,9 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	for _, d := range ev.Names {
 		cmds = append(cmds, m.nameDone(i, d))
 	}
+	for _, d := range ev.Memberships {
+		cmds = append(cmds, m.membershipDone(i, d))
+	}
 	for _, c := range ev.Confirmed {
 		id, err := proto.ParseLogID(c.MessageID)
 		if c.Held || err != nil || (c.User != "" && c.User != s.youID) {
@@ -200,6 +203,9 @@ func isCommandEntry(e client.OutboxEntry) bool { return e.Method == proto.Method
 
 // entryRoom is the room an entry is for: a post's or a command's.
 func entryRoom(e client.OutboxEntry) string {
+	if isLeaveEntry(e) {
+		return e.Room
+	}
 	if isCommandEntry(e) {
 		return e.Command.RoomID
 	}
@@ -217,14 +223,14 @@ func entryMessage(e client.OutboxEntry) proto.Message {
 
 // postsAt are the outbox entries that show in ref's pane, in the order
 // sent. A command with no room has no row (B9), nor has a name write
-// (slice M3.1b3, B1).
+// (slice M3.1b3, B1) or a leave (slice M3.1d2, B3).
 func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 	if ref.srv < 0 || ref.srv >= len(m.servers) {
 		return nil
 	}
 	var out []client.OutboxEntry
 	for _, e := range m.servers[ref.srv].outbox {
-		if isNickEntry(e) || isCommandEntry(e) && e.Command.RoomID == "" {
+		if isNickEntry(e) || isLeaveEntry(e) || isCommandEntry(e) && e.Command.RoomID == "" {
 			continue
 		}
 		if m.postRoom(ref.srv, entryRoom(e)) == ref {
@@ -334,6 +340,10 @@ func (m *Shell) failWords(e client.OutboxEntry) string {
 	case client.NoCommands:
 		// B8: written on an earlier connection, which may have run it.
 		return "failed: this server has no commands now; it may have " + m.did(e) + " already"
+	case client.NoRoomsCapability:
+		// N146: a leave written on an earlier connection, which may have
+		// run it (slice M3.1d2, B7; found by the second code review).
+		return "failed: this server has no rooms now; it may have " + m.did(e) + " already"
 	case client.OtherUser:
 		// N4, N114: one written under the old user_id may have been
 		// posted; one never written was not.
@@ -582,10 +592,14 @@ func (m *Shell) logEnded(i int, e client.OutboxEntry, end string) {
 }
 
 // did and do1 are the words of what may have happened to an entry: a
-// post's `been posted` and `post`, a command's `run` (B3).
+// post's `been posted` and `post`, a command's `run` (B3), a leave's
+// `left` (slice M3.1d2, B7).
 func (m *Shell) did(e client.OutboxEntry) string {
 	if isCommandEntry(e) {
 		return "run"
+	}
+	if isLeaveEntry(e) {
+		return "left"
 	}
 	return "been posted"
 }

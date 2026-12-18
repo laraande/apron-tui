@@ -47,21 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### check_brief.py refuses a row id with a letter after the digit
-
-What hurt: when the user split slice b2 in two at its brief, the
-planner named the parts b2a and b2b; `check_brief.py` refused the brief
-file `M3.1b2a.md` (a row id is a letter and at most one digit), so the
-PLAN rows were renamed (b2 kept, the second part became b4) and the
-PLAN commit redone.
-Evidence: M3.1b2, #368, 2026-12-16; M3.1c2, #373, 2026-12-17 (the
-user split c2 in two; the parts became c2 and c3, and the server's
-commands c3 → c4); hits: 2.
-Fix sketch: slice-brief, step 1 says how to name a part of a split
-slice (the next free letter, or a digit), or `check_brief.py` takes a
-trailing letter.
-Size: S.
-
 ### A fixup can target the pushed claim commit
 
 What hurt: a builder fixing the run's questions after the workflow made
@@ -110,6 +95,19 @@ that last changed its lines (`git log -L`, per file), splitting a fixup
 across commits; or `rebase.py` names the hunk and its owner on a fold
 conflict.
 Size: S.
+
+### A rule restated across the guides drifts between its copies
+
+What hurt: one triage rule was written out in eight guides (agents,
+skills, the workflow prompt, PROCESS, STANDARDS, BACKLOG); the copies
+disagreed ("data lost" against "lost or changed"), and two code reviews
+spent most of their findings on the drift.
+Evidence: #400, 2026-12-18; hits: 1.
+Fix sketch: a script that lists sentences repeated or closely
+paraphrased across the guides, then one home per rule (reference,
+how-to or explanation) with one-line pointers elsewhere, and short
+always-loaded files (CLAUDE.md, agent prompts) that point to the rest.
+Size: L.
 
 ## Parked
 

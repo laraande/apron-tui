@@ -1,7 +1,8 @@
 # Review standards
 
 The rules for writing and reviewing code in this repository, adopted
-from nit patterns (CONTRIBUTING.md, "Review standards and nits").
+from nit patterns (CONTRIBUTING.md, "Review standards and nits") or
+decided by the user.
 Reviewers, people and agents, read this before a review; a finding
 against one of these rules cites it.
 
@@ -24,6 +25,10 @@ From 2026-12-14 (chain review) no new patterns and no per-branch nit
 files are recorded: a nit is fixed in its PR or dropped. This file
 stays and is still followed; the open patterns were closed as not
 pursued.
+
+## Findings
+
+- A cost (CPU, memory, connections) only a hostile or broken server can cause is judged by docs/DESIGN.md §9.10: what is a known gap, what never is, a listed gap made worse. Report a known gap as one, whatever its rating; it is never dropped as a nit. Checked by: none (a reviewer reads §9.10). (decided by the user 2026-12-18)
 
 ## Go
 

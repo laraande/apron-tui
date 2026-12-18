@@ -200,10 +200,11 @@ f. **Hand off** with the `handoff` skill: pr-ready runs in a fresh
 The entry's fix sketch is what was decided. Widening it (a sibling
 entry, a case the sketch doesn't name, another file's behavior) means
 asking the user first, with AskUserQuestion. A test for a case the fix
-newly reaches (step 4a) is not widening: it tests the fix's own code. A new bug found on the way
-is not part of this fix, unless the user says to fold it in: a product
-bug becomes its own Bugs entry in `docs/BACKLOG.md` (the format at the
-top of the section); a tooling problem this session really ran into
-goes to `docs/TOOLING.md` under its rules (a new entry, or one more
-hit on an existing one: the `handoff` skill, step 4). An edge case
-nothing ran into is fixed here or dropped.
+newly reaches (step 4a) is not widening: it tests the fix's own code. A
+new bug found on the way is not part of this fix, unless the user says
+to fold it in: a product bug becomes its own Bugs entry in
+`docs/BACKLOG.md` (the format at the top of the section; a known gap:
+docs/DESIGN.md §9.10); a tooling problem this session really ran into
+goes to `docs/TOOLING.md` under its rules (a new entry, or one more hit
+on an existing one: the `handoff` skill, step 4). An edge case nothing
+ran into is fixed here or dropped.

@@ -85,6 +85,8 @@ const (
 	actView // v on a selected message: open it
 	// /nick <name> (slice M3.1b3).
 	actNick
+	// /leave (slice M3.1d2).
+	actLeave
 	// The completion popup's keys (slice M3.1c1): move in it, choose, close.
 	actCompleteMove
 	actCompleteChoose
@@ -138,7 +140,7 @@ type row struct {
 	// (N116): /set return, slice M2.3a; /add-server, slice M2.3f; /read
 	// and /read all, slice M2.4b; /reconnect, slice M2.4d; /mouse, slice
 	// M2.4g; /keys, /help and /quit, slice M3.1b2; /nick, /status, /mute
-	// and /unmute, slice M3.1b3. It takes the line as
+	// and /unmute, slice M3.1b3; /leave, slice M3.1d2. It takes the line as
 	// typed, less the spaces and line breaks at its end, and its words.
 	// A row with a run is found by the first word of its commands
 	// (commandRow), and its commands are listed in the help: what runs
@@ -175,6 +177,7 @@ func init() {
 		actHelp:      (*Shell).helpLine,
 		actQuit:      (*Shell).quitLine,
 		actNick:      (*Shell).nickLine,
+		actLeave:     (*Shell).leaveLine,
 		actMute:      (*Shell).muteLine,
 		actStatus:    (*Shell).statusLine,
 	} {
@@ -272,6 +275,8 @@ var bindings = []row{
 	// Your name (slice M3.1b3, B1): the outbox's first write that sets
 	// state.
 	{act: actNick, name: "Your name", commands: []string{"/nick"}, works: true, help: "Set your name: /nick <name>"},
+	// Leave the room in view (slice M3.1d2, B1): a private room asks first.
+	{act: actLeave, name: "Leave the room", commands: []string{"/leave"}, works: true, help: "Leave this room or thread: /leave"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
 	// session; nothing in the view overlay, the server panel or a question.

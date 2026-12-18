@@ -196,7 +196,7 @@ holds tokens, private server addresses or machine names.
 ## Review standards and nits
 
 The rules for writing and reviewing code are in
-`docs/review/STANDARDS.md`, grouped by area: Go,
+`docs/review/STANDARDS.md`, grouped by area: findings, Go,
 tests, scripts and hooks, docs, skills. Each rule names the check that
 enforces it, if one does. Reviewers, people and agents, read it before
 a review, and the review prompts cite it.
