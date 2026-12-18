@@ -209,9 +209,10 @@ renderer: feed each case whole and one byte at a time; screens must match).
 
 ## Milestones and increments
 
-Deliver in **small PRs**. Each increment is one PR that leaves `main` working,
-adds something the user can run or check, and meets the testing standard
-below. The detailed acceptance criteria are in `docs/DESIGN.md` §12; each
+Deliver in **small PRs**. An increment is one feature a user could name
+(a line in release notes, with its own §12 criteria); a sliced increment
+is built as several PRs (below). Each PR leaves `main` working, adds
+something the user can run or check, and meets the testing standard below. The detailed acceptance criteria are in `docs/DESIGN.md` §12; each
 increment takes the §12 criteria for the code it adds. Don't start the next
 increment until the current PR is merged.
 
