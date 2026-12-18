@@ -377,3 +377,180 @@ func TestN152_GapShrunkFromAboveHoldsR(t *testing.T) {
 	}
 	assertHeld(t, m, r, 3)
 }
+
+// shrunkAbove is the limited gap view after i pages loaded from above: a
+// message per page above the row, so its range starts i minutes later.
+func shrunkAbove(i int) client.RoomView {
+	recs := gapRecs()
+	for j := 0; j < i; j++ {
+		recs = append(recs, rec{id: at(0, 8, 2+j), from: "bob", name: "Bob", text: "paged"})
+	}
+	return limited(stateView(true, func(st *store.Store) {
+		st.SetTracked("g", true)
+		st.Cover("g", store.LogID(at(0, 7, 0)), store.LogID(at(0, 8, 2+i))-1)
+		st.Cover("g", gapTo+1, store.LogID(at(0, 9, 45)))
+	}, recs...))
+}
+
+// N152, F6, C9: at the memory limit the load ahead asks a gap row it
+// reached from below, while the row is not selected, for one page per
+// move: the page lands above the row, which stays within the distance, and
+// the pane does not ask again over the view changes that follow; a later
+// move asks once more. With the selection on the row, keep-up asks once
+// per view change (F4).
+func TestN152_LoadAheadFromBelowAtLimitAsksOnce(t *testing.T) {
+	want := loadAsk{room: "g", from: gapFrom, side: client.FromBelow}
+	t.Run("not selected", func(t *testing.T) {
+		m, asks := pagingShell(160, 40, shrunkAbove(0))
+		keys(m, "esc", "k")
+		if selKind(m) == store.RowGap || !equalAsks(*asks, []loadAsk{want}) {
+			t.Fatalf("load ahead: selected %v, asks %+v, want %+v", selKind(m), *asks, want)
+		}
+		for i := 1; i <= 6; i++ {
+			feed(m, serverMsg{0, shrunkAbove(i)}) // the page landed above the row
+			if len(*asks) != 1 {
+				t.Fatalf("view change %d: asks %+v, want the one ask only", i, *asks)
+			}
+		}
+	})
+	t.Run("a later move asks once more", func(t *testing.T) {
+		m, asks := pagingShell(160, 40, shrunkAbove(0))
+		keys(m, "esc", "k")
+		feed(m, serverMsg{0, shrunkAbove(1)}) // the page landed above the row
+		keys(m, "j", "k")
+		if selKind(m) == store.RowGap {
+			t.Fatalf("selected the gap row")
+		}
+		again := loadAsk{room: "g", from: store.LogID(at(0, 8, 3)), side: client.FromBelow}
+		if !equalAsks(*asks, []loadAsk{want, again}) {
+			t.Fatalf("after j, k: asks %+v, want %+v then %+v", *asks, want, again)
+		}
+		for i := 2; i <= 6; i++ {
+			feed(m, serverMsg{0, shrunkAbove(i)})
+			if len(*asks) != 2 {
+				t.Fatalf("view change %d: asks %+v, want two only", i, *asks)
+			}
+		}
+	})
+	t.Run("selected", func(t *testing.T) {
+		m, asks := pagingShell(160, 40, shrunkAbove(0))
+		keys(m, "esc", "k", "k")
+		if selKind(m) != store.RowGap {
+			t.Fatalf("selected %v, want the gap row", selKind(m))
+		}
+		n := len(*asks)
+		for i := 1; i <= 6; i++ {
+			feed(m, serverMsg{0, shrunkAbove(i)})
+			if len(*asks) != n+i {
+				t.Fatalf("view change %d: %d asks, want %d (one per view change)", i, len(*asks)-n, i)
+			}
+		}
+	})
+}
+
+// limitedNewer is the limited gap view after i newer messages came in
+// under the gap: its row and the page ask are unchanged, only the view is.
+func limitedNewer(i int) client.RoomView {
+	recs := gapRecs()
+	for j := 0; j < i; j++ {
+		recs = append(recs, rec{id: at(0, 9, 46+j), from: "alice", name: "Alice", text: "newer"})
+	}
+	return limited(stateView(true, func(st *store.Store) {
+		st.SetTracked("g", true)
+		st.Cover("g", store.LogID(at(0, 7, 0)), gapFrom-1)
+		st.Cover("g", gapTo+1, store.LogID(at(0, 9, 46+i)))
+	}, recs...))
+}
+
+// N152, F6: the one page of an unselected gap row from below at the limit
+// is not lost when the session drops the ask (one load in flight, a full
+// queue): the view shows neither its load nor a change of the row, so the
+// next view change asks again, once; then the load shows (or the page
+// lands) and nothing more is asked. A load already running for the row is
+// its one page: nothing is asked.
+func TestN152_LoadAheadFromBelowAtLimitDroppedAsk(t *testing.T) {
+	want := loadAsk{room: "g", from: gapFrom, side: client.FromBelow}
+	t.Run("dropped, then the load shows", func(t *testing.T) {
+		m, asks := pagingShell(160, 40, limitedNewer(0))
+		keys(m, "esc", "k")
+		if selKind(m) == store.RowGap || !equalAsks(*asks, []loadAsk{want}) {
+			t.Fatalf("load ahead: selected %v, asks %+v, want %+v", selKind(m), *asks, want)
+		}
+		feed(m, serverMsg{0, limitedNewer(1)}) // the ask was dropped: nothing shows it
+		if !equalAsks(*asks, []loadAsk{want, want}) {
+			t.Fatalf("after a view without the load: asks %+v, want the ask once more", *asks)
+		}
+		feed(m, serverMsg{0, limited(gapView(true, gapLoad(false, 0), rec{id: at(0, 9, 46), from: "alice", name: "Alice", text: "newer"}))})
+		for i := 2; i <= 5; i++ {
+			feed(m, serverMsg{0, limitedNewer(i)})
+		}
+		if len(*asks) != 2 {
+			t.Fatalf("after the load showed: asks %+v, want two only", *asks)
+		}
+	})
+	t.Run("dropped, then the page lands", func(t *testing.T) {
+		m, asks := pagingShell(160, 40, limitedNewer(0))
+		keys(m, "esc", "k")
+		feed(m, serverMsg{0, limitedNewer(1)})
+		feed(m, serverMsg{0, shrunkAbove(1)})
+		for i := 2; i <= 5; i++ {
+			feed(m, serverMsg{0, shrunkAbove(i)})
+		}
+		if !equalAsks(*asks, []loadAsk{want, want}) {
+			t.Fatalf("asks %+v, want two only", *asks)
+		}
+	})
+	t.Run("its load is already running", func(t *testing.T) {
+		m, asks := pagingShell(160, 40, limited(gapView(true, gapLoad(false, 0))))
+		keys(m, "esc", "k")
+		if selKind(m) == store.RowGap {
+			t.Fatalf("selected the gap row")
+		}
+		before := len(*asks)
+		feed(m, serverMsg{0, shrunkAbove(1)}) // the running load's page landed
+		feed(m, serverMsg{0, shrunkAbove(2)})
+		if before != 0 || len(*asks) != 0 {
+			t.Fatalf("asks %+v, want no ask after the running load's page", *asks)
+		}
+	})
+}
+
+// N152, F6: keep-up from above at the limit is unchanged: the page lands
+// above the row, which stays in range, so each view change asks again,
+// from above, until the gap is gone.
+func TestN152_LoadAheadFromAboveAtLimitKeepsUp(t *testing.T) {
+	m, asks := pagingShell(160, 40, shrunkAbove(2))
+	keys(m, "esc", "k", "k", "k", "k") // 09:30, 09:15, the gap, 08:03, 08:02
+	if selKind(m) != -1 {
+		t.Fatalf("selected %v, want a message above the gap", selKind(m))
+	}
+	*asks = nil
+	keys(m, "j") // 08:03: the gap row is below, not selected
+	if selKind(m) == store.RowGap || len(*asks) != 1 || (*asks)[0].side != client.FromAbove || (*asks)[0].from != store.LogID(at(0, 8, 4)) {
+		t.Fatalf("a move down: selected %v, asks %+v, want one ask from above", selKind(m), *asks)
+	}
+	for i := 3; i <= 6; i++ {
+		feed(m, serverMsg{0, shrunkAbove(i)})
+		a := *asks
+		if len(a) != i-1 || a[len(a)-1].side != client.FromAbove || a[len(a)-1].from != store.LogID(at(0, 8, 2+i)) {
+			t.Fatalf("view change %d: asks %+v, want one more ask from above", i, a)
+		}
+	}
+}
+
+// N152, F6: a tap on a message below an unselected gap row at the limit
+// sets the load ahead as the move up does: one ask, then none.
+func TestN152_LoadAheadFromBelowAtLimitTap(t *testing.T) {
+	want := loadAsk{room: "g", from: gapFrom, side: client.FromBelow}
+	m, asks := pagingShell(160, 40, shrunkAbove(0))
+	tapText(t, m, "packages are up")
+	if selKind(m) == store.RowGap || !equalAsks(*asks, []loadAsk{want}) {
+		t.Fatalf("a tap: selected %v, asks %+v, want %+v", selKind(m), *asks, want)
+	}
+	for i := 1; i <= 6; i++ {
+		feed(m, serverMsg{0, shrunkAbove(i)})
+		if len(*asks) != 1 {
+			t.Fatalf("view change %d: asks %+v, want the one ask only", i, *asks)
+		}
+	}
+}

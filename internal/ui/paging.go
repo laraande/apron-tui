@@ -251,7 +251,14 @@ type aheadState struct {
 	target rowRef
 	has    bool
 	side   client.Side // the target's: the side of the ask that set it (B6)
-	failed []rowRef
+	// once: the one page asked of an unselected gap row from below at the
+	// memory limit (N152, F6), as the row showed then; a view that shows
+	// the load or a changed row ends the load ahead, one that shows
+	// neither means the session dropped the ask: it is asked again.
+	once     bool
+	onceMark rowMark
+	onceHas  bool
+	failed   []rowRef
 	// retried: failed rows asked again by Enter or a move onto them,
 	// while the view still shows their old failure: a view the session
 	// sent before it took the ask does not make them failed again (found
@@ -494,6 +501,7 @@ func (m *Shell) ahead() {
 		if k = nearestRow(items, index(items, m.pv.sel), m.pv.up); k < 0 {
 			return
 		}
+		a.once = false
 		a.target, a.has, a.side = refOf(items[k].local), true, client.FromAbove
 		if m.pv.up {
 			a.side = client.FromBelow
@@ -514,6 +522,30 @@ func (m *Shell) ahead() {
 		return
 	}
 	a.target = refOf(l)
+	// N152, F6: at the memory limit a gap asked from below loads from
+	// above, so its page lands above the row and the row stays in range:
+	// keep-up would page the whole gap. An unselected row gets that one
+	// page; Enter or a move onto it keeps paging (keepUp). The page is
+	// the one asked or running; a view that shows neither the load nor a
+	// change of the row means the session dropped the ask (one load in
+	// flight, B6; a full queue): ask again.
+	if p := m.panes[m.cur]; p != nil && p.view != nil && p.view.OlderLimit &&
+		l.kind == store.RowGap && a.side == client.FromBelow {
+		if sel := m.selItem(); sel == nil || !a.target.isLocal(sel.local) {
+			if l.page != nil {
+				a.has = false
+				return
+			}
+			mk, ok := markOf(p.view, a.target)
+			if a.once && (!ok || !a.onceHas || mk != a.onceMark) {
+				a.has = false // its page landed
+				return
+			}
+			a.once, a.onceMark, a.onceHas = true, mk, ok
+			m.askPage(l, a.side)
+			return
+		}
+	}
 	if l.page == nil {
 		m.askPage(l, a.side)
 	}

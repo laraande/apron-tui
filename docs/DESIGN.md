@@ -1715,6 +1715,12 @@ page failed; after a failure only `Enter` on the row or a move onto it asks
 again, never a timer. The key that lands the selection on a gap row sets its
 side: `j`, Down, `G` and the selection placed when selection mode starts
 from above; `k`, Up, `b`, `g`, Space and PgDn from below; `Enter` takes the last move's side, from above with no move yet.
+At the memory limit (`OlderLimit`) the load ahead asks a gap row it reached
+from below, while the row is not selected, for one page per move: that page
+lands above the row, which stays within the distance, so keep-up does not ask
+again by itself once the row shows its load or the page lands; an ask the
+session dropped is asked again at the next view change (N152). A later move
+asks once more, and `Enter` or a move onto the row keeps paging it, as above.
 Loading forward also brings the edits, deletes, and moves of
 messages in `A` that lay in the gap. `LoadOlder`, `LoadNewer`, and `LoadGap`
 run only while the room is `live`; in another phase they wait for the
@@ -2719,12 +2725,13 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     that row does: with the older or a gap row within one pane height of the
     view, its page is asked for. A gap row tapped asks for its page from below
     when the selection was below it or there was none, from above when it was
-    above (B2). The reactions row opens the `v` view with the blank line above
-    who reacted as its first row, or its last page when what follows is shorter
-    (B3). A quote whose message the pane does not hold selects the reply and
-    says `quoted message not loaded`, asking for nothing. The divider and blank
-    rows do nothing, as do the rule, the status bar and the header without a
-    sidebar. A state row the selection does not stop on is left alone.
+    above (B2), and from above at the memory limit too (N152). The reactions
+    row opens the `v` view with the blank line above who reacted as its first
+    row, or its last page when what follows is shorter (B3). A quote whose
+    message the pane does not hold selects the reply and says `quoted message
+    not loaded`, asking for nothing. The divider and blank rows do nothing,
+    as do the rule, the status bar and the header without a sidebar. A state
+    row the selection does not stop on is left alone.
   - Taps and the wheel do nothing on the welcome screen, a terminal too
     small, under a question, and under help, Preferences, the switcher,
     the history popup or a menu; capture still follows the setting
