@@ -374,6 +374,28 @@ func TestRoomListSeededLearnsBesideSeed(t *testing.T) {
 	})
 }
 
+// A session seeded for the same user, as a sign-in again from the app
+// makes it, keeps a room's ready mark through its first listing, as one
+// session does across a reconnect: the room shows no … again while it
+// catches up (docs/DESIGN.md §3).
+func TestRoomListSeededListingKeepsReady(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := startWith(t, srv, nil, func(s *Session) { s.SeedRooms(seedA) })
+		c := srv.Accept()
+		c.SendServer(histServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		rl := c.Expect("room_list")
+		c.Reply(rl.ID, listing(roomRec("a", "100", "1")))
+		evs := collect(h)
+		last, ok := lastBefore(evs, func(e Event) bool { sc, ok := e.(StateChanged); return ok && sc.State == Live })
+		if !ok || !last.Listed || !slices.Equal(rowsOf(last), []string{"a:tr"}) {
+			t.Errorf("after the listing: %+v (found %v)", last, ok)
+		}
+	})
+}
+
 // SeedRooms after Run does nothing.
 func TestSeedRoomsAfterRun(t *testing.T) {
 	s, err := New(Config{Address: "wss://chat.example/"})
