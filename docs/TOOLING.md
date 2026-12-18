@@ -56,7 +56,9 @@ PLAN rows were renamed (b2 kept, the second part became b4) and the
 PLAN commit redone.
 Evidence: M3.1b2, #368, 2026-12-16; M3.1c2, #373, 2026-12-17 (the
 user split c2 in two; the parts became c2 and c3, and the server's
-commands c3 → c4); hits: 2.
+commands c3 → c4); M3.1d2, #394, 2026-12-18 (the user split d2 in
+two; the parts became d2 and d3, and the switcher's group d3 → d4);
+hits: 3.
 Fix sketch: slice-brief, step 1 says how to name a part of a split
 slice (the next free letter, or a digit), or `check_brief.py` takes a
 trailing letter.
