@@ -1,7 +1,7 @@
 export const meta = {
   name: 'brief-to-pr',
   description: 'Build an agreed apron-tui slice or fix from its brief, then the checks, the checklist pass, the reviews and their fixes (docs/PROCESS.md, "The workflow"). Never pushes, never rebases.',
-  whenToUse: 'Started by the planner session from slice-brief or fix-brief, step 5, once the brief is agreed and committed. Pass args as an object: {kind: "slice" or "fix", worktree (absolute), brief (absolute, in that worktree), base (the 40-character merge-base with origin/main), pr (a slice: its draft PR number), spec (a fix: true when the review table calls for the spec review)}. When it returns, the same session goes on with pr-ready, "After a workflow run".',
+  whenToUse: 'Started by the planner session from slice-brief or fix-brief, step 5, once the brief is agreed and committed. Pass args as an object: {kind: "slice" or "fix", worktree (absolute), brief (absolute, in that worktree), base (the 40-character merge-base with origin/main), pr (a slice: its draft PR number), spec (a fix: true when the review table calls for the spec review; the run adds it when the changed paths are in that table\'s Spec column)}. When it returns, the same session goes on with pr-ready, "After a workflow run".',
   phases: [
     { title: 'Build', detail: 'one builder agent, from the brief; a question gets an interim answer and is listed' },
     { title: 'Checks', detail: 'make check, linux vet, conform, cover, make handcheck for a .hc change or a scenario the checklist names; red: one fix round' },
@@ -33,11 +33,21 @@ export const meta = {
 //   pr        a slice's draft PR number (its claim); a fix has none
 //   spec      a fix only: true when pr-ready's review table calls for the spec
 //             review (the planner reads it from the brief's Code section); a
-//             slice always gets one
+//             slice always gets one. A fix also gets one when a path the
+//             checks list as changed is in the table's Spec column (SPEC_PATH),
+//             whatever `spec` says: the planner's false missed it twice.
 
 const A = (args && typeof args === 'object') ? args : {}
 const PATH = /^\/[A-Za-z0-9._\/-]+$/
 const SHA = /^[0-9a-f]{40}$/
+// pr-ready's review table, Spec column, as paths: the packages it names, a
+// `protocol` submodule update, and NOTES.md. Any NOTES.md change counts, a
+// Tracker cell too (pr-ready, "After a workflow run", item 3, does the same):
+// telling an answer from a Tracker edit would take reading the diff. Only the
+// changes made before the reviews count; a NOTES.md answer the review fixer
+// rewords is left to that item 3. Reconnects, history and snapshots in other
+// code have no path: there the planner's `spec` is what calls for the review.
+const SPEC_PATH = /^(?:internal\/(?:proto|client|store|auth|persist|sanitize)\/|protocol$|NOTES\.md$)/
 // The brief's file name by kind (check_brief.py's ROW_ID and FIX_ID).
 const BRIEFS = { slice: /^M[0-9]+\.[0-9]+[a-z][0-9]?\.md$/, fix: /^fix-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/ }
 
@@ -69,9 +79,9 @@ const BUILD = { type: 'object', properties: {
   tests_changed: STRINGS, stale_claims: STRINGS, questions: QUESTIONS,
 }, required: ['built', 'summary', 'items', 'tests_changed', 'stale_claims', 'questions'] }
 const CHECKS = { type: 'object', properties: {
-  head: { type: 'string' }, green: { type: 'boolean' },
+  head: { type: 'string' }, green: { type: 'boolean' }, changed: STRINGS,
   steps: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, pass: { type: 'boolean' }, output: { type: 'string' } }, required: ['name', 'pass', 'output'] } },
-}, required: ['head', 'green', 'steps'] }
+}, required: ['head', 'green', 'steps', 'changed'] }
 const CHECKLIST = { type: 'object', properties: {
   head: { type: 'string' },
   items: { type: 'array', items: { type: 'object', properties: {
@@ -113,7 +123,7 @@ function checksPrompt() {
   return [
     'Run the checks of one branch and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
     'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`; `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git -C ' + WT + ' diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step.',
-    'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for `make conform`, each mode\'s result line; for the coverage run, each package\'s coverage; for `make handcheck`, the pass count and any failing check with its screen. `green` is true only when every step passed.',
+    'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for `make conform`, each mode\'s result line; for the coverage run, each package\'s coverage; for `make handcheck`, the pass count and any failing check with its screen. `green` is true only when every step passed. `changed` is each path `git -C ' + WT + ' -c core.quotePath=false diff --no-renames --name-only ' + A.base + '...HEAD` prints, as printed (without --no-renames a file moved out of a package would list only its new path).',
     DATA,
   ].join('\n\n')
 }
@@ -199,7 +209,7 @@ function recheckPrompt(since) {
 // a workflow run".
 const out = {
   status: 'built', stage: '', reason: '', kind: A.kind, worktree: WT, brief: A.brief,
-  build: null, checks: null, checklist: null, by_hand: [], reviews: [], not_run: [], fixes: [], questions: [],
+  spec_paths: [], build: null, checks: null, checklist: null, by_hand: [], reviews: [], not_run: [], fixes: [], questions: [],
   next: 'pr-ready, "After a workflow run", in this session: the fold and rebase, mark-ready.sh, the description, the push and the PR',
 }
 function end(status, stage, reason) {
@@ -246,7 +256,10 @@ const reviewers = [
   { name: 'code review', run: () => agent(codeReviewPrompt(false), { label: 'code review', phase: 'Review', agentType: 'general-purpose', schema: REVIEW }) },
   { name: 'security review', run: () => agent(securityPrompt(), { label: 'security review', phase: 'Review', agentType: 'security-reviewer', schema: REVIEW }) },
 ]
-if (!FIX || A.spec) {
+// The green checks' list: their fix round may have changed more paths. A run
+// resumed from one whose checks predate `changed` has none: `spec` decides.
+if (FIX) out.spec_paths = (Array.isArray(checks.changed) ? checks.changed : []).filter(p => typeof p === 'string' && SPEC_PATH.test(p))
+if (!FIX || A.spec || out.spec_paths.length) {
   reviewers.push({ name: 'spec review', run: () => agent(specPrompt(), { label: 'spec review', phase: 'Review', agentType: 'spec-architect', schema: REVIEW }) })
 }
 const [list, ...reviews] = await parallel([

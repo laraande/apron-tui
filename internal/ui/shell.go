@@ -3,6 +3,7 @@ package ui
 import (
 	"image/color"
 	"log/slog"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -403,6 +404,13 @@ type Shell struct {
 	// exec gives the terminal to a command (tea.ExecProcess when nil; the
 	// tests run it on their own).
 	exec func(*exec.Cmd, tea.ExecCallback) tea.Cmd
+	// term is the terminal RunShell was given (nil without it). The editor
+	// of e (editPrefs) is handed this *os.File as Stdin: os/exec passes
+	// only an *os.File straight through, and for any other reader, such as
+	// the pasteTap that wraps it, it makes a pipe and a copying goroutine
+	// that holds the terminal after the command has exited. The sign-in's
+	// tea.Exec runs in the process and reads through pasteTap on purpose.
+	term *os.File
 
 	// The message pane (pane.go, select.go): each room's data, the
 	// current room's layout, where it is scrolled and what is selected,

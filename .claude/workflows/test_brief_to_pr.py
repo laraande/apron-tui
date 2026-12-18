@@ -71,9 +71,11 @@ SLICE_ARGS = {
 HEAD = "c" * 40
 BUILD = {"built": True, "summary": "built", "items": [{"id": "C1", "evidence": "TestX"}],
          "tests_changed": [], "stale_claims": [], "questions": []}
-GREEN = {"head": HEAD, "green": True, "steps": [{"name": "make check", "pass": True, "output": ""}]}
+GREEN = {"head": HEAD, "green": True, "steps": [{"name": "make check", "pass": True, "output": ""}],
+         "changed": ["internal/ui/rooms.go", "internal/ui/rooms_test.go"]}
 RED = {"head": HEAD, "green": False,
-       "steps": [{"name": "make check", "pass": False, "output": "FAIL internal/store"}]}
+       "steps": [{"name": "make check", "pass": False, "output": "FAIL internal/store"}],
+       "changed": ["internal/ui/rooms.go"]}
 LIST_OK = {"head": HEAD, "items": [{"id": "C1", "status": "found", "where": "x_test.go:3"}]}
 NONE = {"head": HEAD, "shortstat": "1 file changed", "count": 0, "findings": ""}
 FIXED = {"head": HEAD, "nontest_changed": False, "fixed": [], "deferred": [], "dropped": [],
@@ -166,6 +168,51 @@ class BriefToPr(unittest.TestCase):
         self.assertNotIn("spec review", self.labels(out))
         out = self.run_script(dict(FIX_ARGS, spec=True), clean(**{"spec review": NONE}))
         self.assertIn("spec review", self.labels(out))
+
+    def test_fix_spec_review_when_its_paths_call_for_it(self):
+        # pr-ready's review table, Spec column: a fix run started with
+        # `spec: false` still gets the spec review when a changed path is in
+        # a package the column names (#350, #357: auth, persist), is the
+        # `protocol` submodule, or is NOTES.md.
+        for path in ("internal/persist/state.go", "internal/auth/store_test.go",
+                     "internal/proto/frame.go", "internal/client/loop.go",
+                     "internal/store/replay.go", "internal/sanitize/text.go",
+                     "protocol", "NOTES.md"):
+            checks = dict(GREEN, changed=["internal/ui/rooms.go", path])
+            out = self.run_script(FIX_ARGS, clean(checks=checks, **{"spec review": NONE}))
+            self.assertIn("spec review", self.labels(out), path)
+            self.assertEqual(out["result"]["spec_paths"], [path], path)
+
+    def test_fix_spec_paths_look_alikes_call_for_nothing(self):
+        for path in ("internal/clientx/a.go", "internal/ui/client/a.go", "cmd/apron-tui/auth.go",
+                     "protocol/PROTOCOL.md", "docs/NOTES.md", "NOTES.md.orig", "internal/proto"):
+            checks = dict(GREEN, changed=[path])
+            out = self.run_script(FIX_ARGS, clean(checks=checks))
+            self.assertNotIn("spec review", self.labels(out), path)
+            self.assertEqual(out["result"]["spec_paths"], [], path)
+
+    def test_fix_spec_paths_come_from_the_last_checks(self):
+        # The checks' fix round can change more paths: the green run's list counts.
+        checks = [{"__seq": True}, RED, dict(GREEN, changed=["internal/store/x.go"])]
+        out = self.run_script(FIX_ARGS, clean(checks=checks, **{"fix checks": FIXED, "spec review": NONE}))
+        self.assertIn("spec review", self.labels(out))
+        self.assertEqual(out["result"]["spec_paths"], ["internal/store/x.go"])
+
+    def test_checks_report_the_changed_paths(self):
+        prompt = self.call(self.run_script(FIX_ARGS, clean()), "checks")["prompt"]
+        self.assertIn("`changed`", prompt)
+        # --no-renames: a file moved out of a Spec-column package lists its
+        # old path too; core.quotePath=false: a non-ASCII path is not quoted.
+        self.assertIn("git -C " + WT + " -c core.quotePath=false diff --no-renames --name-only "
+                      + "a" * 40 + "...HEAD", prompt)
+
+    def test_fix_checks_without_changed_leave_it_to_spec(self):
+        # A run resumed from one whose checks result predates `changed`.
+        checks = {k: v for k, v in GREEN.items() if k != "changed"}
+        out = self.run_script(FIX_ARGS, clean(checks=checks))
+        self.assertEqual(out["result"]["status"], "built")
+        self.assertNotIn("spec review", self.labels(out))
+        self.assertEqual(out["result"]["spec_paths"], [])
 
     def test_red_checks_get_one_fix_round(self):
         results = clean(checks=[{"__seq": 1}, RED, GREEN], **{"fix checks": FIXED})

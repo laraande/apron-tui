@@ -85,6 +85,11 @@ func (m *Shell) editPrefs() tea.Cmd {
 		m.prefsApplied = nil
 		return nil
 	}
+	// The editor reads the terminal itself, not the paste tap around it
+	// (see Shell.term); a Stdin the command already has is kept.
+	if c.Stdin == nil && m.term != nil {
+		c.Stdin = m.term
+	}
 	start := m.clock()
 	run := m.exec
 	if run == nil {

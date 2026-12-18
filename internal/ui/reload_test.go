@@ -2,6 +2,8 @@ package ui
 
 import (
 	"errors"
+	"io"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -431,5 +433,51 @@ func TestN107_EditorReturnIsInputButReadsNothing(t *testing.T) {
 	keys(m, "esc")
 	if !m.inView() {
 		t.Error("the room is not in view after the key that closes them")
+	}
+}
+
+// TestEditorStdin pins which Stdin the editor of e gets (F1, F3 of
+// fix-editor-gets-terminal): the terminal RunShell was given, unless the
+// command had a Stdin already, and nothing (left to Bubble Tea) when the
+// shell has no terminal file.
+func TestEditorStdin(t *testing.T) {
+	term, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	own := strings.NewReader("")
+	for _, tc := range []struct {
+		name  string
+		term  *os.File
+		stdin io.Reader
+		want  io.Reader
+	}{
+		{"terminal", term, nil, term},
+		{"kept", term, own, own},
+		{"noterminal", nil, nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := reloadable(func() PrefsReload { _, o := samplePrefs(); return PrefsReload{Opts: o, Same: true} })
+			o.Prefs.Edit = func() (*exec.Cmd, bool, error) {
+				c := exec.Command("true")
+				c.Stdin = tc.stdin
+				return c, false, nil
+			}
+			m := prefsShell(o, 100, 26)
+			m.term = tc.term
+			var got *exec.Cmd
+			m.exec = func(c *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+				got = c
+				return func() tea.Msg { return fn(nil) }
+			}
+			run(m, keys(m, "f2", "e"))
+			if got == nil {
+				t.Fatal("the editor was not run")
+			}
+			if got.Stdin != tc.want {
+				t.Errorf("Stdin = %#v, want %#v", got.Stdin, tc.want)
+			}
+		})
 	}
 }

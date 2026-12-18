@@ -4,7 +4,9 @@ import (
 	"context"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"syscall"
@@ -210,5 +212,74 @@ func TestRelayCoalescesViews(t *testing.T) {
 	}
 	if _, last := got[len(got)-2].(client.MessageApplied); !last {
 		t.Error("the order changed: the last MessageApplied is not just before the last view")
+	}
+}
+
+// The editor from the Preferences (e) gets the terminal itself, the
+// *os.File RunShell was given, not the program's input wrapper (pasteTap):
+// os/exec passes only an *os.File straight through, and a pipe leaves
+// the editor without a terminal (vim: "Input is not from a terminal").
+// Runs the real tea.ExecProcess: F2 and e arrive on the input, and the
+// editor (touch) leaves a file when it ran; the UI then takes the
+// terminal back with no more input. The command is read only once
+// RunShell has returned.
+func TestEditorGetsTerminal(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	ran := filepath.Join(t.TempDir(), "ran")
+	var cmd *exec.Cmd
+	p, o := samplePrefs()
+	p.Edit = func() (*exec.Cmd, bool, error) {
+		cmd = exec.Command("touch", ran)
+		return cmd, false, nil
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	// A server with no session: the shell past the welcome screen, with
+	// nothing running.
+	servers := []Server{{Address: "wss://home.example:8443/ws"}}
+	go func() { done <- RunShell(ctx, r, io.Discard, servers, o) }()
+	time.Sleep(200 * time.Millisecond)                     // the program reads its input
+	if _, err := io.WriteString(w, "\x1bOQ"); err != nil { // F2
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if _, err := io.WriteString(w, "e"); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(ran); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the editor never ran")
+		}
+	}
+	// With a pipe in between, os/exec's copy goroutine holds Run until
+	// one more read returns: the editor has exited, and the UI waits for a
+	// key. With the terminal itself there is no copy.
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("RunShell: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("after the editor exited, the UI waited for more input")
+		w.Close() // ends the copy
+		select {
+		case err := <-done:
+			t.Logf("RunShell after the copy ended: %v", err)
+		case <-time.After(10 * time.Second):
+			t.Fatal("RunShell did not return")
+		}
+	}
+	if f, ok := cmd.Stdin.(*os.File); !ok || f != r {
+		t.Errorf("the editor's Stdin = %T, want the terminal's *os.File (%v)", cmd.Stdin, r.Name())
 	}
 }
