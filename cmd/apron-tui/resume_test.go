@@ -40,6 +40,36 @@ func tailFile(t *testing.T, stateDir, url, name string) string {
 	return string(b)
 }
 
+// waitCheckpoint waits, while the named tail runs, until user's room has
+// checkpoint want in its positions file, and fails with the file's
+// contents (or the read error) after 10 s. A stop right after a line
+// prints can come before the line's checkpoint reaches the tailer, and
+// the save on exit does not write what was dropped; a position after the
+// first save waits for the save tick, up to saveEvery (BACKLOG, "tail
+// --resume tests can stop before the last checkpoint is reported"). It
+// waits for the value, not the file: some tests write the file first.
+func waitCheckpoint(t *testing.T, stateDir, url, name, user, room, want string) {
+	t.Helper()
+	path := persist.TailFile(persist.ServerDir(stateDir, url), name)
+	var lastErr error
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		p, _, err := persist.LoadPositions(path, url)
+		lastErr = err
+		if err == nil {
+			if p.Rooms(user)[room].Checkpoint == want {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	b, rerr := os.ReadFile(path)
+	t.Fatalf("%s's %s never reached checkpoint %q in %s (load: %v; read: %v):\n%s", user, room, want, path, lastErr, rerr, b)
+}
+
 // DESIGN §12 M2: tail --resume across a restart prints each message once.
 // N68: a token that is not stored resumes too: the file holds positions
 // only.
@@ -55,6 +85,7 @@ func TestN68_TokenResumesAcrossRestart(t *testing.T) {
 	waitFor(t, r.stderr, "tail: live")
 	c.Notify("message", msg("1724803200042", "1724803200042", "general", bob, `,"body":{"text":"one"}`))
 	waitFor(t, r.stdout, "one")
+	waitCheckpoint(t, state, srv.URL, "default", "ada", "general", "1724803200042")
 	r.cancel()
 	if code := r.wait(t); code != 0 {
 		t.Fatalf("exit %d", code)
@@ -79,6 +110,7 @@ func TestN68_TokenResumesAcrossRestart(t *testing.T) {
 		msg("1724803300000", "1724803300000", "general", bob, `,"body":{"text":"three"}`)+
 		`],"first_log_id":"1724803200043","last_log_id":"1724803400000","more":false,"latest_log_id":"1724803500000","history_log_id":"1"}`)
 	waitFor(t, r.stdout, "four")
+	waitCheckpoint(t, state, srv.URL, "default", "ada", "general", "1724803500000")
 	r.cancel()
 	r.wait(t)
 	want := "00:01 #General <bob> two\n00:01 #General <bob> three\n00:05 #General <bob> four\n"
@@ -90,6 +122,33 @@ func TestN68_TokenResumesAcrossRestart(t *testing.T) {
 	}
 	if f := tailFile(t, state, srv.URL, "default"); !strings.Contains(f, `"checkpoint": "1724803500000"`) {
 		t.Errorf("file after run 2:\n%s", f)
+	}
+}
+
+// A test that stops tail as soon as a line prints can stop it before the
+// line's checkpoint reaches the tailer, and then reads an older position
+// (BACKLOG, "tail --resume tests can stop before the last checkpoint is
+// reported"). waitCheckpoint waits, while tail runs, until the file holds
+// the position: a later one is written by the save tick, up to saveEvery
+// later.
+func TestWaitCheckpointSeesTheTickSave(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
+	c := srv.Accept()
+	resumeSignIn(c, generalAt("100"))
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"one"}`))
+	c.Notify("message", msg("300", "300", "general", `{"user_id":"bob"}`, `,"body":{"text":"two"}`))
+	waitFor(t, r.stdout, "two")
+	waitCheckpoint(t, state, srv.URL, "default", "ada", "general", "300")
+	// Saved while tail still runs: not the save on exit.
+	if f := tailFile(t, state, srv.URL, "default"); !strings.Contains(f, `"checkpoint": "300"`) {
+		t.Errorf("file before the stop:\n%s", f)
+	}
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d", code)
 	}
 }
 
@@ -113,6 +172,7 @@ func TestN68_RoomSavesOnlyThatRoom(t *testing.T) {
 	c.Notify("message", msg("200", "200", "ops", `{"user_id":"bob"}`, `,"body":{"text":"elsewhere"}`))
 	c.Notify("message", msg("300", "300", "general", `{"user_id":"bob"}`, `,"body":{"text":"here"}`))
 	waitFor(t, r.stdout, "here")
+	waitCheckpoint(t, state, srv.URL, "phone", "ada", "general", "300")
 	r.cancel()
 	r.wait(t)
 	f := tailFile(t, state, srv.URL, "phone")
@@ -287,6 +347,7 @@ func TestN68_GuestWithTokenSaves(t *testing.T) {
 	rl := c.Expect("room_list")
 	c.Reply(rl.ID, `{"joined":[`+generalAt("100")+`]}`)
 	waitFor(t, r.stderr, "tail: live")
+	waitCheckpoint(t, state, srv.URL, "default", "guest_3", "general", "100")
 	r.cancel()
 	r.wait(t)
 	if strings.Contains(r.stderr.String(), "no token") {
@@ -418,6 +479,7 @@ func TestTailResumeOversizedFileReplaced(t *testing.T) {
 	waitFor(t, r.stderr, "tail: live")
 	c.Notify("message", msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"x"}`))
 	waitFor(t, r.stdout, "x")
+	waitCheckpoint(t, state, srv.URL, "default", "ada", "general", "200")
 	r.cancel()
 	if code := r.wait(t); code != 0 {
 		t.Errorf("exit %d, want 0", code)
@@ -595,6 +657,7 @@ func TestTailResumeEmptyHugeUserSavesNoWarning(t *testing.T) {
 	waitFor(t, r.stderr, "tail: live")
 	c.Notify("message", msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"x"}`))
 	waitFor(t, r.stdout, "x")
+	waitCheckpoint(t, state, srv.URL, "default", "ada", "general", "200")
 	r.cancel()
 	if code := r.wait(t); code != 0 {
 		t.Errorf("exit %d, want 0", code)
