@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 407,
+  "head": "10300a6c3c79b20db89ccc28f137da874834bebb",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "474cca89e0c22ffde52e66507559791575a85d4f",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-18T14:58:49-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.1d3.hc",
+      "sha256": "1e594519aec9e8437bba1bace43ad117c8a1eb24eefb9f600b1b03917b6bdacf",
+      "checks": [
+        {
+          "label": "/join alone says what it takes and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "/join ops asks for the list, joins, and the room opens",
+          "result": "pass"
+        },
+        {
+          "label": "/join Ops again moves to the room you are in",
+          "result": "pass"
+        },
+        {
+          "label": "/join no such says no room has the name",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.1d4.hc",
+      "sha256": "919d9d7d393fcb5071e29940b282b1dbe015ed7116a1f107a0ed4de532d56d5b",
+      "checks": [
+        {
+          "label": "/join ops opens #Ops, showing its message, with no joined text",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 2,
+    "paths": 1
+  },
+  "again": "make handcheck PR=407",
+  "published_by": "laraande"
+}
