@@ -388,3 +388,101 @@ func TestSeedRoomsAfterRun(t *testing.T) {
 		t.Errorf("seeded after Run: %+v", s.seed)
 	}
 }
+
+// lastBefore is the last RoomList of evs before the first event that is, or
+// all of them when none is.
+func lastBefore(evs []Event, is func(Event) bool) (RoomList, bool) {
+	var last RoomList
+	found := false
+	for _, e := range evs {
+		if is(e) {
+			break
+		}
+		if rl, ok := e.(RoomList); ok {
+			last, found = rl, true
+		}
+	}
+	return last, found
+}
+
+// N6: the rooms a probe finds on a server with history and without rooms
+// reach the RoomList before the partial listing says so, a room named only
+// by its record too.
+func TestN6_ProbeRoomsReachRoomList(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		c.SendServer(histOnly)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		hp := c.Take("history", "")
+		c.Reply(hp.ID, strings.Replace(page("", "", false, "110", "1"), `{"messages":[]`, `{"messages":[],"rooms":[`+roomRec("r", "110", "1")+`]`, 1))
+		evs := collect(h)
+		rl, ok := lastBefore(evs, func(e Event) bool { _, ok := e.(RoomsListed); return ok })
+		if !ok || rl.Listed || !slices.Equal(rowsOf(rl), []string{"r:"}) || rl.Rooms[0].Title != "R" {
+			t.Errorf("before the listing: %+v (%v)", rl, evs)
+		}
+	})
+}
+
+// A reconnect whose sign-in is another user's brings back the … of the
+// tracked rooms before SignedIn says so (docs/DESIGN.md §5.7).
+func TestRoomListReconnectAsAnotherUser(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		collect(h)
+		c.Close()
+		c = srv.Accept()
+		c.SendServer(histServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"bob"}}`)
+		c.Take("room_list", "")
+		evs := collect(h)
+		rl, ok := lastBefore(evs, func(e Event) bool { _, ok := e.(SignedIn); return ok })
+		if !ok || !slices.Equal(rowsOf(rl), []string{"a:t"}) {
+			t.Errorf("before SignedIn: %+v (%v)", rl, evs)
+		}
+	})
+}
+
+// P-M3: a later server frame without history leaves every room direct,
+// sent before ServerChanged.
+func TestRoomListServerFrameWithoutHistory(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		collect(h)
+		c.SendServer(roomsServer)
+		evs := collect(h)
+		rl, ok := lastBefore(evs, func(e Event) bool { _, ok := e.(ServerChanged); return ok })
+		if !ok || !slices.Equal(rowsOf(rl), []string{"a:r"}) {
+			t.Errorf("before ServerChanged: %+v (%v)", rl, evs)
+		}
+	})
+}
+
+// A failed recovery makes its room ready and failed, sent before the
+// failure; a recovery that completes clears failed.
+func TestRoomListRecoveryFailedThenRecovered(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.ReplyError(hr.ID, -32603, "db down")
+		evs := collect(h)
+		rl, ok := lastBefore(evs, func(e Event) bool { rr, ok := e.(RoomRecovery); return ok && rr.Phase == PhaseFailed })
+		if !ok || !slices.Equal(rowsOf(rl), []string{"a:trf"}) {
+			t.Errorf("before the failure: %+v (%v)", rl, evs)
+		}
+		h.s.Retry("a")
+		hr = c.Take("history", `{"room_id":"a","before":"100"}`)
+		c.Reply(hr.ID, page("", "", false, "100", "1"))
+		evs = collect(h)
+		rl, ok = lastBefore(evs, func(e Event) bool { _, ok := e.(RoomRecovered); return ok })
+		if !ok || !slices.Equal(rowsOf(rl), []string{"a:tr"}) {
+			t.Errorf("before RoomRecovered: %+v (%v)", rl, evs)
+		}
+	})
+}
