@@ -25,6 +25,10 @@ files are recorded: a nit is fixed in its PR or dropped. This file
 stays and is still followed; the open patterns were closed as not
 pursued.
 
+## Findings
+
+- A cost only a hostile or broken server can cause (CPU, memory, connections), not seen in use, is an accepted limit (docs/DESIGN.md §9.10): report it as one, rated low, once, and not at all when §9.10's table already lists it; a Security rule broken, the wrong account, server or room reached, or the user's data lost is a finding at its full rating whatever the server. Checked by: none (the reviewer reads §9.10; pr-ready step 3 files the row). (decided by the user 2026-12-18, not from a pattern)
+
 ## Go
 
 - A function that wraps or breaks text to a width has a property test over random text and widths: no line wider than the width, except what its doc comment allows (a word longer than the width alone on its line), with words longer than the width, the smallest width it takes and wide runes among the inputs. Checked by: none (the builder is given this file, slice-brief step 5; a reviewer looks for it). (patterns/wrap-edge-case-overflows, adopted 2026-12-12)

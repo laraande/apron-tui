@@ -315,6 +315,11 @@ pr-ready, step 3, holds the rules; this is why they are what they are.
 - **Everything else in a product PR is deferred**, with a one-line
   why. A deferred bug becomes a Bugs entry in `docs/BACKLOG.md`, a
   candidate for the fix lane.
+- **A hostile server's cost is an accepted limit, not a bug.** The
+  user accepted that risk (2026-12-18) on the condition that each case
+  is written down, so such a finding gets a row in docs/DESIGN.md
+  §9.10, not a Bugs entry; that section says what the acceptance
+  covers and what it never does.
 - **In a tooling PR** an edge case is fixed or dropped. It becomes a
   `docs/TOOLING.md` entry only if a real run or PR ran into it.
 - **Questions don't hold the work.** For a case the brief doesn't

@@ -343,7 +343,10 @@ gap, records, test, nit) and impact, not by the reviewer's label
   why. Each deferred
   bug becomes a small fix/ PR candidate: a `docs/BACKLOG.md` entry
   under Bugs (its Kind line and fields: the BACKLOG intro), in this
-  PR's docs commit.
+  PR's docs commit. Except a finding that docs/DESIGN.md §9.10
+  accepts (a cost only a hostile or broken server can cause, not seen
+  in use; that section says what it never covers): it gets a row in
+  §9.10's table, in that docs commit, never a Bugs entry.
 - In a tooling PR, an edge case the review finds is fixed in this PR
   or dropped, with a one-line why in Reviews. It becomes a
   `docs/TOOLING.md` entry only if a real run or PR ran into it (that

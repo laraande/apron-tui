@@ -154,6 +154,13 @@ Exclude, unless a project Security rule above makes it a finding:
     private data, and a wrong security claim.
 14. A lack of audit logs.
 
+Exclusion 1 matches the project's own decision: a hostile or broken
+server's cost in CPU, memory or connections is an accepted risk,
+listed in docs/DESIGN.md §9.10 (the code and spec reviews report new
+cases for that list). The Security rules, the wrong account, server or
+room, and the user's data are outside that acceptance: a finding there
+stands whatever the server.
+
 Precedents:
 
 - Logging high-value secrets in plaintext is a vulnerability; logging
