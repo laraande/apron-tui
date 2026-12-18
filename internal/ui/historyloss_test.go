@@ -323,3 +323,57 @@ func TestOlderLimitGolden(t *testing.T) {
 		})
 	}
 }
+
+// N152, C4, C5, F2: a gap row reached from below in a room at the memory
+// limit (OlderLimit) still asks for its page, from below, once for each
+// form: the load ahead toward it, a move onto it, Enter on it and a tap on
+// it. The UI adds no refusal of its own, and the session loads it from
+// above. Its words are unchanged: `Enter to load` before the ask, `loading
+// …` while the session's forward page loads. The older row at the limit
+// asks nothing (TestOlderRowAtMemoryLimit).
+func TestN152_GapRowFromBelowAtLimitAsks(t *testing.T) {
+	want := loadAsk{room: "g", from: gapFrom, side: client.FromBelow}
+	m, asks := pagingShell(160, 40, limited(gapView(true, nil)))
+	if got := rowText(m, "08:02"); !strings.HasSuffix(got, "Enter to load ···") {
+		t.Errorf("row %q, want it to say Enter to load", got)
+	}
+	keys(m, "esc", "k") // the load ahead: the gap row within one pane height above
+	if selKind(m) == store.RowGap || !equalAsks(*asks, []loadAsk{want}) {
+		t.Fatalf("load ahead: selected %v, asks %+v, want %+v", selKind(m), *asks, want)
+	}
+	for _, step := range []struct {
+		name string
+		act  func()
+	}{
+		{"a move onto it", func() { keys(m, "k") }},
+		{"Enter", func() { keys(m, "enter") }},
+		{"a tap", func() { tapText(t, m, "not loaded") }},
+	} {
+		*asks = nil
+		step.act()
+		if selKind(m) != store.RowGap || !equalAsks(*asks, []loadAsk{want}) {
+			t.Errorf("%s: selected %v, asks %+v, want %+v", step.name, selKind(m), *asks, want)
+		}
+	}
+	// The session loads it from above (a forward load of the row).
+	feed(m, serverMsg{0, limited(gapView(true, gapLoad(false, 0)))})
+	if got := rowText(m, "08:02"); !strings.HasPrefix(got, "··· loading 08:02 – 09:10…") {
+		t.Errorf("row while loading %q, want it to say loading", got)
+	}
+}
+
+// N152, C7, N120: a page loaded from above at the limit shrinks the gap
+// from above; the gap row stays after the message at R, so R stays held.
+func TestN152_GapShrunkFromAboveHoldsR(t *testing.T) {
+	shrunk := limited(stateView(true, func(st *store.Store) {
+		st.SetTracked("g", true)
+		st.Cover("g", store.LogID(at(0, 7, 0)), store.LogID(at(0, 8, 30))-1)
+		st.Cover("g", gapTo+1, store.LogID(at(0, 9, 45)))
+	}, append(gapRecs(), rec{id: at(0, 8, 15), from: "bob", name: "Bob", text: "paged"})...))
+	r := store.LogID(gapRecs()[1].id) // 08:00, above the gap
+	m := heldShell(100, 40, shrunk, r, 3)
+	if got := rowText(m, "08:30"); !strings.HasPrefix(got, "··· not loaded: 08:30 – 09:10") {
+		t.Fatalf("gap row %q, want it shrunk from above", got)
+	}
+	assertHeld(t, m, r, 3)
+}
