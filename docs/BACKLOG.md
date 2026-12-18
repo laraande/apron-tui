@@ -920,9 +920,9 @@ the entry itself. An entry is removed in the PR that fixes it.
   switcher and another once joined.
 - **Where seen:** the M3.1d1 spec review, 2026-12-17. The brief's B4
   ("the length of `members`") allows the raw count.
-- **Severity:** low: only a server that sends such lists; d4 (the
+- **Severity:** low: only a server that sends such lists; d5 (the
   switcher's group of rooms not joined) is the first to show the count.
-- **Fix:** in slice M3.1d4, or the fix lane: one counting helper for
+- **Fix:** in slice M3.1d5, or the fix lane: one counting helper for
   both (distinct valid `user_id`s, still decoding no more than the
   ids), bounded as `TestNotJoinedCap` checks.
 
@@ -1914,6 +1914,21 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the `/` rows show each command's hint dim after its
   name, as the mockup does, with a test that every command of a working
   row that runs has both, and the goldens are updated.
+
+### Read a room before joining
+
+- **Kind:** feature
+- **What:** open a room you have not joined and read its messages
+  before you join it, as the web client does: the room shows with a
+  Join action in its header, and joining is a choice, not a side
+  effect of opening it.
+- **Why later:** `/join` (slice M3.1d3) and the switcher's rooms not
+  joined (M3.1d5) join first and open after. Reading needs `history`
+  on a room not joined; whether a server answers it is to be checked
+  against the spec and aprond first, and may need a NOTES entry.
+- **Done when:** a room not joined can be opened read-only from the
+  switcher, with a way to join it from there, and a server that
+  refuses the history says so in the pane.
 
 ## When the phone can reach the Pi
 
