@@ -96,7 +96,7 @@ func TestRoomListUpdate(t *testing.T) {
 
 // N39 in room_update: a room in both joined and left is left, and no
 // RoomList shows it.
-func TestN39_LeftWinsInRoomList(t *testing.T) {
+func TestN39_LeftWinsInRoomUpdateRoomList(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
 		c.Notify("room_update", `{"joined":[{"room_id":"y","log_id":"101","title":"Y"},{"room_id":"z","log_id":"101","title":"Z"}],"left":[{"room_id":"y"}]}`)

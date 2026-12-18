@@ -116,14 +116,14 @@ func TestRoomRecovered(t *testing.T) {
 
 // N39 in room_update: a room in both joined and left is left. It is not
 // reported joined, and the session does not track it (it started a
-// recovery for a room nobody shows).
+// recovery for a room nobody shows). The RoomList that leaves it out is
+// TestN39_LeftWinsInRoomUpdateRoomList's: here the rooms do not change,
+// so none is sent.
 func TestN39_LeftWinsInRoomUpdate(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
 		c.Notify("room_update", `{"joined":[{"room_id":"y","log_id":"101","title":"Y"}],"left":[{"room_id":"y"}]}`)
-		if _, ok := lastRoom(collect(h), "y"); ok {
-			t.Error("y is in a RoomList")
-		}
+		collect(h)
 		onLoop(h, func(l *loop) {
 			if l.tracked("y") != nil {
 				t.Error("y is tracked")
