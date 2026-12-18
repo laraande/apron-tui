@@ -1,6 +1,6 @@
 ---
 name: bug-report
-description: Turn something odd the user saw in apron-tui into a BACKLOG "Bugs" entry. Reads the logs, state and code, explains the cause in plain words, adds a new sighting to an existing entry instead of a duplicate, drafts the entry for the user to accept, then opens a docs(backlog) PR through pr-ready. Writes a fix brief (fix-brief) only on request. Works from a phone. Use when the user describes unexpected behavior ("the divider was in the wrong place", "the thread showed unread") or types /bug-report. Not for fixing the bug, for a bug a review found (those go straight into the Bugs entry format), or for a problem in the tooling (skills, hooks, CI, the hand-check runner: docs/TOOLING.md, under its rules).
+description: Turn something odd the user saw in apron-tui into a BACKLOG "Bugs" entry. Reads the logs, state and code, explains the cause in plain words, adds a new sighting to an existing entry instead of a duplicate, drafts the entry for the user to accept, then opens a docs(backlog) PR through pr-ready. Writes a fix brief (fix-brief) only on request. Works from a phone. Use when the user describes unexpected behavior ("the divider was in the wrong place", "the thread showed unread") or types /bug-report. Not for fixing the bug, for a bug a review found (pr-ready step 3 files those), or for a problem in the tooling (skills, hooks, CI, the hand-check runner: docs/TOOLING.md, under its rules).
 ---
 
 # bug-report: from "what I saw" to a Bugs entry
@@ -105,9 +105,11 @@ Evidence as ids and log fields only (`"why":"opened"`, `"r":0`).
 
 ## 4. Look for the same bug
 
-Read every entry in BACKLOG "Bugs", and NOTES entries marked
-"Known bug". Same bug = same cause, not the same symptom (the divider
-bug and the thread-edit bug both show a wrong divider).
+Read every entry in BACKLOG "Bugs", the known gaps in docs/DESIGN.md
+§9.10, and NOTES entries marked "Known bug". A known gap seen on a
+real server moves back to Bugs as its entry (§9.10 says so). Same
+bug = same cause, not the same symptom (the divider bug and the
+thread-edit bug both show a wrong divider).
 
 - **Found:** draft one sentence for that entry: the date, where, and
   anything new (a new route, as the move in #167). With nothing new it

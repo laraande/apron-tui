@@ -1,7 +1,8 @@
 # Review standards
 
 The rules for writing and reviewing code in this repository, adopted
-from nit patterns (CONTRIBUTING.md, "Review standards and nits").
+from nit patterns (CONTRIBUTING.md, "Review standards and nits") or
+decided by the user.
 Reviewers, people and agents, read this before a review; a finding
 against one of these rules cites it.
 
@@ -27,7 +28,7 @@ pursued.
 
 ## Findings
 
-- A cost only a hostile or broken server can cause (CPU, memory, connections), not seen in use, is an accepted limit (docs/DESIGN.md §9.10): report it as one, rated low, once, and not at all when §9.10's table already lists it; a Security rule broken, the wrong account, server or room reached, or the user's data lost is a finding at its full rating whatever the server. Checked by: none (the reviewer reads §9.10; pr-ready step 3 files the row). (decided by the user 2026-12-18, not from a pattern)
+- A cost (CPU, memory, connections) only a hostile or broken server can cause is judged by docs/DESIGN.md §9.10: what is a known gap, what never is, a listed gap made worse. Report a known gap as one, whatever its rating; it is never dropped as a nit. Checked by: none (a reviewer reads §9.10). (decided by the user 2026-12-18)
 
 ## Go
 
