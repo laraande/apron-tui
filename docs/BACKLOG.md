@@ -936,6 +936,47 @@ the entry itself. An entry is removed in the PR that fixes it.
   scenario's checks to what the load ahead shows, or fix the extra
   load with a failing test first.
 
+### A RoomList for each room that catches up
+
+- **Kind:** bug
+- **What goes wrong:** the session sends a whole `RoomList` each time a
+  room's marks change, so at start, with n tracked rooms, each first
+  recovery sends a list of n rows: the client builds, sorts and
+  compares n rows n times (the UI keeps unchanged rows since the
+  RoomList refactor, so its share is small). While the shell is
+  blocked (an editor from Preferences), the relay in
+  `internal/ui/run.go` holds every one of them, up to 4096 lists, where
+  it holds at most one `RoomView` per room. Also, `recovered`,
+  `untrackAll`, `state`, `recoveryFailed`, `newAccount` and
+  `threadChanged` in `internal/client/roomlist.go` mark the list dirty
+  even when nothing changed, so the dirty flag's shortcut misses them.
+- **Where seen:** the second code review of the RoomList refactor
+  (refactor/roomlist-snapshot, PR #380), 2026-12-17; not seen in use.
+- **Severity:** low: it costs only with hundreds of rooms (memory
+  while blocked, start time on the Raspberry Pi).
+- **Fix:** fix lane: send at most one `RoomList` per loop turn, before
+  the first event of the turn that changed the rooms, or let the relay
+  keep one held `RoomList` per session where no event depends on the
+  older one; mark dirty only on a real change. A test with many rooms
+  asserting the number of lists sent.
+
+### A room tracked again keeps its old ready mark
+
+- **Kind:** bug
+- **What goes wrong:** a room that was tracked, became direct (a server
+  frame without `history`), and is tracked again (history back, the
+  next listing) keeps the `Ready` it had: the sidebar shows no … while
+  it catches up again. `listing`, `put` and `untrackAll` in
+  `internal/client/roomlist.go` keep the marks on purpose; nothing
+  resets them when the row is tracked again. The UI before the
+  RoomList refactor did the same.
+- **Where seen:** the second code review of the RoomList refactor
+  (PR #380), 2026-12-17; pre-existing.
+- **Severity:** low: the history capability rarely comes and goes.
+- **Fix:** with the deferred questions on losing and regaining the
+  history capability (M2.4): reset `Ready` and `Failed` when a row goes
+  from direct to tracked, with a failing test first.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
