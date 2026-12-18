@@ -140,7 +140,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing`, `TestN41_StoppedPingerKeepsWriteInProgress`, `TestN41_StoppedPingerSendsNoMore` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
-| N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
+| N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle`, `TestN44_JoinJoinedNameBeforeListedID` | open, interim; `/join` (M3.1d3, 2026-12-18): the joined rooms first, by ID then by name, then the listing of the rooms not joined, by ID then by title (the user's decision, the slice's B4); two matches at a step say `matches 2 rooms: use the room_id` |
 | N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin` signs in on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02; on the demo not observed yet (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`). A local apron-go/11 binds an email sign-in's token to the `Origin` of the connection that signed in, 2026-12-02 |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent`, `TestN46_LoginTokenInSignupOnly` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
@@ -212,7 +212,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow`, `TestN141_IntentResentUnchangedAfterWait` | open, interim; a write that sets state goes again after the wait with the same `id` and params, checked first (N141); clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_OtherUserWrittenMayHaveBeenSent`, `TestLeaveQuestionKeepsItsAccount` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>`; the `/leave` question's `y` under another `user_id` sends nothing: `nothing sent: you are signed in as another account now`, M3.1d2, 2026-12-18, the text agreed by the user, 2026-12-18 |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
-| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame`, `TestStatusLinesWithoutStatus`, `TestN116_StartOfLocalNameCompletes`, `TestN116_LeaveIsLocal`, `TestLeaveTakesNothing` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16; `/nick`, and `/status`, `/mute`, `/unmute` unless the frame lacks `status` and the server has commands, run in the client as the requests they match (§4.1's own case, no departure), M3.1b3, 2026-12-16 (`TestStatusLinesWithoutStatus`); a line that is a strict start of a local command's name (`/set`, `/re`) completes on Enter and sends nothing, the server's command of that name reached by `Esc`, then Enter, or with more words, M3.1c1, 2026-12-17 (`TestN116_StartOfLocalNameCompletes`); the same for a strict start of a listed server command's name (`/emb` puts `/embed-terminal `; the name in full sends it), M3.1c4, 2026-12-17 (`TestN116_StartOfServerNameCompletes`); `/leave` local as `room_leave` where the frame has `rooms` or is not known yet (§4.1's own case), and `/leave` with words after it refused, never sent (a departure: a server's `/leave <words>` cannot be reached while the frame has `rooms`), M3.1d2, 2026-12-18 (`TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`) |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame`, `TestStatusLinesWithoutStatus`, `TestN116_StartOfLocalNameCompletes`, `TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`, `TestN116_JoinIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16; `/nick`, and `/status`, `/mute`, `/unmute` unless the frame lacks `status` and the server has commands, run in the client as the requests they match (§4.1's own case, no departure), M3.1b3, 2026-12-16 (`TestStatusLinesWithoutStatus`); a line that is a strict start of a local command's name (`/set`, `/re`) completes on Enter and sends nothing, the server's command of that name reached by `Esc`, then Enter, or with more words, M3.1c1, 2026-12-17 (`TestN116_StartOfLocalNameCompletes`); the same for a strict start of a listed server command's name (`/emb` puts `/embed-terminal `; the name in full sends it), M3.1c4, 2026-12-17 (`TestN116_StartOfServerNameCompletes`); `/leave` local as `room_leave` where the frame has `rooms` or is not known yet (§4.1's own case), and `/leave` with words after it refused, never sent (a departure: a server's `/leave <words>` cannot be reached while the frame has `rooms`), M3.1d2, 2026-12-18 (`TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`); `/join <name>` local as `room_join` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.1d3, 2026-12-18 (`TestN116_JoinIsLocal`) |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
@@ -248,6 +248,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N150 | A live joiner's name is kept (N85) against `membership.json` step 27 | upstream | M3 | `TestN150_JoinerNameKept` | open, interim (the user, 2026-12-17: M3.1d1, B6); found by M3.1d1 when `membership.json` first ran; interim: keep N85's behavior; `TestSessionFixtures` leaves the fixture's `users` state out (`fixtureIgnored`) |
 | N151 | What aprond answers to `room_join` of an unknown room and to `room_list` `not_joined` | observe | M3 | `TestIntegrationJoinLeave` | observed: aprond (a checkout 13 commits after the hand-check pin `3b08304`, at `b9ca7aa`) answers `room_join` of an unknown room with `invalid_params` and the message `Unknown room "x"`, and `room_list` `not_joined` in its own order with `members`, 2026-12-17; the demo not observed; still open |
 | N152 | A gap row asked from below at the memory limit loads from above | ours | M2 | `TestN152_GapFromBelowAtLimitLoadsNewer`, `TestN152_GapFromBelowAfterViewTrimLoadsNewer`, `TestN152_GapFromAboveAtLimitTrimsToNewest`, `TestN152_HeldGapLoadAtLimitStaysForward`, `TestN152_HeldGapLoadAtLimitOverReconnect`, `TestN152_GapRowFromBelowAtLimitAsks`, `TestN152_GapShrunkFromAboveHoldsR`, `TestN152_LoadAheadFromBelowAtLimitAsksOnce` | open, interim; decided by the user, 2026-12-18; spec-architect checked; a choice of ours, no spec rule; from the fix `fix/gap-row-memory-limit` |
+| N153 | A `not_joined` answer can't say it is partial, and there is no lookup by title | upstream | M3 | `TestN153_PartialListingNoRoom` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` (M3.1d3) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1280,6 +1281,18 @@ into its output under the same label.
   filtered by id from then on.
 - Code: `cmd/apron-tui/tail.go` (`tailer.rooms`). Test:
   `TestN44_RoomFilterAmbiguousTitle`.
+- `/join #general` (M3.1d3, 2026-12-18; the user's decision, the
+  slice's B4) looks in two places in order: the joined rooms and
+  threads, by `room_id` then by the name the sidebar shows; then the
+  last listing of the rooms not joined, by `room_id` then by title.
+  An exact `room_id` wins within each place, but a joined room's name
+  comes before a listed room's `room_id`: with a joined room named
+  `general` and a room not joined whose ID is `general`, `/join
+  general` says `already in #general`, and the other room can't be
+  joined by that name. Two matches at one step say `#general matches 2
+  rooms: use the room_id` and send nothing. Code:
+  `internal/ui/join.go` (`joinFind`). Test:
+  `TestN44_JoinJoinedNameBeforeListedID`.
 
 ### N45. Does a server deny a token on a connection without `Origin`? (§3.2.1, §4.10, §4.12.4)
 
@@ -3572,7 +3585,10 @@ return cr|lf` or `/add-server` can never be reached from this client.
   slice's B1): that line matches no request, so this departs from the
   bullet, and a server's own `/leave <words>` cannot be reached from
   the input while the frame has `rooms` (`TestN116_LeaveIsLocal`,
-  `TestLeaveTakesNothing`). `/upload` and `/notify`
+  `TestLeaveTakesNothing`). Since M3.1d3 (2026-12-18) `/join <name>`
+  runs in the client as `room_join` for the room of that name or ID
+  on the current server, under the same gates (the bullet's own
+  example, no departure; `TestN116_JoinIsLocal`). `/upload` and `/notify`
   are kept back until M4: never sent as a `command` (a local path must
   not reach the server). A `\n` on a one-line command runs it as Enter
   does (design §8.3). This is for lines the
@@ -3606,7 +3622,8 @@ return cr|lf` or `/add-server` can never be reached from this client.
   `TestSlashLineGoesToServer`, `TestCommandKeysAndQuit`,
   `TestCommandKeptBackUntilM4`, `TestN116_StartOfLocalNameCompletes`
   (`internal/ui/completion.go`, `compKey`); `internal/ui/localcmd.go`
-  (`leaveLine`), `TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`.
+  (`leaveLine`), `TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`;
+  `internal/ui/join.go` (`joinLine`), `TestN116_JoinIsLocal`.
 
 ### N117. A confirmed post to no room, or to a room gone since (§3.5.1)
 
@@ -4556,6 +4573,27 @@ Not a spec question: the protocol has no memory limit. Design choice
   `TestN152_LoadAheadFromBelowAtLimitDroppedAsk`,
   `TestN152_LoadAheadFromAboveAtLimitKeepsUp`,
   `TestN152_LoadAheadFromBelowAtLimitTap`.
+
+### N153. A `not_joined` listing can't say it is partial, and rooms can't be looked up by title (§4.2.1)
+
+Clarification needed (upstream).
+
+- Spec: `room_list` with `filter: "not_joined"` answers with rooms, and
+  §4.2.1 lets the server leave some out; the answer has no field that
+  says it is partial. A client that asks for a room by name can't tell a
+  room that does not exist from one the server left out. The apron-tui
+  snapshot keeps at most 500 rooms and counts the rest (`More`), so it
+  has the same gap on its side. There is no request that finds a room
+  by its title.
+- Interim answer (M3.1d3, B14, decided by the user, 2026-12-18): keep
+  `no room #x on <server>` for a name the listing lacks, even when
+  `More` is above 0; a valid `room_id` is still queued as typed, and the
+  README says a room the listing lacks, a thread not joined among them,
+  is joined by its ID.
+- What would settle it: the spec marking a partial answer, or a lookup
+  by title.
+- Code and test: `internal/ui/join.go` (`joinEnded`, `// N153:`);
+  `TestN153_PartialListingNoRoom`.
 
 ## Closed
 
