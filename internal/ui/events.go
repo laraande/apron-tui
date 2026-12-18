@@ -31,7 +31,8 @@ import (
 // that returns a command. An event without a case (CheckpointMoved,
 // UserRemoved, RoomRestarted) changes nothing on screen: a restarted
 // room's saved cursor is its session's to forget (D-M1), and its view
-// and Unread follow.
+// and Unread follow. Nor does RoomList yet: the sidebar follows the
+// events it stands for.
 func (m *Shell) event(msg serverMsg) tea.Cmd {
 	i := msg.i
 	if i < 0 || i >= len(m.servers) {

@@ -199,7 +199,7 @@ func TestEventOneSwitch(t *testing.T) {
 	}
 	// The events event's comment names as having no case; any other event
 	// without one would be dropped without a word.
-	noCase := map[string]bool{"CheckpointMoved": true, "UserRemoved": true, "RoomRestarted": true}
+	noCase := map[string]bool{"CheckpointMoved": true, "UserRemoved": true, "RoomRestarted": true, "RoomList": true}
 	for ev := range evs {
 		switch {
 		case seen[ev] && noCase[ev]:

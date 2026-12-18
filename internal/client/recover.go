@@ -590,6 +590,8 @@ func (l *loop) complete(t *track, r *recovery) {
 	if wasFailed {
 		l.emit(RoomRecovery{RoomID: room, Phase: PhaseLive})
 	}
+	l.st.side.recovered(room)
+	l.sendRooms()
 	l.emit(RoomRecovered{RoomID: room})
 	l.startFill(t, r)
 	// A frame during the recovery reported a head past C: the records
@@ -666,6 +668,8 @@ func (l *loop) failWith(r *recovery, ev RoomRecovery) {
 		// Reported once until a recovery completes; each room record frame
 		// tries again, and a repeat goes to the debug log only. A failure
 		// after a reported delay is reported too.
+		l.st.side.recoveryFailed(r.room)
+		l.sendRooms()
 		l.emit(ev)
 	}
 	if ev.RetryIn == 0 {

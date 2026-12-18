@@ -369,6 +369,8 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		}
 	}
 	if len(ev.Joined)+len(ev.Updated)+len(ev.Left) > 0 {
+		l.st.side.update(ev.Joined, ev.Updated, ev.Left)
+		l.sendRooms()
 		l.emit(ev)
 	}
 	for _, id := range roomIDs(slices.Concat(u.Joined, u.Updated)) {

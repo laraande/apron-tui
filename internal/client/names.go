@@ -210,6 +210,8 @@ func (l *loop) resendPeople(ids []string) {
 		}
 	}
 	if len(ev.Updated) > 0 {
+		l.st.side.update(nil, ev.Updated, nil)
+		l.sendRooms()
 		l.emit(ev)
 	}
 }

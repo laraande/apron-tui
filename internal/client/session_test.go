@@ -97,8 +97,11 @@ func start(t *testing.T, srv *fakeserver.Server, mut func(*Config)) *harness {
 	ctx, cancel := context.WithCancel(t.Context())
 	h := &harness{t: t, srv: srv, s: s, events: make(chan Event, 1<<14), done: make(chan error, 1), cancel: cancel}
 	go func() { h.done <- s.Run(ctx) }()
+	see, seen := watchRooms(t, ctx, cancel)
 	go func() {
+		defer seen()
 		for e := range s.Events() {
+			see(e)
 			if u, ok := e.(Unread); ok {
 				h.mu.Lock()
 				if h.epochs == nil {

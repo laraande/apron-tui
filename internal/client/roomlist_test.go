@@ -1,0 +1,316 @@
+package client
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"testing/synctest"
+
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+)
+
+// rowsOf is a RoomList's rows as "id:flags", flags among t (Tracked), r
+// (Ready), f (Failed), c (Changed).
+func rowsOf(rl RoomList) []string {
+	var out []string
+	for _, r := range rl.Rooms {
+		f := ""
+		for _, x := range []struct {
+			on bool
+			c  string
+		}{{r.Tracked, "t"}, {r.Ready, "r"}, {r.Failed, "f"}, {r.Changed, "c"}} {
+			if x.on {
+				f += x.c
+			}
+		}
+		out = append(out, r.ID+":"+f)
+	}
+	return out
+}
+
+// sent is what sb sends now: its RoomList, or none.
+func sent(sb *sidebar) []RoomList {
+	var out []RoomList
+	sb.send(func(e Event) { out = append(out, e.(RoomList)) })
+	return out
+}
+
+// sidebarRows is sb's rows, as rowsOf gives them.
+func sidebarRows(t *testing.T, sb *sidebar) []string {
+	t.Helper()
+	sb.sent = RoomList{Listed: !sb.listed} // send it whatever it holds
+	got := sent(sb)
+	if len(got) != 1 {
+		t.Fatalf("sent %d RoomLists", len(got))
+	}
+	return rowsOf(got[0])
+}
+
+// A full listing replaces the rooms, sorted by room_id; a room listed
+// before keeps its marks. docs/DESIGN.md §5.2 step 6.
+func TestRoomListFullListingReplaces(t *testing.T) {
+	var sb sidebar
+	sb.listing([]Room{{ID: "b", Tracked: true}, {ID: "a", Tracked: true}}, false)
+	sb.recovered("a")
+	sb.threadChanged("b", true)
+	sb.listing([]Room{{ID: "c", Tracked: true}, {ID: "a", Title: "A", Tracked: true}}, false)
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"a:tr", "c:t"}) {
+		t.Errorf("rows %v", got)
+	}
+	if !sb.listed || sb.rows["a"].Title != "A" {
+		t.Errorf("listed %v, a %+v", sb.listed, sb.rows["a"])
+	}
+}
+
+// N6: a partial listing (a history request without room_id) adds the
+// rooms it names and keeps the others as they are.
+func TestN6_PartialListingAddsRooms(t *testing.T) {
+	var sb sidebar
+	sb.listing([]Room{{ID: "a", Title: "kept"}}, true)
+	sb.listing([]Room{{ID: "a", Title: "new title"}, {ID: "b"}}, true)
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"a:", "b:"}) {
+		t.Errorf("rows %v", got)
+	}
+	if sb.listed || sb.rows["a"].Title != "kept" {
+		t.Errorf("listed %v, a %+v", sb.listed, sb.rows["a"])
+	}
+}
+
+// A room_update (§4.2.3): joined adds, updated changes only a room
+// joined (marks kept), left removes.
+func TestRoomListUpdate(t *testing.T) {
+	var sb sidebar
+	sb.listing([]Room{{ID: "a", Tracked: true}, {ID: "b"}}, false)
+	sb.recoveryFailed("a")
+	sb.update([]Room{{ID: "j", Tracked: true}}, []Room{{ID: "a", Title: "A", Tracked: true}, {ID: "x"}}, []string{"b"})
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"a:trf", "j:t"}) {
+		t.Errorf("rows %v", got)
+	}
+	if sb.rows["a"].Title != "A" {
+		t.Errorf("a %+v", sb.rows["a"])
+	}
+}
+
+// N39 in room_update: a room in both joined and left is left, and no
+// RoomList shows it.
+func TestN39_LeftWinsInRoomList(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", `{"joined":[{"room_id":"y","log_id":"101","title":"Y"},{"room_id":"z","log_id":"101","title":"Z"}],"left":[{"room_id":"y"}]}`)
+		rls := eventsOf[RoomList](collect(h))
+		if len(rls) != 1 || !slices.Equal(rowsOf(rls[0]), []string{"a:tr", "z:t"}) {
+			t.Errorf("room lists %+v", rls)
+		}
+	})
+}
+
+// Rooms are learned from messages while the server has no rooms, or went
+// live without a listing (§3.4, N62); not from a notice, nor an invalid
+// id, nor before the listing of a server with rooms.
+func TestRoomListLearnsFromMessages(t *testing.T) {
+	var sb sidebar
+	sb.server(&proto.Server{Capabilities: []string{"rooms", "history"}})
+	sb.message(ChangeNew, "early", "")
+	sb.state(Live) // N62: the listing was refused
+	sb.message(ChangeNew, "late", "Late")
+	sb.message(ChangeNotice, "notice", "")
+	sb.message(ChangeNew, "bad id", "")
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"late:"}) || sb.rows["late"].Title != "Late" {
+		t.Errorf("rows %v", got)
+	}
+	sb = sidebar{}
+	sb.server(&proto.Server{Capabilities: []string{"history"}})
+	sb.message(ChangeEdited, "r", "")
+	sb.message(ChangeNew, "r", "a title that comes later")
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"r:"}) || sb.rows["r"].Title != "" {
+		t.Errorf("rows %v, r %+v", got, sb.rows["r"])
+	}
+}
+
+// A sign-out empties the rooms; a connection that goes live without a
+// listing (N62), and a server frame without history (P-M3), leave every
+// room direct.
+func TestRoomListSignOutAndUntrack(t *testing.T) {
+	var sb sidebar
+	sb.listing([]Room{{ID: "a", Tracked: true}}, false)
+	sb.state(Live)
+	sb.server(&proto.Server{Capabilities: []string{"rooms"}})
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"a:"}) {
+		t.Errorf("history removed: %v", got)
+	}
+	sb.listing([]Room{{ID: "a", Tracked: true}}, false)
+	sb.state(Backoff)
+	sb.state(Connecting)
+	if sb.listed {
+		t.Error("listed on a new connection")
+	}
+	sb.state(Live)
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"a:"}) {
+		t.Errorf("live without a listing: %v", got)
+	}
+	sb.state(SignedOut)
+	if got := sidebarRows(t, &sb); len(got) != 0 || sb.listed {
+		t.Errorf("signed out: %v, listed %v", got, sb.listed)
+	}
+}
+
+// Ready and Failed: a recovery makes a room ready; a failure too, and
+// marks it failed until a recovery completes. Another account brings
+// back the … of a room that did not fail, and its threads' marks go
+// (docs/DESIGN.md §5.7).
+func TestRoomListReadyAcrossAccounts(t *testing.T) {
+	var sb sidebar
+	sb.listing([]Room{{ID: "x", Tracked: true}, {ID: "y", Tracked: true}, {ID: "t"}}, false)
+	sb.recoveryFailed("x")
+	sb.recovered("y")
+	sb.threadChanged("t", true)
+	sb.threadChanged("gone", true) // not a row: nothing
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"t:c", "x:trf", "y:tr"}) {
+		t.Errorf("rows %v", got)
+	}
+	sb.newAccount()
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"t:", "x:trf", "y:t"}) {
+		t.Errorf("another account: %v", got)
+	}
+	sb.recovered("x")
+	sb.newAccount()
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"t:", "x:t", "y:t"}) {
+		t.Errorf("after x recovered: %v", got)
+	}
+}
+
+// A RoomList is sent only when it differs from the last one sent; People
+// count by what they hold.
+func TestRoomListSentWhenChanged(t *testing.T) {
+	var sb sidebar
+	if got := sent(&sb); len(got) != 0 {
+		t.Errorf("no rooms: %+v", got)
+	}
+	people := func() *People { return &People{Known: true, Others: []Person{{UserID: "bob", Name: "Bob"}}} }
+	sb.listing([]Room{{ID: "dm", Private: true, People: people()}}, false)
+	if got := sent(&sb); len(got) != 1 || !got[0].Listed {
+		t.Errorf("listed: %+v", got)
+	}
+	sb.update(nil, []Room{{ID: "dm", Private: true, People: people()}}, nil)
+	sb.recovered("nothing")
+	if got := sent(&sb); len(got) != 0 {
+		t.Errorf("the same again: %+v", got)
+	}
+	sb.update(nil, []Room{{ID: "dm", Private: true, People: &People{Known: true}}}, nil)
+	if got := sent(&sb); len(got) != 1 {
+		t.Errorf("people changed: %+v", got)
+	}
+}
+
+// The listing's RoomList comes before Live, with each room as the
+// session tracks it; its recovery makes it ready; a reconnect keeps the
+// marks; a sign-out sends no rooms before it says so.
+func TestRoomListAcrossConnections(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1"), tRec("100")), nil)
+		evs := collect(h)
+		at := slices.IndexFunc(evs, func(e Event) bool { _, ok := e.(RoomList); return ok })
+		live := slices.IndexFunc(evs, func(e Event) bool { sc, ok := e.(StateChanged); return ok && sc.State == Live })
+		if at < 0 || live < at {
+			t.Fatalf("RoomList at %d, Live at %d", at, live)
+		}
+		if rl := evs[at].(RoomList); !rl.Listed || !slices.Equal(rowsOf(rl), []string{"a:t", "t:"}) {
+			t.Errorf("listing %+v", rl)
+		}
+		hr := c.Take("history", `{"room_id":"a","before":"100"}`)
+		c.Reply(hr.ID, page("", "", false, "100", "1"))
+		if rls := eventsOf[RoomList](collect(h)); len(rls) != 1 || !slices.Equal(rowsOf(rls[0]), []string{"a:tr", "t:"}) {
+			t.Errorf("recovered %+v", rls)
+		}
+		c.Close()
+		evs = collect(h)
+		rls := eventsOf[RoomList](evs)
+		if len(rls) != 1 || rls[0].Listed || !slices.Equal(rowsOf(rls[0]), []string{"a:tr", "t:"}) {
+			t.Errorf("connection lost: %+v", rls)
+		}
+		c = srv.Accept()
+		c.SendServer(histServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		rl := c.Expect("room_list")
+		c.ReplyError(rl.ID, -32001, "no rooms for you")
+		evs = nil
+		for e := range h.events { // until Run ends
+			evs = append(evs, e)
+		}
+		at = slices.IndexFunc(evs, func(e Event) bool { rl, ok := e.(RoomList); return ok && len(rl.Rooms) == 0 })
+		out := slices.IndexFunc(evs, func(e Event) bool { sc, ok := e.(StateChanged); return ok && sc.State == SignedOut })
+		if at < 0 || out < at {
+			t.Errorf("empty RoomList at %d, SignedOut at %d", at, out)
+		}
+	})
+}
+
+// N62: a room_list answered unsupported goes live without a listing: the
+// rooms of the last connection stay, direct, sent before Live; and the
+// rooms are learned from messages.
+func TestN62_UnsupportedListingUntracksRooms(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c.Close()
+		c = srv.Accept()
+		c.SendServer(histServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		rl := c.Expect("room_list")
+		c.ReplyError(rl.ID, -32601, "no")
+		evs := collect(h)
+		live := slices.IndexFunc(evs, func(e Event) bool { sc, ok := e.(StateChanged); return ok && sc.State == Live })
+		var last RoomList
+		for _, e := range evs[:max(live, 0)] {
+			if rl, ok := e.(RoomList); ok {
+				last = rl
+			}
+		}
+		if live < 0 || last.Listed || !slices.Equal(rowsOf(last), []string{"a:r"}) {
+			t.Errorf("before Live (at %d): %+v", live, last)
+		}
+		c.Notify("message", m("200", "200", "b"))
+		rls := eventsOf[RoomList](collect(h))
+		if len(rls) != 1 || !slices.Equal(rowsOf(rls[0]), []string{"a:r", "b:"}) {
+			t.Errorf("learned %+v", rls)
+		}
+	})
+}
+
+// Another account brings back the … of the tracked rooms, before the
+// sign-in says so; the same account under a new user_id keeps them (N70).
+func TestRoomListAnotherAccount(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("user", `{"new":{"user_id":"ada2"},"old":{"user_id":"ada"}}`)
+		if rls := eventsOf[RoomList](collect(h)); len(rls) != 0 {
+			t.Errorf("same account: %+v", rls)
+		}
+		c.Notify("user", `{"you":{"user_id":"bob"}}`)
+		evs := collect(h)
+		at := slices.IndexFunc(evs, func(e Event) bool { _, ok := e.(RoomList); return ok })
+		id := slices.IndexFunc(evs, func(e Event) bool { _, ok := e.(IdentityChanged); return ok })
+		if at < 0 || id < at || !slices.Equal(rowsOf(evs[at].(RoomList)), []string{"a:t"}) {
+			t.Errorf("RoomList at %d, IdentityChanged at %d: %v", at, id, evs)
+		}
+	})
+}
+
+// The ◦ of a thread with news past T comes as Changed (M3.1a B3).
+func TestRoomListThreadChanged(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c, _ := threadLive(t, map[string]store.LogID{"t": 100})
+		collect(h)
+		c.Notify("message", from("130", "t", "bob"))
+		rls := eventsOf[RoomList](collect(h))
+		if len(rls) != 1 || !strings.Contains(strings.Join(rowsOf(rls[0]), " "), "t:c") {
+			t.Errorf("room lists %+v", rls)
+		}
+	})
+}

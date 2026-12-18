@@ -262,6 +262,9 @@ func (s *Session) Run(ctx context.Context) error {
 			return err
 		}
 		if ee.State == SignedOut || (ee.Permanent && !st.signedIn) {
+			// The rooms go with a sign-out, before the event says so.
+			st.side.state(ee.State)
+			st.side.send(func(e Event) { s.emit(ctx, e) })
 			// Ended before it says so: the UI may Adopt this session as
 			// soon as it has the event (found by the M2.3d2 code
 			// review). Nothing below touches the outbox or st.
@@ -281,6 +284,8 @@ func (s *Session) Run(ctx context.Context) error {
 		case <-s.now:
 		default:
 		}
+		st.side.state(Backoff)
+		st.side.send(func(e Event) { s.emit(ctx, e) })
 		s.emit(ctx, StateChanged{State: Backoff, Reason: ee.Reason, Brief: ee.brief(), RetryAfter: ee.RetryAfter, Err: ee.Err, Delay: d})
 		if !s.wait(ctx, d) {
 			return ctx.Err()

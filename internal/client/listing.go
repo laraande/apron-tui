@@ -60,6 +60,8 @@ func (l *loop) applyList(res jsontext.Value) error {
 	for i := range joined {
 		joined[i].Tracked = l.trackable(joined[i].ID)
 	}
+	l.st.side.listing(joined, false)
+	l.sendRooms()
 	l.emit(RoomsListed{Joined: joined})
 	l.goLive()
 	l.trackListed(inJoined)

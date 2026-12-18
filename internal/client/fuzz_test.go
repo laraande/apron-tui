@@ -25,7 +25,8 @@ func FuzzApplyMessage(f *testing.F) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		log := slog.New(slog.DiscardHandler)
-		l := &loop{s: &Session{log: log, events: make(chan Event, 8)}, ctx: ctx}
+		// A server with rooms: no message adds one (RoomList).
+		l := &loop{s: &Session{log: log, events: make(chan Event, 8)}, ctx: ctx, st: &sessionState{side: sidebar{hasRooms: true}}}
 		l.store = store.New(store.Config{History: true, Logger: log})
 		for _, raw := range []string{x, y} {
 			l.applyMessage(jsontext.Value(raw))

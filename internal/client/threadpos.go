@@ -118,6 +118,8 @@ func (st *sessionState) syncThreads(emit func(Event)) {
 	for _, room := range slices.Sorted(maps.Keys(st.threadSent)) {
 		if !now[room] {
 			delete(st.threadSent, room)
+			st.side.threadChanged(room, false)
+			st.side.send(emit)
 			emit(ThreadChanged{RoomID: room})
 		}
 	}
@@ -127,6 +129,8 @@ func (st *sessionState) syncThreads(emit func(Event)) {
 				st.threadSent = map[string]bool{}
 			}
 			st.threadSent[room] = true
+			st.side.threadChanged(room, true)
+			st.side.send(emit)
 			emit(ThreadChanged{RoomID: room, Changed: true})
 		}
 	}
