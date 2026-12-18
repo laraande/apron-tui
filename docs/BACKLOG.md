@@ -994,6 +994,27 @@ the entry itself. An entry is removed in the PR that fixes it.
   both (distinct valid `user_id`s, still decoding no more than the
   ids), bounded as `TestNotJoinedCap` checks.
 
+### `TestJoinLeaveHold` can see the two results in the other order
+
+- **Kind:** bug
+- **What goes wrong:** `TestJoinLeaveHold`
+  (`internal/client/membership_test.go`) expects the join of `general`
+  to end before the leave of `ops`. `namedLive` returns once it has
+  replied to the recovery requests, maybe before the client has applied
+  them. A join or leave is checked only when its room is ready, so the
+  join can wait while `general` still recovers, and the leave of `ops`
+  (not tracked, ready at once) ends first. The results carry their
+  keys, so their order across rooms means nothing.
+- **Where seen:** CI on main at the merge of #388 (2026-12-18), and
+  #390's arm64 test job on the same base: `memberships [{Key:2
+  Room:ops …} {Key:1 Room:general Join:true …}]`.
+- **Severity:** medium: the app is not affected, but each failure
+  turns CI red, on main or on any PR, and blocks the merge (`ci-ok` is
+  required) until someone re-runs the job.
+- **Fix:** fix lane, tests only: compare the results by key, not by
+  order (or `synctest.Wait()` after `namedLive`), and check the other
+  tests in the file for the same assumption.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
