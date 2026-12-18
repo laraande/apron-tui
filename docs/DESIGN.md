@@ -232,11 +232,12 @@ each time it changes: the answer to `AskNotJoined`, one
 server frame lists `rooms`, with a 30 s wait. It holds the rooms in the
 server's order (at most 500, and how many more there were), each with its
 `room_id`, title, private flag and member count; whether an ask waits; and
-the last error. The answer's `users` are taken into the kept users, under their cap, as the
-joined listing's are. A `room_update` `joined` takes a room out. It is kept across
-a reconnect as the same `user_id`, and emptied on another `user_id`, a
-sign-out and a server frame without `rooms`; a connection that ends while an
-ask waits ends the wait with no error. The UI asks for it from slice M3.1d3.
+the last error. The answer's `users` are taken into the kept users, under
+their cap, as the joined listing's are. A `room_update` `joined` takes a
+room out. It is kept across a reconnect as the same `user_id`, and emptied
+on another `user_id`, a sign-out and a server frame without `rooms`; a
+connection that ends while an ask waits ends the wait with no error. The UI
+asks for it from slice M3.1d3.
 
 `tail` and `pipe` use the same `client.Session` without `ui`.
 

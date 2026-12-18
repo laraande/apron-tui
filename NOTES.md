@@ -181,7 +181,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
 | N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows`, `TestSignInOtherUserDropsPanes`, `TestN84_LeaveSentUntilListed`, `TestN84_RefusedRelistingLearnsFromMessages`, `TestN84_RefusedRelistingTracksNoJoined` | open, interim; after a refused re-listing the sidebar is unlisted, untracked and learns rooms from messages, as N62's first connection; a UI sign-in as another user drops the old user's panes (2026-12-09) |
-| N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople`, `TestN85_JoinerNameForEveryUser`, `TestN85_NullNameClears` | open, interim; clarification needed, the user raises it; observed (M3.1d1): the normative fixture `membership.json` step 27 expects no kept user for a live joiner, against the joiner's name this interim keeps, so `TestSessionFixtures` leaves its `users` state out (docs/BACKLOG.md; the user decides) |
+| N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople`, `TestN85_JoinerNameForEveryUser`, `TestN85_NullNameClears` | open, interim; clarification needed, the user raises it; the normative fixture `membership.json` step 27 expects no kept user for a live joiner, against the joiner's name this interim keeps: N150 |
 | N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`, `TestN86_ViewReactorsToldApart` | open, interim; authors from the kept user object (M2.4f1); reactors in the view overlay (M2.4f2) |
 | N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename), `TestN87_NewUserIDAndRemovedAccount`, `TestN87_RenameAfterNewUserID`, `TestN87_NewUserIDWithoutName`, `TestN87_YourNewUserID`, `TestN87_NewUserIDLinkedBeforeNamed` | open, interim |
 | N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
@@ -238,13 +238,15 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads) |
 | N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice |
 | N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile` |
-| N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires`, `TestN143_LeaveWaitsOnFailedRecovery` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why; a join or leave waits too (M3.1d1), though its check reads only the sidebar: the user's question whether it goes |
+| N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why; a join or leave is written, not held (M3.1d1, decided by the user, 2026-12-17: its check reads only the sidebar) |
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
 | N145 | The link from a `~private` notice to the command it answers | upstream | M3 | `TestN145_PrivateNoticeWhileWritten`, `TestN145_RoomlessAnswerUnderItsLine`, `TestN145_RoomlessAnswerKeptOnFailure`, `TestN145_RoomlessAnswerWithNameWritten`, `TestN145_AnswerAfterTheRoomLeft` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim, set in M3.1b4 (B5): linked while the command is written with no result and the rooms are the same (or both none), shown under its line in the server log; observed: aprond sends `/help`'s notice before its result, in the command's room, by reading its source, 2026-12-17; the live check is `handcheck/m3.1b4.hc`; linking while stalled and a roomless answer's 3 lines kept by the user, 2026-12-17 (N145's Cost) |
 | N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends`, `TestN146_JoinLeaveNeverWrittenWithoutRooms`, `TestN146_JoinWrittenThenRoomsGone`, `TestN146_StalledLeaveRetryAfterRoomsGone`, `TestN146_StalledLeaveSecondRetryKeepsPendingCall`, `TestN146_JoinLateErrorAfterSecondRetryBeforeStep`, `TestN146_CommandLateErrorUnderReplacedIDIgnored`, `TestN146_JoinLateErrorUnderReplacedIDIgnored` | open, interim; `room_join` and `room_leave` without `rooms` the same way (M3.1d1, found by its code and spec reviews: `this server has no rooms to join or leave`, or a failed row as `NoRoomsCapability`); clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
 | N147 | A.3's "not preceded by a letter or digit": ASCII or any Unicode letter | upstream | M3 | `TestN147_HashAfterNonASCIILetterOpens` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 code and spec reviews, 2026-12-17; interim: ASCII letters and digits (brief M3.1c2, B1): `é#o` opens the `#` popup, `tag#ops` does not |
 | N148 | A legal `room_id` with no `#` form (§2.4 against A.3) | upstream | M3 | `TestN148_IDWithNoHashFormNotInserted`, `TestCompletionRoomsUnsafe` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 spec review, 2026-12-17; interim: the user's B5 (M3.1c2, 2026-12-17): listed, marked `[≈]`, and never inserted, with its own notice |
 | N149 | A command list kept for one `user_id`, asked per connection (`ext:command_list`) | upstream | M3 | `TestN149_KeptForOneUserID` | open, interim (the user, 2026-12-17: M3.1c4, B7, B8); found in M3.1c4's brief; interim: a list is kept across a reconnect as the same `user_id`, shown until the new connection's first `/` asks again, replaced by the answer and kept on a failure; dropped on another `user_id` (a tokenless guest's every connection included), sign-out, and a server frame without `ext:command_list` or `command`; a frame with `ext:command_list` and without `command` breaks the extension's rule and is never asked; observed: aprond (`3b08304`) lists `help`, `avatar`, `embed-terminal [<title>]` and `embed-append [<markdown>]` to every user, `kick` only to a room's creator or a moderator, `emoji add` only to a connection offered `ext:emoji`, by reading its source, 2026-12-17; the live check is `handcheck/m3.1c4.hc` |
+| N150 | A live joiner's name is kept (N85) against `membership.json` step 27 | upstream | M3 | `TestN150_JoinerNameKept` | open, interim (the user, 2026-12-17: M3.1d1, B6); found by M3.1d1 when `membership.json` first ran; interim: keep N85's behavior; `TestSessionFixtures` leaves the fixture's `users` state out (`fixtureIgnored`) |
+| N151 | What aprond answers to `room_join` of an unknown room and to `room_list` `not_joined` | observe | M3 | `TestIntegrationJoinLeave` | observed: aprond (a checkout 13 commits after the hand-check pin `3b08304`, at `b9ca7aa`) answers `room_join` of an unknown room with `invalid_params` and the message `Unknown room "x"`, and `room_list` `not_joined` in its own order with `members`, 2026-12-17; the demo not observed; still open |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4251,16 +4253,15 @@ could send the write again over another device's change.
   say why it waits.
 - What would settle it: the spec saying what a client may assume of a
   room it could not recover.
-- Join and leave (slice M3.1d1): `room_join` and `room_leave` are writes
-  that set state, so they wait too, and a leave of the broken room waits
-  until its recovery completes (`x` discards it). Their check reads only
-  the sidebar's rows, which this connection's listing refreshed, not the
-  room's history, so the reason above does not apply to them; on a
-  connection live without a listing (N62) they are sent unchecked. The
-  question to the user (found by the M3.1d1 code and spec reviews): let
-  them go on a failed recovery? Interim: they wait, as decided above.
+- Join and leave (slice M3.1d1): `room_join` and `room_leave` are not held
+  (decided by the user, 2026-12-17, after the reviews): their check reads
+  only the sidebar's rows, which this connection's listing refreshed, not
+  the room's history, so the reason above does not apply to them. They are
+  written on a failed recovery, in their room's queue; on a connection live
+  without a listing (N62) they are sent unchecked as before. Every other
+  write that sets state keeps the hold.
 - Tests: `TestN143_IntentWaitsOnFailedRecovery`,
-  `TestN143_WaitPastWindowExpires`, `TestN143_LeaveWaitsOnFailedRecovery`.
+  `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery`.
 
 ### N144. Line breaks in a `command`'s `body.text` (§4.1)
 
@@ -4455,6 +4456,43 @@ what a connection that comes back as the same user does with the list.
 - Code and tests: `internal/ui/completion_server.go` (`cmdList`);
   `internal/client/commandlist.go`; `TestN149_KeptForOneUserID`,
   `TestCompletionServerDropped`.
+
+### N150. A live joiner's name is kept (N85) against `membership.json` step 27 (§3.3.1, §4.2.3)
+
+The wire README says a recorded object never merges into the kept users.
+`membership.json` step 27 expects no kept user for carol, who joined by a
+live `room_update` membership. The session keeps the name such a membership
+gives (N85, slice M2.4f1 B4: a member who left, renamed while no room was
+shared, and joined again shows the new name; a room named after its people
+needs it).
+
+- Question for the spec's authors (clarification needed; the user raises
+  it): is a client to keep the name of a joining member, as the web client
+  does, or never merge it, as the fixture says?
+- Interim (the user, 2026-12-17: M3.1d1, B6): keep N85's behavior. The
+  fixture runner leaves the `users` state of `membership.json` out
+  (`fixtureIgnored`, `internal/client/fixture_test.go`); the rest of the
+  fixture runs.
+- Cost: the runner checks one state less of this fixture; `users.json`
+  (M3) needs the same state.
+- What would settle it: the spec or the fixture saying which.
+- Code and tests: `internal/client/names.go` (`noteJoiners`);
+  `TestN150_JoinerNameKept`.
+
+### N151. What aprond answers to a join of an unknown room and to the listing of rooms not joined (§4.2.1, §4.2.2)
+
+Observed, not a question: the spec has no `not_found` code (§1.1), and
+does not say how a server answers `room_join` of a room it does not show.
+
+- Observed (M3.1d1, 2026-12-17): aprond (apron-server-go `b9ca7aa`, 13
+  commits after the hand-check pin `3b08304`; the pin not run) answers
+  `room_join` of an unknown room with
+  `invalid_params` and the message `Unknown room "x"`, and
+  `room_list {filter:"not_joined", members:true}` with the rooms in its
+  own order, each with `members`. The demo was not observed.
+- The session keeps the order the server gives and ends a join with the
+  server's error, whatever its code.
+- Test: `TestIntegrationJoinLeave` (`-tags integration`).
 
 ## Closed
 
