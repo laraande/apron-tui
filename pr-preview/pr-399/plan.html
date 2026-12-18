@@ -253,7 +253,7 @@ td.miss{padding:5px 8px}
 </section>
 <section class="inc">
  <header><span class="id">M3.1</span><span class="tag now">in progress</span> <a class="mock" href="mockups/m3.1c-completion.html">mockup</a> <a class="mock" href="mockups/m3.1d-rooms-not-joined.html">mockup</a></header>
- <p class="scope">After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands + completion, with rooms not joined and room management; mentions; replies; edit/delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count — sliced</p>
+ <p class="scope">After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands and completion; rooms not joined, <code>/join</code> and <code>/leave</code> — sliced</p>
  <ul class="slices">
   <li><span class="id">a</span><span class="name">checkpoints</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/362">#362</a></li>
   <li><span class="id">b1</span><span class="name">command table</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/366">#366</a></li>
@@ -266,22 +266,50 @@ td.miss{padding:5px 8px}
   <li><span class="id">c4</span><span class="name">server commands</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/376">#376</a><details class="detail"><summary>details</summary><ul><li>brief <a href="https://github.com/laraande/apron-tui/blob/m3/join/docs/briefs/M3.1c4.md"><code>docs/briefs/M3.1c4.md</code></a></li><li>closes no criterion of its own</li></ul></details></li>
   <li><span class="id">d1</span><span class="name">join, leave and rooms not joined</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/384">#384</a><details class="detail"><summary>details</summary><ul><li>brief <a href="https://github.com/laraande/apron-tui/blob/m3/join/docs/briefs/M3.1d1.md"><code>docs/briefs/M3.1d1.md</code></a></li><li>closes item 19&#39;s join and leave, <code>membership.json</code>&#39;s <code>users</code> state left out (N150)</li></ul></details></li>
   <li><span class="id">d2</span><span class="name">`/leave`</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/394">#394</a><details class="detail"><summary>details</summary><ul><li>brief <a href="https://github.com/laraande/apron-tui/blob/m3/join/docs/briefs/M3.1d2.md"><code>docs/briefs/M3.1d2.md</code></a></li><li>closes item 14&#39;s leaving (with commands)</li></ul></details></li>
-  <li><span class="id">d3</span><span class="name">`/join`</span><span class="tag now">in progress</span><details class="detail"><summary>details</summary><ul><li>(m3/join)</li></ul></details></li>
+  <li><span class="id">d3</span><span class="name">`/join`</span><span class="tag now">in review</span> <a href="https://github.com/laraande/apron-tui/pull/399">#399</a><details class="detail"><summary>details</summary><ul><li>brief <a href="https://github.com/laraande/apron-tui/blob/m3/join/docs/briefs/M3.1d3.md"><code>docs/briefs/M3.1d3.md</code></a></li><li>closes item 14&#39;s joining with <code>/join</code> (opening the joined room is d4)</li></ul></details></li>
   <li><span class="id">d4</span><span class="name">open once joined</span><span class="tag later">planned</span></li>
   <li><span class="id">d5</span><span class="name">switcher group</span><span class="tag later">planned</span></li>
-  <li><span class="id">e</span><span class="name">room management</span><span class="tag later">planned</span></li>
-  <li><span class="id">f</span><span class="name">mentions</span><span class="tag later">planned</span></li>
-  <li><span class="id">g</span><span class="name">replies</span><span class="tag later">planned</span></li>
-  <li><span class="id">h</span><span class="name">edit and delete</span><span class="tag later">planned</span></li>
-  <li><span class="id">i</span><span class="name">reactions</span><span class="tag later">planned</span></li>
-  <li><span class="id">j</span><span class="name">threads</span><span class="tag later">planned</span></li>
-  <li><span class="id">k</span><span class="name">read cursor sync</span><span class="tag later">planned</span></li>
-  <li><span class="id">l</span><span class="name">idle status</span><span class="tag later">planned</span></li>
-  <li><span class="id">m</span><span class="name">typing</span><span class="tag later">planned</span></li>
-  <li><span class="id">n1</span><span class="name">copy and links view</span><span class="tag later">planned</span></li>
-  <li><span class="id">n2</span><span class="name">links</span><span class="tag later">planned</span></li>
-  <li><span class="id">o</span><span class="name">window title</span><span class="tag later">planned</span></li>
  </ul>
+</section>
+<section class="inc">
+ <header><span class="id">M3.2</span><span class="tag later">next</span></header>
+ <p class="scope">Room management: <code>/create</code>, <code>/rename</code>, <code>/describe</code>, <code>/add</code>, <code>/remove</code> — sliced</p>
+</section>
+<section class="inc">
+ <header><span class="id">M3.3</span><span class="tag later">next</span></header>
+ <p class="scope">Mentions: <code>@</code> completion and <code>body.mentions</code> — sliced</p>
+</section>
+<section class="inc">
+ <header><span class="id">M3.4</span><span class="tag later">next</span></header>
+ <p class="scope">Replies: <code>r</code>, the reply bar, long messages folded — sliced</p>
+</section>
+<section class="inc">
+ <header><span class="id">M3.5</span><span class="tag later">next</span></header>
+ <p class="scope">Edit and delete, moving a message — sliced</p>
+</section>
+<section class="inc">
+ <header><span class="id">M3.6</span><span class="tag later">next</span></header>
+ <p class="scope">Reactions: the <code>+</code> picker — sliced</p>
+</section>
+<section class="inc">
+ <header><span class="id">M3.7</span><span class="tag later">next</span></header>
+ <p class="scope">Threads: <code>t</code>, <code>/thread</code> — sliced</p>
+</section>
+<section class="inc">
+ <header><span class="id">M3.8</span><span class="tag later">next</span></header>
+ <p class="scope">Read cursor sync through <code>activity</code> — sliced</p>
+</section>
+<section class="inc">
+ <header><span class="id">M3.9</span><span class="tag later">next</span></header>
+ <p class="scope">Presence: idle status and typing — sliced</p>
+</section>
+<section class="inc">
+ <header><span class="id">M3.10</span><span class="tag later">next</span></header>
+ <p class="scope">Copy and links: <code>y</code>, the <code>o</code> view, <code>L</code>, <code>/log</code>, <code>/server</code> — sliced</p>
+</section>
+<section class="inc">
+ <header><span class="id">M3.11</span><span class="tag later">next</span></header>
+ <p class="scope">The window title&#39;s unread count — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">M4.x</span><span class="tag later">next</span></header>
@@ -290,6 +318,14 @@ td.miss{padding:5px 8px}
 <section class="inc">
  <header><span class="id">M5</span><span class="tag later">next</span></header>
  <p class="scope"><code>pipe</code>; <code>send</code>; <code>login --qr</code> (in M2 instead if OSC 52 doesn&#39;t reach the phone); the server panel&#39;s row for the server&#39;s section of <code>config.toml</code> (DESIGN §8.13, moved from M2.4e3), with <code>pipe</code>&#39;s <code>write_origins</code>, its first key</p>
+</section>
+<section class="inc">
+ <header><span class="id">M6</span><span class="tag later">next</span></header>
+ <p class="scope">Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced</p>
+</section>
+<section class="inc">
+ <header><span class="id">M7</span><span class="tag later">next</span></header>
+ <p class="scope">Pi performance and compatibility: M5&#39;s owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6&#39;s load mode (see Next) — sliced</p>
 </section>
 <section class="inc">
  <header><span class="id">Other work</span></header>
