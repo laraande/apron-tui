@@ -73,7 +73,7 @@ var fixtureSkips = map[string]string{
 // and why. Each is a part of the runner that is left undone, not a
 // supported state: the rest of the fixture runs (slice M3.1d1, B6).
 var fixtureIgnored = map[string]map[string]string{
-	"membership.json": {"users": "its step 27 expects no user for carol, who joined by a live membership; the session keeps a joining member's name from one (N85, M2.4f1 B4), where the wire README says a recorded object never merges (slice M3.1d1: Stop and ask; BACKLOG, Any time)"},
+	"membership.json": {"users": "its step 27 expects no user for carol, who joined by a live membership; the session keeps a joining member's name from one (N85, M2.4f1 B4), where the wire README says a recorded object never merges (N150, TestN150_JoinerNameKept; the user kept N85's behavior, 2026-12-17)"},
 }
 
 // withoutIgnored drops the ignored keys of file from the expectations of

@@ -232,7 +232,8 @@ each time it changes: the answer to `AskNotJoined`, one
 server frame lists `rooms`, with a 30 s wait. It holds the rooms in the
 server's order (at most 500, and how many more there were), each with its
 `room_id`, title, private flag and member count; whether an ask waits; and
-the last error. A `room_update` `joined` takes a room out. It is kept across
+the last error. The answer's `users` are taken into the kept users, under their cap, as the
+joined listing's are. A `room_update` `joined` takes a room out. It is kept across
 a reconnect as the same `user_id`, and emptied on another `user_id`, a
 sign-out and a server frame without `rooms`; a connection that ends while an
 ask waits ends the wait with no error. The UI asks for it from slice M3.1d3.
@@ -1011,8 +1012,9 @@ Rules:
   an invalid reply, the 60 s rule, another user, too large to write) leave a
   failed entry, and one the user discards ends with no event; neither is
   written to a connection whose server frame lacks `rooms` (N146, as a
-  command); a room whose recovery failed holds them as any write that sets
-  state (N143); the room
+  command); a room whose recovery failed does not hold them, unlike any other
+  write that sets state, as their check reads only the sidebar's rows (N143);
+  the room
   joins or leaves the sidebar only through `room_update` `joined` and `left`;
   a reaction is "add 👍" or
   "remove 👍" (§4.7: the request carries the complete set); an edit, delete,

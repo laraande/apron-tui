@@ -197,9 +197,20 @@ func (l *loop) notJoinedReply(id string, res jsontext.Value, err error) bool {
 	case err != nil:
 		// The connection went: the wait ends with no error (B5).
 	default:
-		rooms, more, ok := nj.parse(res)
+		rooms, more, users, ok := nj.parse(res)
 		if ok {
 			nj.rooms, nj.more = rooms, more
+			// B4: the answer's users array is taken into the kept users
+			// (spec 3.3.1) as a listing's is, under the users cap: the
+			// complete objects replace, as noteNames does; the members[]
+			// of the rooms are not merged. A newer name sends again the
+			// joined rooms named after their people (N85) and your own
+			// rename is told, as for a room_update.
+			name, was := l.yourName()
+			renamed := l.noteNames(users)
+			l.noteYou(name, was)
+			l.capUsers()
+			l.resendPeople(renamed)
 			nj.err, nj.noAnswer, nj.bad = nil, false, false
 		} else {
 			nj.bad = true
@@ -213,19 +224,25 @@ func (l *loop) notJoinedReply(id string, res jsontext.Value, err error) bool {
 // parse reads the result of the listing (B4): the rooms in the server's
 // order, at most MaxNotJoined, with the number left out. A record that is
 // no object, has no valid room_id (§2.1) or repeats an earlier one is
-// skipped. ok is false when the result is no object. The work is bounded
-// by the frame, and at most MaxNotJoined records are read in full.
-func (n *notJoined) parse(res jsontext.Value) (out []NotJoinedRoom, more int, ok bool) {
+// skipped. users is the result's users array, for the kept users. ok is
+// false when the result is no object. The work is bounded by the frame, and
+// at most MaxNotJoined records are read in full.
+func (n *notJoined) parse(res jsontext.Value) (out []NotJoinedRoom, more int, users []jsontext.Value, ok bool) {
 	if res.Kind() != '{' {
-		return nil, 0, false
+		return nil, 0, nil, false
 	}
-	// Only not_joined is read: another field of the wrong type does not
+	// Only not_joined and users are read: another field of the wrong type does not
 	// make the answer bad.
 	rl, err := proto.DecodeResult[struct {
 		NotJoined []jsontext.Value `json:"not_joined"`
+		Users     jsontext.Value   `json:"users"`
 	}](res)
 	if err != nil {
-		return nil, 0, false
+		return nil, 0, nil, false
+	}
+	// users of another type are ignored.
+	if rl.Users.Kind() == '[' {
+		_ = proto.Unmarshal(rl.Users, &users) // best effort
 	}
 	seen := map[string]bool{}
 	for _, raw := range rl.NotJoined {
@@ -243,7 +260,7 @@ func (n *notJoined) parse(res jsontext.Value) (out []NotJoinedRoom, more int, ok
 		n.decoded++
 		out = append(out, notJoinedRoom(h.RoomID, raw))
 	}
-	return out, more, true
+	return out, more, users, true
 }
 
 // notJoinedRoom reads a record's title, private flag and member count; a

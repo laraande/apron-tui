@@ -227,7 +227,7 @@ func bigAnswer(n, m int) string {
 // length of its list.
 func TestNotJoinedCap(t *testing.T) {
 	var nj notJoined
-	rooms, more, ok := nj.parse([]byte(bigAnswer(1000, 1000)))
+	rooms, more, _, ok := nj.parse([]byte(bigAnswer(1000, 1000)))
 	if !ok || len(rooms) != MaxNotJoined || more != 1000-MaxNotJoined {
 		t.Fatalf("ok %v, %d rooms, %d more", ok, len(rooms), more)
 	}
@@ -441,7 +441,7 @@ func FuzzNotJoined(f *testing.F) {
 	f.Add([]byte(bigAnswer(MaxNotJoined+2, 1)))
 	f.Fuzz(func(t *testing.T, res []byte) {
 		var nj notJoined
-		rooms, more, ok := nj.parse(res)
+		rooms, more, _, ok := nj.parse(res)
 		if !ok {
 			if rooms != nil || more != 0 {
 				t.Fatalf("not ok, but %d rooms and %d more", len(rooms), more)
@@ -480,4 +480,121 @@ func TestN35_NotJoinedCount(t *testing.T) {
 			t.Errorf("%s: %d, want %d", tc.raw, got, tc.want)
 		}
 	}
+}
+
+// C15 (B4): the answer's users are taken into the kept users as the joined
+// listing's are (spec 3.3.1): a user is kept, a newer name replaces a kept
+// one, and with a large answer the users cap holds (counts, not time).
+func TestNotJoinedKeepsUsers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		namedLive(h, c, "u1", "Ada")
+		njTake(h)
+		njAsk(t, h, c, `{"not_joined":[{"room_id":"ops"}],"users":[{"user_id":"bob","name":"Bob"},{"user_id":"cy","name":"Cy"}]}`)
+		wantKept(t, h, "first answer", map[string]string{"bob": "Bob", "cy": "Cy"})
+		njAsk(t, h, c, `{"not_joined":[{"room_id":"ops"}],"users":[{"user_id":"bob","name":"Bobby"}]}`)
+		wantKept(t, h, "newer name", map[string]string{"bob": "Bobby", "cy": "Cy"})
+
+		// The cap: the kept users at MaxUsers, an answer of more.
+		onLoop(h, func(l *loop) {
+			for i := len(l.st.users.m); i < MaxUsers; i++ {
+				l.st.users.set("f"+strconv.Itoa(i), "F")
+			}
+		})
+		var b strings.Builder
+		b.WriteString(`{"not_joined":[{"room_id":"ops"}],"users":[`)
+		for i := range 100 {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			b.WriteString(`{"user_id":"n` + strconv.Itoa(i) + `","name":"N"}`)
+		}
+		b.WriteString(`]}`)
+		njAsk(t, h, c, b.String())
+		got := keptNames(h)
+		if len(got) > MaxUsers {
+			t.Errorf("%d kept, past %d", len(got), MaxUsers)
+		}
+		if got["n99"] != "N" {
+			t.Errorf("the newest user of the answer is not kept: %q", got["n99"])
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}
+
+// njReplyEvents asks, replies to the ask with result (or the error when
+// errMsg is set) and returns every event that followed.
+func njReplyEvents(h *harness, c *fakeserver.Conn, result, errMsg string) []Event {
+	h.t.Helper()
+	collect(h)
+	h.s.AskNotJoined()
+	synctest.Wait()
+	f := c.Take("room_list", "")
+	if errMsg != "" {
+		c.ReplyError(f.ID, proto.CodeDenied, errMsg)
+	} else {
+		c.Reply(f.ID, result)
+	}
+	return collect(h)
+}
+
+const njPrivateRoom = `{"joined":[{"room_id":"r1","log_id":"1006","latest_log_id":"1006","history_log_id":"1006","private":true,"members":[{"user_id":"ada"},{"user_id":"ken","name":"Ken"}]}],"users":[{"user_id":"ken","name":"Ken"},{"user_id":"ada","name":"Ada"}]}`
+
+// C15 (B4): a newer name in the answer's users sends again the joined
+// rooms named after their people (N85), as a room_update's users do.
+func TestNotJoinedUsersRenamePeopleRoom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", njPrivateRoom)
+		c.Take("history", "")
+		evs := njReplyEvents(h, c, `{"not_joined":[],"users":[{"user_id":"ken","name":"Kenneth"}]}`, "")
+		r, ok := lastRoom(evs, "r1")
+		if !ok || r.People == nil || !slices.Equal(r.People.Others, []Person{{"ken", "Kenneth"}}) {
+			t.Fatalf("the room after the answer: %+v (found %v)", r.People, ok)
+		}
+	})
+}
+
+// C15 (B4): a rename of you in the answer's users sends YouUpdated.
+func TestNotJoinedUsersRenameYou(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", njPrivateRoom)
+		c.Take("history", "")
+		evs := njReplyEvents(h, c, `{"not_joined":[],"users":[{"user_id":"ada","name":"Ada L"}]}`, "")
+		you := eventsOf[YouUpdated](evs)
+		if len(you) != 1 || you[0].You.UserID != "ada" {
+			t.Fatalf("YouUpdated %+v", you)
+		}
+		if n, _ := you[0].You.Name.Get(); n != "Ada L" {
+			t.Fatalf("YouUpdated %+v", you)
+		}
+	})
+}
+
+// B4: users that are no array, an error answer and a reply that came
+// after its wait ended keep no users.
+func TestNotJoinedNoUsersKept(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", njPrivateRoom)
+		c.Take("history", "")
+		want := map[string]string{"ken": "Ken", "ada": "Ada"}
+		njReplyEvents(h, c, `{"not_joined":[],"users":{"user_id":"ken","name":"X"}}`, "")
+		wantKept(t, h, "users no array", want)
+		njReplyEvents(h, c, "", "not for you")
+		wantKept(t, h, "error", want)
+		// A late reply: the wait ended, the reply is dropped.
+		collect(h)
+		h.s.AskNotJoined()
+		synctest.Wait()
+		f := c.Take("room_list", "")
+		time.Sleep(NotJoinedTimeout + time.Second)
+		c.Reply(f.ID, `{"not_joined":[],"users":[{"user_id":"ken","name":"Late"}]}`)
+		collect(h)
+		wantKept(t, h, "late reply", want)
+	})
 }

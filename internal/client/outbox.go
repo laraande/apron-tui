@@ -805,8 +805,10 @@ func (l *loop) writable(now time.Time) []*entry {
 			if !e.intent() {
 				break
 			}
-			if l.phase(q) == PhaseFailed {
-				// N143: its check would read the state from before the
+			if _, isMembership := e.membership(); !isMembership && l.phase(q) == PhaseFailed {
+				// N143: a join or leave is no exception to hold: its check
+				// reads only the sidebar rows, no history (M3.1d1, B1).
+				// Another write's check would read the state from before the
 				// drop. It waits, and holds its queue, until a recovery
 				// completes. An unconfirmed one that waits past the 60 s
 				// expires then, unless its check finds it done or changed

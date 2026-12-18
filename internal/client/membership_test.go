@@ -343,36 +343,47 @@ func TestN146_StalledLeaveRetryAfterRoomsGone(t *testing.T) {
 	})
 }
 
-// N143: a leave of a room whose recovery failed waits, and holds its
-// room's queue, as any write that sets state, until a recovery of the
-// room completes (found by the code and spec reviews; the user's question
-// whether join and leave, whose check reads only the sidebar, should be
-// let go is open).
-func TestN143_LeaveWaitsOnFailedRecovery(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		srv := fakeserver.StartMem(t)
-		h := start(t, srv, nil)
-		c := srv.Accept()
-		liveRooms(h, c, "guest_1")
-		c = reconnectWith(h, c, "guest_1", generalNew)
-		hr := c.Take("history", `{"room_id":"general"}`)
-		c.ReplyError(hr.ID, proto.CodeDenied, "No history for you")
-		k, _ := h.s.LeaveRoom("general")
-		noWrite(t, c, "room_leave", "after a failed recovery")
-		if e := h.entryOf(k); e.State != Queued {
-			t.Fatalf("entry %+v", e)
+// N143: a join or leave of a room whose recovery failed is written, not
+// held: its check reads only the sidebar rows, no history (M3.1d1, B1;
+// the user, 2026-12-17). Other writes that set state keep the hold.
+func TestN143_JoinLeaveSentOnFailedRecovery(t *testing.T) {
+	for _, join := range []bool{false, true} {
+		name := "leave"
+		if join {
+			name = "join"
 		}
-		c = reconnectWith(h, c, "guest_1", generalNew)
-		resumeGeneral(t, c)
-		f := c.Take("room_leave", "")
-		c.Reply(f.ID, `{}`)
-		h.outbox()
-		if len(h.memberships) != 1 || h.memberships[0] != (MembershipDone{Key: k, Room: "general"}) {
-			t.Fatalf("memberships %+v", h.memberships)
-		}
-		h.cancel()
-		h.runEnded()
-	})
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				h := start(t, srv, nil)
+				c := srv.Accept()
+				liveRooms(h, c, "guest_1")
+				c = reconnectWith(h, c, "guest_1", generalNew)
+				hr := c.Take("history", `{"room_id":"general"}`)
+				c.ReplyError(hr.ID, proto.CodeDenied, "No history for you")
+				if join {
+					// general is joined, so its join is done with nothing
+					// sent: the check ran though its recovery failed.
+					k, _ := h.s.JoinRoom("general")
+					noWrite(t, c, "room_join", "a join of a joined room")
+					h.outbox()
+					if len(h.memberships) != 1 || h.memberships[0] != (MembershipDone{Key: k, Room: "general", Join: true}) {
+						t.Fatalf("memberships %+v", h.memberships)
+					}
+				} else {
+					k, _ := h.s.LeaveRoom("general")
+					f := c.Take("room_leave", "")
+					c.Reply(f.ID, `{}`)
+					h.outbox()
+					if len(h.memberships) != 1 || h.memberships[0] != (MembershipDone{Key: k, Room: "general"}) {
+						t.Fatalf("memberships %+v", h.memberships)
+					}
+				}
+				h.cancel()
+				h.runEnded()
+			})
+		})
+	}
 }
 
 // N146, as for a command (TestN146_StalledCommandSecondRetryKeepsPendingCall;
