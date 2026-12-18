@@ -163,11 +163,8 @@ reviews its kind of PR calls for, the fixes, the fold and rebase, the
 description, and the watch on CI and the merge. For a slice or a fix
 the workflow has done the checks, the reviews and the fixes in its
 agents, and the skill's "After a workflow run" starts from its result;
-a tooling or docs branch runs the skill from the top. How deep the reviews go
-is in its "Review table": product code gets a code, a security and
-(where the table says) a spec review; tooling gets one code review;
-docs and records get one pass for private data. Each review is one
-pass.
+a tooling or docs branch runs the skill from the top. How deep the
+reviews go, by kind of PR, is in its "Review table".
 
 ### The merge
 
@@ -303,8 +300,8 @@ the flag is needed whenever origin holds them. `rebase.py` asks origin fresh
 
 pr-ready, step 3, holds the rules (what is fixed, deferred or dropped,
 the nit budget, a tooling PR's edge cases, questions), and its "Review
-table" says what looks again after the fixes. This section restates
-none of them; it says why they are what they are.
+table" says what looks again after the fixes. This section says why
+they are what they are.
 
 - **Kind and impact, not the reviewer's label.** Two reviewers can
   label the same finding differently (important to one, a nit to the

@@ -326,8 +326,9 @@ gap, records, test, nit) and impact, not by the reviewer's label.
 This step is the rules' one home; docs/PROCESS.md, "Triage", says why
 they are what they are, and other guides point here:
 
-- Fix: a bug a user can meet (a "nit" that describes a wait that never
-  ends, or a silent no-op after a side effect, is one); anything that
+- Fix: a bug a user can meet (a "nit" that is really one of the kinds
+  in this list is fixed as one, such as a wait that never ends, or a
+  silent no-op after a side effect); anything that
   reaches the wrong account, server or data; security; a spec rule;
   the user guide; a guide claim the branch made false (STANDARDS.md,
   Docs). Each as a
