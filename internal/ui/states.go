@@ -128,7 +128,7 @@ func (m *Shell) rowsServer(i int, ev client.ServerChanged) {
 // identity.
 func (m *Shell) rowsSignedIn(i int, ev client.SignedIn) {
 	m.servers[i].guest = ev.NewIdentity
-	if ev.NewIdentity && ev.Previous != "" && ev.Previous != ev.You.UserID {
+	if ev.NewIdentity && ev.AnotherAccount() {
 		// D§5.7: a guest without a token is new on every connection;
 		// each of its rooms says so once.
 		text := "you are now @" + ev.You.UserID + " · messages sent as @" + ev.Previous + " can no longer be edited from here"

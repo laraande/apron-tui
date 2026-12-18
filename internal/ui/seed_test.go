@@ -12,7 +12,7 @@ import (
 // A sign-in from the UI as another user starts a new session; when it
 // signs out before its first listing, the old user's rooms go from the
 // sidebar: the session was seeded with them (connect, SeedRooms), so its
-// sign-out sends no rooms. Its real events, not sideSim's.
+// sign-out sends no rooms. Its real events, not feed's (client.RoomRules).
 func TestSignInAnotherUserSignedOutBeforeListing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		servers, ev := roomServers()

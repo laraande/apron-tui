@@ -327,7 +327,7 @@ func (m *Shell) roomsIdentity(i int, ev client.IdentityChanged) {
 // history.
 func (m *Shell) roomsSignedIn(i int, ev client.SignedIn) {
 	s := &m.servers[i]
-	if ev.Previous != "" && ev.Previous != ev.You.UserID {
+	if ev.AnotherAccount() {
 		s.forgetReads()
 	}
 	if ev.NewIdentity && !ev.TokenIssued && ev.Previous != "" {

@@ -226,6 +226,12 @@ func (sb *sidebar) state(st State) {
 	}
 }
 
+// listingRefused applies a listing refused as unsupported (N62): the
+// connection has no listing now, as a first one, so the rooms are
+// learned from messages; a listing for the previous account no longer
+// says which rooms are joined (N84; the join and leave check reads it).
+func (sb *sidebar) listingRefused() { sb.listed = false }
+
 // threadChanged sets the ◦ of a thread that is a row.
 func (sb *sidebar) threadChanged(id string, changed bool) {
 	if r := sb.rows[id]; r != nil {

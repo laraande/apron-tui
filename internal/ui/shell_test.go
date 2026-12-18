@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,21 +61,26 @@ func TestKeyHelper(t *testing.T) {
 }
 
 // feed passes msgs to m in order. A session's event goes after the
-// RoomList its session sends before it, if any (sideSim,
-// roomlist_test.go); a simMsg becomes that RoomList alone.
+// RoomList its session sends before it, if any (client.RoomRules,
+// roomlist_test.go); a RoomList fed is the rules' rooms from then on; a
+// roomEdit becomes that RoomList alone, if it changed a row.
 func feed(m *Shell, msgs ...tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
 	for _, msg := range msgs {
 		switch x := msg.(type) {
+		case roomEdit:
+			rl := x.list(m)
+			if old := m.servers[x.i].roomList(); old.Listed == rl.Listed && slices.Equal(old.Rooms, rl.Rooms) {
+				continue
+			}
+			rulesOf(m, x.i).Seed(rl)
+			msg = serverMsg{x.i, rl}
 		case serverMsg:
-			if rl, ok := simOf(m, x.i).before(x.ev); ok {
+			if rl, ok := x.ev.(client.RoomList); ok {
+				rulesOf(m, x.i).Seed(rl)
+			} else if rl, ok := rulesOf(m, x.i).Apply(x.ev); ok {
 				m.Update(serverMsg{x.i, rl})
 			}
-		case simMsg:
-			if rl, ok := simOf(m, x.i).before(x.ev); ok {
-				_, cmd = m.Update(serverMsg{x.i, rl})
-			}
-			continue
 		}
 		_, cmd = m.Update(msg)
 	}

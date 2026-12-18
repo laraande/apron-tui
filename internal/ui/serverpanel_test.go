@@ -375,7 +375,7 @@ func TestServerPanelTop(t *testing.T) {
 	if s := panelText(m); strings.Contains(s, "last live") {
 		t.Errorf("a re-list ended the live connection:\n%s", s)
 	}
-	feed(m, st(client.Live))
+	feed(m, serverMsg{0, client.RoomsListed{}}, st(client.Live))
 	if s := panelText(m); !strings.Contains(s, "State         live since 09:45:04") {
 		t.Errorf("a re-list moved live since:\n%s", s)
 	}

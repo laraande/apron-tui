@@ -67,12 +67,12 @@ func TestRoomOrder(t *testing.T) {
 	if got := order(m); !slices.Equal(got, want) {
 		t.Errorf("order %q\nwant  %q", got, want)
 	}
-	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{
-		{ID: "z", Title: "#Alpha"},
-		{ID: "orphan", Title: "lost thread", Parent: "gone"},
-		{ID: "deep", Title: "deeper", Parent: "o1"},
-		{ID: "b2", Title: "alpha"},
-	}}})
+	feed(m, roomsPut(0,
+		client.Room{ID: "z", Title: "#Alpha"},
+		client.Room{ID: "orphan", Title: "lost thread", Parent: "gone"},
+		client.Room{ID: "deep", Title: "deeper", Parent: "o1"},
+		client.Room{ID: "b2", Title: "alpha"},
+	))
 	want = []string{"ada, bob", "alpha", "#Alpha", "deeper", "design-reviews", "general", "lost thread", "ops", ">deploy friday", ">pager rota", "random"}
 	if got := order(m)[:len(want)]; !slices.Equal(got, want) {
 		t.Errorf("order %q\nwant  %q", got, want)
@@ -255,62 +255,32 @@ func TestSwitcherQueryWithLocks(t *testing.T) {
 	}
 }
 
-// The session's room events: a full listing replaces the rooms and keeps
-// the … of none that recovered; a partial one adds; a room_update joins,
-// updates and leaves; a room learned from a message only without a full
-// listing; signed out clears; a current room that goes makes the first
-// current.
+// A current room that goes makes the first row current; a sign-out
+// takes the server's rooms and its listing away. Which rooms a session
+// sends is pinned by internal/client/roomlist_test.go.
 func TestRoomEvents(t *testing.T) {
 	servers, ev := roomServers()
 	m := shellWith(Options{}, 100, 26, servers, ev...)
 	keys(m, "esc", "3", "i")
-	feed(m, serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "general", Title: "general", Tracked: true}, {ID: "new", Title: "new", Tracked: true}}}})
-	if r := m.roomOf(roomRef{0, "general"}); r == nil || !r.ready {
-		t.Errorf("general lost its recovery: %+v", r)
-	}
-	if r := m.roomOf(roomRef{0, "new"}); r == nil || r.ready || !r.tracked {
-		t.Errorf("new: %+v", r)
-	}
-	if m.roomOf(roomRef{0, "ops"}) != nil {
-		t.Error("a full listing kept ops")
-	}
-	feed(m, serverMsg{0, client.MessageApplied{Message: proto.Message{RoomID: "learned"}}})
-	if m.roomOf(roomRef{0, "learned"}) != nil {
-		t.Error("a listed server learned a room from a message")
-	}
-	feed(m, serverMsg{1, client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "rm-4f2a91", Title: "kept"}, {ID: "p1"}}}})
-	if r := m.roomOf(roomRef{1, "p1"}); r == nil || r.tracked {
-		t.Errorf("partial: %+v", r)
-	}
-	feed(m, serverMsg{1, client.MessageApplied{Message: proto.Message{RoomID: "bad id"}}})
-	if m.roomOf(roomRef{1, "bad id"}) != nil {
-		t.Error("a room with an invalid id")
-	}
-	feed(m, simMsg{0, roomsUpdated{
-		Joined:  []client.Room{{ID: "t", Title: "thread", Parent: "general"}},
-		Updated: []client.Room{{ID: "general", Title: "General Chat"}, {ID: "unknown", Title: "x"}},
-		Left:    []string{"new"},
-	}})
-	if r := m.roomOf(roomRef{0, "general"}); r == nil || r.title != "General Chat" || !r.ready {
-		t.Errorf("updated general: %+v", r)
-	}
-	if m.roomOf(roomRef{0, "unknown"}) != nil || m.roomOf(roomRef{0, "new"}) != nil {
-		t.Error("an update added a room, or a left room stayed")
-	}
-	feed(m, serverMsg{0, client.RoomRecovered{RoomID: "t"}})
-	if r := m.roomOf(roomRef{0, "t"}); r == nil || !r.ready {
-		t.Errorf("t: %+v", r)
-	}
 	if m.cur.id != "general" {
-		t.Errorf("current %q", m.cur.id)
+		t.Fatalf("current %q", m.cur.id)
 	}
-	feed(m, simMsg{0, roomsUpdated{Left: []string{"general"}}})
-	if m.cur.id != "t" {
+	feed(m, roomsLeave(0, "general"))
+	if m.cur.id != "dm" {
 		t.Errorf("after the current room left: %q, want the first row", m.cur.id)
 	}
 	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut}})
 	if len(m.servers[0].rooms) != 0 || m.cur.srv != 1 {
 		t.Errorf("signed out: rooms %d, current %+v", len(m.servers[0].rooms), m.cur)
+	}
+	// The listing comes and goes with a RoomList that holds no rooms too.
+	m = shellWith(Options{}, 100, 12, oneServer(), frame("rooms", "history"), serverMsg{0, client.RoomsListed{}})
+	if !m.servers[0].listed {
+		t.Error("not listed after an empty listing")
+	}
+	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut}})
+	if m.servers[0].listed {
+		t.Error("listed after sign-out")
 	}
 }
 
@@ -407,7 +377,7 @@ func TestSwitcherSizes(t *testing.T) {
 func TestEllipsisFollowsTracked(t *testing.T) {
 	dots := func(m *Shell) int { return strings.Count(ansi.Strip(m.View().Content), "…") }
 	listed := serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "ops", Tracked: true}, {ID: "t", Title: "thread", Parent: "ops"}, {ID: "self", Title: "self"}}}}
-	joined := simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "t2", Title: "later", Parent: "ops"}, {ID: "new", Title: "new", Tracked: true}}}}
+	joined := roomsPut(0, client.Room{ID: "t2", Title: "later", Parent: "ops"}, client.Room{ID: "new", Title: "new", Tracked: true})
 	live := serverMsg{0, client.StateChanged{State: client.Live}}
 	m := shellWith(Options{}, 100, 12, oneServer(), frame("rooms", "history"), listed, live, joined)
 	for id, want := range map[string]bool{"ops": true, "t": false, "self": false, "t2": false, "new": true} {
@@ -450,38 +420,6 @@ func TestEllipsisFollowsTracked(t *testing.T) {
 	}
 }
 
-// Rooms are learned from messages while the server has no rooms, or went
-// live without a listing (§3.4, N62), and not from notices of rooms not
-// joined, nor before the first listing of a server with rooms.
-func TestRoomsLearnedFromMessages(t *testing.T) {
-	msg := func(id string, ch client.Change) serverMsg {
-		return serverMsg{0, client.MessageApplied{Message: proto.Message{RoomID: id}, Change: ch}}
-	}
-	live := serverMsg{0, client.StateChanged{State: client.Live}}
-	m := shellWith(Options{}, 100, 12, oneServer(), frame("rooms", "history"), msg("early", client.ChangeNew))
-	if m.roomOf(roomRef{0, "early"}) != nil {
-		t.Error("a message before the listing made a room")
-	}
-	feed(m, live) // N62: the listing was refused
-	feed(m, msg("late", client.ChangeNew))
-	feed(m, msg("notice", client.ChangeNotice))
-	if m.roomOf(roomRef{0, "late"}) == nil || m.roomOf(roomRef{0, "notice"}) != nil {
-		t.Errorf("live without a listing: %v", order(m))
-	}
-	// rooms disappears in a later server frame (docs/DESIGN.md §5.6).
-	m = shellWith(Options{}, 100, 12, oneServer(), frame("rooms", "history"),
-		serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "a", Title: "a"}}}}, live, frame("history"), msg("b", client.ChangeNew))
-	if m.roomOf(roomRef{0, "b"}) == nil {
-		t.Errorf("rooms removed: %v", order(m))
-	}
-	// Signing out forgets the listing, also with no rooms joined.
-	m = shellWith(Options{}, 100, 12, oneServer(), frame("rooms", "history"),
-		serverMsg{0, client.RoomsListed{}}, live, serverMsg{0, client.StateChanged{State: client.SignedOut}})
-	if m.servers[0].listed {
-		t.Error("listed after sign-out")
-	}
-}
-
 // Until the user chooses a room, the first row is current, whichever
 // server lists first.
 func TestFirstRowCurrentUntilMoved(t *testing.T) {
@@ -502,7 +440,7 @@ func TestFirstRowCurrentUntilMoved(t *testing.T) {
 		t.Errorf("current %+v, want the first row %+v", m.cur, m.order[0].ref)
 	}
 	keys(m, "ctrl+n")
-	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "aaa", Title: "aaa"}}}})
+	feed(m, roomsPut(0, client.Room{ID: "aaa", Title: "aaa"}))
 	if m.cur.id == "aaa" {
 		t.Error("a new first row took the current room after the user moved")
 	}

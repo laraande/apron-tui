@@ -462,14 +462,14 @@ func TestReconnected(t *testing.T) {
 	feed(m, serverMsg{0, client.StateChanged{State: client.Connecting}})
 	feed(m, backoff(2*time.Second, "connection refused"))
 	now = now.Add(3 * time.Minute)
-	feed(m, serverMsg{0, client.StateChanged{State: client.Listing}}, liveMsg)
+	feed(m, serverMsg{0, client.StateChanged{State: client.Listing}}, serverMsg{0, client.RoomsListed{}}, liveMsg)
 	want := `reconnected 09:53 (1012 service restart: "deploy") · Example Chat`
 	if bar := statusBar(m); !strings.Contains(bar, want) {
 		t.Errorf("%q, want %q", bar, want)
 	}
 	// A re-list on the liveMsg connection keeps the minute.
 	now = now.Add(30 * time.Second)
-	feed(m, serverMsg{0, client.StateChanged{State: client.Listing}}, liveMsg)
+	feed(m, serverMsg{0, client.StateChanged{State: client.Listing}}, serverMsg{0, client.RoomsListed{}}, liveMsg)
 	if bar := statusBar(m); !strings.Contains(bar, want) {
 		t.Errorf("after a re-list: %q, want %q", bar, want)
 	}

@@ -1909,23 +1909,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   name, as the mockup does, with a test that every command of a working
   row that runs has both, and the goldens are updated.
 
-### UI tests feed `RoomList` themselves
-
-- **Kind:** chore
-- **What:** the RoomList refactor (2026-12-17) kept the UI tests'
-  inputs: a test stand-in, `sideSim` (`internal/ui/roomlist_test.go`),
-  turns the old room events into `RoomList` as the session did, so the
-  goldens were proven unchanged. It is a second copy of the session's
-  room rules in test code: the UI's rule tests (`TestRoomEvents`,
-  `TestEllipsisFollowsTracked`) exercise the copy, and the real rules
-  are pinned only by `internal/client/roomlist_test.go`.
-- **When:** before or in M3's rooms-not-joined slice (PLAN, M3 item
-  14), which changes what a room row is (decided 2026-12-17).
-- **Done when:** each UI test feeds `client.RoomList` (a helper that
-  builds rows), `sideSim` and the `simMsg` inputs are gone, the UI's
-  rule tests that only checked the session's rules move to or are
-  covered by client tests, and the goldens are unchanged.
-
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the

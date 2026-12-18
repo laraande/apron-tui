@@ -24,7 +24,7 @@ func TestTypingKeepsRoomWhenRoomSortsFirst(t *testing.T) {
 		t.Fatalf("first room %v, want the dm", start)
 	}
 	keys(m, typed("hel")...)
-	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "aa", Title: "aardvark", Tracked: true}}}})
+	feed(m, roomsPut(0, client.Room{ID: "aa", Title: "aardvark", Tracked: true}))
 	if m.order[0].ref != (roomRef{0, "aa"}) {
 		t.Fatalf("aardvark does not sort first: %v", m.order[0].ref)
 	}
@@ -67,7 +67,7 @@ func TestPasteQuestionKeepsRoomWhenRoomSortsFirst(t *testing.T) {
 	if m.confirm == nil {
 		t.Fatalf("a 25-line paste did not ask")
 	}
-	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "aa", Title: "aardvark", Tracked: true}}}})
+	feed(m, roomsPut(0, client.Room{ID: "aa", Title: "aardvark", Tracked: true}))
 	if m.cur != start {
 		t.Errorf("current %v, want %v", m.cur, start)
 	}
@@ -83,7 +83,7 @@ func TestPasteDroppedWhenItsRoomGoes(t *testing.T) {
 	if m.confirm == nil {
 		t.Fatalf("a 25-line paste did not ask")
 	}
-	feed(m, simMsg{0, roomsUpdated{Left: []string{"general"}}})
+	feed(m, roomsLeave(0, "general"))
 	if m.cur == (roomRef{0, "general"}) {
 		t.Fatalf("general is still current")
 	}
@@ -100,7 +100,7 @@ func TestPasteDroppedWhenItsRoomGoes(t *testing.T) {
 }
 
 func joinAardvark(m *Shell) {
-	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "aa", Title: "aardvark", Tracked: true}}}})
+	feed(m, roomsPut(0, client.Room{ID: "aa", Title: "aardvark", Tracked: true}))
 }
 
 // F1: each change of the draft chooses the room: typed and deleted text,
@@ -191,7 +191,7 @@ func TestTypingBeforeRestoredRoomListsKeepsRoom(t *testing.T) {
 	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada"}}})
 	feed(m, serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general"}}}})
 	keys(m, "x")
-	feed(m, simMsg{0, roomsUpdated{Joined: []client.Room{{ID: "o", Title: "ops"}}}})
+	feed(m, roomsPut(0, client.Room{ID: "o", Title: "ops"}))
 	if m.cur != (roomRef{0, "g"}) || string(m.draft) != "x" {
 		t.Errorf("current %v, draft %q", m.cur, string(m.draft))
 	}
@@ -257,7 +257,7 @@ func TestQuitQuestionOverDroppedPaste(t *testing.T) {
 	if m.confirm == nil || !m.confirm.quit || m.confirm.paste == nil {
 		t.Fatalf("no quit question over the paste: %+v", m.confirm)
 	}
-	feed(m, simMsg{0, roomsUpdated{Left: []string{"general"}}})
+	feed(m, roomsLeave(0, "general"))
 	if m.confirm == nil || !m.confirm.quit || m.top() != modeConfirm {
 		t.Fatalf("the quit question closed: %+v", m.confirm)
 	}
@@ -296,7 +296,7 @@ func TestDroppedPasteSwallowsAnswerKeys(t *testing.T) {
 		keys(m, typed("draft")...) // in the dm, the first row
 		goRoom(m, roomRef{0, "general"})
 		feed(m, tea.PasteMsg{Content: pasteOf(25)})
-		feed(m, simMsg{0, roomsUpdated{Left: []string{"general"}}})
+		feed(m, roomsLeave(0, "general"))
 		if m.confirm != nil || m.cur != (roomRef{0, "dm"}) || string(m.draft) != "draft" {
 			t.Fatalf("%s: question %v, current %v, draft %q", k, m.confirm != nil, m.cur, string(m.draft))
 		}
@@ -309,7 +309,7 @@ func TestDroppedPasteSwallowsAnswerKeys(t *testing.T) {
 	m, _ := inputShell(Options{}, 100, 30)
 	goRoom(m, roomRef{0, "general"})
 	feed(m, tea.PasteMsg{Content: pasteOf(25)})
-	feed(m, simMsg{0, roomsUpdated{Left: []string{"general"}}})
+	feed(m, roomsLeave(0, "general"))
 	later := m.clock().Add(settleTime)
 	m.now = func() time.Time { return later }
 	keys(m, "y")
@@ -325,7 +325,7 @@ func TestPasteDroppedEachWayItsRoomGoes(t *testing.T) {
 		name string
 		ev   tea.Msg
 	}{
-		{"left", simMsg{0, roomsUpdated{Left: []string{"general"}}}},
+		{"left", roomsLeave(0, "general")},
 		{"listed without it", serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "random", Title: "random", Tracked: true}}}}},
 		{"signed out", serverMsg{0, client.StateChanged{State: client.SignedOut, Reason: "denied"}}},
 	} {
@@ -481,11 +481,11 @@ func TestPlaceholderPasteDroppedWhenItsNewRoomGoes(t *testing.T) {
 	if m.cur != (roomRef{1, "x"}) || m.confirm == nil {
 		t.Fatalf("current %v, question %v; want {1 x}, open", m.cur, m.confirm != nil)
 	}
-	feed(m, simMsg{1, roomsUpdated{Joined: []client.Room{{ID: "aa", Title: "aardvark", Tracked: true}}}})
+	feed(m, roomsPut(1, client.Room{ID: "aa", Title: "aardvark", Tracked: true}))
 	if m.cur != (roomRef{1, "x"}) || m.confirm == nil {
 		t.Fatalf("after the join: current %v, question %v; want {1 x}, open", m.cur, m.confirm != nil)
 	}
-	feed(m, simMsg{1, roomsUpdated{Left: []string{"x"}}})
+	feed(m, roomsLeave(1, "x"))
 	if m.confirm != nil || m.top() == modeConfirm {
 		t.Fatalf("the question is still open (current %v)", m.cur)
 	}
@@ -511,7 +511,7 @@ func TestPlaceholderAddServerAfterEarlierDraftWent(t *testing.T) {
 	if m.cur != (roomRef{1, "x"}) || string(m.draft) != "hi" {
 		t.Fatalf("current %v, draft %q; want {1 x}, %q", m.cur, string(m.draft), "hi")
 	}
-	feed(m, simMsg{1, roomsUpdated{Left: []string{"x"}}})
+	feed(m, roomsLeave(1, "x"))
 	if m.cur != (roomRef{}) || len(m.draft) != 0 {
 		t.Fatalf("current %v, draft %q; want the placeholder, empty", m.cur, string(m.draft))
 	}
@@ -536,11 +536,11 @@ func TestPlaceholderPasteUnderQuitQuestion(t *testing.T) {
 		t.Fatalf("no quit question over the paste")
 	}
 	feed(m, serverMsg{1, client.RoomsListed{Joined: []client.Room{{ID: "x", Title: "x", Tracked: true}}}})
-	feed(m, simMsg{1, roomsUpdated{Joined: []client.Room{{ID: "aa", Title: "aardvark", Tracked: true}}}})
+	feed(m, roomsPut(1, client.Room{ID: "aa", Title: "aardvark", Tracked: true}))
 	if m.cur != (roomRef{1, "x"}) {
 		t.Fatalf("current %v, want {1 x}", m.cur)
 	}
-	feed(m, simMsg{1, roomsUpdated{Left: []string{"x"}}})
+	feed(m, roomsLeave(1, "x"))
 	if m.confirm == nil || !m.confirm.quit || m.confirm.paste != nil {
 		t.Fatalf("after x went: quit question %v, paste kept %v", m.confirm != nil && m.confirm.quit, m.confirm != nil && m.confirm.paste != nil)
 	}
@@ -581,9 +581,9 @@ func TestPlaceholderAddServerLineAfterItsRoomWent(t *testing.T) {
 			cmd := addLineCmd(m, "/add-server chat2.example")
 			x := []client.Room{{ID: "x", Title: "x", Tracked: true}}
 			feed(m, serverMsg{1, client.RoomsListed{Joined: x}})
-			feed(m, simMsg{1, roomsUpdated{Left: []string{"x"}}})
+			feed(m, roomsLeave(1, "x"))
 			if back {
-				feed(m, simMsg{1, roomsUpdated{Joined: x}})
+				feed(m, roomsPut(1, x...))
 			}
 			finish(t, m, cmd)
 			if w := lineIn(m); w != "" {

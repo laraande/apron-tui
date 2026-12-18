@@ -332,7 +332,7 @@ func (t *tailer) event(ev client.Event) {
 		t.server(ev)
 	case client.SignedIn:
 		t.user = ev.You.UserID
-		if ev.Previous != "" && ev.Previous != ev.You.UserID {
+		if ev.AnotherAccount() {
 			t.flush() // docs/DESIGN.md §6.2: on a change of identity
 		}
 		if ev.Previous != "" && ev.Previous == ev.You.UserID {

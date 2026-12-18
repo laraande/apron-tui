@@ -86,6 +86,15 @@ type SignedIn struct {
 	Scheme string
 }
 
+// AnotherAccount reports whether the sign-in is as another account than
+// the previous connection's (docs/DESIGN.md §5.7): what the session and
+// the UI keep for the previous one goes.
+func (e SignedIn) AnotherAccount() bool { return anotherAccount(e.Previous, e.You.UserID) }
+
+// anotherAccount reports whether user_id now differs from prev, the
+// previous connection's; a first sign-in (prev "") is no other account.
+func anotherAccount(prev, now string) bool { return prev != "" && prev != now }
+
 // YouUpdated reports a change to your own user object with the same
 // user_id (§3.3.3), such as your name: the UI tells it apart from the
 // people a room is named after (N86).

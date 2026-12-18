@@ -123,7 +123,7 @@ func (m *Shell) logServer(i int, ev client.ServerChanged) {
 func (m *Shell) logSignedIn(i int, ev client.SignedIn) {
 	m.logLine(i, "signed in as @"+sanitize.Name("", ev.You.UserID).String(), stPlain)
 	switch {
-	case ev.Previous == "" || ev.Previous == ev.You.UserID:
+	case !ev.AnotherAccount():
 	case !ev.NewIdentity:
 		m.logIdentity(i, ev.You.UserID, ev.Previous)
 	case !ev.TokenIssued:
