@@ -121,6 +121,9 @@ func TestIncomplete(t *testing.T) {
 	if !s.Incomplete("d", 11) {
 		t.Error("trimmed: complete")
 	}
+	if s.NoHistoryAfter("d", 11) || !s.NoHistoryAfter("d", 10) || s.NoHistoryAfter("none", 0) {
+		t.Error("NoHistoryAfter: not the no-history row alone")
+	}
 }
 
 // TakeChanged reports each room whose messages changed once: an install,

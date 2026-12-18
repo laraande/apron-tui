@@ -126,6 +126,10 @@ func (s *Store) MarkDiscarded(roomID string) {
 
 // MarkNoHistory adds the "no history" row after the newest message the
 // room shows, at a reconnect on a server without history (docs/DESIGN.md §4.4).
+// The row sits at least at the top of the room's tip: a message there that
+// moved out or was forgotten was still reached, so a read cursor on it is
+// at or below the row (NoHistoryAfter), and the row still draws after
+// every message the room held at the reconnect.
 func (s *Store) MarkNoHistory(roomID string) {
 	var newest LogID
 	for id, m := range s.homed[roomID] {
@@ -134,6 +138,9 @@ func (s *Store) MarkNoHistory(roomID string) {
 		}
 	}
 	r := s.room(roomID)
+	if len(r.cov) > 0 {
+		newest = max(newest, r.cov[len(r.cov)-1].Hi)
+	}
 	k := rowKey{newest, 2}
 	if slices.ContainsFunc(r.mode.marks, func(m Row) bool { return m.Kind == RowNoHistory && m.key == k }) {
 		return // nothing arrived since the last reconnect

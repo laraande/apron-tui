@@ -610,3 +610,55 @@ func TestNoHistoryMarksGoWhenTracked(t *testing.T) {
 		t.Errorf("marked anew: rows %s", rowsString(rows))
 	}
 }
+
+// The "no history" row of a covered room sits at least at the top of its
+// tip, so a read cursor on a message that moved out is still at or below
+// it; it still draws after every message the room holds, and a repeated
+// reconnect with nothing new adds no second row.
+func TestMarkNoHistoryAtTipTop(t *testing.T) {
+	s := New(Config{History: true})
+	s.Cover("r", 10, 40)
+	s.ApplyMessage(msg(20, 20, "r"))
+	s.MarkNoHistory("r")
+	s.MarkNoHistory("r")
+	if _, rows := s.View("r"); rowsString(rows) != "older 20 nohistory" {
+		t.Errorf("rows %s", rowsString(rows))
+	}
+	if !s.NoHistoryAfter("r", 40) || s.NoHistoryAfter("r", 41) {
+		t.Error("row not at the tip's top, 40")
+	}
+	s.ApplyMessage(msg(50, 50, "r"))
+	if _, rows := s.View("r"); rowsString(rows) != "older 20 nohistory 50" {
+		t.Errorf("after a new message: rows %s", rowsString(rows))
+	}
+}
+
+// The rule of TestMarkNoHistoryAtTipTop for a room with segments that is
+// not covered or not untracked when marked: in failed mode the row ties
+// with the failure row at C and draws above it, and a room still tracked
+// at the reconnect (one without rooms, before it is untracked) keeps the
+// row once untracked.
+func TestMarkNoHistoryWithSegments(t *testing.T) {
+	s := New(Config{History: true})
+	s.Cover("f", 10, 40)
+	s.ApplyMessage(msg(20, 20, "f"))
+	s.SetFailed("f", true)
+	s.MarkNoHistory("f")
+	if _, rows := s.View("f"); rowsString(rows) != "older 20 nohistory failure(40)" {
+		t.Errorf("failed: rows %s", rowsString(rows))
+	}
+	if !s.NoHistoryAfter("f", 40) || s.NoHistoryAfter("f", 41) {
+		t.Error("failed: row not at the tip's top, 40")
+	}
+	s.Cover("t", 10, 40)
+	s.ApplyMessage(msg(22, 22, "t"))
+	s.SetTracked("t", true)
+	s.MarkNoHistory("t")
+	s.SetTracked("t", false)
+	if _, rows := s.View("t"); rowsString(rows) != "older 22 nohistory" {
+		t.Errorf("tracked when marked: rows %s", rowsString(rows))
+	}
+	if !s.NoHistoryAfter("t", 40) {
+		t.Error("tracked when marked: row not at the tip's top, 40")
+	}
+}

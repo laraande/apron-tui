@@ -1739,3 +1739,107 @@ func TestN96_RecordMoveDoesNotFloorSavedStart(t *testing.T) {
 		t.Errorf("readTo %d after a record move, want 0", got)
 	}
 }
+
+// A covered room that reconnected without history after a message past R
+// may have lost messages after it: its counts are a lower bound, though
+// its tip reaches R. A mark below R (R moved past it since) leaves them
+// exact, as for a direct room (docs/DESIGN.md §4.5).
+func TestUnreadLowerCoveredNoHistory(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{History: true})}
+	s := st.store
+	s.Cover("a", 50, 100)
+	s.ApplyMessage([]byte(from("100", "a", "bob")))
+	if st.lower("a", 60) {
+		t.Fatal("covered, tip reaches R, no mark: lower")
+	}
+	s.MarkNoHistory("a")
+	for _, r := range []store.LogID{60, 100} {
+		if !st.lower("a", r) {
+			t.Errorf("mark at 100, R %d: exact", r)
+		}
+	}
+	s.ApplyMessage([]byte(from("130", "a", "bob")))
+	if st.lower("a", 130) {
+		t.Error("mark at 100, R 130: lower")
+	}
+}
+
+// A room tracked again after the "no history" row drops the row
+// (SetTracked), so its counts follow the tip again.
+func TestUnreadLowerCoveredTrackedAgain(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{History: true})}
+	s := st.store
+	s.Cover("a", 50, 100)
+	s.ApplyMessage([]byte(from("100", "a", "bob")))
+	s.MarkNoHistory("a")
+	if !st.lower("a", 100) {
+		t.Fatal("row at 100, R 100: exact")
+	}
+	s.SetTracked("a", true)
+	if st.lower("a", 100) {
+		t.Error("tracked again, tip reaches R: lower")
+	}
+}
+
+// A room that eviction trimmed while it was direct (RowMemory) and that is
+// then tracked and recovered is exact once its tip reaches R: its covered
+// counts follow the tip and the "no history" row, not the direct room's
+// memory flag (found by the code review).
+func TestUnreadLowerCoveredAfterDirectTrim(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{History: true,
+		Limits: store.Limits{RoomMessages: 3, RoomMessagesKeep: 2}})}
+	s := st.store
+	for _, id := range []string{"10", "20", "30", "40", "50"} {
+		s.ApplyMessage([]byte(from(id, "d", "bob")))
+	}
+	s.Evict()
+	if !st.lower("d", 0) {
+		t.Fatal("direct, trimmed: exact")
+	}
+	s.SetTracked("d", true)
+	s.Cover("d", 1, 60)
+	s.ApplyMessage([]byte(from("60", "d", "bob")))
+	for _, r := range []store.LogID{0, 60} {
+		if st.lower("d", r) {
+			t.Errorf("covered from 1, trimmed while direct, R %d: lower", r)
+		}
+	}
+}
+
+// C2: a covered room whose tip reaches the floor (exact for any R) is a
+// lower bound once it holds the "no history" row at or after R.
+func TestUnreadLowerCoveredFloorNoHistory(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{History: true})}
+	s := st.store
+	s.Cover("a", 50, 100)
+	s.ApplyMessage([]byte(from("100", "a", "bob")))
+	s.RaiseFloor("a", 50)
+	if st.lower("a", 0) {
+		t.Fatal("tip reaches the floor, no mark: lower")
+	}
+	s.MarkNoHistory("a")
+	if !st.lower("a", 0) {
+		t.Error("tip reaches the floor, mark at 100, R 0: exact")
+	}
+}
+
+// A covered room whose message at R moved to another room before the
+// reconnect without history still holds the "no history" row at or after
+// R: the row sits at the newest position the room reached, not only at
+// the newest message it still holds, so its counts are a lower bound
+// (found by the second code review).
+func TestUnreadLowerCoveredNoHistoryAfterMove(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{History: true})}
+	s := st.store
+	s.Cover("a", 50, 100)
+	s.ApplyMessage([]byte(from("90", "a", "bob")))
+	s.ApplyMessage([]byte(from("100", "a", "bob")))
+	s.ApplyMessage([]byte(`{"message_id":"100","log_id":"200","room_id":"b","prev_room_id":"a","from":{"user_id":"bob"},"body":{"text":"x"}}`))
+	if st.lower("a", 100) {
+		t.Fatal("covered, tip reaches R, no mark: lower")
+	}
+	s.MarkNoHistory("a")
+	if !st.lower("a", 100) {
+		t.Error("message at R moved out, then no history: exact")
+	}
+}
