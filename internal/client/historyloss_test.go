@@ -177,3 +177,83 @@ func TestUnreadLowerAfterHistoryGoesNothingUnread(t *testing.T) {
 		}
 	})
 }
+
+// History comes back after a reconnect without it: the room is tracked
+// again and recovers. Until that recovery completes its counts stay a
+// lower bound, though its old tip reaches R; once it completes they are
+// exact again. Only a completed recovery clears the position.
+func TestUnreadLowerUntilRecoveredAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c.Notify("message", from("110", "a", "bob"))
+		c.SendServer(roomsServer) // history gone (N19)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		signInUser(t, c, roomsServer, "ada", listing(roomRec("a", "120", "1")))
+		h.waitState(Live)
+		u := unreads(h)["a"]
+		if u.Count != 1 || !u.Lower {
+			t.Fatalf("reconnected without history: %+v, want 1, a lower bound", u)
+		}
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "130", "1")), nil)
+		hr := c.Take("history", "")
+		if v, ok := unreads(h)["a"]; ok {
+			u = v
+		}
+		if !u.Lower || !h.s.st.lower("a", u.R) {
+			t.Errorf("history back, recovering: %+v (lower %v), want a lower bound",
+				u, h.s.st.lower("a", u.R))
+		}
+		c.Reply(hr.ID, page("111", "130", false, "130", "1", from("120", "a", "bob"), from("130", "a", "bob")))
+		synctest.Wait()
+		if v, ok := unreads(h)["a"]; ok {
+			u = v
+		}
+		if u.Count != 3 || u.Lower {
+			t.Errorf("recovered: %+v, want 3, exact", u)
+		}
+	})
+}
+
+// A frame during the recovery that history came back for reports a head
+// past the recovery's H: the recovery completes and queues another, and
+// the records between were neither delivered nor loaded. The room stays a
+// lower bound until that recovery completes (N155, found by the second
+// code review).
+func TestN155_LowerUntilFollowUpRecovered(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c.Notify("message", from("110", "a", "bob"))
+		c.SendServer(roomsServer) // history gone (N19)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		signInUser(t, c, roomsServer, "ada", listing(roomRec("a", "120", "1")))
+		h.waitState(Live)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "130", "1")), nil)
+		hr := c.Take("history", "")
+		c.Notify("room_update", `{"updated":[`+roomRec("a", "150", "1")+`]}`)
+		c.Reply(hr.ID, page("111", "130", false, "130", "1", from("120", "a", "bob"), from("130", "a", "bob")))
+		hr = c.Take("history", "")
+		u := unreads(h)["a"]
+		if !u.Lower || !h.s.st.lower("a", u.R) {
+			t.Errorf("first recovery done, 131..150 not loaded: %+v (lower %v), want a lower bound",
+				u, h.s.st.lower("a", u.R))
+		}
+		c.Reply(hr.ID, page("131", "150", false, "150", "1", from("140", "a", "bob"), from("150", "a", "bob")))
+		synctest.Wait()
+		if v, ok := unreads(h)["a"]; ok {
+			u = v
+		}
+		if u.Count != 5 || u.Lower {
+			t.Errorf("recovered: %+v, want 5, exact", u)
+		}
+	})
+}

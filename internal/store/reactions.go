@@ -96,7 +96,7 @@ func (s *Store) ApplyReactions(raw jsontext.Value) (changed bool) {
 		return false
 	}
 	r := s.room(rec.RoomID)
-	r.seeLog(lg)
+	r.reach(lg)
 	if r.floor != 0 && lg < r.floor {
 		return false // below the floor (N5)
 	}

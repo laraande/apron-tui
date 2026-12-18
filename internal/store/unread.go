@@ -91,22 +91,11 @@ func (s *Store) Tip(roomID string) (Segment, bool) {
 	return Segment{}, false
 }
 
-// Incomplete reports whether a direct room may have lost messages after r:
-// eviction trimmed it, or NoHistoryAfter. Its count is then a lower bound.
-// A covered room asks only NoHistoryAfter: the memory flag eviction set
-// while it was direct is not cleared when it is tracked and covered.
-func (s *Store) Incomplete(roomID string, r LogID) bool {
-	rm := s.rooms[roomID]
-	if rm == nil {
-		return false
-	}
-	return rm.mode.memory || s.NoHistoryAfter(roomID, r)
-}
-
-// NoHistoryAfter reports whether the room reconnected without history
-// with r at or below the newest message it held, or the top of its tip (the
-// "no history" row at or after r, docs/DESIGN.md §4.4; MarkNoHistory): what
-// came in while away is missing.
+// NoHistoryAfter reports whether the room holds a "no history" row at or
+// after r (docs/DESIGN.md §4.4; MarkNoHistory): it reconnected without
+// history with r at or below the newest message it held, or the top of its
+// tip. The row is display only; the counts' lower bound asks MissingAfter
+// (docs/DESIGN.md §4.5).
 func (s *Store) NoHistoryAfter(roomID string, r LogID) bool {
 	rm := s.rooms[roomID]
 	return rm != nil && slices.ContainsFunc(rm.mode.marks, func(m Row) bool {

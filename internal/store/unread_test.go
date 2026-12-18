@@ -102,25 +102,13 @@ func TestTakeChangedIDs(t *testing.T) {
 	}
 }
 
-// A direct room's count is a lower bound once eviction trimmed it, or after
-// a reconnect without history that came after a message past r.
-func TestIncomplete(t *testing.T) {
+// NoHistoryAfter asks the "no history" row alone: a direct room trimmed by
+// eviction (its memory row) has none past it.
+func TestNoHistoryAfter(t *testing.T) {
 	s := New(Config{})
 	s.ApplyMessage(msg(10, 10, "d"))
-	if s.Incomplete("d", 0) || s.Incomplete("none", 0) {
-		t.Error("complete room: incomplete")
-	}
 	s.MarkNoHistory("d")
-	if !s.Incomplete("d", 0) || !s.Incomplete("d", 10) {
-		t.Error("no history after 10: complete")
-	}
-	if s.Incomplete("d", 11) {
-		t.Error("read past the gap: incomplete")
-	}
 	s.markMemory(s.rooms["d"], true)
-	if !s.Incomplete("d", 11) {
-		t.Error("trimmed: complete")
-	}
 	if s.NoHistoryAfter("d", 11) || !s.NoHistoryAfter("d", 10) || s.NoHistoryAfter("none", 0) {
 		t.Error("NoHistoryAfter: not the no-history row alone")
 	}
