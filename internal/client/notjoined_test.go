@@ -598,3 +598,106 @@ func TestNotJoinedNoUsersKept(t *testing.T) {
 		wantKept(t, h, "late reply", want)
 	})
 }
+
+// C10 (slice M3.1d3, B5): a wait that ends with the connection, a server
+// frame without rooms, a sign-out or another user_id is Lost, with its
+// cause, which an answer, a failure and a timeout are not; the next ask
+// clears it.
+func TestNotJoinedLost(t *testing.T) {
+	waiting := func() *sidebar {
+		sb := &sidebar{}
+		sb.nj.waiting = true
+		return sb
+	}
+	collect := func(sb *sidebar) []NotJoined {
+		var out []NotJoined
+		sb.send(func(e Event) {
+			if n, ok := e.(NotJoined); ok {
+				out = append(out, n)
+			}
+		})
+		return out
+	}
+	for name, c := range map[string]struct {
+		end  func(*sidebar)
+		want LostWhy
+	}{
+		"backoff":     {func(sb *sidebar) { sb.state(Backoff) }, LostConnection},
+		"signed out":  {func(sb *sidebar) { sb.state(SignedOut) }, LostSignedOut},
+		"new account": {func(sb *sidebar) { sb.newAccount() }, LostAccount},
+		"no rooms":    {func(sb *sidebar) { sb.server(&proto.Server{Capabilities: []string{"history"}}) }, LostNoRooms},
+	} {
+		sb := waiting()
+		c.end(sb)
+		if got := collect(sb); len(got) != 1 || got[0].Waiting || got[0].Lost != c.want {
+			t.Errorf("%s: %+v, want Lost %v", name, got, c.want)
+		}
+	}
+	// No wait, nothing to lose.
+	sb := &sidebar{}
+	sb.nj.rooms = []NotJoinedRoom{{ID: "a"}}
+	sb.state(Backoff)
+	sb.newAccount()
+	if got := collect(sb); len(got) != 1 || got[0].Lost != NotLost {
+		t.Errorf("no wait: %+v", got)
+	}
+
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		namedLive(h, c, "u1", "Ada")
+		njTake(h)
+		// An answer is not lost.
+		if got := njAsk(t, h, c, `{"not_joined":[{"room_id":"x"}]}`); got.Lost != NotLost {
+			t.Errorf("answer: %+v", got)
+		}
+		// The connection ends while the ask waits.
+		h.s.AskNotJoined()
+		synctest.Wait()
+		c.Take("room_list", "")
+		njTake(h)
+		c.Close()
+		h.outbox()
+		got := njTake(h)
+		if len(got) == 0 || got[len(got)-1].Waiting || got[len(got)-1].Lost != LostConnection || got[len(got)-1].NoAnswer || got[len(got)-1].Err != nil || got[len(got)-1].Bad {
+			t.Fatalf("connection ended: %+v", got)
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}
+
+// C10 (slice M3.1d3, B5): a user notification that changes you to another
+// account ends a listing wait on a connection that stays live. It is Lost
+// as LostAccount, told from the connection, so the UI queues no join under
+// the new account (found by the re-check of the M3.1d3 fixes and the
+// second code review).
+func TestNotJoinedLostOnIdentityChange(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		njTake(h)
+		if !h.s.AskNotJoined() {
+			t.Fatal("not queued")
+		}
+		synctest.Wait()
+		c.Take("room_list", "")
+		if got := njTake(h); len(got) != 1 || !got[0].Waiting {
+			t.Fatalf("ask %+v", got)
+		}
+		c.Notify("user", `{"you":{"user_id":"bob","name":"Bob"}}`)
+		rl := c.Take("room_list", "")
+		got := njTake(h)
+		if len(got) != 1 || got[0].Waiting || got[0].Lost != LostAccount {
+			t.Errorf("after the identity change %+v, want Lost %v", got, LostAccount)
+		}
+		// The same connection answers: it never ended.
+		c.Reply(rl.ID, listing(roomRec("b", "10", "1")))
+		synctest.Wait()
+		onLoop(h, func(l *loop) {
+			if l.state != Live {
+				t.Errorf("state %v: the test reaches no mid-connection change", l.state)
+			}
+		})
+	})
+}
