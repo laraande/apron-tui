@@ -371,9 +371,14 @@ Rules for the parts:
   `python3 -I -B .claude/scripts/maintain.py plan --rev HEAD` (it reads
   the commit's PLAN, so run it again after the commit: it prints
   `none` and exits 0 when no merged row is left `in review`).
+  Before the PLAN commit, run
+  `python3 -I -B .claude/hooks/md_line_length.py origin/main` until it
+  prints nothing: a PLAN line over 80 columns turns the run's checks
+  red, and the run's agents may not edit docs/PLAN.md (M3.1b1).
   Stage the brief alone and run
   `check_brief.py --staged docs/briefs/<row-id>.md` right before the
-  commit; it refuses anything else staged.
+  commit; it refuses anything else staged, and a PLAN line the branch
+  adds over 80 columns (fix the PLAN commit first: it is not pushed).
 - **Claim it** (CONTRIBUTING.md, "Saying you're on it"): right after
   the brief commit, while it is the branch's last commit, push the
   branch without `-u` and open the draft PR, before the build (the push
