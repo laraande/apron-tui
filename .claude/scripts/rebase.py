@@ -17,8 +17,8 @@ The one exception, with --pushed-brief yes: a slice claimed as a draft
 PR (pushed without -u), whose origin head, fetched fresh, holds only
 the branch's leading pre-build commits: each changes docs/PLAN.md,
 docs/BACKLOG.md or slice briefs and nothing else, and none is a merge
-or a fixup!, squash! or amend! commit. Merging main in can't get past a conflict in
-one of those: the fold must still rewrite the commits origin holds
+or a fixup!, squash! or amend! commit. Merging main in can't get past
+a conflict in one of those: the fold must still rewrite the commits origin holds
 (M2.4e3). The rebase runs as below, and once it has moved the branch,
 the JSON's push is the command that puts the rebased counterparts of
 origin's commits there with --force-with-lease (built commits stay
@@ -244,8 +244,9 @@ def names_in(wt, commit):
 
 def pre_build(wt, commit):
     """Whether a commit is one the planner makes before a slice's build:
-    it changes docs/PLAN.md, docs/BACKLOG.md (an entry the slice takes,
-    renamed or decided) or slice briefs and nothing else. Not a merge,
+    it changes docs/PLAN.md, docs/BACKLOG.md (the claim may rename or
+    decide an entry the slice takes; any BACKLOG-only commit counts) or
+    slice briefs and nothing else. Not a merge,
     not an empty commit, and not a fix brief (whose commit carries code,
     its red test)."""
     if len(git(wt, "rev-list", "--parents", "-n", "1", commit).split()) > 2:
@@ -362,11 +363,14 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
         if n_public:
             # The pushed commits' rebased counterparts, by position: only
             # while the fold and the rebase kept each of them pre-build (a
-            # fixup squashed into one may bring code) and kept every
-            # leading pre-build commit (one main already made is dropped,
-            # and the position means nothing).
-            before_pre = leading_pre_build(scratch, git(scratch, "rev-list", "--reverse", "%s..%s" % (old_base, folded)).split())
-            if len(leading_pre_build(scratch, commits)) != len(before_pre):
+            # fixup squashed into one may bring code) and kept every one
+            # of them, in order (one main already made is dropped, and
+            # the position means nothing). A later commit main made may
+            # go: a BACKLOG-only commit after the claim is pre-build too.
+            def subjects(cs):
+                return [git(scratch, "log", "-1", "--format=%s", c).strip() for c in cs]
+            pushed = git(scratch, "rev-list", "--reverse", "%s..%s" % (old_base, folded)).split()[:n_public]
+            if subjects(commits[:n_public]) != subjects(pushed):
                 raise fix_lane.Refused("the rebase dropped or merged a pushed pre-build commit (main made the same "
                                        "change?): which commit stands for origin's head is unclear; rebase by hand")
             if len(commits) < n_public or not all(pre_build(scratch, c) for c in commits[:n_public]):
