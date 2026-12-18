@@ -113,25 +113,11 @@ renderer: feed each case whole and one byte at a time; screens must match).
   2026-12-14 and its machinery removed; its design is archived in
   docs/chain/.
 - Reviews depend on the kind of PR, on the full branch diff against
-  `main` before it is opened (the table in `pr-ready`, which also covers
-  the kinds not named here). Product (changes `internal/` or `cmd/`:
-  increments, slices, product fixes): a **code review** and a **security
-  review** (against the Security rules below), and the spec-architect
-  review for an increment or slice and where the table calls for it, one
-  pass each; when a fix changed non-test code, a re-check of the fixes
-  and a second code review of the final diff. Tooling (skills, hooks, the
-  workflow, the hand-check runner, CI, the Makefile, `tools/`, process
-  docs): one code review, then `make check` after the fixes. A tooling
-  change to the Security rules below, `.claude/settings.json`,
-  `.claude/hooks/`, `.claude/agents/`, `.github/`, or anything that
-  handles tokens, runs a PR's code or publishes, gets that review with
-  the Security rules and a check for private data added. Docs and
-  records (docs-only, `.github/scripts/docs-only.sh`): no review but one
-  pass for private data and security claims, then the docs checks; a
-  changed NOTES.md answer also gets the spec-architect review. Fix real
-  findings; for any not fixed, say why in the PR. A nit is fixed in the
-  PR or dropped; an edge case a tooling review finds is fixed in that PR
-  or dropped.
+  `main` before it is opened: `pr-ready`'s "Review table" says which
+  each kind gets (a product PR, `internal/` or `cmd/`, always a code
+  review and a security review against the Security rules below), and
+  its step 3 what is done with the findings. For any finding not
+  fixed, say why in the PR.
   - A mockup for feedback may go up first as a draft PR, with no code yet:
     the code is added to the same PR once the mockup is agreed, and the
     reviews run before it is marked ready.
@@ -140,10 +126,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
     `brief-to-pr` workflow built, whose run holds the reviews), and
     the PR says whether it found anything (for UI changes, see
     "Manual check" in the Testing standard).
-  - A change made after the reviews gets no review of its own: the
-    CI checks (and the conformance run, if it applies) are run again, and
-    in a product PR a change to logic gets the re-check above. It gets a
-    line in the Reviews section.
+  - A change made after the reviews gets no review of its own
+    (`pr-ready`, step 4, says what runs again), and a line in the
+    Reviews section.
 - `make check` (most of CI's checks, at CI's versions) passes before a PR opens;
   on a Mac, so does `GOOS=linux go vet ./...`. A docs-only PR
   (`.github/scripts/docs-only.sh`: only `*.md` files that
@@ -226,7 +211,7 @@ Every criterion in DESIGN §12 belongs to exactly one increment. Each PR lists
 the §12 criteria (and finding IDs) it closes; anything in §12 not covered by a
 row in `docs/PLAN.md` goes into the row of the code it touches, never dropped.
 **Every increment PR** gets the full treatment: code review, security review,
-spec-architect review (at the product depth in "Git workflow"),
+spec-architect review (at the product depth of pr-ready's "Review table"),
 `go test -race`, and a NOTES.md Tracker update.
 
 Splitting further is fine; merging increments is not. If a PR grows past

@@ -1,5 +1,6 @@
 """Text safe to print, and a time read from text: the two helpers of the
-scripts that print what others wrote (maintain.py, nits.py, proposals.py).
+scripts that print what others wrote (such as maintain.py and
+guide_dupes.py).
 Standard library only.
 
 PR titles, branch names, ledger rows and review files are data: whatever

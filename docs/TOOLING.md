@@ -103,11 +103,10 @@ skills, the workflow prompt, PROCESS, STANDARDS, BACKLOG); the copies
 disagreed ("data lost" against "lost or changed"), and two code reviews
 spent most of their findings on the drift.
 Evidence: #400, 2026-12-18; hits: 1.
-Fix sketch: a script that lists sentences repeated or closely
-paraphrased across the guides, then one home per rule (reference,
-how-to or explanation) with one-line pointers elsewhere, and short
-always-loaded files (CLAUDE.md, agent prompts) that point to the rest.
-Size: L.
+Fix sketch: `guide_dupes.py` finds the copies, and triage has one
+home (pr-ready, #405); next, one home each for the builder's rules,
+the workflow's questions and rebasing, and the hand-check runner.
+Size: M.
 
 ### A claim commit that touches BACKLOG.md blocks the rebase
 

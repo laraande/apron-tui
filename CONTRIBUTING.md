@@ -202,10 +202,9 @@ enforces it, if one does. Reviewers, people and agents, read it before
 a review, and the review prompts cite it.
 
 A nit is a small thing a review found that isn't worth holding the PR
-for. A nit is fixed in its PR (about five at most) or dropped, and
-nothing is recorded. `docs/review/nits/` and `docs/review/patterns/`
-are an archive of the nits and patterns recorded until 2026-12-14;
-the rules they produced are in
+for; what happens to it is in `pr-ready`, step 3. `docs/review/nits/`
+and `docs/review/patterns/` are an archive of the nits and patterns
+recorded until 2026-12-14; the rules they produced are in
 `STANDARDS.md`.
 
 `docs/review/` is protected like `docs/chain/`, and so are this guide,
@@ -278,22 +277,8 @@ Before opening a PR, run the checks CLAUDE.md, "Git workflow", lists
 for its kind (which PR is docs-only is what
 `.github/scripts/docs-only.sh` prints). The `pr-ready` skill runs
 them, and the reviews, for agent sessions. How
-deep the reviews go depends on the kind of PR (its "Review table"):
-product code (`internal/`, `cmd/`) gets a code review and a security
-review, and a spec review for an increment or slice and where the
-table calls for it, one pass each, and, when a fix changed non-test code, a
-re-check of the fixes and a second code review of the final diff;
-tooling (process docs included) gets one code review, then `make check`
-after the fixes (a tooling change to CLAUDE.md's Security rules,
-`.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`,
-`.github/`, or anything that handles tokens, runs a PR's code or
-publishes, gets that review with the Security rules and a check for
-private data added); docs and records (docs-only
-PRs) get no review but one pass for private data and security claims,
-then the docs checks, and a changed NOTES.md answer also gets the
-spec review.
-An edge case a tooling review finds is fixed in that
-PR or dropped.
+deep the reviews go depends on the kind of PR (its "Review table"),
+and its step 3 says what is done with the findings.
 
 ## Working with agents
 

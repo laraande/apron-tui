@@ -6,7 +6,9 @@ their own, and this page points to them instead of restating them:
 
 - `CLAUDE.md`: the rules for the code, the tests, the commits and the
   pull requests ("Git workflow", "Testing standard", "Security rules").
-- The skills under `.claude/skills/`: the steps, in order.
+- The skills under `.claude/skills/`: the steps, in order; and
+  pr-ready's "Review table" and step 3: how deep each kind of PR is
+  reviewed and what is done with the findings.
 - CONTRIBUTING.md and MAINTAINING.md: claims, the two backlogs, who
   decides what.
 - `docs/review/STANDARDS.md`: what code and reviews follow.
@@ -161,11 +163,8 @@ reviews its kind of PR calls for, the fixes, the fold and rebase, the
 description, and the watch on CI and the merge. For a slice or a fix
 the workflow has done the checks, the reviews and the fixes in its
 agents, and the skill's "After a workflow run" starts from its result;
-a tooling or docs branch runs the skill from the top. How deep the reviews go
-is in its "Review table": product code gets a code, a security and
-(where the table says) a spec review; tooling gets one code review;
-docs and records get one pass for private data. Each review is one
-pass.
+a tooling or docs branch runs the skill from the top. How deep the
+reviews go, by kind of PR, is in its "Review table".
 
 ### The merge
 
@@ -299,33 +298,32 @@ the flag is needed whenever origin holds them. `rebase.py` asks origin fresh
 
 ## Triage: review findings and questions
 
-pr-ready, step 3, holds the rules; this is why they are what they are.
+pr-ready, step 3, holds the rules (what is fixed, deferred or dropped,
+the nit budget, a tooling PR's edge cases, questions), and its "Review
+table" says what looks again after the fixes. This section says why
+they are what they are.
 
-- **One review pass per branch.** After the fixes, only what the
-  "Review table" names looks again.
-- **Triage by kind and impact, not by the reviewer's label.** A finding
-  gets a kind (bug, gap, records, test, nit) and an impact. Fixed in
-  the PR: a bug a user can meet; anything that reaches the wrong
-  account, server or data; security; a spec rule; the user guide; a
-  guide claim the branch made false. A "nit" that describes a wait
-  that never ends, or a silent no-op after a side effect, is a bug.
-- **Nits are fixed or dropped.** At most 5 a PR, about 15 minutes, in
-  a batch; the rest are dropped, and nothing is recorded. Only a
-  finding the reviewer called minor is dropped.
-- **Everything else in a product PR is deferred**, with a one-line
-  why. A deferred bug becomes a Bugs entry in `docs/BACKLOG.md`, a
-  candidate for the fix lane.
+- **Kind and impact, not the reviewer's label.** Two reviewers can
+  label the same finding differently (important to one, a nit to the
+  other), and a "nit" can describe a hang. What the
+  finding does to a user decides, not the word next to it.
+- **Nits cost more to record than to fix.** Until 2026-12-14 every nit
+  was filed under a pattern so repeats could become rules; those files
+  are an archive (`docs/review/nits/`, `docs/review/patterns/`) and
+  the rules they produced are in `docs/review/STANDARDS.md`. A small
+  budget of fixes, and nothing written down, keeps a PR moving.
+- **A deferred bug is an entry, not a note.** A Bugs entry in
+  `docs/BACKLOG.md` is a fix-lane candidate, so it can be worked in
+  parallel with the next slice instead of waiting in a PR thread.
 - **A hostile server's cost may be a known gap.** docs/DESIGN.md
-  §9.10 says when; a known gap waits for the milestone that closes
-  them, as a row there, not a Bugs entry.
-- **In a tooling PR** an edge case is fixed or dropped. It becomes a
-  `docs/TOOLING.md` entry only if a real run or PR ran into it.
-- **Questions don't hold the work.** For a case the brief doesn't
-  settle, the session or the workflow's agent takes the simplest
-  interim answer, records it (a NOTES.md entry and Tracker row, or a
-  BACKLOG entry), and the user is asked once: before the PR opens, or
-  after a workflow run with the PR up as a draft until the answers
-  are in.
+  §9.10 lists the costs that wait for the milestone that closes them;
+  filing each as a bug would bury the real ones.
+- **A tooling edge case needs a hit.** The tooling backlog takes only
+  what a real run or PR ran into (its rule 1), so an edge case nothing
+  met is fixed in its PR or dropped.
+- **Questions don't hold the work.** An interim answer, recorded, lets
+  the work go on; the user is asked once, with the PR up as a draft
+  when a workflow run asked.
 
 ## Hooks
 
@@ -471,6 +469,7 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | `backlog_merge.py` | the BACKLOG merge driver and its `check` |
 | `maintain.py` | the `maintain` skill (`report`); `plan`: a slice's start (slice-brief, step 4), and the `tools-session` skill for a tooling milestone's row |
 | `nits.py`, `proposals.py` | the archives' checks in `make hooktest`; `nits.py find` |
+| `guide_dupes.py` | by hand: lists the sentences two or more guides repeat or reword, to find a rule's copies before a guide change (STANDARDS.md, Docs: a guide points to a rule's home) |
 
 The workflow that builds a slice or a fix is not here: it is
 `.claude/workflows/brief-to-pr.js` ("The workflow"), with its tests

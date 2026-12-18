@@ -105,39 +105,19 @@ with a comment saying why. From phase 2, this is unassigning the issue.
 ## Reviewing a pull request
 
 Before a PR is marked ready, the contributor runs the checks and reviews
-its kind calls for. Product code (`internal/` or `cmd/`): a hand check
-(with a `handcheck/*.hc` scenario for a change to what you see), a
-code review and a security review against CLAUDE.md's security rules,
-and a spec review for an increment or slice and where the table calls
-for it, one pass each, and, when a fix changed non-test code, a
-re-check of the fixes and a second code review of the final diff.
-Tooling (process docs included): one code review, then `make check`
-after the fixes; a tooling change to CLAUDE.md's Security rules,
-`.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`,
-`.github/`, or anything that handles tokens, runs a PR's code or
-publishes, gets that review with the Security rules and a check for
-private data added. Docs and records (docs-only PRs): no review but
-one pass for private data and security claims, then the docs checks;
-a changed NOTES.md answer also gets the spec review.
-The full table, by kind of PR, is in the `pr-ready` skill
-(`.claude/skills/pr-ready/SKILL.md`, "Review table").
+its kind calls for: the `pr-ready` skill's "Review table"
+(`.claude/skills/pr-ready/SKILL.md`) says which, by kind of PR, and its
+step 3 how the findings are triaged.
 
 The maintainer reads the PR description. It opens with a plain Why and
 What, written for a reader without the project's history; the detail
 below says what ran and what it found. The maintainer checks:
 
-1. **The findings were triaged by kind and impact, not by the
-   reviewer's label.** Fixed in the PR: bugs a user can meet, anything
-   with the wrong account, server or data, security, spec rules, the
-   user guide, and a guide claim the branch made false. A reviewer's "nit" that is really one of those is a bug.
-2. **The nits stayed within the budget**: about five, or fifteen minutes
-   of fixing, per PR. The rest are dropped, with no record.
-   Deferred is for bugs.
-3. **Deferred bugs have entries.** Each product bug not fixed in the PR
-   is a backlog entry (or a known gap in docs/DESIGN.md §9.10), drafted
-   in the PR or right after it, so it can be worked in parallel. An edge
-   case a tooling review found is fixed in that PR or dropped; it is a
-   `docs/TOOLING.md` entry only if a real run or PR ran into it.
+1. **The findings were triaged as pr-ready, step 3, says**: by kind
+   and impact, not by the reviewer's label.
+2. **The nits stayed within that step's budget.**
+3. **Each deferred bug has its entry** (or its known-gap row), where
+   that step puts it.
 4. **What to try by hand.** For UI changes, the hand-check report
    (`make handcheck PR=<n>`); otherwise the steps the description gives.
    `make handcheck PR=<n>` builds and runs the PR's code as your user

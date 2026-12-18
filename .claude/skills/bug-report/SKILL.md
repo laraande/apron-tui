@@ -146,10 +146,7 @@ nothing is written.
   body for the server's address and its bare host (`grep -F -f` from a
   file holding both, taken from the `opened` lines), and for titles or
   text from the logs that the user didn't see in the draft.
-- Then `pr-ready`, the docs and records row (no review but one pass
-  for private data and security claims, then the docs checks; a spec
-  review only when the PR also changes a NOTES.md answer), in this
-  session.
+- Then `pr-ready`, its "Review table"'s docs rows, in this session.
 
 ## 7. A fix brief only on request
 
