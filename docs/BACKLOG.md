@@ -913,26 +913,27 @@ the entry itself. An entry is removed in the PR that fixes it.
   `[≈]` row that inserts nothing; or the name column's text is built
   once per answer, as the hint is. Add a long-name case to
   `TestCompletionServerCap` and a line to N149 or the brief's B2.
-### The editor from the Preferences gets a pipe, not the terminal
+
+### Ctrl+C while the Preferences' editor runs can quit apron-tui
 
 - **Kind:** bug
-- **What goes wrong:** `e` on the Preferences runs the editor with
-  `tea.ExecProcess`, which gives it the program's input, the
-  `*pasteTap` wrapper (M2.3c). os/exec passes only an `*os.File`
-  straight through, so the editor reads a pipe: vim warns "Input is not
-  from a terminal", the terminal stays in line mode and echoes the
-  terminal's OSC 10/11 colour replies and keys in vim's modifyOtherKeys
-  form (`^[[27;5;99~` for Ctrl+C), and Ctrl+C goes to apron-tui as a
-  signal. The editor can't be used or left; the file is not changed.
-- **Where seen:** in Rex on the Mac, with vi, on 2026-12-17;
-  reproduced the same day with a local aprond and a guest (F2, `e`).
-- **Severity:** high: `e` is unusable, and getting out takes killing
-  the editor from outside or ends apron-tui.
-- **Fix:** fix lane: give the editor the terminal itself
-  (`cmd.Stdin` set to pasteTap's `*os.File` before `ExecProcess`, as
-  ExecProcess keeps a Stdin already set); check `--debug`'s key tap
-  (keys_tap.go) the same way; a test that the command's Stdin is an
-  `*os.File`, and a hand-check scenario that opens and quits the editor.
+- **What goes wrong:** `e` on the Preferences gives the terminal to
+  the editor, but SIGINT still ends apron-tui: only the UI's sign-in
+  diverts it (`interruptRouter`, cmd/apron-tui/signals.go). A `Ctrl+C`
+  reaches apron-tui as a signal whenever the terminal is not in raw
+  mode: with an editor that keeps ISIG on (`code -w` waiting for its
+  window, `emacsclient`), or in the moment between Bubble Tea letting
+  the terminal go and vi or nano going raw. apron-tui then quits with
+  the editor still running.
+- **Where seen:** the code review of fix-editor-gets-terminal
+  (2026-12-17), by reading the code; that brief's by-hand check covers
+  vi and nano, which turn ISIG off.
+- **Severity:** medium: the app quits under the user, with a window
+  editor still open; nothing is lost but the session.
+- **Fix:** the fix lane (`cmd/apron-tui`, `ui`): divert SIGINT to a
+  no-op while the editor runs, as the sign-in does (an option the UI
+  calls around `editPrefs`' exec); a test that sends SIGINT during the
+  exec and sees the UI keep running.
 
 ## Before the first release
 
