@@ -227,6 +227,12 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **protect-paths.py misses Bash writes before a builder's first edit**,
   so every workflow fixer agent's (the hook's header). One hit (run
   wf_a5d283b7-1f4), caught by the planner's read; un-parks on a second.
+- **Two open branches take the same NOTES number.** Each takes "the next
+  free" number from its own base, so nothing sees the other until the
+  second merge conflicts. Hit once (2026-12-18: #408 and #407 both took
+  N154; #407 renumbered its entry, test and brief after it was ready).
+  Sketch: a check of the open PRs' NOTES numbers before the PR opens.
+  Un-parks on a second hit.
 - **A merge queue, in an organization.** Needs a GitHub organization;
   un-parks on a red `main` that two PRs broke together.
 - **Trim the per-call context floor (the user decides).** Waits for the
