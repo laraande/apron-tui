@@ -50,13 +50,9 @@ check-in: fix now, batch with related ones, or decline with a reason. A
 run starts only from a brief the user agreed and committed, never from
 the entry itself. An entry is removed in the PR that fixes it.
 
-A cost that only a hostile or broken server can cause (CPU, memory, a
-reconnect loop), and that no one has seen in use, is not filed here:
-it is an accepted limit, one row in docs/DESIGN.md §9.10, which also
-says what the acceptance never covers. Everything else stays here,
-however rare: a race that needs two unlikely events, a server
-behavior no known server shows, or a cost an honest server can cause
-(many rooms, the Pi) is a Bugs entry (the user, 2026-12-18).
+A cost that only a hostile or broken server can cause, not seen in
+use, is not filed here: it is a row of docs/DESIGN.md §9.10, which
+also says which such costs stay here.
 
 ### After history goes, an untracked room's counts read exact
 
@@ -217,6 +213,26 @@ behavior no known server shows, or a cost an honest server can cause
   golden and an `out` test with a mark and a joiner at a style edge.
   Fix lane.
 
+### A probe reply above the read limit is asked for again on every reconnect
+
+- **Kind:** bug
+- **What goes wrong:** on a server with `history` but without `rooms`,
+  each connection sends one `history` request without `room_id` (the
+  probe, N6) at the full page of 200 records. Its reply is not one of
+  the requests N13 halves, so a reply above the read limit closes the
+  connection, and the next connection asks for the same page again: a
+  reconnect loop, slowed only by the backoff.
+- **Where seen:** the re-check of the read-limit PR (2026-12-15), by
+  reading `probe` (internal/client/identity.go); not caused by that PR
+  (the same at 1 MiB).
+- **Severity:** low: no server without `rooms` is known, and the path
+  is frozen (the M2 design review, decision 6). An honest server can
+  cause it: 200 records at the 256 KiB frame size the spec allows are
+  about 50 MiB, past the 16 MiB read limit.
+- **Fix:** the fix lane: halve the probe's limit on such a close, as for
+  a room's request, or give up the probe at the least limit; a test with
+  the fake server.
+
 ### R can stay on "retrying the history" when the command queue is full
 
 - **Kind:** bug
@@ -310,6 +326,27 @@ behavior no known server shows, or a cost an honest server can cause
   clear both on connect and on SignedOut; a test that queues
   `SetStatus` just before a `denied`.
 
+### On a server without `rooms`, the UI's room list grows without bound
+
+- **Kind:** bug
+- **What goes wrong:** each message from a new room id on a server that
+  does not list rooms adds a sidebar room (`roomLearned`,
+  internal/ui/rooms.go), and each addition sorts every room of every
+  server again. The store drops untracked rooms past its room limit
+  (5,000); the UI keeps them all. A hostile server sending cheap
+  messages from 100,000 room ids stalls the Bubble Tea goroutine; the
+  relay then fills and blocks the session.
+- **Where seen:** the M2 code review (2026-12-15, seams pass), by
+  reading the code. A bound on the frozen no-`rooms` path (design-m2
+  decision 6), not a new feature.
+- **Severity:** low: a hostile or broken server only, but the stall
+  lasts until the process is killed, which loses unsent posts (so not
+  a known gap of docs/DESIGN.md §9.10).
+- **Fix:** the fix lane (`internal/ui`): stop learning rooms from
+  messages past the store's room limit, with a log line, or learn only
+  the rooms the session reports.
+
+
 ### A server frame without `status` keeps a pause in force
 
 - **Kind:** bug
@@ -327,6 +364,30 @@ behavior no known server shows, or a cost an honest server can cause
 - **Fix:** the fix lane (`internal/client`): clear the mutes in the
   same branch and mark them changed; a test beside
   `TestStatusDroppedWithCapability` that pauses first.
+
+### Status notifications and `rooms` toggles grow client state without bound
+
+- **Kind:** bug
+- **What goes wrong:** two per-connection lists that only grow, in
+  internal/client:
+  - `statusNotice` (bell.go) stores the room of every `status`
+    notification with `mute`, without checking the id (not
+    `ValidOpaqueID`), whether the room exists, or a cap; each one also
+    makes the next turn walk every store room;
+  - `l.timers` (loop.go) keeps every request timeout until the
+    connection ends; a server frame that toggles `rooms` sends a
+    `room_list` again each time, so a hostile server grows it by one a
+    frame (view.go avoids this for the same reason).
+- **Where seen:** the M2 code review (2026-12-15, `client`), by reading
+  the code.
+- **Severity:** low: a hostile server only; memory and CPU grow for one
+  sign-in, by up to a whole frame (16 MiB) of room id a notification,
+  so it can end in running out of memory (not a known gap of
+  docs/DESIGN.md §9.10).
+- **Fix:** the fix lane (`internal/client`): ignore an invalid room
+  id and cap the muted rooms (with a log line); keep each timer with
+  its request, or in a map cleared on reply or timeout.
+
 
 ### The sign-in listener can cut off the redirect's "go back" page
 
@@ -832,6 +893,27 @@ behavior no known server shows, or a cost an honest server can cause
   leaves, and show them as d3's brief decides, with a test; give a
   join its own words in `did()`, which `failWords` uses for a join
   failed without `rooms` (it says `been posted` today).
+
+### The recovery buffer and the frame queue have no byte bound
+
+- **Kind:** bug
+- **What goes wrong:** since the read limit went from 1 MiB to 16 MiB
+  (N13, 2026-12-15), one record can be 16 MiB. The recovery buffer is
+  bounded by count only (10 000 records a room, outside the store's
+  byte budget), and the loop's frame queue (256 frames) by count too,
+  so their worst case grew 16 times: far more than the 128 MiB a
+  server's records may take. Running out of memory kills apron-tui,
+  and the posts not yet sent, which live only in memory, are lost.
+- **Where seen:** the code and spec reviews of the read-limit PR
+  (2026-12-15), by reading the code; deferred by the user. Split from
+  the display cost (now docs/DESIGN.md §9.10) on 2026-12-18: a crash is never
+  a known gap.
+- **Severity:** low: needs a server sending records near the read
+  limit during a recovery; worst on the Pi.
+- **Fix:** the fix lane (`internal/client`): a byte bound on the
+  recovery buffer (an overflow past it, as at the count limit, V-P-4),
+  and the frame queue's worst case in docs/DESIGN.md §4.6; a test with the
+  fake server.
 
 ## Before the first release
 
