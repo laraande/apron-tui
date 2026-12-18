@@ -956,6 +956,32 @@ the entry itself. An entry is removed in the PR that fixes it.
   join its own words in `did()`, which `failWords` uses for a join
   failed without `rooms` (it says `been posted` today).
 
+### A read message moved out above an untracked room's tip hides the lower bound
+
+- **Kind:** bug
+- **What goes wrong:** a room that keeps its segments but is no longer
+  tracked (history gone) shows live messages above its tip, and its
+  `C` no longer moves (`counted`, `internal/client/live.go`). When the
+  newest of them is read (`R` on it) and then moved to another room or
+  forgotten, the next reconnect without history places the "no
+  history" row at the newest message the room still holds or the top
+  of its tip (`MarkNoHistory`, `internal/store/view.go`), below `R`;
+  if that is the key of the earlier row, no row is added at all. The
+  counts then read exact (`NoHistoryAfter` false), though messages
+  sent while away are missing. A direct room has the same gap, below
+  any tip.
+- **Where seen:** the re-check of fix-untracked-room-counts,
+  2026-12-18 (a scratch test through `go test -overlay`). It predates
+  that fix in direct rooms.
+- **Severity:** low: it needs two reconnects without history and a
+  move or removal of the message the user last read in between.
+- **Fix:** fix lane: the store keeps the newest position each room
+  reached (the newest `log_id` of a record delivered to it, not the
+  listing's `latest_log_id`, which counts what was missed), and
+  `MarkNoHistory` places the row no lower than it; with a test that
+  moves the read message out between two reconnects, for a covered and
+  a direct room.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
