@@ -47,22 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A builder commits the trailer the user's instructions forbid
-
-What hurt: the `brief-to-pr` builder ended its fix commit with a
-session-link trailer, which the user's own instructions forbid in
-commits; the run's fixer was refused the same trailer by auto mode, but
-the builder's commit went through and was amended by hand before the
-push.
-Evidence: fix-address-secret-query-labels, #356, 2026-12-16;
-fix-editor-gets-terminal, #381, 2026-12-17 (the run's fixer reworded
-it out with an `amend!` commit, folded by `rebase.py`); hits: 2.
-Fix sketch: the builder's and fixer's prompts give the exact trailer
-lines to use, and pr-ready's step 4 checks `git log --format=%B` of the
-branch for a session link before `mark-ready.sh` (or the hook refuses
-one).
-Size: S.
-
 ### slice-brief commits a PLAN line the checks refuse
 
 What hurt: the planner's PLAN commit at a slice's start (slice-brief,

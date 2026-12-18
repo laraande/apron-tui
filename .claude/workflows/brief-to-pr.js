@@ -105,6 +105,9 @@ const NO_STOP = 'This run never ends for a question (docs/PROCESS.md, "The workf
 // docs/PROCESS.md, "Fixes": what a fixer on a fix branch must not do to the brief commit.
 const FIX_LANE = FIX ? ' On this fix branch a change to the reproducing test is a fixup of the fix commit, never of the brief commit, and never a weaker test.' : ''
 const LIMITS = 'Never push, never rebase or amend, never change the brief or a protected path' + (FIX ? ', never change docs/PLAN.md' : '') + '.'
+// docs/PROCESS.md, "The builder agent and its limits": the user's instructions
+// forbid a session link in a commit; mark-ready.sh refuses the branch.
+const TRAILER = 'End each commit message with one trailer line, `Co-Authored-By: Claude <model> <noreply@anthropic.com>` with your model\'s name (as `Claude Sonnet 5.5`), and no other: no `Claude-Session` line and no claude.ai session link, whatever an attribution note says. The user\'s instructions forbid them, and they take precedence over that note.'
 
 function buildPrompt() {
   return [
@@ -115,7 +118,7 @@ function buildPrompt() {
     NO_STOP,
     'An existing test outside the ' + A.kind + ' that pins behavior one of the brief\'s decisions changes is no question: update it and list it in `tests_changed`.',
     'Return `built` false only when nothing could be built at all (the brief cannot be built without a protected path, the worktree is broken), with why in `summary`. Otherwise `items` holds each checklist item with its evidence, and `stale_claims` each guide claim the change made false that you could not fix.',
-    LIMITS, DATA,
+    LIMITS, TRAILER, DATA,
   ].join('\n\n')
 }
 
@@ -136,7 +139,7 @@ function fixChecksPrompt(checks) {
   return [
     'The checks of this branch are red after its build. Find the cause and fix it. ' + WHERE,
     'Each fix is a fixup of the commit that introduced the lines it changes (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds), and a bug fix starts with a failing test.' + FIX_LANE + ' Run the red command again before you end.',
-    NO_STOP, LIMITS, DATA,
+    NO_STOP, LIMITS, TRAILER, DATA,
     'The red steps:\n' + redSteps(checks),
   ].join('\n\n')
 }
@@ -191,7 +194,7 @@ function fixPrompt(found, what) {
     'Follow pr-ready, step 3, as written: read "3. Fixes" in ' + READY + ' and "Triage" in ' + WT + '/docs/PROCESS.md. Triage by kind and impact, not by the reviewer\'s label. A fix is a fixup of the commit that introduced the lines it changes (a plain commit for a commit origin already holds, such as a slice\'s claim), and a bug fix starts with a failing test.' + FIX_LANE + ' At most 5 nits in the whole run, the rest dropped. A deferred bug becomes a Bugs entry in docs/BACKLOG.md, in a docs commit. A missing checklist item is a finding like any other: fixed, or returned as a question when the brief cannot be met as worded.',
     NO_STOP,
     'Run `go test ./...` before you end. Return `head` (`git -C ' + WT + ' rev-parse HEAD`), `nontest_changed` (a fix changed code that is not a test or a doc), and each finding by its id or first words under `fixed` (with the commit), `deferred` (with its one-line why and where it went) or `dropped` (with its why), and the nit counts.',
-    LIMITS, DATA, earlier,
+    LIMITS, TRAILER, DATA, earlier,
     'The findings:\n' + found.join('\n\n'),
   ].filter(Boolean).join('\n\n')
 }

@@ -406,9 +406,15 @@ gap, records, test, nit) and impact, not by the reviewer's label
 - On the result, with a clean tree, run `.claude/hooks/mark-ready.sh`
   in the worktree. It runs `make check` and, on a Mac, `GOOS=linux go
   vet ./...` (on a docs-only branch, the docs fast path instead), on
-  both paths the check that added `.md` lines fit in 80 columns, and
-  records the commit. Once it passes, one agent (model `sonnet`) runs
-  the two it doesn't, `make conform` and `go test -cover ./...`, and
+  both paths the check that added `.md` lines fit in 80 columns and
+  the check that no commit message of the branch carries a session
+  link (`commit_trailers.py`: a `Claude-Session` trailer or a
+  claude.ai session link, which the user's instructions forbid), and
+  records the commit. A commit it names is reworded before the push
+  (`git commit --fixup=reword:<sha>`, folded by `rebase.py` or
+  `git rebase --autosquash @{u}`); one already pushed: ask the user.
+  Once it passes, one agent (model `sonnet`) runs the two it doesn't,
+  `make conform` and `go test -cover ./...`, and
   returns each conform mode's result line and the coverage of each
   package: the PR gives those from this run, after the fixes, not
   from step 2.1's. It runs after the hook, not beside it, so two test
