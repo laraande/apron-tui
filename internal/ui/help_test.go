@@ -139,7 +139,7 @@ func TestHelpFilter(t *testing.T) {
 		filter string
 		want   []string // the names listed
 	}{
-		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Room by number",
+		{"", []string{"Go to or join a room", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Room by number",
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty",
 			"Input history", "Open the list, on a /, # or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
@@ -171,8 +171,8 @@ func TestHelpFilter(t *testing.T) {
 		{"f3", []string{"Server panel"}},
 		{"tab", []string{"Open the list, on a /, # or : word", "Move in the list", "Next or previous server"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
-		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
-		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
+		{"ctrl+", []string{"Go to or join a room", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
+		{"room", []string{"Go to or join a room", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
 			"Room by number", "Last room", "Mute or unmute this room", "Mute or unmute this room", "Join a room by its name: /join <name>", "Leave this room or thread: /leave"}},
 		{"status", []string{"Your status, on a server's heading", "Your status, on a server's heading"}},
 		{"?", []string{"This help", "This help"}},

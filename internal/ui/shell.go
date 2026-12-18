@@ -223,6 +223,9 @@ type server struct {
 	// /join lines that wait for a listing (join.go, slice M3.1d3).
 	nj    client.NotJoined
 	joins []joinWait
+	// njHad: an answer came on this session, so a new ask's wait shows
+	// the last one (slice M3.1d5, B5).
+	njHad bool
 	// hasCommand: the latest server frame has the command capability;
 	// hasCommandKnown: this run had a server frame (slice M3.1b2, B7, B8).
 	hasCommand, hasCommandKnown bool
@@ -383,8 +386,19 @@ type Shell struct {
 	sideBuf    []bool
 
 	// The switcher (switcher.go): its query and the row with the ▶.
-	query     []rune
-	switchSel int
+	query []rune
+	// switchAt is the room the ▶ is on, by server and room ID, when
+	// switchKeyed (else the first); switchMatched counts the rooms not
+	// joined matched by the last switchList, for the test of the work
+	// bound (slice M3.1d5, B1, B6, B8). switchDrawn is the room the last
+	// frame drew the ▶ on (switchDrawnAny: one was), when switchSeen: a
+	// frame since the user's last key; Enter goes there (B8, B11).
+	switchAt       switchKey
+	switchKeyed    bool
+	switchMatched  int
+	switchDrawn    switchKey
+	switchDrawnAny bool
+	switchSeen     bool
 
 	// The help (help.go): its filter, typed or in use, and its scroll.
 	filter     []rune

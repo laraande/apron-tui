@@ -32,6 +32,9 @@ type joinWait struct {
 	// this line too; an event from before the ask does not.
 	begun bool
 	f     *joinFollow // the follow it started (B1, joinfollow.go)
+	// noLine: the switcher's Enter (slice M3.1d5, B10): no line was
+	// typed, so no history entry and no draft to clear.
+	noLine bool
 }
 
 // joinName is the name /join takes (B1): the rest of the line, spaces at
@@ -239,6 +242,9 @@ func (m *Shell) listingFailure(ev client.NotJoined) string {
 func (m *Shell) notJoinedEvent(i int, ev client.NotJoined) tea.Cmd {
 	s := &m.servers[i]
 	s.nj = ev
+	if !ev.Waiting && ev.NotSent == client.Sent && m.listingFailure(ev) == "" {
+		s.njHad = true // B5 (slice M3.1d5)
+	}
 	if len(s.joins) == 0 {
 		return nil
 	}
@@ -291,7 +297,8 @@ func (m *Shell) joinEnded(i int, w joinWait, ev client.NotJoined) tea.Cmd {
 	// N153 (B14): the listing may be partial without saying so (spec
 	// 4.2.1), and there is no lookup by title: the interim answer is that
 	// a name it lacks is no room; a room_id still joins by its ID.
-	return m.say("no room "+typedName(w.name).String()+" on "+s.name().String(), stWarn)
+	// B12 (slice M3.1d5): the hint, for this text only.
+	return m.say("no room "+typedName(w.name).String()+" on "+s.name().String()+"; Ctrl+K lists rooms to join", stWarn)
 }
 
 // dropJoins ends the lines of server i that wait for a listing, and
@@ -301,7 +308,7 @@ func (m *Shell) joinEnded(i int, w joinWait, ev client.NotJoined) tea.Cmd {
 func (m *Shell) dropJoins(i int, signedOut bool) tea.Cmd {
 	s := &m.servers[i]
 	n := len(s.joins)
-	s.joins, s.nj = nil, client.NotJoined{}
+	s.joins, s.nj, s.njHad = nil, client.NotJoined{}, false
 	m.endJoinFollow(i) // B9: a sign-out, a closed or replaced session
 	if n == 0 || !signedOut {
 		return nil
@@ -349,6 +356,9 @@ func (m *Shell) queueJoin(i int, room string, name sanitize.Safe, w joinWait) te
 // draft edited meanwhile is left as it is. It reports whether the history
 // saved the line.
 func (m *Shell) joinAccepted(w joinWait) bool {
+	if w.noLine {
+		return false
+	}
 	same := func(d []rune) bool { return strings.TrimRightFunc(string(d), unicode.IsSpace) == w.text }
 	switch {
 	case m.draftAt == w.ref && same(m.draft):

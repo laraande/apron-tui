@@ -328,8 +328,9 @@ replies and reactions come in the next versions. What it has:
   for the list, nothing is queued, a valid ID included, and the bar
   says `could not look up #ops on <server>: you are signed in as
   another account now`. A name with spaces that no room has says `no
-  room #no such on <server>`; when the list could not be had, `could
-  not look up #no such on <server>: <why>`. `/join` alone says `/join
+  room #no such on <server>; Ctrl+K lists rooms to join`; when the
+  list could not be had, `could not look up #no such on <server>:
+  <why>`, with no hint. `/join` alone says `/join
   takes a room name`. A server whose session ended before any sign-in
   says `<server> is not signed in: nothing sent`. On a server without
   rooms the whole line goes to
@@ -381,7 +382,11 @@ replies and reactions come in the next versions. What it has:
   terminal sends it) go to that row. `Ctrl+K` opens the switcher: type part
   of a room's name, move with `↑`/`↓` (or `Ctrl+P`/`Ctrl+N`), and `Enter`
   goes there. With nothing typed it starts on the room you were in before,
-  so `Ctrl+K` `Enter` flips between two rooms. `Esc` or `Ctrl+K` closes it.
+  so `Ctrl+K` `Enter` flips between two rooms. On each connected server
+  with rooms, the rooms you have not joined are listed under the joined
+  ones after a dim `not joined` heading, with their member count when the
+  server sends one: `Enter` on one joins it and opens it, unless you type
+  or move to another room first. `Esc` or `Ctrl+K` closes it.
 - **The sidebar cursor:** in selection mode, `←` (or `h`) puts a `▶` in
   the sidebar, on the current room. `↑`/`↓` (or `k`/`j`) move it without
   switching, so the rooms you pass are not opened or marked read; `g`/`G`

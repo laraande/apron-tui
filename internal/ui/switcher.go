@@ -3,11 +3,13 @@ package ui
 import (
 	"cmp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -31,6 +33,39 @@ type match struct {
 	clusters []string
 	hit      []bool
 	score    int
+	// listed: a room not joined (slice M3.1d5): room is its record, name
+	// as the sidebar would draw it, and row.ref its server and room ID.
+	listed bool
+	room   client.NotJoinedRoom
+	name   sanitize.Safe
+}
+
+// switchKey is a stop of the switcher's list, kept across new answers (B1,
+// B8): the room's server and ID, and whether it is one not joined.
+type switchKey struct {
+	ref    roomRef
+	listed bool
+}
+
+func (mt match) key() switchKey { return switchKey{mt.row.ref, mt.listed} }
+
+// itemKind is what a row of the switcher's list is.
+type itemKind int
+
+const (
+	itStop    itemKind = iota // a room, joined or not
+	itHead                    // the `not joined` heading (B2)
+	itNote                    // a dim row: a state, `and N more`, `no rooms yet`
+	itNoMatch                 // `no room matches <query>`
+)
+
+// swItem is one row of the switcher's list: stops are the rooms, and the
+// heading and the dim rows are none (B2).
+type swItem struct {
+	kind itemKind
+	mt   match // itStop
+	srv  int   // itNote: the server it is about, -1 for none
+	text string
 }
 
 // shortest finds the query q in clusters cs, its letters in order, case
@@ -75,14 +110,34 @@ func shortest(cs []string, at []int, q []rune) (hit []bool, span, first int) {
 	return hit, at[bestEnd+1] - at[best], at[best]
 }
 
-// matches lists the rooms for the query. With nothing typed: the room
-// before the current one, then the others visited, most recent first, then
-// the rest in sidebar order, the current room last (Ctrl+K Enter flips
-// between two rooms). With a query: the rooms whose name holds its letters
-// in order, case ignored; the fewer cells between the first and last
-// letter, and the earlier the first, the better; ties in sidebar order.
+// matches lists the stops of the switcher for the query: the joined
+// rooms, then the rooms not joined (switchList). With nothing typed the
+// joined rooms are: the room before the current one, then the others
+// visited, most recent first, then the rest in sidebar order, the current
+// room last (Ctrl+K Enter flips between two rooms). With a query: the
+// rooms whose name holds its letters in order, case ignored; the fewer
+// cells between the first and last letter, and the earlier the first, the
+// better; ties in sidebar order.
 func (m *Shell) matches() []match {
-	q := []rune(strings.ToLower(string(m.query)))
+	stops, _ := m.switchList()
+	return stops
+}
+
+// clustersOf splits a name into its clusters and the cell each starts at,
+// and the end.
+func clustersOf(name sanitize.Safe) (cs []string, at []int) {
+	cell := 0
+	sanitize.Clusters(name.String(), func(c string, w int) bool {
+		cs = append(cs, c)
+		at = append(at, cell)
+		cell += w
+		return true
+	})
+	return cs, append(at, cell)
+}
+
+// switchJoined lists the joined rooms for the query q (matches' rules).
+func (m *Shell) switchJoined(q []rune) []match {
 	var out []match
 	if len(q) == 0 {
 		seen := map[roomRef]bool{m.cur: true}
@@ -104,16 +159,7 @@ func (m *Shell) matches() []match {
 		return out
 	}
 	for i, row := range m.order {
-		var cs []string
-		var at []int // the cell each cluster starts at, and the end
-		cell := 0
-		sanitize.Clusters(m.fullName(row).String(), func(c string, w int) bool {
-			cs = append(cs, c)
-			at = append(at, cell)
-			cell += w
-			return true
-		})
-		at = append(at, cell)
+		cs, at := clustersOf(m.fullName(row))
 		hit, span, first := shortest(cs, at, q)
 		if hit == nil {
 			continue
@@ -124,10 +170,182 @@ func (m *Shell) matches() []match {
 	return out
 }
 
+// listsNotJoined reports server i asked for, and shown, the rooms not
+// joined (B1, B5): live, with rooms.
+func (m *Shell) listsNotJoined(i int) bool {
+	s := &m.servers[i]
+	return s.live && s.hasRooms
+}
+
+// groupState is what server i's listing adds to the switcher (B5): a note
+// instead of rooms, or "" to show its rooms (none, when it has none).
+func (m *Shell) groupState(i int) (note string, rooms bool) {
+	s := &m.servers[i]
+	ev := s.nj
+	switch {
+	case !m.listsNotJoined(i), ev.Lost != client.NotLost, ev.NotSent == client.NotLive, ev.NotSent == client.NoRooms:
+		return "", false
+	case ev.NotSent == client.AlreadyAsked:
+		// An open while an ask waits sends nothing (B1); the event holds
+		// the wait as it is, which is no failure.
+		ev.NotSent = client.Sent
+	}
+	if why := m.listingFailure(ev); why != "" {
+		return "not available: " + why, false
+	}
+	if ev.Waiting && !s.njHad && len(ev.Rooms) == 0 && ev.More == 0 {
+		return "asking" + m.glyphs().ell, false
+	}
+	return "", true
+}
+
+// groupRooms is one server's listed rooms that match q, as rows (B3, B4,
+// B6): at most client.MaxNotJoined are matched.
+func (m *Shell) groupRooms(i int, q []rune, joined map[roomRef]bool) []match {
+	var out []match
+	for _, r := range m.servers[i].nj.Rooms[:min(len(m.servers[i].nj.Rooms), client.MaxNotJoined)] {
+		if joined[roomRef{i, r.ID}] {
+			continue // joined already (B3)
+		}
+		m.switchMatched++
+		mt := match{row: sideRow{ref: roomRef{i, r.ID}}, listed: true, room: r, name: m.listedName(r)}
+		if len(q) > 0 {
+			cs, at := clustersOf(mt.name)
+			hit, span, first := shortest(cs, at, q)
+			if hit == nil {
+				continue
+			}
+			mt.clusters, mt.hit, mt.score = cs, hit, span*1024+first
+		}
+		out = append(out, mt)
+	}
+	return out
+}
+
+// switchList works out the switcher's list: the stops (the rooms, joined
+// then not joined, B4) and the rows with the heading, the states and the
+// dim rows (B2, B5, B6, B7).
+func (m *Shell) switchList() (stops []match, items []swItem) {
+	m.switchMatched = 0
+	q := []rune(strings.ToLower(string(m.query)))
+	joined := m.switchJoined(q)
+	type block struct {
+		srv   int
+		rooms []match
+		note  string
+		more  int
+	}
+	var blocks []block
+	var listed []match
+	var inSidebar map[roomRef]bool // the sidebar's rows, built once per list
+	for i := range m.servers {
+		note, rooms := m.groupState(i)
+		b := block{srv: i, note: note}
+		if rooms {
+			if inSidebar == nil {
+				inSidebar = make(map[roomRef]bool, len(m.order))
+				for _, row := range m.order {
+					inSidebar[row.ref] = true
+				}
+			}
+			b.rooms = m.groupRooms(i, q, inSidebar)
+			if len(q) == 0 {
+				b.more = m.servers[i].nj.More
+			}
+			listed = append(listed, b.rooms...)
+		}
+		if note != "" || len(b.rooms) > 0 || b.more > 0 {
+			blocks = append(blocks, b)
+		}
+	}
+	// N153: a listing may be partial without saying so (spec 4.2.1); the
+	// interim answer takes it as whole, here as for /join.
+	if len(q) > 0 {
+		slices.SortStableFunc(listed, func(a, b match) int { return cmp.Compare(a.score, b.score) })
+	}
+	stops = append(slices.Clone(joined), listed...)
+	for _, mt := range joined {
+		items = append(items, swItem{kind: itStop, mt: mt})
+	}
+	if len(stops) == 0 {
+		any := false
+		for i := range m.servers {
+			if _, rooms := m.groupState(i); rooms && len(m.servers[i].nj.Rooms) > 0 {
+				any = true
+			}
+		}
+		switch {
+		case len(m.order) == 0 && !any:
+			items = append(items, swItem{kind: itNote, srv: -1, text: "no rooms yet"})
+		default:
+			items = append(items, swItem{kind: itNoMatch})
+		}
+	}
+	if len(blocks) > 0 { // any row of the group: a room, a state, `and N more` (B2)
+		items = append(items, swItem{kind: itHead})
+	}
+	if len(q) == 0 {
+		for _, b := range blocks {
+			for _, mt := range b.rooms {
+				items = append(items, swItem{kind: itStop, mt: mt})
+			}
+			if b.more > 0 {
+				items = append(items, swItem{kind: itNote, srv: b.srv, text: "and " + strconv.Itoa(b.more) + " more"})
+			}
+			if b.note != "" {
+				items = append(items, swItem{kind: itNote, srv: b.srv, text: b.note})
+			}
+		}
+	} else {
+		for _, mt := range listed {
+			items = append(items, swItem{kind: itStop, mt: mt})
+		}
+		for _, b := range blocks {
+			if b.note != "" {
+				items = append(items, swItem{kind: itNote, srv: b.srv, text: b.note})
+			}
+		}
+	}
+	return stops, items
+}
+
+// selIndex is the stop the ▶ is on: the one kept by its key, else the
+// first (B8).
+func (m *Shell) selIndex(stops []match) int {
+	if m.switchKeyed {
+		if k := slices.IndexFunc(stops, func(mt match) bool { return mt.key() == m.switchAt }); k >= 0 {
+			return k
+		}
+	}
+	return 0
+}
+
+// moveSwitchSel puts the ▶ on stop k of stops, kept by key.
+func (m *Shell) moveSwitchSel(stops []match, k int) {
+	m.switchSeen = false
+	if len(stops) == 0 {
+		m.switchKeyed = false
+		return
+	}
+	k = max(0, min(k, len(stops)-1))
+	m.switchAt, m.switchKeyed = stops[k].key(), true
+}
+
+// askNotJoinedAll asks each server that lists rooms not joined for its
+// listing (B1); an ask while one waits sends nothing.
+func (m *Shell) askNotJoinedAll() {
+	for i := range m.servers {
+		if m.listsNotJoined(i) {
+			m.asksListing(i)
+		}
+	}
+}
+
 // openSwitcher pushes the switcher with an empty query.
 func (m *Shell) openSwitcher() {
 	m.push(modeSwitch)
-	m.query, m.switchSel = nil, 0
+	m.query, m.switchKeyed, m.switchSeen = nil, false, false
+	m.askNotJoinedAll() // B1
 }
 
 // switchKey handles a key while the switcher is open. Ctrl+C, Ctrl+L,
@@ -140,27 +358,41 @@ func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		m.pop()
 		return nil
 	case "enter":
-		if ms := m.matches(); len(ms) > 0 {
-			m.pop()
-			ref := ms[min(m.switchSel, len(ms)-1)].row.ref
-			// A switch keeps the mode it came from (M2.4h B1): opened over
-			// the cursor, the room opens in selection mode as the cursor's
-			// Enter; by Left in its place under 60 columns, or from
-			// selection mode, it stays there; from the input, there.
-			m.cursorGo(ref)
+		// The rows are worked out again here (B11), and Enter goes to the
+		// room the user saw the ▶ on (B8).
+		ms := m.matches()
+		want, ok := m.switchChosen(ms)
+		k := -1
+		if ok {
+			k = slices.IndexFunc(ms, func(mt match) bool { return mt.key() == want })
 		}
+		if k < 0 {
+			return m.switchGone(ms, want, ok)
+		}
+		mt := ms[k]
+		m.pop()
+		if mt.listed {
+			return m.switchJoin(mt)
+		}
+		// A switch keeps the mode it came from (M2.4h B1): opened over
+		// the cursor, the room opens in selection mode as the cursor's
+		// Enter; by Left in its place under 60 columns, or from
+		// selection mode, it stays there; from the input, there.
+		m.cursorGo(mt.row.ref)
 		return nil
 	case "down", "ctrl+n":
-		m.switchSel = min(m.switchSel+1, max(len(m.matches())-1, 0))
+		ms := m.matches()
+		m.moveSwitchSel(ms, m.selIndex(ms)+1)
 		return nil
 	case "up", "ctrl+p":
-		m.switchSel = max(m.switchSel-1, 0)
+		ms := m.matches()
+		m.moveSwitchSel(ms, m.selIndex(ms)-1)
 		return nil
 	case "backspace", "ctrl+h":
 		if n := len(m.query); n > 0 {
 			m.query = m.query[:n-1]
 		}
-		m.switchSel = 0
+		m.switchKeyed, m.switchSeen = false, false
 		return nil
 	}
 	switch a := lookupAnywhere(k); a {
@@ -180,7 +412,77 @@ func (m *Shell) addQuery(s string) {
 	s, _, _ = strings.Cut(strings.ReplaceAll(s, "\r", "\n"), "\n")
 	m.query = append(m.query, []rune(s)...)
 	m.query = m.query[:min(len(m.query), maxQuery)]
-	m.switchSel = 0
+	m.switchKeyed, m.switchSeen = false, false
+}
+
+// switchChosen is the room Enter goes to (B8): the one the last frame
+// drew the ▶ on, when a frame came after the user's last key; else the one
+// that key put it on, kept by its key, or the first. ok is false when no
+// room had the ▶.
+func (m *Shell) switchChosen(stops []match) (switchKey, bool) {
+	switch {
+	case m.switchSeen:
+		return m.switchDrawn, m.switchDrawnAny
+	case m.switchKeyed:
+		return m.switchAt, true
+	case len(stops) > 0:
+		return stops[0].key(), true
+	}
+	return switchKey{}, false
+}
+
+// switchGone is Enter when the room the user chose (want, if ok) has left
+// the list since. A room not joined whose server signed out by then says
+// so, as d3's join does (B11); else the ▶ goes to the first room (B8),
+// drawn by the next frame, and nothing is sent.
+func (m *Shell) switchGone(stops []match, want switchKey, ok bool) tea.Cmd {
+	if i := want.ref.srv; ok && want.listed && i >= 0 && i < len(m.servers) && m.joinSignedOut(&m.servers[i]) {
+		m.pop()
+		return m.switchJoin(match{row: sideRow{ref: want.ref}, listed: true})
+	}
+	m.moveSwitchSel(stops, 0)
+	return nil
+}
+
+// switchJoin is Enter on a room not joined (B9, B10): the join goes through
+// the outbox as /join's does, with no line (nothing in the input history,
+// the draft as it is), the switcher and the sidebar cursor close, and
+// d4's follow opens the room (joinfollow.go).
+func (m *Shell) switchJoin(mt match) tea.Cmd {
+	if m.top() == modeRooms {
+		m.pop() // as Enter on a joined room (cursorGo)
+	}
+	i := mt.row.ref.srv
+	if i < 0 || i >= len(m.servers) || m.joinSignedOut(&m.servers[i]) {
+		name := "no server to send to"
+		if i >= 0 && i < len(m.servers) {
+			name = m.servers[i].name().String() + " is not signed in"
+		}
+		return m.sayErr(name + ": nothing sent")
+	}
+	w := joinWait{ref: m.cur, noLine: true, f: m.startJoinFollow(i)}
+	return m.queueJoin(i, mt.row.ref.id, mt.name, w)
+}
+
+// switchHeight is the rows the box is sized for: the list with nothing
+// typed, so that the box keeps its height while the user types (n rows
+// are drawn now). Typed, it counts the rows of the listings as they are,
+// with no match worked out (B6).
+func (m *Shell) switchHeight(n int) int {
+	if len(m.query) == 0 {
+		return n
+	}
+	all := len(m.order)
+	for i := range m.servers {
+		note, rooms := m.groupState(i)
+		switch {
+		case note != "":
+			all++
+		case rooms:
+			all += min(len(m.servers[i].nj.Rooms), client.MaxNotJoined)
+		}
+	}
+	return max(all, n)
 }
 
 // switchGeom is where the switcher goes on a w × h screen: a box near the
@@ -193,7 +495,7 @@ type switchGeom struct {
 	col, row0         int // the content's first cell
 }
 
-func (m *Shell) switchGeom(w, h int) switchGeom { return popupGeom(w, h, len(m.order), 0) }
+func (m *Shell) switchGeom(w, h, n int) switchGeom { return popupGeom(w, h, n, 0) }
 
 // popupGeom is the switcher's box for a list of n rows, and the input
 // history's (history_popup.go), which has extra rows after its list.
@@ -212,29 +514,59 @@ func popupGeom(w, h, n, extra int) switchGeom {
 }
 
 // switchRows draws the switcher's content: the query, a rule, and the list
-// rows, scrolled so that the ▶ is in view.
-func (m *Shell) switchRows(g switchGeom) []line {
+// rows (the stops, the heading and the dim rows of switchList), scrolled so
+// that the ▶ is in view.
+func (m *Shell) switchRows(g switchGeom, stops []match, items []swItem) []line {
 	gl := m.glyphs()
 	w := g.inner
 	q := sanitize.Tail(string(m.query), w-len("Go to ")-1)
 	out := []line{line{glyph("Go to ", stBold), sp(q, stPlain)}.fit(w), {glyph(strings.Repeat(gl.hrule, w), stFaint)}}
-	ms := m.matches()
-	m.switchSel = min(m.switchSel, max(len(ms)-1, 0))
-	first := max(0, m.switchSel-g.list+1)
+	sel := m.selIndex(stops)
+	at, n := 0, 0 // the item the ▶ is on; the stops passed
+	for k, it := range items {
+		if it.kind == itStop {
+			if n == sel {
+				at = k
+			}
+			n++
+		}
+	}
+	// The dim rows right after the ▶'s room (`and N more`, a state) are
+	// drawn with it where they fit: the ▶'s room stays in view.
+	end := at
+	for end+1 < len(items) && items[end+1].kind != itStop && end-at < g.list-1 {
+		end++
+	}
+	first := max(0, min(end-g.list+1, at))
 	for i := range g.list {
 		var l line
-		switch j := first + i; {
-		case j < len(ms):
-			l = m.switchRow(ms[j], w, j == m.switchSel)
-		case i == 0 && len(m.order) == 0:
-			l = line{glyph("  no rooms yet", stFaint)}
-		case i == 0:
-			// The query is the user's text: drawn through sanitize.
-			l = line{glyph("  no room matches ", stFaint), sp(sanitize.Line(string(m.query)), stFaint)}
+		if j := first + i; j < len(items) {
+			l = m.switchItem(items[j], w, items[j].kind == itStop && j == at)
 		}
 		out = append(out, l.fit(w))
 	}
 	return out
+}
+
+// switchItem draws one row of the list (B2, B3, B5, B6, B7).
+func (m *Shell) switchItem(it swItem, w int, chosen bool) line {
+	switch it.kind {
+	case itStop:
+		return m.switchRow(it.mt, w, chosen)
+	case itHead:
+		const head = "not joined "
+		return line{glyph(head+strings.Repeat(m.glyphs().hrule, max(w-len(head), 0)), stFaint)}
+	case itNoMatch:
+		// The query is the user's text: drawn through sanitize.
+		return line{glyph("  no room matches ", stFaint), sp(sanitize.Line(string(m.query)), stFaint)}
+	}
+	// A note: a state, `and N more`, `no rooms yet`; the server's tag at
+	// the end with more than one server (B5).
+	var tag line
+	if it.srv >= 0 && len(m.servers) > 1 {
+		tag = line{glyph("  ", stFaint), sp(m.servers[it.srv].nameIn(min(w/3, 20)), stFaint)}
+	}
+	return line{glyph("  "+it.text, stFaint)}.fit(w - tag.width()).cat(tag)
 }
 
 // switchRow draws one room of the list: the ▶ on the chosen one, the
@@ -260,7 +592,11 @@ func (m *Shell) switchRow(mt match, w int, chosen bool) line {
 	}
 	name := line{glyph(mark, plain)}
 	if mt.clusters == nil {
-		name = append(name, sp(m.fullName(mt.row), plain))
+		if mt.listed {
+			name = append(name, sp(mt.name, plain))
+		} else {
+			name = append(name, sp(m.fullName(mt.row), plain))
+		}
 	} else {
 		// Runs of clusters with one style; whole clusters of safe text are
 		// safe text.
@@ -295,11 +631,31 @@ func (m *Shell) switchRow(mt match, w int, chosen bool) line {
 		}
 	}
 	room := w - tag.width()
-	name = name.fit(room)
+	var cnt line
+	if mt.listed && mt.room.Members >= 0 {
+		// B3: the count, dim, before the server's tag; `12 members`, `1
+		// member`, and `12` where the name would otherwise be cut. N35:
+		// Members is the length of `members`, or `member_count` when
+		// larger (client.NotJoinedRoom).
+		n := strconv.Itoa(mt.room.Members)
+		c := n + " members"
+		if mt.room.Members == 1 {
+			c = n + " member"
+		}
+		if name.width()+2+len(c) > room {
+			c = n
+		}
+		st := stFaint
+		if chosen {
+			st = stChosen
+		}
+		cnt = line{glyph("  ", plain), glyph(c, st)}
+	}
+	name = name.fit(max(room-cnt.width(), 0))
 	if chosen {
 		name[len(name)-1].st = restyle(name[len(name)-1].st)
 	}
-	return name.cat(tag)
+	return name.cat(cnt).cat(tag)
 }
 
 // restyle keeps a padding segment in the chosen row's reverse video.
@@ -313,8 +669,14 @@ func restyle(st style) style {
 // overlaySwitch draws the switcher over the shell's lines (all but the
 // status bar), and returns the cursor's place: at the end of the query.
 func (m *Shell) overlaySwitch(out []line, w, h int) *tea.Cursor {
-	g := m.switchGeom(w, h)
-	m.drawPopup(out, w, h, g, m.switchRows(g))
+	stops, items := m.switchList()
+	g := m.switchGeom(w, h, m.switchHeight(len(items)))
+	m.drawPopup(out, w, h, g, m.switchRows(g, stops, items))
+	// The ▶ as drawn: Enter goes there (B8).
+	m.switchSeen, m.switchDrawnAny = true, len(stops) > 0
+	if m.switchDrawnAny {
+		m.switchDrawn = stops[m.selIndex(stops)].key()
+	}
 	q := sanitize.Tail(string(m.query), g.inner-len("Go to ")-1)
 	return tea.NewCursor(g.col+len("Go to ")+q.Width(), g.row0)
 }
