@@ -105,7 +105,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset`, `TestN3_ReadOfOldLogDroppedAfterRestart`, `TestN3_QueuedReadsOfTwoEpochsNotMerged`, `TestN3_MarkOfOldLogDropped`, `TestN3_EpochChangesOnlyAtRestartAndAccountChange`, `TestN3_EpochKeptAcrossReconnectAndSameAccountChange`, `TestN3_GuestReconnectIsAnotherAccount`, `TestN3_EpochOfTrackedRoomAndJoin`, `TestN3_EpochsUniqueAcrossSessions`, `TestN3_ViewSumIncludesEpoch`, `TestN3_SaveTakenDropsOldEpoch`, `TestN3_MarkOfRoomWithoutReadStateNotDropped`, `TestN3_MarkUserChecked`, `TestN3_DroppedMarkKeepsThreadMark`, `TestReadAtDirectEpochAppliesWhenSettled`, `TestReadWaitsForTheViewOfTheUnreadsEpoch`, `TestReadKeepsEpochBeforeTheNextUnread`, `TestMarkDroppedSaysMarkAgain`, `TestMarkKeyDroppedSaysMarkAgain`, `TestMarkDroppedEarlierAskSaysNothing`, `TestMarkWithoutViewSendsTheUnreadsEpoch` | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent`, `TestN4_UnconfirmedIntentChecked` | open, interim; a write that sets state is checked before the 60 s rule, so one already done is done however late, and one changed meanwhile after a write may have been applied (refactor/outbox-writes, 2026-12-16); a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
-| N6 | Default room without `rooms` | ours | M1 | `TestN6_PartialListingAddsRooms`, `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN6_RoomlessDraftMovesToFirstRoom`, `TestN6_ParkedAndRoomlessDraftsJoined`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
+| N6 | Default room without `rooms` | ours | M1 | `TestN6_PartialListingAddsRooms`, `TestN6_ProbeRoomsReachRoomList`, `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN6_RoomlessDraftMovesToFirstRoom`, `TestN6_ParkedAndRoomlessDraftsJoined`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
@@ -135,7 +135,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
 | N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`, `TestN37_ReactionEmojisPastLimitDropped`, `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`, `TestN37_ReactionEmojiKeySetLookupOneStep`, `TestN37_ReactionEmojisCutSetReplaces` | open, interim |
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
-| N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList`, `TestN39_LeftWinsInRoomUpdate`, `TestN39_LeftWinsInRoomList` | open, interim |
+| N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList`, `TestN39_LeftWinsInRoomUpdate`, `TestN39_LeftWinsInRoomUpdateRoomList` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing`, `TestN41_StoppedPingerKeepsWriteInProgress`, `TestN41_StoppedPingerSendsNoMore` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
@@ -452,6 +452,11 @@ may reply `unsupported`.
   where those posts went, merged with its own (Design §8.3; the user's
   choice). Tests: `TestN6_RoomlessHistoryMovesToFirstRoom`,
   `TestN6_RoomlessHistoryMovesOnProbe`.
+- The session keeps the sidebar's rooms and sends them as a RoomList
+  (refactor/roomlist-snapshot, 2026-12-17): the probe's partial listing
+  adds the rooms it names and keeps the others, and reaches the
+  RoomList before the listing is reported. Tests:
+  `TestN6_PartialListingAddsRooms`, `TestN6_ProbeRoomsReachRoomList`.
 
 ### N7. No way to tell an edit from other later snapshots (§2.2, §4.4, §4.8.3, §4.8.5)
 
@@ -1175,7 +1180,8 @@ not say whether that can happen, nor which wins. The same question holds for
 - Tests: `TestN39_JoinedWinsOverLeftInRoomList`,
   `TestN39_LeftWinsInRoomUpdate` (M2.2c: the room is not reported joined,
   and the session does not track it; it used to start a recovery for a
-  room nobody shows).
+  room nobody shows), `TestN39_LeftWinsInRoomUpdateRoomList` (the
+  RoomList the session sends leaves it out).
 
 ### N40. What "compared after normalization" covers (§1)
 
@@ -1745,7 +1751,9 @@ new identity each time).
   backoff; a `retry_after` there is the least wait. Going live without a
   listing also ends `/add-server`'s wait for the new server's first room
   (M2.3f): rooms that come later do not take the view.
-- Tests: `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`.
+- Tests: `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`,
+  `TestN62_UnsupportedListingUntracksRooms` (unsupported: the last
+  connection's rooms stay, direct, in the RoomList before Live).
 
 ### N63. Where `tail` starts a room without a saved position (§4.3.5 step 3)
 
