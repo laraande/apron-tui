@@ -342,7 +342,15 @@ type Shell struct {
 	leaveRoom func(i int, room string) (uint64, error)
 	// joinRoom and askNotJoined stand in for the session's JoinRoom and
 	// AskNotJoined (slice M3.1d3).
-	joinRoom     func(i int, room string) (uint64, error)
+	joinRoom func(i int, room string) (uint64, error)
+	// createRoom stands in for the session's CreateRoom (slice M3.2a2).
+	createRoom func(i int, n client.NewRoom) (uint64, error)
+	// createChecks are the /create-private rooms that wait for their row
+	// to be checked for private: true (create.go, B6).
+	createChecks []pubCheck
+	// createdSay is the `created #x` of a create's follow that ended after
+	// its result (endFollow), said at the end of the same update (B5).
+	createdSay   string
 	askNotJoined func(i int) bool
 	discard      func(i int, key uint64) (client.OutboxEntry, bool)
 	retrySend    func(i int, key uint64)
@@ -599,6 +607,12 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	m.followAdded()
 	m.joinSettle()
+	if n := m.createdSay; n != "" {
+		// Before the check: its warning, in the same update, comes last.
+		m.createdSay = ""
+		cmd = tea.Batch(cmd, m.say("created "+n, stFaint))
+	}
+	cmd = tea.Batch(cmd, m.checkCreated()) // before the open: a public room is not opened
 	m.followJoined()
 	m.settleRooms()
 	cmd = tea.Batch(cmd, m.dropPaste())

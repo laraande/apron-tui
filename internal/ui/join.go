@@ -49,10 +49,14 @@ func joinName(text string) string {
 func typedName(name string) sanitize.Safe { return sanitize.Ident("#" + name) }
 
 // joinSignedOut reports server s unable to take a join now (B3 step 4).
-func (m *Shell) joinSignedOut(s *server) bool {
+func (m *Shell) joinSignedOut(s *server) bool { return writeSignedOut(s, m.joinRoom != nil) }
+
+// writeSignedOut reports server s unable to take a room write now: a join
+// or a create (M3.2a2, B2). stub: a test stands in for the session.
+func writeSignedOut(s *server, stub bool) bool {
 	// B12: a session that ended before any sign-in (Closed, such as a host
 	// that is no Apron server) counts as signed out.
-	return s.signedOut || s.state == client.Closed || s.session == nil && m.joinRoom == nil
+	return s.signedOut || s.state == client.Closed || s.session == nil && !stub
 }
 
 // joinLine is /join (B1-B5), through the gates of B3 in order.
@@ -185,6 +189,11 @@ func (m *Shell) asksListing(i int) bool {
 func (m *Shell) joinAsk(i int, w joinWait) tea.Cmd {
 	s := &m.servers[i]
 	looking := m.say("looking for "+typedName(w.name).String()+m.glyphs().ell, stFaint)
+	if f := w.f; f != nil && f == m.jf {
+		// Its waiting text: a create's result keeps quiet while it holds
+		// the bar (slice M3.2a2, B5).
+		f.bar = m.notice
+	}
 	if k := slices.IndexFunc(s.joins, func(o joinWait) bool { return o.ref == w.ref && o.text == w.text }); k >= 0 {
 		// Enter again on the line that waits (B6 keeps it in the input):
 		// it waits once (found by the M3.1d3 reviews), and the new Enter's
@@ -309,7 +318,8 @@ func (m *Shell) dropJoins(i int, signedOut bool) tea.Cmd {
 	s := &m.servers[i]
 	n := len(s.joins)
 	s.joins, s.nj, s.njHad = nil, client.NotJoined{}, false
-	m.endJoinFollow(i) // B9: a sign-out, a closed or replaced session
+	m.dropCreateChecks(i) // M3.2a2, B6
+	m.endJoinFollow(i)    // B9: a sign-out, a closed or replaced session
 	if n == 0 || !signedOut {
 		return nil
 	}

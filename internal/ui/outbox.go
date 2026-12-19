@@ -77,7 +77,10 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	for _, d := range ev.Memberships {
 		cmds = append(cmds, m.membershipDone(i, d))
 	}
-	m.joinOutbox(i, ev.Memberships)
+	for _, d := range ev.RoomSets {
+		cmds = append(cmds, m.roomSetDone(i, d))
+	}
+	m.joinOutbox(i, ev.Memberships, ev.RoomSets)
 	for _, c := range ev.Confirmed {
 		id, err := proto.ParseLogID(c.MessageID)
 		if c.Held || err != nil || (c.User != "" && c.User != s.youID) {
@@ -204,7 +207,7 @@ func isCommandEntry(e client.OutboxEntry) bool { return e.Method == proto.Method
 
 // entryRoom is the room an entry is for: a post's or a command's.
 func entryRoom(e client.OutboxEntry) string {
-	if isLeaveEntry(e) || isJoinEntry(e) {
+	if isLeaveEntry(e) || isJoinEntry(e) || isRoomSetEntry(e) || isMemberEntry(e) {
 		return e.Room
 	}
 	if isCommandEntry(e) {
@@ -224,14 +227,15 @@ func entryMessage(e client.OutboxEntry) proto.Message {
 
 // postsAt are the outbox entries that show in ref's pane, in the order
 // sent. A command with no room has no row (B9), nor has a name write
-// (slice M3.1b3, B1), a leave (slice M3.1d2, B3) or a join (M3.1d3, B7).
+// (slice M3.1b3, B1), a leave (slice M3.1d2, B3), a join (M3.1d3, B7), or
+// a room_set, add or remove (M3.2a2, B10).
 func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 	if ref.srv < 0 || ref.srv >= len(m.servers) {
 		return nil
 	}
 	var out []client.OutboxEntry
 	for _, e := range m.servers[ref.srv].outbox {
-		if isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isCommandEntry(e) && e.Command.RoomID == "" {
+		if isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isRoomSetEntry(e) || isMemberEntry(e) || isCommandEntry(e) && e.Command.RoomID == "" {
 			continue
 		}
 		if m.postRoom(ref.srv, entryRoom(e)) == ref {
@@ -595,7 +599,8 @@ func (m *Shell) logEnded(i int, e client.OutboxEntry, end string) {
 
 // did and do1 are the words of what may have happened to an entry: a
 // post's `been posted` and `post`, a command's `run` (B3), a leave's
-// `left` (slice M3.1d2, B7), a join's `joined` (M3.1d3, B9).
+// `left` (slice M3.1d2, B7), a join's `joined` (M3.1d3, B9), a create's
+// `been created` (M3.2a2, B10).
 func (m *Shell) did(e client.OutboxEntry) string {
 	if isCommandEntry(e) {
 		return "run"
@@ -605,6 +610,9 @@ func (m *Shell) did(e client.OutboxEntry) string {
 	}
 	if isJoinEntry(e) {
 		return "joined"
+	}
+	if isCreateEntry(e) {
+		return "been created"
 	}
 	return "been posted"
 }

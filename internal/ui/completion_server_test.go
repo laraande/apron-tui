@@ -191,7 +191,7 @@ func TestCompletionServerHiddenFollowsLocalRow(t *testing.T) {
 			w, _, _ := strings.Cut(c, " ")
 			mays := slices.Contains(localMaySend, w)
 			mk := m
-			if w == "/leave" || w == "/join" {
+			if w == "/leave" || w == "/join" || w == "/create" || w == "/create-private" {
 				mk = norooms
 			}
 			if sends := mk.localRow(w, []string{w, "x"}) == nil; sends != mays {
@@ -256,7 +256,7 @@ func TestCompletionServerEntries(t *testing.T) {
 }
 
 // C4 (B2): 1,000 commands keep 200, listed after the local rows, and
-// `/c` says `of 200+` in the edge; a 100 KB hint and description are cut
+// `/w` says `of 200+` in the edge; a 100 KB hint and description are cut
 // to 200 characters once, so no row holds more.
 func TestCompletionServerCap(t *testing.T) {
 	m, _, _ := cmdShell(Options{}, 100, 30)
@@ -264,7 +264,7 @@ func TestCompletionServerCap(t *testing.T) {
 	big := strings.Repeat("d", 100<<10)
 	var cmds []client.ServerCommand
 	for i := range 1000 {
-		cmds = append(cmds, sc("c"+strconv.Itoa(i), big, big))
+		cmds = append(cmds, sc("w"+strconv.Itoa(i), big, big))
 	}
 	answer(m, 0, 1, cmds...)
 	cl := &m.servers[0].cl
@@ -279,14 +279,14 @@ func TestCompletionServerCap(t *testing.T) {
 	if got, want := len(commandRows(m)), len(helpOrder)+compServerMax; got != want {
 		t.Errorf("%d rows listed, want %d", got, want)
 	}
-	typeFresh(m, "/c") // no local row starts with it
+	typeFresh(m, "/w") // no local row starts with it
 	if scr := ansi.Strip(screen(m)); !strings.Contains(scr, "of 200+") {
 		t.Errorf("the edge:\n%s", scr)
 	}
 	// Narrowed: only the entries kept can match, not the thousand.
-	typeFresh(m, "/c9")
+	typeFresh(m, "/w9")
 	for _, r := range commandRows(m) {
-		if !strings.HasPrefix(r, "/c9") {
+		if !strings.HasPrefix(r, "/w9") {
 			t.Errorf("row %q", r)
 		}
 	}
@@ -295,14 +295,14 @@ func TestCompletionServerCap(t *testing.T) {
 // C4 (B2, c2's `+`): the 200 are the server's entries, not the rows
 // with apron-tui's: 199 commands are all listed after the local rows,
 // with no `+`; after 1,000, `+` says that an entry left out matches the
-// word, so `/c19` (c19, c190–c199 kept, none left out) has none (found
+// word, so `/w19` (w19, w190–w199 kept, none left out) has none (found
 // by the code review).
 func TestCompletionServerCapEdge(t *testing.T) {
 	m, _, _ := cmdShell(Options{}, 100, 30)
 	keys(m, "/")
 	var cmds []client.ServerCommand
 	for i := range 199 {
-		cmds = append(cmds, sc("c"+strconv.Itoa(i), "", ""))
+		cmds = append(cmds, sc("w"+strconv.Itoa(i), "", ""))
 	}
 	answer(m, 0, 1, cmds...)
 	if got, want := len(commandRows(m)), len(helpOrder)+199; got != want {
@@ -316,7 +316,7 @@ func TestCompletionServerCapEdge(t *testing.T) {
 	keys(m, "/")
 	cmds = nil
 	for i := range 1000 {
-		cmds = append(cmds, sc("c"+strconv.Itoa(i), "", ""))
+		cmds = append(cmds, sc("w"+strconv.Itoa(i), "", ""))
 	}
 	answer(m, 0, 1, cmds...)
 	if scr := ansi.Strip(screen(m)); !strings.Contains(scr, "of "+strconv.Itoa(len(helpOrder)+compServerMax)+"+") {
@@ -327,10 +327,10 @@ func TestCompletionServerCapEdge(t *testing.T) {
 		rows int
 		plus bool
 	}{
-		{"/c", compServerMax, true},
-		{"/c1", 111, false}, // c1, c10–c19, c100–c199 kept; none left out
-		{"/c19", 11, false},
-		{"/c2", 11, true}, // c2, c20–c29 kept; c200–c299 left out
+		{"/w", compServerMax, true},
+		{"/w1", 111, false}, // w1, w10–w19, w100–w199 kept; none left out
+		{"/w19", 11, false},
+		{"/w2", 11, true}, // w2, w20–w29 kept; w200–w299 left out
 	} {
 		typeFresh(m, tc.word)
 		if got := len(commandRows(m)); got != tc.rows {
@@ -571,8 +571,9 @@ func TestCompletionServerAsking(t *testing.T) {
 	if !strings.Contains(scr, "asking Example Chat…") {
 		t.Fatalf("no asking row:\n%s", scr)
 	}
-	// Not counted: 15 rows, not 16, and the ▶ wraps over the local rows.
-	if !strings.Contains(scr, "1–7 of 15") {
+	// Not counted: len(helpOrder) rows, not one more, and the ▶ wraps
+	// over the local rows.
+	if want := "1–7 of " + strconv.Itoa(len(helpOrder)); !strings.Contains(scr, want) {
 		t.Errorf("the edge:\n%s", scr)
 	}
 	for range len(helpOrder) {

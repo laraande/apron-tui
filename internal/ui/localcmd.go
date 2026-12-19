@@ -330,7 +330,9 @@ func (m *Shell) leaveToServer() bool {
 
 // isLeaveEntry reports an entry that is a leave (slice M3.1d2): it has no
 // row, as a name write has none.
-func isLeaveEntry(e client.OutboxEntry) bool { return e.Method == proto.MethodRoomLeave }
+func isLeaveEntry(e client.OutboxEntry) bool {
+	return e.Method == proto.MethodRoomLeave && e.User == "" // a remove is no leave (M3.2a2, B10)
+}
 
 // leaveLine is /leave (B1-B5), through the gates of B2 in order.
 func (m *Shell) leaveLine(text string, f []string) tea.Cmd {
@@ -467,4 +469,6 @@ func (m *Shell) membershipDone(i int, d client.MembershipDone) tea.Cmd {
 
 // isJoinEntry reports an entry that is a join (slice M3.1d3): it has no
 // row, as a leave has none.
-func isJoinEntry(e client.OutboxEntry) bool { return e.Method == proto.MethodRoomJoin }
+func isJoinEntry(e client.OutboxEntry) bool {
+	return e.Method == proto.MethodRoomJoin && e.User == "" // an add is no join (M3.2a2, B10)
+}

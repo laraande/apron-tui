@@ -171,8 +171,9 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.lineDown()
 	case actDeleteLine:
 		m.deleteLine()
-	case actSetReturn, actAddServer, actNick, actJoin, actLeave:
-		// A command (/set return, /add-server, /nick, /join, /leave), run from the input
+	case actSetReturn, actAddServer, actNick, actJoin, actCreate, actCreatePrivate, actLeave:
+		// A command (/set return, /add-server, /nick, /join, /create,
+		// /create-private, /leave), run from the input
 		// (input.go).
 	case actComplete:
 		m.compTab()

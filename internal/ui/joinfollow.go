@@ -20,8 +20,13 @@ type joinFollow struct {
 	// says so. seen: an OutboxChanged listed the entry, so its absence
 	// later means it was discarded (B9). replied: the join's answer came,
 	// so the entry has left the outbox with it (B8).
-	room    string
-	key     uint64
+	room string
+	key  uint64
+	// create: the follow of a /create or /create-private (slice M3.2a2,
+	// B4); its room is known at the create's result, not before.
+	create bool
+	// name: a create's `#x` as typed, for its `created #x` (B5).
+	name    string
 	keyed   bool
 	seen    bool
 	replied bool
@@ -41,7 +46,9 @@ func (f *joinFollow) endBar(m *Shell) {
 }
 
 // startJoinFollow begins the follow of a /join line of server i, replacing
-// the one before (B7); the line keeps it in joinWait.f.
+// the one before (B7); the line keeps it in joinWait.f. A create whose
+// follow ended before its result says nothing at the result while a newer
+// line's waiting text holds the bar (roomSetDone; slice M3.2a2, B5).
 func (m *Shell) startJoinFollow(i int) *joinFollow {
 	m.jf = &joinFollow{srv: i}
 	return m.jf
@@ -50,8 +57,19 @@ func (m *Shell) startJoinFollow(i int) *joinFollow {
 // endJoinFollow ends the follow when it is server i's (any server for i < 0).
 func (m *Shell) endJoinFollow(i int) {
 	if m.jf != nil && (i < 0 || m.jf.srv == i) {
-		m.jf = nil
+		m.endFollow()
 	}
+}
+
+// endFollow ends the follow. A create's follow ended after its result,
+// whose bar went then, says `created #x` at the end of the update (slice
+// M3.2a2, B5): the room was created, whatever ends the wait for its row.
+// One ended before the result says so at the result (roomSetDone).
+func (m *Shell) endFollow() {
+	if f := m.jf; f != nil && f.create && f.replied {
+		m.createdSay = f.name
+	}
+	m.jf = nil
 }
 
 // userMoved ends the waits that a move of the view to another room ends:
@@ -60,8 +78,11 @@ func (m *Shell) endJoinFollow(i int) {
 // /join's open waits under them (B5) and ends when they move the view.
 func (m *Shell) userMoved() {
 	m.following = false
-	m.jf = nil
+	m.endedByUser()
 }
+
+// endedByUser ends the follow for an edit or a move (B2, B3).
+func (m *Shell) endedByUser() { m.endFollow() }
 
 // joinFailed ends the follow of the join with key, which failed in
 // server i's outbox (B9): the failure path drops the entry before
@@ -96,7 +117,7 @@ func (m *Shell) joinSettle() {
 // cleared it (B1), is no edit's.
 func (m *Shell) editEndsJoinFollow(msg tea.Msg, was []rune, before *joinFollow) {
 	if before != nil && m.jf == before && m.draftEdited(msg, was) {
-		m.jf = nil
+		m.endedByUser()
 	}
 }
 
@@ -115,12 +136,12 @@ func (m *Shell) joinState(i int, ev client.StateChanged) {
 	switch ev.State {
 	case client.Idle, client.Connecting, client.Backoff, client.SignedOut, client.Closed:
 		if !row {
-			m.jf = nil
+			m.endFollow()
 		}
 		f.dropped = true
 	case client.Live:
 		if f.dropped && !row {
-			m.jf = nil
+			m.endFollow()
 		}
 		f.dropped = false
 	}
@@ -130,7 +151,7 @@ func (m *Shell) joinState(i int, ev client.StateChanged) {
 // i's outbox as the session sent it. An entry not listed yet is no end;
 // one listed, then gone before the answer, was discarded. (A failure ends
 // it in commandsFailed, joinFailed.)
-func (m *Shell) joinOutbox(i int, done []client.MembershipDone) {
+func (m *Shell) joinOutbox(i int, done []client.MembershipDone, sets []client.RoomSetDone) {
 	f := m.jf
 	if f == nil || f.srv != i || !f.keyed || f.replied {
 		return
@@ -138,6 +159,11 @@ func (m *Shell) joinOutbox(i int, done []client.MembershipDone) {
 	for _, d := range done {
 		if d.Key == f.key {
 			return // the entry left with its answer
+		}
+	}
+	for _, d := range sets {
+		if d.Key == f.key {
+			return // a create's, the same
 		}
 	}
 	for _, e := range m.servers[i].outbox {
@@ -179,7 +205,7 @@ func (m *Shell) joinAnswered(i int, d client.MembershipDone, failed bool) bool {
 // with the join's answer; either order opens the room, with no text.
 func (m *Shell) followJoined() {
 	f := m.jf
-	if f == nil || !f.keyed {
+	if f == nil || !f.keyed || f.room == "" {
 		return
 	}
 	ref := roomRef{f.srv, f.room}

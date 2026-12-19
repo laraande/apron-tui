@@ -34,6 +34,8 @@ type cmdNote struct {
 	key     itemKey
 	unsaved bool
 	name    bool // a name write's (slice M3.1b3)
+	create  bool // a create's (slice M3.2a2)
+	private bool // a /create-private's
 	quiet   bool // a join whose room opened before its answer: no `joined` (M3.1d4, B10)
 	noLine  bool // a join the switcher's Enter queued: no line was typed (M3.1d5, B14)
 	// room is how the log names its room, taken when the command was
@@ -141,7 +143,8 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 }
 
 // commandsFailed says, for each command with no room, each name write
-// (slice M3.1b3, B1), each leave and each join (M3.1d2, M3.1d3), in
+// (slice M3.1b3, B1), each leave and each join (M3.1d2, M3.1d3) and each
+// create (M3.2a2, B10), in
 // server i's outbox that failed since prev, the outbox before this event (M3.1b2's B3 kinds), its
 // words in the status bar, and discards it, out of the outbox too, so it
 // no longer counts as unsent: it has no row to act on, and would hold its
@@ -150,7 +153,7 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 	var cmds []tea.Cmd
 	s := &m.servers[i]
 	for _, e := range slices.Clone(s.outbox) {
-		if !(isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") || e.State != client.Failed {
+		if !(isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isCreateEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") || e.State != client.Failed {
 			continue
 		}
 		if slices.ContainsFunc(prev, func(o client.OutboxEntry) bool { return o.Key == e.Key && o.State == client.Failed }) {
@@ -181,6 +184,13 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 				line = "join " + m.leaveName(i, e.Room, note) // M3.1d5, B14
 			}
 			m.joinFailed(i, e.Key) // M3.1d4, B9
+		case isCreateEntry(e):
+			// M3.2a2, B5: the title as typed; no log entry.
+			line = "/create " + m.leaveName(i, e.Room, note)
+			if e.Private {
+				line = "/create-private " + m.leaveName(i, e.Room, note)
+			}
+			m.joinFailed(i, e.Key)
 		default:
 			// M3.1b4, B2: a command with no room that fails gets its entry
 			// now; B4: a name write gets none.

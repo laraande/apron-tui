@@ -87,6 +87,9 @@ const (
 	actNick
 	// /join (slice M3.1d3).
 	actJoin
+	// /create and /create-private (slice M3.2a2).
+	actCreate
+	actCreatePrivate
 	// /leave (slice M3.1d2).
 	actLeave
 	// The completion popup's keys (slice M3.1c1): move in it, choose, close.
@@ -171,18 +174,20 @@ func commandRow(word string) *row {
 
 func init() {
 	for act, run := range map[action]func(*Shell, string, []string) tea.Cmd{
-		actSetReturn: (*Shell).setReturnLine,
-		actAddServer: (*Shell).addServerLine,
-		actMarkRead:  (*Shell).markLine,
-		actReconnect: (*Shell).reconnectLine,
-		actMouse:     (*Shell).mouseLine,
-		actHelp:      (*Shell).helpLine,
-		actQuit:      (*Shell).quitLine,
-		actNick:      (*Shell).nickLine,
-		actJoin:      (*Shell).joinLine,
-		actLeave:     (*Shell).leaveLine,
-		actMute:      (*Shell).muteLine,
-		actStatus:    (*Shell).statusLine,
+		actSetReturn:     (*Shell).setReturnLine,
+		actAddServer:     (*Shell).addServerLine,
+		actMarkRead:      (*Shell).markLine,
+		actReconnect:     (*Shell).reconnectLine,
+		actMouse:         (*Shell).mouseLine,
+		actHelp:          (*Shell).helpLine,
+		actQuit:          (*Shell).quitLine,
+		actNick:          (*Shell).nickLine,
+		actJoin:          (*Shell).joinLine,
+		actCreate:        (*Shell).createLine,
+		actCreatePrivate: (*Shell).createPrivateLine,
+		actLeave:         (*Shell).leaveLine,
+		actMute:          (*Shell).muteLine,
+		actStatus:        (*Shell).statusLine,
 	} {
 		rowOf(act).run = run
 	}
@@ -280,6 +285,9 @@ var bindings = []row{
 	{act: actNick, name: "Your name", commands: []string{"/nick"}, works: true, help: "Set your name: /nick <name>"},
 	// Join a room by its name or ID (slice M3.1d3, B1).
 	{act: actJoin, name: "Join a room", commands: []string{"/join"}, works: true, help: "Join a room by its name: /join <name>"},
+	// Make a room (slice M3.2a2, B11): local with rooms, N116.
+	{act: actCreate, name: "Make a room", commands: []string{"/create"}, works: true, help: "Make a room: /create <title>"},
+	{act: actCreatePrivate, name: "Make a private room", commands: []string{"/create-private"}, works: true, help: "Make a private room: /create-private <title>"},
 	// Leave the room in view (slice M3.1d2, B1): a private room asks first.
 	{act: actLeave, name: "Leave the room", commands: []string{"/leave"}, works: true, help: "Leave this room or thread: /leave"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
