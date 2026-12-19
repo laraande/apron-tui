@@ -507,14 +507,15 @@ b2 keeps its criteria (the user).
 ## Now: M3.2, room management
 
 Agreed 2026-12-18 (the user), at the increment's start: four slices,
-one PR each, in the table's order; a5 split from a4 on 2026-12-19. a1
-holds the client's writes and draws nothing; a2 to a4 add the commands,
-named as DESIGN §8.15 says:
+one PR each, in the table's order; a5 split from a4 on 2026-12-19, so
+five now. a1 holds the client's writes and draws nothing; a2 to a5 add
+the commands (a5 the lookup by name for a4's), named as DESIGN §8.15
+says:
 the familiar chat words, chosen on the mockup
 `docs/mockups/m3.2-room-management.html` (2026-12-18). The user expects
 to revisit the names, so each slice keeps a command's name in one place
 (the command table, the help, README and the goldens), and the client's
-writes never depend on it. The mockup's decisions hold for a2 to a4.
+writes never depend on it. The mockup's decisions hold for a2 to a5.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
