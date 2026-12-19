@@ -117,25 +117,6 @@ also says which such costs stay here.
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### A busy tail --resume promises saved positions it then drops
-
-- **Kind:** bug
-- **What goes wrong:** when another `tail --resume` holds the lock and
-  the positions file was written by a newer apron-tui, tail prints
-  "this one starts from the saved positions but saves none", then
-  "... was written by a newer apron-tui; printing from now, and saving
-  no positions": two lines that disagree. A file that cannot be read
-  at all gets the same first line, then the read error and exit 1.
-  `openResume` (cmd/apron-tui/resume.go) prints the busy line before it
-  knows whether the file read.
-- **Where seen:** the code review of `refactor/command-setup`
-  (2026-12-15), by reading the code; the old code did the same.
-- **Severity:** low: only the wording; what tail does (prints from now
-  and saves nothing, or stops on a file it cannot read) is right.
-- **Fix:** the fix lane: print the busy line only once the file read
-  (the Loaded and Discarded paths), with tests for busy with a newer
-  file and busy with an unreadable one.
-
 ### A status or mute asked as the session signs out stays "asking…"
 
 - **Kind:** bug

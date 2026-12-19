@@ -1551,7 +1551,10 @@ D§7.7.
   writes only its own file, `tail-<name>.json`, which has the shape above
   without `active_room`; it carries `read` through unchanged (G11). It takes
   `tail-<name>.lock` with a non-blocking try; a second `tail --resume` with
-  the same name starts from the saved positions, saves none, and says so.
+  the same name saves none, and says so; it starts from the saved
+  positions when the file loads or is missing (a newer file, or one
+  ignored as not a positions file of this server or over 4 MiB: from
+  now; a file that cannot be read ends tail).
   The client reports each move of `C` (`CheckpointMoved`, after the records
   it covers), and `tail` writes them with the same timing as above. Its
   lines go to stdout unbuffered, so a saved checkpoint never passes a line
