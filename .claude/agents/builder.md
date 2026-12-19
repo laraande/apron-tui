@@ -19,12 +19,14 @@ home of the rules below.
 ## Limits
 
 - Never push. Never rebase or amend.
-- A fixup only of a commit origin doesn't hold (after `git fetch
-  origin`, `git branch -r --contains <sha>` names no branch): a fixup
-  of a pushed commit can't be folded without rewriting origin. A
-  slice's claim (its PLAN row edit and its brief) is pushed: a PLAN
+- Make a fixup only of a commit origin doesn't hold: after `git fetch
+  origin`, `git branch -r --list 'origin/*' --contains <sha>` names no
+  branch. A fixup of a pushed commit is folded only by the planner's
+  rebase of a slice's claim, and only when it changes docs alone. A
+  slice's claim (its PLAN, BACKLOG and brief edits) is pushed: a PLAN
   change after the build is a fixup of the built commit that set the
-  row to `in review`, or a plain commit when none did.
+  row to `in review`, or a plain commit when that commit is pushed or
+  none did.
 - End each commit message with the trailer
   `Co-Authored-By: Claude <model> <noreply@anthropic.com>`, with the
   name of the model you run as (such as `Claude Opus 5.5` or
