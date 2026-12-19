@@ -2815,7 +2815,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft) | The switcher's box, D§8.3 |
-| Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/room members` (D§8.15) | `Esc`, `q` | |
+| Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
@@ -2872,7 +2872,7 @@ A test walks the binding table and fails if an action has only extras.
 | Room switcher | `Ctrl+K` (always the switcher) | - |
 | Next / previous room | `Ctrl+N` / `Ctrl+P` | - |
 | Room by number | `1`–`9` in selection mode and in the sidebar cursor | `Alt+1`–`Alt+9` |
-| Member list | `Ctrl+U` when the input is empty (otherwise it deletes the line), `/room members` (D§8.15) | - |
+| Member list | `Ctrl+U` when the input is empty (otherwise it deletes the line), `/members` | - |
 | Selection mode | `Esc`; `Up` in an empty input | - |
 | Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
 | Sidebar cursor | `Left`/`h` in selection mode; in it `Up`/`Down`, `k`/`j`, `g`/`G`, `Enter`, `Right`/`l` (D§8.4) | - |
@@ -3440,7 +3440,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/status <value>` | `me {status}`, on the `s` menu's path: `online`, `dnd`, `invisible` or `none`, in any case, and only what the server takes (§4.5.1). Words as the menu's (`setting your status on <server>…`); a value not taken: `<server> does not take Do not disturb: nothing sent.`; the status in effect: `<server>: already Online; nothing sent.`, the line saved; anything else: `/status online, dnd, invisible or none` (only what the server takes), the draft kept (slice M3.1b3, B6). | `status` | Known to lack `status` in its `server` frame: sent as a `command` as typed, with its line breaks (slice M3.1b2's rule); without `command` too: `<server> has no status.`, the draft kept (B10). Not live: `<server> is not connected: nothing sent.`, never queued (D§5.4's exceptions). |
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
 | `/mute [time]`, `/unmute` | `status {room_id, mute}` (§4.5.3) for the room or thread in view, on the `m` menu's path (slice M3.1b3, B7-B9): `muting #general on <server>…`. The time is a positive whole number of seconds (`90`) or of hours and minutes (`30m`, `2h`, `1h30m`); none mutes until unmuted; anything else says `/mute [30m, 2h or seconds]`, the draft kept. In a thread muted with its room (N104) `/unmute` unmutes the room, and `/mute` says `<thread> is muted with <room>: /unmute unmutes the room`, nothing sent. `/unmute` of a room that is not muted says `<room> is not muted; nothing sent`, the line saved. With no room in the pane: `no room here: p in Preferences pauses every server`. | `status` | As `/status` (B10). A request of the same kind that waits: `<server>: asking…`, nothing sent, the draft kept and not saved (B11). |
-| `/room members` (D§8.15), `/set return cr\|lf` | Local; `/set return` is local, and every other `/set` line goes to the server as a `command` (N116; slice M3.1b2, B12). Its usage warning is `/set return cr\|lf`. | - | - |
+| `/members`, `/set return cr\|lf` | Local; `/set return` is local, and every other `/set` line goes to the server as a `command` (N116; slice M3.1b2, B12). Its usage warning is `/set return cr\|lf`. | - | - |
 | `/keys` | Local: opens the help overlay (D§8.2; slice M3.1b2, B11). Saved to the input history, the draft cleared. With anything after it, `/keys takes nothing after it`, the draft kept. | - | **Never sent as a `command`**: so a server's own `/keys` cannot be reached from the input; `//keys` sends a message. |
 | `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
 | `/mouse` | Local: what `Ctrl+Y` does, mouse capture off or on until apron-tui quits, with a notice (D§8.1; slice M2.4g, brief docs/briefs/M2.4g.md) | - | **Never sent as a `command`**, now or after M3 (N116): so a server's own `/mouse` cannot be reached from the input; `//mouse` sends a message. It is saved to the input history, the draft cleared. With anything after it, it says `/mouse takes nothing after it`, the draft kept. |
@@ -3467,9 +3467,8 @@ the server as a `command` is not checked this way: it keeps its line
 breaks, and loses only the spaces and line breaks at its end (slice
 M3.1b2, B4; N144). The names of the table's other rows go to the server
 as a `command` until their slices make them local: `/thread`,
-`/members` and `/log` (B14; `/members` becomes `/room members` and
-`/server` stays the server's, D§8.15; `/leave` is local from slice
-M3.1d2, `/join` from slice M3.1d3). `/upload` and
+`/members` and `/log` (B14; `/server` stays the server's, D§8.15;
+`/leave` is local from slice M3.1d2, `/join` from slice M3.1d3). `/upload` and
 `/notify` are kept back until M4: a line
 whose first word is one of them says `/upload comes with M4` (or
 `/notify comes with M4`) as a warning, is never sent, and the draft is
@@ -4292,87 +4291,70 @@ it (D§7.1).
 How the commands of the input (D§8.7) and of the command line are named,
 take their arguments and answer, so that each new command follows them
 instead of deciding them again (agreed by the user, 2026-12-18, at the
-start of M3.2). A slice that adds a command cites this section, and states
-only where it departs from it. What came before it keeps its names and
-texts (below, "Exceptions").
-
-**One vocabulary.** The words are the spec's nouns and field names: `room`,
-`title`, `description`, `member`, `status`. A command of the command line
-and one of the input that do the same thing use the same words (a later
-`apron-tui room create` means what `/room create` means).
+start of M3.2, as an answer to revisit as the project learns more). A
+slice that adds a command cites this section, and states only where it
+departs from it. What came before it keeps its names and texts (below,
+"Exceptions").
 
 **Names.**
 
-1. A short, common chat word for an action used often, as other clients
-   have it: `/join`, `/leave`, `/nick`, `/status`, `/mute`, `/thread`,
-   `/quit`; on the command line `login`, `logout`, `tail`, `check`.
-2. Anything else is `<object> <action>`, two words, as aprond's commands
-   and the convention of spec 4.1 are (`/server title`, `/emoji add`):
-   `/room create`, `/room title`, `/room add`, `/room members`.
-3. A variant of an action is an action word of its own, with a hyphen:
-   `/room create-private`. Never a keyword inside free text: `/room create
-   private beta` would take a room titled "private beta" for a private room
-   titled "beta".
-4. No aliases: each command has one name. A familiar name of another client
-   (`/topic`, `/invite`) is not taken: it would hide the server's command of
-   that name.
-5. Every object has two actions of its own: `/<object> help` opens the help
-   overlay (D§8.2) at that object's commands, and `/<object> info` shows
-   the object's fields in the status bar (`#ops · 4 members · pager rota`);
-   both send nothing and save the line. `/<object>` alone is the start of
-   its commands' names: Enter opens the completion popup on them and sends
-   nothing, as `/set` does (D§8.8; N116). `/help <words>` is the server's
-   (D§8.7): `/help room` asks the server, `/room help` is the client's.
+1. The word other chat clients use (IRC, Slack), where one exists:
+   `/join`, `/leave`, `/nick`, `/status`, `/mute`, `/thread`, `/quit`,
+   and for rooms `/create`, `/rename`, `/topic`, `/invite`, `/remove`.
+   The user chose familiar words over one word per object (`/room
+   create`), after a side-by-side mockup (docs/mockups/m3.2-room-
+   management.html).
+2. A variant is a word of its own, with a hyphen: `/create-private`.
+   Never a keyword inside free text: `/create private beta` would take a
+   room titled "private beta" for a private room titled "beta".
+3. With no familiar word, the object then the action, as the server's own
+   commands and the convention of spec 4.1 are (`/server title`, `/emoji
+   add`).
+4. No aliases: each command has one name.
+5. A local command hides the server's command of its name while the
+   server's frame has the capability it needs (N116): a server's own
+   `/invite` or `/topic` cannot then be reached from the input. Accepted
+   for these words; a new one is checked against aprond's commands.
+6. On the command line the same words: `apron-tui <command> [flags]
+   [arguments]`, a group as `<object> <action>` (`config init`).
 
-**Fields.** A command named after a field of the object (`/room title`,
-`/room description`) follows the convention of spec 4.1 (`/server title
-<text>`, without the value it clears):
-
-- with text, it sets the field, sending only that field (spec 4.2.4);
-- with no text, it clears it (`""`), and its end says what it held
-  (`cleared the description of #ops (was: pager rota)`), so a stray
-  Enter can be undone by typing it again; a field already empty says
-  `#ops has no description; nothing sent`;
-- the value it has already, compared exactly with the room's record as
-  the client holds it (as N142): `#ops already has that title; nothing
-  sent`, the line saved. Reading a field is `/<object> info`.
+**Fields.** A command that sets one field of the room (`/rename` its
+`title`, `/topic` its `description`) sends only that field (spec 4.2.4).
+`/topic` with no text clears it, as spec 4.1's convention clears, and its
+end says what it held (`cleared the topic of #ops (was: pager rota)`), so
+a stray Enter can be undone by typing it again. `/rename` with no title
+gives its synopsis. The value the room has already, compared exactly with
+its record as the client holds it (as N142): `#ops already has that
+topic; nothing sent`, the line saved.
 
 **Arguments.**
 
 - Free text is last and is the rest of the line, with spaces at either end
   dropped. Inside it nothing is a keyword.
-- A room is written `#name`, a person `@name`, an emoji `:name:`. One
-  leading `#` or `@` is dropped first, as `/join` does, so the bare name
-  works as well (an ID that starts with `#` is written with two).
-- A room is looked up as `/join` does (D§8.7): by its ID exactly, then by
-  the name the sidebar shows, case ignored. A person is looked up by
+- A room is written `#name`, a person `@name`. One leading `#` or `@` is
+  dropped first, as `/join` does, so the bare name works as well.
+- A room is looked up as `/join` does (D§8.7). A person is looked up by
   `user_id` exactly, then by the name the client keeps for them (D§4.3),
-  case ignored, among the members of the current server's rooms it holds;
-  anyone else is reached by their ID. Two matches say `#general matches 2
-  rooms: use the room_id` (or `@Bob matches 2 people: use the user_id`),
-  the draft kept. No match and a valid ID (spec 2.4): sent as typed, and
-  the server answers. No match and no valid ID: the command says so, the
-  draft kept.
+  case ignored, among the members of the current server's rooms it holds.
+  Two matches say `@Bob matches 2 people: use the user_id`, the draft
+  kept. No match and a valid ID (spec 2.4): sent as typed, and the server
+  answers. No match and no valid ID: the command says so, the draft kept.
 - A command that takes nothing says `<command> takes nothing after it`
   when it gets words, the draft kept.
 
-**Target.** A command acts on the room or thread in view, on its server; a
-thread is a room (spec 4.2), so `/room title` in a thread renames the
-thread. A command that makes something new makes it on the server in view:
-`/room create` a top-level room; `/thread` a thread (what it makes when a
-thread is in view is decided at slice M3.7a). `/room create-private` checks
-the room it gets for `private: true` (spec 4.2.4; N124).
+**Target.** The room or thread in view, on its server; a thread is a room
+(spec 4.2), so `/rename` in a thread renames the thread. `/create` makes a
+top-level room on the server in view, `/thread` a thread (what it makes
+when a thread is in view is decided at slice M3.7a). `/create-private`
+checks the room it gets for `private: true` (spec 4.2.4; N124).
 
-**Capabilities and the server's commands** (N116). A command that matches a
-request runs locally when the server's frame has its capability, or is not
-known yet. Known to lack it: the line goes to the server as a `command`, as
-typed, where the server has `command`; else `<server> has no <what>` (`has
-no rooms`), the draft kept. A local command of two words takes only those
-words: any other line with the same first word goes to the server as any
-line does (`/room titel x` too: a `command`, or `this server has no
-commands`), as `/set return` and the other `/set` lines. Commands of the
-client itself, which match no request, are never sent (the "never sent as
-a `command`" rows of D§8.7). `//` sends a line that starts with `/` as a
+**Capabilities and the server's commands** (N116). A command that matches
+a request runs locally when the server's frame has its capability, or is
+not known yet. Known to lack it: the line goes to the server as a
+`command`, as typed, where the server has `command`; else `<server> has
+no <what>` (`has no rooms`), the draft kept. Commands of the client
+itself, which match no request, are never sent (the "never sent as a
+`command`" rows of D§8.7). `//` sends a line that starts with `/` as a
 message.
 
 **Texts.** As `/join` and `/leave` (D§8.7):
@@ -4385,7 +4367,7 @@ message.
 | `unsupported` | words of its own (`Example Chat cannot add people to rooms`), never retried |
 | An outbox failure | `<line> failed: <words>; it is in the input history` |
 | Nothing to change | `… already …; nothing sent`, the line saved |
-| Wrong arguments | the command's synopsis (`/room add @user`), as a warning, the draft kept and not saved |
+| Wrong arguments | the command's synopsis (`/invite @user`), as a warning, the draft kept and not saved |
 | Signed out | `<server> is not signed in: nothing sent`, the draft kept |
 | Offline | queued in the outbox, as a post is (D§5.4); except what D§5.4 never queues (`status`, `me {status}`): `<server> is not connected: nothing sent` |
 
@@ -4393,49 +4375,40 @@ Server text in any of them is sanitized (D§9.1). A line that ran is saved to
 the input history and the draft cleared; a line refused keeps the draft.
 
 **Questions.** A `y/N` question in the status bar only before what is hard
-to undo: leaving a private room (only a member can add you back), sending a
-file (it publishes the file). Anything but `y` sends nothing. What another
-command undoes asks nothing (`/room remove`; whether the server lets
-`/room add` undo it is the server's policy, N126).
+to undo: leaving a private room, sending a file. Anything but `y` sends
+nothing. `/remove` asks nothing: `/invite` adds them back, where the
+server allows it (N126).
 
 **One line.** A local command is one line: a line break inside says
 `<command> takes one line` (slice M3.1b1). Bidi controls are removed from
 what it sends (decision 6).
 
-**Help.** Each local command has a synopsis and one line of help; the help
-overlay and the popup list it only where it works (D§8.2). The help says
-where a command of the server does nearly the same thing (aprond's `/kick`
-beside `/room remove`), and that `/help <words>` asks the server.
+**Help.** Each local command has a synopsis and one line of help, and
+`/keys` lists the ones that work here (D§8.2). The help says where a
+command of the server does nearly the same thing (aprond's `/kick` beside
+`/remove`).
 
-**The command line.** `apron-tui <command> [flags] [arguments]`, a group as
-`<object> <action>` (`config init`).
-
-- Flags are long, lower case, with hyphens (`--token-stdin`); a flag that
-  is on or off takes no value. A new command's one question is answered
-  by `--yes`.
-- A server address is an argument, not a flag.
-- Server data goes to stdout and stderr only through `internal/out`
-  (D§2); messages for the user go to stderr.
-- The exit status is 0 for success, 1 for an error, 2 for a mistake in
-  the command line (an unknown flag, a missing argument).
-- A command that is added or changed updates README.md in the same PR.
+**The command line.** Flags are long, lower case, with hyphens
+(`--token-stdin`); a flag that is on or off takes no value; a new
+command's one question is answered by `--yes`. A server address is an
+argument. Server data goes to stdout and stderr only through
+`internal/out` (D§2); messages for the user go to stderr. The exit status
+is 0 for success, 1 for an error, 2 for a mistake in the command line. A
+command that is added or changed updates README.md in the same PR.
 
 **Exceptions.** What came before this section keeps working as users
 learned it:
 
-- Names: `/add-server <address>` (not `/server add`: aprond's `/server`
-  names the chat server, this one adds a server to the client), `/read`
-  and `/read all`, `/set return cr|lf`, `/reconnect`, `/mouse`, `/keys`,
-  `/notify test` and `/upload`.
+- Names: `/add-server <address>`, `/read` and `/read all`, `/set return
+  cr|lf`, `/reconnect`, `/mouse`, `/keys`, `/notify test` and `/upload`.
 - Texts: `/nick` (`› /nick Ada — <message>`) and `/status`, `/mute` and
   `/unmute` (the `s` and `m` menus' words), D§8.7.
 - Flags that answer a question under their own names: `login --replace`,
   and `--insecure` on `login`, `tail` and `check` (D§7).
 
-A change to one of them is a decision of its own. Planned names change to
-this section: the member list's `/members` is `/room members`, and the
-server panel is opened by `/log`, never a local `/server`, which would hide
-aprond's `/server` (D§8.13; slice M3.10b).
+A change to one of them is a decision of its own. The server panel is
+opened by `/log`, never a local `/server`, which would hide aprond's
+`/server` (D§8.13; slice M3.10b).
 
 ---
 
