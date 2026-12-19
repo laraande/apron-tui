@@ -107,33 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### On a server without `rooms`, the UI's room list grows without bound
-
-- **Kind:** bug
-- **What goes wrong:** the rooms learned from messages and from the
-  probe now stop at the store's room limit (fix ui-rooms-learned-cap,
-  2026-12-19), but a `room_update` still adds a sidebar row for each
-  room in its `joined`, with no bound (`sidebar.update`,
-  internal/client/roomlist.go, from `liveRoomUpdate`,
-  internal/client/live.go), and a whole RoomList goes out after each
-  frame. The loop applies `room_update` whenever it has a store
-  (internal/client/loop.go), on a server without `rooms` too. A
-  hostile server sending one `room_update` per new room id makes each
-  RoomList build, sort and compare every row, and the UI rebuild and
-  sort its sidebar: n² row visits on both sides, until the relay fills
-  and blocks the session.
-- **Where seen:** the M2 code review (2026-12-15, seams pass), by
-  reading the code; narrowed to `room_update` by the spec review of
-  fix ui-rooms-learned-cap (2026-12-19).
-- **Severity:** low: a hostile or broken server only, but the stall
-  lasts until the process is killed, which loses unsent posts (so not
-  a known gap of docs/DESIGN.md §9.10).
-- **Fix:** the fix lane (`internal/client`). A `joined` is a listing,
-  and docs/DESIGN.md §4.6 keeps joined rooms past the room limit, so a
-  cap is not the plain answer: the user decides whether a `room_update`
-  on a server without `rooms` is ignored (spec 3.1, 4.2.3), and how
-  many joined rooms one server may list.
-
 ### `logout` says it removed a token that was never stored
 
 - **Kind:** bug
@@ -753,6 +726,32 @@ lost data, a crash or a stall: the §9.10 list).
   connection with no full listing, say that only a room id works there
   for an unresolved name; the README says so too. The line's words are
   the user's to agree.
+
+### Past the dropped-room record, each own join or watch lists again
+
+- **Kind:** bug
+- **What goes wrong:** once the session has noted more joined rooms
+  with no row than it keeps (`droppedMore`, DESIGN 4.6: it can persist
+  on a very large account), `droppedPred` (internal/client/rowless.go)
+  counts any room this connection's listing could have named and the
+  store does not hold. A `/join` or create whose result comes before
+  its `room_update` (aprond answers `{}` first) then reads as a dropped
+  room in `ownRoom`, and the watch of a room not joined reads so in
+  `watchRelist`: each asks the server for that one room (a `room_list`
+  with `room_id`, relist.go), at most once per room per listing, though
+  the listing never named the room.
+- **Where seen:** the code review of fix/joined-rooms-cap, 2026-12-19,
+  by reading the code.
+- **Severity:** low: only an account with more joined rooms than the
+  room limit and 64 more; each join, create or watch the user makes
+  costs one small request for a room the server may not list, and the
+  room still gets its row or the Warning says why not.
+- **Fix:** fix lane (`internal/client`): in `ownRoom` and
+  `watchRelist`, count a room as dropped by the flag only when the
+  store held it on this connection (a bounded record of the rooms the
+  store dropped since the listing), or let the `room_update` that
+  brings an own room admit it with no relist; a test that a join and a
+  watch past the flag send no `room_list` for a room the listing never named.
 
 ## Before the first release
 
@@ -1762,6 +1761,23 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** M3.7a's brief settles whether a private thread can be
   made and with which command, and the private-room check (N124)
   covers it.
+
+### Say in the app that a server lists more rooms than apron-tui keeps
+
+- **Kind:** feature
+- **What:** joined rooms past the room limit (5,000) get no sidebar row
+  and no history recovery (docs/DESIGN.md §4.6). Today only a log line
+  says so; the user sees a room list that stops short, with no word why.
+- **Proposal:** a notice in the app, `this server lists more rooms than
+  apron-tui keeps`, shown once per sign-in when the first joined room is
+  refused, as the log line is (`sidebar.warnJoined`,
+  internal/client/roomlist.go).
+- **Why later:** the user chose a log line only for the fix that capped
+  the rows (2026-12-19); the notice needs a place in the UI, which no
+  one asked for yet.
+- **Done when:** a session whose server lists more joined rooms than
+  the limit shows the notice once, with a UI test and a hand-check
+  scenario.
 
 ## When the phone can reach the Pi
 
