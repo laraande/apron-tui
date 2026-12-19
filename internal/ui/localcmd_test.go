@@ -403,6 +403,70 @@ func TestMuteLineWhileAsking(t *testing.T) {
 	}
 }
 
+// A status or mute asked as the session ends for good (an id-less
+// denied, or a permanent failure: Run returns) gets no result, as the
+// session never reads its queue again: the asking marks end with the
+// session, so the next session's status menu and mute menus open.
+func TestAskingEndsWhenSessionEnds(t *testing.T) {
+	for _, end := range []client.State{client.SignedOut, client.Closed} {
+		t.Run(end.String(), func(t *testing.T) {
+			m, _, rec := localShell(true)
+			enterLine(m, "/status dnd")
+			enterLine(m, "/mute 5m")
+			s := &m.servers[0]
+			if len(rec.statuses) != 1 || len(rec.mutes) != 1 || !s.askingStatus || !s.asking(rec.mutes[0].room) {
+				t.Fatalf("before: statuses %q, mutes %v, asking %v %v", rec.statuses, rec.mutes, s.askingStatus, s.askingFor)
+			}
+			feed(m, serverMsg{0, client.StateChanged{State: end, Reason: "denied"}})
+			if s.askingStatus || len(s.askingFor) != 0 {
+				t.Errorf("after %v: askingStatus %v, askingFor %v", end, s.askingStatus, s.askingFor)
+			}
+		})
+	}
+}
+
+// F1: the asking notice ends with the session too, as no result comes to
+// end it: the bar shows the sign-out's state, not "setting your status"
+// for its 10 s. Another server's asking notice stays.
+func TestAskingNoticeEndsWithSession(t *testing.T) {
+	asks := map[string][]string{
+		"status": {"/status dnd"},
+		"mute":   {"/mute 5m"},
+		"pause":  {"f2 p 1"},
+	}
+	for _, end := range []client.State{client.SignedOut, client.Closed} {
+		for name, steps := range asks {
+			t.Run(end.String()+"/"+name, func(t *testing.T) {
+				m, _, _ := localShell(true)
+				feed(m, serverMsg{0, client.StateChanged{State: client.Live}})
+				for _, st := range steps {
+					if strings.HasPrefix(st, "/") {
+						enterLine(m, st)
+					} else {
+						keys(m, strings.Fields(st)...)
+					}
+				}
+				if !strings.HasSuffix(noteText(m), "…") {
+					t.Fatalf("no asking notice: %q", noteText(m))
+				}
+				feed(m, serverMsg{0, client.StateChanged{State: end, Reason: "denied"}})
+				if noteText(m) != "" {
+					t.Errorf("after %v: bar %q", end, noteText(m))
+				}
+			})
+		}
+	}
+	t.Run("other server", func(t *testing.T) {
+		m, _, _ := localShell(true)
+		enterLine(m, "/status dnd")
+		want := noteText(m)
+		feed(m, serverMsg{1, client.StateChanged{State: client.SignedOut, Reason: "denied"}})
+		if noteText(m) != want {
+			t.Errorf("bar %q, want %q", noteText(m), want)
+		}
+	})
+}
+
 // C18 (B12): under 60 columns the Preferences name /status, /mute and
 // /unmute, as there is no sidebar.
 func TestPrefsNarrowNamesTheCommands(t *testing.T) {
@@ -491,4 +555,217 @@ func TestN142_NickAfterTheOutboxIsDropped(t *testing.T) {
 			}
 		})
 	}
+}
+
+// F1, C2, C3: the pause's "" mark ends too, and after a new sign-in
+// each form that reads a mark is sent, not answered asking: /status and
+// the heading's status menu, /mute, the room's m menu and the pause.
+func TestAskingEndsPauseAndNewSessionAsks(t *testing.T) {
+	m, _, rec := localShell(true)
+	feed(m, serverMsg{0, client.StateChanged{State: client.Live}})
+	keys(m, "f2", "p", "1") // the pause, from the Preferences
+	keys(m, "esc")
+	enterLine(m, "/status dnd")
+	enterLine(m, "/mute 5m")
+	s := &m.servers[0]
+	if !s.askingStatus || !s.asking("") || !s.asking("general") || len(rec.statuses) != 1 || len(rec.mutes) != 2 {
+		t.Fatalf("before: asking %v %v, statuses %q, mutes %v", s.askingStatus, s.askingFor, rec.statuses, rec.mutes)
+	}
+	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut, Reason: "denied"}})
+	if s.askingStatus || len(s.askingFor) != 0 {
+		t.Fatalf("marks left: %v %v", s.askingStatus, s.askingFor)
+	}
+	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada"}}},
+		serverMsg{0, client.StateChanged{State: client.Live}},
+		serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "general", Title: "general", Tracked: true}}}})
+	// After the sign-out the view is another server's: back to #general,
+	// so that the lines go to Example Chat.
+	m.goTo(roomRef{0, "general"})
+	m.toInput()
+	keys(m, "esc") // an Update swaps in the room's draft (swapDraft) before the line
+	m.toInput()
+	enterLine(m, "/status dnd") // C3
+	if len(rec.statuses) != 2 || rec.statuses[1] != "dnd" || !s.askingStatus || noteText(m) != "setting your status on Example Chat…" {
+		t.Errorf("/status: statuses %q, bar %q", rec.statuses, noteText(m))
+	}
+	feed(m, serverMsg{0, client.StatusResult{Asked: "dnd"}})
+	toHeading(t, m, 0)
+	keys(m, "s", "2") // Do not disturb, from the heading's status menu
+	if len(rec.statuses) != 3 || rec.statuses[2] != "dnd" || !s.askingStatus || noteText(m) != "setting your status on Example Chat…" {
+		t.Errorf("status menu: statuses %q, bar %q", rec.statuses, noteText(m))
+	}
+	keys(m, "f2", "p", "1") // the pause
+	keys(m, "esc")
+	if len(rec.mutes) != 3 || rec.mutes[2].room != "" || !s.asking("") {
+		t.Errorf("pause: mutes %v, asking %v", rec.mutes, s.askingFor)
+	}
+	m.goTo(roomRef{0, "general"})
+	m.toInput()
+	enterLine(m, "/mute 5m")
+	if len(rec.mutes) != 4 || rec.mutes[3].room != "general" || !s.asking("general") {
+		t.Errorf("/mute: mutes %v, asking %v, bar %q", rec.mutes, s.askingFor, noteText(m))
+	}
+	feed(m, serverMsg{0, client.MuteResult{RoomID: "general"}})
+	toCursor(t, m, "general")
+	keys(m, "m", "1") // the room's mute menu
+	if len(rec.mutes) != 5 || rec.mutes[4].room != "general" || !s.asking("general") {
+		t.Errorf("m menu: mutes %v, asking %v, bar %q", rec.mutes, s.askingFor, noteText(m))
+	}
+}
+
+// F2, C4: in the session's order, a request sent before the drop is
+// answered Lost before the Backoff, and one still queued runs in the
+// wait and is answered NotLive: the Backoff keeps the marks, the results
+// clear them.
+func TestAskingSurvivesBackoffUntilLost(t *testing.T) {
+	t.Run("lost", func(t *testing.T) {
+		m, _, rec := localShell(true)
+		enterLine(m, "/status dnd")
+		enterLine(m, "/mute 5m")
+		s := &m.servers[0]
+		feed(m, serverMsg{0, client.StatusResult{Asked: "dnd", Lost: true}},
+			serverMsg{0, client.MuteResult{RoomID: rec.mutes[0].room, Lost: true}},
+			serverMsg{0, client.StateChanged{State: client.Backoff}})
+		if s.askingStatus || s.asking("general") {
+			t.Errorf("Lost left marks: %v %v", s.askingStatus, s.askingFor)
+		}
+	})
+	t.Run("queued", func(t *testing.T) {
+		m, _, rec := localShell(true)
+		enterLine(m, "/status dnd")
+		enterLine(m, "/mute 5m")
+		feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
+		s := &m.servers[0]
+		if !s.askingStatus || !s.asking("general") {
+			t.Fatalf("backoff cleared: %v %v", s.askingStatus, s.askingFor)
+		}
+		feed(m, serverMsg{0, client.StatusResult{Asked: "dnd", NotSent: client.NotLive}},
+			serverMsg{0, client.MuteResult{RoomID: rec.mutes[0].room, NotSent: client.NotLive}})
+		if s.askingStatus || s.asking("general") {
+			t.Errorf("NotLive left marks: %v %v", s.askingStatus, s.askingFor)
+		}
+	})
+}
+
+// F3, C5: a result after the clear shows its notice as before, with no
+// mark set.
+func TestAskingResultAfterClear(t *testing.T) {
+	m, _, rec := localShell(true)
+	enterLine(m, "/status dnd")
+	enterLine(m, "/mute 5m")
+	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut}})
+	s := &m.servers[0]
+	feed(m, serverMsg{0, client.StatusResult{Asked: "dnd", Lost: true}})
+	if want := "! Example Chat: the connection ended before it answered. Your status comes back when it reconnects."; noteText(m) != want {
+		t.Errorf("status bar %q, want %q", noteText(m), want)
+	}
+	feed(m, serverMsg{0, client.MuteResult{RoomID: rec.mutes[0].room, Lost: true}})
+	if !strings.Contains(noteText(m), "the connection ended before it answered") {
+		t.Errorf("mute bar %q", noteText(m))
+	}
+	if s.askingStatus || len(s.askingFor) != 0 {
+		t.Errorf("marks: %v %v", s.askingStatus, s.askingFor)
+	}
+}
+
+// F1, C6: another server's marks stay.
+func TestAskingEndsOnlyOnItsServer(t *testing.T) {
+	m, _, _ := localShell(true)
+	for i := range m.servers {
+		m.servers[i].askingStatus = true
+		m.servers[i].askingFor = map[string]bool{"a": true}
+	}
+	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut}})
+	if s, o := &m.servers[0], &m.servers[1]; s.askingStatus || len(s.askingFor) != 0 || !o.askingStatus || !o.asking("a") {
+		t.Errorf("s %v %v, o %v %v", s.askingStatus, s.askingFor, o.askingStatus, o.askingFor)
+	}
+}
+
+// F1: a menu opened while the server was live and chosen from after the
+// session ended sends nothing, so no mark is set that no result clears.
+func TestAskingMenuChosenAfterSessionEnds(t *testing.T) {
+	for _, end := range []client.State{client.SignedOut, client.Closed} {
+		t.Run(end.String()+"/status", func(t *testing.T) {
+			m, _, rec := localShell(true)
+			toHeading(t, m, 0)
+			keys(m, "s")
+			if m.menu == nil || !m.menu.status {
+				t.Fatalf("no status menu: %+v", m.menu)
+			}
+			feed(m, serverMsg{0, client.StateChanged{State: end, Reason: "denied"}})
+			keys(m, "2")
+			if s := &m.servers[0]; s.askingStatus || len(rec.statuses) != 0 || noteText(m) != "! Example Chat is not connected: nothing sent." {
+				t.Errorf("askingStatus %v, statuses %q, bar %q", s.askingStatus, rec.statuses, noteText(m))
+			}
+		})
+		t.Run(end.String()+"/mute", func(t *testing.T) {
+			m, _, rec := localShell(true)
+			toCursor(t, m, "general")
+			keys(m, "m")
+			if m.menu == nil || m.menu.status {
+				t.Fatalf("no mute menu: %+v", m.menu)
+			}
+			feed(m, serverMsg{0, client.StateChanged{State: end, Reason: "denied"}})
+			keys(m, "1")
+			if s := &m.servers[0]; len(s.askingFor) != 0 || len(rec.mutes) != 0 || noteText(m) != "! Example Chat is not connected: nothing sent." {
+				t.Errorf("askingFor %v, mutes %v, bar %q", s.askingFor, rec.mutes, noteText(m))
+			}
+		})
+		t.Run(end.String()+"/pause", func(t *testing.T) {
+			m, _, rec := localShell(true)
+			keys(m, "f2", "p")
+			if m.menu == nil || !m.menu.pause {
+				t.Fatalf("no pause menu: %+v", m.menu)
+			}
+			feed(m, serverMsg{0, client.StateChanged{State: end, Reason: "denied"}})
+			keys(m, "1")
+			if s := &m.servers[0]; s.asking("") || len(rec.mutes) != 0 || noteText(m) != "! No connected server has mutes." {
+				t.Errorf("asking %v, mutes %v, bar %q", s.askingFor, rec.mutes, noteText(m))
+			}
+		})
+	}
+	// The gate also refuses during a Backoff, which never queues these
+	// requests (docs/DESIGN.md §5.4).
+	t.Run("Backoff/status", func(t *testing.T) {
+		m, _, rec := localShell(true)
+		toHeading(t, m, 0)
+		keys(m, "s")
+		feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
+		keys(m, "2")
+		if s := &m.servers[0]; s.askingStatus || len(rec.statuses) != 0 || noteText(m) != "! Example Chat is not connected: nothing sent." {
+			t.Errorf("askingStatus %v, statuses %q, bar %q", s.askingStatus, rec.statuses, noteText(m))
+		}
+	})
+	t.Run("Backoff/mute", func(t *testing.T) {
+		m, _, rec := localShell(true)
+		toCursor(t, m, "general")
+		keys(m, "m")
+		feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
+		keys(m, "1")
+		if s := &m.servers[0]; len(s.askingFor) != 0 || len(rec.mutes) != 0 || noteText(m) != "! Example Chat is not connected: nothing sent." {
+			t.Errorf("askingFor %v, mutes %v, bar %q", s.askingFor, rec.mutes, noteText(m))
+		}
+	})
+	// A new frame without status while the menu is open: nothing sent.
+	lose := serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat", Capabilities: []string{"rooms", "history", "command"}}}}
+	t.Run("lost status/status", func(t *testing.T) {
+		m, _, rec := localShell(true)
+		toHeading(t, m, 0)
+		keys(m, "s")
+		feed(m, lose)
+		keys(m, "2")
+		if s := &m.servers[0]; s.askingStatus || len(rec.statuses) != 0 || noteText(m) != "! Example Chat has no status." {
+			t.Errorf("askingStatus %v, statuses %q, bar %q", s.askingStatus, rec.statuses, noteText(m))
+		}
+	})
+	t.Run("lost status/mute", func(t *testing.T) {
+		m, _, rec := localShell(true)
+		toCursor(t, m, "general")
+		keys(m, "m")
+		feed(m, lose)
+		keys(m, "1")
+		if s := &m.servers[0]; len(s.askingFor) != 0 || len(rec.mutes) != 0 || noteText(m) != "! Example Chat has no mutes." {
+			t.Errorf("askingFor %v, mutes %v, bar %q", s.askingFor, rec.mutes, noteText(m))
+		}
+	})
 }

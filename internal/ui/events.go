@@ -53,6 +53,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.rowsState(i, ev)
 		m.connState(i, ev)
 		s.cl.onState(ev.State)
+		s.askingEnds(ev.State)
+		m.askingNoticeEnds(i, ev.State)
 		m.followState(i, ev)
 		m.joinState(i, ev)
 		if ev.State == client.SignedOut || ev.State == client.Closed {
@@ -183,6 +185,39 @@ func (m *Shell) sideRooms(i int, roomless, changed bool) {
 	}
 	if r, ok := m.firstRoom(i); roomless && ok {
 		m.history.moveRoomless(m.servers[i].addr, r.id)
+	}
+}
+
+// askingEnds drops the asking marks of a status and of the mutes when
+// the session ends for good. A request queued as the session signs out
+// gets no result: Run returns and never reads its queue again
+// (docs/briefs/fix-status-asked-at-signout.md). The marks live on the
+// server, which outlives the session, so they would stay until a
+// restart. Closed comes only before the first sign-in, when the gates
+// send nothing, so clearing there is only defensive. A Backoff keeps
+// them: its requests are answered Lost or NotLive.
+func (s *server) askingEnds(st client.State) {
+	if st == client.SignedOut || st == client.Closed {
+		s.askingStatus = false
+		clear(s.askingFor)
+	}
+}
+
+// askingNoticeEnds drops the status bar's asking notice when it names
+// server i and its session ends for good, with the marks (askingEnds):
+// no result comes to end it, and the bar shows the sign-out's or the
+// failure's state instead (docs/DESIGN.md §8.14). As a result without
+// the status does, it goes when it names server i at all.
+func (m *Shell) askingNoticeEnds(i int, st client.State) {
+	if st != client.SignedOut && st != client.Closed {
+		return
+	}
+	n := m.notice
+	if n == nil {
+		return
+	}
+	if slices.Contains(n.asksStatus, i) || slices.ContainsFunc(n.asks, func(r roomRef) bool { return r.srv == i }) {
+		m.notice = nil
 	}
 }
 
