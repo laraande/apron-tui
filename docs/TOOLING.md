@@ -60,18 +60,6 @@ and start no background task, and to return the coverage lines as
 `go test -cover` printed them.
 Size: S.
 
-### `make conform` fails when another worktree runs it at once
-
-What hurt: pr-ready's conform run failed in both modes with "address
-already in use" on 127.0.0.1:38765, the driver's fixed port, while
-another worktree ran it (most likely; the port was free afterwards);
-the rerun passed.
-Evidence: pr-ready of #452, 2026-12-19; hits: 1.
-Fix sketch: `make conform` picks free ports and passes them with the
-driver's `--listen HOST:PORT` (docs/CONFORMANCE.md), or retries once
-on a bind error.
-Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.
