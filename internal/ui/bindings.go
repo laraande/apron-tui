@@ -224,7 +224,7 @@ var bindings = []row{
 	// ("ctrl+j"); return_key decides what \n does (input.go).
 	{act: actSend, name: "Send", keys: []binding{always("enter", inInput)}, works: true},
 	{act: actNewline, name: "Newline", keys: []binding{always("ctrl+j", inInput), extra("alt+enter", inInput), extra("shift+enter", inInput)}, works: true, help: "New line"},
-	{act: actSwitcher, name: "Room switcher", keys: []binding{always("ctrl+k", anywhere)}, works: true},
+	{act: actSwitcher, name: "Room switcher", keys: []binding{always("ctrl+k", anywhere)}, works: true, help: "Go to or join a room"},
 	{act: actNextRoom, name: "Next room", keys: []binding{always("ctrl+n", anywhere)}, works: true},
 	{act: actPrevRoom, name: "Previous room", keys: []binding{always("ctrl+p", anywhere)}, works: true},
 	{act: actRoomByNumber, name: "Room by number", keys: digits(), works: true},
