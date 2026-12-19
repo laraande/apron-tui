@@ -173,7 +173,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/423">#423</a></p><ul><li><b>Code review</b> (the skill returned nothing, so the agent reviewed</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix.</li><li><b>Re-check of the fixes</b>: no findings.</li><li><b>Second code review</b> (eight findings, all rated nit):</li></ul>
   </details></dd>
   <dt>CI</dt><dd>100 runs: 79 passed, <span class="bad">5 failed</span> (lint, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50435373408">#425</a>; docs, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50409397976">m3/switcher-not-joined</a>; build (darwin/amd64), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50379648155">fix/missing-after-position</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50338419484">main</a>; test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50322195988">main</a>), 14 cancelled, 2 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>99 runs: 97 passed, 2 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>99 runs: 98 passed, 1 running · median 2 min</dd>
   <dt>Conformance</dt><dd>13 runs: 13 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 20 min, longest 12 h 56 min (<a href="https://github.com/laraande/apron-tui/pull/384">#384</a>)</dd>
  </dl>
@@ -250,7 +250,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/296">#296</a></p><ul><li><b>Security:</b> no findings.</li><li><b>Spec:</b> no must-fix.</li><li><b>Code review (high):</b></li><li><b>Re-check of the fixes:</b> no bugs; it confirmed each new test fails</li></ul>
   </details></dd>
   <dt>CI</dt><dd>74 runs: 63 passed, <span class="bad">1 failed</span> (test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/49392151128">feat/crash-reports</a>), 10 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>74 runs: 74 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>75 runs: 75 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>9 runs: 9 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 31 min, longest 10 h 34 min (<a href="https://github.com/laraande/apron-tui/pull/285">#285</a>)</dd>
  </dl>
@@ -424,7 +424,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/117">#117</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), 4 important, 4 nits:</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix; 6 should-fix:</li><li><b>After opening:</b> CI&#39;s linux/arm64 <code>go test -race</code> found a data race in the new <code>TestPasteTapThroughBubbleTea</code>: the test closed its pipe&#39;s read end while Bubble Tea&#39;s input goroutine could still ask it for its fd.</li><li><b>Decided 2026-12-08:</b> <code>return_key = &#34;lf&#34;</code> stays for legacy mode only, as DESIGN 8.3 now says.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>49 runs: 46 passed, <span class="bad">2 failed</span> (test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48209636079">m2/paste</a>; test (ubuntu-latest), test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545841">ci/conformance-break-check</a>), 1 cancelled · median 2 min</dd>
-  <dt>CodeQL</dt><dd>49 runs: 49 passed · median 1 min</dd>
+  <dt>CodeQL</dt><dd>48 runs: 48 passed · median 1 min</dd>
   <dt>Conformance</dt><dd>12 runs: 11 passed, <span class="bad">1 failed</span> (conformance on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545944">ci/conformance-break-check</a>) · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 11 min, longest 1 d 13 h (<a href="https://github.com/laraande/apron-tui/pull/100">#100</a>)</dd>
  </dl>
@@ -482,7 +482,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/82">#82</a></p><ul><li><b>Code review</b> (<code>/code-review high</code>): 1 important and 7 nits, all fixed, each with a test.</li><li><b>Re-check of the fix commit:</b> no bugs.</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Change after the reviews</b> (capabilities in alphabetical order, asked for after the PR opened): its own short review found no problems.</li><li><b>Spec review:</b> not run.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>47 runs: 43 passed, <span class="bad">3 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/47611512270">tools/publish-pages</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47561932360">tools/handcheck-comment</a>; test (ubuntu-latest), test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/47601246538">tools/publish-render</a>), 1 cancelled · median 2 min</dd>
-  <dt>CodeQL</dt><dd>46 runs: 46 passed · median 1 min</dd>
+  <dt>CodeQL</dt><dd>47 runs: 47 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 31 min, longest 9 h 15 min (<a href="https://github.com/laraande/apron-tui/pull/71">#71</a>)</dd>
  </dl>
 </article>
