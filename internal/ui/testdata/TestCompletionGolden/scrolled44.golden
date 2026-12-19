@@ -18,8 +18,8 @@
 [2m│[m  [1m/create[m          [2mMake a room: /create <…[m[2m│[m
 [2m│[m  [1m/create-private[m  [2mMake a private room: /…[m[2m│[m
 [2m│[m  [1m/leave[m           [2mLeave this room or thr…[m[2m│[m
-[2m│[m[7m▶ [m[7m/reconnect[m[7m     [m[7m  [m[7mReconnect now[m[7m          [m[2m│[m
-[2m└───────────────────────────── 4–11 of 17 ─┘[m
+[2m│[m[7m▶ [m[7m/rename[m[7m        [m[7m  [m[7mRename this room or th…[m[2m│[m
+[2m└───────────────────────────── 4–11 of 19 ─┘[m
 [1m› [m/                                         
 [1;44;30m INSERT [m live[2m · [mExample Chat                
 -- cursor 3,22

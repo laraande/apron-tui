@@ -23,7 +23,9 @@ import (
 // drawn only through sanitize.
 type room struct {
 	id, title, parent string
-	private           bool
+	// desc is the description (slice M3.2a3), raw: only /topic reads it.
+	desc    string
+	private bool
 	// tracked: the session recovers it (client.Room.Tracked). Until it has
 	// recovered once, or its recovery failed (ready, client.RoomRow), the
 	// sidebar shows … in place of a count (docs/DESIGN.md §4.5). Every
@@ -228,7 +230,7 @@ func sortKey(r *room) string {
 
 // newRoom is c as a room; the session says whether it tracks it.
 func newRoom(c client.Room) *room {
-	r := &room{id: c.ID, title: c.Title, parent: c.Parent, private: c.Private, tracked: c.Tracked, people: c.People}
+	r := &room{id: c.ID, title: c.Title, desc: c.Description, parent: c.Parent, private: c.Private, tracked: c.Tracked, people: c.People}
 	r.key = sortKey(r)
 	return r
 }
@@ -286,7 +288,7 @@ func (s *server) roomsList(ev client.RoomList) {
 // place, so its sort key stands. People are the same only as the same
 // pointer: a session makes them anew when they change.
 func sameName(r *room, c client.Room) bool {
-	return r.title == c.Title && r.parent == c.Parent && r.private == c.Private && r.people == c.People
+	return r.title == c.Title && r.desc == c.Description && r.parent == c.Parent && r.private == c.Private && r.people == c.People
 }
 
 // roomList is s's rooms as the RoomList they were drawn from, sorted by
@@ -295,7 +297,7 @@ func (s *server) roomList() client.RoomList {
 	rl := client.RoomList{Listed: s.listed, Rooms: make([]client.RoomRow, 0, len(s.rooms))}
 	for _, r := range s.rooms {
 		rl.Rooms = append(rl.Rooms, client.RoomRow{
-			Room:  client.Room{ID: r.id, Title: r.title, Parent: r.parent, Private: r.private, Tracked: r.tracked, People: r.people},
+			Room:  client.Room{ID: r.id, Title: r.title, Description: r.desc, Parent: r.parent, Private: r.private, Tracked: r.tracked, People: r.people},
 			Ready: r.ready, Failed: r.failed, Changed: r.changed,
 		})
 	}
@@ -482,12 +484,22 @@ func (m *Shell) step(d int) {
 // fullName is a room's name outside the sidebar: a thread with its room,
 // #room › thread.
 func (m *Shell) fullName(row sideRow) sanitize.Safe {
+	return m.nameOf(row.ref.srv, m.roomOf(row.ref), row.thread)
+}
+
+// nameOf is room r of server i's name as fullName draws it, a thread's
+// with its room: also for a copy of r with another title (M3.2a3, B4).
+func (m *Shell) nameOf(i int, r *room, thread bool) sanitize.Safe {
 	g := m.glyphs()
-	r := m.roomOf(row.ref)
-	if !row.thread {
+	if !thread {
 		return r.label(g, false)
 	}
-	p := m.roomOf(roomRef{row.ref.srv, r.parent})
+	p := m.roomOf(roomRef{i, r.parent})
+	if p == nil {
+		// reorder makes a row a thread only with its parent held; were
+		// the parent gone, the room's own name is drawn.
+		return r.label(g, false)
+	}
 	return sanitize.Ident(p.label(g, false).String() + g.sub + r.label(g, true).String())
 }
 

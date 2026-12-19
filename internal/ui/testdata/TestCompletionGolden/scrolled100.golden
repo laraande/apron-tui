@@ -17,15 +17,15 @@
 [2m  [m#rm-f3d2a6            [2m│[m                                                                           
                         [2m│[m                                                                           
                         [2m│[m [2m┌─ commands ─────────────────────────────────── Esc close ─┐[m              
-                        [2m│[m [2m│[m  [1m/nick[m            [2mSet your name: /nick <name>[m            [2m│[m              
-                        [2m│[m [2m│[m  [1m/join[m            [2mJoin a room by its name: /join <name>[m  [2m│[m              
-                        [2m│[m [2m│[m  [1m/create[m          [2mMake a room: /create <title>[m           [2m│[m[2m──────────────[m
+                        [2m│[m [2m│[m  [1m/create[m          [2mMake a room: /create <title>[m           [2m│[m              
                         [2m│[m [2m│[m  [1m/create-private[m  [2mMake a private room: /create-private <…[m[2m│[m              
-                        [2m│[m [2m│[m  [1m/leave[m           [2mLeave this room or thread: /leave[m      [2m│[m              
+                        [2m│[m [2m│[m  [1m/leave[m           [2mLeave this room or thread: /leave[m      [2m│[m[2m──────────────[m
+                        [2m│[m [2m│[m  [1m/rename[m          [2mRename this room or thread: /rename <t…[m[2m│[m              
+                        [2m│[m [2m│[m  [1m/topic[m           [2mSet or clear this room's topic: /topic…[m[2m│[m              
                         [2m│[m [2m│[m  [1m/reconnect[m       [2mReconnect now[m                          [2m│[m              
                         [2m│[m [2m│[m  [1m/mouse[m           [2mMouse capture on/off[m                   [2m│[m              
                         [2m│[m [2m│[m[7m▶ [m[7m/read[m[7m          [m[7m  [m[7mMark read past unloaded messages[m[7m       [m[2m│[m              
-[2m────────────────────────┴─[m[2m└───────────────────────────────────────────── 6–13 of 17 ─┘[m[2m──────────────[m
+[2m────────────────────────┴─[m[2m└───────────────────────────────────────────── 8–15 of 19 ─┘[m[2m──────────────[m
 [1m› [m/                                                                                                 
 [1;44;30m INSERT [m live[2m · [mExample Chat                                      [2m↑↓ move · Enter choose · Esc close[m
 -- cursor 3,28

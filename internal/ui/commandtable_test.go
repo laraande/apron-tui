@@ -40,7 +40,7 @@ func TestCommandTableRuns(t *testing.T) {
 			seen[w] = r.act
 		}
 	}
-	for _, w := range []string{"/topic", "/thread", "/members", "/log", "/server", "/readx", "/"} {
+	for _, w := range []string{"/motd", "/thread", "/members", "/log", "/server", "/readx", "/"} {
 		if commandRow(w) != nil {
 			t.Errorf("%s has a row that runs", w)
 		}
@@ -113,10 +113,10 @@ func TestCommandLineBreakRefused(t *testing.T) {
 	// A first word no row runs goes to the server, line breaks kept
 	// (M3.1b2, B4); a local /quit with a line break inside is refused.
 	m, s := outShell(Options{}, 100, 30)
-	m.draft = []rune("/topic\nnew\n ")
+	m.draft = []rune("/motd\nnew\n ")
 	keys(m, "enter")
-	if !slices.Equal(s.cmdTexts(), []string{"/topic\nnew"}) || len(m.draft) != 0 {
-		t.Errorf("/topic: commands %q, draft %q", s.cmdTexts(), string(m.draft))
+	if !slices.Equal(s.cmdTexts(), []string{"/motd\nnew"}) || len(m.draft) != 0 {
+		t.Errorf("/motd: commands %q, draft %q", s.cmdTexts(), string(m.draft))
 	}
 	m, s = outShell(Options{}, 100, 30)
 	m.draft = []rune("/quit\nx")

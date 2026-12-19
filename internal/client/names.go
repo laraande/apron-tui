@@ -25,7 +25,13 @@ func (l *loop) roomOf(id string, raw jsontext.Value) Room {
 		Private bool   `json:"private"`
 	}
 	_ = proto.Unmarshal(raw, &rec) // best effort: from a member of the wrong type on, the fields stay empty
-	r.Title, r.Private = rec.Title, rec.Private
+	// The description is read on its own (M3.2a3), so one of the wrong
+	// type leaves the title, parent and lock read.
+	var desc struct {
+		Desc string `json:"description"`
+	}
+	_ = proto.Unmarshal(raw, &desc)
+	r.Title, r.Description, r.Private = rec.Title, desc.Desc, rec.Private
 	// N80: a parent that is not a valid id, or the room itself, is none.
 	if proto.ValidOpaqueID(rec.Parent) && rec.Parent != id {
 		r.Parent = rec.Parent

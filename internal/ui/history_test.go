@@ -45,14 +45,14 @@ func TestHistorySavesAccepted(t *testing.T) {
 	sendText(m, "hello")
 	sendText(m, "//topic")
 	sendText(m, "/set return lf")
-	sendText(m, "/topic refused")
+	sendText(m, "/motd refused")
 	keys(m, "ctrl+u")
 	s.err = errors.New("the outbox is full")
 	sendText(m, "not sent")
 	keys(m, "ctrl+u")
 	sendText(m, "/set return maybe")
 	keys(m, "ctrl+u")
-	if want := []string{"/topic refused", "/set return lf", "//topic", "hello"}; !slices.Equal(m.historyHere(), want) {
+	if want := []string{"/motd refused", "/set return lf", "//topic", "hello"}; !slices.Equal(m.historyHere(), want) {
 		t.Errorf("history %q, want %q", m.historyHere(), want)
 	}
 	if want := []string{"hello", "/topic"}; !slices.Equal(s.texts(), want) {

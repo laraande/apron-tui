@@ -133,15 +133,15 @@ func TestSendDraft(t *testing.T) {
 // return with a bad value is local: its usage warning, the draft kept.
 func TestSlashLineGoesToServer(t *testing.T) {
 	m, s := outShell(Options{}, 100, 30)
-	keys(m, typed("/topic hello")...)
+	keys(m, typed("/motd hello")...)
 	keys(m, "enter")
-	if len(s.posts) != 0 || len(m.draft) != 0 || !slices.Equal(s.cmdTexts(), []string{"/topic hello"}) {
+	if len(s.posts) != 0 || len(m.draft) != 0 || !slices.Equal(s.cmdTexts(), []string{"/motd hello"}) {
 		t.Fatalf("posts %q, commands %q, draft %q", s.texts(), s.cmdTexts(), string(m.draft))
 	}
 	if c := s.cmds[0]; c.RoomID != m.cur.id || len(c.Mentions) != 0 || s.cmdSrv[0] != m.cur.srv {
 		t.Errorf("command %+v to server %d", c, s.cmdSrv[0])
 	}
-	if !slices.Equal(m.historyHere(), []string{"/topic hello"}) {
+	if !slices.Equal(m.historyHere(), []string{"/motd hello"}) {
 		t.Errorf("history %q", m.historyHere())
 	}
 	keys(m, typed("/set return x")...)

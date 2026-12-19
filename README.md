@@ -152,8 +152,8 @@ replies and reactions come in the next versions. What it has:
   question when messages are unsent), `/nick` (below), `/status`,
   `/mute` and `/unmute` (below; on a server whose server frame lists no
   `status` but that takes commands, these three go to the server as
-  commands instead), `/join`, `/leave`, `/create` and `/create-private`
-  (below), and `/set return lf`
+  commands instead), `/join`, `/leave`, `/create`, `/create-private`,
+  `/rename` and `/topic` (below), and `/set return lf`
   (and `/set return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
@@ -222,7 +222,7 @@ replies and reactions come in the next versions. What it has:
   (`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`,
   `/nick`), `/upload`, `/notify` or `/set return` is not listed;
   `/help`, `/status`, `/mute`, `/unmute`, `/join`, `/create`,
-  `/create-private` and `/leave` show once, as
+  `/create-private`, `/leave`, `/rename` and `/topic` show once, as
   apron-tui's;
   other forms, such as `/set` and `/help topics`, are listed. A
   name with characters that cannot be typed safely is marked `[≈]`
@@ -359,6 +359,27 @@ replies and reactions come in the next versions. What it has:
   public on <server>; not opened (/leave leaves it)`. On a server without
   rooms the line goes to the server as a command, or the bar says
   `<server> has no rooms`. `//create` sends a message.
+- **Renaming a room and setting its topic, `/rename` and `/topic`:**
+  `/rename vault` (or `/rename #vault`) sets the title of the room or
+  thread in view, and `/topic pager rota` its topic (the room's
+  description); `/topic` with no text clears the topic. Only that field
+  is sent. `/rename` with no title says `/rename <title>` and sends
+  nothing; it never clears a title. The change waits in the outbox
+  behind the room's unsent messages, as a `/leave` does (`renaming
+  #ops…`, `setting the topic of #ops…`, `clearing the topic of #ops…`,
+  counted in `1 unsent`), and then the bar says `renamed #ops to
+  #incidents`, `set the topic of #ops to pager rota` or `cleared the
+  topic of #ops (was: pager rota)`. A name or topic the room has already
+  says `#ops already has that name; nothing sent` (`already has that
+  topic`, `already has no topic`), unless an earlier change of the same
+  field is still waiting: then the line is queued behind it. An error
+  shows as `could not rename #ops: <why>`; a server that cannot do it
+  says `<server> cannot rename rooms: nothing changed` (`cannot change
+  topics`), and one older than protocol 10, or one that names no
+  protocol version, `<server> is too old to rename rooms: nothing sent`
+  (`to change topics`). On a server without rooms the line goes to the
+  server as a command, or the bar says `<server> has no rooms`.
+  `//rename` and `//topic` send messages.
 - **Leaving a room, `/leave`:** leaves the room or thread in view on
   its server (a thread leaves only itself). It waits in the outbox
   behind the room's unsent messages: the status bar says
