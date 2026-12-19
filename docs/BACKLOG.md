@@ -813,6 +813,27 @@ also says which such costs stay here.
 - **Fix:** fix lane: one signed-out helper for `/join` and `/leave`,
   with a test of `/leave` after `StateChanged{SignedOut}`.
 
+### The UI reads the room writes' outbox entries as your own join, leave or post
+
+- **Kind:** bug
+- **What goes wrong:** M3.2a1 puts an add or remove of another person
+  in the outbox with method `room_join` or `room_leave` and a `User`,
+  and a create or change with method `room_set`. The UI's readers
+  (`isJoinEntry` and `isLeaveEntry` in `internal/ui/localcmd.go`,
+  `entryRoom` and `postsAt` in `internal/ui/outbox.go`) test the method
+  only, so a failed add or remove would read as your own `/join` or
+  `/leave` (`/join #ops failed`, and d4's follow cleared), and a queued
+  create or change as an empty post row. Nothing calls these writes
+  until a2 to a4, so no user meets it yet.
+- **Where seen:** the second code review of M3.2a1 (m3/room-writes,
+  #419), 2026-12-18. The brief keeps `internal/ui` out of a1.
+- **Severity:** none until a2 calls `CreateRoom`; then medium: wrong
+  rows and failure lines.
+- **Fix:** in a2, before its first room write: `isJoinEntry` and
+  `isLeaveEntry` also need `e.User == ""`, and the post-row readers
+  skip `room_set` entries; a test for each with a client room write's
+  entry. Can be folded into a2's brief instead of a fix PR.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
