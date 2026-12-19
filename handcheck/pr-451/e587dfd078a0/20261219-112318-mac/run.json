@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 451,
+  "head": "e587dfd078a0de6da21b7001363c886182a18e06",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "28994e6154ebdce0dc538b4cc9fe53481143e66b",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-19T11:23:18-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.2a4.hc",
+      "sha256": "707db022af66be6d324c25080b52ff57a117c75fcec89b880f5f74543b9aed3f",
+      "checks": [
+        {
+          "label": "/invite and /remove alone give their synopsis and send nothing",
+          "result": "pass"
+        },
+        {
+          "label": "an argument with a space in it says no one is called that",
+          "result": "pass"
+        },
+        {
+          "label": "/invite of someone aprond does not know ends with its error",
+          "result": "pass"
+        },
+        {
+          "label": "/remove of someone aprond does not know ends with its error",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=451",
+  "published_by": "laraande"
+}
