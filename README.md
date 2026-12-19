@@ -26,11 +26,13 @@ Go (the version in `go.mod`) and the spec submodule:
 
 ```sh
 git submodule update --init
-go build -o apron-tui ./cmd/apron-tui
+go build -o apron-tui ./cmd/apron-tui   # or: make
 ./apron-tui --help
 ```
 
-For a Raspberry Pi (64-bit): `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/apron-tui`.
+For a Raspberry Pi (64-bit), `make pi`, which writes `./apron-tui-linux-arm64`
+(`GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o apron-tui-linux-arm64
+./cmd/apron-tui`), so it doesn't overwrite this machine's `./apron-tui`.
 
 It runs on Linux and macOS. On Windows, run the Linux build in WSL; there is
 no native Windows build.

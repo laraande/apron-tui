@@ -1,5 +1,5 @@
-# Short names for the commands in CLAUDE.md. Each target is plain go and
-# git commands, so they still work without make.
+# Short names for the commands in README.md and CLAUDE.md. Each recipe can be
+# run by hand, without make.
 
 # golangci-lint is pinned in lint/go.mod (Dependabot bumps it); it reads
 # .golangci.yml and runs staticcheck among its linters.
@@ -10,9 +10,17 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/render internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check lint hooktest conform handcheck handcheck-close worktree worktree-done worktree-prune merge-drivers roi pi
+# A bare make builds ./apron-tui, as README's Build section does; make help
+# lists the targets.
+.DEFAULT_GOAL := build
+
+.PHONY: build help check lint hooktest conform handcheck handcheck-close worktree worktree-done worktree-prune merge-drivers roi pi
+
+build:
+	go build -o apron-tui ./cmd/apron-tui
 
 help:
+	@echo "make, make build          ./apron-tui for this machine (go build -o apron-tui ./cmd/apron-tui)"
 	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
 	@echo "make lint                 golangci-lint, at the version in lint/go.mod, with .golangci.yml"
 	@echo "make hooktest             the tests of the Claude Code hooks and skill scripts in .claude/"
