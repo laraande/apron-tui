@@ -996,3 +996,212 @@ func TestSaveDropsUnknownKeysOverLimit(t *testing.T) {
 		t.Errorf("unknown key over the limit kept")
 	}
 }
+
+// docs/DESIGN.md §7.7: a newer account file is never written over. A
+// stored sign-in read the file at Acquire; one written after that by a
+// writer that ignores the token lock (a restore or a sync of the state
+// directory) must be kept, and the rotated token kept in memory.
+func TestStoredSignedKeepsNewerAccountUnderLock(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "old", UserID: "ada"})
+	c := Stored(s, addr)
+	g, err := c.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := []byte(`{"version":2,"address":"` + addr + `","scheme":"later"}`)
+	if err := persist.WritePrivate(accountPath(sd), newer); err != nil {
+		t.Fatal(err)
+	}
+	// A rotated token: the account changed, so Signed reaches its save.
+	serr := g.Signed("ada", "rotated", true)
+	g.Release()
+	if !errors.Is(serr, ErrNewerFile) {
+		t.Errorf("Signed = %v; want ErrNewerFile", serr)
+	}
+	if b, _ := os.ReadFile(accountPath(sd)); !bytes.Equal(b, newer) {
+		t.Errorf("the newer file was changed: %s", b)
+	}
+	if !c.Ephemeral() {
+		t.Error("the credentials still save")
+	}
+	g2, err := c.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g2.Release()
+	if a := g2.Account(); a.Token != "rotated" || a.UserID != "ada" {
+		t.Errorf("the account kept for this run = %+v; want ada's rotated token", a)
+	}
+}
+
+// A sign-in whose token lock was removed while it waited for its reply
+// (logout --yes, which removes the server's directory and its lock) saves
+// nothing: a new login may have made the directory and the lock again and
+// stored another account, which the old sign-in must not write over. Each
+// case removes the directory between Acquire and Signed, and changes the
+// account (a rotated token), so that Signed reaches its save.
+func TestSignedRefusesLostLock(t *testing.T) {
+	cases := []struct {
+		name     string
+		creds    func(s *Store) *Credentials
+		newLogin bool
+	}{
+		{"stored, a new login meanwhile", func(s *Store) *Credentials { return Stored(s, addr) }, true},
+		{"stored, nothing stored since", func(s *Store) *Credentials { return Stored(s, addr) }, false},
+		{"saving with replace, a new login meanwhile", func(s *Store) *Credentials {
+			return Saving(s, addr, Account{Scheme: "token", Token: "given"}, true)
+		}, true},
+		{"saving with replace, nothing stored since", func(s *Store) *Credentials {
+			return Saving(s, addr, Account{Scheme: "token", Token: "given"}, true)
+		}, false},
+		// Without replace, bob's account would be an other-user refusal:
+		// the lost lock is found before the file is read.
+		{"saving, a new login meanwhile", func(s *Store) *Credentials {
+			return Saving(s, addr, Account{Scheme: "token", Token: "given"}, false)
+		}, true},
+		{"saving, nothing stored since", func(s *Store) *Credentials {
+			return Saving(s, addr, Account{Scheme: "token", Token: "given"}, false)
+		}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s, sd := newStore(t)
+			save(t, s, Account{Scheme: "token", Token: "old", UserID: "ada"})
+			c := tc.creds(s)
+			g, err := c.Acquire(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Remove(addr, true); err != nil {
+				t.Fatal(err)
+			}
+			var bobs []byte
+			if tc.newLogin {
+				save(t, s, Account{Scheme: "token", Token: "bobs", UserID: "bob"})
+				if bobs, err = os.ReadFile(accountPath(sd)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			serr := g.Signed("ada", "rotated", true)
+			g.Release()
+			const want = "the stored account was removed or replaced during the sign-in"
+			if serr == nil || !strings.Contains(serr.Error(), want) {
+				t.Errorf("Signed = %v; want an error saying %q", serr, want)
+			}
+			b, rerr := os.ReadFile(accountPath(sd))
+			switch {
+			case tc.newLogin && !bytes.Equal(b, bobs):
+				t.Errorf("the new login's account was written over: %s", b)
+			case !tc.newLogin && !errors.Is(rerr, os.ErrNotExist):
+				t.Errorf("an account file is back after the removal: %s (%v)", b, rerr)
+			}
+			if !c.Ephemeral() {
+				t.Error("the credentials still save")
+			}
+			g2, err := c.Acquire(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer g2.Release()
+			if a := g2.Account(); a.Token != "rotated" || a.UserID != "ada" {
+				t.Errorf("the account kept for this run = %+v; want ada's rotated token", a)
+			}
+		})
+	}
+}
+
+// F3: a stored sign-in whose result equals the account read at Acquire
+// writes and reads nothing, even with a newer file present.
+func TestStoredSignedUnchangedLeavesNewerFile(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "same", UserID: "ada"})
+	c := Stored(s, addr)
+	g, err := c.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := []byte(`{"version":2,"address":"` + addr + `","scheme":"later"}`)
+	if err := persist.WritePrivate(accountPath(sd), newer); err != nil {
+		t.Fatal(err)
+	}
+	serr := g.Signed("ada", "same", true)
+	g.Release()
+	if serr != nil {
+		t.Errorf("Signed = %v; want nil", serr)
+	}
+	if b, _ := os.ReadFile(accountPath(sd)); !bytes.Equal(b, newer) {
+		t.Errorf("the file was changed: %s", b)
+	}
+	if c.Ephemeral() {
+		t.Error("the credentials became ephemeral")
+	}
+}
+
+// F4: on the stored path, what the re-read meets other than a newer file
+// does not stop the save.
+func TestStoredSignedSavesOverWhatTheRereadMeets(t *testing.T) {
+	cases := []struct {
+		name  string
+		write string // "" removes the file
+	}{
+		{"no file", ""},
+		{"an invalid file", `not json`},
+		{"another address", `{"version":1,"address":"wss://other.example/","scheme":"token","token":"x","user_id":"ada"}`},
+		{"another user", `{"version":1,"address":"` + addr + `","scheme":"token","token":"x","user_id":"bob"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s, sd := newStore(t)
+			save(t, s, Account{Scheme: "token", Token: "old", UserID: "ada"})
+			c := Stored(s, addr)
+			g, err := c.Acquire(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.write == "" {
+				if err := os.Remove(accountPath(sd)); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := persist.WritePrivate(accountPath(sd), []byte(tc.write)); err != nil {
+				t.Fatal(err)
+			}
+			serr := g.Signed("ada", "rotated", true)
+			g.Release()
+			if serr != nil {
+				t.Fatalf("Signed = %v", serr)
+			}
+			a, ok, err := s.Load(addr)
+			if err != nil || !ok || a.Token != "rotated" || a.UserID != "ada" {
+				t.Errorf("stored %+v %v %v; want ada's rotated token", a, ok, err)
+			}
+			if c.Ephemeral() {
+				t.Error("the credentials became ephemeral")
+			}
+		})
+	}
+}
+
+// C7: the unknown keys of the file stored at the re-read are written back
+// on a stored save of the same user (docs/DESIGN.md §7.7).
+func TestStoredSignedKeepsUnknownKeys(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "old", UserID: "ada"})
+	c := Stored(s, addr)
+	g, err := c.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := `{"version":1,"address":"` + addr + `","scheme":"token","token":"old","user_id":"ada","later":7}`
+	if err := persist.WritePrivate(accountPath(sd), []byte(stored)); err != nil {
+		t.Fatal(err)
+	}
+	serr := g.Signed("ada", "rotated", true)
+	g.Release()
+	if serr != nil {
+		t.Fatal(serr)
+	}
+	if m := readAccountMap(t, sd); m["later"] == nil || m["token"] != "rotated" {
+		t.Errorf("saved %v", m)
+	}
+}

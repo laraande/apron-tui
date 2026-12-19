@@ -401,3 +401,37 @@ func TestN47_TokenFromServerWithoutTokenScheme(t *testing.T) {
 		t.Errorf("stored %+v", got)
 	}
 }
+
+// docs/DESIGN.md §7.6: a logout --yes while the sign-in waits for its
+// reply removes the lock; the sign-in writes nothing and warns, and the
+// session goes on with the new token in memory.
+func TestTokenSignInLostLockWarns(t *testing.T) {
+	srv := fakeserver.Start(t)
+	st, _ := storeWith(t, srv.URL, auth.Account{Scheme: "token", Token: "t1", UserID: "ada"})
+	creds := auth.Stored(st, srv.URL)
+	h := start(t, srv, func(c *Config) { c.Credentials = creds })
+	c := srv.Accept()
+	c.SendServer(tokenServer)
+	a := c.Expect("auth")
+	if err := st.Remove(srv.URL, true); err != nil {
+		t.Fatal(err)
+	}
+	c.Reply(a.ID, `{"you":{"user_id":"ada","name":"Ada"},"token":"t2"}`)
+	w := waitFor[Warning](h)
+	const want = "the new token could not be saved (the stored account was removed or replaced during the sign-in); it is kept for this run only"
+	if w.Text != want {
+		t.Errorf("warning %q; want %q", w.Text, want)
+	}
+	waitFor[SignedIn](h)
+	if ok, _ := st.Has(srv.URL); ok {
+		t.Error("an account was written after the removal")
+	}
+	g, err := creds.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Release()
+	if g.Account().Token != "t2" {
+		t.Errorf("in memory %+v; want t2", g.Account())
+	}
+}

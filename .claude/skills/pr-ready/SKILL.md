@@ -48,9 +48,9 @@ result lines and findings.
   `docs/review/` nits and pattern files, merged briefs,
   `docs/journal/`, `docs/reviews/`, `docs/health/`,
   `docs/chain/` (the ledger and the archived chain design), merged
-  mockups. Each fix is a fixup of the
-  commit that changed the behavior (`git commit --fixup=<sha>`, folded
-  in step 4); on a pushed branch, a plain commit (step 3). CLAUDE.md
+  mockups. Each fix is a fixup aimed as
+  step 3 says (`git commit --fixup=<sha>`, folded in step 4); on a
+  pushed branch, a plain commit (step 3). CLAUDE.md
   changes only with the user's OK on its old and new text. A branch
   a builder agent built (slice-brief, fix-brief) also brings the stale
   guide claims its builder listed and could not fix; fix them here.
@@ -351,8 +351,21 @@ they are what they are, and other guides point here:
   reaches the wrong account, server or data; security; a spec rule;
   the user guide; a guide claim the branch made false (STANDARDS.md,
   Docs). Each as a
-  fixup commit (`git commit --fixup=<sha>`) of the commit that
-  introduced the lines it changes (`git log -L`, `git blame`), each fix
+  fixup commit (`git commit --fixup=<sha>`) aimed at the newest commit
+  that last changed any of its lines: for each hunk, the first commit
+  `git log -L<start>,<end>:<file> <base>..HEAD` lists (a `fixup! X`
+  counts as X), with `<start>` and `<end>` the hunk's lines as
+  numbered at HEAD, one line wider on each side (so an insertion has a
+  range, and a change next to a later commit's counts), and `<base>`
+  the run's `base` or `git merge-base origin/main HEAD`; if no hunk
+  lists a commit, the commit that changed the behavior. A fixup aimed
+  earlier than a later commit that changed its lines conflicts at the
+  fold. Split a fix into one fixup per such commit only where each
+  part passes `go test` on the commit it folds into (a docs hunk apart
+  from its code). Two exceptions: on a fix branch, a change to the
+  reproducing test goes to the fix commit, never the brief commit; a
+  slice's PLAN change goes to the commit that set its row to `in
+  review`, unless a later commit changed that line. Each fix
   testing each unchanged case it newly reaches (STANDARDS.md, Tests),
   and each bug fix starting with a failing test. On a branch already pushed (a draft
   PR's, or a claim's), a fix to a pushed commit is a plain commit with

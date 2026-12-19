@@ -239,6 +239,13 @@ func marshalAccount(f accountFile) ([]byte, error) {
 	return append(b, '\n'), err
 }
 
+// ErrLockLost is returned by Signed when the token lock it holds is no
+// longer the lock file of the server's directory: a logout removed it.
+var ErrLockLost = errors.New("the stored account was removed or replaced during the sign-in")
+
+// holds reports whether the lock is still the lock file at its path.
+func (h *Held) holds() bool { return h.lock.Holds(filepath.Join(h.dir, LockFile)) }
+
 // Unlock releases the lock. It may be called more than once.
 func (h *Held) Unlock() {
 	if h != nil {
@@ -285,8 +292,10 @@ func (s *Store) Busy(addr string) (bool, error) {
 // It holds the token lock while it removes, so that no sign-in saves into
 // the directory meanwhile; a waiting sign-in then finds the lock file gone
 // and fails. When another process holds the lock, Remove returns
-// ErrLockBusy, unless force: then it removes anyway, and that process may
-// write its account back when its sign-in ends.
+// ErrLockBusy, unless force: then it removes anyway. That process's
+// Signed then finds its lock is no longer the lock file of the directory,
+// writes nothing (ErrLockLost), and keeps a changed result in memory for
+// that run.
 func (s *Store) Remove(addr string, force bool) error {
 	dir, err := persist.CheckServerDir(s.stateDir, addr)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -315,7 +324,9 @@ func (s *Store) Remove(addr string, force bool) error {
 // connection of one process to one address.
 //
 // - Stored: each sign-in reads the account under the token lock and saves
-// what the result returns. Nothing is kept in memory across connections.
+// what the result returns, after it reads the file again and checks that
+// its lock still holds (Signed). Nothing is kept in memory across
+// connections.
 // - Ephemeral (a token or --guest given for one run): nothing is written,
 // and a rotated token is kept in memory for this process only.
 // - Saving (--save): the given account signs in once under the lock, and
@@ -439,7 +450,10 @@ func (e *OtherUserError) Error() string {
 // when the result has one (§3.2.1: the latest replaces any earlier one).
 // Call it before doing anything else with the result (docs/DESIGN.md §7.6,
 // "newest wins"). An error means the result was not written: it is then
-// kept in memory, and the credentials are ephemeral from now on.
+// kept in memory, and the credentials are ephemeral from now on. Before
+// it reads or writes the file it checks that its lock still holds the lock
+// file (ErrLockLost); on the stored path it reads the file again, and a
+// newer file is not written (ErrNewerFile, docs/DESIGN.md §7.7).
 //
 // N47: tokenOffered says whether the server offers the token scheme. A
 // token from a server that does not is not kept, and the account keeps its
@@ -460,7 +474,25 @@ func (g *Grant) Signed(userID, token string, tokenOffered bool) error {
 		c.mem = &a
 		return nil
 	}
-	if c.mem != nil {
+	if c.mem == nil && a == g.acct {
+		return nil // nothing changed: leave the file as it is
+	}
+	// docs/DESIGN.md §7.6: the stored account may have been removed or
+	// replaced since Acquire (logout --yes removes the directory and its
+	// lock): nothing is read or written then.
+	if !g.held.holds() {
+		c.store, c.mem = nil, &a
+		return ErrLockLost
+	}
+	if c.mem == nil {
+		// The stored path trusts no earlier read: a writer that ignores
+		// the lock may have stored a newer file since Acquire (§7.7).
+		// Any other result of the read still saves, as before.
+		if _, _, err := g.held.Load(); errors.Is(err, ErrNewerFile) {
+			c.store, c.mem = nil, &a
+			return err
+		}
+	} else {
 		// The account was given, not read from the store: read the stored
 		// one, even with replace, for the note and (without replace) the
 		// other-user refusal.
@@ -483,9 +515,6 @@ func (g *Grant) Signed(userID, token string, tokenOffered bool) error {
 				a.Passkey = true // N59: same user, the note is kept
 			}
 		}
-	}
-	if c.mem == nil && a == g.acct {
-		return nil // nothing changed: leave the file as it is
 	}
 	if err := g.held.Save(a); err != nil {
 		c.store, c.mem = nil, &a
