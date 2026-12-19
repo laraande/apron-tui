@@ -327,8 +327,25 @@ class BriefToPr(unittest.TestCase):
         out = self.run_script(FIX_ARGS, results)
         for label in ("code review", "second code review"):
             prompt = self.call(out, label)["prompt"]
-            self.assertIn("every finding (at least one) names a file and line", prompt, label)
+            self.assertIn("when either of the skill's lines is missing", prompt, label)
             self.assertNotIn("your own only when you reviewed the worktree yourself",
+                             prompt, label)
+
+    def test_code_review_finding_outside_the_diff_keeps_the_skills_findings(self):
+        # Pins the prompt wording only (wf_b48b1d97-58b, #453: the forked
+        # skill left out both lines, one of its 10 findings was a stale
+        # comment outside main...HEAD, and the agent reviewed the whole
+        # branch again though all 10 held). A finding counts against the
+        # lines only when its file and line don't exist at HEAD.
+        changed = dict(FIXED, nontest_changed=True, fixed=["F1"])
+        results = clean(**{"code review": finding("F1"), "fix": changed,
+                           "re-check": NONE, "second code review": NONE})
+        out = self.run_script(FIX_ARGS, results)
+        for label in ("code review", "second code review"):
+            prompt = self.call(out, label)["prompt"]
+            self.assertIn("each name a file and a line that exist in the worktree at HEAD",
+                          prompt, label)
+            self.assertNotIn("names a file and line in the worktree's `main...HEAD` diff",
                              prompt, label)
 
     def test_code_review_starts_an_empty_skill_once_more(self):
