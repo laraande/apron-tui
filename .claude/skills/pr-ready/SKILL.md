@@ -259,24 +259,26 @@ reviews with the draft description's path.
    "no findings" because nothing came back yet. A line missing from
    the result is not an empty one: the agent looks for it in the
    skill's earlier output, and never runs the review again for it
-   (except for a result with no report, below). The skill's forked
-   review ends with its findings list and prints the two lines only
-   some of the time, and a fork can't be asked for them again, so the
-   agent's own two lines are what a missing one is checked against.
+   (except for a result with no report, below). When the skill runs
+   its review forked, the fork ends with its findings list, prints
+   the two lines only some of the time, and can't be asked for them
+   again, so a line the skill did print is compared with the agent's,
+   and a missing one is checked through the findings.
    An empty shortstat output is an empty line, not a missing one.
    Before the rules below, a finished result with no report (both
    lines still missing after that, and no findings) gets the skill
    invoked once more with the same arguments, as part of the same
    pass; a second result with no report goes on to them. If either
    line is still missing, the line the skill did print (if any)
-   matches the agent's, and the review returned at least one finding
-   and each finding names a file and a line that exist in the
-   worktree at HEAD (inside the `main...HEAD` diff or not: a stale
-   comment elsewhere is a valid finding), the agent gives its own two
-   lines in place of the skill's, keeps the findings, and says so:
-   its lines then count as the skill's. With no findings, or a
-   finding whose file or line doesn't exist in the worktree at HEAD,
-   the lines count as differing. If a line is empty or differs
+   matches the agent's, at least one finding names a file and line
+   in the worktree's `main...HEAD` diff (what ties the review to this
+   branch), and each of the others names a file and a line that exist
+   in the worktree at HEAD or lie in that diff (a stale comment
+   elsewhere is a valid finding, and so is one on a line the branch
+   deleted), the agent gives its own two lines in place of the
+   skill's, keeps the findings, and says so: its lines then count as
+   the skill's. Otherwise the lines count as differing. If a line is
+   empty or differs
    from the agent's, the agent reviews `main...HEAD` in the worktree
    itself, at the table's level, with the claims list below and
    docs/review/STANDARDS.md, says so, and does not invoke the skill
@@ -336,8 +338,8 @@ reviewed (`git -C <worktree> rev-parse HEAD`) and the line `git -C
 <worktree> diff --no-renames --shortstat main...HEAD` printed; for the
 code review, the skill's own (tell it to print both), not the agent's,
 unless the agent reviewed the worktree itself or, a line of the
-skill's missing, found each of its findings at a file and line in the
-worktree at HEAD (2, above). Before
+skill's missing, kept its findings under the exception in 2, above.
+Before
 you take its findings, compare both with your own: a review whose line
 is empty or differs read another checkout (the built-in skills fill
 their diff from the agent's working directory, often the main
