@@ -436,10 +436,11 @@ The skill that starts the session names the tab: `rex window rename
 The skill that opens the PR (slice-brief's or tools-session's draft,
 or pr-ready) renames the tab with the number, and pr-ready, step 0,
 names a fresh session's tab. The `handoff` skill gives the tab its
-idle name as the session ends, and the next session's start skill
-replaces it. A skill run inside a session that works on another
-branch (bug-report in a slice session) leaves the tab's
-name alone. The rex session is left alone: it holds many tabs.
+idle name as the session ends; the next session's start skill
+replaces it, and a handoff prompt that starts with none of these
+skills begins with the rename. A skill run inside a session that
+works on another branch (bug-report in a slice session) leaves the
+tab's name alone. The rex session is left alone: it holds many tabs.
 
 `.claude/hooks/session_title.py` (SessionStart and UserPromptSubmit)
 copies the tab's name to the Claude Code session, on the next prompt

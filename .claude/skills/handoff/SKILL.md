@@ -117,12 +117,18 @@ records row), so a fresh session costs more than it saves.
      commit, not the branch's).
 5. **Name the tab idle**, so the user sees at a glance which tabs are
    free (docs/PROCESS.md, "Session names"). Inside rex (`REX_BLOCK`
-   set), read the tab's name: `rex window inspect --json`, its
-   `label`. If it starts with `slice-`, `fix-`, `tools-` or `docs-`,
-   run `rex window rename idle-<kind>` with that kind
-   (`idle-tools`), else `rex window rename idle`. Only these fixed
-   names go on the command line, never the label read. Outside rex,
-   skip this step. The hook copies the name to the session's title on
-   the next prompt, and the next session's start skill renames the tab.
+   set), read the tab's name: `rex window inspect --json
+   --autostart=false --timeout 3s`, its `label`. If it starts with
+   `slice-`, `fix-`, `tools-` or `docs-`, or is already `idle-` and
+   one of those kinds, run `rex window rename idle-<kind>` with that
+   kind (`idle-tools`); for any other label, `rex window rename
+   idle`. Only these fixed names go on the command line, never the
+   label read. Outside rex, or when the read fails or gives no
+   label, skip this step. The hook copies the name to the session's
+   title on the next prompt. The next session renames the tab when
+   it starts with a skill that names it (tools-session, fix-session,
+   slice-brief, bug-report, pr-ready); a long-form prompt whose
+   first step runs none of them begins with naming the tab
+   (`rex window rename <name>`, the name docs/PROCESS.md gives).
 6. **Say it.** Tell the user, in a few lines: what was finished, the
    prompt in a code block, and "clear now" (`/clear`).

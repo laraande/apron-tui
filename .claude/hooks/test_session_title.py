@@ -71,6 +71,14 @@ class TitleOutputTest(unittest.TestCase):
         out = m.title_output(prompt("idle-tools"), "fix-missing-after-position")
         self.assertEqual(out["hookSpecificOutput"]["sessionTitle"], "fix-missing-after-position")
 
+    def test_plain_idle_is_replaced(self):
+        for label in ("idle-tools", "fix-x"):
+            out = m.title_output(prompt("idle"), label)
+            self.assertEqual(out["hookSpecificOutput"]["sessionTitle"], label)
+
+    def test_same_idle_title_is_left(self):
+        self.assertIsNone(m.title_output(prompt("idle-docs"), "idle-docs"))
+
     def test_an_idle_name_keeps_the_users_title(self):
         self.assertIsNone(m.title_output(prompt("debug the gate"), "idle"))
 
