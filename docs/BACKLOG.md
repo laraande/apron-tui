@@ -134,29 +134,6 @@ also says which such costs stay here.
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### A combining mark right after styled text shows a dotted circle
-
-- **Kind:** bug
-- **What goes wrong:** markdown such as `**e**\u0301` (a combining mark
-  just after bold or italic text) is drawn as `e◌́`: the mark starts a
-  new leaf, and render sanitizes each leaf alone (`sanitize.Block`'s
-  base for a mark at the start of a string), so the mark gets a dotted
-  circle instead of joining the letter before it, and the line is one
-  cell wider. The same happens in the chat view, in the server panel's
-  description and on the sign-in screen's welcome.
-- **Where seen:** the code review of `fix/signin-welcome-markdown`
-  (2026-12-15), on render code already in `main`; checked by hand there
-  with a probe test.
-- **Severity:** low. Rare in real text (a mark typed right after a
-  style ends), nothing is lost, and the result stays safe.
-- **Fix:** render sanitizes the text of a run of leaves as a whole (as
-  `Line.Spans` does for a line) before splitting it by style, so a mark
-  at a style edge keeps its base; and `out.Lines`, which passes each
-  span through `sanitize.Block` alone, does the same for the line's
-  text, or it adds the circle back on the sign-in welcome. A render
-  golden and an `out` test with a mark and a joiner at a style edge.
-  Fix lane.
-
 ### A probe reply above the read limit is asked for again on every reconnect
 
 - **Kind:** bug

@@ -162,9 +162,12 @@ Rules that tests enforce (an import-graph test in `internal/`):
   link: they carry text only base64-encoded, so nothing in it can end the
   sequence or reach the screen.
   `out` also writes `render.Line`s (`Lines`, for the sign-in's welcome, D§7.2):
-  on a terminal each span's text goes through `out`'s own final
-  `sanitize.Block` pass and is wrapped in the span's SGR from `render`'s
-  fixed style table (never `Line.Styled`'s finished string); off a terminal it
+  on a terminal the line's text goes through `out`'s own final
+  `sanitize.Block` pass as a whole (a second guard: `render` already keeps
+  a mark in its base's span), is cut by span with `sanitize.Split` (each
+  span alone if `Block` would change the line), and each piece is wrapped in
+  its span's SGR from `render`'s fixed style table (never `Line.Styled`'s
+  finished string); off a terminal it
   writes the line's plain text. `out` imports `sanitize` and `render` only.
   The screen of `keys` (and later the UI) is drawn by Bubble Tea from
   `internal/ui`, whose views are built from `sanitize.Safe` only; `cmd`

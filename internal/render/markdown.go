@@ -75,6 +75,12 @@ type mdRenderer struct {
 	g     *glyphs
 	width int
 	o     Options
+	// prev is the last cluster of the server's text drawn just before the
+	// next inline, on the same line, or "" where a glyph of ours, a line
+	// start or a line end comes before it. A mark or joiner that starts
+	// the next piece joins prev instead of getting a U+25CC (design §9.1
+	// step 6; S-L8): see Options.blockAfter.
+	prev string
 }
 
 // markdown renders CommonMark text in o.Width cells; the first line starts
@@ -111,8 +117,10 @@ func (r *mdRenderer) blocks(n ast.Node, first, rest []span, tight bool, depth in
 func (r *mdRenderer) block(n ast.Node, first, rest []span, depth int) []Line {
 	switch n := n.(type) {
 	case *ast.Paragraph, *ast.TextBlock:
+		r.prev = ""
 		return wrap(r.inlines(n, 0), r.width, first, rest, wordWrap)
 	case *ast.Heading:
+		r.prev = "" // the "# " mark comes first
 		runs := []span{{strings.Repeat("#", n.Level) + " ", attrMark | attrHeading}}
 		runs = append(runs, r.inlines(n, attrHeading)...)
 		return wrap(runs, r.width, first, rest, wordWrap)
@@ -228,6 +236,7 @@ func (r *mdRenderer) table(n *east.Table, first, rest []span) []Line {
 		var cells [][]span
 		for cell := row.FirstChild(); cell != nil; cell = cell.NextSibling() {
 			// Tabs are expanded before the cell is measured.
+			r.prev = ""
 			cells = append(cells, expandTabs(r.inlines(cell, a)))
 		}
 		rows = append(rows, cells)
@@ -353,7 +362,9 @@ func (r *mdRenderer) inlines(n ast.Node, a attr) []span {
 	var text strings.Builder
 	flush := func() {
 		if text.Len() > 0 {
-			out = append(out, textSpans(text.String(), a, r.o)...)
+			var sp []span
+			sp, r.prev = textSpansAfter(text.String(), a, r.o, r.prev)
+			out = append(out, sp...)
 			text.Reset()
 		}
 	}
@@ -374,6 +385,7 @@ func (r *mdRenderer) inlines(n ast.Node, a attr) []span {
 		if t.SoftLineBreak() || t.HardLineBreak() {
 			flush()
 			out = append(out, span{"\n", a})
+			r.prev = "" // a mark never joins across a line end
 		}
 	}
 	flush()
@@ -383,7 +395,9 @@ func (r *mdRenderer) inlines(n ast.Node, a attr) []span {
 func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 	switch n := n.(type) {
 	case *ast.String:
-		return r.o.block(string(n.Value), a)
+		var sp []span
+		sp, r.prev = r.o.blockAfter(r.prev, string(n.Value), a)
+		return sp
 	case *ast.CodeSpan:
 		var b strings.Builder
 		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
@@ -393,6 +407,8 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 				b.Write(s.Value)
 			}
 		}
+		r.prev = "" // our tick comes before and after the code
+		defer func() { r.prev = "" }()
 		tick := span{"`", a | attrMark | attrCode}
 		// CommonMark 6.1: a line ending inside a code span is a space.
 		code := strings.ReplaceAll(b.String(), "\n", " ")
@@ -404,16 +420,27 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		return r.inlines(n, a|attrItalic)
 	case *east.Strikethrough:
 		mark := span{"~~", a | attrMark}
+		r.prev = ""
+		defer func() { r.prev = "" }()
 		return append(append([]span{mark}, r.inlines(n, a|attrStrike)...), mark)
 	case *ast.Link:
-		return link(r.inlines(n, a|attrLink), unescape(n.Destination), a, r.o)
+		text := r.inlines(n, a|attrLink)
+		if len(n.Destination) > 0 {
+			r.prev = "" // the URL or its bracket follows
+		}
+		return link(text, unescape(n.Destination), a, r.o)
 	case *ast.AutoLink:
 		if n.AutoLinkType == ast.AutoLinkEmail {
-			return r.o.block(string(n.Label(r.src)), a)
+			var sp []span
+			sp, r.prev = r.o.blockAfter(r.prev, string(n.Label(r.src)), a)
+			return sp
 		}
+		r.prev = ""
 		u := r.o.restore(string(n.URL(r.src)))
 		return r.o.url(sanitize.URL(u), u, a)
 	case *ast.Image:
+		r.prev = ""
+		defer func() { r.prev = "" }()
 		alt := []span{{"[image: ", a | attrMark}}
 		alt = append(alt, r.inlines(n, a)...)
 		alt = append(alt, span{"]", a | attrMark})

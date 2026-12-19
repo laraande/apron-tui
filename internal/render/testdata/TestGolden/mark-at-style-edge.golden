@@ -1,0 +1,6 @@
+── color, width 40 ─────────────────────
+[2m▏ [m[1mé[m and [3má[m and é[1mx[m and [2;33m`[m[33mx[m[2;33m`[m◌́
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m[1mé[m and [3má[m and é[1mx[m and [2m`[mx[2m`[m◌́
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m[1mé[m and [3má[m and é[1mx[m and [2m`[mx[2m`[m◌́
