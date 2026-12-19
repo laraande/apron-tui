@@ -3,21 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>apron-tui: room management (M3.2 mockup)</title>
+<title>apron-tui: room management, two ways to name it (M3.2 mockup)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a design review of one UI increment (room management), for colleagues to give feedback on; same system as the M3.1d page
-   IDEA a terminal whose input takes /create, /rename, /describe, /add and /remove, with a log that says what each line sent
-   PICTURE terminal screens drawn by one small renderer
+/* VOICE work: a side-by-side trial of two command naming styles, for the maintainer to try by hand; same system as the M3.1d page
+   IDEA one terminal, a switch between the two styles, a task list that ticks itself, and a key count per style
+   PICTURE terminal screens drawn by one small renderer, with the completion popup
    COLOUR aluminium ground, black ink, orange frame for the live terminal
    TYPE Geist for the page, JetBrains Mono inside the terminals
-   LAYOUT controls across the top; the live terminal with its keys and the key log; then what is proposed; one column on a phone */
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+   LAYOUT controls across the top; the live terminal with its keys; tasks and the log beside it; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20);--ok:light-dark(#1f7a3a,#7fd19a)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
-a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
 .band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
@@ -31,15 +30,23 @@ h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;fo
 .seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg.big button{font-size:15px;font-weight:500;padding:0 16px}
 .seg button:focus-visible,.keys button:focus-visible,.act:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start;margin-top:22px}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start;margin-top:22px}
 @media(max-width:1100px){.livegrid{grid-template-columns:1fr}}
 .side{display:flex;flex-direction:column;gap:16px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .box h3{font-size:15px;font-weight:500;margin:0 0 6px}
 .box p{font-size:14px;color:var(--mut);margin:0 0 6px}
 .box p b{color:var(--ink);font-weight:500}
-.log{font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;padding:0;list-style:none;min-height:4em;max-height:420px;overflow-y:auto;overflow-wrap:anywhere}
+.tasks{list-style:none;margin:0;padding:0;font-size:14px}
+.tasks li{display:grid;grid-template-columns:22px minmax(0,1fr) 74px 74px;gap:6px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
+.tasks li.head{font-size:12px;color:var(--mut);padding-top:0}
+.tasks .n{color:var(--mut)}
+.tasks .d{font:12.5px "JetBrains Mono",ui-monospace,monospace;color:var(--mut);text-align:right}
+.tasks .d.ok{color:var(--ok);font-weight:700}
+.tasks .d.cur{text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:3px}
+.log{font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;padding:0;list-style:none;min-height:4em;max-height:300px;overflow-y:auto;overflow-wrap:anywhere}
 .log li{border-bottom:1px solid var(--line);padding:3px 0}
 .log li.old{color:var(--mut)}
 .keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
@@ -57,14 +64,18 @@ h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;fo
 .hint{font-size:14px;color:var(--mut);margin:8px 0 0}
 .b{font-weight:700}.f{opacity:.55}
 .bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bw{background:var(--grn);color:var(--tbg);font-weight:700}
 .rv{background:var(--tfg);color:var(--tbg)}
 .pt{color:var(--acc);font-weight:700}
-.y{color:var(--yel)}.r{color:var(--red)}.g{color:var(--grn)}.c{color:var(--cyn)}
+.y{color:var(--yel)}.g{color:var(--grn)}.c{color:var(--cyn)}.m{color:var(--mag)}
 .a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--grn);font-weight:700}.a4{color:var(--yel);font-weight:700}
 .dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
 .dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
 ul.plain{padding-left:20px;max-width:85ch}
 ul.plain li{margin:4px 0}
+table.cmp{border-collapse:collapse;font-size:15px;margin:8px 0;max-width:100%}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--line);padding:6px 14px 6px 0;text-align:left;vertical-align:top}
+table.cmp th{font-weight:500;color:var(--mut);font-size:13px}
 .foot{font-size:14px;color:var(--mut);margin-top:30px}
 code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
 @media(max-width:600px){.bar{gap:8px;position:static}.seg button{padding:0 9px}}
@@ -72,17 +83,15 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 </head>
 <body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #419 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M3.2</span></nav><!--/pages-index:crumbs-->
 <div class="band"><div class="wrap">
-<h1>Room management</h1>
-<p class="lede">Increment <b>M3.2</b> (DESIGN §8.7; spec 4.2.2 and 4.2.4), in four slices: <b>a1</b> the client's writes, no UI; <b>a2</b> <code>/create [private] &lt;title&gt;</code>, with the private-room check; <b>a3</b> <code>/rename &lt;title&gt;</code> and <code>/describe [text]</code>; <b>a4</b> <code>/add @user</code> and <code>/remove @user</code>. This one mockup covers a2 to a4, so the texts are agreed once. Moving a message comes with edit, in M3.5.</p>
-<p class="lede"><b>Try it:</b> click the terminal and type a line, or use the buttons under it: <code>/create deploys</code>, <code>/create private secrets</code>, <code>/rename incidents</code>, <code>/describe pager rota and handover</code>, <code>/add @carol</code>, <code>/add @Bob</code> (two people are called Bob), <code>/remove @dave</code>. <kbd>Ctrl+N</kbd> moves to the next room. The controls in the bar change what the server answers. The log on the right says what each line sent.</p>
+<h1>Room management: two ways to name it</h1>
+<p class="lede">Increment <b>M3.2</b> adds six things you can do to a room: make one, make a private one, rename it, describe it, add someone, remove someone. This page lets you <b>try two naming styles in the same terminal</b> and feel which one is obvious. <b>A</b> uses the familiar chat words (<code>/create</code>, <code>/rename</code>, <code>/topic</code>, <code>/invite</code>). <b>B</b> puts them under one word, the way the server names its own commands (<code>/room create</code>, <code>/room title</code>, <code>/room add</code>).</p>
+<p class="lede"><b>Try it:</b> pick a style, click the terminal, and do the tasks on the right without looking anything up: type <kbd>/</kbd> and use the list that opens (<kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Tab</kbd> fills in the selected command). The tasks tick themselves and count your keys. Then press <b>Start again</b>, switch style, and do them again. It starts at phone size, where the difference shows most.</p>
 
 <div class="bar" role="group" aria-label="Settings">
-  <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×24</button></div></div>
-  <div class="ctl"><span>Example Chat answers</span><div class="seg" data-k="ans"><button data-v="ok">yes</button><button data-v="denied">with an error</button></div></div>
-  <div class="ctl"><span>Private rooms</span><div class="seg" data-k="priv"><button data-v="ok">kept private</button><button data-v="public">made public (N124)</button><button data-v="none">none (unsupported)</button></div></div>
+  <div class="ctl"><span>Naming</span><div class="seg big" data-k="names"><button data-v="A">A · familiar words</button><button data-v="B">B · /room …</button></div></div>
+  <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="44">Phone 44×24</button><button data-v="72">72×24</button><button data-v="100">100×30</button></div></div>
+  <div class="ctl"><span>Private rooms</span><div class="seg" data-k="priv"><button data-v="ok">kept private</button><button data-v="public">made public (N124)</button></div></div>
   <div class="ctl"><span>Adding people</span><div class="seg" data-k="add"><button data-v="ok">supported</button><button data-v="none">unsupported (N126)</button></div></div>
-  <div class="ctl"><span>Example Chat is</span><div class="seg" data-k="conn"><button data-v="live">live</button><button data-v="off">not connected</button></div></div>
-  <div class="ctl"><span>Its capabilities</span><div class="seg" data-k="caps"><button data-v="rooms">rooms</button><button data-v="cmd">no rooms, command</button><button data-v="none">neither</button></div></div>
   <div class="ctl"><button class="act" id="reset" type="button">Start again</button></div>
 </div>
 
@@ -94,46 +103,37 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
     <div class="keys" id="keys"></div>
   </div>
   <div class="side">
-    <div class="box"><h3>Look at</h3>
-      <p><b>A new room opens</b> once the server says you joined it, as a room <code>/join</code> joined does. Type into the input or move with <kbd>Ctrl+N</kbd> while it is created: it is still created, and does not open.</p>
-      <p><b>A private room made public</b> (set "made public"): it joins the sidebar as <code>#secrets</code>, without the lock, and does not open; the bar says why.</p>
-      <p><b>The private room with Bob</b> is named after its people: <code>/add @carol</code> there changes its name to <code>🔒 Bob, Carol</code>. In a public room an add or a remove shows only in the bar: the pane does not draw who joined or left (not in this increment).</p>
-      <p><b>A description</b> is shown nowhere yet; the bar says it was set.</p></div>
-    <div class="box"><h3>What each line sent</h3><ul class="log" id="glog" aria-live="polite"></ul></div>
+    <div class="box"><h3>Tasks <span id="which" style="color:var(--mut);font-weight:400"></span></h3>
+      <ul class="tasks" id="tasks"></ul>
+      <p style="margin-top:8px">Each cell is the keys you pressed for that task in that style. <b>Start again</b> clears only the style you are in.</p></div>
+    <div class="box"><h3>What each line did</h3><ul class="log" id="glog" aria-live="polite"></ul></div>
   </div>
 </div>
 
-<h2 class="sec">What is proposed</h2>
-<section class="dec"><h3>For every command here</h3>
+<h2 class="sec">The two styles</h2>
+<table class="cmp">
+<thead><tr><th>You want to</th><th>A · familiar words</th><th>B · /room …</th></tr></thead>
+<tbody>
+<tr><td>Make a room</td><td><code>/create &lt;title&gt;</code></td><td><code>/room create &lt;title&gt;</code></td></tr>
+<tr><td>Make a private room</td><td><code>/create-private &lt;title&gt;</code></td><td><code>/room create-private &lt;title&gt;</code></td></tr>
+<tr><td>Rename the room</td><td><code>/rename &lt;title&gt;</code></td><td><code>/room title [title]</code></td></tr>
+<tr><td>Set or clear its description</td><td><code>/topic [text]</code></td><td><code>/room description [text]</code></td></tr>
+<tr><td>Add someone</td><td><code>/invite @user</code></td><td><code>/room add @user</code></td></tr>
+<tr><td>Remove someone</td><td><code>/remove @user</code></td><td><code>/room remove @user</code></td></tr>
+<tr><td>See the room's details</td><td>none</td><td><code>/room info</code></td></tr>
+<tr><td>See what you can do</td><td><code>/keys</code> (all the client's commands)</td><td><code>/room help</code>, or <code>/room</code> then Enter</td></tr>
+</tbody>
+</table>
 <ul class="plain">
-<li><b>As <code>/join</code> and <code>/leave</code> do</b>: where the server's frame lacks <code>rooms</code>, the line goes to the server as a <code>command</code>, as typed, if it has <code>command</code>; without either, <code>Example Chat has no rooms</code>, the draft kept. Signed out: <code>Example Chat is not signed in: nothing sent</code>. Not connected: queued in the outbox, counted in <code>1 unsent</code>, and quitting asks about it.</li>
-<li><b>While it waits</b> the bar says what it does (<code>renaming #ops…</code>). Its end says so dim for 10 s or until the next key (<code>renamed #ops to #incidents</code>), or the server's error as a warning (<code>could not rename #ops: &lt;message&gt;</code>). A failure of the outbox's own kinds says <code>/rename incidents failed: &lt;words&gt;; it is in the input history</code>.</li>
-<li><b>One line each</b>, with bidi controls removed from what is sent. <code>unsupported</code> gets its own words and is never retried.</li>
-<li><b>The room or thread in view</b> is the one <code>/rename</code>, <code>/describe</code>, <code>/add</code> and <code>/remove</code> act on; <code>/create</code> makes a room of the server in view.</li>
-</ul></section>
-<section class="dec"><h3><code>/create [private] &lt;title&gt;</code> (a2)</h3>
+<li><b>The same in both:</b> the room in view is the one acted on (a thread, if a thread is in view); a private variant is its own command, never a word inside the title; the status bar says what happened; with no text the description is cleared and its old text shown; the server's own commands (<code>/kick</code>, <code>/server title</code>, <code>/emoji add</code>) are in the same list.</li>
+<li><b>What to notice:</b> how you found each command, how many keys it took on the phone, whether a server command got in the way, and whether you would remember it next month.</li>
+<li><b>Known costs.</b> A: <code>/invite</code>, <code>/topic</code>, <code>/create</code> and <code>/remove</code> hide any server command of those names; nothing groups them. B: longer to read, and someone who types <code>/invite</code> from habit reaches the server, which may not know it.</li>
+</ul>
+
+<section class="dec"><h3>What is decided either way</h3>
 <ul class="plain">
-<li><b>The title</b> is the rest of the line, with one leading <code>#</code> dropped. With none (<code>/create</code>, <code>/create private</code>): <code>/create [private] &lt;title&gt;</code>, the draft kept. No check for a room of the same title: the server decides.</li>
-<li><b>Sent</b> as <code>room_set {title}</code>, or <code>{title, private: true}</code>; the bar says <code>creating #deploys…</code>. The new room opens when its <code>room_update joined</code> comes, as a room <code>/join</code> joined: an edit of the draft or a move to another room ends that, and the room is then only created (<code>created #deploys</code>, dim).</li>
-<li><b>Private, kept private</b>: it opens as <code>🔒 secrets</code>. <b>Made public</b> (its <code>joined</code> record lacks <code>private: true</code>; N124): it does not open, and the bar warns <code>#secrets was created public on Example Chat; not opened (/leave leaves it)</code>. It is not left for you, and posting there is not blocked: it is a public room now. <b>None</b>: <code>Example Chat has no private rooms: nothing created</code>.</li>
-</ul></section>
-<section class="dec"><h3><code>/rename &lt;title&gt;</code>, <code>/describe [text]</code> (a3)</h3>
-<ul class="plain">
-<li><b><code>/rename</code></b> sends <code>room_set {room_id, title}</code>, the title only. One leading <code>#</code> is dropped. With no title: <code>/rename &lt;title&gt;</code>, the draft kept; a title cannot be cleared here. The same title: <code>#ops already has that title; nothing sent</code>, the line saved. The sidebar changes with the server's <code>room_update updated</code>.</li>
-<li><b><code>/describe</code></b> sends <code>room_set {room_id, description}</code>; with no text it clears the description (<code>""</code>), with no question. The same text, or clearing none: <code>#ops already has that description; nothing sent</code>. The end: <code>description of #ops set</code>, or <code>cleared</code>.</li>
-</ul></section>
-<section class="dec"><h3><code>/add @user</code>, <code>/remove @user</code> (a4)</h3>
-<ul class="plain">
-<li><b>Who</b>: one leading <code>@</code> dropped, then a <code>user_id</code>, exactly, then a name with case ignored, among the people this server's rooms have shown. Two by name: <code>@Bob matches 2 people: use the user_id</code>, the draft kept. None, and a valid ID: sent as typed, and the server answers. Completing <code>@</code> comes with mentions, M3.3.</li>
-<li><b>Sent</b> as <code>room_join {room_id, user_id}</code> or <code>room_leave {room_id, user_id}</code>: <code>adding Carol to #ops…</code>, then <code>added Carol to #ops</code>. Already a member, or not one: <code>Carol is already in #ops; nothing sent</code>, <code>Carol is not in #ops; nothing sent</code>.</li>
-<li><b>No question before <code>/remove</code></b>, in a private room too: <code>/add</code> undoes it. <code>/remove</code> of yourself: <code>/leave leaves the room</code>, nothing sent.</li>
-<li><b><code>unsupported</code></b> (a server may not take <code>user_id</code>, and nothing says so in advance; N126): <code>Example Chat cannot add people to rooms</code>, or <code>remove people from rooms</code>.</li>
-</ul></section>
-<section class="dec"><h3>Checked by hand, and what each slice closes</h3>
-<ul class="plain">
-<li>Against a local aprond: create a room and a private one, rename and describe it, add and remove a second account, which sees each change.</li>
-<li>a1 closes item 19's <code>rooms.json</code> and <code>request-errors.json</code>'s <code>createRoom</code>; a2, a3 and a4 together close item 15 but moving a message.</li>
-<li>Showing a room's description, and who joined or left in the pane, go to docs/BACKLOG.md.</li>
+<li>The texts, the private-room check (N124), <code>unsupported</code> (N126), and servers without <code>rooms</code> work as M3.1's <code>/join</code> and <code>/leave</code> do. Slices a2 to a4 build them; a1 is the client's part, with no UI.</li>
+<li>The style you pick goes into DESIGN 8.15, "Command conventions" (PR #422), which every later command follows.</li>
 </ul></section>
 
 <p class="foot">A hand-written mockup for increment M3.2, <code>docs/mockups/m3.2-room-management.html</code>. The screens are drawn by a script in this page; names, rooms and answers are made up, and the server's answers are timers.</p>
@@ -154,22 +154,51 @@ const SRV="Example Chat",HOST="chat.example",ME="ada";
 const USERS={ada:"Ada",bob:"Bob","bob-k":"Bob",carol:"Carol",dave:"Dave"};
 function startRooms(){return[
   {id:"dm1",priv:true,members:["ada","bob"]},
-  {id:"general",title:"general",members:["ada","bob","bob-k","carol"]},
+  {id:"general",title:"general",members:["ada","bob","bob-k"]},
   {id:"ops",title:"ops",members:["ada","dave"]},
   {id:"pager",title:"pager rota",parent:"ops",members:["ada","dave"]},
   {id:"random",title:"random",members:["ada","bob","carol"]}]}
-const MSGS={general:[["Bob","a2","09:15","the v0.4 build is out"],["Carol","a3","09:20","nice, thanks"]],
+const MSGS={general:[["Bob","a2","09:15","the v0.4 build is out"],["Bob","a2","09:20","who has the pager this week?"]],
   ops:[["Dave","a4","10:02","pager handover at 11"]],dm1:[["Bob","a2","08:30","lunch?"]]};
 
+// the commands, as the popup lists them: the client's own (op) and the server's (srv)
+const COMMON=[
+  {n:"join",h:"<room>",d:"join a room"},{n:"leave",h:"",d:"leave this room"},{n:"nick",h:"<name>",d:"your name"},
+  {n:"status",h:"<value>",d:"online, dnd…"},{n:"mute",h:"[time]",d:"mute this room"},{n:"thread",h:"<title>",d:"start a thread"},
+  {n:"keys",h:"",d:"the help screen",op:"keys"},{n:"quit",h:"",d:"quit apron-tui"}];
+const SERVER=[
+  {n:"help",h:"[command]",d:"the server's commands",srv:1},{n:"kick",h:"@user [reason]",d:"remove someone (creator or moderator)",srv:1},
+  {n:"emoji add",h:":name:",d:"add a custom emoji",srv:1},{n:"server title",h:"[text]",d:"set the server's title",srv:1},
+  {n:"server description",h:"[text]",d:"set the server's description",srv:1},{n:"invite-device",h:"<name>",d:"a token for a new device",srv:1},
+  {n:"avatar",h:"",d:"set your avatar",srv:1}];
+const NAMES={
+  A:[{n:"create",h:"<title>",d:"make a room",op:"create"},{n:"create-private",h:"<title>",d:"make a private room",op:"createP"},
+     {n:"rename",h:"<title>",d:"rename this room",op:"title"},{n:"topic",h:"[text]",d:"describe it; none clears",op:"desc"},
+     {n:"invite",h:"@user",d:"add someone to this room",op:"add"},{n:"remove",h:"@user",d:"remove someone from it",op:"remove"}],
+  B:[{n:"room create",h:"<title>",d:"make a room",op:"create"},{n:"room create-private",h:"<title>",d:"make a private room",op:"createP"},
+     {n:"room title",h:"[title]",d:"rename it; none clears",op:"title"},{n:"room description",h:"[text]",d:"describe it; none clears",op:"desc"},
+     {n:"room add",h:"@user",d:"add someone",op:"add"},{n:"room remove",h:"@user",d:"remove someone",op:"remove"},
+     {n:"room info",h:"",d:"title, description, members",op:"info"},{n:"room help",h:"",d:"the room commands, in the help",op:"rhelp"}]};
+const cmds=()=>[...NAMES[S.names],...COMMON,...SERVER].sort((a,b)=>a.n.localeCompare(b.n));
+
+const TASKS=[
+  ["t1","Make a private room called secrets"],
+  ["t2","Rename it to vault"],
+  ["t3","Describe #ops as pager rota"],
+  ["t4","Add Carol to #ops"],
+  ["t5","Remove Dave from #ops"],
+  ["t6","Find every command for a room"]];
+
 // ---- state ----------------------------------------------------------------
-const S={size:"100",ans:"ok",priv:"ok",add:"ok",conn:"live",caps:"rooms"};
+const S={names:"A",size:"44",priv:"ok",add:"ok"};
+const REC={A:{},B:{}},KEYS={A:0,B:0},MARK={A:0,B:0};
 let R,NEXT=1;
-function reset(){R={rooms:startRooms(),cur:"general",draft:"",flash:null,flashT:0,log:[],queue:[],follow:null,posts:{}}}
+function reset(){R={rooms:startRooms(),cur:"general",draft:"",flash:null,flashT:0,log:[],follow:null,sel:0,shut:false,help:null,posts:{},notes:{}};REC[S.names]={};KEYS[S.names]=0;MARK[S.names]=0}
 reset();
 function dims(){const W=+S.size,H=W===100?30:24,sb=W===100?24:W===72?16:0;return{W,H,sb,pw:sb?W-sb-1:W}}
 function say(s){R.log.unshift(s);R.log=R.log.slice(0,40)}
-function flash(s,c="",keep){R.flash=[s,c];const t=++R.flashT;if(!keep)setTimeout(()=>{if(R.flashT===t){R.flash=null;draw()}},4500)}
-const live=()=>S.conn==="live";
+function flash(s,c="",keep){R.flash=[s,c];const t=++R.flashT;if(!keep)setTimeout(()=>{if(R.flashT===t){R.flash=null;draw()}},5000)}
+function done(t){const r=REC[S.names];if(r[t]!=null)return;r[t]=KEYS[S.names]-MARK[S.names];MARK[S.names]=KEYS[S.names];say("✓ task done: "+TASKS.find(x=>x[0]===t)[1])}
 const room=id=>R.rooms.find(r=>r.id===id);
 const nm=u=>USERS[u]||u;
 function name(r){if(r.priv)return"🔒 "+(r.title||r.members.filter(m=>m!==ME).map(nm).join(", ")||r.id);
@@ -177,116 +206,142 @@ function name(r){if(r.priv)return"🔒 "+(r.title||r.members.filter(m=>m!==ME).m
 function sortKey(r){return name(r).replace(/^🔒 |^#/,"").toLowerCase()}
 function ordered(){const top=R.rooms.filter(r=>!r.parent).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));const out=[];
   for(const r of top){out.push(r);for(const t of R.rooms.filter(t=>t.parent===r.id))out.push(t)}return out}
-function move(id,why){if(R.follow&&R.follow.id!==id){R.follow.ended=true;say(why+": the room being created will not open")}R.cur=id}
+function later(desc,run){flash(desc+"…","",true);draw();setTimeout(()=>{run();draw()},900)}
 
-// ---- the server's answers -------------------------------------------------
-function send(desc,run){
-  if(!live()){R.queue.push({desc,run});flash("queued: "+desc,"y");say("not connected: queued in the outbox, "+R.queue.length+" unsent");draw();return}
-  flash(desc+"…","",true);draw();setTimeout(()=>{run();draw()},1100)}
-const denied=what=>{flash("could not "+what+": you may not do that here","y");say("error denied")};
-
-function create(title,priv){
-  const nmShown=(priv?"🔒 ":"#")+title;
-  say("room_set {title:\""+title+"\""+(priv?", private:true":"")+"} through the outbox");
-  R.follow={id:null,ended:false};const f=R.follow;
-  send("creating "+nmShown,()=>{
-    if(S.ans==="denied"){R.follow=null;denied("create "+nmShown);return}
-    if(priv&&S.priv==="none"){R.follow=null;flash(SRV+" has no private rooms: nothing created","y");say("error unsupported: not retried");return}
-    const id="new"+(NEXT++);const pub=priv&&S.priv==="public";
-    R.rooms.push({id,title,priv:priv&&!pub,members:[ME]});
-    say("room_update joined: "+id+(priv?(pub?" without private:true":" with private:true"):""));
-    if(pub){R.follow=null;flash("#"+title+" was created public on "+SRV+"; not opened (/leave leaves it)","y");say("N124: the room is not opened");return}
-    if(!f.ended){R.cur=id;R.flash=null;say("it opens, as a room /join joined does")}
-    else{flash("created "+name(room(id)),"g");say("you had moved or typed: it does not open")}
-    R.follow=null});
+// ---- the popup ------------------------------------------------------------
+function popRows(){
+  const d=R.draft;if(R.shut||!d.startsWith("/")||d.startsWith("//"))return[];
+  const q=d.slice(1).toLowerCase();
+  return cmds().filter(c=>c.n.startsWith(q)&&!(q.length>c.n.length));
 }
+function complete(){const rows=popRows();if(!rows.length)return false;const c=rows[Math.min(R.sel,rows.length-1)];
+  R.draft="/"+c.n+(c.h?" ":"");R.sel=0;say("Tab: /"+c.n);return true}
 
-// ---- the input --------------------------------------------------------------
-const USAGE={create:"/create [private] <title>",rename:"/rename <title>",describe:"/describe [text]",add:"/add @user",remove:"/remove @user"};
+// ---- running a line -------------------------------------------------------
 function who(arg){
   const a=arg.replace(/^@/,"");if(USERS[a])return{u:a};
   const by=Object.keys(USERS).filter(u=>USERS[u].toLowerCase()===a.toLowerCase());
   if(by.length>1)return{err:"@"+a+" matches "+by.length+" people: use the user_id"};
   if(by.length===1)return{u:by[0]};
-  if(/^[A-Za-z0-9._-]+$/.test(a))return{u:a,unknown:true};
-  return{err:USAGE.add}}
+  return{u:a,unknown:true}}
+function find(line){let best=null;for(const c of cmds()){const p="/"+c.n;if(line===p||line.startsWith(p+" ")){if(!best||c.n.length>best.n.length)best=c}}return best}
 function runLine(){
   const d=R.draft.trim();if(!d)return;
-  const m=/^\/(create|rename|describe|add|remove)(?:\s+([\s\S]*))?$/.exec(d);
-  if(!m){if(d.startsWith("/")){say("Enter: "+d+": another command (not in this mockup)")}else{(R.posts[R.cur]=R.posts[R.cur]||[]).push(d);say("Enter: a message")}R.draft="";if(R.follow)R.follow.ended=true;draw();return}
-  const cmd=m[1];let arg=(m[2]||"").trim();
-  if(S.caps!=="rooms"){
-    if(S.caps==="cmd"){say("Enter: "+d+": "+SRV+" has no rooms: goes to the server as a command, as typed");flash("› "+d,"");R.draft="";draw();return}
-    flash(SRV+" has no rooms","y");say("Enter: refused, the draft kept");draw();return}
+  const rows=popRows();
+  if(rows.length&&!find(d)){complete();draw();return}
+  if(!d.startsWith("/")||d.startsWith("//")){(R.posts[R.cur]=R.posts[R.cur]||[]).push(d.replace(/^\//,""));say("Enter: a message");R.draft="";draw();return}
+  const c=find(d);
+  if(!c){say("Enter: "+d+": not a command here: sent to the server");R.draft="";(R.notes[R.cur]=R.notes[R.cur]||[]).push("unknown command "+d.split(" ")[0]+": /help lists the commands");draw();return}
+  const arg=d.slice(c.n.length+1).trim();
+  if(c.srv){say("Enter: /"+c.n+": the server's command");R.draft="";(R.notes[R.cur]=R.notes[R.cur]||[]).push(c.n==="help"?"commands: /kick /emoji add /server title /invite-device /avatar":"/"+c.n+": done (the server's answer)");flash("› /"+c.n,"");draw();return}
+  if(!c.op){say("Enter: /"+c.n+": not in this mockup");R.draft="";draw();return}
+  const r=room(R.cur),use="/"+c.n+(c.h?" "+c.h:"");
   const keep=t=>{flash(t,"y");say("Enter: "+d+": nothing sent, the draft kept");draw()};
-  const r=room(R.cur);
-  if(cmd==="create"){let priv=false;const p=/^private(?:\s+|$)/i.exec(arg);if(p){priv=true;arg=arg.slice(p[0].length).trim()}
-    arg=arg.replace(/^#/,"").trim();if(!arg)return keep(USAGE.create);R.draft="";create(arg,priv);return}
-  if(cmd==="rename"){arg=arg.replace(/^#/,"").trim();if(!arg)return keep(USAGE.rename);
-    if(r.title===arg){R.draft="";flash(name(r)+" already has that title; nothing sent","");say("Enter: the same title: the line saved, nothing sent");draw();return}
-    R.draft="";const old=name(r);say("room_set {room_id:\""+r.id+"\", title:\""+arg+"\"}: the title only");
-    send("renaming "+old,()=>{if(S.ans==="denied")return denied("rename "+old);r.title=arg;say("room_update updated: the sidebar changes");flash("renamed "+old+" to "+name(r),"g")});return}
-  if(cmd==="describe"){if((r.desc||"")===arg){R.draft="";flash(name(r)+" already has that description; nothing sent","");say("Enter: no change: nothing sent");draw();return}
-    R.draft="";say("room_set {room_id:\""+r.id+"\", description:\""+arg+"\"}"+(arg?"":": clears it"));
-    send("describing "+name(r),()=>{if(S.ans==="denied")return denied("describe "+name(r));r.desc=arg;flash("description of "+name(r)+(arg?" set":" cleared"),"g")});return}
-  if(!arg)return keep(USAGE[cmd]);
-  const w=who(arg);if(w.err)return keep(w.err);
-  const add=cmd==="add",u=w.u,un=w.unknown?"@"+u:nm(u);
-  if(!add&&u===ME)return keep("/leave leaves the room");
-  if(!w.unknown&&add===r.members.includes(u)){R.draft="";flash(un+(add?" is already in ":" is not in ")+name(r)+"; nothing sent","");say("Enter: no change: nothing sent");draw();return}
-  R.draft="";say((add?"room_join":"room_leave")+" {room_id:\""+r.id+"\", user_id:\""+u+"\"}");
-  const verb=add?["adding","added","add"," to "]:["removing","removed","remove"," from "];
-  send(verb[0]+" "+un+verb[3]+name(r),()=>{
-    if(S.add==="none"){flash(SRV+" cannot "+verb[2]+" people "+(add?"to":"from")+" rooms","y");say("error unsupported (N126): not retried");return}
-    if(S.ans==="denied")return denied(verb[2]+" "+un+verb[3]+name(r));
-    if(w.unknown){flash("could not "+verb[2]+" "+un+verb[3]+name(r)+": no such user","y");say("error invalid_params");return}
-    const before=name(r);
-    if(add)r.members.push(u);else r.members=r.members.filter(x=>x!==u);
-    say("room_update memberships: "+u+(add?" joined":" left")+(before!==name(r)?"; the room's name follows its people":""));
-    flash(verb[1]+" "+un+verb[3]+before,"g")});
+  const ran=()=>{R.draft=""};
+  switch(c.op){
+  case"keys":ran();R.help="all";say("Enter: /keys: the help screen");done("t6");draw();return;
+  case"rhelp":ran();R.help="room";say("Enter: /room help: the help screen at the room commands");done("t6");draw();return;
+  case"info":ran();flash(name(r)+" · "+r.members.length+(r.members.length===1?" member":" members")+" · "+(r.desc||"no description"),"");say("Enter: /room info: shown, nothing sent");draw();return;
+  case"create":case"createP":{const t=arg.replace(/^#/,"").trim();if(!t)return keep(use);ran();const priv=c.op==="createP";
+    say("room_set {title:\""+t+"\""+(priv?", private:true":"")+"}");const f={ended:false};R.follow=f;
+    later("creating "+(priv?"🔒 ":"#")+t,()=>{const id="new"+(NEXT++);const pub=priv&&S.priv==="public";
+      R.rooms.push({id,title:t,priv:priv&&!pub,members:[ME],mine:true});R.follow=null;
+      if(pub){flash("#"+t+" was created public on "+SRV+"; not opened (/leave leaves it)","y");say("N124: not opened");return}
+      if(!f.ended){R.cur=id;R.flash=null;say("it opens")}else flash("created "+name(room(id)),"g");
+      if(priv&&t.toLowerCase()==="secrets")done("t1")});return}
+  case"title":{const t=arg.replace(/^#/,"").trim();if(!t&&S.names==="A")return keep(use);
+    if((r.title||"")===t){ran();flash(t?name(r)+" already has that title; nothing sent":name(r)+" has no title; nothing sent","");draw();return}
+    ran();const old=name(r);say("room_set {room_id:\""+r.id+"\", title:\""+t+"\"}");
+    later("renaming "+old,()=>{r.title=t;flash(t?"renamed "+old+" to "+name(r):"cleared the title of "+name(r)+" (was: "+old+")","g");if(r.mine&&t.toLowerCase()==="vault")done("t2")});return}
+  case"desc":{if((r.desc||"")===arg){ran();flash(arg?name(r)+" already has that description; nothing sent":name(r)+" has no description; nothing sent","");draw();return}
+    ran();const old=r.desc||"";say("room_set {room_id:\""+r.id+"\", description:\""+arg+"\"}");
+    later("describing "+name(r),()=>{r.desc=arg;flash(arg?"description of "+name(r)+" set":"cleared the description of "+name(r)+" (was: "+old+")","g");if(r.id==="ops"&&arg.toLowerCase()==="pager rota")done("t3")});return}
+  case"add":case"remove":{if(!arg)return keep(use);const w=who(arg);if(w.err)return keep(w.err);const add=c.op==="add",u=w.u,un=w.unknown?"@"+u:nm(u);
+    if(!add&&u===ME)return keep("/leave leaves the room");
+    if(!w.unknown&&add===r.members.includes(u)){ran();flash(un+(add?" is already in ":" is not in ")+name(r)+"; nothing sent","");draw();return}
+    ran();const v=add?["adding","added","add"," to "]:["removing","removed","remove"," from "];
+    say((add?"room_join":"room_leave")+" {room_id:\""+r.id+"\", user_id:\""+u+"\"}");
+    later(v[0]+" "+un+v[3]+name(r),()=>{
+      if(S.add==="none"){flash(SRV+" cannot "+v[2]+" people "+(add?"to":"from")+" rooms","y");return}
+      if(w.unknown){flash("could not "+v[2]+" "+un+v[3]+name(r)+": no such user","y");return}
+      const before=name(r);if(add)r.members.push(u);else r.members=r.members.filter(x=>x!==u);
+      flash(v[1]+" "+un+v[3]+before,"g");if(add&&u==="carol"&&r.id==="ops")done("t4");if(!add&&u==="dave"&&r.id==="ops")done("t5")});return}
+  }
 }
+
+// ---- keys -----------------------------------------------------------------
 function keyIn(k){
-  if(k==="ctrl+n"||k==="ctrl+p"){const o=ordered();let i=o.findIndex(r=>r.id===R.cur);i=(i+(k==="ctrl+n"?1:-1)+o.length)%o.length;move(o[i].id,k==="ctrl+n"?"Ctrl+N":"Ctrl+P");say((k==="ctrl+n"?"Ctrl+N":"Ctrl+P")+": "+name(o[i]));draw();return}
+  KEYS[S.names]++;
+  if(R.help){R.help=null;say(k+": the help screen closes");draw();return}
+  const rows=popRows();
+  if(rows.length&&(k==="ArrowDown"||k==="ArrowUp")){R.sel=(Math.min(R.sel,rows.length-1)+(k==="ArrowDown"?1:-1)+rows.length)%rows.length;draw();return}
+  if(k==="Tab"){if(complete())draw();return}
+  if(k==="Escape"){if(rows.length){R.shut=true;say("Esc: the list closes");draw();return}say("Esc: selection mode (not drawn here)");draw();return}
+  if(k==="ctrl+n"||k==="ctrl+p"){const o=ordered();let i=o.findIndex(r=>r.id===R.cur);i=(i+(k==="ctrl+n"?1:-1)+o.length)%o.length;R.cur=o[i].id;if(R.follow)R.follow.ended=true;say((k==="ctrl+n"?"Ctrl+N":"Ctrl+P")+": "+name(o[i]));draw();return}
   if(k==="Enter"){runLine();return}
-  if(R.follow&&!R.follow.ended&&(k==="Backspace"||k.length===1)){R.follow.ended=true;say("you typed: the room being created will not open")}
-  if(k==="Backspace"){R.draft=[...R.draft].slice(0,-1).join("");draw();return}
-  if(k==="Escape"){say("Esc: selection mode (not drawn here)");draw();return}
-  if(k.length===1){R.draft+=k;draw()}
+  if(R.follow&&(k==="Backspace"||k.length===1))R.follow.ended=true;
+  if(k==="Backspace"){R.draft=[...R.draft].slice(0,-1).join("");R.shut=false;R.sel=0;draw();return}
+  if(k.length===1){R.draft+=k;R.shut=false;R.sel=0;
+    if(S.names==="B"&&R.draft==="/room ")done("t6");draw()}
 }
 
 // ---- drawing --------------------------------------------------------------
-function sideRows(sb){const out=[[[SRV,"b"]],[[HOST+(live()?"":" · not connected"),"f"]]];let n=0;
+function sideRows(sb){const out=[[[SRV,"b"]],[[HOST,"f"]]];let n=0;
   for(const r of ordered()){n++;const num=n<=9?n+" ":"  ";const cur=r.id===R.cur;
     const t=r.parent?" ↳ "+r.title:name(r);out.push(cur?[[num,"rv"],[cut(t,sb-2),"rv"],[" ".repeat(Math.max(0,sb-2-wid(cut(t,sb-2)))),"rv"]]:[[num,"f"],[t,""]])}
   return out}
 function paneRows(pw,n){const out=[];
   for(const[w,c,t,b]of(MSGS[R.cur]||[]))out.push([[" ",""],[w,c],["  "+t,"f"]],[[" ",""],["▏ ","f"],[b,""]],[]);
-  if(!MSGS[R.cur]&&!(R.posts[R.cur]||[]).length)out.push([[" ",""],["no messages yet","f"]]);
   for(const p of R.posts[R.cur]||[])out.push([[" ",""],["Ada","a1"],["  now","f"]],[[" ",""],["▏ ","f"],[p,""]],[]);
+  for(const p of R.notes[R.cur]||[])out.push([[" ",""],["~private (only you)","m"]],[[" ",""],["▏ ","f"],[p,"f"]],[]);
+  if(!out.length)out.push([[" ",""],["no messages yet","f"]]);
   while(out.length<n)out.unshift([]);return out.slice(-n).map(l=>fit(l,pw))}
+function helpRows(W,n){
+  const list=R.help==="room"?NAMES.B:[...NAMES[S.names],...COMMON];
+  const out=[fit([[" Help ","bw"],[R.help==="room"?"  room commands":"  apron-tui's commands",""]],W),fit([],W)];
+  for(const c of list){const l="/"+c.n+(c.h?" "+c.h:"");out.push(fit([[" ",""],[l,"c"]],W));out.push(fit([["     "+c.d,"f"]],W))}
+  out.push(fit([],W),fit([[" /help lists the server's commands · any key closes","f"]],W));
+  while(out.length<n)out.push(fit([],W));return out.slice(0,n)}
+function popup(W){
+  const rows=popRows();if(!rows.length)return[];
+  const MAX=6,sel=Math.min(R.sel,rows.length-1),top=Math.max(0,Math.min(sel-MAX+1,rows.length-MAX));
+  const vis=rows.slice(Math.max(0,top),Math.max(0,top)+MAX);const nw=Math.min(22,Math.max(...rows.map(c=>wid("/"+c.n))));
+  const out=vis.map(c=>{const on=c===rows[sel],C=on?"rv":"";const nmx="/"+c.n;
+    const l=[[on?"▶":" ",on?"pt "+C:C],[nmx+" ".repeat(Math.max(1,nw-wid(nmx)+1)),(c.srv?"":"b ")+C],[c.h?c.h+"  ":"","f "+C],[c.d,(c.srv?"m ":"f ")+C]];
+    return fit(l,W,C)});
+  const more=rows.length>MAX?" "+(sel+1)+" of "+rows.length+" · Tab fills in · purple = the server's":" Tab fills in · purple = the server's";
+  out.push(fit([["─".repeat(2),"f"],[more,"f"],["─".repeat(W),"f"]],W));
+  return out}
 function statusLine(W){
-  const left=[[" INSERT ","bi"],[" ",""]];
-  left.push(R.flash?R.flash:[(live()?"live":"not connected")+" · "+SRV,""]);
-  if(R.queue.length)left.push([" · "+R.queue.length+" unsent","y"]);
-  const keys="Esc select · Ctrl+K rooms";
+  const left=[[R.help?" HELP ":" INSERT ",R.help?"bw":"bi"],[" ",""]];
+  left.push(R.flash?R.flash:["live · "+SRV,""]);
+  const keys=R.help?"":"Esc select · Ctrl+K rooms";
   const lw=left.reduce((a,[t])=>a+wid(t),0);const parts=lw+1+wid(keys)<=W?[[keys,"f"]]:[];const rw=parts.reduce((a,[t])=>a+wid(t),0);
   return fit([...left,[" ".repeat(Math.max(0,W-lw-rw)),""],...parts],W)}
 function screen(){
   const{W,H,sb,pw}=dims();const L=[];const n=H-3-(sb?0:1);
-  if(!sb)L.push(fit([[name(room(R.cur)),""],[" · "+SRV+" · Ctrl+K rooms","f"]],W));
+  if(R.help){L.push(...helpRows(W,H-1));L.push(statusLine(W));return L}
+  if(!sb)L.push(fit([[name(room(R.cur)),""],[" · "+SRV,"f"]],W));
   const pane=paneRows(pw,n);const side=sb?sideRows(sb):[];
   for(let j=0;j<n;j++){if(sb)L.push([...fit(side[j]||[],sb),["│","f"],...pane[j]]);else L.push(pane[j])}
+  const pop=popup(W);const base=L.length-pop.length;pop.forEach((row,i)=>{if(base+i>=0)L[base+i]=row});
   L.push(sb?[["─".repeat(sb),"f"],["┴","f"],["─".repeat(W-sb-1),"f"]]:[["─".repeat(W),"f"]]);
   L.push(fit([["› ",""],[R.draft,""],["▏","pt"]],W));
   L.push(statusLine(W));
   return L.map(l=>fit(l,W))}
 function html(L){return L.map(l=>l.map(([t,c])=>{const s=[...t].map(ch=>cw(ch)===2?'<span class="w2">'+ch+'</span>':esc(ch)).join("");return c?'<span class="'+c+'">'+s+"</span>":s}).join("")).map(l=>'<span class="ln">'+(l||" ")+"</span>").join("")}
+function tasksHtml(){
+  const cell=(s,t)=>{const v=REC[s][t];return'<span class="d'+(v!=null?" ok":"")+(s===S.names?" cur":"")+'">'+(v!=null?"✓ "+v:"·")+"</span>"};
+  return'<li class="head"><span></span><span>task</span><span class="d'+(S.names==="A"?" cur":"")+'">A keys</span><span class="d'+(S.names==="B"?" cur":"")+'">B keys</span></li>'+
+    TASKS.map(([t,l],i)=>'<li><span class="n">'+(i+1)+'</span><span>'+esc(l)+"</span>"+cell("A",t)+cell("B",t)+"</li>").join("")}
 function draw(){
   const d=dims();
   $("scr").innerHTML=html(screen());
-  $("sz").textContent=d.W+"×"+d.H+(d.sb?"":" · phone");
+  $("sz").textContent=d.W+"×"+d.H+(d.sb?"":" · phone")+" · style "+S.names;
   $("term").classList.toggle("phone",!d.sb);
-  $("hint").textContent="Type a line and Enter · Ctrl+N/Ctrl+P switch rooms";
+  $("hint").textContent=R.help?"Any key closes the help":"Type / for the list · ↑↓ move · Tab fills in · Enter runs · Ctrl+N/Ctrl+P switch rooms";
+  $("which").textContent="· now in style "+S.names;
+  $("tasks").innerHTML=tasksHtml();
   $("glog").innerHTML=R.log.map((s,i)=>'<li class="'+(i?"old":"")+'">'+esc(s)+"</li>").join("")||'<li class="old">nothing yet</li>';
   document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(S[g.dataset.k]===b.dataset.v))));
 }
@@ -297,22 +352,19 @@ term.addEventListener("keydown",ev=>{
   let k=ev.key;
   if(ev.ctrlKey&&!ev.metaKey&&!ev.altKey){const m={n:"ctrl+n",p:"ctrl+p"}[k.toLowerCase()];if(!m)return;k=m}
   else if(ev.metaKey||ev.ctrlKey||ev.altKey)return;
-  if(k.length>1&&!["Escape","Enter","Backspace","ctrl+n","ctrl+p"].includes(k))return;
+  if(k.length>1&&!["Escape","Enter","Backspace","Tab","ArrowUp","ArrowDown","ctrl+n","ctrl+p"].includes(k))return;
   ev.preventDefault();keyIn(k)});
 term.addEventListener("click",()=>term.focus({preventScroll:true}));
 const typed=$("typed");
 typed.addEventListener("input",()=>{const v=typed.value;typed.value="";for(const ch of v)keyIn(ch)});
-typed.addEventListener("keydown",ev=>{if(["Enter","Backspace","Escape"].includes(ev.key)&&!typed.value){ev.preventDefault();keyIn(ev.key)}});
-const KEYS=[["Ctrl+N","ctrl+n"],["Ctrl+P","ctrl+p"],["Enter","Enter"],["⌫","Backspace"],
-  ["/create deploys","/create deploys"],["/create private secrets","/create private secrets"],["/rename incidents","/rename incidents"],
-  ["/describe pager rota","/describe pager rota"],["/describe","/describe"],["/add @carol","/add @carol"],["/add @Bob","/add @Bob"],["/remove @dave","/remove @dave"],["/remove @ada","/remove @ada"]];
-$("keys").innerHTML=KEYS.map(([l,k])=>'<button type="button" data-key="'+esc(k)+'">'+esc(l)+"</button>").join("");
-$("keys").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const k=b.dataset.key;
-  if(k.startsWith("/")){R.draft="";for(const ch of k)keyIn(ch);keyIn("Enter")}else keyIn(k)});
-document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const was=S.conn;S[g.dataset.k]=b.dataset.v;
-  if(g.dataset.k==="conn"&&was==="off"&&S.conn==="live"&&R.queue.length){say("live again: the outbox sends what waited");const q=R.queue;R.queue=[];for(const e of q)send(e.desc,e.run)}
+typed.addEventListener("keydown",ev=>{if(["Enter","Backspace","Escape","Tab","ArrowUp","ArrowDown"].includes(ev.key)&&!typed.value){ev.preventDefault();keyIn(ev.key)}});
+const KEYS_=[["/","/"],["Tab","Tab"],["↑","ArrowUp"],["↓","ArrowDown"],["Enter","Enter"],["Esc","Escape"],["⌫","Backspace"],["Ctrl+N","ctrl+n"],["Ctrl+P","ctrl+p"]];
+$("keys").innerHTML=KEYS_.map(([l,k])=>'<button type="button" data-key="'+esc(k)+'">'+esc(l)+"</button>").join("");
+$("keys").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;keyIn(b.dataset.key)});
+document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const k=g.dataset.k,was=S[k];S[k]=b.dataset.v;
+  if(k==="names"&&was!==S.names){const keep={rec:REC[S.names],keys:KEYS[S.names],mark:MARK[S.names]};reset();REC[S.names]=keep.rec;KEYS[S.names]=keep.keys;MARK[S.names]=keep.mark;say("style "+S.names+": the terminal starts again; your ticks in each style stay")}
   draw()}));
-$("reset").addEventListener("click",()=>{reset();draw()});
+$("reset").addEventListener("click",()=>{reset();say("style "+S.names+": started again");draw()});
 draw();
 })();
 </script>
