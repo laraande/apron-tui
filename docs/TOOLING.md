@@ -250,6 +250,12 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   `not_red` in pr-ready of #387 (hits: 1). Parked: Now is full;
   un-parks on a second hit, with check_brief warning that every
   backticked name there must fail.
+- **The code-review skill can come back empty in a workflow agent.**
+  The second code review of run wf_c0e7d8a6-c0d (#412, 2026-12-18)
+  got no output from the skill, not even its HEAD and shortstat lines;
+  the agent reviewed the diff itself, as pr-ready allows (hits: 1).
+  Parked: Now is full; un-parks on a second hit, with the run's prompt
+  starting the skill again once before the agent reviews by itself.
 - **A fix_lane.py test fails when its temp folder holds "red".**
   `test_fix_lane.py` checks that "red" is not in `git worktree list`,
   so a random temp name such as `tmp…wred` fails `make check` (once in
