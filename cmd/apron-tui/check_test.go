@@ -408,6 +408,20 @@ func TestCheckRetryAfter(t *testing.T) {
 	}
 }
 
+// N61: check shows a server's wait in whole seconds, as tail does.
+func TestN61_CheckRetryAfterWholeSeconds(t *testing.T) {
+	env := checkEnv{dialBare: func(context.Context, client.Config) (*client.Bare, error) {
+		return nil, &client.DialError{Reason: "server full", RetryAfter: 29*time.Second + 869871234*time.Nanosecond}
+	}}
+	r := startCheckWith(t, env, "", "chat.example")
+	if code := r.wait(t); code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	if want := "check: wss://chat.example/: server full (the server asks to wait 30s)\n"; r.stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", r.stderr.String(), want)
+	}
+}
+
 func TestRunCheckListed(t *testing.T) {
 	var o, e bytes.Buffer
 	if code := run(t.Context(), []string{"--help"}, &o, &e); code != 0 {

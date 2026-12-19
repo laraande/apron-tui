@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -161,5 +163,17 @@ func TestKeyReaderFileAndDevNull(t *testing.T) {
 		}
 		k.stop()
 		f.Close()
+	}
+}
+
+// N61: the sign-in page shows a server's wait in whole seconds, as tail does.
+func TestN61_SignInDialRetryAfterWholeSeconds(t *testing.T) {
+	env := loginEnv{dialBare: func(context.Context, client.Config) (*client.Bare, error) {
+		return nil, &client.DialError{Reason: "server full", RetryAfter: 29*time.Second + 869871234*time.Nanosecond}
+	}}
+	s := &pageSignIn{env: env, addr: "wss://chat.example/"}
+	_, err := s.dial(context.Background())
+	if err == nil || !strings.HasSuffix(err.Error(), "server full (the server asks to wait 30s)") {
+		t.Errorf("err = %v, want the wait as 30s", err)
 	}
 }

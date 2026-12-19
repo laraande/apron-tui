@@ -895,23 +895,6 @@ also says which such costs stay here.
 - **Fix:** fix lane: one signed-out helper for `/join` and `/leave`,
   with a test of `/leave` after `StateChanged{SignedOut}`.
 
-### `tail` shows a server's `retry_after` wait to the nanosecond
-
-- **Kind:** bug
-- **What goes wrong:** `tail` prints `ev.RetryAfter` with
-  `Duration.String()` (`cmd/apron-tui/tail.go`, the `Backoff` and the
-  `SignedOut`/`Closed` lines), while the delay beside it goes through
-  `roundDelay`. Within an id-less `retry_after` wait the end's
-  RetryAfter is what is left of it (`retryLeft`, N61), almost never
-  whole seconds: `tail: reconnecting in 30s at 14:31:35: connection
-  lost (the server asks to wait 29.869871234s)`.
-- **Where seen:** the second code review of fix/retry-after-write-wait,
-  2026-12-18. It predates the PR (a close within the wait); that PR
-  makes a failed request write reach it too.
-- **Severity:** low: cosmetic, on stderr.
-- **Fix:** fix lane: format RetryAfter with `roundDelay` on both lines,
-  with a `tail` test of a fractional wait.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

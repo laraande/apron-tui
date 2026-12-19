@@ -438,6 +438,22 @@ func TestTailerReconnectLines(t *testing.T) {
 	}
 }
 
+// A server's wait that is left of a retry_after (N61) is almost never whole
+// seconds: both lines that show it print it to the second, as the delay.
+func TestN61_TailRetryAfterWholeSeconds(t *testing.T) {
+	var eb syncBuf
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC}
+	wait := 29*time.Second + 869871234*time.Nanosecond
+	tl.event(client.StateChanged{State: client.Backoff, Reason: "busy", Delay: 30 * time.Second, RetryAfter: wait})
+	tl.event(client.StateChanged{State: client.Closed, Reason: "busy", RetryAfter: wait})
+	want := "tail: reconnecting in 30s at 09:00:00: busy (the server asks to wait 30s)\n" +
+		"tail: disconnected at 09:00:00: busy (the server asks to wait 30s)\n"
+	if eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+}
+
 // docs/DESIGN.md §6.7: after a reconnect to a server without history, tail
 // says the missed messages are lost; a second Live on one connection (a
 // later server frame, N19) prints nothing; a room that a new identity no
