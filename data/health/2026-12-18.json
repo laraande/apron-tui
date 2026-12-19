@@ -1,22 +1,22 @@
 {
  "date": "2026-12-18",
- "commit": "7cdfc6f10fa03c3c18d2795e891d304a0fbe1177",
+ "commit": "06e2f46e53aaa00ec890a9cc54346b1c9e587b42",
  "lines": {
   "ci": 1476,
-  "docs": 37462,
+  "docs": 37825,
   "integration": 556,
-  "production": 35456,
-  "testdata": 11916,
+  "production": 35795,
+  "testdata": 12062,
   "testinfra": 2153,
-  "tests": 69001,
+  "tests": 69790,
   "tooling": 17076,
   "website": 17593
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 14988,
-   "tests": 28231
+   "code": 15327,
+   "tests": 29020
   },
   {
    "path": "internal/client",
@@ -100,7 +100,7 @@
   ],
   [
    "internal/ui/input.go:520,527",
-   "internal/ui/mouse.go:344,351"
+   "internal/ui/mouse.go:403,410"
   ],
   [
    "cmd/apron-tui/signals.go:54,66",
@@ -115,16 +115,12 @@
    "cmd/apron-tui/state.go:123,133"
   ],
   [
-   "internal/ui/help.go:534,539",
-   "internal/ui/switcher.go:179,184"
-  ],
-  [
    "cmd/apron-tui/state.go:147,156",
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 2007,
- "avg_cyclo": 5.28,
+ "funcs": 2025,
+ "avg_cyclo": 5.29,
  "hot": [
   {
    "score": 106,
@@ -203,6 +199,12 @@
    "pkg": "ui",
    "func": "(*Shell).do",
    "at": "internal/ui/keymap.go:139"
+  },
+  {
+   "score": 46,
+   "pkg": "ui",
+   "func": "(*Shell).switchList",
+   "at": "internal/ui/switcher.go:228"
   },
   {
    "score": 45,
