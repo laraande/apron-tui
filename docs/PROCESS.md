@@ -351,9 +351,10 @@ names", below):
   API writes that move `main` and GraphQL ref updates, `gh repo edit
   --enable-auto-merge`, MCP tools whose name holds `merge` or that
   delete a branch, and MCP writes to `main`. It also refuses a session
-  link (`commit_trailers.py`) in a commit message: a `git push` whose
-  new commits (on no remote yet) carry one, and a `gh pr create`,
-  draft or not, whose branch has one since `origin/main`. Force-pushes
+  link (`commit_trailers.py`) in a commit message: a `git commit`
+  whose message holds one, a `git push` whose new commits (on no
+  remote yet) carry one, and a `gh pr create`, draft or not, whose
+  branch has one since `origin/main`. Force-pushes
   to other branches are allowed: a slice claim's rebase and a draft
   mockup PR's fold need one.
 - **`pr-gate.py`** (Bash) refuses `gh pr create` (except `--draft`)

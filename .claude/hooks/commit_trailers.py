@@ -18,7 +18,7 @@ mid-line is no trailer and passes.
 
 Run by .claude/hooks/mark-ready.sh on both of its paths; push-gate.py
 calls found() on what a `git push` adds and on what a `gh pr create`
-opens. Tests: test_commit_trailers.py and test_push_gate.py (make
+opens, and session_links() on a `git commit`'s message. Tests: test_commit_trailers.py and test_push_gate.py (make
 hooktest). Standard library only.
 """
 
@@ -35,10 +35,10 @@ def session_links(message):
     return [line.strip() for line in message.split("\n") if TRAILER.match(line) or LINK.search(line)]
 
 
-FIX = ("which the user's instructions forbid: reword each commit without them, as an amend! commit "
+FIX = ("The user's instructions forbid them: reword each commit without them, as an amend! commit "
        "that needs no editor (`git commit --allow-empty -m 'amend! <subject>' -m '<new message>'`), "
        "folded by rebase.py, or on a pushed branch whose named commits are not pushed yet "
-       "by `git rebase --autosquash @{u}`; a pushed one: ask the user")
+       "by `git rebase --autosquash @{u}`; a pushed one: ask the user.")
 
 
 def git(*args, cwd=None):
@@ -82,7 +82,7 @@ def main(argv):
     for r in report:
         print(r)
     if report:
-        print("commit_trailers.py: %d session link(s) in the branch's commit messages, %s"
+        print("commit_trailers.py: %d session link(s) in the branch's commit messages. %s"
               % (len(report), FIX), file=sys.stderr)
         return 1
     return 0

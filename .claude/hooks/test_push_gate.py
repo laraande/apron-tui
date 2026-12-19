@@ -71,6 +71,9 @@ class PushGateTest(unittest.TestCase):
         # docs/pushed2: the pushed link, then a clean commit not yet pushed
         sh(r, "git", "switch", "-q", "-c", "docs/pushed2", "docs/pushed")
         sh(r, "git", "commit", "-q", "--allow-empty", "-m", "docs(backlog): clean")
+        # docs/orphan: a history unrelated to main
+        sh(r, "git", "switch", "-q", "--orphan", "docs/orphan")
+        sh(r, "git", "commit", "-q", "--allow-empty", "-m", "docs(backlog): orphan")
         sh(r, "git", "switch", "-q", "-c", "chore/x", "main")
 
     @classmethod
@@ -123,6 +126,7 @@ class PushGateTest(unittest.TestCase):
             ("git push origin m2/ok", "chore/x"),
             # a source git can't resolve is git's to refuse
             ("git push origin no-such-branch", "chore/x"),
+            # a source the gate does not expand is not read
             ("git push origin \"$b\"", "chore/x"),
         ):
             self.assertAllowed(self.bash(cmd, branch=branch), "%s on %s" % (cmd, branch))
@@ -137,8 +141,53 @@ class PushGateTest(unittest.TestCase):
             ("gh pr create --draft -H laraande:docs/trailer --fill", "chore/x"),
             ("gh pr create --draft --head=docs/link --fill", "chore/x"),
             ("gh pr create --fill", "docs/link"),
+            ("gh pr new --draft --fill", "docs/trailer"),
+            # --head as pflag reads it: in a bundle, attached, with =
+            ("gh pr create -dH docs/link --fill", "chore/x"),
+            ("gh pr create -dHdocs/link --fill", "chore/x"),
+            ("gh pr create -H=docs/link --fill", "chore/x"),
+            # a value that looks like a flag is the value
+            ("gh pr create --draft --title -H --head docs/link --fill", "chore/x"),
+            ("gh pr create --draft --title -h --fill", "docs/trailer"),
         ):
             self.assertNamesLink(self.bash(cmd, branch=branch), "%s on %s" % (cmd, branch))
+
+    def test_pr_create_refuses_a_head_with_no_merge_base(self):
+        cmd = "gh pr create --draft --head docs/orphan --fill"
+        r = self.bash(cmd, branch="chore/x")
+        self.assertRefused(r, cmd)
+        self.assertIn("leaves origin/main", r.stderr)
+
+    def test_refuses_commit_with_a_session_link(self):
+        msg = os.path.join(self.tmp.name, "msg-link.txt")
+        with open(msg, "w") as f:
+            f.write("docs(backlog): x\n\nClaude-Session: abc\n")
+        for cmd in (
+            "git commit -m 'docs(backlog): x' -m 'Claude-Session: abc' && git push -u origin chore/x",
+            "git commit -am 'Claude-Session: abc'",
+            "git commit --message='see https://claude.ai/code/session_x'",
+            "git commit -m x --trailer 'Claude-Session: abc'",
+            "git commit -F %s" % msg,
+            "git commit --file=%s" % msg,
+            "git commit -F - <<'EOF'\nx\n\nClaude-Session: abc\nEOF",
+            "git commit -m \"$(cat <<'EOF'\nx\n\nClaude-Session: abc\nEOF\n)\"",
+            "bash -c \"git commit -m 'Claude-Session: abc'\"",
+        ):
+            r = self.bash(cmd, branch="chore/x")
+            self.assertRefused(r, cmd)
+            self.assertIn("session link", r.stderr, cmd)
+
+    def test_allows_commit_without_a_session_link(self):
+        msg = os.path.join(self.tmp.name, "msg-clean.txt")
+        with open(msg, "w") as f:
+            f.write("docs(backlog): x\n\nCo-Authored-By: someone\n")
+        for cmd in (
+            "git commit -m 'fix(hooks): the gate reads a Claude-Session: trailer'",
+            "git commit -F %s" % msg,
+            "git commit -F /no/such/file",
+            "git commit --amend --no-edit",
+        ):
+            self.assertAllowed(self.bash(cmd, branch="chore/x"), cmd)
 
     def test_allows_pr_create_without_a_session_link(self):
         for cmd, branch in (
@@ -146,6 +195,7 @@ class PushGateTest(unittest.TestCase):
             ("gh pr create --draft --fill", "chore/x"),
             ("gh pr create --draft --head no-such-branch --fill", "chore/x"),
             ("gh pr create --help", "docs/link"),
+            ("gh pr create --draft --head \"$b\" --fill", "docs/link"),
             ("gh pr list --head docs/link", "docs/link"),
         ):
             self.assertAllowed(self.bash(cmd, branch=branch), "%s on %s" % (cmd, branch))
