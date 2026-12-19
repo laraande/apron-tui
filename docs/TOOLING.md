@@ -88,6 +88,17 @@ dropped) before more retries; until then the agent's own review
 stands.
 Size: M.
 
+### A bare `make` builds no binary
+
+What hurt: someone trying apron-tui checked it out, ran `make` and got
+no binary: the first target is `help`, which only prints the targets,
+and nothing in its list builds `./apron-tui` (only `make pi`, for the Pi).
+Evidence: a report from another user, 2026-12-19; hits: 1.
+Fix sketch: a `build` target (`go build -o apron-tui ./cmd/apron-tui`)
+made the default goal, with `help` kept as `make help`; or `help`'s
+first line names `go build`. README's build line follows.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
