@@ -174,8 +174,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/430">#430</a></p><ul><li><b>Code review</b> (5 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no conflict with the protocol; 3 should-fix and 1</li><li><b>Re-check of the fixes</b> (3 findings): the timed-out mark never</li><li><b>Second code review</b> (2 nits): the probe had its own copy of the</li><li><b>Re-check of those fixes</b>: one stale function name in the brief,</li><li><b>Re-check</b> (6 findings): an unrelated page-load failure could be</li><li><b>Spec review</b> (4 should-fix, no conflict with the protocol): that</li><li><b>Re-check of those fixes</b> (3 findings): the success clear matched</li></ul>
   </details></dd>
   <dt>CI</dt><dd>127 runs: 101 passed, <span class="bad">5 failed</span> (lint, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50435373408">fix/handcheck-server-restart</a>; docs, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50409397976">m3/switcher-not-joined</a>; build (darwin/amd64), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50379648155">fix/missing-after-position</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50338419484">main</a>; test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50322195988">main</a>), 19 cancelled, 2 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>126 runs: 124 passed, 2 running · median 2 min</dd>
-  <dt>Conformance</dt><dd>18 runs: 17 passed, 1 running · median 1 min</dd>
+  <dt>CodeQL</dt><dd>126 runs: 125 passed, 1 running · median 2 min</dd>
+  <dt>Conformance</dt><dd>18 runs: 18 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 27 min, longest 12 h 56 min (<a href="https://github.com/laraande/apron-tui/pull/384">#384</a>)</dd>
  </dl>
 </article>
@@ -214,7 +214,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/368">#368</a></p><ul><li><b>Code review</b> (9 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (5 findings, no must-fix):</li><li><b>Re-check of the fixes</b> (3 findings): tests added for the untested</li><li><b>Second code review</b> (2 findings): <code>R</code> on a stalled command</li><li><b>After the workflow</b> (a re-check of its last fix, then of the</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/370">#370</a></p><ul><li><b>Code review:</b></li><li><b>Security review:</b> no findings.</li><li><b>Spec review:</b> no must-fix.</li><li><b>Re-check of the fixes:</b> a name note left behind when the outbox</li><li><b>Second code review:</b></li><li><b>Re-check of the second review&#39;s fixes:</b> no bugs; two cases the</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>54 runs: 47 passed, 7 cancelled · median 3 min</dd>
+  <dt>CI</dt><dd>55 runs: 48 passed, 7 cancelled · median 3 min</dd>
   <dt>CodeQL</dt><dd>53 runs: 53 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>16 runs: 16 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 42 min, longest 8 h 8 min (<a href="https://github.com/laraande/apron-tui/pull/349">#349</a>)</dd>
@@ -310,7 +310,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/210">#210</a></p><ul><li><b>Code review</b>, important: (1) docs/HANDCHECK.md said the hand-check runner always comes from <code>main</code>; only publishing enforces that, and <code>RUNNER=pr</code> runs the PR&#39;s own.</li><li><b>Code review</b>, nits (C3–C11): the <code>/add-server</code> follow-ups held a spec bug filed as a chore (split into a Bugs entry, the maintainer&#39;s choice); the chain entry credited the ruleset to #190; CHAIN.md linked the chain entry by its old tit…</li><li><b>Code review</b>, description: nine unexplained terms above &#34;How it was tested&#34;; rewritten.</li><li><b>Security review</b>: no findings (no private data; review rules only made stricter; changed security claims checked against the code).</li><li><b>Re-check</b> of the fix commits: none.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>105 runs: 94 passed, <span class="bad">1 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/48928155041">chore/backlog-kind-field</a>), 10 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>105 runs: 105 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>104 runs: 104 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>4 runs: 3 passed, 1 cancelled · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 36 min, longest 16 h 51 min (<a href="https://github.com/laraande/apron-tui/pull/184">#184</a>)</dd>
  </dl>
