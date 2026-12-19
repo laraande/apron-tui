@@ -385,7 +385,7 @@ func TestMovedRememberedBounded(t *testing.T) {
 
 // The defaults are those of docs/DESIGN.md §4.6, and a partial Limits fills in.
 func TestLimitsDefaults(t *testing.T) {
-	l := Limits{RoomMessages: 10}.withDefaults()
+	l := Limits{RoomMessages: 10}.WithDefaults()
 	if l.RecordBytes != 128<<20 || l.RoomMessagesKeep != 10 || l.RoomMessagesMax != 50000 || l.Rooms != 5000 || l.ReactionSets != 1000 || l.Members != 10000 || l.EvictKeep != 200 {
 		t.Errorf("%+v", l)
 	}
@@ -567,7 +567,7 @@ func TestN37_ReactionCountedThenKept(t *testing.T) {
 }
 
 func TestNegativeLimitsTakeDefaults(t *testing.T) {
-	l := Limits{RecordBytes: -1, EvictKeep: -5, Moved: -1, RoomMessagesKeep: -1}.withDefaults()
+	l := Limits{RecordBytes: -1, EvictKeep: -5, Moved: -1, RoomMessagesKeep: -1}.WithDefaults()
 	d := DefaultLimits()
 	if l != d {
 		t.Errorf("%+v", l)

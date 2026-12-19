@@ -10,6 +10,10 @@ package client
 // the session sends after it, are not worked out here. Nor are the
 // RoomLists that no event follows (a room_update, a thread's ◦, among
 // others): a test feeds those itself.
+//
+// Its room limit is the default one (store.DefaultLimits): past it, the
+// RoomLists of a session whose Limits.Rooms is smaller differ, since
+// that session stops learning rooms sooner (sidebar.learn).
 type RoomRules struct {
 	sb sidebar
 	// relisting: the connection went Listing and no full listing came

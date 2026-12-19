@@ -161,7 +161,13 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	l.st.loadSaved(prev, same)
 	l.newIdentity = true
 	if !same {
-		l.st.mutes = mutes{} // the previous account's
+		l.st.dropMutes() // the previous account's
+		// A request with mute still waiting was echoed into the mutes
+		// just dropped: its reply changed nothing the screen now shows
+		// (found by the code review; N110).
+		for _, r := range l.muteReqs {
+			r.echoed = false
+		}
 		if !you.Status.Set {
 			// §3.3.3, §4.5.2: the previous account's status, and no
 			// status known for this one (found by the M2.2h5 spec
@@ -364,7 +370,7 @@ func (l *loop) probeResult(res jsontext.Value, err error) {
 	for i, id := range ids {
 		rooms[i] = l.roomOf(id, nil)
 	}
-	l.st.side.listing(rooms, true)
+	rooms = l.st.side.listing(rooms, true) // F4: those the sidebar holds
 	l.sendRooms()
 	l.emit(RoomsListed{Joined: rooms, Partial: true})
 }

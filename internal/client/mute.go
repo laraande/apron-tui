@@ -73,7 +73,7 @@ type NotSent uint8
 const (
 	Sent          NotSent = iota
 	NotLive               // the connection is not live
-	NoMutes               // the server has no status capability
+	NoMutes               // the server has no status capability, or dropped it
 	SendFailed            // the request could not be written
 	NotTaken              // the server does not take the status (§4.5.1)
 	NoCommandList         // the server frame lacks ext:command_list or command (commandlist.go)
@@ -202,6 +202,29 @@ func (l *loop) muteReply(id string, err error) bool {
 	}
 	l.emit(res)
 	return true
+}
+
+// noMutes ends the requests with mute, and the me requests with status,
+// still waiting when a server frame drops status (§3.1, §4; N159): the mutes
+// and the status are gone, and a reply that came later would be worded
+// from the cleared state (found by the code review), or set dnd that
+// nothing could undo (found by the re-check of the fixes). Their replies
+// are forgotten; a late me request already had its NoAnswer.
+func (l *loop) noMutes() {
+	for _, id := range sortedKeys(l.muteReqs) {
+		r := l.muteReqs[id]
+		l.conn.Forget(id)
+		l.emit(MuteResult{RoomID: r.room, Mute: r.mute, NotSent: NoMutes})
+	}
+	clear(l.muteReqs)
+	for _, id := range sortedKeys(l.statusReqs) {
+		r := l.statusReqs[id]
+		l.conn.Forget(id)
+		if !r.late {
+			l.emit(StatusResult{Asked: r.asked, NotSent: NoMutes})
+		}
+	}
+	clear(l.statusReqs)
 }
 
 // lostMutes are the results of the requests still waiting when the

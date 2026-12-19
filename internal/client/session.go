@@ -240,6 +240,7 @@ func (s *Session) Run(ctx context.Context) error {
 	defer s.ended.Store(true)
 	defer close(s.events)
 	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved, ctx: ctx}}
+	st.side.max, st.side.log = s.cfg.Limits.Rooms, s.log
 	defer s.saveTaken(st) // before the events close
 	if s.seed != nil {
 		st.side.seed(*s.seed)

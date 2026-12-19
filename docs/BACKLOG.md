@@ -120,41 +120,29 @@ also says which such costs stay here.
 ### On a server without `rooms`, the UI's room list grows without bound
 
 - **Kind:** bug
-- **What goes wrong:** each message from a new room id on a server that
-  does not list rooms adds a sidebar room (`roomLearned`,
-  internal/ui/rooms.go), and each addition sorts every room of every
-  server again. The store drops untracked rooms past its room limit
-  (5,000); the UI keeps them all. A hostile server sending cheap
-  messages from 100,000 room ids stalls the Bubble Tea goroutine; the
-  relay then fills and blocks the session.
+- **What goes wrong:** the rooms learned from messages and from the
+  probe now stop at the store's room limit (fix ui-rooms-learned-cap,
+  2026-12-19), but a `room_update` still adds a sidebar row for each
+  room in its `joined`, with no bound (`sidebar.update`,
+  internal/client/roomlist.go, from `liveRoomUpdate`,
+  internal/client/live.go), and a whole RoomList goes out after each
+  frame. The loop applies `room_update` whenever it has a store
+  (internal/client/loop.go), on a server without `rooms` too. A
+  hostile server sending one `room_update` per new room id makes each
+  RoomList build, sort and compare every row, and the UI rebuild and
+  sort its sidebar: n² row visits on both sides, until the relay fills
+  and blocks the session.
 - **Where seen:** the M2 code review (2026-12-15, seams pass), by
-  reading the code. A bound on the frozen no-`rooms` path (design-m2
-  decision 6), not a new feature.
+  reading the code; narrowed to `room_update` by the spec review of
+  fix ui-rooms-learned-cap (2026-12-19).
 - **Severity:** low: a hostile or broken server only, but the stall
   lasts until the process is killed, which loses unsent posts (so not
   a known gap of docs/DESIGN.md §9.10).
-- **Fix:** the fix lane (`internal/ui`): stop learning rooms from
-  messages past the store's room limit, with a log line, or learn only
-  the rooms the session reports.
-
-
-### A server frame without `status` keeps a pause in force
-
-- **Kind:** bug
-- **What goes wrong:** after you pause everything (or mute a room), a
-  later `server` frame on the same connection that drops the `status`
-  capability clears your chosen status but not your mutes
-  (`applyServer`, internal/client/loop.go). Nothing rings, the quiet
-  mark stays on, and you cannot undo it: `SetMute` now answers "no
-  mutes". It lasts until the next sign-in. §3.1: a later server frame
-  replaces the last one whole.
-- **Where seen:** the M2 code review (2026-12-15, `client`), by reading
-  the code.
-- **Severity:** low: needs a server to drop `status` mid-connection;
-  you miss bells until a reconnect.
-- **Fix:** the fix lane (`internal/client`): clear the mutes in the
-  same branch and mark them changed; a test beside
-  `TestStatusDroppedWithCapability` that pauses first.
+- **Fix:** the fix lane (`internal/client`). A `joined` is a listing,
+  and docs/DESIGN.md §4.6 keeps joined rooms past the room limit, so a
+  cap is not the plain answer: the user decides whether a `room_update`
+  on a server without `rooms` is ignored (spec 3.1, 4.2.3), and how
+  many joined rooms one server may list.
 
 ### Status notifications and `rooms` toggles grow client state without bound
 
@@ -763,6 +751,58 @@ also says which such costs stay here.
 - **Fix:** fix lane: set `Unsaved` only for credentials ephemeral from
   the start (a token given for one run), or leave out the `--save` hint
   once a save was refused.
+
+### A `status` notification after a frame without `status` mutes again
+
+- **Kind:** bug
+- **What goes wrong:** three paths apply a mute or your status whatever
+  the current server frame lists: `statusNotice`
+  (internal/client/bell.go) applies a `status` notification, the reply
+  to a waiting rename `me` request applies `you.status` (name.go), and
+  a `user` notification applies `you.status` (identity.go). A late echo
+  of a pause or room mute sent just before a frame that drops `status`,
+  a rename answered after it with `"status":"dnd"`, or any such
+  notification from a broken server, sets the mute or dnd again after
+  the frame cleared it. `SetMute` and `SetStatus` then answer "no
+  mutes" / "no status", so it cannot be undone until the next sign-in,
+  and the bell stays silent. N159 (c) asks whether a client ignores
+  them.
+- **Where seen:** the code and spec reviews of
+  fix/status-drop-keeps-mutes, 2026-12-19, by reading the code.
+- **Severity:** low: needs a server to drop `status` mid-connection,
+  then either a request in flight (a mute, or a rename) or a broken
+  server sending a mute or status with none in flight.
+- **Fix:** fix lane (`internal/client`): ignore a `status` notification
+  with `mute`, and `you.status` in a rename reply or a `user`
+  notification, while the server frame lists no `status`; decide with
+  it whether the sign-in's `you.status` follows the same rule. The
+  tests that send `status` notifications on a server without `status`
+  change with it, so the brief says so: those on `histServer`, through
+  `connect` or `liveAt100` (grep for `Notify("status"`), such as
+  `TestN102_MutesKeptOverSignIn`, `TestN102_StatusFrameAgainBeforeLive`,
+  `TestNotifyMutes`, `TestQuiet`, `TestRoomScope` and
+  `TestN103_TimedMuteEndsLocally`.
+
+### The Preferences and pause hand checks fail on old text
+
+- **Kind:** bug
+- **What goes wrong:** two hand-check scenarios look for Preferences
+  text that has changed. `handcheck/m2.2h1.hc` fails its first check at
+  `see "To change: create"`: with no config.toml the overlay now says
+  `To change: e creates it, …` (since slice M2.2h6, 2026-12-06,
+  `internal/ui/prefs.go`). `handcheck/m2.2h3.hc` fails its timed-mute
+  check at `see "p pauses" above "m in the sidebar mutes a room."`: the
+  footer's second part is not on screen after the scroll, so its pause
+  checks never run.
+- **Where seen:** the hand check of fix/status-drop-keeps-mutes,
+  2026-12-19, on the branch and against main's text; a copy of
+  m2.2h3 without that one line passed all 9 checks.
+- **Severity:** low: the app is right; a PR that runs these scenarios
+  reports failures that are not its own, and the pause checks go
+  unrun.
+- **Fix:** fix lane: update both scenarios to today's Preferences text
+  (the m2.2h3 footer check to what the box shows after the scroll),
+  and run them with `make handcheck`.
 
 ## Before the first release
 

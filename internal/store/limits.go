@@ -61,7 +61,10 @@ func DefaultLimits() Limits {
 	}
 }
 
-func (l Limits) withDefaults() Limits {
+// WithDefaults returns the limits a store made with l keeps: each field
+// that is zero or negative set to its default (DefaultLimits), and
+// RoomMessagesKeep and RoomMessagesMax put on either side of RoomMessages.
+func (l Limits) WithDefaults() Limits {
 	d := DefaultLimits()
 	l.RecordBytes = orDefault(l.RecordBytes, d.RecordBytes)
 	l.RoomMessages = orDefault(l.RoomMessages, d.RoomMessages)

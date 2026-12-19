@@ -551,11 +551,22 @@ func (l *loop) applyServer(srv proto.Server) error {
 	l.st.side.server(&srv)
 	l.sendRooms()
 	l.emit(ServerChanged{Server: srv, OtherVersion: srv.Apron != 10 && srv.Apron != 11})
-	if !srv.HasCapability("status") && l.st.statusKnown {
+	if !srv.HasCapability("status") {
 		// §3.1: the frame fully replaces the last; without status there
-		// is no chosen status, and dnd silences nothing (found by the
-		// M2.2h5 spec review).
-		l.st.setStatus("", false, l.emit)
+		// is no chosen status and no mutes, so nothing silences the bell
+		// (found by the M2.2h5 spec review; the mutes by the M2 review).
+		// N159: the first frame of a connection is followed by the
+		// sign-in, which drops the mutes kept with the N102 hold
+		// (signin.go). A request with mute, or a me request with
+		// status, still waiting ends as NoMutes: its reply would be
+		// worded from, or undo, the cleared state.
+		if !first {
+			l.st.dropMutes()
+		}
+		l.noMutes()
+		if l.st.statusKnown {
+			l.st.setStatus("", false, l.emit)
+		}
 	}
 	l.startPing(srv.Ping)
 	if l.st.store == nil {

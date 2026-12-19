@@ -86,7 +86,7 @@ func New(cfg Config) *Store {
 		reax:   map[LogID]*reactionState{},
 		gone:   map[LogID]trimmed{},
 		raised: map[string]bool{},
-		lim:    cfg.Limits.withDefaults(),
+		lim:    cfg.Limits.WithDefaults(),
 		grown:  map[string]bool{},
 		seed:   maphash.MakeSeed(),
 	}
