@@ -237,7 +237,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N139 | Length of room and user ids in the positions files | upstream | M2 | `TestN139_PositionsFileStaysWithinLimit`, `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`, `TestSaveOverLimitDropsLongestActiveRoomsLast`, `TestSnapshotLeftOutIsForgotten` | open, interim; found in the fix-positions-file-over-limit spec review, 2026-12-16 |
 | N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads) |
 | N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice |
-| N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped`, `TestN142_RoomSetExactNeverChanged`, `TestN142_RenameAlreadyHeld` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile`; `room_set`'s change: M3.2a1 (B2), the same; the UI's "already" at typing: M3.2a3 (B6), `TestN142_RenameAlreadyHeld`; open: that check while offline or not yet listed (the user decides) |
+| N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped`, `TestN142_RoomSetExactNeverChanged`, `TestN142_RenameAlreadyHeld`, `TestN142_RenameQueuedWhenNotListed` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile`; `room_set`'s change: M3.2a1 (B2), the same; the UI's "already" at typing: M3.2a3 (B6), `TestN142_RenameAlreadyHeld`; the input checks only while live and listed, the user, 2026-12-19 |
 | N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery`, `TestN143_RoomWritesSentOnFailedRecovery` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why; a join or leave is written, not held (M3.1d1, decided by the user, 2026-12-17: its check reads only the sidebar); so are a room change, add and remove (M3.2a1, B4: a change reads only a joined room's record, an add or remove nothing) |
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
 | N145 | The link from a `~private` notice to the command it answers | upstream | M3 | `TestN145_PrivateNoticeWhileWritten`, `TestN145_RoomlessAnswerUnderItsLine`, `TestN145_RoomlessAnswerKeptOnFailure`, `TestN145_RoomlessAnswerWithNameWritten`, `TestN145_AnswerAfterTheRoomLeft` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim, set in M3.1b4 (B5): linked while the command is written with no result and the rooms are the same (or both none), shown under its line in the server log; observed: aprond sends `/help`'s notice before its result, in the command's room, by reading its source, 2026-12-17; the live check is `handcheck/m3.1b4.hc`; linking while stalled and a roomless answer's 3 lines kept by the user, 2026-12-17 (N145's Cost) |
@@ -4400,15 +4400,14 @@ meanwhile`.
   queued behind it and the client's check decides when its turn comes (a
   change that ends with `Holds` says the same words). Test:
   `TestN142_RenameAlreadyHeld` (`internal/ui`).
-  Open (M3.2a3 spec review, 2026-12-19; the user decides): the input's
-  check runs in any connection state, while the client's
-  (`roomSetWrite.check`) trusts a record only for a joined room on a
-  listed connection. Offline, or after a reconnect before the room
-  list, a room renamed meanwhile by another member is compared on its
-  stale title, and a `/rename` back to that title says `already has
-  that name` with nothing queued. Interim: as B6 reads, the client's
-  held value in any state. The other answer: the input checks only
-  while the server is live and listed, and otherwise queues.
+  The input checks only while the server is live and its room list
+  came on this connection, the records the client's own check
+  (`roomSetWrite.check`) trusts; offline, or after a reconnect before
+  the room list, the line is queued and that check decides, so a title
+  is compared only on a record current on this connection (a
+  `room_update` still on its way can still be missed) (found by the
+  M3.2a3 spec review; decided by the user, 2026-12-19). Test:
+  `TestN142_RenameQueuedWhenNotListed` (`internal/ui`).
 
 ### N143. A write that sets state in a room whose recovery failed (§1.2; D§5.4)
 

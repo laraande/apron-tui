@@ -143,9 +143,12 @@ func (m *Shell) changeCmd(text string, f []string, kind changeKind) tea.Cmd {
 	} else {
 		was = r.desc
 	}
-	if value == held && !changeWaits(s, ref.id, kind) {
-		// B6, N142: an exact comparison. While an earlier change of the
-		// same field waits, the newest line is queued behind it (B7).
+	if value == held && s.state == client.Live && s.listed && !changeWaits(s, ref.id, kind) {
+		// B6, N142: an exact comparison, only with the records the
+		// client's own check trusts (live, and listed on this
+		// connection); otherwise it is queued and that check decides.
+		// While an earlier change of the same field waits, the newest
+		// line is queued behind it (B7).
 		m.accepted(text)
 		return m.say(name.String()+" "+kind.alreadyWords()+"; nothing sent", stFaint)
 	}

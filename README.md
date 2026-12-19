@@ -372,7 +372,9 @@ replies and reactions come in the next versions. What it has:
   topic of #ops (was: pager rota)`. A name or topic the room has already
   says `#ops already has that name; nothing sent` (`already has that
   topic`, `already has no topic`), unless an earlier change of the same
-  field is still waiting: then the line is queued behind it. An error
+  field is still waiting, or the server is not connected or has not
+  listed its rooms yet: then the line is queued, and the client checks
+  again when its turn comes. An error
   shows as `could not rename #ops: <why>`; a server that cannot do it
   says `<server> cannot rename rooms: nothing changed` (`cannot change
   topics`), and one older than protocol 10, or one that names no

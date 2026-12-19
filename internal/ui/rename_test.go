@@ -380,6 +380,35 @@ func TestN142_RenameAlreadyHeld(t *testing.T) {
 	}
 }
 
+// C7 (B6; N142): the check at typing trusts the value held only while the
+// server is live and its room list came on this connection, as the
+// client's own check does; otherwise the change is queued, even with the
+// value held, and that check decides when its turn comes.
+func TestN142_RenameQueuedWhenNotListed(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		state  client.State
+		listed bool
+	}{
+		{"offline", client.Backoff, true},
+		{"connecting", client.Connecting, false},
+		{"live, not listed yet", client.Live, false},
+	} {
+		for _, line := range []string{"/rename general", "/topic on call", "/topic"} {
+			m, _, rec := renameShell(Options{}, 100, 30)
+			described(m, "general", "on call")
+			if line == "/topic" {
+				described(m, "general", "")
+			}
+			m.servers[0].state, m.servers[0].listed = tc.state, tc.listed
+			joinLineRun(m, line)
+			if len(rec.rec) != 1 || strings.Contains(noteText(m), "already") || len(m.draft) != 0 {
+				t.Errorf("%s, %q: changes %v, bar %q, draft %q", tc.name, line, rec.rec, noteText(m), string(m.draft))
+			}
+		}
+	}
+}
+
 // C8 (B7): behind a waiting change of the same field of the same room, the
 // held value is queued; another field or room does not hold the check.
 func TestRoomChangeQueuedBehindWaiting(t *testing.T) {
