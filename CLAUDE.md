@@ -89,14 +89,10 @@ renderer: feed each case whole and one byte at a time; screens must match).
   opens, or before the branch is pushed (a tooling or docs branch
   pushed as its claim counts as opened); fixes after that are new
   commits.
-- Following main: a slice or fix branch is rebased only by the planner,
-  with `.claude/scripts/rebase.py` (docs/PROCESS.md, "Rebasing a branch"):
-  before a build only when the builder can't go on against its base (a
-  check red on base that main has fixed), and once in pr-ready (step 4,
-  before the PR opens), never during a build,
-  never by an agent. Before the PR opens, rebase; after it opens, merge
-  main in only when it conflicts (GitHub doesn't require an up-to-date
-  branch, and each update reruns CI).
+- Following main: only the planner rebases a slice or fix branch, with
+  `.claude/scripts/rebase.py`, never an agent (docs/PROCESS.md,
+  "Rebasing a branch", says when). After a PR opens, merge main in only
+  when it conflicts (CONTRIBUTING.md, "Pull requests and CI").
 - Finish a PR with the `pr-ready` skill: it holds the steps in order, the
   review table and the PR description template, and runs the checks and
   reviews in background agents. A hook refuses
@@ -106,10 +102,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - A slice or fix is built from its brief (`slice-brief`, `fix-brief`) by
   the `brief-to-pr` workflow the planner starts: one Sonnet builder agent
   in the branch's worktree, then the checks, the reviews and their fixes
-  in agents. A question never ends a run: it gets an interim answer and
-  goes to the user at the end, with the PR a draft until it is answered.
-  When the run returns, the same session goes on with `pr-ready`
-  (docs/PROCESS.md, "The workflow"). The slice-build chain was parked on
+  in agents. A question never ends a run (docs/PROCESS.md, "The
+  workflow", rule 1). When the run returns, the same session goes on
+  with `pr-ready`. The slice-build chain was parked on
   2026-12-14 and its machinery removed; its design is archived in
   docs/chain/.
 - Reviews depend on the kind of PR, on the full branch diff against

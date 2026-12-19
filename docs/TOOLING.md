@@ -47,18 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A rule restated across the guides drifts between its copies
-
-What hurt: one triage rule was written out in eight guides (agents,
-skills, the workflow prompt, PROCESS, STANDARDS, BACKLOG); the copies
-disagreed ("data lost" against "lost or changed"), and two code reviews
-spent most of their findings on the drift.
-Evidence: #400, 2026-12-18; hits: 1.
-Fix sketch: `guide_dupes.py` finds the copies, and triage has one
-home (pr-ready, #405); next, one home each for the builder's rules,
-the workflow's questions and rebasing, and the hand-check runner.
-Size: M.
-
 ### rebase.py takes a later brief correction for the brief commit
 
 What hurt: a fix's brief was corrected after the run by a commit of its
@@ -84,6 +72,21 @@ Fix sketch: the workflow reruns `make handcheck` when a fix changes a
 `handcheck/*.hc` file, or pr-ready's "After a workflow run" names that
 rerun as a step before the fold.
 Size: S.
+
+### The code-review skill gives no report on its retry too
+
+What hurt: in a brief-to-pr run, the second code review's skill
+finished with no report, not even its HEAD and shortstat lines, on
+the first try and on the one more try #429 added; the agent reviewed
+the diff itself, as pr-ready allows, and the skill's review was lost.
+Evidence: run wf_222fe502-c51 (#433, the second code review; its
+first code review ran the skill fine), 2026-12-19; hits: 1 (#412,
+#415, #418 and #423 before the retry).
+Fix sketch: find why the skill ends with no report in a workflow
+agent (its own subagent's result not waited for, or its output
+dropped) before more retries; until then the agent's own review
+stands.
+Size: M.
 
 ### A bare `make` builds no binary
 

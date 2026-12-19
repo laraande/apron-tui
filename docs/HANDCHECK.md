@@ -119,9 +119,9 @@ again and the client's raw output is never replayed.
 The report page shows them in a **frame stepper**: the panes side by
 side as the report draws them, a frame at a time, with the step and the
 time beside it; previous and next, the first and last frame, and a jump
-to each check's frames. A scenario with a failed check opens at the
-first failed check's last frame. The stepper is plain HTML and CSS (a
-radio button per frame, visually hidden but kept for keyboard stepping,
+to each check's frames; where it opens is in handcheck/README.md, the
+home of what the built runner does. The stepper is plain HTML and CSS
+(a radio button per frame, visually hidden but kept for keyboard stepping,
 `:checked` showing its frame, a radio group per scenario), so it works
 with script off. One small inline script adds **playback**, as a chess
 site replays a game: play moves to the next frame about once a second
@@ -400,9 +400,8 @@ Pages is public, like the repository. Before a report leaves the machine:
 
 On the Mac, publishing works like the comment in #75: after a `PR=` run
 the runner renders what it would publish into the run's folder, shows its
-path, and asks `Publish this report to Pages and post the comment? [y/N]`,
-default no; `PUBLISH=yes` or `PUBLISH=no` answers up front, and with no
-terminal it publishes only when told to. This question replaces the
+path, and asks first, default no (handcheck/README.md gives the
+question and its `PUBLISH=` answers). This question replaces the
 comment's; `COMMENT=yes` still posts the text-only comment without
 publishing (for a run that can't be repeated, say). `handcheck publish
 <run dir>` publishes a run read earlier. The push goes to `gh-pages`
