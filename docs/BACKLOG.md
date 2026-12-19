@@ -734,6 +734,45 @@ lost data, a crash or a stall: the §9.10 list).
   for `Expired`, `InvalidReply` and a written and an unwritten
   `OtherUser` in `TestRoomChangeFailed`.
 
+### `tail '#title'` stays silent where `room_list` is refused
+
+- **Kind:** bug
+- **What goes wrong:** on a server that offers `rooms` but answers
+  `room_list` with `denied` or `unsupported` (N62), no full listing
+  comes, every `RoomList` has `Listed` false, and no history probe runs
+  (it runs only without `rooms`). A `'#title'` filter then never says
+  the no-match line, never resolves at a join, and filters out the
+  room's messages (whose `room_id` is not the title) without a word.
+  README's `'#room'` row limits "prints once you join it" to "a server
+  with a room list", which such a server reads as.
+- **Where seen:** the second code review of fix/tail-room-filter,
+  2026-12-19, by reading the code; main was silent here too.
+- **Severity:** low: no known server refuses `room_list`; a room id
+  still works there.
+- **Fix:** fix lane (`cmd/apron-tui/tail.go`): at the first Live of a
+  connection with no full listing, say that only a room id works there
+  for an unresolved name; the README says so too. The line's words are
+  the user's to agree.
+
+### `tail '#title'` keeps the first room's id across a new identity
+
+- **Kind:** bug
+- **What goes wrong:** once a `'#title'` resolves, tail keeps that room
+  id for the run (N44, F2 of docs/briefs/fix-tail-room-filter.md). After
+  a reconnect as a new guest identity (D1), or after leaving the room
+  and joining another with the title, tail says "#Lobby is not among
+  your joined rooms now; printing its messages if any arrive" and never
+  prints the room with that title in the new listing.
+- **Where seen:** the second code review of fix/tail-room-filter,
+  2026-12-19, by reading the code; the brief kept the resolved case as
+  it was.
+- **Severity:** low: `tail --guest` with a title, and a server that
+  gives a new guest identity on reconnect.
+- **Fix:** fix lane: when a room resolved by title is missing from a
+  full listing, clear the id and match the name again (N44's interim
+  and the README updated); or record in N44 that the first match holds
+  for the run. The user decides which.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -2245,3 +2284,20 @@ leave `rooms` out:
 - **Done when:** on a fakeserver without `rooms`, a room recovers what was
   sent while disconnected, and `tail --resume` prints each message once
   across a restart.
+
+### `tail '#title'` promises a join on a server without `rooms`
+
+- **Kind:** bug
+- **What goes wrong:** on a server without `rooms`, the first partial
+  listing that does not resolve a `'#title'` prints "tail: no joined room
+  is #Lobby; printing it once you join it". There no join resolves the
+  name (no full room list comes); only a later probe's partial listing,
+  at a reconnect or an identity change, can. Messages of the room (id
+  `lobby1`) do not print meanwhile, against what the line says.
+- **Where seen:** the second code review of fix/tail-room-filter,
+  2026-12-19, by reading the code; pinned with today's words by
+  `TestN44_RoomlessPartialListingSaysNoMatchOnce`.
+- **Severity:** low: no server without `rooms` is in use.
+- **Fix:** with the support of servers without `rooms` (this section):
+  give this state its own words (the user's to agree; the brief allowed
+  only the F1 line), and test them.
