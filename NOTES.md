@@ -222,7 +222,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N124 | A room asked for as private that comes back without `private: true` | upstream | M3 | `TestN124_PublicRoomNotOpened`, `TestN124_CheckAfterFollowEnds`, `TestN124_CheckEnds`, `TestN124_CheckKeepsOtherServersFollow` | open, interim; found in the plan PR's spec review, 2026-12-11; interim answer: not opened, warned about, not left, M3.2a2, 2026-12-18; unchecked: a result with no valid `room_id` and a lost reply (the sidebar's lock the only sign; kept, the user), found in a2's spec review |
 | N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | (at the links slice) | open; found in the plan PR's spec review, 2026-12-11 |
-| N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | `TestN126_UnsupportedEndsMemberWrite` (the client's half, M3.2a1), `TestN126_InviteRemoveUnsupported` (the words, M3.2a4) | open; clarification needed; found in the plan PR's spec review, 2026-12-11 |
+| N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | `TestN126_UnsupportedEndsMemberWrite` (the client's half, M3.2a1), `TestN126_InviteRemoveUnsupported` (the words, M3.2a4) | open; clarification needed; found in the plan PR's spec review, 2026-12-11; observed: aprond (`3b08304`) takes `room_join` and `room_leave` with a `user_id` and answers an unknown user with an error (`Unknown user "nobody"`), not `unsupported` (`handcheck/m3.2a4.hc`), M3.2a4, 2026-12-19 |
 | N127 | Order of a new thread's `updated` and its first moved snapshot | upstream | M2 | `TestN127_RoomWithoutRecordTakesWatermarkAtFirstChange`, `TestN127_NoRoomsServerStartsAtZero`, `TestN127_ProvisionalMarkRetakenOnce`, `TestN127_RecordDoesNotMoveReadBackOrTrackedRoom`, `TestN127_ProvisionalFlagGoesWithMark`, `TestN127_ProvisionalFlagGoesAtAccountChange`, `TestN127_ProvisionalThreadThenJoined`, `TestN127_ProvisionalThreadThenRelisted`, `TestN127_RoomsAppearingEndsNoRoomsFallback`, `TestN127_RoomsDisappearingStartsNoRoomsFallback` | open, interim; clarification needed; found by the spec review of fix-thread-edit-unread, 2026-12-11 |
 | N128 | The divider and your own messages after the saved cursor | ours | M2 | `TestN128_OwnMessageMovesDivider`, `TestN128_OwnMessageMovesDividerBackInView`, `TestN128_OwnMessageAfterViewComes`, `TestN128_OwnMessageAfterViewMovesSelection`, `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`, `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`, `TestN128_SwitchInInputDividerAfterOwnMessage`, `TestReadLogDividerOwn` | open, interim; refines N96; found in reads.log, 2026-12-10 |
 | N129 | A message of the view part shown only by an edit in a middle trim's cut | ours | M2 | `TestN129_ViewPartShownByLogHidesUntilGapLoads` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
@@ -3994,6 +3994,10 @@ same spec review.
   `/rename` and `/topic`.
 - Tests: `TestN126_UnsupportedEndsMemberWrite` (`internal/client`),
   `TestN126_InviteRemoveUnsupported` (`internal/ui`).
+- Observed (M3.2a4, 2026-12-19): aprond (`3b08304`) takes `room_join`
+  and `room_leave` with a `user_id` and answers an unknown user with an
+  error, `Unknown user "nobody"`, not `unsupported`
+  (`handcheck/m3.2a4.hc`).
 
 ### N127. Order of a new thread's `updated` and its first moved snapshot (§4.2.3, §4.3.1, §4.4, §4.2.1)
 
