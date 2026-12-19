@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 426,
+  "head": "3207e002655f42eb31563e9bb1a45ea7b5948996",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "cd586d218906ca350e3cf3ea0fe59929d89ea97e",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-18T20:23:53-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-outbox-twin-name-rows.hc",
+      "sha256": "ff2c08dba23ef741050a9392d75c5eb0262b8c3369d51ddda7b2776b83d5fbc7",
+      "checks": [
+        {
+          "label": "your name is changed to Sam, as the other user's",
+          "result": "pass"
+        },
+        {
+          "label": "your first post, delivered, shows (@ in its header, the other Sam's too",
+          "result": "pass"
+        },
+        {
+          "label": "your third post, rate limited, is a pending row that shows (@ too",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=426",
+  "published_by": "laraande"
+}
