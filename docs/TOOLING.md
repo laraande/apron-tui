@@ -73,6 +73,18 @@ Fix sketch: the workflow reruns `make handcheck` when a fix changes a
 rerun as a step before the fold.
 Size: S.
 
+### The code-review skill gives no report on its retry too
+
+What hurt: in a brief-to-pr run, the code review's skill finished with
+no report on both tries, and the agent's own review replaced it.
+Evidence: run wf_222fe502-c51 (#433), 2026-12-19; hits: 1 (#412,
+#415, #418 and #423 before the retry).
+Fix sketch: tried in #446 (the skill's forked review took the agent's
+StructuredOutput tool; the prompt now forbids it). Remove this entry
+when the next run's code-review result carries the report; if it is
+empty again, add the hit and look further.
+Size: M.
+
 ### A bare `make` builds no binary
 
 What hurt: someone trying apron-tui checked it out, ran `make` and got
