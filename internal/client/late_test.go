@@ -531,3 +531,54 @@ func TestN13_OtherDropsClearSuspects(t *testing.T) {
 		})
 	})
 }
+
+// A page of another row that applies is not the retry of the timed-out
+// load: row A's load timed out, row B's page applies, and A's oversized
+// reply then closes the connection: A is still blamed.
+func TestN13_OtherRowPageKeepsTimedOutLoadSuspect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := gapRoom(t, nil)
+		minLimit(h)
+		h.s.LoadOlder("a", 801) // row 501, older
+		c.Take("history", `{"room_id":"a","before":"800"}`)
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		h.s.LoadGap("a", 501, FromAbove) // row 501, newer: another load
+		hr := c.Take("history", `{"room_id":"a","after":"501","before":"800"}`)
+		c.Reply(hr.ID, page("501", "700", true, "1000", "1", m("600", "600", "a")))
+		synctest.Wait()
+		c.Notify("message", big("1100"))
+		c.ExpectClosed()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1000", "1")), nil)
+		synctest.Wait()
+		onLoop(h, func(*loop) {
+			if !h.s.st.tracks["a"].loadTooLarge {
+				t.Error("loadTooLarge not set: the other row's page cleared the suspect")
+			}
+		})
+	})
+}
+
+// A recovery that completes without any history reply on the connection
+// (a head at or below C, a floor past H) did not retry the timed-out
+// request: it stays a suspect.
+func TestN13_CompletionWithoutReplyKeepsSuspect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c = reconnectAt120(t, srv, c)
+		c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		onLoop(h, func(l *loop) {
+			tr := l.st.tracks["a"]
+			r := &recovery{room: "a", h: 100}
+			tr.rec, tr.phase = r, PhaseRecovering
+			l.complete(tr, r) // as step 3 does for a head at C: no request
+			if len(l.late) != 1 {
+				t.Errorf("%d suspects after a completion without a reply", len(l.late))
+			}
+		})
+		_ = srv
+	})
+}

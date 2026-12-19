@@ -51,6 +51,7 @@ type recovery struct {
 	resend bool // started again after a wait: send req, do not start over
 	slot   bool // holds one of the Slots
 
+	replied  bool        // a valid history reply came to this recovery (N13)
 	restarts int         // buffer overflows on this connection (V-P-4)
 	low      store.LogID // the least log_id buffered since the last overflow
 	pages    int         // forward pages of this run, for the cap (I2c)
@@ -520,6 +521,7 @@ func (l *loop) retryWait(m retryWaitMsg) {
 // and takes the next step (docs/DESIGN.md §6.4 steps 3 and 4).
 func (l *loop) page(r *recovery, res *proto.HistoryResult, p store.Page) {
 	t := l.st.tracks[r.room]
+	r.replied = true // N13: a valid reply, within the read limit
 	if !r.newest {
 		after, _ := proto.ParseLogID(r.req.After)
 		if p.Bound > after {
@@ -614,9 +616,13 @@ func (l *loop) complete(t *track, r *recovery) {
 			l.store.Cover(room, ri.Floor, ri.Floor-1)
 		}
 	}
-	// N13: the room recovered on this connection, so a request of it that
-	// timed out was not the oversized reply: it is no suspect.
-	l.dropLateOf(room, true, false)
+	// N13: the recovery got a history reply on this connection and
+	// completed, so a request of the room that timed out was not the
+	// oversized reply: it is no suspect. A completion without any reply
+	// (a head at C, a floor past H) retried nothing.
+	if r.replied {
+		l.dropLateOf(room, true, false)
+	}
 	wasFailed := t.failed
 	t.phase, t.tipped, t.rec, t.failed, t.waits, t.delayed, t.retried = PhaseLive, true, nil, false, 0, false, false
 	t.minH, t.dropLo = 0, 0

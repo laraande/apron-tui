@@ -582,9 +582,10 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 		l.failLoad(t, p, PageLoad{Reason: c.reason, Message: c.message})
 		return
 	}
-	// N13: a page of the room applies, so a load of it that timed out was
-	// not the oversized reply: it is no suspect.
-	l.dropLateOf(p.room, false, true)
+	// N13: this page applies, so the load of the same row (and side) that
+	// timed out was not the oversized reply: it is no suspect. Another
+	// row's stays one.
+	l.dropLateIf(p.room, func(r lateReq) bool { return r.load && r.row == p.row && r.older == p.older })
 	// B7, N13: the halved limit stays for the room until the process ends.
 	t.load, t.loadWaits, t.loadTooLarge = nil, 0, false
 	if t.loadFail != nil && t.loadFail.Row == p.row {

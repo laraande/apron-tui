@@ -176,13 +176,12 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		// one's; the watched room still counts (trackable).
 		clear(l.st.opened)
 		l.st.resetReads() // the read cursors are the previous account's
-		// B3: so were the page loads asked, their failures and step 7
-		// (found by the code and spec reviews: only authResult dropped
-		// them).
-		for id, t := range l.st.tracks {
-			l.st.dropLoad(l, id, t)
-		}
 	}
+	// B3: another account's page loads asked, their failures and step 7
+	// were the previous one's (found by the code and spec reviews); the
+	// recoveries' requests that timed out are the previous identity's for
+	// any change (N13).
+	l.forgetRequests(!same)
 	copied := false
 	if same && l.st.known != nil && l.ctx.Err() == nil {
 		// Step 1, N70: the new user_id takes the old one's positions,
@@ -216,7 +215,6 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		if r := t.rec; r != nil {
 			l.stopRequest(r)
 		}
-		l.dropLateOf(id, true, false) // N13: the previous identity's
 		if t.delay != nil {
 			t.delay.Stop()
 			t.delay = nil

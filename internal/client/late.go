@@ -67,17 +67,35 @@ func (l *loop) dropLate(id string) {
 // account changed (they are no longer a suspect: the request was
 // forgotten for another reason than its timeout).
 func (l *loop) dropLateOf(room string, recoveries, loads bool) {
+	l.dropLateIf(room, func(r lateReq) bool { return r.load && loads || !r.load && recoveries })
+}
+
+// dropLateIf forgets the room's suspects that match.
+func (l *loop) dropLateIf(room string, match func(lateReq) bool) {
 	if len(l.lateIDs) == 0 {
 		return // the common case, for each of many tracked rooms
 	}
 	var drop []string
 	for _, id := range l.lateIDs {
-		if r := l.late[id]; r.room == room && (r.load && loads || !r.load && recoveries) {
+		if r := l.late[id]; r.room == room && match(r) {
 			drop = append(drop, id)
 		}
 	}
 	for _, id := range drop {
 		l.dropLate(id)
+	}
+}
+
+// forgetRequests forgets what the rooms' requests of the previous identity
+// left: the recoveries' requests that timed out (N13) are no suspect for
+// the new one, and with loads (another account) the page loads, their
+// failures and step 7 go (B3). authResult and changeIdentity both call it.
+func (l *loop) forgetRequests(loads bool) {
+	for id, t := range l.st.tracks {
+		if loads {
+			l.st.dropLoad(l, id, t)
+		}
+		l.dropLateOf(id, true, false)
 	}
 }
 
