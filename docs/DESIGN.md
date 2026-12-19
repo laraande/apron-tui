@@ -3423,6 +3423,8 @@ a middle trim keeps (D§4.6).
 
 ### 8.7 Input and commands
 
+How commands are named, take arguments and answer: D§8.15.
+
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
 | `Enter` sends | `message {room_id, body:{text, format:"markdown", mentions?}, reply_to?}` (§3.5.1). Through the outbox (D§5.4). Confirmed by the result's `message_id`; shown when the broadcast arrives. | - | - |
@@ -3470,8 +3472,8 @@ the server as a `command` is not checked this way: it keeps its line
 breaks, and loses only the spaces and line breaks at its end (slice
 M3.1b2, B4; N144). The names of the table's other rows go to the server
 as a `command` until their slices make them local: `/thread`,
-`/members`, `/log` and `/server` (B14; `/leave` is local from slice
-M3.1d2, `/join` from slice M3.1d3). `/upload` and
+`/members` and `/log` (B14; `/server` stays the server's, D§8.15;
+`/leave` is local from slice M3.1d2, `/join` from slice M3.1d3). `/upload` and
 `/notify` are kept back until M4: a line
 whose first word is one of them says `/upload comes with M4` (or
 `/notify comes with M4`) as a warning, is never sent, and the draft is
@@ -3885,8 +3887,9 @@ the connection dropped, or why. The details are settled on the M2.4
 mockup; this is what it must cover.
 
 - **One overlay per server**, opened by a key (`F3` anywhere, `S` in
-  selection mode and the sidebar cursor; a `/log` or `/server` command can
-  open it too from M3, added then to the local commands of D§8.7).
+  selection mode and the sidebar cursor; a `/log` command can
+  open it too (never a local `/server`, D§8.15) from M3, added then to
+  the local commands of D§8.7).
   Its top shows the server: address (without its
   query, which may carry a secret, as in `debug.log`, D§9.6; the CLI's
   lines and the UI's ws:// questions show it so too, and a command
@@ -4287,6 +4290,130 @@ it (D§7.1).
   per server, `asking…` on the heading meanwhile. Under 60 columns there
   is no sidebar: `/status` does it (slice M3.1b3). Idle reports do not
   change: they report the presence, which is apart from the chosen status.
+
+### 8.15 Command conventions
+
+How the commands of the input (D§8.7) and of the command line are named,
+take their arguments and answer, so that each new command follows them
+instead of deciding them again (agreed by the user, 2026-12-18, at the
+start of M3.2, as an answer to revisit as the project learns more). A
+slice that adds a command cites this section, and states only where it
+departs from it. What came before it keeps its names and texts (below,
+"Exceptions").
+
+**Names.**
+
+1. The word other chat clients use (IRC, Slack), where one exists:
+   `/join`, `/leave`, `/nick`, `/status`, `/mute`, `/thread`, `/quit`,
+   and for rooms `/create`, `/rename`, `/topic`, `/invite`, `/remove`.
+   The user chose familiar words over one word per object (`/room
+   create`), after a side-by-side mockup (docs/mockups/m3.2-room-
+   management.html).
+2. A variant is a word of its own, with a hyphen: `/create-private`.
+   Never a keyword inside free text: `/create private beta` would take a
+   room titled "private beta" for a private room titled "beta".
+3. With no familiar word, the object then the action, as the server's own
+   commands and the convention of spec 4.1 are (`/server title`, `/emoji
+   add`).
+4. No aliases: each command has one name.
+5. A local command hides the server's command of its name while the
+   server's frame has the capability it needs (N116): a server's own
+   `/invite` or `/topic` cannot then be reached from the input. Accepted
+   for these words; a new one is checked against aprond's commands.
+6. On the command line the same words: `apron-tui <command> [flags]
+   [arguments]`, a group as `<object> <action>` (`config init`).
+
+**Fields.** A command that sets one field of the room (`/rename` its
+`title`, `/topic` its `description`) sends only that field (spec 4.2.4).
+`/topic` with no text clears it, as spec 4.1's convention clears, and its
+end says what it held (`cleared the topic of #ops (was: pager rota)`), so
+a stray Enter can be undone by typing it again. `/rename` with no title
+gives its synopsis. The value the room has already, compared exactly with
+its record as the client holds it (as N142): `#ops already has that
+topic; nothing sent`, the line saved.
+
+**Arguments.**
+
+- Free text is last and is the rest of the line, with spaces at either end
+  dropped. Inside it nothing is a keyword.
+- A room is written `#name`, a person `@name`. One leading `#` or `@` is
+  dropped first, as `/join` does, so the bare name works as well.
+- A room is looked up as `/join` does (D§8.7). A person is looked up by
+  `user_id` exactly, then by the name the client keeps for them (D§4.3),
+  case ignored, among the members of the current server's rooms it holds.
+  Two matches say `@Bob matches 2 people: use the user_id`, the draft
+  kept. No match and a valid ID (spec 2.4): sent as typed, and the server
+  answers. No match and no valid ID: the command says so, the draft kept.
+- A command that takes nothing says `<command> takes nothing after it`
+  when it gets words, the draft kept.
+
+**Target.** The room or thread in view, on its server; a thread is a room
+(spec 4.2), so `/rename` in a thread renames the thread. `/create` makes a
+top-level room on the server in view, `/thread` a thread (what it makes
+when a thread is in view is decided at slice M3.7a). `/create-private`
+checks the room it gets for `private: true` (spec 4.2.4; N124).
+
+**Capabilities and the server's commands** (N116). A command that matches
+a request runs locally when the server's frame has its capability, or is
+not known yet. Known to lack it: the line goes to the server as a
+`command`, as typed, where the server has `command`; else `<server> has
+no <what>` (`has no rooms`), the draft kept. Commands of the client
+itself, which match no request, are never sent (the "never sent as a
+`command`" rows of D§8.7). `//` sends a line that starts with `/` as a
+message.
+
+**Texts.** As `/join` and `/leave` (D§8.7):
+
+| When | Text |
+|---|---|
+| Waiting | `<verb>ing <target>…` (`renaming #ops…`), counted in `N unsent`; quitting asks about it |
+| Done | on the request's result, dim, for 10 s or until the next key, with the value typed (`renamed #ops to #incidents`) |
+| The server's error | a warning, `could not <verb> <target>: <message>` |
+| `unsupported` | words of its own (`Example Chat cannot add people to rooms`), never retried |
+| An outbox failure | `<line> failed: <words>; it is in the input history` |
+| Nothing to change | `… already …; nothing sent`, the line saved |
+| Wrong arguments | the command's synopsis (`/invite @user`), as a warning, the draft kept and not saved |
+| Signed out | `<server> is not signed in: nothing sent`, the draft kept |
+| Offline | queued in the outbox, as a post is (D§5.4); except what D§5.4 never queues (`status`, `me {status}`): `<server> is not connected: nothing sent` |
+
+Server text in any of them is sanitized (D§9.1). A line that ran is saved to
+the input history and the draft cleared; a line refused keeps the draft.
+
+**Questions.** A `y/N` question in the status bar only before what is hard
+to undo: leaving a private room, sending a file. Anything but `y` sends
+nothing. `/remove` asks nothing: `/invite` adds them back, where the
+server allows it (N126).
+
+**One line.** A local command is one line: a line break inside says
+`<command> takes one line` (slice M3.1b1). Bidi controls are removed from
+what it sends (decision 6).
+
+**Help.** Each local command has a synopsis and one line of help, and
+`/keys` lists the ones that work here (D§8.2). The help says where a
+command of the server does nearly the same thing (aprond's `/kick` beside
+`/remove`).
+
+**The command line.** Flags are long, lower case, with hyphens
+(`--token-stdin`); a flag that is on or off takes no value; a new
+command's one question is answered by `--yes`. A server address is an
+argument. Server data goes to stdout and stderr only through
+`internal/out` (D§2); messages for the user go to stderr. The exit status
+is 0 for success, 1 for an error, 2 for a mistake in the command line. A
+command that is added or changed updates README.md in the same PR.
+
+**Exceptions.** What came before this section keeps working as users
+learned it:
+
+- Names: `/add-server <address>`, `/read` and `/read all`, `/set return
+  cr|lf`, `/reconnect`, `/mouse`, `/keys`, `/notify test` and `/upload`.
+- Texts: `/nick` (`› /nick Ada — <message>`) and `/status`, `/mute` and
+  `/unmute` (the `s` and `m` menus' words), D§8.7.
+- Flags that answer a question under their own names: `login --replace`,
+  and `--insecure` on `login`, `tail` and `check` (D§7).
+
+A change to one of them is a decision of its own. The server panel is
+opened by `/log`, never a local `/server`, which would hide aprond's
+`/server` (D§8.13; slice M3.10b).
 
 ---
 
@@ -5332,8 +5459,8 @@ Recovery is built and proven headless first, then the shell on top.
   `status`, nothing is sent.
 - A key copies a link to the room or to a message in its `https` form
   (spec A.4). Its `server` is the address without its query, which may
-  carry a secret (D§8.13; interim, N125), and it never holds a `token`. `/log` or
-  `/server` opens the server panel (D§8.13). A `#room_id` in message text
+  carry a secret (D§8.13; interim, N125), and it never holds a `token`. `/log`
+  opens the server panel (D§8.15) (D§8.13). A `#room_id` in message text
   (spec A.3, informative) that matches a known room shows the room's
   sanitized title; an unknown one shows as written, and only A.3's grammar
   makes one (`tag#ops` is not).
