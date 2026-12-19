@@ -4299,7 +4299,14 @@ it (D§7.1).
   writes stay outside the outbox, D§5.4), and a connection that ends
   before the answer says `the connection ended before it answered. Its
   mutes come back when it reconnects.`
-  (§4.5.4). A request with no answer in 30 s ends with `! Example Chat: no answer in 30 s.`, so the key can
+  (§4.5.4). A session that ends for good (a sign-out, or a failure
+  before the first sign-in) answers no request it had not sent: the
+  `asking…` ends with it, and its notice is the sign-out's or the
+  failure's; a menu still open then sends nothing and says the server
+  is not connected (the pause menu, with no server left to send to,
+  says `No connected server has mutes.`). A request with no answer in
+  30 s ends with
+  `! Example Chat: no answer in 30 s.`, so the key can
   ask again; a `status` that comes later still changes the screen. One
   request at a time per room and per server's pause: while one waits, the Preferences row says
   `asking…`, and the key says so again instead of sending. The sidebar's
@@ -4321,7 +4328,9 @@ it (D§7.1).
   keeps another value is shown as it is, `! Example Chat: your status is
   None; it did not keep Invisible.` Errors, a server that is not live or
   lists no `status`, and a connection that ends before the answer say
-  that nothing changed, as h3's; no answer in 30 s says so, and an answer
+  that nothing changed, as h3's (a session that ends for good ends the
+  `asking…` with no notice of its own, as h3's); no answer in 30 s says
+  so, and an answer
   that comes later still changes the screen unless a newer one came
   first. A `you` without `status` keeps the status shown (N112). Another
   account (§3.3.3), or a server frame without `status`, drops it. One request at a time

@@ -299,6 +299,18 @@ func (m *Shell) choose(n int) tea.Cmd {
 	mn := m.menu
 	m.menu = nil
 	it := mn.items[n]
+	if !mn.pause {
+		// The server may have gone while the menu was open: a request
+		// queued on a session that ended is never answered, and its
+		// asking mark would stay (fix-status-asked-at-signout).
+		noun, hooked := "mutes", m.setMute != nil
+		if mn.status {
+			noun, hooked = "status", m.setStatus != nil
+		}
+		if cmd, no := m.statusGate(mn.ref.srv, noun, hooked); no {
+			return cmd
+		}
+	}
 	if mn.status {
 		return m.chooseStatus(mn.ref.srv, it)
 	}
@@ -307,6 +319,10 @@ func (m *Shell) choose(n int) tea.Cmd {
 		return cmd
 	}
 	to, _ := m.pauseTargets()
+	if len(to) == 0 {
+		// Every server went while the menu was open: as openPause says.
+		return m.sayErr("No connected server has mutes.")
+	}
 	var sent, busy []int
 	for _, i := range to {
 		switch {

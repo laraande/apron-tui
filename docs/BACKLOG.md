@@ -117,26 +117,6 @@ also says which such costs stay here.
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### A status or mute asked as the session signs out stays "asking…"
-
-- **Kind:** bug
-- **What goes wrong:** `SetStatus` and `SetMute` queue their command and
-  the UI marks the server or room as asking. If the session signs out
-  in that moment (an id-less `denied`, or your account removed, N71),
-  `Run` returns on the SignedOut path and nothing reads the queue again
-  (internal/client/session.go): no result comes, and the UI's
-  `askingStatus` and `askingFor` are never cleared, not even by a new
-  sign-in. The status and that room's mute menu answer "asking…" until
-  a restart.
-- **Where seen:** the M2 code review (2026-12-15, seams pass), by
-  reading the code.
-- **Severity:** low: needs a sign-out within the same moment; a
-  restart clears it.
-- **Fix:** the fix lane (`internal/client`, `internal/ui`): answer
-  each queued command as not live before `Run` returns for good, or
-  clear both on connect and on SignedOut; a test that queues
-  `SetStatus` just before a `denied`.
-
 ### On a server without `rooms`, the UI's room list grows without bound
 
 - **Kind:** bug
