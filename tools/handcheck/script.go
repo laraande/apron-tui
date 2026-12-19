@@ -100,6 +100,9 @@ func emailsOnce(steps []step) error {
 	for _, s := range steps {
 		var addr string
 		switch {
+		case s.cmd == "server" && len(s.args) == 1 && s.args[0] == "restart":
+			first = map[string]string{} // a new server, with its own limit
+			continue
 		case s.cmd == "me" && s.args[0] == "email":
 			addr = s.args[1]
 		case s.cmd == "user" && s.args[1] == "email":
@@ -241,6 +244,13 @@ func validate(s step) error {
 		}
 		if len(a) == 0 || !strings.HasPrefix(a[0], "-") {
 			return fmt.Errorf("server ARGS...: the server's own flags, such as --disable-guests; or server restart")
+		}
+		// The project file's --store memory stays: `server restart`
+		// starts a server with nothing in it, and a later flag would win.
+		for _, f := range a {
+			if name, _, _ := strings.Cut(strings.TrimLeft(f, "-"), "="); strings.HasPrefix(f, "-") && name == "store" {
+				return fmt.Errorf("server: --store is the project file's (memory), so `server restart` starts with nothing in it")
+			}
 		}
 	case "me":
 		switch {

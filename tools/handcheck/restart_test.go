@@ -4,6 +4,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -105,7 +106,12 @@ func TestServerRestartWaitsForItsOwnLine(t *testing.T) {
 func TestServerLoopRestartsOnInterruptOnly(t *testing.T) {
 	dir := t.TempDir()
 	logPath := filepath.Join(dir, "server.log")
-	srv := write(t, dir, "srv.sh", "echo \"up $1\"\nexec sleep 30\n")
+	if signal.Ignored(syscall.SIGINT) {
+		t.Skip("SIGINT is ignored here (nohup, a background job): sh can't trap it")
+	}
+	// The server says goodbye on the interrupt, as aprond logs its
+	// shutdown: tee ignores the interrupt, so the line reaches the log.
+	srv := write(t, dir, "srv.sh", "trap 'kill $!; echo \"bye $1\"; exit 0' INT\necho \"up $1\"\nsleep 30 >/dev/null &\nwait\n")
 	loop := serverArgv(logPath, "/bin/sh", []string{srv, "--flag"})
 	cmd := exec.Command(loop[0], loop[1:]...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -133,6 +139,9 @@ func TestServerLoopRestartsOnInterruptOnly(t *testing.T) {
 	}
 	waitLog(restartLine, 1)
 	waitLog("up --flag", 2)
+	if b, _ := os.ReadFile(logPath); !strings.Contains(string(b), "bye --flag\n"+restartLine+"\n") {
+		t.Errorf("the old server's last line is not in the log before the restart line: %q", b)
+	}
 
 	// A server that exits by itself is not started again.
 	quick := write(t, dir, "quick.sh", "echo bad flag\nexit 2\n")
@@ -141,12 +150,60 @@ func TestServerLoopRestartsOnInterruptOnly(t *testing.T) {
 	c2 := exec.Command(argv[0], argv[1:]...)
 	go func() { done <- c2.Run() }()
 	select {
-	case <-done:
+	case err := <-done:
+		if err != nil {
+			t.Errorf("the loop: %v", err)
+		}
 	case <-time.After(5 * time.Second):
 		_ = c2.Process.Kill()
 		t.Fatal("the loop started a server that exited by itself again")
 	}
 	if b, _ := os.ReadFile(logPath); strings.Count(string(b), restartLine) != 1 || !strings.Contains(string(b), "bad flag") {
 		t.Errorf("log: %q", b)
+	}
+}
+
+// A scenario can't choose aprond's store: `server restart` promises a
+// server with nothing in it, and the project file's --store memory is
+// what keeps that promise.
+func TestServerStoreFlagRefused(t *testing.T) {
+	for _, line := range []string{"server --store sqlite:/tmp/x.db", "server --title x -store=file", "server --title x --store"} {
+		p := write(t, t.TempDir(), "s.hc", line+"\n")
+		if _, err := parseFile(p, ""); err == nil || !strings.Contains(err.Error(), "--store") {
+			t.Errorf("%s: %v", line, err)
+		}
+	}
+	if _, err := parseFile(write(t, t.TempDir(), "s.hc", "server --storex 1\n"), ""); err != nil {
+		t.Errorf("--storex: %v", err)
+	}
+}
+
+// After `server restart` an address can sign in again: the new server
+// has a new rate limit. Twice before it is still refused.
+func TestServerRestartAllowsEmailAgain(t *testing.T) {
+	ok := "me email a@hc.test\nserver restart\nme email a@hc.test\nuser bob email b@hc.test\nserver restart\nuser bob email b@hc.test\n"
+	if _, err := parseFile(write(t, t.TempDir(), "s.hc", ok), ""); err != nil {
+		t.Errorf("after restart: %v", err)
+	}
+	twice := "me email a@hc.test\nserver restart\nuser bob email b@hc.test\nuser carol email b@hc.test\n"
+	if _, err := parseFile(write(t, t.TempDir(), "s.hc", twice), ""); err == nil {
+		t.Error("twice on one server: no error")
+	}
+}
+
+// A scenario that failed before `server restart` doesn't restart the
+// server, and a `server` step with flags never presses Ctrl-C, even
+// played on its own.
+func TestServerRestartSkippedAfterFailure(t *testing.T) {
+	r, f := restartRunner(t)
+	res := r.play(mustParse(t, "post ghost ops hi\nserver restart\n"))
+	if len(res) != 1 || res[0].err == nil {
+		t.Fatalf("results: %+v", res)
+	}
+	if err := r.do(mustParse(t, "server --title x")[0]); err != nil {
+		t.Errorf("flags step: %v", err)
+	}
+	if got := f.saw("send-key"); len(got) != 0 {
+		t.Errorf("keys: %q", got)
 	}
 }

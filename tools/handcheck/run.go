@@ -170,15 +170,16 @@ const restartLine = "handcheck: the server stopped on Ctrl-C; starting it again,
 // output shown in the pane and appended to logPath, from which the
 // runner reads email sign-in codes and the report the log. The server
 // runs in a loop that starts it again, on the same address and with
-// nothing in it (--store memory), after an interrupt (Ctrl-C, which
-// `server restart` presses): the trap only notes it, so the shell lives
-// on while the server and tee end. A server that ends by itself, such as
+// nothing in it (--store memory, which a scenario can't change), after
+// an interrupt (Ctrl-C, which `server restart` presses): the trap only
+// notes it, so the shell lives on while the server ends. tee -i ignores
+// the interrupt, so the server's shutdown lines reach the log too. A server that ends by itself, such as
 // on a bad flag, is not started again. Closing the pane stops it all.
 func serverArgv(logPath, srv string, args []string) []string {
 	const loop = `trap 'again=1' INT
 while :; do
 	again=
-	"$@" 2>&1 | tee -a "$HC_LOG"
+	"$@" 2>&1 | tee -i -a "$HC_LOG"
 	[ -n "$again" ] || break
 	echo "$HC_RESTART" | tee -a "$HC_LOG"
 done`
@@ -194,8 +195,9 @@ const serverRestartWait = 20 * time.Second
 // same address with an empty store, and waits for the restart line,
 // written after the step began, and for the new server to listen. A
 // client keeps its stored token, which the new server refuses: the step
-// signs the account out. The runner forgets the old server's users,
-// rooms and account (closing their connections), so later `me`, `user`
+// signs the account out. The runner first forgets the old server's
+// users, rooms and account (closing their connections, which the old
+// server's shutdown would otherwise wait for), so later `me`, `user`
 // and `room` steps set them up again.
 func (r *runner) restartServer() error {
 	wait := r.serverWait
@@ -206,6 +208,11 @@ func (r *runner) restartServer() error {
 	if fi, err := os.Stat(r.logPath); err == nil {
 		off = fi.Size()
 	}
+	r.closeActors()
+	r.actors = map[string]*actor{}
+	r.rooms = map[string]string{}
+	r.members = map[string]map[string]bool{}
+	r.meKind, r.meID = "", ""
 	if err := r.rex.keys(r.serverBlock, []string{"ctrl+c"}); err != nil {
 		return err
 	}
@@ -216,11 +223,6 @@ func (r *runner) restartServer() error {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	r.closeActors()
-	r.actors = map[string]*actor{}
-	r.rooms = map[string]string{}
-	r.members = map[string]map[string]bool{}
-	r.meKind, r.meID = "", ""
 	return waitTCP(r.listen, wait)
 }
 
@@ -376,6 +378,9 @@ func (r *runner) report(res result) {
 func (r *runner) do(s step) error {
 	switch s.cmd {
 	case "server":
+		if !isRestart(s) {
+			return nil // flags, on the server's command line already
+		}
 		return r.restartServer()
 	case "me":
 		return r.doMe(s.args)
