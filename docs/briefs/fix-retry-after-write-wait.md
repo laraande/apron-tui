@@ -27,6 +27,24 @@ write fails before the close is read, the connection ends with no wait
 and no brief: the client reconnects at once and the status bar shows
 `connection lost`.
 
+Widened on 2026-12-18, after the PR's reviews, at the user's choice
+(fold the two older bugs they found into this PR rather than file
+them): it also fixes the docs/BACKLOG.md Bugs entries "A timeout,
+invalid reply or error reply inside a server's `retry_after` wait
+skips the wait" and "`tail` shows a server's `retry_after` wait to the
+nanosecond", which that review filed (F4 to F8). The other ends of a
+connection inside the wait still end with `l.end(Closed, ..., 0)`: no
+reply to `auth` or `room_list` within `ReadTimeout` (`timeout`,
+`internal/client/loop.go`); no server frame within `ServerTimeout`
+(`run`); an invalid reply to `auth` (`authResult`, `signin.go`) or
+`room_list` (`reply`, `loop.go`; `applyList`, `listing.go`); an
+error reply to `auth` or `room_list` with a code the client has no
+case for; and `auth.ErrLockBusy` (`granted`). An id'd `retry_after`
+reply to `auth` (`authResult`) or `room_list` (`reply`) waits only its
+own `clampedWait`, even when less is left of the id-less wait. And
+`tail` (`cmd/apron-tui/tail.go`) prints the end's `RetryAfter` with
+`Duration.String()`, so a wait's remainder shows as `29.869871234s`.
+
 ## Reproducing test
 
 `TestN61_FailedWriteWithinRetryAfterWaits`
@@ -68,6 +86,33 @@ The builder may tighten these tests, never weaken them.
   The session's planned-restart rule reads `l.retryNow` itself, so it is
   unchanged.
 - **F3** `granted` still releases the grant before it ends, as now.
+- **F4** Every other `Closed` end of a connection inside an id-less
+  `retry_after` wait keeps what is left of it, as F1 does, each with
+  its own Reason (the log's words, unchanged): the `auth` and
+  `room_list` reply timeouts, the `ServerTimeout` end, the invalid
+  `auth`, `room_list` and listing replies, and the `auth` and
+  `room_list` error replies with a code the client has no case for.
+  Within the wait the status bar shows the server's message, as for a
+  close (`retryBrief`); outside it, each end is as today (F2's rule).
+  The `SignedOut` ends and the dial failures are unchanged.
+- **F5** An id'd `retry_after` reply to `auth` or `room_list` waits the
+  longer of its own `clampedWait` and what is left of the id-less wait
+  (the user's choice, 2026-12-18). The Brief is the message of the
+  longer one: the reply's when its wait is the longer (or the same),
+  the id-less error's otherwise. Reason stays the reply's own words.
+- **F6** `auth.ErrLockBusy` in `granted` (another apron-tui is signing
+  in to this server) also waits what is left of the id-less wait, but
+  its Brief stays its own message, `another apron-tui process is
+  signing in to this server`: that is what the user can act on (the
+  user's choice, 2026-12-18). Outside a wait it is as today.
+- **F7** `tail` prints the server's wait in whole seconds, the way it
+  prints the delay beside it (`roundDelay`), on both lines that show
+  it: `tail: reconnecting in 30s at 14:31:35: connection lost (the
+  server asks to wait 30s)`.
+- **F8** NOTES N61's interim answer says that every `Closed` end
+  inside the wait keeps what is left of it, that an id'd `retry_after`
+  then waits the longer of the two, and that a busy account lock keeps
+  its own message; its Tests line and Tracker row name the new tests.
 
 ## Code
 
@@ -76,8 +121,14 @@ The builder may tighten these tests, never weaken them.
   The builder may share one small helper with the close and dead paths
   (a loop method that ends with the wait left, given a Reason and a
   Brief), as long as those paths behave the same.
+- `internal/client/loop.go` (`timeout`, `reply`, the `ServerTimeout`
+  end), `internal/client/signin.go` (`granted`, `authResult`),
+  `internal/client/listing.go` (`applyList`): F4 to F6. A helper that
+  takes a Reason, a Brief and an own wait may serve them all.
+- `cmd/apron-tui/tail.go`: F7.
 - Tests: the two tests above. The tests named in N61's Tracker row stay
-  as they are and pass.
+  as they are and pass. For F4 to F7, each fix starts with a test that
+  fails without it, in the commit that fixes it.
 - NOTES.md: N61's Tests line and Tracker row gain
   `TestN61_FailedWriteWithinRetryAfterWaits` and
   `TestN61_FailedWriteAfterRetryAfterExpired`, in the PR's
@@ -93,6 +144,12 @@ The builder may tighten these tests, never weaken them.
 | C4 | A write failure after a `retry_after: 0` ends with no wait | F2 | test |
 | C5 | The grant is released when the auth write fails (`granted` leaves `l.grant` nil) | F3 | test |
 | C6 | N61's Tests line and Tracker row name the two new tests | Reproducing test | notes N61 |
+| C7 | Each F4 end inside the wait ends Closed with the wait left, its own Reason and the server's message as Brief; outside a wait, as today; one case per end | F4 | test |
+| C8 | An id'd `retry_after` to `auth` and to `room_list` waits the longer of the two waits, with the longer one's message, both ways round | F5 | test |
+| C9 | `ErrLockBusy` inside the wait waits the rest with its own message as Brief; outside it, no wait | F6 | test |
+| C10 | `tail` prints a fractional `RetryAfter` in whole seconds on both of its lines | F7 | test |
+| C11 | N61's interim text, Tests line and Tracker row say what F8 says | F8 | notes N61 |
+| C12 | The two BACKLOG entries F4 to F7 fix are removed | F4 | design |
 
 No hand check: a local aprond can't make a write fail between its
 `retry_after` and its close. The status bar draws the same row as for a
@@ -103,12 +160,12 @@ close within the wait, which `TestN61_RetryAfterWaitOffersSkip` covers.
 - The other request writes (`command_list`, `status`, `me`, mutes, the
   outbox, history pages): they don't end the connection when a write
   fails, and the read side reports the close.
-- How long a `retry_after` applies, or whether `Ctrl+T` skips it: N61, as
-  it is.
+- Whether `Ctrl+T` skips a wait: N61, as it is.
+- The `SignedOut` ends and the dial failures: no wait of their own.
 
 ## Stop and ask
 
 - If any existing test other than the two named here has to change what
   it expects, stop: that is a decision for the user.
-- If another path ends the connection with a bare `"connection lost", 0`
-  that is not one of these three, list it and stop rather than change it.
+- If another path ends the connection `Closed` with no wait that is
+  not one named in F1 or F4, list it and stop rather than change it.
