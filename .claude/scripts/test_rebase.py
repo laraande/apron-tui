@@ -226,10 +226,11 @@ class RebaseTest(unittest.TestCase):
         self.assertNotEqual(got["brief_commit"], pin)
         self.assertEqual(got["brief_commit"], self.rev("HEAD~1"))
 
-    def test_brief_commit_is_the_last_that_changes_the_brief(self):
+    def test_brief_commit_ends_the_leading_run_of_brief_changes(self):
         # A PLAN row edit goes in a commit of its own before the brief's,
         # and a brief change after it is the pin (M2.4a3): brief_commit is
-        # the rebased commit of the last brief change, not the first commit.
+        # the rebased commit of the last brief change of the unbroken run,
+        # not the first commit.
         sh(self.wt, "git", "reset", "-q", "--hard", "main")
         self.write("docs/PLAN.md", "| a3 |\n")
         self.commit("docs(plan): a2b becomes a3")
@@ -291,6 +292,47 @@ class RebaseTest(unittest.TestCase):
         self.assertEqual((code, got["verdict"]), (0, "ok"), err)
         self.assertEqual(got["brief_commit"], self.rev("HEAD~2"))
         self.assertEqual([c["go_test"] for c in got["commits"]], ["pass"] * 3)
+
+    def test_a_brief_run_ends_at_a_commit_that_changes_no_brief(self):
+        # Not only a built commit ends the run: a docs-only one does too,
+        # and a brief change after it is not the brief commit.
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")
+        self.write("docs/briefs/M2.9a.md", "# brief\n")
+        self.commit("docs: brief for M2.9a")
+        self.write("docs/BACKLOG.md", "# backlog\n")
+        self.commit("docs(backlog): an entry")
+        self.write("docs/briefs/M2.9a.md", "# brief\n\nB16\n")
+        self.commit("docs: M2.9a brief, B16")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        self.assertEqual(got["brief_commit"], self.rev("HEAD~3"))
+
+    def test_a_fix_brief_corrected_after_the_fix_that_renames_its_test_is_refused(self):
+        # A correction after the fix that names another reproducing test:
+        # the red check would never see that test red, so it is refused.
+        self.fix_branch()
+        self.write("docs/briefs/fix-two.md", "# fix-two\n\n## Reproducing test\n\n`TestTwoStrict` (`pkg/a_test.go`) fails at the brief commit.\n")
+        self.commit("docs(briefs): fix-two, another test")
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, _, err = self.run_it()
+        self.assertEqual(code, 2, err)
+        self.assertIn("changes the reproducing test after the build", err)
+        self.assertClean()
+
+    def test_a_fix_test_changed_with_a_late_brief_correction_is_refused(self):
+        # The same for a correction that changes the test file itself.
+        self.fix_branch()
+        self.write("docs/briefs/fix-two.md", "# fix-two\n\n## Reproducing test\n\n`TestTwo` (`pkg/a_test.go`) fails at the brief commit.\n\nCorrected.\n")
+        self.write("pkg/a_test.go", TWO_TEST + "\n// stricter\n")
+        self.commit("docs(briefs): fix-two, corrected with its test")
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, _, err = self.run_it()
+        self.assertEqual(code, 2, err)
+        self.assertIn("changes the reproducing test after the build", err)
+        self.assertClean()
 
     def test_a_fix_main_already_made_is_not_red(self):
         self.fix_branch()
