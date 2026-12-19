@@ -649,3 +649,312 @@ func TestInviteRemoveFakeserver(t *testing.T) {
 		}
 	})
 }
+
+// peopleShell is inviteShell in #ops with the people index of ps, and the
+// number of reads of it.
+func peopleShell(ps ...client.Person) (*Shell, *memberRec, *int) {
+	m, _, rec := inviteShell(Options{}, 100, 30)
+	m.cur = roomRef{0, "ops"}
+	m.swapDraft()
+	reads := new(int)
+	idx := client.NewPeopleIndex(ps)
+	m.people = func(int) *client.PeopleIndex { *reads++; return idx }
+	return m, rec, reads
+}
+
+// C1, C2, C3, C11, C12 (a5 B1, B5, B6): a person is found by user_id, then
+// by name (case ignored, a space in it), and the write goes to the user_id.
+func TestInviteByName(t *testing.T) {
+	people := []client.Person{
+		{UserID: "u_17", Name: "Carol"},
+		{UserID: "Carol", Name: "Not Carol"}, // the ID wins over a name
+		{UserID: "u_30", Name: "Bob Smith"},
+		{UserID: "lars", Name: "Lars"},
+		{UserID: "x\u200by", Name: "Zed"}, // an ID Ident would change
+	}
+	for _, tc := range []struct {
+		line, user, bar string
+		add             bool
+	}{
+		{"/invite @Carol", "Carol", "adding Not Carol to #ops", true},                 // C2: the ID first
+		{"/invite @u_17", "u_17", "adding Carol to #ops", true},                       // by ID, the name shown
+		{"/remove @carol", "", "", false},                                             // no ID "carol", and Carol is the ID of another: the name
+		{"/invite @bob smith", "u_30", "adding Bob Smith (@u_30) to #ops", true},      // C3
+		{"/remove @BOB SMITH", "u_30", "removing Bob Smith (@u_30) from #ops", false}, // C1
+		{"/invite @Zed", "x\u200by", "adding Zed (@xy [≈]) to #ops", true},            // C11
+		{"/invite @lars", "lars", "adding Lars to #ops", true},                        // C12: an invite of yourself is sent
+		{"/invite @nobody_1", "nobody_1", "adding nobody_1 to #ops", true},            // a valid ID is sent as typed
+	} {
+		m, rec, _ := peopleShell(people...)
+		joinLineRun(m, tc.line)
+		if tc.user == "" {
+			// "carol" matches no user_id and no name (the name Carol is
+			// u_17's): u_17 by name.
+			if want := []memberAsked{{"ops", "u_17", false}}; !slices.Equal(rec.rec, want) {
+				t.Errorf("%q: writes %+v, bar %q", tc.line, rec.rec, noteText(m))
+			}
+			if want := "removing Carol (@u_17) from #ops" + m.glyphs().ell; noteText(m) != want {
+				t.Errorf("%q: bar %q, want %q", tc.line, noteText(m), want)
+			}
+			continue
+		}
+		if want := []memberAsked{{"ops", tc.user, tc.add}}; !slices.Equal(rec.rec, want) {
+			t.Errorf("%q: writes %+v, bar %q", tc.line, rec.rec, noteText(m))
+		}
+		if want := tc.bar + m.glyphs().ell; noteText(m) != want {
+			t.Errorf("%q: bar %q, want %q", tc.line, noteText(m), want)
+		}
+	}
+	// C12: /remove of yourself by name.
+	m, rec, _ := peopleShell(people...)
+	joinLineRun(m, "/remove @Lars")
+	if noteText(m) != "/leave leaves the room" || m.notice.st != stWarn {
+		t.Errorf("bar %q", noteText(m))
+	}
+	inviteKept(t, m, rec, "/remove @Lars")
+	// C3: no one called it, a name with a space.
+	m, rec, _ = peopleShell(people...)
+	joinLineRun(m, "/invite @Dan Smith")
+	if noteText(m) != "no one here is called @Dan Smith" || m.notice.st != stWarn {
+		t.Errorf("bar %q", noteText(m))
+	}
+	inviteKept(t, m, rec, "/invite @Dan Smith")
+	// No index: a4's path.
+	m, _, rec2 := inviteShell(Options{}, 100, 30)
+	joinLineRun(m, "/invite @carol")
+	if want := []memberAsked{{"general", "carol", true}}; !slices.Equal(rec2.rec, want) {
+		t.Errorf("no index: writes %+v", rec2.rec)
+	}
+}
+
+// C16 (a5 B9): the gates answer before any lookup.
+func TestInviteGatesBeforeLookup(t *testing.T) {
+	for name, mod := range map[string]func(m *Shell){
+		"no room":    func(m *Shell) { m.cur = roomRef{0, "gone"}; m.swapDraft() },
+		"signed out": func(m *Shell) { m.servers[0].signedOut = true },
+		"too old":    func(m *Shell) { m.servers[0].apron = 6 },
+		"no rooms":   func(m *Shell) { srvFrame(m, 0, "Example Chat", "history") },
+	} {
+		m, rec, reads := peopleShell(client.Person{UserID: "u_1", Name: "Carol"})
+		mod(m)
+		joinLineRun(m, "/invite @Carol")
+		if *reads != 0 || len(rec.rec) != 0 {
+			t.Errorf("%s: %d reads, writes %v, bar %q", name, *reads, rec.rec, noteText(m))
+		}
+	}
+	m, _, reads := peopleShell(client.Person{UserID: "u_1", Name: "Carol"})
+	joinLineRun(m, "/invite")
+	if *reads != 0 {
+		t.Errorf("no argument: %d reads", *reads)
+	}
+}
+
+// C8, C9 (a5 B4): two or more matches say the count and the first three
+// user_ids, sorted; each ID cut to 20 cells, [≈] after one Ident changes.
+func TestInviteMatches(t *testing.T) {
+	bob := func(ids ...string) []client.Person {
+		var out []client.Person
+		for _, id := range ids {
+			out = append(out, client.Person{UserID: id, Name: "Bob"})
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		ps   []client.Person
+		line string
+		want string
+	}{
+		{bob("u_42", "u_17"), "/invite @Bob", "@Bob matches 2 people: use the user_id (u_17, u_42)"},
+		{bob("u_4", "u_2", "u_5", "u_1", "u_3"), "/remove @bob", "@bob matches 5 people: use the user_id (u_1, u_2, u_3, …)"},
+		{bob("u_1", "u_2", "u_3"), "/invite @BOB", "@BOB matches 3 people: use the user_id (u_1, u_2, u_3)"},
+		{bob("a_"+strings.Repeat("z", 30), "b\u200bc"), "/invite @Bob", "@Bob matches 2 people: use the user_id (a_" + strings.Repeat("z", 17) + "…, bc [≈])"},
+	} {
+		m, rec, _ := peopleShell(tc.ps...)
+		joinLineRun(m, tc.line)
+		if noteText(m) != tc.want || m.notice.st != stWarn {
+			t.Errorf("%q: bar %q (%v), want %q", tc.line, noteText(m), m.notice.st, tc.want)
+		}
+		inviteKept(t, m, rec, tc.line)
+	}
+}
+
+// C7 (a5 B3; N86): the texts name the person as the pane names an author:
+// the name, with the user_id when another person has the same collision
+// key or the name starts with ~, @ or #; the ID when no name is held; in
+// the waiting, done and error texts (the failed line shows the line as
+// typed, B7: TestInviteRemoveFailedByName).
+func TestN86_InviteNamesToldApart(t *testing.T) {
+	people := []client.Person{
+		{UserID: "u_1", Name: "Ann"}, {UserID: "u_2", Name: "ann"}, // look alike
+		{UserID: "u_3", Name: "~server"},
+		{UserID: "u_4", Name: "Dee"},
+		{UserID: "u_5"}, // a cleared name
+		{UserID: "u_6", Name: "Eve " + strings.Repeat("e", 60)},
+	}
+	for _, tc := range []struct{ line, user, name string }{
+		{"/invite @u_1", "u_1", "Ann (@u_1)"},
+		{"/invite @u_2", "u_2", "ann (@u_2)"},
+		{"/invite @u_3", "u_3", "~server (@u_3)"},
+		{"/invite @Dee", "u_4", "Dee (@u_4)"}, // B10: found by a name
+		{"/invite @u_5", "u_5", "u_5"},
+		{"/invite @u_9", "u_9", "u_9"},
+		{"/invite @Eve " + strings.Repeat("e", 60), "u_6", ""},
+	} {
+		m, rec, _ := peopleShell(people...)
+		joinLineRun(m, tc.line)
+		if len(rec.rec) != 1 || rec.rec[0].user != tc.user {
+			t.Fatalf("%q: writes %+v, bar %q", tc.line, rec.rec, noteText(m))
+		}
+		wait := noteText(m)
+		if tc.name != "" && wait != "adding "+tc.name+" to #ops"+m.glyphs().ell {
+			t.Errorf("%q: waiting %q", tc.line, wait)
+		}
+		if tc.name == "" && (!strings.HasPrefix(wait, "adding Eve ee") || !strings.Contains(wait, m.glyphs().ell+" (@u_6) to #ops")) {
+			t.Errorf("%q: not cut: %q", tc.line, wait)
+		}
+		feed(m, outboxOf(memberEntry(701, true, tc.user, client.Queued)))
+		feed(m, memberEnd(701, true, tc.user, nil), outboxOf())
+		if want := strings.Replace(wait, "adding", "added", 1); tc.name != "" && noteText(m) != strings.TrimSuffix(want, m.glyphs().ell) {
+			t.Errorf("%q: done %q, want %q", tc.line, noteText(m), want)
+		}
+	}
+	// The error and failed texts.
+	m, _, _ := peopleShell(people...)
+	joinLineRun(m, "/remove @u_1")
+	feed(m, outboxOf(memberEntry(701, false, "u_1", client.Queued)))
+	feed(m, memberEnd(701, false, "u_1", &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}), outboxOf())
+	if want := "could not remove Ann (@u_1) from #ops: Not an owner"; noteText(m) != want {
+		t.Errorf("error: bar %q, want %q", noteText(m), want)
+	}
+}
+
+// C13 (a5 B7): a failed entry typed by name says the line as typed; the
+// ID form when no note is held.
+func TestInviteRemoveFailedByName(t *testing.T) {
+	rate := client.Failure{Cause: client.RateLimited}
+	m, _, _ := peopleShell(client.Person{UserID: "u_17", Name: "Carol"})
+	joinLineRun(m, "/invite @carol")
+	feed(m, outboxOf(memberEntry(701, true, "u_17", client.Queued)))
+	feed(m, outboxOf(failedWith(memberEntry(701, true, "u_17", client.Failed), rate, false)))
+	if want := "/invite @carol failed: rate limited three times in a row; it is in the input history"; noteText(m) != want {
+		t.Errorf("bar %q, want %q", noteText(m), want)
+	}
+	// Without a note (the entry came from elsewhere): the ID.
+	m, _, _ = peopleShell(client.Person{UserID: "u_17", Name: "Carol"})
+	feed(m, outboxOf(failedWith(memberEntry(702, false, "u_17", client.Failed), rate, false)))
+	if !strings.HasPrefix(noteText(m), "/remove @u_17 failed: rate limited three times in a row") {
+		t.Errorf("no note: bar %q", noteText(m))
+	}
+	// A long argument is cut.
+	m, _, _ = peopleShell(client.Person{UserID: "u_17", Name: "Carol " + strings.Repeat("c", 50)})
+	joinLineRun(m, "/invite @Carol "+strings.Repeat("c", 50))
+	feed(m, outboxOf(memberEntry(701, true, "u_17", client.Queued)))
+	feed(m, outboxOf(failedWith(memberEntry(701, true, "u_17", client.Failed), rate, false)))
+	if got := noteText(m); !strings.Contains(got, m.glyphs().ell+" failed") || strings.Contains(got, strings.Repeat("c", 50)) {
+		t.Errorf("not cut: %q", got)
+	}
+}
+
+// C10 (a5 B3, B4; S-M11): hostile.All as a kept name, as a user_id in the
+// matches text and as the argument is drawn safe, with a marker.
+func TestInviteHostileByName(t *testing.T) {
+	// A name.
+	m, _, _ := peopleShell(client.Person{UserID: "u_1", Name: "x" + hostile.All})
+	joinLineRun(m, "/invite @u_1")
+	hostile.Check(t, "waiting", noteText(m), nil)
+	if !strings.Contains(noteText(m), "�") {
+		t.Errorf("no marker: %q", noteText(m))
+	}
+	feed(m, outboxOf(memberEntry(701, true, "u_1", client.Queued)))
+	feed(m, memberEnd(701, true, "u_1", &proto.Error{Code: proto.CodeDenied, Message: hostile.All}), outboxOf())
+	hostile.Check(t, "error", noteText(m), nil)
+	// The user_ids of the matches, and the argument.
+	m, _, _ = peopleShell(client.Person{UserID: "u_1" + hostile.All, Name: "Bob"}, client.Person{UserID: "u_2", Name: "Bob"})
+	joinLineRun(m, "/invite @Bob")
+	hostile.Check(t, "matches", noteText(m), nil)
+	if !strings.Contains(noteText(m), "[≈]") || !strings.Contains(noteText(m), "�") {
+		t.Errorf("no marker: %q", noteText(m))
+	}
+	m, _, _ = peopleShell(client.Person{UserID: "u_1", Name: "Bob"}, client.Person{UserID: "u_2", Name: "Bob"})
+	joinLineRun(m, "/invite @Bob"+hostile.All)
+	hostile.Check(t, "argument", noteText(m), nil)
+}
+
+// C21 (a5 B10): a person found by name whose user_id is not the argument
+// (case ignored) is named `Name (@user_id)` in the waiting, done, error
+// and failed texts; one found by ID, or whose ID is the argument in other
+// case, is named as B3 says.
+func TestInviteByNameShowsID(t *testing.T) {
+	people := []client.Person{
+		{UserID: "u_99", Name: "u_42"},
+		{UserID: "Carol", Name: "Carol"},
+		{UserID: "u_17", Name: "Dan"},
+		{UserID: "u_18", Name: strings.Repeat("W", 60)},
+		{UserID: "u_\u200b42", Name: "Hostile"},
+	}
+	denied := &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}
+	rate := client.Failure{Cause: client.RateLimited}
+	for _, tc := range []struct {
+		line, id, who string
+	}{
+		{"/invite @u_42", "u_99", "u_42 (@u_99)"},
+		{"/invite @carol", "Carol", "Carol"},
+		{"/invite @Dan", "u_17", "Dan (@u_17)"},
+	} {
+		m, rec, _ := peopleShell(people...)
+		ell := m.glyphs().ell
+		joinLineRun(m, tc.line)
+		if want := []memberAsked{{"ops", tc.id, true}}; !slices.Equal(rec.rec, want) {
+			t.Fatalf("%q: writes %+v, bar %q", tc.line, rec.rec, noteText(m))
+		}
+		if want := "adding " + tc.who + " to #ops" + ell; noteText(m) != want {
+			t.Errorf("%q: waiting %q, want %q", tc.line, noteText(m), want)
+		}
+		feed(m, outboxOf(memberEntry(701, true, tc.id, client.Queued)))
+		feed(m, memberEnd(701, true, tc.id, nil), outboxOf())
+		if want := "added " + tc.who + " to #ops"; noteText(m) != want {
+			t.Errorf("%q: done %q, want %q", tc.line, noteText(m), want)
+		}
+		m, _, _ = peopleShell(people...)
+		joinLineRun(m, tc.line)
+		feed(m, outboxOf(memberEntry(701, true, tc.id, client.Queued)))
+		feed(m, memberEnd(701, true, tc.id, denied), outboxOf())
+		if want := "could not add " + tc.who + " to #ops: Not an owner"; noteText(m) != want {
+			t.Errorf("%q: error %q, want %q", tc.line, noteText(m), want)
+		}
+		// Failed: the line as typed (it names no one else).
+		m, _, _ = peopleShell(people...)
+		joinLineRun(m, tc.line)
+		feed(m, outboxOf(memberEntry(701, true, tc.id, client.Queued)))
+		e := failedWith(memberEntry(701, true, tc.id, client.Failed), rate, false)
+		feed(m, outboxOf(e))
+		if want := tc.line + " failed: rate limited three times in a row"; !strings.HasPrefix(noteText(m), want) {
+			t.Errorf("%q: failed %q, want prefix %q", tc.line, noteText(m), want)
+		}
+	}
+	// An ID Ident would change is marked, as in the matches text.
+	m, _, _ := peopleShell(people...)
+	joinLineRun(m, "/invite @hostile")
+	if want := "adding Hostile (@u_42 [≈]) to #ops" + m.glyphs().ell; noteText(m) != want {
+		t.Errorf("hostile: %q, want %q", noteText(m), want)
+	}
+	// The name is cut to 40 cells before the ID follows.
+	m, _, _ = peopleShell(people...)
+	joinLineRun(m, "/invite @"+strings.Repeat("W", 60))
+	got := noteText(m)
+	if !strings.HasSuffix(got, " (@u_18) to #ops"+m.glyphs().ell) || strings.Contains(got, strings.Repeat("W", 41)) {
+		t.Errorf("long name: %q", got)
+	}
+}
+
+// C22 (a5 B11): you are listed under your new user_id, which youID holds:
+// /remove of yourself by name says /leave leaves the room, nothing queued.
+func TestN87_RemoveYourselfByNameNewID(t *testing.T) {
+	m, rec, _ := peopleShell(client.Person{UserID: "ada2", Name: "Me"}, client.Person{UserID: "bob", Name: "Bob"})
+	m.servers[0].youID = "ada2"
+	joinLineRun(m, "/remove @Me")
+	if noteText(m) != "/leave leaves the room" || m.notice.st != stWarn {
+		t.Errorf("bar %q", noteText(m))
+	}
+	inviteKept(t, m, rec, "/remove @Me")
+}

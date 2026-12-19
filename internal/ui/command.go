@@ -205,7 +205,7 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		case isMemberEntry(e):
 			// M3.2a4, B10: as typed, the ID cut; no log entry, and a
 			// failure of the server's version words itself.
-			line = m.memberLine(e)
+			line = m.memberLine(e, note.member)
 			words = m.memberFailedWords(s, e, failed)
 			if !note.unsaved {
 				words += "; it is in the input history"
