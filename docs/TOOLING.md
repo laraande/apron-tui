@@ -72,6 +72,21 @@ driver's `--listen HOST:PORT` (docs/CONFORMANCE.md), or retries once
 on a bind error.
 Size: S.
 
+### The code-review skill returns findings without its HEAD and shortstat lines
+
+What hurt: the first code review's skill returned 10 findings but
+neither line; its review ran forked, so the agent couldn't ask again,
+and one finding (a stale comment in `internal/client/view.go`) was
+outside the `main...HEAD` diff, so under pr-ready step 2, item 2 the
+lines counted as differing and the agent reviewed the whole branch
+itself. All 10 findings held; the second code review got both lines.
+Evidence: brief-to-pr run wf_b48b1d97-58b (#453, 2026-12-19); hits: 1.
+Fix sketch: the agent takes its own two lines and checks the skill's
+findings against them instead of needing the skill's; a finding counts
+against the lines only when its file and line don't exist in the
+worktree at HEAD. pr-ready step 2.2 and the workflow prompt together.
+Size: M.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
