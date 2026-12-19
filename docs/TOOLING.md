@@ -95,6 +95,18 @@ home (pr-ready, #405); next, one home each for the builder's rules,
 the workflow's questions and rebasing, and the hand-check runner.
 Size: M.
 
+### The code-review skill can come back empty in a workflow agent
+
+What hurt: the skill returned no report, not even its HEAD and
+shortstat lines, so the agent reviewed the diff itself, as pr-ready
+allows, and the skill's own review was lost.
+Evidence: runs wf_c0e7d8a6-c0d (#412), wf_64c1aaf1-e54 (#415),
+wf_073e4024-075 (#418, both reviews) and wf_e3faa210-2ba (#423, the
+first code review), 2026-12-18; hits: 4.
+Fix sketch: the run's prompt starts the skill again once before the
+agent reviews by itself, and says which one the findings came from.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -238,17 +250,6 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   brief named a passing companion test; a brief commit fixed it;
   hits: 2). Parked: Now is full; un-parks when Now has room, with
   check_brief warning that every backticked name there must fail.
-- **The code-review skill can come back empty in a workflow agent.**
-  The second code review of run wf_c0e7d8a6-c0d (#412, 2026-12-18)
-  got no output from the skill, not even its HEAD and shortstat lines;
-  the agent reviewed the diff itself, as pr-ready allows. Again in
-  run wf_64c1aaf1-e54 (#415): the first code review got no reply, and
-  the second code review of #415's widened brief got findings outside
-  the diff and two differing reports, so the agent reviewed by itself.
-  Again in run wf_073e4024-075 (#418): both code reviews got no reply
-  and were done by the agent (hits: 3). Parked: Now is full; un-parks
-  when Now has room, with the run's prompt starting the skill again
-  once before the agent reviews by itself.
 - **A hand-check `post` step can't send markdown.** It posts plain
   text, so a scenario that checks rendered markdown sees the asterisks;
   run wf_073e4024-075 (#418) failed its first hand check on it, and
