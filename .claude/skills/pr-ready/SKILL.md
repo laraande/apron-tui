@@ -136,7 +136,11 @@ asking whether to go on. What the run returned says where to start:
      second code review as step 4 says, and the checklist pass by
      reading each item `check_brief.py --json` prints against the
      branch yourself (its evidence found or missing, the by-hand
-     items listed). Findings are triaged and fixed as step 3 says.
+     items listed), and the hand check after the fixes by `make
+     handcheck` (step 1) when a `.hc` file changed since
+     `checks.head`. The run's `handcheck`, when there is one, is that
+     hand check, run on its `head`: the last fix's.
+     Findings are triaged and fixed as step 3 says.
      A code review whose findings say the skill came back with no
      report twice is a tooling hit for `docs/TOOLING.md`, under its
      rules.

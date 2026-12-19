@@ -80,7 +80,7 @@ What a run does, in order:
 | Review | at once: the checklist pass (`sonnet`, read-only), the code review, the security review (`security-reviewer`), and the spec review (`spec-architect`) for a slice, or for a fix when the planner's `spec` says pr-ready's review table calls for it or a path the checks list as changed is in its Spec column | nothing: findings go to the fixer; a review that did not return is named in the result |
 | Fix | one `builder` (`opus`), only when something was found: triage and fixes as pr-ready, step 3, says | its fixes, deferred findings and questions are kept |
 | Re-check | only when a fix changed non-test code: a re-check of the fixes, a second code review, each with one fix round | there is no third review |
-| Hand check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make handcheck` again when a `.hc` scenario changed since the checks ran | it passed, or no scenario changed; red ends the run |
+| Hand check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make handcheck` again when a `.hc` scenario changed since the checks ran | it passed, or no scenario changed; red ends the run; an agent that did not return is named in the result |
 
 A run starts at most 14 agents; 5, or 6 with a spec review, when the
 checks are green and nothing is found. It never pushes, rebases,

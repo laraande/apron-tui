@@ -400,6 +400,32 @@ class BriefToPr(unittest.TestCase):
         self.assertEqual(self.labels(out)[-2:], ["fix again", "hand check"])
         self.assertEqual(self.labels(out).count("hand check"), 1)
 
+    def test_the_hand_check_runs_when_only_the_first_fix_moved_head(self):
+        moved = dict(FIXED, nontest_changed=True, head="d" * 40, fixed=["F1"])
+        red = dict(HC_GREEN, passed=False, output="FAIL")
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": moved,
+                                                 "re-check": NONE, "second code review": NONE,
+                                                 "hand check": red}))
+        self.assertEqual(self.labels(out)[-2:], ["second code review", "hand check"])
+        r = out["result"]
+        self.assertEqual((r["status"], r["stage"]), ("red", "handcheck"))
+
+    def test_the_hand_check_enters_its_phase_and_closes_its_window(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": HC_GREEN}))
+        self.assertEqual(out["phases"][-1], "Hand check")
+        self.assertIn("`make handcheck-close`", self.call(out, "hand check")["prompt"])
+        self.assertIn("`make handcheck-close`", self.call(out, "checks")["prompt"])
+
+    def test_a_malformed_checks_head_diffs_from_the_base(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(checks=dict(GREEN, head="abc"),
+                                              **{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": HC_GREEN}))
+        p = self.call(out, "hand check")["prompt"]
+        self.assertIn(" diff --name-only " + FIX_ARGS["base"] + "...HEAD -- handcheck/`", p)
+
     def test_a_red_hand_check_after_the_fixes_ends_the_run_red(self):
         fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
         red = dict(HC_GREEN, passed=False, output="FAIL see 'Renamed' never appeared")

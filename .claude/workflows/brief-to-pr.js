@@ -134,7 +134,7 @@ function buildPrompt() {
 function checksPrompt() {
   return [
     'Run the checks of one branch and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
-    'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`; `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git -C ' + WT + ' diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step.',
+    'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`; `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git -C ' + WT + ' diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step. After the last hand-check run, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server).',
     'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for `make conform`, each mode\'s result line; for the coverage run, each package\'s coverage; for `make handcheck`, the pass count and any failing check with its screen. `green` is true only when every step passed. `changed` is each path `git -C ' + WT + ' -c core.quotePath=false diff --no-renames --name-only ' + A.base + '...HEAD` prints, as printed (without --no-renames a file moved out of a package would list only its new path).',
     DATA,
   ].join('\n\n')
@@ -230,7 +230,7 @@ function handcheckPrompt(since) {
   const from = SHA.test(since) ? since + '..HEAD' : A.base + '...HEAD'
   return [
     'Run the hand-check scenarios a fix changed after the checks, and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
-    'If `git -C ' + WT + ' diff --name-only ' + from + ' -- handcheck/` names a `.hc` file, run `make handcheck` in the worktree (handcheck/README.md) to its end; otherwise run nothing.',
+    'If `git -C ' + WT + ' diff --name-only ' + from + ' -- handcheck/` names a `.hc` file, run `make handcheck` in the worktree (handcheck/README.md) to its end, then, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server); otherwise run nothing.',
     'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), `ran` (you ran `make handcheck`), `passed` (it exited 0; false when it did not run) and `output`: the pass count and any failing check with its screen, or that no `.hc` file changed.',
     DATA,
   ].join('\n\n')
@@ -263,6 +263,7 @@ async function fix(label, found, what) {
 async function handcheckAgain() {
   const last = out.fixes.filter(f => f.name !== 'fix checks').pop()
   if (!last || last.head === checks.head) return out
+  phase('Hand check')
   const hc = await agent(handcheckPrompt(checks.head), { label: 'hand check', phase: 'Hand check', model: 'sonnet', schema: HANDCHECK })
   out.handcheck = hc
   if (!hc) { out.not_run.push('hand check'); return out }
