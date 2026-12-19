@@ -983,3 +983,46 @@ func answerHistory(t *testing.T, c *fakeserver.Conn) {
 		synctest.Wait()
 	}
 }
+
+// N146: the other side of the identity change: guest_2's write of the
+// change is sent and the connection drops with no reply; the room's record
+// then shows the change, so it ran: it ends as a result that holds, with
+// no error (found by the re-check).
+func TestUpdateRoomOtherUserWrittenThenHolds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveDescribed(h, c)
+		k, _ := h.s.UpdateRoom("general", RoomFields{Title: sp("Ops")})
+		synctest.Wait()
+		c.Take("room_set", "")
+		c.Close()
+		h.outbox()
+		n := h.srv.Accept()
+		signInUser(t, n, guestServer, "guest_2", describedList)
+		h.waitState(Live)
+		answerHistory(t, n)
+		n.Notify("room_update", `{"updated":[{"room_id":"general","log_id":"101","title":"Mine","description":"Chat"}]}`)
+		synctest.Wait()
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser {
+			t.Fatalf("after the identity change: %+v", e)
+		}
+		h.s.RetrySend(k)
+		synctest.Wait()
+		n.Take("room_set", "")
+		n.Close()
+		h.outbox()
+		m := h.srv.Accept()
+		signInUser(t, m, guestServer, "guest_2", strings.Replace(describedList, `"title":"General","description":"Chat","log_id":"100"`, `"title":"Ops","description":"Chat","log_id":"102"`, 1))
+		h.waitState(Live)
+		answerHistory(t, m)
+		noWrite(t, m, "room_set", "its record holds it")
+		h.outbox()
+		if len(h.roomSets) != 1 || h.roomSets[0].Key != k || h.roomSets[0].Holds || h.roomSets[0].Err != nil {
+			t.Fatalf("roomSets %+v", h.roomSets)
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}

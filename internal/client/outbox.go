@@ -1217,9 +1217,9 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		// N146: the late error of a write that failed as NoCommands or
 		// NoRoomsCapability on this connection, failed still or queued
 		// again by an R the loop has not stepped yet: the command, join,
-		// leave or room write is done, with its error (B6). A join or leave also under an
-		// id R replaced: R gives it a new id (§5.4), and the pending call
-		// is the only one this connection can answer. R as another user
+		// leave or room write is done, with its error (B6). A join, leave or room write
+		// also under an id R replaced: R gives it a new id (§5.4), and the
+		// pending call is the only one this connection can answer. R as another user
 		// clears pending (the call was the old user's), so that user's
 		// error does not end the new user's entry (found by the second
 		// code review and its re-check). A command gets a new id only for
