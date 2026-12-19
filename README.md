@@ -26,7 +26,7 @@ Go (the version in `go.mod`) and the spec submodule:
 
 ```sh
 git submodule update --init
-go build -o apron-tui ./cmd/apron-tui
+go build -o apron-tui ./cmd/apron-tui   # or: make
 ./apron-tui --help
 ```
 
