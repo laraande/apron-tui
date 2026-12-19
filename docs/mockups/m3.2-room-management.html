@@ -66,6 +66,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="band"><div class="wrap">
 <h1>Room management: two ways to name it</h1>
 <p class="lede">M3.2 adds commands to make a room, rename it, describe it, and add or remove people. There are two ways to name them. <b>A</b> uses the words other chat apps use: <code>/create</code>, <code>/rename</code>, <code>/topic</code>, <code>/invite</code>. <b>B</b> puts them all under one word: <code>/room create</code>, <code>/room title</code>, <code>/room add</code>.</p>
+<p class="lede"><b>Chosen: A</b> (2026-12-18). The walkthrough stays as the record of why.</p>
 <p class="lede">Below, the same tasks are done both ways, side by side, on a phone-sized screen. Step through them with <b>Next</b>; you don't need to type anything.</p>
 
 <div class="stepbar">
@@ -110,7 +111,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><b>B is longer</b>, but <code>/room</code> lists every room action in one place, and it matches the server's own commands (<code>/server title</code>, <code>/emoji add</code>).</li>
 <li>Everything else is the same either way: the room in view is the one changed, and the status bar says what happened.</li>
 </ul>
-<p class="lede"><b>Your choice:</b> A or B. It goes into the command conventions (PR #422).</p>
+<p class="lede"><b>Chosen: A</b>, the familiar words (the user, 2026-12-18), as an answer to revisit later. It is in the command conventions, DESIGN 8.15 (PR #422).</p>
 </section>
 
 <p class="foot">A hand-written mockup for increment M3.2, <code>docs/mockups/m3.2-room-management.html</code>. The screens are drawn by a script in this page; names and rooms are made up. Purple in a list marks the server's own commands.</p>
