@@ -254,7 +254,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N156 | The order of a join's `room_update joined` and its answer, and a join of a room already joined | upstream | M3 | `TestN156_EitherOrderOpens` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` opening (M3.1d4) |
 | N157 | How a reply's `retry_after` combines with an id-less one in force | upstream | M2 | `TestN157_IdRetryAfterWaitsTheLonger` | open, interim; the user's choice, 2026-12-18 |
 | N158 | What a client writes to a server older than the version that defines a write | ours | M3 | `TestN158_OldServerRoomWrites`, `TestN158_SentThenOldServer` | open, interim; the user's choice, 2026-12-18 (M3.2a1, B9) |
-| N159 | What a server frame without `status` does to the mutes, and how they are learned again | upstream | M2 | `TestN159_FirstFrameLeavesMutesToSignIn`, `TestStatusDroppedClearsMutes`, `TestStatusKeptKeepsMutes`, `TestN159_DropEndsWaitingMutes`, `TestN159_DropEndsWaitingStatus`, `TestN159_DropClearsThreadAndTimedPause`, `TestStatusDroppedWithCapability` | open, interim; clarification needed; from `fix/status-drop-keeps-mutes` (its reviews); the first frame's exception is a question for the user |
+| N159 | What a server frame without `status` does to the mutes, and how they are learned again | upstream | M2 | `TestN159_FirstFrameLeavesMutesToSignIn`, `TestStatusDroppedClearsMutes`, `TestStatusKeptKeepsMutes`, `TestN159_DropEndsWaitingMutes`, `TestN159_DropEndsWaitingStatus`, `TestN159_DropClearsThreadAndTimedPause`, `TestStatusDroppedWithCapability` | open, interim; clarification needed; from `fix/status-drop-keeps-mutes` (its reviews); the first frame's exception kept by the user's decision, 2026-12-19 |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4907,10 +4907,11 @@ sends the mutes in effect.
   A switch to another account drops the mutes too, and a request with
   mute still waiting then reports its reply as not echoed (N110,
   `TestN110_AnotherAccountReplyNotEchoed`).
-- Question for the user: the brief asked to clear the mutes whenever any
-  are kept; the first frame's exception keeps an existing test as it
-  is. Until a sign-in on the new connection succeeds, the last pause
-  stays on screen.
+- Decided by the user (2026-12-19, PR #445): the first frame's
+  exception stays. The brief asked to clear the mutes whenever any are
+  kept; the exception leaves them to the sign-in that follows, so until
+  a sign-in on the new connection succeeds, the last pause stays on
+  screen. The upstream questions above keep their interim answers.
 - Code: `internal/client/loop.go` (`applyServer`),
   `internal/client/bell.go` (`dropMutes`), `internal/client/mute.go`
   (`noMutes`).
