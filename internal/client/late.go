@@ -1,6 +1,10 @@
 package client
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/laraande/apron-tui/internal/store"
+)
 
 // MaxLate bounds the timed-out room requests kept on a connection (N13,
 // docs/DESIGN.md §6.5): a server that never replies cannot grow them.
@@ -15,18 +19,22 @@ type lateReq struct {
 	room string
 	sent int  // the limit it was sent with
 	load bool // a page load's; a recovery's otherwise
+	// row and older name a page load's row, to tell its failure from
+	// another row's.
+	row   store.LogID
+	older bool
 }
 
 // noteLate keeps the timed-out request id as a suspect. Past MaxLate the
 // oldest is forgotten (F6).
-func (l *loop) noteLate(id, room string, sent int, load bool) {
+func (l *loop) noteLate(id, room string, sent int, load bool, row store.LogID, older bool) {
 	if l.late == nil {
 		l.late = map[string]lateReq{}
 	}
 	if _, ok := l.late[id]; !ok {
 		l.lateIDs = append(l.lateIDs, id)
 	}
-	l.late[id] = lateReq{room, sent, load}
+	l.late[id] = lateReq{room, sent, load, row, older}
 	for len(l.lateIDs) > MaxLate {
 		old := l.lateIDs[0]
 		l.lateIDs = l.lateIDs[1:]
@@ -59,18 +67,26 @@ func (l *loop) dropLate(id string) {
 // account changed (they are no longer a suspect: the request was
 // forgotten for another reason than its timeout).
 func (l *loop) dropLateOf(room string, recoveries, loads bool) {
-	for _, id := range slices.Clone(l.lateIDs) {
+	if len(l.lateIDs) == 0 {
+		return // the common case, for each of many tracked rooms
+	}
+	var drop []string
+	for _, id := range l.lateIDs {
 		if r := l.late[id]; r.room == room && (r.load && loads || !r.load && recoveries) {
-			l.dropLate(id)
+			drop = append(drop, id)
 		}
+	}
+	for _, id := range drop {
+		l.dropLate(id)
 	}
 }
 
 // halveLate runs at a close on an oversized frame: every timed-out request
 // still a suspect halves its room's limit by the one rule (halveAfter), as
 // if it were pending. At MinPageLimit a recovery's marks the room too
-// large and reports it once, as halve does; a page load's sets
-// loadTooLarge and the load's failure reads TooLargeReason (N13).
+// large and reports it once, as halve does (reportFailed); a page load's
+// sets loadTooLarge and fails the load as holdLoads does: the room's held
+// load that timed out, or its failure still showing "no reply" (N13).
 func (l *loop) halveLate() {
 	for _, id := range slices.Clone(l.lateIDs) {
 		r := l.late[id]
@@ -80,7 +96,12 @@ func (l *loop) halveLate() {
 		}
 		if r.load {
 			t.loadTooLarge = true
-			if t.loadFail != nil {
+			switch p := t.load; {
+			case p != nil && p.held() && p.row == r.row && p.older == r.older:
+				// Held while its room was not live: sent again at the next
+				// connection, it could close every one.
+				l.failLoad(t, p, PageLoad{Reason: TooLargeReason})
+			case t.loadFail != nil && t.loadFail.Row == r.row && t.loadFail.Older == r.older:
 				t.loadFail.Reason = TooLargeReason
 			}
 			continue
@@ -88,12 +109,7 @@ func (l *loop) halveLate() {
 		if t.tooLarge {
 			continue // reported by the pending request's halve
 		}
-		t.tooLarge, t.failed = true, true
-		if l.store != nil {
-			l.store.SetFailed(r.room, true)
-		}
-		l.st.side.recoveryFailed(r.room)
-		l.sendRooms()
-		l.emit(RoomRecovery{RoomID: r.room, Phase: PhaseFailed, Reason: TooLargeReason, NoRetry: true})
+		t.tooLarge = true
+		l.reportFailed(r.room, t, RoomRecovery{RoomID: r.room, Phase: PhaseFailed, Reason: TooLargeReason, NoRetry: true})
 	}
 }

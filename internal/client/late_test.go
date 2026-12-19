@@ -209,7 +209,10 @@ func TestN13_TimedOutRequestsBounded(t *testing.T) {
 		_, h, _ := liveAt100(t, nil)
 		onLoop(h, func(l *loop) {
 			for i := range MaxLate + 5 {
-				l.noteLate(fmt.Sprintf("r%d", i), "a", PageLimit, false)
+				l.noteLate(fmt.Sprintf("r%d", i), "a", PageLimit, false, 0, false)
+			}
+			if MaxLate != 64 {
+				t.Errorf("MaxLate %d, the brief says 64", MaxLate)
 			}
 			if n := len(l.late); n != MaxLate {
 				t.Errorf("%d kept, want %d", n, MaxLate)
@@ -251,5 +254,280 @@ func TestN13_ForgottenRequestNotSuspect(t *testing.T) {
 		if got := limitOf(t, hr); got != PageLimit {
 			t.Errorf("limit after a forgotten request's close %d", got)
 		}
+	})
+}
+
+// minLimit makes room a's next requests ask at MinPageLimit, so that a
+// request wrongly blamed at a close fails the room as too large.
+func minLimit(h *harness) {
+	onLoop(h, func(*loop) { h.s.st.setLimit("a", MinPageLimit) })
+}
+
+func tooLargeReports(fails []string) int {
+	n := 0
+	for _, f := range fails {
+		if f == TooLargeReason+"/true" {
+			n++
+		}
+	}
+	return n
+}
+
+// The user, 2026-12-18: a success clears the suspicion. A recovery of the
+// room that completes on the connection clears its timed-out recovery
+// requests: the retry for the same page fitted, so the old one was not the
+// oversized reply. An oversized frame from anywhere then closes the
+// connection: the room is not halved and not failed.
+func TestN13_CompletedRecoveryClearsTimedOutSuspect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		minLimit(h)
+		c = reconnectAt120(t, srv, c)
+		c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		h.s.Retry("a")
+		hr := c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		c.Reply(hr.ID, page("101", "120", false, "120", "1", m("110", "110", "a")))
+		if tip := tipOf(t, h, "a"); tip.Hi != 120 || phaseOf(h, "a") != PhaseLive {
+			t.Fatalf("C %d, phase %v", tip.Hi, phaseOf(h, "a"))
+		}
+		recoveryFailures(h)
+		c.Notify("message", big("300"))
+		c.ExpectClosed()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "130", "1")), nil)
+		hr = c.Take("history", `{"room_id":"a","after":"121","before":"130"}`)
+		if got := limitOf(t, hr); got != MinPageLimit {
+			t.Errorf("limit %d", got)
+		}
+		if n := tooLargeReports(recoveryFailures(h)); n != 0 {
+			t.Errorf("%d too-large reports", n)
+		}
+	})
+}
+
+// The same for a page load that applies on the connection.
+func TestN13_AppliedPageLoadClearsTimedOutSuspect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := gapRoom(t, nil)
+		minLimit(h)
+		h.s.LoadOlder("a", 801)
+		c.Take("history", `{"room_id":"a","before":"800"}`)
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		h.s.LoadOlder("a", 801)
+		hr := c.Take("history", `{"room_id":"a","before":"800"}`)
+		c.Reply(hr.ID, page("791", "800", true, "1000", "1"))
+		synctest.Wait()
+		c.Notify("message", big("1100"))
+		c.ExpectClosed()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1000", "1")), nil)
+		synctest.Wait()
+		onLoop(h, func(*loop) {
+			if h.s.st.tracks["a"].loadTooLarge {
+				t.Error("loadTooLarge set by a cleared suspect")
+			}
+		})
+		h.s.LoadOlder("a", 791)
+		hr = c.Take("history", `{"room_id":"a","before":"790"}`)
+		if v := lastView(t, h, "a"); v.Load != nil && v.Load.Failed {
+			t.Errorf("load %+v", v.Load)
+		}
+	})
+}
+
+// The failure of another row is not the timed-out load's: it keeps its
+// reason when the close comes.
+func TestN13_OtherRowFailureKeepsReason(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := gapRoom(t, nil)
+		minLimit(h)
+		h.s.LoadOlder("a", 801)
+		c.Take("history", `{"room_id":"a","before":"800"}`)
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		onLoop(h, func(*loop) {
+			// Row 777 failed another way, after row 501's load timed out.
+			h.s.st.tracks["a"].loadFail = &PageLoad{Row: 777, Failed: true, Reason: "other"}
+		})
+		c.Notify("message", big("1100"))
+		c.ExpectClosed()
+		synctest.Wait()
+		onLoop(h, func(*loop) {
+			if f := h.s.st.tracks["a"].loadFail; f == nil || f.Reason != "other" {
+				t.Errorf("loadFail %+v", f)
+			}
+		})
+		_ = srv
+	})
+}
+
+// A user load that timed out while its room was not live is held, with no
+// request. A close on an oversized frame at MinPageLimit fails it as
+// holdLoads does a load that was sent: it is not sent again.
+func TestN13_HeldLoadTimedOutAtMinFails(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := gapRoom(t, nil)
+		minLimit(h)
+		h.s.LoadOlder("a", 801)
+		c.Take("history", `{"room_id":"a","before":"800"}`)
+		c.Notify("room_update", `{"updated":[`+roomRec("a", "1100", "1")+`]}`)
+		c.Take("history", `{"room_id":"a","after":"1001","before":"1100"}`)
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		onLoop(h, func(*loop) {
+			if tr := h.s.st.tracks["a"]; tr.load == nil || !tr.load.held() {
+				t.Errorf("load %+v: want it held", tr.load)
+			}
+		})
+		c.Notify("message", big("1200"))
+		c.ExpectClosed()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1100", "1")), nil)
+		noRequest(t, c, "history")
+		onLoop(h, func(*loop) {
+			if tr := h.s.st.tracks["a"]; tr.load != nil {
+				t.Errorf("load %+v kept for the next connection", tr.load)
+			}
+		})
+		if v := lastView(t, h, "a"); v.Load == nil || !v.Load.Failed || v.Load.Reason != TooLargeReason {
+			t.Errorf("load %+v", v.Load)
+		}
+	})
+}
+
+// A room with a request pending and a timed-out one, both at MinPageLimit,
+// at the close: one report, one mark.
+func TestN13_PendingAndTimedOutReportOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		minLimit(h)
+		c = reconnectAt120(t, srv, c)
+		c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		h.s.Retry("a")
+		c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		recoveryFailures(h)
+		c.Notify("message", big("300"))
+		c.ExpectClosed()
+		if n := tooLargeReports(recoveryFailures(h)); n != 1 {
+			t.Errorf("%d too-large reports", n)
+		}
+	})
+}
+
+// A timed-out recovery run again on the connection, its new request
+// pending at the close: the limit halves once, not twice.
+func TestN13_TimedOutThenPendingHalvesOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c = reconnectAt120(t, srv, c)
+		c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		h.s.Retry("a")
+		c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		c.Notify("message", big("300"))
+		c.ExpectClosed()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		if got := limitOf(t, hr); got != 100 {
+			t.Errorf("limit %d", got)
+		}
+	})
+}
+
+// F6 over a connection: the request evicted past the bound is no suspect,
+// and its late reply is dropped.
+func TestN13_EvictedRequestNotSuspect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c = reconnectAt120(t, srv, c)
+		hr := c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		onLoop(h, func(l *loop) {
+			for i := range MaxLate {
+				l.noteLate(fmt.Sprintf("f%d", i), "zz", PageLimit, false, 0, false)
+			}
+			if _, ok := l.late[hr.ID]; ok {
+				t.Error("the oldest was kept")
+			}
+		})
+		c.Reply(hr.ID, page("101", "120", false, "120", "1", m("110", "110", "a")))
+		synctest.Wait()
+		if p := phaseOf(h, "a"); p != PhaseFailed {
+			t.Errorf("phase %v: the dropped reply was applied", p)
+		}
+		c.Notify("message", big("300"))
+		c.ExpectClosed()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1")), nil)
+		hr = c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		if got := limitOf(t, hr); got != PageLimit {
+			t.Errorf("limit %d", got)
+		}
+	})
+}
+
+// A timed-out request is no suspect once its room's request is forgotten
+// for another reason: the N3 reset of the room, an identity change on the
+// connection, and the drop of a page load.
+func TestN13_OtherDropsClearSuspects(t *testing.T) {
+	count := func(h *harness) (n int) {
+		onLoop(h, func(l *loop) { n = len(l.late) })
+		return n
+	}
+	t.Run("reset", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv, h, c := liveAt100(t, nil)
+			c = reconnectAt120(t, srv, c)
+			c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+			time.Sleep(ReadTimeout + time.Second)
+			synctest.Wait()
+			if n := count(h); n != 1 {
+				t.Fatalf("%d suspects", n)
+			}
+			// A head below C: another log (step 1, N3).
+			c.Notify("room_update", `{"updated":[`+roomRec("a", "50", "1")+`]}`)
+			synctest.Wait()
+			if n := count(h); n != 0 {
+				t.Errorf("%d suspects after the reset", n)
+			}
+		})
+	})
+	t.Run("identity change", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv, h, c := liveAt100(t, nil)
+			c = reconnectAt120(t, srv, c)
+			c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+			time.Sleep(ReadTimeout + time.Second)
+			synctest.Wait()
+			c.Notify("user", `{"you":{"user_id":"bob"}}`)
+			synctest.Wait()
+			if n := count(h); n != 0 {
+				t.Errorf("%d suspects after the identity change", n)
+			}
+		})
+	})
+	t.Run("page load dropped", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, h, c := gapRoom(t, nil)
+			h.s.LoadOlder("a", 801)
+			c.Take("history", `{"room_id":"a","before":"800"}`)
+			time.Sleep(ReadTimeout + time.Second)
+			synctest.Wait()
+			if n := count(h); n != 1 {
+				t.Fatalf("%d suspects", n)
+			}
+			onLoop(h, func(l *loop) { h.s.st.dropLoad(l, "a", h.s.st.tracks["a"]) })
+			if n := count(h); n != 0 {
+				t.Errorf("%d suspects after dropLoad", n)
+			}
+		})
 	})
 }

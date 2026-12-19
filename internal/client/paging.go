@@ -290,13 +290,9 @@ func (l *loop) stopLoadKeep(p *pageLoad) string {
 // and the too-large mark (B2, B7): they were of the log or the account it
 // had (found by the code review). The halved limit stays: it lasts for the
 // room until the process ends (B7, N13).
-func (st *sessionState) dropLoad(l *loop, t *track) {
+func (st *sessionState) dropLoad(l *loop, room string, t *track) {
 	if l != nil {
-		for room, tt := range st.tracks {
-			if tt == t {
-				l.dropLateOf(room, false, true) // N13: forgotten, no suspect
-			}
-		}
+		l.dropLateOf(room, false, true) // N13: forgotten, no suspect
 	}
 	if t.load != nil {
 		if l != nil {
@@ -512,7 +508,7 @@ func (l *loop) loadTimeout(m pageTimeoutMsg) {
 		return
 	}
 	if id != "" {
-		l.noteLate(id, m.p.room, sent, true) // N13: a suspect until its reply or the close
+		l.noteLate(id, m.p.room, sent, true, m.p.row, m.p.older) // N13: a suspect until its reply or the close
 	}
 	if t.phase != PhaseLive {
 		// A recovery started while the load ran: as for a reply then
@@ -586,6 +582,9 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 		l.failLoad(t, p, PageLoad{Reason: c.reason, Message: c.message})
 		return
 	}
+	// N13: a page of the room applies, so a load of it that timed out was
+	// not the oversized reply: it is no suspect.
+	l.dropLateOf(p.room, false, true)
 	// B7, N13: the halved limit stays for the room until the process ends.
 	t.load, t.loadWaits, t.loadTooLarge = nil, 0, false
 	if t.loadFail != nil && t.loadFail.Row == p.row {

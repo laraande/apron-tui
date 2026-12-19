@@ -179,8 +179,8 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		// B3: so were the page loads asked, their failures and step 7
 		// (found by the code and spec reviews: only authResult dropped
 		// them).
-		for _, t := range l.st.tracks {
-			l.st.dropLoad(l, t)
+		for id, t := range l.st.tracks {
+			l.st.dropLoad(l, id, t)
 		}
 	}
 	copied := false

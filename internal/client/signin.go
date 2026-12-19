@@ -143,8 +143,13 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		// (found by the code review: only changeIdentity forgot them).
 		l.st.resetReads()
 		// B3: so were the page loads asked.
-		for _, t := range l.st.tracks {
-			l.st.dropLoad(l, t)
+		for id, t := range l.st.tracks {
+			l.st.dropLoad(l, id, t)
+		}
+		// N13: and the recoveries' requests that timed out: the previous
+		// account's, no suspect for this one.
+		for id := range l.st.tracks {
+			l.dropLateOf(id, true, false)
 		}
 	}
 	l.st.userID, l.st.signedIn = ar.You.UserID, true

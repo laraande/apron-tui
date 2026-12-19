@@ -106,7 +106,8 @@ func (l *loop) evict() bool {
 // reported at once, and only Retry asks again (P-m8). An innocent room
 // that shared the connection fails too; the retry key brings it back.
 // The rule is nextLimit's, by halveAfter, which holdLoads uses for page
-// loads too.
+// loads too, and halveLate for a request that timed out on the connection
+// and has no reply yet (N13).
 func (l *loop) halve(r *recovery) {
 	t := l.st.tracks[r.room]
 	if t == nil || t.rec != r {
@@ -136,7 +137,8 @@ func nextLimit(sent int) (next int, giveUp bool) {
 // recovery's (halve) or a page load's (holdLoads). It halves the room's
 // limit; a request already at MinPageLimit leaves the limit as it is and
 // reports true: the caller gives it up with TooLargeReason, asked again
-// by hand only.
+// by hand only. Callers: halve, holdLoads and halveLate (a request that
+// timed out on the connection counts as pending).
 func (l *loop) halveAfter(room string, sent int) (tooLarge bool) {
 	next, giveUp := nextLimit(sent)
 	if giveUp {
@@ -305,7 +307,7 @@ func (l *loop) recover(t *track, r *recovery) {
 	if ok && framed && t.minH == 0 && r.h < tip.Hi {
 		l.store.ResetRoom(room)
 		l.st.restartRead(room)          // another log: R was the old one's
-		l.st.dropLoad(l, t)             // B3: its rows went
+		l.st.dropLoad(l, room, t)       // B3: its rows went
 		l.dropLateOf(room, true, false) // N13: of the old log
 		t.tipped = false
 		ok = false
@@ -426,7 +428,7 @@ func (l *loop) historyTimeout(m historyTimeoutMsg) {
 	// N13: its reply may still come, and above the read limit: it stays a
 	// suspect until the reply or the close.
 	if id := l.stopRequestKeep(m.rec); id != "" {
-		l.noteLate(id, m.rec.room, sent, false)
+		l.noteLate(id, m.rec.room, sent, false, 0, false)
 	}
 	l.fail(m.rec, "no reply to a history request")
 }
@@ -612,6 +614,9 @@ func (l *loop) complete(t *track, r *recovery) {
 			l.store.Cover(room, ri.Floor, ri.Floor-1)
 		}
 	}
+	// N13: the room recovered on this connection, so a request of it that
+	// timed out was not the oversized reply: it is no suspect.
+	l.dropLateOf(room, true, false)
 	wasFailed := t.failed
 	t.phase, t.tipped, t.rec, t.failed, t.waits, t.delayed, t.retried = PhaseLive, true, nil, false, 0, false, false
 	t.minH, t.dropLo = 0, 0
@@ -679,8 +684,9 @@ func (l *loop) moved(room string) {
 const (
 	// OverflowReason: a fourth buffer overflow (docs/DESIGN.md §6.3).
 	OverflowReason = "too many changes arrive to catch up"
-	// TooLargeReason: a request at MinPageLimit was pending when the
-	// connection closed on a frame above the read limit (N13, P-m8). The
+	// TooLargeReason: a request at MinPageLimit was pending, or had timed
+	// out on that connection with no reply yet, when the connection closed
+	// on a frame above the read limit (N13, P-m8). The
 	// close does not say whose reply it was: the room's record may be too
 	// large, or another request's was, and Retry asks again.
 	TooLargeReason = "a history page was too large for this client"
@@ -696,26 +702,34 @@ func (l *loop) fail(r *recovery, reason string) {
 // failWith fails the room and reports ev, once until a recovery completes.
 func (l *loop) failWith(r *recovery, ev RoomRecovery) {
 	t := l.st.tracks[r.room]
-	reason := ev.Reason
 	l.release(r)
 	l.applyBuffer(r, 0)
+	t.phase, t.rec = PhaseFailed, nil
+	l.reportFailed(r.room, t, ev)
+	l.pump()
+}
+
+// reportFailed marks the room failed and reports ev, once until a recovery
+// completes. failWith and halveLate (a timed-out request at a close on an
+// oversized frame, N13) share it; it leaves the phase and the recovery to
+// the caller.
+func (l *loop) reportFailed(room string, t *track, ev RoomRecovery) {
 	again := t.failed && !t.retried
-	t.phase, t.rec, t.failed, t.retried = PhaseFailed, nil, true, false
-	l.store.SetRecovering(r.room, false)
-	l.store.SetFailed(r.room, true)
-	l.s.log.Info("recovery failed", "room_id", r.room, "reason", reason)
+	t.failed, t.retried = true, false
+	l.store.SetRecovering(room, false)
+	l.store.SetFailed(room, true)
+	l.s.log.Info("recovery failed", "room_id", room, "reason", ev.Reason)
 	if !again || ev.NoRetry || (t.delayed && ev.RetryIn == 0) {
 		// Reported once until a recovery completes; each room record frame
 		// tries again, and a repeat goes to the debug log only. A failure
 		// after a reported delay is reported too.
-		l.st.side.recoveryFailed(r.room)
+		l.st.side.recoveryFailed(room)
 		l.sendRooms()
 		l.emit(ev)
 	}
 	if ev.RetryIn == 0 {
 		t.delayed = false
 	}
-	l.pump()
 }
 
 // floors trims each room whose floor rose (N5). A live room whose floor
