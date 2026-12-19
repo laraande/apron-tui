@@ -35,6 +35,7 @@ type cmdNote struct {
 	unsaved bool
 	name    bool // a name write's (slice M3.1b3)
 	quiet   bool // a join whose room opened before its answer: no `joined` (M3.1d4, B10)
+	noLine  bool // a join the switcher's Enter queued: no line was typed (M3.1d5, B14)
 	// room is how the log names its room, taken when the command was
 	// queued (M3.1b4, B1); answer is what the server said while it was
 	// written (B5, B6, B8).
@@ -176,6 +177,9 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		case isJoinEntry(e):
 			// M3.1d3, B9: as a leave's.
 			line = "/join " + m.leaveName(i, e.Room, note)
+			if note.noLine {
+				line = "join " + m.leaveName(i, e.Room, note) // M3.1d5, B14
+			}
 			m.joinFailed(i, e.Key) // M3.1d4, B9
 		default:
 			// M3.1b4, B2: a command with no room that fails gets its entry

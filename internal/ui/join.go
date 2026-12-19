@@ -343,7 +343,7 @@ func (m *Shell) queueJoin(i int, room string, name sanitize.Safe, w joinWait) te
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
-	s.cmds[key] = cmdNote{unsaved: !saved, room: name}
+	s.cmds[key] = cmdNote{unsaved: !saved, room: name, noLine: w.noLine}
 	cmd := m.say("joining "+name.String()+m.glyphs().ell, stPlain)
 	if f := w.f; f != nil && f == m.jf {
 		f.bar = m.notice

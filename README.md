@@ -386,7 +386,8 @@ replies and reactions come in the next versions. What it has:
   with rooms, the rooms you have not joined are listed under the joined
   ones after a dim `not joined` heading, with their member count when the
   server sends one: `Enter` on one joins it and opens it, unless you type
-  or move to another room first. `Esc` or `Ctrl+K` closes it.
+  or move to another room first (a join the server never takes says
+  `join #ops failed: <why>`). `Esc` or `Ctrl+K` closes it.
 - **The sidebar cursor:** in selection mode, `←` (or `h`) puts a `▶` in
   the sidebar, on the current room. `↑`/`↓` (or `k`/`j`) move it without
   switching, so the rooms you pass are not opened or marked read; `g`/`G`

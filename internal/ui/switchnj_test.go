@@ -610,3 +610,22 @@ func TestSwitchNJHostile(t *testing.T) {
 		}
 	}
 }
+
+// B14: a join a switcher Enter queued that fails in the outbox names no
+// typed line: `join #Lab failed: …`, without the `/`, and nothing about
+// the input history.
+func TestSwitchNJEnterJoinFailed(t *testing.T) {
+	m, _ := njShell(t, 100, 30, []client.NotJoinedRoom{njRoom("lab", "Lab", 2)})
+	keys(m, "ctrl+k")
+	for range len(m.order) {
+		keys(m, "down")
+	}
+	keys(m, "enter")
+	e := joinEntry(401, "lab", client.Failed)
+	e.Failure = &client.Failure{Cause: client.RateLimited}
+	feed(m, outboxOf(joinEntry(401, "lab", client.Queued)), outboxOf(e))
+	want := "join #Lab failed: rate limited three times in a row"
+	if noteText(m) != want || m.notice.st != stWarn {
+		t.Errorf("bar %q, want %q", noteText(m), want)
+	}
+}
