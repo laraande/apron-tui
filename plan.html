@@ -251,7 +251,7 @@ td.miss{padding:5px 8px}
  </ul>
 </section>
 <section class="inc">
- <header><span class="id">M3.1</span><span class="tag now">in progress</span> <a class="mock" href="mockups/m3.1c-completion.html">mockup</a> <a class="mock" href="mockups/m3.1d-rooms-not-joined.html">mockup</a></header>
+ <header><span class="id">M3.1</span><span class="tag done">done</span> <a class="mock" href="mockups/m3.1c-completion.html">mockup</a> <a class="mock" href="mockups/m3.1d-rooms-not-joined.html">mockup</a></header>
  <p class="scope">After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands and completion; rooms not joined, <code>/join</code> and <code>/leave</code> — sliced</p>
  <ul class="slices">
   <li><span class="id">a</span><span class="name">checkpoints</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/362">#362</a></li>
@@ -267,12 +267,18 @@ td.miss{padding:5px 8px}
   <li><span class="id">d2</span><span class="name">`/leave`</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/394">#394</a><details class="detail"><summary>details</summary><ul><li>brief <a href="https://github.com/laraande/apron-tui/blob/main/docs/briefs/M3.1d2.md"><code>docs/briefs/M3.1d2.md</code></a></li><li>closes item 14&#39;s leaving (with commands)</li></ul></details></li>
   <li><span class="id">d3</span><span class="name">`/join`</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/399">#399</a><details class="detail"><summary>details</summary><ul><li>brief <a href="https://github.com/laraande/apron-tui/blob/main/docs/briefs/M3.1d3.md"><code>docs/briefs/M3.1d3.md</code></a></li><li>closes item 14&#39;s joining with <code>/join</code> (opening the joined room is d4)</li></ul></details></li>
   <li><span class="id">d4</span><span class="name">open once joined</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/407">#407</a><details class="detail"><summary>details</summary><ul><li>brief <a href="https://github.com/laraande/apron-tui/blob/main/docs/briefs/M3.1d4.md"><code>docs/briefs/M3.1d4.md</code></a></li><li>closes item 14&#39;s joined room opening</li></ul></details></li>
-  <li><span class="id">d5</span><span class="name">switcher group</span><span class="tag now">in review</span> <a href="https://github.com/laraande/apron-tui/pull/412">#412</a><details class="detail"><summary>details</summary><ul><li>brief <a href="https://github.com/laraande/apron-tui/blob/main/docs/briefs/M3.1d5.md"><code>docs/briefs/M3.1d5.md</code></a></li><li>closes item 14&#39;s switcher group (item 14 done with d5)</li></ul></details></li>
+  <li><span class="id">d5</span><span class="name">switcher group</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/412">#412</a><details class="detail"><summary>details</summary><ul><li>brief <a href="https://github.com/laraande/apron-tui/blob/main/docs/briefs/M3.1d5.md"><code>docs/briefs/M3.1d5.md</code></a></li><li>closes item 14&#39;s switcher group (item 14 done with d5)</li></ul></details></li>
  </ul>
 </section>
 <section class="inc">
- <header><span class="id">M3.2</span><span class="tag later">next</span></header>
- <p class="scope">Room management: <code>/create</code>, <code>/rename</code>, <code>/describe</code>, <code>/add</code>, <code>/remove</code> — sliced</p>
+ <header><span class="id">M3.2</span><span class="tag now">in progress</span></header>
+ <p class="scope">Room management: <code>/create</code>, <code>/create-private</code>, <code>/rename</code>, <code>/topic</code>, <code>/invite</code>, <code>/remove</code> (DESIGN §8.15) — sliced</p>
+ <ul class="slices">
+  <li><span class="id">a1</span><span class="name">client writes</span><span class="tag now">in review</span> <a href="https://github.com/laraande/apron-tui/pull/419">#419</a><details class="detail"><summary>details</summary><ul><li>brief <a href="https://github.com/laraande/apron-tui/blob/main/docs/briefs/M3.2a1.md"><code>docs/briefs/M3.2a1.md</code></a></li><li>closes item 19 (<code>rooms.json</code>, createRoom)</li></ul></details></li>
+  <li><span class="id">a2</span><span class="name">`/create`</span><span class="tag later">planned</span></li>
+  <li><span class="id">a3</span><span class="name">`/rename`, `/topic`</span><span class="tag later">planned</span></li>
+  <li><span class="id">a4</span><span class="name">`/invite`, `/remove`</span><span class="tag later">planned</span></li>
+ </ul>
 </section>
 <section class="inc">
  <header><span class="id">M3.3</span><span class="tag later">next</span></header>
