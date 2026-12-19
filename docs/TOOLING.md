@@ -247,15 +247,26 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **check_brief.py passes a backticked test that is not red.** A fix
   brief's Reproducing test named a passing test in backticks; the
   check said nothing, and `rebase.py` then refused the branch as
-  `not_red` in pr-ready of #387 (hits: 1). Parked: Now is full;
-  un-parks on a second hit, with check_brief warning that every
-  backticked name there must fail.
+  `not_red` in pr-ready of #387, and again in pr-ready of #415 (the
+  brief named a passing companion test; a brief commit fixed it;
+  hits: 2). Parked: Now is full; un-parks when Now has room, with
+  check_brief warning that every backticked name there must fail.
 - **The code-review skill can come back empty in a workflow agent.**
   The second code review of run wf_c0e7d8a6-c0d (#412, 2026-12-18)
   got no output from the skill, not even its HEAD and shortstat lines;
-  the agent reviewed the diff itself, as pr-ready allows (hits: 1).
-  Parked: Now is full; un-parks on a second hit, with the run's prompt
-  starting the skill again once before the agent reviews by itself.
+  the agent reviewed the diff itself, as pr-ready allows. Again in
+  run wf_64c1aaf1-e54 (#415): the first code review got no reply, and
+  the second code review of #415's widened brief got findings outside
+  the diff and two differing reports, so the agent reviewed by itself
+  (hits: 2). Parked: Now is full; un-parks when Now has room, with the
+  run's prompt starting the skill again once before the agent reviews
+  by itself.
+- **A builder's BACKLOG removal took the next section's heading.**
+  Removing the last Bugs entry, the builder of #415's widened brief
+  also deleted `## Before the first release` and its intro; archtest
+  caught it, and a commit restored it (hits: 1). Parked: Now is full;
+  un-parks on a second hit, with the builder prompt naming the
+  section ends.
 - **A fix_lane.py test fails when its temp folder holds "red".**
   `test_fix_lane.py` checks that "red" is not in `git worktree list`,
   so a random temp name such as `tmp…wred` fails `make check` (once in
