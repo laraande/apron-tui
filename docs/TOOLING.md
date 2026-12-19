@@ -61,17 +61,14 @@ Size: S.
 
 ### The code-review skill gives no report on its retry too
 
-What hurt: in a brief-to-pr run, the second code review's skill
-finished with no report, not even its HEAD and shortstat lines, on
-the first try and on the one more try #429 added; the agent reviewed
-the diff itself, as pr-ready allows, and the skill's review was lost.
-Evidence: run wf_222fe502-c51 (#433, the second code review; its
-first code review ran the skill fine), 2026-12-19; hits: 1 (#412,
+What hurt: in a brief-to-pr run, the code review's skill finished with
+no report on both tries, and the agent's own review replaced it.
+Evidence: run wf_222fe502-c51 (#433), 2026-12-19; hits: 1 (#412,
 #415, #418 and #423 before the retry).
-Fix sketch: find why the skill ends with no report in a workflow
-agent (its own subagent's result not waited for, or its output
-dropped) before more retries; until then the agent's own review
-stands.
+Fix sketch: tried in #446 (the skill's forked review took the agent's
+StructuredOutput tool; the prompt now forbids it). Remove this entry
+when the next run's code-review result carries the report; if it is
+empty again, add the hit and look further.
 Size: M.
 
 ### A bare `make` builds no binary

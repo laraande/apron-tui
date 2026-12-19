@@ -346,6 +346,22 @@ class BriefToPr(unittest.TestCase):
             self.assertIn("Start `findings` with where they came from: `skill, first try`, "
                           "`skill, second try` or `own review`", prompt, label)
 
+    def test_code_review_skill_reports_in_text_not_structured_output(self):
+        # Pins the prompt wording only (wf_222fe502-c51, #433: the skill's
+        # forked review saw this agent's StructuredOutput tool, put its whole
+        # report there, and the Skill result came back empty, on both tries).
+        changed = dict(FIXED, nontest_changed=True, fixed=["F1"])
+        results = clean(**{"code review": finding("F1"), "fix": changed,
+                           "re-check": NONE, "second code review": NONE})
+        out = self.run_script(FIX_ARGS, results)
+        for label in ("code review", "second code review"):
+            prompt = self.call(out, label)["prompt"]
+            self.assertIn("End the skill's arguments with: \"Give the whole report as your final "
+                          "text reply. Never call StructuredOutput: that tool belongs to the agent "
+                          "that invoked this skill, and a report given to it is lost.\"",
+                          prompt, label)
+            self.assertIn("with the same arguments", prompt, label)
+
     def test_there_is_no_third_review(self):
         changed = dict(FIXED, nontest_changed=True, fixed=["F1"])
         results = clean(**{"code review": finding("F1"), "fix": changed,
