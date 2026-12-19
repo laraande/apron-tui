@@ -78,6 +78,7 @@ RED = {"head": HEAD, "green": False,
        "changed": ["internal/ui/rooms.go"]}
 LIST_OK = {"head": HEAD, "items": [{"id": "C1", "status": "found", "where": "x_test.go:3"}]}
 NONE = {"head": HEAD, "shortstat": "1 file changed", "count": 0, "findings": ""}
+HC_GREEN = {"head": "d" * 40, "ran": True, "passed": True, "output": "3 passed"}
 FIXED = {"head": HEAD, "nontest_changed": False, "fixed": [], "deferred": [], "dropped": [],
          "nits_fixed": 0, "nits_dropped": 0, "questions": [], "summary": "nothing to fix"}
 
@@ -373,6 +374,89 @@ class BriefToPr(unittest.TestCase):
         self.assertIn("R1 the fix drops a case", self.call(out, "fix re-check")["prompt"])
         self.assertIn("F9 late", self.call(out, "fix again")["prompt"])
         self.assertEqual(len(out["result"]["fixes"]), 3)
+
+    def test_a_fix_after_the_checks_gets_the_hand_check_again(self):
+        # pr-ready of #437: a review fixer added a `see` line to the branch's
+        # .hc scenario after the checks had run it, and nothing ran it again.
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        results = clean(**{"code review": finding("F1"), "fix": fixed, "hand check": HC_GREEN})
+        out = self.run_script(FIX_ARGS, results)
+        self.assertEqual(self.labels(out)[-2:], ["fix", "hand check"])
+        c = self.call(out, "hand check")
+        self.assertEqual(c["phase"], "Hand check")
+        self.assertIn("`git -C " + WT + " diff --name-only " + HEAD + "..HEAD -- handcheck/`", c["prompt"])
+        self.assertIn("`make handcheck`", c["prompt"])
+        r = out["result"]
+        self.assertEqual(r["status"], "built")
+        self.assertEqual(r["handcheck"], HC_GREEN)
+
+    def test_the_hand_check_runs_after_the_last_fix(self):
+        moved = dict(FIXED, nontest_changed=True, head="d" * 40, fixed=["F1"])
+        results = clean(**{"code review": finding("F1"), "fix": moved,
+                           "re-check": finding("R1"), "fix re-check": moved,
+                           "second code review": finding("F9"), "fix again": moved,
+                           "hand check": HC_GREEN})
+        out = self.run_script(FIX_ARGS, results)
+        self.assertEqual(self.labels(out)[-2:], ["fix again", "hand check"])
+        self.assertEqual(self.labels(out).count("hand check"), 1)
+
+    def test_the_hand_check_runs_when_only_the_first_fix_moved_head(self):
+        moved = dict(FIXED, nontest_changed=True, head="d" * 40, fixed=["F1"])
+        red = dict(HC_GREEN, passed=False, output="FAIL")
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": moved,
+                                                 "re-check": NONE, "second code review": NONE,
+                                                 "hand check": red}))
+        self.assertEqual(self.labels(out)[-2:], ["second code review", "hand check"])
+        r = out["result"]
+        self.assertEqual((r["status"], r["stage"]), ("red", "handcheck"))
+
+    def test_the_hand_check_enters_its_phase_and_closes_its_window(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": HC_GREEN}))
+        self.assertEqual(out["phases"][-1], "Hand check")
+        self.assertIn("`make handcheck-close`", self.call(out, "hand check")["prompt"])
+        self.assertIn("`make handcheck-close`", self.call(out, "checks")["prompt"])
+
+    def test_a_malformed_checks_head_diffs_from_the_base(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(checks=dict(GREEN, head="abc"),
+                                              **{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": HC_GREEN}))
+        p = self.call(out, "hand check")["prompt"]
+        self.assertIn(" diff --name-only " + FIX_ARGS["base"] + "...HEAD -- handcheck/`", p)
+
+    def test_a_red_hand_check_after_the_fixes_ends_the_run_red(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        red = dict(HC_GREEN, passed=False, output="FAIL see 'Renamed' never appeared")
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": red}))
+        r = out["result"]
+        self.assertEqual((r["status"], r["stage"]), ("red", "handcheck"))
+        self.assertIn("never appeared", json.dumps(r["handcheck"]))
+
+    def test_a_hand_check_that_ran_nothing_passes(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        none = dict(HC_GREEN, ran=False, passed=False, output="no .hc file changed")
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": none}))
+        self.assertEqual(out["result"]["status"], "built")
+
+    def test_no_commit_after_the_checks_starts_no_hand_check(self):
+        # No fixer, or fixers that left HEAD where the checks ran.
+        for results in (clean(), clean(**{"code review": finding("F1"), "fix": FIXED}),
+                        clean(checks=[{"__seq": 1}, RED, GREEN], **{"fix checks": FIXED})):
+            out = self.run_script(FIX_ARGS, results)
+            self.assertNotIn("hand check", self.labels(out))
+            self.assertIsNone(out["result"]["handcheck"])
+
+    def test_a_dead_hand_check_is_reported(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": None}))
+        r = out["result"]
+        self.assertEqual(r["status"], "built")
+        self.assertEqual(r["not_run"], ["hand check"])
 
     def test_a_review_that_died_is_reported_and_the_run_goes_on(self):
         results = clean(**{"security review": None, "code review": finding("F1"), "fix": FIXED})
