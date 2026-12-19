@@ -111,7 +111,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery`, `TestN13_TimedOutRecoveryOversizedHalves`, `TestN13_TimedOutPageLoadOversizedHalves`, `TestN13_TimedOutRequestSmallReplyNotHalved`, `TestN13_TimedOutRecoveryAtMinFailsTooLarge`, `TestN13_TimedOutPageLoadAtMinFailsTooLarge`, `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery`, `TestN13_TimedOutRecoveryOversizedHalves`, `TestN13_TimedOutPageLoadOversizedHalves`, `TestN13_TimedOutRequestSmallReplyNotHalved`, `TestN13_TimedOutRecoveryAtMinFailsTooLarge`, `TestN13_TimedOutPageLoadAtMinFailsTooLarge`, `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`, `TestN13_CompletedRecoveryClearsTimedOutSuspect`, `TestN13_AppliedPageLoadClearsTimedOutSuspect`, `TestN13_OtherRowFailureKeepsReason`, `TestN13_HeldLoadTimedOutAtMinFails`, `TestN13_PendingAndTimedOutReportOnce`, `TestN13_TimedOutThenPendingHalvesOnce`, `TestN13_EvictedRequestNotSuspect`, `TestN13_OtherDropsClearSuspects` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
@@ -703,13 +703,28 @@ was too large (the WebSocket library closes the connection).
   limit ends the suspicion and is dropped. At most 64 such requests are
   kept per connection, the oldest forgotten; they go with the
   connection. A request forgotten for another reason (room untracked,
-  reset or left, another account) is no suspect. Tests:
+  reset or left, another account) is no suspect. A success clears it
+  (the user, 2026-12-18): a recovery of the room that completes on the
+  connection clears its timed-out recovery requests, and a page of the
+  room that applies clears its timed-out page-load requests: the retry
+  for the same page fitted, so the old request was not the oversized
+  reply, and a close later, on a frame from anywhere, does not blame
+  it. A held load whose request timed out while its room was not live
+  fails with the too-large reason at 10, as a sent one does. Tests:
   `TestN13_TimedOutRecoveryOversizedHalves`,
   `TestN13_TimedOutPageLoadOversizedHalves`,
   `TestN13_TimedOutRequestSmallReplyNotHalved`,
   `TestN13_TimedOutRecoveryAtMinFailsTooLarge`,
   `TestN13_TimedOutPageLoadAtMinFailsTooLarge`,
-  `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`.
+  `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`,
+  `TestN13_CompletedRecoveryClearsTimedOutSuspect`,
+  `TestN13_AppliedPageLoadClearsTimedOutSuspect`,
+  `TestN13_OtherRowFailureKeepsReason`,
+  `TestN13_HeldLoadTimedOutAtMinFails`,
+  `TestN13_PendingAndTimedOutReportOnce`,
+  `TestN13_TimedOutThenPendingHalvesOnce`,
+  `TestN13_EvictedRequestNotSuspect`,
+  `TestN13_OtherDropsClearSuspects`.
 
 ### N15. Buffered records at or below H (§4.3.5)
 
