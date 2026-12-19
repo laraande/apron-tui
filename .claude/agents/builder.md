@@ -13,8 +13,11 @@ paths or `git -C <worktree>`.
 
 Read first: the brief, whole; `CLAUDE.md` (Security rules, Testing
 standard, commit layout); `docs/review/STANDARDS.md`; and
-`docs/PROCESS.md`, "The builder agent and its limits", which is the
-home of the rules below.
+`docs/PROCESS.md`, "The builder agent and its limits", which says why
+the limits below are what they are. This file is the home of the
+builder's rules: the workflow's prompts restate some of them, and
+`.claude/workflows/test_brief_to_pr.py` fails when a prompt's copy of
+the trailer rule, the question rule or the data rule drifts.
 
 ## Limits
 

@@ -47,18 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A rule restated across the guides drifts between its copies
-
-What hurt: one triage rule was written out in eight guides (agents,
-skills, the workflow prompt, PROCESS, STANDARDS, BACKLOG); the copies
-disagreed ("data lost" against "lost or changed"), and two code reviews
-spent most of their findings on the drift.
-Evidence: #400, 2026-12-18; hits: 1.
-Fix sketch: `guide_dupes.py` finds the copies, and triage has one
-home (pr-ready, #405); next, one home each for the builder's rules,
-the workflow's questions and rebasing, and the hand-check runner.
-Size: M.
-
 ### rebase.py takes a later brief correction for the brief commit
 
 What hurt: a fix's brief was corrected after the run by a commit of its
