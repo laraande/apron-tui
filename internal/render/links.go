@@ -146,7 +146,7 @@ func (o Options) line(raw string, a attr) []span {
 	if !o.Placeholders {
 		return []span{{sanitize.Line(raw).String(), a}}
 	}
-	return shown(sanitize.LineShown(o.restore(raw), o.ASCII), a, false)
+	return shown(sanitize.LineShown(o.restore(raw), o.ASCII), a, false, 0)
 }
 
 func urlAttr(l sanitize.Link, a attr) attr {
@@ -174,6 +174,14 @@ var textURL = regexp.MustCompile(`\b(?:(?:https?|ftp)://|www\.)[^\s<>"'` + "`" +
 // textSpans sanitizes raw text (o.block) and draws each URL in it as
 // sanitize.URL gives it. The work is linear in the length of raw.
 func textSpans(raw string, a attr, o Options) []span {
+	out, _ := textSpansAfter(raw, a, o, "")
+	return out
+}
+
+// textSpansAfter is textSpans for text that follows prev, the last cluster
+// of the server's text just before it (see Options.blockAfter); it also
+// returns the prev for the text after.
+func textSpansAfter(raw string, a attr, o Options, prev string) ([]span, string) {
 	raw = o.restore(raw)
 	var out []span
 	last := 0
@@ -186,8 +194,11 @@ func textSpans(raw string, a attr, o Options) []span {
 			continue
 		}
 		if m[0] > last {
-			out = append(out, o.block(raw[last:m[0]], a)...)
+			var sp []span
+			sp, _ = o.blockAfter(prev, raw[last:m[0]], a)
+			out = append(out, sp...)
 		}
+		prev = ""
 		u := raw[m[0]:end]
 		if strings.HasPrefix(u, "www.") {
 			u = "http://" + u
@@ -196,9 +207,65 @@ func textSpans(raw string, a attr, o Options) []span {
 		last = end
 	}
 	if last < len(raw) {
-		out = append(out, o.block(raw[last:], a)...)
+		var sp []span
+		sp, prev = o.blockAfter(prev, raw[last:], a)
+		out = append(out, sp...)
 	}
-	return out
+	return out, prev
+}
+
+// blockAfter is block for raw that follows prev, the last cluster of the
+// server's text just before it in the same line, drawn in another span (a
+// style edge): a mark or joiner at the start of raw joins prev and gets no
+// U+25CC, and the marks on a base count across the edge (design §9.1 step
+// 6, S-L8). prev is sanitized text, put before raw for sanitize and cut
+// off the result. If the result does not start with prev, raw is made safe
+// alone. It returns the prev for the text after: "" unless the spans end in
+// plain server text that is not the ␛ Block leaves (S-M3).
+func (o Options) blockAfter(prev, raw string, a attr) ([]span, string) {
+	if prev == "" {
+		sp := o.block(raw, a)
+		return sp, tailCluster(sp, "")
+	}
+	var sp []span
+	if !o.Placeholders {
+		if s := sanitize.Block(prev + raw).String(); strings.HasPrefix(s, prev) {
+			sp = []span{{s[len(prev):], a}}
+		}
+	} else if ps := sanitize.BlockShown(prev+o.restore(raw), o.ASCII); len(ps) > 0 &&
+		!ps[0].Hole && !ps[0].Removed && strings.HasPrefix(ps[0].Text.String(), prev) {
+		sp = shown(ps, a, true, len(prev))
+	}
+	if sp == nil {
+		sp = o.block(raw, a)
+		prev = ""
+	}
+	return sp, tailCluster(sp, prev)
+}
+
+// tailCluster is the last cluster of spans when they end in plain server
+// text, else "". When the spans add no text it is prev.
+func tailCluster(spans []span, prev string) string {
+	for i := len(spans) - 1; i >= 0; i-- {
+		s := spans[i]
+		if s.attr&(attrHole|attrShown|attrEsc|attrMark) != 0 {
+			return ""
+		}
+		if s.text == "" {
+			continue
+		}
+		t := s.text
+		if i == 0 {
+			t = prev + t // the text may join prev
+		}
+		last := ""
+		sanitize.Clusters(t, func(c string, _ int) bool { last = c; return true })
+		if last == escMark || strings.ContainsAny(last, "\n\r") {
+			return ""
+		}
+		return last
+	}
+	return prev
 }
 
 // block is raw text made safe by sanitize.Block, in one span; with
@@ -207,7 +274,7 @@ func (o Options) block(raw string, a attr) []span {
 	if !o.Placeholders {
 		return []span{{sanitize.Block(raw).String(), a}}
 	}
-	return shown(sanitize.BlockShown(o.restore(raw), o.ASCII), a, true)
+	return shown(sanitize.BlockShown(o.restore(raw), o.ASCII), a, true, 0)
 }
 
 // shown is the pieces of sanitize.BlockShown's kind in spans: each
@@ -215,9 +282,11 @@ func (o Options) block(raw string, a attr) []span {
 // piece that is not kept text marked attrShown. With block, the pieces are
 // Block's, and the placeholder of an escape sequence, where Block leaves
 // ␛, is marked attrEsc.
-func shown(ps []sanitize.Piece, a attr, block bool) []span {
+//
+// skip bytes are cut off the start of the first piece (blockAfter's prev).
+func shown(ps []sanitize.Piece, a attr, block bool, skip int) []span {
 	out := make([]span, 0, len(ps))
-	for _, p := range ps {
+	for i, p := range ps {
 		pa := a
 		if p.Hole {
 			pa |= attrHole
@@ -228,7 +297,14 @@ func shown(ps []sanitize.Piece, a attr, block bool) []span {
 		if p.Esc && block {
 			pa |= attrEsc
 		}
-		out = append(out, span{p.Text.String(), pa})
+		t := p.Text.String()
+		if i == 0 {
+			t = t[skip:]
+			if t == "" && len(ps) > 1 {
+				continue
+			}
+		}
+		out = append(out, span{t, pa})
 	}
 	return out
 }

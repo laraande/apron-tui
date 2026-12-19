@@ -16,6 +16,7 @@ func FuzzBody(f *testing.F) {
 		f.Add(c.msg.Text, uint8(40))
 	}
 	f.Add("&#27;[2J\x1b]8;;https://e.example\x07x\x1b]8;;\x07", uint8(12))
+	f.Add("**e**\u0301 *\u200d*\u200c**\u0301x** `x`\u0301 &#27;**\u0301** \u0085**\u0301**", uint8(20))
 	f.Add("| a | b |\n|---|---|\n| 1 | 2 |", uint8(5))
 	f.Add("> - > - > 1. ```\ncode\n```", uint8(7))
 	f.Fuzz(func(t *testing.T, text string, width uint8) {

@@ -102,10 +102,11 @@ func TestLines(t *testing.T) {
 			t.Errorf("no bold: %q", b.String())
 		}
 	})
-	// A style that ends just before a combining mark or a joiner: the
-	// line is drawn exactly as render made it, the pass over each span
-	// adding nothing where a span starts with the mark (the code review;
-	// a dotted circle there is render's own, as in the chat view).
+	// A style that ends just before a combining mark or a joiner in the
+	// markdown: render keeps the joined cluster in one span (é in bold;
+	// the joiner case forms no bold at all), and the final pass over the
+	// whole line passes it unchanged, so the line is drawn exactly as
+	// render made it.
 	t.Run("joiner at a style edge", func(t *testing.T) {
 		for _, md := range []string{"**e**\u0301 ok", "**\U0001F468**\u200d\U0001F469 ok"} {
 			ls := render.Markdown(md, o)
