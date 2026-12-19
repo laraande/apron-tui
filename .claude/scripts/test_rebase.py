@@ -266,6 +266,32 @@ class RebaseTest(unittest.TestCase):
         self.assertNotEqual(got["brief_commit"], pin)
         self.assertEqual([c["go_test"] for c in got["commits"]], ["red", "red", "pass"])
 
+    def test_a_fix_brief_corrected_after_the_fix_keeps_its_brief_commit(self):
+        # #430: the brief corrected in a commit of its own after the fix.
+        # The pin stays the brief commit (the run of brief commits ends at
+        # the fix), red there; the correction runs go test like any commit.
+        self.fix_branch()
+        self.write("docs/briefs/fix-two.md", "# fix-two\n\n## Reproducing test\n\n`TestTwo` (`pkg/a_test.go`) fails at the brief commit.\n\nCorrected.\n")
+        self.commit("docs(briefs): fix-two, corrected")
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["red"]), (0, "ok", {"TestTwo": "fails"}), err)
+        self.assertEqual(got["brief_commit"], self.rev("HEAD~2"))
+        self.assertEqual([c["go_test"] for c in got["commits"]], ["red", "pass", "pass"])
+
+    def test_a_slice_brief_changed_after_the_build_keeps_its_brief_commit(self):
+        # The same rule for a slice: a brief change after the first built
+        # commit is not the brief commit.
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        self.write("docs/briefs/M2.9a.md", "# brief\n\nB16\n")
+        self.commit("docs: M2.9a brief, B16")
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        self.assertEqual(got["brief_commit"], self.rev("HEAD~2"))
+        self.assertEqual([c["go_test"] for c in got["commits"]], ["pass"] * 3)
+
     def test_a_fix_main_already_made_is_not_red(self):
         self.fix_branch()
         old = self.rev("HEAD")

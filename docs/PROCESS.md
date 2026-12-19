@@ -277,7 +277,9 @@ through the fix lane. What differs from a slice:
   tests there instead of the whole of `go test`, and each must still
   fail (`not_red` otherwise: main fixed it, or changed what the test
   needs). It prints the rebased brief commit as `brief_commit`, which
-  `fix_lane.py move` takes.
+  `fix_lane.py move` takes: the last of the unbroken run of commits
+  that change the brief, so a brief corrected after the fix, in a
+  commit of its own, is not it.
 - **A conflict** is resolved by hand once, with rerere on
   (`git -c rerere.enabled=true rebase ...` in the worktree), and the
   branch set back. The next `rebase.py` replays the resolution and
