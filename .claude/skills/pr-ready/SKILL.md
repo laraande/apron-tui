@@ -239,15 +239,21 @@ reviews with the draft description's path.
 
 1. **Checks** (general-purpose agent, model `sonnet`): `make check`, then on
    a Mac `GOOS=linux go vet ./...`, `make conform`, and
-   `go test -cover ./...`, each in the foreground, one after the
-   other: it starts no background task, and nothing of its own is
-   still running when it returns (step 4's `mark-ready.sh` runs the
-   tests in the same worktree, and a second report would come on the
-   same HEAD). Return: pass/fail per step, the first failure's
-   output trimmed to what matters, each conform mode's result line
-   (`13 pass, 0 fail, …`), the coverage lines as `go test -cover`
-   printed them (each package once, none left out, no table made from
-   them), and the HEAD it ran on (step 4 compares it).
+   `go test -cover ./...` (on the docs fast path, its commands
+   instead), each to its end whatever the one before did. The agent
+   is launched in the background with the others, but inside it every
+   command runs in the foreground, one after the other: no
+   `run_in_background`, no `&`, the longest Bash timeout (10
+   minutes). A command the harness moves to the background on its
+   own (a call that runs past about 3 minutes) is waited for until it
+   exits, never run again, and nothing runs beside it; nothing of the
+   agent's is still running when it returns, and it returns once
+   (step 4's `mark-ready.sh` runs the tests in the same worktree, and
+   a second report would come on the same HEAD). Return: pass/fail
+   per step, the first failure's output trimmed to what matters, each
+   conform mode's result line (`13 pass, 0 fail, …`), every line
+   `go test -cover` printed, verbatim and in its order (no table made
+   from them), and the HEAD it ran on (step 4 compares it).
 2. **Code review** (general-purpose agent): first run `git -C <worktree>
    rev-parse HEAD` and `git -C <worktree> diff --no-renames --shortstat
    main...HEAD`, and keep both lines. Then invoke the `code-review`
@@ -483,13 +489,16 @@ they are what they are, and other guides point here:
   @{u}` on a pushed one (as "Fold and rebase" says); a commit already
   pushed: ask the user.
   Once it passes, one agent (model `sonnet`) runs the two it doesn't,
-  `make conform` and `go test -cover ./...`, in the foreground as step
-  2.1's agent does, and returns each conform mode's result line and
-  the coverage lines as `go test -cover` printed them: the PR gives
-  those from this run, after the fixes, not from step 2.1's. It runs
-  after the hook, not beside it, so two test runs don't compete in
-  one worktree. It doesn't run when HEAD is
-  still the commit step 2.1 checked (nothing fixed, folded or
+  `make conform` and `go test -cover ./...`, under step 2.1's rules,
+  whose sentences its brief copies word for word (it never sees this
+  skill): each command in the foreground with the longest timeout, one
+  moved to the background waited for and never run again, nothing
+  still running when it returns. It returns each conform mode's
+  result line and every line `go test -cover` printed, verbatim: the
+  PR gives those from this run, after the fixes, not from step 2.1's.
+  It runs after the hook, not beside it, so two test runs don't
+  compete in one worktree. It doesn't run when HEAD is still the
+  commit step 2.1 checked (nothing fixed, folded or
   rebased): the PR gives step 2.1's results. Nor on the docs fast
   path, where `make conform` runs nothing and coverage is skipped (the
   review table). The PR waits for the agent to come back green, as it
@@ -522,7 +531,8 @@ they are what they are, and other guides point here:
     "Nothing changes in the app";
   - **How it was tested**: first a one-line plain summary ("All checks
     pass"), then the detail: each conform mode's result line
-    (`13 pass, 0 fail, …`), coverage per package, the hand check;
+    (`13 pass, 0 fail, …`), the coverage lines as the agent returned
+    them, the hand check;
   - what to try by hand: for a PR that changes what the UI shows, its
     `handcheck/<increment>.hc` scenario, with one `check` per thing to
     verify, run with `make handcheck PR=<n>`, and what to look at in the
