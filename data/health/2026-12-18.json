@@ -1,32 +1,32 @@
 {
  "date": "2026-12-18",
- "commit": "06e2f46e53aaa00ec890a9cc54346b1c9e587b42",
+ "commit": "a3deff0aa4b3b15c6e64c86bc99672fc327640b0",
  "lines": {
   "ci": 1476,
-  "docs": 37825,
-  "integration": 556,
-  "production": 35795,
-  "testdata": 12062,
+  "docs": 38944,
+  "integration": 768,
+  "production": 36175,
+  "testdata": 12093,
   "testinfra": 2153,
-  "tests": 69790,
-  "tooling": 17076,
-  "website": 17593
+  "tests": 71594,
+  "tooling": 17327,
+  "website": 17800
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 15327,
-   "tests": 29020
+   "code": 15331,
+   "tests": 29267
   },
   {
    "path": "internal/client",
-   "code": 7517,
-   "tests": 18641
+   "code": 7793,
+   "tests": 19977
   },
   {
    "path": "cmd/apron-tui",
    "code": 4350,
-   "tests": 9327
+   "tests": 9364
   },
   {
    "path": "internal/store",
@@ -35,8 +35,8 @@
   },
   {
    "path": "internal/render",
-   "code": 1327,
-   "tests": 1144
+   "code": 1407,
+   "tests": 1277
   },
   {
    "path": "internal/auth",
@@ -50,7 +50,7 @@
   },
   {
    "path": "internal/proto",
-   "code": 808,
+   "code": 809,
    "tests": 1696
   },
   {
@@ -75,8 +75,8 @@
   },
   {
    "path": "internal/out",
-   "code": 137,
-   "tests": 179
+   "code": 156,
+   "tests": 230
   },
   {
    "path": "internal/notify",
@@ -119,8 +119,8 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 2025,
- "avg_cyclo": 5.29,
+ "funcs": 2060,
+ "avg_cyclo": 5.25,
  "hot": [
   {
    "score": 106,
@@ -142,21 +142,21 @@
   },
   {
    "score": 59,
+   "pkg": "client",
+   "func": "(*loop).writable",
+   "at": "internal/client/outbox.go:807"
+  },
+  {
+   "score": 59,
    "pkg": "persist",
    "func": "scanVersion",
    "at": "internal/persist/positions.go:468"
   },
   {
-   "score": 58,
-   "pkg": "client",
-   "func": "(*loop).writable",
-   "at": "internal/client/outbox.go:763"
-  },
-  {
    "score": 57,
    "pkg": "render",
    "func": "(*mdRenderer).table",
-   "at": "internal/render/markdown.go:219"
+   "at": "internal/render/markdown.go:227"
   },
   {
    "score": 56,
@@ -228,7 +228,7 @@
  "biggest": [
   {
    "file": "internal/client/outbox.go",
-   "lines": 1330
+   "lines": 1421
   },
   {
    "file": "internal/ui/pane.go",
