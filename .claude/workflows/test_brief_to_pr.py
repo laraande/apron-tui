@@ -361,14 +361,21 @@ class BriefToPr(unittest.TestCase):
             "fix checks": FIXED, "code review": finding("F1"), "fix": changed,
             "re-check": finding("R1"), "fix re-check": changed,
             "second code review": finding("F9"), "fix again": changed})
-        out = self.run_script(FIX_ARGS, results)
-        wt = FIX_ARGS["worktree"]
-        for label in ("fix checks", "fix", "fix re-check", "fix again"):
-            p = self.call(out, label)["prompt"]
-            self.assertIn("the commit that last changed its lines", p, label)
-            self.assertIn("`git -C " + wt + " log -L<start>,<end>:<file> " + FIX_ARGS["base"] + "..HEAD`", p, label)
-            self.assertIn("one fixup per commit", p, label)
-            self.assertNotIn("introduced the lines", p, label)
+        for args in (FIX_ARGS, SLICE_ARGS):
+            r = dict(results, **({"spec review": NONE} if args is SLICE_ARGS else {}))
+            out = self.run_script(args, r)
+            wt = args["worktree"]
+            for label in ("fix checks", "fix", "fix re-check", "fix again"):
+                p = self.call(out, label)["prompt"]
+                self.assertIn("the newest commit that last changed any of its lines", p, label)
+                self.assertIn("`git -C " + wt + " log -L<start>,<end>:<file> " + args["base"] + "..HEAD`", p, label)
+                self.assertIn("a `fixup! X` counts as X", p, label)
+                self.assertIn("one line wider on each side", p, label)
+                self.assertIn("if no hunk lists a commit, the commit that changed the behavior", p, label)
+                self.assertIn("only where each part passes `go test` on the commit it folds into", p, label)
+                self.assertNotIn("introduced the lines", p, label)
+            if args is SLICE_ARGS:
+                self.assertIn("unless a later commit changed that line", self.call(out, "fix")["prompt"])
 
     def test_every_committing_agent_gets_the_trailer_and_no_session_link(self):
         # The user's instructions forbid a session link in a commit
