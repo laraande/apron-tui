@@ -257,10 +257,17 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   the agent reviewed the diff itself, as pr-ready allows. Again in
   run wf_64c1aaf1-e54 (#415): the first code review got no reply, and
   the second code review of #415's widened brief got findings outside
-  the diff and two differing reports, so the agent reviewed by itself
-  (hits: 2). Parked: Now is full; un-parks when Now has room, with the
-  run's prompt starting the skill again once before the agent reviews
-  by itself.
+  the diff and two differing reports, so the agent reviewed by itself.
+  Again in run wf_073e4024-075 (#418): both code reviews got no reply
+  and were done by the agent (hits: 3). Parked: Now is full; un-parks
+  when Now has room, with the run's prompt starting the skill again
+  once before the agent reviews by itself.
+- **A hand-check `post` step can't send markdown.** It posts plain
+  text, so a scenario that checks rendered markdown sees the asterisks;
+  run wf_073e4024-075 (#418) failed its first hand check on it, and
+  its fixer typed the message in the composer instead (hits: 1).
+  Parked: Now is full; un-parks on a second hit, with a markdown
+  option for `post`.
 - **A builder's BACKLOG removal took the next section's heading.**
   Removing the last Bugs entry, the builder of #415's widened brief
   also deleted `## Before the first release` and its intro; archtest
