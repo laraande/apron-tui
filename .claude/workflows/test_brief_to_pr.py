@@ -307,8 +307,10 @@ class BriefToPr(unittest.TestCase):
         out = self.run_script(FIX_ARGS, results)
         for label in ("code review", "second code review"):
             prompt = self.call(out, label)["prompt"]
-            self.assertIn("When the skill comes back empty (no report: neither line and no "
-                          "findings), invoke it once more with the same arguments", prompt, label)
+            self.assertIn("When the skill's finished result has no report (both lines still "
+                          "missing after you look for them in its earlier output", prompt, label)
+            self.assertIn("invoke it once more with the same arguments, before you review the "
+                          "worktree yourself; that one more try is part of this pass", prompt, label)
             self.assertIn("Start `findings` with where they came from: `skill, first try`, "
                           "`skill, second try` or `own review`", prompt, label)
 

@@ -137,6 +137,9 @@ asking whether to go on. What the run returned says where to start:
      reading each item `check_brief.py --json` prints against the
      branch yourself (its evidence found or missing, the by-hand
      items listed). Findings are triaged and fixed as step 3 says.
+     A code review whose findings say the skill came back with no
+     report twice is a tooling hit for `docs/TOOLING.md`, under its
+     rules.
      The spec review runs now, when the run had none, if the branch's
      changed paths match the review table's Spec column or any commit
      of the run changed NOTES.md (the first run's fixer reworded an
@@ -249,27 +252,29 @@ reviews with the draft description's path.
    none, it reads the agent's working directory, often the main
    checkout, whose diff is empty. The skill may run its review in
    another agent: the agent waits for its result, and never answers
-   "no findings" because nothing came back yet. A result that is
-   empty (no report: neither line and no findings) gets the skill
-   invoked once more with the same arguments; only a second empty
-   result makes the agent review the worktree itself, as below, and
-   it says whether its findings came from the skill's first try, its
-   second, or its own review. A line missing from
+   "no findings" because nothing came back yet. A line missing from
    the result is not an empty one: the agent looks for it in the
    skill's earlier output, or asks the agent that ran the skill once
    more for those two lines only (never runs the review again for
-   them). An empty shortstat output is an empty line, not a missing
-   one. If both lines are still missing after that, and the review
-   returned at least one finding and every finding names a file and
-   line in the worktree's `main...HEAD` diff, the agent gives its own
-   two lines in their place, keeps the findings, and says so: its
-   lines then count as the skill's. With only one line missing, no
-   findings, or a finding outside that diff, the lines count as
-   differing. If a line is empty or differs from
-   the agent's, the agent reviews `main...HEAD` in the worktree
+   them, except for a result with no report, below). An empty
+   shortstat output is an empty line, not a missing one. Before the
+   rules below, a finished result with no report (both lines still
+   missing after that, and no findings) gets the skill invoked once
+   more with the same arguments, as part of the same pass; a second
+   result with no report goes on to them. If both lines are still
+   missing, and the review returned at least one finding and every
+   finding names a file and line in the worktree's `main...HEAD`
+   diff, the agent gives its own two lines in their place, keeps the
+   findings, and says so: its lines then count as the skill's. With
+   only one line missing, no findings, or a finding outside that
+   diff, the lines count as differing. If a line is empty or differs
+   from the agent's, the agent reviews `main...HEAD` in the worktree
    itself, at the table's level, with the claims list below and
    docs/review/STANDARDS.md, says so, and does not invoke the skill
-   again. Return the findings verbatim. Then, apart from the skill (a
+   again (beyond the one more try of a result with no report). The
+   findings start with where they came from: the skill's first try,
+   its second, or the agent's own review, and for its own, why.
+   Return the findings verbatim. Then, apart from the skill (a
    path in the skill's arguments becomes its review target), the agent
    reads the draft description as an outsider and flags any internal
    label or unexplained term above "How it was tested", returned after
