@@ -33,8 +33,9 @@ type Listener struct {
 
 	mu      sync.Mutex
 	attempt *Attempt
-	active  int           // connections that are serving a request
-	idle    chan struct{} // closed when active drops to 0 while closing
+	conns   map[net.Conn]http.ConnState // each open connection's last state
+	active  int                         // connections in StateActive
+	idle    chan struct{}               // closed when active drops to 0 while closing
 }
 
 // Listen binds 127.0.0.1:port; port 0 picks a free port. A port that is
@@ -48,7 +49,7 @@ func Listen(port int) (*Listener, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot listen on 127.0.0.1:%d for the sign-in redirect: %w", port, err)
 	}
-	l := &Listener{ln: ln, got: make(chan url.Values, 1)}
+	l := &Listener{ln: ln, got: make(chan url.Values, 1), conns: map[net.Conn]http.ConnState{}}
 	l.srv = &http.Server{
 		Handler:           http.HandlerFunc(l.serve),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -94,22 +95,28 @@ func (l *Listener) Redirects() <-chan url.Values { return l.got }
 // closeWait bounds how long Close waits for a page that is being sent.
 const closeWait = 2 * time.Second
 
-// connState counts the connections that are serving a request: a
-// connection leaves StateActive (to idle, closed, or hijacked) only once its
-// response is written.
-func (l *Listener) connState(_ net.Conn, st http.ConnState) {
+// connState keeps each connection's state and counts the connections in
+// StateActive, each once, whatever states the others pass through: a
+// connection that goes idle and is then closed by Close, or one that closes
+// unused, must not count down a second time. A connection leaves StateActive
+// when its request ends: to idle once its response is written, or to closed
+// or hijacked, with or without a response (a reset mid-request, a read
+// timeout). An entry is removed on StateClosed and StateHijacked.
+func (l *Listener) connState(c net.Conn, st http.ConnState) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	prev, known := l.conns[c]
+	if known && prev == http.StateActive {
+		l.active--
+	}
 	switch st {
+	case http.StateClosed, http.StateHijacked:
+		delete(l.conns, c)
 	case http.StateActive:
+		l.conns[c] = st
 		l.active++
-	case http.StateIdle, http.StateClosed, http.StateHijacked:
-		// A new connection that closes unused was never active.
-		if l.active > 0 {
-			l.active--
-		}
 	default:
-		return
+		l.conns[c] = st
 	}
 	if l.active == 0 && l.idle != nil {
 		close(l.idle)
@@ -120,9 +127,9 @@ func (l *Listener) connState(_ net.Conn, st http.ConnState) {
 // Close stops the listener. It is called when the wait ends. The page of a
 // redirect that is still being sent is finished first (for at most
 // closeWait), so the browser that delivered the redirect does not get a
-// broken connection. Only connections that serve a request are waited for:
-// not a spare one that a browser opened and never used, which
-// http.Server.Shutdown would wait out.
+// broken connection. Only connections that serve a request are waited for,
+// each once by its own state (connState): not a spare one that a browser
+// opened and never used, which http.Server.Shutdown would wait out.
 func (l *Listener) Close() error {
 	l.srv.SetKeepAlivesEnabled(false)
 	l.mu.Lock()
