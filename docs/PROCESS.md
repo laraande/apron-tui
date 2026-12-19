@@ -419,6 +419,7 @@ session does:
 | a product fix (fix-session, fix-brief), or any other branch that changes `internal/` or `cmd/` (a refactor, a product chore) | `fix-<slug>` | `fix-missing-after-position` |
 | tooling (tools-session), and any other branch | `tools-<slug>` | `tools-session-names` |
 | docs only (bug-report, a `docs/` or `design/` branch) | `docs-<slug>` | `docs-backlog-divider` |
+| ended (handoff): idle, free for new work | `idle-<kind>`, or `idle` | `idle-tools` |
 
 `<row-id>` is the PLAN row's id in lower case without dots (`M3.1d5`
 gives `m31d5`), and `<slug>` the branch's slug. Once the branch has a
@@ -426,19 +427,25 @@ PR, `-pr<n>` goes on the end (`tools-session-names-pr413`). A name is
 lower-case letters, digits and single hyphens, at most 64 characters:
 any other character in a slug (a dot in `go-1.27.5`) becomes a
 hyphen, and a slug too long is cut to fit, `-pr<n>` included.
+In an idle name, `<kind>` is the kind of the name the tab had
+(`slice`, `fix`, `tools` or `docs`); a tab whose name was of no kind
+becomes plain `idle`.
 
 The skill that starts the session names the tab: `rex window rename
 <name>` (with no window named, rex takes the one holding the pane).
 The skill that opens the PR (slice-brief's or tools-session's draft,
 or pr-ready) renames the tab with the number, and pr-ready, step 0,
-names a fresh session's tab. A skill run inside a session that works
-on another branch (bug-report in a slice session) leaves the tab's
+names a fresh session's tab. The `handoff` skill gives the tab its
+idle name as the session ends, and the next session's start skill
+replaces it. A skill run inside a session that works on another
+branch (bug-report in a slice session) leaves the tab's
 name alone. The rex session is left alone: it holds many tabs.
 
 `.claude/hooks/session_title.py` (SessionStart and UserPromptSubmit)
 copies the tab's name to the Claude Code session, on the next prompt
 after a rename, since Claude can't rename its own session. It copies
-only a name in this format, so rex's own tab names are never copied,
+only a name in this format (an idle name too), so rex's own tab
+names are never copied,
 and it never replaces a title out of this format, so a name given
 with `/rename` is kept; outside rex it does nothing.
 

@@ -15,10 +15,12 @@ Only a label in the session-name format is taken: one of the kinds
 `slice`, `fix`, `tools` or `docs`, a hyphen, then lower-case letters,
 digits and hyphens, at most 64 characters in all. Anything else (rex's
 generated names such as `Window aa9e87a1`, a hand-check window's
-`hc-pr407`, a label the user typed) leaves the title alone. A title
-already set and out of that format (a name the user gave with
-`/rename`) is kept too: only a missing title or one in the format is
-replaced.
+`hc-pr407`, a label the user typed) leaves the title alone. The idle
+names the handoff skill gives a tab when its session ends, `idle` or
+`idle-` and one of those kinds (`idle-tools`), are in the format too.
+A title already set and out of that format (a name the user gave with
+`/rename`) is kept: only a missing title or one in the format
+(an idle name included) is replaced.
 
 Never blocks and never fails a prompt: outside rex (no `REX_BLOCK`),
 without `rex`, when `rex` fails, times out or prints something else,
@@ -33,13 +35,16 @@ import sys
 
 KINDS = ("slice", "fix", "tools", "docs")
 LABEL = re.compile(r"(?:%s)-[a-z0-9]+(?:-[a-z0-9]+)*" % "|".join(KINDS))
+IDLE = re.compile(r"idle(?:-(?:%s))?" % "|".join(KINDS))
 MAX_LEN = 64
 REX_TIMEOUT = 3  # seconds; settings.json gives the hook 10
 
 
 def valid_label(label):
-    """Whether label is a session name this hook may copy to the title."""
-    return isinstance(label, str) and len(label) <= MAX_LEN and LABEL.fullmatch(label) is not None
+    """Whether label is a session name or an idle name, which this hook may copy to the title."""
+    if not isinstance(label, str) or len(label) > MAX_LEN:
+        return False
+    return LABEL.fullmatch(label) is not None or IDLE.fullmatch(label) is not None
 
 
 def rex_label(env):

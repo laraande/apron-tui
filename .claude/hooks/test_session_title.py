@@ -40,6 +40,14 @@ class ValidLabelTest(unittest.TestCase):
                       "slice-m3.1d4", "fix-a b", "fix-x\x1b[2J", "", None, 7):
             self.assertFalse(m.valid_label(label), repr(label))
 
+    def test_idle_names_are_taken(self):
+        for label in ("idle", "idle-slice", "idle-fix", "idle-tools", "idle-docs"):
+            self.assertTrue(m.valid_label(label), label)
+
+    def test_other_idle_forms_are_not(self):
+        for label in ("idle-", "idle-x", "idle-tools-session-names", "idle-idle", "Idle", "idle-Tools"):
+            self.assertFalse(m.valid_label(label), label)
+
     def test_at_most_64_characters(self):
         self.assertTrue(m.valid_label("tools-" + "a" * 58))
         self.assertFalse(m.valid_label("tools-" + "a" * 59))
@@ -54,6 +62,17 @@ class TitleOutputTest(unittest.TestCase):
     def test_replaces_an_older_label(self):
         out = m.title_output(prompt("tools-session-names"), "tools-session-names-pr412")
         self.assertEqual(out["hookSpecificOutput"]["sessionTitle"], "tools-session-names-pr412")
+
+    def test_an_idle_name_replaces_a_session_name(self):
+        out = m.title_output(prompt("tools-session-names-pr412"), "idle-tools")
+        self.assertEqual(out["hookSpecificOutput"]["sessionTitle"], "idle-tools")
+
+    def test_a_session_name_replaces_an_idle_name(self):
+        out = m.title_output(prompt("idle-tools"), "fix-missing-after-position")
+        self.assertEqual(out["hookSpecificOutput"]["sessionTitle"], "fix-missing-after-position")
+
+    def test_an_idle_name_keeps_the_users_title(self):
+        self.assertIsNone(m.title_output(prompt("debug the gate"), "idle"))
 
     def test_same_title_is_left(self):
         self.assertIsNone(m.title_output(prompt("fix-x"), "fix-x"))

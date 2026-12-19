@@ -93,7 +93,7 @@ records row), so a fresh session costs more than it saves.
      merged.
    No retro and no nits file is written (docs/PROCESS.md, "Nit
    patterns").
-   Say in step 5 where each went. In a tools session (the `session-scope-tools`
+   Say in step 6 where each went. In a tools session (the `session-scope-tools`
    memory) whose
    next item is another TOOLING entry, the prompt is
    `/tools-session <item>` (or a bare `/tools-session` to choose), plus
@@ -115,5 +115,14 @@ records row), so a fresh session costs more than it saves.
      on the branch, naming the hand check's report and the commit it
      ran on, `git rev-parse HEAD`, since the report names aprond's
      commit, not the branch's).
-5. **Say it.** Tell the user, in a few lines: what was finished, the
+5. **Name the tab idle**, so the user sees at a glance which tabs are
+   free (docs/PROCESS.md, "Session names"). Inside rex (`REX_BLOCK`
+   set), read the tab's name: `rex window inspect --json`, its
+   `label`. If it starts with `slice-`, `fix-`, `tools-` or `docs-`,
+   run `rex window rename idle-<kind>` with that kind
+   (`idle-tools`), else `rex window rename idle`. Only these fixed
+   names go on the command line, never the label read. Outside rex,
+   skip this step. The hook copies the name to the session's title on
+   the next prompt, and the next session's start skill renames the tab.
+6. **Say it.** Tell the user, in a few lines: what was finished, the
    prompt in a code block, and "clear now" (`/clear`).
