@@ -109,9 +109,12 @@ Use the Go test's flags as written:
 - Without uv the test fails with "needs uv"; it does not skip.
 
 Other driver options: `--list` lists the tests; `--json PATH` writes a
-report; `--listen HOST:PORT` moves the servers when 38765–38767 are taken
-(only in the `uv run` form: the Go test uses the default ports, and fails
-when they are taken).
+report; `--listen HOST:PORT` moves the servers when 38765–38767 are taken.
+The Go test (and so `make conform`) passes `--listen` with three free
+ports in a row on 127.0.0.1, for each mode, so runs in two worktrees at
+once rarely clash (another program can still take a port before the
+driver binds it). The `uv run` forms above still use 38765–38767 unless
+given `--listen`.
 The adapter's own flags: `--paste`; `--bin PATH`, which drives an `apron-tui`
 you built yourself (for example with `-race`) instead of building one; and
 `--rp-id`.
