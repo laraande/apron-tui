@@ -73,6 +73,18 @@ or fix-brief and pr-ready say a correction on an unpushed branch is a
 fixup of the brief commit.
 Size: S.
 
+### A review fixer's hand-check line is never run in the build
+
+What hurt: a review fixer of the brief-to-pr run added a `see` line to
+the branch's `.hc` scenario after the run's checks had run it; nothing
+in the run ran the scenario again, and the line failed at pr-ready's
+`make handcheck` (the screen it expected can't be reached).
+Evidence: pr-ready of #437, 2026-12-19; hits: 1.
+Fix sketch: the workflow reruns `make handcheck` when a fix changes a
+`handcheck/*.hc` file, or pr-ready's "After a workflow run" names that
+rerun as a step before the fold.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
