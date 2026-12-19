@@ -117,36 +117,6 @@ also says which such costs stay here.
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### A stored sign-in writes over a newer account file made under the lock
-
-- **Kind:** bug
-- **What goes wrong:** `Grant.Signed` (internal/auth/store.go) for
-  stored credentials saves a rotated token or a new identity without
-  reading the file again: `Acquire` read it under the same token lock.
-  A file of a newer apron-tui written in between, by a writer that
-  does not take the lock (a restore or sync of the state directory),
-  is written over, which docs/DESIGN.md §7.7 says never happens. The
-  given-account path (`tail --save`) checks again since
-  `fix/tail-save-unreadable`, and `login`'s `saveAccount` reads the
-  file again under the lock.
-- **Where seen:** the re-check of `fix/tail-save-unreadable`'s fixes
-  (2026-12-15), by reading the code; never seen in use. A second case
-  from the M2 code review (2026-12-15): `logout --yes` while a stored
-  sign-in waits for its reply removes the directory and its lock, a new
-  `login` makes both again and saves another account, and the old
-  sign-in's `Signed` then writes its token over it. The UI's state
-  writer checks `lock.Holds` before it writes for this case
-  (cmd/apron-tui/state.go); `Signed` does not.
-- **Severity:** low: it needs a writer that ignores the token lock,
-  within one sign-in's round trip.
-- **Fix:** the fix lane: `Signed` reads the file again before a save
-  of stored credentials and keeps a newer one, with the result in
-  memory and the existing warning; a test that writes the newer file
-  after `Acquire`, as `TestSavingKeepsNewerAccountUnderLock` does.
-  For the second case, `Signed` also checks that its lock still holds
-  the path before the save, with a test that removes the directory and
-  locks it again between `Acquire` and `Signed`.
-
 ### A busy tail --resume promises saved positions it then drops
 
 - **Kind:** bug

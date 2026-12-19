@@ -11,6 +11,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/config"
+	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
@@ -732,6 +733,29 @@ func TestLoginRegisterStoredErrors(t *testing.T) {
 		t.Errorf("exit %d:\n%s", code, r2.stderr.String())
 	}
 	c2.ExpectClosed() // the token was not sent
+}
+
+// docs/DESIGN.md §7.7: a file of a newer apron-tui written while login
+// --register's stored sign-in waits for its reply is not written over;
+// login stops with the newer-file error, and the file keeps its bytes.
+func TestLoginRegisterStoredNewerFileMeanwhile(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c) // sent after Acquire
+	const newer = `{"version": 2, "scheme": "token", "token": "st_ADA", "user_id": "ada"}`
+	if err := persist.WritePrivate(path, []byte(newer)); err != nil {
+		t.Fatal(err)
+	}
+	c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "newer apron-tui (version 2); update apron-tui") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if b, _ := os.ReadFile(path); string(b) != newer {
+		t.Errorf("the newer file was changed: %s", b)
+	}
 }
 
 // A key and Ctrl+C in one read cancel the question.
