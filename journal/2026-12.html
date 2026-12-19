@@ -165,9 +165,9 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/451">#451</a></p><ul><li><b>Code review</b> (7 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (2 should-fix, low):</li><li><b>Re-check of the fixes</b> (2): a README line over 80 columns, fixed;</li><li><b>Second code review</b> (9):</li><li><b>After the reviews</b> (no review of their own): the N126 observed</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/453">#453</a></p><ul><li><b>Code review</b> (the skill returned findings without its HEAD and</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: four should-fix, all docs and records: the known-gap</li><li><b>Re-check of the fixes</b>: a <code>null</code> room id still muted everything</li><li><b>Second code review</b>: the user guide&#39;s mute paragraph no longer held</li><li><b>Checks</b>: one lint error in a test (an unchecked return): fixed.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>58 runs: 51 passed, 6 cancelled, 1 running · median 4 min</dd>
-  <dt>CodeQL</dt><dd>57 runs: 56 passed, 1 running · median 2 min</dd>
-  <dt>Conformance</dt><dd>11 runs: 10 passed, 1 running · median 1 min</dd>
+  <dt>CI</dt><dd>59 runs: 51 passed, 6 cancelled, 2 running · median 4 min</dd>
+  <dt>CodeQL</dt><dd>58 runs: 57 passed, 1 running · median 2 min</dd>
+  <dt>Conformance</dt><dd>11 runs: 11 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 40 min, longest 9 h 23 min (<a href="https://github.com/laraande/apron-tui/pull/433">#433</a>)</dd>
  </dl>
 </article>
@@ -447,9 +447,9 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/116">#116</a></p><ul><li><b>Code review</b> (<code>/code-review</code>, level high): 5 important findings, 4 nits.</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec review</b> (spec-architect): 1 must-fix, 6 should-fix.</li><li><b>Re-check of the fixups</b>: no bugs.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/117">#117</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), 4 important, 4 nits:</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix; 6 should-fix:</li><li><b>After opening:</b> CI&#39;s linux/arm64 <code>go test -race</code> found a data race in the new <code>TestPasteTapThroughBubbleTea</code>: the test closed its pipe&#39;s read end while Bubble Tea&#39;s input goroutine could still ask it for its fd.</li><li><b>Decided 2026-12-08:</b> <code>return_key = &#34;lf&#34;</code> stays for legacy mode only, as DESIGN 8.3 now says.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>50 runs: 47 passed, <span class="bad">2 failed</span> (test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48209636079">m2/paste</a>; test (ubuntu-latest), test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545841">ci/conformance-break-check</a>), 1 cancelled · median 2 min</dd>
+  <dt>CI</dt><dd>49 runs: 46 passed, <span class="bad">2 failed</span> (test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48209636079">m2/paste</a>; test (ubuntu-latest), test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545841">ci/conformance-break-check</a>), 1 cancelled · median 2 min</dd>
   <dt>CodeQL</dt><dd>48 runs: 48 passed · median 1 min</dd>
-  <dt>Conformance</dt><dd>13 runs: 12 passed, <span class="bad">1 failed</span> (conformance on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545944">ci/conformance-break-check</a>) · median 1 min</dd>
+  <dt>Conformance</dt><dd>12 runs: 11 passed, <span class="bad">1 failed</span> (conformance on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545944">ci/conformance-break-check</a>) · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 11 min, longest 1 d 13 h (<a href="https://github.com/laraande/apron-tui/pull/100">#100</a>)</dd>
  </dl>
 </article>
