@@ -1,7 +1,7 @@
 package main
 
 import (
-	"errors"
+	"fmt"
 	"net"
 	"strconv"
 )
@@ -11,16 +11,29 @@ import (
 // issuer on PORT+2.
 const driverPorts = 3
 
+// listenTries is how many kernel-chosen ports freeListen tries before
+// it gives up.
+const listenTries = 20
+
 // freeListen returns a --listen value, 127.0.0.1:PORT, whose run of
 // driverPorts ports is free now, so that two conformance runs at once
-// (two worktrees' `make conform`) don't both bind the driver's default
-// ports, 38765-38767. PORT comes from the kernel's free ports, and every
-// port of the run is bound once and closed again before it is returned.
-// Another program can still take one in between; the kernel hands out
-// such ports in no fixed order, so two runs rarely meet.
+// (two worktrees' `make conform`) rarely bind the same ports, as they
+// did on the driver's default ports, 38765-38767. PORT comes from the
+// kernel's free ports, and every port of the run is bound once and
+// closed again before it is returned. Another program can still take
+// one in between; the kernel hands out such ports in no fixed order, so
+// two runs rarely meet.
 func freeListen() (string, error) {
-	for range 20 {
-		l, err := net.Listen("tcp", "127.0.0.1:0")
+	return freeListenWith(func(addr string) (net.Listener, error) {
+		return net.Listen("tcp", addr)
+	})
+}
+
+// freeListenWith is freeListen with the bind step given, so that tests
+// can mark ports as taken without binding real ones.
+func freeListenWith(listen func(addr string) (net.Listener, error)) (string, error) {
+	for range listenTries {
+		l, err := listen("127.0.0.1:0")
 		if err != nil {
 			return "", err
 		}
@@ -28,7 +41,7 @@ func freeListen() (string, error) {
 		held := []net.Listener{l}
 		free := port+driverPorts-1 <= 65535
 		for i := 1; free && i < driverPorts; i++ {
-			n, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port+i))
+			n, err := listen("127.0.0.1:" + strconv.Itoa(port+i))
 			if err != nil {
 				free = false
 				break
@@ -42,7 +55,8 @@ func freeListen() (string, error) {
 			return "127.0.0.1:" + strconv.Itoa(port), nil
 		}
 	}
-	return "", errors.New("found no 3 free ports in a row on 127.0.0.1 in 20 tries")
+	return "", fmt.Errorf("found no %d free ports in a row on 127.0.0.1 in %d tries",
+		driverPorts, listenTries)
 }
 
 // driverArgs is uv's command line for one conform_client.py run: the

@@ -15,7 +15,7 @@ import (
 // (docs/DESIGN.md §11; docs/CONFORMANCE.md). It needs uv. Run it with
 // -count=1, since the cache does not see apron-tui or the driver, and -v
 // for the driver's report. Each mode's driver listens on free ports
-// (freeListen), so two runs at once don't clash:
+// (freeListen), so two runs at once rarely clash:
 //
 //	go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
 func TestConformance(t *testing.T) {
