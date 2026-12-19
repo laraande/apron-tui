@@ -346,6 +346,18 @@ type mutes struct {
 	rooms      map[string]time.Time
 }
 
+// dropMutes clears every mute, at a sign-in (§4.5.4), another account
+// (§3.3.3) or a server frame without status (§3.1: no mutes; N159). The turn
+// recomputes Quiet and every room's RoomScope, so they go out unmuted;
+// mutesChanged is set as for a status notification.
+func (st *sessionState) dropMutes() {
+	if st.mutes.everything == nil && len(st.mutes.rooms) == 0 {
+		return
+	}
+	st.mutes = mutes{}
+	st.mutesChanged = true
+}
+
 func (m mutes) all(now time.Time) bool {
 	return m.everything != nil && (m.everything.IsZero() || now.Before(*m.everything))
 }

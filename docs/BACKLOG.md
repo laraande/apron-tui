@@ -138,24 +138,6 @@ also says which such costs stay here.
   the rooms the session reports.
 
 
-### A server frame without `status` keeps a pause in force
-
-- **Kind:** bug
-- **What goes wrong:** after you pause everything (or mute a room), a
-  later `server` frame on the same connection that drops the `status`
-  capability clears your chosen status but not your mutes
-  (`applyServer`, internal/client/loop.go). Nothing rings, the quiet
-  mark stays on, and you cannot undo it: `SetMute` now answers "no
-  mutes". It lasts until the next sign-in. §3.1: a later server frame
-  replaces the last one whole.
-- **Where seen:** the M2 code review (2026-12-15, `client`), by reading
-  the code.
-- **Severity:** low: needs a server to drop `status` mid-connection;
-  you miss bells until a reconnect.
-- **Fix:** the fix lane (`internal/client`): clear the mutes in the
-  same branch and mark them changed; a test beside
-  `TestStatusDroppedWithCapability` that pauses first.
-
 ### Status notifications and `rooms` toggles grow client state without bound
 
 - **Kind:** bug

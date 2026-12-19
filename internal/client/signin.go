@@ -152,7 +152,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	l.outboxSignedIn(ar.You.UserID)
 	// §4.5.4: at each sign-in, the mutes kept go; the server sends those in
 	// effect. The chosen status comes only from you (§4.5.2).
-	l.st.mutes = mutes{}
+	l.st.dropMutes()
 	l.st.holdScope = true // N102
 	st, ok := ar.You.Status.Get()
 	l.st.setStatus(st, ok || ar.You.Status.Null, l.emit)

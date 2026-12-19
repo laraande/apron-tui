@@ -1,6 +1,7 @@
 package client
 
 import (
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -411,6 +412,63 @@ func TestStatusDroppedForAnotherAccount(t *testing.T) {
 	})
 }
 
+// §3.3.3: a switch to another account drops the previous account's
+// mutes too: the pause ends, and a room the previous account muted is
+// not muted in the new account's listing (N84; dropMutes, found by the
+// re-check of the fixes).
+func TestMutesDroppedForAnotherAccount(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAs(t, bothServer, false, `{"user_id":"ada"}`)
+		c.Notify("status", `{"mute":true}`)
+		c.Notify("status", `{"room_id":"a","mute":true}`)
+		scopes, q, _ := scopeEvents(h)
+		if len(q) == 0 || !q[len(q)-1].Paused || !scopes["a"].Muted {
+			t.Fatalf("quiet %+v, a %+v: want paused and a muted", q, scopes["a"])
+		}
+		c.Notify("user", `{"you":{"user_id":"bea"}}`)
+		rl := c.Take("room_list", "")
+		c.Reply(rl.ID, listing(roomRec("a", "100", "1")))
+		scopes, q, _ = scopeEvents(h)
+		if len(q) == 0 || q[len(q)-1].Paused {
+			t.Errorf("quiet %+v, want not paused", q)
+		}
+		if a, ok := scopes["a"]; !ok || a.Muted {
+			t.Errorf("a's scope %+v (sent %v), want sent, not muted", a, ok)
+		}
+	})
+}
+
+// §3.3.3, N110: a pause or a room mute still waiting for its reply
+// when the connection switches to another account is not reported as
+// done: its echo set the previous account's mute, which the switch
+// dropped, so the reply is worded as one that changed nothing (found by
+// the code review).
+func TestN110_AnotherAccountReplyNotEchoed(t *testing.T) {
+	for _, tc := range []struct{ room, frame string }{
+		{"", `{"mute":true}`},
+		{"a", `{"room_id":"a","mute":true}`},
+	} {
+		t.Run("room="+tc.room, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				_, h, c := liveAs(t, bothServer, false, `{"user_id":"ada"}`)
+				muteEvents(h)
+				h.s.SetMute(tc.room, Mute{On: true})
+				f := c.Take("status", tc.frame)
+				c.Notify("status", tc.frame)
+				muteEvents(h)
+				c.Notify("user", `{"you":{"user_id":"bea"}}`)
+				muteEvents(h)
+				c.Reply(f.ID, `{}`)
+				res, _, _ := muteEvents(h)
+				want := MuteResult{RoomID: tc.room, Mute: Mute{On: true}}
+				if len(res) != 1 || res[0] != want {
+					t.Errorf("after the switch: %+v, want %+v (not echoed)", res, want)
+				}
+			})
+		})
+	}
+}
+
 // A late result is applied when the newer request has not been answered
 // yet; that request's error then changes nothing (§1.1; found by the spec
 // review: the late result was dropped, and the error left the old status).
@@ -467,6 +525,237 @@ func TestStatusDroppedWithCapability(t *testing.T) {
 		}
 		if len(q) != 1 || q[0].DND {
 			t.Errorf("quiet %+v, want dnd off", q)
+		}
+	})
+}
+
+// §3.1: a server frame replaces the last whole, so one that drops the
+// status capability drops your mutes with your status: the pause ends
+// and a muted room's message is no longer marked muted. Both with a
+// status known and without one (the guard on statusKnown must not
+// keep the mutes). The room's RoomScope is sent again, not muted.
+func TestStatusDroppedClearsMutes(t *testing.T) {
+	for _, you := range []string{
+		`{"user_id":"ada","status":"dnd"}`,
+		`{"user_id":"ada"}`,
+	} {
+		t.Run(you, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				_, h, c := liveAs(t, bothServer, false, you)
+				c.Notify("status", `{"mute":true}`)
+				c.Notify("status", `{"room_id":"a","mute":true}`)
+				scopes, q, _ := scopeEvents(h)
+				if len(q) == 0 || !q[len(q)-1].Paused || !scopes["a"].Muted {
+					t.Fatalf("quiet %+v, a %+v: want paused and a muted before the drop", q, scopes["a"])
+				}
+				c.SendServer(`{"apron":11,"auth":["guest"],"capabilities":["rooms","history"]}`)
+				scopes, q, _ = scopeEvents(h)
+				if len(q) != 1 || q[0].On || q[0].Paused {
+					t.Errorf("quiet %+v, want one Quiet with nothing on", q)
+				}
+				if a, ok := scopes["a"]; !ok || a.Muted {
+					t.Errorf("a's scope %+v (sent %v), want sent again, not muted", a, ok)
+				}
+				c.Notify("message", from("110", "a", "bob", "ada"))
+				want := []Notify{{RoomID: "a", Why: WhyMention | WhyJoined}}
+				if got := bellEvents2(h); !slices.Equal(got, want) {
+					t.Errorf("after the drop: %+v, want %+v", got, want)
+				}
+			})
+		})
+	}
+}
+
+// §3.1, F2: a later server frame that keeps status changes neither the
+// mutes nor the status, and sends no Quiet or RoomScope.
+func TestStatusKeptKeepsMutes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAs(t, bothServer, false, `{"user_id":"ada","status":"dnd"}`)
+		c.Notify("status", `{"mute":true}`)
+		c.Notify("status", `{"room_id":"a","mute":true}`)
+		scopeEvents(h)
+		statusEvents(h)
+		c.SendServer(bothServer)
+		scopes, q, _ := scopeEvents(h)
+		_, yours, q2 := statusEvents(h)
+		if len(q) != 0 || len(q2) != 0 || len(scopes) != 0 || len(yours) != 0 {
+			t.Errorf("quiet %+v %+v, scopes %+v, your status %+v, want nothing sent", q, q2, scopes, yours)
+		}
+		c.Notify("message", from("110", "a", "bob", "ada"))
+		if got, _ := bellEvents(h); len(got) != 0 {
+			t.Errorf("after the frame: %+v, want the pause to silence the bell", got)
+		}
+	})
+}
+
+// N102, F3: a frame without status between the sign-in and Live clears
+// the mutes the server just sent; nothing goes out before Live, then the
+// cleared state does. The reconnect signs in on a server that lists
+// status, with dnd, and drops it before the listing's reply.
+func TestN102_StatusDroppedBeforeLive(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAs(t, bothServer, false, `{"user_id":"ada","status":"dnd"}`)
+		c.Notify("status", `{"mute":true}`)
+		c.Notify("status", `{"room_id":"a","mute":true}`)
+		scopeEvents(h)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		c.SendServer(bothServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada","status":"dnd"}}`)
+		rl := c.Take("room_list", "")
+		c.Notify("status", `{"mute":true}`)
+		c.Notify("status", `{"room_id":"a","mute":true}`)
+		c.SendServer(histServer)
+		if scopes, q, _ := scopeEvents(h); len(q) != 0 || len(scopes) != 0 {
+			t.Errorf("before Live: quiet %+v, scopes %+v, want nothing", q, scopes)
+		}
+		c.Reply(rl.ID, listing(roomRec("a", "100", "1")))
+		scopes, q, _ := scopeEvents(h)
+		if len(q) != 1 || q[0].On || q[0].DND || q[0].Paused {
+			t.Errorf("at Live: quiet %+v, want one Quiet with nothing on", q)
+		}
+		if a, ok := scopes["a"]; !ok || a.Muted {
+			t.Errorf("at Live: a's scope %+v (sent %v), want sent, not muted", a, ok)
+		}
+	})
+}
+
+// N102: as above on a server that never listed status, whose mutes came
+// all the same: a second frame without status during the hold clears them.
+func TestN102_StatusFrameAgainBeforeLive(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c.Notify("status", `{"mute":true}`)
+		c.Notify("status", `{"room_id":"a","mute":true}`)
+		scopeEvents(h)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "110", "1")), func() {
+			c.Notify("status", `{"mute":true}`)
+			c.Notify("status", `{"room_id":"a","mute":true}`)
+			c.SendServer(histServer)
+			if scopes, q, _ := scopeEvents(h); len(q) != 0 || len(scopes) != 0 {
+				t.Errorf("before Live: quiet %+v, scopes %+v, want nothing", q, scopes)
+			}
+		})
+		scopes, q, _ := scopeEvents(h)
+		if len(q) != 1 || q[0].On || q[0].Paused {
+			t.Errorf("at Live: quiet %+v, want one Quiet with nothing on", q)
+		}
+		if a, ok := scopes["a"]; !ok || a.Muted {
+			t.Errorf("at Live: a's scope %+v (sent %v), want sent, not muted", a, ok)
+		}
+	})
+}
+
+// §3.1, §4: a pause still waiting for its reply when a frame drops status
+// ends as "no mutes", not as a pause echoed: the frame cleared it, and the
+// screen would word a success from the cleared state ("notifications
+// resumed"). The reply that comes later is not reported again.
+func TestN159_DropEndsWaitingMutes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAs(t, bothServer, false, `{"user_id":"ada"}`)
+		muteEvents(h)
+		h.s.SetMute("", Mute{On: true, For: time.Hour})
+		f := c.Take("status", `{"mute":3600}`)
+		c.Notify("status", `{"mute":3600}`)
+		muteEvents(h)
+		c.SendServer(histServer)
+		res, _, q := muteEvents(h)
+		want := MuteResult{Mute: Mute{On: true, For: time.Hour}, NotSent: NoMutes}
+		if len(res) != 1 || res[0] != want {
+			t.Errorf("at the drop: %+v, want %+v", res, want)
+		}
+		if len(q) != 1 || q[0].Paused {
+			t.Errorf("quiet %+v, want one Quiet, not paused", q)
+		}
+		c.Reply(f.ID, `{}`)
+		if res, _, _ := muteEvents(h); len(res) != 0 {
+			t.Errorf("after the reply: %+v, want nothing more", res)
+		}
+	})
+}
+
+// §3.1, §4: a me request with status still waiting when a frame drops
+// status ends as "no mutes", and its reply, or a late one's (after its
+// NoAnswer), sets no status: the frame cleared it, and dnd would silence
+// the bell with no way to undo it (found by the re-check of the fixes).
+func TestN159_DropEndsWaitingStatus(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAs(t, bothServer, false, `{"user_id":"ada","status":"online"}`)
+		statusEvents(h)
+		h.s.SetStatus(StatusDND)
+		old := c.Take("me", `{"status":"dnd"}`)
+		time.Sleep(MuteTimeout)
+		statusEvents(h)
+		h.s.SetStatus(StatusDND)
+		f := c.Take("me", `{"status":"dnd"}`)
+		c.SendServer(histServer)
+		res, _, _ := statusEvents(h)
+		want := StatusResult{Asked: StatusDND, NotSent: NoMutes}
+		if len(res) != 1 || res[0] != want {
+			t.Errorf("at the drop: %+v, want %+v", res, want)
+		}
+		c.Reply(f.ID, `{"you":{"user_id":"ada","status":"dnd"}}`)
+		c.Reply(old.ID, `{"you":{"user_id":"ada","status":"dnd"}}`)
+		if res, yours, q := statusEvents(h); len(res) != 0 || len(yours) != 0 || len(q) != 0 {
+			t.Errorf("after the replies: %+v %+v %+v, want nothing", res, yours, q)
+		}
+	})
+}
+
+// §4.5.3: a thread of a muted room with no read state of its own (in
+// st.bare) has its RoomScope sent again, not muted, when a frame drops
+// status; and a timed pause ends with it.
+func TestN159_DropClearsThreadAndTimedPause(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAs(t, bothServer, true, `{"user_id":"ada"}`)
+		c.Notify("status", `{"mute":3600}`)
+		c.Notify("status", `{"room_id":"a","mute":3600}`)
+		scopes, q, _ := scopeEvents(h)
+		if len(q) == 0 || !q[len(q)-1].Paused || !scopes["t"].Muted {
+			t.Fatalf("quiet %+v, t %+v: want paused and t muted before the drop", q, scopes["t"])
+		}
+		c.SendServer(histServer)
+		scopes, q, _ = scopeEvents(h)
+		if len(q) != 1 || q[0].On || q[0].Paused {
+			t.Errorf("quiet %+v, want one Quiet with nothing on", q)
+		}
+		if tt, ok := scopes["t"]; !ok || tt.Muted {
+			t.Errorf("t's scope %+v (sent %v), want sent again, not muted", tt, ok)
+		}
+	})
+}
+
+// N159: the first frame of a connection that lists no status leaves the
+// mutes kept from the last connection to the sign-in (N102 hold): nothing
+// goes out before Live, then the cleared state does.
+func TestN159_FirstFrameLeavesMutesToSignIn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAs(t, bothServer, false, `{"user_id":"ada"}`)
+		c.Notify("status", `{"mute":true}`)
+		c.Notify("status", `{"room_id":"a","mute":true}`)
+		scopes, q, _ := scopeEvents(h)
+		if len(q) == 0 || !q[len(q)-1].Paused || !scopes["a"].Muted {
+			t.Fatalf("quiet %+v, a %+v: want paused and a muted", q, scopes["a"])
+		}
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), func() {
+			if scopes, q, _ := scopeEvents(h); len(q) != 0 || len(scopes) != 0 {
+				t.Errorf("before Live: quiet %+v, scopes %+v, want nothing", q, scopes)
+			}
+		})
+		scopes, q, _ = scopeEvents(h)
+		if len(q) != 1 || q[0].On || q[0].Paused {
+			t.Errorf("at Live: quiet %+v, want one Quiet with nothing on", q)
+		}
+		if a, ok := scopes["a"]; !ok || a.Muted {
+			t.Errorf("at Live: a's scope %+v (sent %v), want sent, not muted", a, ok)
 		}
 	})
 }
