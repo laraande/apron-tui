@@ -47,19 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A fixer's fixup can't fold back past a later commit's lines
-
-What hurt: the run's fixer made one `fixup!` of the fix commit that
-also reworded DESIGN lines the later `docs(notes)` commit added, so
-`rebase.py`'s fold conflicted; the planner split the fixup by hand
-(a rebase stop) to fold its DESIGN part into the notes commit.
-Evidence: pr-ready of #395, 2026-12-18; hits: 1.
-Fix sketch: the fixer's prompt says each hunk's fixup targets the commit
-that last changed its lines (`git log -L`, per file), splitting a fixup
-across commits; or `rebase.py` names the hunk and its owner on a fold
-conflict.
-Size: S.
-
 ### A rule restated across the guides drifts between its copies
 
 What hurt: one triage rule was written out in eight guides (agents,

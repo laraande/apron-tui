@@ -353,6 +353,30 @@ class BriefToPr(unittest.TestCase):
             "spec review": NONE, "code review": finding("F1"), "fix": FIXED}))
         self.assertNotIn("never of the brief commit", self.call(out, "fix")["prompt"])
 
+    def test_every_fixer_aims_each_hunk_at_the_commit_that_last_changed_it(self):
+        # docs/TOOLING.md, pr-ready of #395: one fixup that also changed
+        # lines a later commit added could not fold back past that commit.
+        changed = dict(FIXED, nontest_changed=True)
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1"), "fix": changed,
+            "re-check": finding("R1"), "fix re-check": changed,
+            "second code review": finding("F9"), "fix again": changed})
+        for args in (FIX_ARGS, SLICE_ARGS):
+            r = dict(results, **({"spec review": NONE} if args is SLICE_ARGS else {}))
+            out = self.run_script(args, r)
+            wt = args["worktree"]
+            for label in ("fix checks", "fix", "fix re-check", "fix again"):
+                p = self.call(out, label)["prompt"]
+                self.assertIn("the newest commit that last changed any of its lines", p, label)
+                self.assertIn("`git -C " + wt + " log -L<start>,<end>:<file> " + args["base"] + "..HEAD`", p, label)
+                self.assertIn("a `fixup! X` counts as X", p, label)
+                self.assertIn("one line wider on each side", p, label)
+                self.assertIn("if no hunk lists a commit, the commit that changed the behavior", p, label)
+                self.assertIn("only where each part passes `go test` on the commit it folds into", p, label)
+                self.assertNotIn("introduced the lines", p, label)
+            if args is SLICE_ARGS:
+                self.assertIn("unless a later commit changed that line", self.call(out, "fix")["prompt"])
+
     def test_every_committing_agent_gets_the_trailer_and_no_session_link(self):
         # The user's instructions forbid a session link in a commit
         # (docs/PROCESS.md, "The builder agent and its limits").
