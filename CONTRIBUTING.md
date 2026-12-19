@@ -52,15 +52,20 @@ taken when it is needed:
 ## Finding work
 
 The product backlog is `docs/BACKLOG.md`: bugs first, then items for the first
-release, then items that can be done any time, then items for later. Every entry there has been accepted
-by the maintainer, but not every one can be worked now:
+release, then items that can be done any time, then items for later, last the
+support of servers without `rooms`, kept for later. Every entry there has
+been accepted by the maintainer, but not every one can be worked now:
 
 - an entry titled "(the user decides)" waits for a decision of the
   maintainer;
 - entries under "After M5" and "When the phone can reach the Pi" wait
   for that;
-- a bug's **Fix** says its route: a bug in `internal/` or `cmd/` goes
-  through the fix lane, from a fix brief (the `fix-brief` skill).
+- entries under "Servers without `rooms`" (bugs too) wait until such a
+  server is in use: that support is kept for later, and the fix lane
+  does not offer them;
+- a Bugs entry's **Fix** says its route: a bug in `internal/` or
+  `cmd/` goes through the fix lane, from a fix brief (the `fix-brief`
+  skill).
   Agents list the Bugs entries with the `fix-session` skill, which
   hides those already being worked on and hands over to `fix-brief`.
 

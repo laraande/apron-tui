@@ -1,6 +1,6 @@
 ---
 name: bug-report
-description: Turn something odd the user saw in apron-tui into a BACKLOG "Bugs" entry. Reads the logs, state and code, explains the cause in plain words, adds a new sighting to an existing entry instead of a duplicate, drafts the entry for the user to accept, then opens a docs(backlog) PR through pr-ready. Writes a fix brief (fix-brief) only on request. Works from a phone. Use when the user describes unexpected behavior ("the divider was in the wrong place", "the thread showed unread") or types /bug-report. Not for fixing the bug, for a bug a review found (pr-ready step 3 files those), or for a problem in the tooling (skills, hooks, CI, the hand-check runner: docs/TOOLING.md, under its rules).
+description: Turn something odd the user saw in apron-tui into a BACKLOG "Bugs" entry (or, for a bug only a server without rooms meets, one under "Servers without `rooms`"). Reads the logs, state and code, explains the cause in plain words, adds a new sighting to an existing entry instead of a duplicate, drafts the entry for the user to accept, then opens a docs(backlog) PR through pr-ready. Writes a fix brief (fix-brief) only on request. Works from a phone. Use when the user describes unexpected behavior ("the divider was in the wrong place", "the thread showed unread") or types /bug-report. Not for fixing the bug, for a bug a review found (pr-ready step 3 files those), or for a problem in the tooling (skills, hooks, CI, the hand-check runner: docs/TOOLING.md, under its rules).
 ---
 
 # bug-report: from "what I saw" to a Bugs entry
@@ -8,8 +8,9 @@ description: Turn something odd the user saw in apron-tui into a BACKLOG "Bugs" 
 The user describes what they saw, often from a phone. Everything else
 (which server, which room, which run, the cause) comes from the logs
 and the code. The goal is that every behavior the user reports lands
-in BACKLOG "Bugs" quickly, and that a repeat report adds to the
-existing entry, so it counts toward priority instead of starting over.
+in BACKLOG "Bugs" (or "Servers without `rooms`", step 4) quickly, and
+that a repeat report adds to the existing entry, so it counts toward
+priority instead of starting over.
 
 This is for product bugs: what someone using apron-tui would notice.
 A problem in the tooling (skills, hooks, the workflow, the hand-check
@@ -105,8 +106,9 @@ Evidence as ids and log fields only (`"why":"opened"`, `"r":0`).
 
 ## 4. Look for the same bug
 
-Read every entry in BACKLOG "Bugs", the known gaps in docs/DESIGN.md
-§9.10, and NOTES entries marked "Known bug". A known gap seen on a
+Read every entry in BACKLOG "Bugs" and "Servers without `rooms`", the
+known gaps in docs/DESIGN.md §9.10, and NOTES entries marked "Known
+bug". A known gap seen on a
 real server moves back to Bugs as its entry (§9.10 says so). Same
 bug = same cause, not the same symptom (the divider bug and the
 thread-edit bug both show a wrong divider).
@@ -124,7 +126,11 @@ thread-edit bug both show a wrong divider).
   `TestBacklogFields` checks). It goes at
   the end of the Bugs section, never in the middle: two PRs that each
   add one at the end conflict only in their last lines, and the order
-  shows which came first.
+  shows which came first. A bug that only a server without
+  `rooms` meets goes at the end of BACKLOG's "Servers without `rooms`"
+  instead (support kept for later; its intro says which bugs stay
+  under Bugs), its **Fix** saying it waits for that support, not the
+  fix lane.
 
 ## 5. Show the draft
 
@@ -157,7 +163,9 @@ nothing is written.
 ## 7. A fix brief only on request
 
 When the user says to fix it soon: a bug in `internal/` or `cmd/` goes
-to `fix-brief` (its own branch `fix/<slug>`, after the backlog PR); a
+to `fix-brief` (its own branch `fix/<slug>`, after the backlog PR),
+except one filed under "Servers without `rooms`": say that support is
+kept for later, and write no brief unless the user takes it up anyway; a
 tooling problem gets a line in the reply that it belongs in
 `docs/TOOLING.md`. Without that
 request, write no brief and no test.

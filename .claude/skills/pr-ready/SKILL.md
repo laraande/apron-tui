@@ -383,10 +383,13 @@ they are what they are, and other guides point here:
   `docs/review/STANDARDS.md` stays, and the reviews still cite it.
 - Everything else in a product PR is **deferred**, with a one-line
   why. Each deferred
-  bug becomes a small fix/ PR candidate: a `docs/BACKLOG.md` entry
-  under Bugs (its Kind line and fields: the BACKLOG intro), in this
-  PR's docs commit; a finding docs/DESIGN.md §9.10 makes a known gap,
-  whatever its label, gets a row there instead, in that commit.
+  bug becomes a `docs/BACKLOG.md` entry, in this PR's docs commit:
+  under Bugs, a small fix/ PR candidate (its Kind line and fields: the
+  BACKLOG intro); a finding docs/DESIGN.md §9.10 makes a known gap,
+  whatever its label, gets a row there instead, in that commit; and
+  one that only a server without `rooms` meets goes under BACKLOG's
+  "Servers without `rooms`" (support kept for later; its intro says
+  which bugs stay under Bugs).
 - In a tooling PR, an edge case the review finds is fixed in this PR
   or dropped, with a one-line why in Reviews. It becomes a
   `docs/TOOLING.md` entry only if a real run or PR ran into it (that

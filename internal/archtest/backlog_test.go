@@ -11,15 +11,23 @@ import (
 )
 
 // backlogKinds are the values of an entry's Kind field (the BACKLOG
-// intro): bug only under "Bugs", which stays its own section.
+// intro): bug only under "Bugs", which stays its own section, and under
+// roomlessSection, which holds bugs and requests alike.
 var backlogKinds = []string{"bug", "feature", "enhancement", "chore"}
+
+// roomlessSection is the BACKLOG section for support of servers without
+// `rooms`, frozen until one is in use (the M2 design review, decision
+// 6): its bugs are kept out of "Bugs", so the fix lane does not offer
+// them.
+const roomlessSection = "Servers without `rooms`"
 
 var kindLine = regexp.MustCompile(`^- \*\*Kind:\*\* (.*)$`)
 
 // backlogKindProblems returns one line per entry of a BACKLOG text whose
 // first line after its ### title (blank lines skipped) is not a known
-// `- **Kind:**`, or whose Kind is bug outside "## Bugs" or another kind
-// inside it, or that has a second Kind line. Lines in ``` fences are
+// `- **Kind:**`, or whose Kind is bug outside "## Bugs" and
+// roomlessSection, or another kind inside "## Bugs", or that has a
+// second Kind line. Lines in ``` fences are
 // skipped. It also returns the number of entries seen.
 func backlogKindProblems(text string) (problems []string, entries int) {
 	section, title := "", ""
@@ -81,8 +89,8 @@ func backlogKindProblems(text string) (problems []string, entries int) {
 		switch {
 		case !slices.Contains(backlogKinds, kind):
 			problems = append(problems, fmt.Sprintf("%q: Kind %q is not one of %s", title, kind, strings.Join(backlogKinds, ", ")))
-		case kind == "bug" && section != "Bugs":
-			problems = append(problems, fmt.Sprintf("%q: Kind bug outside the Bugs section (%q)", title, section))
+		case kind == "bug" && section != "Bugs" && section != roomlessSection:
+			problems = append(problems, fmt.Sprintf("%q: Kind bug outside the Bugs section and %q (%q)", title, roomlessSection, section))
 		case kind != "bug" && section == "Bugs":
 			problems = append(problems, fmt.Sprintf("%q: Kind %s under Bugs, which holds only bugs", title, kind))
 		}
@@ -126,6 +134,8 @@ func TestBacklogKindProblems(t *testing.T) {
 		{"case matters", head + "## Any time\n\n### A\n\n- **Kind:** Chore\n", []string{`"A": Kind "Chore" is not one of`}},
 		{"bug outside Bugs", head + "## Any time\n\n### A\n\n- **Kind:** bug\n", []string{`"A": Kind bug outside the Bugs section`}},
 		{"other under Bugs", head + "## Bugs\n\n### A\n\n- **Kind:** chore\n", []string{`"A": Kind chore under Bugs`}},
+		{"bug and request in the roomless section", head + "## Servers without `rooms`\n\n### A\n\n- **Kind:** bug\n\n### B\n\n- **Kind:** enhancement\n", nil},
+		{"roomless prefix is not the section", head + "## Servers without `rooms` later\n\n### A\n\n- **Kind:** bug\n", []string{`"A": Kind bug outside the Bugs section`}},
 		{"two Kind lines", head + "## Any time\n\n### A\n\n- **Kind:** chore\n- **Kind:** feature\n\n### B\n\n- **Kind:** chore\n", []string{`"A": more than one Kind line`}},
 		{"fenced heading skipped", head + "## Any time\n\n### A\n\n- **Kind:** chore\n\n```\n### not an entry\n```\n", nil},
 		{"fence in a section intro", head + "## Bugs\n\n```text\n- **Kind:** bug\n```\n\n### A\n\n- **Kind:** bug\n", nil},
@@ -145,8 +155,9 @@ func TestBacklogKindProblems(t *testing.T) {
 	}
 }
 
-// backlogFields are the fields each entry needs, by section (the BACKLOG
-// intro): a bug's under "Bugs", a request's elsewhere. A request's "Why
+// backlogFields are the fields each entry needs (the BACKLOG intro): a
+// bug's under "Bugs" and for a bug under roomlessSection, a request's
+// elsewhere. A request's "Why
 // later" may be "When" instead, and an entry titled "(the user decides)"
 // needs neither: what it waits for is the user. A field counts when its
 // name is the one needed, or that name then "," or " (" ("Why later, and
@@ -165,6 +176,7 @@ func backlogFieldProblems(text string) []string {
 	var problems []string
 	section, title := "", ""
 	var fields []string
+	bug := false // the entry's Kind is bug
 	fenced := false
 	has := func(want string) bool {
 		return slices.ContainsFunc(fields, func(f string) bool {
@@ -175,8 +187,9 @@ func backlogFieldProblems(text string) []string {
 		if title == "" {
 			return
 		}
+		asBug := section == "Bugs" || (section == roomlessSection && bug)
 		need := requestFields
-		if section == "Bugs" {
+		if asBug {
 			need = bugFields
 		}
 		var missing []string
@@ -185,7 +198,7 @@ func backlogFieldProblems(text string) []string {
 				missing = append(missing, f)
 			}
 		}
-		if section != "Bugs" && !strings.HasSuffix(title, "(the user decides)") && !has("Why later") && !has("When") {
+		if !asBug && !strings.HasSuffix(title, "(the user decides)") && !has("Why later") && !has("When") {
 			missing = append(missing, "Why later (or When)")
 		}
 		if missing != nil {
@@ -206,10 +219,13 @@ func backlogFieldProblems(text string) []string {
 			section, title = strings.TrimSpace(line[3:]), ""
 		case strings.HasPrefix(line, "### "):
 			end()
-			title, fields = strings.TrimSpace(line[4:]), nil
+			title, fields, bug = strings.TrimSpace(line[4:]), nil, false
 		case title != "":
 			if m := fieldLine.FindStringSubmatch(line); m != nil {
 				fields = append(fields, m[1])
+			}
+			if m := kindLine.FindStringSubmatch(line); m != nil && m[1] == "bug" {
+				bug = true
 			}
 		}
 	}
@@ -258,6 +274,11 @@ func TestBacklogFieldProblems(t *testing.T) {
 		{"last entry checked", "## Any time\n\n### B\n\n" + req + "\n### C\n\n- **Kind:** chore\n",
 			[]string{`"C": no What, Done when, Why later (or When) field`}},
 		{"section intro is no entry", "## Bugs\n\nThe format: `- **Kind:** bug` first.\n\n### A\n\n" + bug, nil},
+		{"roomless section: a bug's fields and a request's", "## Servers without `rooms`\n\n### A\n\n" + bug + "\n### B\n\n" + req, nil},
+		{"roomless bug needs a bug's fields", "## Servers without `rooms`\n\n### A\n\n- **Kind:** bug\n- **What:** x\n- **Why later:** y\n- **Done when:** z\n",
+			[]string{`"A": no What goes wrong, Where seen, Severity, Fix field`}},
+		{"roomless request needs Why later", "## Servers without `rooms`\n\n### B\n\n- **Kind:** enhancement\n- **What:** x\n- **Done when:** z\n",
+			[]string{`"B": no Why later (or When) field`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := backlogFieldProblems(tc.text)
