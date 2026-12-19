@@ -176,7 +176,12 @@ function codeReviewPrompt(second) {
     // the Skill result is then empty (wf_222fe502-c51, both tries).
     'End the skill\'s arguments with: "Give the whole report as your final text reply. Never call StructuredOutput: that tool belongs to the agent that invoked this skill, and a report given to it is lost." Your own StructuredOutput call, with the review below, is still how you return.',
     'When the skill\'s finished result has no report (both lines still missing after you look for them in its earlier output, as pr-ready step 2, item 2 says, and no findings), invoke it once more with the same arguments, before you review the worktree yourself; that one more try is part of this pass. A second result with no report is when you review it yourself. A result with findings or either line has a report: pr-ready\'s rules for missing or differing lines apply to it.',
-    REVIEW_RETURN + ' For `head` and `shortstat` give the two lines the skill printed. Give your own instead when you reviewed the worktree yourself, or when both of the skill\'s lines were still missing and every finding (at least one) names a file and line in the worktree\'s `main...HEAD` diff, as pr-ready step 2, item 2 says, and say which. Start `findings` with where they came from: `skill, first try`, `skill, second try` or `own review` (and why: no report twice, or lines missing or differing).', DATA,
+    // The forked skill ends with its findings list and prints the two lines
+    // only some of the time (wf_b48b1d97-58b: the first review left both out,
+    // the second printed both), and a fork can't be asked for them again, so
+    // a missing line is checked through the findings, not asked for: one
+    // finding in the main...HEAD diff ties the review to this branch.
+    REVIEW_RETURN + ' For `head` and `shortstat` give the two lines the skill printed. Give your own instead when you reviewed the worktree yourself, or when either of the skill\'s lines is missing, the line it did print (if any) matches yours, at least one finding names a file and line in the worktree\'s `main...HEAD` diff, and each other finding names a file and a line that exist in the worktree at HEAD or lie in that diff, as pr-ready step 2, item 2 says, and say which. Start `findings` with where they came from: `skill, first try`, `skill, second try` or `own review` (and why: no report twice, or lines missing or differing).', DATA,
   ].join('\n\n')
 }
 
