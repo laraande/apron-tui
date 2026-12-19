@@ -551,11 +551,11 @@ func TestRoomChangeFailed(t *testing.T) {
 	if m.did(changeEntry(1, "ops", client.RoomFields{Title: strp("x")}, client.Failed)) != "changed" {
 		t.Error("did")
 	}
-	// A member entry stays skipped.
+	// A member entry has its own line since M3.2a4 (TestInviteRemoveFailed).
 	m, s, _ := renameShell(Options{}, 100, 30)
 	add := client.OutboxEntry{Key: 701, Method: proto.MethodRoomJoin, Room: "ops", User: "u_bob", State: client.Failed, Failure: &rate}
 	feed(m, outboxOf(add))
-	if len(s.discards) != 0 || strings.Contains(noteText(m), "failed") {
+	if !slices.Equal(s.discards, []uint64{701}) || !strings.HasPrefix(noteText(m), "/invite @u_bob failed: ") {
 		t.Errorf("member: discards %v, bar %q", s.discards, noteText(m))
 	}
 }

@@ -539,12 +539,14 @@ func TestCommandLaterNamesGoToServer(t *testing.T) {
 	}
 }
 
-// C15 (slice M3.2a1, B8): the room commands go to the server as a command
-// until their slices (a2's /create and /create-private and a3's /rename and
-// /topic are local now, a4 /invite and /remove), and the client's room writes change nothing here.
+// C15 (slice M3.2a1, B8): /invite and /remove go to a server whose frame
+// lacks rooms as a command (slice M3.2a4, B2, N116: with rooms they are
+// local, TestN116_InviteRemoveLocal), and the client's room writes change
+// nothing here.
 func TestRoomCommandsGoToServer(t *testing.T) {
 	for _, w := range []string{"/invite @bob", "/remove @bob"} {
 		m, s := outShell(Options{}, 100, 30)
+		srvFrame(m, 0, "Example Chat", "history", "command")
 		m.draft = []rune(w)
 		keys(m, "enter")
 		if !slices.Equal(s.cmdTexts(), []string{w}) || len(m.draft) != 0 {
@@ -571,7 +573,7 @@ func TestHelpListsLocalCommands(t *testing.T) {
 			t.Errorf("%s is not listed: %q", w, cmds)
 		}
 	}
-	for _, w := range []string{"/nick", "/mute", "/unmute", "/status", "/join", "/create", "/create-private", "/leave", "/rename", "/topic"} {
+	for _, w := range []string{"/nick", "/mute", "/unmute", "/status", "/join", "/create", "/create-private", "/leave", "/rename", "/topic", "/invite", "/remove"} {
 		if !slices.Contains(cmds, w) {
 			t.Errorf("%s is not listed (M3.1b3, B12; M3.1d2, B9): %q", w, cmds)
 		}

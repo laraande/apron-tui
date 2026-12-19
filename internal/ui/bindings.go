@@ -95,6 +95,9 @@ const (
 	// /rename and /topic (slice M3.2a3).
 	actRename
 	actTopic
+	// /invite and /remove (slice M3.2a4).
+	actInvite
+	actRemove
 	// The completion popup's keys (slice M3.1c1): move in it, choose, close.
 	actCompleteMove
 	actCompleteChoose
@@ -191,6 +194,8 @@ func init() {
 		actLeave:         (*Shell).leaveLine,
 		actRename:        (*Shell).renameLine,
 		actTopic:         (*Shell).topicLine,
+		actInvite:        (*Shell).inviteLine,
+		actRemove:        (*Shell).removeLine,
 		actMute:          (*Shell).muteLine,
 		actStatus:        (*Shell).statusLine,
 	} {
@@ -299,6 +304,10 @@ var bindings = []row{
 	// rooms, N116.
 	{act: actRename, name: "Rename the room", commands: []string{"/rename"}, works: true, help: "Rename this room or thread: /rename <title>"},
 	{act: actTopic, name: "Set the topic", commands: []string{"/topic"}, works: true, help: "Set or clear this room's topic: /topic [text]"},
+	// Add or remove someone by user_id (slice M3.2a4, B11): local with
+	// rooms, N116.
+	{act: actInvite, name: "Add someone", commands: []string{"/invite"}, works: true, help: "Add someone to this room: /invite @user"},
+	{act: actRemove, name: "Remove someone", commands: []string{"/remove"}, works: true, help: "Remove someone from this room: /remove @user (a server's own /kick may do the same)"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
 	// session; nothing in the view overlay, the server panel or a question.

@@ -349,6 +349,9 @@ type Shell struct {
 	createRoom func(i int, n client.NewRoom) (uint64, error)
 	// updateRoom stands in for the session's UpdateRoom (slice M3.2a3).
 	updateRoom func(i int, room string, f client.RoomFields) (uint64, error)
+	// writeMember stands in for the session's AddMember and RemoveMember
+	// (slice M3.2a4).
+	writeMember func(i int, room, user string, add bool) (uint64, error)
 	// createChecks are the /create-private rooms that wait for their row
 	// to be checked for private: true (create.go, B6).
 	createChecks []pubCheck

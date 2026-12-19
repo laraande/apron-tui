@@ -605,8 +605,8 @@ func TestRoomWriteEntriesNotOwn(t *testing.T) {
 			t.Errorf("rows at %v: %+v", ref, got)
 		}
 	}
-	// A failed add or remove says no `/join` or `/leave` failure, and the
-	// follow of a /join stays.
+	// A failed add says its own failure (M3.2a4, B10), not a `/join` or
+	// `/leave` failure, and the follow of a /join stays.
 	m, s, _ = createShell(Options{}, 100, 30)
 	m.joinRoom = func(int, string) (uint64, error) { return 601, nil }
 	feed(m, listing(0, client.NotJoinedRoom{ID: "lab", Title: "Lab", Members: -1}))
@@ -615,7 +615,7 @@ func TestRoomWriteEntriesNotOwn(t *testing.T) {
 	failed := add
 	failed.State, failed.Failure = client.Failed, &client.Failure{Cause: client.RateLimited}
 	feed(m, outboxOf(joinEntry(601, "lab", client.Queued), failed, rm))
-	if strings.Contains(noteText(m), "failed") || len(s.discards) != 0 || m.jf == nil {
+	if !strings.HasPrefix(noteText(m), "/invite @u_bob failed: ") || strings.Contains(noteText(m), "/join") || !slices.Equal(s.discards, []uint64{701}) || m.jf == nil {
 		t.Errorf("bar %q, discards %v, follow %+v", noteText(m), s.discards, m.jf)
 	}
 }

@@ -77,6 +77,9 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	for _, d := range ev.Memberships {
 		cmds = append(cmds, m.membershipDone(i, d))
 	}
+	for _, d := range ev.Members {
+		cmds = append(cmds, m.memberDone(i, d))
+	}
 	for _, d := range ev.RoomSets {
 		cmds = append(cmds, m.roomSetDone(i, d))
 	}
@@ -600,7 +603,8 @@ func (m *Shell) logEnded(i int, e client.OutboxEntry, end string) {
 // did and do1 are the words of what may have happened to an entry: a
 // post's `been posted` and `post`, a command's `run` (B3), a leave's
 // `left` (slice M3.1d2, B7), a join's `joined` (M3.1d3, B9), a create's
-// `been created` (M3.2a2, B10).
+// `been created` (M3.2a2, B10), a change's `changed` (M3.2a3, B12), an
+// add's `been added` and a remove's `been removed` (M3.2a4, B10).
 func (m *Shell) did(e client.OutboxEntry) string {
 	if isCommandEntry(e) {
 		return "run"
@@ -616,6 +620,13 @@ func (m *Shell) did(e client.OutboxEntry) string {
 	}
 	if isChangeEntry(e) {
 		return "changed" // M3.2a3, B12
+	}
+	if isMemberEntry(e) {
+		// M3.2a4, B10.
+		if e.Method == proto.MethodRoomJoin {
+			return "been added"
+		}
+		return "been removed"
 	}
 	return "been posted"
 }
