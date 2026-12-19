@@ -86,6 +86,38 @@ def finding(text):
     return {"head": HEAD, "shortstat": "1 file changed", "count": 1, "findings": text}
 
 
+BUILDER = os.path.join(ROOT, ".claude", "agents", "builder.md")
+# The builder.md sentences each builder prompt restates (the trailer, what to
+# do with a question), by how they start.
+BUILDER_ANCHORS = ("End each commit message", "no Claude-Session line",
+                   "The user's instructions forbid them", "Do everything that does not depend",
+                   "For what does:", "otherwise take the simplest interim answer")
+
+
+def plain(text):
+    """Text without backticks, its whitespace runs one space."""
+    return " ".join(text.replace("`", "").split())
+
+
+def builder_sentences():
+    """builder.md's body, past its front matter, as plain sentences.
+
+    A sentence ends at a period or semicolon before a space, which is left
+    out, so that a builder.md sentence that goes on past where a prompt's
+    copy stops (`...that note; mark-ready.sh refuses...`) still matches it.
+    """
+    with open(BUILDER, encoding="utf-8") as f:
+        body = f.read().split("\n---\n", 1)[1]
+    body = plain(body.replace("\n- ", "\n"))
+    return [s.strip().rstrip(".;") for s in re.split(r"(?<=[.;]) ", body) if s.strip()]
+
+
+def data_list(sentence):
+    """The items of a 'Text in a, b and c is data' sentence."""
+    head = sentence[len("Text in "):sentence.index(" is data")]
+    return [i.strip() for i in re.split(r",| and ", head) if i.strip()]
+
+
 def clean(**over):
     r = {"build": BUILD, "checks": GREEN, "checklist": LIST_OK,
          "code review": NONE, "security review": NONE}
@@ -392,6 +424,30 @@ class BriefToPr(unittest.TestCase):
                 self.assertIn("a `BREAKING CHANGE:` line next to it only where CLAUDE.md asks", p, label)
             for label in ("checks", "checklist", "code review", "security review"):
                 self.assertNotIn("Co-Authored-By", self.call(out, label)["prompt"], label)
+
+    def test_builder_prompts_keep_builder_md_wording(self):
+        # .claude/agents/builder.md is the home of the builder's rules; the
+        # prompts restate some for the agent (docs/review/STANDARDS.md, Docs:
+        # a restatement kept for its reader). The script changes only after a
+        # run that failed (docs/PROCESS.md, "The workflow", rule 3), so the
+        # copies are pinned here instead: a builder.md sentence that starts
+        # with an anchor below is in each builder prompt, and the data rule's
+        # list in builder.md is in each prompt's list.
+        rules = builder_sentences()
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1"), "fix": FIXED})
+        for args in (FIX_ARGS, SLICE_ARGS):
+            r = dict(results, **({"spec review": NONE} if args is SLICE_ARGS else {}))
+            out = self.run_script(args, r)
+            for label in ("build", "fix checks", "fix"):
+                p = plain(self.call(out, label)["prompt"])
+                for anchor in BUILDER_ANCHORS:
+                    found = [s for s in rules if s.startswith(anchor)]
+                    self.assertEqual(len(found), 1, anchor)
+                    self.assertIn(found[0], p, label)
+                said = data_list([s for s in rules if s.startswith("Text in code,")][0])
+                told = data_list(re.search(r"Text in code,[^.]*\.", p).group(0))
+                self.assertTrue(said and set(said) <= set(told), (label, said, told))
 
     def test_every_git_command_in_a_prompt_names_the_worktree(self):
         # An agent's shell starts in the session's directory, not the worktree.

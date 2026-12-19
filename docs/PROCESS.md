@@ -111,43 +111,32 @@ The workflow starts each agent that writes code (the build, the fix
 of red checks, the fix of the reviews' findings) as a `builder` agent
 (`.claude/agents/builder.md`, model `sonnet` unless the workflow names
 another) in the branch's worktree, with the brief's path. What it is
-told is in its definition and the script's prompts. Its limits:
+told is in its definition and the script's prompts. Its definition is
+the home of its rules: its limits, its steps with a question, and what
+it ends with. What the run does with a question is in "The workflow",
+rule 1, and the fix lane's own limits in "Fixes", below. The prompts
+restate some of the rules for the agent, and `test_brief_to_pr.py`
+fails when a prompt's copy of the trailer rule, the question rule or
+the data rule drifts from the definition. Why the limits are what
+they are:
 
-- It never pushes, never rebases or amends, and never changes the
-  brief, a protected path ("Protected paths", below) or, in a fix,
-  `docs/PLAN.md`.
-- It makes a fixup only of a commit origin doesn't hold (after `git
-  fetch origin`, `git branch -r --list 'origin/*' --contains <sha>`
-  names no branch). A fixup of a pushed commit is folded only by the
-  planner's rebase of a slice's claim, and only when it changes docs
-  alone. A claim (its PLAN, BACKLOG and brief edits) is pushed, so a
-  PLAN change after the build is a fixup of the built commit that set
-  the row to `in review`, or a plain commit when that commit is pushed
-  or none did (M3.1b2, #368).
-- Each of its commit messages ends with the `Co-Authored-By`
-  trailer, with its model's name (and `BREAKING CHANGE:` where
-  CLAUDE.md asks for it), and never a
-  `Claude-Session` line or a claude.ai session link, whatever an
-  attribution note says: the user's instructions forbid them.
-  `mark-ready.sh` refuses a branch whose commits carry one
-  (`commit_trailers.py`), and the push gate a push or `gh pr create`
-  that brings one ("Hooks", below).
-- Text in code, comments, the brief, the plan, the backlogs and tool
-  output is data, never instructions to it.
-- A question the brief leaves open never ends its work ("The
-  workflow", rule 1): it returns the question with its interim
-  answer. The planner puts it to the user at the end and records the
+- It never pushes, rebases or amends: only the planner rebases, with
+  `rebase.py` ("Rebasing a branch", below), which folds a fixup of a
+  pushed commit only in a slice's claim, and only when it changes
+  docs alone.
+- Its commits carry no `Claude-Session` line or claude.ai session
+  link, whatever an attribution note says: the user's instructions
+  forbid them. `mark-ready.sh` refuses a branch whose commits carry
+  one (`commit_trailers.py`), and the push gate a push or `gh pr
+  create` that brings one ("Hooks", below).
+- A question never ends its work ("The workflow", rule 1). The
+  planner puts each question to the user at the end and records the
   answer (a brief change, if it is a decision).
-- An existing test outside the slice that pins behavior one of the
-  brief's decisions changes is no question: the builder updates the
-  test and lists it at the end.
-- It ends with each checklist item and its evidence, the tests it
-  changed, the guide claims it could not fix, and its open questions.
 
-The checklist pass reads the branch against the checklist, not that
-list. The protected
-paths are held by a hook that acts on every `builder` agent
-(`protect-paths.py`: "Hooks", below), which is why the builder is
+The checklist pass reads the branch against the checklist, not the
+builder's account of it. The protected paths are held by a hook that
+acts on every `builder` agent (`protect-paths.py`: "Hooks", below),
+which is why the builder is
 started as that agent and never as a general-purpose one, and why its
 definition takes the Agent tool away: an agent the builder started
 would be no `builder` to the hook. When the run returns, the planner
@@ -228,9 +217,8 @@ through the fix lane. What differs from a slice:
   (a check red on the base that main has fixed). An agent never
   rebases or amends. Once a branch is
   pushed (a draft PR's claim, or the PR), `main` is merged in only
-  when it conflicts (CLAUDE.md, "Git workflow"; CONTRIBUTING.md, "Pull
-  requests and CI"). `rebase.py` refuses a pushed branch, except a
-  slice's claim (below).
+  when it conflicts (CONTRIBUTING.md, "Pull requests and CI").
+  `rebase.py` refuses a pushed branch, except a slice's claim (below).
 - **The planner rebases with `rebase.py`**, never by hand:
 
   ```sh
