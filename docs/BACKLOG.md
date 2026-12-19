@@ -10,10 +10,12 @@ and a Homebrew tap come earlier, with the first release (below).
 File an item under the section whose heading it fits: only bugs go
 under "Bugs", and an item tied to the first release, to the phone
 reaching the Pi, or to after M5 goes in that section, not under "Any
-time".
+time". A bug or request that only a server without `rooms` meets goes
+under "Servers without `rooms`", support kept for later (its intro).
 
 Each entry starts with its kind, the line under its title: `- **Kind:**`
-then `bug` (something broken: only under "Bugs", and every entry there),
+then `bug` (something broken: only under "Bugs", where every entry is
+one, or under "Servers without `rooms`", which holds other kinds too),
 `feature` (a new capability), `enhancement` (an improvement to an
 existing one) or `chore` (tests, refactors, docs and repo upkeep).
 Tooling work (skills, hooks, the build workflow, the hand-check
@@ -25,7 +27,8 @@ notice it. The sections say when an
 entry can be worked; the Kind says what kind of work it is.
 `TestBacklogKinds` (`internal/archtest`) fails when the first line under
 an entry's title is not its Kind line, when an entry has two, when the
-Kind is unknown, on a `bug` outside "Bugs", and on another Kind under it.
+Kind is unknown, on a `bug` outside those two sections, and on another
+Kind under "Bugs".
 
 The fields after the Kind, each a top-level `- **Name:**` line: a bug
 has **What goes wrong**, **Where seen**, **Severity** and **Fix** (the
@@ -33,8 +36,9 @@ format at the top of "Bugs"); any other entry has **What**, **Why
 later** (or **When**, for an entry waiting on a date or another item)
 and **Done when**, and usually a **Proposal**. An entry titled "(the
 user decides)" needs no Why later: it waits for the user. Other fields
-may follow. `TestBacklogFields` (`internal/archtest`) fails on an entry
-without the fields its section needs.
+may follow; under "Servers without `rooms`" the fields follow each
+entry's Kind. `TestBacklogFields` (`internal/archtest`) fails on an
+entry without the fields it needs.
 
 ## Bugs
 
@@ -54,6 +58,12 @@ A cost that only a hostile or broken server can cause, not seen in
 use, is not filed here: it is a row of docs/DESIGN.md §9.10, which
 also says which such costs stay here.
 
+A bug that only a server without `rooms` meets is not filed here
+either: it goes under "Servers without `rooms`", support kept for
+later, which the fix lane does not work. That section's intro says
+which such bugs stay here (security, the wrong account, server or room,
+lost data, a crash or a stall: the §9.10 list).
+
 ### Each room's first count at start walks the room for your newest message
 
 - **Kind:** bug
@@ -69,26 +79,6 @@ also says which such costs stay here.
   Pi; counts are right.
 - **Fix:** fix lane, after a Pi measurement at start with many rooms:
   count the `NewestFrom` walk in the unread work bound.
-
-### The capability log line flaps on a server without `rooms`
-
-- **Kind:** bug
-- **What goes wrong:** the server log compares the capability set when a
-  connection goes live and on each server frame while live (NOTES N19).
-  A server without `rooms` goes live at the `auth` result, so if its
-  frame before sign-in is reduced, its whole frame comes while live: the
-  first connection logs `capabilities: added …`, and each reconnect logs
-  `removed …` at going live and `added …` again after it.
-- **Where seen:** the M2.4e3 spec review (S1, 2026-12-13), by reading
-  the code; pinned as a known limit by
-  `TestN19_RoomlessReducedFrameLogsEachConnection`. aprond and the demo
-  don't do this (aprond's reduced frame keeps `rooms`).
-- **Severity:** low: no server known to us sends such frames; two
-  warning lines per connection when one does.
-- **Fix:** the fix lane (`internal/ui`), once a server is seen doing it:
-  a rule that compares like with like across connections, so that a
-  change seen while live is not logged again after a reconnect; NOTES
-  N19 and DESIGN 8.13 updated.
 
 ### A long title or host leaves only the host's start in "already listed"
 
@@ -931,23 +921,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (2026-12-02); it needs a misuse to grow.
 - **Done when:** an entry unused for 90 days goes at the next write, with a
   test on a fake clock.
-
-### Resume rooms on a server without `rooms`
-
-- **Kind:** enhancement
-- **What:** on a server with `history` and without `rooms`, the rooms are
-  found by a `history` request without `room_id` (NOTES N6) and stay
-  direct: after a reconnect, what was sent meanwhile is not loaded, and
-  `tail --resume` prints from now.
-- **Proposal:** docs/DESIGN.md §6.7: a room kept from an earlier connection
-  is `pending` and resumes with `history {room_id, after: max(C + 1, F)}`
-  without `before`; `H` is the `latest_log_id` of the first page. This
-  needs a recovery that starts without an `H` from a room record.
-- **Why later:** no server without `rooms` is known (the demo and apron-go
-  both have it); the user chose the probe only in M2.1d1 (2026-12-02).
-- **Done when:** on a fakeserver without `rooms`, a room recovers what was
-  sent while disconnected, and `tail --resume` prints each message once
-  across a restart.
 
 ### End-to-end sign-in tests with a browser
 
@@ -2269,3 +2242,66 @@ legacy-safe set (docs/DESIGN.md §8.3).
   server address, hostname, home path, message text, room and user ids
   and credentials and finds none in a report; and README says what is
   sent and how to turn it off.
+
+## Servers without `rooms`
+
+Support for servers that do not list `rooms`, kept for later, if
+needed. What exists stays as it is, and new features that need `rooms`
+are left out without it (decision 6 of the M2 design review,
+docs/reviews/design-m2.md, accepted 2026-12-15): no server without
+`rooms` is in use (aprond and the demo both list it). Nothing here is
+worked, in the fix lane or otherwise, until one is; then this section
+becomes a milestone of its own, with the NOTES entries of that path
+(among them N6, N19, N62, N72, N81 and part of N89: grep NOTES.md for
+"without `rooms`").
+
+A bug or request that only a server without `rooms` meets is filed
+here, not under "Bugs" or "Any time": a bug with a bug's fields
+(`- **Kind:** bug`, What goes wrong, Where seen, Severity, Fix), any
+other entry with a request's. Two exceptions, since any server can
+leave `rooms` out:
+
+- a bug of the kinds docs/DESIGN.md §9.10 says are never a row there
+  (a security finding, the wrong account, server or room reached, the
+  user's data lost or changed, a crash or a stall that only killing
+  the process ends) stays under "Bugs", whatever the server;
+- a cost only a hostile or broken server can cause, which §9.10 makes
+  a known gap, stays a row of §9.10.
+
+### The capability log line flaps on a server without `rooms`
+
+- **Kind:** bug
+- **What goes wrong:** the server log compares the capability set when a
+  connection goes live and on each server frame while live (NOTES N19).
+  A server without `rooms` goes live at the `auth` result, so if its
+  frame before sign-in is reduced, its whole frame comes while live: the
+  first connection logs `capabilities: added …`, and each reconnect logs
+  `removed …` at going live and `added …` again after it.
+- **Where seen:** the M2.4e3 spec review (S1, 2026-12-13), by reading
+  the code; pinned as a known limit by
+  `TestN19_RoomlessReducedFrameLogsEachConnection`. aprond and the demo
+  don't do this (aprond's reduced frame keeps `rooms`).
+- **Severity:** low: no server known to us sends such frames; two
+  warning lines per connection when one does.
+- **Fix:** with the support of servers without `rooms` (this
+  section), once a server is seen doing it:
+  a rule that compares like with like across connections, so that a
+  change seen while live is not logged again after a reconnect; NOTES
+  N19 and DESIGN 8.13 updated.
+
+### Resume rooms on a server without `rooms`
+
+- **Kind:** enhancement
+- **What:** on a server with `history` and without `rooms`, the rooms are
+  found by a `history` request without `room_id` (NOTES N6) and stay
+  direct: after a reconnect, what was sent meanwhile is not loaded, and
+  `tail --resume` prints from now.
+- **Proposal:** docs/DESIGN.md §6.7: a room kept from an earlier connection
+  is `pending` and resumes with `history {room_id, after: max(C + 1, F)}`
+  without `before`; `H` is the `latest_log_id` of the first page. This
+  needs a recovery that starts without an `H` from a room record.
+- **Why later:** no server without `rooms` is known (the demo and apron-go
+  both have it); the user chose the probe only in M2.1d1 (2026-12-02).
+- **Done when:** on a fakeserver without `rooms`, a room recovers what was
+  sent while disconnected, and `tail --resume` prints each message once
+  across a restart.

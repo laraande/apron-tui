@@ -319,7 +319,9 @@ they are what they are.
   budget of fixes, and nothing written down, keeps a PR moving.
 - **A deferred bug is an entry, not a note.** A Bugs entry in
   `docs/BACKLOG.md` is a fix-lane candidate, so it can be worked in
-  parallel with the next slice instead of waiting in a PR thread.
+  parallel with the next slice instead of waiting in a PR thread. One
+  only a server without `rooms` meets goes under "Servers without
+  `rooms`" instead, support kept for later (that section's intro).
 - **A hostile server's cost may be a known gap.** docs/DESIGN.md
   §9.10 lists the costs that wait for the milestone that closes them;
   filing each as a bug would bury the real ones.
