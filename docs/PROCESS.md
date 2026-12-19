@@ -116,6 +116,14 @@ told is in its definition and the script's prompts. Its limits:
 - It never pushes, never rebases or amends, and never changes the
   brief, a protected path ("Protected paths", below) or, in a fix,
   `docs/PLAN.md`.
+- It makes a fixup only of a commit origin doesn't hold (after `git
+  fetch origin`, `git branch -r --list 'origin/*' --contains <sha>`
+  names no branch). A fixup of a pushed commit is folded only by the
+  planner's rebase of a slice's claim, and only when it changes docs
+  alone. A claim (its PLAN, BACKLOG and brief edits) is pushed, so a
+  PLAN change after the build is a fixup of the built commit that set
+  the row to `in review`, or a plain commit when that commit is pushed
+  or none did (M3.1b2, #368).
 - Each of its commit messages ends with the `Co-Authored-By`
   trailer, with its model's name (and `BREAKING CHANGE:` where
   CLAUDE.md asks for it), and never a

@@ -47,19 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A fixup can target the pushed claim commit
-
-What hurt: a builder fixing the run's questions after the workflow made
-a `fixup!` of the slice's pushed PLAN commit (the claim); a fixup of a
-pushed commit can't be folded without rewriting origin, so the planner
-redid it as a fixup of an unpushed commit.
-Evidence: M3.1b2, #368, 2026-12-16; hits: 1.
-Fix sketch: the builder's prompt names the claim commits as pushed and
-never a fixup target (a PLAN change goes into the built commit that set
-the row), or `rebase.py --pushed-brief` refuses such a fixup early with
-that advice.
-Size: S.
-
 ### No hand-check step signs the account out
 
 What hurt: a PR whose sign-out behavior had to be checked found no
