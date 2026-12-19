@@ -112,14 +112,18 @@ of red checks, the fix of the reviews' findings) as a `builder` agent
 (`.claude/agents/builder.md`, model `sonnet` unless the workflow names
 another) in the branch's worktree, with the brief's path. What it is
 told is in its definition and the script's prompts. Its definition is
-the home of its rules: its limits, what it does with a question, and
-what it ends with. The prompts restate some of them for the agent, and
-`test_brief_to_pr.py` fails when a copy drifts from the definition.
-Why the limits are what they are:
+the home of its rules: its limits, its steps with a question, and what
+it ends with. What the run does with a question is in "The workflow",
+rule 1, and the fix lane's own limits in "Fixes", below. The prompts
+restate some of the rules for the agent, and `test_brief_to_pr.py`
+fails when a prompt's copy of the trailer rule, the question rule or
+the data rule drifts from the definition. Why the limits are what
+they are:
 
 - It never pushes, rebases or amends: only the planner rebases, with
   `rebase.py` ("Rebasing a branch", below), which folds a fixup of a
-  pushed commit only in a slice's claim.
+  pushed commit only in a slice's claim, and only when it changes
+  docs alone.
 - Its commits carry no `Claude-Session` line or claude.ai session
   link, whatever an attribution note says: the user's instructions
   forbid them. `mark-ready.sh` refuses a branch whose commits carry
@@ -130,9 +134,9 @@ Why the limits are what they are:
   answer (a brief change, if it is a decision).
 
 The checklist pass reads the branch against the checklist, not the
-builder's account of it. The protected
-paths are held by a hook that acts on every `builder` agent
-(`protect-paths.py`: "Hooks", below), which is why the builder is
+builder's account of it. The protected paths are held by a hook that
+acts on every `builder` agent (`protect-paths.py`: "Hooks", below),
+which is why the builder is
 started as that agent and never as a general-purpose one, and why its
 definition takes the Agent tool away: an agent the builder started
 would be no `builder` to the hook. When the run returns, the planner

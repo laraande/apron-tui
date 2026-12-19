@@ -119,9 +119,9 @@ again and the client's raw output is never replayed.
 The report page shows them in a **frame stepper**: the panes side by
 side as the report draws them, a frame at a time, with the step and the
 time beside it; previous and next, the first and last frame, and a jump
-to each check's frames; where it opens is in handcheck/README.md,
-the home of what the built runner does. The stepper is plain HTML and CSS (a
-radio button per frame, visually hidden but kept for keyboard stepping,
+to each check's frames; where it opens is in handcheck/README.md, the
+home of what the built runner does. The stepper is plain HTML and CSS
+(a radio button per frame, visually hidden but kept for keyboard stepping,
 `:checked` showing its frame, a radio group per scenario), so it works
 with script off. One small inline script adds **playback**, as a chess
 site replays a game: play moves to the next frame about once a second

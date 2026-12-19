@@ -260,9 +260,9 @@ work that didn't need to run counts as passed.
 **Merge `main` into an open PR only when it conflicts.** GitHub does not
 require a branch to be up to date before merging, and each update reruns
 CI. Who rebases a branch before its PR opens, and how, is in
-`docs/PROCESS.md`, "Rebasing a branch". After a
-merge that touched `docs/BACKLOG.md`,
-`python3 -I -B .claude/scripts/backlog_merge.py check` confirms that the
+`docs/PROCESS.md`, "Rebasing a branch". After a merge that touched
+`docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
+check` confirms that the
 branch's changes to it against `main` are its own entries, no more; it
 names each one that isn't (an entry `main` removed brought back, a
 title left without its body, one of the branch's entries lost). An
