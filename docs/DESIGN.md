@@ -2575,7 +2575,12 @@ Decision 5, with S-M5.
 - **Newest wins:** an `AuthResult.token` is saved before the client does
   anything else with the result (§3.2.1). The lock is released right after the
   save. A token from a server that offers no `token` scheme is not kept,
-  and the account keeps its scheme (N47).
+  and the account keeps its scheme (N47). Before the save, the sign-in
+  checks that its lock is still the server's lock file (a `logout --yes` in
+  the meantime removed it: nothing is written, the result stays in memory)
+  and reads `account.json` again, so that a newer file is never written over
+  (D§7.7). A stored sign-in whose result equals the account it read saves
+  nothing and checks neither: its next sign-in reads the store again.
 - **What is saved.** `login` saves. A session whose token came from the store
   saves rotations. A token given to `tail`, `pipe`, or the UI for one run
   (`--token`, `--token-stdin`, `$APRON_TOKEN`, `--guest`) makes an
@@ -2622,7 +2627,11 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
   before any other key, because a newer version may change any of them.
   It stops with "`<path>` was written by a newer apron-tui (version N);
   update apron-tui to use it": a session ends signed out, with no retry
-  and no hint to sign in again. It never overwrites or deletes the file on
+  and no hint to sign in again. A newer file found only at a sign-in's
+  save (a sync wrote it during the round trip) is not written over: a
+  session warns that the new token could not be saved, keeps it in memory
+  for this run and stays signed in; `login --register` stops with this
+  error. It never overwrites or deletes the file on
   its own: not on a sign-in, not on `tail --save` (checked before
   connecting, and again under the token lock), not on a change to the
   server list. It never suggests `logout` for such a file, because
