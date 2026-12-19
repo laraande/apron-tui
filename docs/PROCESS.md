@@ -116,6 +116,10 @@ told is in its definition and the script's prompts. Its limits:
 - It never pushes, never rebases or amends, and never changes the
   brief, a protected path ("Protected paths", below) or, in a fix,
   `docs/PLAN.md`.
+- It makes a fixup only of a commit origin doesn't hold: a slice's
+  claim (its PLAN row edit and its brief) is pushed, so a PLAN change
+  after the build is a fixup of the built commit that set the row to
+  `in review`, or a plain commit when none did (M3.1b2, #368).
 - Each of its commit messages ends with the `Co-Authored-By`
   trailer, with its model's name (and `BREAKING CHANGE:` where
   CLAUDE.md asks for it), and never a
