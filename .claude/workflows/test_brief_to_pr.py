@@ -298,6 +298,22 @@ class BriefToPr(unittest.TestCase):
             self.assertNotIn("your own only when you reviewed the worktree yourself",
                              prompt, label)
 
+    def test_code_review_starts_an_empty_skill_once_more(self):
+        # Pins the prompt wording only (#412, #415, #418, #423: the skill
+        # returned no report at all); the agent, not the script, applies it.
+        changed = dict(FIXED, nontest_changed=True, fixed=["F1"])
+        results = clean(**{"code review": finding("F1"), "fix": changed,
+                           "re-check": NONE, "second code review": NONE})
+        out = self.run_script(FIX_ARGS, results)
+        for label in ("code review", "second code review"):
+            prompt = self.call(out, label)["prompt"]
+            self.assertIn("When the skill's finished result has no report (both lines still "
+                          "missing after you look for them in its earlier output", prompt, label)
+            self.assertIn("invoke it once more with the same arguments, before you review the "
+                          "worktree yourself; that one more try is part of this pass", prompt, label)
+            self.assertIn("Start `findings` with where they came from: `skill, first try`, "
+                          "`skill, second try` or `own review`", prompt, label)
+
     def test_there_is_no_third_review(self):
         changed = dict(FIXED, nontest_changed=True, fixed=["F1"])
         results = clean(**{"code review": finding("F1"), "fix": changed,
