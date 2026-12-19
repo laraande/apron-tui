@@ -72,6 +72,20 @@ home (pr-ready, #405); next, one home each for the builder's rules,
 the workflow's questions and rebasing, and the hand-check runner.
 Size: M.
 
+### rebase.py takes a later brief correction for the brief commit
+
+What hurt: a fix's brief was corrected after the run by a commit of its
+own; `rebase.py` takes the last commit that touches the brief as the
+brief commit (`touch[-1]`), found the reproducing test passing there,
+and refused to move the branch. A fixup of the first brief commit
+worked instead.
+Evidence: pr-ready of #430, 2026-12-18; hits: 1 (#395 and #415 also
+changed a brief after its first commit, and replayed the branch by hand).
+Fix sketch: the brief commit is the first commit that adds the brief;
+or fix-brief and pr-ready say a correction on an unpushed branch is a
+fixup of the brief commit.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
