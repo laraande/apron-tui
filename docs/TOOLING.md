@@ -84,18 +84,6 @@ home (pr-ready, #405); next, one home each for the builder's rules,
 the workflow's questions and rebasing, and the hand-check runner.
 Size: M.
 
-### The code-review skill can come back empty in a workflow agent
-
-What hurt: the skill returned no report, not even its HEAD and
-shortstat lines, so the agent reviewed the diff itself, as pr-ready
-allows, and the skill's own review was lost.
-Evidence: runs wf_c0e7d8a6-c0d (#412), wf_64c1aaf1-e54 (#415),
-wf_073e4024-075 (#418, both reviews) and wf_e3faa210-2ba (#423, the
-first code review), 2026-12-18; hits: 4.
-Fix sketch: the run's prompt starts the skill again once before the
-agent reviews by itself, and says which one the findings came from.
-Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

@@ -249,7 +249,12 @@ reviews with the draft description's path.
    none, it reads the agent's working directory, often the main
    checkout, whose diff is empty. The skill may run its review in
    another agent: the agent waits for its result, and never answers
-   "no findings" because nothing came back yet. A line missing from
+   "no findings" because nothing came back yet. A result that is
+   empty (no report: neither line and no findings) gets the skill
+   invoked once more with the same arguments; only a second empty
+   result makes the agent review the worktree itself, as below, and
+   it says whether its findings came from the skill's first try, its
+   second, or its own review. A line missing from
    the result is not an empty one: the agent looks for it in the
    skill's earlier output, or asks the agent that ran the skill once
    more for those two lines only (never runs the review again for
