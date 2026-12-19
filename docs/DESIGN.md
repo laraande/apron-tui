@@ -1162,7 +1162,9 @@ Rules:
   bottom of its room's pane, after the last message, in the order sent
   (a post to a room that is gone, or without a room, in its server's
   first room; on a server without rooms before it has one, in the
-  server's placeholder pane). Its header is your name and, where a
+  server's placeholder pane). Its header is your name, as the pane
+  names your messages (N86: your kept name, with `(@user_id)` when
+  another author there has it), and, where a
   message has its time, the state's words (decision 1A): the table's
   `queued (offline)` (`queued` while the connection is up and it waits
   for its room or the post ahead), `sending…`, `no reply yet`, `rate
