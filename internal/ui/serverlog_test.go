@@ -377,7 +377,7 @@ func TestServerLogPartialListing(t *testing.T) {
 	}
 }
 
-// F18: a listing that left joined rooms without a row says how many; the
+// a listing that left joined rooms without a row says how many; the
 // first count is every joined room.
 func TestServerLogCountsJoinedRoomsWithoutRow(t *testing.T) {
 	m, _ := logShell()

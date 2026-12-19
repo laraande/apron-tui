@@ -183,7 +183,7 @@ func (s *Store) SetJoined(roomID string, joined bool) {
 }
 
 // SetRowless records that the session lists a joined room nowhere: it has
-// no row, and is not tracked (docs/DESIGN.md §4.6, F19). Past the room
+// no row, and is not tracked (docs/DESIGN.md §4.6). Past the room
 // limit the store drops such a room as it drops one that is not joined.
 func (s *Store) SetRowless(roomID string, rowless bool) {
 	r := s.rooms[roomID]
@@ -216,7 +216,7 @@ type EvictReport struct {
 	Dropped []string // rooms whose record was dropped, sorted
 	// DroppedRowless are the rooms of evictRooms that were joined with no
 	// row (SetRowless) when dropped, oldest use first: the session notes
-	// them, since the store no longer says they were joined (F34).
+	// them, since the store no longer says they were joined.
 	DroppedRowless []string
 	// ViewLimited is true when the room in view had to be trimmed: loading
 	// older stops (CanLoadOlder), and its older row says "memory limit
@@ -306,7 +306,7 @@ func (s *Store) evictCounts(rep *EvictReport) {
 
 // rowlessReserve is how many joined rooms with no row the store keeps
 // past Limits.Rooms: a room refused a row just now may be one the user
-// joined, whose result comes a moment after its room_update (F13).
+// joined, whose result comes a moment after its room_update.
 const rowlessReserve = 16
 
 // droppable reports a room evictRooms may drop: not joined, or joined
@@ -320,7 +320,7 @@ func (s *Store) evictRooms(rep *EvictReport) {
 		return
 	}
 	// What cannot go (rooms with a row, tracked, in view) may itself pass
-	// the limit, as rooms the user joined do (F13): the reserve is on top.
+	// the limit, as rooms the user joined do: the reserve is on top.
 	rowless, fixed := 0, 0
 	for id, r := range s.rooms {
 		if r.rowless && r.joined {

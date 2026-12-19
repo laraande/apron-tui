@@ -105,7 +105,7 @@ func (s *Session) poke() {
 func (s *Session) Watched() string { return s.watched() }
 
 // watchFresh reports whether the latest Watch was not taken yet: the loop's
-// first look at it (openWatched) is the one that acts on it (F24).
+// first look at it (openWatched) is the one that acts on it.
 func (s *Session) watchFresh() bool {
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()

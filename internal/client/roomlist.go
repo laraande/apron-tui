@@ -72,21 +72,30 @@ type sidebar struct {
 	//
 	// The same limit caps the joined rooms (docs/DESIGN.md §4.6): a full
 	// listing keeps at most that many, and a room_update joined room gets
-	// a row only while there is room (F8); joinedWarned is the log line of
+	// a row only while there is room; joinedWarned is the log line of
 	// that, once until a sign-out.
 	max int
-	// own are the rooms this session joined or created: always rows
-	// (F13); they go with a sign-out and another account.
+	// own are the rooms this session joined or created: always rows;
+	// they go with a sign-out and another account.
 	own map[string]bool
-	// dropped are the joined rooms with no row that the store dropped
-	// (F22, F34): only those, oldest first (droppedQ, which may hold stale
-	// ids), at most the room limit and droppedExtra; past that the oldest
-	// goes and droppedMore says that more were dropped than are noted. They
-	// go with the next full listing, a refused one, the loss of rooms, and
-	// a sign-out. Every rule asks sessionState.joinedNoRow.
-	dropped      map[string]bool
-	droppedQ     []string
-	droppedMore  bool
+	// force is the room a one-room relist applies just now: it gets a row
+	// whatever the limit, as a watched or own room does (relist.go).
+	force string
+	// dropped are the joined rooms with no row that the store dropped:
+	// only those, oldest first (droppedQ, which may hold stale
+	// entries: an entry counts only while its seq is the room's in
+	// droppedSeq), at most the room limit and droppedExtra; past that the
+	// oldest goes and droppedMore says that more were dropped than are
+	// noted. They go with the next full listing, a refused one, the loss
+	// of rooms, and a sign-out. Every rule asks sessionState.joinedNoRow.
+	dropped     map[string]bool
+	droppedSeq  map[string]uint64
+	droppedQ    []droppedAt
+	seq         uint64
+	droppedMore bool
+	// walked counts the parent steps of the last capListing: the walk is
+	// linear in the listing whatever its chains (DESIGN §9.10).
+	walked       int
 	log          *slog.Logger
 	warned       bool
 	joinedWarned bool
@@ -104,12 +113,12 @@ func (sb *sidebar) warnJoined() {
 }
 
 // exempt says that a room gets a row whatever the limit: one this
-// session joined or created, and the room the UI or tail watches (F13).
+// session joined or created, and the room the UI or tail watches.
 func (sb *sidebar) exempt(id, watched string) bool {
-	return sb.own[id] || (watched != "" && id == watched)
+	return sb.own[id] || (watched != "" && id == watched) || (sb.force != "" && id == sb.force)
 }
 
-// ownJoin notes a room this session joined or created (F13).
+// ownJoin notes a room this session joined or created.
 func (sb *sidebar) ownJoin(id string) {
 	if sb.own == nil {
 		sb.own = map[string]bool{}
@@ -121,7 +130,19 @@ func (sb *sidebar) ownJoin(id string) {
 // limit, so a flood of rooms cannot grow the set without bound.
 const droppedExtra = 64
 
-// drop notes a joined room with no row that the store dropped (F22, F34).
+// droppedAt is an entry of the dropped queue: the room, and the seq of the
+// drop it notes.
+type droppedAt struct {
+	id  string
+	seq uint64
+}
+
+// noted reports an entry that notes the room's current drop.
+func (sb *sidebar) noted(e droppedAt) bool {
+	return sb.dropped[e.id] && sb.droppedSeq[e.id] == e.seq
+}
+
+// drop notes a joined room with no row that the store dropped.
 // Past the room limit and droppedExtra the oldest goes, one at a time, and
 // droppedMore is set.
 func (sb *sidebar) drop(id string) {
@@ -129,58 +150,57 @@ func (sb *sidebar) drop(id string) {
 		return
 	}
 	if sb.dropped == nil {
-		sb.dropped = map[string]bool{}
+		sb.dropped, sb.droppedSeq = map[string]bool{}, map[string]uint64{}
 	}
 	for len(sb.dropped) >= sb.limit()+droppedExtra && len(sb.droppedQ) > 0 {
 		old := sb.droppedQ[0]
 		sb.droppedQ = sb.droppedQ[1:]
-		if sb.dropped[old] {
-			delete(sb.dropped, old)
+		if sb.noted(old) {
+			delete(sb.dropped, old.id)
+			delete(sb.droppedSeq, old.id)
 			sb.droppedMore = true
 		}
 	}
+	sb.seq++
 	sb.dropped[id] = true
-	sb.droppedQ = append(sb.droppedQ, id)
+	sb.droppedSeq[id] = sb.seq
+	sb.droppedQ = append(sb.droppedQ, droppedAt{id, sb.seq})
 	if len(sb.droppedQ) > 2*(sb.limit()+droppedExtra) {
-		// Stale ids (undropped) are cleaned out, each room once.
-		var q []string
-		seen := make(map[string]bool, len(sb.dropped))
-		for _, id := range sb.droppedQ {
-			if sb.dropped[id] && !seen[id] {
-				seen[id] = true
-				q = append(q, id)
-			}
-		}
-		sb.droppedQ = q
+		// Stale entries (undropped, or dropped again since) are cleaned
+		// out: each room keeps its current one.
+		sb.droppedQ = slices.DeleteFunc(sb.droppedQ, func(e droppedAt) bool { return !sb.noted(e) })
 	}
 }
 
-// undrop takes a room off the dropped ones: it has a row again, or left.
-func (sb *sidebar) undrop(id string) { delete(sb.dropped, id) }
+// undrop takes a room off the dropped ones: it has a row again, or left. Its
+// queue entry goes stale, so that a later drop of it is the newest
+// and eviction always takes the oldest drop; drop cleans stale entries
+// out, so an undrop costs no scan of the queue (DESIGN §9.10).
+func (sb *sidebar) undrop(id string) {
+	if !sb.dropped[id] {
+		return
+	}
+	delete(sb.dropped, id)
+	delete(sb.droppedSeq, id)
+}
 
 // clearDropped forgets the dropped rooms and that more were dropped: a
 // full listing names the joined rooms again, a refused one and the loss of
 // rooms say that none is listed, and a sign-out ends the account.
 func (sb *sidebar) clearDropped() {
-	sb.dropped, sb.droppedQ, sb.droppedMore = nil, nil, false
-}
-
-// wasDropped reports a room that is noted as dropped, or, with droppedMore,
-// one that may be: a room this connection's listing could have named (it
-// has one) and that the caller found nowhere else.
-func (sb *sidebar) wasDropped(id string) bool {
-	return sb.dropped[id] || sb.droppedMore && sb.listed
+	sb.dropped, sb.droppedSeq, sb.droppedQ, sb.droppedMore = nil, nil, nil, false
 }
 
 // capListing keeps of a full listing's rooms at most the room limit, and
-// says which got no row (docs/DESIGN.md §4.6, F14). The order: the watched
-// room and those this session joined (F13, kept whatever the limit), the
-// rooms that have a row now, then the listing's order. A room named twice
+// says which got no row (docs/DESIGN.md §4.6). The order: the watched
+// room and those this session joined (kept whatever the limit), with
+// saved positions (Config.Positions) those that have one, the rooms that
+// have a row now, then the listing's order. A room named twice
 // counts once. A thread is kept only with its parent, when the listing
 // names the parent too (N162: a thread whose parent is not joined gets no
 // row here): its parent comes first. kept and rowless keep the listing's
 // order.
-func (sb *sidebar) capListing(joined []Room, watched string) (kept []Room, rowless []string) {
+func (sb *sidebar) capListing(joined []Room, watched string, saved func(string) bool) (kept []Room, rowless []string) {
 	uniq := dedupRooms(joined)
 	byID := make(map[string]Room, len(uniq))
 	for _, r := range uniq {
@@ -192,27 +212,55 @@ func (sb *sidebar) capListing(joined []Room, watched string) (kept []Room, rowle
 	}
 	keep := make(map[string]bool, limit)
 	n := 0
+	sb.walked = 0
+	// The walks are bounded (DESIGN §9.10: a hostile listing of deep
+	// chains costs the loop no more than a linear pass). bad: a room whose
+	// chain is incomplete, a parent the listing does not name or a cycle,
+	// which no later pick makes complete, since the forced picks come
+	// first. budget: the parent steps the picks that are not forced may
+	// take; past it, a room is kept only when its parent is (or it has
+	// none). An honest listing, with threads a few levels deep, never
+	// reaches it. stamp marks the rooms of the current walk.
+	bad := map[string]bool{}
+	budget := 3 * len(uniq)
+	stamp, gen := map[string]int{}, 0
 	pick := func(r Room, force bool) {
-		if keep[r.ID] {
+		if keep[r.ID] || !force && bad[r.ID] {
 			return
 		}
 		// chain: the ancestors of r that the listing names and that are
-		// not kept yet, nearest first (F40: a thread of a thread keeps
+		// not kept yet, nearest first (a thread of a thread keeps
 		// them all). complete: every ancestor is kept or named.
 		var chain []Room
-		complete := true
-		seen := map[string]bool{r.ID: true}
+		complete, fits := true, true
+		gen++
+		stamp[r.ID] = gen
 		for cur := r; cur.Parent != "" && !keep[cur.Parent]; {
+			if !force {
+				if budget <= 0 || n+len(chain)+2 > limit {
+					fits = false // the chain and r cannot fit, or no steps left
+					break
+				}
+				budget--
+			}
+			sb.walked++
 			pr, ok := byID[cur.Parent]
-			if !ok || seen[cur.Parent] {
-				complete = false // F26: a parent the listing does not name has no row
+			if !ok || stamp[cur.Parent] == gen {
+				complete = false // a parent the listing does not name has no row
 				break
 			}
-			seen[pr.ID] = true
+			stamp[pr.ID] = gen
 			chain = append(chain, pr)
 			cur = pr
 		}
-		if !force && (!complete || n+len(chain)+1 > limit) {
+		if !force && !complete {
+			bad[r.ID] = true
+			for _, p := range chain {
+				bad[p.ID] = true // each one's chain holds the same gap
+			}
+			return
+		}
+		if !force && (!fits || n+len(chain)+1 > limit) {
 			return
 		}
 		for _, p := range chain {
@@ -228,6 +276,19 @@ func (sb *sidebar) capListing(joined []Room, watched string) (kept []Room, rowle
 	for _, r := range uniq {
 		if sb.own[r.ID] {
 			pick(r, true)
+		}
+	}
+	// with saved positions (tail --resume) the rooms that have one
+	// come next, so each keeps its row run after run; not forced, so the
+	// limit and the walk budget hold.
+	if saved != nil {
+		for _, r := range uniq {
+			if n >= limit {
+				break
+			}
+			if saved(r.ID) {
+				pick(r, false)
+			}
 		}
 	}
 	for _, r := range uniq {
@@ -259,11 +320,11 @@ func (sb *sidebar) capListing(joined []Room, watched string) (kept []Room, rowle
 
 // admit says which of the rooms a room_update joins get no row: those not
 // rows yet once the sidebar is full, counting the rows that left frees
-// (each room of left once) and the rows this frame admits (F8, F11, F15).
-// A room this session joined and the watched room always get one (F13). A
+// (each room of left once) and the rows this frame admits.
+// A room this session joined and the watched room always get one. A
 // thread gets one only while its parent has one (N162): its parent comes
 // first when the frame names both, and a parent that is joined with no row
-// takes its threads with it (F14); joinedNow says which rooms are joined.
+// takes its threads with it; joinedNow says which rooms are joined.
 // It logs the first refusal.
 func (sb *sidebar) admit(joined []Room, left []string, watched string, joinedNow func(string) bool) map[string]bool {
 	leftSet := make(map[string]bool, len(left))
@@ -285,7 +346,7 @@ func (sb *sidebar) admit(joined []Room, left []string, watched string, joinedNow
 	has := func(id string) bool { return sb.rows[id] != nil && !leftSet[id] }
 	admitted, refused, visiting := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	// try admits r, and its parent first. force: r is exempt, or a thread
-	// that is brings its parent (F26): the limit does not refuse it.
+	// that is brings its parent: the limit does not refuse it.
 	var try func(r Room, force bool) bool
 	try = func(r Room, force bool) bool {
 		force = force || sb.exempt(r.ID, watched)
@@ -300,14 +361,14 @@ func (sb *sidebar) admit(joined []Room, left []string, watched string, joinedNow
 		ok := true
 		if p := r.Parent; p != "" && !has(p) && !admitted[p] {
 			if pr, in := byID[p]; in {
-				// An exempt thread brings its parent (F26).
+				// An exempt thread brings its parent.
 				if !try(pr, force) && !force {
 					ok = false
 				}
 			} else if !leftSet[p] && joinedNow(p) {
 				ok = force // joined with no row: its threads have none
 			} else if free <= 0 {
-				ok = force // F26: a parent the session does not know has none
+				ok = force // a parent the session does not know has none
 			}
 		}
 		if ok && free <= 0 && !force {
@@ -537,7 +598,7 @@ func (sb *sidebar) state(st State) {
 // says which rooms are joined (N84; the join and leave check reads it).
 func (sb *sidebar) listingRefused() {
 	sb.listed = false
-	sb.clearDropped() // no listing names a room now (F37)
+	sb.clearDropped() // no listing names a room now
 }
 
 // threadChanged sets the ◦ of a thread that is a row.

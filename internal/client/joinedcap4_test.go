@@ -6,14 +6,13 @@ import (
 	"slices"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
-// The fourth round (F34 to F42): one record of the joined rooms with no
+// One record of the joined rooms with no
 // row that the store dropped, and every rule reads it.
 
 // startSaved is start3Big with a saved read cursor for r01 and a saved
@@ -35,7 +34,7 @@ func startSaved(t *testing.T, n int, mut func(*Config)) (*harness, *fakeserver.C
 	return h, c, saved
 }
 
-// F34, C40: the dropped rooms are only the joined rooms with no row that
+// the dropped rooms are only the joined rooms with no row that
 // the store dropped, first in first out at the limit and 64, a flag past
 // it; they go with a full listing, a refused one, the loss of rooms and a
 // sign-out.
@@ -88,7 +87,7 @@ func TestRoomListDroppedSetFIFOAndFlag(t *testing.T) {
 	}
 }
 
-// F34, C40: the store reports only the joined rooms with no row; the
+// the store reports only the joined rooms with no row; the
 // session notes those, one helper answers for held, dropped and the rest.
 func TestRoomListOneHelperJoinedNoRow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -112,23 +111,23 @@ func TestRoomListOneHelperJoinedNoRow(t *testing.T) {
 		})
 		h.s.Watch("r01")
 		collect(h)
-		rl := c.Take("room_list", "")
-		c.Reply(rl.ID, bigListing(25))
+		rl := takeRelist(t, c, "r01")
+		c.Reply(rl.ID, oneRoom("r01"))
 		collect(h)
 		onLoop(h, func(l *loop) {
-			if len(l.st.side.dropped) != 0 && l.st.side.dropped["r01"] {
-				t.Errorf("r01 still dropped after a full listing that kept it: %v", l.st.side.dropped)
+			if l.st.side.dropped["r01"] {
+				t.Errorf("r01 still dropped after its record came: %v", l.st.side.dropped)
 			}
-			if l.relist {
-				t.Error("a pending relist after the listing")
+			if len(l.rl.byID) != 0 || len(l.rl.queue) != 0 {
+				t.Error("a pending relist after the reply")
 			}
 		})
 	})
 }
 
-// F35, C41: a dropped room that a listing keeps again reads as first
+// a dropped room that a listing keeps again reads as first
 // listed: not joined while running, its saved cursor used, no ring.
-func TestRoomListDroppedRoomKeptAgainReadsAsFirstListed(t *testing.T) {
+func TestN96_DroppedRoomKeptAgainReadsAsFirstListed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c, _ := startSaved(t, 25, nil)
 		c.Take("history", `{"room_id":"a"}`)
@@ -139,8 +138,8 @@ func TestRoomListDroppedRoomKeptAgainReadsAsFirstListed(t *testing.T) {
 		})
 		h.s.Watch("r01")
 		collect(h)
-		rl := c.Take("room_list", "")
-		c.Reply(rl.ID, bigListing(25))
+		rl := takeRelist(t, c, "r01")
+		c.Reply(rl.ID, oneRoom("r01"))
 		evs := collect(h)
 		onLoop(h, func(l *loop) {
 			if l.st.joined["r01"] {
@@ -165,16 +164,19 @@ func TestRoomListDroppedRoomKeptAgainReadsAsFirstListed(t *testing.T) {
 				last = &u
 			}
 		}
-		if last != nil && last.R == 0 {
+		if last == nil {
+			t.Fatal("no Unread event for r01")
+		}
+		if last.R == 0 {
 			t.Errorf("r01 reads from 0 as a room joined while running: %+v", *last)
 		}
-		if last != nil && last.Saved != 90 {
+		if last.Saved != 90 {
 			t.Errorf("saved cursor %v, want 90 used", last.Saved)
 		}
 	})
 }
 
-// F34, C48: the dropped record overflows (FIFO plus the flag), and a
+// the dropped record overflows (FIFO plus the flag), and a
 // relist still works for a room that fell out of it; every room kept by the
 // listing then reads as first listed.
 func TestRoomListDroppedOverflowKeepsRelistWorking(t *testing.T) {
@@ -201,8 +203,8 @@ func TestRoomListDroppedOverflowKeepsRelistWorking(t *testing.T) {
 		})
 		h.s.Watch("r01")
 		collect(h)
-		rl := c.Take("room_list", "")
-		c.Reply(rl.ID, bigListing(120))
+		rl := takeRelist(t, c, "r01")
+		c.Reply(rl.ID, oneRoom("r01"))
 		collect(h)
 		if got := loopRows(h); !slices.Contains(got, "r01") {
 			t.Fatalf("rows %v, want the watched room", got)
@@ -215,7 +217,7 @@ func TestRoomListDroppedOverflowKeepsRelistWorking(t *testing.T) {
 	})
 }
 
-// F34, F23, C48: a dropped private room that an `updated` record brings
+// a dropped private room that an `updated` record brings
 // back in the store (not joined there) does not ring, and its scope says
 // neither private nor joined; a room not dropped rings for being private.
 func TestRoomListRenamedDroppedPrivateRoomSilent(t *testing.T) {
@@ -244,7 +246,7 @@ func TestRoomListRenamedDroppedPrivateRoomSilent(t *testing.T) {
 	}
 }
 
-// F34, C48: a thread whose parent is a joined room with no row, held or
+// a thread whose parent is a joined room with no row, held or
 // dropped, gets no row, below the limit too.
 func TestN162_ThreadUnderRowlessParentGetsNoRow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -270,24 +272,24 @@ func TestN162_ThreadUnderRowlessParentGetsNoRow(t *testing.T) {
 	})
 }
 
-// F36, C42: a room with no tip and a saved checkpoint starts from it, as
+// a room with no tip and a saved checkpoint starts from it, as
 // seed does, not at its head.
 func TestRoomListTrackJoinedStartsDroppedRoomAtCheckpoint(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		pos := map[string]map[string]store.LogID{"ada": {"r01": 40}}
-		h, c, _ := startSaved(t, 25, func(cfg *Config) { cfg.Positions = pos })
-		c.Take("history", `{"room_id":"a"}`)
+		pos := map[string]map[string]store.LogID{"ada": {"r01": 40, "r02": 40, "r03": 40, "r05": 40}}
+		h, c, _ := startSaved(t, 25, func(cfg *Config) { cfg.Positions = pos; cfg.Checkpoints = true })
+		c.Take("history", `{"room_id":"r01"}`)
 		onLoop(h, func(l *loop) {
-			if l.store.Joined("r01") {
-				t.Error("r01 held")
+			if l.store.Joined("r05") {
+				t.Error("r05 held")
 			}
 		})
-		h.s.Watch("r01")
+		h.s.Watch("r05")
 		collect(h)
-		rl := c.Take("room_list", "")
-		c.Reply(rl.ID, bigListing(25))
+		rl := takeRelist(t, c, "r05")
+		c.Reply(rl.ID, oneRoom("r05"))
 		collect(h)
-		hr := c.Take("history", `{"room_id":"r01"}`)
+		hr := c.Take("history", `{"room_id":"r05"}`)
 		var p map[string]any
 		if err := json.Unmarshal(hr.Params, &p); err != nil {
 			t.Fatal(err)
@@ -295,25 +297,29 @@ func TestRoomListTrackJoinedStartsDroppedRoomAtCheckpoint(t *testing.T) {
 		if p["after"] != "41" {
 			t.Errorf("history params %s, want after 41 (C0+1)", hr.Params)
 		}
-		c.Reply(hr.ID, page("41", "100", false, "100", "1", m("60", "60", "r01")))
+		c.Reply(hr.ID, page("41", "100", false, "100", "1", m("60", "60", "r05")))
 		evs := collect(h)
-		if n := len(eventsOf[CheckpointMoved](evs)); n == 0 {
-			t.Log("no checkpoint reported")
-		}
+		var top store.LogID
 		for _, cm := range eventsOf[CheckpointMoved](evs) {
-			if cm.RoomID == "r01" && cm.C < 40 {
-				t.Errorf("checkpoint %v moved back", cm)
+			if cm.RoomID == "r05" {
+				if cm.C < 40 {
+					t.Errorf("checkpoint %v moved back", cm)
+				}
+				top = max(top, cm.C)
 			}
 		}
+		if top != 100 {
+			t.Errorf("r05's checkpoint reached %v, want 100", top)
+		}
 		onLoop(h, func(l *loop) {
-			if tip, ok := l.tip("r01"); !ok || tip.Lo > 41 {
+			if tip, ok := l.tip("r05"); !ok || tip.Lo > 41 {
 				t.Errorf("tip %+v, want it to reach back to C0+1", tip)
 			}
 		})
 	})
 }
 
-// F37, C43: a relist is sent only on a connection with a listing and with
+// a relist is sent only on a connection with a listing and with
 // `rooms`; one asked for before rooms went is dropped.
 func TestN161_RelistNotSentAfterRoomsWent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -326,75 +332,21 @@ func TestN161_RelistNotSentAfterRoomsWent(t *testing.T) {
 			if len(l.st.side.dropped) != 0 || l.st.side.droppedMore {
 				t.Errorf("dropped %v after rooms went", l.st.side.dropped)
 			}
-			l.relist = true
+			l.askRelist("r01", true)
 		})
 		h.s.Watch("r01")
 		collect(h)
 		noRequest(t, c, "room_list")
 		onLoop(h, func(l *loop) {
-			if l.relist {
-				t.Error("an ask for a listing stays after rooms went")
+			if len(l.rl.byRoom) != 0 || len(l.rl.queue) != 0 {
+				t.Error("an ask stays after rooms went")
 			}
 		})
 	})
 }
 
-// F37, C43: a relist answered unsupported ends as a refused listing (N62):
-// no listing now, the dropped rooms forgotten.
-func TestN62_RelistUnsupportedClearsDropped(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, c := start3Big(t, nil, 25)
-		c.Take("history", `{"room_id":"a"}`)
-		h.s.Watch("r01")
-		collect(h)
-		rl := c.Take("room_list", "")
-		c.Send(`{"id":"` + rl.ID + `","error":{"code":-32601,"message":"no"}}`)
-		collect(h)
-		onLoop(h, func(l *loop) {
-			if len(l.st.side.dropped) != 0 || l.listed || l.relist {
-				t.Errorf("dropped %v listed %v relist %v", l.st.side.dropped, l.listed, l.relist)
-			}
-		})
-	})
-}
-
-// F37, C43: a relist answered retry_after ends the connection as any
-// listing does (docs/DESIGN.md §5.3); a relist that gets no reply ends it
-// at the read timeout.
-func TestRoomListRelistRetryAfterAndTimeout(t *testing.T) {
-	for _, name := range []string{"retry_after", "timeout"} {
-		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				h, c := start3Big(t, nil, 25)
-				c.Take("history", `{"room_id":"a"}`)
-				h.s.Watch("r01")
-				collect(h)
-				rl := c.Take("room_list", "")
-				if name == "retry_after" {
-					c.Send(`{"id":"` + rl.ID + `","error":{"code":-32003,"message":"later","retry_after":5}}`)
-				}
-				var evs []Event
-				for range 3 {
-					evs = append(evs, collect(h)...)
-					synctest.Wait()
-					time.Sleep(ReadTimeout + time.Second)
-				}
-				var connecting bool
-				for _, s := range eventsOf[StateChanged](evs) {
-					if s.State == Connecting || s.State == Backoff {
-						connecting = true
-					}
-				}
-				if !connecting {
-					t.Errorf("the connection did not end after %s", name)
-				}
-			})
-		})
-	}
-}
-
-// F38, C44: a join of a joined room with no row, held or dropped, is sent;
-// its result gives the room a row (held) or lists again (dropped).
+// a join of a joined room with no row, held or dropped, is sent;
+// its result gives the room a row (held) or asks for that room again (dropped).
 func TestRoomListJoinOfRowlessRoomOpens(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := start3Big(t, nil, 25)
@@ -409,8 +361,8 @@ func TestRoomListJoinOfRowlessRoomOpens(t *testing.T) {
 			c.Reply(f.ID, `{}`)
 			collect(h)
 			if id == "r01" {
-				rl := c.Take("room_list", "")
-				c.Reply(rl.ID, bigListing(25))
+				rl := takeRelist(t, c, "r01")
+				c.Reply(rl.ID, oneRoom("r01"))
 				collect(h)
 			}
 			c.Take("history", `{"room_id":"`+id+`"}`)
@@ -422,12 +374,12 @@ func TestRoomListJoinOfRowlessRoomOpens(t *testing.T) {
 	})
 }
 
-// F40, C46: a forced thread of a thread keeps its whole parent chain.
+// a forced thread of a thread keeps its whole parent chain.
 func TestRoomListForcedThreadKeepsParentChain(t *testing.T) {
 	sb := sidebar{max: 4}
 	list := []Room{{ID: "x1"}, {ID: "x2"}, {ID: "x3"}, {ID: "x4"}, {ID: "x5"},
 		{ID: "t2", Parent: "t1"}, {ID: "t1", Parent: "p"}, {ID: "p"}}
-	kept, _ := sb.capListing(list, "t2")
+	kept, _ := sb.capListing(list, "t2", nil)
 	got := idsOf(kept)
 	for _, id := range []string{"t2", "t1", "p"} {
 		if !slices.Contains(got, id) {
@@ -435,14 +387,14 @@ func TestRoomListForcedThreadKeepsParentChain(t *testing.T) {
 		}
 	}
 	// Not forced, a thread of a thread needs the whole chain in its room.
-	kept, _ = sb.capListing(list, "")
+	kept, _ = sb.capListing(list, "", nil)
 	got = idsOf(kept)
 	if slices.Contains(got, "t2") && !(slices.Contains(got, "t1") && slices.Contains(got, "p")) {
 		t.Errorf("kept %v: t2 without its parents", got)
 	}
 }
 
-// F42, C48: the create path of an own thread, with the result before its
+// the create path of an own thread, with the result before its
 // room_update: no row, tracking or tip until the record comes; the update
 // gives a row and no recovery of its own; and a live message before the
 // update leaves no tip [1,N].
@@ -520,7 +472,7 @@ func TestRoomListRowlessRoomEndsItsRecoveryCounts(t *testing.T) {
 	})
 }
 
-// F5: a room that loses its row before its join ring rings nothing, then
+// a room that loses its row before its join ring rings nothing, then
 // or once a row comes back.
 func TestRoomListRowlessRoomDropsItsJoinRing(t *testing.T) {
 	st := &sessionState{store: store.New(store.Config{}), wasLive: true, userID: "ada"}

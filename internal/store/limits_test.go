@@ -859,7 +859,7 @@ func TestN37_ReactionEmojisCutSetReplaces(t *testing.T) {
 	}
 }
 
-// F34: Evict says which dropped rooms were joined with no row, since the
+// Evict says which dropped rooms were joined with no row, since the
 // store no longer says it afterwards; a room not joined is not among them.
 func TestEvictReportsDroppedRowlessRooms(t *testing.T) {
 	s := New(Config{Limits: Limits{Rooms: 1}})

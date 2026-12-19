@@ -1165,6 +1165,7 @@ func TestN44_TitleLostAtRoomListOrder(t *testing.T) {
 }
 
 // F18, F24, C30: a room past the session's room limit that the store
+// a room past the session's room limit that the store
 // dropped is still the one tail '#title' picks: the session lists again for
 // it, gives it a row and a recovery, and its messages print. A real
 // session, over the fake server.

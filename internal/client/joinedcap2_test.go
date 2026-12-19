@@ -11,7 +11,7 @@ import (
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
-// The second widening (F13 to F19): own joins, the listing order, a
+// Own joins, the listing order, a
 // repeated left, a cut tracked room, read state, the store's eviction.
 
 func loopRows(h *harness) []string {
@@ -36,7 +36,7 @@ func fillTo3(t *testing.T, h *harness, c *fakeserver.Conn) {
 	}
 }
 
-// F13: a join and a create of this session get a row past the limit, in
+// a join and a create of this session get a row past the limit, in
 // either order of the result and the room_update, and leave the rooms
 // not joined; the watched room gets one too.
 func TestRoomListOwnJoinAndCreatePastLimit(t *testing.T) {
@@ -147,13 +147,13 @@ func idsOf(rs []Room) []string {
 	return out
 }
 
-// F14: the watched room, then the rooms with a row, then the listing's
+// the watched room, then the rooms with a row, then the listing's
 // order; a repeated id counts once; no thread without its parent.
 func TestRoomListListingOrder(t *testing.T) {
 	sb := sidebar{max: 4}
 	put(&sb, "h1", "h2")
 	listing := rooms("n1", "n2", "h1", "n1", "n3", "h2", "w")
-	kept, rowless := sb.capListing(listing, "w")
+	kept, rowless := sb.capListing(listing, "w", nil)
 	if got := idsOf(kept); !slices.Equal(got, []string{"n1", "h1", "h2", "w"}) {
 		t.Errorf("kept %v, want w, the held rooms, then n1", got)
 	}
@@ -162,13 +162,13 @@ func TestRoomListListingOrder(t *testing.T) {
 	}
 	// Repeats count once: three rooms named four times fit the limit.
 	sb = sidebar{max: 3}
-	kept, rowless = sb.capListing(rooms("a", "a", "a", "b", "c", "c"), "")
+	kept, rowless = sb.capListing(rooms("a", "a", "a", "b", "c", "c"), "", nil)
 	if len(kept) != 3 || len(rowless) != 0 {
 		t.Errorf("kept %v rowless %v", idsOf(kept), rowless)
 	}
 	// The watched room is not added twice when the listing repeats it.
 	sb = sidebar{max: 2}
-	kept, _ = sb.capListing(rooms("a", "w", "b", "w", "c"), "w")
+	kept, _ = sb.capListing(rooms("a", "w", "b", "w", "c"), "w", nil)
 	if got := idsOf(kept); !slices.Equal(got, []string{"a", "w"}) {
 		t.Errorf("kept %v", got)
 	}
@@ -176,23 +176,23 @@ func TestRoomListListingOrder(t *testing.T) {
 	// both it stays out; a parent refused takes it along.
 	th := Room{ID: "t", Parent: "p"}
 	sb = sidebar{max: 3}
-	kept, _ = sb.capListing([]Room{{ID: "x1"}, th, {ID: "p"}, {ID: "x2"}}, "")
+	kept, _ = sb.capListing([]Room{{ID: "x1"}, th, {ID: "p"}, {ID: "x2"}}, "", nil)
 	if got := idsOf(kept); !slices.Equal(got, []string{"x1", "t", "p"}) {
 		t.Errorf("kept %v, want the thread with its parent", got)
 	}
 	sb = sidebar{max: 2}
-	kept, rowless = sb.capListing([]Room{{ID: "x1"}, th, {ID: "p"}}, "")
+	kept, rowless = sb.capListing([]Room{{ID: "x1"}, th, {ID: "p"}}, "", nil)
 	if got := idsOf(kept); !slices.Equal(got, []string{"x1", "p"}) || !slices.Equal(rowless, []string{"t"}) {
 		t.Errorf("kept %v rowless %v, want no thread without room for its parent", got, rowless)
 	}
 	sb = sidebar{max: 2}
-	kept, _ = sb.capListing([]Room{th, {ID: "x1"}, {ID: "x2"}, {ID: "p"}}, "")
+	kept, _ = sb.capListing([]Room{th, {ID: "x1"}, {ID: "x2"}, {ID: "p"}}, "", nil)
 	if got := idsOf(kept); !slices.Equal(got, []string{"t", "p"}) {
 		t.Errorf("kept %v, want the thread's parent kept first with it", got)
 	}
 }
 
-// F14: a room_update gives a thread a row only while its parent has one.
+// a room_update gives a thread a row only while its parent has one.
 func TestRoomListUpdateThreadNeedsParent(t *testing.T) {
 	joined := map[string]bool{"p": true}
 	now := func(id string) bool { return joined[id] }
@@ -222,7 +222,7 @@ func TestRoomListUpdateThreadNeedsParent(t *testing.T) {
 	}
 }
 
-// F15: a frame that repeats a left 1,000 times frees one row, not 1,000.
+// a frame that repeats a left 1,000 times frees one row, not 1,000.
 func TestRoomListRepeatedLeftFreesOneRow(t *testing.T) {
 	sb := sidebar{max: 3}
 	put(&sb, "a", "b", "c")
@@ -284,7 +284,7 @@ func cutScenario(t *testing.T, cut string) (*fakeserver.Server, *harness, *fakes
 	return srv, h, c
 }
 
-// F16: a tracked room that a relisting leaves without a row keeps what
+// a tracked room that a relisting leaves without a row keeps what
 // it holds: its buffered records apply, its tip stays, and kept again it
 // recovers from C.
 func TestRoomListCutTrackedRoomKeepsBufferAndTip(t *testing.T) {
@@ -333,7 +333,7 @@ func connectAgain(t *testing.T, h *harness, old *fakeserver.Conn) *fakeserver.Co
 	return c
 }
 
-// F17: a room refused at one listing and kept by the next is a listed
+// a room refused at one listing and kept by the next is a listed
 // room, not one joined while running.
 func TestRoomListRefusedThenKeptReadsAsListed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -365,11 +365,11 @@ func TestRoomListRefusedThenKeptReadsAsListed(t *testing.T) {
 	})
 }
 
-// F18: RoomsListed names every joined room and the ones without a row;
+// RoomsListed names every joined room and the ones without a row;
 // see TestRoomListFullListingCapped. A probe's partial listing names the
-// rooms the sidebar holds (F4).
+// rooms the sidebar holds.
 
-// F19, C25: 10,000 room_updates joining one room each, limit 100: the
+// 10,000 room_updates joining one room each, limit 100: the
 // store, the rows and the session's per-room state stay near the limit; a
 // dropped room that a later listing keeps starts again from its record.
 func TestRoomListJoinedFloodBoundsStoreAndSession(t *testing.T) {
@@ -413,7 +413,7 @@ func TestRoomListJoinedFloodBoundsStoreAndSession(t *testing.T) {
 	})
 }
 
-// F19: a joined room with no row that the store drops goes as a room not
+// a joined room with no row that the store drops goes as a room not
 // joined does, with its messages.
 func TestStoreDropsJoinedRoomsWithoutRow(t *testing.T) {
 	s := store.New(store.Config{Limits: store.Limits{Rooms: 2}})
@@ -434,7 +434,7 @@ func TestStoreDropsJoinedRoomsWithoutRow(t *testing.T) {
 	}
 }
 
-// N161, C27: a later server frame that drops rooms: the rows stay, a
+// N161: a later server frame that drops rooms: the rows stay, a
 // room_update is ignored, and the Debug line comes again on a new
 // connection.
 func TestN161_LaterServerFrameDropsRooms(t *testing.T) {
@@ -485,7 +485,7 @@ func TestRoomListNewAccountForgetsOwnRooms(t *testing.T) {
 	sb.ownJoin("x")
 	sb.dropped, sb.droppedMore = map[string]bool{"d": true}, true
 	sb.newAccount()
-	kept, rowless := sb.capListing(rooms("n1", "x", "h1", "h2"), "")
+	kept, rowless := sb.capListing(rooms("n1", "x", "h1", "h2"), "", nil)
 	if got := idsOf(kept); !slices.Equal(got, []string{"h1", "h2"}) {
 		t.Errorf("kept %v, want the rooms with a row, not the previous account's own join", got)
 	}

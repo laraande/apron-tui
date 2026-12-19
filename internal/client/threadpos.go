@@ -93,7 +93,7 @@ func (st *sessionState) syncThreads(emit func(Event)) {
 			switch {
 			case st.parent(room) == "":
 			case st.side.rows[room] == nil:
-				// F32: a joined thread with no row takes no first T (B4);
+				// a joined thread with no row takes no first T (B4);
 				// it takes one when it gets a row.
 			case st.opened[room] || st.tracks[room] != nil:
 				// B3, B5: an opened thread is tracked, its T follows its

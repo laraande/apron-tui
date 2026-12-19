@@ -11,8 +11,8 @@ import (
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
-// The third round (F22 to F33): a dropped room reads as unknown, a room
-// with no row never rings, a watch of a dropped room lists again, a result
+// A dropped room reads as unknown, a room
+// with no row never rings, a watch of a dropped room asks for it again, a result
 // before its room_update tracks nothing, threads need their parent's row.
 
 // bigListing is a, b and n rooms r00, r01, ...: past the limit 3 and the
@@ -40,7 +40,7 @@ func start3Big(t *testing.T, mut func(*Config), n int) (*harness, *fakeserver.Co
 	return h, c
 }
 
-// F22, F28, C28, C34: a joined room with no row that the store dropped
+// a joined room with no row that the store dropped
 // reads as a room never heard of; the saved cursor and checkpoint, and the
 // page limit, stay.
 func TestRoomListDroppedRowlessRoomReadsAsUnknown(t *testing.T) {
@@ -91,7 +91,7 @@ func TestRoomListDroppedRowlessRoomReadsAsUnknown(t *testing.T) {
 	})
 }
 
-// F23, C29: a room with no row never rings for being joined or private,
+// a room with no row never rings for being joined or private,
 // held by the store or dropped; a room with a row rings; its scope says
 // neither joined nor private.
 func TestRoomListRowlessRoomNeverRings(t *testing.T) {
@@ -121,8 +121,8 @@ func TestRoomListRowlessRoomNeverRings(t *testing.T) {
 	})
 }
 
-// F24, C30: the watch of a room the store dropped asks for the listing
-// again, once, and the listing keeps the room first: a row and a recovery.
+// the watch of a room the store dropped asks for that room again, once: a
+// row and a recovery.
 func TestRoomListWatchOfDroppedRoomLists(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := start3Big(t, nil, 25)
@@ -135,8 +135,8 @@ func TestRoomListWatchOfDroppedRoomLists(t *testing.T) {
 		noRequest(t, c, "room_list")
 		h.s.Watch("r01")
 		collect(h)
-		rl := c.Take("room_list", "")
-		c.Reply(rl.ID, bigListing(25))
+		rl := takeRelist(t, c, "r01")
+		c.Reply(rl.ID, oneRoom("r01"))
 		collect(h)
 		if got := loopRows(h); !slices.Contains(got, "r01") {
 			t.Fatalf("rows %v, want the watched room", got)
@@ -149,7 +149,7 @@ func TestRoomListWatchOfDroppedRoomLists(t *testing.T) {
 	})
 }
 
-// F25, C31: your join's result before its room_update tracks nothing: the
+// your join's result before its room_update tracks nothing: the
 // room is only noted as yours. The update gives it a row and a recovery
 // from its newest page; a thread made this way is not tracked as a room.
 func TestRoomListResultBeforeUpdateTracksNothing(t *testing.T) {
@@ -201,25 +201,25 @@ func TestRoomListResultBeforeUpdateTracksNothing(t *testing.T) {
 	})
 }
 
-// F26, C32: past the limit a thread gets a row only when its parent has
+// past the limit a thread gets a row only when its parent has
 // one; a parent the listing does not name has none; your own or the
 // watched thread brings its parent.
 func TestRoomListThreadNeedsParentsRow(t *testing.T) {
 	sb := sidebar{max: 3}
 	th := Room{ID: "t", Parent: "p"}
 	// A listing past the limit: a thread whose parent is not named.
-	kept, rowless := sb.capListing([]Room{{ID: "x1"}, {ID: "x2"}, th, {ID: "x3"}}, "")
+	kept, rowless := sb.capListing([]Room{{ID: "x1"}, {ID: "x2"}, th, {ID: "x3"}}, "", nil)
 	if got := idsOf(kept); !slices.Equal(got, []string{"x1", "x2", "x3"}) || !slices.Equal(rowless, []string{"t"}) {
 		t.Errorf("kept %v rowless %v: the thread has no parent in the listing", got, rowless)
 	}
 	// The watched thread keeps; its parent comes with it.
-	kept, _ = sb.capListing([]Room{{ID: "x1"}, {ID: "x2"}, {ID: "x3"}, {ID: "p"}, th}, "t")
+	kept, _ = sb.capListing([]Room{{ID: "x1"}, {ID: "x2"}, {ID: "x3"}, {ID: "p"}, th}, "t", nil)
 	if got := idsOf(kept); !slices.Contains(got, "t") || !slices.Contains(got, "p") {
 		t.Errorf("kept %v, want the watched thread and its parent", got)
 	}
 	// Your own thread whose parent the listing does not name still keeps.
 	sb.ownJoin("t")
-	kept, _ = sb.capListing([]Room{{ID: "x1"}, {ID: "x2"}, {ID: "x3"}, th}, "")
+	kept, _ = sb.capListing([]Room{{ID: "x1"}, {ID: "x2"}, {ID: "x3"}, th}, "", nil)
 	if got := idsOf(kept); !slices.Contains(got, "t") {
 		t.Errorf("kept %v, want the own thread", got)
 	}
@@ -241,7 +241,7 @@ func TestRoomListThreadNeedsParentsRow(t *testing.T) {
 	}
 }
 
-// F32, C38: a flood of threads with saved state keeps the saved
+// a flood of threads with saved state keeps the saved
 // checkpoints and the saves near the limit.
 func TestRoomListThreadFloodBoundsSavedState(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -271,7 +271,7 @@ func TestRoomListThreadFloodBoundsSavedState(t *testing.T) {
 	})
 }
 
-// F27, F30, F31, C33, C36, C37: a listing's rooms with no row leave the
+// a listing's rooms with no row leave the
 // rooms not joined and report Tracked false; an invalid id reaches no
 // read state.
 func TestRoomListListingRowlessRooms(t *testing.T) {
@@ -312,7 +312,7 @@ func TestRoomListListingRowlessRooms(t *testing.T) {
 	})
 }
 
-// F29, C35: a queued leave of a joined room with no row is sent; a room
+// a queued leave of a joined room with no row is sent; a room
 // the session does not hold joined still holds it.
 func TestMembershipCheckCountsJoinedRoomWithoutRow(t *testing.T) {
 	s := store.New(store.Config{})
@@ -322,7 +322,7 @@ func TestMembershipCheckCountsJoinedRoomWithoutRow(t *testing.T) {
 	if v := (membershipWrite{room: "r", join: false}).check(st); v != sendIt {
 		t.Errorf("leave of a joined room with no row: %v, want sendIt", v)
 	}
-	// F38: a join of it is sent too, and its result gives it a row.
+	// a join of it is sent too, and its result gives it a row.
 	if v := (membershipWrite{room: "r", join: true}).check(st); v != sendIt {
 		t.Errorf("join of a joined room with no row: %v, want sendIt", v)
 	}

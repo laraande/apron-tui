@@ -1,6 +1,9 @@
 # The binary that README.md builds in the repo root
 /apron-tui
 
+# go build ./cmd/apron-tui in its directory
+/cmd/apron-tui/apron-tui
+
 # make pi
 /apron-tui-linux-arm64
 __pycache__/

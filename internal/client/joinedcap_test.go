@@ -100,8 +100,8 @@ func start3(t *testing.T, watch string) (*harness, *fakeserver.Conn, *syncBuffer
 }
 
 // A joined room past the limit gets no row and no history request; the
-// rooms before it stay as they were (F8, F9). A message of it is applied
-// and emitted (F9), and the log line comes once (F10).
+// rooms before it stay as they were. A message of it is applied
+// and emitted, and the log line comes once.
 func TestRoomListJoinedPastLimitNotListedNorTracked(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c, log := start3(t, "")
@@ -122,7 +122,7 @@ func TestRoomListJoinedPastLimitNotListedNorTracked(t *testing.T) {
 		if _, ok := tr["d"]; ok {
 			t.Errorf("tracks %v", tr)
 		}
-		// F19: the store, at its room limit too, drops d as it drops a room
+		// the store, at its room limit too, drops d as it drops a room
 		// not joined; its messages still apply.
 		c.Notify("message", m("500", "500", "d"))
 		if n := len(eventsOf[MessageApplied](collect(h))); n != 1 {
@@ -135,8 +135,7 @@ func TestRoomListJoinedPastLimitNotListedNorTracked(t *testing.T) {
 }
 
 // A full listing of more rooms than the limit keeps the watched room,
-// then the first in the listing's order; the others are not tracked
-// (F8, F9).
+// then the first in the listing's order; the others are not tracked.
 func TestRoomListFullListingCapped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c, log := start3(t, "e")
@@ -176,7 +175,7 @@ func TestRoomListFullListingCapped(t *testing.T) {
 }
 
 // A room that leaves frees its row; a room refused earlier gets a row and
-// its tracking at the next full listing that keeps it (F11).
+// its tracking at the next full listing that keeps it.
 func TestRoomListLeftFreesRowAndListingKeepsRefused(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c, _ := start3(t, "")
@@ -202,14 +201,14 @@ func TestRoomListLeftFreesRowAndListingKeepsRefused(t *testing.T) {
 }
 
 // The joined line comes once per sign-in, again after a sign-out, apart
-// from the learned line (F10).
+// from the learned line.
 func TestRoomListJoinedLimitLogsAgainAfterSignOut(t *testing.T) {
 	lg, buf := syncLog()
 	sb := sidebar{log: lg, max: 1}
 	sb.message(ChangeNew, "m1", "")
 	sb.message(ChangeNew, "m2", "")
 	sb.state(Live)
-	kept, _ := sb.capListing([]Room{{ID: "a"}, {ID: "b"}}, "")
+	kept, _ := sb.capListing([]Room{{ID: "a"}, {ID: "b"}}, "", nil)
 	sb.listing(kept, false)
 	sb.admit(rooms("c", "d"), nil, "", func(string) bool { return false })
 	if n := strings.Count(buf.String(), "joined rooms reached"); n != 1 {
@@ -227,7 +226,7 @@ func TestRoomListJoinedLimitLogsAgainAfterSignOut(t *testing.T) {
 
 // Hostile server: 10 000 room_updates, each joining a new room, with a
 // limit of 100: no RoomList over 100 rows, at most 100 after the listing,
-// and at most 100 history requests (F8, F9).
+// and at most 100 history requests.
 func TestRoomListJoinedHostileFlood(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)

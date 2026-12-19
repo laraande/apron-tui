@@ -37,7 +37,7 @@ func (l *loop) applyList(res jsontext.Value) error {
 	// earlier connection that is not in joined goes, with its messages: a
 	// new identity (a guest, D1) may not see it (§5.7 step 4, N39).
 	inJoined := map[string]bool{}
-	for _, id := range roomIDs(rl.Joined) { // F30: valid ids only
+	for _, id := range roomIDs(rl.Joined) { // valid ids only
 		inJoined[id] = true
 	}
 	for _, id := range before {
@@ -50,12 +50,15 @@ func (l *loop) applyList(res jsontext.Value) error {
 	l.st.unlisted = false
 	// RoomsListed comes before Live, with each room's Tracked as
 	// trackListed is about to set it.
-	// F8, F14: at most the room limit get a row (the watched room, the rooms
+	// at most the room limit get a row (the watched room, the rooms
 	// with a row, then the listing's order); the others are joined with no
-	// row and are not tracked (F9). RoomsListed names every joined room
-	// (F18).
+	// row and are not tracked. RoomsListed names every joined room.
 	all := dedupRooms(l.roomsOf(rl.Joined))
-	joined, noRow := l.st.side.capListing(all, l.s.watched())
+	var saved func(string) bool
+	if l.s.cfg.Positions != nil {
+		saved = l.hasPosition // tail --resume keeps its saved rooms
+	}
+	joined, noRow := l.st.side.capListing(all, l.s.watched(), saved)
 	kept := make(map[string]bool, len(joined))
 	for _, r := range joined {
 		kept[r.ID] = true
@@ -63,19 +66,23 @@ func (l *loop) applyList(res jsontext.Value) error {
 	for i := range joined {
 		joined[i].Tracked = l.trackable(joined[i].ID)
 	}
-	// F27: a room the listing leaves without a row is joined, so not one
+	// a room the listing leaves without a row is joined, so not one
 	// the server still offers; the rooms dropped before are named again.
 	l.st.side.nj.joined(noRow...)
-	// F34, F35: the dropped rooms are named again, and a dropped one this
+	// the dropped rooms are named again, and a dropped one this
 	// listing keeps reads as first listed, not as joined while running.
-	wasDropped, droppedMore := l.st.side.dropped, l.st.side.droppedMore
+	wasDropped := l.st.droppedPred(true)
 	l.st.side.clearDropped()
-	l.relist = false // F37: this listing is the one asked for
+	l.forgetRelists()
+	l.relisted = nil
+	// this listing is the one asked for
 	// A room no longer a row stops being tracked, keeping what it holds
-	// (F16: untrack with apply, as untrackAll does), before the rows change.
+	// (untrack with apply, as untrackAll does), before the rows change.
+	// A room with a saved position drops its buffer instead: it waits
+	// (waiting), and recovers from that position when it gets a row.
 	for _, id := range sortedKeys(l.st.tracks) {
 		if !kept[id] && inJoined[id] {
-			l.untrack(id, true)
+			l.untrack(id, !l.hasPosition(id))
 		}
 	}
 	for _, r := range all {
@@ -92,15 +99,19 @@ func (l *loop) applyList(res jsontext.Value) error {
 		if k, ok := byID[r.ID]; ok {
 			r = k // with its Tracked
 		} else {
-			r.Tracked = false // F31: no row, no tracking
+			r.Tracked = false // no row, no tracking
 		}
 		listed = append(listed, r)
 	}
-	l.emit(RoomsListed{Joined: listed, NoRow: noRow})
+	var waiting []string
+	for _, id := range noRow {
+		if l.hasPosition(id) {
+			waiting = append(waiting, id)
+		}
+	}
+	l.emit(RoomsListed{Joined: listed, NoRow: noRow, Waiting: waiting})
 	l.goLive()
-	l.trackListed(inJoined, kept, func(id string) bool {
-		return wasDropped[id] || droppedMore && !l.st.listedRooms[id]
-	})
+	l.trackListed(inJoined, kept, wasDropped)
 	return nil
 }
 
@@ -166,7 +177,7 @@ func roomIDs(list []jsontext.Value) []string {
 }
 
 // dedupRooms keeps the first of each room_id (a listing that names a room
-// twice names it once, F14).
+// twice names it once).
 func dedupRooms(rooms []Room) []Room {
 	seen := make(map[string]bool, len(rooms))
 	out := rooms[:0:0]

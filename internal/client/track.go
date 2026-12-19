@@ -176,27 +176,26 @@ func (st *sessionState) open(room string) {
 // this connection's listing, the listing tracks it.
 func (l *loop) openWatched() {
 	room := l.s.watched()
-	if room != "" && !l.adopt(room) { // F13: a joined room with no row gets one
-		l.watchRelist(room) // F24: or the listing again, when the store dropped it
+	if room != "" && !l.adopt(room) { // a joined room with no row gets one
+		l.watchRelist(room) // or that room again, when the store dropped it
 	}
 	if room == "" || l.st.opened[room] {
 		return
 	}
 	l.st.open(room)
-	if l.server == nil || !l.listed || !l.store.Joined(room) || !l.isThread(room) {
+	// No room is tracked before it has a row: a thread that waits for its
+	// parent's relist (adopt) is tracked when the parent settles.
+	if l.server == nil || !l.listed || !l.store.Joined(room) || !l.isThread(room) || l.st.side.rows[room] == nil {
 		return
 	}
 	if t := l.st.tracks[room]; t != nil && t.phase != PhaseDirect {
 		return
 	}
-	// N91: H is the greater of the listing's latest_log_id and the
-	// newest record that came live while it was direct: messages in a
-	// thread move no latest_log_id (§4.2.3). From the listing's H alone,
-	// C would stay behind what is shown, and the next live record would
-	// cover records eviction dropped (found by the code and spec reviews).
-	if ri, _ := l.store.Room(room); ri.Head > l.heads[room] {
-		l.heads[room] = ri.Head
-	}
+	// N91: trackJoined raises H to the newest record that came live
+	// while it was direct (liveTop): messages in a thread move no
+	// latest_log_id (§4.2.3). From the listing's H alone, C would stay
+	// behind what is shown, and the next live record would cover records
+	// eviction dropped (found by the code and spec reviews).
 	l.trackJoined(room)
 	// The sidebar shows … while it loads (found by the code review).
 	l.st.side.update(nil, []Room{l.roomOf(room, nil)}, nil)
@@ -223,7 +222,7 @@ func (l *loop) trackJoined(room string) {
 		// discarded past it rebuilds (Config.Rebuild).
 		_, tipped := l.tip(room)
 		if c0, ok := l.seedAt(room); ok && !tipped {
-			// F36: a room the store dropped has no tip, but a saved
+			// a room the store dropped has no tip, but a saved
 			// checkpoint: it starts from it as seed does, not at its head.
 			l.seedRoom(room, c0)
 			t = l.st.tracks[room]
@@ -231,6 +230,23 @@ func (l *loop) trackJoined(room string) {
 			t = &track{tipped: tipped}
 			l.st.tracks[room] = t
 		}
+	}
+	// N91: H is at least the newest record that came live on this
+	// connection while the room had no tracking (a rowless room, a thread
+	// waiting for its parent's relist); the listing's latest_log_id does
+	// not cover it. A floor on H after step 1, as minH is, not a frame's H:
+	// a store head from an earlier connection would hide a reset (N3).
+	t.minH = max(t.minH, l.liveTop[room])
+	if lg := l.waitTop[room]; lg > 0 {
+		// what the room dropped while it waited is paged back: H
+		// reaches it, as after a full buffer (V-P-4), and a tip-less
+		// start pages forward from the least of them.
+		t.minH = max(t.minH, lg)
+		if lo := l.waitLo[room]; lo > 0 && (t.dropLo == 0 || lo < t.dropLo) {
+			t.dropLo = lo
+		}
+		delete(l.waitTop, room)
+		delete(l.waitLo, room)
 	}
 	if t.tooLarge {
 		// N13: failed until Retry; reported when it was marked (halve).
@@ -268,6 +284,14 @@ func (l *loop) untrack(room string, apply bool) {
 		l.stopRequest(r)
 		if apply {
 			l.applyBuffer(r, 0)
+			l.noteLiveTop(room, r.top) // N165
+		} else if l.hasPosition(room) {
+			// the room waits now; what its buffer held is paged back.
+			lo := r.low
+			if lo == 0 || t.dropLo > 0 && t.dropLo < lo {
+				lo = t.dropLo
+			}
+			l.noteWaitDrop(room, max(r.top, t.minH), lo)
 		}
 	}
 	if t.delay != nil {
@@ -283,10 +307,10 @@ func (l *loop) untrack(room string, apply bool) {
 // trackListed runs after a full room listing: joined top-level rooms are
 // tracked and recover, in room_id order; a tracked room that is not
 // joined now goes (docs/DESIGN.md §6.4). joined is every room the listing
-// names; kept those that got a row, the only ones tracked (F9); firstListed
-// says which of them the session had dropped (F35): a joined
+// names; kept those that got a row, the only ones tracked; firstListed
+// says which of them the session had dropped: a joined
 // room past the limit is not tracked, and stays joined (applyList untracked
-// it, keeping what it holds, F16).
+// it, keeping what it holds).
 func (l *loop) trackListed(joined, kept map[string]bool, firstListed func(string) bool) {
 	for _, id := range sortedKeys(l.st.tracks) {
 		if !joined[id] {
@@ -311,8 +335,18 @@ func (l *loop) trackListed(joined, kept map[string]bool, firstListed func(string
 			l.st.forgetCheckpoint(id)
 		}
 	}
+	if l.s.cfg.Positions != nil {
+		// the position of a room the listing does not name goes, a
+		// waiting room's too, so the saved set stays within what the
+		// server lists.
+		for _, id := range sortedKeys(l.knownOf(l.st.userID)) {
+			if !joined[id] {
+				l.forget(id)
+			}
+		}
+	}
 	for _, id := range sortedKeys(joined) {
-		// F17: every joined room the listing names, with a row or not, so
+		// every joined room the listing names, with a row or not, so
 		// that a room a later listing keeps is not taken as joined while
 		// running (N96).
 		l.st.noteListed(id)
@@ -323,7 +357,7 @@ func (l *loop) trackListed(joined, kept map[string]bool, firstListed func(string
 		}
 		if l.st.readsListed && !l.isThread(id) && !firstListed(id) {
 			// N96: joined since the last listing, as while disconnected. A
-			// dropped room is no join: it reads as first listed (F35).
+			// dropped room is no join: it reads as first listed.
 			l.st.joinedRead(id)
 		}
 		l.st.listed(id)
@@ -369,6 +403,9 @@ func (l *loop) knownOf(user string) map[string]proto.LogID {
 func (l *loop) forget(room string) {
 	// A room left or reset is opened again by watching it (N91).
 	delete(l.st.opened, room)
+	delete(l.waitTop, room)
+	delete(l.waitLo, room)
+	delete(l.liveTop, room)
 	// A room left already forgot its R (leftRead); one a full listing
 	// no longer names gets here first (§4.2.1).
 	l.st.forgetRead(room, "not-listed")
@@ -436,7 +473,7 @@ func (l *loop) seedRoom(id string, c0 proto.LogID) {
 }
 
 // seedAt is the saved checkpoint C0 of room for the signed-in user, when
-// seed would take it: Config.Positions, history, a valid position (F36).
+// seed would take it: Config.Positions, history, a valid position.
 func (l *loop) seedAt(room string) (proto.LogID, bool) {
 	if l.s.cfg.Positions == nil || !l.server.HasCapability("history") {
 		return 0, false
@@ -446,4 +483,42 @@ func (l *loop) seedAt(room string) (proto.LogID, bool) {
 	}
 	c0 := l.knownOf(l.st.userID)[room]
 	return c0, proto.ValidOpaqueID(room) && c0 >= 1 && c0 <= proto.MaxLogID
+}
+
+// waiting reports a joined room that waits for a row: it has none, no track
+// and a saved position (Config.Positions, tail --resume). Its live
+// messages are neither applied nor reported, and its position stays: when
+// it gets a row it recovers from C0+1 and prints every record once
+// (docs/DESIGN.md §6.4 "A joined room with no row"). A room with no
+// position prints live and saves nothing.
+func (l *loop) waiting(room string) bool {
+	if l.s.cfg.Positions == nil || room == "" || l.st.tracks[room] != nil || l.st.side.rows[room] != nil {
+		return false
+	}
+	if _, ok := l.seedAt(room); !ok {
+		return false
+	}
+	return l.st.joinedNoRow(room)
+}
+
+// noteWaitDrop keeps the greatest log_id a waiting room dropped, and the
+// least (lo, 0 when unknown).
+func (l *loop) noteWaitDrop(room string, lg, lo store.LogID) {
+	if lg == 0 {
+		return
+	}
+	if l.waitTop == nil {
+		l.waitTop, l.waitLo = map[string]store.LogID{}, map[string]store.LogID{}
+	}
+	l.waitTop[room] = max(l.waitTop[room], lg)
+	if lo > 0 && (l.waitLo[room] == 0 || lo < l.waitLo[room]) {
+		l.waitLo[room] = lo
+	}
+}
+
+// hasPosition reports a saved position of room for the signed-in user
+// (seedAt), false without Config.Positions.
+func (l *loop) hasPosition(room string) bool {
+	_, ok := l.seedAt(room)
+	return ok
 }

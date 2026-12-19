@@ -1186,7 +1186,7 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 			// comes or goes by room_update.
 			ob.memberships = append(ob.memberships, m.done(e.key, nil))
 			if m.join {
-				// F13: a room you joined always gets a row.
+				// a room you joined always gets a row.
 				room := m.room
 				*after = func() { l.ownRoom(room) }
 			}
@@ -1195,7 +1195,7 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		ob.roomsEnded(e, res, nil, false)
 		if w, ok := e.w.(roomSetWrite); ok && w.creates() {
 			if room := roomResultID(res); room != "" {
-				*after = func() { l.ownRoom(room) } // F13
+				*after = func() { l.ownRoom(room) }
 			}
 		}
 		ob.entries = slices.Delete(ob.entries, i, i+1)

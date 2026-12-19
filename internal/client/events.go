@@ -184,6 +184,10 @@ type RoomsListed struct {
 	// listing names only the rooms the sidebar holds.
 	Joined []Room
 	NoRow  []string
+	// Waiting names those of NoRow that have a saved position
+	// (Config.Positions, tail --resume): they print nothing until they
+	// get a row (docs/DESIGN.md §6.4 "A joined room with no row").
+	Waiting []string
 	// Partial: the rooms of a history page without room_id (N6), not a
 	// full listing: a room missing from it may still be joined.
 	Partial bool

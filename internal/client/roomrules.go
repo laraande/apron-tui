@@ -19,7 +19,8 @@ import "slices"
 type RoomRules struct {
 	sb sidebar
 	// relisting: the connection went Listing and no full listing came
-	// yet. Live then means the listing was refused (the loop's listID
+	// yet (a relist of one room, relist.go, changes no state). Live then
+	// means the listing was refused (the loop's listID
 	// reply, N62, N84): applyList always sends RoomsListed first.
 	relisting bool
 }

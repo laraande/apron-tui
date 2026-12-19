@@ -86,7 +86,7 @@ func (w membershipWrite) build(*sessionState) any { return membershipParams{w.ro
 // write is sent and the server decides (found by the second code review).
 func (w membershipWrite) check(st *sessionState) verdict {
 	if w.join {
-		// F38: a joined room with no row, held or dropped, is not a join
+		// a joined room with no row, held or dropped, is not a join
 		// that holds: it is sent, and its result gives the room its row.
 		if rowed, known := st.side.joined(w.room); known && rowed {
 			return holds
@@ -113,7 +113,7 @@ func (sb *sidebar) joined(room string) (joined, known bool) {
 }
 
 // joinedRoom is sidebar.joined, counting a joined room with no row, held
-// or dropped, as joined too (F29, F34): past the room limit it is joined,
+// or dropped, as joined too: past the room limit it is joined,
 // and a queued leave of it is sent.
 func (st *sessionState) joinedRoom(room string) (joined, known bool) {
 	joined, known = st.side.joined(room)

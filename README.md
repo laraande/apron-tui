@@ -989,28 +989,31 @@ never work (a bad certificate, not an Apron server) ends it instead.
 `tail` starts at the present: it prints messages sent after it started, not
 the room's history.
 
-With `--resume`, `tail` saves where it is in each room, and the next run
-with `--resume` starts there: what was sent in between prints first,
-oldest first, then the new messages. No message is skipped across a stop,
-a crash, or a power cut; the last few that printed before it (up to two
-seconds' worth) may print again. A room it has no position for yet prints
-from now, and says so. Two exceptions. On an account with more joined
-rooms than the room limit (5,000), `tail` without `'#room'` follows the
-rooms past the limit live only: they print new messages but not what was
-sent in between. Name such a room with `'#room'` to resume it. A room past
-the limit keeps its saved position while it prints live, so when it gets a
-row later, in this run or a later one, it prints what it missed then, and
-what printed live since that position may print again (within one run, the
-newest 64 usually do not). And the positions file stays within 4 MiB. When
-rooms with very long ids would take it past that, the rooms with the
-longest ids lose their positions, and `tail` warns once with their count;
-on the next run they print from now, so what was sent to them in between
-is skipped. A file already over 4 MiB is replaced, and every room prints
-from now; `tail` leaves it as it is when a newer apron-tui wrote it, or
-while another `tail` with the same `--resume` name runs. An entry of a
-user id that is too long to fit goes once its rooms have gone, after the
-rooms with longer ids, yours included; a save that cannot fit at all is
-not written, and `tail` warns that it could not save the positions.
+With `--resume`, `tail` saves where it is in each room, and the next run with
+`--resume` starts there: what was sent in between prints first, oldest first,
+then the new messages. No message is skipped across a stop, a crash, or a
+power cut; the last few that printed before it (up to two seconds' worth) may
+print again. A room it has no position for yet prints from now, and says so.
+Two exceptions. On an account with more joined rooms than the room limit
+(5,000), the rooms that have a saved position keep their rows ahead of the
+others, run after run, so they resume as any room does. A room past the limit
+with no position prints new messages live only, not what was sent in between,
+and saves nothing; name it with `'#room'` to resume it from then on. A room
+that has a position and still gets no row (a thread whose parent you left, a
+position saved by a `'#room'` run past the limit, a lowered limit) waits: it
+prints nothing and keeps its position, `tail` says how many wait, and
+`'#room'` prints all it missed, once. Only a message moved into a waiting
+room from another room can print twice. And the positions file stays within
+4 MiB. When rooms with very
+long ids would take it past that, the rooms with the longest ids lose their
+positions, and `tail` warns once with their count; on the next run they print
+from now, so what was sent to them in between is skipped. A file already over
+4 MiB is replaced, and every room prints from now; `tail` leaves it as it is
+when a newer apron-tui wrote it, or while another `tail` with the same
+`--resume` name runs. An entry of a user id that is too long to fit goes once
+its rooms have gone, after the rooms with longer ids, yours included; a save
+that cannot fit at all is not written, and `tail` warns that it could not save
+the positions.
 
 - `--resume=name` keeps a separate set of positions, for example one per
   machine or per script (letters, digits, `_` and `-`, up to 32). Write it
@@ -1210,10 +1213,12 @@ idle_after = "15m"
 - `notify_about`: what counts and rings, as the web client's "Notify me
   about": one or more of `"mentions"`, `"replies"` (to you), `"private"`
   (every message in private rooms), and `"joined"` (every message in rooms
-  you joined). The default is `["mentions", "replies", "private"]`. A room
-  past the 5,000 rooms apron-tui lists (a server that has more) has no
-  row in the sidebar: it rings only for mentions and replies, never for
-  being private or joined, and no summary rings for what it missed.
+  you joined). The default is `["mentions", "replies", "private"]`. On a
+  server that lists its rooms, a joined room past the 5,000 rooms
+  apron-tui lists (an account with more) has no row in the sidebar: it
+  rings only for mentions and replies, never for being private or joined,
+  and no summary rings for what it missed. A room the server did not list
+  (one apron-tui learned from a message) is not that case.
 - `away_after`: how long after the terminal loses focus the status bar
   says `away`. The default is `"10s"`.
 - `idle_after`: how long without a key or the mouse the terminal stays

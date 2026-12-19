@@ -147,7 +147,7 @@ func (m *Shell) logListed(i int, ev client.RoomsListed) {
 		// A re-list on a live connection logs nothing, nor does a
 		// partial listing (N6): a history probe's rooms, not a
 		// room_list (§4.2.1).
-		// F18: past the room limit some joined rooms have no row.
+		// past the room limit some joined rooms have no row.
 		line := "rooms listed: " + strconv.Itoa(len(ev.Joined)) + " joined"
 		if n := len(ev.NoRow); n > 0 {
 			line += ", " + strconv.Itoa(n) + " without a row"

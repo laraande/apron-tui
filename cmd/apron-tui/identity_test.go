@@ -175,7 +175,7 @@ func TestTailerRoomsAfterNoRoomList(t *testing.T) {
 	}
 }
 
-// F18: a listing names every joined room, with and without a row. tail
+// a listing names every joined room, with and without a row. tail
 // '#title' finds its room among all of them, and watches the one that has
 // no row, so the session gives it a row, a recovery and --resume.
 func TestTailerFindsRoomWithoutRowAndWatchesIt(t *testing.T) {

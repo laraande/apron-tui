@@ -341,7 +341,10 @@ type tailer struct {
 	seen     bool     // a room list came
 	saidNone bool     // the no-match line was printed
 	byTitle  bool     // roomID was matched by its title (N44: matched again once lost)
-	// noRowWatched: the room has no row and was watched for it (F39).
+	// noRowWatched: a listing named the room as joined with no row, and
+	// it was watched for that; no RoomList has shown it a row since.
+	// Only a listing's NoRow watches it, never a title tail did not
+	// resolve or a room it left.
 	noRowWatched bool
 	// noRow: the joined rooms the last listing named with no row (past the
 	// room limit): until the next listing, a full room list without them
@@ -387,11 +390,12 @@ func (t *tailer) event(ev client.Event) {
 		if !ev.Partial {
 			// N6: a probe's rooms are not recovered; a listing that follows
 			// says where they start.
-			t.resumeListed(ev.Joined)
+			t.resumeListed(ev.Joined, ev.NoRow)
+			t.resumeWaiting(ev.Waiting)
 		}
 	case client.RoomList:
 		t.roomList(ev)
-		t.watchRowless(ev)
+		t.noteRow(ev)
 	case client.CheckpointMoved:
 		t.checkpoint(ev)
 	case client.Notice:
@@ -643,7 +647,7 @@ func (t *tailer) lose(rooms []client.Room) {
 
 // watchNoRow watches the room tail printed when the listing gave it no row
 // (past the room limit, docs/DESIGN.md §4.6): the session then gives it a
-// row, a recovery and its saved position (F13, F18). It watches once until
+// row, a recovery and its saved position. It watches once until
 // a RoomList shows the room with a row.
 func (t *tailer) watchNoRow(noRow []string) {
 	t.noRow = slices.Clone(noRow)
@@ -653,19 +657,13 @@ func (t *tailer) watchNoRow(noRow []string) {
 	t.watchRoom()
 }
 
-// watchRowless watches the room again when a RoomList shows it with no row
-// (F39): a later room_update refused it (the limit), after the listing
-// gave it one. Once for each change: the room having a row again ends it.
-func (t *tailer) watchRowless(ev client.RoomList) {
-	if t.watch == nil || t.roomID == "" {
-		return
-	}
-	if slices.ContainsFunc(ev.Rooms, func(r client.RoomRow) bool { return r.ID == t.roomID }) {
+// noteRow ends the watch for a missing row when a RoomList shows the room
+// with one: a later listing that names it with no row watches it again.
+// A RoomList alone never watches: a room that left, or a title no
+// joined room has, is not watched.
+func (t *tailer) noteRow(ev client.RoomList) {
+	if t.roomID != "" && slices.ContainsFunc(ev.Rooms, func(r client.RoomRow) bool { return r.ID == t.roomID }) {
 		t.noRowWatched = false
-		return
-	}
-	if ev.Listed {
-		t.watchRoom()
 	}
 }
 

@@ -19,6 +19,14 @@ func (l *loop) messageFrame(raw jsontext.Value) {
 		l.s.log.Debug("dropped invalid message", "reason", err.Error())
 		return
 	}
+	// A room that waits for a row (waiting) takes no live message: it
+	// recovers from its saved position when it gets one. A message moved
+	// into it still applies, for the room it left (N66).
+	if !m.Transient() && (m.PrevRoomID == "" || m.PrevRoomID == m.RoomID) && l.waiting(m.RoomID) {
+		lg, _ := proto.ParseLogID(m.LogID)
+		l.noteWaitDrop(m.RoomID, lg, lg)
+		return
+	}
 	if m.Transient() {
 		l.applied(MessageApplied{Change: ChangeNotice, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
 		return
