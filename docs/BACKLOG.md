@@ -793,27 +793,6 @@ also says which such costs stay here.
 - **Fix:** fix lane: one signed-out helper for `/join` and `/leave`,
   with a test of `/leave` after `StateChanged{SignedOut}`.
 
-### A room's history reply that arrives after its timeout is not halved
-
-- **Kind:** bug
-- **What goes wrong:** `historyTimeout` (`internal/client/recover.go`)
-  fails the room and calls `stopRequest` when a room's `history`
-  request has no reply within `ReadTimeout` (30 s). If the reply is
-  above the read limit and only reaches it after that, the connection
-  closes on `ErrMessageTooBig` with the request no longer in `byReq`,
-  so `endConnection` does not halve its limit (N13), and the next
-  connection asks for the same page again. The probe had the same hole;
-  the probe-read-limit-loop fix closed it for the probe only.
-- **Where seen:** the code and spec reviews of fix/probe-read-limit-loop
-  (2026-12-18), by reading the code; it predates that branch.
-- **Severity:** low: it needs a page that takes over 30 s to reach
-  16 MiB (a link under about 4.3 Mbit/s), but an honest server can
-  cause it; each cycle costs a timeout, a 16 MiB read and a reconnect.
-- **Fix:** the fix lane: keep a timed-out room request a suspect on its
-  connection, as the probe's `probeLateID` does (set in `loop.timeout`,
-  cleared in `loop.reply`, internal/client/loop.go), with a fake-server
-  test: request sent, `ReadTimeout` passes, then an oversized reply.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

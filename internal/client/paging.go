@@ -267,14 +267,21 @@ func (l *loop) writeLoad(p *pageLoad) {
 
 // stopLoad forgets the load's request in flight, its timer, and its wait.
 func (l *loop) stopLoad(p *pageLoad) {
+	if id := l.stopLoadKeep(p); id != "" && l != nil {
+		l.conn.Forget(id)
+	}
+}
+
+// stopLoadKeep is stopLoad without forgetting the id at the proto layer,
+// which it returns: a timed-out request stays a suspect (noteLate).
+func (l *loop) stopLoadKeep(p *pageLoad) string {
 	p.stopTimer()
-	if l != nil {
-		if p.reqID != "" {
-			delete(l.pageReq, p.reqID)
-			l.conn.Forget(p.reqID)
-		}
+	id := p.reqID
+	if l != nil && id != "" {
+		delete(l.pageReq, id)
 	}
 	p.reqID, p.waiting, p.lastID = "", false, ""
+	return id
 }
 
 // dropLoad drops the room's load, held or running, its failure, and its
@@ -284,6 +291,13 @@ func (l *loop) stopLoad(p *pageLoad) {
 // had (found by the code review). The halved limit stays: it lasts for the
 // room until the process ends (B7, N13).
 func (st *sessionState) dropLoad(l *loop, t *track) {
+	if l != nil {
+		for room, tt := range st.tracks {
+			if tt == t {
+				l.dropLateOf(room, false, true) // N13: forgotten, no suspect
+			}
+		}
+	}
 	if t.load != nil {
 		if l != nil {
 			l.stopLoad(t.load)
@@ -489,9 +503,16 @@ func (l *loop) loadTimeout(m pageTimeoutMsg) {
 		return
 	}
 	t := l.st.tracks[m.p.room]
-	l.stopLoad(m.p)
+	sent := m.p.req.Limit
+	id := l.stopLoadKeep(m.p)
 	if t == nil || t.load != m.p {
+		if id != "" {
+			l.conn.Forget(id)
+		}
 		return
+	}
+	if id != "" {
+		l.noteLate(id, m.p.room, sent, true) // N13: a suspect until its reply or the close
 	}
 	if t.phase != PhaseLive {
 		// A recovery started while the load ran: as for a reply then

@@ -216,6 +216,7 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		if r := t.rec; r != nil {
 			l.stopRequest(r)
 		}
+		l.dropLateOf(id, true, false) // N13: the previous identity's
 		if t.delay != nil {
 			t.delay.Stop()
 			t.delay = nil

@@ -67,6 +67,7 @@ func (l *loop) endConnection() {
 		for _, id := range sortedKeys(l.byReq) {
 			l.halve(l.byReq[id])
 		}
+		l.halveLate() // N13: requests that timed out on this connection
 	}
 	for id, t := range l.st.tracks {
 		if t.rec != nil {

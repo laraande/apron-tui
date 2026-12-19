@@ -304,8 +304,9 @@ func (l *loop) recover(t *track, r *recovery) {
 	// is fine. It applies only to an H that a frame gave.
 	if ok && framed && t.minH == 0 && r.h < tip.Hi {
 		l.store.ResetRoom(room)
-		l.st.restartRead(room) // another log: R was the old one's
-		l.st.dropLoad(l, t)    // B3: its rows went
+		l.st.restartRead(room)          // another log: R was the old one's
+		l.st.dropLoad(l, t)             // B3: its rows went
+		l.dropLateOf(room, true, false) // N13: of the old log
 		t.tipped = false
 		ok = false
 		l.emit(RoomRestarted{RoomID: room})
@@ -390,14 +391,23 @@ func (l *loop) send(r *recovery, req proto.History) {
 // stopRequest forgets the recovery's request in flight, its timer, and its
 // slot.
 func (l *loop) stopRequest(r *recovery) {
+	if id := l.stopRequestKeep(r); id != "" {
+		l.conn.Forget(id)
+	}
+}
+
+// stopRequestKeep is stopRequest without forgetting the id at the proto
+// layer, which it returns: a timed-out request stays a suspect (noteLate).
+func (l *loop) stopRequestKeep(r *recovery) string {
 	r.stopTimer()
-	if r.reqID != "" {
-		delete(l.byReq, r.reqID)
-		l.conn.Forget(r.reqID)
+	id := r.reqID
+	if id != "" {
+		delete(l.byReq, id)
 		r.reqID = ""
 	}
 	r.queued = false
 	l.release(r)
+	return id
 }
 
 // current reports whether r is still its room's running recovery.
@@ -412,7 +422,12 @@ func (l *loop) historyTimeout(m historyTimeoutMsg) {
 	if !m.rec.guards(m.id, m.n) || !l.current(m.rec) {
 		return
 	}
-	l.stopRequest(m.rec)
+	sent := m.rec.req.Limit
+	// N13: its reply may still come, and above the read limit: it stays a
+	// suspect until the reply or the close.
+	if id := l.stopRequestKeep(m.rec); id != "" {
+		l.noteLate(id, m.rec.room, sent, false)
+	}
 	l.fail(m.rec, "no reply to a history request")
 }
 

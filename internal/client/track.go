@@ -251,6 +251,7 @@ func (l *loop) untrack(room string, apply bool) {
 	if t == nil {
 		return
 	}
+	l.dropLateOf(room, true, false) // N13: forgotten, no suspect
 	if r := t.rec; r != nil {
 		l.stopRequest(r)
 		if apply {

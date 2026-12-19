@@ -238,6 +238,8 @@ type loop struct {
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery
 	pageReq map[string]*pageLoad // history request id -> its page load (paging.go)
+	late    map[string]lateReq   // timed-out room requests, by id (late.go)
+	lateIDs []string             // their ids, oldest first
 	queue   []string             // rooms waiting for a slot, in order
 	running int                  // slots in use
 	pumping bool                 // pump runs
@@ -643,6 +645,9 @@ func (l *loop) reply(call *proto.Call) error {
 	res, err := call.Result()
 	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
+	}
+	if l.lateReply(call.ID) {
+		return nil // N13: the suspect's reply came within the read limit
 	}
 	if r, ok := l.byReq[call.ID]; ok {
 		l.historyReply(r, res, err)
