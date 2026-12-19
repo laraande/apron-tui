@@ -12,7 +12,7 @@ func (l *loop) list() error {
 	l.setState(Listing, "")
 	call, err := l.request("", proto.MethodRoomList, map[string]any{"filter": "joined", "members": true})
 	if err != nil {
-		return l.end(Closed, "connection lost", 0)
+		return l.endLost()
 	}
 	l.listID = call.ID
 	l.after(ReadTimeout, call.ID)
@@ -22,7 +22,7 @@ func (l *loop) list() error {
 func (l *loop) applyList(res jsontext.Value) error {
 	rl, err := proto.DecodeResult[proto.RoomListResult](res)
 	if err != nil {
-		return l.end(Closed, "the server's room list is invalid", 0)
+		return l.endRetry("the server's room list is invalid", "")
 	}
 	// After a change of identity, every room the new one has not joined
 	// goes, joined or not (docs/DESIGN.md §5.7 step 4).

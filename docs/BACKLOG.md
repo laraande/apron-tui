@@ -70,26 +70,6 @@ also says which such costs stay here.
 - **Fix:** fix lane, after a Pi measurement at start with many rooms:
   count the `NewestFrom` walk in the unread work bound.
 
-### A failed write inside a server's `retry_after` wait skips the wait
-
-- **Kind:** bug
-- **What goes wrong:** when the server sends an id-less `retry_after`
-  (`Server at capacity`, 30 s) and a request write fails before the
-  read side reports the close, the connection ends as `connection lost`
-  with no wait and no short reason (`internal/client/loop.go`, the
-  write-failure ends, and `identity.go`): the client reconnects at
-  once instead of waiting, and the status bar shows `connection lost`
-  rather than the server's message. The close and the dead-connection
-  ends keep both (slice M2.4d).
-- **Where seen:** the re-check of #244's fixes (2026-12-12), on code
-  already in `main`; not seen in a real run.
-- **Severity:** low: only a write that fails within the wait, before
-  the close is read; one early reconnect, which the server refuses
-  again.
-- **Fix:** end those paths with `l.retryLeft()` and `l.retryBrief`, as
-  the close and the dead-connection ends do, with a test per path. The
-  fix lane (`internal/client`).
-
 ### The capability log line flaps on a server without `rooms`
 
 - **Kind:** bug

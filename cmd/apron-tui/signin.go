@@ -569,7 +569,7 @@ func (s *pageSignIn) dial(ctx context.Context) (*client.Bare, error) {
 			msg := auth.Label(s.addr) + ": " + de.Reason
 			if de.RetryAfter > 0 {
 				// N43: a server at capacity says when to try again.
-				msg += " (the server asks to wait " + de.RetryAfter.String() + ")"
+				msg += " (the server asks to wait " + roundDelay(de.RetryAfter) + ")"
 			}
 			return nil, errors.New(msg)
 		}

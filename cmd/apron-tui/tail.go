@@ -571,7 +571,7 @@ func (t *tailer) state(ev client.StateChanged) {
 		t.backoff, t.live = true, false
 		t.flush() // docs/DESIGN.md §6.2: on a disconnect
 		if ev.RetryAfter > 0 {
-			t.e.Printf("tail: reconnecting in %s at %s: %s (the server asks to wait %s)", sanitize.Line(roundDelay(ev.Delay)), t.clock(), sanitize.Line(ev.Reason), sanitize.Line(ev.RetryAfter.String()))
+			t.e.Printf("tail: reconnecting in %s at %s: %s (the server asks to wait %s)", sanitize.Line(roundDelay(ev.Delay)), t.clock(), sanitize.Line(ev.Reason), sanitize.Line(roundDelay(ev.RetryAfter)))
 			return
 		}
 		t.e.Printf("tail: reconnecting in %s at %s: %s", sanitize.Line(roundDelay(ev.Delay)), t.clock(), sanitize.Line(ev.Reason))
@@ -581,7 +581,7 @@ func (t *tailer) state(ev client.StateChanged) {
 			return // the tailer ended the session and said why
 		}
 		if ev.RetryAfter > 0 {
-			t.e.Printf("tail: %s at %s: %s (the server asks to wait %s)", sanitize.Line(ev.State.String()), t.clock(), sanitize.Line(ev.Reason), sanitize.Line(ev.RetryAfter.String()))
+			t.e.Printf("tail: %s at %s: %s (the server asks to wait %s)", sanitize.Line(ev.State.String()), t.clock(), sanitize.Line(ev.Reason), sanitize.Line(roundDelay(ev.RetryAfter)))
 			return
 		}
 		t.e.Printf("tail: %s at %s: %s", sanitize.Line(ev.State.String()), t.clock(), sanitize.Line(ev.Reason))

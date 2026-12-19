@@ -37,7 +37,11 @@ func (l *loop) granted(g *auth.Grant, err error) error {
 		case errors.Is(err, auth.ErrNoAccount):
 			return l.end(SignedOut, err.Error(), 0)
 		case errors.Is(err, auth.ErrLockBusy):
-			return l.end(Closed, err.Error(), 0)
+			// N61: another apron-tui is signing in; inside an id-less
+			// retry_after's wait it waits the rest, and keeps its own
+			// message, which the user can act on.
+			left := l.retryLeft()
+			return l.endWith(&EndError{State: Closed, Reason: err.Error(), RetryAfter: left})
 		case errors.Is(err, auth.ErrNewerFile):
 			// docs/DESIGN.md §7.7: only an update helps; no retry.
 			return l.endWith(&EndError{State: SignedOut, Reason: err.Error(), Err: err})
@@ -62,7 +66,7 @@ func (l *loop) granted(g *auth.Grant, err error) error {
 	call, err := l.request("", proto.MethodAuth, req)
 	if err != nil {
 		l.releaseGrant()
-		return l.end(Closed, "connection lost", 0)
+		return l.endLost()
 	}
 	l.authID = call.ID
 	l.after(ReadTimeout, call.ID)
@@ -87,7 +91,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		l.releaseGrant()
 		var pe *proto.Error
 		if !errors.As(err, &pe) {
-			return l.end(Closed, "invalid reply to sign-in", 0)
+			return l.endRetry("invalid reply to sign-in", "")
 		}
 		switch pe.Code {
 		case proto.CodeDenied:
@@ -95,14 +99,14 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		case proto.CodeUnsupported:
 			return l.end(SignedOut, "the server no longer offers "+scheme+" sign-in", 0)
 		case proto.CodeRetryAfter:
-			return l.end(Closed, pe.Message, clampedWait(pe))
+			return l.endReply(errMessage(pe), errMessage(pe), clampedWait(pe))
 		case proto.CodeInvalidParams, proto.CodeTooLarge:
 			// §1.1: the server rejected a value we sent, such as the guest
 			// name. Sending it again would fail again: stop until the user
 			// acts (docs/DESIGN.md §5.2 step 4).
 			return l.end(SignedOut, pe.Message, 0)
 		}
-		return l.end(Closed, pe.Message, 0)
+		return l.endRetry(errMessage(pe), "")
 	}
 	ar, derr := proto.DecodeResult[proto.AuthResult](res)
 	if derr != nil || ar.You == nil || ar.You.UserID == "" {

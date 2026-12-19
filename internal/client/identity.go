@@ -281,7 +281,7 @@ func (l *loop) probe() error {
 	}
 	call, err := l.request("", proto.MethodHistory, proto.History{Limit: PageLimit})
 	if err != nil {
-		return l.end(Closed, "connection lost", 0)
+		return l.endLost()
 	}
 	l.probeID = call.ID
 	l.after(ReadTimeout, call.ID)

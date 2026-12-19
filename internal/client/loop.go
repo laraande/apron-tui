@@ -6,8 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/coder/websocket"
 	"github.com/laraande/apron-tui/internal/auth"
@@ -279,8 +282,15 @@ func (l *loop) end(st State, reason string, retry time.Duration) error {
 }
 
 // endPermanent ends the connection with a failure that a retry cannot fix.
+// Before the first sign-in the session ends, with no wait and its own
+// words; after one it reconnects, and N61: within an id-less
+// retry_after's wait it waits for what is left.
 func (l *loop) endPermanent(reason string) error {
-	return l.endWith(&EndError{State: Closed, Reason: reason, Permanent: true})
+	var left time.Duration
+	if l.st.signedIn {
+		left = l.retryLeft()
+	}
+	return l.endWith(&EndError{State: Closed, Reason: reason, Brief: l.retryBrief(left, ""), RetryAfter: left, Permanent: true})
 }
 
 func (l *loop) endWith(e *EndError) error {
@@ -362,7 +372,7 @@ func (l *loop) run() error {
 			return l.ctx.Err()
 		case <-serverWait.C:
 			if l.server == nil {
-				return l.end(Closed, fmt.Sprintf("no Apron server answered within %d s", int(ServerTimeout/time.Second)), 0)
+				return l.endRetry(fmt.Sprintf("no Apron server answered within %d s", int(ServerTimeout/time.Second)), "")
 			}
 		case <-deadC:
 			wait, dead := l.deadCheck(l.deadArmed, time.Now())
@@ -372,8 +382,7 @@ func (l *loop) run() error {
 				break
 			}
 			const why = "the server stopped answering"
-			left := l.retryLeft()
-			return l.endWith(&EndError{State: Closed, Reason: why, Brief: l.retryBrief(left, why), RetryAfter: left})
+			return l.endRetry(why, why)
 		case <-l.pingTick():
 			// §1: exactly {"method":"ping"}. A failed write shows up as a
 			// lost connection.
@@ -435,8 +444,7 @@ func (l *loop) handle(m any) error {
 		// capacity") tells the caller how long to wait.
 		l.cause, l.endAt = m.err, m.at
 		reason, brief := l.lostReason(m.err)
-		left := l.retryLeft()
-		return l.endWith(&EndError{State: Closed, Reason: reason, Brief: l.retryBrief(left, brief), RetryAfter: left})
+		return l.endRetry(reason, brief)
 	case timeoutMsg:
 		return l.timeout(m.id)
 	case historyTimeoutMsg:
@@ -607,12 +615,12 @@ func (l *loop) timeout(id string) error {
 		return nil
 	case l.authID:
 		l.conn.Forget(id)
-		return l.end(Closed, "no reply to sign-in from the server", 0)
+		return l.endRetry("no reply to sign-in from the server", "")
 	case l.listID:
 		// docs/DESIGN.md §5.3: nothing can proceed without the listing.
 		// M2.1 adds the backoff that follows (V-P-9).
 		l.conn.Forget(id)
-		return l.end(Closed, "no room list from the server", 0)
+		return l.endRetry("no room list from the server", "")
 	}
 	return nil
 }
@@ -663,9 +671,9 @@ func (l *loop) reply(call *proto.Call) error {
 					l.goLive()
 					return nil
 				}
-				return l.end(Closed, "the server refused the room list: "+pe.Message, retry)
+				return l.endReply("the server refused the room list: "+errMessage(pe), errMessage(pe), retry)
 			}
-			return l.end(Closed, "no room list from the server", 0)
+			return l.endRetry("no room list from the server", "")
 		}
 		return l.applyList(res)
 	}
@@ -691,6 +699,67 @@ func (l *loop) retryLeft() time.Duration {
 		return 0
 	}
 	return max(l.retry-time.Since(l.retryAt), 0)
+}
+
+// endRetry ends the connection Closed with reason. Within the wait of an
+// id-less retry_after (N61) it waits for what is left and shows the
+// server's message; otherwise no wait, and brief.
+func (l *loop) endRetry(reason, brief string) error {
+	return l.endWait(reason, brief, 0)
+}
+
+// endWait ends the connection Closed with reason, for an end that asks a
+// wait of its own (an id'd retry_after reply). Within the wait of an
+// id-less retry_after (N61) that is longer than own, it waits for what is
+// left and shows the server's message; otherwise it waits own, with brief.
+func (l *loop) endWait(reason, brief string, own time.Duration) error {
+	return l.endWaitLeft(l.retryLeft(), reason, brief, own)
+}
+
+// N157: the longer of own and left wins, with its message. endWaitLeft is
+// endWait with left, what is left of the id-less wait, read once by the
+// caller.
+func (l *loop) endWaitLeft(left time.Duration, reason, brief string, own time.Duration) error {
+	if left > own {
+		brief, own = l.retryBrief(left, brief), left
+	}
+	return l.endWith(&EndError{State: Closed, Reason: reason, Brief: brief, RetryAfter: own})
+}
+
+// endReply ends the connection Closed after an error reply whose message
+// is msg, with own as the wait it asks (0 for none). N61: the message is
+// the Brief only within an id-less retry_after's wait; else Reason is.
+func (l *loop) endReply(reason, msg string, own time.Duration) error {
+	left := l.retryLeft()
+	brief := ""
+	if left > 0 {
+		brief = msg
+	}
+	return l.endWaitLeft(left, reason, brief, own)
+}
+
+// errMessage is the message of a server error reply as a reason says it:
+// the message, else the error's name or code (as internal/ui's errText).
+// A message with nothing visible in it (only spaces, controls or bidi
+// marks, which sanitize drops on screen) counts as none.
+func errMessage(pe *proto.Error) string {
+	if strings.IndexFunc(pe.Message, visible) >= 0 {
+		return pe.Message
+	}
+	if n := pe.Name(); n != "" {
+		return n
+	}
+	return "error " + strconv.FormatInt(pe.Code, 10)
+}
+
+// visible reports a rune that shows on screen: a graphic rune but a space.
+func visible(r rune) bool { return unicode.IsGraphic(r) && !unicode.IsSpace(r) }
+
+// endLost ends the connection after a failed request write, the way the
+// close path does (endRetry), with Reason and Brief "connection lost".
+func (l *loop) endLost() error {
+	const why = "connection lost"
+	return l.endRetry(why, why)
 }
 
 // connError handles an error without an id (§1.1). N43: one that arrives

@@ -139,7 +139,7 @@ func checkOne(ctx context.Context, env checkEnv, addr string, insecureFlag, apar
 			reason = de.Reason
 			if de.RetryAfter > 0 {
 				// N43: a server at capacity says when to try again.
-				reason += " (the server asks to wait " + de.RetryAfter.String() + ")"
+				reason += " (the server asks to wait " + roundDelay(de.RetryAfter) + ")"
 			}
 		}
 		e.Printf("check: %s: %s", sanitize.Line(shown), sanitize.Line(reason))
