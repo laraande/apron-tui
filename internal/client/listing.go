@@ -22,7 +22,7 @@ func (l *loop) list() error {
 func (l *loop) applyList(res jsontext.Value) error {
 	rl, err := proto.DecodeResult[proto.RoomListResult](res)
 	if err != nil {
-		return l.end(Closed, "the server's room list is invalid", 0)
+		return l.endRetry("the server's room list is invalid", "")
 	}
 	// After a change of identity, every room the new one has not joined
 	// goes, joined or not (docs/DESIGN.md §5.7 step 4).

@@ -895,38 +895,6 @@ also says which such costs stay here.
 - **Fix:** fix lane: one signed-out helper for `/join` and `/leave`,
   with a test of `/leave` after `StateChanged{SignedOut}`.
 
-### A timeout, invalid reply or error reply inside a server's `retry_after` wait skips the wait
-
-- **Kind:** bug
-- **What goes wrong:** the ends that are not a close, a dead
-  connection or a failed request write still end with no wait
-  (`l.end(Closed, ..., 0)`): no reply to `auth` or `room_list` within
-  `ReadTimeout` (`timeout` in `internal/client/loop.go`), no server
-  frame within `ServerTimeout` (reachable after an early error, N43),
-  and an invalid reply to `auth`, `room_list` or the listing
-  (`internal/client/signin.go`, `listing.go`, `loop.go`); an error
-  reply to `auth` or `room_list` with a code the client has no case
-  for (`signin.go`, `loop.go`); `auth.ErrLockBusy` in `granted`
-  (`signin.go`); and an id'd `retry_after` reply to `auth` or
-  `room_list` (`signin.go`, `loop.go`), which waits only its own
-  `clampedWait`, even when less than what is left of the id-less wait
-  (an id-less 120 s, then an id'd 5 s: the client redials about 115 s
-  early and shows the reply's message). A server
-  that sends an id-less `retry_after: 120`, stays open and never
-  answers `auth` is redialed after the 30 s timeout and backoff, with
-  about 90 s of its wait left; the status bar shows the timeout, not
-  the server's message. N61 says only what is left of the wait is
-  waited when the connection ends, for any end.
-- **Where seen:** the spec review of fix/retry-after-write-wait,
-  2026-12-18; pre-existing, not seen in use.
-- **Severity:** low: it needs a server that sends `retry_after` and
-  does not close; one early reconnect.
-- **Fix:** fix lane: end the timeout, invalid-reply, error-reply and
-  `ErrLockBusy` paths through `endRetry` (loop.go) with their own
-  Reason, and make an id'd `retry_after` wait
-  `max(clampedWait, l.retryLeft())`, with a test per path; or widen
-  N61's interim text to say which ends keep the wait.
-
 ### `tail` shows a server's `retry_after` wait to the nanosecond
 
 - **Kind:** bug

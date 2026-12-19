@@ -830,8 +830,10 @@ connection that is not live (slice M2.4d, brief docs/briefs/M2.4d.md):
   `1012 service restart` or `1012 service restart: "deploy"` (the
   server's close reason, quoted), or `reset`, `timed out`, `closed
   without a close frame`; within the wait of an id-less `retry_after`,
-  its message (`Server at capacity`); for any other end the reason
-  itself, such as `connection refused`. The full reason goes to the logs.
+  its message (`Server at capacity`), except a busy account lock (its
+  own message) and an id'd `retry_after` reply whose wait is at least
+  as long (the reply's message); for any other end the reason itself,
+  such as `connection refused`. The full reason goes to the logs.
   Server text, so drawn through `sanitize` and cut at 200 characters.
 - `Ctrl+T now` stands after the reason, behind the same faint separator.
   At narrow widths the key hint on the right goes first, then
@@ -917,7 +919,8 @@ Three additions to the state:
    - `you` present: signed in. Save `result.token` at once if present, unless
      the session is ephemeral (D§7.6).
    - `denied`: go to `SignedOut`. The UI offers sign-in in place (D§7.1).
-   - `retry_after`: wait `data.retry_after` (clamped), then retry.
+   - `retry_after`: wait `data.retry_after` (clamped), or what is left of
+     an id-less wait in force if that is longer, then retry (N157).
    - `unsupported` (the server stopped offering the scheme): `SignedOut`.
    - `invalid_params` or `too_large` (the server rejected a value we sent,
      such as the guest name, §1.1): `SignedOut` with the server's message.
@@ -1276,8 +1279,10 @@ Rules:
 - `retry_after` (in a reply to `auth` or `room_list`, or an id-less error)
   sets a minimum delay, clamped to 1 s – 1 h (§1.1, D§9.8). An id-less one
   counts from when it came: a drop later waits only what is left, and the
-  latest one wins (N61). An id-less `retry_after` of 0 is a planned
-  restart (below) and is not clamped up.
+  latest one wins (N61). Every `Closed` end inside an id-less wait keeps
+  what is left of it (dial failures aside), and an id'd one inside it
+  waits the longer of the two (N157). An id-less `retry_after` of 0 is a
+  planned restart (below) and is not clamped up.
 - **A planned restart** (N60): a close with 1001 (going away) or 1012
   (service restart), or an id-less `retry_after` of 0, reconnects after a
   random 0–2 s, and does not count as a failure. Only after a connection
