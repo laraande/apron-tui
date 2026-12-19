@@ -33,11 +33,12 @@ const helpKeysLine = "apron-tui keys: /keys (or Esc, then ?)"
 type cmdNote struct {
 	key     itemKey
 	unsaved bool
-	name    bool // a name write's (slice M3.1b3)
-	create  bool // a create's (slice M3.2a2)
-	private bool // a /create-private's
-	quiet   bool // a join whose room opened before its answer: no `joined` (M3.1d4, B10)
-	noLine  bool // a join the switcher's Enter queued: no line was typed (M3.1d5, B14)
+	name    bool        // a name write's (slice M3.1b3)
+	create  bool        // a create's (slice M3.2a2)
+	change  *roomChange // a /rename or /topic (slice M3.2a3)
+	private bool        // a /create-private's
+	quiet   bool        // a join whose room opened before its answer: no `joined` (M3.1d4, B10)
+	noLine  bool        // a join the switcher's Enter queued: no line was typed (M3.1d5, B14)
 	// room is how the log names its room, taken when the command was
 	// queued (M3.1b4, B1); answer is what the server said while it was
 	// written (B5, B6, B8).
@@ -143,8 +144,8 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 }
 
 // commandsFailed says, for each command with no room, each name write
-// (slice M3.1b3, B1), each leave and each join (M3.1d2, M3.1d3) and each
-// create (M3.2a2, B10), in
+// (slice M3.1b3, B1), each leave and each join (M3.1d2, M3.1d3), each
+// create (M3.2a2, B10) and each change of a room (M3.2a3, B12), in
 // server i's outbox that failed since prev, the outbox before this event (M3.1b2's B3 kinds), its
 // words in the status bar, and discards it, out of the outbox too, so it
 // no longer counts as unsent: it has no row to act on, and would hold its
@@ -153,7 +154,7 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 	var cmds []tea.Cmd
 	s := &m.servers[i]
 	for _, e := range slices.Clone(s.outbox) {
-		if !(isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isCreateEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") || e.State != client.Failed {
+		if !(isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isCreateEntry(e) || isChangeEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") || e.State != client.Failed {
 			continue
 		}
 		if slices.ContainsFunc(prev, func(o client.OutboxEntry) bool { return o.Key == e.Key && o.State == client.Failed }) {
@@ -191,6 +192,14 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 				line = "/create-private " + m.leaveName(i, e.Room, note)
 			}
 			m.joinFailed(i, e.Key)
+		case isChangeEntry(e):
+			// M3.2a3, B12: as typed; no log entry, and a failure of the
+			// server's version words itself.
+			line = m.changeLine(e)
+			words = m.changeFailedWords(s, e, failed)
+			if !note.unsaved {
+				words += "; it is in the input history"
+			}
 		default:
 			// M3.1b4, B2: a command with no room that fails gets its entry
 			// now; B4: a name write gets none.

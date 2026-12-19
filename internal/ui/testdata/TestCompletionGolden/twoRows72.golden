@@ -12,12 +12,12 @@
 [2mhome.example[m  [2m│[m                                                         
 [2m8 [m#rm-1a07d4  [2m│[m                                                         
 [2m9 [m#rm-4f2a91  [2m│[m [2m────────────────────────[m[1m Today [m[2m─────────────────────────[m
-[2m  [m#rm-8c11e0  [2m│[m [1;32mAda[m  [2m14:21[m                                              
-[2m  [m#rm-c07e3b  [2m│[m [2m┌─ commands ──────────────────────── Esc close ─┐[m       
-[2m  [m#rm-f3d2a6  [2m│[m [2m│[m[7m▶ [m[7m/reconnect[m[7m  [m[7mReconnect now[m[7m                    [m[2m│[m       
-              [2m│[m [2m│[m  [1m/read[m       [2mMark read past unloaded messages[m [2m│[m       
-              [2m│[m [2m│[m  [1m/read all[m   [2mMark read past unloaded messages[m [2m│[m       
-[2m──────────────┴─[m[2m└───────────────────────────────────────────────┘[m[2m───────[m
+[2m  [m#rm-8c11e0  [2m│[m [2m┌─ commands ─────────────────────────────── Esc close ─┐[m
+[2m  [m#rm-c07e3b  [2m│[m [2m│[m[7m▶ [m[7m/rename[m[7m   [m[7m  [m[7mRename this room or thread: /rename <ti…[m[2m│[m
+[2m  [m#rm-f3d2a6  [2m│[m [2m│[m  [1m/reconnect[m  [2mReconnect now[m                           [2m│[m
+              [2m│[m [2m│[m  [1m/read[m       [2mMark read past unloaded messages[m        [2m│[m
+              [2m│[m [2m│[m  [1m/read all[m   [2mMark read past unloaded messages[m        [2m│[m
+[2m──────────────┴─[m[2m└──────────────────────────────────────────────────────┘[m
 [1m› [m/re and some more text to fill the row and some more text to fill the 
   row and some more text to fill the row and some more text to fill the 
   row                                                                   

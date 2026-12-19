@@ -92,6 +92,46 @@ func TestRoomsUpdated(t *testing.T) {
 	})
 }
 
+// Room.Description is the record's description, "" for none and for a
+// member of the wrong type, and a room_update updated changes it (slice
+// M3.2a3, C13).
+func TestRoomDescription(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, func(c *Config) { c.Start = StartAtHead })
+		c := srv.Accept()
+		connect(t, c, listing(
+			`{"room_id":"ops","log_id":"1","title":"Ops","description":"pager rota"}`,
+			`{"room_id":"none","log_id":"2","title":"None"}`,
+			// A description of the wrong type, before the other members,
+			// leaves them read (the title, the lock).
+			`{"room_id":"odd","log_id":"3","description":7,"title":"Odd","private":true}`,
+		), nil)
+		got := waitFor[RoomsListed](h)
+		var descs []string
+		for _, r := range got.Joined {
+			descs = append(descs, r.Description)
+		}
+		if !slices.Equal(descs, []string{"pager rota", "", ""}) {
+			t.Errorf("descriptions %q", descs)
+		}
+		if odd := got.Joined[2]; odd.Title != "Odd" || !odd.Private {
+			t.Errorf("a wrong-typed description lost the record's other fields: %+v", odd)
+		}
+		c.Notify("room_update", `{"updated":[{"room_id":"ops","log_id":"4","title":"Ops","description":"on call"}]}`)
+		var r Room
+		for range 5 { // earlier lists of the first listing may come first
+			rl := waitFor[RoomList](h)
+			if r, _ = lastRoom([]Event{rl}, "ops"); r.Description == "on call" {
+				break
+			}
+		}
+		if r.Description != "on call" {
+			t.Errorf("updated %+v", r)
+		}
+	})
+}
+
 // Each completed recovery sends RoomRecovered (the sidebar's … until a
 // room has recovered once, docs/DESIGN.md §4.5), after a reconnect too.
 func TestRoomRecovered(t *testing.T) {

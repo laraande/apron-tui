@@ -614,6 +614,9 @@ func (m *Shell) did(e client.OutboxEntry) string {
 	if isCreateEntry(e) {
 		return "been created"
 	}
+	if isChangeEntry(e) {
+		return "changed" // M3.2a3, B12
+	}
 	return "been posted"
 }
 

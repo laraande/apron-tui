@@ -137,6 +137,9 @@ type Warning struct {
 type Room struct {
 	ID    string
 	Title string // "" when the record has none (§3.4: show the room_id)
+	// Description is the record's description, raw ("" for none; slice
+	// M3.2a3): the UI holds it for /topic's check and its `(was: …)`.
+	Description string
 	// Parent is parent_room_id: the room is a thread of that room (§4.2).
 	// "" for a room, and for an id that is not valid.
 	Parent  string

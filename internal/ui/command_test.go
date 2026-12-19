@@ -153,9 +153,9 @@ func TestCommandEditAndRetry(t *testing.T) {
 // line breaks at its end.
 func TestN144_CommandKeepsLineBreaks(t *testing.T) {
 	m, s := outShell(Options{}, 100, 30)
-	m.draft = []rune("/topic  a\n\nb  \n \n")
+	m.draft = []rune("/motd  a\n\nb  \n \n")
 	keys(m, "enter")
-	if !slices.Equal(s.cmdTexts(), []string{"/topic  a\n\nb"}) {
+	if !slices.Equal(s.cmdTexts(), []string{"/motd  a\n\nb"}) {
 		t.Errorf("sent %q", s.cmdTexts())
 	}
 	// A local command stays one line (b1).
@@ -199,7 +199,7 @@ func TestCommandEchoPlacement(t *testing.T) {
 func TestCommandGolden(t *testing.T) {
 	now := time.Date(2026, 12, 8, 14, 30, 0, 0, time.UTC)
 	waiting := command(1, "/kick @bob spamming", client.Queued)
-	long := command(2, "/topic first line\nsecond line", client.Queued)
+	long := command(2, "/motd first line\nsecond line", client.Queued)
 	failed := command(3, "/kick @carol", client.Failed)
 	failed.Failure, failed.MayBePosted = &client.Failure{Cause: client.Expired}, true
 	for _, tc := range []struct {
@@ -540,10 +540,10 @@ func TestCommandLaterNamesGoToServer(t *testing.T) {
 }
 
 // C15 (slice M3.2a1, B8): the room commands go to the server as a command
-// until their slices (a2's /create and /create-private are local now, a3 /rename and /topic, a4 /invite and
-// /remove), and the client's room writes change nothing here.
+// until their slices (a2's /create and /create-private and a3's /rename and
+// /topic are local now, a4 /invite and /remove), and the client's room writes change nothing here.
 func TestRoomCommandsGoToServer(t *testing.T) {
-	for _, w := range []string{"/rename ops", "/topic about ops", "/invite @bob", "/remove @bob"} {
+	for _, w := range []string{"/invite @bob", "/remove @bob"} {
 		m, s := outShell(Options{}, 100, 30)
 		m.draft = []rune(w)
 		keys(m, "enter")
@@ -571,7 +571,7 @@ func TestHelpListsLocalCommands(t *testing.T) {
 			t.Errorf("%s is not listed: %q", w, cmds)
 		}
 	}
-	for _, w := range []string{"/nick", "/mute", "/unmute", "/status", "/join", "/create", "/create-private", "/leave"} {
+	for _, w := range []string{"/nick", "/mute", "/unmute", "/status", "/join", "/create", "/create-private", "/leave", "/rename", "/topic"} {
 		if !slices.Contains(cmds, w) {
 			t.Errorf("%s is not listed (M3.1b3, B12; M3.1d2, B9): %q", w, cmds)
 		}

@@ -64,7 +64,7 @@ func compNames(m *Shell) ([]string, string) {
 }
 
 // helpOrder is the commands apron-tui runs itself, in the help's order.
-var helpOrder = []string{"/keys", "/help", "/mute", "/unmute", "/status", "/nick", "/join", "/create", "/create-private", "/leave", "/reconnect", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
+var helpOrder = []string{"/keys", "/help", "/mute", "/unmute", "/status", "/nick", "/join", "/create", "/create-private", "/leave", "/rename", "/topic", "/reconnect", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
 
 // C1 (B1, B2, B13): `/` as the first character shows the popup with the
 // help's commands in its order, the badge stays INSERT and the status
@@ -145,7 +145,7 @@ func TestCompletionKeys(t *testing.T) {
 	// Typing puts the ▶ back on the first row.
 	cpress(m, "down", "down")
 	keys(m, "r")
-	if _, got := compNames(m); got != "/reconnect" {
+	if _, got := compNames(m); got != "/rename" {
 		t.Errorf("after typing: ▶ on %q", got)
 	}
 }
@@ -222,7 +222,7 @@ func TestCompletionMatch(t *testing.T) {
 		{"/", helpOrder},
 		{"/s", []string{"/status", "/set return"}},
 		{"/se", []string{"/set return"}},
-		{"/re", []string{"/reconnect", "/read", "/read all"}},
+		{"/re", []string{"/rename", "/reconnect", "/read", "/read all"}},
 		{"/read ", []string{"/read all"}},
 		{"/read a", []string{"/read all"}},
 		{"/set ", []string{"/set return"}},

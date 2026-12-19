@@ -191,7 +191,7 @@ func TestCompletionServerHiddenFollowsLocalRow(t *testing.T) {
 			w, _, _ := strings.Cut(c, " ")
 			mays := slices.Contains(localMaySend, w)
 			mk := m
-			if w == "/leave" || w == "/join" || w == "/create" || w == "/create-private" {
+			if w == "/leave" || w == "/join" || w == "/create" || w == "/create-private" || w == "/rename" || w == "/topic" {
 				mk = norooms
 			}
 			if sends := mk.localRow(w, []string{w, "x"}) == nil; sends != mays {

@@ -106,13 +106,13 @@ func (m *Shell) createCmd(text string, f []string, private bool) tea.Cmd {
 }
 
 // roomSetDone applies the end of the create or change d of server i (B5,
-// B7 to B9). A change has no words until a3.
+// B7 to B9); a change's are in rename.go (slice M3.2a3).
 func (m *Shell) roomSetDone(i int, d client.RoomSetDone) tea.Cmd {
 	s := &m.servers[i]
 	note := s.cmds[d.Key]
 	delete(s.cmds, d.Key)
 	if !d.Create {
-		return nil
+		return m.changeDone(i, d, note)
 	}
 	name := m.leaveName(i, d.Room, note)
 	f := m.jf

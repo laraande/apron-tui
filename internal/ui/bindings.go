@@ -92,6 +92,9 @@ const (
 	actCreatePrivate
 	// /leave (slice M3.1d2).
 	actLeave
+	// /rename and /topic (slice M3.2a3).
+	actRename
+	actTopic
 	// The completion popup's keys (slice M3.1c1): move in it, choose, close.
 	actCompleteMove
 	actCompleteChoose
@@ -186,6 +189,8 @@ func init() {
 		actCreate:        (*Shell).createLine,
 		actCreatePrivate: (*Shell).createPrivateLine,
 		actLeave:         (*Shell).leaveLine,
+		actRename:        (*Shell).renameLine,
+		actTopic:         (*Shell).topicLine,
 		actMute:          (*Shell).muteLine,
 		actStatus:        (*Shell).statusLine,
 	} {
@@ -290,6 +295,10 @@ var bindings = []row{
 	{act: actCreatePrivate, name: "Make a private room", commands: []string{"/create-private"}, works: true, help: "Make a private room: /create-private <title>"},
 	// Leave the room in view (slice M3.1d2, B1): a private room asks first.
 	{act: actLeave, name: "Leave the room", commands: []string{"/leave"}, works: true, help: "Leave this room or thread: /leave"},
+	// Rename the room, set its topic (slice M3.2a3, B14): local with
+	// rooms, N116.
+	{act: actRename, name: "Rename the room", commands: []string{"/rename"}, works: true, help: "Rename this room or thread: /rename <title>"},
+	{act: actTopic, name: "Set the topic", commands: []string{"/topic"}, works: true, help: "Set or clear this room's topic: /topic [text]"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
 	// session; nothing in the view overlay, the server panel or a question.
