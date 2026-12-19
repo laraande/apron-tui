@@ -120,23 +120,29 @@ also says which such costs stay here.
 ### On a server without `rooms`, the UI's room list grows without bound
 
 - **Kind:** bug
-- **What goes wrong:** each message from a new room id on a server that
-  does not list rooms adds a sidebar room (`roomLearned`,
-  internal/ui/rooms.go), and each addition sorts every room of every
-  server again. The store drops untracked rooms past its room limit
-  (5,000); the UI keeps them all. A hostile server sending cheap
-  messages from 100,000 room ids stalls the Bubble Tea goroutine; the
-  relay then fills and blocks the session.
+- **What goes wrong:** the rooms learned from messages and from the
+  probe now stop at the store's room limit (fix ui-rooms-learned-cap,
+  2026-12-19), but a `room_update` still adds a sidebar row for each
+  room in its `joined`, with no bound (`sidebar.update`,
+  internal/client/roomlist.go, from `liveRoomUpdate`,
+  internal/client/live.go), and a whole RoomList goes out after each
+  frame. The loop applies `room_update` whenever it has a store
+  (internal/client/loop.go), on a server without `rooms` too. A
+  hostile server sending one `room_update` per new room id makes each
+  RoomList build, sort and compare every row, and the UI rebuild and
+  sort its sidebar: n² row visits on both sides, until the relay fills
+  and blocks the session.
 - **Where seen:** the M2 code review (2026-12-15, seams pass), by
-  reading the code. A bound on the frozen no-`rooms` path (design-m2
-  decision 6), not a new feature.
+  reading the code; narrowed to `room_update` by the spec review of
+  fix ui-rooms-learned-cap (2026-12-19).
 - **Severity:** low: a hostile or broken server only, but the stall
   lasts until the process is killed, which loses unsent posts (so not
   a known gap of docs/DESIGN.md §9.10).
-- **Fix:** the fix lane (`internal/ui`): stop learning rooms from
-  messages past the store's room limit, with a log line, or learn only
-  the rooms the session reports.
-
+- **Fix:** the fix lane (`internal/client`). A `joined` is a listing,
+  and docs/DESIGN.md §4.6 keeps joined rooms past the room limit, so a
+  cap is not the plain answer: the user decides whether a `room_update`
+  on a server without `rooms` is ignored (spec 3.1, 4.2.3), and how
+  many joined rooms one server may list.
 
 ### A server frame without `status` keeps a pause in force
 

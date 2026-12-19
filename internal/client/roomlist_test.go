@@ -2,6 +2,8 @@ package client
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -541,6 +543,203 @@ func TestRoomListMessagesChangeNothing(t *testing.T) {
 		}
 		if rls := eventsOf[RoomList](evs); len(rls) != 0 {
 			t.Errorf("room lists %+v", rls)
+		}
+	})
+}
+
+// On a server without rooms, the rooms learned from messages stop at the
+// store's room limit (Limits.Rooms), seeded rooms counted: a message from
+// a room past it adds no row, and the log says so once (docs/DESIGN.md
+// §4.6). Without the cap a hostile server sending messages from 100 000
+// room ids grows the list, and the sort of each RoomList, without bound.
+func TestRoomListLearnedRoomsCapped(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		var log syncBuffer
+		h := startWith(t, srv, func(c *Config) {
+			c.Limits = store.Limits{Rooms: 3}
+			c.Log = slog.New(slog.NewJSONHandler(&log, nil))
+		}, func(s *Session) {
+			s.SeedRooms(RoomList{Rooms: []RoomRow{{Room: Room{ID: "a"}, Ready: true}}})
+		})
+		c := srv.Accept()
+		c.SendServer(plainServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		collect(h)
+		for i := range 5 {
+			id := fmt.Sprint(200 + i)
+			c.Notify("message", m(id, id, fmt.Sprintf("r%d", i)))
+		}
+		var last []string
+		if rls := eventsOf[RoomList](collect(h)); len(rls) > 0 {
+			last = rowsOf(rls[len(rls)-1])
+		}
+		if !slices.Equal(last, []string{"a:r", "r0:", "r1:"}) {
+			t.Errorf("last room list %v, want the seeded room and two learned", last)
+		}
+		const line = `"msg":"rooms learned without a listing reached the limit; later rooms are not listed","limit":3`
+		if n := strings.Count(log.String(), line); n != 1 {
+			t.Errorf("%d limit lines, want 1; log:\n%s", n, log.String())
+		}
+	})
+}
+
+func syncLog() (*slog.Logger, *syncBuffer) {
+	b := &syncBuffer{}
+	return slog.New(slog.NewJSONHandler(b, nil)), b
+}
+
+// The cap is the store's room limit, and its default when Limits.Rooms is
+// zero (5 000); a refused room logs once.
+func TestRoomListLearnedCapDefault(t *testing.T) {
+	lg, buf := syncLog()
+	sb := sidebar{log: lg}
+	for i := range 5001 {
+		sb.message(ChangeNew, fmt.Sprintf("r%05d", i), "")
+	}
+	if len(sb.rows) != 5000 {
+		t.Fatalf("%d rows, want the default 5000", len(sb.rows))
+	}
+	sb.message(ChangeNew, "more", "")
+	if n := strings.Count(buf.String(), `"limit":5000`); n != 1 {
+		t.Errorf("%d limit lines, want 1", n)
+	}
+}
+
+// After a sign-out and a new sign-in, the first room refused logs the
+// limit line once again: in the sidebar a sign-out empties (state
+// SignedOut), and through the session, signed out on a connection and
+// signed in again by the session that takes it over.
+func TestRoomListLearnedCapLogsAgainAfterSignOut(t *testing.T) {
+	t.Run("sidebar", func(t *testing.T) {
+		lg, buf := syncLog()
+		sb := sidebar{log: lg, max: 1}
+		for _, id := range []string{"a", "b", "c"} {
+			sb.message(ChangeNew, id, "")
+		}
+		sb.state(SignedOut)
+		for _, id := range []string{"x", "y", "z"} {
+			sb.message(ChangeNew, id, "")
+		}
+		if n := strings.Count(buf.String(), "reached the limit"); n != 2 {
+			t.Errorf("%d limit lines, want one before the sign-out and one after", n)
+		}
+		if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"x:"}) {
+			t.Errorf("rows %v", got)
+		}
+	})
+	t.Run("session", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv := fakeserver.StartMem(t)
+			var log syncBuffer
+			h := start(t, srv, func(c *Config) {
+				c.Limits = store.Limits{Rooms: 1}
+				c.Log = slog.New(slog.NewJSONHandler(&log, nil))
+			})
+			signIn := func() *fakeserver.Conn {
+				c := srv.Accept()
+				c.SendServer(plainServer)
+				c.Reply(c.Expect("auth").ID, `{"you":{"user_id":"ada"}}`)
+				return c
+			}
+			c := signIn()
+			for i := range 3 {
+				id := fmt.Sprint(200 + i)
+				c.Notify("message", m(id, id, fmt.Sprintf("r%d", i)))
+			}
+			collect(h)
+			const line = "reached the limit"
+			if n := strings.Count(log.String(), line); n != 1 {
+				t.Fatalf("%d limit lines before the sign-out, want 1", n)
+			}
+			c.Close()
+			h.nextBackoff()
+			n := srv.Accept()
+			n.SendServer(plainServer)
+			n.ReplyError(n.Expect("auth").ID, proto.CodeDenied, "signed out")
+			h.waitState(SignedOut)
+			h.runEnded()
+
+			h2 := adopt(t, h)
+			c = signIn()
+			for i := range 3 {
+				id := fmt.Sprint(300 + i)
+				c.Notify("message", m(id, id, fmt.Sprintf("s%d", i)))
+			}
+			collect(h2)
+			if n := strings.Count(log.String(), line); n != 2 {
+				t.Errorf("%d limit lines, want one before the sign-out and one after; log:\n%s", n, log.String())
+			}
+			h2.cancel()
+			h2.runEnded()
+		})
+	})
+}
+
+// N62: the rows of an earlier listing count toward the limit; a full
+// listing is not capped.
+func TestN62_LearnedCapCountsListedRows(t *testing.T) {
+	lg, _ := syncLog()
+	sb := sidebar{log: lg, max: 2, hasRooms: true}
+	sb.listing([]Room{{ID: "a"}, {ID: "b"}}, false)
+	sb.state(Backoff)
+	sb.state(Live) // live without a listing: learns
+	sb.message(ChangeNew, "c", "")
+	if got := sidebarRows(t, &sb); !slices.Equal(got, []string{"a:", "b:"}) {
+		t.Errorf("rows %v", got)
+	}
+	var many []Room
+	for i := range 5 {
+		many = append(many, Room{ID: fmt.Sprintf("j%d", i)})
+	}
+	sb.listing(many, false)
+	if len(sb.rows) != 5 {
+		t.Errorf("full listing: %d rows, want 5", len(sb.rows))
+	}
+}
+
+// A partial listing adds rows up to the limit and returns those held.
+func TestRoomListPartialListingCapped(t *testing.T) {
+	lg, buf := syncLog()
+	sb := sidebar{log: lg, max: 2}
+	sb.put(Room{ID: "a"})
+	kept := sb.listing([]Room{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}}, true)
+	if !slices.Equal(kept, []Room{{ID: "a"}, {ID: "b"}}) || len(sb.rows) != 2 {
+		t.Errorf("kept %v, rows %d", kept, len(sb.rows))
+	}
+	if n := strings.Count(buf.String(), "reached the limit"); n != 1 {
+		t.Errorf("%d limit lines, want 1", n)
+	}
+}
+
+// Hostile server: 10 000 messages from distinct rooms send no RoomList
+// over the limit, and at most limit lists; each message is still applied.
+func TestRoomListLearnedHostileFlood(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := startWith(t, srv, func(c *Config) { c.Limits = store.Limits{Rooms: 100} }, nil)
+		c := srv.Accept()
+		c.SendServer(plainServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		collect(h)
+		for i := range 10000 {
+			id := fmt.Sprint(1000 + i)
+			c.Notify("message", m(id, id, fmt.Sprintf("r%d", i)))
+		}
+		evs := collect(h)
+		rls := eventsOf[RoomList](evs)
+		if len(rls) > 100 {
+			t.Errorf("%d RoomLists", len(rls))
+		}
+		for _, rl := range rls {
+			if len(rl.Rooms) > 100 {
+				t.Fatalf("a RoomList of %d rows", len(rl.Rooms))
+			}
+		}
+		if n := len(eventsOf[MessageApplied](evs)); n != 10000 {
+			t.Errorf("%d messages applied, want 10000", n)
 		}
 	})
 }
