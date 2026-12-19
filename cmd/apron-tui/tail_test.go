@@ -674,3 +674,477 @@ func TestTailDebugLogPerServer(t *testing.T) {
 		t.Errorf("one log for two servers: %s", paths[0])
 	}
 }
+
+// N44: a title that no joined room has is not pinned as a room id. tail
+// says so once, and prints the room once you join it, at the join
+// (room_update) on the same connection.
+func TestN44_TitleJoinedLaterPrints(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", srv.URL, "#Lobby")
+	c := srv.Accept()
+	// No history: the joined room is direct, so a live message prints at
+	// once, with no recovery in between.
+	c.SendServer(`{"apron":11,"auth":["token"],"signup":["guest"],"capabilities":["rooms"],"title":"Fake Chat"}`)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"guest_7"}}`)
+	rl := c.Expect("room_list")
+	c.Reply(rl.ID, `{"joined":[{"room_id":"ops","title":"Ops","log_id":"3"}]}`)
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("room_update", `{"joined":[{"room_id":"lobby1","title":"Lobby","log_id":"20"}]}`)
+	waitFor(t, r.stderr, "tail: printing #Lobby (room id lobby1)")
+	c.Notify("message", msg("1724803200000", "1724803200000", "ops", `{"user_id":"bob"}`, `,"body":{"text":"elsewhere"}`))
+	c.Notify("message", msg("1724803260000", "1724803260000", "lobby1", `{"user_id":"bob"}`, `,"body":{"text":"hello"}`))
+	waitFor(t, r.stdout, "hello")
+	if strings.Contains(r.stdout.String(), "elsewhere") {
+		t.Errorf("printed another room:\n%s", r.stdout.String())
+	}
+	if n := strings.Count(r.stderr.String(), "tail: no joined room is #Lobby; printing it once you join it\n"); n != 1 {
+		t.Errorf("no-match line %d times:\n%s", n, r.stderr.String())
+	}
+}
+
+// N44: with no match, the line is said once per run, not at each
+// listing; a later listing with the title resolves it, and the room's
+// messages pass the filter.
+func TestN44_TitleNoMatchSaidOnce(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}}) // a reconnect
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}, {ID: "lobby1", Title: "Lobby"}}})
+	want := "tail: no joined room is #Lobby; printing it once you join it\n" +
+		"tail: printing #Lobby (room id lobby1)\n"
+	if eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+	if !tl.wanted(proto.Message{RoomID: "lobby1"}) || tl.wanted(proto.Message{RoomID: "ops"}) {
+		t.Errorf("filter: lobby1 %v, ops %v", tl.wanted(proto.Message{RoomID: "lobby1"}), tl.wanted(proto.Message{RoomID: "ops"}))
+	}
+}
+
+// N44: two rooms with the title, joined after the start, end tail as at
+// the start: exit 2, naming the room ids.
+func TestN44_TitleJoinedTwiceLaterExits(t *testing.T) {
+	var eb syncBuf
+	stopped := false
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() { stopped = true }}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{
+		{Room: client.Room{ID: "l1", Title: "Lobby"}},
+		{Room: client.Room{ID: "l2", Title: "Lobby"}},
+		{Room: client.Room{ID: "ops", Title: "Ops"}},
+	}})
+	if !strings.Contains(eb.String(), "tail: #Lobby is the title of 2 rooms; name one by its room id: l1, l2\n") {
+		t.Errorf("stderr:\n%s", eb.String())
+	}
+	if tl.code != 2 || !stopped {
+		t.Errorf("code %d, stopped %v", tl.code, stopped)
+	}
+}
+
+// An empty room name ('#' alone, --room "" or --room '#') is refused
+// before connecting, not read as "every room".
+func TestTailEmptyRoomName(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--guest", "wss://chat.example/", "#"}, "tail: the room name is empty; leave out '#' to print every room\n"},
+		{[]string{"--guest", "--room", "", "wss://chat.example/"}, "tail: the room name is empty; leave out --room to print every room\n"},
+		{[]string{"--guest", "--room", "#", "wss://chat.example/"}, "tail: the room name is empty; leave out --room to print every room\n"},
+	} {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			t.Parallel()
+			r := startTail(t, "", tt.args...)
+			if code := r.wait(t); code != 2 || r.stderr.String() != tt.want {
+				t.Errorf("exit %d: %q, want %q", code, r.stderr.String(), tt.want)
+			}
+		})
+	}
+}
+
+// A move from a room whose title is cut keeps its closing parenthesis.
+func TestTailMovedFromLongTitleKeepsParen(t *testing.T) {
+	var ob syncBuf
+	long := strings.Repeat("x", 70)
+	tl := &tailer{o: out.New(&ob), e: out.New(&syncBuf{}), titles: map[string]string{"ops": long, "g1": "General"},
+		now: time.Now, loc: time.UTC}
+	tl.event(client.MessageApplied{Change: client.ChangeMoved, Message: proto.Message{
+		MessageID: "1", LogID: "1724803200000", RoomID: "g1", PrevRoomID: "ops", From: &proto.User{UserID: "bob"},
+	}})
+	got := strings.TrimSuffix(ob.String(), "\n")
+	if !strings.Contains(got, "(moved from #x") || !strings.HasSuffix(got, "…)") {
+		t.Errorf("got %q, want the cut title then \")\"", got)
+	}
+}
+
+// N44: a RoomList that is not a full listing resolves nothing; a full one
+// resolves by id before title; once resolved, a RoomList changes nothing.
+func TestN44_RoomListResolution(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	tl.event(client.RoomList{Listed: false, Rooms: []client.RoomRow{{Room: client.Room{ID: "l1", Title: "Lobby"}}}})
+	if tl.roomID != "" {
+		t.Fatalf("an unlisted RoomList resolved %q", tl.roomID)
+	}
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{
+		{Room: client.Room{ID: "Lobby", Title: "Other"}},
+		{Room: client.Room{ID: "l1", Title: "Lobby"}},
+	}})
+	if tl.roomID != "Lobby" {
+		t.Fatalf("id should win, got %q", tl.roomID)
+	}
+	before := eb.String()
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{{Room: client.Room{ID: "l2", Title: "Lobby"}}}})
+	if tl.roomID != "Lobby" || eb.String() != before {
+		t.Errorf("a later RoomList changed id %q or output %q", tl.roomID, eb.String())
+	}
+}
+
+// N44: a partial listing and a later full listing resolve; two titles in a
+// later full listing end tail.
+func TestN44_LaterListings(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	tl.event(client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "l1", Title: "Lobby"}}})
+	if tl.roomID != "l1" {
+		t.Errorf("partial listing: %q", tl.roomID)
+	}
+	stopped := false
+	t2 := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() { stopped = true }}
+	t2.event(client.RoomsListed{})
+	t2.event(client.RoomsListed{Joined: []client.Room{{ID: "a", Title: "Lobby"}, {ID: "b", Title: "Lobby"}}})
+	if t2.code != 2 || !stopped {
+		t.Errorf("code %d stopped %v", t2.code, stopped)
+	}
+}
+
+// While unresolved, the name as given filters by room_id and prev_room_id.
+func TestTailerUnresolvedFilter(t *testing.T) {
+	tl := &tailer{e: out.New(&syncBuf{}), titles: map[string]string{}, want: "r9", stop: func() {}}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	if !tl.wanted(proto.Message{RoomID: "r9"}) || !tl.wanted(proto.Message{RoomID: "ops", PrevRoomID: "r9"}) || tl.wanted(proto.Message{RoomID: "ops"}) {
+		t.Error("unresolved filter wrong")
+	}
+}
+
+// A hostile title and id of a room joined later print no control.
+func TestN44_RoomListHostile(t *testing.T) {
+	var eb syncBuf
+	evil := hostile.All + "x"
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}}
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{{Room: client.Room{ID: evil, Title: "Lobby"}}}})
+	hostile.Check(t, "tail", eb.String(), nil)
+	t2 := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}}
+	t2.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{
+		{Room: client.Room{ID: evil, Title: "Lobby"}}, {Room: client.Room{ID: evil + "2", Title: "Lobby"}}}})
+	hostile.Check(t, "tail", eb.String(), nil)
+	// The id is the name: the printing line shows the room's hostile title.
+	var eb3 syncBuf
+	t3 := &tailer{e: out.New(&eb3), titles: map[string]string{}, want: "Lobby", stop: func() {}}
+	t3.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{{Room: client.Room{ID: "Lobby", Title: evil}}}})
+	if t3.roomID != "Lobby" || !strings.HasPrefix(eb3.String(), "tail: printing #") {
+		t.Fatalf("not resolved by id: %q", eb3.String())
+	}
+	hostile.Check(t, "tail", eb3.String(), nil)
+}
+
+// N44: two rooms with the title print the two-rooms line once, though the
+// session sends a full RoomList before RoomsListed and again later; after
+// it, tail prints nothing more.
+func TestN44_AmbiguousTitleSaidOnce(t *testing.T) {
+	var eb syncBuf
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "General", stop: func() {}, now: at, loc: time.UTC}
+	rows := []client.RoomRow{{Room: client.Room{ID: "g1", Title: "General"}}, {Room: client.Room{ID: "g2", Title: "General"}}}
+	tl.event(client.RoomList{Listed: true, Rooms: rows})
+	tl.event(client.RoomsListed{Joined: []client.Room{rows[0].Room, rows[1].Room}})
+	tl.event(client.StateChanged{State: client.Live})
+	tl.event(client.RoomList{Listed: true, Rooms: rows})
+	want := "tail: #General is the title of 2 rooms; name one by its room id: g1, g2\n"
+	if eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+}
+
+// N44: over the fake server, the two-rooms line at the start is said once.
+func TestN44_AmbiguousTitleOnceOverServer(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", srv.URL, "#General")
+	listed(t, srv.Accept())
+	if code := r.wait(t); code != 2 {
+		t.Errorf("exit %d", code)
+	}
+	if n := strings.Count(r.stderr.String(), "#General is the title of 2 rooms"); n != 1 {
+		t.Errorf("two-rooms line %d times:\n%s", n, r.stderr.String())
+	}
+}
+
+// N44: while the name is unresolved, rooms joined and left keep no title in
+// tail (DESIGN §9.10: memory stays bounded on one connection); the room
+// that resolves keeps its title.
+func TestN44_RoomListChurnKeepsNoTitles(t *testing.T) {
+	tl := &tailer{e: out.New(&syncBuf{}), titles: map[string]string{}, want: "Lobby", stop: func() {}}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	for i := range 100 {
+		id := fmt.Sprintf("r%d", i)
+		tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{{Room: client.Room{ID: "ops", Title: "Ops"}}, {Room: client.Room{ID: id, Title: strings.Repeat("t", 1000) + id}}}})
+	}
+	if len(tl.titles) != 1 {
+		t.Errorf("%d titles kept", len(tl.titles))
+	}
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{{Room: client.Room{ID: "Lobby", Title: "The Lobby"}}}})
+	if tl.titles["Lobby"] != "The Lobby" || len(tl.titles) != 2 {
+		t.Errorf("%d titles, Lobby's %q", len(tl.titles), tl.titles["Lobby"])
+	}
+}
+
+// N44: once #general resolves by title to another room, a room whose id is
+// "general" is filtered out of the status lines as of the messages.
+func TestN44_ResolvedByTitleStatusLinesFollowFilter(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "general", stop: func() {}}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "g1", Title: "general"}}})
+	before := eb.String()
+	tl.event(client.RoomRecovery{RoomID: "general", Phase: client.PhaseLive})
+	tl.event(client.RoomRestarted{RoomID: "general"})
+	if eb.String() != before {
+		t.Errorf("status lines of another room:\n%s", strings.TrimPrefix(eb.String(), before))
+	}
+	tl.event(client.RoomRecovery{RoomID: "g1", Phase: client.PhaseLive})
+	if !strings.HasSuffix(eb.String(), "tail: #general: caught up\n") {
+		t.Errorf("no line for the tailed room:\n%s", eb.String())
+	}
+}
+
+// N44, N68: with --resume '#general' resolved by title to g1, a move of the
+// room whose id is "general" is not saved (none of its messages printed, I3);
+// g1's is.
+func TestN44_ResolvedByTitleResumeSavesOnlyTailed(t *testing.T) {
+	pos, _, err := persist.LoadPositions(filepath.Join(t.TempDir(), "tail.json"), "wss://x/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	r := &resumer{pos: pos, saving: true, last: now, told: map[string]bool{}}
+	tl := &tailer{e: out.New(&syncBuf{}), titles: map[string]string{}, want: "general", stop: func() {}, now: func() time.Time { return now }, res: r}
+	tl.event(client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "g1", Title: "general"}}})
+	if tl.roomID != "g1" {
+		t.Fatalf("roomID %q", tl.roomID)
+	}
+	tl.event(client.CheckpointMoved{UserID: "ada", RoomID: "general", C: 5})
+	tl.event(client.CheckpointMoved{UserID: "ada", RoomID: "g1", C: 7})
+	rooms := pos.Rooms("ada")
+	if _, ok := rooms["general"]; ok {
+		t.Errorf("saved the move of room general: %v", rooms)
+	}
+	if rooms["g1"].Checkpoint != "7" {
+		t.Errorf("g1 not saved: %v", rooms)
+	}
+}
+
+// The room argument's other forms: a second room name, empty or not, is a
+// usage error; '#' before the address and --room= are empty names.
+func TestTailRoomArgumentErrors(t *testing.T) {
+	const addr = "wss://chat.example/"
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--guest", "#", addr}, "tail: the room name is empty; leave out '#' to print every room\n"},
+		{[]string{"--guest", "--room=", addr}, "tail: the room name is empty; leave out --room to print every room\n"},
+		{[]string{"--guest", "--room", "x", addr, "#y"}, "tail: unexpected argument #y\n"},
+		{[]string{"--guest", addr, "#a", "#b"}, "tail: unexpected argument #b\n"},
+		{[]string{"--guest", "--room", "", addr, "#ops"}, "tail: unexpected argument #ops\n"},
+		{[]string{"--guest", addr, "#", "#ops"}, "tail: unexpected argument #ops\n"},
+	} {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			t.Parallel()
+			r := startTail(t, "", tt.args...)
+			if code := r.wait(t); code != 2 || r.stderr.String() != tt.want {
+				t.Errorf("exit %d: %q, want %q", code, r.stderr.String(), tt.want)
+			}
+		})
+	}
+}
+
+// '#ops' before the address and --room ops filter on ops; with --room
+// given twice, the last one counts (the flag package's rule).
+func TestTailRoomArgumentFilters(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"#ops"}, "tail: printing #Ops\n"},
+		{[]string{"--room", "ops"}, "tail: printing #Ops\n"},
+		{[]string{"--room", "ops", "--room", "g2"}, "tail: printing #General\n"},
+	} {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			args := append([]string{"--guest"}, tt.args...)
+			if strings.HasPrefix(tt.args[0], "#") {
+				args = []string{"--guest", tt.args[0], srv.URL}
+			} else {
+				args = append(args, srv.URL)
+			}
+			r := startTail(t, "", args...)
+			listed(t, srv.Accept())
+			waitFor(t, r.stderr, "tail: live")
+			if e := r.stderr.String(); !strings.Contains(e, tt.want) || strings.Count(e, "tail: printing") != 1 {
+				t.Errorf("stderr:\n%s\nwant %q", e, tt.want)
+			}
+		})
+	}
+}
+
+// N6, N44: on a server with rooms, a partial listing without the name
+// says nothing (it may leave out a joined room); the full listing after it
+// says the no-match line.
+func TestN44_PartialListingNoMatchSilent(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}, roomsCap: true}
+	tl.event(client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	if eb.String() != "" {
+		t.Errorf("partial listing said %q", eb.String())
+	}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	if eb.String() != "tail: no joined room is #Lobby; printing it once you join it\n" {
+		t.Errorf("full listing said %q", eb.String())
+	}
+}
+
+// N6, N44: a server without rooms sends only partial listings (the probe's),
+// so the first one without the name says the no-match line, once; a later
+// one with the name resolves it.
+func TestN44_RoomlessPartialListingSaysNoMatchOnce(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}}
+	tl.event(client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	tl.event(client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	// F9: no join can resolve a title there; name the room by its id.
+	if eb.String() != "tail: no room is #Lobby yet; this server has no room list, so name the room by its id\n" {
+		t.Fatalf("partial listings said %q", eb.String())
+	}
+	tl.event(client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "ops", Title: "Ops"}, {ID: "lobby1", Title: "Lobby"}}})
+	if !strings.HasSuffix(eb.String(), "tail: printing #Lobby (room id lobby1)\n") || tl.roomID != "lobby1" {
+		t.Errorf("roomID %q, stderr:\n%s", tl.roomID, eb.String())
+	}
+}
+
+// N44, F8: a room matched by its title and missing from a later full
+// listing (a new identity) is forgotten, and the title matched again in
+// that listing.
+func TestN44_TitleRematchedAfterLoss(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby1", Title: "Lobby"}}})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}, {ID: "lobby9", Title: "Lobby"}}})
+	want := "tail: printing #Lobby (room id lobby1)\n" +
+		"tail: printing #Lobby (room id lobby9)\n"
+	if eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+	if !tl.wanted(proto.Message{RoomID: "lobby9"}) || tl.wanted(proto.Message{RoomID: "lobby1"}) {
+		t.Errorf("filter: lobby9 %v, lobby1 %v", tl.wanted(proto.Message{RoomID: "lobby9"}), tl.wanted(proto.Message{RoomID: "lobby1"}))
+	}
+}
+
+// N44, F8: with no room of that title in the list that lost it, the join
+// hint is said once (a leave comes as a RoomList, then the next listing
+// adds nothing); a later join resolves it again.
+func TestN44_TitleLostSaysJoinHintOnce(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}, roomsCap: true}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby1", Title: "Lobby"}, {ID: "ops", Title: "Ops"}}})
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{{Room: client.Room{ID: "ops", Title: "Ops"}}}}) // left
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}})                                 // a reconnect
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{
+		{Room: client.Room{ID: "lobby2", Title: "Lobby"}},
+		{Room: client.Room{ID: "ops", Title: "Ops"}},
+	}})
+	want := "tail: printing #Lobby (room id lobby1)\n" +
+		"tail: #Lobby is not among your joined rooms now; printing it once you join it\n" +
+		"tail: printing #Lobby (room id lobby2)\n"
+	if eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+	if tl.roomID != "lobby2" {
+		t.Errorf("roomID %q", tl.roomID)
+	}
+}
+
+// N44, F8 with F3: two rooms with the title in the list that lost the
+// match end tail, saying so once.
+func TestN44_TitleLostTwoRoomsExits(t *testing.T) {
+	var eb syncBuf
+	stopped := false
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() { stopped = true }}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby1", Title: "Lobby"}}})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "l2", Title: "Lobby"}, {ID: "l3", Title: "Lobby"}}})
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{
+		{Room: client.Room{ID: "l2", Title: "Lobby"}},
+		{Room: client.Room{ID: "l3", Title: "Lobby"}},
+	}})
+	if n := strings.Count(eb.String(), "tail: #Lobby is the title of 2 rooms; name one by its room id: l2, l3\n"); n != 1 {
+		t.Errorf("two-rooms line %d times:\n%s", n, eb.String())
+	}
+	if tl.code != 2 || !stopped {
+		t.Errorf("code %d, stopped %v", tl.code, stopped)
+	}
+}
+
+// N44, F8, N6: a partial listing never forgets a match; a name matched as
+// a room id keeps today's line and its id.
+func TestN44_LossKeepsIDMatchAndPartial(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}, roomsCap: true}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby1", Title: "Lobby"}}})
+	tl.event(client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "lobby9", Title: "Lobby"}}})
+	if tl.roomID != "lobby1" || eb.String() != "tail: printing #Lobby (room id lobby1)\n" {
+		t.Errorf("partial: roomID %q, stderr:\n%s", tl.roomID, eb.String())
+	}
+
+	var eb2 syncBuf
+	tl = &tailer{e: out.New(&eb2), titles: map[string]string{}, want: "lobby1", stop: func() {}, roomsCap: true}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby1", Title: "Lobby"}}})
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{{Room: client.Room{ID: "ops", Title: "Ops"}}}})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}})
+	want := "tail: printing #Lobby\n" +
+		"tail: #Lobby is not among your joined rooms now; printing its messages if any arrive\n"
+	if tl.roomID != "lobby1" || eb2.String() != want {
+		t.Errorf("by id: roomID %q, got\n%s\nwant\n%s", tl.roomID, eb2.String(), want)
+	}
+}
+
+// N44, F8, in the order a session sends at a listing: the RoomList
+// (Listed) that lost the match comes first, then RoomsListed. A match
+// again prints once; two rooms exit at the RoomList, saying so once.
+func TestN44_TitleLostAtRoomListOrder(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}, roomsCap: true}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby1", Title: "Lobby"}}})
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{{Room: client.Room{ID: "lobby9", Title: "Lobby"}}}})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby9", Title: "Lobby"}}})
+	want := "tail: printing #Lobby (room id lobby1)\n" +
+		"tail: printing #Lobby (room id lobby9)\n"
+	if eb.String() != want || tl.roomID != "lobby9" {
+		t.Errorf("roomID %q, got\n%s\nwant\n%s", tl.roomID, eb.String(), want)
+	}
+
+	var eb2 syncBuf
+	stopped := false
+	tl = &tailer{e: out.New(&eb2), titles: map[string]string{}, want: "Lobby", stop: func() { stopped = true }, roomsCap: true}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby1", Title: "Lobby"}}})
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{
+		{Room: client.Room{ID: "l2", Title: "Lobby"}},
+		{Room: client.Room{ID: "l3", Title: "Lobby"}},
+	}})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "l2", Title: "Lobby"}, {ID: "l3", Title: "Lobby"}}})
+	want = "tail: printing #Lobby (room id lobby1)\n" +
+		"tail: #Lobby is the title of 2 rooms; name one by its room id: l2, l3\n"
+	if eb2.String() != want || tl.code != 2 || !stopped {
+		t.Errorf("code %d, stopped %v, got\n%s\nwant\n%s", tl.code, stopped, eb2.String(), want)
+	}
+}

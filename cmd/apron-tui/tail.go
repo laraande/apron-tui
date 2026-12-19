@@ -34,7 +34,8 @@ Print the live messages of a server, one line each:
 
 '#room' (quoted: an unquoted # starts a comment in the shell) or --room
 prints only that room, named by its id or by its title. A title that more
-than one joined room has is refused; use the room id.
+than one joined room has is refused; use the room id. A title no joined room
+has prints once you join it, on a server with a room list.
 
 tail signs in with the account stored for the server (apron-tui login stores
 one). For one run, sign in instead with a token (--token-stdin, or $APRON_TOKEN), or as a new guest
@@ -112,17 +113,28 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		return 2
 	}
 	var addrArg string
+	roomSet := false
+	fs.Visit(func(f *flag.Flag) { roomSet = roomSet || f.Name == "room" })
 	room := strings.TrimPrefix(*roomFlag, "#")
+	roomGiven := roomSet // a room name was given, possibly empty
+	emptyHow := "--room"
 	for _, p := range pos {
 		switch {
-		case strings.HasPrefix(p, "#") && *roomFlag == "" && room == "":
+		case strings.HasPrefix(p, "#") && !roomGiven:
 			room = strings.TrimPrefix(p, "#")
+			roomGiven = true
+			emptyHow = "'#'"
 		case addrArg == "" && !strings.HasPrefix(p, "#"):
 			addrArg = p
 		default:
 			e.Printf("tail: unexpected argument %s", sanitize.Line(p))
 			return 2
 		}
+	}
+	if roomGiven && room == "" {
+		// An empty name would read as "no filter" and print every room.
+		e.Printf("tail: the room name is empty; leave out %s to print every room", sanitize.Line(emptyHow))
+		return 2
 	}
 	var code int
 	if *name, code = checkName("tail", *name, e); code != 0 {
@@ -322,9 +334,16 @@ type tailer struct {
 	backoff  bool     // a connection ended: the next live is a reconnect
 	live     bool     // Live was printed for this connection
 	seen     bool     // a room list came
+	saidNone bool     // the no-match line was printed
+	byTitle  bool     // roomID was matched by its title (N44: matched again once lost)
 }
 
 func (t *tailer) event(ev client.Event) {
+	if t.code != 0 {
+		// The tailer ended the run and said why: the events still queued
+		// (a RoomsListed after its RoomList, Live) would say it again.
+		return
+	}
 	switch ev := ev.(type) {
 	case client.StateChanged:
 		t.state(ev)
@@ -358,6 +377,8 @@ func (t *tailer) event(ev client.Event) {
 			// says where they start.
 			t.resumeListed(ev.Joined)
 		}
+	case client.RoomList:
+		t.roomList(ev)
 	case client.CheckpointMoved:
 		t.checkpoint(ev)
 	case client.Notice:
@@ -406,7 +427,7 @@ func (t *tailer) identity(ev client.IdentityChanged) {
 // when they were after all (docs/DESIGN.md §6.5). A room filtered out is
 // not mentioned.
 func (t *tailer) wants(room string) bool {
-	return t.want == "" || room == t.roomID || room == t.want
+	return t.want == "" || room == t.tailed()
 }
 
 func (t *tailer) recovery(ev client.RoomRecovery) {
@@ -484,21 +505,46 @@ func (t *tailer) rooms(joined []client.Room, partial bool) {
 	}
 	if t.roomID != "" {
 		// Resolved on an earlier connection. A new identity (a guest, D1)
-		// may have lost the room: say so, once per listing.
+		// may have lost the room: say so, once per listing. A partial
+		// listing may leave out a joined room (N6).
 		for _, r := range joined {
 			if r.ID == t.roomID {
 				return
 			}
 		}
-		if again && !partial {
+		switch {
+		case !again || partial:
+		case t.byTitle:
+			t.lose(joined)
+		default:
 			t.e.Printf("tail: #%s is not among your joined rooms now; printing its messages if any arrive", sanitize.Ident(t.label(t.roomID)))
 		}
 		return
 	}
+	// A partial listing may leave out a joined room: it does not say that
+	// none has the name, unless the server has no rooms and so sends no
+	// other listing (N6).
+	switch {
+	case !partial:
+		t.resolve(joined, noneJoined)
+	case !t.roomsCap:
+		t.resolve(joined, noneRoomless)
+	default:
+		t.resolve(joined, "")
+	}
+}
+
+// resolve matches the name against rooms while it is unresolved: a room_id
+// wins; a title counts when exactly one room has it (N44). With none, it
+// says so once per run (none: the line, "" for none) and stays unresolved, so a later listing
+// or a join (RoomList) can resolve it.
+func (t *tailer) resolve(rooms []client.Room, none string) {
 	var byTitle []string
-	for _, r := range joined {
+	for _, r := range rooms {
 		if r.ID == t.want {
 			t.roomID = r.ID
+			t.byTitle = false
+			t.titles[r.ID] = r.Title
 			t.e.Printf("tail: printing #%s", sanitize.Ident(t.label(r.ID)))
 			return
 		}
@@ -509,10 +555,14 @@ func (t *tailer) rooms(joined []client.Room, partial bool) {
 	switch len(byTitle) {
 	case 1:
 		t.roomID = byTitle[0]
+		t.byTitle = true
+		t.titles[t.roomID] = t.want
 		t.e.Printf("tail: printing #%s (room id %s)", sanitize.Ident(t.want), sanitize.Ident(t.roomID))
 	case 0:
-		t.roomID = t.want
-		t.e.Printf("tail: no joined room is #%s; printing its messages if any arrive", sanitize.Ident(t.want))
+		if none != "" && !t.saidNone {
+			t.saidNone = true
+			t.e.Printf(none, sanitize.Ident(t.want))
+		}
 	default:
 		ids := make([]string, len(byTitle))
 		for i, id := range byTitle {
@@ -522,6 +572,56 @@ func (t *tailer) rooms(joined []client.Room, partial bool) {
 			sanitize.Ident(t.want), sanitize.Line(strconv.Itoa(len(ids))), sanitize.Line(strings.Join(ids, ", ")))
 		t.code = 2
 		t.stop()
+	}
+}
+
+// roomList matches a join that came while the name is unresolved (N44),
+// and matches a title again when the room it matched was left. A list
+// that is not a full listing may be an earlier connection's rooms.
+func (t *tailer) roomList(ev client.RoomList) {
+	if t.want == "" || !ev.Listed {
+		return
+	}
+	rooms := make([]client.Room, len(ev.Rooms))
+	for i, r := range ev.Rooms {
+		rooms[i] = r.Room
+	}
+	if t.roomID != "" {
+		if !t.byTitle {
+			return
+		}
+		for _, r := range rooms {
+			if r.ID == t.roomID {
+				return
+			}
+		}
+		t.lose(rooms)
+		return
+	}
+	// Only the room that resolves keeps its title (resolve): rooms joined
+	// and left meanwhile would grow t.titles on one connection.
+	t.resolve(rooms, "")
+}
+
+// The no-match lines of resolve (N44). Without rooms only a history
+// probe's partial listing comes, never a join or a full listing, and
+// messages carry the room's id, not its title.
+const (
+	noneJoined   = "tail: no joined room is #%s; printing it once you join it"
+	noneRoomless = "tail: no room is #%s yet; this server has no room list, so name the room by its id"
+)
+
+// lose forgets a room matched by its title that a full room list no
+// longer has (a new identity, a leave) and matches the title again in
+// that list (N44). With no match it says so once; a later list or join
+// resolves it, with no no-match line after this one.
+func (t *tailer) lose(rooms []client.Room) {
+	t.roomID = ""
+	t.byTitle = false
+	t.saidNone = true
+	t.resolve(rooms, "")
+	if t.roomID == "" && t.code == 0 {
+		t.e.Printf("tail: #%s is not among your joined rooms now; printing it once you join it", sanitize.Ident(t.want))
 	}
 }
 
@@ -577,9 +677,6 @@ func (t *tailer) state(ev client.StateChanged) {
 		t.e.Printf("tail: reconnecting in %s at %s: %s", sanitize.Line(roundDelay(ev.Delay)), t.clock(), sanitize.Line(ev.Reason))
 	case client.SignedOut, client.Closed:
 		t.flush()
-		if t.code != 0 {
-			return // the tailer ended the session and said why
-		}
 		if ev.RetryAfter > 0 {
 			t.e.Printf("tail: %s at %s: %s (the server asks to wait %s)", sanitize.Line(ev.State.String()), t.clock(), sanitize.Line(ev.Reason), sanitize.Line(roundDelay(ev.RetryAfter)))
 			return
@@ -746,11 +843,18 @@ func (t *tailer) wanted(m proto.Message) bool {
 	if t.want == "" || m.RoomID == "" {
 		return true
 	}
-	id := t.roomID
-	if id == "" {
-		id = t.want // not listed yet
-	}
+	id := t.tailed()
 	return m.RoomID == id || m.PrevRoomID == id
+}
+
+// tailed is the room id the filter passes, for messages (wanted) and
+// status lines (wants) alike: the resolved room, or the name as given
+// while unresolved (not listed yet).
+func (t *tailer) tailed() string {
+	if t.roomID != "" {
+		return t.roomID
+	}
+	return t.want
 }
 
 func (t *tailer) message(ev client.MessageApplied) {
@@ -795,7 +899,7 @@ func (t *tailer) message(ev client.MessageApplied) {
 		// N7: a live embed changed; not an edit.
 		parts = append(parts, sanitize.Line(text(m)), sanitize.Line("(updated)"))
 	case client.ChangeMoved:
-		parts = append(parts, sanitize.Line(text(m)), sanitize.Line("(moved from"), sanitize.Ident("#"+t.label(m.PrevRoomID)+")"))
+		parts = append(parts, sanitize.Line(text(m)), sanitize.Line("(moved from"), sanitize.Line(sanitize.Ident("#"+t.label(m.PrevRoomID)).String()+")"))
 	default:
 		parts = append(parts, sanitize.Line(text(m)))
 	}

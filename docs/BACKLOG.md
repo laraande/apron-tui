@@ -134,45 +134,6 @@ lost data, a crash or a stall: the §9.10 list).
   on a server without `rooms` is ignored (spec 3.1, 4.2.3), and how
   many joined rooms one server may list.
 
-### `tail '#title'` with no match never finds the room later
-
-- **Kind:** bug
-- **What goes wrong:** when no joined room has the title, `tail host
-  '#general'` says it will print the room's messages if any arrive,
-  but pins the title as a room id (cmd/apron-tui/tail.go). After you
-  join the room, the next listing says "#general is not among your
-  joined rooms now", and none of its messages print.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: restart `tail` after joining.
-- **Fix:** the fix lane (`cmd/apron-tui`): leave the room id empty until
-  a listing resolves the title; a `TestN44_` case.
-
-### `tail host '#'` tails every room
-
-- **Kind:** bug
-- **What goes wrong:** a `#` with no name after it, or an empty
-  `--room`, gives an empty room name, and `tail` prints every room
-  without a word (cmd/apron-tui/tail.go).
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: a typo prints more than asked.
-- **Fix:** the fix lane (`cmd/apron-tui`): exit 2 with "the room name
-  is empty"; a test.
-
-### `tail` loses the `)` of "(moved from #room)" for a long title
-
-- **Kind:** bug
-- **What goes wrong:** the `)` is inside the `sanitize.Ident` that cuts
-  `#` + title at 64 cells (cmd/apron-tui/tail.go), so a message moved
-  from a room with a 70-character title prints `(moved from #…` with no
-  closing parenthesis.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: the wording only.
-- **Fix:** the fix lane (`cmd/apron-tui`): add the `)` after the cut
-  title; a test with a long title.
-
 ### `logout` says it removed a token that was never stored
 
 - **Kind:** bug
@@ -772,6 +733,26 @@ lost data, a crash or a stall: the §9.10 list).
   `changeFailedWords`, as `memberFailedWords` does, with a case each
   for `Expired`, `InvalidReply` and a written and an unwritten
   `OtherUser` in `TestRoomChangeFailed`.
+
+### `tail '#title'` stays silent where `room_list` is refused
+
+- **Kind:** bug
+- **What goes wrong:** on a server that offers `rooms` but answers
+  `room_list` with `denied` or `unsupported` (N62), no full listing
+  comes, every `RoomList` has `Listed` false, and no history probe runs
+  (it runs only without `rooms`). A `'#title'` filter then never says
+  the no-match line, never resolves at a join, and filters out the
+  room's messages (whose `room_id` is not the title) without a word.
+  README's `'#room'` row limits "prints once you join it" to "a server
+  with a room list", which such a server reads as.
+- **Where seen:** the second code review of fix/tail-room-filter,
+  2026-12-19, by reading the code; main was silent here too.
+- **Severity:** low: no known server refuses `room_list`; a room id
+  still works there.
+- **Fix:** fix lane (`cmd/apron-tui/tail.go`): at the first Live of a
+  connection with no full listing, say that only a room id works there
+  for an unresolved name; the README says so too. The line's words are
+  the user's to agree.
 
 ## Before the first release
 

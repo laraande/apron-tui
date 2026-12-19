@@ -3786,8 +3786,14 @@ something can be stored, N53), otherwise how to store a token.
   one must be named.
 - `'#room'` (quoted: an unquoted `#` starts a shell comment) or `--room`
   names the room by `room_id` or by title. A title shared by several joined
-  rooms is refused with their ids (N44). A move out of the room and a notice
-  without a room are printed too.
+  rooms is refused with their ids (N44). A name no joined room has is
+  matched again at each later listing and join until one room has it; when
+  a later room list first has it for several rooms, `tail` ends with exit 2.
+  A room matched by its title that a later full room list no longer has (a
+  leave, a new identity) is matched again in that list by the same rules.
+  On a server without `rooms` the no-match line says to name the room by
+  its id. An empty name is refused before any connection. A move out of the room
+  and a notice without a room are printed too.
 - The time is the `log_id` (§2.1); a notice, which has none, shows its
   arrival time (N17). Text is folded to one line and cut at 512 cells; each
   embed follows as `[kind: title]` (§3.5.2).
@@ -3844,8 +3850,9 @@ something can be stored, N53), otherwise how to store a token.
   identity after a reconnect (a guest, D1) is printed; the same one is not.
   After a reconnect without `history`, `tail` says that missed messages are
   lost; a `#room` the new identity has not joined is named.
-  `tail` ends only when the session does (D§5.5): exit 1, or 2 for a usage
-  error.
+  `tail` ends when the session does (D§5.5): exit 1, or 2 for a usage
+  error; and itself, with exit 2, when a `#room` title it had not found
+  turns out to name several rooms (N44).
 
 **`apron-tui pipe --room R [--title T] -- <cmd>`** streams a command's output
 into a room as a terminal embed. Security rules are in D§9.7.
