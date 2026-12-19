@@ -47,18 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A planner commit carries a session link past every check
-
-What hurt: a planner session's own commit ended with a session-link
-trailer, which the user's instructions forbid, and reached main; the
-check of #386 runs only in `mark-ready.sh`, and no push is checked.
-Evidence: 79ae1768, a docs(backlog) commit merged in #363,
-2026-12-16 (found by #386's review); hits: 1.
-Fix sketch: push-gate.py runs `commit_trailers.py` on `git push` and
-`gh pr create --draft`, and the planner's committing skills state the
-trailer rule.
-Size: M.
-
 ### A fixer's fixup can't fold back past a later commit's lines
 
 What hurt: the run's fixer made one `fixup!` of the fix commit that

@@ -58,6 +58,19 @@ class PushGateTest(unittest.TestCase):
             f.write("y\n")
         sh(r, "git", "add", ".")
         sh(r, "git", "commit", "-q", "-m", "m2/ok")
+        # Branches whose commit messages carry a session link: one in a
+        # trailer, one in the body, and one already on origin.
+        for branch, message in (
+            ("docs/trailer", "docs(backlog): x\n\nClaude-Session: https://example.com/s"),
+            ("docs/link", "docs(backlog): y\n\nsee https://claude.ai/code/session_x"),
+            ("docs/pushed", "docs(backlog): z\n\nclaude-session: abc"),
+        ):
+            sh(r, "git", "switch", "-q", "-c", branch, "main")
+            sh(r, "git", "commit", "-q", "--allow-empty", "-m", message)
+        sh(r, "git", "push", "-q", "origin", "docs/pushed")
+        # docs/pushed2: the pushed link, then a clean commit not yet pushed
+        sh(r, "git", "switch", "-q", "-c", "docs/pushed2", "docs/pushed")
+        sh(r, "git", "commit", "-q", "--allow-empty", "-m", "docs(backlog): clean")
         sh(r, "git", "switch", "-q", "-c", "chore/x", "main")
 
     @classmethod
@@ -80,6 +93,62 @@ class PushGateTest(unittest.TestCase):
 
     def assertAllowed(self, r, cmd):
         self.assertEqual(r.returncode, 0, "refused: %s\n%s" % (cmd, r.stderr))
+
+    def assertNamesLink(self, r, cmd):
+        self.assertRefused(r, cmd)
+        self.assertIn("session link", r.stderr, cmd)
+        self.assertIn("docs(backlog)", r.stderr, cmd)  # the commit's subject
+
+    def test_refuses_push_of_a_session_link(self):
+        # the commits the push adds: the branch's, or a refspec's source
+        for cmd, branch in (
+            ("git push -u origin docs/trailer", "docs/trailer"),
+            ("git push", "docs/trailer"),
+            ("git push origin HEAD", "docs/link"),
+            ("git push origin @:docs/link", "docs/link"),
+            ("git push origin docs/link", "chore/x"),
+            ("git push origin +docs/trailer:refs/heads/other", "chore/x"),
+            ("git -C %s push origin docs/link" % self.repo, "chore/x"),
+            ("git push --force-with-lease origin docs/trailer", "docs/trailer"),
+        ):
+            self.assertNamesLink(self.bash(cmd, branch=branch), "%s on %s" % (cmd, branch))
+
+    def test_push_checks_only_commits_on_no_remote(self):
+        # a link already pushed is not the new push's: it passes, so one
+        # pushed link does not stop every later push of the branch
+        for cmd, branch in (
+            ("git push origin docs/pushed", "chore/x"),
+            ("git push", "docs/pushed2"),
+            ("git push -u origin chore/x", "chore/x"),
+            ("git push origin m2/ok", "chore/x"),
+            # a source git can't resolve is git's to refuse
+            ("git push origin no-such-branch", "chore/x"),
+            ("git push origin \"$b\"", "chore/x"),
+        ):
+            self.assertAllowed(self.bash(cmd, branch=branch), "%s on %s" % (cmd, branch))
+
+    def test_refuses_pr_create_of_a_session_link(self):
+        # every commit of the branch since main, pushed or not
+        for cmd, branch in (
+            ("gh pr create --draft --fill", "docs/trailer"),
+            ("gh pr create --draft --fill", "docs/pushed2"),
+            ("gh pr create -d --title t --body b", "docs/link"),
+            ("gh pr create --draft --head docs/link --fill", "chore/x"),
+            ("gh pr create --draft -H laraande:docs/trailer --fill", "chore/x"),
+            ("gh pr create --draft --head=docs/link --fill", "chore/x"),
+            ("gh pr create --fill", "docs/link"),
+        ):
+            self.assertNamesLink(self.bash(cmd, branch=branch), "%s on %s" % (cmd, branch))
+
+    def test_allows_pr_create_without_a_session_link(self):
+        for cmd, branch in (
+            ("gh pr create --draft --fill", "m2/ok"),
+            ("gh pr create --draft --fill", "chore/x"),
+            ("gh pr create --draft --head no-such-branch --fill", "chore/x"),
+            ("gh pr create --help", "docs/link"),
+            ("gh pr list --head docs/link", "docs/link"),
+        ):
+            self.assertAllowed(self.bash(cmd, branch=branch), "%s on %s" % (cmd, branch))
 
     def test_refuses_push_to_main(self):
         for cmd in (

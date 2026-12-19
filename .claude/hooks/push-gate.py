@@ -12,10 +12,20 @@ Refuses, with exit 2, in every session:
     merge, or update or delete a ref (reads, GETs and queries, pass);
   - gh repo edit --enable-auto-merge;
   - MCP tools whose name holds "merge", delete_branch or delete_ref, and
-    MCP branch writes (push, create_or_update_file, ...) to main.
+    MCP branch writes (push, create_or_update_file, ...) to main;
+  - a session link (a Claude-Session trailer or a claude.ai session
+    link, commit_trailers.py), which the user's instructions forbid in
+    a commit: a git push whose new commits carry one (those reachable
+    from its sources, the branch with no refspec, that no remote-tracking
+    ref holds, so a link already pushed stops no later push), and a gh
+    pr create, draft or not, whose branch (HEAD, or --head) has one in
+    a commit since its merge base with origin/main. A source or head
+    git can't resolve, or one written as a $variable or $(...), is not
+    checked: git or gh refuses the call, or it is not read here.
 A force-push of a branch other than main passes: folding review fixes
 into a draft mockup PR's pushed commits needs one. No push is checked for
-what its branch changes (docs/PROCESS.md, "Hooks").
+what its branch changes, only for its commit messages (docs/PROCESS.md,
+"Hooks").
 The user merges PRs (CLAUDE.md); nothing here has an override.
 
 Commands are split into simple commands (quotes, comments, redirections
@@ -52,12 +62,16 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("pr_gate", os.path.join(_here, "pr-gate.py"))
 pr_gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pr_gate)
+_spec = importlib.util.spec_from_file_location("commit_trailers", os.path.join(_here, "commit_trailers.py"))
+commit_trailers = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(commit_trailers)
 
 MENTION = re.compile(r"\b(git|gh)\b", re.IGNORECASE)
 PUSH_OR_MERGE = re.compile(r"\b(push|merge)\b", re.IGNORECASE)
@@ -321,6 +335,27 @@ _PROTECTED_FILES_CF = {f.casefold() for f in PROTECTED_FILES}
 _PROTECTED_DIRS_CF = tuple(d.casefold() for d in PROTECTED_DIRS)
 
 
+def resolves(d, ref):
+    """Whether ref names a commit in the repository at d."""
+    try:
+        pr_gate.git(d, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
+        return True
+    except Exception:
+        return False
+
+
+def gate_links(d, revs, what):
+    """Refuses when a commit `git log revs` lists in d carries a session
+    link (commit_trailers.py); what says which commits, for the message."""
+    try:
+        report = commit_trailers.found(revs, cwd=d)
+    except subprocess.CalledProcessError as e:
+        block("cannot read the commit messages %s: %s" % (what, e.stderr.decode(errors="replace").strip()))
+    if report:
+        block("%d session link(s) in the commit messages %s:\n%s\n%s"
+              % (len(report), what, "\n".join(report), commit_trailers.FIX))
+
+
 def short_flags(a):
     """The letters of a bundle of short flags (-fu), or '' for anything else."""
     if re.fullmatch(r"-[A-Za-z]+", a):
@@ -353,6 +388,11 @@ def gate_push(d, args):
     # with --repo the remote is not a word, so every word is a refspec
     has_repo = any(a == "--repo" or a.startswith("--repo=") for a in args)
     refspecs = words if has_repo else words[1:]
+    sources = [] if refspecs else ["HEAD"]
+    for r in refspecs:
+        src = r.lstrip("+").partition(":")[0]
+        if src and not unread(src):
+            sources.append("HEAD" if src == "@" else src)
     if not refspecs:
         if current_branch(d) == "main":
             block("pushing main is not allowed; changes reach main only through a PR the user merges.")
@@ -378,6 +418,32 @@ def gate_push(d, args):
                 block("cannot read the push destination %s (a variable or $(...) is not expanded here), "
                       "and the shell is on main, so it is judged as a push to main; write the branch "
                       "name out, or cd into the branch's worktree first." % shown(dst))
+    sources = [s for s in dict.fromkeys(sources) if resolves(d, s)]
+    if sources:
+        gate_links(d, [*sources, "--not", "--remotes"], "this push adds")
+
+
+def gate_pr_create(d, args):
+    """A gh pr create's branch (HEAD, or --head's, without an owner:)
+    is checked for session links since its merge base with origin/main."""
+    if any(a in ("-h", "--help") for a in args):
+        return
+    head = "HEAD"
+    for i, a in enumerate(args):
+        if a in ("-H", "--head") and i + 1 < len(args):
+            head = args[i + 1]
+        elif a.startswith("--head="):
+            head = a.split("=", 1)[1]
+        elif a.startswith("-H") and len(a) > 2:
+            head = a[2:]
+    head = head.rpartition(":")[2]
+    if unread(head) or not resolves(d, head) or not resolves(d, "origin/main"):
+        return
+    try:
+        base = pr_gate.git(d, "merge-base", "origin/main", head)
+    except Exception as e:
+        block("cannot find where %s leaves origin/main: %s" % (head, e))
+    gate_links(d, [base + ".." + head], "of %s since origin/main" % head)
 
 
 def gate_git(d, args):
@@ -462,7 +528,7 @@ def gate_api(args):
             block("a contents API write without branch= (or with branch=main) commits to main; not allowed.")
 
 
-def gate_gh(args):
+def gate_gh(d, args):
     out, skip = [], False
     for a in args:  # drop -R/--repo: they may come before the subcommand
         if skip:
@@ -479,6 +545,8 @@ def gate_gh(args):
     if args[0] == "repo" and len(args) > 1 and args[1] == "edit":
         if any(a.split("=", 1)[0] == "--enable-auto-merge" for a in args[2:]):
             block("turning on auto-merge is not allowed; the user merges PRs.")
+    if args[0] == "pr" and len(args) > 1 and args[1] == "create":
+        gate_pr_create(d, args[2:])
     if args[0] == "api":
         gate_api(args[1:])
 
@@ -539,7 +607,7 @@ def gate_bash(cmd, d, depth=0):
             elif name == "git":
                 gate_git(d, words[1:])
             elif name == "gh":
-                gate_gh(words[1:])
+                gate_gh(d, words[1:])
             elif depth < 4 and name == "eval":
                 gate_bash(" ".join(words[1:]), d, depth + 1)
             elif depth < 4 and name in SHELLS:

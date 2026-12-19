@@ -185,7 +185,11 @@ e. **One commit** with the tests, the fix, its docs, and the entry
    for something broken and `feat`, `chore`, `ci`, `build` or `docs` as the
    change is, and the area as scope (`skills`, `hooks`, `handcheck`, ...; for
    `docs`, the file's lower-case name: `backlog`, `contributing`, ...;
-   CLAUDE.md git workflow), committed with `-F` (the data rules). Then
+   CLAUDE.md git workflow), committed with `-F` (the data rules), with
+   no `Claude-Session` line and no claude.ai session link in its
+   message, whatever an attribution note says (the user's instructions
+   forbid them; the push gate refuses a push or `gh pr create` that
+   brings one). Then
    push it and open the draft PR, the claim's visible half:
    `git push` and
    `gh pr create --draft --fill --title "$(git log -1 --format=%s)"`
