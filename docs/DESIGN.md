@@ -1052,10 +1052,36 @@ Rules:
   write that sets state, as their check reads only the sidebar's rows (N143);
   the room
   joins or leaves the sidebar only through `room_update` `joined` and `left`;
+  `room_set` and `room_join` and `room_leave` with a `user_id` follow
+  (slice M3.2a1, brief docs/briefs/M3.2a1.md): a create (no `room_id`;
+  top-level in a queue of its own, a thread's in its parent's) is a
+  creating write, built once and sent again with its `id` by `R`, whose
+  end event carries the result's `room_id`; a change (`room_id`, the
+  title and description given, `""` clearing one, never `parent_room_id`)
+  is checked against the room's record, compared exactly (N142), and done
+  with nothing sent when it holds before any write of it ran (none, or
+  each answered `retry_after`, N113; `R` as another user starts the
+  count again, a new operation; a written one whose record then
+  holds ran, and ends as a result); the record is
+  read only for a joined room on a listed connection, else the change is
+  sent; a change keeps no base and, as `me {name}`, is never `changed
+  meanwhile`: the newest change wins; an add or remove (`user_id`) is
+  never checked against the members held, which may be a part of the
+  list (N37). Each ends with one event (`RoomSetDone`, `MemberDone`),
+  also for the server's error, `unsupported` among them, which is never sent
+  again; none is written to a connection without `rooms` (N146), and a
+  change is never written to a server whose frame says `apron` below 10,
+  nor an add or remove below 7, since an older one would misread it (a
+  change clears the fields left out, an add or remove acts on the asker):
+  one never sent ends with the client's own error, one that may have run
+  fails as N146's do (`NoRoomsCapability`; `lacks` covers both), and a
+  create is written whatever the version (N158); a
+  room's failed recovery does not hold them (N143). The writes take room
+  IDs, user IDs and field values, never a command's name;
   a reaction is "add 👍" or
-  "remove 👍" (§4.7: the request carries the complete set); an edit, delete,
-  or `room_set` holds the fields it sets and the `log_id` of the snapshot it
-  was based on; `me {name}` holds the name it sets, and is the first of
+  "remove 👍" (§4.7: the request carries the complete set); an edit or
+  delete holds the fields it sets and the `log_id` of the snapshot it was
+  based on; `me {name}` holds the name it sets, and is the first of
   them (slice M3.1b3, brief docs/briefs/M3.1b3.md): it compares the name
   held for `you` with the name exactly (N142), so a name the server
   normalized is sent again, and it is never `changed meanwhile`, since

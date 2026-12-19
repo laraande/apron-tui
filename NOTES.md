@@ -222,7 +222,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N124 | A room asked for as private that comes back without `private: true` | upstream | M3 | (at the room management slice) | open; found in the plan PR's spec review, 2026-12-11 |
 | N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | (at the links slice) | open; found in the plan PR's spec review, 2026-12-11 |
-| N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | (at the room management slice) | open; clarification needed; found in the plan PR's spec review, 2026-12-11 |
+| N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | `TestN126_UnsupportedEndsMemberWrite` (the client's half, M3.2a1; the words at a4) | open; clarification needed; found in the plan PR's spec review, 2026-12-11 |
 | N127 | Order of a new thread's `updated` and its first moved snapshot | upstream | M2 | `TestN127_RoomWithoutRecordTakesWatermarkAtFirstChange`, `TestN127_NoRoomsServerStartsAtZero`, `TestN127_ProvisionalMarkRetakenOnce`, `TestN127_RecordDoesNotMoveReadBackOrTrackedRoom`, `TestN127_ProvisionalFlagGoesWithMark`, `TestN127_ProvisionalFlagGoesAtAccountChange`, `TestN127_ProvisionalThreadThenJoined`, `TestN127_ProvisionalThreadThenRelisted`, `TestN127_RoomsAppearingEndsNoRoomsFallback`, `TestN127_RoomsDisappearingStartsNoRoomsFallback` | open, interim; clarification needed; found by the spec review of fix-thread-edit-unread, 2026-12-11 |
 | N128 | The divider and your own messages after the saved cursor | ours | M2 | `TestN128_OwnMessageMovesDivider`, `TestN128_OwnMessageMovesDividerBackInView`, `TestN128_OwnMessageAfterViewComes`, `TestN128_OwnMessageAfterViewMovesSelection`, `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`, `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`, `TestN128_SwitchInInputDividerAfterOwnMessage`, `TestReadLogDividerOwn` | open, interim; refines N96; found in reads.log, 2026-12-10 |
 | N129 | A message of the view part shown only by an edit in a middle trim's cut | ours | M2 | `TestN129_ViewPartShownByLogHidesUntilGapLoads` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
@@ -237,22 +237,23 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N139 | Length of room and user ids in the positions files | upstream | M2 | `TestN139_PositionsFileStaysWithinLimit`, `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`, `TestSaveOverLimitDropsLongestActiveRoomsLast`, `TestSnapshotLeftOutIsForgotten` | open, interim; found in the fix-positions-file-over-limit spec review, 2026-12-16 |
 | N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads) |
 | N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice |
-| N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile` |
-| N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why; a join or leave is written, not held (M3.1d1, decided by the user, 2026-12-17: its check reads only the sidebar) |
+| N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped`, `TestN142_RoomSetExactNeverChanged` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile`; `room_set`'s change: M3.2a1 (B2), the same |
+| N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery`, `TestN143_RoomWritesSentOnFailedRecovery` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why; a join or leave is written, not held (M3.1d1, decided by the user, 2026-12-17: its check reads only the sidebar); so are a room change, add and remove (M3.2a1, B4: a change reads only a joined room's record, an add or remove nothing) |
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
 | N145 | The link from a `~private` notice to the command it answers | upstream | M3 | `TestN145_PrivateNoticeWhileWritten`, `TestN145_RoomlessAnswerUnderItsLine`, `TestN145_RoomlessAnswerKeptOnFailure`, `TestN145_RoomlessAnswerWithNameWritten`, `TestN145_AnswerAfterTheRoomLeft` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim, set in M3.1b4 (B5): linked while the command is written with no result and the rooms are the same (or both none), shown under its line in the server log; observed: aprond sends `/help`'s notice before its result, in the command's room, by reading its source, 2026-12-17; the live check is `handcheck/m3.1b4.hc`; linking while stalled and a roomless answer's 3 lines kept by the user, 2026-12-17 (N145's Cost) |
-| N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends`, `TestN146_JoinLeaveNeverWrittenWithoutRooms`, `TestN146_JoinWrittenThenRoomsGone`, `TestN146_StalledLeaveRetryAfterRoomsGone`, `TestN146_StalledLeaveSecondRetryKeepsPendingCall`, `TestN146_JoinLateErrorAfterSecondRetryBeforeStep`, `TestN146_CommandLateErrorUnderReplacedIDIgnored`, `TestN146_JoinLateErrorUnderReplacedIDIgnored`, `TestLeaveEnd`, `TestLeaveFailedWithoutRooms` | open, interim; `room_join` and `room_leave` without `rooms` the same way (M3.1d1, found by its code and spec reviews: `this server has no rooms to join or leave`, or a failed row as `NoRoomsCapability`); the UI shows that end of a `/leave` queued before the frame as `could not leave #ops: this server has no rooms to join or leave`, M3.1d2, 2026-12-18 (`TestLeaveEnd`), and a `NoRoomsCapability` failure as `/leave #ops failed: this server has no rooms now; it may have left already`, the text agreed by the user, 2026-12-18 (`TestLeaveFailedWithoutRooms`); clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
+| N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends`, `TestN146_JoinLeaveNeverWrittenWithoutRooms`, `TestN146_JoinWrittenThenRoomsGone`, `TestN146_StalledLeaveRetryAfterRoomsGone`, `TestN146_StalledLeaveSecondRetryKeepsPendingCall`, `TestN146_JoinLateErrorAfterSecondRetryBeforeStep`, `TestN146_CommandLateErrorUnderReplacedIDIgnored`, `TestN146_JoinLateErrorUnderReplacedIDIgnored`, `TestLeaveEnd`, `TestLeaveFailedWithoutRooms`, `TestN146_RoomWritesNeedRooms`, `TestN146_RoomSetWrittenThenRoomsGone` | open, interim; `room_set`, and `room_join` and `room_leave` with a `user_id`, the same way (M3.2a1, B5, the user, 2026-12-18: `this server has no rooms to join or leave` for a write queued before the frame, `NoRoomsCapability` for one written before; their words are a2 to a4's); `room_join` and `room_leave` without `rooms` the same way (M3.1d1, found by its code and spec reviews: `this server has no rooms to join or leave`, or a failed row as `NoRoomsCapability`); the UI shows that end of a `/leave` queued before the frame as `could not leave #ops: this server has no rooms to join or leave`, M3.1d2, 2026-12-18 (`TestLeaveEnd`), and a `NoRoomsCapability` failure as `/leave #ops failed: this server has no rooms now; it may have left already`, the text agreed by the user, 2026-12-18 (`TestLeaveFailedWithoutRooms`); clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
 | N147 | A.3's "not preceded by a letter or digit": ASCII or any Unicode letter | upstream | M3 | `TestN147_HashAfterNonASCIILetterOpens` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 code and spec reviews, 2026-12-17; interim: ASCII letters and digits (brief M3.1c2, B1): `é#o` opens the `#` popup, `tag#ops` does not |
 | N148 | A legal `room_id` with no `#` form (§2.4 against A.3) | upstream | M3 | `TestN148_IDWithNoHashFormNotInserted`, `TestCompletionRoomsUnsafe` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 spec review, 2026-12-17; interim: the user's B5 (M3.1c2, 2026-12-17): listed, marked `[≈]`, and never inserted, with its own notice |
 | N149 | A command list kept for one `user_id`, asked per connection (`ext:command_list`) | upstream | M3 | `TestN149_KeptForOneUserID` | open, interim (the user, 2026-12-17: M3.1c4, B7, B8); found in M3.1c4's brief; interim: a list is kept across a reconnect as the same `user_id`, shown until the new connection's first `/` asks again, replaced by the answer and kept on a failure; dropped on another `user_id` (a tokenless guest's every connection included), sign-out, and a server frame without `ext:command_list` or `command`; a frame with `ext:command_list` and without `command` breaks the extension's rule and is never asked; observed: aprond (`3b08304`) lists `help`, `avatar`, `embed-terminal [<title>]` and `embed-append [<markdown>]` to every user, `kick` only to a room's creator or a moderator, `emoji add` only to a connection offered `ext:emoji`, by reading its source, 2026-12-17; the live check is `handcheck/m3.1c4.hc` |
 | N150 | A live joiner's name is kept (N85) against `membership.json` step 27 | upstream | M3 | `TestN150_JoinerNameKept` | open, interim (the user, 2026-12-17: M3.1d1, B6); found by M3.1d1 when `membership.json` first ran; interim: keep N85's behavior; `TestSessionFixtures` leaves the fixture's `users` state out (`fixtureIgnored`) |
-| N151 | What aprond answers to `room_join` of an unknown room and to `room_list` `not_joined` | observe | M3 | `TestIntegrationJoinLeave` | observed: aprond (a checkout 13 commits after the hand-check pin `3b08304`, at `b9ca7aa`) answers `room_join` of an unknown room with `invalid_params` and the message `Unknown room "x"`, and `room_list` `not_joined` in its own order with `members`, 2026-12-17; the demo not observed; the switcher's hand check (`handcheck/m3.1d5.hc`, M3.1d5) counts on `members` for `1 member`; still open |
+| N151 | What aprond answers to `room_join` of an unknown room, to `room_list` `not_joined`, to `room_set` and to `room_join` and `room_leave` with a `user_id` | observe | M3 | `TestIntegrationJoinLeave`, `TestIntegrationRoomWrites` | observed (M3.2a1, 2026-12-18, the same checkout `b9ca7aa`): `room_set` makes a room, a private one with `private: true` (it joins the creator, and the row has `private`), a rename and a description reach the record, `description: ""` takes the key out of the record; `room_join` with a `user_id` of the creator's room adds that user, and `room_leave` with one by a user who did not create the room is refused with `denied` and `Only the creator of <title> or a moderator can remove people from it`; from its source, not run: `denied` for adding to a room you have not joined, `too_large` for a title or description over its limits, `denied` past its private-room limit; observed: aprond (a checkout 13 commits after the hand-check pin `3b08304`, at `b9ca7aa`) answers `room_join` of an unknown room with `invalid_params` and the message `Unknown room "x"`, and `room_list` `not_joined` in its own order with `members`, 2026-12-17; the demo not observed; the switcher's hand check (`handcheck/m3.1d5.hc`, M3.1d5) counts on `members` for `1 member`; still open |
 | N152 | A gap row asked from below at the memory limit loads from above | ours | M2 | `TestN152_GapFromBelowAtLimitLoadsNewer`, `TestN152_GapFromBelowAfterViewTrimLoadsNewer`, `TestN152_GapFromAboveAtLimitTrimsToNewest`, `TestN152_HeldGapLoadAtLimitStaysForward`, `TestN152_HeldGapLoadAtLimitOverReconnect`, `TestN152_GapRowFromBelowAtLimitAsks`, `TestN152_GapShrunkFromAboveHoldsR`, `TestN152_LoadAheadFromBelowAtLimitAsksOnce` | open, interim; decided by the user, 2026-12-18; spec-architect checked; a choice of ours, no spec rule; from the fix `fix/gap-row-memory-limit` |
 | N153 | A `not_joined` answer can't say it is partial, and there is no lookup by title | upstream | M3 | `TestN153_PartialListingNoRoom`, `TestSwitchNJNoRoomsRows` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` (M3.1d3); the switcher's group and its `no room matches` take the listing as whole too, and the `no room` text points to `Ctrl+K` (M3.1d5) |
 | N154 | Where the position of missing messages sits when the tip's top is above every record delivered | ours | M2 | `TestN154_MissingAtTipTop`, `TestN154_LowerAtSeededTipNoHistory` | open, interim; found by the reviews of `fix/missing-after-position`; interim: no lower than the tip's top, as the no-history row; decided by the user, 2026-12-18 |
 | N155 | Whether a recovery that queues another for a newer head clears the position of missing messages | ours | M2 | `TestN155_LowerUntilFollowUpRecovered` | open, interim; found by the second code review of `fix/missing-after-position`; interim: no, the queued recovery's completion clears it; decided by the user, 2026-12-18 |
 | N156 | The order of a join's `room_update joined` and its answer, and a join of a room already joined | upstream | M3 | `TestN156_EitherOrderOpens` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` opening (M3.1d4) |
 | N157 | How a reply's `retry_after` combines with an id-less one in force | upstream | M2 | `TestN157_IdRetryAfterWaitsTheLonger` | open, interim; the user's choice, 2026-12-18 |
+| N158 | What a client writes to a server older than the version that defines a write | ours | M3 | `TestN158_OldServerRoomWrites`, `TestN158_SentThenOldServer` | open, interim; the user's choice, 2026-12-18 (M3.2a1, B9) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3874,6 +3875,10 @@ same spec review.
   field of the room record, say whether a user may add others?
 - Interim, until answered: offer it with `rooms`, and show `unsupported`
   when the server answers it (D§12 M3, room management).
+- The client's half (slice M3.2a1, B3): an add or remove answered with
+  `unsupported` ends as the server's error, no failed entry, and is
+  never sent again. The words are a4's (`/invite`, `/remove`).
+- Tests: `TestN126_UnsupportedEndsMemberWrite` (`internal/client`).
 
 ### N127. Order of a new thread's `updated` and its first moved snapshot (§4.2.3, §4.3.1, §4.4, §4.2.1)
 
@@ -4293,8 +4298,16 @@ meanwhile`.
   the input's words), `TestN142_NickNewestWinsOverAWaitingWrite`
   (`internal/ui`: queued behind a waiting name write),
   `TestN142_NickAfterTheOutboxIsDropped` (`internal/ui`: a write the
-  outbox dropped no longer waits). Emoji and `room_set` pin theirs with
-  their slices.
+  outbox dropped no longer waits). Emoji pins its with its slice.
+- A change of a room, `room_set` with `room_id` (slice M3.2a1, B2): the
+  check compares the room's record with the title and description
+  given, exactly, an absent one counting as `""`; equal before any
+  write of the change ran (never written, or each write answered
+  `retry_after`, N113), it is done with nothing sent. It keeps no
+  base and never fails as `changed meanwhile`: the newest change wins,
+  as `me {name}`'s does, so a title another member set meanwhile is
+  overwritten. Cost: a title the server normalizes is sent again each
+  time. Test: `TestN142_RoomSetExactNeverChanged` (`internal/client`).
 
 ### N143. A write that sets state in a room whose recovery failed (§1.2; D§5.4)
 
@@ -4326,10 +4339,18 @@ could send the write again over another device's change.
   only the sidebar's rows, which this connection's listing refreshed, not
   the room's history, so the reason above does not apply to them. They are
   written on a failed recovery, in their room's queue; on a connection live
-  without a listing (N62) they are sent unchecked as before. Every other
-  write that sets state keeps the hold.
+  without a listing (N62) they are sent unchecked as before.
+- The room writes (slice M3.2a1, B4): a change of a room (`room_set`)
+  and an add or remove (`room_join` and `room_leave` with `user_id`) are
+  not held either. A change's check reads only the room's record, and
+  only for a joined room on a listed connection, whose record the
+  listing and `updated` keep current (§4.2.1, §4.2.3); any other room's
+  change is sent unchecked. An add or remove reads nothing. A create is
+  a creating write, never checked. Every other write that sets state
+  keeps the hold.
 - Tests: `TestN143_IntentWaitsOnFailedRecovery`,
-  `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery`.
+  `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery`,
+  `TestN143_RoomWritesSentOnFailedRecovery`.
 
 ### N144. Line breaks in a `command`'s `body.text` (§4.1)
 
@@ -4462,6 +4483,15 @@ Unsupported method` as the rejection (wire README, operations).
   a new id also as another user; the pending call is then the old user's,
   and its late error does not end the new user's entry; a same-user
   retry keeps the call pending, as above).
+- M3.2a1 (B5, the user, 2026-12-18): `room_set`, and `room_join` and
+  `room_leave` with a `user_id`, are written to a connection with `rooms`
+  only, as a join of yourself is: queued before the frame on one without,
+  each ends with `this server has no rooms to join or leave`, never
+  written and never sent as a `command`
+  (`TestN146_RoomWritesNeedRooms`); written before on a connection that
+  dropped, it fails as `NoRoomsCapability`
+  (`TestN146_RoomSetWrittenThenRoomsGone`). The words a2 to a4 show are
+  theirs.
 
 ### N147. A `#` reference after a letter that is not ASCII (A.3)
 
@@ -4554,7 +4584,7 @@ needs it).
 - Code and tests: `internal/client/names.go` (`noteJoiners`);
   `TestN150_JoinerNameKept`.
 
-### N151. What aprond answers to a join of an unknown room and to the listing of rooms not joined (§4.2.1, §4.2.2)
+### N151. What aprond answers to a join of an unknown room, to the listing of rooms not joined, and to `room_set` and the adds and removes (§4.2.1, §4.2.2, §4.2.4)
 
 Observed, not a question: the spec has no `not_found` code (§1.1), and
 does not say how a server answers `room_join` of a room it does not show.
@@ -4567,7 +4597,22 @@ does not say how a server answers `room_join` of a room it does not show.
   own order, each with `members`. The demo was not observed.
 - The session keeps the order the server gives and ends a join with the
   server's error, whatever its code.
-- Test: `TestIntegrationJoinLeave` (`-tags integration`).
+- Observed (M3.2a1, 2026-12-18, the same checkout): `room_set` without
+  `room_id` makes a room, and with `private: true` a private one, whose
+  row has `private`; with `room_id` and a title and description it
+  changes the record, and `description: ""` takes the key out of the
+  record a member is sent. `room_join` with a `user_id` adds that user
+  to a room the sender created (the added user is sent the room, with
+  its description). `room_leave` with the creator's `user_id`, by
+  another member, ends with `denied` and `Only the creator of <title>
+  or a moderator can remove people from it`. From its source
+  (`aprond/rooms.go`), not run: `denied` when adding to a room you have
+  not joined, `too_large` for a title or description over its limits,
+  `denied` past its limit of private rooms (a thread made without
+  `private` takes its parent's). The session sends each as asked and
+  ends the write with the server's error, whatever its code.
+- Tests: `TestIntegrationJoinLeave`, `TestIntegrationRoomWrites`
+  (`-tags integration`).
 
 ### N152. A gap row asked from below at the memory limit loads from above (ours)
 
@@ -4704,6 +4749,36 @@ Clarification needed (upstream).
 - Related: N61, N119.
 - Code and test: `internal/client/loop.go` (`endWaitLeft`);
   `TestN157_IdRetryAfterWaitsTheLonger`.
+
+### N158. A write that a server older than its version would misread (§4.2.2, §4.2.4)
+
+Ours, not a spec question.
+
+- Facts (protocol/HISTORY.md): from v10 `room_set` merges, so a field left
+  out keeps its value; before, a field left out was cleared, so a change
+  of the title alone cleared the description. From v7 `room_join` and
+  `room_leave` may take a `user_id`; before, they took none, so an add or
+  remove would join or remove the user who asked.
+- Question: what does a client do with a write that a server older than
+  its version would misread, and a client that targets v11 and stays
+  compatible with v10 can meet one (a server frame says `apron` 9 or
+  6)?
+- Interim answer (the user, 2026-12-18, M3.2a1, B9): a change (`room_set`
+  with `room_id`) is never written to a server whose frame says `apron`
+  below 10, and an add or remove (`room_join` or `room_leave` with
+  `user_id`) never to one below 7. One never sent ends with the client's
+  own error (`ErrOldServer`, words for a2 to a4), never written and never
+  sent as a `command`, as N146's no-rooms case; one that may have run
+  (written before, or stalled) fails as N146's do, as `NoRoomsCapability`
+  (`TestN158_SentThenOldServer`). A create is written whatever the
+  version. A write queued before the server frame waits for it. A frame
+  with no `apron` counts as too old: the safe reading of a missing
+  required field (spec 3.1).
+- What would settle it: nothing needs the spec; a server frame that
+  names the versions it keeps.
+- Related: N146.
+- Code and test: `internal/client/outbox.go` (`tooOld`, `lacks`);
+  `TestN158_OldServerRoomWrites`, `TestN158_SentThenOldServer`.
 
 ## Closed
 

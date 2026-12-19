@@ -73,10 +73,19 @@ type Command struct {
 // capability's request is never sent without it; B8 of slice M3.1b2).
 const ErrNoCommands = "this server has no commands"
 
-// ErrNoRooms is the message of the error a join or leave ends with when
-// the connection it would be written to lacks the rooms capability (§4,
-// as ErrNoCommands; N146).
+// ErrNoRooms is the message of the error a join, leave, room_set, add or
+// remove ends with when the connection it would be written to lacks the
+// rooms capability (§4, as ErrNoCommands; N146). Its words name a join or
+// leave alone; a2 to a4 word it for their writes (M3.2a1, B5).
 const ErrNoRooms = "this server has no rooms to join or leave"
+
+// ErrOldServer is the message of the error a room change, add or remove
+// ends with when the connection it would be written to is a server whose
+// frame says an apron below the version that defines it (10 for a
+// room_set with room_id, 7 for a room_join or room_leave with user_id): an
+// older server would misread it (N158; M3.2a1, B9). Its words are a2 to
+// a4's to word, as ErrNoRooms's.
+const ErrOldServer = "this server is too old for that"
 
 // CommandDone is a command that ended: its result came (Err nil), or it
 // ended with an error, which is no failed entry (docs/DESIGN.md §5.4).
@@ -141,8 +150,10 @@ const (
 	NoCommands
 	// NoRoomsCapability: a join or leave written on an earlier connection,
 	// with no answer, and the connection it would be written to again
-	// lacks the rooms capability (N146, as NoCommands). It may have run
-	// (MayBePosted).
+	// lacks the rooms capability (N146, as NoCommands), or a room change,
+	// add or remove written on an earlier connection, or stalled on this
+	// one, whose server frame now says an apron too old for it (N158: no
+	// new cause, since lacks covers both). It may have run (MayBePosted).
 	NoRoomsCapability
 )
 
@@ -180,9 +191,20 @@ type OutboxEntry struct {
 	// Post and Command are zero.
 	Name string
 	// Room is the room of a join or leave (Method proto.MethodRoomJoin or
-	// proto.MethodRoomLeave); its Post and Command are zero.
-	Room  string
-	State EntryState
+	// proto.MethodRoomLeave) or of an add or remove with a User, or of a
+	// change of a room (Method proto.MethodRoomSet, Create false), or the
+	// parent of a create of a thread (Create); its Post and Command are
+	// zero.
+	Room string
+	// User is the user_id of an add or remove (Method proto.MethodRoomJoin
+	// or proto.MethodRoomLeave); "" for a join or leave of yourself.
+	User string
+	// Create, Private and Fields are what a room_set entry sets (slice
+	// M3.2a1): a create or a change, whether the room is made private, and
+	// the fields given.
+	Create, Private bool
+	Fields          RoomFields
+	State           EntryState
 	// Written is when it was last written; zero when never.
 	Written time.Time
 	// NoReply: Sending for NoReplyAfter. Stalled: Sending for
@@ -224,6 +246,11 @@ type OutboxChanged struct {
 	// Memberships are the joins and leaves that ended since the last
 	// event (slice M3.1d1).
 	Memberships []MembershipDone
+	// RoomSets are the creates and changes of rooms, and Members the adds
+	// and removes of someone, that ended since the last event (slice
+	// M3.2a1).
+	RoomSets []RoomSetDone
+	Members  []MemberDone
 }
 
 // Confirmed is a post that got its result: it was posted.
@@ -278,7 +305,9 @@ func paramsOf(p Post) postParams {
 
 // write is an outbox write other than a post (docs/DESIGN.md §5.4). check
 // and build run on the session loop, except build of a creating write,
-// which enqueue calls once with a nil state. method, queue and creates
+// which enqueue calls once with a nil state, and enqueueMeasured's one
+// build with a nil state of a write that sets state, to measure its
+// frame: a build must not read st when it is nil. method, queue and creates
 // may run on any goroutine: they read only the write's own fields.
 type write interface {
 	// method is the request's method.
@@ -339,8 +368,8 @@ type entry struct {
 	writtenWall time.Time
 	noReply     bool
 	stalled     bool
-	// pending: a command, join or leave that failed as NoCommands or
-	// NoRoomsCapability, whose write may still be answered on this
+	// pending: a command, join, leave or room write that failed as
+	// NoCommands or NoRoomsCapability, whose write may still be answered on this
 	// connection (N146).
 	pending bool
 	retryAt time.Time
@@ -348,6 +377,9 @@ type entry struct {
 	retries waitCount
 	// writes counts the writes that may have reached the server.
 	writes int
+	// notRun counts the writes answered retry_after, which did not run
+	// (N113); writes == notRun: none of its writes ran.
+	notRun int
 	// maybe: it failed with no usable answer after a write (Expired,
 	// InvalidReply, OtherUser or Changed once written), so it may have
 	// been posted or applied;
@@ -388,6 +420,10 @@ type outbox struct {
 	names []NameDone
 	// memberships are the joins and leaves that ended since then.
 	memberships []MembershipDone
+	// roomSets and members are the room_set and add or remove writes that
+	// ended since then.
+	roomSets []RoomSetDone
+	members  []MemberDone
 }
 
 // ErrEmptyPost: a post without text is invalid_params (§3.5.1).
@@ -595,6 +631,13 @@ func (s *Session) RetrySend(key uint64) {
 				// The call pending under the replaced id was the previous
 				// user's: its late answer is not this entry's (N146).
 				q.pending = false
+				if q.w != nil {
+					// A new operation: the previous user's writes are not
+					// its own, so it holds already when none of this
+					// user's runs (RoomSetDone.Holds). A post keeps its
+					// count, read only for Resent.
+					q.writes, q.notRun = 0, 0
+				}
 			}
 			// Answered or given up: the 60 s rule runs again from its next
 			// write.
@@ -669,6 +712,7 @@ func (e *entry) view(held bool) OutboxEntry {
 	name, _ := e.name()
 	mw, _ := e.membership()
 	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, Command: cmd, Name: name, Room: mw.room, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
+	e.roomsView(&v)
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
 	if e.fail != nil {
 		f := *e.fail
@@ -689,8 +733,8 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 		return OutboxChanged{}, false
 	}
 	ob.dirty = false
-	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships}
-	ob.confirmed, ob.commands, ob.names, ob.memberships = nil, nil, nil, nil
+	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members}
+	ob.confirmed, ob.commands, ob.names, ob.memberships, ob.roomSets, ob.members = nil, nil, nil, nil, nil, nil
 	held := map[string]bool{}
 	seen := map[string]bool{}
 	for _, e := range ob.entries {
@@ -795,7 +839,7 @@ func (l *loop) writable(now time.Time) []*entry {
 				}
 				// Never written: it ends as an error result (slice
 				// M3.1b2, B8; M3.1d1); the entry behind it is the head now.
-				ob.endWithout(e)
+				ob.endWithout(e, l.tooOld(e) && l.server.HasCapability(e.capability()))
 				ob.entries = slices.Delete(ob.entries, i, i+1)
 				ob.dirty = true
 				i--
@@ -805,9 +849,11 @@ func (l *loop) writable(now time.Time) []*entry {
 			if !e.intent() {
 				break
 			}
-			if _, isMembership := e.membership(); !isMembership && l.phase(q) == PhaseFailed {
+			if !e.readsNoHistory() && l.phase(q) == PhaseFailed {
 				// N143: a join or leave is no exception to hold: its check
-				// reads only the sidebar rows, no history (M3.1d1, B1).
+				// reads only the sidebar rows, no history (M3.1d1, B1); nor
+				// are the room writes' (M3.2a1, B4): a change's reads the
+				// room's record, an add or remove's nothing.
 				// Another write's check would read the state from before the
 				// drop. It waits, and holds its queue, until a recovery
 				// completes. An unconfirmed one that waits past the 60 s
@@ -833,6 +879,11 @@ func (l *loop) writable(now time.Time) []*entry {
 				if m, ok := e.membership(); ok {
 					ob.memberships = append(ob.memberships, m.done(e.key, nil))
 				}
+				// A room change holds already only when none of its writes
+				// ran: never written, or each answered retry_after (N113);
+				// else it ran (found by the code and spec reviews, and the
+				// re-check of their fixes).
+				ob.roomsEnded(e, nil, nil, e.writes == e.notRun)
 				ob.entries = slices.Delete(ob.entries, i, i+1)
 				ob.dirty = true
 				i--
@@ -875,9 +926,9 @@ func (l *loop) writable(now time.Time) []*entry {
 				continue
 			}
 			if l.lacks(e) {
-				// N146: R on a stalled command, join or leave, after a
-				// server frame dropped its capability (§3.1 replaces the
-				// last): not written again. It was written, so it may have
+				// N146: R on a stalled command, join, leave or room write,
+				// after a server frame dropped its capability (§3.1
+				// replaces the last): not written again. It was written, so it may have
 				// run (N4).
 				e.state, e.fail, e.maybe, e.pending = Failed, &Failure{Cause: e.noCapability()}, true, true
 				e.sendEnded()
@@ -893,8 +944,8 @@ func (l *loop) writable(now time.Time) []*entry {
 }
 
 // capability is the capability e's write is never written without (§4;
-// N146): command for a command, rooms for a join or leave; "" for any
-// other entry.
+// N146): command for a command, rooms for a join, leave or room write;
+// "" for any other entry.
 func (e *entry) capability() string {
 	if _, ok := e.command(); ok {
 		return "command"
@@ -902,27 +953,54 @@ func (e *entry) capability() string {
 	if _, ok := e.membership(); ok {
 		return "rooms"
 	}
+	if e.w != nil && isRoomsWrite(e.w) {
+		return "rooms"
+	}
 	return ""
+}
+
+// readsNoHistory reports a join, leave or room write: its check reads no
+// history, so a room's failed recovery does not hold it (N143).
+func (e *entry) readsNoHistory() bool {
+	_, ok := e.membership()
+	return ok || (e.w != nil && isRoomsWrite(e.w))
 }
 
 // lacks reports an entry whose capability the connection's server frame
 // lacks (N146).
 func (l *loop) lacks(e *entry) bool {
 	c := e.capability()
-	return c != "" && (l.server == nil || !l.server.HasCapability(c))
+	return c != "" && (l.server == nil || !l.server.HasCapability(c)) || l.tooOld(e)
+}
+
+// tooOld reports a room change or an add or remove whose connection's
+// server frame says an apron below its version (N158, B9; HISTORY.md: v10
+// made room_set merge, v7 gave room_join and room_leave a user_id). A
+// create is written whatever the version.
+func (l *loop) tooOld(e *entry) bool {
+	min := 0
+	switch w := e.w.(type) {
+	case roomSetWrite:
+		if !w.creates() {
+			min = 10
+		}
+	case memberWrite:
+		min = 7
+	}
+	return min > 0 && l.server != nil && l.server.Apron < min
 }
 
 // noCapability is the failure of an entry that lacks its capability after
 // a write that may have run (N146).
 func (e *entry) noCapability() FailCause {
-	if _, ok := e.membership(); ok {
+	if e.capability() == "rooms" {
 		return NoRoomsCapability
 	}
 	return NoCommands
 }
 
-// ended reports e's command, join or leave as done with err (nil for a
-// result). ob.mu held.
+// ended reports e's command, join, leave or room write as done with err
+// (nil for a result). ob.mu held.
 func (ob *outbox) ended(e *entry, err *proto.Error) {
 	if c, ok := e.command(); ok {
 		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: err})
@@ -930,13 +1008,17 @@ func (ob *outbox) ended(e *entry, err *proto.Error) {
 	if m, ok := e.membership(); ok {
 		ob.memberships = append(ob.memberships, m.done(e.key, err))
 	}
+	ob.roomsEnded(e, nil, err, false)
 }
 
 // endWithout ends e, never written, with the client's own error for a
 // server without its capability (N146).
-func (ob *outbox) endWithout(e *entry) {
+func (ob *outbox) endWithout(e *entry, tooOld bool) {
 	msg := ErrNoCommands
-	if e.capability() == "rooms" {
+	switch {
+	case tooOld:
+		msg = ErrOldServer
+	case e.capability() == "rooms":
 		msg = ErrNoRooms
 	}
 	ob.ended(e, &proto.Error{Message: msg})
@@ -1104,6 +1186,8 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 			// comes or goes by room_update.
 			ob.memberships = append(ob.memberships, m.done(e.key, nil))
 		}
+		// Slice M3.2a1, B4: a room_set's result carries the room_id.
+		ob.roomsEnded(e, res, nil, false)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case err == nil:
 		// Posted, whatever state the entry was in meanwhile (failed by an
@@ -1129,13 +1213,13 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		}
 		ob.confirmed = append(ob.confirmed, done)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
-	case (!prev || isMembershipWrite(e.w)) && e.pending && e.state != Sending && errors.As(err, &pe):
+	case (!prev || isMembershipWrite(e.w) || isRoomsWrite(e.w)) && e.pending && e.state != Sending && errors.As(err, &pe):
 		// N146: the late error of a write that failed as NoCommands or
 		// NoRoomsCapability on this connection, failed still or queued
-		// again by an R the loop has not stepped yet: the command, join or
-		// leave is done, with its error (B6). A join or leave also under an
-		// id R replaced: R gives it a new id (§5.4), and the pending call
-		// is the only one this connection can answer. R as another user
+		// again by an R the loop has not stepped yet: the command, join,
+		// leave or room write is done, with its error (B6). A join, leave or room write
+		// also under an id R replaced: R gives it a new id (§5.4), and the
+		// pending call is the only one this connection can answer. R as another user
 		// clears pending (the call was the old user's), so that user's
 		// error does not end the new user's entry (found by the second
 		// code review and its re-check). A command gets a new id only for
@@ -1158,6 +1242,7 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 	case pe.Code == proto.CodeRetryAfter:
 		// N113: taken as not executed; wait, then the same id and params.
 		over := e.retries.note(MaxRetryAfters)
+		e.notRun++
 		e.state, e.retryAt = Queued, time.Now().Add(clampedWait(pe))
 		if over {
 			// The third fails it; its delay is kept, and R waits it out
@@ -1181,6 +1266,12 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		// failed entry, the UI says the error.
 		m, _ := e.membership()
 		ob.memberships = append(ob.memberships, m.done(e.key, pe))
+		ob.entries = slices.Delete(ob.entries, i, i+1)
+	case e.w != nil && isRoomsWrite(e.w):
+		// Slice M3.2a1, B3, B4: any other error ends a room_set or an add
+		// or remove, as it does a join or leave; `unsupported` among them,
+		// and it is never sent again (N126).
+		ob.roomsEnded(e, nil, pe, false)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case pe.Code == proto.CodeTooLarge:
 		e.state, e.fail = Failed, &Failure{Cause: TooLarge, Err: pe}

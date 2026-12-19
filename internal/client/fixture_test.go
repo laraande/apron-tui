@@ -61,8 +61,7 @@ var fixtureSkips = map[string]string{
 	"ext-without-capability.json":                            "saves: M3",
 	"message-saves.json":                                     "saves: M3",
 	"reactions.json":                                         "the react operation: M3",
-	"request-errors.json":                                    "editMessage and createRoom: M3; its sends and its command are TestRequestErrorsSends",
-	"rooms.json":                                             "room operations: M3",
+	"request-errors.json":                                    "editMessage: M3.5a; its sends, its command and its createRoom are TestRequestErrorsSends",
 	"sign-in.json":                                           "users state and the token resume: M2.4 and M3",
 	"status-seen.json":                                       "status, seen, and users state: M4",
 	"status.json":                                            "status and mute: M4",
@@ -117,7 +116,7 @@ type fixtureVariant struct {
 // supportedSteps and supportedState are what the runner can drive and
 // check in this increment.
 var (
-	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true}
+	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true}
 	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true}
 )
 
@@ -310,6 +309,10 @@ func (r *fxRun) step(i int) {
 			r.membership(op == "joinRoom", arg)
 		case "listRooms":
 			r.listRooms(arg)
+		case "createRoom":
+			r.createRoom(arg)
+		case "updateRoom":
+			r.updateRoom(arg)
 		case "expect":
 			synctest.Wait()
 			r.drain()
@@ -378,6 +381,54 @@ func (r *fxRun) membership(join bool, arg jsontext.Value) {
 	r.ops[p.As], r.opKeys[k] = "pending", p.As
 }
 
+// createRoom runs a createRoom operation: room_set with only the keys
+// given, pending until its result or error (wire README, operations).
+func (r *fxRun) createRoom(arg jsontext.Value) {
+	r.t.Helper()
+	var p struct {
+		As          string  `json:"as"`
+		Parent      string  `json:"parent_room_id"`
+		Title       *string `json:"title"`
+		Description *string `json:"description"`
+	}
+	unmarshalT(r.t, arg, &p)
+	k, err := r.h.s.CreateRoom(NewRoom{Parent: p.Parent, RoomFields: RoomFields{Title: p.Title, Description: p.Description}})
+	if err != nil {
+		r.t.Fatalf("createRoom %s: %v", p.As, err)
+	}
+	r.ops[p.As], r.opKeys[k] = "pending", p.As
+}
+
+// updateRoom runs an updateRoom operation: only the keys of the patch, a
+// null one sent as "" (wire README, operations).
+func (r *fxRun) updateRoom(arg jsontext.Value) {
+	r.t.Helper()
+	var p struct {
+		As   string `json:"as"`
+		Room string `json:"room"`
+	}
+	unmarshalT(r.t, arg, &p)
+	var patch map[string]jsontext.Value
+	unmarshalT(r.t, arg, &patch)
+	var f RoomFields
+	for k, dst := range map[string]**string{"title": &f.Title, "description": &f.Description} {
+		v, ok := patch[k]
+		if !ok {
+			continue
+		}
+		s := ""
+		if string(v) != "null" {
+			unmarshalT(r.t, v, &s)
+		}
+		*dst = &s
+	}
+	k, err := r.h.s.UpdateRoom(p.Room, f)
+	if err != nil {
+		r.t.Fatalf("updateRoom %s: %v", p.As, err)
+	}
+	r.ops[p.As], r.opKeys[k] = "pending", p.As
+}
+
 // listRooms runs a listRooms operation without parent_room_id: the ask for
 // the rooms not joined, pending until the snapshot (wire README).
 func (r *fxRun) listRooms(arg jsontext.Value) {
@@ -427,6 +478,16 @@ func (r *fxRun) outbox(oc OutboxChanged) {
 	}
 	for _, d := range oc.Memberships {
 		// A join or leave ends with its result or an error, never failed.
+		if as, ok := r.opKeys[d.Key]; ok {
+			r.ops[as] = "fulfilled"
+			if d.Err != nil {
+				r.ops[as] = "rejected"
+			}
+			delete(r.opKeys, d.Key)
+		}
+	}
+	for _, d := range oc.RoomSets {
+		// A create or change ends with its result or an error, never failed.
 		if as, ok := r.opKeys[d.Key]; ok {
 			r.ops[as] = "fulfilled"
 			if d.Err != nil {
@@ -750,9 +811,9 @@ func TestReconnectHistoryOurOrder(t *testing.T) {
 	}
 }
 
-// request-errors is skipped for its edit and room operations (M3). Its
-// sends and its command run here: the fixture without those two
-// operations and the steps that answer them. A rejected post fails and is
+// request-errors is skipped for its edit operation (M3.5a). Its sends, its
+// createRoom and its command run here: the fixture without the edit and the
+// steps that answer it. A rejected post fails and is
 // discarded (the runner's x); the next post in the room goes on (wire
 // README, operations).
 //
@@ -772,8 +833,8 @@ func TestRequestErrorsSends(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := fx.Variants[0]
-	m3 := map[string]bool{"editMessage": true, "createRoom": true}
-	drop := map[string]bool{} // their labels, and their requests' labels
+	m3 := map[string]bool{"editMessage": true}
+	drop := map[string]bool{} // its label, and its request's label
 	var steps []map[string]jsontext.Value
 	for _, st := range v.Steps {
 		var lbl struct {
@@ -800,22 +861,20 @@ func TestRequestErrorsSends(t *testing.T) {
 			steps = append(steps, st)
 		}
 	}
-	if len(drop) != 5 {
-		t.Fatalf("dropped %v, want 2 operations and their requests, and the command's request: the fixture changed", drop)
+	if len(drop) != 3 {
+		t.Fatalf("dropped %v, want the edit and its request, and the command's request: the fixture changed", drop)
 	}
 	v.Steps = steps
 	var ops map[string]string
 	unmarshalT(t, fx.Expected["operations"], &ops)
-	for _, as := range []string{"edit-denied", "room-denied"} {
-		delete(ops, as)
-	}
+	delete(ops, "edit-denied")
 	want := map[string]jsontext.Value{}
 	for k, val := range fx.Expected {
 		want[k] = val
 	}
 	want["operations"], _ = json.Marshal(ops)
-	if len(ops) != 5 || ops["unsupported"] != "rejected" {
-		t.Fatalf("operations %v, want the 4 sends and the command", ops)
+	if len(ops) != 6 || ops["unsupported"] != "rejected" || ops["room-denied"] != "rejected" {
+		t.Fatalf("operations %v, want the 4 sends, the createRoom and the command", ops)
 	}
 	for _, rpc := range []bool{false, true} {
 		synctest.Test(t, func(t *testing.T) { runVariant(t, v, want, rpc) })

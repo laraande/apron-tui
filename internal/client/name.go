@@ -13,7 +13,7 @@ import (
 
 // nameQueue is the queue the name write waits in: no room's, so that it
 // never waits behind a room's posts or commands (B1). A room_id is an
-// opaque id (§2.1) that cannot hold a NUL.
+// opaque id (§2.4) that cannot hold a NUL.
 const nameQueue = "\x00me"
 
 // NameDone is a name write that ended: its result came (Err nil), or an

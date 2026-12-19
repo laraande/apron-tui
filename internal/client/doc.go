@@ -50,6 +50,8 @@
 //     as RoomList when they change: listings, room_update, rooms learned
 //     from messages, the ready and failed marks, a thread's changed mark.
 //   - membership.go: the join and leave writes (room_join, room_leave).
+//     roomwrites.go: the room_set writes (create, change) and the add and
+//     remove of someone (room_join, room_leave with a user_id).
 //     notjoined.go: the rooms not joined, kept as the NotJoined snapshot
 //     beside RoomList (its state lives in the sidebar of roomlist.go).
 //   - outbox.go, unread.go, view.go, bell.go, identity.go, users.go,

@@ -85,13 +85,24 @@ func (w membershipWrite) build(*sessionState) any { return membershipParams{w.ro
 // connection's, the previous account's or what messages taught, so the
 // write is sent and the server decides (found by the second code review).
 func (w membershipWrite) check(st *sessionState) verdict {
-	if !st.side.listed {
-		return sendIt
-	}
-	if (st.side.rows[w.room] != nil) == w.join {
+	joined, known := st.side.joined(w.room)
+	if known && joined == w.join {
 		return holds
 	}
 	return sendIt
+}
+
+// joined reports whether room is a joined room, a row of the sidebar, with
+// known false when the rows do not say: live without this connection's
+// listing (N62, N84) they may be the last connection's, the previous
+// account's or what messages taught. The checks that read what the session
+// holds of a room as current read it here (the join's and leave's, and the
+// change's of a room, M3.2a1).
+func (sb *sidebar) joined(room string) (joined, known bool) {
+	if !sb.listed {
+		return false, false
+	}
+	return sb.rows[room] != nil, true
 }
 
 // membership is e's join or leave; false for any other entry.

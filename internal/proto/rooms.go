@@ -11,6 +11,7 @@ const (
 	MethodRoomUpdate = "room_update"
 	MethodRoomJoin   = "room_join"  // §4.2.2
 	MethodRoomLeave  = "room_leave" // §4.2.2
+	MethodRoomSet    = "room_set"   // §4.2.4
 	MethodHistory    = "history"
 	MethodReactions  = "reactions"
 )

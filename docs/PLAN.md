@@ -87,8 +87,8 @@ and adds something the user can run or check.
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | done |
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | done |
 | **M2.5** | Tooling, alongside the M2 review and the first M3 PRs (it holds neither back): the docs describe how work is done now (`docs/PROCESS.md`); the parked slice-build chain's machinery removed; the gaps it left closed; a thin workflow from a brief to an open PR (`docs/TOOLING.md`, "Now") — sliced | One real backlog bug goes from its fix brief to an open PR in a single run | done |
-| **M3.1** | After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands and completion; rooms not joined, `/join` and `/leave` — sliced | Each feature as it lands | in progress |
-| **M3.2** | Room management: `/create`, `/rename`, `/describe`, `/add`, `/remove` — sliced | `/create` a room and rename it | next |
+| **M3.1** | After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands and completion; rooms not joined, `/join` and `/leave` — sliced | Each feature as it lands | done |
+| **M3.2** | Room management: `/create`, `/create-private`, `/rename`, `/topic`, `/invite`, `/remove` (DESIGN §8.15) — sliced | `/create` a room and rename it | in progress |
 | **M3.3** | Mentions: `@` completion and `body.mentions` — sliced | Mention someone; their client counts it | next |
 | **M3.4** | Replies: `r`, the reply bar, long messages folded — sliced | Reply to a message | next |
 | **M3.5** | Edit and delete, moving a message — sliced | Edit and delete your message | next |
@@ -430,41 +430,11 @@ slices runs on the first M3 slices (Next).
 | **d** the thin workflow | A small workflow from a brief to an open PR. Its three rules: a run never ends for a question (it finishes what does not depend on the answer and lists the open questions at the end); it never checks an agent by parsing its text or commands (a step passes when `make check`, the tests or the hand check pass); a change to the workflow needs a run that failed because of it. Acceptance: one real backlog bug goes from its fix brief to an open PR in a single run | none (tooling) | done | #310 |
 | **e** the scripts in use move out of .claude/chain/ | Optional, decided after d: `rebase.py`, `fix_lane.py`, `fold.py`, `worktree.py`, `backlog_merge.py`, `maintain.py` and what is left of `nits.py` and `proposals.py`, with `printsafe.py`, get a folder named for what they do, with the Makefile, the skills and the merge driver's path following | none (tooling) | done | #318 |
 
-### Other work
-
-| PR | What landed |
-|---|---|
-| #1 | DESIGN revision 3 and the PR-based workflow |
-| #2 | NOTES.md Tracker |
-| #3 | CI (Linux, macOS), staticcheck, govulncheck, CodeQL, Go 1.27.4 |
-| #4 | Increment plan, testing standard, Pi 5 target |
-| #9 | CLAUDE.md: UI work in small slices |
-| #16 | `docs/BACKLOG.md` |
-| #17 | `README.md` user guide |
-| #26 | Conventional Commits |
-| #27 | An older build refuses newer files instead of deleting them (DESIGN §7.7) |
-| #30 | Connection state readable in the debug log |
-| #32 | One debug log per server, with a run id |
-| #36 | CLAUDE.md: commit layout, hand check, re-checks, worktrees, PR summary |
-| #37 | `docs/PLAN.md`: done history, design coverage, the M2.2 slices |
-| #38 | CI: pull requests tested on Linux amd64 and arm64, macOS after merge |
-| #39 | CI: a newer run on `main` cancels the older one |
-| #41 | Mockup previews on GitHub Pages; actionlint in CI |
-| #42 | The Pages site's index of the plan; `tools/` standard library only |
-| #43 | The project journal on the Pages site |
-| #44 | CI: macOS tests nightly instead of on each push to `main` |
-| #45 | The Pages site's list of every mockup, at `/mockups/` |
-| #46 | A link to the repository on the Pages site's journal, plan and mockups list |
-| #48 | Pages: a description edit no longer drops a waiting preview build |
-| #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
-| #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
-| #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
-
-## Now: M3.1, checkpoints, commands, joining rooms
+### M3.1: checkpoints, commands, joining rooms
 
 Agreed 2026-12-16 (the user), after the M2 review (done, #361), as
 one increment with rows a to o; on 2026-12-18 rows e to o became the
-increments M3.2 to M3.11 (the user; "Planned: M3.2 to M3.11"), so M3.1
+increments M3.2 to M3.11 (the user; "Planned: M3.3 to M3.11"), so M3.1
 holds a to d. Item numbers are those of "Design coverage", M3. Each slice
 is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
 row's scope is its own PR, merged before that slice starts. The
@@ -496,7 +466,7 @@ room; the switcher's group became d5.
 | **d2** `/leave` | `/leave` (DESIGN §8.7) leaves the room or thread in view through the outbox, with a question before leaving a private one; the paths `/join` shares: without `rooms` sent as a `command`, or a notice; signed out; offline, queued | item 14 (leaving, with commands) | done; brief `docs/briefs/M3.1d2.md`; closes item 14's leaving (with commands) | #394 |
 | **d3** `/join` | After d2. `/join #room` (DESIGN §8.7): a room looked up by ID, then title, among the joined rooms, then the last listing of the rooms not joined, asking for the listing once when not found; the join queued through the outbox, with its texts; join entries get no row (BACKLOG). Split at its brief (the user, 2026-12-18): opening the joined room is d4 | item 14 (joining with `/join`) | done; brief `docs/briefs/M3.1d3.md`; closes item 14's joining with `/join` (opening the joined room is d4) | #399 |
 | **d4** open once joined | After d3. A room `/join` joined opens once its `room_update joined` comes, unless the user edited the draft or moved first; after an overlay, popup or question closes; the newest `/join` opens; the connection ending ends the wait | item 14 (the joined room opening) | done; brief `docs/briefs/M3.1d4.md`; closes item 14's joined room opening | #407 |
-| **d5** switcher group | After d4. With `rooms`, the switcher lists the rooms not joined as a group under the joined ones, each with its member count, and `Enter` joins and opens one (DESIGN §8.4). The sidebar's heading for them stays in docs/BACKLOG.md; threads not joined go to j | item 14 (the switcher's rooms not joined) | in review; brief `docs/briefs/M3.1d5.md`; closes item 14's switcher group (item 14 done with d5) | #412 |
+| **d5** switcher group | After d4. With `rooms`, the switcher lists the rooms not joined as a group under the joined ones, each with its member count, and `Enter` joins and opens one (DESIGN §8.4). The sidebar's heading for them stays in docs/BACKLOG.md; threads not joined go to j | item 14 (the switcher's rooms not joined) | done; brief `docs/briefs/M3.1d5.md`; closes item 14's switcher group (item 14 done with d5) | #412 |
 
 **Changes:** 2026-12-16, row b split into b1 (the command table and
 the line-break bug), b2 (server commands) and b3 (local commands); its
@@ -504,7 +474,55 @@ criteria went to b2 and b3 (the user).
 2026-12-16, b2's command log moved to a new row b4, for b2's size;
 b2 keeps its criteria (the user).
 
-## Planned: M3.2 to M3.11
+### Other work
+
+| PR | What landed |
+|---|---|
+| #1 | DESIGN revision 3 and the PR-based workflow |
+| #2 | NOTES.md Tracker |
+| #3 | CI (Linux, macOS), staticcheck, govulncheck, CodeQL, Go 1.27.4 |
+| #4 | Increment plan, testing standard, Pi 5 target |
+| #9 | CLAUDE.md: UI work in small slices |
+| #16 | `docs/BACKLOG.md` |
+| #17 | `README.md` user guide |
+| #26 | Conventional Commits |
+| #27 | An older build refuses newer files instead of deleting them (DESIGN §7.7) |
+| #30 | Connection state readable in the debug log |
+| #32 | One debug log per server, with a run id |
+| #36 | CLAUDE.md: commit layout, hand check, re-checks, worktrees, PR summary |
+| #37 | `docs/PLAN.md`: done history, design coverage, the M2.2 slices |
+| #38 | CI: pull requests tested on Linux amd64 and arm64, macOS after merge |
+| #39 | CI: a newer run on `main` cancels the older one |
+| #41 | Mockup previews on GitHub Pages; actionlint in CI |
+| #42 | The Pages site's index of the plan; `tools/` standard library only |
+| #43 | The project journal on the Pages site |
+| #44 | CI: macOS tests nightly instead of on each push to `main` |
+| #45 | The Pages site's list of every mockup, at `/mockups/` |
+| #46 | A link to the repository on the Pages site's journal, plan and mockups list |
+| #48 | Pages: a description edit no longer drops a waiting preview build |
+| #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
+| #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
+| #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
+
+## Now: M3.2, room management
+
+Agreed 2026-12-18 (the user), at the increment's start: four slices,
+one PR each, in the table's order. a1 holds the client's writes and
+draws nothing; a2 to a4 add the commands, named as DESIGN §8.15 says:
+the familiar chat words, chosen on the mockup
+`docs/mockups/m3.2-room-management.html` (2026-12-18). The user expects
+to revisit the names, so each slice keeps a command's name in one place
+(the command table, the help, README and the goldens), and the client's
+writes never depend on it. The mockup's decisions hold for a2 to a4.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a1** client writes | `internal/client`, no UI: `room_set` creating a room (top-level, private, or a thread for M3.7a) and changing a room's title or description, sending only the fields given (`""` clears), and `room_join` and `room_leave` with a `user_id`, to add or remove someone, as outbox writes with their end events: a change checks the room's record and sends nothing when it holds, an add or remove is never checked against the members held (spec 4.2.2, 4.2.4; DESIGN §5.4). The session fixture `rooms.json` runs, and `request-errors.json`'s createRoom. Mockup `docs/mockups/m3.2-room-management.html` (agreed 2026-12-18), for a1 to a4 | item 19 (`rooms.json`, `request-errors.json`'s createRoom) | in review; brief `docs/briefs/M3.2a1.md`; closes item 19 (`rooms.json`, createRoom) | #419 |
+| **a2** `/create` | After a1. `/create <title>` and `/create-private <title>` on the server in view (DESIGN §8.15), local with `rooms` and sent as a `command` without it (N116); one leading `#` dropped; the new room opens through d4's follow; the private-room check (N124); `unsupported` shown, not retried | item 15 (creating a room, the private-room check; N124) | planned | |
+| **a3** `/rename`, `/topic` | After a2. `/rename <title>` and `/topic [text]` on the room or thread in view, sending only the changed field; the value it has already sends nothing; `/topic` with no text clears and says what it held (DESIGN §8.15); local with `rooms`, a `command` without (N116) | item 15 (renaming and describing a room) | planned | |
+| **a4** `/invite`, `/remove` | After a3. `/invite @user` and `/remove @user` (DESIGN §8.15's lookup of a person) as `room_join` and `room_leave` with `user_id`; no question before `/remove`; `/remove` of yourself points at `/leave`; `unsupported` in words of its own, not retried (N126); local with `rooms`, a `command` without (N116) | item 15 (adding and removing people; N126) | planned | |
+
+## Planned: M3.3 to M3.11
 
 The rest of M3, agreed 2026-12-16 as rows e to o of M3.1 and made
 increments of their own on 2026-12-18 (the user): one feature each,
@@ -512,14 +530,8 @@ built in this order. Each row is the increment's agreed scope; its
 slice list is proposed at its start, and its table moves under
 `## Now:` then; each row keeps its id, and only its label is shortened
 to its letter (`**a**`). Until then a row is labeled with its full id
-(`**M3.2a**`), which `check_brief.py` reads and the Pages index leaves
+(`**M3.3a**`), which `check_brief.py` reads and the Pages index leaves
 out. Item numbers are those of "Design coverage", M3.
-
-### M3.2: room management
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **M3.2a** room management | With `rooms` (spec 4.2.2, 4.2.4): `/create [private] <title>`, `/rename <title>`, `/describe <text>`, `/add @user`, `/remove @user`, local with `rooms` and sent as a `command` without it (N116); the private-room check; `unsupported` shown, not retried; N124, N126. Moving a message is in M3.5a. Mockup first | item 15, but moving a message (M3.5a); item 19 (`rooms.json`, `request-errors.json`'s createRoom) | planned | |
 
 ### M3.3: mentions
 
@@ -830,7 +842,7 @@ places lists each part.
 ### M3
 
 All open but item 9's view part; the slice each goes to is in brackets
-(the slice lists of "Now" and "Planned: M3.2 to M3.11"):
+(the slice lists of "Done", "Now" and "Planned: M3.3 to M3.11"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
@@ -867,7 +879,8 @@ All open but item 9's view part; the slice each goes to is in brackets
     open once joined; M3.1d5 switcher)
 15. Room management, with commands: create, rename, describe, add and remove
     people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4;
-    open: N124, N126). (M3.2a; moving a message: M3.5a)
+    open: N124, N126). (M3.2a2 create; a3 rename, describe; a4 add, remove;
+    moving a message: M3.5a)
 16. Idle status with `status` (spec 4.5.3, N107). (M3.9a)
 17. Links: copy a room or message link without the address's query (spec A.4;
     open: N125); `/log` or `/server`; `#room_id` with its title (spec A.3).
@@ -875,7 +888,7 @@ All open but item 9's view part; the slice each goes to is in brackets
 18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
     UX-N-f). (M3.11a)
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
-    `status.json`'s idle cases. (M3.1b2, d1; M3.2a, M3.3a, M3.5a, M3.6a, M3.7a,
+    `status.json`'s idle cases. (M3.1b2, d1; M3.2a1, M3.3a, M3.5a, M3.6a, M3.7a,
     M3.9a, M3.9b: each slice's row names its fixtures)
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a OSC 52; M3.1c1 `Esc`
     delay)

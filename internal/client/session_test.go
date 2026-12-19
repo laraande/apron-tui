@@ -34,6 +34,8 @@ type harness struct {
 	// memberships are the joins and leaves that ended; notJoined the
 	// NotJoined events, in order.
 	memberships []MembershipDone
+	roomSets    []RoomSetDone
+	members     []MemberDone
 	notJoined   []NotJoined
 	youUpd      []YouUpdated
 	// changed are the threads the RoomLists read so far marked changed
@@ -79,6 +81,8 @@ func (h *harness) note(e Event) {
 		h.commands = append(h.commands, oc.Commands...)
 		h.names = append(h.names, oc.Names...)
 		h.memberships = append(h.memberships, oc.Memberships...)
+		h.roomSets = append(h.roomSets, oc.RoomSets...)
+		h.members = append(h.members, oc.Members...)
 	}
 	if n, ok := e.(NotJoined); ok {
 		h.notJoined = append(h.notJoined, n)

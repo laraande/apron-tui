@@ -539,6 +539,20 @@ func TestCommandLaterNamesGoToServer(t *testing.T) {
 	}
 }
 
+// C15 (slice M3.2a1, B8): the room commands go to the server as a command
+// until their slices (a2 /create, a3 /rename and /topic, a4 /invite and
+// /remove), and the client's room writes change nothing here.
+func TestRoomCommandsGoToServer(t *testing.T) {
+	for _, w := range []string{"/create ops", "/create-private ops", "/rename ops", "/topic about ops", "/invite @bob", "/remove @bob"} {
+		m, s := outShell(Options{}, 100, 30)
+		m.draft = []rune(w)
+		keys(m, "enter")
+		if !slices.Equal(s.cmdTexts(), []string{w}) || len(m.draft) != 0 {
+			t.Errorf("%q: commands %q, draft %q", w, s.cmdTexts(), string(m.draft))
+		}
+	}
+}
+
 // C18 (B15): the help lists the commands that run here.
 func TestHelpListsLocalCommands(t *testing.T) {
 	var cmds []string

@@ -813,6 +813,27 @@ also says which such costs stay here.
 - **Fix:** fix lane: one signed-out helper for `/join` and `/leave`,
   with a test of `/leave` after `StateChanged{SignedOut}`.
 
+### The UI reads the room writes' outbox entries as your own join, leave or post
+
+- **Kind:** bug
+- **What goes wrong:** M3.2a1 puts an add or remove of another person
+  in the outbox with method `room_join` or `room_leave` and a `User`,
+  and a create or change with method `room_set`. The UI's readers
+  (`isJoinEntry` and `isLeaveEntry` in `internal/ui/localcmd.go`,
+  `entryRoom` and `postsAt` in `internal/ui/outbox.go`) test the method
+  only, so a failed add or remove would read as your own `/join` or
+  `/leave` (`/join #ops failed`, and d4's follow cleared), and a queued
+  create or change as an empty post row. Nothing calls these writes
+  until a2 to a4, so no user meets it yet.
+- **Where seen:** the second code review of M3.2a1 (m3/room-writes,
+  #419), 2026-12-18. The brief keeps `internal/ui` out of a1.
+- **Severity:** none until a2 calls `CreateRoom`; then medium: wrong
+  rows and failure lines.
+- **Fix:** in a2, before its first room write: `isJoinEntry` and
+  `isLeaveEntry` also need `e.User == ""`, and the post-row readers
+  skip `room_set` entries; a test for each with a client room write's
+  entry. Can be folded into a2's brief instead of a fix PR.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1773,6 +1794,71 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a room not joined can be opened read-only from the
   switcher, with a way to join it from there, and a server that
   refuses the history says so in the pane.
+
+### Showing a room's topic
+
+- **Kind:** feature
+- **What:** a room's `description` (its topic, set by `/topic` from
+  slice M3.2a3) shown where the room is read, not only in M4's member
+  list overlay (PLAN, Design coverage M4 item 12): such as a line at
+  the top of the pane, or the switcher's row. Until then `/topic`
+  sets a topic that nothing here shows but its own `cleared the topic
+  of #ops (was: …)`.
+- **Why later:** M3.2 shows it nowhere (the user, 2026-12-18, at the
+  increment's start); where it goes is a layout
+  choice of its own, and a description is CommonMark that needs
+  `internal/render`, as the server panel's does (M2.4e3).
+- **Done when:** the room in view shows its topic in the place the
+  user picks, rendered with no raw HTML, with a golden, a hand-check
+  scenario and a hostile-data test; an update clears or replaces it.
+
+### Membership changes as rows in the pane
+
+- **Kind:** feature
+- **What:** a row in the room when someone joins, leaves, is added
+  (`/invite`) or is removed (`/remove`): the membership records of
+  `room_update` (spec 4.2.2), drawn as notice-like rows (`bob joined`,
+  `Ada added carol`).
+- **Why later:** the store keeps memberships but the pane draws none
+  (join entries get no row, slice M3.1d3; the M3.2 mockup draws none);
+  a busy room's joins can drown its messages, so whether to show them,
+  fold them or show them only for small rooms is the user's to decide.
+- **Done when:** membership records show as rows in the agreed form,
+  from history and live, with goldens, a hand-check scenario and a
+  hostile-data test over the names.
+
+### A hint for the familiar command words
+
+- **Kind:** enhancement
+- **What:** when a typed command is another client's word for one of
+  ours, or the one-word-per-object form the M3.2 mockup set beside it
+  (`/part` for `/leave`, `/room create` for `/create`), say which word
+  works here instead of sending it to the server as a command that may
+  not exist.
+- **Why later:** the names chosen for M3.2 (DESIGN §8.15, the familiar
+  chat words) are expected to change as the user learns more; a hint
+  list made now would change with them. N116's namespace rule decides
+  which words could be caught without hiding a server's own command.
+- **Proposal:** a short table of other words beside the command table,
+  checked only when the server lists no command of that name.
+- **Done when:** each listed word gives a one-line hint naming the
+  command, the draft kept; a server command of that name still runs;
+  tests for both.
+
+### Private threads
+
+- **Kind:** feature
+- **What:** making a thread private, or a private room's thread: spec
+  4.2.4 has a thread made without `private` take its parent's value,
+  and `room_set` with `private: true` and a `parent_room_id` asks for a
+  private one (aprond allows it, and adding someone to it needs them in
+  the private parent first).
+- **When:** slice M3.7a (threads, `/thread`), which decides what
+  `/thread` makes; `/create-private` (M3.2a2) makes top-level rooms
+  only (DESIGN §8.15, "Target").
+- **Done when:** M3.7a's brief settles whether a private thread can be
+  made and with which command, and the private-room check (N124)
+  covers it.
 
 ## When the phone can reach the Pi
 
