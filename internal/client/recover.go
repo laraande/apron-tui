@@ -159,9 +159,9 @@ func (st *sessionState) limit(room string) int {
 // Retry runs the recovery of a failed room again, from its unchanged C
 // (docs/DESIGN.md §6.5, the R key). It does nothing for a room in another
 // phase, or between connections: a reconnect recovers every room. It never
-// blocks: a Retry made while 16 commands wait is dropped, and the user
-// presses the key again.
-func (s *Session) Retry(room string) {
+// blocks: it answers false when 16 commands already wait and nothing was
+// queued, and the user presses the key again.
+func (s *Session) Retry(room string) bool {
 	select {
 	case s.cmds <- func(l *loop) {
 		// enqueue holds a room the server asked to wait (N65).
@@ -174,7 +174,9 @@ func (s *Session) Retry(room string) {
 			l.pump()
 		}
 	}:
+		return true
 	default:
+		return false
 	}
 }
 
