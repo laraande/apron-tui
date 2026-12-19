@@ -148,7 +148,7 @@ func (l *loop) muteTimeout(id string) bool {
 		return false
 	}
 	delete(l.muteReqs, id)
-	l.conn.Forget(id)
+	l.forgetRequest(id)
 	l.emit(MuteResult{RoomID: r.room, Mute: r.mute, NoAnswer: true})
 	return true
 }
@@ -213,13 +213,13 @@ func (l *loop) muteReply(id string, err error) bool {
 func (l *loop) noMutes() {
 	for _, id := range sortedKeys(l.muteReqs) {
 		r := l.muteReqs[id]
-		l.conn.Forget(id)
+		l.forgetRequest(id)
 		l.emit(MuteResult{RoomID: r.room, Mute: r.mute, NotSent: NoMutes})
 	}
 	clear(l.muteReqs)
 	for _, id := range sortedKeys(l.statusReqs) {
 		r := l.statusReqs[id]
-		l.conn.Forget(id)
+		l.forgetRequest(id)
 		if !r.late {
 			l.emit(StatusResult{Asked: r.asked, NotSent: NoMutes})
 		}

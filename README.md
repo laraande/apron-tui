@@ -708,7 +708,10 @@ replies and reactions come in the next versions. What it has:
   `m` on such a thread offers to unmute the room. Nothing changes on the
   screen until the server confirms it, and if it refuses (too many
   requests, too many muted rooms) the status bar says so and that nothing
-  changed. `/mute` and `/unmute` in the input do the same for the room or
+  changed. apron-tui keeps at most 5 000 muted rooms per server (and 1 MiB
+  of their ids): past that, a room the server mutes, even with `m`, stays
+  unmuted on the screen and still rings, with no word in the status bar.
+  `/mute` and `/unmute` in the input do the same for the room or
   thread in view, which is how it works under 60 columns, where there is
   no sidebar: `/mute` mutes it until you unmute, `/mute 90` for 90
   seconds, `/mute 30m` for 30 minutes, `/mute 2h` or `/mute 1h30m`. In a

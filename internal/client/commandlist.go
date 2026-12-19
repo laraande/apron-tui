@@ -110,7 +110,7 @@ func (l *loop) commandListTimeout(id string) bool {
 		return false
 	}
 	delete(l.cmdListReqs, id)
-	l.conn.Forget(id)
+	l.forgetRequest(id)
 	l.emit(CommandList{Seq: r.seq, NoAnswer: true})
 	return true
 }

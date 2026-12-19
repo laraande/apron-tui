@@ -789,7 +789,7 @@ func (l *loop) outboxStep() {
 	ob.forget = nil
 	ob.mu.Unlock()
 	for _, id := range forget {
-		l.conn.Forget(id)
+		l.forgetRequest(id)
 	}
 	for _, e := range todo {
 		l.write(e)

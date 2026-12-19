@@ -249,7 +249,7 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 // reply is not applied.
 func (l *loop) listAgain() error {
 	if l.listID != "" {
-		l.conn.Forget(l.listID)
+		l.forgetRequest(l.listID)
 		l.listID = ""
 	}
 	return l.list()
@@ -318,7 +318,7 @@ func (l *loop) halveProbe() {
 func (l *loop) dropProbe() {
 	for _, id := range []*string{&l.probeID, &l.probeLateID} {
 		if *id != "" {
-			l.conn.Forget(*id)
+			l.forgetRequest(*id)
 			*id = ""
 		}
 	}

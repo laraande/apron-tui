@@ -39,7 +39,7 @@ func (l *loop) noteLate(id, room string, sent int, load bool, row store.LogID, o
 		old := l.lateIDs[0]
 		l.lateIDs = l.lateIDs[1:]
 		delete(l.late, old)
-		l.conn.Forget(old)
+		l.forgetRequest(old)
 	}
 }
 
@@ -59,7 +59,7 @@ func (l *loop) lateReply(id string) bool {
 func (l *loop) dropLate(id string) {
 	delete(l.late, id)
 	l.lateIDs = slices.DeleteFunc(l.lateIDs, func(s string) bool { return s == id })
-	l.conn.Forget(id)
+	l.forgetRequest(id)
 }
 
 // dropLateOf forgets the room's suspects: its recoveries' and, with loads,
