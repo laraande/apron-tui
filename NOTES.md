@@ -105,13 +105,13 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset`, `TestN3_ReadOfOldLogDroppedAfterRestart`, `TestN3_QueuedReadsOfTwoEpochsNotMerged`, `TestN3_MarkOfOldLogDropped`, `TestN3_EpochChangesOnlyAtRestartAndAccountChange`, `TestN3_EpochKeptAcrossReconnectAndSameAccountChange`, `TestN3_GuestReconnectIsAnotherAccount`, `TestN3_EpochOfTrackedRoomAndJoin`, `TestN3_EpochsUniqueAcrossSessions`, `TestN3_ViewSumIncludesEpoch`, `TestN3_SaveTakenDropsOldEpoch`, `TestN3_MarkOfRoomWithoutReadStateNotDropped`, `TestN3_MarkUserChecked`, `TestN3_DroppedMarkKeepsThreadMark`, `TestReadAtDirectEpochAppliesWhenSettled`, `TestReadWaitsForTheViewOfTheUnreadsEpoch`, `TestReadKeepsEpochBeforeTheNextUnread`, `TestMarkDroppedSaysMarkAgain`, `TestMarkKeyDroppedSaysMarkAgain`, `TestMarkDroppedEarlierAskSaysNothing`, `TestMarkWithoutViewSendsTheUnreadsEpoch` | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent`, `TestN4_UnconfirmedIntentChecked` | open, interim; a write that sets state is checked before the 60 s rule, so one already done is done however late, and one changed meanwhile after a write may have been applied (refactor/outbox-writes, 2026-12-16); a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
-| N6 | Default room without `rooms` | ours | M1 | `TestN6_PartialListingAddsRooms`, `TestN6_ProbeRoomsReachRoomList`, `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN6_RoomlessDraftMovesToFirstRoom`, `TestN6_ParkedAndRoomlessDraftsJoined`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
+| N6 | Default room without `rooms` | ours | M1 | `TestN6_PartialListingAddsRooms`, `TestN6_ProbeRoomsReachRoomList`, `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN6_RoomlessDraftMovesToFirstRoom`, `TestN6_ParkedAndRoomlessDraftsJoined`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN6_OversizedProbeHalvesThenGivesUp`, `TestN6_HalvedProbePageApplies`, `TestN6_OtherCloseKeepsProbeLimit`, `TestN6_GivenUpProbeNotSentWhenHistoryReturns`, `TestN6_TimedOutProbeOversizedHalves`, `TestN6_ProbeHalvingAndGiveUpLogged`, `TestN6_IdentityChangeKeepsProbeLimit`, `TestN6_DroppedProbeNotHalved`, `TestN6_HalvedProbeKeepsLimitAfterSuccess`, `TestN6_TimedOutProbeSmallReplyNotHalved`, `TestN6_TimedOutThenDroppedProbeNotHalved` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it); a page with more records than its `limit` is not refused (no count check, the user's choice 2026-12-18) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery`, `TestN13_TimedOutRecoveryOversizedHalves`, `TestN13_TimedOutPageLoadOversizedHalves`, `TestN13_TimedOutRequestSmallReplyNotHalved`, `TestN13_TimedOutRecoveryAtMinFailsTooLarge`, `TestN13_TimedOutPageLoadAtMinFailsTooLarge`, `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`, `TestN13_CompletedRecoveryClearsTimedOutSuspect`, `TestN13_AppliedPageLoadClearsTimedOutSuspect`, `TestN13_OtherRowFailureKeepsReason`, `TestN13_HeldLoadTimedOutAtMinFails`, `TestN13_PendingAndTimedOutReportOnce`, `TestN13_TimedOutThenPendingHalvesOnce`, `TestN13_EvictedRequestNotSuspect`, `TestN13_OtherDropsClearSuspects`, `TestN13_OtherRowPageKeepsTimedOutLoadSuspect`, `TestN13_CompletionWithoutReplyKeepsSuspect` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
@@ -466,6 +466,29 @@ may reply `unsupported`.
   adds the rooms it names and keeps the others, and reaches the
   RoomList before the listing is reported. Tests:
   `TestN6_PartialListingAddsRooms`, `TestN6_ProbeRoomsReachRoomList`.
+- Fix probe-read-limit-loop (2026-12-18): a close on a frame above the
+  read limit with the probe pending, or after it timed out on that
+  connection with its reply not yet come, halves the probe's limit
+  for the next one, 200 down to `MinPageLimit` (the rule of N13); a close at
+  `MinPageLimit` gives the probe up until the process ends, the rooms
+  then coming from their messages as after `unsupported`. Neither resets
+  on a sign-in, another account or `history` coming back. The page is
+  validated against the limit it was sent with; `store.ValidatePage`
+  checks no record count, so a page with more records than the limit is
+  not refused (the brief's F3 said it was; the user, 2026-12-18: the
+  brief is corrected, and no count check is added here). A timed-out
+  probe's late reply within the read limit is
+  dropped and ends the suspicion. A probe dropped when `rooms` appears or
+  `history` goes, pending or timed out, is not halved. Tests:
+  `TestN6_OversizedProbeHalvesThenGivesUp`,
+  `TestN6_HalvedProbePageApplies`, `TestN6_OtherCloseKeepsProbeLimit`,
+  `TestN6_GivenUpProbeNotSentWhenHistoryReturns`,
+  `TestN6_TimedOutProbeOversizedHalves`,
+  `TestN6_ProbeHalvingAndGiveUpLogged`,
+  `TestN6_IdentityChangeKeepsProbeLimit`, `TestN6_DroppedProbeNotHalved`,
+  `TestN6_HalvedProbeKeepsLimitAfterSuccess`,
+  `TestN6_TimedOutProbeSmallReplyNotHalved`,
+  `TestN6_TimedOutThenDroppedProbeNotHalved`.
 
 ### N7. No way to tell an edit from other later snapshots (§2.2, §4.4, §4.8.3, §4.8.5)
 
@@ -668,6 +691,46 @@ was too large (the WebSocket library closes the connection).
   promises no byte bound. The old 1 MiB build reconnected five
   times and fell to `limit: 10` on the same room; both printed all 500
   messages once.
+- Fix probe-read-limit-loop (2026-12-18): the probe of N6 follows the same
+  rule: it halves its limit after a close on an oversized frame, down to
+  10, and is given up after a close at 10, both until the process ends.
+- Fix probe-read-limit-loop, room requests (2026-12-18, the user): a
+  recovery's or a page load's `history` request with no reply within
+  `ReadTimeout` stays a suspect on its connection, as the probe's does,
+  until its reply or the close: a close on an oversized frame then
+  halves the room's limit by the same rule, and at 10 marks the room
+  too large (a recovery's, reported once with the too-large reason) or
+  sets the page load's too-large mark. Its late reply within the read
+  limit ends the suspicion and is dropped. At most 64 such requests are
+  kept per connection, the oldest forgotten; they go with the
+  connection. A request forgotten for another reason (room untracked,
+  reset or left, another account) is no suspect. A success clears it
+  (the user, 2026-12-18): a recovery of the room that completes on the
+  connection after a history reply of its own clears the room's
+  timed-out recovery requests, and a page that applies clears the
+  timed-out page-load requests of the same row and side: the retry
+  for the same page fitted, so the old request was not the oversized
+  reply, and a close later, on a frame from anywhere, does not blame
+  it. A completion with no reply (a head at C) and a page of another
+  row clear nothing. A held load whose request timed out while its
+  room was not live fails with the too-large reason at 10, as a sent
+  one does. Tests:
+  `TestN13_TimedOutRecoveryOversizedHalves`,
+  `TestN13_TimedOutPageLoadOversizedHalves`,
+  `TestN13_TimedOutRequestSmallReplyNotHalved`,
+  `TestN13_TimedOutRecoveryAtMinFailsTooLarge`,
+  `TestN13_TimedOutPageLoadAtMinFailsTooLarge`,
+  `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`,
+  `TestN13_CompletedRecoveryClearsTimedOutSuspect`,
+  `TestN13_AppliedPageLoadClearsTimedOutSuspect`,
+  `TestN13_OtherRowFailureKeepsReason`,
+  `TestN13_HeldLoadTimedOutAtMinFails`,
+  `TestN13_PendingAndTimedOutReportOnce`,
+  `TestN13_TimedOutThenPendingHalvesOnce`,
+  `TestN13_EvictedRequestNotSuspect`,
+  `TestN13_OtherDropsClearSuspects`,
+  `TestN13_OtherRowPageKeepsTimedOutLoadSuspect`,
+  `TestN13_CompletionWithoutReplyKeepsSuspect`.
 
 ### N15. Buffered records at or below H (§4.3.5)
 

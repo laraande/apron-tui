@@ -51,6 +51,7 @@ type recovery struct {
 	resend bool // started again after a wait: send req, do not start over
 	slot   bool // holds one of the Slots
 
+	replied  bool        // a valid history reply came to this recovery (N13)
 	restarts int         // buffer overflows on this connection (V-P-4)
 	low      store.LogID // the least log_id buffered since the last overflow
 	pages    int         // forward pages of this run, for the cap (I2c)
@@ -105,7 +106,9 @@ func (l *loop) evict() bool {
 // not other requests were pending: the room fails with TooLargeReason,
 // reported at once, and only Retry asks again (P-m8). An innocent room
 // that shared the connection fails too; the retry key brings it back.
-// The rule is halveAfter's, which holdLoads uses for page loads too.
+// The rule is nextLimit's, by halveAfter, which holdLoads uses for page
+// loads too, and halveLate for a request that timed out on the connection
+// and has no reply yet (N13).
 func (l *loop) halve(r *recovery) {
 	t := l.st.tracks[r.room]
 	if t == nil || t.rec != r {
@@ -117,33 +120,47 @@ func (l *loop) halve(r *recovery) {
 	}
 }
 
-// halveAfter is the one halving rule (N13, docs/DESIGN.md §6.5), for a
-// history request of the room, a recovery's (halve) or a page load's
-// (holdLoads), sent with limit sent and pending when the connection closed
-// on a frame above the read limit. It halves the room's limit, down to
-// MinPageLimit; a request already at MinPageLimit leaves the limit as it is
-// and reports true: its record may be larger than the client accepts, and
-// the caller gives it up with TooLargeReason, asked again by hand only.
-func (l *loop) halveAfter(room string, sent int) (tooLarge bool) {
+// nextLimit is the one halving rule (N13, docs/DESIGN.md §6.5), for a
+// history request sent with limit sent and pending when the connection
+// closed on a frame above the read limit: the next request asks for half
+// as many records, down to MinPageLimit. A request already at
+// MinPageLimit reports giveUp: its record may be larger than the client
+// accepts. A room's requests (halveAfter) and the probe (halveProbe)
+// both use it; each logs its own line.
+func nextLimit(sent int) (next int, giveUp bool) {
 	if sent <= MinPageLimit {
+		return sent, true
+	}
+	return max(sent/2, MinPageLimit), false
+}
+
+// halveAfter applies nextLimit to a history request of the room, a
+// recovery's (halve) or a page load's (holdLoads). It halves the room's
+// limit; a request already at MinPageLimit leaves the limit as it is and
+// reports true: the caller gives it up with TooLargeReason, asked again
+// by hand only. Callers: halve, holdLoads and halveLate (a request that
+// timed out on the connection counts as pending).
+func (l *loop) halveAfter(room string, sent int) (tooLarge bool) {
+	next, giveUp := nextLimit(sent)
+	if giveUp {
 		l.s.log.Info("history record too large", "room_id", room, "limit", sent)
 		return true
 	}
-	l.st.halveLimit(room, sent)
-	l.s.log.Info("history limit halved", "room_id", room, "limit", l.st.limit(room))
+	l.st.setLimit(room, next)
+	l.s.log.Info("history limit halved", "room_id", room, "limit", next)
 	return false
 }
 
-// halveLimit sets the room's limit to half of sent, the limit of a
-// request pending at a close on an oversized frame, down to MinPageLimit
-// (N13). Limits change only when a connection ends, so every request of
-// the room pending at the close was sent with the same limit: a recovery
-// and a page load of the room both pending halve it once.
-func (st *sessionState) halveLimit(room string, sent int) {
+// setLimit sets the room's limit, halved by nextLimit from that of a
+// request pending at a close on an oversized frame (N13). Limits change
+// only when a connection ends, so every request of the room pending at
+// the close was sent with the same limit: a recovery and a page load of
+// the room both pending halve it once.
+func (st *sessionState) setLimit(room string, next int) {
 	if st.limits == nil {
 		st.limits = map[string]int{}
 	}
-	st.limits[room] = max(sent/2, MinPageLimit)
+	st.limits[room] = next
 }
 
 // limit is the limit of the room's next history request, a recovery's or
@@ -290,8 +307,9 @@ func (l *loop) recover(t *track, r *recovery) {
 	// is fine. It applies only to an H that a frame gave.
 	if ok && framed && t.minH == 0 && r.h < tip.Hi {
 		l.store.ResetRoom(room)
-		l.st.restartRead(room) // another log: R was the old one's
-		l.st.dropLoad(l, t)    // B3: its rows went
+		l.st.restartRead(room)          // another log: R was the old one's
+		l.st.dropLoad(l, room, t)       // B3: its rows went
+		l.dropLateOf(room, true, false) // N13: of the old log
 		t.tipped = false
 		ok = false
 		l.emit(RoomRestarted{RoomID: room})
@@ -376,14 +394,23 @@ func (l *loop) send(r *recovery, req proto.History) {
 // stopRequest forgets the recovery's request in flight, its timer, and its
 // slot.
 func (l *loop) stopRequest(r *recovery) {
+	if id := l.stopRequestKeep(r); id != "" {
+		l.conn.Forget(id)
+	}
+}
+
+// stopRequestKeep is stopRequest without forgetting the id at the proto
+// layer, which it returns: a timed-out request stays a suspect (noteLate).
+func (l *loop) stopRequestKeep(r *recovery) string {
 	r.stopTimer()
-	if r.reqID != "" {
-		delete(l.byReq, r.reqID)
-		l.conn.Forget(r.reqID)
+	id := r.reqID
+	if id != "" {
+		delete(l.byReq, id)
 		r.reqID = ""
 	}
 	r.queued = false
 	l.release(r)
+	return id
 }
 
 // current reports whether r is still its room's running recovery.
@@ -398,7 +425,12 @@ func (l *loop) historyTimeout(m historyTimeoutMsg) {
 	if !m.rec.guards(m.id, m.n) || !l.current(m.rec) {
 		return
 	}
-	l.stopRequest(m.rec)
+	sent := m.rec.req.Limit
+	// N13: its reply may still come, and above the read limit: it stays a
+	// suspect until the reply or the close.
+	if id := l.stopRequestKeep(m.rec); id != "" {
+		l.noteLate(id, m.rec.room, sent, false, 0, false)
+	}
 	l.fail(m.rec, "no reply to a history request")
 }
 
@@ -489,6 +521,7 @@ func (l *loop) retryWait(m retryWaitMsg) {
 // and takes the next step (docs/DESIGN.md §6.4 steps 3 and 4).
 func (l *loop) page(r *recovery, res *proto.HistoryResult, p store.Page) {
 	t := l.st.tracks[r.room]
+	r.replied = true // N13: a valid reply, within the read limit
 	if !r.newest {
 		after, _ := proto.ParseLogID(r.req.After)
 		if p.Bound > after {
@@ -583,6 +616,13 @@ func (l *loop) complete(t *track, r *recovery) {
 			l.store.Cover(room, ri.Floor, ri.Floor-1)
 		}
 	}
+	// N13: the recovery got a history reply on this connection and
+	// completed, so a request of the room that timed out was not the
+	// oversized reply: it is no suspect. A completion without any reply
+	// (a head at C, a floor past H) retried nothing.
+	if r.replied {
+		l.dropLateOf(room, true, false)
+	}
 	wasFailed := t.failed
 	t.phase, t.tipped, t.rec, t.failed, t.waits, t.delayed, t.retried = PhaseLive, true, nil, false, 0, false, false
 	t.minH, t.dropLo = 0, 0
@@ -650,8 +690,9 @@ func (l *loop) moved(room string) {
 const (
 	// OverflowReason: a fourth buffer overflow (docs/DESIGN.md §6.3).
 	OverflowReason = "too many changes arrive to catch up"
-	// TooLargeReason: a request at MinPageLimit was pending when the
-	// connection closed on a frame above the read limit (N13, P-m8). The
+	// TooLargeReason: a request at MinPageLimit was pending, or had timed
+	// out on that connection with no reply yet, when the connection closed
+	// on a frame above the read limit (N13, P-m8). The
 	// close does not say whose reply it was: the room's record may be too
 	// large, or another request's was, and Retry asks again.
 	TooLargeReason = "a history page was too large for this client"
@@ -667,26 +708,34 @@ func (l *loop) fail(r *recovery, reason string) {
 // failWith fails the room and reports ev, once until a recovery completes.
 func (l *loop) failWith(r *recovery, ev RoomRecovery) {
 	t := l.st.tracks[r.room]
-	reason := ev.Reason
 	l.release(r)
 	l.applyBuffer(r, 0)
+	t.phase, t.rec = PhaseFailed, nil
+	l.reportFailed(r.room, t, ev)
+	l.pump()
+}
+
+// reportFailed marks the room failed and reports ev, once until a recovery
+// completes. failWith and halveLate (a timed-out request at a close on an
+// oversized frame, N13) share it; it leaves the phase and the recovery to
+// the caller.
+func (l *loop) reportFailed(room string, t *track, ev RoomRecovery) {
 	again := t.failed && !t.retried
-	t.phase, t.rec, t.failed, t.retried = PhaseFailed, nil, true, false
-	l.store.SetRecovering(r.room, false)
-	l.store.SetFailed(r.room, true)
-	l.s.log.Info("recovery failed", "room_id", r.room, "reason", reason)
+	t.failed, t.retried = true, false
+	l.store.SetRecovering(room, false)
+	l.store.SetFailed(room, true)
+	l.s.log.Info("recovery failed", "room_id", room, "reason", ev.Reason)
 	if !again || ev.NoRetry || (t.delayed && ev.RetryIn == 0) {
 		// Reported once until a recovery completes; each room record frame
 		// tries again, and a repeat goes to the debug log only. A failure
 		// after a reported delay is reported too.
-		l.st.side.recoveryFailed(r.room)
+		l.st.side.recoveryFailed(room)
 		l.sendRooms()
 		l.emit(ev)
 	}
 	if ev.RetryIn == 0 {
 		t.delayed = false
 	}
-	l.pump()
 }
 
 // floors trims each room whose floor rose (N5). A live room whose floor

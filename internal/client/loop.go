@@ -82,6 +82,12 @@ type sessionState struct {
 	// ends: across reconnects, a completed recovery, a reset of the room,
 	// leaving it and another account.
 	limits map[string]int
+	// probeLimit is the limit of the next probe (0: PageLimit), halved by
+	// a close on an oversized frame while the probe was pending; probeGaveUp
+	// is set by such a close at MinPageLimit: no probe is sent again. Both
+	// stay until the process ends (N6, N13).
+	probeLimit  int
+	probeGaveUp bool
 	// known is the latest position of each room, by user_id: the saved
 	// C0 of Config.Positions, then each C reported in this process. A
 	// sign-in seeds the user's untracked rooms from it (G7), so an
@@ -181,6 +187,14 @@ type loop struct {
 	// probeID is the history request without room_id that finds the
 	// rooms of a server without rooms (N6); "" when none is in flight.
 	probeID string
+	// probeSent is the limit probeID was sent with.
+	probeSent int
+	// probeLateID is a probe that timed out on this connection and whose
+	// reply has not come: it stays a suspect at a close on an oversized
+	// frame (N13), as a slow link reaches the read limit after
+	// ReadTimeout. Its reply, when it comes, clears it and is dropped;
+	// dropProbe forgets it. "" when none.
+	probeLateID string
 	// newIdentity: this connection signed in as another user than the
 	// last one (a guest, D1).
 	newIdentity bool
@@ -224,6 +238,8 @@ type loop struct {
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery
 	pageReq map[string]*pageLoad // history request id -> its page load (paging.go)
+	late    map[string]lateReq   // timed-out room requests, by id (late.go)
+	lateIDs []string             // their ids, oldest first
 	queue   []string             // rooms waiting for a slot, in order
 	running int                  // slots in use
 	pumping bool                 // pump runs
@@ -608,9 +624,9 @@ func (l *loop) timeout(id string) error {
 	}
 	switch id {
 	case l.probeID:
-		// N6: as unsupported: the rooms come with their messages.
-		l.conn.Forget(id)
-		l.probeID = ""
+		// N6: as unsupported: the rooms come with their messages. Not
+		// forgotten: its late reply clears probeLateID (N13).
+		l.probeID, l.probeLateID = "", id
 		l.s.log.Debug("no reply to the history request without room_id")
 		return nil
 	case l.authID:
@@ -630,6 +646,9 @@ func (l *loop) reply(call *proto.Call) error {
 	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
 	}
+	if l.lateReply(call.ID) {
+		return nil // N13: the suspect's reply came within the read limit
+	}
 	if r, ok := l.byReq[call.ID]; ok {
 		l.historyReply(r, res, err)
 		return nil
@@ -642,6 +661,11 @@ func (l *loop) reply(call *proto.Call) error {
 	case l.probeID:
 		l.probeID = ""
 		l.probeResult(res, err)
+		return nil
+	case l.probeLateID:
+		// N6: timed out, so as unsupported; within the read limit (N13).
+		l.probeLateID = ""
+		l.s.log.Debug("late reply to the history request without room_id dropped")
 		return nil
 	case l.authID:
 		l.authID = ""

@@ -90,8 +90,9 @@ type track struct {
 	// a room without a tip that starts from its head pages forward from
 	// it, so the dropped records still come (V-P-4).
 	dropLo store.LogID
-	// tooLarge: a recovery of the room was pending at MinPageLimit when
-	// the connection closed on an oversized frame. The room stays failed
+	// tooLarge: a recovery of the room was pending, or had timed out on
+	// that connection with no reply (halveLate), at MinPageLimit when the
+	// connection closed on an oversized frame. The room stays failed
 	// and is not requested again on its own, across reconnects; Retry
 	// clears it (N13, P-m8).
 	tooLarge bool
@@ -113,8 +114,9 @@ type track struct {
 	// the tip pages older while its lo is above max(fillTo, F).
 	fill   int
 	fillTo store.LogID
-	// loadTooLarge: a load of the room was pending at MinPageLimit when
-	// the connection closed on an oversized frame (B7, N13). Step 7 does
+	// loadTooLarge: a load of the room was pending, or had timed out on
+	// that connection with no reply (halveLate), at MinPageLimit when the
+	// connection closed on an oversized frame (B7, N13). Step 7 does
 	// not run until a load of the room applies: on its own, it could
 	// close every connection.
 	loadTooLarge bool
@@ -251,6 +253,7 @@ func (l *loop) untrack(room string, apply bool) {
 	if t == nil {
 		return
 	}
+	l.dropLateOf(room, true, false) // N13: forgotten, no suspect
 	if r := t.rec; r != nil {
 		l.stopRequest(r)
 		if apply {
@@ -260,7 +263,7 @@ func (l *loop) untrack(room string, apply bool) {
 	if t.delay != nil {
 		t.delay.Stop()
 	}
-	l.st.dropLoad(l, t) // B3
+	l.st.dropLoad(l, room, t) // B3
 	delete(l.st.tracks, room)
 	l.queue = slices.DeleteFunc(l.queue, func(id string) bool { return id == room })
 	l.store.SetTracked(room, false)

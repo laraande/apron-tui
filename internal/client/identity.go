@@ -176,13 +176,12 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		// one's; the watched room still counts (trackable).
 		clear(l.st.opened)
 		l.st.resetReads() // the read cursors are the previous account's
-		// B3: so were the page loads asked, their failures and step 7
-		// (found by the code and spec reviews: only authResult dropped
-		// them).
-		for _, t := range l.st.tracks {
-			l.st.dropLoad(l, t)
-		}
 	}
+	// B3: another account's page loads asked, their failures and step 7
+	// were the previous one's (found by the code and spec reviews); the
+	// recoveries' requests that timed out are the previous identity's for
+	// any change (N13).
+	l.forgetRequests(!same)
 	copied := false
 	if same && l.st.known != nil && l.ctx.Err() == nil {
 		// Step 1, N70: the new user_id takes the old one's positions,
@@ -276,23 +275,46 @@ func (l *loop) accountRemoved() error {
 // history and without rooms (N6, docs/DESIGN.md §6.7): it reads every
 // room whose deliveries the connection receives (§4.3), and so finds them.
 func (l *loop) probe() error {
-	if !l.server.HasCapability("history") || l.server.HasCapability("rooms") || l.probeID != "" {
+	if !l.server.HasCapability("history") || l.server.HasCapability("rooms") || l.probeID != "" || l.st.probeGaveUp {
 		return nil
 	}
-	call, err := l.request("", proto.MethodHistory, proto.History{Limit: PageLimit})
+	limit := l.st.probeLimit
+	if limit == 0 {
+		limit = PageLimit
+	}
+	call, err := l.request("", proto.MethodHistory, proto.History{Limit: limit})
 	if err != nil {
 		return l.endLost()
 	}
-	l.probeID = call.ID
+	l.probeID, l.probeSent = call.ID, limit
 	l.after(ReadTimeout, call.ID)
 	return nil
 }
 
-// dropProbe forgets a probe in flight.
+// halveProbe runs when the connection closed on a frame above the read
+// limit with the probe pending, or timed out with no reply yet (N6, N13):
+// the probe is a suspect like a room's request. Its next limit is
+// nextLimit's, a room's rule; a close at MinPageLimit gives it up until
+// the process ends.
+func (l *loop) halveProbe() {
+	next, giveUp := nextLimit(l.probeSent)
+	if giveUp {
+		l.st.probeGaveUp = true
+		l.s.log.Info("history without room_id too large; rooms come from their messages")
+		return
+	}
+	l.st.probeLimit = next
+	l.s.log.Info("history limit halved", "limit", l.st.probeLimit)
+}
+
+// dropProbe forgets a probe in flight, timed out or not: it is no longer
+// a suspect (N6).
 func (l *loop) dropProbe() {
-	if l.probeID != "" {
-		l.conn.Forget(l.probeID)
-		l.probeID = ""
+	for _, id := range []*string{&l.probeID, &l.probeLateID} {
+		if *id != "" {
+			l.conn.Forget(*id)
+			*id = ""
+		}
 	}
 }
 
@@ -314,7 +336,7 @@ func (l *loop) probeResult(res jsontext.Value, err error) {
 		l.s.log.Debug("invalid history page", "reason", derr.Error())
 		return
 	}
-	if _, err := store.ValidatePage(&hr, proto.History{Limit: PageLimit}); err != nil {
+	if _, err := store.ValidatePage(&hr, proto.History{Limit: l.probeSent}); err != nil {
 		l.s.log.Debug("invalid history page", "reason", err.Error())
 		return
 	}

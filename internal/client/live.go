@@ -61,9 +61,13 @@ func (l *loop) endConnection() {
 	tooBig := errors.Is(l.cause, websocket.ErrMessageTooBig)
 	// Every request pending at the close is a suspect, page loads too.
 	if tooBig {
+		if l.probeID != "" || l.probeLateID != "" {
+			l.halveProbe()
+		}
 		for _, id := range sortedKeys(l.byReq) {
 			l.halve(l.byReq[id])
 		}
+		l.halveLate() // N13: requests that timed out on this connection
 	}
 	for id, t := range l.st.tracks {
 		if t.rec != nil {
