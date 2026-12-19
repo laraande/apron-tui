@@ -1117,3 +1117,34 @@ func TestN44_LossKeepsIDMatchAndPartial(t *testing.T) {
 		t.Errorf("by id: roomID %q, got\n%s\nwant\n%s", tl.roomID, eb2.String(), want)
 	}
 }
+
+// N44, F8, in the order a session sends at a listing: the RoomList
+// (Listed) that lost the match comes first, then RoomsListed. A match
+// again prints once; two rooms exit at the RoomList, saying so once.
+func TestN44_TitleLostAtRoomListOrder(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {}, roomsCap: true}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby1", Title: "Lobby"}}})
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{{Room: client.Room{ID: "lobby9", Title: "Lobby"}}}})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby9", Title: "Lobby"}}})
+	want := "tail: printing #Lobby (room id lobby1)\n" +
+		"tail: printing #Lobby (room id lobby9)\n"
+	if eb.String() != want || tl.roomID != "lobby9" {
+		t.Errorf("roomID %q, got\n%s\nwant\n%s", tl.roomID, eb.String(), want)
+	}
+
+	var eb2 syncBuf
+	stopped := false
+	tl = &tailer{e: out.New(&eb2), titles: map[string]string{}, want: "Lobby", stop: func() { stopped = true }, roomsCap: true}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "lobby1", Title: "Lobby"}}})
+	tl.event(client.RoomList{Listed: true, Rooms: []client.RoomRow{
+		{Room: client.Room{ID: "l2", Title: "Lobby"}},
+		{Room: client.Room{ID: "l3", Title: "Lobby"}},
+	}})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "l2", Title: "Lobby"}, {ID: "l3", Title: "Lobby"}}})
+	want = "tail: printing #Lobby (room id lobby1)\n" +
+		"tail: #Lobby is the title of 2 rooms; name one by its room id: l2, l3\n"
+	if eb2.String() != want || tl.code != 2 || !stopped {
+		t.Errorf("code %d, stopped %v, got\n%s\nwant\n%s", tl.code, stopped, eb2.String(), want)
+	}
+}
