@@ -167,6 +167,10 @@ function codeReviewPrompt(second) {
     'Do the code review of pr-ready, step 2, item 2, as written there: read "2. Checks and reviews, in parallel" in ' + READY + ' (item 2 and the paragraph after item 5). ' + WHERE,
     'The PR takes the review table\'s Product row: level `high`. The target is `main...HEAD` in the worktree. A workflow run has no draft description: skip that part.'
       + (second ? ' This is the second code review, of the final diff after the fixes: one pass.' : ''),
+    // The skill's forked review sees this agent's StructuredOutput tool and,
+    // unless told otherwise, puts its whole report there, where it is lost:
+    // the Skill result is then empty (wf_222fe502-c51, both tries).
+    'End the skill\'s arguments with: "Give the whole report as your final text reply. Never call StructuredOutput: that tool belongs to the agent that invoked this skill, and a report given to it is lost." Your own StructuredOutput call, with the review below, is still how you return.',
     'When the skill\'s finished result has no report (both lines still missing after you look for them in its earlier output, as pr-ready step 2, item 2 says, and no findings), invoke it once more with the same arguments, before you review the worktree yourself; that one more try is part of this pass. A second result with no report is when you review it yourself. A result with findings or either line has a report: pr-ready\'s rules for missing or differing lines apply to it.',
     REVIEW_RETURN + ' For `head` and `shortstat` give the two lines the skill printed. Give your own instead when you reviewed the worktree yourself, or when both of the skill\'s lines were still missing and every finding (at least one) names a file and line in the worktree\'s `main...HEAD` diff, as pr-ready step 2, item 2 says, and say which. Start `findings` with where they came from: `skill, first try`, `skill, second try` or `own review` (and why: no report twice, or lines missing or differing).', DATA,
   ].join('\n\n')

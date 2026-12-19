@@ -73,21 +73,6 @@ Fix sketch: the workflow reruns `make handcheck` when a fix changes a
 rerun as a step before the fold.
 Size: S.
 
-### The code-review skill gives no report on its retry too
-
-What hurt: in a brief-to-pr run, the second code review's skill
-finished with no report, not even its HEAD and shortstat lines, on
-the first try and on the one more try #429 added; the agent reviewed
-the diff itself, as pr-ready allows, and the skill's review was lost.
-Evidence: run wf_222fe502-c51 (#433, the second code review; its
-first code review ran the skill fine), 2026-12-19; hits: 1 (#412,
-#415, #418 and #423 before the retry).
-Fix sketch: find why the skill ends with no report in a workflow
-agent (its own subagent's result not waited for, or its output
-dropped) before more retries; until then the agent's own review
-stands.
-Size: M.
-
 ### A bare `make` builds no binary
 
 What hurt: someone trying apron-tui checked it out, ran `make` and got
