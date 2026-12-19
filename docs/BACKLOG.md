@@ -784,6 +784,46 @@ also says which such costs stay here.
   skip `room_set` entries; a test for each with a client room write's
   entry. Can be folded into a2's brief instead of a fix PR.
 
+### `login --register` drops a rotated token it could not save
+
+- **Kind:** bug
+- **What goes wrong:** `signInStored` (`cmd/apron-tui/schemes.go`,
+  `login --register` with a stored token account) returns `Signed`'s
+  error when a newer `account.json` appeared during the round trip
+  (`ErrNewerFile`) or a `logout --yes` removed the lock
+  (`ErrLockLost`). The credentials it made are local, so a token the
+  server rotated in that reply is lost, and the server may refuse the
+  stored one it replaced (spec 3.2.1). The printed error names only the
+  newer file or the removal, not the lost token.
+- **Where seen:** the code review of fix/stored-signin-newer-account,
+  2026-12-18, by reading the code. Before that fix the token was saved
+  over the newer file.
+- **Severity:** low: it needs a writer that ignores the token lock
+  within one sign-in's round trip.
+- **Fix:** fix lane: when the reply held a token, say in the error that
+  the new token could not be saved and the stored one may no longer
+  work. A change to what `login --register` prints was a Stop-and-ask
+  item of that fix's brief, so the user decides the words.
+  `TestLoginRegisterStoredNewerFileMeanwhile` pins today's output.
+
+### `tail` suggests `--save` after a save refused for a newer file
+
+- **Kind:** bug
+- **What goes wrong:** after a stored sign-in's save is refused for a
+  newer `account.json` (`ErrNewerFile`, or a lost lock), the
+  credentials are ephemeral. The server's next rotation then takes the
+  N49 branch of `internal/client/signin.go` and sets `Unsaved`, and
+  plain `tail` prints "--save stores it for later runs"; but
+  `tail --save` refuses a newer file (DESIGN 7.7), so the hint names a
+  step that is refused in that case.
+- **Where seen:** the code review of fix/stored-signin-newer-account,
+  2026-12-18, by reading the code.
+- **Severity:** low: a newer file written during one sign-in's round
+  trip, then a second rotation in the same run.
+- **Fix:** fix lane: set `Unsaved` only for credentials ephemeral from
+  the start (a token given for one run), or leave out the `--save` hint
+  once a save was refused.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
