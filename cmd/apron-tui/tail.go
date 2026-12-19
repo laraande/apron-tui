@@ -335,6 +335,7 @@ type tailer struct {
 	live     bool     // Live was printed for this connection
 	seen     bool     // a room list came
 	saidNone bool     // the no-match line was printed
+	byTitle  bool     // roomID was matched by its title (N44: matched again once lost)
 }
 
 func (t *tailer) event(ev client.Event) {
@@ -504,13 +505,18 @@ func (t *tailer) rooms(joined []client.Room, partial bool) {
 	}
 	if t.roomID != "" {
 		// Resolved on an earlier connection. A new identity (a guest, D1)
-		// may have lost the room: say so, once per listing.
+		// may have lost the room: say so, once per listing. A partial
+		// listing may leave out a joined room (N6).
 		for _, r := range joined {
 			if r.ID == t.roomID {
 				return
 			}
 		}
-		if again && !partial {
+		switch {
+		case !again || partial:
+		case t.byTitle:
+			t.lose(joined)
+		default:
 			t.e.Printf("tail: #%s is not among your joined rooms now; printing its messages if any arrive", sanitize.Ident(t.label(t.roomID)))
 		}
 		return
@@ -518,18 +524,26 @@ func (t *tailer) rooms(joined []client.Room, partial bool) {
 	// A partial listing may leave out a joined room: it does not say that
 	// none has the name, unless the server has no rooms and so sends no
 	// other listing (N6).
-	t.resolve(joined, !partial || !t.roomsCap)
+	switch {
+	case !partial:
+		t.resolve(joined, noneJoined)
+	case !t.roomsCap:
+		t.resolve(joined, noneRoomless)
+	default:
+		t.resolve(joined, "")
+	}
 }
 
 // resolve matches the name against rooms while it is unresolved: a room_id
 // wins; a title counts when exactly one room has it (N44). With none, it
-// says so once per run (sayNone) and stays unresolved, so a later listing
+// says so once per run (none: the line, "" for none) and stays unresolved, so a later listing
 // or a join (RoomList) can resolve it.
-func (t *tailer) resolve(rooms []client.Room, sayNone bool) {
+func (t *tailer) resolve(rooms []client.Room, none string) {
 	var byTitle []string
 	for _, r := range rooms {
 		if r.ID == t.want {
 			t.roomID = r.ID
+			t.byTitle = false
 			t.titles[r.ID] = r.Title
 			t.e.Printf("tail: printing #%s", sanitize.Ident(t.label(r.ID)))
 			return
@@ -541,12 +555,13 @@ func (t *tailer) resolve(rooms []client.Room, sayNone bool) {
 	switch len(byTitle) {
 	case 1:
 		t.roomID = byTitle[0]
+		t.byTitle = true
 		t.titles[t.roomID] = t.want
 		t.e.Printf("tail: printing #%s (room id %s)", sanitize.Ident(t.want), sanitize.Ident(t.roomID))
 	case 0:
-		if sayNone && !t.saidNone {
+		if none != "" && !t.saidNone {
 			t.saidNone = true
-			t.e.Printf("tail: no joined room is #%s; printing it once you join it", sanitize.Ident(t.want))
+			t.e.Printf(none, sanitize.Ident(t.want))
 		}
 	default:
 		ids := make([]string, len(byTitle))
@@ -560,19 +575,54 @@ func (t *tailer) resolve(rooms []client.Room, sayNone bool) {
 	}
 }
 
-// roomList matches a join that came while the name is unresolved (N44). A
-// list that is not a full listing may be an earlier connection's rooms.
+// roomList matches a join that came while the name is unresolved (N44),
+// and matches a title again when the room it matched was left. A list
+// that is not a full listing may be an earlier connection's rooms.
 func (t *tailer) roomList(ev client.RoomList) {
-	if t.want == "" || t.roomID != "" || !ev.Listed {
+	if t.want == "" || !ev.Listed {
 		return
 	}
 	rooms := make([]client.Room, len(ev.Rooms))
 	for i, r := range ev.Rooms {
 		rooms[i] = r.Room
 	}
+	if t.roomID != "" {
+		if !t.byTitle {
+			return
+		}
+		for _, r := range rooms {
+			if r.ID == t.roomID {
+				return
+			}
+		}
+		t.lose(rooms)
+		return
+	}
 	// Only the room that resolves keeps its title (resolve): rooms joined
 	// and left meanwhile would grow t.titles on one connection.
-	t.resolve(rooms, false)
+	t.resolve(rooms, "")
+}
+
+// The no-match lines of resolve (N44). Without rooms only a history
+// probe's partial listing comes, never a join or a full listing, and
+// messages carry the room's id, not its title.
+const (
+	noneJoined   = "tail: no joined room is #%s; printing it once you join it"
+	noneRoomless = "tail: no room is #%s yet; this server has no room list, so name the room by its id"
+)
+
+// lose forgets a room matched by its title that a full room list no
+// longer has (a new identity, a leave) and matches the title again in
+// that list (N44). With no match it says so once; a later list or join
+// resolves it, with no no-match line after this one.
+func (t *tailer) lose(rooms []client.Room) {
+	t.roomID = ""
+	t.byTitle = false
+	t.saidNone = true
+	t.resolve(rooms, "")
+	if t.roomID == "" && t.code == 0 {
+		t.e.Printf("tail: #%s is not among your joined rooms now; printing it once you join it", sanitize.Ident(t.want))
+	}
 }
 
 // roundDelay shows a backoff delay to the second.

@@ -967,7 +967,7 @@ and a file written by a newer apron-tui is never written over.
 
 | Flag | Effect |
 |---|---|
-| `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. A title no joined room has prints once you join it, on a server with a room list; an empty name is refused. |
+| `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. A title no joined room has prints once you join it, on a server with a room list; if you later leave the room matched by its title (or a reconnect signs you in as a new guest), tail matches the title again. An empty name is refused. |
 | `--name <name>` | The display name to ask for. |
 | `--json` | One JSON object per change, for scripts. |
 | `--resume[=name]` | Start each room where the last `--resume` run stopped, and save where this one is as it goes. See below. |

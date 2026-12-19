@@ -3789,7 +3789,10 @@ something can be stored, N53), otherwise how to store a token.
   rooms is refused with their ids (N44). A name no joined room has is
   matched again at each later listing and join until one room has it; when
   a later room list first has it for several rooms, `tail` ends with exit 2.
-  An empty name is refused before any connection. A move out of the room
+  A room matched by its title that a later full room list no longer has (a
+  leave, a new identity) is matched again in that list by the same rules.
+  On a server without `rooms` the no-match line says to name the room by
+  its id. An empty name is refused before any connection. A move out of the room
   and a notice without a room are printed too.
 - The time is the `log_id` (§2.1); a notice, which has none, shows its
   arrival time (N17). Text is folded to one line and cut at 512 cells; each
