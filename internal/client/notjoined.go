@@ -201,7 +201,7 @@ func (l *loop) notJoinedTimeout(id string) bool {
 		return false
 	}
 	l.njReq = ""
-	l.conn.Forget(id)
+	l.forgetRequest(id)
 	nj := &l.st.side.nj
 	if nj.waiting {
 		nj.waiting, nj.noAnswer, nj.dirty = false, true, true

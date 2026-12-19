@@ -796,6 +796,7 @@ inside a segment (N37).
 | Kept user objects | 50 000 | Past it, trimmed to 45 000: users who are in no kept room's member list and wrote no kept message go first, then the least recently changed; your own is never dropped (slice M2.4f1). |
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. |
 | Typing entries per room | 50 | Further ones ignored. |
+| Muted rooms (`status` mutes of one connection) | the room limit above; 1 MiB of room ids together | A mute of a room not yet muted is not kept past either, and one line is logged (`muted rooms reached the limit; later rooms' mutes are not kept`) until the mutes are dropped (§4.5.4, N159). A change to a muted room and every unmute still apply. A `room_id` that is not a valid room id (§2.4) is ignored. |
 | Moved messages remembered by `Trim` (D§4.4) | 10 000 | Oldest forgotten. |
 | Recovery buffer per room | 10 000 records | D§6.3 |
 | `append` text shown per embed | 256 KiB | The start is cut and marked `[truncated]` (D§8.10). |

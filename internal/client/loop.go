@@ -163,6 +163,9 @@ type sessionState struct {
 	// bound the work (the Pi budget).
 	recordWork int
 	mutes      mutes
+	// muteLimitLogged: the mute limit's line was logged since the mutes
+	// were last dropped.
+	muteLimitLogged bool
 	// side is the joined rooms the sidebar draws, sent as RoomList
 	// (roomlist.go).
 	side sidebar
@@ -198,12 +201,12 @@ type loop struct {
 	// newIdentity: this connection signed in as another user than the
 	// last one (a guest, D1).
 	newIdentity bool
-	timers      []*time.Timer
-	dead        *time.Timer   // fires when the connection may be dead (wire.deadCheck)
-	deadArmed   time.Time     // when dead was last set
-	retry       time.Duration // latest retry_after of an id-less error
-	retryAt     time.Time     // when it came
-	retryWhy    string        // its message, raw server text
+	timers      map[string]*time.Timer // each waiting request's timeout, by id
+	dead        *time.Timer            // fires when the connection may be dead (wire.deadCheck)
+	deadArmed   time.Time              // when dead was last set
+	retry       time.Duration          // latest retry_after of an id-less error
+	retryAt     time.Time              // when it came
+	retryWhy    string                 // its message, raw server text
 	// retryNow: an id-less error asked to retry at once (retry_after 0,
 	// §1.1), as before a planned restart (N60).
 	retryNow bool
@@ -610,7 +613,26 @@ func ClampRetryAfter(d time.Duration) time.Duration {
 // after posts a timeout for request id.
 func (l *loop) after(d time.Duration, id string) {
 	h := handler{ch: l.msgs, done: l.ctx.Done()}
-	l.timers = append(l.timers, time.AfterFunc(d, func() { h.post(timeoutMsg{id}) }))
+	l.dropTimer(id)
+	if l.timers == nil {
+		l.timers = map[string]*time.Timer{}
+	}
+	l.timers[id] = time.AfterFunc(d, func() { h.post(timeoutMsg{id}) })
+}
+
+// dropTimer stops and forgets the timeout of request id: it was answered,
+// timed out or forgotten, and a kept timer would only grow the map.
+func (l *loop) dropTimer(id string) {
+	if t, ok := l.timers[id]; ok {
+		t.Stop()
+		delete(l.timers, id)
+	}
+}
+
+// forgetRequest forgets request id on the connection, and its timeout.
+func (l *loop) forgetRequest(id string) {
+	l.dropTimer(id)
+	l.conn.Forget(id)
 }
 
 func (l *loop) stopTimers() {
@@ -630,6 +652,7 @@ func (l *loop) stopTimers() {
 }
 
 func (l *loop) timeout(id string) error {
+	l.dropTimer(id)
 	if l.muteTimeout(id) || l.statusTimeout(id) || l.commandListTimeout(id) || l.notJoinedTimeout(id) {
 		return nil
 	}
@@ -641,18 +664,19 @@ func (l *loop) timeout(id string) error {
 		l.s.log.Debug("no reply to the history request without room_id")
 		return nil
 	case l.authID:
-		l.conn.Forget(id)
+		l.forgetRequest(id)
 		return l.endRetry("no reply to sign-in from the server", "")
 	case l.listID:
 		// docs/DESIGN.md §5.3: nothing can proceed without the listing.
 		// M2.1 adds the backoff that follows (V-P-9).
-		l.conn.Forget(id)
+		l.forgetRequest(id)
 		return l.endRetry("no room list from the server", "")
 	}
 	return nil
 }
 
 func (l *loop) reply(call *proto.Call) error {
+	l.dropTimer(call.ID)
 	res, err := call.Result()
 	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
