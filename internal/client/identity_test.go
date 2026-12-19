@@ -1012,3 +1012,49 @@ func TestN6_TimedOutThenDroppedProbeNotHalved(t *testing.T) {
 		})
 	}
 }
+
+// N6: a probe page naming more rooms than the limit leaves adds rows up to
+// it, and its RoomsListed names only those. The limit line comes once: for
+// the probe, and not again for a later message from a new room.
+func TestN6_ProbePastRoomLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		logger, log := syncLog()
+		h := start(t, srv, func(c *Config) {
+			c.Limits = store.Limits{Rooms: 2}
+			c.Log = logger
+		})
+		c := srv.Accept()
+		c.SendServer(histOnly)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		hp := c.Take("history", "")
+		c.Reply(hp.ID, `{"rooms":[{"room_id":"x","log_id":"5"},{"room_id":"y","log_id":"6"},{"room_id":"z","log_id":"7"}],"messages":[],"more":false,"first_log_id":"5","last_log_id":"7","latest_log_id":"7","history_log_id":"1"}`)
+		evs := collect(h)
+		rl := eventsOf[RoomsListed](evs)
+		if len(rl) != 1 || len(rl[0].Joined) != 2 || !rl[0].Partial {
+			t.Errorf("listed %+v", rl)
+		}
+		lists := eventsOf[RoomList](evs)
+		if len(lists) == 0 || len(lists[len(lists)-1].Rooms) != 2 {
+			t.Errorf("room lists %+v", lists)
+		}
+		const line = `"msg":"rooms learned without a listing reached the limit; later rooms are not listed","limit":2`
+		if n := strings.Count(log.String(), line); n != 1 {
+			t.Errorf("%d limit lines after the probe, want 1; log:\n%s", n, log.String())
+		}
+		c.Notify("message", m("200", "200", "w"))
+		evs = collect(h)
+		if len(eventsOf[MessageApplied](evs)) != 1 {
+			t.Errorf("message of a refused room not applied: %+v", evs)
+		}
+		for _, l := range eventsOf[RoomList](evs) {
+			if len(l.Rooms) != 2 {
+				t.Errorf("room list after the message %+v, want the probe's two", l)
+			}
+		}
+		if n := strings.Count(log.String(), line); n != 1 {
+			t.Errorf("%d limit lines after a later message, want 1; log:\n%s", n, log.String())
+		}
+	})
+}

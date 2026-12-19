@@ -1,10 +1,12 @@
 package client
 
 import (
+	"log/slog"
 	"slices"
 	"strings"
 
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // The joined rooms of the session's server as the sidebar draws them
@@ -64,6 +66,32 @@ type sidebar struct {
 	// nj is the rooms not joined (notjoined.go); the hooks below that
 	// empty the sidebar empty it too (slice M3.1d1, B5).
 	nj notJoined
+	// max is the most rows a room learned without a full listing may
+	// make (the store's room limit; zero: its default), log says when one
+	// is refused, and warned that it did, until a sign-out empties the rows.
+	max    int
+	log    *slog.Logger
+	warned bool
+}
+
+// learn adds the row of a room learned without a full listing, unless the
+// sidebar holds as many rows as the room limit: every row counts. The
+// first refusal is logged, once until a sign-out. It reports whether the
+// room is a row after it.
+func (sb *sidebar) learn(r Room) bool {
+	if sb.rows[r.ID] != nil {
+		return true
+	}
+	limit := store.Limits{Rooms: sb.max}.WithDefaults().Rooms // the store's own
+	if len(sb.rows) >= limit {
+		if !sb.warned && sb.log != nil {
+			sb.log.Info("rooms learned without a listing reached the limit; later rooms are not listed", "limit", limit)
+		}
+		sb.warned = true
+		return false
+	}
+	sb.put(r)
+	return true
 }
 
 // put sets the row of r, keeping its marks when it has one.
@@ -95,15 +123,17 @@ func (sb *sidebar) seed(rl RoomList) {
 // listing applies a listing of the joined rooms. A full one replaces the
 // rooms (docs/DESIGN.md §5.2 step 6); a room that recovered once keeps
 // its marks. A partial one (N6: rooms found without rooms; more may
-// come) adds the rooms it names.
-func (sb *sidebar) listing(joined []Room, partial bool) {
+// come) adds the rooms it names, up to the room limit (learn), and
+// returns those the sidebar holds after it.
+func (sb *sidebar) listing(joined []Room, partial bool) []Room {
 	if partial {
+		kept := joined[:0:0]
 		for _, r := range joined {
-			if sb.rows[r.ID] == nil {
-				sb.put(r)
+			if sb.learn(r) {
+				kept = append(kept, r)
 			}
 		}
-		return
+		return kept
 	}
 	old := sb.rows
 	sb.rows, sb.listed, sb.dirty = map[string]*RoomRow{}, true, true
@@ -115,6 +145,7 @@ func (sb *sidebar) listing(joined []Room, partial bool) {
 		}
 		sb.rows[r.ID] = row
 	}
+	return joined
 }
 
 // update applies a room_update (§4.2.3): rooms joined, records that
@@ -163,10 +194,13 @@ func (sb *sidebar) learns() bool { return !sb.hasRooms || (sb.live && !sb.listed
 
 // message adds the room of a message, on a server that learns its rooms
 // from messages: not from a transient notice, nor from an invalid id.
-// title is from the room's record.
+// title is from the room's record. Rooms learned this way stop at the
+// store's room limit (docs/DESIGN.md §4.6), every row counted: a room
+// past it gets no row, though its messages are still applied, and the
+// session logs it once.
 func (sb *sidebar) message(ch Change, room, title string) {
 	if sb.learns() && ch != ChangeNotice && proto.ValidOpaqueID(room) && sb.rows[room] == nil {
-		sb.put(Room{ID: room, Title: title})
+		sb.learn(Room{ID: room, Title: title})
 	}
 }
 
@@ -218,6 +252,7 @@ func (sb *sidebar) state(st State) {
 	case SignedOut:
 		sb.listed = false
 		sb.rows = nil
+		sb.warned = false
 		sb.nj.clear(LostSignedOut)
 	default:
 		// A new connection lists again.

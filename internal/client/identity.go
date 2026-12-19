@@ -364,7 +364,7 @@ func (l *loop) probeResult(res jsontext.Value, err error) {
 	for i, id := range ids {
 		rooms[i] = l.roomOf(id, nil)
 	}
-	l.st.side.listing(rooms, true)
+	rooms = l.st.side.listing(rooms, true) // F4: those the sidebar holds
 	l.sendRooms()
 	l.emit(RoomsListed{Joined: rooms, Partial: true})
 }
