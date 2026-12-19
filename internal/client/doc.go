@@ -31,8 +31,8 @@
 //   - names.go: room and people names, members.
 //   - track.go: tracked rooms and their phases across connections.
 //   - recover.go: the recovery of one room (§4.3.5, D§6.3): the queue,
-//     history requests, pages, completion, failure; halveAfter, the
-//     halving rule a page load shares.
+//     history requests, pages, completion, failure; nextLimit, the
+//     halving rule page loads and the probe share.
 //   - live.go: live records, buffered while a room recovers, and live room
 //     updates; endConnection, which stops the recoveries when a connection
 //     ends.

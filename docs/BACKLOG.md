@@ -117,26 +117,6 @@ also says which such costs stay here.
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### A probe reply above the read limit is asked for again on every reconnect
-
-- **Kind:** bug
-- **What goes wrong:** on a server with `history` but without `rooms`,
-  each connection sends one `history` request without `room_id` (the
-  probe, N6) at the full page of 200 records. Its reply is not one of
-  the requests N13 halves, so a reply above the read limit closes the
-  connection, and the next connection asks for the same page again: a
-  reconnect loop, slowed only by the backoff.
-- **Where seen:** the re-check of the read-limit PR (2026-12-15), by
-  reading `probe` (internal/client/identity.go); not caused by that PR
-  (the same at 1 MiB).
-- **Severity:** low: no server without `rooms` is known, and the path
-  is frozen (the M2 design review, decision 6). An honest server can
-  cause it: 200 records at the 256 KiB frame size the spec allows are
-  about 50 MiB, past the 16 MiB read limit.
-- **Fix:** the fix lane: halve the probe's limit on such a close, as for
-  a room's request, or give up the probe at the least limit; a test with
-  the fake server.
-
 ### A stored sign-in writes over a newer account file made under the lock
 
 - **Kind:** bug

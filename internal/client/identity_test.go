@@ -3,10 +3,14 @@ package client
 import (
 	"encoding/json/v2"
 	"errors"
+	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
@@ -496,6 +500,40 @@ func TestN6_ProbeUnsupported(t *testing.T) {
 	})
 }
 
+// N6, N13: a probe reply above the read limit closes the connection; the
+// next connection's probe asks for half as many records, down to
+// MinPageLimit, as a room's request does. A close at MinPageLimit gives
+// the probe up: no later connection sends it, and the rooms are learned
+// from their messages, as on unsupported. Without this, each connection
+// asks for the same page again: a reconnect loop.
+func TestN6_OversizedProbeHalvesThenGivesUp(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := signInHist(srv)
+		var limits []int
+		for range 7 { // 200 100 50 25 12 10, and one more if it loops
+			hp := c.Take("history", "")
+			limits = append(limits, limitOf(t, hp))
+			c.Reply(hp.ID, page("101", "120", false, "120", "1", big("110")))
+			c.ExpectClosed()
+			c = signInHist(srv)
+			if limits[len(limits)-1] <= MinPageLimit {
+				break
+			}
+		}
+		if got := fmt.Sprint(limits); got != "[200 100 50 25 12 10]" {
+			t.Fatalf("probe limits %s", got)
+		}
+		h.waitState(Live)
+		noRequest(t, c, "history")
+		c.Notify("message", m("130", "130", "x"))
+		if got := applied(h); !slices.Equal(got, []string{"130@130"}) {
+			t.Errorf("live %v", got)
+		}
+	})
+}
+
 // N6: history that appears on a server without rooms sends the probe;
 // history that goes drops one in flight.
 func TestN6_ProbeFollowsServerFrames(t *testing.T) {
@@ -682,4 +720,295 @@ func TestN74_OtherAccountRemoved(t *testing.T) {
 			t.Errorf("applied after %v", got)
 		}
 	})
+}
+
+// signInHist signs in to a history-only server on a new connection.
+func signInHist(srv *fakeserver.Server) *fakeserver.Conn {
+	c := srv.Accept()
+	c.SendServer(histOnly)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+	return c
+}
+
+// giveUpProbe answers each probe with a page above the read limit until
+// the close at MinPageLimit gives it up, and returns the connection after
+// that close, signed in.
+func giveUpProbe(t *testing.T, srv *fakeserver.Server) *fakeserver.Conn {
+	t.Helper()
+	c := signInHist(srv)
+	for range 7 { // 200 100 50 25 12 10, and one more if it never ends
+		hp := c.Take("history", "")
+		lim := limitOf(t, hp)
+		c.Reply(hp.ID, page("101", "120", false, "120", "1", big("110")))
+		c.ExpectClosed()
+		c = signInHist(srv)
+		if lim <= MinPageLimit {
+			return c
+		}
+	}
+	t.Fatal("the probe was never given up")
+	return nil
+}
+
+// N6, N13 (F3): a page within the halved probe's limit applies and its
+// rooms are listed. (ValidatePage checks no record count, so a page of
+// more records than the limit is not refused today; see N6.)
+func TestN6_HalvedProbePageApplies(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := signInHist(srv)
+		hp := c.Take("history", "")
+		c.Reply(hp.ID, page("101", "120", false, "120", "1", big("110")))
+		c.ExpectClosed()
+		c = signInHist(srv)
+		hp = c.Take("history", "")
+		if got := limitOf(t, hp); got != 100 {
+			t.Fatalf("limit %d", got)
+		}
+		c.Reply(hp.ID, page("200", "200", false, "200", "1", m("200", "200", "a")))
+		h.waitState(Live)
+		if rl := eventsOf[RoomsListed](collect(h)); len(rl) != 1 {
+			t.Errorf("listed %+v", rl)
+		}
+	})
+}
+
+// N6, N13 (F4): a close for another reason keeps the probe's limit, and a
+// halved limit survives it.
+func TestN6_OtherCloseKeepsProbeLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		start(t, srv, nil)
+		c := signInHist(srv)
+		c.Take("history", "")
+		c.Close()
+		c = signInHist(srv)
+		hp := c.Take("history", "")
+		if got := limitOf(t, hp); got != PageLimit {
+			t.Fatalf("limit after another close %d", got)
+		}
+		c.Reply(hp.ID, page("101", "120", false, "120", "1", big("110")))
+		c.ExpectClosed()
+		c = signInHist(srv)
+		c.Take("history", "")
+		c.Close()
+		c = signInHist(srv)
+		hp = c.Take("history", "")
+		if got := limitOf(t, hp); got != 100 {
+			t.Errorf("limit after halving and another close %d", got)
+		}
+	})
+}
+
+// N6, N13 (F2): once given up, history that goes and comes back sends no
+// probe.
+func TestN6_GivenUpProbeNotSentWhenHistoryReturns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := giveUpProbe(t, srv)
+		h.waitState(Live)
+		c.SendServer(bareServer)
+		c.SendServer(histOnly)
+		noRequest(t, c, "history")
+	})
+}
+
+// N6, N13 (F1): a probe that timed out is still a suspect: its reply can
+// reach the read limit after ReadTimeout on a slow link, and the close
+// then halves the next probe. Found by the code and spec reviews.
+func TestN6_TimedOutProbeOversizedHalves(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		start(t, srv, nil)
+		c := signInHist(srv)
+		hp := c.Take("history", "")
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		c.Reply(hp.ID, page("101", "120", false, "120", "1", big("110")))
+		c.ExpectClosed()
+		c = signInHist(srv)
+		if got := limitOf(t, c.Take("history", "")); got != 100 {
+			t.Errorf("limit after a late oversized reply %d", got)
+		}
+	})
+}
+
+// N6, N13 (F1, F2): each halving logs one Info line with the new limit,
+// and the give-up logs the line the brief gives, once.
+func TestN6_ProbeHalvingAndGiveUpLogged(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		var log syncBuffer
+		start(t, srv, func(c *Config) { c.Log = slog.New(slog.NewJSONHandler(&log, nil)) })
+		c := giveUpProbe(t, srv)
+		noRequest(t, c, "history")
+		c.Close()
+		noRequest(t, signInHist(srv), "history")
+		var halved []string
+		gaveUp := 0
+		for line := range strings.Lines(log.String()) {
+			var m map[string]any
+			if json.Unmarshal([]byte(line), &m) != nil {
+				continue
+			}
+			switch m["msg"] {
+			case "history limit halved":
+				if _, ok := m["room_id"]; ok || m["level"] != "INFO" {
+					t.Errorf("halved line %v", m)
+				}
+				halved = append(halved, fmt.Sprint(m["limit"]))
+			case "history without room_id too large; rooms come from their messages":
+				if m["level"] != "INFO" {
+					t.Errorf("give-up line %v", m)
+				}
+				gaveUp++
+			}
+		}
+		if got := fmt.Sprint(halved); got != "[100 50 25 12 10]" {
+			t.Errorf("halved %s", got)
+		}
+		if gaveUp != 1 {
+			t.Errorf("give-up lines %d", gaveUp)
+		}
+	})
+}
+
+// N6, N73 (F2): an identity change on the connection sends the probe again
+// at the halved limit, and none once it is given up.
+func TestN6_IdentityChangeKeepsProbeLimit(t *testing.T) {
+	t.Run("halved", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv := fakeserver.StartMem(t)
+			start(t, srv, nil)
+			c := signInHist(srv)
+			hp := c.Take("history", "")
+			c.Reply(hp.ID, page("101", "120", false, "120", "1", big("110")))
+			c.ExpectClosed()
+			c = signInHist(srv)
+			c.Take("history", "")
+			c.Notify("user", `{"you":{"user_id":"bob"}}`)
+			if got := limitOf(t, c.Take("history", "")); got != 100 {
+				t.Errorf("limit after an identity change %d", got)
+			}
+		})
+	})
+	t.Run("given up", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv := fakeserver.StartMem(t)
+			h := start(t, srv, nil)
+			c := giveUpProbe(t, srv)
+			h.waitState(Live)
+			c.Notify("user", `{"you":{"user_id":"bob"}}`)
+			noRequest(t, c, "history")
+		})
+	})
+}
+
+// N6, N13 (F4): a probe dropped when rooms appears or history goes is not
+// pending, so an oversized reply to it does not halve the next probe.
+func TestN6_DroppedProbeNotHalved(t *testing.T) {
+	for _, tc := range []struct{ name, frame, then string }{
+		{"rooms appears", histServer, "room_list"},
+		{"history goes", bareServer, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				start(t, srv, nil)
+				c := signInHist(srv)
+				hp := c.Take("history", "")
+				c.SendServer(tc.frame)
+				if tc.then != "" {
+					c.Take(tc.then, "")
+				}
+				synctest.Wait()
+				c.Reply(hp.ID, page("101", "120", false, "120", "1", big("110")))
+				c.ExpectClosed()
+				c = signInHist(srv)
+				if got := limitOf(t, c.Take("history", "")); got != PageLimit {
+					t.Errorf("limit after a dropped probe's close %d", got)
+				}
+			})
+		})
+	}
+}
+
+// N6, N13 (F4): a probe that succeeds at a halved limit keeps that limit
+// on the next connection, as a room's completed recovery does.
+func TestN6_HalvedProbeKeepsLimitAfterSuccess(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := signInHist(srv)
+		hp := c.Take("history", "")
+		c.Reply(hp.ID, page("101", "120", false, "120", "1", big("110")))
+		c.ExpectClosed()
+		c = signInHist(srv)
+		hp = c.Take("history", "")
+		c.Reply(hp.ID, page("200", "200", false, "200", "1", m("200", "200", "a")))
+		h.waitState(Live)
+		c.Close()
+		c = signInHist(srv)
+		if got := limitOf(t, c.Take("history", "")); got != 100 {
+			t.Errorf("limit after a halved probe succeeded %d", got)
+		}
+	})
+}
+
+// N6, N13: a timed-out probe whose late reply arrives within the read
+// limit is no longer a suspect: a later close on another oversized frame
+// keeps the probe's limit. Found by the re-check of the fixes.
+func TestN6_TimedOutProbeSmallReplyNotHalved(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		start(t, srv, nil)
+		c := signInHist(srv)
+		hp := c.Take("history", "")
+		time.Sleep(ReadTimeout + time.Second)
+		synctest.Wait()
+		c.Reply(hp.ID, page("200", "200", false, "200", "1", m("200", "200", "a")))
+		synctest.Wait()
+		c.Notify("message", big("300"))
+		c.ExpectClosed()
+		c = signInHist(srv)
+		if got := limitOf(t, c.Take("history", "")); got != PageLimit {
+			t.Errorf("limit after a small late reply and another close %d", got)
+		}
+	})
+}
+
+// N6, N13: a probe that timed out and is then dropped, when rooms appears
+// or history goes, is not halved by an oversized close, as a probe dropped
+// while pending is not (TestN6_DroppedProbeNotHalved). Found by the
+// re-check of the fixes.
+func TestN6_TimedOutThenDroppedProbeNotHalved(t *testing.T) {
+	for _, tc := range []struct{ name, frame, then string }{
+		{"rooms appears", histServer, "room_list"},
+		{"history goes", bareServer, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				start(t, srv, nil)
+				c := signInHist(srv)
+				hp := c.Take("history", "")
+				time.Sleep(ReadTimeout + time.Second)
+				synctest.Wait()
+				c.SendServer(tc.frame)
+				if tc.then != "" {
+					c.Take(tc.then, "")
+				}
+				synctest.Wait()
+				c.Reply(hp.ID, page("101", "120", false, "120", "1", big("110")))
+				c.ExpectClosed()
+				c = signInHist(srv)
+				if got := limitOf(t, c.Take("history", "")); got != PageLimit {
+					t.Errorf("limit after a timed-out, dropped probe's close %d", got)
+				}
+			})
+		})
+	}
 }
