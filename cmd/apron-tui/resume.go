@@ -296,8 +296,8 @@ func plural(n int, s string) string {
 // onlyRoom keeps, with --room given as a room id, only that room's saved
 // positions (N68): the other rooms' positions are not saved by this run,
 // so seeding them would page through their whole backlog on every run
-// and print none of it. A room given by title is resolved only by the
-// listing, after the positions are seeded: every room is seeded then.
+// and print none of it. A room given by title is resolved by a listing or
+// a join, after the positions are seeded: every room is seeded then.
 func onlyRoom(c0 map[string]map[string]proto.LogID, room string) map[string]map[string]proto.LogID {
 	if room == "" || c0 == nil {
 		return c0

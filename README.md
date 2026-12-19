@@ -967,7 +967,7 @@ and a file written by a newer apron-tui is never written over.
 
 | Flag | Effect |
 |---|---|
-| `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. |
+| `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. A title no joined room has prints once you join it, on a server with a room list; an empty name is refused. |
 | `--name <name>` | The display name to ask for. |
 | `--json` | One JSON object per change, for scripts. |
 | `--resume[=name]` | Start each room where the last `--resume` run stopped, and save where this one is as it goes. See below. |
@@ -1026,7 +1026,10 @@ Exit status: 0 after Ctrl-C; 1 when the server signs you out, sign-in fails,
 the address can never work, a config or state file is refused, or you answer
 no to an insecure connection; 2 when the command cannot start: a usage
 error, an address that is refused (an insecure connection without a terminal to ask on included), no account stored for the server, or a
-`'#room'` title that several rooms have.
+`'#room'` title that several joined rooms have. tail also exits 2 later, when
+a title no joined room had at the start first comes in a room list that has
+several rooms with it (after a join, a rename, a reconnect or a new listing);
+once one room has the title, another room with it changes nothing.
 
 ### Examples
 
