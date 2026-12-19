@@ -158,25 +158,6 @@ lost data, a crash or a stall: the §9.10 list).
   its request, or in a map cleared on reply or timeout.
 
 
-### The sign-in listener can cut off the redirect's "go back" page
-
-- **Kind:** bug
-- **What goes wrong:** the loopback listener (internal/auth/listener.go)
-  counts connection state changes, not connections. With a second,
-  idle connection from the browser open while the redirect is served,
-  `Close` closes the idle one, its StateClosed takes the redirect
-  connection's count to zero, and `Close` resets the redirect mid-reply:
-  the browser shows a connection error instead of the page that says
-  to go back to the terminal, which `closeWait` exists to prevent. The
-  sign-in itself succeeds.
-- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
-  `config`, `debuglog`), by reading the code against net/http's
-  idle-connection rules.
-- **Severity:** low: the wording in the browser only.
-- **Fix:** the fix lane (`internal/auth`): keep each connection's state
-  in a map and count only active ones; a test with an idle keep-alive
-  connection open while a redirect is served when `Close` runs.
-
 ### `tail '#title'` with no match never finds the room later
 
 - **Kind:** bug

@@ -255,3 +255,161 @@ func TestListenerCloseFinishesPage(t *testing.T) {
 		}
 	}
 }
+
+// Close waits for the connection that is sending a page, whatever other
+// connections do meanwhile: an idle keep-alive connection that Close's
+// SetKeepAlivesEnabled(false) closes, or a spare one that closes unused,
+// counts for itself only. The states are driven by hand, with a distinct
+// conn for each connection, so the order is the one net/http gives and the
+// test does not depend on timing; the listener's server has no real
+// connection, so none of its own state changes interfere.
+func TestListenerCloseWaitsPastOtherConnections(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		other []http.ConnState // the other connection's states before Close
+		after http.ConnState   // its state once Close runs
+	}{
+		{"idle keep-alive", []http.ConnState{http.StateNew, http.StateActive, http.StateIdle}, http.StateClosed},
+		{"spare", []http.ConnState{http.StateNew}, http.StateClosed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l, _ := newListener(t)
+			other, otherPeer := net.Pipe()
+			page, pagePeer := net.Pipe()
+			t.Cleanup(func() {
+				for _, c := range []net.Conn{other, otherPeer, page, pagePeer} {
+					c.Close()
+				}
+			})
+			for _, st := range tc.other {
+				l.connState(other, st)
+			}
+			l.connState(page, http.StateNew)
+			l.connState(page, http.StateActive) // the redirect's page is being sent
+
+			done := make(chan struct{})
+			go func() {
+				l.Close()
+				close(done)
+			}()
+			time.Sleep(50 * time.Millisecond) // Close is waiting
+			l.connState(other, tc.after)
+			select {
+			case <-done:
+				t.Fatal("Close returned while the page was still being sent")
+			case <-time.After(200 * time.Millisecond):
+			}
+			start := time.Now()
+			l.connState(page, http.StateIdle) // the page is written
+			select {
+			case <-done:
+			case <-time.After(closeWait):
+				t.Fatal("Close did not return once the page was written")
+			}
+			if d := time.Since(start); d > closeWait/2 {
+				t.Errorf("Close returned %v after the page was written", d)
+			}
+		})
+	}
+}
+
+// A connection that is active when Close starts and then closes or is
+// hijacked without going idle ends the wait at once, and counts once.
+func TestListenerCloseEndsWhenActiveConnectionLeaves(t *testing.T) {
+	for _, st := range []http.ConnState{http.StateClosed, http.StateHijacked} {
+		t.Run(st.String(), func(t *testing.T) {
+			l, _ := newListener(t)
+			c, peer := net.Pipe()
+			t.Cleanup(func() { c.Close(); peer.Close() })
+			l.connState(c, http.StateNew)
+			l.connState(c, http.StateActive)
+			done := make(chan struct{})
+			go func() { l.Close(); close(done) }()
+			time.Sleep(50 * time.Millisecond)
+			l.connState(c, st)
+			select {
+			case <-done:
+			case <-time.After(closeWait / 2):
+				t.Fatal("Close kept waiting for a connection that left")
+			}
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			if len(l.conns) != 0 || l.active != 0 {
+				t.Errorf("conns %d, active %d after the connection left", len(l.conns), l.active)
+			}
+		})
+	}
+}
+
+// A connection that goes Active, Idle, Active again counts once: Close
+// waits for its second request and returns once it goes idle.
+func TestListenerCloseCountsRepeatedStatesOnce(t *testing.T) {
+	l, _ := newListener(t)
+	c, peer := net.Pipe()
+	t.Cleanup(func() { c.Close(); peer.Close() })
+	l.connState(c, http.StateNew)
+	l.connState(c, http.StateActive)
+	l.connState(c, http.StateIdle)
+	l.connState(c, http.StateActive)
+	done := make(chan struct{})
+	go func() { l.Close(); close(done) }()
+	select {
+	case <-done:
+		t.Fatal("Close returned during the second request")
+	case <-time.After(200 * time.Millisecond):
+	}
+	l.connState(c, http.StateIdle)
+	select {
+	case <-done:
+	case <-time.After(closeWait / 2):
+		t.Fatal("Close did not return once the connection went idle")
+	}
+}
+
+// The redirect gets its whole page over real connections when another,
+// idle keep-alive connection is open as the listener closes. Once the
+// listener is closed, it holds no entry for any of them.
+func TestListenerCloseFinishesPageBesideIdleConnection(t *testing.T) {
+	for range 300 {
+		l, a := newListener(t)
+		cl := &http.Client{Transport: &http.Transport{}}
+		r1, err := cl.Get("http://" + l.ln.Addr().String() + "/favicon.ico")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.Copy(io.Discard, r1.Body)
+		r1.Body.Close()
+		closed := make(chan struct{})
+		go func() {
+			defer close(closed)
+			select {
+			case <-l.Redirects():
+				l.Close()
+			case <-t.Context().Done():
+			}
+		}()
+		// The first connection is idle in cl's pool; get uses another
+		// transport, so the redirect goes over a second connection.
+		resp, body := get(t, l.RedirectURI()+"?code=C&state="+a.state)
+		if resp.StatusCode != http.StatusOK || body != donePage {
+			t.Fatalf("status %d, body %q", resp.StatusCode, body)
+		}
+		<-closed
+		// net/http reports each StateClosed from the connection's own
+		// goroutine, after Close returns.
+		deadline := time.Now().Add(closeWait)
+		for {
+			l.mu.Lock()
+			n, active := len(l.conns), l.active
+			l.mu.Unlock()
+			if n == 0 && active == 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("conns %d, active %d after Close", n, active)
+			}
+			time.Sleep(time.Millisecond)
+		}
+		cl.CloseIdleConnections()
+	}
+}
