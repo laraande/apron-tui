@@ -239,10 +239,15 @@ reviews with the draft description's path.
 
 1. **Checks** (general-purpose agent, model `sonnet`): `make check`, then on
    a Mac `GOOS=linux go vet ./...`, `make conform`, and
-   `go test -cover ./...`. Return: pass/fail per step, the first failure's
+   `go test -cover ./...`, each in the foreground, one after the
+   other: it starts no background task, and nothing of its own is
+   still running when it returns (step 4's `mark-ready.sh` runs the
+   tests in the same worktree, and a second report would come on the
+   same HEAD). Return: pass/fail per step, the first failure's
    output trimmed to what matters, each conform mode's result line
-   (`13 pass, 0 fail, …`), the coverage of each package, and the HEAD
-   it ran on (step 4 compares it).
+   (`13 pass, 0 fail, …`), the coverage lines as `go test -cover`
+   printed them (each package once, none left out, no table made from
+   them), and the HEAD it ran on (step 4 compares it).
 2. **Code review** (general-purpose agent): first run `git -C <worktree>
    rev-parse HEAD` and `git -C <worktree> diff --no-renames --shortstat
    main...HEAD`, and keep both lines. Then invoke the `code-review`
@@ -478,11 +483,12 @@ they are what they are, and other guides point here:
   @{u}` on a pushed one (as "Fold and rebase" says); a commit already
   pushed: ask the user.
   Once it passes, one agent (model `sonnet`) runs the two it doesn't,
-  `make conform` and `go test -cover ./...`, and
-  returns each conform mode's result line and the coverage of each
-  package: the PR gives those from this run, after the fixes, not
-  from step 2.1's. It runs after the hook, not beside it, so two test
-  runs don't compete in one worktree. It doesn't run when HEAD is
+  `make conform` and `go test -cover ./...`, in the foreground as step
+  2.1's agent does, and returns each conform mode's result line and
+  the coverage lines as `go test -cover` printed them: the PR gives
+  those from this run, after the fixes, not from step 2.1's. It runs
+  after the hook, not beside it, so two test runs don't compete in
+  one worktree. It doesn't run when HEAD is
   still the commit step 2.1 checked (nothing fixed, folded or
   rebased): the PR gives step 2.1's results. Nor on the docs fast
   path, where `make conform` runs nothing and coverage is skipped (the
