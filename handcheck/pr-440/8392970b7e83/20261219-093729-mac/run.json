@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 440,
+  "head": "8392970b7e831f1c6cc166142fd9425177411d1e",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "e980ab39d338a6c7e6c1329696af392ab3fa100b",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-19T09:37:29-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.2a3.hc",
+      "sha256": "e00512ff74bcc4c7a8838cadbc7df616d68e56962788b65c75ac8c749e7765f8",
+      "checks": [
+        {
+          "label": "/rename vault renames the room in view",
+          "result": "pass"
+        },
+        {
+          "label": "/rename vault again says the room has that name",
+          "result": "pass"
+        },
+        {
+          "label": "/topic pager rota sets the topic",
+          "result": "pass"
+        },
+        {
+          "label": "/topic clears it and says what it was",
+          "result": "pass"
+        },
+        {
+          "label": "/topic again says there is no topic",
+          "result": "pass"
+        },
+        {
+          "label": "/rename alone shows its synopsis and sends nothing",
+          "result": "pass"
+        }
+      ],
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=440",
+  "published_by": "laraande"
+}
