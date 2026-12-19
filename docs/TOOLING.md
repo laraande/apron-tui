@@ -47,17 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### No hand-check step signs the account out
-
-What hurt: a PR whose sign-out behavior had to be checked found no
-scenario step that ends the session's sign-in; the planner played a
-temporary scenario with `pause`, killed its aprond and started a fresh
-one on the same port by hand (the memory store forgets the token).
-Evidence: pr-ready of #380 (2026-12-17); hits: 1.
-Fix sketch: a `server restart` step that restarts aprond with an empty
-store on the same address, so the client's token is refused.
-Size: S.
-
 ### A planner commit carries a session link past every check
 
 What hurt: a planner session's own commit ended with a session-link

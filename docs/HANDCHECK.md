@@ -249,10 +249,11 @@ repeating it at that commit needs them.
 ## Untrusted input
 
 A pull request supplies more than the client's code. Its scenarios are
-read by the runner (and an `include` names files), its `server` steps add
-flags to aprond's command line, its `servers-entry` steps add addresses
-to the client's server list, it chooses aprond's commit, and its client
-runs (the login commands too). So:
+read by the runner (and an `include` names files), its `server` steps
+(but `server restart`) add flags to aprond's command line, its
+`servers-entry` steps add addresses to the client's server list, it
+chooses aprond's commit, and its client runs (the login commands too).
+So:
 
 - **A published run's runner comes from `main`**, never from the pull
   request's tree: the pull request's code is only what the runner builds

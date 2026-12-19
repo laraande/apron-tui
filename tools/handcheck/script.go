@@ -229,10 +229,18 @@ func validate(s step) error {
 	a := s.args
 	switch s.cmd {
 	case "server":
-		// More arguments for the server, such as --title "Demo": its own
-		// flags, added after server-args of the project file.
+		// `server restart` restarts it with an empty store (a step that
+		// plays); otherwise more arguments for the server, such as
+		// --title "Demo": its own flags, added after server-args of the
+		// project file.
+		if len(a) > 0 && a[0] == "restart" {
+			if len(a) != 1 {
+				return fmt.Errorf("server restart takes nothing after it")
+			}
+			break
+		}
 		if len(a) == 0 || !strings.HasPrefix(a[0], "-") {
-			return fmt.Errorf("server ARGS...: the server's own flags, such as --disable-guests")
+			return fmt.Errorf("server ARGS...: the server's own flags, such as --disable-guests; or server restart")
 		}
 	case "me":
 		switch {

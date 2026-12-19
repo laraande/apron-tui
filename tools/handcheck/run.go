@@ -34,6 +34,7 @@ type runner struct {
 	listen, address    string
 	logPath            string
 	serverBlock        string
+	serverWait         time.Duration // how long `server restart` waits (0: serverRestartWait)
 
 	base   string        // the cache directory: run/, server/, reports/
 	checks []checkReport // what the report shows, one per check (and setup)
@@ -136,19 +137,108 @@ func (r *runner) prepare(checkout string, steps []step) error {
 	}
 	r.address = "ws://" + r.listen + r.c.vals["server-path"][0]
 	r.logPath = filepath.Join(r.dir, "server.log")
-	args := expand(r.c.vals["server-args"], r.ph(nil))
-	for _, s := range steps {
-		if s.cmd == "server" {
-			args = append(args, s.args...)
-		}
-	}
-	// The pane shows the server's log, and the runner reads it from the
-	// file (for email sign-in codes).
-	argv := append([]string{"/usr/bin/env", "HC_LOG=" + r.logPath, "/bin/sh", "-c", `"$@" 2>&1 | tee "$HC_LOG"`, "sh", srv}, args...)
-	if r.serverBlock, err = r.rex.startServer(argv); err != nil {
+	args := append(expand(r.c.vals["server-args"], r.ph(nil)), serverFlags(steps)...)
+	if r.serverBlock, err = r.rex.startServer(serverArgv(r.logPath, srv, args)); err != nil {
 		return err
 	}
 	return waitTCP(r.listen, 15*time.Second)
+}
+
+// isRestart reports whether s is `server restart`, a step that plays,
+// and not flags for the server's command line.
+func isRestart(s step) bool {
+	return s.cmd == "server" && len(s.args) == 1 && s.args[0] == "restart"
+}
+
+// serverFlags are the flags the scenario's `server` steps add to the
+// server's command line (every `server` step but `server restart`).
+func serverFlags(steps []step) []string {
+	var args []string
+	for _, s := range steps {
+		if s.cmd == "server" && !isRestart(s) {
+			args = append(args, s.args...)
+		}
+	}
+	return args
+}
+
+// restartLine is the line the server's pane writes, to the pane and the
+// log, when it starts the server again after a Ctrl-C.
+const restartLine = "handcheck: the server stopped on Ctrl-C; starting it again, with an empty store"
+
+// serverArgv is the server pane's command: the server srv with args, its
+// output shown in the pane and appended to logPath, from which the
+// runner reads email sign-in codes and the report the log. The server
+// runs in a loop that starts it again, on the same address and with
+// nothing in it (--store memory), after an interrupt (Ctrl-C, which
+// `server restart` presses): the trap only notes it, so the shell lives
+// on while the server and tee end. A server that ends by itself, such as
+// on a bad flag, is not started again. Closing the pane stops it all.
+func serverArgv(logPath, srv string, args []string) []string {
+	const loop = `trap 'again=1' INT
+while :; do
+	again=
+	"$@" 2>&1 | tee -a "$HC_LOG"
+	[ -n "$again" ] || break
+	echo "$HC_RESTART" | tee -a "$HC_LOG"
+done`
+	return append([]string{"/usr/bin/env", "HC_LOG=" + logPath, "HC_RESTART=" + restartLine, "/bin/sh", "-c", loop, "sh", srv}, args...)
+}
+
+// serverRestartWait is how long `server restart` waits for the server to
+// start again: aprond's graceful shutdown alone may take 10 s.
+const serverRestartWait = 20 * time.Second
+
+// restartServer plays `server restart`: it presses Ctrl-C in the
+// server's pane, whose loop (serverArgv) starts the server again on the
+// same address with an empty store, and waits for the restart line,
+// written after the step began, and for the new server to listen. A
+// client keeps its stored token, which the new server refuses: the step
+// signs the account out. The runner forgets the old server's users,
+// rooms and account (closing their connections), so later `me`, `user`
+// and `room` steps set them up again.
+func (r *runner) restartServer() error {
+	wait := r.serverWait
+	if wait == 0 {
+		wait = serverRestartWait
+	}
+	var off int64
+	if fi, err := os.Stat(r.logPath); err == nil {
+		off = fi.Size()
+	}
+	if err := r.rex.keys(r.serverBlock, []string{"ctrl+c"}); err != nil {
+		return err
+	}
+	end := time.Now().Add(wait)
+	for !logHas(r.logPath, off, restartLine) {
+		if time.Now().After(end) {
+			return fmt.Errorf("the server did not start again within %s of ctrl+c (see its pane)", wait)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	r.closeActors()
+	r.actors = map[string]*actor{}
+	r.rooms = map[string]string{}
+	r.members = map[string]map[string]bool{}
+	r.meKind, r.meID = "", ""
+	return waitTCP(r.listen, wait)
+}
+
+// logHas reports whether the log, from off, holds a whole line text.
+func logHas(path string, off int64, text string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	if _, err := f.Seek(off, io.SeekStart); err != nil {
+		return false
+	}
+	data, err := io.ReadAll(io.LimitReader(f, 16<<20))
+	if err != nil {
+		return false
+	}
+	return strings.Contains("\n"+string(data), "\n"+text+"\n")
 }
 
 func freePort() (string, error) {
@@ -198,7 +288,7 @@ func (r *runner) play(steps []step) []result {
 			fmt.Fprintf(r.out, "\n▶ %s\n", s.args[0])
 			continue
 		}
-		if failed || s.cmd == "server" {
+		if failed || (s.cmd == "server" && !isRestart(s)) {
 			continue
 		}
 		if r.stepMode {
@@ -285,6 +375,8 @@ func (r *runner) report(res result) {
 
 func (r *runner) do(s step) error {
 	switch s.cmd {
+	case "server":
+		return r.restartServer()
 	case "me":
 		return r.doMe(s.args)
 	case "user":
