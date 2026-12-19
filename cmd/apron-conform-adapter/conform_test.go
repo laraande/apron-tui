@@ -14,7 +14,8 @@ import (
 // apron-tui, once with each way of handing over the redirect
 // (docs/DESIGN.md §11; docs/CONFORMANCE.md). It needs uv. Run it with
 // -count=1, since the cache does not see apron-tui or the driver, and -v
-// for the driver's report:
+// for the driver's report. Each mode's driver listens on free ports
+// (freeListen), so two runs at once don't clash:
 //
 //	go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
 func TestConformance(t *testing.T) {
@@ -33,8 +34,13 @@ func TestConformance(t *testing.T) {
 	for _, mode := range []struct{ name, flag string }{{"listener", ""}, {"paste", " --paste"}} {
 		t.Run(mode.name, func(t *testing.T) {
 			report := filepath.Join(t.TempDir(), "report.json")
-			cmd := exec.Command("uv", "run", "protocol/tests/conformance/conform_client.py",
-				"--adapter", adapter+mode.flag+" --bin "+bin, "--json", report)
+			// Free ports, not the driver's default 38765-38767, which
+			// another worktree's run may hold (docs/CONFORMANCE.md).
+			listen, err := freeListen()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("uv", driverArgs(adapter+mode.flag+" --bin "+bin, listen, report)...)
 			cmd.Dir = "../.."
 			b, err := cmd.CombinedOutput()
 			t.Logf("%s", b)
