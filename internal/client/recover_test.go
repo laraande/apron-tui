@@ -1119,3 +1119,25 @@ func TestN95_RetryFailingAgainIsReported(t *testing.T) {
 		}
 	})
 }
+
+// fix-retry-queue-full-mark, F1: Retry answers whether its ask was
+// queued, as SetMute does: true while the command queue has room, false
+// once 16 commands wait, and nothing more is queued then. The session is
+// never run, so nothing takes the queue.
+func TestRetryAnswersFalseWhenQueueFull(t *testing.T) {
+	s, err := New(Config{Address: "wss://chat.example/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range cap(s.cmds) {
+		if !s.Retry("a") {
+			t.Fatalf("ask %d of %d answered false with room in the queue", i+1, cap(s.cmds))
+		}
+	}
+	if s.Retry("a") {
+		t.Error("a full queue answered true")
+	}
+	if len(s.cmds) != cap(s.cmds) {
+		t.Errorf("queue holds %d, want %d", len(s.cmds), cap(s.cmds))
+	}
+}

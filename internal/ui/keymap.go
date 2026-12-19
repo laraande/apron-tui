@@ -269,7 +269,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			m.retryPost(o)
 			break
 		}
-		m.retry()
+		return m.retry(), true
 	case actDiscard:
 		if o := m.selOut(); o != nil {
 			return m.discardRow(o), true

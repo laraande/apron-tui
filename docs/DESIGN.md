@@ -162,9 +162,12 @@ Rules that tests enforce (an import-graph test in `internal/`):
   link: they carry text only base64-encoded, so nothing in it can end the
   sequence or reach the screen.
   `out` also writes `render.Line`s (`Lines`, for the sign-in's welcome, D§7.2):
-  on a terminal each span's text goes through `out`'s own final
-  `sanitize.Block` pass and is wrapped in the span's SGR from `render`'s
-  fixed style table (never `Line.Styled`'s finished string); off a terminal it
+  on a terminal the line's text goes through `out`'s own final
+  `sanitize.Block` pass as a whole (a second guard: `render` already keeps
+  a mark in its base's span), is cut by span with `sanitize.Split` (each
+  span alone if `Block` would change the line), and each piece is wrapped in
+  its span's SGR from `render`'s fixed style table (never `Line.Styled`'s
+  finished string); off a terminal it
   writes the line's plain text. `out` imports `sanitize` and `render` only.
   The screen of `keys` (and later the UI) is drawn by Bubble Tea from
   `internal/ui`, whose views are built from `sanitize.Safe` only; `cmd`
@@ -438,7 +441,7 @@ server's notices (M2.2e mockup):
 | **Older** `··· earlier messages · scroll up to load ···`; loading: `··· loading earlier messages… ···`; failed, in the warning color: `··· could not load earlier messages: <why> · Enter to retry ···` (or `· try again in 12s`); held through the server's wait: `··· loading earlier messages in 12s (the server asked to wait) ···`; without `history`, or in a room whose last recovery failed until `R` brings it back: `··· earlier messages · not available ···` (an ask held from before the failure is sent once `R` brings the room back) (slice M2.4a2); at the memory limit (the store refuses older pages, D§4.6), dim: `··· earlier messages · memory limit reached ···`, also over a failed load, until the room comes into view anew or a trim brings it under the limit; a load in flight keeps its loading words (slice M2.4c) | Above the oldest segment, unless the start is reached; and at the top of a room on a server with `history` trimmed for memory (D§4.6). | Selectable. Scrolling to the top runs `LoadOlder`; so does `Enter`, which tries again after a failure; at the memory limit neither asks. `m` marks the room read (D§4.5). |
 | **Start** `··· start of the history the server keeps ···` | When the oldest segment reached the floor `F`. | - |
 | **Discarded** `··· earlier messages are no longer kept by the server ···` | Where a room was cleared for a moved floor (D§6.5), above the start row. | - |
-| **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`); in a room that is not tracked (`history` gone), without ` · R retry` (slice M2.4c) | Failed mode, at the position of `C`, or at the top. | Selectable. `R` runs `Recover` (D§6.5), in a tracked room only; `m` marks the room read (D§4.5). |
+| **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`); in a room that is not tracked (`history` gone), without ` · R retry` (slice M2.4c) | Failed mode, at the position of `C`, or at the top. | Selectable. `R` runs `Recover` (D§6.5), in a tracked room only (when the session is too busy to take the ask, nothing runs: D§8.5); `m` marks the room read (D§4.5). |
 | **No history** `··· reconnected; messages sent meanwhile are not available ···` | A room that is not tracked, in any mode, on a server without `history`, or at a reconnect without `rooms`: after the newest message that the room showed at each reconnect, and in a room with segments no lower than the top of its tip (slice M2.4c). | - |
 | **No history, top** `··· this server keeps no history; earlier messages are not shown ···` | Direct mode on a server without `history`: at the top of the room (M2.2e mockup). | - |
 | **Memory limit** `··· memory limit reached; older messages are not kept ···` | At the top of a room on a server without `history` that was trimmed for memory (D§4.6, N92), in place of the row above. | - |
@@ -1159,7 +1162,9 @@ Rules:
   bottom of its room's pane, after the last message, in the order sent
   (a post to a room that is gone, or without a room, in its server's
   first room; on a server without rooms before it has one, in the
-  server's placeholder pane). Its header is your name and, where a
+  server's placeholder pane). Its header is your name, as the pane
+  names your messages (N86: your kept name, with `(@user_id)` when
+  another author there has it), and, where a
   message has its time, the state's words (decision 1A): the table's
   `queued (offline)` (`queued` while the connection is up and it waits
   for its room or the post ahead), `sending…`, `no reply yet`, `rate
@@ -1910,7 +1915,7 @@ The forward rule must never be applied to it.
 | Outcome | Action |
 |---|---|
 | `retry_after` | N65. A wait up to 5 s: the room stays `recovering` and buffering, gives its slot to the next room, and when the wait is over repeats the same request, with the same `id` (§1.2), ahead of the rooms that have not started. A longer wait: the buffer applies and the room is `failed` with `RetryIn` (live records show, `tail` says the server delayed the missed ones); frames and Retry do not recover it until the wait is over, then Recover runs again from `C`. A fourth `retry_after` in a row on one connection, without a completion between, fails the room; a failure after a reported delay is reported. |
-| Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c and I2d). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key, or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
+| Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c and I2d). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key (unless the session is too busy to take its ask, N95), or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
 | Disconnect during recovery | Discard the buffer. `C` is where the pages applied so far took it (I2d); the room is `pending`. The next connection starts again from `C + 1`. |
 | The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. A room has one `limit` for its recoveries and its page loads. Every room with a request pending at the close asks with half that request's `limit`, down to 10; the halved limit stays for the room until the process ends (a completed recovery, a reconnect, or leaving the room does not reset it), so the page cap reaches fewer records for it. A room whose request was already at 10 becomes `failed` with `a history page was too large for this client`, also when other requests were pending (the close does not say whose reply it was): reported at once, it buffers nothing and is not requested again on its own, across reconnects too, until the retry key (P-m8), which asks at 10. |
 
@@ -3348,7 +3353,10 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 `R` acts on the selected notice, failure row, or pending row in selection
 mode; selection mode stops on those rows and on notices, and skips the
 other local rows. While one is selected, the status bar hint starts with
-`R retry`.
+`R retry`. When the session is too busy to take a history retry (its command
+queue is full), `R` runs nothing, the row keeps offering `R retry`, and
+the status bar says `not retried: too busy; press R again`, in the
+plain style, whatever the connection state (N95).
 
 ### 8.6 Selection mode
 
@@ -3415,6 +3423,8 @@ a middle trim keeps (D§4.6).
 
 ### 8.7 Input and commands
 
+How commands are named, take arguments and answer: D§8.15.
+
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
 | `Enter` sends | `message {room_id, body:{text, format:"markdown", mentions?}, reply_to?}` (§3.5.1). Through the outbox (D§5.4). Confirmed by the result's `message_id`; shown when the broadcast arrives. | - | - |
@@ -3462,8 +3472,8 @@ the server as a `command` is not checked this way: it keeps its line
 breaks, and loses only the spaces and line breaks at its end (slice
 M3.1b2, B4; N144). The names of the table's other rows go to the server
 as a `command` until their slices make them local: `/thread`,
-`/members`, `/log` and `/server` (B14; `/leave` is local from slice
-M3.1d2, `/join` from slice M3.1d3). `/upload` and
+`/members` and `/log` (B14; `/server` stays the server's, D§8.15;
+`/leave` is local from slice M3.1d2, `/join` from slice M3.1d3). `/upload` and
 `/notify` are kept back until M4: a line
 whose first word is one of them says `/upload comes with M4` (or
 `/notify comes with M4`) as a warning, is never sent, and the draft is
@@ -3877,8 +3887,9 @@ the connection dropped, or why. The details are settled on the M2.4
 mockup; this is what it must cover.
 
 - **One overlay per server**, opened by a key (`F3` anywhere, `S` in
-  selection mode and the sidebar cursor; a `/log` or `/server` command can
-  open it too from M3, added then to the local commands of D§8.7).
+  selection mode and the sidebar cursor; a `/log` command can
+  open it too (never a local `/server`, D§8.15) from M3, added then to
+  the local commands of D§8.7).
   Its top shows the server: address (without its
   query, which may carry a secret, as in `debug.log`, D§9.6; the CLI's
   lines and the UI's ws:// questions show it so too, and a command
@@ -4279,6 +4290,130 @@ it (D§7.1).
   per server, `asking…` on the heading meanwhile. Under 60 columns there
   is no sidebar: `/status` does it (slice M3.1b3). Idle reports do not
   change: they report the presence, which is apart from the chosen status.
+
+### 8.15 Command conventions
+
+How the commands of the input (D§8.7) and of the command line are named,
+take their arguments and answer, so that each new command follows them
+instead of deciding them again (agreed by the user, 2026-12-18, at the
+start of M3.2, as an answer to revisit as the project learns more). A
+slice that adds a command cites this section, and states only where it
+departs from it. What came before it keeps its names and texts (below,
+"Exceptions").
+
+**Names.**
+
+1. The word other chat clients use (IRC, Slack), where one exists:
+   `/join`, `/leave`, `/nick`, `/status`, `/mute`, `/thread`, `/quit`,
+   and for rooms `/create`, `/rename`, `/topic`, `/invite`, `/remove`.
+   The user chose familiar words over one word per object (`/room
+   create`), after a side-by-side mockup (docs/mockups/m3.2-room-
+   management.html).
+2. A variant is a word of its own, with a hyphen: `/create-private`.
+   Never a keyword inside free text: `/create private beta` would take a
+   room titled "private beta" for a private room titled "beta".
+3. With no familiar word, the object then the action, as the server's own
+   commands and the convention of spec 4.1 are (`/server title`, `/emoji
+   add`).
+4. No aliases: each command has one name.
+5. A local command hides the server's command of its name while the
+   server's frame has the capability it needs (N116): a server's own
+   `/invite` or `/topic` cannot then be reached from the input. Accepted
+   for these words; a new one is checked against aprond's commands.
+6. On the command line the same words: `apron-tui <command> [flags]
+   [arguments]`, a group as `<object> <action>` (`config init`).
+
+**Fields.** A command that sets one field of the room (`/rename` its
+`title`, `/topic` its `description`) sends only that field (spec 4.2.4).
+`/topic` with no text clears it, as spec 4.1's convention clears, and its
+end says what it held (`cleared the topic of #ops (was: pager rota)`), so
+a stray Enter can be undone by typing it again. `/rename` with no title
+gives its synopsis. The value the room has already, compared exactly with
+its record as the client holds it (as N142): `#ops already has that
+topic; nothing sent`, the line saved.
+
+**Arguments.**
+
+- Free text is last and is the rest of the line, with spaces at either end
+  dropped. Inside it nothing is a keyword.
+- A room is written `#name`, a person `@name`. One leading `#` or `@` is
+  dropped first, as `/join` does, so the bare name works as well.
+- A room is looked up as `/join` does (D§8.7). A person is looked up by
+  `user_id` exactly, then by the name the client keeps for them (D§4.3),
+  case ignored, among the members of the current server's rooms it holds.
+  Two matches say `@Bob matches 2 people: use the user_id`, the draft
+  kept. No match and a valid ID (spec 2.4): sent as typed, and the server
+  answers. No match and no valid ID: the command says so, the draft kept.
+- A command that takes nothing says `<command> takes nothing after it`
+  when it gets words, the draft kept.
+
+**Target.** The room or thread in view, on its server; a thread is a room
+(spec 4.2), so `/rename` in a thread renames the thread. `/create` makes a
+top-level room on the server in view, `/thread` a thread (what it makes
+when a thread is in view is decided at slice M3.7a). `/create-private`
+checks the room it gets for `private: true` (spec 4.2.4; N124).
+
+**Capabilities and the server's commands** (N116). A command that matches
+a request runs locally when the server's frame has its capability, or is
+not known yet. Known to lack it: the line goes to the server as a
+`command`, as typed, where the server has `command`; else `<server> has
+no <what>` (`has no rooms`), the draft kept. Commands of the client
+itself, which match no request, are never sent (the "never sent as a
+`command`" rows of D§8.7). `//` sends a line that starts with `/` as a
+message.
+
+**Texts.** As `/join` and `/leave` (D§8.7):
+
+| When | Text |
+|---|---|
+| Waiting | `<verb>ing <target>…` (`renaming #ops…`), counted in `N unsent`; quitting asks about it |
+| Done | on the request's result, dim, for 10 s or until the next key, with the value typed (`renamed #ops to #incidents`) |
+| The server's error | a warning, `could not <verb> <target>: <message>` |
+| `unsupported` | words of its own (`Example Chat cannot add people to rooms`), never retried |
+| An outbox failure | `<line> failed: <words>; it is in the input history` |
+| Nothing to change | `… already …; nothing sent`, the line saved |
+| Wrong arguments | the command's synopsis (`/invite @user`), as a warning, the draft kept and not saved |
+| Signed out | `<server> is not signed in: nothing sent`, the draft kept |
+| Offline | queued in the outbox, as a post is (D§5.4); except what D§5.4 never queues (`status`, `me {status}`): `<server> is not connected: nothing sent` |
+
+Server text in any of them is sanitized (D§9.1). A line that ran is saved to
+the input history and the draft cleared; a line refused keeps the draft.
+
+**Questions.** A `y/N` question in the status bar only before what is hard
+to undo: leaving a private room, sending a file. Anything but `y` sends
+nothing. `/remove` asks nothing: `/invite` adds them back, where the
+server allows it (N126).
+
+**One line.** A local command is one line: a line break inside says
+`<command> takes one line` (slice M3.1b1). Bidi controls are removed from
+what it sends (decision 6).
+
+**Help.** Each local command has a synopsis and one line of help, and
+`/keys` lists the ones that work here (D§8.2). The help says where a
+command of the server does nearly the same thing (aprond's `/kick` beside
+`/remove`).
+
+**The command line.** Flags are long, lower case, with hyphens
+(`--token-stdin`); a flag that is on or off takes no value; a new
+command's one question is answered by `--yes`. A server address is an
+argument. Server data goes to stdout and stderr only through
+`internal/out` (D§2); messages for the user go to stderr. The exit status
+is 0 for success, 1 for an error, 2 for a mistake in the command line. A
+command that is added or changed updates README.md in the same PR.
+
+**Exceptions.** What came before this section keeps working as users
+learned it:
+
+- Names: `/add-server <address>`, `/read` and `/read all`, `/set return
+  cr|lf`, `/reconnect`, `/mouse`, `/keys`, `/notify test` and `/upload`.
+- Texts: `/nick` (`› /nick Ada — <message>`) and `/status`, `/mute` and
+  `/unmute` (the `s` and `m` menus' words), D§8.7.
+- Flags that answer a question under their own names: `login --replace`,
+  and `--insecure` on `login`, `tail` and `check` (D§7).
+
+A change to one of them is a decision of its own. The server panel is
+opened by `/log`, never a local `/server`, which would hide aprond's
+`/server` (D§8.13; slice M3.10b).
 
 ---
 
@@ -5324,8 +5459,8 @@ Recovery is built and proven headless first, then the shell on top.
   `status`, nothing is sent.
 - A key copies a link to the room or to a message in its `https` form
   (spec A.4). Its `server` is the address without its query, which may
-  carry a secret (D§8.13; interim, N125), and it never holds a `token`. `/log` or
-  `/server` opens the server panel (D§8.13). A `#room_id` in message text
+  carry a secret (D§8.13; interim, N125), and it never holds a `token`. `/log`
+  opens the server panel (D§8.15) (D§8.13). A `#room_id` in message text
   (spec A.3, informative) that matches a known room shows the room's
   sanitized title; an unknown one shows as written, and only A.3's grammar
   makes one (`tag#ops` is not).

@@ -132,23 +132,52 @@ func (p *Printer) Println(parts ...sanitize.Safe) {
 }
 
 // Lines writes rendered lines (docs/DESIGN.md §2, §7.2). With styled (the
-// stream is a terminal) each line is drawn from its spans: a span's text
-// goes through the final sanitize.Block pass like every line of out, and
-// is wrapped in the span's SGR from render's fixed style table; the
+// stream is a terminal) each line is drawn from its spans: the line's text
+// goes through the final sanitize.Block pass as a whole, like every line of
+// out, is cut by span with sanitize.Split, as Line.Spans does, and each
+// piece is wrapped in its span's SGR from render's fixed style table; the
 // finished Line.Styled string is never written, as it would skip that
-// pass. Without styled it writes each line's plain text, with no SGR.
+// pass. Render keeps a mark in its base's span, so no span it makes is
+// known to start with a mark; the whole-line pass is a second guard, as a
+// span made safe alone would get a U+25CC there. If Block would change the
+// line (no render output is known to), each span's text is made safe
+// alone instead. Without styled it writes each line's plain text, with no
+// SGR.
 func (p *Printer) Lines(lines []render.Line, o render.Options, styled bool) {
 	for _, l := range lines {
 		if !styled {
 			p.write(l.Text())
 			continue
 		}
-		var b strings.Builder
-		for _, s := range l.Spans() {
-			b.WriteString(s.Style.SGR(o.NoColor).Styled(sanitize.Block(s.Text.String()).String()))
-		}
-		p.writeRaw(b.String())
+		p.writeRaw(drawSpans(l.Spans(), o.NoColor))
 	}
+}
+
+// drawSpans is Lines' styled line: the spans' text made safe as a whole
+// and cut by span, or each span's text alone if Block would change the
+// whole, each piece in its span's SGR.
+func drawSpans(spans []render.Span, noColor bool) string {
+	texts := make([]sanitize.Safe, len(spans))
+	var whole strings.Builder
+	for _, s := range spans {
+		whole.WriteString(s.Text.String())
+	}
+	if safe := sanitize.Block(whole.String()); safe.String() == whole.String() && len(spans) > 0 {
+		sizes := make([]int, len(spans)-1)
+		for i := range sizes {
+			sizes[i] = len(spans[i].Text.String())
+		}
+		copy(texts, sanitize.Split(safe, sizes))
+	} else {
+		for i, s := range spans {
+			texts[i] = sanitize.Block(s.Text.String())
+		}
+	}
+	var b strings.Builder
+	for i, s := range spans {
+		b.WriteString(s.Style.SGR(noColor).Styled(texts[i].String()))
+	}
+	return b.String()
 }
 
 // JSON writes one ASCII-only JSON line (sanitize.JSON).

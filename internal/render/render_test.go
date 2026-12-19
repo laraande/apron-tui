@@ -26,6 +26,7 @@ var goldenCases = []struct {
 		"日本語のテキストは文字の間で折り返す 👩\u200D💻 ok"}, []int{40, 20}},
 	{"soft-break", Message{Markdown: true, Text: "line one\nline two\n\nnew paragraph  \nafter two spaces\\\nafter a backslash"}, []int{40}},
 	{"inline", Message{Markdown: true, Text: "*emphasis*, **strong**, ***both***, `code span`, ``a `tick` inside``, ~~struck~~ and plain"}, []int{40}},
+	{"mark-at-style-edge", Message{Markdown: true, Text: "**e**\u0301 and *a*\u0301 and e**\u0301x** and `x`\u0301"}, []int{40}},
 	{"headings", Message{Markdown: true, Text: "# One\n## Two *with emphasis*\n###### Six\n\nSetext\n======\n\nbody"}, []int{40}},
 	{"lists", Message{Markdown: true, Text: "- one\n- two\n  - nested\n    - deeper\n- a long item that wraps onto the next line\n\n" +
 		"3) three\n4) four\n\n1. loose\n\n2. list\n\n-\n- empty item above"}, []int{40}},

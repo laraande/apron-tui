@@ -182,7 +182,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
 | N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows`, `TestSignInOtherUserDropsPanes`, `TestN84_LeaveSentUntilListed`, `TestN84_RefusedRelistingLearnsFromMessages`, `TestN84_RefusedRelistingTracksNoJoined` | open, interim; after a refused re-listing the sidebar is unlisted, untracked and learns rooms from messages, as N62's first connection; a UI sign-in as another user drops the old user's panes (2026-12-09) |
 | N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople`, `TestN85_JoinerNameForEveryUser`, `TestN85_NullNameClears` | open, interim; clarification needed, the user raises it; the normative fixture `membership.json` step 27 expects no kept user for a live joiner, against the joiner's name this interim keeps: N150 |
-| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`, `TestN86_ViewReactorsToldApart` | open, interim; authors from the kept user object (M2.4f1); reactors in the view overlay (M2.4f2) |
+| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`, `TestN86_ViewReactorsToldApart`, `TestN86_OutboxRowsUnderKeptName`, `TestOutboxRowsToldApartFromTwin`, `TestN86_GoneRoomRowNamedByItsPane` | open, interim; authors from the kept user object (M2.4f1); reactors in the view overlay (M2.4f2); your outbox rows as the pane names you, a gone room's row by the pane it is drawn in (decided by the user, 2026-12-18) |
 | N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename), `TestN87_NewUserIDAndRemovedAccount`, `TestN87_RenameAfterNewUserID`, `TestN87_NewUserIDWithoutName`, `TestN87_YourNewUserID`, `TestN87_NewUserIDLinkedBeforeNamed` | open, interim |
 | N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
 | N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_RoomlessNoticeLogged`, `TestN89_WelcomeReplacedInLog`, `TestN89_WelcomeBarFirstConnection`, `TestN17_NoticePlacement` | open, interim |
@@ -191,7 +191,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept`, `TestN92_MiddleTrimCount`, `TestN92_MiddleTrimBytes`, `TestN92_MiddleTrimKeepsViewPart`, `TestN92_MiddleTrimKeepsI1`, `TestN92_MiddleTrimSegmentCap`, `TestN92_MiddleTrimWaitsForLoad`, `TestN92_FailedRoomKeepsInterim`, `TestN92_MiddleTrimThroughSession`, `TestN92_MiddleTrimWaitsForPageLoad`, `TestN92_PaneStaysAfterMiddleTrim` | open, interim; target built (M2.4c): on a server with `history` a covered room loses its middle, the view kept; the interim rule stays for direct and failed rooms and a server without `history` |
 | N93 | Where a server error without a request is shown | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorLogged`, `TestN93_ErrorNotInNoticeSlot`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection`, `TestN93_StateReasonBeforeServerError`, `TestN93_SignedOutBeforeServerError` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
-| N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
+| N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported`, `TestRetryQueueFullLeavesRowRetryable` | open, interim |
 | N96 | Where the read cursor starts without a server cursor (the saved one starts it, 2026-12-12) | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerAndMark`, `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`, `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`, `TestN96_SavedReadFailedRecovery`, `TestN96_SavedReadFailedThenRetryRingsNothing`, `TestN96_SavedReadNeverBelowThisProcessReads`, `TestN96_SavedReadNotForJoinOrReconnect`, `TestN96_SavedReadRestartAndAccountChange`, `TestN96_UISessionGetsSavedReads`, `TestReadLogSavedCursor`, `TestSavedReadsOfAnotherUserIDNotTaken`, `TestSessionSavesReads`, `TestSessionSavesReadAtEnd`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, and N127's tests | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and `m` |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
@@ -2508,10 +2508,18 @@ outside message rows.
   author and a reactor of one name are told apart there (found by the
   M2.4f2 spec review). The pane's own headers don't count reactors. A
   reactor with no kept user object shows as its `user_id` (N138).
+- Your outbox rows (pending, failed, sent) name and count you as the pane
+  does: your kept name where the room's view has one, else the signed-in
+  name, followed by `(@user_id)` when another author in the pane has it
+  (fix `fix/outbox-twin-name-rows`; a row made as another user keeps its
+  `user_id` name). A row of a post to a room no longer listed, drawn in
+  the server's first room, is named by that pane's view and authors, as
+  its other rows are (decided by the user, 2026-12-18).
 - Tests: `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`,
   `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`,
   `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`,
-  `TestN86_ViewReactorsToldApart`.
+  `TestN86_ViewReactorsToldApart`, `TestN86_OutboxRowsUnderKeptName`,
+  `TestOutboxRowsToldApartFromTwin`, `TestN86_GoneRoomRowNamedByItsPane`.
 
 ### N87. Another user's new `user_id` or removed account, and member lists (§3.3.3, §4.2.2)
 
@@ -2757,9 +2765,12 @@ the end of the wait, recovers the room by itself. The row said
   change of the connection clears it, and `R` never waits on it. A retry
   that fails again is reported (`RoomRecovery`), though a repeat failure
   on its own is not. Saying "waiting for the server" with the time left
-  waits for the status bar's reconnect states (M2.4).
+  waits for the status bar's reconnect states (M2.4). "retrying" shows
+  only when the ask was queued: when the command queue is full, `Retry`
+  answers false, the row keeps offering `R`, and the status bar says
+  "not retried: too busy; press R again".
 - Tests: `TestN95_RetryNotStuck` (pane), `TestN95_RetryFailingAgainIsReported`
-  (client).
+  (client), `TestRetryQueueFullLeavesRowRetryable` (pane).
 
 ### N96. Where the read cursor starts without a saved or server cursor (design §4.5; §4.6)
 

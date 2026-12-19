@@ -8,11 +8,13 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
+	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
 
 // outShell is the rooms' shell (inputShell) signed in as Lars, with two
@@ -641,5 +643,220 @@ func TestOutboxOwnUserBackWaits(t *testing.T) {
 	keys(m, "up")
 	if st := linePlain(m.status(100)); strings.Contains(st, "R send as") || !strings.Contains(st, "R in 1m 20s") {
 		t.Errorf("status %q", st)
+	}
+}
+
+// twinView is #general's view with another author named as you are kept,
+// after outShell (BACKLOG: your own pending and sent rows never tell your
+// name apart from a twin's).
+func twinView(m *Shell, names map[string]string, recs ...rec) serverMsg {
+	v := viewOf(recs...)
+	v.RoomID, v.Names = m.cur.id, names
+	return serverMsg{0, v}
+}
+
+// ownPosts are a post still sending and one sent, of #general.
+func ownPosts() serverMsg {
+	return serverMsg{0, client.OutboxChanged{
+		Entries:   []client.OutboxEntry{written(post(2, "back in 10 min", client.Sending), time.Now())},
+		Confirmed: []client.Confirmed{{Key: 1, Post: client.Post{RoomID: "general", Text: "rolling back now"}, MessageID: strconv.FormatInt(at(4, 14, 29), 10), User: "lars"}},
+	}}
+}
+
+// ownRows are the screen's lines of your pending and sent rows: those with
+// the words "sent ·" or "sending", right of the sidebar, in the order
+// drawn.
+func ownRows(s string) []string {
+	var out []string
+	for l := range strings.SplitSeq(s, "\n") {
+		if strings.Contains(l, "sent ·") || strings.Contains(l, "sending") {
+			_, r, _ := strings.Cut(l, "│")
+			out = append(out, strings.TrimSpace(r))
+		}
+	}
+	return out
+}
+
+// Your pending and sent rows are told apart from another author with your
+// name, as your delivered messages are (§3.3.1, N86): both show
+// "Lars (@lars)", none a bare "Lars".
+func TestOutboxRowsToldApartFromTwin(t *testing.T) {
+	m, _ := outShell(Options{}, 100, 30)
+	feed(m, twinView(m, nil,
+		rec{id: at(4, 14, 22), from: "ada", name: "Ada", text: "deploy is done; anyone seeing errors?"},
+		rec{id: at(4, 14, 26), from: "lars2", name: "Lars", text: "all quiet on #ops"}))
+	feed(m, ownPosts())
+	sc := plainScreen(m)
+	if !strings.Contains(sc, "Lars (@lars2)  14:26") {
+		t.Fatalf("the other Lars is not told apart\n%s", sc)
+	}
+	rows := ownRows(sc)
+	if len(rows) != 2 {
+		t.Fatalf("want a pending and a sent row, got %q\n%s", rows, sc)
+	}
+	for _, r := range rows {
+		if !strings.HasPrefix(r, "Lars (@lars)  ") {
+			t.Errorf("your row %q is not named Lars (@lars)\n%s", r, sc)
+		}
+	}
+}
+
+// N86: your pending and sent rows name you as the pane names your
+// messages, by your kept name where the view has it, and count you under
+// it: kept as "Lars B", they are "Lars B", not the signed-in "Lars" that
+// the other author is kept as (the user's choice, 2026-12-18).
+func TestN86_OutboxRowsUnderKeptName(t *testing.T) {
+	m, _ := outShell(Options{}, 100, 30)
+	feed(m, twinView(m, map[string]string{"lars": "Lars B", "x": "Lars"},
+		rec{id: at(4, 14, 22), from: "lars", name: "Lars", text: "deploy is done; anyone seeing errors?"},
+		rec{id: at(4, 14, 26), from: "x", name: "X", text: "all quiet on #ops"}))
+	feed(m, ownPosts())
+	sc := plainScreen(m)
+	for _, want := range []string{"Lars B  14:22", "Lars  14:26"} {
+		if !strings.Contains(sc, want) {
+			t.Fatalf("no %q\n%s", want, sc)
+		}
+	}
+	rows := ownRows(sc)
+	if len(rows) != 2 {
+		t.Fatalf("want a pending and a sent row, got %q\n%s", rows, sc)
+	}
+	for _, r := range rows {
+		if !strings.HasPrefix(r, "Lars B  ") {
+			t.Errorf("your row %q is not named Lars B\n%s", r, sc)
+		}
+	}
+}
+
+// A failed row of yours is told apart from a twin too (C2).
+func TestOutboxFailedRowToldApartFromTwin(t *testing.T) {
+	m, _ := outShell(Options{}, 100, 30)
+	feed(m, twinView(m, nil,
+		rec{id: at(4, 14, 26), from: "lars2", name: "Lars", text: "all quiet on #ops"}))
+	feed(m, outboxOf(denied(post(1, "no way", client.Sending))))
+	sc := plainScreen(m)
+	found := false
+	for l := range strings.SplitSeq(sc, "\n") {
+		if _, r, ok := strings.Cut(l, "│"); ok && strings.Contains(r, "failed") {
+			found = true
+			if r = strings.TrimSpace(r); !strings.HasPrefix(r, "Lars (@lars)  ") {
+				t.Errorf("failed row %q is not named Lars (@lars)\n%s", r, sc)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no failed row\n%s", sc)
+	}
+}
+
+// With no user_id yet the row says "you"; a row made as another user is
+// named by that user_id, whatever twin is in the room (F2, C3).
+func TestOutboxRowNamesWithoutTwinRules(t *testing.T) {
+	t.Run("no user_id", func(t *testing.T) {
+		m, _ := inputShell(Options{}, 100, 30)
+		m.goTo(roomRef{0, "general"})
+		feed(m, outboxOf(post(1, "hello", client.Sending)))
+		sc := plainScreen(m)
+		if rows := ownRows(sc); len(rows) != 1 || !strings.HasPrefix(rows[0], "you  sending") {
+			t.Errorf("want one pending row named you, got %q\n%s", rows, sc)
+		}
+	})
+	t.Run("made as", func(t *testing.T) {
+		m, _ := outShell(Options{}, 100, 30)
+		feed(m, twinView(m, nil,
+			rec{id: at(4, 14, 26), from: "guest", name: "guest", text: "all quiet on #ops"},
+			rec{id: at(4, 14, 27), from: "guest2", name: "guest", text: "twin"}))
+		e := post(1, "mine", client.Failed)
+		e.Failure = &client.Failure{Cause: client.OtherUser, MadeAs: "guest"}
+		feed(m, outboxOf(e))
+		sc := plainScreen(m)
+		var rows []string
+		for l := range strings.SplitSeq(sc, "\n") {
+			if _, r, ok := strings.Cut(l, "│"); ok && strings.Contains(r, "failed") {
+				rows = append(rows, strings.TrimSpace(r))
+			}
+		}
+		// Its user_id alone, not your name: guest2 is also "guest".
+		if len(rows) != 1 || !strings.HasPrefix(rows[0], "guest  failed") {
+			t.Errorf("want one failed row named guest, got %q\n%s", rows, sc)
+		}
+	})
+}
+
+// A hostile kept name for you reaches your pending row clean (C5).
+func TestOutboxKeptNameHostile(t *testing.T) {
+	run := func(name string) *Shell {
+		var u proto.User
+		if err := proto.Unmarshal([]byte(`{"user_id":"lars","name":"`+hostile.JSON(name)+`MARK"}`), &u); err != nil {
+			t.Fatal(err)
+		}
+		m, _ := outShell(Options{}, 100, 30)
+		feed(m, twinView(m, map[string]string{"lars": u.Name.V},
+			rec{id: at(4, 14, 26), from: "bob", name: "Bob", text: "all quiet on #ops"}))
+		feed(m, outboxOf(written(post(1, "pending", client.Sending), time.Now())))
+		return m
+	}
+	plain := screen(run(""))
+	m := run(hostile.All)
+	s := screen(m)
+	if !strings.Contains(ansi.Strip(s), "MARK  sending") {
+		t.Errorf("the pending row does not carry the kept name:\n%s", ansi.Strip(s))
+	}
+	hostile.Check(t, "kept name in an outbox row", s, hostile.Styles(plain))
+}
+
+// Cases outLines newly reaches through the pane's naming: a kept name
+// cleared for you names your rows by your user_id, as your delivered
+// headers; a pane with no view yet names them by the signed-in name.
+func TestOutboxRowNamesNoKeptName(t *testing.T) {
+	t.Run("cleared kept name", func(t *testing.T) {
+		m, _ := outShell(Options{}, 100, 30)
+		feed(m, twinView(m, map[string]string{"lars": ""},
+			rec{id: at(4, 14, 22), from: "lars", name: "Lars", text: "deploy is done; anyone seeing errors?"}))
+		feed(m, ownPosts())
+		sc := plainScreen(m)
+		if !strings.Contains(sc, "lars  14:22") {
+			t.Fatalf("your delivered header is not named lars\n%s", sc)
+		}
+		rows := ownRows(sc)
+		if len(rows) != 2 {
+			t.Fatalf("want a pending and a sent row, got %q\n%s", rows, sc)
+		}
+		for _, r := range rows {
+			if !strings.HasPrefix(r, "lars  ") {
+				t.Errorf("your row %q is not named lars\n%s", r, sc)
+			}
+		}
+	})
+	t.Run("no view", func(t *testing.T) {
+		m, _ := inputShell(Options{}, 100, 30)
+		m.goTo(roomRef{0, "general"})
+		feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "lars", Name: proto.Some("Lars")}}})
+		feed(m, outboxOf(post(1, "hello", client.Sending)))
+		sc := plainScreen(m)
+		if rows := ownRows(sc); len(rows) != 1 || !strings.HasPrefix(rows[0], "Lars  sending") {
+			t.Errorf("want one pending row named Lars, got %q\n%s", rows, sc)
+		}
+	})
+}
+
+// N86: a post to a room no longer listed is drawn in the server's first
+// room, and named by that pane's view and authors, as its other rows are
+// (decided by the user, 2026-12-18): another Lars there tells you apart.
+func TestN86_GoneRoomRowNamedByItsPane(t *testing.T) {
+	m, _ := outShell(Options{}, 100, 30)
+	first, _ := m.firstRoom(0)
+	m.goTo(first)
+	v := viewOf(rec{id: at(4, 14, 26), from: "lars2", name: "Lars", text: "all quiet"})
+	v.RoomID = first.id
+	feed(m, serverMsg{0, v})
+	feed(m, outboxOf(written(client.OutboxEntry{Key: 1, Post: client.Post{RoomID: "gone", Text: "lost?", Format: "markdown"}, State: client.Sending}, time.Now())))
+	sc := plainScreen(m)
+	if !strings.Contains(sc, "Lars (@lars2)  14:26") {
+		t.Fatalf("the other Lars is not told apart in %+v\n%s", first, sc)
+	}
+	rows := ownRows(sc)
+	if len(rows) != 1 || !strings.HasPrefix(rows[0], "Lars (@lars)  sending") {
+		t.Errorf("want one row named Lars (@lars), got %q\n%s", rows, sc)
 	}
 }

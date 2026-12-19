@@ -47,19 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A fixup can target the pushed claim commit
-
-What hurt: a builder fixing the run's questions after the workflow made
-a `fixup!` of the slice's pushed PLAN commit (the claim); a fixup of a
-pushed commit can't be folded without rewriting origin, so the planner
-redid it as a fixup of an unpushed commit.
-Evidence: M3.1b2, #368, 2026-12-16; hits: 1.
-Fix sketch: the builder's prompt names the claim commits as pushed and
-never a fixup target (a PLAN change goes into the built commit that set
-the row), or `rebase.py --pushed-brief` refuses such a fixup early with
-that advice.
-Size: S.
-
 ### No hand-check step signs the account out
 
 What hurt: a PR whose sign-out behavior had to be checked found no
@@ -107,6 +94,18 @@ Fix sketch: `guide_dupes.py` finds the copies, and triage has one
 home (pr-ready, #405); next, one home each for the builder's rules,
 the workflow's questions and rebasing, and the hand-check runner.
 Size: M.
+
+### The code-review skill can come back empty in a workflow agent
+
+What hurt: the skill returned no report, not even its HEAD and
+shortstat lines, so the agent reviewed the diff itself, as pr-ready
+allows, and the skill's own review was lost.
+Evidence: runs wf_c0e7d8a6-c0d (#412), wf_64c1aaf1-e54 (#415),
+wf_073e4024-075 (#418, both reviews) and wf_e3faa210-2ba (#423, the
+first code review), 2026-12-18; hits: 4.
+Fix sketch: the run's prompt starts the skill again once before the
+agent reviews by itself, and says which one the findings came from.
+Size: S.
 
 ## Parked
 
@@ -180,6 +179,12 @@ is restored.
 - **A hand-check step that reaches a signed-out server's sign-in.** One
   hit (run wf_a5d283b7-1f4, 2026-12-15), checked by hand; un-parks on a
   second sign-in screen change.
+- **`see A above B` can pass on lines a check doesn't mean.** It compares
+  A's first line with B's last, so a header higher up satisfied a check
+  of the pending row's name and the scenario passed without the fix (run
+  wf_c9482ddc-6a3, #426, caught by the reviews; hits: 1). Parked: the
+  check was rewritten to match its own line; un-parks on a second
+  scenario that passes without its fix.
 
 ### Gate and hook parsing bugs
 
@@ -247,15 +252,22 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **check_brief.py passes a backticked test that is not red.** A fix
   brief's Reproducing test named a passing test in backticks; the
   check said nothing, and `rebase.py` then refused the branch as
-  `not_red` in pr-ready of #387 (hits: 1). Parked: Now is full;
-  un-parks on a second hit, with check_brief warning that every
-  backticked name there must fail.
-- **The code-review skill can come back empty in a workflow agent.**
-  The second code review of run wf_c0e7d8a6-c0d (#412, 2026-12-18)
-  got no output from the skill, not even its HEAD and shortstat lines;
-  the agent reviewed the diff itself, as pr-ready allows (hits: 1).
-  Parked: Now is full; un-parks on a second hit, with the run's prompt
-  starting the skill again once before the agent reviews by itself.
+  `not_red` in pr-ready of #387, and again in pr-ready of #415 (the
+  brief named a passing companion test; a brief commit fixed it;
+  hits: 2). Parked: Now is full; un-parks when Now has room, with
+  check_brief warning that every backticked name there must fail.
+- **A hand-check `post` step can't send markdown.** It posts plain
+  text, so a scenario that checks rendered markdown sees the asterisks;
+  run wf_073e4024-075 (#418) failed its first hand check on it, and
+  its fixer typed the message in the composer instead (hits: 1).
+  Parked: Now is full; un-parks on a second hit, with a markdown
+  option for `post`.
+- **A builder's BACKLOG removal took the next section's heading.**
+  Removing the last Bugs entry, the builder of #415's widened brief
+  also deleted `## Before the first release` and its intro; archtest
+  caught it, and a commit restored it (hits: 1). Parked: Now is full;
+  un-parks on a second hit, with the builder prompt naming the
+  section ends.
 - **A fix_lane.py test fails when its temp folder holds "red".**
   `test_fix_lane.py` checks that "red" is not in `git worktree list`,
   so a random temp name such as `tmp…wred` fails `make check` (once in

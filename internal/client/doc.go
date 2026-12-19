@@ -136,7 +136,7 @@
 //     SetName, JoinRoom and LeaveRoom. The outbox survives a reconnect,
 //     and Adopt moves it from a session that has ended to a new one.
 //   - A queue of functions the loop runs, 16 deep, for one-off asks.
-//     SetMute, SetStatus, AskCommands and AskNotJoined answer false when
-//     it is full; Retry, LoadOlder, LoadNewer and LoadGap drop the ask
+//     SetMute, SetStatus, Retry, AskCommands and AskNotJoined answer false
+//     when it is full; LoadOlder, LoadNewer and LoadGap drop the ask
 //     without a word.
 package client

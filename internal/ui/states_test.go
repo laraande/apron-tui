@@ -92,6 +92,13 @@ func removedView() client.RoomView {
 // statesShell is paneShell with room g's view v, and its events.
 func statesShell(o Options, w, h int, v client.RoomView, evs ...client.Event) *Shell {
 	m := paneShell(o, w, h)
+	// A session from New, never run, so that R is queued: the zero
+	// Session has no queue and drops every ask (fix-retry-queue-full-mark).
+	sess, err := client.New(client.Config{Address: "wss://chat.example/"})
+	if err != nil {
+		panic(err)
+	}
+	m.servers[m.cur.srv].session = sess
 	feed(m, serverMsg{0, v})
 	for _, ev := range evs {
 		feed(m, serverMsg{0, ev})
@@ -359,6 +366,9 @@ func TestN95_RetryNotStuck(t *testing.T) {
 	if strings.Contains(plainScreen(m), "retrying") {
 		t.Error("retrying while not connected")
 	}
+	if n := noticeText(m); n != "" {
+		t.Errorf("a notice while not connected: %q", n)
+	}
 	feed(m, serverMsg{0, client.StateChanged{State: client.Live}})
 	keys(m, "R")
 	if !strings.Contains(plainScreen(m), "retrying") {
@@ -442,4 +452,60 @@ func TestN79_InvalidEntryGolden(t *testing.T) {
 	only := NewShell([]Server{{Address: "https://x.example/ws", Problem: servers[1].Problem}}, Options{})
 	feed(only, tea.WindowSizeMsg{Width: 100, Height: 24})
 	golden.RequireEqual(t, screen(only))
+}
+
+// fix-retry-queue-full-mark, F2, F3: R on the failure notice or on the
+// failure row, when the session's command queue is full, sends nothing,
+// so the row is not marked "retrying the history…": it still offers R,
+// and the status bar says, in the plain style, to press it again, live
+// and between connections. statesShell's session is never run, so Retry
+// calls fill its queue, whatever its depth, and the shell's R reaches the
+// dropped ask.
+func TestRetryQueueFullLeavesRowRetryable(t *testing.T) {
+	for _, state := range []client.State{client.Live, client.Backoff} {
+		for _, form := range []string{"notice", "row"} {
+			t.Run(state.String()+"/"+form, func(t *testing.T) {
+				m := statesShell(Options{}, 72, 24, failedView(), failedEv)
+				if state != client.Live {
+					feed(m, serverMsg{0, client.StateChanged{State: state}})
+				}
+				sess := m.servers[m.cur.srv].session
+				n := 0
+				for ; sess.Retry("g"); n++ {
+					if n > 1000 {
+						t.Fatal("Retry never found the queue full")
+					}
+				}
+				if n == 0 {
+					t.Fatal("the queue took no Retry at all")
+				}
+				keys(m, "esc")
+				if !m.selRetry() {
+					t.Fatalf("the failure notice is not selected first:\n%s", plainScreen(m))
+				}
+				if form == "row" {
+					keys(m, "k", "k", "k") // the two live messages, then the row
+					if it := m.items()[index(m.items(), m.pv.sel)]; it.local == nil || it.local.kind != store.RowFailure {
+						t.Fatalf("k k k selected %+v", it.key)
+					}
+				}
+				keys(m, "R")
+				if s := plainScreen(m); strings.Contains(s, "retrying") {
+					t.Errorf("R with a full queue marked the row:\n%s", s)
+				}
+				if !m.selRetry() {
+					t.Error("the row no longer offers R")
+				}
+				if got, want := noticeText(m), "not retried: too busy; press R again"; got != want {
+					t.Errorf("notice %q, want %q", got, want)
+				} else if m.notice.st != stPlain {
+					t.Errorf("notice style %v, want stPlain", m.notice.st)
+				}
+				if state == client.Live && form == "notice" {
+					// Where the line sits beside the selection's hint.
+					golden.RequireEqual(t, screen(m))
+				}
+			})
+		}
+	}
 }

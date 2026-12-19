@@ -410,7 +410,8 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 		// kept of it.
 		name, by = sanitize.Ident(f.MadeAs), f.MadeAs
 	} else if s.youID != "" {
-		name = authorName(&proto.User{UserID: s.youID, Name: proto.Some(s.youName)}, false)
+		// N86: named and counted as the pane names your delivered rows.
+		name = p.author(&proto.User{UserID: s.youID, Name: proto.Some(s.youName)})
 	}
 	nameSt := stFaint
 	if o.sent || o.e.State == client.Failed {

@@ -90,23 +90,6 @@ also says which such costs stay here.
   change seen while live is not logged again after a reconnect; NOTES
   N19 and DESIGN 8.13 updated.
 
-### Your own pending and sent rows never tell your name apart from a twin's
-
-- **Kind:** bug
-- **What goes wrong:** when another author in the room has your name,
-  your delivered messages show `Name (@user_id)`, but your own pending
-  and sent rows (the outbox) still show the bare `Name`. They call
-  `authorName(..., false)` (`internal/ui/outbox.go`), so the pane's
-  twin check never runs for them, while the pane counts you among the
-  owners of a name.
-- **Where seen:** the code review of M2.4f1, the kept user object
-  (`m2/view-overlay`, 2026-12-14, finding C5), on code already in
-  `main`; the slice put the outbox rows out of scope.
-- **Severity:** low: only when someone in the room shares your name,
-  and only until your message is delivered.
-- **Fix:** the fix lane (`internal/ui`): the outbox rows use the pane's
-  twin check (`p.twin`), with a test where another author has your name.
-
 ### A long title or host leaves only the host's start in "already listed"
 
 - **Kind:** bug
@@ -134,29 +117,6 @@ also says which such costs stay here.
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### A combining mark right after styled text shows a dotted circle
-
-- **Kind:** bug
-- **What goes wrong:** markdown such as `**e**\u0301` (a combining mark
-  just after bold or italic text) is drawn as `e◌́`: the mark starts a
-  new leaf, and render sanitizes each leaf alone (`sanitize.Block`'s
-  base for a mark at the start of a string), so the mark gets a dotted
-  circle instead of joining the letter before it, and the line is one
-  cell wider. The same happens in the chat view, in the server panel's
-  description and on the sign-in screen's welcome.
-- **Where seen:** the code review of `fix/signin-welcome-markdown`
-  (2026-12-15), on render code already in `main`; checked by hand there
-  with a probe test.
-- **Severity:** low. Rare in real text (a mark typed right after a
-  style ends), nothing is lost, and the result stays safe.
-- **Fix:** render sanitizes the text of a run of leaves as a whole (as
-  `Line.Spans` does for a line) before splitting it by style, so a mark
-  at a style edge keeps its base; and `out.Lines`, which passes each
-  span through `sanitize.Block` alone, does the same for the line's
-  text, or it adds the circle back on the sign-in welcome. A render
-  golden and an `out` test with a mark and a joiner at a style edge.
-  Fix lane.
-
 ### A probe reply above the read limit is asked for again on every reconnect
 
 - **Kind:** bug
@@ -176,30 +136,6 @@ also says which such costs stay here.
 - **Fix:** the fix lane: halve the probe's limit on such a close, as for
   a room's request, or give up the probe at the least limit; a test with
   the fake server.
-
-### R can stay on "retrying the history" when the command queue is full
-
-- **Kind:** bug
-- **What goes wrong:** `Session.Retry` (internal/client/recover.go)
-  drops the ask without a word when 16 commands already wait on the
-  session loop. The UI has already marked the failure row "retrying the
-  history…", and R does nothing while that mark is set
-  (`(*Shell).selRetry`, internal/ui/states.go), so the row stays that
-  way until the connection changes or the room recovers another way.
-  `SetMute` and `SetStatus` answer `false` when the queue is full;
-  `Retry` returns nothing. `LoadOlder`, `LoadNewer` and `LoadGap` drop
-  their asks the same way, but they set no mark: the next scroll or
-  Enter asks again.
-- **Where seen:** the M2 design review (docs/reviews/design-m2.md,
-  "D-m4. UI-to-client commands come in three shapes"), and the
-  `refactor/client-request` build (2026-12-15), by reading the code;
-  never seen in use, since the queue rarely fills.
-- **Severity:** low: the queue holds 16 one-off asks, which the loop
-  takes as it runs, but a stuck row has no way out but a reconnect.
-- **Fix:** the fix lane: `Retry` answers `false` when the queue is
-  full, as `SetMute` does, and the UI sets the retrying mark only when
-  it answered `true`; a test with a full queue, and doc.go's command
-  shapes updated (D-m4: a queue that answers `false` for the rest).
 
 ### A stored sign-in writes over a newer account file made under the lock
 

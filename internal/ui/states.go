@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
@@ -430,15 +431,19 @@ func (m *Shell) selRetry() bool {
 // failure's notice, the room's recovery runs again from its unchanged C
 // (§6.5); anywhere else nothing happens, since a phone keyboard may have
 // capitalized r.
-func (m *Shell) retry() {
+func (m *Shell) retry() tea.Cmd {
 	if !m.selRetry() {
-		return
+		return nil
 	}
 	s := &m.servers[m.cur.srv]
 	if s.session == nil {
-		return
+		return nil
 	}
-	s.session.Retry(m.cur.id)
+	if !s.session.Retry(m.cur.id) {
+		// N95: the queue is full, so nothing was asked: no "retrying"
+		// mark, R stays, and the notice says so, live or not.
+		return m.say("not retried: too busy; press R again", stPlain)
+	}
 	// N95: the client says how it went (RoomRecovery). Between connections
 	// Retry does nothing, as a reconnect recovers every room: no
 	// "retrying" then, and any change of the connection clears it, so R
@@ -447,6 +452,7 @@ func (m *Shell) retry() {
 		p := m.paneOf(m.cur)
 		p.retrying, p.dirty = true, true
 	}
+	return nil
 }
 
 // selectable: the selection stops on messages, notices, and rows that
