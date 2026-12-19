@@ -93,6 +93,11 @@ func TestN68_TokenResumesAcrossRestart(t *testing.T) {
 	if !strings.Contains(r.stderr.String(), "tail: no saved position for #General; printing from now") {
 		t.Errorf("stderr:\n%s", r.stderr)
 	}
+	// fix-tail-resume-busy F5: a tail that is not busy prints no busy
+	// line, with no file (run 1) and with one that loads (run 2).
+	if strings.Contains(r.stderr.String(), "another tail --resume") {
+		t.Errorf("run 1: a busy line from a tail that is not busy:\n%s", r.stderr)
+	}
 	if f := tailFile(t, state, srv.URL, "default"); !strings.Contains(f, `"general": {`) || !strings.Contains(f, `"checkpoint": "1724803200042"`) {
 		t.Errorf("file after run 1:\n%s", f)
 	}
@@ -119,6 +124,9 @@ func TestN68_TokenResumesAcrossRestart(t *testing.T) {
 	}
 	if !strings.Contains(r.stderr.String(), "tail: resuming 1 room from the positions saved by --resume=default") {
 		t.Errorf("stderr:\n%s", r.stderr)
+	}
+	if strings.Contains(r.stderr.String(), "another tail --resume") {
+		t.Errorf("run 2: a busy line from a tail that is not busy:\n%s", r.stderr)
 	}
 	if f := tailFile(t, state, srv.URL, "default"); !strings.Contains(f, `"checkpoint": "1724803500000"`) {
 		t.Errorf("file after run 2:\n%s", f)
@@ -248,6 +256,10 @@ func TestTailResumeFileVersions(t *testing.T) {
 			r.wait(t)
 			if !strings.Contains(r.stderr.String(), tc.says) {
 				t.Errorf("stderr:\n%s", r.stderr)
+			}
+			// fix-tail-resume-busy F5: a tail that is not busy prints no busy line.
+			if strings.Contains(r.stderr.String(), "another tail --resume") {
+				t.Errorf("a busy line from a tail that is not busy:\n%s", r.stderr)
 			}
 			b, _ := os.ReadFile(path)
 			if kept := string(b) == tc.body; kept != (tc.name == "newer") {
@@ -484,6 +496,10 @@ func TestTailResumeOversizedFileReplaced(t *testing.T) {
 	if code := r.wait(t); code != 0 {
 		t.Errorf("exit %d, want 0", code)
 	}
+	// fix-tail-resume-busy F5: a tail that is not busy prints no busy line.
+	if strings.Contains(r.stderr.String(), "another tail --resume") {
+		t.Errorf("a busy line from a tail that is not busy:\n%s", r.stderr)
+	}
 	if b, err := os.ReadFile(path); err != nil || len(b) >= len(big) {
 		t.Errorf("file not replaced: %d bytes, %v", len(b), err)
 	}
@@ -510,13 +526,17 @@ func TestTailResumeOversizedFileBusy(t *testing.T) {
 	}
 	defer l.Unlock()
 	r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
-	waitFor(t, r.stderr, path+" is larger than 4 MiB; it is ignored")
+	waitFor(t, r.stderr, "tail: another tail --resume=default runs for this server; this one saves no positions\n"+
+		"tail: "+path+" is larger than 4 MiB; it is ignored")
 	c := srv.Accept()
 	resumeSignIn(c, generalAt("100"))
 	waitFor(t, r.stderr, "tail: live")
 	r.cancel()
 	if code := r.wait(t); code != 0 {
 		t.Errorf("exit %d, want 0", code)
+	}
+	if n := strings.Count(r.stderr.String(), "another tail --resume=default runs for this server"); n != 1 {
+		t.Errorf("busy line %d times, want once:\n%s", n, r.stderr)
 	}
 	if b, err := os.ReadFile(path); err != nil || string(b) != big {
 		t.Errorf("file changed: %v", err)
@@ -679,5 +699,132 @@ func TestTailResumeEmptyHugeUserSavesNoWarning(t *testing.T) {
 	}
 	if !saved {
 		t.Errorf("general has no saved position; users %v", p.Users())
+	}
+}
+
+// A busy tail --resume says it starts from the saved positions only when
+// the file has read and is used: a newer file is not used, a file that
+// is not a positions file is ignored, and a file that cannot be read
+// ends tail (docs/briefs/fix-tail-resume-busy.md, F2-F4). The lock is
+// held by the test, so openResume meets o.Busy with each file.
+func TestTailResumeBusyFileNotUsed(t *testing.T) {
+	const (
+		busy    = "another tail --resume=default runs for this server"
+		promise = "this one starts from the saved positions"
+		ignored = "tail: another tail --resume=default runs for this server; this one saves no positions\n"
+	)
+	for _, tc := range []struct {
+		name string
+		says string
+		code int
+	}{
+		{"newer", "was written by a newer apron-tui; printing from now, and saving no positions", 0},
+		{"invalid", "is not a positions file of this server; it is ignored", 0},
+		{"unreadable", "", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			state := filepath.Join(t.TempDir(), "state")
+			dir, err := persist.EnsureServerDir(state, srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := persist.TailFile(dir, "default")
+			switch tc.name {
+			case "newer":
+				err = persist.WritePrivate(path, []byte(`{"version":2,"users":{}}`))
+			case "invalid":
+				err = persist.WritePrivate(path, []byte(`{"version":1`))
+			default:
+				// A directory in the file's place: its read fails.
+				err = os.Mkdir(path, 0o700)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			says := tc.says
+			if tc.name == "invalid" {
+				// C3: the busy line comes first, next to the "is ignored" line.
+				says = ignored + "tail: " + path + " " + tc.says
+			}
+			if tc.name == "unreadable" {
+				// F4: today's read error, as openResume prints it.
+				_, _, rerr := persist.LoadPositions(path, srv.URL)
+				if rerr == nil {
+					t.Fatal("the directory reads")
+				}
+				says = "tail: " + rerr.Error() + "\n"
+			}
+			l, ok, err := persist.TryLock(persist.TailLock(dir, "default"))
+			if err != nil || !ok {
+				t.Fatal(ok, err)
+			}
+			defer l.Unlock()
+			r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
+			waitFor(t, r.stderr, says)
+			if tc.code == 0 {
+				c := srv.Accept()
+				resumeSignIn(c, generalAt("100"))
+				waitFor(t, r.stderr, "tail: live")
+				r.cancel()
+			}
+			if code := r.wait(t); code != tc.code {
+				t.Errorf("exit %d, want %d", code, tc.code)
+			}
+			got := r.stderr.String()
+			if strings.Contains(got, promise) {
+				t.Errorf("the busy line promises saved positions that are not used:\n%s", got)
+			}
+			if tc.name == "invalid" {
+				if strings.Count(got, busy) != 1 || !strings.Contains(got, ignored) {
+					t.Errorf("want the busy line once, as %q:\n%s", ignored, got)
+				}
+			} else if strings.Contains(got, busy) {
+				t.Errorf("a busy line for a file that is not used:\n%s", got)
+			}
+		})
+	}
+}
+
+// F1: a busy tail whose file loads says it starts from the saved
+// positions, starts from them, and saves none
+// (docs/briefs/fix-tail-resume-busy.md).
+func TestTailResumeBusyFileLoaded(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(state, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.TailFile(dir, "default")
+	pre := `{"version":1,"address":"` + srv.URL + `","users":{"ada":{"rooms":{"general":{"checkpoint":"100"}}}}}`
+	if err := persist.WritePrivate(path, []byte(pre)); err != nil {
+		t.Fatal(err)
+	}
+	l, ok, err := persist.TryLock(persist.TailLock(dir, "default"))
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	defer l.Unlock()
+	r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
+	waitFor(t, r.stderr, "tail: another tail --resume=default runs for this server; this one starts from the saved positions but saves none\n")
+	c := srv.Accept()
+	resumeSignIn(c, generalAt("300"))
+	hr := c.Expect("history")
+	if !strings.Contains(string(hr.Params), `"after":"101","before":"300"`) {
+		t.Errorf("history %s, want it from the saved checkpoint", hr.Params)
+	}
+	c.Reply(hr.ID, `{"messages":[`+msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"missed"}`)+
+		`],"first_log_id":"101","last_log_id":"300","more":false,"latest_log_id":"300","history_log_id":"1"}`)
+	waitFor(t, r.stdout, "missed")
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d, want 0", code)
+	}
+	if n := strings.Count(r.stderr.String(), "another tail --resume=default runs for this server"); n != 1 {
+		t.Errorf("busy line %d times, want once:\n%s", n, r.stderr)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != pre {
+		t.Errorf("file changed (%v):\n%s", err, b)
 	}
 }
