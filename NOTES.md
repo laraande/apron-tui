@@ -157,7 +157,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N58 | The conformance driver's adapter contract: when `done` for `redirect` goes out, and `rp_id` for a client that runs no ceremony | upstream | M1 | `TestN58_DoneBeforeHandover`, `TestN58_ReadyDeclaresRPID` | open, interim |
 | N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SavingSameUserKeepsPasskey`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
 | N60 | A signal for a planned restart, and where to reconnect | upstream | M2 | `TestN60_PlannedRestartReconnectsAtOnce`, `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`, `TestN60_RepeatedRestartBacksOff`, `TestN60_FailedWriteAfterRetryAfterZeroNoWait` | open, interim; observed: on the demo and a friend's apron-go/10, drops with pings answered right before; one apron-go/10 drop was `write: broken pipe` 58 min in, no close code seen yet; the conformance driver closes with 1012, 2026-12-02 |
-| N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow`, `TestReconnectCommand`, `TestStateBrief`, `TestStateBriefDeadWithinRetryAfter`, `TestN61_RetryAfterWaitOffersSkip`, `TestN61_FailedWriteWithinRetryAfterWaits`, `TestN61_FailedWriteAfterRetryAfterExpired` | open, interim; M2.4d, 2026-12-12: the status bar offers the skip during the wait (`Ctrl+T now`, and `/reconnect`), with the error's message as the reason (kept by the user after the spec review, 2026-12-12) |
+| N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow`, `TestReconnectCommand`, `TestStateBrief`, `TestStateBriefDeadWithinRetryAfter`, `TestN61_RetryAfterWaitOffersSkip`, `TestN61_FailedWriteWithinRetryAfterWaits`, `TestN61_FailedWriteAfterRetryAfterExpired`, `TestN61_OtherEndsWithinRetryAfterWait`, `TestN61_LockBusyWithinRetryAfterWait`, `TestN61_NotAnApronServerWithinRetryAfterWait`, `TestN61_NotAnApronServerBeforeSignInEnds`, `TestN61_EmptyErrorMessageStillSaysWhy`, `TestN61_TailRetryAfterWholeSeconds`, `TestN61_CheckRetryAfterWholeSeconds`, `TestN61_SignInDialRetryAfterWholeSeconds` | open, interim; M2.4d, 2026-12-12: the status bar offers the skip during the wait (`Ctrl+T now`, and `/reconnect`), with the error's message as the reason (kept by the user after the spec review, 2026-12-12); 2026-12-18: every Closed end inside the wait keeps it; a busy lock keeps its own message (the user's choice) |
 | N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN62_UnsupportedListingUntracksRooms`, `TestN62_JoinLeaveSentWithoutListing` | open, interim; live without a listing, a join or leave is sent unchecked (M3.1d1, found by its second code review) |
 | N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
@@ -252,6 +252,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N154 | Where the position of missing messages sits when the tip's top is above every record delivered | ours | M2 | `TestN154_MissingAtTipTop`, `TestN154_LowerAtSeededTipNoHistory` | open, interim; found by the reviews of `fix/missing-after-position`; interim: no lower than the tip's top, as the no-history row; decided by the user, 2026-12-18 |
 | N155 | Whether a recovery that queues another for a newer head clears the position of missing messages | ours | M2 | `TestN155_LowerUntilFollowUpRecovered` | open, interim; found by the second code review of `fix/missing-after-position`; interim: no, the queued recovery's completion clears it; decided by the user, 2026-12-18 |
 | N156 | The order of a join's `room_update joined` and its answer, and a join of a room already joined | upstream | M3 | `TestN156_EitherOrderOpens` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` opening (M3.1d4) |
+| N157 | How a reply's `retry_after` combines with an id-less one in force | upstream | M2 | `TestN157_IdRetryAfterWaitsTheLonger` | open, interim; the user's choice, 2026-12-18 |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1753,12 +1754,28 @@ errors counts, or whether a reconnect the user asks for (Ctrl+T,
   Ctrl+T now`, the error's message as the reason while its wait
   lasts), and `/reconnect` takes the same path. The user kept that
   hint after the M2.4d spec review asked (2026-12-12), rather than
-  keeping only the key during a server's own wait.
+  keeping only the key during a server's own wait. Every Closed end of
+  the connection inside the wait keeps what is left of it (dial failures
+  aside), not only a close: a failed request write, a timeout, an
+  invalid or error reply, and the "not an Apron server" ends after a
+  sign-in, each with its own Reason and the server's message in the
+  status bar. A busy account lock (another apron-tui signing in) also
+  waits what is left, but keeps its own message. A reply's own
+  `retry_after` to `auth` or `room_list`: N157. `tail`, `check` and
+  `login` print the wait to the second.
 - Tests: `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`,
   `TestReconnectNow`, `TestReconnectCommand`, `TestStateBrief`,
   `TestStateBriefDeadWithinRetryAfter`, `TestN61_RetryAfterWaitOffersSkip`,
   `TestN61_FailedWriteWithinRetryAfterWaits`,
-  `TestN61_FailedWriteAfterRetryAfterExpired`.
+  `TestN61_FailedWriteAfterRetryAfterExpired`,
+  `TestN61_OtherEndsWithinRetryAfterWait`,
+  `TestN61_LockBusyWithinRetryAfterWait`,
+  `TestN61_NotAnApronServerWithinRetryAfterWait`,
+  `TestN61_NotAnApronServerBeforeSignInEnds`,
+  `TestN61_EmptyErrorMessageStillSaysWhy`,
+  `TestN61_TailRetryAfterWholeSeconds`,
+  `TestN61_CheckRetryAfterWholeSeconds`,
+  `TestN61_SignInDialRetryAfterWholeSeconds`.
 
 ### N62. A `denied` or `unsupported` reply to `room_list` after sign-in (§1.1, §4.2.1)
 
@@ -4657,6 +4674,25 @@ Clarification needed (upstream).
   join of a joined room answers.
 - Code and test: `internal/ui/joinfollow.go` (`followJoined`,
   `// N156:`); `TestN156_EitherOrderOpens`.
+
+### N157. How a reply's `retry_after` combines with an id-less one in force (§1.1)
+
+Clarification needed (upstream).
+
+- Spec: §1.1 puts "clients wait for the delay before they reconnect"
+  under the id-less error. It does not say whether a reply's
+  `retry_after` (to `auth`, `room_list`) binds the reconnect or only its
+  request, nor how it combines with an id-less wait in force: the
+  longer, the latest or the sum.
+- Interim answer (the user's choice, 2026-12-18): the longer of the
+  two, with the longer one's message as the reason (a tie goes to the
+  reply). Unlike N61's
+  "latest wins" for two id-less errors.
+- What would settle it: the spec saying what a reply's `retry_after`
+  binds, and how two waits combine.
+- Related: N61, N119.
+- Code and test: `internal/client/loop.go` (`endWaitLeft`);
+  `TestN157_IdRetryAfterWaitsTheLonger`.
 
 ## Closed
 
