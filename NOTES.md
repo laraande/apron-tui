@@ -253,6 +253,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N155 | Whether a recovery that queues another for a newer head clears the position of missing messages | ours | M2 | `TestN155_LowerUntilFollowUpRecovered` | open, interim; found by the second code review of `fix/missing-after-position`; interim: no, the queued recovery's completion clears it; decided by the user, 2026-12-18 |
 | N156 | The order of a join's `room_update joined` and its answer, and a join of a room already joined | upstream | M3 | `TestN156_EitherOrderOpens` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` opening (M3.1d4) |
 | N157 | How a reply's `retry_after` combines with an id-less one in force | upstream | M2 | `TestN157_IdRetryAfterWaitsTheLonger` | open, interim; the user's choice, 2026-12-18 |
+| N158 | What a client writes to a server older than the version that defines a write | ours | M3 | `TestN158_OldServerRoomWrites`, `TestN158_SentThenOldServer` | open, interim; the user's choice, 2026-12-18 (M3.2a1, B9) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4748,6 +4749,36 @@ Clarification needed (upstream).
 - Related: N61, N119.
 - Code and test: `internal/client/loop.go` (`endWaitLeft`);
   `TestN157_IdRetryAfterWaitsTheLonger`.
+
+### N158. A write that a server older than its version would misread (§4.2.2, §4.2.4)
+
+Ours, not a spec question.
+
+- Facts (protocol/HISTORY.md): from v10 `room_set` merges, so a field left
+  out keeps its value; before, a field left out was cleared, so a change
+  of the title alone cleared the description. From v7 `room_join` and
+  `room_leave` may take a `user_id`; before, they took none, so an add or
+  remove would join or remove the user who asked.
+- Question: what does a client do with a write that a server older than
+  its version would misread, and a client that targets v11 and stays
+  compatible with v10 can meet one (a server frame says `apron` 9 or
+  6)?
+- Interim answer (the user, 2026-12-18, M3.2a1, B9): a change (`room_set`
+  with `room_id`) is never written to a server whose frame says `apron`
+  below 10, and an add or remove (`room_join` or `room_leave` with
+  `user_id`) never to one below 7. One never sent ends with the client's
+  own error (`ErrOldServer`, words for a2 to a4), never written and never
+  sent as a `command`, as N146's no-rooms case; one that may have run
+  (written before, or stalled) fails as N146's do, as `NoRoomsCapability`
+  (`TestN158_SentThenOldServer`). A create is written whatever the
+  version. A write queued before the server frame waits for it. A frame
+  with no `apron` counts as too old: the safe reading of a missing
+  required field (spec 3.1).
+- What would settle it: nothing needs the spec; a server frame that
+  names the versions it keeps.
+- Related: N146.
+- Code and test: `internal/client/outbox.go` (`tooOld`, `lacks`);
+  `TestN158_OldServerRoomWrites`, `TestN158_SentThenOldServer`.
 
 ## Closed
 
