@@ -134,30 +134,6 @@ lost data, a crash or a stall: the §9.10 list).
   on a server without `rooms` is ignored (spec 3.1, 4.2.3), and how
   many joined rooms one server may list.
 
-### Status notifications and `rooms` toggles grow client state without bound
-
-- **Kind:** bug
-- **What goes wrong:** two per-connection lists that only grow, in
-  internal/client:
-  - `statusNotice` (bell.go) stores the room of every `status`
-    notification with `mute`, without checking the id (not
-    `ValidOpaqueID`), whether the room exists, or a cap; each one also
-    makes the next turn walk every store room;
-  - `l.timers` (loop.go) keeps every request timeout until the
-    connection ends; a server frame that toggles `rooms` sends a
-    `room_list` again each time, so a hostile server grows it by one a
-    frame (view.go avoids this for the same reason).
-- **Where seen:** the M2 code review (2026-12-15, `client`), by reading
-  the code.
-- **Severity:** low: a hostile server only; memory and CPU grow for one
-  sign-in, by up to a whole frame (16 MiB) of room id a notification,
-  so it can end in running out of memory (not a known gap of
-  docs/DESIGN.md §9.10).
-- **Fix:** the fix lane (`internal/client`): ignore an invalid room
-  id and cap the muted rooms (with a log line); keep each timer with
-  its request, or in a map cleared on reply or timeout.
-
-
 ### `tail '#title'` with no match never finds the room later
 
 - **Kind:** bug

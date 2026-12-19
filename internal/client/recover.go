@@ -395,7 +395,7 @@ func (l *loop) send(r *recovery, req proto.History) {
 // slot.
 func (l *loop) stopRequest(r *recovery) {
 	if id := l.stopRequestKeep(r); id != "" {
-		l.conn.Forget(id)
+		l.forgetRequest(id)
 	}
 }
 

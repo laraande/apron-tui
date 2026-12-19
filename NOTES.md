@@ -198,8 +198,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_SwitchInInputPlacesEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h), and one opened from the input places it in view once a view brings it (fix-ctrl-k-reads-at-once); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered`, `TestSavedReadsKeptAcrossReconnect`, `TestSessionSavesMarkedRooms`, `TestSessionSavesNothingForNewGuest`, `TestStateSecondProcessKeepsReadsInMemory`, `TestN101_NoWriteKeepsThisRunsReads`, `TestSessionReadOfAnotherAccountNotSaved` | open, interim; the session saves it since D-M1, 2026-12-16; revisit with M3 |
-| N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
-| N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo |
+| N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`, `TestStatusMuteLimitAtSignIn` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
+| N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
 | N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
@@ -254,7 +254,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N156 | The order of a join's `room_update joined` and its answer, and a join of a room already joined | upstream | M3 | `TestN156_EitherOrderOpens` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` opening (M3.1d4) |
 | N157 | How a reply's `retry_after` combines with an id-less one in force | upstream | M2 | `TestN157_IdRetryAfterWaitsTheLonger` | open, interim; the user's choice, 2026-12-18 |
 | N158 | What a client writes to a server older than the version that defines a write | ours | M3 | `TestN158_OldServerRoomWrites`, `TestN158_SentThenOldServer`, `TestN158_RenameTopicOldServer` | open, interim; the user's choice, 2026-12-18 (M3.2a1, B9); words for `ErrOldServer` of `/rename` and `/topic`, the user, 2026-12-19 (M3.2a3, B11, B12) |
-| N159 | What a server frame without `status` does to the mutes, and how they are learned again | upstream | M2 | `TestN159_FirstFrameLeavesMutesToSignIn`, `TestStatusDroppedClearsMutes`, `TestStatusKeptKeepsMutes`, `TestN159_DropEndsWaitingMutes`, `TestN159_DropEndsWaitingStatus`, `TestN159_DropClearsThreadAndTimedPause`, `TestStatusDroppedWithCapability` | open, interim; clarification needed; from `fix/status-drop-keeps-mutes` (its reviews); the first frame's exception kept by the user's decision, 2026-12-19 |
+| N159 | What a server frame without `status` does to the mutes, and how they are learned again | upstream | M2 | `TestN159_FirstFrameLeavesMutesToSignIn`, `TestStatusDroppedClearsMutes`, `TestStatusKeptKeepsMutes`, `TestN159_DropEndsWaitingMutes`, `TestN159_DropEndsWaitingStatus`, `TestN159_DropClearsThreadAndTimedPause`, `TestStatusDroppedWithCapability`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; from `fix/status-drop-keeps-mutes` (its reviews); the first frame's exception kept by the user's decision, 2026-12-19 |
+| N160 | How many muted rooms a client keeps, and a `status` whose `room_id` is not a room id | ours | M2 | `TestStatusMuteInvalidRoomIgnored`, `TestStatusInvalidRoomIgnoredEverywhere`, `TestStatusMutedRoomsCapped`, `TestStatusMutedRoomIDBytesCapped`, `TestStatusMutedRoomsCapDefault`, `TestStatusMuteBytesFollowUnmute`, `TestStatusMuteLimitLineAfterDrop`, `TestStatusMuteLimitAtSignIn`, `TestStatusOwnMuteAtLimitNotEchoed`, `TestStatusOwnChangeAtLimitEchoed`, `TestStatusAndRoomsToggleVolume` | open, interim; the user's choice, 2026-12-19 (fix-client-status-timers-growth) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4970,6 +4971,47 @@ sends the mutes in effect.
   its own: it is today's behavior, which the tests that send `status`
   notifications on `histServer` exercise (such as
   `TestN102_MutesKeptOverSignIn`), and the BACKLOG entry's fix changes.
+
+### N160. Muted rooms past a bound, and a `status` with an invalid `room_id` (§2.4, §4.5.3, §4.5.4)
+
+§4.5.3 says clients apply a `status` they receive as their own setting,
+and §4.5.4 that they apply the mutes that arrive after a sign-in. The
+spec sets no client limits (N37), and §2.4 says a `room_id` must not be
+empty or hold whitespace or control characters, but not what a client
+does with such a one in `status`.
+
+- Question (ours): how many muted rooms does the client keep from a
+  server, and what does it do with a `status` whose `room_id` is not a
+  room id?
+- Interim (the user's choice, 2026-12-19, fix-client-status-timers-growth):
+  a mute of a room not yet muted is kept only while fewer rooms are
+  muted than the store's room limit (`Limits.Rooms`, 5 000 by default)
+  and the muted rooms' ids, the new one included, add up to at most
+  1 MiB. A change to a muted room and every unmute apply at any bound.
+  The first refusal logs one line until the mutes are dropped (N159). A
+  timed mute that ended by the client's clock still counts until it is
+  unmuted or dropped (N103). Past the bound the client does not apply
+  what the server holds: the refused room rings, and it is not learned
+  again until the next sign-in, even once other rooms are unmuted. The
+  user's own mute refused at the bound is no echo: its result takes
+  N110's "nothing changed" path. A `room_id` that is present but not a
+  valid room id (`proto.ValidOpaqueID`), an empty one, a JSON null or a
+  non-string included, changes no mute; only an absent one is the mute
+  of everything, as before.
+- Code: `internal/client/bell.go` (`statusNotice`, `muteRoom`,
+  `dropMutes`); docs/DESIGN.md §4.6, "Muted rooms".
+- Tests: `TestStatusMuteInvalidRoomIgnored`,
+  `TestStatusInvalidRoomIgnoredEverywhere`,
+  `TestStatusMutedRoomsCapped`,
+  `TestStatusMutedRoomIDBytesCapped`,
+  `TestStatusMutedRoomsCapDefault`,
+  `TestStatusMuteBytesFollowUnmute`,
+  `TestStatusMuteLimitLineAfterDrop`,
+  `TestStatusMuteLimitAtSignIn`,
+  `TestStatusOwnMuteAtLimitNotEchoed`,
+  `TestStatusOwnChangeAtLimitEchoed`,
+  `TestStatusAndRoomsToggleVolume`. They keep the
+  brief's names (its reproducing tests), not `TestN160_`.
 
 ## Closed
 

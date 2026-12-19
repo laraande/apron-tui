@@ -268,7 +268,7 @@ func (l *loop) writeLoad(p *pageLoad) {
 // stopLoad forgets the load's request in flight, its timer, and its wait.
 func (l *loop) stopLoad(p *pageLoad) {
 	if id := l.stopLoadKeep(p); id != "" && l != nil {
-		l.conn.Forget(id)
+		l.forgetRequest(id)
 	}
 }
 
@@ -503,7 +503,7 @@ func (l *loop) loadTimeout(m pageTimeoutMsg) {
 	id := l.stopLoadKeep(m.p)
 	if t == nil || t.load != m.p {
 		if id != "" {
-			l.conn.Forget(id)
+			l.forgetRequest(id)
 		}
 		return
 	}

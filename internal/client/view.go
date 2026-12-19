@@ -205,8 +205,7 @@ func syncStoreView(st *sessionState, w watchPos) {
 // viewChanged runs after each message (but viewDueMsg), timer, and
 // command of the loop: it sends the watched room's view when it changed,
 // or arms the wait until the next may go. One timer at a time, stopped by
-// stopTimers; it is not kept in l.timers, which would grow with each view
-// for as long as the connection lasts (found by the code review).
+// stopTimers; it is not a request timeout, so not in l.timers.
 func (l *loop) viewChanged() {
 	if l.viewDue != nil || l.s.watched() == "" {
 		return
