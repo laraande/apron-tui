@@ -72,6 +72,18 @@ driver's `--listen HOST:PORT` (docs/CONFORMANCE.md), or retries once
 on a bind error.
 Size: S.
 
+### A hook test fails once inside `mark-ready.sh`, then passes
+
+What hurt: `mark-ready.sh`'s `make check` failed in `hooktest` with one
+`AssertionError: 0 != 1` among 265 tests; `make hooktest` alone and the
+next `mark-ready.sh` passed on the same tree. The failing test's name
+was not kept, so the cause (timing, or a run in another worktree) is
+unknown.
+Evidence: pr-ready of #451, 2026-12-19; hits: 1.
+Fix sketch: on the next sighting, keep the log and name the test;
+`mark-ready.sh` could print the failing test's id on a red hooktest.
+Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
