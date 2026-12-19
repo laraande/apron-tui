@@ -30,6 +30,19 @@ N13, halving down to `MinPageLimit` and giving up after a close at
 process ends, as a room's halved limit does. A new sign-in, another
 account or an identity change does not reset them.
 
+Widened (the user, 2026-12-18, after the PR's reviews): the same fix
+covers the same hole in a room's own `history` requests, the Bugs entry
+"A room's history reply that arrives after its timeout is not halved",
+which the reviews filed in this PR. A recovery's request
+(`historyTimeout`, `internal/client/recover.go`) or a page load's
+(`loadTimeout`, `internal/client/paging.go`) with no reply within
+`ReadTimeout` (30 s) is forgotten (`stopRequest`, `stopLoad`). If its
+reply is above the read limit and reaches the limit only after that,
+the close finds the request in neither `byReq` nor `pageReq`, so
+`endConnection` does not halve the room's limit, and the next
+connection asks for the same page again: the same loop, one cycle per
+timeout and reconnect.
+
 ## Reproducing test
 
 `TestN6_OversizedProbeHalvesThenGivesUp`
@@ -84,6 +97,23 @@ test, never weaken it.
   succeeds at a halved limit keeps that limit, as a room's completed
   recovery does (N13).
 
+- **F5** A room's `history` request, a recovery's or a page load's,
+  that timed out on this connection and whose reply has not come stays
+  a suspect: a close on an oversized frame on that connection halves
+  the room's limit by the same rule (`halveAfter`), as if the request
+  were still pending. Its late reply within the read limit ends the
+  suspicion and is dropped, as today. At `MinPageLimit` the room is
+  marked as for a pending request: a recovery's sets `tooLarge` (the
+  room stays failed across the reconnect, and its row says
+  `TooLargeReason`, not "no reply", once the close comes; reported
+  once), a page load's sets `loadTooLarge`. A request forgotten for any
+  other reason (the room untracked, reset or left, another account)
+  is no suspect.
+- **F6** The timed-out requests kept on a connection are bounded: at
+  most 64, the oldest forgotten (as today) when one more times out, so
+  a server that never replies cannot grow them without bound. They go
+  when the connection ends.
+
 ## Code
 
 - `internal/client/loop.go` / `identity.go` / `recover.go`: the
@@ -100,6 +130,20 @@ test, never weaken it.
   reason other than an oversized frame, keeps that limit (F4), and one
   that `history` that goes and comes back after the give-up sends no
   probe (F2).
+- `internal/client/recover.go`, `paging.go`, `loop.go`, `live.go`:
+  a per-connection record of timed-out room requests (id, room, sent
+  limit, recovery or page load), set in `historyTimeout` and
+  `loadTimeout` instead of forgetting the id, cleared on its late reply
+  in `loop.reply` and when the room's request is otherwise dropped,
+  read by `endConnection` on an oversized close (F5, F6).
+- Tests for F5 and F6, each failing first: a recovery's request times
+  out, then an oversized reply closes the connection, and the next
+  request asks for 100; the same for a page load; a small late reply
+  ends the suspicion; at `MinPageLimit` the room fails with
+  `TooLargeReason` and is not asked again on its own; past 64 timed-out
+  requests the oldest is forgotten.
+- `docs/BACKLOG.md`: the entry "A room's history reply that arrives
+  after its timeout is not halved" is removed.
 - `NOTES.md`: the N6 and N13 entries say the probe halves and then
   gives up, and the Tracker's N6 row names the new tests (in the PR's
   `docs(notes)` commit). `docs/DESIGN.md` §6.7, where the probe is
@@ -116,12 +160,17 @@ test, never weaken it.
 | C5 | A close for another reason keeps the probe's limit; a dropped probe is not halved; room halving unchanged | F4 | test |
 | C6 | NOTES N6 and N13 say the probe halves and then gives up, and the Tracker N6 row names the new tests | F1 | notes N6 |
 | C7 | DESIGN §6.7 says the probe halves and then gives up | F2 | design |
+| C8 | A timed-out recovery's or page load's request, then an oversized close on that connection, halves the room's limit; a small late reply ends the suspicion | F5 | test |
+| C9 | At `MinPageLimit` a timed-out recovery's request marks the room too large (`TooLargeReason`, not asked again on its own), a page load's sets `loadTooLarge` | F5 | test |
+| C10 | At most 64 timed-out requests kept per connection, the oldest forgotten | F6 | test |
+| C11 | NOTES N13 and DESIGN §6.5 say a timed-out request stays a suspect until its reply or the close; the room-request BACKLOG entry is removed | F5 | notes N13 |
 
 ## Out of scope
 
 - Resuming a known room after a reconnect on a server without `rooms`
   (`history {room_id, after}`): that is still in docs/BACKLOG.md.
-- Anything on servers with `rooms`. The probe is never sent there.
+- On servers with `rooms`, anything but F5 and F6. The probe is never
+  sent there.
 - A hand check: no known server lacks `rooms` (aprond, apron-go/11 and
   the demo all have it), so the PR says it was not checked by hand.
 
@@ -130,5 +179,8 @@ test, never weaken it.
 - If giving up the probe needs a new event or UI text (none is
   intended: the rooms come from their messages, as after
   `unsupported`), stop and return the question.
+- If F5's `TooLargeReason` report after a timeout needs a new event
+  kind or UI text beyond today's too-large row, stop and return the
+  question.
 - If a test that pins today's probe behavior has to change beyond
   the limit it expects, name it and why.
