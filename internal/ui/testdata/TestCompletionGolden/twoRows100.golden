@@ -18,9 +18,9 @@
                         [2m│[m                                                                           
                         [2m│[m                                                                           
                         [2m│[m                                                                           
-                        [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
-                        [2m│[m [2m┌─ commands ─────────────────────────────────── Esc close ─┐[m              
+                        [2m│[m [2m┌─ commands ─────────────────────────────────── Esc close ─┐[m[2m──────────────[m
                         [2m│[m [2m│[m[7m▶ [m[7m/rename[m[7m   [m[7m  [m[7mRename this room or thread: /rename <title>[m[7m [m[2m│[m              
+                        [2m│[m [2m│[m  [1m/remove[m     [2mRemove someone from this room: /remove @use…[m[2m│[m              
                         [2m│[m [2m│[m  [1m/reconnect[m  [2mReconnect now[m                               [2m│[m              
                         [2m│[m [2m│[m  [1m/read[m       [2mMark read past unloaded messages[m            [2m│[m              
                         [2m│[m [2m│[m  [1m/read all[m   [2mMark read past unloaded messages[m            [2m│[m              

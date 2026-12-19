@@ -185,6 +185,10 @@ func (m *Shell) changeCmd(text string, f []string, kind changeKind) tea.Cmd {
 // oldRoomWrite is the apron version that made room_set merge (N158).
 const oldRoomWrite = 10
 
+// oldMemberWrite is the apron version that takes room_join and room_leave
+// with a user_id (N158; /invite and /remove, invite.go).
+const oldMemberWrite = 7
+
 func (k changeKind) oldWords() string {
 	if k.title() {
 		return "rename rooms"

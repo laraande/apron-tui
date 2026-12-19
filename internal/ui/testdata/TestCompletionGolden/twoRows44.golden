@@ -10,9 +10,9 @@
                                             
                                             
                                             
-[2m──────────────────[m[1m Today [m[2m───────────────────[m
 [2m┌─ commands ─────────────────── Esc close ─┐[m
 [2m│[m[7m▶ [m[7m/rename[m[7m   [m[7m  [m[7mRename this room or thread:…[m[2m│[m
+[2m│[m  [1m/remove[m     [2mRemove someone from this ro…[m[2m│[m
 [2m│[m  [1m/reconnect[m  [2mReconnect now[m               [2m│[m
 [2m│[m  [1m/read[m       [2mMark read past unloaded mes…[m[2m│[m
 [2m│[m  [1m/read all[m   [2mMark read past unloaded mes…[m[2m│[m
