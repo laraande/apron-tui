@@ -353,6 +353,23 @@ class BriefToPr(unittest.TestCase):
             "spec review": NONE, "code review": finding("F1"), "fix": FIXED}))
         self.assertNotIn("never of the brief commit", self.call(out, "fix")["prompt"])
 
+    def test_every_fixer_aims_each_hunk_at_the_commit_that_last_changed_it(self):
+        # docs/TOOLING.md, pr-ready of #395: one fixup that also changed
+        # lines a later commit added could not fold back past that commit.
+        changed = dict(FIXED, nontest_changed=True)
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1"), "fix": changed,
+            "re-check": finding("R1"), "fix re-check": changed,
+            "second code review": finding("F9"), "fix again": changed})
+        out = self.run_script(FIX_ARGS, results)
+        wt = FIX_ARGS["worktree"]
+        for label in ("fix checks", "fix", "fix re-check", "fix again"):
+            p = self.call(out, label)["prompt"]
+            self.assertIn("the commit that last changed its lines", p, label)
+            self.assertIn("`git -C " + wt + " log -L<start>,<end>:<file> " + FIX_ARGS["base"] + "..HEAD`", p, label)
+            self.assertIn("one fixup per commit", p, label)
+            self.assertNotIn("introduced the lines", p, label)
+
     def test_every_committing_agent_gets_the_trailer_and_no_session_link(self):
         # The user's instructions forbid a session link in a commit
         # (docs/PROCESS.md, "The builder agent and its limits").

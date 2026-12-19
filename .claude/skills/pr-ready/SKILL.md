@@ -351,8 +351,11 @@ they are what they are, and other guides point here:
   reaches the wrong account, server or data; security; a spec rule;
   the user guide; a guide claim the branch made false (STANDARDS.md,
   Docs). Each as a
-  fixup commit (`git commit --fixup=<sha>`) of the commit that
-  introduced the lines it changes (`git log -L`, `git blame`), each fix
+  fixup commit (`git commit --fixup=<sha>`): each hunk goes to the
+  commit that last changed its lines (`git log -L<start>,<end>:<file>
+  <base>..HEAD`), so a fix whose hunks have different such commits is
+  one fixup per commit (a hunk aimed past a later commit that changed
+  the same lines conflicts at the fold); each fix
   testing each unchanged case it newly reaches (STANDARDS.md, Tests),
   and each bug fix starting with a failing test. On a branch already pushed (a draft
   PR's, or a claim's), a fix to a pushed commit is a plain commit with
