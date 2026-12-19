@@ -1069,7 +1069,13 @@ Rules:
   never checked against the members held, which may be a part of the
   list (N37). Each ends with one event (`RoomSetDone`, `MemberDone`),
   also for the server's error, `unsupported` among them, which is never sent
-  again; none is written to a connection without `rooms` (N146); a
+  again; none is written to a connection without `rooms` (N146), and a
+  change is never written to a server whose frame says `apron` below 10,
+  nor an add or remove below 7, since an older one would misread it (a
+  change clears the fields left out, an add or remove acts on the asker):
+  one never sent ends with the client's own error, one that may have run
+  fails as N146's do (`NoRoomsCapability`; `lacks` covers both), and a
+  create is written whatever the version (N158); a
   room's failed recovery does not hold them (N143). The writes take room
   IDs, user IDs and field values, never a command's name;
   a reaction is "add 👍" or

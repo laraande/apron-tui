@@ -79,6 +79,14 @@ const ErrNoCommands = "this server has no commands"
 // leave alone; a2 to a4 word it for their writes (M3.2a1, B5).
 const ErrNoRooms = "this server has no rooms to join or leave"
 
+// ErrOldServer is the message of the error a room change, add or remove
+// ends with when the connection it would be written to is a server whose
+// frame says an apron below the version that defines it (10 for a
+// room_set with room_id, 7 for a room_join or room_leave with user_id): an
+// older server would misread it (N158; M3.2a1, B9). Its words are a2 to
+// a4's to word, as ErrNoRooms's.
+const ErrOldServer = "this server is too old for that"
+
 // CommandDone is a command that ended: its result came (Err nil), or it
 // ended with an error, which is no failed entry (docs/DESIGN.md §5.4).
 type CommandDone struct {
@@ -142,8 +150,10 @@ const (
 	NoCommands
 	// NoRoomsCapability: a join or leave written on an earlier connection,
 	// with no answer, and the connection it would be written to again
-	// lacks the rooms capability (N146, as NoCommands). It may have run
-	// (MayBePosted).
+	// lacks the rooms capability (N146, as NoCommands), or a room change,
+	// add or remove written on an earlier connection, or stalled on this
+	// one, whose server frame now says an apron too old for it (N158: no
+	// new cause, since lacks covers both). It may have run (MayBePosted).
 	NoRoomsCapability
 )
 
@@ -829,7 +839,7 @@ func (l *loop) writable(now time.Time) []*entry {
 				}
 				// Never written: it ends as an error result (slice
 				// M3.1b2, B8; M3.1d1); the entry behind it is the head now.
-				ob.endWithout(e)
+				ob.endWithout(e, l.tooOld(e) && l.server.HasCapability(e.capability()))
 				ob.entries = slices.Delete(ob.entries, i, i+1)
 				ob.dirty = true
 				i--
@@ -960,7 +970,24 @@ func (e *entry) readsNoHistory() bool {
 // lacks (N146).
 func (l *loop) lacks(e *entry) bool {
 	c := e.capability()
-	return c != "" && (l.server == nil || !l.server.HasCapability(c))
+	return c != "" && (l.server == nil || !l.server.HasCapability(c)) || l.tooOld(e)
+}
+
+// tooOld reports a room change or an add or remove whose connection's
+// server frame says an apron below its version (N158, B9; HISTORY.md: v10
+// made room_set merge, v7 gave room_join and room_leave a user_id). A
+// create is written whatever the version.
+func (l *loop) tooOld(e *entry) bool {
+	min := 0
+	switch w := e.w.(type) {
+	case roomSetWrite:
+		if !w.creates() {
+			min = 10
+		}
+	case memberWrite:
+		min = 7
+	}
+	return min > 0 && l.server != nil && l.server.Apron < min
 }
 
 // noCapability is the failure of an entry that lacks its capability after
@@ -986,9 +1013,12 @@ func (ob *outbox) ended(e *entry, err *proto.Error) {
 
 // endWithout ends e, never written, with the client's own error for a
 // server without its capability (N146).
-func (ob *outbox) endWithout(e *entry) {
+func (ob *outbox) endWithout(e *entry, tooOld bool) {
 	msg := ErrNoCommands
-	if e.capability() == "rooms" {
+	switch {
+	case tooOld:
+		msg = ErrOldServer
+	case e.capability() == "rooms":
 		msg = ErrNoRooms
 	}
 	ob.ended(e, &proto.Error{Message: msg})

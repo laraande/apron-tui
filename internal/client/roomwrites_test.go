@@ -2,6 +2,7 @@ package client
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -566,6 +567,147 @@ func TestN146_RoomSetWrittenThenRoomsGone(t *testing.T) {
 	})
 }
 
+// N158 (C19, B9): a change is never written to a server whose frame says
+// an apron below 10, an add or remove never to one below 7: each ends with
+// the client's own error, never written; a create is written whatever the
+// version, a change at 10 and an add at 7 are written.
+func TestN158_OldServerRoomWrites(t *testing.T) {
+	frame := func(v int) string {
+		if v == 0 { // no apron: a missing required field (spec 3.1)
+			return `{"auth":["guest"],"capabilities":["rooms","history","command"]}`
+		}
+		return fmt.Sprintf(`{"apron":%d,"auth":["guest"],"capabilities":["rooms","history","command"]}`, v)
+	}
+	cases := []struct {
+		name    string
+		apron   int
+		queue   func(h *harness) uint64
+		method  string
+		written bool
+	}{
+		{"change at 9 refused", 9, func(h *harness) uint64 { k, _ := h.s.UpdateRoom("general", RoomFields{Title: sp("Mine")}); return k }, "room_set", false},
+		{"add at 6 refused", 6, func(h *harness) uint64 { k, _ := h.s.AddMember("general", "bob"); return k }, "room_join", false},
+		{"remove at 6 refused", 6, func(h *harness) uint64 { k, _ := h.s.RemoveMember("general", "bob"); return k }, "room_leave", false},
+		{"change without apron refused", 0, func(h *harness) uint64 { k, _ := h.s.UpdateRoom("general", RoomFields{Title: sp("Mine")}); return k }, "room_set", false},
+		{"add without apron refused", 0, func(h *harness) uint64 { k, _ := h.s.AddMember("general", "bob"); return k }, "room_join", false},
+		{"remove at 7 written", 7, func(h *harness) uint64 { k, _ := h.s.RemoveMember("general", "bob"); return k }, "room_leave", true},
+		{"create at 9 written", 9, func(h *harness) uint64 {
+			k, _ := h.s.CreateRoom(NewRoom{RoomFields: RoomFields{Title: sp("Ops")}})
+			return k
+		}, "room_set", true},
+		{"change at 10 written", 10, func(h *harness) uint64 { k, _ := h.s.UpdateRoom("general", RoomFields{Title: sp("Mine")}); return k }, "room_set", true},
+		{"add at 7 written", 7, func(h *harness) uint64 { k, _ := h.s.AddMember("general", "bob"); return k }, "room_join", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				h := start(t, srv, nil)
+				c := srv.Accept()
+				k := tc.queue(h)
+				signInUser(t, c, frame(tc.apron), "guest_1", generalList)
+				h.waitState(Live)
+				recoverFirst(t, c)
+				recoverFirst(t, c)
+				if tc.written {
+					f := c.Take(tc.method, "")
+					c.Reply(f.ID, `{"room_id":"general"}`)
+					h.outbox()
+					var err *proto.Error
+					if len(h.roomSets)+len(h.members) != 1 {
+						t.Fatalf("roomSets %+v, members %+v", h.roomSets, h.members)
+					}
+					for _, d := range h.roomSets {
+						err = d.Err
+					}
+					for _, d := range h.members {
+						err = d.Err
+					}
+					_ = k
+					if err != nil {
+						t.Fatalf("written, ended with %+v", err)
+					}
+				} else {
+					for _, m := range []string{"room_set", "room_join", "room_leave", "command"} {
+						noWrite(t, c, m, "a server too old")
+					}
+					h.outbox()
+					var err *proto.Error
+					if len(h.roomSets)+len(h.members) != 1 {
+						t.Fatalf("roomSets %+v, members %+v", h.roomSets, h.members)
+					}
+					for _, d := range h.roomSets {
+						err = d.Err
+					}
+					for _, d := range h.members {
+						err = d.Err
+					}
+					if len(h.roomSets) == 1 && h.roomSets[0].Key != k || len(h.members) == 1 && h.members[0].Key != k {
+						t.Fatalf("another entry ended: %+v %+v", h.roomSets, h.members)
+					}
+					if err == nil || err.Message != ErrOldServer || len(h.commands) != 0 {
+						t.Fatalf("err %+v, commands %+v", err, h.commands)
+					}
+				}
+				h.cancel()
+				h.runEnded()
+			})
+		})
+	}
+}
+
+// N158: a write already sent, then a server frame whose apron is too old
+// for it though it lists rooms: it is not written again, and fails as one
+// that may have run (NoRoomsCapability, as N146's), on a reconnect and
+// for R on a stalled entry.
+func TestN158_SentThenOldServer(t *testing.T) {
+	old := `{"apron":9,"auth":["guest"],"capabilities":["rooms","history","command"]}`
+	t.Run("reconnect", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv := fakeserver.StartMem(t)
+			h := start(t, srv, nil)
+			c := srv.Accept()
+			liveDescribed(h, c)
+			k, _ := h.s.UpdateRoom("general", RoomFields{Title: sp("Ops")})
+			synctest.Wait()
+			c.Take("room_set", "")
+			c.Close()
+			h.outbox()
+			n := h.srv.Accept()
+			signInUser(t, n, old, "guest_1", describedList)
+			h.waitState(Live)
+			answerHistory(t, n)
+			noWrite(t, n, "room_set", "a server too old")
+			if e := h.entryOf(k); e.State != Failed || !e.MayBePosted || e.Failure == nil || e.Failure.Cause != NoRoomsCapability {
+				t.Fatalf("entry %+v", e)
+			}
+			h.cancel()
+			h.runEnded()
+		})
+	})
+	t.Run("stalled then R", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv := fakeserver.StartMem(t)
+			h := start(t, srv, nil)
+			c := srv.Accept()
+			liveDescribed(h, c)
+			k, _ := h.s.AddMember("general", "bob")
+			synctest.Wait()
+			c.Take("room_join", "")
+			time.Sleep(StalledAfter)
+			c.SendServer(strings.Replace(old, `"apron":9`, `"apron":6`, 1))
+			synctest.Wait()
+			h.s.RetrySend(k)
+			noWrite(t, c, "room_join", "R after a frame too old")
+			if e := h.entryOf(k); e.State != Failed || !e.MayBePosted || e.Failure == nil || e.Failure.Cause != NoRoomsCapability {
+				t.Fatalf("entry %+v", e)
+			}
+			h.cancel()
+			h.runEnded()
+		})
+	})
+}
+
 // C14 (B1): the result's room_id is empty or a valid ID.
 func FuzzRoomSetResult(f *testing.F) {
 	f.Add([]byte(`{"room_id":"1724803312001"}`))
@@ -816,4 +958,28 @@ func TestUpdateRoomOtherUserThenHolds(t *testing.T) {
 		h.cancel()
 		h.runEnded()
 	})
+}
+
+// answerHistory answers each history request that has come, as an empty
+// last page, so a reconnected room is ready.
+func answerHistory(t *testing.T, c *fakeserver.Conn) {
+	t.Helper()
+	synctest.Wait()
+	for {
+		hr, ok := c.TryTake("history", "")
+		if !ok {
+			return
+		}
+		var p struct {
+			Before string `json:"before"`
+			After  string `json:"after"`
+		}
+		unmarshalT(t, hr.Params, &p)
+		latest := p.Before
+		if latest == "" {
+			latest = p.After
+		}
+		c.Reply(hr.ID, `{"more":false,"latest_log_id":"`+latest+`","history_log_id":"1"}`)
+		synctest.Wait()
+	}
 }
