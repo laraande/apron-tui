@@ -134,45 +134,6 @@ lost data, a crash or a stall: the §9.10 list).
   on a server without `rooms` is ignored (spec 3.1, 4.2.3), and how
   many joined rooms one server may list.
 
-### `tail '#title'` with no match never finds the room later
-
-- **Kind:** bug
-- **What goes wrong:** when no joined room has the title, `tail host
-  '#general'` says it will print the room's messages if any arrive,
-  but pins the title as a room id (cmd/apron-tui/tail.go). After you
-  join the room, the next listing says "#general is not among your
-  joined rooms now", and none of its messages print.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: restart `tail` after joining.
-- **Fix:** the fix lane (`cmd/apron-tui`): leave the room id empty until
-  a listing resolves the title; a `TestN44_` case.
-
-### `tail host '#'` tails every room
-
-- **Kind:** bug
-- **What goes wrong:** a `#` with no name after it, or an empty
-  `--room`, gives an empty room name, and `tail` prints every room
-  without a word (cmd/apron-tui/tail.go).
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: a typo prints more than asked.
-- **Fix:** the fix lane (`cmd/apron-tui`): exit 2 with "the room name
-  is empty"; a test.
-
-### `tail` loses the `)` of "(moved from #room)" for a long title
-
-- **Kind:** bug
-- **What goes wrong:** the `)` is inside the `sanitize.Ident` that cuts
-  `#` + title at 64 cells (cmd/apron-tui/tail.go), so a message moved
-  from a room with a 70-character title prints `(moved from #…` with no
-  closing parenthesis.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: the wording only.
-- **Fix:** the fix lane (`cmd/apron-tui`): add the `)` after the cut
-  title; a test with a long title.
-
 ### `logout` says it removed a token that was never stored
 
 - **Kind:** bug
