@@ -52,8 +52,13 @@ by hand once, with rerere on, is replayed):
    must still fail at the rebased brief commit (fix_lane.py's red rule),
    or the verdict is not_red (main fixed it, or changed what the test
    needs). The JSON gives brief_commit, the rebased commit of the last
-   brief change (a PLAN row edit may come before the brief's first
-   commit): what fix_lane.py move takes as --brief-commit.
+   brief change in the unbroken run of brief commits (a PLAN row edit
+   may come before the brief's first commit; the run ends at the first
+   commit that changes no brief, and a brief change after it runs go
+   test like any commit): what fix_lane.py move takes as --brief-commit.
+   A fix brief changed after the run that changes the reproducing test
+   (the tests it names, or a `*_test.go` or `testdata/` file) is
+   refused: replay that change onto the brief commits.
 
 A conflict rerere can't resolve stops it at once. Only when all of that
 passes is the branch moved (`git reset --keep`, the worktree being
@@ -378,10 +383,20 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
                                        "(a fixup brought other files into one): rebase by hand")
             push = "git push --force-with-lease=%s:%s origin %s:%s" % (
                 shlex.quote("refs/heads/" + branch), remote_head, commits[n_public - 1], shlex.quote("refs/heads/" + branch))
-        # The pin, the next run's briefCommit: the last commit that changes a
-        # brief. A PLAN row edit may come first, in a commit of its own.
-        touch = [c for c in commits if any(BRIEF.match(f) for f in git(
-            scratch, "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split())]
+        # The pin, what fix_lane.py move takes as --brief-commit: the last
+        # of the unbroken run of commits that change a brief, from the
+        # first one (a PLAN row edit may come before it, in a commit of its
+        # own). The run ends at the first commit that changes no brief: a
+        # brief change after it (a correction after the build, #430) is
+        # not the pin, and runs go test like any commit.
+        def changed(c):
+            return git(scratch, "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split()
+        touch = [c for c in commits if any(BRIEF.match(f) for f in changed(c))]
+        late = []
+        if touch:
+            i = commits.index(touch[0])
+            n = next((k for k, c in enumerate(touch) if c != commits[i + k]), len(touch))
+            touch, late = touch[:n], touch[n:]
         out["brief_commit"] = touch[-1] if touch else None
         # A fix whose brief commits still carry its reproducing test: they
         # (from the one that adds the fix brief through the pin) are red on
@@ -390,6 +405,18 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
         briefs = [f for f in git(scratch, "diff", "--name-only", "--no-renames", "--diff-filter=A",
                                  first + "^", first).split() if FIX_BRIEF.match(f)] if first else []
         carried = bool(briefs) and fix_lane.carries_test(scratch, first + "^", touch[-1])
+        # A fix brief changed after the run must not change its reproducing
+        # test: the red check runs the tests the pin's brief names, at the
+        # pin, so a changed test would never be seen red. Such a change is
+        # replayed onto the brief commits (slice-brief, step 4) instead.
+        if carried:
+            named = brief_tests(git(scratch, "show", "%s:%s" % (touch[-1], briefs[0])))
+            for c in late:
+                files = changed(c)
+                if any(f.endswith("_test.go") or "testdata/" in f for f in files) or (
+                        briefs[0] in files and brief_tests(git(scratch, "show", "%s:%s" % (c, briefs[0]))) != named):
+                    raise fix_lane.Refused("%s changes the reproducing test after the build: replay it onto the brief "
+                                           "commits (slice-brief, step 4)" % c[:12])
         if briefs and not carried:
             out["red"] = "moved"
         red_range = commits[commits.index(first):commits.index(touch[-1]) + 1] if carried else []
