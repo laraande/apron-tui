@@ -198,7 +198,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_SwitchInInputPlacesEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h), and one opened from the input places it in view once a view brings it (fix-ctrl-k-reads-at-once); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered`, `TestSavedReadsKeptAcrossReconnect`, `TestSessionSavesMarkedRooms`, `TestSessionSavesNothingForNewGuest`, `TestStateSecondProcessKeepsReadsInMemory`, `TestN101_NoWriteKeepsThisRunsReads`, `TestSessionReadOfAnotherAccountNotSaved` | open, interim; the session saves it since D-M1, 2026-12-16; revisit with M3 |
-| N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
+| N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
@@ -206,7 +206,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing` | open, interim; decide with M3's `status {idle}` and `read_message_id` |
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
-| N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
+| N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI), `TestN110_AnotherAccountReplyNotEchoed` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
 | N112 | A `you` without `status`, or with `null`, in `me`'s result | upstream | M2 | `TestN112_MeResultWithoutStatusKeeps` | open, interim; clarification needed; observed: aprond (`3b08304`) carries `status` in each `me` result, 2026-12-06; observe the demo |
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow`, `TestN141_IntentResentUnchangedAfterWait` | open, interim; a write that sets state goes again after the wait with the same `id` and params, checked first (N141); clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
@@ -254,6 +254,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N156 | The order of a join's `room_update joined` and its answer, and a join of a room already joined | upstream | M3 | `TestN156_EitherOrderOpens` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` opening (M3.1d4) |
 | N157 | How a reply's `retry_after` combines with an id-less one in force | upstream | M2 | `TestN157_IdRetryAfterWaitsTheLonger` | open, interim; the user's choice, 2026-12-18 |
 | N158 | What a client writes to a server older than the version that defines a write | ours | M3 | `TestN158_OldServerRoomWrites`, `TestN158_SentThenOldServer` | open, interim; the user's choice, 2026-12-18 (M3.2a1, B9) |
+| N159 | What a server frame without `status` does to the mutes, and how they are learned again | upstream | M2 | `TestN159_FirstFrameLeavesMutesToSignIn`, `TestStatusDroppedClearsMutes`, `TestStatusKeptKeepsMutes`, `TestN159_DropEndsWaitingMutes`, `TestN159_DropEndsWaitingStatus`, `TestN159_DropClearsThreadAndTimedPause`, `TestStatusDroppedWithCapability` | open, interim; clarification needed; from `fix/status-drop-keeps-mutes` (its reviews); the first frame's exception kept by the user's decision, 2026-12-19 |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3222,11 +3223,13 @@ tell "no mutes" from "the mutes have not come yet".
   muted rooms only once the sign-in is Live, and says "Not known until
   the connection is live" before; while disconnected it shows the last
   known values, marked "As of the last connection" (found by the spec
-  review).
+  review). A server frame without `status` during the hold clears the
+  mutes (N159), and the cleared state goes out at Live.
 - Code: `internal/client/loop.go` (`sessionState.holdScope`), set in
   `internal/client/signin.go` (`authResult`, `goLive`),
   `internal/client/unread.go` (`syncUnread`), `internal/ui/prefs.go`.
-- Tests: `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`.
+- Tests: `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`,
+  `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`.
 
 ### N103. Whether a timed mute ends by the client's clock (§4.5.3)
 
@@ -3417,7 +3420,11 @@ effect) is sent back too.
   demo.
 - Code: `internal/client/mute.go` (`muteReply`), `internal/ui/mute.go`
   (`muteResult`).
-- Tests: `TestN110_ResultWithoutStatusChangesNothing` (client and UI).
+- A switch to another account (§3.3.3) while a request with mute waits:
+  its echo set the previous account's mute, which the switch drops, so
+  its `{}` reads as not echoed too (from `fix/status-drop-keeps-mutes`).
+- Tests: `TestN110_ResultWithoutStatusChangesNothing` (client and UI),
+  `TestN110_AnotherAccountReplyNotEchoed`.
 
 ### N111. Values in `server.status` beyond `dnd` and `invisible` (§4.5.1, §4.5.2, §3)
 
@@ -4880,6 +4887,57 @@ Ours, not a spec question.
 - Related: N146.
 - Code and test: `internal/client/outbox.go` (`tooOld`, `lacks`);
   `TestN158_OldServerRoomWrites`, `TestN158_SentThenOldServer`.
+
+### N159. A server frame without `status`, and the mutes (§3.1, §4.5.4)
+
+§3.1 says each server frame fully replaces the previous one on the
+connection, and that clients update their feature UI but must not remove
+content they already show. §4.5.4 names only the sign-in as the point
+where a client drops the statuses and mutes it kept and where the server
+sends the mutes in effect.
+
+- Question (upstream, clarification needed): (a) does a later frame
+  without `status` end the mutes and the chosen status, or only hide the
+  feature? (b) When a later frame on the same connection lists `status`
+  again, how does a client learn the mutes in effect, since §4.5.4 sends
+  them only after an `auth` result? (c) Does a client apply a `status`
+  notification from a server whose current frame does not list
+  `status` (§4's table puts it under that capability)?
+- Interim (fix/status-drop-keeps-mutes, 2026-12-19): (a) such a frame
+  drops both: the mutes (everything and each room) and the chosen
+  status, so `Quiet` and the muted rooms' `RoomScope` go out unmuted; a
+  request with mute, or a `me` request with status, still waiting ends
+  as `NoMutes`, and its reply is not applied. The first frame of
+  a connection leaves the mutes kept from the last connection to the
+  sign-in that follows it, which drops them under the N102 hold, so
+  nothing goes out before Live (`TestN159_FirstFrameLeavesMutesToSignIn`;
+  `TestN102_MutesKeptOverSignIn` pins that nothing is sent in between).
+  (b) none are known until the next sign-in, as on any server without
+  `status` (the brief's Out of scope). (c) applied as today, and so is
+  `you.status` in a rename's `me` reply or a `user` notification; a late
+  echo can put a mute back that `SetMute` cannot undo, or a rename's
+  reply set dnd that `SetStatus` cannot (docs/BACKLOG.md, Bugs, "A
+  `status` notification after a frame without `status` mutes again").
+  A switch to another account drops the mutes too, and a request with
+  mute still waiting then reports its reply as not echoed (N110,
+  `TestN110_AnotherAccountReplyNotEchoed`).
+- Decided by the user (2026-12-19, PR #445): the first frame's
+  exception stays. The brief asked to clear the mutes whenever any are
+  kept; the exception leaves them to the sign-in that follows, so until
+  a sign-in on the new connection succeeds, the last pause stays on
+  screen. The upstream questions above keep their interim answers.
+- Code: `internal/client/loop.go` (`applyServer`),
+  `internal/client/bell.go` (`dropMutes`), `internal/client/mute.go`
+  (`noMutes`).
+- Tests: `TestN159_FirstFrameLeavesMutesToSignIn`,
+  `TestStatusDroppedClearsMutes`, `TestStatusKeptKeepsMutes`,
+  `TestN159_DropEndsWaitingMutes`,
+  `TestN159_DropEndsWaitingStatus`,
+  `TestN159_DropClearsThreadAndTimedPause`,
+  `TestStatusDroppedWithCapability`. (c) has no test of
+  its own: it is today's behavior, which the tests that send `status`
+  notifications on `histServer` exercise (such as
+  `TestN102_MutesKeptOverSignIn`), and the BACKLOG entry's fix changes.
 
 ## Closed
 

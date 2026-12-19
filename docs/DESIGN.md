@@ -4336,7 +4336,9 @@ it (D§7.1).
   so, and an answer
   that comes later still changes the screen unless a newer one came
   first. A `you` without `status` keeps the status shown (N112). Another
-  account (§3.3.3), or a server frame without `status`, drops it. One request at a time
+  account (§3.3.3), or a server frame without `status`, drops it and
+  your mutes too; a connection's first frame leaves the mutes to the
+  sign-in that follows it (N159). One request at a time
   per server, `asking…` on the heading meanwhile. Under 60 columns there
   is no sidebar: `/status` does it (slice M3.1b3). Idle reports do not
   change: they report the presence, which is apart from the chosen status.
