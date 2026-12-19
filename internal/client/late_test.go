@@ -331,7 +331,7 @@ func TestN13_AppliedPageLoadClearsTimedOutSuspect(t *testing.T) {
 			}
 		})
 		h.s.LoadOlder("a", 791)
-		hr = c.Take("history", `{"room_id":"a","before":"790"}`)
+		c.Take("history", `{"room_id":"a","before":"790"}`)
 		if v := lastView(t, h, "a"); v.Load != nil && v.Load.Failed {
 			t.Errorf("load %+v", v.Load)
 		}
