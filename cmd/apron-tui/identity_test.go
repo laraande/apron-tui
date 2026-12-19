@@ -174,3 +174,32 @@ func TestTailerRoomsAfterNoRoomList(t *testing.T) {
 		}
 	}
 }
+
+// F18: a listing names every joined room, with and without a row. tail
+// '#title' finds its room among all of them, and watches the one that has
+// no row, so the session gives it a row, a recovery and --resume.
+func TestTailerFindsRoomWithoutRowAndWatchesIt(t *testing.T) {
+	var eb syncBuf
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	var watched []string
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC, want: "deploys",
+		watch: func(id string) { watched = append(watched, id) }}
+	tl.event(client.RoomsListed{
+		Joined: []client.Room{{ID: "a", Title: "general"}, {ID: "z9", Title: "deploys"}},
+		NoRow:  []string{"z9"},
+	})
+	if want := "tail: printing #deploys (room id z9)\n"; eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+	if len(watched) != 1 || watched[0] != "z9" {
+		t.Errorf("watched %v, want z9", watched)
+	}
+	// A room with a row is not watched.
+	watched = nil
+	tl = &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC, want: "general",
+		watch: func(id string) { watched = append(watched, id) }}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "a", Title: "general"}, {ID: "z9", Title: "deploys"}}, NoRow: []string{"z9"}})
+	if len(watched) != 0 {
+		t.Errorf("watched %v, want none", watched)
+	}
+}

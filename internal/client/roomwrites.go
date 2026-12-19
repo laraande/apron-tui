@@ -197,7 +197,7 @@ func (w roomSetWrite) check(st *sessionState) verdict {
 	if w.room == "" {
 		panic("a creating write is never checked")
 	}
-	if joined, _ := st.side.joined(w.room); !joined {
+	if joined, _ := st.joinedRoom(w.room); !joined {
 		return sendIt
 	}
 	info, ok := st.store.Room(w.room)

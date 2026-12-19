@@ -20,6 +20,7 @@ import (
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
@@ -73,6 +74,9 @@ type tailOpts struct {
 	env      map[string]string // the environment
 	stdin    string
 	term     *fakeTerm // stdin is this terminal; nil: stdin is the string above
+	rooms    int       // the session's room limit; 0: its default
+	// cfgs, when set, gets each session's config.
+	cfgs chan<- client.Config
 }
 
 func startTailWith(t *testing.T, opts tailOpts, args ...string) *tailRun {
@@ -96,6 +100,17 @@ func startTailWith(t *testing.T, opts tailOpts, args ...string) *tailRun {
 	}
 	if opts.term != nil {
 		env.stdin, env.term, env.errTTY = opts.term, opts.term, true
+	}
+	if opts.rooms > 0 || opts.cfgs != nil {
+		env.newSession = func(c client.Config) (*client.Session, error) {
+			if opts.rooms > 0 {
+				c.Limits = store.Limits{Rooms: opts.rooms}
+			}
+			if opts.cfgs != nil {
+				opts.cfgs <- c
+			}
+			return client.New(c)
+		}
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	r.cancel = cancel
@@ -1147,4 +1162,37 @@ func TestN44_TitleLostAtRoomListOrder(t *testing.T) {
 	if eb2.String() != want || tl.code != 2 || !stopped {
 		t.Errorf("code %d, stopped %v, got\n%s\nwant\n%s", tl.code, stopped, eb2.String(), want)
 	}
+}
+
+// F18, F24, C30: a room past the session's room limit that the store
+// dropped is still the one tail '#title' picks: the session lists again for
+// it, gives it a row and a recovery, and its messages print. A real
+// session, over the fake server.
+func TestTailPastRoomLimitFindsDroppedRoom(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTailWith(t, tailOpts{rooms: 3}, "--guest", srv.URL, "#Deploys")
+	c := srv.Accept()
+	c.SendServer(tailServer)
+	c.Reply(c.Expect("auth").ID, `{"you":{"user_id":"guest_7"}}`)
+	var recs []string
+	for i := range 30 {
+		title := fmt.Sprintf("Room%02d", i)
+		if i == 5 {
+			title = "Deploys"
+		}
+		recs = append(recs, fmt.Sprintf(`{"room_id":"g%02d","title":%q,"log_id":"1","latest_log_id":"10","history_log_id":"1"}`, i, title))
+	}
+	list := `{"joined":[` + strings.Join(recs, ",") + `]}`
+	rl := c.Expect("room_list")
+	c.Reply(rl.ID, list)
+	// g05 is past the limit and older than the rooms the store keeps: the
+	// watch finds it dropped and lists again.
+	rl = c.Expect("room_list")
+	c.Reply(rl.ID, list)
+	// N63: tail starts at the head, so the recovery asks for nothing.
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("20", "20", "g05", `{"user_id":"bob"}`, `,"body":{"text":"shipped"}`))
+	waitFor(t, r.stdout, "shipped")
+	r.cancel()
+	r.wait(t)
 }

@@ -104,6 +104,14 @@ func (s *Session) poke() {
 // §6.4, decision 3).
 func (s *Session) Watched() string { return s.watched() }
 
+// watchFresh reports whether the latest Watch was not taken yet: the loop's
+// first look at it (openWatched) is the one that acts on it (F24).
+func (s *Session) watchFresh() bool {
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
+	return s.watchNew
+}
+
 func (s *Session) watched() string {
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
@@ -154,12 +162,13 @@ type viewDueMsg struct{}
 
 // sendView sends the watched room's RoomView when it differs from the one
 // sent last, or always with force (a new watch). It does nothing before the
-// first server frame: there is no store yet.
+// first server frame: there is no store yet, and nothing with NoView but
+// tell the store.
 func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 	w := s.watchPos()
 	room := w.room
 	syncStoreView(st, w)
-	if st.store == nil || room == "" {
+	if st.store == nil || room == "" || s.cfg.NoView {
 		st.view.room = room
 		return
 	}
@@ -207,7 +216,7 @@ func syncStoreView(st *sessionState, w watchPos) {
 // or arms the wait until the next may go. One timer at a time, stopped by
 // stopTimers; it is not a request timeout, so not in l.timers.
 func (l *loop) viewChanged() {
-	if l.viewDue != nil || l.s.watched() == "" {
+	if l.viewDue != nil || l.s.watched() == "" || l.s.cfg.NoView {
 		return
 	}
 	if d := ViewEvery - time.Since(l.st.view.at); d > 0 {

@@ -858,3 +858,27 @@ func TestN37_ReactionEmojisCutSetReplaces(t *testing.T) {
 		})
 	}
 }
+
+// F34: Evict says which dropped rooms were joined with no row, since the
+// store no longer says it afterwards; a room not joined is not among them.
+func TestEvictReportsDroppedRowlessRooms(t *testing.T) {
+	s := New(Config{Limits: Limits{Rooms: 1}})
+	s.room("b") // held, not joined
+	for i := range 20 {
+		id := fmt.Sprintf("r%02d", i)
+		s.SetJoined(id, true)
+		s.SetRowless(id, true)
+	}
+	rep := s.Evict()
+	if !slices.Contains(rep.Dropped, "b") {
+		t.Fatalf("b not dropped: %v", rep.Dropped)
+	}
+	if len(rep.DroppedRowless) == 0 || slices.Contains(rep.DroppedRowless, "b") {
+		t.Errorf("DroppedRowless %v, want joined rooms with no row only", rep.DroppedRowless)
+	}
+	for _, id := range rep.DroppedRowless {
+		if !slices.Contains(rep.Dropped, id) {
+			t.Errorf("%s reported but not dropped", id)
+		}
+	}
+}

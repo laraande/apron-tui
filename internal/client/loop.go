@@ -187,6 +187,11 @@ type loop struct {
 	acquire sync.WaitGroup
 	listID  string
 	listed  bool
+	// updateIgnored: a room_update was ignored on this connection (N161).
+	updateIgnored bool
+	// relist: the listing is to be asked for again (F24, F25); relistDue
+	// sends it once the connection is live.
+	relist bool
 	// probeID is the history request without room_id that finds the
 	// rooms of a server without rooms (N6); "" when none is in flight.
 	probeID string
@@ -422,16 +427,25 @@ func (l *loop) run() error {
 			}
 			l.s.syncUnread(l.st, l.emit)
 			l.outboxStep()
+			if err := l.relistDue(); err != nil {
+				return err
+			}
 		case f := <-l.s.cmds:
 			f(l)
 			l.evict()
 			l.viewChanged()
 			l.s.syncUnread(l.st, l.emit)
 			l.outboxStep()
+			if err := l.relistDue(); err != nil {
+				return err
+			}
 		case <-l.s.obPoke:
 			l.outboxStep()
 		case <-l.s.watchPoke:
 			l.openWatched()
+			if err := l.relistDue(); err != nil {
+				return err
+			}
 			if l.s.takeNew() {
 				l.s.sendView(l.st, l.emit, true)
 				// A Read made with the Watch comes with the same poke
@@ -536,6 +550,16 @@ func (l *loop) notification(f proto.Frame) error {
 		l.statusNotice(f.Params)
 	case proto.MethodRoomUpdate:
 		if l.store == nil {
+			return nil
+		}
+		// N161: room_update belongs to the rooms capability (§1 "Unknown
+		// names", §4, §4.2.3; §3.1: the latest server frame replaces the
+		// last); a server that does not list it gets no room_update applied.
+		if l.server == nil || !l.server.HasCapability("rooms") {
+			if !l.updateIgnored {
+				l.s.log.Debug("room_update ignored: the server does not list rooms")
+			}
+			l.updateIgnored = true
 			return nil
 		}
 		if u, err := proto.DecodeParams[proto.RoomUpdate](f); err == nil {

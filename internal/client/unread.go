@@ -509,6 +509,23 @@ func (st *sessionState) leftRead(room, why string) {
 	delete(st.bare, room)
 }
 
+// dropRead forgets what the session holds in memory of a joined room with
+// no row that the store dropped (F22): its R, watermark, thread position
+// and that it was listed, as if it were never heard of. The saved read
+// cursor and checkpoint stay: the positions file bounds them. A listing
+// that names it again takes it as a room first listed.
+func (st *sessionState) dropRead(room string) {
+	st.forgetRead(room, "dropped")
+	delete(st.marks, room)
+	delete(st.provisional, room)
+	delete(st.joined, room)
+	delete(st.listedRooms, room)
+	delete(st.bare, room)
+	delete(st.threadNewest, room)
+	delete(st.threadSent, room)
+	delete(st.opened, room)
+}
+
 // markRoom takes the room's watermark when the session first sees it
 // (N96, as apron-web's unread.svelte.ts): the newest position known then,
 // the greater of the room record's latest_log_id and the newest message the
@@ -874,6 +891,13 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 func (st *sessionState) missed(emit func(Event)) {
 	for room, rs := range st.reads {
 		if rs.direct {
+			continue
+		}
+		if st.rowless(room) {
+			// F5: no row, no missed ring. Its recovery ends here, as one
+			// that lost its track: a stale start would ring later, once
+			// it has a row, for what rang live meanwhile.
+			rs.recovering, rs.joinRing = false, false
 			continue
 		}
 		t := st.tracks[room]

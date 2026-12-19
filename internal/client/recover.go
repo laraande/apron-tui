@@ -88,6 +88,7 @@ func (l *loop) evict() bool {
 	}
 	l.syncLoading()
 	rep := l.store.Evict()
+	l.forgetRoom(rep.Dropped, rep.DroppedRowless) // F19, F34
 	if len(rep.Trimmed) > 0 || len(rep.Dropped) > 0 {
 		l.s.log.Debug("evicted", "trimmed", len(rep.Trimmed), "dropped", len(rep.Dropped))
 	}

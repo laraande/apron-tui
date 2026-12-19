@@ -93,6 +93,11 @@ func (st *sessionState) why(room string, m store.Message, you string) NotifyWhy 
 	if st.repliesToYou(m, you) {
 		w |= WhyReply
 	}
+	if st.rowless(room) {
+		// F23: a room with no row, held by the store or not, never rings
+		// for being private or joined.
+		return w
+	}
 	if st.private(room) {
 		w |= WhyPrivate
 	}
@@ -100,6 +105,22 @@ func (st *sessionState) why(room string, m store.Message, you string) NotifyWhy 
 		w |= WhyJoined
 	}
 	return w
+}
+
+// rowless reports a joined room, or a thread of one, that has no row (F23,
+// F34): past the room limit (docs/DESIGN.md §4.6). It is not Private or
+// Joined for the bell and the counts, so that it acts the same held or
+// dropped.
+func (st *sessionState) rowless(room string) bool {
+	return st.rowlessOf(room, st.parent(room))
+}
+
+// rowlessOf is rowless for a room whose parent is known.
+func (st *sessionState) rowlessOf(room, parent string) bool {
+	if st.side.rows[room] != nil {
+		return false
+	}
+	return st.joinedNoRow(room) || parent != "" && st.joinedNoRow(parent)
 }
 
 // repliesToYou reports whether m replies to a message of you: the target
@@ -179,6 +200,9 @@ func (st *sessionState) sendScope(room string, rs *scopeState, emit func(Event))
 	}
 	sc := RoomScope{RoomID: room, Private: private,
 		Joined: st.store.Joined(room) || parent != "" && st.store.Joined(parent)}
+	if st.rowlessOf(room, parent) {
+		sc.Private, sc.Joined = false, false // F23
+	}
 	for _, r := range []string{room, parent} {
 		if !st.mutes.room(r, now) {
 			continue

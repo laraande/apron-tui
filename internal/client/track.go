@@ -176,6 +176,9 @@ func (st *sessionState) open(room string) {
 // this connection's listing, the listing tracks it.
 func (l *loop) openWatched() {
 	room := l.s.watched()
+	if room != "" && !l.adopt(room) { // F13: a joined room with no row gets one
+		l.watchRelist(room) // F24: or the listing again, when the store dropped it
+	}
 	if room == "" || l.st.opened[room] {
 		return
 	}
@@ -219,8 +222,15 @@ func (l *loop) trackJoined(room string) {
 		// connection that went live without a listing, was tipped: history
 		// discarded past it rebuilds (Config.Rebuild).
 		_, tipped := l.tip(room)
-		t = &track{tipped: tipped}
-		l.st.tracks[room] = t
+		if c0, ok := l.seedAt(room); ok && !tipped {
+			// F36: a room the store dropped has no tip, but a saved
+			// checkpoint: it starts from it as seed does, not at its head.
+			l.seedRoom(room, c0)
+			t = l.st.tracks[room]
+		} else {
+			t = &track{tipped: tipped}
+			l.st.tracks[room] = t
+		}
 	}
 	if t.tooLarge {
 		// N13: failed until Retry; reported when it was marked (halve).
@@ -272,8 +282,12 @@ func (l *loop) untrack(room string, apply bool) {
 
 // trackListed runs after a full room listing: joined top-level rooms are
 // tracked and recover, in room_id order; a tracked room that is not
-// joined now goes (docs/DESIGN.md §6.4).
-func (l *loop) trackListed(joined map[string]bool) {
+// joined now goes (docs/DESIGN.md §6.4). joined is every room the listing
+// names; kept those that got a row, the only ones tracked (F9); firstListed
+// says which of them the session had dropped (F35): a joined
+// room past the limit is not tracked, and stays joined (applyList untracked
+// it, keeping what it holds, F16).
+func (l *loop) trackListed(joined, kept map[string]bool, firstListed func(string) bool) {
 	for _, id := range sortedKeys(l.st.tracks) {
 		if !joined[id] {
 			// The listing reset it (docs/DESIGN.md §5.7 step 4): its
@@ -298,10 +312,18 @@ func (l *loop) trackListed(joined map[string]bool) {
 		}
 	}
 	for _, id := range sortedKeys(joined) {
+		// F17: every joined room the listing names, with a row or not, so
+		// that a room a later listing keeps is not taken as joined while
+		// running (N96).
 		l.st.noteListed(id)
 		l.st.markRecord(id) // N96: first seen at this listing, or kept
-		if l.st.readsListed && !l.isThread(id) {
-			// N96: joined since the last listing, as while disconnected.
+		if !kept[id] {
+			l.st.listed(id)
+			continue
+		}
+		if l.st.readsListed && !l.isThread(id) && !firstListed(id) {
+			// N96: joined since the last listing, as while disconnected. A
+			// dropped room is no join: it reads as first listed (F35).
 			l.st.joinedRead(id)
 		}
 		l.st.listed(id)
@@ -398,10 +420,30 @@ func (l *loop) seed() {
 			l.untrack(id, false)
 			l.store.ResetRoom(id)
 		}
-		l.store.Cover(id, c0+1, c0)
-		// tipped: history discarded past C0 rebuilds from the floor
-		// (Config.Rebuild), as after any clear.
-		l.st.tracks[id] = &track{phase: PhasePending, tipped: true, reported: c0, rec: &recovery{room: id}}
-		l.store.SetTracked(id, true)
+		l.seedRoom(id, c0)
 	}
+}
+
+// seedRoom gives a room an empty tip [C0+1, C0] and a pending track that
+// reports C0 (G7): its recovery pages forward from C0+1, and C is never
+// saved past a record not delivered (I3).
+func (l *loop) seedRoom(id string, c0 proto.LogID) {
+	l.store.Cover(id, c0+1, c0)
+	// tipped: history discarded past C0 rebuilds from the floor
+	// (Config.Rebuild), as after any clear.
+	l.st.tracks[id] = &track{phase: PhasePending, tipped: true, reported: c0, rec: &recovery{room: id}}
+	l.store.SetTracked(id, true)
+}
+
+// seedAt is the saved checkpoint C0 of room for the signed-in user, when
+// seed would take it: Config.Positions, history, a valid position (F36).
+func (l *loop) seedAt(room string) (proto.LogID, bool) {
+	if l.s.cfg.Positions == nil || !l.server.HasCapability("history") {
+		return 0, false
+	}
+	if l.st.known == nil {
+		l.st.known = map[string]map[string]proto.LogID{}
+	}
+	c0 := l.knownOf(l.st.userID)[room]
+	return c0, proto.ValidOpaqueID(room) && c0 >= 1 && c0 <= proto.MaxLogID
 }

@@ -678,7 +678,7 @@ func TestRoomListLearnedCapLogsAgainAfterSignOut(t *testing.T) {
 }
 
 // N62: the rows of an earlier listing count toward the limit; a full
-// listing is not capped.
+// listing keeps at most the limit (brief fix-joined-rooms-cap, F2).
 func TestN62_LearnedCapCountsListedRows(t *testing.T) {
 	lg, _ := syncLog()
 	sb := sidebar{log: lg, max: 2, hasRooms: true}
@@ -693,9 +693,10 @@ func TestN62_LearnedCapCountsListedRows(t *testing.T) {
 	for i := range 5 {
 		many = append(many, Room{ID: fmt.Sprintf("j%d", i)})
 	}
-	sb.listing(many, false)
-	if len(sb.rows) != 5 {
-		t.Errorf("full listing: %d rows, want 5", len(sb.rows))
+	kept, _ := sb.capListing(many, "")
+	sb.listing(kept, false)
+	if len(sb.rows) != 2 {
+		t.Errorf("full listing: %d rows, want the limit 2", len(sb.rows))
 	}
 }
 

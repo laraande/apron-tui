@@ -320,6 +320,39 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		}
 	}
 	left := roomIDs(u.Left)
+	// F8, F9: a joined room past the room limit gets no row and is not
+	// tracked: it stays joined in the store, and its messages apply as
+	// those of a room outside the sidebar. A room this session joined and
+	// the watched room always get a row (F13); a thread only with its
+	// parent (F14).
+	refused := l.st.side.admit(l.roomsOf(u.Joined, left...), left, l.s.watched(), l.st.joinedNoRow)
+	skip := slices.Clone(left)
+	var noRow []string
+	for _, id := range roomIDs(u.Joined) {
+		if refused[id] {
+			skip = append(skip, id)
+			noRow = append(noRow, id)
+		}
+	}
+	for _, id := range noRow {
+		l.store.SetRowless(id, true)
+	}
+	skipSet := make(map[string]bool, len(skip))
+	for _, id := range skip {
+		skipSet[id] = true
+	}
+	leftSet := make(map[string]bool, len(left))
+	for _, id := range left {
+		leftSet[id] = true
+	}
+	for _, id := range roomIDs(u.Joined) {
+		if !skipSet[id] {
+			l.store.SetRowless(id, false)
+		}
+	}
+	// B5, F13: a room without a row is joined, so not one the server
+	// still offers.
+	l.st.side.nj.joined(noRow...)
 	for _, id := range left {
 		// docs/DESIGN.md §6.4 "Leaving": stop the recovery, drop the
 		// buffer, and forget its messages, segments, and C; a later join
@@ -328,6 +361,7 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		// R goes with the room, tracked or not (found by the code
 		// review): a later join counts all it holds.
 		l.st.leftRead(id, "left") // §4.2.3
+		l.st.side.undrop(id)      // F34: left, so not a joined room with no row
 		l.untrack(id, false)
 		l.store.ResetRoom(id)
 		delete(l.heads, id)
@@ -338,7 +372,7 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	for _, id := range roomIDs(u.Updated) {
 		// A thread made while running comes as updated (§4.2.3): its
 		// title, parent and head, as a listing logs them.
-		if !slices.Contains(left, id) {
+		if !leftSet[id] {
 			l.st.noteListed(id)
 			l.st.markRecord(id) // N96: a thread made while running
 		}
@@ -346,14 +380,16 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	if l.listed {
 		for _, id := range roomIDs(u.Joined) {
 			// N39: a room in both joined and left is left.
-			if !slices.Contains(left, id) {
+			if !skipSet[id] {
 				l.st.noteListed(id)
 				l.st.markRecord(id) // N96
-				if l.st.readsListed && !l.isThread(id) {
+				if l.st.readsListed && !l.isThread(id) && !l.st.side.dropped[id] {
 					// N96: all it holds is unread. A thread is read as
-					// before: it recovers when you open it.
+					// before: it recovers when you open it. A room the store
+					// dropped is no join (F35).
 					l.st.joinedRead(id)
 				}
+				l.st.side.undrop(id) // F34: it has a row now
 				l.st.listed(id)
 				l.trackJoined(id)
 			}
@@ -361,7 +397,7 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	}
 	// After the tracking above, so each room's Tracked is current. N39: a
 	// room in both joined and left is left.
-	joined, updated := l.roomsOf(u.Joined, left...), l.roomsOf(u.Updated, left...)
+	joined, updated := l.roomsOf(u.Joined, skip...), l.roomsOf(u.Updated, left...)
 	// N85: a membership, or a new name in users, changes the name of a
 	// room named after its people.
 	sent := roomIDs(slices.Concat(u.Joined, u.Updated, u.Left))
@@ -375,6 +411,13 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	}
 	l.st.side.update(joined, updated, left)
 	l.sendRooms()
+	for _, r := range joined {
+		// F26: your own or the watched thread brings its parent, which the
+		// private-parent checks read.
+		if r.Parent != "" && l.st.side.exempt(r.ID, l.s.watched()) && l.st.side.rows[r.Parent] == nil {
+			l.adoptParent(r.Parent)
+		}
+	}
 	for _, id := range roomIDs(slices.Concat(u.Joined, u.Updated)) {
 		t := l.tracked(id)
 		if t == nil {
