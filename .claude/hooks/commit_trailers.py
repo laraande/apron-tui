@@ -16,8 +16,10 @@ Found: a line whose trailer key is Claude-Session (any case), and a
 claude.ai/code/session link anywhere. Prose that names the trailer
 mid-line is no trailer and passes.
 
-Run by .claude/hooks/mark-ready.sh on both of its paths; tests:
-test_commit_trailers.py (make hooktest). Standard library only.
+Run by .claude/hooks/mark-ready.sh on both of its paths; push-gate.py
+calls found() on what a `git push` adds and on what a `gh pr create`
+opens, and session_links() on a `git commit`'s message. Tests: test_commit_trailers.py and test_push_gate.py (make
+hooktest). Standard library only.
 """
 
 import re
@@ -33,19 +35,36 @@ def session_links(message):
     return [line.strip() for line in message.split("\n") if TRAILER.match(line) or LINK.search(line)]
 
 
-def git(*args):
-    return subprocess.run(["git", *args], check=True, capture_output=True).stdout
+FIX = ("The user's instructions forbid them: reword each commit without them, as an amend! commit "
+       "that needs no editor (`git commit --allow-empty -m 'amend! <subject>' -m '<new message>'`), "
+       "folded by rebase.py, or on a pushed branch whose named commits are not pushed yet "
+       "by `git rebase --autosquash @{u}`; a pushed one: ask the user.")
 
 
-def commits(base):
-    """(sha, message) of each commit in base..HEAD, from `git log -z`."""
-    out = git("log", "-z", "--format=%H%n%B", base + "..HEAD", "--").decode(errors="replace")
-    found = []
+def git(*args, cwd=None):
+    return subprocess.run(["git", *args], check=True, capture_output=True, cwd=cwd).stdout
+
+
+def commits(revs, cwd=None):
+    """(sha, message) of each commit `git log revs` lists, from `git log -z`."""
+    out = git("log", "-z", "--format=%H%n%B", *revs, "--", cwd=cwd).decode(errors="replace")
+    pairs = []
     for entry in out.split("\0"):
         if entry:
             sha, _, message = entry.partition("\n")
-            found.append((sha, message))
-    return found
+            pairs.append((sha, message))
+    return pairs
+
+
+def found(revs, cwd=None):
+    """`<sha> <subject>: <line>` for each session link in the messages of
+    the commits `git log revs` lists, in cwd. Raises
+    subprocess.CalledProcessError when git fails."""
+    report = []
+    for sha, message in commits(revs, cwd):
+        subject = message.split("\n", 1)[0]
+        report += ["%s %s: %s" % (sha[:12], subject, line) for line in session_links(message)]
+    return report
 
 
 def main(argv):
@@ -55,10 +74,7 @@ def main(argv):
     base = argv[1]
     try:
         merge_base = git("merge-base", base, "HEAD").decode().strip()
-        report = []
-        for sha, message in commits(merge_base):
-            subject = message.split("\n", 1)[0]
-            report += ["%s %s: %s" % (sha[:12], subject, line) for line in session_links(message)]
+        report = found([merge_base + "..HEAD"])
     except subprocess.CalledProcessError as e:
         print("commit_trailers.py: git %s failed (is %s a ref?): %s"
               % (e.cmd[1], base, e.stderr.decode(errors="replace").strip()), file=sys.stderr)
@@ -66,11 +82,8 @@ def main(argv):
     for r in report:
         print(r)
     if report:
-        print("commit_trailers.py: %d session link(s) in the branch's commit messages, which the "
-              "user's instructions forbid: reword each commit without them, as an amend! commit "
-              "that needs no editor (`git commit --allow-empty -m 'amend! <subject>' -m '<new message>'`), "
-              "folded by rebase.py, or on a pushed branch whose named commits are not pushed yet "
-              "by `git rebase --autosquash @{u}`; a pushed one: ask the user" % len(report), file=sys.stderr)
+        print("commit_trailers.py: %d session link(s) in the branch's commit messages. %s"
+              % (len(report), FIX), file=sys.stderr)
         return 1
     return 0
 

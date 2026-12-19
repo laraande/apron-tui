@@ -12,10 +12,28 @@ Refuses, with exit 2, in every session:
     merge, or update or delete a ref (reads, GETs and queries, pass);
   - gh repo edit --enable-auto-merge;
   - MCP tools whose name holds "merge", delete_branch or delete_ref, and
-    MCP branch writes (push, create_or_update_file, ...) to main.
+    MCP branch writes (push, create_or_update_file, ...) to main;
+  - a session link (a Claude-Session trailer or a claude.ai session
+    link, commit_trailers.py), which the user's instructions forbid in
+    a commit: a git commit whose message would carry one (its -m,
+    --message and --trailer values, its -F file, and, for a message
+    from a heredoc or $(...), the command's whole text, so a command
+    that only names a link beside a git commit is refused too); a git
+    push whose new commits carry one (those reachable from its sources,
+    the branch with no refspec, that no remote-tracking ref holds, so a
+    link already pushed stops no later push of the same commit, while a
+    rebased copy of it is new and must be reworded); and a gh pr create
+    or gh pr new, draft or not, whose branch (HEAD, or --head) has one
+    in a commit since its merge base with origin/main. Both read the
+    remote-tracking refs as last fetched (`git fetch origin` refreshes
+    them). A source or head git can't resolve locally, or one written
+    as a $variable or $(...), is not checked: git refuses such a push,
+    and a head that exists only on origin was pushed from elsewhere.
+    Tags (--tags) and the PR's title and body are not read.
 A force-push of a branch other than main passes: folding review fixes
 into a draft mockup PR's pushed commits needs one. No push is checked for
-what its branch changes (docs/PROCESS.md, "Hooks").
+what its branch changes, only for its commit messages (docs/PROCESS.md,
+"Hooks").
 The user merges PRs (CLAUDE.md); nothing here has an override.
 
 Commands are split into simple commands (quotes, comments, redirections
@@ -52,12 +70,16 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("pr_gate", os.path.join(_here, "pr-gate.py"))
 pr_gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pr_gate)
+_spec = importlib.util.spec_from_file_location("commit_trailers", os.path.join(_here, "commit_trailers.py"))
+commit_trailers = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(commit_trailers)
 
 MENTION = re.compile(r"\b(git|gh)\b", re.IGNORECASE)
 PUSH_OR_MERGE = re.compile(r"\b(push|merge)\b", re.IGNORECASE)
@@ -321,6 +343,79 @@ _PROTECTED_FILES_CF = {f.casefold() for f in PROTECTED_FILES}
 _PROTECTED_DIRS_CF = tuple(d.casefold() for d in PROTECTED_DIRS)
 
 
+def resolves(d, ref):
+    """Whether ref names a commit in the repository at d."""
+    try:
+        pr_gate.git(d, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
+        return True
+    except Exception:
+        return False
+
+
+def gate_links(d, revs, what):
+    """Refuses when a commit `git log revs` lists in d carries a session
+    link (commit_trailers.py); what says which commits, for the message."""
+    try:
+        report = commit_trailers.found(revs, cwd=d)
+    except subprocess.CalledProcessError as e:
+        block("cannot read the commit messages %s: %s" % (what, e.stderr.decode(errors="replace").strip()))
+    if report:
+        block("%d session link(s) in the commit messages %s (read against the remote-tracking refs "
+              "as last fetched; `git fetch origin` refreshes them):\n%s\n%s"
+              % (len(report), what, "\n".join(report), commit_trailers.FIX))
+
+
+# git commit's short options that take a value, attached or as the next word
+COMMIT_SHORT_VALUE = "mFcCt"
+
+
+def gate_commit(d, args, raw):
+    """Refuses a git commit whose message would carry a session link:
+    in an -m, --message or --trailer value, in its -F file, or anywhere in
+    the command's text raw (a heredoc body or a $(...) message is read
+    nowhere else)."""
+    texts, files = [raw], []
+    i = 0
+    while i < len(args):
+        a, nxt = args[i], args[i + 1] if i + 1 < len(args) else ""
+        if a == "--":
+            break
+        if a in ("--message", "--trailer", "--file"):
+            (files if a == "--file" else texts).append(nxt)
+            i += 2
+            continue
+        name, eq, val = a.partition("=")
+        if eq and name in ("--message", "--trailer", "--file"):
+            (files if name == "--file" else texts).append(val)
+        elif re.fullmatch(r"-[A-Za-z].*", a):
+            for j, c in enumerate(a[1:], 1):
+                if c in COMMIT_SHORT_VALUE:
+                    v = a[j + 1:]
+                    if not v:
+                        v, i = nxt, i + 1
+                    if c == "m":
+                        texts.append(v)
+                    elif c == "F":
+                        files.append(v)
+                    break
+                if c in "Su":  # an optional value, attached only
+                    break
+        i += 1
+    for f in files:
+        path = os.path.join(d, os.path.expanduser(f))
+        if f != "-" and os.path.isfile(path):
+            try:
+                with open(path, errors="replace") as fh:
+                    texts.append(fh.read())
+            except OSError:
+                pass
+    links = [line for t in texts for line in commit_trailers.session_links(t)]
+    if links:
+        block("this git commit's message, or its command, holds %d session link(s):\n%s\n"
+              "The user's instructions forbid them in a commit: write the message without them."
+              % (len(links), "\n".join(dict.fromkeys(links))))
+
+
 def short_flags(a):
     """The letters of a bundle of short flags (-fu), or '' for anything else."""
     if re.fullmatch(r"-[A-Za-z]+", a):
@@ -353,6 +448,11 @@ def gate_push(d, args):
     # with --repo the remote is not a word, so every word is a refspec
     has_repo = any(a == "--repo" or a.startswith("--repo=") for a in args)
     refspecs = words if has_repo else words[1:]
+    sources = [] if refspecs else ["HEAD"]
+    for r in refspecs:
+        src = r.lstrip("+").partition(":")[0]
+        if src and not unread(src):
+            sources.append("HEAD" if src == "@" else src)
     if not refspecs:
         if current_branch(d) == "main":
             block("pushing main is not allowed; changes reach main only through a PR the user merges.")
@@ -378,9 +478,65 @@ def gate_push(d, args):
                 block("cannot read the push destination %s (a variable or $(...) is not expanded here), "
                       "and the shell is on main, so it is judged as a push to main; write the branch "
                       "name out, or cd into the branch's worktree first." % shown(dst))
+    sources = [s for s in dict.fromkeys(sources) if resolves(d, s)]
+    if sources:
+        gate_links(d, [*sources, "--not", "--remotes"], "this push adds")
 
 
-def gate_git(d, args):
+# gh pr create's flags that take a value (pflag: the next word, or
+# --flag=value; a short one also attached, -Hx, -H=x, or last in a
+# bundle, -dH x)
+PR_CREATE_LONG_VALUE = {"--assignee", "--base", "--body", "--body-file", "--head", "--label",
+                        "--milestone", "--project", "--recover", "--reviewer", "--template",
+                        "--title", "--repo"}
+PR_CREATE_SHORT_VALUE = "aBbFHlmprTtR"
+
+
+def pr_create_head(args):
+    """The --head of a gh pr create's arguments as pflag reads them (the
+    last one wins), or None."""
+    head, i = None, 0
+    while i < len(args):
+        a, nxt = args[i], args[i + 1] if i + 1 < len(args) else None
+        if a == "--":
+            break
+        if a.startswith("--"):
+            name, eq, val = a.partition("=")
+            if name == "--head":
+                head = val if eq else nxt
+            if not eq and name in PR_CREATE_LONG_VALUE:
+                i += 1
+        elif a.startswith("-") and len(a) > 1:
+            for j, c in enumerate(a[1:], 1):
+                if c in PR_CREATE_SHORT_VALUE:
+                    v = a[j + 1:]
+                    if v.startswith("="):
+                        v = v[1:]
+                    elif not v:
+                        v, i = nxt, i + 1
+                    if c == "H":
+                        head = v
+                    break
+        i += 1
+    return head
+
+
+def gate_pr_create(d, args):
+    """A gh pr create's branch (HEAD, or --head's, without an owner:)
+    is checked for session links since its merge base with origin/main."""
+    if pr_gate.asks_help(args):
+        return
+    head = (pr_create_head(args) or "HEAD").rpartition(":")[2]
+    if unread(head) or not resolves(d, head) or not resolves(d, "origin/main"):
+        return
+    try:
+        base = pr_gate.git(d, "merge-base", "origin/main", head)
+    except Exception as e:
+        block("cannot find where %s leaves origin/main: %s" % (head, e))
+    gate_links(d, [base + ".." + head], "of %s since origin/main" % head)
+
+
+def gate_git(d, args, raw=""):
     i = 0
     while i < len(args) and args[i].startswith("-"):
         a = args[i]
@@ -392,6 +548,8 @@ def gate_git(d, args):
             i += 1
     if i < len(args) and args[i] == "push":
         gate_push(d, args[i + 1:])
+    elif i < len(args) and args[i] == "commit":
+        gate_commit(d, args[i + 1:], raw)
 
 
 def api_fields(args):
@@ -462,7 +620,7 @@ def gate_api(args):
             block("a contents API write without branch= (or with branch=main) commits to main; not allowed.")
 
 
-def gate_gh(args):
+def gate_gh(d, args):
     out, skip = [], False
     for a in args:  # drop -R/--repo: they may come before the subcommand
         if skip:
@@ -479,6 +637,8 @@ def gate_gh(args):
     if args[0] == "repo" and len(args) > 1 and args[1] == "edit":
         if any(a.split("=", 1)[0] == "--enable-auto-merge" for a in args[2:]):
             block("turning on auto-merge is not allowed; the user merges PRs.")
+    if args[0] == "pr" and len(args) > 1 and args[1] in ("create", "new"):
+        gate_pr_create(d, args[2:])
     if args[0] == "api":
         gate_api(args[1:])
 
@@ -494,7 +654,8 @@ def gate_mcp(tool, inp):
             block("%s on main is not allowed; changes reach main only through a PR the user merges." % tool)
 
 
-def gate_bash(cmd, d, depth=0):
+def gate_bash(cmd, d, depth=0, raw=None):
+    raw = cmd if raw is None else raw  # the text as given, heredoc bodies kept
     # pr_gate.strip_heredocs joins backslash line breaks as sh does (not
     # in '...', a comment or a quoted heredoc's body) and drops heredoc bodies,
     # keeping the rest of each opening line (`cat <<EOF | gh pr merge 5`),
@@ -522,7 +683,7 @@ def gate_bash(cmd, d, depth=0):
         # nor merge
         block("could not parse the command; refusing a git or gh command that may push, merge or change a ref.")
     for text in dict.fromkeys(inner) if depth < 4 else []:
-        gate_bash(text, d, depth + 1)
+        gate_bash(text, d, depth + 1, raw)
     start = d
     for cmds in cmd_readings:
         d = start  # each reading walks its cd commands from the start
@@ -537,11 +698,11 @@ def gate_bash(cmd, d, depth=0):
                 if os.path.isdir(target):  # else (an unexpanded $VAR) keep d
                     d = target
             elif name == "git":
-                gate_git(d, words[1:])
+                gate_git(d, words[1:], raw)
             elif name == "gh":
-                gate_gh(words[1:])
+                gate_gh(d, words[1:])
             elif depth < 4 and name == "eval":
-                gate_bash(" ".join(words[1:]), d, depth + 1)
+                gate_bash(" ".join(words[1:]), d, depth + 1, raw)
             elif depth < 4 and name in SHELLS:
                 # sh -c 'script': the script is the word after the option
                 # bundle that holds c.
@@ -549,7 +710,7 @@ def gate_bash(cmd, d, depth=0):
                     if not a.startswith("-"):
                         break
                     if not a.startswith("--") and "c" in a and i + 1 < len(words):
-                        gate_bash(words[i + 1], d, depth + 1)
+                        gate_bash(words[i + 1], d, depth + 1, raw)
                         break
 
 
