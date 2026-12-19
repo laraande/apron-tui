@@ -161,10 +161,8 @@ yourself and move it to In Progress.
 A slice or a fix-lane bug is built from its brief (the `slice-brief`
 and `fix-brief` skills) by the `brief-to-pr` workflow the planner
 session starts: one builder agent in the branch's worktree, then the
-checks, the reviews and their fixes. A question never ends the run:
-it gets an interim answer and goes to the maintainer at the end, with
-the PR a draft until it is answered (`docs/PROCESS.md`, "The
-workflow").
+checks, the reviews and their fixes. A question never ends the run
+(`docs/PROCESS.md`, "The workflow", rule 1).
 
 ## Adding a bug or a request
 
@@ -261,9 +259,8 @@ work that didn't need to run counts as passed.
 
 **Merge `main` into an open PR only when it conflicts.** GitHub does not
 require a branch to be up to date before merging, and each update reruns
-CI. Who rebases a branch before its PR opens, and how, is in CLAUDE.md,
-"Git workflow", and `docs/PROCESS.md`, "Rebasing a branch"; after it
-opens, merge `main` in, and only when GitHub shows a conflict. After a
+CI. Who rebases a branch before its PR opens, and how, is in
+`docs/PROCESS.md`, "Rebasing a branch". After a
 merge that touched `docs/BACKLOG.md`,
 `python3 -I -B .claude/scripts/backlog_merge.py check` confirms that the
 branch's changes to it against `main` are its own entries, no more; it

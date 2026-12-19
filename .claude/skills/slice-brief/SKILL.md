@@ -484,14 +484,11 @@ checklist pass, the reviews and their fixes:
 - When the run returns, go on at once with pr-ready, "After a workflow
   run", in this session: it says what each result means and does the
   fold, `mark-ready.sh`, the description and the PR.
-- **A question never ends the run.** The builder and the fixers do
-  what does not depend on the answer; for what does, they leave a
-  Stop and ask item undone and take the simplest interim answer for
-  anything else, recorded. The run returns the questions, and the
-  planner puts them to the user once the PR is up as a draft (pr-ready,
-  "After a workflow run"). An answer that changes the brief is a brief
-  change; on the pushed branch it is a commit at the tip, as that
-  section says, not the replay above.
+- **A question never ends the run** (docs/PROCESS.md, "The workflow",
+  rule 1). The planner puts the run's questions to the user once the
+  PR is up as a draft (pr-ready, "After a workflow run"). An answer
+  that changes the brief is a brief change; on the pushed branch it is
+  a commit at the tip, as that section says, not the replay above.
 - **The agents that write code are `builder` agents**
   (`.claude/agents/builder.md`, model `sonnet` for the build; the
   workflow gives the fixer of the reviews' findings `opus`): the
