@@ -47,18 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### The code-review skill gives no report on its retry too
-
-What hurt: in a brief-to-pr run, the code review's skill finished with
-no report on both tries, and the agent's own review replaced it.
-Evidence: run wf_222fe502-c51 (#433), 2026-12-19; hits: 1 (#412,
-#415, #418 and #423 before the retry).
-Fix sketch: tried in #446 (the skill's forked review took the agent's
-StructuredOutput tool; the prompt now forbids it). Remove this entry
-when the next run's code-review result carries the report; if it is
-empty again, add the hit and look further.
-Size: M.
-
 ### pr-ready's checks agent runs on in the background
 
 What hurt: pr-ready step 2.1's checks agent returned, then kept test
@@ -70,6 +58,18 @@ Evidence: pr-ready of #447, 2026-12-19; hits: 1.
 Fix sketch: step 2.1's brief says to run every step in the foreground
 and start no background task, and to return the coverage lines as
 `go test -cover` printed them.
+Size: S.
+
+### `make conform` fails when another worktree runs it at once
+
+What hurt: pr-ready's conform run failed in both modes with "address
+already in use" on 127.0.0.1:38765, the driver's fixed port, while
+another worktree ran it (most likely; the port was free afterwards);
+the rerun passed.
+Evidence: pr-ready of #452, 2026-12-19; hits: 1.
+Fix sketch: `make conform` picks free ports and passes them with the
+driver's `--listen HOST:PORT` (docs/CONFORMANCE.md), or retries once
+on a bind error.
 Size: S.
 
 ## Parked
