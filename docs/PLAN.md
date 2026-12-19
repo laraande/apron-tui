@@ -507,8 +507,9 @@ b2 keeps its criteria (the user).
 ## Now: M3.2, room management
 
 Agreed 2026-12-18 (the user), at the increment's start: four slices,
-one PR each, in the table's order. a1 holds the client's writes and
-draws nothing; a2 to a4 add the commands, named as DESIGN §8.15 says:
+one PR each, in the table's order; a5 split from a4 on 2026-12-19. a1
+holds the client's writes and draws nothing; a2 to a4 add the commands,
+named as DESIGN §8.15 says:
 the familiar chat words, chosen on the mockup
 `docs/mockups/m3.2-room-management.html` (2026-12-18). The user expects
 to revisit the names, so each slice keeps a command's name in one place
@@ -519,8 +520,9 @@ writes never depend on it. The mockup's decisions hold for a2 to a4.
 |---|---|---|---|---|
 | **a1** client writes | `internal/client`, no UI: `room_set` creating a room (top-level, private, or a thread for M3.7a) and changing a room's title or description, sending only the fields given (`""` clears), and `room_join` and `room_leave` with a `user_id`, to add or remove someone, as outbox writes with their end events: a change checks the room's record and sends nothing when it holds, an add or remove is never checked against the members held (spec 4.2.2, 4.2.4; DESIGN §5.4). The session fixture `rooms.json` runs, and `request-errors.json`'s createRoom. Mockup `docs/mockups/m3.2-room-management.html` (agreed 2026-12-18), for a1 to a4 | item 19 (`rooms.json`, `request-errors.json`'s createRoom) | done; brief `docs/briefs/M3.2a1.md`; closes item 19 (`rooms.json`, createRoom) | #419 |
 | **a2** `/create` | After a1. `/create <title>` and `/create-private <title>` on the server in view (DESIGN §8.15), local with `rooms` and sent as a `command` without it (N116); one leading `#` dropped; the new room opens through d4's follow; the private-room check (N124); `unsupported` shown, not retried | item 15 (creating a room, the private-room check; N124) | done; brief `docs/briefs/M3.2a2.md`; closes item 15 (creating a room, the private-room check; N124) | #433 |
-| **a3** `/rename`, `/topic` | After a2. `/rename <title>` and `/topic [text]` on the room or thread in view, sending only the changed field; the value it has already sends nothing; `/topic` with no text clears and says what it held (DESIGN §8.15); local with `rooms`, a `command` without (N116) | item 15 (renaming and describing a room) | in review; brief `docs/briefs/M3.2a3.md`; closes item 15 (renaming and describing a room) | #440 |
-| **a4** `/invite`, `/remove` | After a3. `/invite @user` and `/remove @user` (DESIGN §8.15's lookup of a person) as `room_join` and `room_leave` with `user_id`; no question before `/remove`; `/remove` of yourself points at `/leave`; `unsupported` in words of its own, not retried (N126); local with `rooms`, a `command` without (N116) | item 15 (adding and removing people; N126) | planned | |
+| **a3** `/rename`, `/topic` | After a2. `/rename <title>` and `/topic [text]` on the room or thread in view, sending only the changed field; the value it has already sends nothing; `/topic` with no text clears and says what it held (DESIGN §8.15); local with `rooms`, a `command` without (N116) | item 15 (renaming and describing a room) | done; brief `docs/briefs/M3.2a3.md`; closes item 15 (renaming and describing a room) | #440 |
+| **a4** `/invite`, `/remove` | After a3. `/invite @user` and `/remove @user` by `user_id` (one leading `@` dropped, a valid ID sent as typed) as `room_join` and `room_leave` with `user_id`; no question before `/remove`; `/remove` of yourself points at `/leave`; `unsupported` in words of its own, not retried (N126); local with `rooms`, a `command` without (N116); the lookup by name is a5's (split agreed 2026-12-19) | item 15 (adding and removing people; N126) | in progress (m3/invite) | |
+| **a5** lookup by name | After a4. DESIGN §8.15's lookup of a person for `/invite` and `/remove`: `user_id` exactly, then the name the client keeps, case ignored, among the members of the current server's rooms it holds, through a bounded people index in the client; two matches name the IDs; the kept name in the texts | item 15 (the lookup of a person by name) | planned | |
 
 ## Planned: M3.3 to M3.11
 
@@ -880,7 +882,7 @@ All open but item 9's view part; the slice each goes to is in brackets
 15. Room management, with commands: create, rename, describe, add and remove
     people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4;
     open: N124, N126). (M3.2a2 create; a3 rename, describe; a4 add, remove;
-    moving a message: M3.5a)
+    a5 lookup by name; moving a message: M3.5a)
 16. Idle status with `status` (spec 4.5.3, N107). (M3.9a)
 17. Links: copy a room or message link without the address's query (spec A.4;
     open: N125); `/log` or `/server`; `#room_id` with its title (spec A.3).
