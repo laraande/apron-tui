@@ -78,10 +78,21 @@ func openResume(sd, addr, name string, e *out.Printer) (*resumer, int) {
 	}
 	// The lock is let go when the file does not read.
 	r := &resumer{name: name, path: o.Path, lockPath: o.LockPath, lock: o.Lock, saving: o.Lock != nil, told: map[string]bool{}}
-	if o.Busy {
+	// The busy line waits for the read: it promises saved positions only
+	// when the file loads or is missing (a missing file's rooms are listed
+	// as having none).
+	busy := func(used bool) {
+		if !o.Busy {
+			return
+		}
 		// docs/DESIGN.md §6.2: one writer per file.
-		e.Printf("tail: another tail --resume=%s runs for this server; this one starts from the saved positions but saves none", sanitize.Line(name))
+		if used {
+			e.Printf("tail: another tail --resume=%s runs for this server; this one starts from the saved positions but saves none", sanitize.Line(name))
+			return
+		}
+		e.Printf("tail: another tail --resume=%s runs for this server; this one saves no positions", sanitize.Line(name))
 	}
+	ignored := false
 	switch {
 	case errors.Is(readErr, persist.ErrNewerPositions):
 		// docs/DESIGN.md §7.7: a newer file is never guessed at, nor
@@ -94,11 +105,18 @@ func openResume(sd, addr, name string, e *out.Printer) (*resumer, int) {
 	case o.Oversized && r.saving:
 		e.Printf("tail: %s is larger than 4 MiB; it will be replaced", sanitize.Line(r.path))
 	case o.Oversized:
+		ignored = true
+		busy(false)
 		e.Printf("tail: %s is larger than 4 MiB; it is ignored", sanitize.Line(r.path))
 	case o.How == persist.Discarded && r.saving:
 		e.Printf("tail: %s is not a positions file of this server; it will be replaced", sanitize.Line(r.path))
 	case o.How == persist.Discarded:
+		ignored = true
+		busy(false)
 		e.Printf("tail: %s is not a positions file of this server; it is ignored", sanitize.Line(r.path))
+	}
+	if !ignored {
+		busy(true)
 	}
 	r.pos = o.Positions
 	r.c0 = map[string]map[string]proto.LogID{}

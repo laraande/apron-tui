@@ -946,7 +946,10 @@ ids, yours included; a save that cannot fit at all is not written, and
   A server that gives guests no token makes every run a new guest even
   with `--save`; `tail` says so and saves nothing.
 - Two `tail --resume` with the same name on the same server: the second
-  one starts from the saved positions but saves nothing, and says so.
+  one saves nothing, and says so. It starts from the saved positions,
+  unless the file was written by a newer apron-tui or is ignored (it is
+  not a positions file of this server, or is over 4 MiB): then it prints
+  from now. A file that cannot be read ends it.
 
 Exit status: 0 after Ctrl-C; 1 when the server signs you out, sign-in fails,
 the address can never work, a config or state file is refused, or you answer
