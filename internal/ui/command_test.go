@@ -540,10 +540,10 @@ func TestCommandLaterNamesGoToServer(t *testing.T) {
 }
 
 // C15 (slice M3.2a1, B8): the room commands go to the server as a command
-// until their slices (a2 /create, a3 /rename and /topic, a4 /invite and
+// until their slices (a2's /create and /create-private are local now, a3 /rename and /topic, a4 /invite and
 // /remove), and the client's room writes change nothing here.
 func TestRoomCommandsGoToServer(t *testing.T) {
-	for _, w := range []string{"/create ops", "/create-private ops", "/rename ops", "/topic about ops", "/invite @bob", "/remove @bob"} {
+	for _, w := range []string{"/rename ops", "/topic about ops", "/invite @bob", "/remove @bob"} {
 		m, s := outShell(Options{}, 100, 30)
 		m.draft = []rune(w)
 		keys(m, "enter")
@@ -571,7 +571,7 @@ func TestHelpListsLocalCommands(t *testing.T) {
 			t.Errorf("%s is not listed: %q", w, cmds)
 		}
 	}
-	for _, w := range []string{"/nick", "/mute", "/unmute", "/status", "/join", "/leave"} {
+	for _, w := range []string{"/nick", "/mute", "/unmute", "/status", "/join", "/create", "/create-private", "/leave"} {
 		if !slices.Contains(cmds, w) {
 			t.Errorf("%s is not listed (M3.1b3, B12; M3.1d2, B9): %q", w, cmds)
 		}

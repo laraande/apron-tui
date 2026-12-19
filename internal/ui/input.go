@@ -396,10 +396,10 @@ func keptBack(name string) bool { return name == "/upload" || name == "/notify" 
 
 // localMaySend are the commands with a local row whose lines localRow may
 // send to the server: /set but /set return, /help, /status, /mute,
-// /unmute, /join and /leave. The `/` popup lists a server's command of such a first word
+// /unmute, /join, /create, /create-private and /leave. The `/` popup lists a server's command of such a first word
 // (slice M3.1c4, B1); TestCompletionServerHiddenFollowsLocalRow ties the
 // two.
-var localMaySend = []string{"/set", "/help", "/status", "/mute", "/unmute", "/join", "/leave"}
+var localMaySend = []string{"/set", "/help", "/status", "/mute", "/unmute", "/join", "/create", "/create-private", "/leave"}
 
 // localRow is the row whose run takes the line that starts with name, or
 // nil when the line goes to the server: only /set return is local among
@@ -417,7 +417,7 @@ func (m *Shell) localRow(name string, f []string) *row {
 	case (name == "/status" || name == "/mute" || name == "/unmute") && m.statusToServer():
 		// B10: a server known to lack status takes them as any command.
 		return nil
-	case (name == "/leave" || name == "/join") && m.leaveToServer():
+	case (name == "/leave" || name == "/join" || name == "/create" || name == "/create-private") && m.leaveToServer():
 		// M3.1d2, B2; M3.1d3, B3: a server known to lack rooms takes it as
 		// any command.
 		return nil

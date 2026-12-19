@@ -11,15 +11,15 @@
                                             
                                             
 [2m┌─ commands ─────────────────── Esc close ─┐[m
-[2m│[m  [1m/unmute[m      [2mMute or unmute this room[m   [2m│[m
-[2m│[m  [1m/status[m      [2mYour status, on a server's…[m[2m│[m
-[2m│[m  [1m/nick[m        [2mSet your name: /nick <name>[m[2m│[m
-[2m│[m  [1m/join[m        [2mJoin a room by its name: /…[m[2m│[m
-[2m│[m  [1m/leave[m       [2mLeave this room or thread:…[m[2m│[m
-[2m│[m  [1m/reconnect[m   [2mReconnect now[m              [2m│[m
-[2m│[m  [1m/mouse[m       [2mMouse capture on/off[m       [2m│[m
-[2m│[m[7m▶ [m[7m/read[m[7m      [m[7m  [m[7mMark read past unloaded me…[m[2m│[m
-[2m└───────────────────────────── 4–11 of 15 ─┘[m
+[2m│[m  [1m/unmute[m          [2mMute or unmute this ro…[m[2m│[m
+[2m│[m  [1m/status[m          [2mYour status, on a serv…[m[2m│[m
+[2m│[m  [1m/nick[m            [2mSet your name: /nick <…[m[2m│[m
+[2m│[m  [1m/join[m            [2mJoin a room by its nam…[m[2m│[m
+[2m│[m  [1m/create[m          [2mMake a room: /create <…[m[2m│[m
+[2m│[m  [1m/create-private[m  [2mMake a private room: /…[m[2m│[m
+[2m│[m  [1m/leave[m           [2mLeave this room or thr…[m[2m│[m
+[2m│[m[7m▶ [m[7m/reconnect[m[7m     [m[7m  [m[7mReconnect now[m[7m          [m[2m│[m
+[2m└───────────────────────────── 4–11 of 17 ─┘[m
 [1m› [m/                                         
 [1;44;30m INSERT [m live[2m · [mExample Chat                
 -- cursor 3,22

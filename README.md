@@ -152,7 +152,8 @@ replies and reactions come in the next versions. What it has:
   question when messages are unsent), `/nick` (below), `/status`,
   `/mute` and `/unmute` (below; on a server whose server frame lists no
   `status` but that takes commands, these three go to the server as
-  commands instead), `/join` and `/leave` (below), and `/set return lf`
+  commands instead), `/join`, `/leave`, `/create` and `/create-private`
+  (below), and `/set return lf`
   (and `/set return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
@@ -220,7 +221,8 @@ replies and reactions come in the next versions. What it has:
   first word is one apron-tui always runs itself
   (`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`,
   `/nick`), `/upload`, `/notify` or `/set return` is not listed;
-  `/help`, `/status`, `/mute`, `/unmute`, `/join` and `/leave` show once, as
+  `/help`, `/status`, `/mute`, `/unmute`, `/join`, `/create`,
+  `/create-private` and `/leave` show once, as
   apron-tui's;
   other forms, such as `/set` and `/help topics`, are listed. A
   name with characters that cannot be typed safely is marked `[≈]`
@@ -338,6 +340,25 @@ replies and reactions come in the next versions. What it has:
   the bar says `<server> has no rooms`; a server that drops rooms while
   the list is asked for says `<server> has no rooms` too, and sends
   nothing. `//join` sends a message.
+- **Making a room, `/create` and `/create-private`:** `/create vault`
+  (or `/create #vault`) makes a room titled `vault` on the current
+  server, and `/create-private vault` a private one; both make a
+  top-level room, also when a thread is in view. The title is the rest of
+  the line; a leading `#` is dropped. A title with nothing in it says
+  `/create <title>` (`/create-private <title>` for that one), and
+  nothing is sent. It waits in the outbox as a
+  `/join` does: the bar says `creating #vault…` and counts it in `1
+  unsent`. The new room opens when the server says it exists and it is in
+  the sidebar, with no text, under the same rules as `/join` (typing or
+  moving to another room first stops it; the bar then says `created
+  #vault`). An error shows as `could not create #vault: <why>`; a server
+  that cannot make rooms says `<server> cannot create rooms: nothing
+  created`, one that has no private rooms `<server> has no private
+  rooms: nothing created`. If the server makes a `/create-private` room
+  public, the room is not opened, and the bar warns `#vault was created
+  public on <server>; not opened (/leave leaves it)`. On a server without
+  rooms the line goes to the server as a command, or the bar says
+  `<server> has no rooms`. `//create` sends a message.
 - **Leaving a room, `/leave`:** leaves the room or thread in view on
   its server (a thread leaves only itself). It waits in the outbox
   behind the room's unsent messages: the status bar says

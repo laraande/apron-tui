@@ -439,6 +439,24 @@ func TestN145_RoomlessAnswerWithNameWritten(t *testing.T) {
 	}
 }
 
+// A top-level create written at the same time (its own queue, M3.2a2) does
+// not keep a roomless command from its answer (found by the spec review).
+func TestN145_RoomlessAnswerWithCreateWritten(t *testing.T) {
+	m, _ := outShell(Options{}, 100, 30)
+	title := "vault"
+	cr := client.OutboxEntry{Key: 300, Method: proto.MethodRoomSet, Create: true, Fields: client.RoomFields{Title: &title}, State: client.Sending}
+	m.servers[0].cmds = map[uint64]cmdNote{300: {create: true}}
+	c := client.Command{Text: "/help"}
+	e := client.OutboxEntry{Key: 401, Method: proto.MethodCommand, Command: c, State: client.Sending}
+	m.noteCommand(0, 401, c, true)
+	feed(m, outboxOf(written(cr, m.clock()), written(e, m.clock())), privateTo("", "the answer"))
+	feed(m, doneMsg(client.CommandDone{Key: 401, Command: c}), outboxOf(written(cr, m.clock())))
+	want := []string{"(no room) › /help", "  | the answer"}
+	if got := cmdEntries(m); !slices.Equal(got, want) {
+		t.Errorf("log %q, want %q", got, want)
+	}
+}
+
 // C10 (B6, B7): when the command's room left the sidebar before its answer
 // came, the answer is in no room, so the count names none.
 func TestN145_AnswerAfterTheRoomLeft(t *testing.T) {

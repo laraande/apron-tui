@@ -140,15 +140,17 @@ func (m *Shell) barNotice(i int, text sanitize.Safe) {
 // while the command is queued, after its result, or while the room's
 // written entry is a post is not linked; at most one entry per room (or
 // with no room) is written at a time (DESIGN §5.4, "Order"), so there is
-// at most one candidate once name writes, in their own queue, are skipped.
+// at most one candidate once name writes and top-level creates, each in a
+// queue of its own, are skipped.
 func (m *Shell) linkAnswer(i int, msg proto.Message) bool {
 	if msg.From == nil || msg.From.UserID != "~private" || noticeEmpty(msg) {
 		return false
 	}
 	s := &m.servers[i]
 	for _, e := range s.outbox {
-		if e.State != client.Sending || isNickEntry(e) || entryRoom(e) != msg.RoomID {
-			// A name write has its own queue (client.nameQueue): it is
+		if e.State != client.Sending || isNickEntry(e) || isCreateEntry(e) && e.Room == "" || entryRoom(e) != msg.RoomID {
+			// A name write has its own queue (client.nameQueue), and a
+			// top-level create too (client.createQueue, M3.2a2): it is
 			// no room's written entry, and no command's.
 			continue
 		}
