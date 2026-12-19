@@ -794,6 +794,28 @@ lost data, a crash or a stall: the §9.10 list).
   (the m2.2h3 footer check to what the box shows after the scroll),
   and run them with `make handcheck`.
 
+### A change's lost reply does not say it may have changed already
+
+- **Kind:** bug
+- **What goes wrong:** slice M3.2a3's B12 says a failed `/rename` or
+  `/topic` whose reply was lost says it `may have changed already`.
+  `changeFailedWords` (`internal/ui/rename.go`) adds those words only
+  for `NoRoomsCapability`, so an entry the client marks `MayBePosted`
+  (failed as `Expired` or `InvalidReply`, or as `OtherUser` once
+  written) says `/rename #x failed: may not have been sent: no answer
+  before the connection dropped; it is in the input history` with no
+  word that it may have changed. M3.2a4 words the same case for
+  `/invite` and `/remove` (`memberFailedWords`).
+- **Where seen:** the code review of M3.2a4 (m3/invite), 2026-12-19,
+  which found the same gap in the new member entries; it predates the
+  PR (M3.2a3).
+- **Severity:** low: the room may have changed while the bar does not
+  say so; the user sees the change in the room.
+- **Fix:** fix lane: key the words on `e.MayBePosted` in
+  `changeFailedWords`, as `memberFailedWords` does, with a case each
+  for `Expired`, `InvalidReply` and a written and an unwritten
+  `OtherUser` in `TestRoomChangeFailed`.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
