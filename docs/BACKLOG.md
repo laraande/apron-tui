@@ -746,6 +746,58 @@ also says which such costs stay here.
   the start (a token given for one run), or leave out the `--save` hint
   once a save was refused.
 
+### A `status` notification after a frame without `status` mutes again
+
+- **Kind:** bug
+- **What goes wrong:** three paths apply a mute or your status whatever
+  the current server frame lists: `statusNotice`
+  (internal/client/bell.go) applies a `status` notification, the reply
+  to a waiting rename `me` request applies `you.status` (name.go), and
+  a `user` notification applies `you.status` (identity.go). A late echo
+  of a pause or room mute sent just before a frame that drops `status`,
+  a rename answered after it with `"status":"dnd"`, or any such
+  notification from a broken server, sets the mute or dnd again after
+  the frame cleared it. `SetMute` and `SetStatus` then answer "no
+  mutes" / "no status", so it cannot be undone until the next sign-in,
+  and the bell stays silent. N159 (c) asks whether a client ignores
+  them.
+- **Where seen:** the code and spec reviews of
+  fix/status-drop-keeps-mutes, 2026-12-19, by reading the code.
+- **Severity:** low: needs a server to drop `status` mid-connection,
+  then either a request in flight (a mute, or a rename) or a broken
+  server sending a mute or status with none in flight.
+- **Fix:** fix lane (`internal/client`): ignore a `status` notification
+  with `mute`, and `you.status` in a rename reply or a `user`
+  notification, while the server frame lists no `status`; decide with
+  it whether the sign-in's `you.status` follows the same rule. The
+  tests that send `status` notifications on a server without `status`
+  change with it, so the brief says so: those on `histServer`, through
+  `connect` or `liveAt100` (grep for `Notify("status"`), such as
+  `TestN102_MutesKeptOverSignIn`, `TestN102_StatusFrameAgainBeforeLive`,
+  `TestNotifyMutes`, `TestQuiet`, `TestRoomScope` and
+  `TestN103_TimedMuteEndsLocally`.
+
+### The Preferences and pause hand checks fail on old text
+
+- **Kind:** bug
+- **What goes wrong:** two hand-check scenarios look for Preferences
+  text that has changed. `handcheck/m2.2h1.hc` fails its first check at
+  `see "To change: create"`: with no config.toml the overlay now says
+  `To change: e creates it, …` (since slice M2.2h6, 2026-12-06,
+  `internal/ui/prefs.go`). `handcheck/m2.2h3.hc` fails its timed-mute
+  check at `see "p pauses" above "m in the sidebar mutes a room."`: the
+  footer's second part is not on screen after the scroll, so its pause
+  checks never run.
+- **Where seen:** the hand check of fix/status-drop-keeps-mutes,
+  2026-12-19, on the branch and against main's text; a copy of
+  m2.2h3 without that one line passed all 9 checks.
+- **Severity:** low: the app is right; a PR that runs these scenarios
+  reports failures that are not its own, and the pause checks go
+  unrun.
+- **Fix:** fix lane: update both scenarios to today's Preferences text
+  (the m2.2h3 footer check to what the box shows after the scroll),
+  and run them with `make handcheck`.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
