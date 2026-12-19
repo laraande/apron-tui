@@ -90,23 +90,6 @@ also says which such costs stay here.
   change seen while live is not logged again after a reconnect; NOTES
   N19 and DESIGN 8.13 updated.
 
-### Your own pending and sent rows never tell your name apart from a twin's
-
-- **Kind:** bug
-- **What goes wrong:** when another author in the room has your name,
-  your delivered messages show `Name (@user_id)`, but your own pending
-  and sent rows (the outbox) still show the bare `Name`. They call
-  `authorName(..., false)` (`internal/ui/outbox.go`), so the pane's
-  twin check never runs for them, while the pane counts you among the
-  owners of a name.
-- **Where seen:** the code review of M2.4f1, the kept user object
-  (`m2/view-overlay`, 2026-12-14, finding C5), on code already in
-  `main`; the slice put the outbox rows out of scope.
-- **Severity:** low: only when someone in the room shares your name,
-  and only until your message is delivered.
-- **Fix:** the fix lane (`internal/ui`): the outbox rows use the pane's
-  twin check (`p.twin`), with a test where another author has your name.
-
 ### A long title or host leaves only the host's start in "already listed"
 
 - **Kind:** bug
