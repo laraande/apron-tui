@@ -89,6 +89,9 @@ func (l *loop) evict() bool {
 	l.syncLoading()
 	rep := l.store.Evict()
 	l.forgetRoom(rep.Dropped, rep.DroppedRowless)
+	if len(rep.Dropped) > 0 {
+		l.markPeople() // a dropped room takes its member list; a trim none
+	}
 	if len(rep.Trimmed) > 0 || len(rep.Dropped) > 0 {
 		l.s.log.Debug("evicted", "trimmed", len(rep.Trimmed), "dropped", len(rep.Dropped))
 	}
@@ -541,6 +544,9 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult, p store.Page) {
 	// ValidatePage passed on this res and req (classifyHistory), so
 	// ApplyHistoryWith cannot fail.
 	_, _, _ = l.store.ApplyHistoryWith(res, r.req, l.applyMessage)
+	if len(res.Memberships.V) > 0 {
+		l.markPeople()
+	}
 	l.floors()
 	// N85: memberships in history (a reconnect's catch-up) change who a
 	// room is named after (found by the code review).

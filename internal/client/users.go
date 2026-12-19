@@ -59,6 +59,18 @@ type keptUser struct {
 	at   uint64 // seq of its last change
 }
 
+// newest is the newest user_id of uid's account: the id whose olds hold
+// uid, else uid. One map lookup: link points every id of a chain at the
+// newest, never at an id that is itself linked on (renamed links old and
+// the ids that stood for it to nu), and a self link is refused, so a
+// hostile server's links cannot make it loop (B8, B11).
+func (k *keptUsers) newest(uid string) string {
+	if nu, ok := k.owner[uid]; ok {
+		return nu
+	}
+	return uid
+}
+
 // name is uid's kept name, and whether uid is kept.
 func (k *keptUsers) name(uid string) (string, bool) {
 	u, ok := k.m[uid]
@@ -125,6 +137,7 @@ func (k *keptUsers) forget(uid string) {
 // drop drops uid alone, its link to a newer id, and the link to its
 // earlier user_ids, which no longer wait for a name.
 func (k *keptUsers) drop(uid string) {
+	k.seq++ // the name goes: the people index follows (people.go)
 	delete(k.m, uid)
 	delete(k.pend, uid)
 	k.unlink(uid)
@@ -141,6 +154,7 @@ func (k *keptUsers) unlink(id string) {
 	if !ok {
 		return
 	}
+	k.seq++ // id's newest user_id changes: the people index follows
 	delete(k.owner, id)
 	k.olds[nu] = slices.DeleteFunc(k.olds[nu], func(o string) bool { return o == id })
 	if len(k.olds[nu]) == 0 {
@@ -166,6 +180,7 @@ func (k *keptUsers) link(id, nu string) bool {
 	}
 	k.olds[nu] = append(k.olds[nu], id)
 	k.owner[id] = nu
+	k.seq++ // the account's newest id changed: the people index follows (people.go)
 	return true
 }
 
@@ -206,6 +221,13 @@ func (k *keptUsers) renamed(old, nu string) []string {
 			cur, ok, changed = k.m[nu], true, []string{nu}
 		}
 	}
+	// nu may be linked on to a newer id (Y became Z, then X became Y): the
+	// account's newest is that one, so every id has one hop to it.
+	target := k.newest(nu)
+	if k.owner[target] == old {
+		k.unlink(target) // taken back, as nu is above
+		delete(k.pend, target)
+	}
 	ids := append(slices.Clone(k.olds[old]), old)
 	for _, id := range ids {
 		_, kept := k.m[id]
@@ -220,7 +242,10 @@ func (k *keptUsers) renamed(old, nu string) []string {
 				k.pend = map[string]bool{}
 			}
 		}
-		if !k.link(id, nu) {
+		if id == target {
+			continue
+		}
+		if !k.link(id, target) {
 			continue // past maxOldIDs: keeps its own name
 		}
 		if !ok && !kept {

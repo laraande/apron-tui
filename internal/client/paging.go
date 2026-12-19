@@ -623,6 +623,9 @@ func (l *loop) applyLoad(p *pageLoad, res *proto.HistoryResult, pg store.Page) {
 	// ValidatePage passed on this res and req (classifyHistory, in
 	// loadReply), so ApplyHistoryWith cannot fail.
 	_, _, _ = l.store.ApplyHistoryWith(res, p.req, l.applyMessage)
+	if len(res.Memberships.V) > 0 {
+		l.markPeople()
+	}
 	// N85: memberships change who a room is named after.
 	l.resendPeople(roomIDs(res.Memberships.V))
 	ri, _ := l.store.Room(room)

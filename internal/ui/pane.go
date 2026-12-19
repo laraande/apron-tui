@@ -842,7 +842,7 @@ func (p *paneData) twin(u *proto.User) bool {
 		return false
 	}
 	name, _ := u.Name.Get()
-	return len(p.owners[sanitize.Key(sanitize.Name(name, u.UserID).String())]) > 1
+	return len(p.owners[sanitize.NameKey(name, u.UserID)]) > 1
 }
 
 // reactions are an item's totals as the row draws them: the key as its

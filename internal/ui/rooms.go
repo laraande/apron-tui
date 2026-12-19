@@ -115,7 +115,7 @@ func peopleName(p *client.People, owners map[string]map[string]bool) sanitize.Sa
 // addOwners notes, under each shown name's key, the user_ids that have it.
 func addOwners(owners map[string]map[string]bool, p *client.People) {
 	for _, o := range p.Others {
-		k := sanitize.Key(sanitize.Name(o.Name, o.UserID).String())
+		k := sanitize.NameKey(o.Name, o.UserID)
 		if owners[k] == nil {
 			owners[k] = map[string]bool{}
 		}

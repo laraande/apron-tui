@@ -64,12 +64,26 @@ func Name(name, userID string) Safe {
 	return Safe{"?"} // an invisible user_id breaks spec 2.4, but the server is untrusted
 }
 
+// NameKey is the collision key of the name an author is shown by:
+// Key(Name(name, userID)). Two user_ids with the same key are told apart
+// on screen (design §4.3, N86).
+func NameKey(name, userID string) string { return Key(Name(name, userID).String()) }
+
 // IdentUnchanged reports whether Ident leaves s as it is. A user_id or
 // room_id for which it is false holds invisible or removed characters (the
 // width cut does not count: IDs have no length limit): it is
 // marked as a look-alike and never inserted by completion (design §4.3, §8.8;
 // V-S-3).
 func IdentUnchanged(s string) bool { return clean(s, modeIdent, 0) == s }
+
+// IdentCut reports whether Ident cuts s: what it draws is wider than
+// MaxIdentWidth cells or longer than its byte bound (cut). A lookup by
+// name uses it so that a long argument does not match the cut names of
+// others (slice M3.2a5, B1).
+func IdentCut(s string) bool {
+	full := clean(s, modeIdent, 0)
+	return cut(full, MaxIdentWidth) != full
+}
 
 // Outgoing cleans text that the user sends: it removes the bidirectional
 // controls (N1) and nothing else.
