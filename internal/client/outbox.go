@@ -295,7 +295,9 @@ func paramsOf(p Post) postParams {
 
 // write is an outbox write other than a post (docs/DESIGN.md §5.4). check
 // and build run on the session loop, except build of a creating write,
-// which enqueue calls once with a nil state. method, queue and creates
+// which enqueue calls once with a nil state, and enqueueMeasured's one
+// build with a nil state of a write that sets state, to measure its
+// frame: a build must not read st when it is nil. method, queue and creates
 // may run on any goroutine: they read only the write's own fields.
 type write interface {
 	// method is the request's method.
@@ -356,8 +358,8 @@ type entry struct {
 	writtenWall time.Time
 	noReply     bool
 	stalled     bool
-	// pending: a command, join or leave that failed as NoCommands or
-	// NoRoomsCapability, whose write may still be answered on this
+	// pending: a command, join, leave or room write that failed as
+	// NoCommands or NoRoomsCapability, whose write may still be answered on this
 	// connection (N146).
 	pending bool
 	retryAt time.Time
