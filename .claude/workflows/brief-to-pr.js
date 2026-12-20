@@ -132,15 +132,16 @@ function buildPrompt() {
       : 'The slice\'s draft PR is #' + A.pr + ': write that number in the PR cell of its docs/PLAN.md row.',
     NO_STOP,
     'An existing test outside the ' + A.kind + ' that pins behavior one of the brief\'s decisions changes is no question: update it and list it in `tests_changed`.',
-    // Of 138 findings in nine fix PRs' reviews, 42 were test gaps and 38
-    // records (docs/TOOLING.md, 2026-12-20).
-    FIX ? 'Each intended behavior (F1, F2, ...) has a test that fails without its fix: break that part of the fix, see the test fail, and put it back. Each claim in docs/DESIGN.md, NOTES.md and README.md that the fix makes false, or that it now needs, changes in the same commit, and the docs/BACKLOG.md entry the brief\'s Symptom names is removed (updated, when it is named "(in part)").' : '',
+    // Of 138 findings in nine fix PRs' reviews (#476, #481, #486, #487,
+    // #489, #490 among them), 42 were test gaps and 38 records.
+    FIX ? 'Each intended behavior (F1, F2, ...) that changes what the code does has a test that fails without its fix; check it as CLAUDE.md, "Testing standard", says (a scratch worktree at an earlier commit, never by breaking the fix in this worktree). A test of an unchanged case the fix newly reaches may pass before it (docs/review/STANDARDS.md, Tests). Each claim in docs/DESIGN.md and README.md that the fix makes false, or that it now needs, changes in the fix\'s commit, and NOTES.md where fix-brief says. Each docs/BACKLOG.md entry the brief\'s Symptom names by its whole title in double quotes is removed, or updated when `(in part)` follows it; nothing else in BACKLOG is removed. An entry quoted there that the fix does not close is a question, never a removal.' : '',
     'Return `built` false only when nothing could be built at all (the brief cannot be built without a protected path, the worktree is broken), with why in `summary`. Otherwise `items` holds each checklist item with its evidence, and `stale_claims` each guide claim the change made false that you could not fix.',
     LIMITS, TRAILER, DATA,
   ].filter(Boolean).join('\n\n')
 }
 
-// A fix's BACKLOG entry still listed came up in 6 of 9 fix PRs' reviews:
+// A fix's BACKLOG entry still listed came up in 6 of 9 fix PRs' reviews
+// (#476, #481, #486, #487, #489, #490):
 // check_brief.py --closed fails while an entry its Symptom names is there.
 const CLOSED = FIX ? ' `python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --closed ' + A.brief + '` (it fails while docs/BACKLOG.md still lists an entry the brief\'s Symptom names);' : ''
 
