@@ -263,7 +263,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N165 | Whether a room record's `latest_log_id` covers every record sent before the reply | upstream | M3 | `TestN165_HeadReachesEveryRecordSeen`, `TestRoomListWaitingRoomPrintsNothingThenOnce`, `TestRoomListSeededRoomCutDropsItsBuffer`, `TestRoomListWatchedRowlessRoomStartsPastLiveRecords`, `TestRoomListWatchedHeldThreadRecoversPastLiveRecords`, `TestN3_WaitingRoomBelowItsPositionRestarts`, `TestN3_CutLiveRoomAdoptedWithStaleRecordIsNotRestarted`, `TestN3_CutRoomBufferedRecordStaleRecordIsNotRestarted`, `TestN3_WaitingRoomRestartPagesWhatItDropped`, `TestN3_CutRoomKeepsTipReconnectToResetLogRestarts` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
 | N166 | Whether `@property` in a code span stays out of mentions for the code span or because no such user (§3.5.5) | upstream | M3 | `TestN166_CodeSpanTokenCounts` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: code spans count (the user's B5) |
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
-| N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameClears` | open, interim (found by M3.3a3 when `users.json` first ran, 2026-12-19); interim: a complete object without a name clears the kept name, shown as the user_id (M2.4f1 B3); `TestSessionFixtures` leaves that one sender name, and the `users` entry of a live joiner and of an old user_id (N150, N87), out of the comparison (`fixtureDeviations`); question for the user: change the kept users to tell an absent name from a cleared one |
+| N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none; a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2598,15 +2598,17 @@ rule as `private_1796…`.
     membership that joins, and since M2.4f1 the `members[]` of
     `room_list` and of `room_update`'s `joined` rooms, merged (N136), and the
     `you` of the `auth` and `me` results, complete; design §4.3), else the
-    member's recorded object (§3.3.1). A `users` object without `name`
-    clears it:
-    `room_update`'s `users` are taken as complete as the listing's
-    (§4.2.3 does not say). Since M2.4f1 (brief `docs/briefs/M2.4f1.md`)
-    every user's name is kept (design §4.3), and the name a live
-    membership that joins gives is taken for every user, not only these
-    rooms' members. A `name` of `null` (off-schema for a string) is a
-    value, as §3.3.1 has it, and clears the kept name as `""` does, in a
-    `user` notification and a joining membership too.
+    member's recorded object (§3.3.1). A `users` object with `name` `""`
+    clears it, one without a `name` field keeps none, so the title shows
+    the user_id, no name being known (N168, N136): `room_update`'s
+    `users` are taken as complete as the listing's (§4.2.3 does not
+    say). Since M2.4f1 (brief `docs/briefs/M2.4f1.md`) every user's name
+    is kept (design
+    §4.3), and the name a live membership that joins gives is taken for
+    every user, not only these rooms' members. A `name` of `null`
+    (off-schema for a string) is a value, as §3.3.1 has it, and clears
+    the kept name as `""` does, in a `user` notification and a joining
+    membership too.
   - A membership, a changed name in `users`, a rename in a `user`
     notification, or memberships in a catch-up page send the room again,
     so the name follows.
@@ -5378,23 +5380,36 @@ value is omitted, not taken from the `from`". So a kept object that has no
 does not. `users.json` has carol listed without a name and a message whose
 `from` names her `Carol`: the fixture renders `Carol`.
 
-- Question (upstream, clarification needed; and for the user): should the
-  kept users tell a name that is absent from a name that is cleared?
-- Interim (M3.3a3, B10; no change made): a complete object without a name
-  clears the kept name, and the pane shows the user_id, never the `from`'s
-  name (M2.4f1 B3, N85). `users.json` runs with two entries left out,
-  each listed in `fixtureDeviations` with its note: `users.dana` (a live
-  joiner's name is kept, N150, and an old user_id takes the new one's names,
-  N87, where the fixture keeps the old object unchanged) and
-  `senders.12.name` (this entry). Its other fields (`avatar`, `roles`) are
-  not kept (`fixtureIgnoredFields`).
-- Cost: a user listed without a name and writing a record whose `from` has
-  one is drawn by the user_id.
-- What would settle it: the user's call on a tri-state kept name; the
-  kept names' pins (`TestN85_NullNameClears`, `TestN85_KnownTruncatedCleared`)
-  would change with it.
-- Code and tests: `internal/client/users.go` (`replace`);
-  `TestN168_CompleteObjectWithoutNameClears`, `TestSessionFixtures`.
+- Question (upstream, clarification needed): should the kept users tell a
+  name that is absent from a name that is cleared?
+- Answer (the user, 2026-12-20, M3.3a3 B10): yes, as §3.3.1 and the fixture
+  have it. A complete object without a `name` field leaves the kept user
+  with no name (absent): the pane shows the name of the `from` that a record
+  carries. A name present but empty, or null (N85), cleared by a merged
+  object (a `user` notification, `members[]`, a joining membership), shows
+  as the user_id, never the `from`'s name, until a complete object replaces
+  it. This changes N85's "a `users` object without `name` clears it": it
+  now means a name cleared by `""` or null. `users.json` runs with one entry
+  left out, `users.dana` (a live joiner's name is kept, N150, and an old
+  user_id takes the new one's names, N87, where the fixture keeps the old
+  object unchanged). Its other fields (`avatar`, `roles`) are not kept
+  (`fixtureIgnoredFields`).
+- Cost: your own name listed without one stays cleared everywhere (your
+  `YouUpdated`, the pane's names for your messages, under any of your
+  IDs after a rename, N87): your outbox rows have
+  no recorded object, so the user_id shows for them, and your delivered
+  messages must not name you another way (interim). The people index and
+  the room titles know no name for an absent user (no name is known; a
+  `members[]` object is the one the complete object replaced, N136), and
+  nothing there takes a sender's `from`: only the pane falls back, for
+  other users.
+- Code and tests: `internal/client/users.go` (`replace`, `keptUser.absent`,
+  `namesOf`), `internal/client/names.go` (`nameOf`);
+  `TestN168_CompleteObjectWithoutNameFallsBack`,
+  `TestN168_YourAbsentNameStaysCleared`,
+  `TestN168_AbsentUserHasNoPeopleName`,
+  `TestN168_AbsentCarriedByRenameAndOldIDs`,
+  `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures`.
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 
