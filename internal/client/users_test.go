@@ -470,3 +470,19 @@ func TestN85_NullNameClears(t *testing.T) {
 		wantKept(t, h, "null", map[string]string{"bo": "", "cy": ""})
 	})
 }
+
+// N168, slice M3.3a3 (B10): a complete user object with no name clears the
+// kept name, which this test pins in the kept-name map; the pane then shows
+// the user by the user_id, not by the name a record's `from` carries
+// (M2.4f1 B3). users.json's sender 12 expects the `from` name where the kept
+// object has no name field at all (the fixture runner leaves that one name
+// out, fixtureDeviations).
+func TestN168_CompleteObjectWithoutNameClears(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", `{"users":[{"user_id":"carol","name":"Carol"}]}`)
+		wantKept(t, h, "named", map[string]string{"carol": "Carol"})
+		c.Notify("room_update", `{"users":[{"user_id":"carol"}]}`)
+		wantKept(t, h, "complete, no name", map[string]string{"carol": ""})
+	})
+}
