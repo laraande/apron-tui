@@ -112,7 +112,7 @@ func TestCommandErrorEndsIt(t *testing.T) {
 		if ob := h.outbox(); len(ob) != 0 {
 			t.Fatalf("after the error: %+v", ob)
 		}
-		if len(h.commands) != 1 || h.commands[0].Key != k || h.commands[0].Err == nil || h.commands[0].Err.Message != "Only moderators can kick" {
+		if len(h.commands) != 1 || h.commands[0].Key != k || h.commands[0].Err == nil || h.commands[0].Err.Message != "Only moderators can kick" || h.commands[0].OtherUser {
 			t.Fatalf("commands %+v", h.commands)
 		}
 		h.cancel()
@@ -203,7 +203,7 @@ func TestN146_CommandNeverWrittenWithoutCapability(t *testing.T) {
 		recoverFirst(t, c)
 		noWrite(t, c, "command", "a server without it")
 		h.outbox()
-		if len(h.commands) != 1 || h.commands[0].Key != k || h.commands[0].Err == nil || h.commands[0].Err.Message != ErrNoCommands {
+		if len(h.commands) != 1 || h.commands[0].Key != k || h.commands[0].Err == nil || h.commands[0].Err.Message != ErrNoCommands || h.commands[0].OtherUser {
 			t.Fatalf("commands %+v", h.commands)
 		}
 		p := takePost(t, c, "after") // its queue moved on
@@ -257,7 +257,7 @@ func TestN146_CommandWrittenThenCapabilityGone(t *testing.T) {
 				if ob := h.outbox(); len(ob) != 0 {
 					t.Fatalf("after R: %+v", ob)
 				}
-				if len(h.commands) != 1 || h.commands[0].Key != k || h.commands[0].Err == nil || h.commands[0].Err.Message != ErrNoCommands {
+				if len(h.commands) != 1 || h.commands[0].Key != k || h.commands[0].Err == nil || h.commands[0].Err.Message != ErrNoCommands || h.commands[0].OtherUser {
 					t.Fatalf("after R: commands %+v", h.commands)
 				}
 				h.cancel()

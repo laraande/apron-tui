@@ -1280,7 +1280,16 @@ Rules:
   way, and the row says it is the same account (N114). When the entry's
   own user signs in again, it goes back to where it was (agreed in the
   M2.3b1 spec review): queued when it was never written, else
-  unconfirmed, for the 60 s rule to decide at that sign-in.
+  unconfirmed, for the 60 s rule to decide at that sign-in. One that had
+  failed for its own user before the change (any cause: refused, expired,
+  changed meanwhile and the others) is failed again with that failure,
+  its own through any number of other users, and is not sent until `R`;
+  `R` as another user drops the kept failure. So is a post refused after
+  the change (which user the server ran it as is open, N114). A command,
+  `/nick`, join, leave or room write refused after the change ends as
+  its refusal ends it for its own user (its done record with the
+  error), so nothing is left to send again; a `retry_after` answer
+  fails it as another user's, as above.
 - **Where it shows** (slice M2.3b2, the agreed options of
   `docs/mockups/m2.3b2-outbox.html`). A message entry is a row at the
   bottom of its room's pane, after the last message, in the order sent
@@ -1368,7 +1377,10 @@ Rules:
     no failed row, and the echo gets the error's `message`, sanitized,
     after its last line: `› /kick @bob spamming — Only moderators can
     kick`. With the input empty the line also goes back into it
-    (UX-10); with a draft there, the draft is left. The server's answer
+    (UX-10); with a draft there, the draft is left. A command written as
+    another user, refused after the connection changed user (Identity,
+    above), does not go back: Enter would run it as the new user. The
+    server's answer
     is a `~private` notice in the room (spec A.1), shown as notices are
     and never stored.
   - **A command with no room** (B9) has no row and no echo: the status

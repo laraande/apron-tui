@@ -100,6 +100,11 @@ type CommandDone struct {
 	// without commands (ErrNoCommands as its message). Its message is
 	// server text: sanitize it before display.
 	Err *proto.Error
+	// OtherUser: it was written as another user than the one signed in
+	// now, and refused after the connection changed user (§3.3.3): the UI
+	// does not put its line back into this user's input (found by the
+	// re-check of fix/failed-post-resent).
+	OtherUser bool
 }
 
 // EntryState is where an outbox entry is (docs/DESIGN.md §5.4).
@@ -227,7 +232,10 @@ type OutboxEntry struct {
 	// MayBePosted: it failed after a write with no usable answer (N4:
 	// Expired, InvalidReply, OtherUser once written), so the server may
 	// have posted it; R, which sends it again with its id where it can,
-	// keeps the mark. Its text sent as a new post (e) may post it twice.
+	// keeps the mark. The one exception: R on an entry failed as OtherUser
+	// over a failure of its own takes that failure's mark, so a post the
+	// server refused loses the mark another user's sign-in gave it. Its text
+	// sent as a new post (e) may post it twice.
 	MayBePosted bool
 }
 
@@ -387,9 +395,16 @@ type entry struct {
 	// maybe: it failed with no usable answer after a write (Expired,
 	// InvalidReply, OtherUser or Changed once written), so it may have
 	// been posted or applied;
-	// R keeps it.
+	// R keeps it, except that R on an OtherUser failure that kept a failure
+	// of its own (own) takes ownMaybe.
 	maybe bool
 	fail  *Failure
+	// own is the failure it had for its own user when another user's
+	// sign-in failed it as OtherUser, and ownMaybe the maybe it had; back
+	// restores them, so a failed post stays failed when its user returns.
+	// back and R clear them (R keeps ownMaybe as maybe).
+	own      *Failure
+	ownMaybe bool
 	// rewrite: R on a stalled post: write it again with the same id.
 	rewrite bool
 	// sameAccount: in flight when the account's user_id changed (N114);
@@ -622,6 +637,13 @@ func (s *Session) RetrySend(key uint64) {
 			// A RateLimited entry keeps the delay of its last answer: R
 			// waits it out.
 			q.state, q.fail, q.retries = Queued, nil, 0
+			if q.own != nil {
+				// Its own failure said what its writes did; another user's
+				// only says they may have posted (found by the code review
+				// of fix/failed-post-resent).
+				q.maybe = q.ownMaybe
+			}
+			q.own, q.ownMaybe = nil, false
 			other := q.user != ob.user && ob.user != ""
 			if other || q.intent() {
 				// §1.2: deduplication is per user_id; a new operation. A
@@ -1012,7 +1034,10 @@ func (e *entry) noCapability() FailCause {
 // (nil for a result). ob.mu held.
 func (ob *outbox) ended(e *entry, err *proto.Error) {
 	if c, ok := e.command(); ok {
-		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: err})
+		// N146's late error can come after the user changed: its line is
+		// then another user's (found by the re-check of
+		// fix/failed-post-resent).
+		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: err, OtherUser: e.user != ob.user})
 	}
 	if m, ok := e.membership(); ok {
 		ob.memberships = append(ob.memberships, m.done(e.key, err))
@@ -1255,8 +1280,19 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 	case !errors.As(err, &pe):
 		// Lost with the connection: the disconnect marks it.
 		return true
-	case e.user != ob.user:
-		// Written before an identity change; it waited for its answer.
+	case e.user != ob.user && (pe.Code == proto.CodeRetryAfter || !endsOnError(e.w)):
+		// Written before an identity change; it waited for its answer. A
+		// refusal is its own failure, kept for when its user is back, so
+		// the refused post is not written again with its id (found by the
+		// code review of fix/failed-post-resent). Which user the server
+		// ran it as is open (N114): taken as its own user's. A retry_after
+		// is none (N113). A refusal other than retry_after of a write that
+		// ends on an error is not this case: it ends below, as for its own
+		// user, so it is not written again when its user is back (found by
+		// the re-check of fix/failed-post-resent).
+		if pe.Code != proto.CodeRetryAfter {
+			e.state, e.fail = Failed, refused(pe)
+		}
 		ob.otherUser(e, e.sameAccount)
 	case pe.Code == proto.CodeRetryAfter:
 		// N113: taken as not executed; wait, then the same id and params.
@@ -1272,7 +1308,7 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		// Slice M3.1b2, B6: any other error ends a command; no failed
 		// entry, the UI shows the error on its echo.
 		c, _ := e.command()
-		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: pe})
+		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: pe, OtherUser: e.user != ob.user})
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case e.w != nil && isNameWrite(e.w):
 		// Slice M3.1b3, B3: any other error ends a name write; no failed
@@ -1292,14 +1328,27 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		// and it is never sent again (N126).
 		ob.roomsEnded(e, nil, pe, false)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
-	case pe.Code == proto.CodeTooLarge:
-		e.state, e.fail = Failed, &Failure{Cause: TooLarge, Err: pe}
 	default:
-		e.state, e.fail = Failed, &Failure{Cause: Rejected, Err: pe}
+		e.state, e.fail = Failed, refused(pe)
 	}
 	e.sendEnded()
 	ob.dirty = true
 	return true
+}
+
+// refused is the failure of a post the server answered with pe: too large,
+// or else rejected.
+func refused(pe *proto.Error) *Failure {
+	if pe.Code == proto.CodeTooLarge {
+		return &Failure{Cause: TooLarge, Err: pe}
+	}
+	return &Failure{Cause: Rejected, Err: pe}
+}
+
+// endsOnError reports a write that any error answer ends, with no failed
+// entry: a command, a name write, a join or leave, a room write.
+func endsOnError(w write) bool {
+	return w != nil && (isCommandWrite(w) || isNameWrite(w) || isMembershipWrite(w) || isRoomsWrite(w))
 }
 
 func isCommandWrite(w write) bool {
@@ -1408,9 +1457,17 @@ func (ob *outbox) expire(e *entry) {
 // back returns an entry failed as another user's to where it was, now that
 // its user is signed in again (agreed in the M2.3b1 spec review): queued
 // when it was never written, else unconfirmed, for the 60 s rule to
-// decide. It reports whether it did. ob.mu held.
+// decide. An entry that had failed for its own user is failed again with
+// that failure (and its maybe), and stays failed until R. It reports
+// whether the entry is back in the queue (queued or unconfirmed), not
+// whether it changed: a restored failure reports false. ob.mu held.
 func (ob *outbox) back(e *entry) bool {
 	if e.state != Failed || e.fail == nil || e.fail.Cause != OtherUser {
+		return false
+	}
+	if e.own != nil {
+		e.fail, e.maybe = e.own, e.ownMaybe
+		e.own, e.ownMaybe, ob.dirty = nil, false, true
 		return false
 	}
 	e.state, e.fail, ob.dirty = Queued, nil, true
@@ -1424,6 +1481,9 @@ func (ob *outbox) back(e *entry) bool {
 func (ob *outbox) otherUser(e *entry, same bool) {
 	if e.fail != nil && e.fail.Cause == OtherUser && e.fail.Now == ob.user {
 		return
+	}
+	if e.state == Failed && e.fail != nil && e.fail.Cause != OtherUser {
+		e.own, e.ownMaybe = e.fail, e.maybe
 	}
 	e.state, e.fail = Failed, &Failure{Cause: OtherUser, MadeAs: e.user, Now: ob.user, SameAccount: same}
 	e.maybe = e.maybe || !e.written.IsZero()
