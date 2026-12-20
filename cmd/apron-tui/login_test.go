@@ -3345,3 +3345,38 @@ func TestLoginOnlyFirstRepeatCancelKeyIsDropped(t *testing.T) {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 }
+
+// Two cancel keys during --register's lock wait before the new passkey's
+// link say that the token is being saved once.
+func TestN59_RegisterSavingLineOnce(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
+	waiting := make(chan struct{}, 4)
+	r := startLogin(t, loginOpts{stateDir: sd, lockWaiting: func() { waiting <- struct{}{} }}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = pageRound(t, r, c, srv.URL, "login", 1)
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Unlock()
+	c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+	select {
+	case <-waiting:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no wait for the lock")
+	}
+	const line = "The new token is being saved: it is the only way back into this account. Wait..."
+	r.term.typeKeys(t, "\x03")
+	waitFor(t, r.stderr, line)
+	r.term.typeKeys(t, "\x03")
+	time.Sleep(100 * time.Millisecond)
+	h.Unlock()
+	r.wait(t)
+	if n := strings.Count(r.stderr.String(), line); n != 1 {
+		t.Errorf("the line was printed %d times:\n%s", n, r.stderr.String())
+	}
+}

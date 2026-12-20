@@ -276,8 +276,11 @@ func (s *pageSignIn) add(ctx context.Context, b **client.Bare) (signInResult, er
 		// passkey's link. With no token to keep, the key cancels the wait.
 		keep := ar.Token != "" && offers(srv, "token")
 		var pressed atomic.Bool
+		var sayOnce sync.Once
 		saving := func() {
-			s.e.Printf("The new token is being saved: it is the only way back into this account. Wait...")
+			sayOnce.Do(func() {
+				s.e.Printf("The new token is being saved: it is the only way back into this account. Wait...")
+			})
 		}
 		lock := s.lockWithKeys(s.store, func() bool { return s.raw }, isCancelKey, keep, saving, &pressed)
 		if err := notePasskeyWith(ctx, lock, ar.You.UserID, ar.Token, offers(srv, "token")); err != nil {
