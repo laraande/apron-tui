@@ -177,6 +177,10 @@ is restored.
 - **The hand check can publish a host's domain split at its dot.**
   Found while fixing the cut and split shapes (2026-12-13), not seen in a
   real report; un-parks when a report shows a name split that way.
+- **A `wait` step in hand-check scenarios.** A check that nothing
+  happens 31 s after an answer (fix-stalled-command-no-row, C11) can't
+  be written: `see-not` looks a second later (hits: 1; checked by
+  hand). Un-parks on a second scenario that needs a wait.
 - **A hand-check step that cuts the connection.** Reconnect states are
   checked behind an `ncat` proxy by hand; un-parks on a reconnect slice.
 - **A hand-check step that reaches a signed-out server's sign-in.** One
