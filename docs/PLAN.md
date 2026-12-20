@@ -563,8 +563,8 @@ M3.5a's.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** reply | First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once, cached by `log_id` beside the message). `r` in selection mode makes the room's draft a reply (DESIGN §8.2): badge `REPLY → alice`, a dim reply bar `↪ reply to alice: “first line” (Esc cancels)` above the input; Enter sends the post with a bare `reply_to` (spec 3.5.4), a `/command` carries `reply_to` as an argument (DESIGN §8.7); `Esc` drops the reply and keeps the text; `r` in the help; the pending row shows the quote; `e` on an unsent reply brings it back. Mockup first | item 12 (the reply golden) [UX-4] | in review; brief `docs/briefs/M3.4a1.md`; closes item 12's reply golden [UX-4] | #482 |
-| **a2** folding | After a1. A message over 30 drawn lines folds to 10 with `… 42 more lines · Enter` (DESIGN §8.5); Enter in selection mode or a second tap folds and unfolds | item 12 (folding) [UX-N-e] | planned | |
+| **a1** reply | First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once, cached by `log_id` beside the message). `r` in selection mode makes the room's draft a reply (DESIGN §8.2): badge `REPLY → alice`, a dim reply bar `↪ reply to alice: “first line” (Esc cancels)` above the input; Enter sends the post with a bare `reply_to` (spec 3.5.4), a `/command` carries `reply_to` as an argument (DESIGN §8.7); `Esc` drops the reply and keeps the text; `r` in the help; the pending row shows the quote; `e` on an unsent reply brings it back. Mockup first | item 12 (the reply golden) [UX-4] | done; brief `docs/briefs/M3.4a1.md`; closes item 12's reply golden [UX-4] | #482 |
+| **a2** folding | After a1. A message over 30 drawn lines folds to 10 with `… 42 more lines · Enter` (DESIGN §8.5); Enter in selection mode or a second tap folds and unfolds | item 12 (folding) [UX-N-e] | in progress (m3/folding) | |
 
 ## Planned: M3.5 to M3.11
 
