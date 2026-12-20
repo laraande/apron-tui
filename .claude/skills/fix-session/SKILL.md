@@ -98,3 +98,8 @@ wrong and which code the fix touches, then go on with fix-brief from
 step 1 in this session, without waiting. The brief's Symptom names
 each entry it fixes (fix-brief, step 4); the PR that fixes them
 removes them from `docs/BACKLOG.md` (the Bugs intro).
+
+A group is chosen here, at the start, and only here. A bug found later,
+while writing the brief, in the run or in the reviews, is not folded
+into this PR: it becomes its own Bugs entry for a later fix session
+(pr-ready, step 3), unless its fix is a one-line change.

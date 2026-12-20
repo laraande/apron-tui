@@ -331,6 +331,11 @@ they are what they are.
   parallel with the next slice instead of waiting in a PR thread. One
   only a server without `rooms` meets goes under "Servers without
   `rooms`" instead, support kept for later (that section's intro).
+- **A found bug is its own fix.** Until 2026-12-20 a bug found in an
+  open fix PR (already on `main`, or outside the brief) was folded in;
+  each fold added a brief commit and one to three review rounds, and
+  pushed the main thread's context past 180k. Its own Bugs entry and
+  fix session cost less, unless the fix is one line.
 - **A hostile server's cost may be a known gap.** docs/DESIGN.md
   §9.10 lists the costs that wait for the milestone that closes them;
   filing each as a bug would bury the real ones.
