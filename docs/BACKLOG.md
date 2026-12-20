@@ -123,24 +123,6 @@ lost data, a crash or a stall: the §9.10 list).
   reconnect as the other popups do, and `Ctrl+K` in the popup is
   decided; or the help notes the screens that ignore them.
 
-### A long word in an outbox row's error can never be read
-
-- **Kind:** bug
-- **What goes wrong:** `wrapWords` (internal/ui/states.go) keeps a word
-  longer than the width whole, though its comment says it is cut; the
-  caller's fit then ends it in `…`. In an outbox row, a server's error
-  with one long word (`failWords` → `wrapFirst`, outbox.go) loses its
-  end, and `openView` refuses outbox rows, so the text cannot be read
-  anywhere. `wrapWords`, `breakAt` (which adds ` ·` to a line that may
-  already be too wide), `wrapFirst` and `wrap` have no property test
-  (STANDARDS, Go: a function that wraps text to a width).
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code.
-- **Severity:** low: a server error word longer than the pane.
-- **Fix:** the fix lane (`internal/ui`): cut long words as the comment
-  says (or wrap them over lines), or fold the four into one tested
-  wrapper; the STANDARDS property test.
-
 ### The conformance adapter answers a redirect after its login ended
 
 - **Kind:** bug
@@ -1451,10 +1433,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 - **Kind:** chore
 - **What:** the helpers that wrap text to a width have example tests
-  only: `wrap` (`internal/ui/keys.go`), `wrapFirst`
-  (`internal/ui/outbox.go`), `breakAt` and `wrapWords`
-  (`internal/ui/states.go`) and `wrapWords`
-  (`internal/config/settings.go`). #172 found a word longer
+  only: `wrapWords` (`internal/config/settings.go`); the `internal/ui`
+  ones have theirs (`TestWrapWordsProperty`). #172 found a word longer
   than the width pushing a line past it in one such helper. The
   renderer's wrap is covered: `FuzzBody` checks each line's width.
 - **Proposal:** one property test per helper, over random text and

@@ -319,45 +319,89 @@ func (m *Shell) localLines(it *item, w int) []line {
 
 func reverse(dots string) string { return " " + strings.TrimSpace(dots) }
 
-// breakAt breaks text into lines of at most w cells: at sep where it can,
-// keeping the separator's dot at the end of a line, else at spaces.
+// breakAt breaks text into lines of at most w cells (w below 1 counts as
+// 1): at sep where it can, keeping the separator's dot at the end of a
+// line, else at spaces (wrapWords). Exceptions: a separator at the
+// text's start, or after an empty part, starts its line with the dot (on
+// a line alone when the word after it leaves no room beside it within
+// the room endWithDot keeps for a dot); a line whose last
+// words leave no room for the dot puts the dot on a line of its own
+// (endWithDot). Empty parts add no line, but an empty text is one empty
+// line.
 func breakAt(text, sep string, w int) []string {
+	w = max(w, 1)
 	var lines []string
 	cur := ""
-	add := func(p string) { lines = append(lines, wrapWords(p, w)...) }
+	dot := strings.TrimSpace(sep)
 	for i, part := range strings.Split(text, sep) {
+		part = strings.TrimSpace(part)
 		piece := part
 		if i > 0 {
-			piece = strings.TrimLeft(sep, " ") + part // "· part"
+			piece = strings.TrimSpace(strings.TrimLeft(sep, " ") + part) // "· part"
 		}
 		switch {
 		case cur == "":
-			cur = part
+			cur = piece
 		case sanitize.Line(cur+" "+piece).Width() <= w:
 			cur += " " + piece
 		default:
-			// The dot ends the line: the words wrap to leave it room
-			// (found by slice M2.4a2: a line that just fit put it on a
-			// line of its own).
-			ws := wrapWords(cur, max(w-2, 1))
-			ws[len(ws)-1] += " " + strings.TrimSpace(sep)
-			lines = append(lines, ws...)
+			lines = append(lines, endWithDot(cur, dot, w)...)
 			cur = part
 		}
 	}
-	add(cur)
+	if cur != "" || len(lines) == 0 {
+		lines = append(lines, wrapWords(cur, w)...)
+	}
 	return lines
 }
 
-// wrapWords wraps s at spaces to w cells; a word longer than w is cut.
-func wrapWords(s string, w int) []string {
+// endWithDot wraps s to w cells with dot at the end of its last line. The
+// words wrap to leave the dot room (found by slice M2.4a2: a line that
+// just fit put it on a line of its own): lines are filled to that room,
+// a word wider than it but within w standing alone, and only a word wider
+// than w is broken. When the last line leaves no room, the dot goes on a
+// line of its own.
+func endWithDot(s, dot string, w int) []string {
+	w = max(w, 1)
+	n := max(w-1-sanitize.StringWidth(dot), 1) // room for the words before " ·"
+	ws := wrapFill(s, n, w)
+	if last := ws[len(ws)-1]; sanitize.Line(last+" "+dot).Width() <= w {
+		ws[len(ws)-1] = last + " " + dot
+		return ws
+	}
+	return append(ws, dot)
+}
+
+// wrapWords wraps s at spaces to lines of at most w cells (w below 1
+// counts as 1). A word wider than w is broken between its clusters, each
+// of its lines filled but the last, which the next word may join; only a
+// single cluster wider than w (a double-width one at width 1) makes a
+// line wider than w, alone on it. Words that fit wrap at spaces.
+func wrapWords(s string, w int) []string { return wrapFill(s, w, w) }
+
+// wrapFill is wrapWords filling lines to fill cells but breaking only
+// words wider than brk (both below 1 count as 1; fill is at most brk): a
+// word wider than fill but within brk stands alone on its line, and the
+// pieces of a broken word are filled to brk.
+func wrapFill(s string, fill, brk int) []string {
+	brk = max(brk, 1)
+	fill = min(max(fill, 1), brk)
 	var out []string
 	cur := ""
 	for _, word := range strings.Fields(s) {
+		if sanitize.StringWidth(word) > brk {
+			if cur != "" {
+				out = append(out, cur)
+			}
+			ps := breakWord(word, brk)
+			out = append(out, ps[:len(ps)-1]...)
+			cur = ps[len(ps)-1]
+			continue
+		}
 		switch {
 		case cur == "":
 			cur = word
-		case sanitize.Line(cur+" "+word).Width() <= w:
+		case sanitize.Line(cur+" "+word).Width() <= fill:
 			cur += " " + word
 		default:
 			out = append(out, cur)
@@ -368,6 +412,26 @@ func wrapWords(s string, w int) []string {
 		out = append(out, cur)
 	}
 	return out
+}
+
+// breakWord breaks word between its clusters into lines of at most w
+// cells, each as full as its clusters allow; a single cluster wider than
+// w stands alone. TestWrapWordsProperty covers it through wrapWords.
+func breakWord(word string, w int) []string {
+	var out []string
+	var b strings.Builder
+	n := 0
+	sanitize.Clusters(word, func(c string, cw int) bool {
+		if n > 0 && n+cw > w {
+			out = append(out, b.String())
+			b.Reset()
+			n = 0
+		}
+		b.WriteString(c)
+		n += cw
+		return true
+	})
+	return append(out, b.String())
 }
 
 // fitIn is t cut to w cells when it is wider, and as it is otherwise:
