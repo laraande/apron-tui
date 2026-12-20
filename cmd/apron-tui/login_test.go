@@ -3183,3 +3183,76 @@ func TestN59_RegisterCancelKeyDuringLockWait(t *testing.T) {
 		})
 	}
 }
+
+// isCancelKey is the one rule of every raw-mode prompt's cancel key, the
+// pasted-redirect reader's among them (auth.EscEndsLone).
+func TestIsCancelKey(t *testing.T) {
+	for _, k := range []string{"\x03", "\x04", "\x1b", "\x1b\r", "\x1b\x1b", "\x1b\x7f", "y\x03"} {
+		if !isCancelKey([]byte(k)) {
+			t.Errorf("%q does not cancel", k)
+		}
+	}
+	for _, k := range []string{"\x1b[A", "y\x1b[A", "\x1bOA", "\x1bb", "\x1b[200~abc\x1b[201~", "y", "\r"} {
+		if isCancelKey([]byte(k)) {
+			t.Errorf("%q cancels", k)
+		}
+	}
+}
+
+// The unreadable-file case of TestLoginNoQuestionExpectedNotAskedLater:
+// another run leaves a file that does not read after the reader stopped.
+func TestLoginNoQuestionExpectedUnreadableNotAskedLater(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	if err := os.Remove(path); err != nil { // nothing stored when login starts
+		t.Fatal(err)
+	}
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	waitKeysStopped(t, r, h)
+	if err := h.Save(auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"}); err != nil {
+		t.Fatal(err)
+	}
+	unreadableAccount(t, path, "mode")
+	h.Unlock()
+	code := r.wait(t)
+	e := r.stderr.String()
+	if code != 1 || r.outcome.cancelled || strings.Contains(e, "Replace it with") || !strings.Contains(e, "login: not stored: ") || !strings.Contains(e, "login: --replace writes over it, or apron-tui logout ") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+}
+
+// The unreadable-file case of TestLoginSignalAfterYesWithSecondQuestionCancels:
+// a signal still cancels when another run left a file that does not read.
+func TestLoginSignalAfterYesWithUnreadableFileCancels(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--token", "inv_X", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, adaResult)
+	waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.term.typeKeys(t, "y")
+	waitKeysStopped(t, r, h)
+	r.cancel() // SIGINT
+	waitFor(t, r.stderr, "The new token is being saved")
+	unreadableAccount(t, path, "mode")
+	h.Unlock()
+	code := r.wait(t)
+	e := r.stderr.String()
+	if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "not stored: ") || !strings.Contains(e, "login: the token of @ada was not stored") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+}

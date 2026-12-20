@@ -644,8 +644,9 @@ func finishAdd(ctx context.Context, s *pageSignIn, cfgDir string, res signInResu
 	}
 	// N59: the account has a passkey now; a token the finish (or the
 	// passkey sign-in before it) returned replaces the stored one.
-	// F9: a cancel key while the lock is awaited cannot cancel: the server
-	// added the passkey already. It says so, and the save finishes.
+	// F9, N59: a cancel key while the lock is awaited cannot cancel: the
+	// server added the passkey already (and a token it returned replaces
+	// the stored one). It says so, and the save finishes.
 	tokenSaved := res.token != "" && offers(res.server, "token")
 	var sayOnce sync.Once
 	saying := func() {

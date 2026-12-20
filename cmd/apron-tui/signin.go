@@ -444,7 +444,9 @@ func (s *pageSignIn) round(ctx context.Context, b **client.Bare, only *page) (ar
 		// The server signed in before the cancel key was read: the
 		// sign-in happened (a code is used up, an account may be made),
 		// so it is kept, as direct keeps it. The key cancels nothing
-		// later; one pressed again at a prompt still does.
+		// later; one pressed again at a prompt still does. N59: an
+		// addition goes on to register after a kept finish; its token
+		// was stored at once.
 		s.keyCancel.Store(false)
 		s.e.Printf("The server had already signed in when the key was pressed: the sign-in is kept.")
 	}
