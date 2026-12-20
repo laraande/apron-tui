@@ -1135,8 +1135,9 @@ wss://chat.example/ws
   alphabetical order so that two servers are easy to compare.
 
 A long `sign-in`, `sign-up` or `capabilities` list goes on over several
-lines, the label on the first only. An item with a comma in it is shown
-in quotes, so it cannot pass for two.
+lines, the label on the first only. An item with a comma or a quote mark in
+it is shown in quotes, its quote marks and backslashes escaped, so it
+cannot pass for two, nor two items for one.
 
 Without an address, every server in `servers.toml` is checked, with a
 blank line between them; two spellings of one address are checked once,

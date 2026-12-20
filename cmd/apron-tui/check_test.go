@@ -635,3 +635,54 @@ func TestCheckSanitizesWrappedSignUpRows(t *testing.T) {
 		t.Errorf("%d lines, want 7:\n%s", n, got)
 	}
 }
+
+// A quoted item keeps the runes sanitize.Ident kept: quoting escapes only
+// `"` and `\`, so a 64-cell item with a comma and private-use runes is
+// not grown past sanitize.Line's bound and cut (BACKLOG: "`check` can
+// still cut a quoted item whose runes `strconv.Quote` escapes").
+func TestCheckQuotedItemNotCut(t *testing.T) {
+	scheme := "," + strings.Repeat("\U000F0000", 63)
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{scheme}, Capabilities: []string{scheme}})
+	got := b.String()
+	if strings.Contains(got, "…") || strings.Contains(got, `\U`) {
+		t.Errorf("a quoted item was escaped or cut:\n%s", got)
+	}
+	want := `"` + scheme + `"`
+	for _, row := range []string{"  sign-in       " + want + "\n", "  capabilities  " + want + "\n"} {
+		if !strings.Contains(got, row) {
+			t.Errorf("output lacks %q:\n%s", row, got)
+		}
+	}
+}
+
+// The sign-up row is left out when it shows the same items as sign-in,
+// though the server's strings differ in what sanitizing removes or in an
+// empty item (BACKLOG: "`check` can print a sign-up row that looks like
+// the sign-in row"). A sign-up list that shows differently still prints.
+func TestCheckSignUpSameAsShown(t *testing.T) {
+	for _, up := range [][]string{{"guest\u200b"}, {"guest", ""}, {"", "guest"}} {
+		var b bytes.Buffer
+		printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{"guest"}, Signup: proto.Some(up)})
+		if got := b.String(); strings.Contains(got, "sign-up") {
+			t.Errorf("signup %q: a sign-up row like sign-in is shown:\n%s", up, got)
+		}
+	}
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{"guest", "token"}, Signup: proto.Some([]string{"guest\u200b"})})
+	if got := b.String(); !strings.Contains(got, "  sign-up       guest\n") {
+		t.Errorf("a sign-up row that differs is missing:\n%s", got)
+	}
+}
+
+// An item holding `"` is quoted, its quotes escaped, so two items cannot
+// pass for one quoted item (BACKLOG: "`check` can show two items as one
+// quoted item").
+func TestCheckQuoteMarksKeepApart(t *testing.T) {
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{`"webauthn`, `token"`, `a\b`}})
+	want := `  sign-in       "\"webauthn", "token\"", a\b` + "\n"
+	if got := b.String(); !strings.Contains(got, want) {
+		t.Errorf("output lacks %q:\n%s", want, got)
+	}
+}
