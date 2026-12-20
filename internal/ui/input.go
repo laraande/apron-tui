@@ -316,7 +316,7 @@ func (m *Shell) sendDraft() tea.Cmd {
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if s.session == nil && m.send == nil {
+	if writeSignedOut(s, m.send != nil) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	if room == "" && (s.hasRooms || !s.hasStatusKnown) {
@@ -423,8 +423,8 @@ var localMaySend = []string{"/set", "/help", "/status", "/mute", "/unmute", "/jo
 // /rename, /topic, /invite and /remove run locally unless the server is
 // known to lack rooms and has commands, or may (leaveToServer; N116), and
 // /help runs locally unless the current server is known to have commands
-// and has a session (B10; the user's answer, 2026-12-16: signed out, or
-// capabilities not known yet, it is local too).
+// and takes writes (B10, writeSignedOut; the user's answer, 2026-12-16:
+// signed out or closed, or capabilities not known yet, it is local too).
 func (m *Shell) localRow(name string, f []string) *row {
 	r := commandRow(name)
 	switch {
@@ -448,14 +448,15 @@ func (m *Shell) localRow(name string, f []string) *row {
 }
 
 // helpToServer reports a current server that can take /help as a command:
-// its server frame is known to have command, and it has a session.
+// its server frame is known to have command, and it takes writes
+// (not signed out or closed, writeSignedOut).
 func (m *Shell) helpToServer() bool {
 	i := m.cur.srv
 	if i < 0 || i >= len(m.servers) {
 		return false
 	}
 	s := &m.servers[i]
-	return s.hasCommandKnown && s.hasCommand && (s.session != nil || m.sendCmd != nil)
+	return s.hasCommandKnown && s.hasCommand && !writeSignedOut(s, m.sendCmd != nil)
 }
 
 // noCommands reports a current server known to lack the command
@@ -485,7 +486,7 @@ func (m *Shell) serverCommand(line string) tea.Cmd {
 	if m.noCommands() {
 		return m.say(noCommandsText, stWarn)
 	}
-	if s.session == nil && m.sendCmd == nil {
+	if writeSignedOut(s, m.sendCmd != nil) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	text := sanitize.Outgoing(line)

@@ -55,8 +55,9 @@ func typedName(name string) sanitize.Safe { return sanitize.Ident("#" + name) }
 // joinSignedOut reports server s unable to take a join now (B3 step 4).
 func (m *Shell) joinSignedOut(s *server) bool { return writeSignedOut(s, m.joinRoom != nil) }
 
-// writeSignedOut reports server s unable to take a room write now: a join
-// or a create (M3.2a2, B2). stub: a test stands in for the session.
+// writeSignedOut reports server s unable to take a write now: a room write
+// (join, create, leave, ...), a message, a command, /nick or a mark-read.
+// stub: a test stands in for the session.
 func writeSignedOut(s *server, stub bool) bool {
 	// B12: a session that ended before any sign-in (Closed, such as a host
 	// that is no Apron server) counts as signed out.

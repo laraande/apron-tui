@@ -27,12 +27,13 @@ type markAsk struct {
 
 // markCheck is why the current room cannot be marked read, "" when it
 // can: no room open (the welcome screen, a sign-in row, a server's own
-// row, B6), or a server with no session to ask (B12, N79's word).
+// row, B6), or a server with no session to ask, signed out or closed (B12,
+// N79's word).
 func (m *Shell) markCheck() string {
 	switch {
 	case m.roomOf(m.cur) == nil:
 		return "no room open"
-	case m.markHook == nil && m.servers[m.cur.srv].session == nil:
+	case writeSignedOut(&m.servers[m.cur.srv], m.markHook != nil):
 		return "not connected"
 	}
 	return ""

@@ -242,7 +242,7 @@ func (m *Shell) nickLine(text string, _ []string) tea.Cmd {
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if s.session == nil && m.sendName == nil {
+	if writeSignedOut(s, m.sendName != nil) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	if s.youID != "" && s.youName == name && !nameWaits(s) {
