@@ -300,7 +300,11 @@ type Shell struct {
 	back  int
 	// reply is the current draft's reply (reply.go, M3.4a1 B1); replyCopies
 	// are the targets' copies of the replies in the outbox (B5, B9).
-	reply       *replyDraft
+	reply *replyDraft
+	// unfolded are the messages unfolded in this run, by room and key
+	// (fold.go, M3.4a2 B5); foldBack the view before the last unfold.
+	unfolded    map[foldKey]bool
+	foldBack    foldBack
 	replyCopies map[replyCopyKey]*replyCopy
 	drafts      map[roomRef]draftState
 	draftAt     roomRef

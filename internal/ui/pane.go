@@ -695,13 +695,16 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 		if head[k] {
 			add(m.itemHeader(p, it, at), k, partHeader)
 		}
-		lines := m.body(p, it, w)
+		lines, hidden := m.foldBody(p, it, w)
 		for j, rl := range lines {
 			pt := partBody
-			if j == 0 && it.row.Msg.ReplyTo != 0 && !it.row.Msg.Deleted {
+			if j < it.quoteRows() {
 				pt = partQuote
 			}
 			add(fromRender(rl, m.opts.NoColor), k, pt)
+		}
+		if hidden > 0 {
+			add(m.foldRow(hidden), k, partBody) // B2: a body row for taps
 		}
 		if !it.notice && !it.row.Msg.Deleted {
 			for _, rl := range render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)) {
@@ -761,7 +764,8 @@ func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
 		}
 		return rows
 	}
-	rows := len(m.body(p, it, w))
+	lines, hidden := m.foldBody(p, it, w)
+	rows := len(lines) + b2i(hidden > 0) // the marker row
 	if !it.notice && !it.row.Msg.Deleted {
 		rows += len(render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)))
 	}

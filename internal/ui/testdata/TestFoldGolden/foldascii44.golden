@@ -1,0 +1,25 @@
+[1m#general[m[2m - [m[2mExample Chat[m[2m - Ctrl+K rooms[m      
+                                            
+                                            
+[2m------------------[m[1m Today [m[2m-------------------[m
+[1mBob[m  [2m09:10[m                                  
+[2m: [mcan we ship today?                        
+                                            
+[1mAlice[m  [2m09:20[m                                
+[2;3m> [m[2;3mBob: [m[2;3mcan we ship today?[m                   
+[2m: [mline 1                                    
+[2m: [mline 2                                    
+[2m: [mline 3                                    
+[2m: [mline 4                                    
+[2m: [mline 5                                    
+[2m: [mline 6                                    
+[2m: [mline 7                                    
+[2m: [mline 8                                    
+[2m: [mline 9                                    
+[2m: [mline 10                                   
+[2m: [m[2m... 30 more lines - Enter[m                 
+[2m: [m👍 1                                      
+[2m--------------------------------------------[m
+[1m> [m                                          
+[1;7m INSERT [m live[2m - [mExample Chat                
+-- cursor 2,22

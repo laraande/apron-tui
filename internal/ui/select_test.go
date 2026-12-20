@@ -210,7 +210,8 @@ func TestN17_NewerCountsMessageAboveNotice(t *testing.T) {
 	}
 }
 
-// tall is a room with message 20 of 40 tall lines long.
+// tall is a room of 40 messages whose message 20 is lines lines long: 30
+// or fewer, so that it is drawn whole (over 30 it folds, M3.4a2).
 func tall(lines int) []rec {
 	recs := bigRoom(40)
 	recs[20].text = "tall start" + strings.Repeat("\nline", lines-2) + "\ntall end"
@@ -221,7 +222,7 @@ func tall(lines int) []rec {
 // through it while it stays selected, and j/k still move a message
 // (found by the code review: Space jumped past it).
 func TestSelectionTallMessagePages(t *testing.T) {
-	m := paneShell(Options{}, 72, 16, tall(60)...)
+	m := paneShell(Options{}, 72, 16, tall(28)...)
 	keys(m, "esc", "g")
 	for range 20 {
 		keys(m, "j")
@@ -252,7 +253,7 @@ func TestSelectionTallMessagePages(t *testing.T) {
 // comes does not move the view (found by the code review: the window was
 // counted from the tall message's first row).
 func TestSelectionTallAnchorStays(t *testing.T) {
-	recs := tall(60)
+	recs := tall(28)
 	m := paneShell(Options{}, 72, 16, recs...)
 	keys(m, "esc", "g")
 	for range 21 {

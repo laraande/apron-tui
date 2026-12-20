@@ -273,8 +273,12 @@ func (m *Shell) setTop(c *paneLayout, top int) {
 func (m *Shell) settle() {
 	if m.pv.ref != m.cur {
 		m.pv = paneView{ref: m.cur}
+		m.foldBack = foldBack{} // B7: a room switch is a move
 	}
 	w, n := m.paneSize()
+	if f := m.foldBack; f.ok && (!m.selecting() || f.w != w || f.n != n) {
+		m.foldBack = foldBack{} // B7: leaving selection mode and a resize are moves
+	}
 	if w <= 0 || n <= 0 {
 		return
 	}
@@ -350,7 +354,12 @@ func (m *Shell) settle() {
 	if k == 0 {
 		a = 0 // the day separator above the first message
 	}
-	top = showRows(top, a, b, n)
+	if f := m.foldBack; !(f.ok && f.sel == m.pv.sel && a >= top && a < top+n) {
+		// B6: right after an unfold the header stays on its screen row,
+		// and the rest runs down past the pane's bottom, until the view
+		// moves (foldBack is cleared then).
+		top = showRows(top, a, b, n)
+	}
 	// The newer row covers the last row: a selection there moves up one
 	// (found by the code review: the row hid it).
 	if top < maxTop && b == top+n-1 && b-a+1 < n && m.newer(c, top+n-1) > 0 {
@@ -598,6 +607,9 @@ func (m *Shell) scroll(a action) {
 	// was is read before a missing selection is placed: placed on a
 	// loadable row, it has moved onto it (B4).
 	was, had := m.pv.sel, m.pv.hasSel
+	// B7: the view before the key, to tell a move from a key that changed
+	// nothing.
+	anchor, delta, anchored, bottom := m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom
 	if items := m.items(); !m.pv.hasSel && len(items) > 0 {
 		m.pv.sel, m.pv.hasSel = items[stopAt(items, len(items)-1)].key, true
 		m.pv.seen = m.seenAll(items)
@@ -617,6 +629,15 @@ func (m *Shell) scroll(a action) {
 		// pane has settled (B5): one ask per move.
 		it := m.selItem()
 		moved := m.pv.sel != was || !had
+		// B7: only a key that changed the selection or the top row moved
+		// the view; one that changed neither (j on the newest message)
+		// leaves the unfolded message where B6 put it, still held (found
+		// by the code review: the view jumped to the header).
+		if moved || m.pv.anchor != anchor || m.pv.delta != delta || m.pv.anchored != anchored {
+			m.foldBack = foldBack{}
+		} else if m.foldBack.ok {
+			m.pv.bottom = bottom
+		}
 		if m.pv.sel != placed {
 			// M2.4h B7: open leaves it where the user put it; a key that
 			// leaves it where it was (j on the bottom row) did not move
