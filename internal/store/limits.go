@@ -685,6 +685,7 @@ func (s *Store) dropRecord(id string) {
 	if len(s.homed[id]) == 0 && len(r.cov) == 0 && !r.mode.tracked && !r.mode.failed && len(r.mode.marks) == 0 && !s.inView(id) {
 		delete(s.rooms, id)
 		delete(s.homed, id)
+		delete(s.senders, id)
 		delete(s.raised, id)
 		delete(s.grown, id)
 		s.bytes -= roomCost + int64(len(id))

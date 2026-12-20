@@ -22,6 +22,6 @@
 [2m› [m[2m/kick @bob spamming[m[2m — [m[33mOnly moderators can [m
 [33mkick[m                                        
 [2m────────────────────────────────────────────[m
-[1m› [m/kick @bob spamming                       
+[1m› [m/kick [1;36m@bob[m spamming                       
 [1;44;30m INSERT [m live[2m · [mExample Chat                
 -- cursor 21,24

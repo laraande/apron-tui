@@ -1,10 +1,12 @@
 package client
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/store"
 )
@@ -32,6 +34,63 @@ type PeopleIndex struct {
 	p []indexed // sorted by user_id
 	// twins counts the people by collision key.
 	twins map[string]int
+	// rooms are the members of each room visited, for the mentions of the
+	// input (slice M3.3a1, B1, B2); nil when none.
+	rooms map[string]*roomSet
+	// full is set when the visit bound left rooms out of rooms.
+	full bool
+}
+
+// roomSet is the user_ids that count as one room's members, each under the
+// newest user_id of its account, sorted; parent is the room whose members
+// count too (a public thread's parent), "" for none.
+type roomSet struct {
+	ids    []string
+	parent string
+	// cut is set when the visit bound cut the set short.
+	cut bool
+}
+
+// complete reports whether the index holds all that it can know of room's
+// set: false when the visit bound left the room out or cut its set, so that
+// a sender it lacks is no reason to rebuild (the rebuild would cut it again).
+func (x *PeopleIndex) complete(room string) bool {
+	r := x.rooms[room]
+	if r == nil {
+		return !x.full
+	}
+	return !r.cut
+}
+
+func (r *roomSet) has(uid string) bool {
+	_, ok := slices.BinarySearch(r.ids, uid)
+	return ok
+}
+
+// IsMember reports whether uid, exactly as typed, is a user the room counts
+// as a member for a mention (slice M3.3a1, B1, B2): a member of the room as
+// the client holds them, in a public thread also of its parent; a room with
+// no complete member list counts the members its memberships name and the
+// users seen as from in its messages (one whose newest membership seen is a
+// leave not); never a system identity. It reads the index as last built (B8 of M3.2a5), up to
+// PeopleEvery behind. It is O(log n).
+func (x *PeopleIndex) IsMember(room, uid string) bool {
+	if x == nil || uid == "" {
+		return false
+	}
+	r := x.rooms[room]
+	if r == nil {
+		return false
+	}
+	if r.has(uid) {
+		return true
+	}
+	if r.parent != "" && r.parent != room {
+		if p := x.rooms[r.parent]; p != nil {
+			return p.has(uid)
+		}
+	}
+	return false
 }
 
 type indexed struct {
@@ -136,36 +195,99 @@ func buildPeople(rooms []string, members func(room string) []store.Member, name 
 // listed under it, before the people are de-duplicated (B11, N87). It is
 // called once per member visited, so it must be O(1).
 func buildPeopleAs(rooms []string, members func(room string) []store.Member, name func(store.Member) string, newest func(string) string, maxPeople, maxVisits int) *PeopleIndex {
+	return buildPeopleIn(peopleSrc{
+		rooms:   rooms,
+		members: func(room string) ([]store.Member, bool) { ms := members(room); return ms, ms != nil },
+		name:    name,
+		newest:  newest,
+	}, maxPeople, maxVisits)
+}
+
+// peopleSrc is what an index is built from.
+type peopleSrc struct {
+	rooms []string
+	// members gives a room's members (sorted by user_id) and whether a
+	// complete list of them is held: a room with none held counts its
+	// senders too, with any members the memberships named (S4).
+	members func(room string) ([]store.Member, bool)
+	name    func(store.Member) string
+	newest  func(string) string // nil: a user's own ID
+	// senders gives the distinct users seen as from in a room's held
+	// messages, visiting at most max, and how many it visited (B2); nil:
+	// no fallback.
+	senders func(room string, max int) ([]string, int)
+	// kind gives a room's parent and whether it is private (B1); nil: no
+	// room is a thread.
+	kind func(room string) (parent string, private bool)
+}
+
+// buildPeopleIn is the index of src's rooms, in order. It holds at most
+// maxPeople people and visits at most maxVisits members and senders
+// together; the people left out are not found. The first name seen for a
+// user_id stays. Each room visited also gets its set of mentionable users
+// (IsMember).
+func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 	seen := map[string]int{}
 	var list []indexed
+	sets := map[string]*roomSet{}
 	visits := 0
-	for _, room := range rooms {
+	newest := func(uid string) string {
+		if src.newest != nil {
+			return src.newest(uid)
+		}
+		return uid
+	}
+	full := false
+	for _, room := range src.rooms {
 		if visits >= maxVisits {
+			full = true
 			break
 		}
-		ms := members(room)
+		rs := &roomSet{}
+		sets[room] = rs
+		if src.kind != nil {
+			if parent, private := src.kind(room); parent != "" && !private {
+				rs.parent = parent
+			}
+		}
+		ms, listed := src.members(room)
 		if left := maxVisits - visits; len(ms) > left {
-			ms = ms[:left]
+			ms, rs.cut = ms[:left], true
 		}
 		visits += len(ms)
 		for _, m := range ms {
 			if m.UserID == "" {
 				continue
 			}
-			uid := m.UserID
-			if newest != nil {
-				uid = newest(uid)
-			}
+			uid := newest(m.UserID)
+			rs.ids = append(rs.ids, uid)
 			if _, ok := seen[uid]; ok || len(list) >= maxPeople {
 				continue
 			}
 			seen[uid] = len(list)
-			n := name(m)
+			n := src.name(m)
 			list = append(list, indexed{Person: Person{UserID: uid, Name: n}, ident: sanitize.Ident(n).String()})
 		}
+		// S4: while no complete list is held, the senders count with
+		// whatever memberships were seen; a list held never falls back.
+		if !listed && src.senders != nil {
+			allowed := maxVisits - visits
+			uids, n := src.senders(room, allowed)
+			visits += n
+			if n >= allowed {
+				rs.cut = true
+			}
+			for _, uid := range uids {
+				if uid != "" && !strings.HasPrefix(uid, "~") {
+					rs.ids = append(rs.ids, newest(uid))
+				}
+			}
+		}
+		slices.Sort(rs.ids)
+		rs.ids = slices.Compact(rs.ids)
 	}
 	slices.SortFunc(list, func(a, b indexed) int { return strings.Compare(a.UserID, b.UserID) })
-	x := &PeopleIndex{p: list, twins: make(map[string]int, len(list))}
+	x := &PeopleIndex{p: list, twins: make(map[string]int, len(list)), rooms: sets, full: full}
 	for _, e := range x.p {
 		x.twins[sanitize.NameKey(e.Name, e.UserID)]++
 	}
@@ -191,6 +313,9 @@ type peopleState struct {
 	seq    uint64    // keptUsers.seq at the last build
 	at     time.Time // the last build; zero before
 	builds int       // how many builds ran, for the tests that bound the work
+	// visits is the visit bound of a build; 0: MaxPeopleVisits (a test
+	// sets it to cut a room's set without 200,000 senders).
+	visits int
 }
 
 // due decides at now whether to build: dirty is whether anything changed
@@ -259,11 +384,17 @@ func (l *loop) buildPeople() {
 	p := &l.st.people
 	p.marked, p.seq = false, l.st.users.seq
 	p.builds++
-	members := func(room string) []store.Member {
-		ms, _ := l.store.Members(room)
-		return ms
-	}
-	l.s.people.Store(buildPeopleAs(l.store.RoomIDs(false), members, l.nameOf, l.st.users.newest, MaxPeople, MaxPeopleVisits))
+	l.s.people.Store(buildPeopleIn(peopleSrc{
+		rooms: l.store.RoomIDs(false),
+		members: func(room string) ([]store.Member, bool) {
+			ms, _ := l.store.Members(room)
+			return ms, l.store.MembersListed(room)
+		},
+		name:    l.nameOf,
+		newest:  l.st.users.newest,
+		senders: l.store.Senders,
+		kind:    l.roomKind,
+	}, MaxPeople, cmp.Or(p.visits, MaxPeopleVisits)))
 	p.at = time.Now()
 }
 
@@ -286,4 +417,54 @@ func NewPeopleIndex(people []Person) *PeopleIndex {
 		}
 	}
 	return buildPeople([]string{""}, func(string) []store.Member { return ms }, func(m store.Member) string { return names[m.UserID] }, MaxPeople, MaxPeopleVisits)
+}
+
+// NewPeopleIndexRooms is the index of rooms' people, a room's members and
+// the parent of each thread named in parents, as a rebuild makes it: for
+// the tests of what asks IsMember. A room not named by rooms is unknown.
+func NewPeopleIndexRooms(rooms map[string][]Person, parents map[string]string) *PeopleIndex {
+	names := make([]string, 0, len(rooms))
+	for r := range rooms {
+		names = append(names, r)
+	}
+	slices.Sort(names)
+	return buildPeopleIn(peopleSrc{
+		rooms: names,
+		members: func(room string) ([]store.Member, bool) {
+			ms := make([]store.Member, len(rooms[room]))
+			for i, p := range rooms[room] {
+				ms[i] = store.Member{UserID: p.UserID}
+			}
+			return ms, true
+		},
+		name: func(m store.Member) string {
+			for _, ps := range rooms {
+				for _, p := range ps {
+					if p.UserID == m.UserID {
+						return p.Name
+					}
+				}
+			}
+			return ""
+		},
+		kind: func(room string) (string, bool) { return parents[room], false },
+	}, MaxPeople, MaxPeopleVisits)
+}
+
+// roomKind is a room's parent_room_id (none when it is no valid ID or the
+// room itself, N80) and whether it is private, from its record.
+func (l *loop) roomKind(room string) (parent string, private bool) {
+	ri, ok := l.store.Room(room)
+	if !ok || ri.Record == nil {
+		return "", false
+	}
+	var rec struct {
+		Parent  string `json:"parent_room_id"`
+		Private bool   `json:"private"`
+	}
+	_ = proto.Unmarshal(ri.Record, &rec) // best effort, as roomRow reads it
+	if !proto.ValidOpaqueID(rec.Parent) || rec.Parent == room {
+		rec.Parent = ""
+	}
+	return rec.Parent, rec.Private
 }
