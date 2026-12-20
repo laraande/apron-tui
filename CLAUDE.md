@@ -73,8 +73,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
   `feat(ui): sidebar (M2.2c)`.
   A change to a command, flag, config or file format that breaks
   existing use gets `!` (`feat(config)!: ...`) and a
-  `BREAKING CHANGE:` line in the final trailer block, next to
-  Co-Authored-By with no blank line between.
+  `BREAKING CHANGE:` line as the message's last paragraph (its
+  trailer block).
   Exempt: the merge commits GitHub writes, `git revert`'s own
   subjects, and Dependabot's (`build(deps): Bump …`,
   `ci(deps): Bump …`: it capitalizes `Bump` and has no setting

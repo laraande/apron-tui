@@ -177,10 +177,10 @@ are):
   branch adds), and
   commit them together as the branch's first commit,
   `docs(briefs): brief for fix-<slug>, with its red test`, with
-  no `Claude-Session` line and no claude.ai session link in its
-  message, whatever an attribution note says (the user's instructions
-  forbid them; the push gate refuses a push or `gh pr create` that
-  brings one). That
+  no `Co-Authored-By` line naming Claude, no `Claude-Session` line
+  and no claude.ai session link in its message, whatever an
+  attribution note says (the user's instructions forbid them; the
+  push gate refuses a push or `gh pr create` that brings one). That
   commit fails `go test`, on purpose. Never push the branch before
   the test has moved (below).
 - **Build** as slice-brief's step 5 says: the planner starts the

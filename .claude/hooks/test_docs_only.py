@@ -659,17 +659,21 @@ class MarkReadyTest(unittest.TestCase):
                 self.assertIsNone(marked)
 
     def test_a_session_link_in_a_commit_marks_nothing_on_either_path(self):
-        # The user's instructions forbid a session link in a commit message.
-        for files in ({"docs/BACKLOG.md": "x\n"}, {"docs/BACKLOG.md": "x\n", "main.go": "package x\n"}):
-            with self.subTest(files=sorted(files)):
+        # The user's instructions forbid a session link or a Claude
+        # co-author line in a commit message.
+        lines = ("Claude-Session: https://claude.ai/code/session_01",
+                 "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>")
+        trees = ({"docs/BACKLOG.md": "x\n"}, {"docs/BACKLOG.md": "x\n", "main.go": "package x\n"})
+        for files, line in [(f, ln) for f in trees for ln in lines]:
+            with self.subTest(files=sorted(files), line=line):
                 self.repo.git("reset", "-q", "--hard", "origin/main")
                 if os.path.exists(self.log):
                     os.remove(self.log)
                 self.repo.write(files)
-                self.repo.commit("fix: x\n\nClaude-Session: https://claude.ai/code/session_01")
+                self.repo.commit("fix: x\n\n" + line)
                 r, calls, marked = self.mark()
                 self.assertNotEqual(r.returncode, 0)
-                self.assertIn("Claude-Session: https://claude.ai/code/session_01", r.stdout)
+                self.assertIn(line, r.stdout)
                 self.assertEqual(calls, [])
                 self.assertIsNone(marked)
 

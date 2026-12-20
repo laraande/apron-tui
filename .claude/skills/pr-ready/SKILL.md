@@ -493,8 +493,10 @@ they are what they are, and other guides point here:
   vet ./...` (on a docs-only branch, the docs fast path instead), on
   both paths the check that added `.md` lines fit in 80 columns and
   the check that no commit message of the branch carries a session
-  link (`commit_trailers.py`: a `Claude-Session` trailer or a
-  claude.ai session link, which the user's instructions forbid), and
+  link or a Claude co-author line (`commit_trailers.py`: a
+  `Claude-Session` trailer, a claude.ai session link or a
+  `Co-Authored-By` line naming Claude, which the user's instructions
+  forbid), and
   records the commit. A commit `commit_trailers.py` names is reworded
   before the push, with an `amend!` commit that needs no editor (`git
   commit --allow-empty -m 'amend! <subject>' -m '<new message>'`),

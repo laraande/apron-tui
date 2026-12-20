@@ -3,8 +3,8 @@
 # branch, go test -count=1 ./internal/archtest and the commands docs-coupled.txt
 # gives the planning files it changes) and the line-length check of
 # added .md lines (md_line_length.py, on both paths) and the check that
-# no commit message carries a session link (commit_trailers.py, both
-# paths) with a clean tree,
+# no commit message carries a session link or a Claude co-author line
+# (commit_trailers.py, both paths) with a clean tree,
 # so the pr-gate hook lets `gh pr create` and `gh pr ready` through.
 # make check's output (its stderr merged into stdout) is kept in
 # claude-mark-ready.log in the git dir (`git rev-parse --git-path`),
@@ -23,10 +23,10 @@ head=$(git rev-parse HEAD)
 # too); no CI step runs it.
 echo "mark-ready: added .md lines within 80 columns"
 python3 -I -B .claude/hooks/md_line_length.py origin/main
-# The user's instructions forbid a session link in a commit, which an
-# agent's attribution note may add (docs/PROCESS.md, "The builder agent
-# and its limits").
-echo "mark-ready: no session link in the branch's commit messages"
+# The user's instructions forbid a session link or a Claude co-author
+# line in a commit, which an agent's attribution note may add
+# (docs/PROCESS.md, "The builder agent and its limits").
+echo "mark-ready: no session link or Claude co-author line in the branch's commit messages"
 python3 -I -B .claude/hooks/commit_trailers.py origin/main
 # A docs-only branch (.github/scripts/docs-only.sh against origin/main:
 # `true`, then the test commands of the planning files it changes) runs
