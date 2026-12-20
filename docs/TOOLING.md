@@ -99,6 +99,19 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   rerere.enabled=true rebase --onto <onto> <old_base>`, resolve, reset.
 - Size: S.
 
+### Hand-check windows are fixed one case at a time
+
+- What hurt: when a hand-check window opens, goes stale and closes was
+  patched case by case: 5 PRs in two days (#464, #466, #478, #502,
+  #507), and the user still found stale windows open.
+- Evidence: those PRs, 2026-12-19 and 2026-12-20; the step-back review
+  of 2026-12-20. Hits: 5.
+- Fix sketch: one design, written first in handcheck/README.md: which
+  run owns which window, the states a window goes through (running,
+  published, failed, PR merged or closed), and what closes it in each;
+  the runner and `maintain` follow it, with a test per state.
+- Size: M.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
