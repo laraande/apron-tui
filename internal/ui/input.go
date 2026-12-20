@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -317,9 +318,11 @@ func (m *Shell) sendDraft() tea.Cmd {
 		// fallback); the design's choice, not a §3.5.1 rule.
 		return m.sayErr("no room to send to yet: nothing sent")
 	}
-	// No mentions until M3's completion; the format is markdown
+	// The mentions are the members' @<user_id> tokens of the text as it is
+	// sent, found once, now (slice M3.3a1, B6); the format is markdown
 	// (docs/DESIGN.md §8.6).
-	post := client.Post{RoomID: room, Text: sanitize.Outgoing(text), Format: "markdown"}
+	text = sanitize.Outgoing(text)
+	post := client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, false)}
 	var err error
 	if m.send != nil {
 		_, err = m.send(i, post)
@@ -474,7 +477,8 @@ func (m *Shell) serverCommand(line string) tea.Cmd {
 	if s.session == nil && m.sendCmd == nil {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
-	c := client.Command{RoomID: room, Text: sanitize.Outgoing(line)}
+	text := sanitize.Outgoing(line)
+	c := client.Command{RoomID: room, Text: text, Mentions: m.sentMentions(i, room, text, true)}
 	var key uint64
 	var err error
 	if m.sendCmd != nil {
@@ -744,7 +748,8 @@ func (m *Shell) inputLines(w, h int) ([]line, int, int) {
 	}
 	pw := sanitize.Line(g.prompt).Width()
 	rows, cr, cc, top := m.inputShape(w, h)
-	_, _, from, to := m.inputText()
+	d, _, from, to := m.inputText()
+	spans := m.mentionSpans(d)
 	n := min(len(rows), inputMax(h))
 	var out []line
 	for _, r := range rows[top : top+n] {
@@ -752,27 +757,47 @@ func (m *Shell) inputLines(w, h int) ([]line, int, int) {
 		if r.first {
 			p = glyph(g.prompt, pst)
 		}
-		out = append(out, append(line{p}, dimRange(r, from, to)...).fit(w))
+		out = append(out, append(line{p}, dimRange(r, from, to, spans)...).fit(w))
 	}
 	return out, pw + cc, cr - top
 }
 
 // dimRange draws row r with the runes from..to of the input faint: a paste
 // that waits for the question's answer (paste.go). Without one, from and to
-// are 0 and the row is plain.
-func dimRange(r inputRow, from, to int) line {
+// are 0 and the row is plain. The runes of spans, sorted, are drawn in the
+// mention style (slice M3.3a1, B7), unless they are faint.
+func dimRange(r inputRow, from, to int, spans []runSpan) line {
 	rs := []rune(r.text)
-	a := min(max(from-r.off, 0), len(rs))
-	b := min(max(to-r.off, 0), len(rs))
 	var l line
-	for _, part := range []struct {
-		s  string
-		st style
-	}{{string(rs[:a]), stPlain}, {string(rs[a:b]), stFaint}, {string(rs[b:]), stPlain}} {
-		if part.s != "" {
-			l = append(l, sp(sanitize.Line(part.s), part.st))
+	start, cur := 0, stPlain
+	flush := func(end int) {
+		if end > start {
+			l = append(l, sp(sanitize.Line(string(rs[start:end])), cur))
+		}
+		start = end
+	}
+	// k is the first span that may reach the row.
+	k := sort.Search(len(spans), func(i int) bool { return spans[i].to > r.off })
+	for i := range rs {
+		at := r.off + i
+		st := stPlain
+		switch {
+		case at >= from && at < to:
+			st = stFaint
+		default:
+			for k < len(spans) && spans[k].to <= at {
+				k++
+			}
+			if k < len(spans) && spans[k].from <= at {
+				st = stPing
+			}
+		}
+		if st != cur {
+			flush(i)
+			cur = st
 		}
 	}
+	flush(len(rs))
 	return l
 }
 

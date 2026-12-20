@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"golang.org/x/term"
 
@@ -172,41 +171,78 @@ func printServer(o *out.Printer, shown string, srv proto.Server) {
 	}
 	row("protocol", sanitize.Line(ver))
 	row("software", sanitize.Line(srv.Agent))
-	row("sign-in", sanitize.Line(list(srv.Auth)))
-	if up := srv.SignupSchemes(); !slices.Equal(up, srv.Auth) {
-		su := list(up)
-		if su == "" {
-			su = "(none)"
+	// wrapped prints lines (from wrapList) under label, each through
+	// sanitize.Line, the label on the first only.
+	wrapped := func(label string, lines []string) {
+		for i, l := range lines {
+			if i > 0 {
+				label = ""
+			}
+			row(label, sanitize.Line(l))
 		}
-		row("sign-up", sanitize.Line(su))
+	}
+	// Auth keeps the order sent: a preference order (§3.1).
+	wrapped("sign-in", wrapList(srv.Auth, wrapWidth))
+	// Compared as shown, so a sign-up row is never a copy of sign-in; but
+	// when sign-in shows nothing (so has no row), a sign-up list the server
+	// sent that shows nothing too still says (none).
+	up := srv.SignupSchemes()
+	shownIn := shownItems(srv.Auth)
+	if _, sent := srv.Signup.Get(); !slices.Equal(shownItems(up), shownIn) || (len(shownIn) == 0 && sent) {
+		su := wrapList(up, wrapWidth)
+		if len(su) == 0 {
+			su = []string{noneShown}
+		}
+		wrapped("sign-up", su)
 	}
 	// Sorted, so two servers compare line by line: their order means
-	// nothing (§4), unlike auth's, a preference order (§3.1), kept as sent.
-	caps := wrapList(sortedItems(srv.Capabilities), capsWidth)
+	// nothing (§4), unlike auth's.
+	caps := wrapList(sortedItems(srv.Capabilities), wrapWidth)
 	if len(caps) == 0 {
-		caps = []string{"(none)"}
+		caps = []string{noneShown}
 	}
-	for i, l := range caps {
-		if i == 0 {
-			row("capabilities", sanitize.Line(l))
-		} else {
-			row("", sanitize.Line(l))
-		}
-	}
+	wrapped("capabilities", caps)
 }
 
-// capsWidth is the most runes of capabilities on one line, so that none is
-// cut off by sanitize.Line's bound.
-const capsWidth = 64
+// wrapWidth is the most cells of a wrapped row's value on one line (the
+// sign-in, sign-up and capabilities rows), so that a long list is not cut
+// off by sanitize.Line's bound. An item that is wider once its comma is
+// counted goes past it, on a line of its own: a sanitize.Ident of
+// sanitize.MaxIdentWidth cells (64, as wide as this) followed by its comma
+// is 65, and a quoted one (see item) at most 2*64+2+1.
+const wrapWidth = 64
 
-// item is s as sanitize.Ident shows it, quoted when it holds a comma, so
-// that one item cannot pass for several.
+// item is s as sanitize.Ident shows it, quoted when it holds a comma, a
+// `"` or a `\`, or reads as the empty-list placeholder, so that one item
+// cannot pass for several, two cannot pass for one, and a list of one is
+// not taken for none. Only the ASCII `,` `"` `\` and the exact text
+// (none) count: look-alikes (“ ”, ， or a Cyrillic о) are not caught.
+// Quoting escapes only `"` and `\`, so every `\` shown is an escaped one:
+// sanitize.Ident has made the rest safe, and escaping more (as
+// strconv.Quote does) would grow an item past sanitize.Line's bound.
 func item(s string) string {
 	v := sanitize.Ident(s).String()
-	if strings.Contains(v, ",") {
-		v = strconv.Quote(v)
+	if strings.ContainsAny(v, `,"\`) || v == noneShown {
+		v = `"` + quoteEscaper.Replace(v) + `"`
 	}
 	return v
+}
+
+// noneShown is what the sign-up and capabilities rows show for an empty
+// list.
+const noneShown = "(none)"
+
+var quoteEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+
+// shownItems is items as item shows them, the empty ones left out.
+func shownItems(items []string) []string {
+	var vs []string
+	for _, s := range items {
+		if v := item(s); v != "" {
+			vs = append(vs, v)
+		}
+	}
+	return vs
 }
 
 // sortedItems is items sorted as item shows them.
@@ -216,26 +252,23 @@ func sortedItems(items []string) []string {
 	return s
 }
 
-// list joins items with ", " (see item).
-func list(items []string) string {
-	return strings.Join(wrapList(items, 0), "")
-}
-
 // wrapList joins items with ", " (see item) into lines of at most width
-// runes, an item longer than that on a line of its own; width 0 is one
-// line.
+// cells, width 1 or more, the comma that ends every line but the last
+// counted; an item wider than width once its own comma is counted is on a
+// line of its own, and that line is wider than width.
 func wrapList(items []string, width int) []string {
+	vs := shownItems(items)
 	var lines []string
 	cur := ""
-	for _, s := range items {
-		v := item(s)
-		if v == "" {
-			continue
+	for i, v := range vs {
+		more := 0
+		if i < len(vs)-1 {
+			more = 1 // the comma after v, if v ends its line
 		}
 		switch {
 		case cur == "":
 			cur = v
-		case width > 0 && utf8.RuneCountInString(cur)+2+utf8.RuneCountInString(v) > width:
+		case sanitize.StringWidth(cur)+2+sanitize.StringWidth(v)+more > width:
 			lines = append(lines, cur+",")
 			cur = v
 		default:

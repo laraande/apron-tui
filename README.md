@@ -269,6 +269,29 @@ replies and reactions come in the next versions. What it has:
   characters (as elsewhere), unless the list was already shown on that
   word. The two are one word: `Esc` closes both, and the list follows
   when rooms join or leave.
+- **Completing a person, `@`:** typing `@` at the start of a word (the
+  start of the draft, or after anything but an ASCII letter or digit:
+  `(@bo` and `é@bo` open it, `foo@bo`, `@&ops` and an `@` inside a URL
+  do not; a paste never opens it) opens a list titled `people`, above
+  the input at the `@`: the members of the room in view, except you,
+  each as `@user_id` and, dim, their name (left out when it is the ID,
+  case ignored, or shows nothing). In a public thread its parent's
+  members are listed too. A person matches when their ID or their name
+  starts with what you typed after the `@`, ignoring case (`@bo` finds
+  `bob`, `bobby` and, by her name, `u_42` "Bo Peep", but `@pe` does not
+  find her); the ID typed in full comes first, then IDs that start with
+  it, then names, and at most 200 are listed. The list opens in a
+  message, in a line sent to the server as a command (`/kick @bo`) and
+  in `/remove`, not in `/invite` or in a command apron-tui runs itself
+  (`/topic`, `/nick`, ...). `Enter` puts `@user_id` and a space in place
+  of the word and sends nothing; the token is then drawn in cyan as a
+  mention, and a `@user_id` typed in full, your own too, sends with
+  `Enter`. The keys, `Esc`, `Tab`, a paste, a cursor move and a recalled
+  draft are those of the `#` list. An ID that looks like another
+  person's (`alice` and `aIice`) is marked `[≈]` (`[~=]` with `--ascii`)
+  and says `looks like @…`; each inserts its own ID. One that cannot be
+  typed safely or written as `@id` is marked too, and `Enter` on it
+  inserts nothing and says why in the status bar.
 - **Completing an emoji, `:`:** typing `:` at the start of the draft
   or after anything but an ASCII letter or digit (`(:ta` and `::ta`
   open it, `10:30` and `https:` do not) and then two
@@ -385,23 +408,37 @@ replies and reactions come in the next versions. What it has:
   server as a command, or the bar says `<server> has no rooms`.
   `//rename` and `//topic` send messages.
 - **Adding and removing people, `/invite` and `/remove`:** `/invite
-  @carol` adds the person with that user ID to the room or thread in
-  view, and `/remove @carol` removes them (one leading `@` is dropped; a
-  name is not looked up yet, so the argument must be the user ID as the
-  server gives it). The line waits in the outbox behind the room's
-  unsent messages (`adding carol to #ops…`, `removing carol from
-  #ops…`, counted in `1 unsent`), and then the bar says `added carol to
-  #ops` or `removed carol from #ops`. An error shows as `could not add
-  carol to #ops: <why>`; a server that cannot do it says `<server>
-  cannot add people to rooms: nothing changed`, and one older than
-  protocol 7, or one that names no protocol version, `<server> is too
-  old to add people to rooms: nothing sent` (a line typed before the
-  server said its version waits, and then says `could not add carol to
-  #ops: <server> is too old to add people to rooms`). `/invite` and
-  `/remove` with no ID say `/invite @user` (`/remove @user`); an ID
-  with a space in it says `no one here is called @Bob Smith`; `/remove`
-  of yourself says `/leave leaves the room` once the server has said
-  who you are (before that the line waits and is sent). The client
+  @Carol` adds the person to the room or thread in view, and `/remove
+  @Carol` removes them (one leading `@` is dropped). The person is found
+  by user ID first, then by the name the client shows for them, case
+  ignored, among the members of the rooms it holds on that server, so
+  `@Bob Smith` finds a person called Bob Smith. When the name fits two
+  or more people, the bar says `@Bob matches 2 people: use the user_id
+  (u_17, u_42)` and nothing is sent; when it fits no one, a valid user
+  ID is sent as typed. A person who joined within the last second, or
+  past the first 50 000 people, may not be found by name yet. The bar
+  names the person as messages do (`Carol`, or `Carol (@u_17)` when
+  another person has the same name or the name starts with `~`, `@` or
+  `#`). A person found by a name that is not their user ID is always
+  followed by their ID (`/invite @Carol` says `adding Carol (@u_17) to
+  #ops…`, and `added Carol (@u_17) to #ops` after), so a user ID that a
+  name took is seen. The line waits in the outbox behind the room's
+  unsent messages (`/invite @u_17` says `adding Carol to #ops…`,
+  `/remove @u_17` says `removing Carol from #ops…`, counted in `1
+  unsent`), and then the bar says `added Carol to #ops` or `removed
+  Carol from #ops`.
+  An error shows as `could not add Carol to #ops: <why>`; a server
+  that cannot do it says `<server> cannot add people to rooms: nothing
+  changed`, and one older than protocol 7, or one that names no
+  protocol version, `<server> is too old to add people to rooms:
+  nothing sent` (a line typed before the server said its version
+  waits, and then says `could not add Carol to #ops: <server> is too
+  old to add people to rooms`). `/invite` and `/remove` with no
+  argument say `/invite @user` (`/remove @user`); a name no one has
+  that is no valid ID (one with a space, say) says `no one here is
+  called @Bob Smith`; `/remove` of yourself, by ID or name, says
+  `/leave leaves the room` once the server has said who you are
+  (before that the line waits and is sent). The client
   does not check the room's members: the server answers. On a server
   without rooms the line goes to the server as a command (a server's
   own `/kick` may do the same), or the bar says `<server> has no
@@ -463,7 +500,9 @@ replies and reactions come in the next versions. What it has:
   selection mode, on the first message you have not read (with nothing
   unread, on the bottom row, which can be a post of yours not sent yet),
   so `j`/`k` go on moving through messages; `→` (or `l`) goes back to the
-  messages without switching; `Esc` (or `i`) goes back to typing. When
+  messages without switching; `Esc` (or `i`) goes back to typing.
+  `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` scroll the messages as in
+  selection mode, the `▶` staying on its room. When
   rooms are cut off, the sidebar says how many: `↑ 3 more`, `↓ 5 more`.
   Under 60 columns, with no sidebar, `←` opens the switcher, and its
   `Enter` also opens the room in selection mode.
@@ -625,9 +664,11 @@ replies and reactions come in the next versions. What it has:
 - **Help:** `?` in selection mode (or `F1`, where the terminal sends it)
   lists the keys that work now, grouped by where they work. `/` and a word
   filters the list; `Esc` clears the filter, and `Esc` or `q` closes the
-  help. Keys that some terminals do not send are dimmed. The list grows as
-  apron-tui does: a key shows in it once it works. In selection mode the
-  status bar says `? help`.
+  help. Keys that some terminals do not send are dimmed. A note under
+  "Anywhere" names the keys there that need `Esc` first when a menu,
+  the switcher, the input history or another overlay is open. The list
+  grows as apron-tui does: a key shows in it once it works. In selection
+  mode the status bar says `? help`.
 - **Preferences:** `F2` (or `,` in selection mode and the sidebar
   cursor) shows every setting of `config.toml` with the value in effect,
   where it comes from (`config.toml`, `default`, the locale,
@@ -967,7 +1008,7 @@ and a file written by a newer apron-tui is never written over.
 
 | Flag | Effect |
 |---|---|
-| `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. |
+| `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. A title no joined room has prints once you join it, on a server with a room list; if you later leave the room matched by its title (or a reconnect signs you in as a new guest), tail matches the title again. On a server without a room list, name the room by its id. An empty name is refused. |
 | `--name <name>` | The display name to ask for. |
 | `--json` | One JSON object per change, for scripts. |
 | `--resume[=name]` | Start each room where the last `--resume` run stopped, and save where this one is as it goes. See below. |
@@ -989,21 +1030,31 @@ never work (a bad certificate, not an Apron server) ends it instead.
 `tail` starts at the present: it prints messages sent after it started, not
 the room's history.
 
-With `--resume`, `tail` saves where it is in each room, and the next run
-with `--resume` starts there: what was sent in between prints first, oldest
-first, then the new messages. No message is skipped across a stop, a
-crash, or a power cut; the last few that printed before it (up to two
-seconds' worth) may print again. A room it has no position for yet prints from now, and says so.
-One exception: the positions file stays within 4 MiB. When rooms with
-very long ids would take it past that, the rooms with the longest ids
-lose their positions, and `tail` warns once with their count; on the next
-run they print from now, so what was sent to them in between is skipped.
-A file already over 4 MiB is replaced, and every room prints from now;
-`tail` leaves it as it is when a newer apron-tui wrote it, or while another
-`tail` with the same `--resume` name runs. An entry of a user id that is
-too long to fit goes once its rooms have gone, after the rooms with longer
-ids, yours included; a save that cannot fit at all is not written, and
-`tail` warns that it could not save the positions.
+With `--resume`, `tail` saves where it is in each room, and the next run with
+`--resume` starts there: what was sent in between prints first, oldest first,
+then the new messages. No message is skipped across a stop, a crash, or a
+power cut; the last few that printed before it (up to two seconds' worth) may
+print again. A room it has no position for yet prints from now, and says so.
+Two exceptions. On an account with more joined rooms than the room limit
+(5,000), the rooms that have a saved position keep their rows ahead of the
+others, run after run, so they resume as any room does. A room past the limit
+with no position prints new messages live only, not what was sent in between,
+and saves nothing; name it with `'#room'` to resume it from then on. A room
+that has a position and still gets no row (a thread whose parent you left, a
+position saved by a `'#room'` run past the limit, a lowered limit) waits: it
+prints nothing and keeps its position, `tail` says how many wait, and
+`'#room'` prints all it missed, once. Only a message moved into a waiting
+room from another room can print twice. And the positions file stays within
+4 MiB. When rooms with very
+long ids would take it past that, the rooms with the longest ids lose their
+positions, and `tail` warns once with their count; on the next run they print
+from now, so what was sent to them in between is skipped. A file already over
+4 MiB is replaced, and every room prints from now; `tail` leaves it as it is
+when a newer apron-tui wrote it, or while another `tail` with the same
+`--resume` name runs. An entry of a user id that is too long to fit goes once
+its rooms have gone, after the rooms with longer ids, yours included; a save
+that cannot fit at all is not written, and `tail` warns that it could not save
+the positions.
 
 - `--resume=name` keeps a separate set of positions, for example one per
   machine or per script (letters, digits, `_` and `-`, up to 32). Write it
@@ -1026,7 +1077,11 @@ Exit status: 0 after Ctrl-C; 1 when the server signs you out, sign-in fails,
 the address can never work, a config or state file is refused, or you answer
 no to an insecure connection; 2 when the command cannot start: a usage
 error, an address that is refused (an insecure connection without a terminal to ask on included), no account stored for the server, or a
-`'#room'` title that several rooms have.
+`'#room'` title that several joined rooms have. tail also exits 2 later, when
+a title it has not matched yet (at the start, or after the matched room left
+the room list) first comes in a room list that has several rooms with it
+(after a join, a rename, a reconnect or a new listing); while one room has
+the title, another room with it changes nothing.
 
 ### Examples
 
@@ -1055,13 +1110,25 @@ and its entry in `servers.toml`. It is local only: the server is not told, and
 the token stays valid there. To end it, use what the server offers. On apron-go
 a device token does not expire; sending `/invite-device <name>` again, with
 the same name, replaces it. That does not remove a passkey or session that
-someone added while signed in with the old token. Its lines show the
-address without its query ([Server addresses](#server-addresses)).
+someone added while signed in with the old token. When only local state was
+stored (as `tail --token-stdin --resume` leaves it), it says that no account
+or token was stored, unless it went past another process's sign-in (below),
+which may have saved a token: then it names the token. When it removes the
+token but cannot remove the rest of the state, it prints the token lines,
+then the error, and keeps the server in `servers.toml`; run it again once
+the error is fixed. Its lines show the address without its query
+([Server addresses](#server-addresses)).
 
 While another apron-tui process is signing in to that server, `logout` asks
 first (`y` or `yes`, then Return; `Ctrl+C` cancels). Unless stdin and stderr are
 both terminals it does not ask: it exits 1 and removes nothing. `--yes` goes on
 without asking.
+
+Exit status: 0 when something was removed, or for `--help`; 1 when
+nothing is stored for the server, when another process is signing in
+and logout does not go on, when servers.toml could not be changed, or
+on another error; 2 for a usage error (a bad flag or address, an extra
+argument, or no address when servers.toml lists none or several).
 
 ## `apron-tui check`
 
@@ -1090,11 +1157,18 @@ wss://chat.example/ws
 - `software` is what the server says it runs, when it says.
 - `sign-in` and `sign-up` are the ways to sign in and to make an account,
   in the server's order of preference.
-  `sign-up` is left out when it is the same as `sign-in`.
+  `sign-up` is left out when it would show the same as `sign-in`;
+  when `sign-in` shows nothing, a sign-up list the server sent that
+  shows nothing too says `(none)`.
 - `capabilities` are the features the server offers (spec section 4), in
-  alphabetical order so that two servers are easy to compare. A
-  long list goes on over several lines. An item with a comma in it is
-  shown in quotes, so it cannot pass for two.
+  alphabetical order so that two servers are easy to compare.
+
+A long `sign-in`, `sign-up` or `capabilities` list goes on over several
+lines, the label on the first only. An item with a comma, a `"` or a
+backslash in it, or one named `(none)`, is shown in quotes, its `"`
+and backslashes escaped, so it cannot pass for two, nor two items for
+one, nor a list of one for an empty list. Look-alike characters (such
+as curly quotes) are not caught.
 
 Without an address, every server in `servers.toml` is checked, with a
 blank line between them; two spellings of one address are checked once,
@@ -1199,7 +1273,12 @@ idle_after = "15m"
 - `notify_about`: what counts and rings, as the web client's "Notify me
   about": one or more of `"mentions"`, `"replies"` (to you), `"private"`
   (every message in private rooms), and `"joined"` (every message in rooms
-  you joined). The default is `["mentions", "replies", "private"]`.
+  you joined). The default is `["mentions", "replies", "private"]`. On a
+  server that lists its rooms, a joined room past the 5,000 rooms
+  apron-tui lists (an account with more) has no row in the sidebar: it
+  rings only for mentions and replies, never for being private or joined,
+  and no summary rings for what it missed. A room the server did not list
+  (one apron-tui learned from a message) is not that case.
 - `away_after`: how long after the terminal loses focus the status bar
   says `away`. The default is `"10s"`.
 - `idle_after`: how long without a key or the mouse the terminal stays

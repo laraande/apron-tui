@@ -12,6 +12,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
 
@@ -649,7 +650,7 @@ func FuzzCompletionRoomsChoose(f *testing.F) {
 		if got != before && got != before+id+" " {
 			t.Fatalf("id %q: draft %q", id, got)
 		}
-		if got != before && (!wholeID(id) || id != "" && got != "#"+id+" ") {
+		if got != before && (!render.IsA3ID(id) || id != "" && got != "#"+id+" ") {
 			t.Fatalf("id %q inserted but is no whole ID: %q", id, got)
 		}
 		checkGrid(t, m, 100, 30)

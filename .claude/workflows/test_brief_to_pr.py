@@ -327,9 +327,31 @@ class BriefToPr(unittest.TestCase):
         out = self.run_script(FIX_ARGS, results)
         for label in ("code review", "second code review"):
             prompt = self.call(out, label)["prompt"]
-            self.assertIn("every finding (at least one) names a file and line", prompt, label)
+            self.assertIn("when either of the skill's lines is missing", prompt, label)
             self.assertNotIn("your own only when you reviewed the worktree yourself",
                              prompt, label)
+
+    def test_code_review_prompt_allows_a_finding_outside_the_diff(self):
+        # Pins the prompt wording only; the agent, not the script, applies
+        # the rule, so the review results here are ordinary ones. The case
+        # behind it: wf_b48b1d97-58b, #453, where the forked skill left out
+        # both lines, one of its 10 findings was a stale comment outside
+        # main...HEAD, and the agent reviewed the whole branch again though
+        # all 10 held. One finding must still lie in the diff, and a printed
+        # line must still match the agent's.
+        changed = dict(FIXED, nontest_changed=True, fixed=["F1"])
+        results = clean(**{"code review": finding("F1"), "fix": changed,
+                           "re-check": NONE, "second code review": NONE})
+        out = self.run_script(FIX_ARGS, results)
+        for label in ("code review", "second code review"):
+            prompt = self.call(out, label)["prompt"]
+            self.assertIn("each other finding names a file and a line that exist in the "
+                          "worktree at HEAD or lie in that diff", prompt, label)
+            self.assertIn("at least one finding names a file and line in the worktree's "
+                          "`main...HEAD` diff", prompt, label)
+            self.assertIn("the line it did print (if any) matches yours", prompt, label)
+            self.assertNotIn("each name a file and a line that exist in the worktree at HEAD,"
+                             " inside the `main...HEAD` diff or not", prompt, label)
 
     def test_code_review_starts_an_empty_skill_once_more(self):
         # Pins the prompt wording only (#412, #415, #418, #423: the skill

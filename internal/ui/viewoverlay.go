@@ -89,6 +89,8 @@ func (m *Shell) snapView(p *paneData, it *item) {
 	// header's time.
 	v.head[len(v.head)-1] = glyph(m.dayWords(it.at, m.clock())+" "+it.at.In(m.zone()).Format("15:04"), stFaint)
 	v.msg, v.bkey = m.renderMessage(p, it), m.bodyKey(p, it, 0)
+	// The overlay draws the text as written (M3.3a3 B6): no mention.
+	v.msg.Mentions, v.bkey.ment = nil, mentionDeps{}
 	if r := v.msg.Reply; r != nil && !r.Unavailable && it.row.Reply != nil {
 		r.Author = viewAuthor(p, replyFrom(it.row.Reply), owners)
 		// The body's key names the quote's author as drawn here, so a
@@ -129,7 +131,7 @@ func reactorOwners(p *paneData, it *item) map[string]map[string]bool {
 // nameKey is the owners key of u's shown name; u is as shown.
 func nameKey(u *proto.User) string {
 	n, _ := u.Name.Get()
-	return sanitize.Key(sanitize.Name(n, u.UserID).String())
+	return sanitize.NameKey(n, u.UserID)
 }
 
 // whoReacted is B5's pieces: each reaction's key as the pane draws it and

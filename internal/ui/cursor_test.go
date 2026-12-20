@@ -91,8 +91,9 @@ func TestCursorKeys(t *testing.T) {
 	if m.cur.id != "rm-1a07d4" || badges(m) != "INSERT>SELECT" {
 		t.Errorf("Enter on the current room: current %q, stack %s", m.cur.id, badges(m))
 	}
-	// Keys without a binding type nothing; the pane's extras do nothing.
-	keys(m, "left", "x", "space", "shift+up", "pgup")
+	// Keys without a binding type nothing; Space does nothing here (Shift+Up
+	// and PgUp scroll the pane: TestCursorScrollsPane).
+	keys(m, "left", "x", "space")
 	if string(m.draft) != "" || badges(m) != "INSERT>SELECT>ROOMS" || m.cursor != m.cur {
 		t.Errorf("unbound keys: draft %q, stack %s", string(m.draft), badges(m))
 	}
@@ -427,6 +428,28 @@ func TestHelpFromInputPgUp(t *testing.T) {
 	keys(m, "f1", "pgup")
 	if badges(m) != "INSERT>HELP" {
 		t.Errorf("F1 PgUp: stack %s; want the help to stay on top", badges(m))
+	}
+}
+
+// The help opened from selection mode covers the pane too: the scroll keys
+// leave the selection where it was and ask for no page under it (the
+// second code review: PgUp moved it and loaded the older row unseen).
+func TestHelpFromSelectionKeepsSelection(t *testing.T) {
+	for _, k := range []string{"pgup", "pgdown", "shift+up", "shift+down"} {
+		m, asks := pagingShell(100, 40, gapView(true, nil))
+		keys(m, "esc", "k", "k")
+		sel, n := m.pv.sel, len(*asks)
+		cpress(m, "f1")
+		for range 3 {
+			cpress(m, k)
+		}
+		if badges(m) != "INSERT>SELECT>HELP" {
+			t.Errorf("F1 %s: stack %s; want the help to stay on top", k, badges(m))
+		}
+		keys(m, "esc")
+		if m.pv.sel != sel || len(*asks) != n || badges(m) != "INSERT>SELECT" {
+			t.Errorf("F1 %s×3 Esc: selection %+v (want %+v), asks %+v (want %d), stack %s", k, m.pv.sel, sel, *asks, n, badges(m))
+		}
 	}
 }
 

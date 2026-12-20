@@ -18,8 +18,10 @@ order, with their conflicts and Deferred items; backlog PRs to accept;
 how many are parked;
 stale branches and draft PRs; this machine's worktrees
 whose PR has merged with nothing left in them, which `make
-worktree-prune` would offer; and the `docs/PLAN.md` rows left
-`in review` whose pull requests have merged. It acts on nothing.
+worktree-prune` would offer; the `docs/PLAN.md` rows left
+`in review` whose pull requests have merged; and, in rex, the
+hand-check windows whose pull requests merged or closed, which `make
+worktree-prune` offers to close too. It acts on nothing.
 
 ## Intake: what goes into the backlog
 

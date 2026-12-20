@@ -31,11 +31,12 @@ help:
 	@echo "    RUNNER=pr             with the pull request's own runner (it adds a scenario command); never publishable"
 	@echo "    COMMENT=yes|no        post the report on the pull request without asking (default: ask)"
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
-	@echo "make handcheck-close      close the hand-check window a run here used (hc-<slug>) and stop its server; PR=73 or WINDOW=<label> as for the run"
+	@echo "make handcheck-close      close the hand-check window a run here used (hc-<slug>), stop its server and remove its run folder; PR=73 or WINDOW=<label> as for the run"
 	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
 	@echo "    DIR=<dir>             another directory for it"
 	@echo "make worktree-done BRANCH=fix/x  in the main checkout: remove fix/x's worktree and branch once its PR has merged and nothing is left in it"
-	@echo "make worktree-prune       in the main checkout: offer, one by one, each branch worktree worktree-done would remove"
+	@echo "make worktree-prune       in the main checkout: offer, one by one, each branch worktree worktree-done would remove,"
+	@echo "                          then (in rex) each hand-check window whose PRs merged or closed, to close"
 	@echo "make merge-drivers        set up the docs/BACKLOG.md merge driver in this repository's git config (make worktree runs it)"
 	@echo "make roi                  the maintainer's machine: measure the last 28 days for the site's tooling ROI page and push the numbers to gh-pages"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
@@ -83,7 +84,8 @@ handcheck:
 	go run ./tools/handcheck $(if $(RUNNER),with-pr-runner $(PR)) $(if $(PR),-pr $(PR)) $(if $(COMMENT),-comment $(COMMENT)) $(if $(PUBLISH),-publish $(PUBLISH)) $(HCFLAGS) $(HC)
 
 # The branch's hand-check window (hc-<slug>), every pane in it, by-hand
-# ones too: closing them stops the server (rex window close would not).
+# ones too: closing them stops the server (rex window close would not),
+# and its run folder is removed.
 handcheck-close:
 	go run ./tools/handcheck close $(if $(PR),-pr $(PR)) $(if $(WINDOW),-window $(WINDOW))
 
@@ -110,14 +112,19 @@ worktree:
 # a linked worktree, whose copy of it is a branch's, and a submodule. Only
 # the make command line sets BRANCH, which reaches the script through the
 # environment. gh runs without GH_TOKEN, so it uses the keyring's sign-in
-# (as make roi).
+# (as make roi). worktree-prune then, in a rex terminal, offers to close
+# each hand-check window whose pull requests have all merged or closed
+# (handcheck stale -close), whatever the worktrees' outcome; its exit is
+# the worse of the two.
 worktree-done: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRANCH))
 worktree-done:
 	$(if $(WT_BRANCH),,$(error usage: make worktree-done BRANCH=<type>/<slug>))
 	@env -u GH_TOKEN python3 -I -B .claude/scripts/worktree.py done "$$WT_BRANCH"
 
 worktree-prune:
-	@env -u GH_TOKEN python3 -I -B .claude/scripts/worktree.py prune
+	@env -u GH_TOKEN python3 -I -B .claude/scripts/worktree.py prune; s=$$?; \
+	if [ -n "$$REX_BLOCK" ]; then env -u GH_TOKEN go run ./tools/handcheck stale -close || s=1; fi; \
+	exit $$s
 
 # The merge driver .gitattributes names for docs/BACKLOG.md, in the shared
 # git config, so every worktree has it: the main checkout's copy of

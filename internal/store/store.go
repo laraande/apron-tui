@@ -38,7 +38,10 @@ type Store struct {
 	rooms map[string]*room
 	msgs  map[LogID]*Message
 	homed map[string]map[LogID]*Message // room_id -> messages homed there
-	reax  map[LogID]*reactionState      // message_id -> reaction sets
+	// senders is, per room, the users of the messages homed there, kept as
+	// they apply and drop (Senders).
+	senders map[string]*senderSet
+	reax    map[LogID]*reactionState // message_id -> reaction sets
 	// gone is, per moved message that Trim or a floor dropped, the log_id
 	// and room of its newest known snapshot. An older snapshot that would
 	// home it in another room is ignored, so a stale page of a room it moved
@@ -78,17 +81,18 @@ func New(cfg Config) *Store {
 		l = slog.New(slog.DiscardHandler)
 	}
 	return &Store{
-		cfg:    cfg,
-		log:    l,
-		rooms:  map[string]*room{},
-		msgs:   map[LogID]*Message{},
-		homed:  map[string]map[LogID]*Message{},
-		reax:   map[LogID]*reactionState{},
-		gone:   map[LogID]trimmed{},
-		raised: map[string]bool{},
-		lim:    cfg.Limits.WithDefaults(),
-		grown:  map[string]bool{},
-		seed:   maphash.MakeSeed(),
+		cfg:     cfg,
+		log:     l,
+		rooms:   map[string]*room{},
+		msgs:    map[LogID]*Message{},
+		homed:   map[string]map[LogID]*Message{},
+		senders: map[string]*senderSet{},
+		reax:    map[LogID]*reactionState{},
+		gone:    map[LogID]trimmed{},
+		raised:  map[string]bool{},
+		lim:     cfg.Limits.WithDefaults(),
+		grown:   map[string]bool{},
+		seed:    maphash.MakeSeed(),
 	}
 }
 
@@ -229,7 +233,7 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 	}
 	if old != nil {
 		m.Delivered = m.Delivered || old.Delivered
-		delete(s.homed[old.RoomID], id) // a move leaves the source room (§4.4)
+		s.unhome(old.RoomID, id) // a move leaves the source room (§4.4)
 		s.bytes -= msgSize(old)
 		s.touch(old.RoomID, id)
 	}
@@ -244,6 +248,7 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 		s.grown[m.RoomID] = true
 	}
 	hm[id] = m
+	s.senderSet(m.RoomID).add(m.From)
 	s.touch(m.RoomID, id)
 	return true
 }
@@ -261,7 +266,7 @@ func (s *Store) belowFloor(id, lg LogID, room string, move bool) {
 		return
 	}
 	if old != nil {
-		delete(s.homed[old.RoomID], id)
+		s.unhome(old.RoomID, id)
 		delete(s.msgs, id)
 		s.bytes -= msgSize(old)
 		s.touch(old.RoomID, id)

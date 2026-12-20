@@ -14,6 +14,7 @@ make handcheck           # this checkout as it is, with the scenarios it adds or
 make handcheck PR=73 HC=handcheck/m2.2f3.hc    # a scenario of this checkout instead
 make handcheck HCFLAGS=-step                   # stop before each step, until Enter
 make handcheck-close     # when done: close the run's window, stop its server (PR=73 too)
+go run ./tools/handcheck stale   # the hc-* windows whose pull requests merged or closed
 ```
 
 `PR=` builds and runs the pull request's code as you, at once: use it
@@ -148,6 +149,19 @@ ends, Ctrl-C and a closed pane included. Such a run can't be published.
 If a run is killed outright, the next one says how to remove the
 worktree it left.
 
+The runner's checkout can also be behind `main`: a scenario that uses a
+step `main`'s runner learned since then fails to parse. Before it parses
+a scenario, the runner looks for commits on `origin/main` that change
+`tools/handcheck` (its tests aside) and that its checkout lacks: the
+base it fetched for a `PR=` run, else the `origin/main` you last
+fetched (`git fetch origin main` refreshes it). If it finds any, it
+lists the first five, counts the rest, and says to update first:
+`git pull` on main, or rebase a branch onto `origin/main` (the planner
+rebases slice and fix branches: docs/PROCESS.md, "Rebasing a branch").
+For a `PR=` run it offers `RUNNER=pr` only when the pull request's
+runner has those commits; run with `RUNNER=pr` and behind, it says the
+pull request's branch needs them. Then it runs anyway.
+
 It needs `../apron-server-go` beside this repository with the commit named
 in `handcheck.conf`, and rex 0.1.0-preview.23 or later: run it in a rex
 terminal, which sets `REX_BLOCK` (the runner uses that terminal's
@@ -182,11 +196,18 @@ Policy allows only that one), and works without it.
 
 Every run starts from nothing: aprond with `--store memory` on a free
 port of 127.0.0.1, and empty config and state folders for apron-tui in
-the user cache directory (`~/Library/Caches/handcheck/run` on macOS),
-replaced by the next run. Before anything runs apron-tui (`login` too),
-the runner checks that `client-env` places both its config and its state
-there, and that every variable of it points into that folder, so
-apron-tui never reads your own config, accounts or servers. aprond makes a
+its window's run folder in the user cache directory
+(`~/Library/Caches/handcheck/runs/<window>` on macOS), replaced by the
+next run in that window and removed by `make handcheck-close` or
+`stale -close`, and by nothing else: a window closed another way (`rex
+window close`, the rex app) leaves its folder. Each window label has
+its own, so runs of parallel sessions in windows of their own leave
+each other's files alone; two runs in windows of one label (or of
+labels that differ only in case, on macOS) share one. Before anything
+runs apron-tui (`login` too), the runner checks that `client-env`
+places both its config and its state there, and that every variable of
+it points into that folder, so apron-tui never reads your own config,
+accounts or servers. aprond makes a
 `#General` room of its own.
 
 The window is the branch's: `hc-<slug>`, the slug being the checked-out
@@ -196,7 +217,9 @@ characters other than a-z and 0-9 made one `-` (`fix/foo-bar` →
 working in parallel, each in its own worktree, get one each unless
 their branches end in the same slug (`m2/sidebar` and `design/sidebar`).
 On `main` or a detached HEAD it is `hc-pr<n>` for `PR=<n>`, else
-`handcheck`; `-window` names another. `RUNNER=pr` uses the window of
+`handcheck`; `-window` names another, made of letters, digits, `.`,
+`_` and `-`, not starting with `.`, `_` or `-` (it names the run
+folder too). `RUNNER=pr` uses the window of
 the checkout it is run from. The runner makes the window when it is
 not there, and prints its name at the end. It keeps the panes as they
 ended, and the server runs on until the next run in that window, so
@@ -207,6 +230,18 @@ close a window when you are done with it: `make handcheck-close`, with
 the run's `PR=` (or `WINDOW=<label>` for a window named otherwise),
 closes the window and every pane in it, which stops the server (`rex
 window close` alone leaves the programs running).
+
+A session that ends before that leaves its window open.
+`go run ./tools/handcheck stale` lists this rex session's `hc-*`
+windows whose pull requests have all merged or closed: those whose
+branch names the window (`hc-<slug>`) or whose number does
+(`hc-pr<N>`, a fork's pull request too), among the newest 300. A
+window is kept when an open pull request names it, when none does, or
+when a local branch names it that no merged or closed pull request
+came from (`chore/reused`, after `fix/reused` merged).
+`make worktree-prune`, in a rex
+terminal, then asks for each whether to close it (as
+`make handcheck-close` does), and `/maintain` lists them (its list 8).
 
 ## The scenario language
 
@@ -228,7 +263,7 @@ scenario.
 | `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start. The runner stays signed in as `me` too, so `post me` and `room … by me` act as you on another client |
 | `me guest [NAME]` | the client's account as a guest: a new user on every start, so no step can name `me` (`with me`, `mention me`, `post me`, `by me`) |
 | *(no `me`)* | first run: no servers, the welcome screen (unless a `servers-entry` step lists one) |
-| `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner |
+| `user NAME guest [DISPLAY] [id ID]`, `user NAME email ADDRESS [id ID]` | another user, who posts from the runner. `id ID` asks aprond for that `user_id`, so a scenario can type `@ID`; the step fails when aprond gives another (taken, or not one it accepts), and a scenario that asks for one id twice (case apart; once per server) is refused before anything starts. Only a last pair `id ID` is the request: `user x guest id` names the display "id". Without it aprond picks one (`guest_<n>`, `user_<n>`) |
 | `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. USER may be `me` (after `me email`): the room is made by your account. Without `with`, the room is one you have not joined, unless USER is `me` |
 | `post USER ROOM TEXT [mention NAME...]` | USER posts in the room (joining it first if needed), mentioning the names (`me` too) in `body.mentions`. `post me ROOM TEXT` posts as you from the runner's own connection (after `me email`): your own message, sent from another client |
 | `servers-entry ADDRESS` | adds a `[[server]]` with `address = ADDRESS`, as written, to the end of apron-tui's `servers.toml` in the run's config folder: before `me`, it comes before the account's own address (login keeps it, adds its own after); a running apron-tui reads it at its next `start`. For an entry apron-tui refuses, such as `servers-entry "https://x.example/ws?key=s"`; no control characters |

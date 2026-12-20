@@ -1,5 +1,7 @@
 package client
 
+import "slices"
+
 // RoomRules works out the RoomList a session sends before each of its
 // events, with the session's own room rules (roomlist.go), for tests
 // that feed a UI a session's events by hand. The session does not use
@@ -17,7 +19,8 @@ package client
 type RoomRules struct {
 	sb sidebar
 	// relisting: the connection went Listing and no full listing came
-	// yet. Live then means the listing was refused (the loop's listID
+	// yet (a relist of one room, relist.go, changes no state). Live then
+	// means the listing was refused (the loop's listID
 	// reply, N62, N84): applyList always sends RoomsListed first.
 	relisting bool
 }
@@ -60,7 +63,11 @@ func (rr *RoomRules) Apply(ev Event) (RoomList, bool) {
 		if !ev.Partial {
 			rr.relisting = false
 		}
-		sb.listing(ev.Joined, ev.Partial)
+		joined := ev.Joined
+		if len(ev.NoRow) > 0 {
+			joined = slices.DeleteFunc(slices.Clone(joined), func(r Room) bool { return slices.Contains(ev.NoRow, r.ID) })
+		}
+		sb.listing(joined, ev.Partial)
 	case RoomRecovered:
 		sb.recovered(ev.RoomID)
 	case RoomRecovery:

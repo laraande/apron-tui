@@ -1,25 +1,31 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
 // /invite and /remove (slice M3.2a4, docs/briefs/M3.2a4.md,
 // docs/DESIGN.md §8.15 and §8.7; spec 4.2.2): an add of someone to, or a
 // remove from, the room or thread in view, by user_id, through the outbox
-// (client.Session.AddMember, RemoveMember), with no row. The lookup of a
-// person by name is a5's.
+// (client.Session.AddMember, RemoveMember), with no row. Slice M3.2a5
+// (docs/briefs/M3.2a5.md) finds the person by name too, through the
+// client's people index (client.PeopleIndex).
 
 // memberNote is what an add's or remove's note keeps for its end texts
-// (B3): whether it adds, and the ID typed, cut (B4).
+// (a4 B3; a5 B3, B7): whether it adds, the person as the texts name them
+// (the kept name, or the ID typed), cut, and the argument as typed, cut,
+// for a failed entry's line.
 type memberNote struct {
-	add  bool
-	user string
+	add   bool
+	user  string
+	typed string
 }
 
 // verb and wording of the kinds of write.
@@ -93,11 +99,20 @@ func (m *Shell) memberCmd(text string, f []string, add bool) tea.Cmd {
 		// B6, N158: none counts as below.
 		return m.say(srv+" is too old to "+memberWords(add)+": nothing sent", stWarn)
 	}
-	if !proto.ValidOpaqueID(id) {
+	// a5 B1: the lookup before the ID's validity, on the last index built.
+	idx := m.peopleOf(i)
+	arg := id
+	found := idx.Find(arg)
+	switch {
+	case found.N > 1:
+		return m.say(m.matchesText(arg, found), stWarn) // a5 B4
+	case found.N == 1:
+		id = found.People[0].UserID // a5 B5: the exact user_id, as the index holds it
+	case !proto.ValidOpaqueID(id):
 		return m.say("no one here is called @"+m.cutWords(id).String(), stWarn)
 	}
 	if !add && id == s.youID {
-		return m.say("/leave leaves the room", stWarn) // B8
+		return m.say("/leave leaves the room", stWarn) // a4 B8, a5 B6
 	}
 	var key uint64
 	var err error
@@ -113,7 +128,9 @@ func (m *Shell) memberCmd(text string, f []string, add bool) tea.Cmd {
 	}
 	saved := m.accepted(text)
 	name := m.roomName(i, ref.id)
-	n := &memberNote{add: add, user: m.cutWords(id).String()}
+	// a5 B10: a person a name took is named with the ID it took.
+	byName := found.N == 1 && !strings.EqualFold(id, arg)
+	n := &memberNote{add: add, user: m.personWords(idx, id, byName), typed: m.cutWords(arg).String()}
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
@@ -156,14 +173,79 @@ func (m *Shell) memberDone(i int, d client.MemberDone) tea.Cmd {
 	return m.say(n.done()+name, stFaint)
 }
 
-// memberLine is the line of a failed member entry e (B10): as typed, the
-// ID cut as B4 says.
-func (m *Shell) memberLine(e client.OutboxEntry) string {
+// memberLine is the line of a failed member entry e (a4 B10, a5 B7): as
+// typed, the argument cut as a4's B4 says, from the command's note; the
+// user_id of the entry when no note is held.
+func (m *Shell) memberLine(e client.OutboxEntry, note *memberNote) string {
 	word := "/remove @"
 	if e.Method == proto.MethodRoomJoin {
 		word = "/invite @"
 	}
+	if note != nil && note.typed != "" {
+		return word + note.typed
+	}
 	return word + m.cutWords(e.User).String()
+}
+
+// peopleOf is server i's people index as last built (a5 B8); empty for a
+// server with no session.
+func (m *Shell) peopleOf(i int) *client.PeopleIndex {
+	if m.people != nil {
+		return m.people(i)
+	}
+	if s := m.servers[i].session; s != nil {
+		return s.People()
+	}
+	return nil
+}
+
+// memberIDCut is how many cells of a user_id the matches text shows (a5
+// B4).
+const memberIDCut = 20
+
+// matchesText is the warning of an argument that names two or more people
+// (a5 B4): the count and the first user_ids, each as sanitize.Ident shows
+// it, cut, with [≈] after one that Ident would change.
+func (m *Shell) matchesText(arg string, f client.Found) string {
+	ell := m.glyphs().ell
+	ids := make([]string, 0, len(f.People)+1)
+	for _, p := range f.People {
+		ids = append(ids, m.idWords(p.UserID))
+	}
+	if f.N > len(f.People) {
+		ids = append(ids, ell)
+	}
+	return "@" + m.cutWords(arg).String() + " matches " + strconv.Itoa(f.N) + " people: use the user_id (" + strings.Join(ids, ", ") + ")"
+}
+
+// idWords is a user_id as the texts show it (a5 B4, B10): through
+// sanitize.Ident, cut to memberIDCut cells, with [≈] after one that Ident
+// would change.
+func (m *Shell) idWords(id string) string {
+	t := cutCells(sanitize.Ident(id), memberIDCut, m.glyphs().ell).String()
+	if !sanitize.IdentUnchanged(id) {
+		t += " [≈]"
+	}
+	return t
+}
+
+// personWords is how the texts name the person with user_id id (a5 B3):
+// as the pane names an author (N86, authorName): the kept name, with the
+// user_id when another person of the index has its collision key or it
+// starts with ~, @ or #; the ID itself when the index holds no name for
+// it. Cut to changeCut cells. With byName (a5 B10: found by a name that
+// is not the user_id under case folding) the name is followed by
+// (@user_id) whatever the rest says, the name cleaned and cut as above.
+func (m *Shell) personWords(idx *client.PeopleIndex, id string, byName bool) string {
+	if p, ok := idx.ByID(id); ok && p.Name != "" {
+		if byName {
+			name := cutCells(sanitize.Name(p.Name, p.UserID), changeCut, m.glyphs().ell).String()
+			return name + " (@" + m.idWords(p.UserID) + ")"
+		}
+		u := &proto.User{UserID: p.UserID, Name: proto.Some(p.Name)}
+		return cutCells(authorName(u, idx.Twin(p)), changeCut, m.glyphs().ell).String()
+	}
+	return m.cutWords(id).String()
 }
 
 // memberFailedWords are the words of failed member entry e of server s

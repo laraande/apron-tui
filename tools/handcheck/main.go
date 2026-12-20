@@ -12,8 +12,9 @@
 // handcheck/README.md of the project that uses it; the project file,
 // handcheck.conf, says how to build and run its client and server. Every
 // run starts from an empty server and empty client files, kept in the
-// user's cache directory under handcheck/run until the next run; the
-// panes stay open so the last screens can be read.
+// user's cache directory under handcheck/runs/<window> until the next run
+// in that window or until the window is closed; the panes stay open so
+// the last screens can be read.
 package main
 
 import (
@@ -51,6 +52,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) > 0 && args[0] == "close" {
 		return closeCmd(args[1:], stdout)
 	}
+	if len(args) > 0 && args[0] == "stale" {
+		return staleCmd(args[1:], stdin, stdout)
+	}
 	if len(args) > 0 && args[0] == "with-pr-runner" {
 		return withPRRunner(args[1:], stdin, stdout)
 	}
@@ -74,6 +78,14 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	// A -window label no run directory can take stops the run here,
+	// before it fetches, builds or closes anything; the default label is
+	// checked once it is known, below.
+	if *window != "" {
+		if err := checkRunLabel(*window); err != nil {
+			return err
+		}
 	}
 	var cols, rows int
 	if _, err := fmt.Sscanf(*size, "%dx%d", &cols, &rows); err != nil || cols < 20 || rows < 5 {
@@ -111,11 +123,11 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		*ref, what = head, "pull request "+*pr
 		changesRunner = prChangesRunner(checkout, head, baseRef)
 		if len(scripts) == 0 {
-			cache, err := os.UserCacheDir()
+			base, err := handcheckBase()
 			if err != nil {
 				return err
 			}
-			dir := filepath.Join(cache, "handcheck", "pr", *pr)
+			dir := filepath.Join(base, "pr", *pr)
 			if scripts, err = prScenarios(checkout, head, baseRef, *folder, dir); err != nil {
 				return err
 			}
@@ -130,8 +142,33 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(scripts) == 0 {
 		return fmt.Errorf("%s adds or changes no %s/*.hc against %s: name a scenario (make handcheck HC=%s/<name>.hc)", what, *folder, *baseBranch, *folder)
 	}
+	// The runner is the checkout make runs in: say so before parsing if
+	// main has runner changes it lacks (a scenario may use one). Against
+	// the base just fetched for a pull request, else the remote-tracking
+	// ref the scenarios were found against; no ref, no notice.
+	behindRef, lastFetched := baseRef, false
+	if behindRef == "" && refRE.MatchString(*remote) && refRE.MatchString(*baseBranch) && !strings.Contains(*baseBranch, "..") {
+		behindRef, lastFetched = "refs/remotes/"+*remote+"/"+*baseBranch, true
+	}
+	if runnerDir, err := os.Getwd(); err == nil && behindRef != "" {
+		if commits, err := runnerBehind(runnerDir, "HEAD", behindRef); err == nil && len(commits) > 0 {
+			n := behind{commits: commits, runnerDir: runnerDir, remote: *remote, base: *baseBranch, pr: *pr, lastFetched: lastFetched}
+			if *pr != "" {
+				// With RUNNER=pr this runner is the pull request's head.
+				self, err1 := git(runnerDir, "rev-parse", "HEAD")
+				prHead, err2 := git(runnerDir, "rev-parse", *ref+"^{commit}")
+				n.prRunner = err1 == nil && err2 == nil && self == prHead
+				prCommits, err := runnerBehind(runnerDir, *ref, behindRef)
+				n.prBehind = err != nil || len(prCommits) > 0
+			}
+			fmt.Fprint(stdout, behindNotice(n))
+		}
+	}
 	if *window == "" {
 		*window = windowLabel(checkoutBranch(checkout), *pr)
+	}
+	if err := checkRunLabel(*window); err != nil {
+		return err
 	}
 	o := options{checkout: checkout, ref: *ref, stepMode: *stepMode, prDir: prDir,
 		timeout: *timeout, cols: cols, rows: rows, session: *session, window: *window}

@@ -171,8 +171,8 @@ type MarkAsk struct {
 // Rooms: what the status bar counts (K2 of PR #206's code review); a room
 // whose R moved only past posts of yours is in Rooms, to be saved, and not
 // in Cleared. Dropped: the session dropped the ask whole, as the room's log
-// started over or the account changed before it applied (MarkAsk.User,
-// .Epoch); Rooms and Cleared are then empty, no thread's mark is cleared,
+// started over or the account changed before it applied (MarkAsk.User,.
+// Epoch); Rooms and Cleared are then empty, no thread's mark is cleared,
 // and the UI says to mark again.
 type Marked struct {
 	ID      uint64
@@ -507,6 +507,23 @@ func (st *sessionState) leftRead(room, why string) {
 	// again (found by the re-check of the M2.2h3 fixes). Its threads'
 	// stay, as they stay in the UI.
 	delete(st.bare, room)
+}
+
+// dropRead forgets what the session holds in memory of a joined room with
+// no row that the store dropped: its R, watermark, thread position
+// and that it was listed, as if it were never heard of. The saved read
+// cursor and checkpoint stay: the positions file bounds them. A listing
+// that names it again takes it as a room first listed.
+func (st *sessionState) dropRead(room string) {
+	st.forgetRead(room, "dropped")
+	delete(st.marks, room)
+	delete(st.provisional, room)
+	delete(st.joined, room)
+	delete(st.listedRooms, room)
+	delete(st.bare, room)
+	delete(st.threadNewest, room)
+	delete(st.threadSent, room)
+	delete(st.opened, room)
 }
 
 // markRoom takes the room's watermark when the session first sees it
@@ -874,6 +891,13 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 func (st *sessionState) missed(emit func(Event)) {
 	for room, rs := range st.reads {
 		if rs.direct {
+			continue
+		}
+		if st.rowless(room) {
+			// no row, no missed ring. Its recovery ends here, as one
+			// that lost its track: a stale start would ring later, once
+			// it has a row, for what rang live meanwhile.
+			rs.recovering, rs.joinRing = false, false
 			continue
 		}
 		t := st.tracks[room]

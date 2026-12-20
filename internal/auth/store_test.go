@@ -206,7 +206,7 @@ func TestAccountFileNewer(t *testing.T) {
 		t.Errorf("the newer file was changed: %s", b)
 	}
 	// logout, asked for by the user, still removes it.
-	if err := s.Remove(addr, false); err != nil || has(t, s) {
+	if _, err := s.Remove(addr, false); err != nil || has(t, s) {
 		t.Errorf("Remove: %v", err)
 	}
 }
@@ -461,19 +461,19 @@ func TestRemoveWhileBusy(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	defer l.Unlock()
-	if err := s.Remove(addr, false); !errors.Is(err, ErrLockBusy) {
+	if _, err := s.Remove(addr, false); !errors.Is(err, ErrLockBusy) {
 		t.Errorf("Remove = %v", err)
 	}
 	if !has(t, s) {
 		t.Fatal("removed while busy")
 	}
-	if err := s.Remove(addr, true); err != nil {
+	if _, err := s.Remove(addr, true); err != nil {
 		t.Fatal(err)
 	}
 	if has(t, s) {
 		t.Error("force did not remove")
 	}
-	if err := s.Remove(addr, false); err != nil {
+	if _, err := s.Remove(addr, false); err != nil {
 		t.Errorf("Remove of nothing: %v", err)
 	}
 }
@@ -489,7 +489,7 @@ func TestBusyError(t *testing.T) {
 	if _, err := s.Busy(addr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Busy = %v", err)
 	}
-	if err := s.Remove(addr, true); !errors.Is(err, persist.ErrUnsafe) {
+	if _, err := s.Remove(addr, true); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Remove = %v", err)
 	}
 }
@@ -513,7 +513,7 @@ func TestUnlockedPathsCheckDirs(t *testing.T) {
 	if _, err := s.Has(addr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Has = %v", err)
 	}
-	if err := s.Remove(addr, true); !errors.Is(err, persist.ErrUnsafe) {
+	if _, err := s.Remove(addr, true); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Remove = %v", err)
 	}
 	if _, err := os.Lstat(filepath.Join(moved, persist.ServerKey(addr), AccountFile)); err != nil {
@@ -542,7 +542,7 @@ func TestRemove(t *testing.T) {
 	if !has(t, s) {
 		t.Error("Has = false")
 	}
-	if err := s.Remove(addr, false); err != nil {
+	if _, err := s.Remove(addr, false); err != nil {
 		t.Fatal(err)
 	}
 	if has(t, s) {
@@ -550,6 +550,83 @@ func TestRemove(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(sd, persist.ServersDir)); err != nil {
 		t.Errorf("the servers directory went too: %v", err)
+	}
+}
+
+// Remove reports whether it removed an account file, whether or not the
+// file reads: logout picks its words from it, under the lock.
+func TestRemoveReportsAccount(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		file []byte // account.json written over a saved one; nil: saved as is
+		dir  bool   // only the server's directory, no account file
+		none bool   // nothing stored
+		want bool
+	}{
+		{name: "nothing stored", none: true},
+		{name: "state without account", dir: true},
+		{name: "account", want: true},
+		{name: "garbage", file: []byte("\x00garbage"), want: true},
+		{name: "newer version", file: []byte(`{"version":2,"address":"wss://chat.example/","scheme":"token","token":"t"}`), want: true},
+		{name: "another address", file: []byte(`{"version":1,"address":"wss://other.example/","scheme":"token","token":"t"}`), want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, sd := newStore(t)
+			switch {
+			case tc.none:
+			case tc.dir:
+				if _, err := persist.EnsureServerDir(sd, addr); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				save(t, s, Account{Scheme: "token", Token: "t1"})
+				if tc.file != nil {
+					if err := os.WriteFile(accountPath(sd), tc.file, 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			got, err := s.Remove(addr, false)
+			if err != nil || got != tc.want {
+				t.Errorf("Remove = %v, %v; want %v, nil", got, err, tc.want)
+			}
+			if has(t, s) {
+				t.Error("still there")
+			}
+		})
+	}
+	// Busy without force removes nothing and reports no account.
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1"})
+	l, ok, err := persist.TryLock(filepath.Join(filepath.Dir(accountPath(sd)), LockFile))
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer l.Unlock()
+	if got, err := s.Remove(addr, false); got || !errors.Is(err, ErrLockBusy) {
+		t.Errorf("Remove while busy = %v, %v", got, err)
+	}
+	// Forced while busy, it removes the account file and says so.
+	if got, err := s.Remove(addr, true); !got || err != nil {
+		t.Errorf("Remove forced while busy = %v, %v; want true, nil", got, err)
+	}
+	if has(t, s) {
+		t.Error("force did not remove")
+	}
+	// Forced past a sign-in with no account file: that sign-in may save
+	// one before the directory goes, so a token may have been stored.
+	s, sd = newStore(t)
+	dir, err := persist.EnsureServerDir(sd, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l2, ok, err := persist.TryLock(filepath.Join(dir, LockFile))
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer l2.Unlock()
+	if got, err := s.Remove(addr, true); !got || err != nil {
+		t.Errorf("Remove forced past a sign-in, no account = %v, %v; want true, nil", got, err)
 	}
 }
 
@@ -1073,7 +1150,7 @@ func TestSignedRefusesLostLock(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := s.Remove(addr, true); err != nil {
+			if _, err := s.Remove(addr, true); err != nil {
 				t.Fatal(err)
 			}
 			var bobs []byte

@@ -407,6 +407,93 @@ func TestN10_LogoutIsLocalOnly(t *testing.T) {
 	}
 }
 
+// N68: tail --token-stdin --resume stores state but no account; logout
+// then removes the state and says no token was stored.
+func TestLogoutStateWithoutAccount(t *testing.T) {
+	const addr = "wss://chat.example/ws"
+	sd := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(sd, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := persist.WritePrivate(filepath.Join(dir, "tail.json"), []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	code, stdout, stderr := logoutRun(t, cfg, sd, false, "", addr)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	want := "Removed the local state for wss://chat.example/ws; no account or token was stored for it.\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	if _, err := os.Lstat(dir); err == nil {
+		t.Error("the server's state directory is still there")
+	}
+}
+
+// An account file that does not parse, or is not one this build reads,
+// still counts as a stored token: the two lines about the token stay.
+func TestLogoutUnreadableAccount(t *testing.T) {
+	const addr = "wss://chat.example/ws"
+	for _, tc := range []struct {
+		name string
+		file string
+	}{
+		{"garbage", "\x00garbage"},
+		{"newer version", `{"version":2,"address":"wss://chat.example/ws","scheme":"token","token":"t"}`},
+		{"another address", `{"version":1,"address":"wss://other.example/ws","scheme":"token","token":"t"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
+			if err := os.WriteFile(path, []byte(tc.file), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cfg := filepath.Join(t.TempDir(), "cfg")
+			code, stdout, stderr := logoutRun(t, cfg, sd, false, "", addr)
+			if code != 0 {
+				t.Fatalf("exit %d: %s", code, stderr)
+			}
+			want := "Removed the local token and state for wss://chat.example/ws.\nThe server was not told: the token stays valid there. To end it, use what the server offers.\n"
+			if stdout != want {
+				t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+			}
+			if _, err := os.Lstat(filepath.Dir(path)); err == nil {
+				t.Error("the server's state directory is still there")
+			}
+		})
+	}
+}
+
+// State only and listed in servers.toml: one line, the entry gone.
+func TestLogoutStateWithoutAccountListed(t *testing.T) {
+	const addr = "wss://chat.example/ws"
+	sd := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(sd, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	if err := config.WriteServers(cfg, []config.Server{{Address: addr}}); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := logoutRun(t, cfg, sd, false, "", addr)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	want := "Removed the local state for wss://chat.example/ws; no account or token was stored for it.\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	if _, err := os.Lstat(dir); err == nil {
+		t.Error("the server's state directory is still there")
+	}
+	if c, err := config.Load(cfg); err != nil || len(c.Servers) != 0 {
+		t.Errorf("servers.toml: %+v %v", c, err)
+	}
+}
+
 // docs/DESIGN.md §7.5: when another process holds the token lock, logout
 // asks; without a terminal it refuses unless --yes.
 func TestLogoutAsksWhenBusy(t *testing.T) {
@@ -427,12 +514,96 @@ func TestLogoutAsksWhenBusy(t *testing.T) {
 	if _, err := os.Lstat(path); err != nil {
 		t.Fatal("removed after no")
 	}
-	if code, _, stderr := logoutRun(t, cfg, sd, true, "y\n", addr); code != 0 {
-		t.Errorf("answered yes: exit %d: %s", code, stderr)
+	// Forced past the lock, the account file was removed: N10's lines.
+	want := "Removed the local token and state for wss://chat.example/.\nThe server was not told: the token stays valid there. To end it, use what the server offers.\n"
+	if code, stdout, stderr := logoutRun(t, cfg, sd, true, "y\n", addr); code != 0 || stdout != want {
+		t.Errorf("answered yes: exit %d: %s%s", code, stdout, stderr)
 	}
-	sd, _ = storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
-	if code, _, stderr := logoutRun(t, cfg, sd, false, "", "--yes", addr); code != 0 {
-		t.Errorf("--yes: exit %d: %s", code, stderr)
+	sd, path = storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
+	l2, ok, err := persist.TryLock(filepath.Join(filepath.Dir(path), auth.LockFile))
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer l2.Unlock()
+	if code, stdout, stderr := logoutRun(t, cfg, sd, false, "", "--yes", addr); code != 0 || stdout != want {
+		t.Errorf("--yes: exit %d: %s%s", code, stdout, stderr)
+	}
+}
+
+// N10: forced past a running sign-in, logout can't tell that no token was
+// saved before the directory went, so it says the token stays valid.
+func TestLogoutForcedPastSignInStateOnly(t *testing.T) {
+	const addr = "wss://chat.example/ws"
+	sd := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(sd, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, ok, err := persist.TryLock(filepath.Join(dir, auth.LockFile))
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer l.Unlock()
+	code, stdout, stderr := logoutRun(t, filepath.Join(t.TempDir(), "cfg"), sd, false, "", "--yes", addr)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	want := "Removed the local token and state for wss://chat.example/ws.\nThe server was not told: the token stays valid there. To end it, use what the server offers.\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+}
+
+// State only, and servers.toml can't be changed: the state line, then the
+// servers.toml error, exit 1.
+func TestLogoutStateWithoutAccountListUnwritable(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only directory")
+	}
+	const addr = "wss://chat.example/ws"
+	sd := filepath.Join(t.TempDir(), "state")
+	if _, err := persist.EnsureServerDir(sd, addr); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	if err := config.WriteServers(cfg, []config.Server{{Address: addr}}); err != nil {
+		t.Fatal(err)
+	}
+	mustChmod(t, cfg, 0o500)
+	restoreMode(t, cfg, 0o700)
+	code, stdout, stderr := logoutRun(t, cfg, sd, false, "", addr)
+	if code != 1 || !strings.Contains(stderr, "logout: could not remove the server from servers.toml") {
+		t.Errorf("exit %d: %s", code, stderr)
+	}
+	want := "Removed the local state for wss://chat.example/ws; no account or token was stored for it.\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+}
+
+// N10: when the account file went but the rest of the state could not,
+// logout still says the token stays valid on the server, then the error.
+func TestLogoutAccountGoneStateStays(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root removes from a read-only directory")
+	}
+	const addr = "wss://chat.example/ws"
+	sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
+	sub := filepath.Join(filepath.Dir(path), "stuck")
+	mustMkdir(t, sub, 0o700)
+	mustWriteFile(t, filepath.Join(sub, "x"), nil, 0o600)
+	mustChmod(t, sub, 0o500)
+	restoreMode(t, sub, 0o700)
+	code, stdout, stderr := logoutRun(t, filepath.Join(t.TempDir(), "cfg"), sd, false, "", addr)
+	if code != 1 || !strings.Contains(stderr, "logout: ") {
+		t.Errorf("exit %d: %s", code, stderr)
+	}
+	want := "Removed the local token and state for wss://chat.example/ws.\nThe server was not told: the token stays valid there. To end it, use what the server offers.\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	if _, err := os.Lstat(path); err == nil {
+		t.Error("the account file is still there")
 	}
 }
 

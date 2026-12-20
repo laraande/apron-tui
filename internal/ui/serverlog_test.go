@@ -376,3 +376,23 @@ func TestServerLogPartialListing(t *testing.T) {
 		}
 	}
 }
+
+// a listing that left joined rooms without a row says how many; the
+// first count is every joined room.
+func TestServerLogCountsJoinedRoomsWithoutRow(t *testing.T) {
+	m, _ := logShell()
+	rooms := client.RoomsListed{
+		Joined: []client.Room{{ID: "g", Title: "general"}, {ID: "o", Title: "ops"}, {ID: "p", Title: "pit"}},
+		NoRow:  []string{"o", "p"},
+	}
+	feed(m, st(client.Connecting), st(client.Listing), serverMsg{0, rooms})
+	var got string
+	for _, l := range logTexts(m, 0) {
+		if strings.Contains(l, "rooms listed") {
+			got = l
+		}
+	}
+	if want := "09:50:00  rooms listed: 3 joined, 2 without a row"; got != want {
+		t.Errorf("log %q, want %q", got, want)
+	}
+}

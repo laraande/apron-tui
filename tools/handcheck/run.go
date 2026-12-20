@@ -82,26 +82,22 @@ func (r *runner) ph(extra map[string]string) map[string]string {
 // prepare makes the run's directory, builds both programs, and starts the
 // server in its pane.
 func (r *runner) prepare(checkout string, steps []step) error {
-	cache, err := os.UserCacheDir()
+	base, err := handcheckBase()
 	if err != nil {
 		return err
 	}
-	base := filepath.Join(cache, "handcheck")
 	r.base = base
-	// Panes of the last run still use its files: close them first.
+	// Panes of the window's last run still use its files: close them
+	// first.
 	if err := r.rex.clear(); err != nil {
 		return err
 	}
-	r.dir = filepath.Join(base, "run")
-	if err := os.RemoveAll(r.dir); err != nil {
+	// The window's own run directory: another session's run, in its own
+	// window, keeps its files.
+	if r.dir, err = freshRunDir(base, r.rex.window); err != nil {
 		return err
 	}
 	r.config, r.state = filepath.Join(r.dir, "config"), filepath.Join(r.dir, "state")
-	for _, d := range []string{r.config, r.state} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			return err
-		}
-	}
 	// Before anything runs the client (login too): it must not reach the
 	// user's own files.
 	if err := r.checkEnv(r.clientEnv()); err != nil {
@@ -449,14 +445,18 @@ func (r *runner) doUser(a []string) error {
 	if err != nil {
 		return err
 	}
-	if a[1] == "guest" {
-		display := a[0]
-		if len(a) > 2 {
-			display = a[2]
+	form, id, _ := userForm(a)
+	if form[1] == "guest" {
+		display := form[0]
+		if len(form) > 2 {
+			display = form[2]
 		}
-		err = act.guest(display)
+		err = act.guest(display, id)
 	} else {
-		_, err = act.email(a[2], r.codeFor())
+		_, err = act.email(form[2], id, r.codeFor())
+	}
+	if err == nil && id != "" && act.userID != id {
+		err = fmt.Errorf("user %s: asked for user_id %q, the server gave %q (taken, or not one it accepts)", a[0], id, act.userID)
 	}
 	if err != nil {
 		act.close()
@@ -493,7 +493,7 @@ func (r *runner) doMe(a []string) error {
 		if err != nil {
 			return err
 		}
-		tok, err := act.email(a[1], r.codeFor())
+		tok, err := act.email(a[1], "", r.codeFor())
 		if err != nil {
 			act.close()
 			return err

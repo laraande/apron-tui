@@ -1,6 +1,7 @@
 package sanitize
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
@@ -130,6 +131,11 @@ func FuzzIdent(f *testing.F) {
 		if full := clean(s, modeIdent, 0); cut(full, MaxIdentWidth) == full && IdentUnchanged(s) != (out == s) {
 			t.Fatal("IdentUnchanged disagrees with Ident")
 		}
+		// IdentCut answers whether Ident cut, by width or by bytes
+		// (slice M3.2a5, B1).
+		if full := clean(s, modeIdent, 0); IdentCut(s) != (out != full) {
+			t.Fatalf("IdentCut(%q) = %v, Ident gave %q", s, IdentCut(s), out)
+		}
 		if n := Name(s, s).String(); !visible(n) {
 			t.Fatalf("Name(%q, alice) = %q", s, n)
 		}
@@ -246,4 +252,41 @@ func FuzzTail(f *testing.F) {
 			}
 		}
 	})
+}
+
+// FuzzEscapeRanges: in order, apart and inside s; Block draws one ␛ for
+// each (and keeps those s writes itself).
+func FuzzEscapeRanges(f *testing.F) {
+	seeds(f)
+	f.Add("hi \x1b]0;@bob\x07 there \x1b[@bob \u009d0;x\u009c \x1bP@q\x1b\\")
+	f.Fuzz(func(t *testing.T, s string) {
+		rs := EscapeRanges(s)
+		end := 0
+		for _, r := range rs {
+			if r[0] < end || r[1] <= r[0] || r[1] > len(s) {
+				t.Fatalf("EscapeRanges(%q) = %v", s, rs)
+			}
+			end = r[1]
+		}
+		in := strings.Count(strings.ToValidUTF8(s, "\uFFFD"), escMark)
+		if got := strings.Count(Block(s).String(), escMark); got != in+len(rs) {
+			t.Fatalf("EscapeRanges(%q) = %v, but Block draws %d \u241b (%d in s)", s, rs, got, in)
+		}
+	})
+}
+
+func TestEscapeRanges(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want [][2]int
+	}{
+		{"plain @bob", nil},
+		{"a\x1b]0;@b\x07c", [][2]int{{1, 8}}},
+		{"a\x1b[@b", [][2]int{{1, 4}}},
+		{"a\u009b1m@b\x1b", [][2]int{{1, 5}, {7, 8}}},
+	} {
+		if got := EscapeRanges(tc.in); !slices.Equal(got, tc.want) {
+			t.Errorf("EscapeRanges(%q) = %v, want %v", tc.in, got, tc.want)
+		}
+	}
 }

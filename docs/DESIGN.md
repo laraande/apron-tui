@@ -324,11 +324,15 @@ One kept object per `user_id` (§3.3.1), of every user, separate from the
 record store. Until something draws its other fields, it holds the
 `user_id` and the name only (slice M2.4f1, `docs/briefs/M2.4f1.md`):
 status, avatar, roles and `ext` are kept with the screen that shows them
-(M3's member list for status). A name cleared shows as the `user_id`, not
-the recorded name.
+(M3's member list for status). A name cleared (`""` or null, by a merge)
+shows as the `user_id`, not the recorded name; a complete object with no
+`name` field keeps none, and the name of a message's `from` shows in the
+pane (N168), for other users: yours stays cleared, as your outbox rows
+have no `from`, and the people index and room titles take no name.
 
 - A complete object (`you` in a result, `users` in `room_list`/`room_update`)
-  replaces the kept object.
+  replaces the kept object: its `name`, or none when it has no `name`
+  field (absent, not cleared, N168).
 - Any other current object (`user` notification `you`/`new`, `room_list`
   `members[]`, and the `members[]` of `room_update`'s `joined` rooms: N136)
   merges: a present field replaces, an empty value (`""`, `[]`, `{}`)
@@ -363,10 +367,71 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   `sanitize.Ident` (it holds invisible or removed characters) is marked the
   same way, and is never inserted by completion (D§8.8).
 - A name with nothing visible after sanitizing is shown as the `user_id`.
+- The **people index** (slice M3.2a5): the members of the rooms the client holds
+  on a server, joined or not, as `store.Members` lists them (the listed members,
+  then the memberships above the list), each with the name the client keeps for
+  them (the kept name, else the member's recorded one), built by the session's
+  loop from the kept users and the member lists and published as an immutable
+  value that the UI reads at once (`client.Session.People`). Each member is
+  listed under the newest `user_id` of their account (the kept users' link,
+  N70, N87; one map lookup per member), before the people are de-duplicated: a
+  member list that still holds a guest's old ID gives the person under the new
+  one, as one person where a list holds both, and your own old ID is listed
+  under your new one (slice M3.2a5, B11). `/invite` and
+  `/remove` look a person up in it (D§8.15), and M3.3's `@` completion reuses
+  it. Limits: D§4.6.
+  It also holds each room's set of mentionable members (slice M3.3a1, brief
+  `docs/briefs/M3.3a1.md`, B1, B2), each under the newest `user_id`, for
+  `IsMember`: the room's members as held; a public thread adds its direct
+  parent's; a room with no complete member list holds the members its
+  memberships name plus the users seen as `from` in its held messages, never
+  a system identity (`~...`) and never a user whose newest membership seen is
+  a leave.
 - In message text, `@user_id` is shown **as written**. The display name is
   added, as `@user_id (Name)`, only when the name is unique under the collision
   key. A `#room_id` is shown as written, with the title added under the same
   rule. `@&role` is shown as written in a role style, never as a user (A.3).
+  Built for `@` (slice M3.3a3, `docs/briefs/M3.3a3.md`; `#room_id` is M3.10b):
+  a user in the message's latest `body.mentions` is styled where the text
+  writes `@<user_id>` with exactly the ID's code points (the `@` not after an
+  ASCII letter or digit; an ID A.3 can write must be the whole A.3 token, so
+  `@bob` in `@bobby` is no mention), cyan and bold, and one of you yellow
+  reverse video (bold and reverse without color; the same in ASCII mode);
+  nothing else is styled as a mention, whatever the text says. A look-alike ID
+  (another user's collision key in the people index, or an ID that
+  `sanitize.IdentUnchanged` refuses) carries `[≈] ` (`[~=] ` in ASCII mode)
+  before its `@`, also when the text writes an unlisted `@id` whose ID is a
+  look-alike (then without the mention style). The name follows a mention as
+  ` (Name)`, dim, cut at 24 cells, from the people index (the kept name, else a
+  sender's), and only when the name is unique among the index's people
+  (`NameShared`; a user it knows only as a sender is not counted:
+  docs/BACKLOG.md) and the pane's authors, is not the ID ignoring case, shows
+  something, and does not start with `~`, `@` or `#`: where the author line says
+  `Alice (@mallory)`, the text says `@mallory`. `@&role` (an `@&` token: `@&`
+  and an A.3 ID, which ends where the input's token scan would start a token, so
+  `@&ops+@bob` is the role `@&ops` and the token `@bob`; a bare `@&` is plain)
+  is dim magenta italic, dim italic without color, whatever `body.mentions`
+  holds. Nothing inside an escape sequence is styled (what sanitize removes with
+  one stays removed, drawn as one `␛`). Not styled: a code span or block, a URL,
+  the one-line reply quote, the view overlay, `tail` and `pipe`. In markdown the
+  rule reads the drawn text before sanitize: what CommonMark's emphasis takes
+  apart (`@_bob_`, N77) is not an ID, and text that emphasis or a link puts
+  beside a mention counts (`@bob*by*` is drawn `@bobby`: no mention of `bob`; a
+  link is drawn as its label and `<url>`, the URL alone when the label is the
+  URL, `<url>` for an empty label); a character reference that writes the `@`
+  (`&#64;`) counts as one. As in plain text, a character sanitize removes (a
+  bidi override) still parts a mention from the letter after it. Of the IDs A.3
+  cannot write, the first 64 a message lists, each up to 128 bytes, are looked
+  for (the scan stays linear in the text), and of all the IDs a message lists,
+  the first 1 024 are read; a listed user past them is not styled. The mark and
+  the name are our own spans, shown and not
+  kept. They follow the people index at the next index published (up to 1 s
+  behind, §4.6): only a message whose text holds an `@`, or in markdown an
+  `&` (a character reference can write the `@`), is rendered again.
+  Before the first index a mention is styled with no name and no look-alike
+  mark of the index's (an ID `IdentUnchanged` refuses is marked still). An
+  author's own look-alike mark is not built (docs/BACKLOG.md); the member
+  list's is M4.
 
 ### 4.4 Rooms, coverage, and the message pane
 
@@ -789,11 +854,12 @@ inside a segment (N37).
 | Count limit | Limit | Past it |
 |---|---|---|
 | Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops, and the older row reads `memory limit reached` (slice M2.4c). Past either, also from messages that kept coming while scrolled back: on a server with `history`, in a covered room (tracked, last recovery not failed), the store keeps what is read, from `keep` up to the last message two pane heights below the view, and the room's newest 4 000, and drops the middle as an ordinary gap row that loads again when scrolled down to (D§6.4 `LoadGap`); the pane stays where it is, `C` does not move, and loading older stays allowed (at the byte budget, its step 3 may already have stopped it). Where loading older has stopped, a gap row asked from below loads from above instead (N152, D§6.4 `LoadGap`). A message of the view part shown only by an edit in the cut (its `message_id` in no segment) hides until the gap loads again (N129, a known limit). While a recovery or a page load of the room runs it waits. A cut that would leave more than four segments first trims those older than `keep` (N92, slice M2.4c, `docs/briefs/M2.4c.md`). Otherwise (direct or failed mode, a server without `history`, a pane that gives no `hi` or one below `keep`, still more than four segments, or nothing between the two parts, N130) the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
-| Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. Rooms learned without a listing (from messages, or the probe's partial listing) get a row only while the sidebar holds fewer rows than the limit; the first one refused is logged once per sign-in (again after a sign-out; `rooms learned without a listing reached the limit; later rooms are not listed`), and its messages are still applied. The rows are the first rooms learned, while the store keeps the rooms used most recently: a room past the limit gets no row until a sign-out, though the store may keep its messages, and an early room the store dropped keeps its row. |
+| Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit get no row and are not tracked: a full listing keeps, in this order, the room the UI or `tail` watches and the rooms this session joined or created (kept whatever the limit), with `tail --resume` (saved positions) the rooms that have a saved position for the signed-in user, then the rooms that already have a row, then the listing's order, each room once; a thread only with its parent. A `room_update` joined room gets a row only while the sidebar holds fewer rows than the limit (a room that leaves frees one row, however often a frame repeats it), a thread only while its parent has one, and a room this session joined or created or the room watched always gets one (a room the UI or `tail` watches is given a row and tracked then). A joined room with no row leaves the store as one not joined does, past the room limit, least recently used, not tracked and not in view, with its messages, record and members (the newest few stay a moment, since the result of the user's own join may come after its `room_update`). The session then forgets it as the store does: it reads as a room never heard of (not joined, not private, no read cursor `R`, watermark, tip or thread position in memory); only its saved read cursor and saved checkpoint on disk stay, and its page limit (N13), and a later listing that names it starts it again as a room first listed. The session notes the joined rooms with no row that the store dropped (first in first out, at most the room limit and 64 more, and a flag past that, which can persist on a very large account until a full listing clears it; until the next full listing, a refused listing, the loss of `rooms` and a sign-out), and every rule asks one question, "joined with no row": held by the store as joined, or noted; with the flag, a room this connection's listing could have named counts too. A thread under such a room gets no row, below the limit too (one you own or watch brings its parent, asked for alone if the parent was dropped (up to 8 parent steps), and a forced thread keeps its whole chain of parents, walked with a visited set so a parent cycle ends; a repeated frame or join asks for a room once until a full listing comes); a leave of it is sent; a join of it is sent, and its result gives the row or asks for that room again; the watch of it asks for that room again; it never rings, even when an `updated` record brings it back; and a listing that keeps a dropped room reads it as first listed (N96), not as joined while running: its saved read cursor is used, nothing rings and nothing fills to the start of its log (with the flag, every kept room with no listed mark reads so). A room with no tip and a saved position (`tail --resume`) starts from that position, as a room seeded at start does. A tracked room that a relisting leaves without a row keeps its buffered records, its tip and its checkpoint while the store keeps the room; with a saved position (`tail --resume`) it drops its buffer instead and waits (D§6.4 "A joined room with no row"). A joined room with no row on a server with `rooms` (the overflow case: held by the store as joined, noted as dropped, or, with the flag, one this connection's listing could have named, except a thread whose parent the store holds as not joined) never rings and never counts as missed under `notify_about` joined or private; mentions and replies still ring. A thread past the limit gets a row only when its parent has one (a parent the session does not know has none); a thread you joined or created, or the one you watch, brings its parent. Your own join or create result starts a row and tracking only once the store holds the room's record: the `room_update` that brings it admits the room, and for a room the store dropped the session asks for that room again. The watch of a room the store dropped, and the room `tail '#title'` picks past the limit, ask for that one room once (D§5.3 "A relist of one room"): the record is applied as a `room_update` of that room would be, forced past the limit, and nothing of the listing changes. The first joined room refused is logged once per sign-in (`joined rooms reached the limit; later rooms are not listed`), and its messages are still applied; the room list event names every joined room and says which have no row, and the server log says `rooms listed: <n> joined, <m> without a row`. A server without `rooms` gets no `room_update` applied (N161). Rooms learned without a listing (from messages, or the probe's partial listing) get a row only while the sidebar holds fewer rows than the limit; the first one refused is logged once per sign-in (again after a sign-out; `rooms learned without a listing reached the limit; later rooms are not listed`), and its messages are still applied. The rows are the first rooms learned, while the store keeps the rooms used most recently: a room past the limit gets no row until a sign-out, though the store may keep its messages, and an early room the store dropped keeps its row. |
 | Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
 | Emojis in one user's reaction set | 256 | The first 256 distinct, in the order given, are kept; the rest are dropped with a log line, and nothing shows in the UI (N37). |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
 | Kept user objects | 50 000 | Past it, trimmed to 45 000: users who are in no kept room's member list and wrote no kept message go first, then the least recently changed; your own is never dropped (slice M2.4f1). |
+| People in the people index (D§4.3) | 50 000 | The index holds the first 50 000 (members visited in room-id order, then user_id order in a room); the others are not found by name (a valid ID is still sent as typed). One rebuild takes at most 200 000 members from the store's member lists (each room's whole list is still built and sorted before the cut, and each name is cleaned whole: D§9.10), and runs at most once a second after a frame that changes a held room's record or a kept name, or the store's eviction drops a room (a trim of messages marks nothing): the first change at once, later ones together at the second's end, so the index may be 1 s behind; a change that waits when the connection ends and the client reconnects is built then, within the second if need be; a stop or a sign-out builds none (slice M3.2a5). A room with no complete member list also counts its senders (slice M3.3a1): the store keeps each room's distinct senders as messages apply and drop, so the senders pass of a rebuild reads at most the members' remaining visits of them, by user_id, and a user it skips (one whose newest membership seen is a leave) is read too; a message from a sender the index does not count yet, in a room whose set the visit bound did not cut, marks a rebuild, and so does one from a sender whose newest membership seen is a leave (bounded by the once-a-second rebuild); a system identity, a sender already counted and a cut room's sender mark none. For the `@` popup (slice M3.3a2) a rebuild also keeps the kept names of the users a room's set counts that the index holds no person for (its senders, and members past the 50 000), and, for each collision key two or more of the people and those users share, the first two `user_id`s in byte order (the look-alike of D§4.3); a member past the 50 000 is listed by the popup with its name and counts for look-alikes. |
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. |
 | Typing entries per room | 50 | Further ones ignored. |
 | Muted rooms (`status` mutes of one connection) | the room limit above; 1 MiB of room ids together | A mute of a room not yet muted is not kept past either, and one line is logged (`muted rooms reached the limit; later rooms' mutes are not kept`) until the mutes are dropped (§4.5.4, N159). A change to a muted room and every unmute still apply. A `room_id` that is not a valid room id (§2.4) is ignored. |
@@ -986,6 +1052,37 @@ deviations from the fixtures' profile (D§6.8).
   - a write keeps its waiter. Its row shows `no reply yet` with retry and
     discard. A late result still resolves it, so `pipe` still gets its
     `write_url`.
+
+- **A relist of one room** (docs/briefs/fix-joined-rooms-cap.md; spec 4.2.1's
+  `room_id` filter). A joined room the store dropped past the room limit
+  (D§4.6) is asked for alone: `room_list {room_id, members: true}`, no
+  `filter`, on a Live connection that has a listing and `rooms`, by a Watch,
+  your own join or create, or the parent of an own or watched thread (up to 8
+  parent steps; the parent's row first, then the thread's). The connection
+  stays Live and the outbox keeps writing. Only the record whose `room_id` is
+  the asked one counts, in `joined` or `not_joined`; a reply that names other
+  rooms is never taken as a full listing (a Debug line per connection). A
+  room in `joined` is applied as a `room_update` of that one room, forced
+  past the limit as a watched or own room is, reading as first listed (D§4.6,
+  N96); nothing of a listing changes. A room in `not_joined`, in neither array,
+  or answered `invalid_params` is no longer joined and is forgotten as a left
+  room is. At most 4 requests are in flight, the rest wait in a first-in queue
+  of 64 rooms, and a room is asked once until a full listing comes, unless a
+  new Watch asks. At most 64 rooms wait on one request, and the records held
+  for threads whose parent has no row yet are bounded in all, at 256 and at
+  16 MiB of record bytes; past a bound a thread is applied alone, forced. A
+  record asked again for the same room replaces the held one unless that
+  would pass the byte bound (then the older stays), and what waits behind
+  either waits behind the kept one, a nested record merged the same way.
+  `retry_after` (code -32002, `data.retry_after`) or no reply within 30 s gets
+  one more try after the clamped wait, with the same id (spec 1.2), and no
+  relist of any room goes out during a wait; a second failure
+  gives up. `unsupported` or `denied` give up and stop the relists of that
+  connection; any other error, or a malformed reply, gives up for that room.
+  Giving up sends one Warning event with the server's words. No outcome ends
+  the connection or changes the listing (N163, N164). A full listing (a server
+  frame, an identity change) forgets every relist and drops a late reply;
+  `rooms` going forgets them too.
 
 ### 5.4 The outbox: pending, retried, and failed writes
 
@@ -1603,11 +1700,16 @@ record in `room_update.updated`.
 | `live` | applied at once | yes (I2b) | Its recovery completed on this connection. |
 | `failed` | applied at once | no | Its last recovery failed (D§6.5). The pane is in failed mode (D§4.4). |
 
-A room is **tracked** when the server has `history` and the room is a joined
-top-level room, or a **joined** thread that the user opened in this process.
-Every rule that sets rooms to `pending` (D§5.5, D§5.6, D§5.7) applies to
-tracked rooms only, because only a tracked room has a `Recover` that will
-empty its buffer.
+A room is **tracked** when the server has `history`, the room is a joined
+top-level room, or a **joined** thread that the user opened in this process,
+and the room has a row in the sidebar. A joined room past the room limit has
+none (D§4.6), so it stays `direct`: its live records apply at once and no
+recovery starts for it, until a listing keeps it, or the user joins, creates
+or watches it. A room dropped by the store is asked for alone (D§5.3, "A
+relist of one room"), as the room the user opens: it gets its row and tracking
+from that one reply, with no full listing. Every rule that sets rooms to
+`pending` (D§5.5, D§5.6, D§5.7) applies to tracked rooms only, because only a
+tracked room has a `Recover` that will empty its buffer.
 
 A thread that is not joined is never tracked (V-P-8). It delivers nothing
 live, but changes of its room record still arrive in `updated`. If it were
@@ -1647,9 +1749,10 @@ first (D§8.4).
   and the room's recovery **restarts** from the unchanged `C`, with
   `H := head` at that moment (V-P-4). `head` counts the `log_id` of every live
   record, also the dropped ones, so the new `H` is at or above every dropped
-  record and the new pages bring them back. Records that arrive after the
-  restart are buffered anew. The room stays `recovering`, so `C` cannot pass
-  the dropped records.
+  record and the new pages bring them back. A room that starts over from
+  the head (step 1, a clear) pages forward from the least dropped record
+  (D§6.4). Records that arrive after the restart are buffered anew. The
+  room stays `recovering`, so `C` cannot pass the dropped records.
 - A recovery restarts at most **three times**. The fourth overflow fails it
   (D§6.5) with `too many changes arrive to catch up — R retry`. A `failed`
   room applies live records at once and buffers nothing, so a room that gets
@@ -1669,12 +1772,13 @@ first (D§8.4).
 
 `Recover(room)` runs for each tracked room after `room_list`, the active room
 first, at most four rooms at a time. It also runs after a join
-(`room_update.joined`), when a thread is opened, when a room record frame
-reports `latest_log_id > C` for a room in phase `live` (live delivery missed
-something), and on the retry key of a `failed` room. The comparison with `C`
-is made **after the frame's own records were applied**: a
-`room_update.updated` carries the record at that very `log_id`, and applying
-it moves `C` there, so a rename does not start a recovery (V-P-7).
+(`room_update.joined`) of a room that gets a row (D§4.6), when a thread is
+opened, when a room record frame reports `latest_log_id > C` for a room in
+phase `live` (live delivery missed something), and on the retry key of a
+`failed` room. The comparison with `C` is made **after the frame's own records
+were applied**: a `room_update.updated` carries the record at that very
+`log_id`, and applying it moves `C` there, so a rename does not start a
+recovery (V-P-7).
 
 ```text
 Recover(room):
@@ -1822,12 +1926,23 @@ How the steps map to §4.3.5:
   its head, with no request, so that the tip is the empty `[H+1, H]` (`tail`,
   N63); or forward from `F` to `H` (`tail` after a clear, and the fixtures'
   profile). A head below `C` (step 1, N3) starts the room as a new one.
-- `H` is the `latest_log_id` of the newest room record frame of the room
-  **on this connection**; without one, `head`, and step 1 is skipped: a
-  `latest_log_id` from an earlier connection may lie below `C`, which live
-  records moved since, and is no sign of another log (N3). A room that
-  waited for a slot takes the newer value: every record above it arrived
-  live after buffering started, so it is in the buffer.
+- `H` is built from the `latest_log_id` of the newest room record frame of
+  the room **on this connection**; without one, `head`, and step 1 is
+  skipped: a `latest_log_id` from an earlier connection may lie below `C`,
+  which live records moved since, and is no sign of another log (N3). Step 1
+  compares the frame's `H` alone with `C`, and runs unless a floor from this
+  connection is at or above `C`. After step 1, `H` is raised by floors:
+  `minH` (the greatest record a full buffer dropped, V-P-4), the greatest
+  `log_id` a waiting room dropped (`waitTop`, N165), and the greatest live
+  record this connection counted for the room, live (untracked, direct or
+  live) or in a recovery's buffer (N91); the store's head is no part of `H`
+  or of those floors unless it came live on this connection, since a head
+  from an earlier connection would hide a log that went back. A start at
+  the head with no tip pages forward from the least record dropped (a full
+  buffer's or a waiting room's) when it is at or below `H`, so a room that
+  restarts under step 1 still prints them.
+  A room that waited for a slot takes the newer value: every record above it
+  arrived live after buffering started, so it is in the buffer.
 - A tracked room stops being tracked, and its buffer applies, when a
   connection goes live without `history` or without a listing; a room
   missing from a full listing is reset, and its buffer goes with it.
@@ -1882,8 +1997,39 @@ it"):
 
 **Leaving** (`room_update.left`, §4.2.3; P-m9): stop the room's recovery, drop
 its buffer and requests, remove it from the sidebar, and forget its messages,
-segments, and `C` (the user may have been removed from a private room). The
-persisted read cursor stays. A later join starts as a new room.
+segments, and `C` (the user may have been removed from a private room), also
+for a room with no track: its known position (what `tail --resume` starts
+from) goes too. The persisted read cursor stays. A later join starts as a
+new room.
+
+**A joined room with no row** (D§4.6): a listing or a `room_update` past the
+room limit leaves it joined, `direct`, and out of the sidebar. A tracked room
+that a relisting leaves without a row stops being tracked and keeps what it
+holds: its buffered records apply, and its tip and checkpoint stay, so it
+recovers from `C` when a listing keeps it again. The store drops such a room
+as it drops one that is not joined, and the session forgets it as the store
+does: it reads as a room never heard of (no read cursor, watermark, head, tip
+or thread position, not joined, not private) until a listing names it again,
+or the user joins it; only the saved read cursor and the saved checkpoint
+stay, since the positions file bounds them. A cut room's recovery from `C`
+holds while the store keeps the room; once dropped, it starts again as a room
+first listed, from its saved checkpoint if it has one. With `tail --resume`
+(`Config.Positions`) a joined room that has a saved position keeps its row
+ahead of the others when a listing is past the limit (D§4.6), run after run.
+One that still gets no row (a thread whose parent is not joined, a position
+saved by a `'#room'` run past the limit, a lowered limit) **waits**: its live
+messages are neither applied nor reported (a transient notice still shows at
+once), its position stays, and `tail` says once per listing how many wait. The
+greatest `log_id` it dropped, live or in a buffer a listing cut, is kept, and
+its recovery's `H` is at least that (N165), so `C` never passes a record it
+dropped, and the least one is kept too: a recovery that starts the room over
+(step 1) pages forward from it. When it gets a row (`'#room'` names it) it
+recovers from `C0+1` and prints everything once, in order. A joined room with
+no row and no saved position prints live as before and saves nothing; it is
+not printed again, since nothing resumes it. A message moved into a waiting
+room from a live one applies and prints (the room it left must see it); the
+waiting room prints it again if the store dropped it first, a repeat, never a
+skip (N66).
 
 ### 6.5 Compaction, retention, and errors
 
@@ -2529,11 +2675,20 @@ never sent over `ws://`, also not with `--insecure`.
 
 `apron-tui logout <addr>` deletes the stored account and the state directory
 of that address, and removes the address from the server list. It is local
-only (decision 10; the spec has no sign-out, N10). It prints:
+only (decision 10; the spec has no sign-out, N10). When it removed an
+account file, read or not (one it cannot parse may still hold a token valid
+on the server), it prints:
 
 ```text
 Removed the local token and state for wss://chat.example/ws.
 The server was not told: the token stays valid there. To end it, use what the server offers.
+```
+
+When the state directory held no account file (`tail --token-stdin
+--resume` saves state only, N68), it prints one line instead:
+
+```text
+Removed the local state for wss://chat.example/ws; no account or token was stored for it.
 ```
 
 When another process holds the `token.lock` of that address (a sign-in is
@@ -2541,7 +2696,15 @@ running), it says so and asks before it goes on; unless stdin and stderr are
 both terminals it refuses, and `--yes` goes on. A UI or `tail` that is
 connected but not signing in holds no lock and is not asked about; its next
 sign-in finds no account and ends signed out. While it removes, `logout`
-holds the lock itself, so no sign-in saves into the directory meanwhile.
+holds the lock itself, so no sign-in saves into the directory meanwhile;
+whether it removed an account file, which picks the lines above, is told
+under that lock. With `--yes` past a running sign-in it removes without
+the lock: that sign-in may save after the account file's removal, and
+its file goes with the rest of the directory, so `logout` prints the two
+token lines then too. When the account file is removed but the rest of
+the directory is not, it prints the two token lines, then the error, and
+exits 1, keeping the server's entry in servers.toml; run again, it finds
+state only and prints the one state line.
 
 ### 7.6 Account and token store
 
@@ -2855,11 +3018,12 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy, `/leave` in a private room or a thread of one (D§8.7) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4) |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
-| Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft) | The switcher's box, D§8.3 |
+| Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
-| Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
+| Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
+| Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+Y`, `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
 | View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close`; nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
 
@@ -3019,7 +3183,8 @@ A test walks the binding table and fails if an action has only extras.
   `Ctrl+R` moves to the next older match, typing and `Backspace` edit
   the query, `Enter` puts the chosen text in the input in place of the
   draft, the cursor at its end, and never sends; `Esc` closes and leaves
-  the draft as it was; `Ctrl+C` quits as anywhere. With text in the
+  the draft as it was; `Ctrl+K` closes it as `Esc` does and opens the
+  switcher in its place; `Ctrl+C` quits as anywhere. With text in the
   draft the box's last line says `Enter replaces your draft`. The status
   bar's hint is `Enter use · Esc close`. The box covers the pane, so the
   room under it is not read, as under the switcher.
@@ -3068,7 +3233,15 @@ A test walks the binding table and fails if an action has only extras.
   Extras are listed dimmed, after the key that always works. `/` filters
   the list; while it is typed, the help's last line reads `filter: <text>`,
   as when it is kept, so it is not taken for a slash command. Esc clears a
-  filter first, then closes the help (§8.2, rule 1).
+  filter first, then closes the help (§8.2, rule 1). Under the
+  "Anywhere" group a dim note names the keys of that group that need
+  `Esc` first in a menu, the switcher, the input history or another
+  overlay, which ignore them or give them another use: `In a menu, the
+  switcher, the input history or another overlay, Esc first for F1–F3,
+  Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+K
+  and Ctrl+Y, in the server panel Ctrl+Y.` (`-` and `Up/Down` in
+  ASCII), wrapped to the width; with a filter it shows while an
+  "Anywhere" entry matches (fix-help-keys-anywhere-screens).
   The welcome screen has no help: its few keys are on the screen, but
   for `Ctrl+Y` (slice M2.4g, B5), which works there too and says what it
   did in the status bar.
@@ -3318,7 +3491,11 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   or `i` go to the input without switching. Meanwhile the
   selected message's `▶` is dim and untinted, so that one `▶` is bright.
   `Ctrl+N`/`Ctrl+P` switch as anywhere and the cursor follows; `Ctrl+K`
-  opens the switcher over it, whose `Enter` also lands in selection mode. `m`
+  opens the switcher over it, whose `Enter` also lands in selection mode.
+  `Shift+Up`/`Shift+Down` and `PgUp`/`PgDn` scroll the pane as in
+  selection mode, the cursor staying on its row (under the help opened
+  from the cursor they do nothing; the wheel still leaves the cursor
+  first, D§8.1). `m`
   mutes or unmutes the cursor's room (M2.2h3, D§8.14). On a heading, `s`
   chooses your status on that server (M2.2h5, D§8.14), and `Enter`, the
   digits and `m` do nothing but say so in the status bar (`s sets your
@@ -3468,7 +3645,7 @@ How commands are named, take arguments and answer: D§8.15.
 |---|---|---|---|
 | `Enter` sends | `message {room_id, body:{text, format:"markdown", mentions?}, reply_to?}` (§3.5.1). Through the outbox (D§5.4). Confirmed by the result's `message_id`; shown when the broadcast arrives. | - | - |
 | Newline | `Ctrl+J`; extras in D§8.3 | - | - |
-| `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1); M3.1b2 sends `room_id` only, the others come with their slices (a command that names a user, such as aprond's `/kick`, waits for mentions). Through the outbox, in its room's queue (D§5.4; slice M3.1b2). | `command` | Status bar: `this server has no commands (// sends it as a message)`, nothing sent, the draft kept and not saved. Never sent as a message. Its end is one entry of the server's log, with the answer under it (D§8.13; slice M3.1b4, brief docs/briefs/M3.1b4.md). |
+| `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1); M3.1b2 sends `room_id`, M3.3a1 the `mentions` the line names (§8.8), `reply_to` comes with its slice. Through the outbox, in its room's queue (D§5.4; slice M3.1b2). | `command` | Status bar: `this server has no commands (// sends it as a message)`, nothing sent, the draft kept and not saved. Never sent as a message. Its end is one entry of the server's log, with the answer under it (D§8.13; slice M3.1b4, brief docs/briefs/M3.1b4.md). |
 | `//...` | A `message` whose text starts with one `/` (§4.1) | - | - |
 | Empty text | Not sent (§3.5.1: `invalid_params`) | - | - |
 | Outgoing text | Bidirectional controls are removed from what the user sends as well (decision 6; D§9.1) | - | - |
@@ -3481,7 +3658,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/join <name>` | `room_join {room_id}` (§4.2.2) for a room of the current server (the view's; with no room in view, the first server), through the outbox, in that room's queue (D§5.4; slice M3.1d3, brief docs/briefs/M3.1d3.md, B1-B11). The name is the rest of the line, spaces at either end dropped and one leading `#` dropped; none says `/join takes a room name`, the draft kept and not saved. The gates, first match wins: the frame is known to lack `rooms`: sent as a `command`, as typed, or without `command` too `<server> has no rooms`; no name; no server, `no server to send to: nothing sent`; signed out or a session that ended before any sign-in (`Closed`, B12), `<server> is not signed in: nothing sent`; then the lookup: among the joined rooms and threads, by `room_id` exactly, then by the name the sidebar shows (case, a leading `#` or lock ignored): one match moves the view to it as the switcher does (after a wait for the listing, only while that line's open still waits: an edit or a move since leaves the view, slice M3.1d4, B11), `already in #ops` dim, the line saved and nothing sent; then in the last listing of the rooms not joined (§3 `NotJoined`), by `room_id`, then by title (case and a leading `#` ignored; a room with no title matches by its ID only): one match is queued; two or more at either step say `#general matches 2 rooms: use the room_id`, the draft kept. With no match the listing is asked for once per line (`looking for #ops…` while it waits, the line staying in the input), and the name is looked up again with the gates checked again (a frame without `rooms` or a sign-out that ended the wait counts, from the snapshot's `Lost`, and says `<server> has no rooms` even on a server with `command`, sending nothing): no match and a valid `room_id` (no space or control character) is queued as typed and the server answers it; a name that is no valid `room_id` says `no room #no such on <server>; Ctrl+K lists rooms to join` (only this text gets the hint, slice M3.1d5, B12), the draft kept (the listing may be partial without saying so, N153, B14). Enter again on a line that waits waits with it; a sign-out or a `Closed` session ends the lines that wait with the signed-out text, and a new session drops them and the listing kept. When the listing could not be had, a valid `room_id` is queued as typed and any other name says `could not look up #ops on <server>: <reason>` (`not connected`, `no answer`, `the answer was not understood`, `the connection ended before it answered`, `the request could not be sent`, or the server's error; a wait that another `user_id` ended says `you are signed in as another account now` and queues nothing, a valid `room_id` included (B13)): a listing that waits already is waited for, with no second ask. When a join is queued after a wait, the line goes to the history of the room it was typed in, and that room's draft clears only if it still holds the line. Queued: the bar says `joining #ops…`, it counts in `N unsent`, quitting asks about it, and it has no row in any room. The room joins the sidebar with its `room_update joined` (§4.2.3), and it opens (slice M3.1d4, brief docs/briefs/M3.1d4.md): the follow starts at `Enter` on the line, so it covers `looking for #ops…` too, and the room opens once it is a row of its server's sidebar, however it got there (its `room_update`, a room list after a reconnect, a row there already at the answer; a thread's ID opens its thread row), moving the view as the switcher does, keeping the mode, as the user's choice (`active_room`; read once its newest message is drawn), with no text. An edit of the draft (typed or deleted text, a recalled line, a send; the `/join` line's own clearing is none) or a move to another room (the switcher, the number keys, next and previous, the sidebar, a `/join` that ends in `already in` another room, when it moves the view) ends the follow, and the room stays as it is; scrolling, selection mode, help, the switcher or the sidebar cursor left without a move, and a move to the room in view do not. Under an overlay, a popup or a status-bar question the open waits for it to close. The newest `/join` opens. The follow lasts across a reconnect before the join is written; after the join's answer, with no row yet, it waits with no time limit, and the connection ending ends it (a relist on a connection that stays up does not; a row there at the disconnect keeps it, unless the room list after the reconnect lacks the row); a sign-out, a session that ends, another account, a frame without `rooms`, the join's error, an outbox failure and a discarded entry end it too, each with its own text only. On the join's end the bar says nothing while the follow lasts (the `joining #ops…` goes); when it ended first the bar says `joined #ops`, dim, or `could not join #ops: <message>` as a warning, for 10 s or until the next key; a failure of the outbox's kinds says `/join #ops failed: <words>; it is in the input history` (one written before a reconnect whose frame lacks `rooms`: `failed: this server has no rooms now; it may have joined already`, N146), and the entry leaves the outbox. | `rooms` | Sent as `command` if the server has `command`, else `<server> has no rooms` |
 | `/create <title>`, `/create-private <title>` | `room_set {title}` (§4.2.4) creating a top-level room on the current server (the view's; with no room in view, the first server), through the outbox, in a queue of its own that waits behind no room's posts (D§5.4; slice M3.2a2, brief docs/briefs/M3.2a2.md, B1 to B12; D§8.15), `/create-private` with `private: true`. The title is the rest of the line, spaces at either end dropped, then one leading `#` dropped, sent as typed after `sanitize.Outgoing`; no check for a room of that title already. Also with a thread in view the room is top-level. The gates, first match wins, as `/join`'s: the frame is known to lack `rooms`: sent as a `command`, as typed, or without `command` too `<server> has no rooms`, the draft kept; a line break inside, `/create takes one line`; no title (none, or `#` alone), the synopsis `/create <title>` (`/create-private <title>`) as a warning, the draft kept and not saved; no server, `no server to send to: nothing sent`; signed out or a session that ended before any sign-in, `<server> is not signed in: nothing sent`. Otherwise queued, also offline or before the first server frame, the line saved and the draft cleared; a frame over the limit says `not sent: <error>`, the draft kept. Queued: the bar says `creating #ops…`, it counts in `N unsent`, quitting asks about it, and it has no row in any room. The new room opens through `/join`'s follow (D§8.7, slice M3.1d4), which both share, the newest line's replacing the one before: the room is known at the create's result (`room_id`), and it opens once it is a row of the server's sidebar (one already, when `room_update joined` came first), moving the view as the switcher does and keeping the mode, with no text; an edit, a move, a sign-out and the other ends of `/join`'s follow end it, and after the result, with no row yet, it waits while the connection lasts. The end, for 10 s or until the next key: opened, no text; the follow ended first (before or after the result; a newer line replacing it says its own text instead), or a result with no valid `room_id`, `created #ops`, dim; the server's error `could not create #ops: <message>`, a warning, and for the client's own error of a frame without `rooms` (N146) `could not create #ops: <server> has no rooms`; `unsupported`, never retried, `<server> has no private rooms: nothing created` (`/create-private`) or `<server> cannot create rooms: nothing created` (`/create`); a failure of the outbox's kinds `/create #ops failed: <words>; it is in the input history` (a lost reply says `it may have been created already`), the entry leaving the outbox. The private-room check (N124; spec 4.2.4): once the result came, a `/create-private` room whose sidebar row lacks `private: true` is not opened, and the bar warns `#ops was created public on <server>; not opened (/leave leaves it)`; nothing leaves the room, and posting in it is not blocked. The check runs after an edit or a move too, and ends with no text on a disconnect, a sign-out, a session that ends or another account. | `rooms` | Sent as `command` if the server has `command`, else `<server> has no rooms` |
 | `/rename <title>`, `/topic [text]` | `room_set {room_id, title}` or `{room_id, description}` (§4.2.4), only the field the command sets, for the room or thread in view on its server (a thread is a room), through the outbox, in that room's queue behind its unsent posts, with no row (D§5.4; slice M3.2a3, brief docs/briefs/M3.2a3.md, B1 to B14; D§8.15). `/rename`'s title is the rest of the line, spaces at either end dropped, then one leading `#` dropped, after `sanitize.Outgoing`; `/topic`'s text is the rest of the line, spaces at either end dropped, no `#` dropped, and none clears (`description` `""`). The gates, first match wins, as `/leave`'s and `/create`'s: the frame is known to lack `rooms` and has `command` or may: sent as a `command`, as typed (N116); a line break inside, `/rename takes one line` (`/topic takes one line`); the frame is known to lack `rooms` and `command`: `<server> has no rooms`, the draft kept (N116); `/rename` without a title, the synopsis `/rename <title>` as a warning, the draft kept and not saved; no room in view, `no room to rename` (`no room to change the topic of`); signed out, or a session that ended before any sign-in, `<server> is not signed in: nothing sent`; a frame known to say an `apron` below 10 (none counts as below, N158), `<server> is too old to rename rooms: nothing sent` (`… to change topics …`), never sent as a `command`; the value the room holds already (compared exactly with the client's record, N142), `#ops already has that name; nothing sent` (`already has that topic`, `already has no topic`), dim, nothing queued, the line saved and the draft cleared. The check runs only while the server is live and its room list came on this connection (the records the outbox's own check trusts); otherwise the line is queued and that check decides when its turn comes (B6). While an earlier change of the same field of the same room waits, a new line is queued behind it with no check, as `/nick`'s. Otherwise queued, also offline or before the first server frame, the line saved and the draft cleared; a frame over the limit says `not sent: <error>`, the draft kept. Queued: the bar says `renaming #ops…`, `setting the topic of #ops…` or `clearing the topic of #ops…` (the room's name as the sidebar draws it when the line ran), it counts in `N unsent`, quitting asks about it, and it has no row in any room. The end, for 10 s or until the next key, dim: `renamed #ops to #incidents` (the new name as the sidebar draws the room with the new title: its lock kept, a thread's full name), `set the topic of #ops to pager rota`, `cleared the topic of #ops (was: pager rota)` (the description the room held when the line ran); a change whose room held it at its turn, the `already` words again. The text typed and the old description are cut to 40 cells ending in `…`, the old one read from a bounded prefix and through `sanitize.Line`. Errors, warnings: `could not rename #ops: <message>` (`could not set the topic of #ops: …`, `could not clear the topic of #ops: …`); for the client's own error of a frame without `rooms` (N146) `… : <server> has no rooms`, of a server too old (N158) `… : <server> is too old to rename rooms` (`… to change topics`); `unsupported`, never retried, `<server> cannot rename rooms: nothing changed` (`<server> cannot change topics: nothing changed`). A failure of the outbox's kinds `/rename #incidents failed: <words>; it is in the input history` (`/topic pager rota failed: …`, `/topic failed: …` for a clear; a lost reply says `it may have changed already`; a write that lacked `rooms` on a frame that has it says `<server> is too old for that now; it may have changed already`), the entry leaving the outbox. The description is shown nowhere else. | `rooms` | Sent as `command` if the server has `command`, else `<server> has no rooms` |
-| `/invite @user`, `/remove @user` | `room_join {room_id, user_id}` and `room_leave {room_id, user_id}` (§4.2.2) for the room or thread in view on its server (a thread is a room), through the outbox, in that room's queue behind its unsent posts, with no row (D§5.4; slice M3.2a4, brief docs/briefs/M3.2a4.md, B1 to B13; D§8.15). The argument is the rest of the line, spaces at either end dropped, then one leading `@` dropped, sent as typed when it is a valid ID (`proto.ValidOpaqueID`); the lookup by name is a5's. The gates, first match wins: the frame is known to lack `rooms` and has `command` or may: sent as a `command`, as typed (N116); a line break inside, `/invite takes one line` (`/remove takes one line`); the frame is known to lack `rooms` and `command`: `<server> has no rooms`; no argument (or `@` alone), the synopsis `/invite @user` (`/remove @user`) as a warning, the draft kept and not saved; no room in view, `no room to add people to` (`no room to remove people from`); signed out, or a session that ended before any sign-in, `<server> is not signed in: nothing sent`; a frame known to say an `apron` below 7 (none counts as below, N158), `<server> is too old to add people to rooms: nothing sent` (`… to remove people from rooms …`), never sent as a `command`; not a valid ID, `no one here is called @Bob Smith`, a warning, the draft kept; `/remove` of yourself (the ID equals your `user_id` on that server), `/leave leaves the room`, a warning, nothing sent (`/invite` of yourself is sent, and the server answers). Nothing is checked against the members the client holds, and no question comes before `/remove` (`/invite` adds them back). Otherwise queued, also offline or before the first server frame, the line saved and the draft cleared; a frame over the limit says `not sent: <error>`, the draft kept. `/invite` typed in full, then Enter, runs this command where the server lists a longer name that starts with it (`/invite-device`); it does not complete to that name. Queued: the bar says `adding carol to #ops…` (`removing carol from #ops…`; the room's name as the sidebar draws it when the line ran, the ID as typed without `@`, cut to 40 cells ending in `…`, read from a bounded prefix and through `sanitize.Line`), it counts in `N unsent`, quitting asks about it, and it has no row in any room. The end, for 10 s or until the next key: `added carol to #ops` (`removed carol from #ops`), dim; the server's error `could not add carol to #ops: <message>` (`could not remove carol from #ops: …`), a warning; for the client's own errors `… : <server> has no rooms` (N146) and `… : <server> is too old to add people to rooms` (`… to remove people from rooms`, N158); `unsupported`, never retried, `<server> cannot add people to rooms: nothing changed` (`… cannot remove people from rooms …`, N126). A failure of the outbox's kinds `/invite @carol failed: <words>; it is in the input history` (`/remove @carol failed: …`; a lost reply says `it may have been added already` (`removed already`); a write that lacked `rooms` on a frame that has it says `<server> is too old for that now; it may have been added already`), the entry leaving the outbox. A membership change is drawn nowhere in the pane (docs/BACKLOG.md). | `rooms` | Sent as `command` if the server has `command`, else `<server> has no rooms` |
+| `/invite @user`, `/remove @user` | `room_join {room_id, user_id}` and `room_leave {room_id, user_id}` (§4.2.2) for the room or thread in view on its server (a thread is a room), through the outbox, in that room's queue behind its unsent posts, with no row (D§5.4; slice M3.2a4, brief docs/briefs/M3.2a4.md, B1 to B13; D§8.15). The argument is the rest of the line, spaces at either end dropped, then one leading `@` dropped, looked up as D§8.15 says (slice M3.2a5): the person found, else a valid ID (`proto.ValidOpaqueID`) sent as typed. The gates, first match wins: the frame is known to lack `rooms` and has `command` or may: sent as a `command`, as typed (N116); a line break inside, `/invite takes one line` (`/remove takes one line`); the frame is known to lack `rooms` and `command`: `<server> has no rooms`; no argument (or `@` alone), the synopsis `/invite @user` (`/remove @user`) as a warning, the draft kept and not saved; no room in view, `no room to add people to` (`no room to remove people from`); signed out, or a session that ended before any sign-in, `<server> is not signed in: nothing sent`; a frame known to say an `apron` below 7 (none counts as below, N158), `<server> is too old to add people to rooms: nothing sent` (`… to remove people from rooms …`), never sent as a `command`; no one found and not a valid ID, `no one here is called @Bob Smith`, a warning, the draft kept (the lookup comes after the gates above it); `/remove` of yourself, by ID or by name (the person's ID equals your `user_id` on that server), `/leave leaves the room`, a warning, nothing sent (`/invite` of yourself is sent, and the server answers). Nothing is checked against the members the client holds, and no question comes before `/remove` (`/invite` adds them back). Otherwise queued, also offline or before the first server frame, the line saved and the draft cleared; a frame over the limit says `not sent: <error>`, the draft kept. `/invite` typed in full, then Enter, runs this command where the server lists a longer name that starts with it (`/invite-device`); it does not complete to that name. Queued: the bar says `adding carol to #ops…` (`removing carol from #ops…`; the room's name as the sidebar draws it when the line ran, the person as D§8.15 names them, with `(@user_id)` after a name that took the argument, or the ID as typed without `@`, cut to 40 cells ending in `…`, read from a bounded prefix and through `sanitize.Line`), it counts in `N unsent`, quitting asks about it, and it has no row in any room. The end, for 10 s or until the next key: `added carol to #ops` (`removed carol from #ops`), dim; the server's error `could not add carol to #ops: <message>` (`could not remove carol from #ops: …`), a warning; for the client's own errors `… : <server> has no rooms` (N146) and `… : <server> is too old to add people to rooms` (`… to remove people from rooms`, N158); `unsupported`, never retried, `<server> cannot add people to rooms: nothing changed` (`… cannot remove people from rooms …`, N126). A failure of the outbox's kinds `/invite @carol failed: <words>; it is in the input history` (`/remove @carol failed: …`; the argument as typed, cut as above, the ID when no note is held; a lost reply says `it may have been added already` (`removed already`); a write that lacked `rooms` on a frame that has it says `<server> is too old for that now; it may have been added already`), the entry leaving the outbox. A membership change is drawn nowhere in the pane (docs/BACKLOG.md). | `rooms` | Sent as `command` if the server has `command`, else `<server> has no rooms` |
 | `/leave` | `room_leave {room_id}` (§4.2.2) for the room or thread in view (a thread leaves only itself), through the outbox, in that room's queue behind its unsent posts (D§5.4; slice M3.1d2, brief docs/briefs/M3.1d2.md, B1-B9). It takes nothing after it: `/leave takes nothing after it`, the draft kept and not saved. The gates, first match wins: the frame is known to lack `rooms`: sent as a `command`, as typed, or without `command` too `<server> has no rooms`; words after it; no room in view, `no room to leave`; signed out, `<server> is not signed in: nothing sent`; a private room or a thread of one asks `leave 🔒 ada, bob? you can only come back if a member adds you y/N` (short: `leave 🔒 ada, bob? y/N`): `y` queues it, any other key (`Esc` and `Ctrl+C` too) says `nothing sent` and keeps the draft; `y` after a sign-in as another account (the server's `user_id` changed while it asked) sends nothing and says `nothing sent: you are signed in as another account now`; otherwise it is queued. Offline or before the first server frame it is queued as a post is. Queued: the line is saved, the draft cleared, no row; the bar says `leaving #ops…`, it counts in `N unsent`, and quitting asks about it. The room goes from the sidebar only with its `room_update left` (§4.2.3), and the view then moves as it does for any room that leaves (the first row becomes current). On its end the bar says `left #ops`, dim, or `could not leave #ops: <message>` as a warning, for 10 s or until the next key; a failure of the outbox's kinds says `/leave #ops failed: <words>; it is in the input history` (one written before a reconnect whose frame lacks `rooms`: `failed: this server has no rooms now; it may have left already`, N146), and the entry leaves the outbox. The name is the room's as the sidebar draws it, taken when the line ran. | `rooms` | Sent as `command` if the server has `command`, else `<server> has no rooms` |
 | `/nick <name>` | `me {name}` (§3.3.2), through the outbox, in a queue of its own that waits behind no room's posts or commands (D§5.4; slice M3.1b3, brief docs/briefs/M3.1b3.md, B1). The name is the rest of the line, trimmed, with bidi controls removed. Saved to the input history, the draft cleared; no row and no echo: the status bar says `› /nick Ada` while it waits, it counts in `N unsent`, and quitting asks about it. On its result the `you` it carries is applied (your name changes everywhere) and the bar says `<server>: your name is <name>.` with the name that came back, sanitized (B3); an error says `› /nick Ada — <message>` as a warning, nothing back in the input; a failure of the kinds of a command with no room says `/nick Ada failed: <words>; it is in the input history`, and the entry leaves the outbox. With no name: `/nick <name>`, nothing sent, the draft kept (B2). Your name already the one typed, exactly (N142): `your name on <server> is already <name>; nothing sent`, the line saved (B4); while an earlier name write waits it is queued behind it instead, and the check decides when its turn comes, so the newest `/nick` wins. Signed out: `<server> is not signed in: nothing sent`, the draft kept; offline or before the first sign-in it is queued as a post is (B5). | - | - |
 | `/status <value>` | `me {status}`, on the `s` menu's path: `online`, `dnd`, `invisible` or `none`, in any case, and only what the server takes (§4.5.1). Words as the menu's (`setting your status on <server>…`); a value not taken: `<server> does not take Do not disturb: nothing sent.`; the status in effect: `<server>: already Online; nothing sent.`, the line saved; anything else: `/status online, dnd, invisible or none` (only what the server takes), the draft kept (slice M3.1b3, B6). | `status` | Known to lack `status` in its `server` frame: sent as a `command` as typed, with its line breaks (slice M3.1b2's rule); without `command` too: `<server> has no status.`, the draft kept (B10). Not live: `<server> is not connected: nothing sent.`, never queued (D§5.4's exceptions). |
@@ -3677,7 +3854,7 @@ Images pasted from a clipboard cannot be sent: a terminal pastes text only.
 | Trigger | Source | Capability | Fallback |
 |---|---|---|---|
 | `/` | Local commands plus `ext:command_list` `commands[]` (name, hint, description), asked when the user first types `/` on a connection, kept for one `user_id` (ext_command_list). The local commands, the rows of the binding table that the help lists (apron-tui's own commands; `localRow` sends some of them to a server that takes them), with the help's text, are built (slice M3.1c1, `docs/briefs/M3.1c1.md`: the popup opens on `/` as the draft's first character, matches the start of a name, case as typed, and shows nothing for `//`, a line break or no match); the server's commands are built (slice M3.1c4, `docs/briefs/M3.1c4.md`): asked at the first `/` word typed or opened with `Tab` on a connection, when the server is live and its frame lists both `ext:command_list` and `command` (N149); a dim `asking <server>…` row, never chosen, shows while it waits; the rows come after the local ones, in the server's order, each `/name hint` and its description, at most 200 of them (`+` on the edge's count when one left out matches), without the names apron-tui always runs itself, `upload`, `notify` and `set return`, with a server name equal to a local row's shown once, as the local row, and a name `sanitize.IdentUnchanged` refuses marked `[≈]` and never inserted; a failure (an error, no reply in 30 s, a result that is no list) leaves the local rows and logs one line; a list is kept for one `user_id` (N149) and each server keeps its own | `ext:command_list` | Local commands and `/help` |
-| `@` | The room's members and kept user objects (§4.2.2, §3.3.1). Each choice shows `user_id` and name. | member lists need `rooms` | Users seen as `from` in the room |
+| `@` | The room's members and kept user objects (§4.2.2, §3.3.1). Each choice shows `user_id` and name. Built (slice M3.3a2, `docs/briefs/M3.3a2.md`): titled `people`; `@` at the start of a word (not after an ASCII letter or digit, not before `&`, not inside a URL) opens it in a message, in a line sent as a `command` and in `/remove`, not in `/invite` or a line a local row runs; one row per user `IsMember` counts for the room in view (a public thread's parent's members too; with no complete list the users its memberships name and its senders, never `~` or a leaver), not you (your own ID typed in full lists no row, so `Enter` sends), each `@user_id` and, dim, the name (left out when it equals the ID ignoring case, or when nothing visible is left of it); a row matches by the start of its ID or name shown, case ignored; the order is the ID typed in full, then IDs that start with it, then names, each in byte order, at most 200 (`1–8 of 200+`); a choice puts `@<user_id> ` in the draft and sends nothing; the rows are kept until the word, the room or the index changes. A look-alike (same `sanitize.Key` as another user the people index counts: the server's people, the senders of its rooms with no complete member list, and the members past the 50 000) is marked `[≈]` and its dim column says `looks like @<other> · <name>`, cut from its end so a narrow box keeps `looks like @<other>` whole (the ID column gives way down to 8 cells); an ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked and inserts nothing (V-S-3, N148). A name that itself reads `looks like @…` is drawn as any name: the `[≈]` mark and the `@user_id` before it are what tell a look-alike (the user, 2026-12-19, after the spec review). The box, `Esc`, `Tab`, a paste and a recalled draft are as for `#` | member lists need `rooms` | Users seen as `from` in the room |
 | `#` | Known rooms. Built (slice M3.1c2, `docs/briefs/M3.1c2.md`): the joined rooms and threads of the current server, in sidebar order, each `#room_id` and its name; `#` at the start of a word (not after an ASCII letter, digit or `#`) opens it, a row matches by the start of its ID or its name shown, case ignored, at most 200 rows (`1–8 of 200+`); a choice puts `#<room_id> ` in the draft; the `▶` starts on the room whose ID is typed in full (exactly, else with case ignored), and `Enter` sends the draft as typed only when the text after the `#` equals the chosen row's ID exactly (a match with case ignored puts the server's form); a cursor move to a `#` word, a recalled history entry and the draft of another room the view moves to do not open it, typing in it or `Tab` does. An ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked `[≈]` and inserts nothing (V-S-3); the server's rooms not joined are slice d's | - | - |
 | `:` | Embedded emoji shortcode table; inserts the emoji itself. Built (slice M3.1c3, `docs/briefs/M3.1c3.md`): gemoji's `db/emoji.json` at v4.1.0 (MIT, notice in `internal/ui/gemoji/LICENSE`), embedded and read once at the first `:` word, each alias its own row (1,913 names). A `:` at the start of a word (not after an ASCII letter or digit: `10:30` and `https:` open nothing) followed by two or more of `a-z 0-9 _ + -` opens it, titled `emoji`, and `Tab` opens it at one; once shown it stays open down to one character, and a bare `:` closes it. A row is the emoji and `:name:`; a name matches by its start or by containing the text (names only, never gemoji's tags), the name equal to the text first, then the others that start with it, then those that contain it, each in byte order, all listed (`1–8 of N`). `Enter` puts the emoji and a space in place of the `:` word and never sends, also on a name typed in full. `Esc`, the waiting of a word reached without typing, and the box's place are as for `#`; with `#` and `:` both reaching the cursor (`#:ta`, `#ops-:e`) the `#` word takes the popup while it lists a room, else the `:` word does (slice M3.1c3, `docs/briefs/M3.1c3.md`, B7); the two are one word for the popup's state, so a close by `Esc` or a choice, a list shown and a wait carry over when the rows move the popup from one to the other, and a `/` command word still comes first | - | - |
 
@@ -3701,13 +3878,51 @@ like @alice`.
 Mentions (§3.5.5, A.3; decision 8):
 
 - Completing `@user` writes `@<user_id>` into the text.
-- On send, `body.mentions` is the set of `user_id`s of **room members** whose
-  `@<user_id>` token is in the text, whether it was completed or typed in full
-  (token rule from A.3). The match is on the exact code points of the
-  `user_id`, never on a collision key. Nothing else in the text is a mention.
-- **The input shows who will be pinged**: a recognized `@<user_id>` is
-  highlighted as the user types. A typed `@Ada` that is a display name and not
-  a `user_id` stays plain, and Tab offers the completion.
+- On send, `body.mentions` of a message is the set of `user_id`s of **room
+  members** whose `@<user_id>` token is in the text, whether it was completed
+  or typed in full (token rule from A.3). The match is on the exact code
+  points of the `user_id`, never on a collision key. Nothing else in a
+  message's text is a mention; a line sent as a command carries every token
+  (N167, below).
+  Built (slice M3.3a1, `docs/briefs/M3.3a1.md`): found once, at `Enter`, in
+  the text as it is sent, for a message (a `//...` line too) and for a line
+  that goes to the server as a `command` (spec 4.1's `/kick @bob`). A line
+  sent as a `command` carries every token the rule finds, member or not
+  (N167): a command notifies no one, and a server command such as aprond's
+  `/webhook remove @bot` acts on the caller when no mention comes. A line a
+  local row runs in the client sends none; a line a local row hands to the
+  server (`localRow` gives it no row) is a command and carries them. A post
+  from a server's own row (no `room_id`, the server's default room) and a
+  line with no room in the pane send none (B6). A queued post or command
+  keeps the list it was given. Each ID is
+  listed once, in the order of its first token; with none, the field is left
+  out. The token is A.3's: an `@` not preceded by an ASCII letter or digit and
+  not followed by `&`, its ID the longest run of `[A-Za-z0-9_.+@:-]` shortened
+  to end with a letter, a digit or `_`. A token inside a URL (a run that
+  starts with `http://` or `https://`, ASCII case ignored, and ends before
+  the next whitespace or `>`) is no mention; a code span or block is not
+  skipped.
+- **Who counts as a member** (slice M3.3a1, B1, B2): the members of the room
+  in view as the client holds them (the list, then the memberships above it),
+  each under the newest `user_id` of their account (so a typed old guest ID is
+  not one), read from the people index (§4.3) without waiting on the session
+  loop, up to a second behind. In a public thread its parent's members count
+  too; in a private thread only its own. A truncated list counts only the
+  members it holds. While a room has no complete member list held (a server
+  without `rooms`, or a list not arrived yet), it counts the users seen as
+  `from` in its held messages, never a system identity (`~...`), together
+  with the members any memberships name; a complete list held, empty or not,
+  replaces both and never falls back. You count like anyone else.
+- **The input shows who will be pinged** (slice M3.3a1, B7): a recognized
+  `@<user_id>` is highlighted as the user types, in the mention style of the
+  mockup `docs/mockups/m3.3-mentions.html` (style A: cyan and bold; bold alone
+  with `NO_COLOR` or without color; the same in ASCII mode). A typed `@Ada`
+  that is a display name and not a `user_id` stays plain, and Tab offers the
+  completion (slice M3.3a2). One function scans the text for both the
+  highlight and the list sent, so what is highlighted is what is sent; the
+  draft is scanned once per change of the draft, of the room in view or of
+  the published index, and the result is kept in the input's own mention cache
+  (keyed by the draft, the room and the index), so a draw scans nothing.
 - On an edit, the same rule runs over the new text.
 - Incoming highlights use only `body.mentions`.
 - A token that starts with `@&` is a role (A.3). It is never matched as a
@@ -3749,7 +3964,7 @@ Mentions (§3.5.5, A.3; decision 8):
 
 | Feature | Rule |
 |---|---|
-| Trigger | A **live** creation snapshot (`log_id == message_id`), not from me, in a room that is not in view (while the terminal is not attended, no room is in view; D§4.5), that matches a chosen trigger of §4.9.2: it mentions me (`body.mentions`), replies to a message of mine (held, or embedded in the reply), is in a `private` room or a thread of one, or is in a room I joined. `notify_about` in config.toml chooses them, as the web client's "Notify me about" (`notify-scopes.ts`); the default is mentions, replies, and private. Also a live edit that adds me to `mentions` (§4.4): it rings in the room in view too while that message is not drawn; when it is at or below `R`, it counts as an unread mention until it is drawn, and the room opens at it (N99). Records from recovery, and live records buffered during one, never ring one by one: a recovery after the first rings once for what it brought (mentions, and new messages, private or not), and so does the first load of a room joined while running; the first load at start rings nothing (N96, N100). The default room (no `room_id`) never rings: no pane shows it. |
+| Trigger | A **live** creation snapshot (`log_id == message_id`), not from me, in a room that is not in view (while the terminal is not attended, no room is in view; D§4.5), that matches a chosen trigger of §4.9.2: it mentions me (`body.mentions`), replies to a message of mine (held, or embedded in the reply), is in a `private` room or a thread of one, or is in a room I joined (not for a joined room with no row, on a server with `rooms`, past the room limit — the overflow case of §4.6, held by the store as joined or noted as dropped, or, with the flag, one this connection's listing could have named: it rings only for a mention or a reply, and no missed-while-away ring comes for it; a room learned without a listing is no such room). `notify_about` in config.toml chooses them, as the web client's "Notify me about" (`notify-scopes.ts`); the default is mentions, replies, and private. Also a live edit that adds me to `mentions` (§4.4): it rings in the room in view too while that message is not drawn; when it is at or below `R`, it counts as an unread mention until it is drawn, and the room opens at it (N99). Records from recovery, and live records buffered during one, never ring one by one: a recovery after the first rings once for what it brought (mentions, and new messages, private or not), and so does the first load of a room joined while running; the first load at start rings nothing (N96, N100). The default room (no `room_id`) never rings: no pane shows it. |
 | Suppressed by | My chosen status `dnd` (from `you`, §4.5.1); a global mute; a room mute, except for mentions (the suggested convention of §4.5.3, as the web client). M2.2f2 honors the ones the server sends; M2.2h3 sets them from the terminal: `p` in the Preferences, `m` in the sidebar cursor (D§8.14). |
 | Rate | At most one per room in 10 s; further ones are counted into the next (`3 mentions in #ops`). At most one bell per second overall (S-L7). |
 | Output | `notify` in config.toml: `"status"`, the default (M2.2f4); `"bell"`, the terminal's bell (M2.2f2); `notify = []` for neither. OSC 9 and OSC 777 by config (`notify = ["status", "osc9", "osc777"]`), from M4; until then the UI says once that they do not work yet. Their text is fixed words plus a sanitized, truncated room title and sender name, with `;`, `<`, and `&` removed. |
@@ -3786,8 +4001,14 @@ something can be stored, N53), otherwise how to store a token.
   one must be named.
 - `'#room'` (quoted: an unquoted `#` starts a shell comment) or `--room`
   names the room by `room_id` or by title. A title shared by several joined
-  rooms is refused with their ids (N44). A move out of the room and a notice
-  without a room are printed too.
+  rooms is refused with their ids (N44). A name no joined room has is
+  matched again at each later listing and join until one room has it; when
+  a later room list first has it for several rooms, `tail` ends with exit 2.
+  A room matched by its title that a later full room list no longer has (a
+  leave, a new identity) is matched again in that list by the same rules.
+  On a server without `rooms` the no-match line says to name the room by
+  its id. An empty name is refused before any connection. A move out of the room
+  and a notice without a room are printed too.
 - The time is the `log_id` (§2.1); a notice, which has none, shows its
   arrival time (N17). Text is folded to one line and cut at 512 cells; each
   embed follows as `[kind: title]` (§3.5.2).
@@ -3844,8 +4065,9 @@ something can be stored, N53), otherwise how to store a token.
   identity after a reconnect (a guest, D1) is printed; the same one is not.
   After a reconnect without `history`, `tail` says that missed messages are
   lost; a `#room` the new identity has not joined is named.
-  `tail` ends only when the session does (D§5.5): exit 1, or 2 for a usage
-  error.
+  `tail` ends when the session does (D§5.5): exit 1, or 2 for a usage
+  error; and itself, with exit 2, when a `#room` title it had not found
+  turns out to name several rooms (N44).
 
 **`apron-tui pipe --room R [--title T] -- <cmd>`** streams a command's output
 into a room as a terminal embed. Security rules are in D§9.7.
@@ -4070,7 +4292,8 @@ mockup; this is what it must cover.
   (AwaitServer and SigningIn log nothing);
   `server: <title>, apron <n>` on each server frame (an untitled server's
   address without the query); `signed in as @<user_id>`; `rooms listed:
-  <n> joined` (a re-list on a live connection logs nothing); `live`, or
+  <n> joined`, with `, <m> without a row` when joined rooms are past the
+  room limit (§4.6; a re-list on a live connection logs nothing); `live`, or
   `live · reconnected after 5s` in green after a live connection ended,
   counted from the Backoff that ended it in the status bar's duration
   words; on a Backoff its reason in the client's own words, the same as
@@ -4289,7 +4512,8 @@ it (D§7.1).
   and `/mute` and `/unmute` do it for the room in view (slice M3.1b3;
   the user's choice). A menu is
   a numbered box (decision 5A): a digit, or `j`/`k` and `Enter`, chooses;
-  `Esc` or `q` sends nothing. The pause menu: `Resume all` first while a
+  `Esc` or `q` sends nothing; `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as
+  the D§8.2 Menu row says. The pause menu: `Resume all` first while a
   server is paused (also by another client), then `For 1 hour`, `For 8
   hours`, `Until tomorrow` (9:00 by the local clock, `Until this morning`
   before 9:00, sent as the seconds until then, as the web client) and
@@ -4399,11 +4623,29 @@ and the outbox checks it when its turn comes (D§8.7).
 - A room is written `#name`, a person `@name`. One leading `#` or `@` is
   dropped first, as `/join` does, so the bare name works as well.
 - A room is looked up as `/join` does (D§8.7). A person is looked up by
-  `user_id` exactly, then by the name the client keeps for them (D§4.3),
-  case ignored, among the members of the current server's rooms it holds.
-  Two matches say `@Bob matches 2 people: use the user_id`, the draft
-  kept. No match and a valid ID (spec 2.4): sent as typed, and the server
-  answers. No match and no valid ID: the command says so, the draft kept.
+  `user_id` exactly, then by the name the client keeps for them (D§4.3), as
+  `sanitize.Ident` shows it, case ignored (Unicode simple folding), among the
+  members of the rooms the client holds on the server in view (the listed
+  members, then the memberships above the list), joined or not, through the
+  people index (D§4.3; slice M3.2a5, brief docs/briefs/M3.2a5.md, B1 to B11).
+  Two or more matches say `@Bob matches 2 people: use the user_id (u_17, u_42)`,
+  a warning, the draft kept and the line not saved: the count is every match,
+  the IDs the first three sorted by `user_id`, then `, …`, each through
+  `sanitize.Ident` and cut to 20 cells, with ` [≈]` after one that
+  `sanitize.Ident` would change. One match is sent to its exact `user_id`, also
+  when `sanitize.Ident` would change it. No match and a valid ID (spec 2.4):
+  sent as typed, and the server answers. No match and no valid ID: the command
+  says so, the draft kept. The texts name a person found by ID or by name as the
+  pane names an author (D§4.3): the kept name, or `Name (@user_id)` when another
+  person of the index has the same collision key or the name starts with `~`,
+  `@` or `#`; the ID as typed when the index holds no name for it. A person
+  found by name, whose `user_id` is not the argument (case ignored), is named
+  `Name (@user_id)` in the waiting, done and error texts (the failed line stays
+  as typed, B7), whatever that says: `/invite @u_42` that finds someone named
+  u_42 with the ID `u_99` says `adding u_42 (@u_99) to #ops…`, so that an ID a
+  name took is seen (B10). The name is cleaned and cut as above, then the ID
+  follows, cut and marked as the matches' IDs are; found by ID, the texts are
+  unchanged.
 - A command that takes nothing says `<command> takes nothing after it`
   when it gets words, the draft kept.
 
@@ -5051,9 +5293,12 @@ listed cost worse updates its Worst case, and its review reports it.
 | One message can keep 1 000 reaction sets (`Limits.ReactionSets`) of 256 distinct emojis each (N37); `Reactions()` builds and sorts the totals on each view build. | `internal/store/reactions.go` | Up to 256 000 totals per view build of that message, from about 2–3 MB of records. | A cap on distinct emojis per message (§4.7 lets servers limit them too), or totals cached until the message's sets change; a test of the work in counted steps. | Reviews of fix-reactions-many-emojis-stall, 2026-12-16 |
 | A server command's name in the `/` popup has no length cap (the hint and description are cut at 200 characters); each draw sanitizes the name of every kept row (up to 200), not only the 8 shown. `Enter` on such a name inserts nothing and closes the popup with no word (BACKLOG "A completion past the draft's limit closes the popup with no word"). | `internal/ui` completion | Each key sanitizes up to a whole 256 KiB frame. | The user decides the rule first: a name over a limit (200 characters, say) is not listed, or is a `[≈]` row that inserts nothing; or the name column's text is built once per answer, as the hint is. A long-name case in `TestCompletionServerCap`, and a line in N149. | M3.1c4 spec review, 2026-12-17 |
 | A listed room's title (rooms not joined) has no length cap; the switcher builds every listed room's name (`listedName`: sanitize and lower-case of the whole title) and, with a query, its clusters, on each key and each draw. | `groupRooms`, `internal/ui` | A listing whose titles fill a frame up to the read limit (16 MiB, N13) is sanitized whole on every key while the switcher is open: seconds per key on the Pi. | Cap the title kept per listed room, or build the names once per answer; a test of the work in bytes (C10 bounds rooms, not bytes). | M3.1d5 spec review, 2026-12-18 |
-| A room's description has no length cap; `client.Room.Description` keeps it whole and decoded for every joined and listed room, beside the store's record, and `roomOf` decodes it again each time it runs (B4's and B12's texts read only a 160-byte prefix, B5). | `roomOf`, `internal/client`; `room.desc`, `internal/ui` | About twice the bytes of the descriptions held (each up to the read limit, 16 MiB, N13), and their decode at each `roomOf`: a constant factor, no unbounded growth. | Keep only a `changePrefix` prefix and a length or hash for `/topic`'s "already" check, or read the description from the store's record when `/topic` runs; a test of the bytes kept. | M3.2a3 spec review, 2026-12-19 |
-| Past the room limit (`Limits.Rooms`, 5 000), each new room drops one room by sorting every room that is not joined, tracked or in view by last use. | `evictRooms` and `lru`, `internal/store/limits.go`, run by the loop after each frame | Messages each from a new room id sort about 5 000 room ids per frame: 100 000 such messages take minutes on the Pi, while the relay fills and the session waits; it ends when the messages stop. | Drop the least recently used room without a full sort (a heap or a list ordered by use); a test of the work per frame in counted steps. | Second code review of fix-ui-rooms-learned-cap, 2026-12-19 |
+| A room's description has no length cap; `client.Room.Description` keeps it whole and decoded for every joined and listed room, beside the store's record, and `roomOf` decodes it again each time it runs (B4's and B12's texts read only a 160-byte prefix, B5). | `roomOf`, `internal/client`; `room.desc`, `internal/ui`; `droppedPred`, `internal/client` | About twice the bytes of the descriptions held (each up to the read limit, 16 MiB, N13), and their decode at each `roomOf`: a constant factor, no unbounded growth. With `droppedMore` (an account past the room limit and 64), `droppedPred` decodes the whole record of a held room that is not joined and not listed, for the room and its parent, at each live message (`why`) and at each turn's `sendScope`, past the decode cache `sendScope` keeps (found by fix/joined-rooms-cap's second code review): read the parent from a cached decode. | Keep only a `changePrefix` prefix and a length or hash for `/topic`'s "already" check, or read the description from the store's record when `/topic` runs; a test of the bytes kept. | M3.2a3 spec review, 2026-12-19 |
+| Past the room limit (`Limits.Rooms`, 5 000), each new room drops one room by sorting every room that is not joined, tracked or in view by last use; joined rooms with no row (§4.6) are droppable too, and each pass first counts every room (the rows that cannot go and the rooms with no row). | `evictRooms` and `lru`, `internal/store/limits.go`, run by the loop after each frame | Messages each from a new room id, or `room_update` frames each joining a new room id past the limit, sort about 5 000 room ids per frame after a full count of them: 100 000 such frames take minutes on the Pi, while the relay fills and the session waits; it ends when the frames stop. | Drop the least recently used room without a full sort (a heap or a list ordered by use); a test of the work per frame in counted steps. | Second code review of fix-ui-rooms-learned-cap, 2026-12-19 |
 | Every `status` notification with `mute` that is kept sets `mutesChanged`, even one that changes nothing (a repeat mute of a muted room, an unmute of a room not muted, a toggle of the pause); while any room is muted, the next turn then walks every store room and reads each one's parent from its record. | `statusNotice` and `sendBare`, `internal/client/bell.go` | A stream of about 40-byte notifications costs one walk of up to 5 000 rooms (`Limits.Rooms`) each: on the Pi, a turn's CPU per notification while the stream lasts; it ends when the notifications stop. | Set `mutesChanged` only when the mutes change, or walk only the rooms whose mute changed and their threads; a test of the work per notification in counted steps. | Code and spec reviews of fix-client-status-timers-growth, 2026-12-19 (the BACKLOG entry this fix closed named it) |
+| The people index (D§4.3, D§4.6) cleans each person's kept name whole, twice (`sanitize.Ident`, and the collision key), and kept names have no byte cap; its 200 000-member bound counts the members taken, not the store's walk: `store.Members` walks a room's memberships, those with `joined: false` included, and builds and sorts its whole member list before the cut. The senders pass (slice M3.3a1) counts each sender it reads, and a message from a new sender in a room with no complete list rebuilds the index, at most once a second. For the `@` popup (slice M3.3a2) a rebuild also takes `sanitize.Key` of each person's and sender's `user_id` (the look-alike count), and each sender's and past-cap member's kept name (kept in `extra`); the popup cleans each `user_id` and name of the room in view once more, whole, on the UI goroutine, when the room in view or the index published changes (a change of the `@` word's text cleans nothing). | `buildPeople`, `internal/client/people.go`, run by the loop at most once a second after a frame that changes a held room's record or a kept name | 50 000 people with 1 KiB names cost about 1.7 s per rebuild on the Mac (spec review's benchmark, without the store's walk), several times that on the Pi; a server that changes one member a second keeps the loop busy that long each second. With the `@` popup open on such a room, each index published cleans the room's names again on the UI goroutine (on the order of a second on the Mac, not measured), so the input lags once a second. Message text (slice M3.3a3) cleans the name of each distinct user a message mentions once per render, three times (`sanitize.Ident`, and the collision key twice), takes `sanitize.Key` of each distinct unlisted `@id` token once per render (the look-alike check), reads up to 1 024 of the IDs it lists, and copies its text as runes with an offset table (about 12 bytes per byte); each index published renders every message in view whose text holds an `@` (or, in markdown, an `&`) again: a few messages that mention such users, or a long text of distinct `@id` tokens, repeat the popup's cost on the UI goroutine once a second. | Clean a capped prefix of each name (about 4 × `MaxIdentWidth` bytes, as `changePrefix` does), or keep the ident and key by (`user_id`, name) across rebuilds; count the store's walk against the bound; a test in counted bytes. | spec and code reviews, slice M3.2a5 (2026-12-19); message text: the M3.3a3 reviews (2026-12-20) |
+| The store's per-room sender index (`senderSet`, slice M3.3a1) is not counted in the store's byte budget (`s.bytes`), and a room's set keeps its peak capacity (Go maps do not shrink) while any message of the room stays; a hostile server that fills many joined rooms with messages from distinct senders could hold memory past the budget. | `internal/store/senders.go`, the store | a set holds one map entry and one sorted-slice entry per distinct sender, so a few dozen bytes each; bounded only by the messages and rooms the store keeps, so it adds to the budget's real size without being checked against it. | Account a fixed cost per distinct sender in `s.bytes`, or rebuild a set that falls well below its peak. | the re-check, slice M3.3a1 (2026-12-19) |
+| An unterminated control string (a `U+009D` or `ESC ]` with no BEL or ST after it) is scanned to the end of the text each time one starts, so `sanitize.Block` and `sanitize.EscapeRanges` (M3.3a3 adds two passes for each scanned text run of a message: the mention scan's and the URL split's) are quadratic in a text of repeated ones. | `stringLen`, `internal/sanitize/escape.go` | About 1 s each for 120 KB of repeated `\u009d\n` on the Mac, several times that on the Pi, in each view build of such a message. | Remember the offset from which no terminator exists and stop rescanning. | Re-check of slice M3.3a3, 2026-12-20. |
 
 ---
 

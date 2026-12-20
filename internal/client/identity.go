@@ -181,6 +181,9 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		// N91: the threads the previous account opened are not this
 		// one's; the watched room still counts (trackable).
 		clear(l.st.opened)
+		clear(l.waitTop) // what the previous account's waiting rooms dropped
+		clear(l.waitLo)
+		clear(l.liveTop)
 		l.st.resetReads() // the read cursors are the previous account's
 	}
 	// B3: another account's page loads asked, their failures and step 7
@@ -248,6 +251,8 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 // change that asks for this one (a server frame, an identity change): its
 // reply is not applied.
 func (l *loop) listAgain() error {
+	// A full listing supersedes every one-room relist.
+	l.forgetRelists()
 	if l.listID != "" {
 		l.forgetRequest(l.listID)
 		l.listID = ""
@@ -261,6 +266,7 @@ func (l *loop) listAgain() error {
 // after its people is named again without it.
 func (l *loop) userRemoved(uid string) {
 	rooms := l.store.ForgetUser(uid)
+	l.markPeople()
 	l.st.users.forget(uid) // slice M2.4f1 B8
 	l.resendPeople(rooms)
 	l.emit(UserRemoved{UserID: uid, Rooms: rooms})
@@ -358,6 +364,7 @@ func (l *loop) probeResult(res jsontext.Value, err error) {
 		}
 		for _, raw := range hr.Memberships.V {
 			l.store.ApplyMembership(raw)
+			l.markPeople()
 		}
 	}
 	ids := roomIDs(slices.Concat(hr.Rooms.V, hr.Messages.V, hr.Reactions.V, hr.Memberships.V))

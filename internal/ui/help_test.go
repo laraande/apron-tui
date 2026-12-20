@@ -141,7 +141,7 @@ func TestHelpFilter(t *testing.T) {
 	}{
 		{"", []string{"Go to or join a room", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Room by number",
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty",
-			"Input history", "Open the list, on a /, # or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
+			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
 			"Preferences", "Server panel", "View as plain text", "Load the gap or earlier messages", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Edit config.toml, then apply it",
@@ -169,7 +169,7 @@ func TestHelpFilter(t *testing.T) {
 		{"pgup", []string{"Page up"}},
 		{"f2", []string{"Preferences"}},
 		{"f3", []string{"Server panel"}},
-		{"tab", []string{"Open the list, on a /, # or : word", "Move in the list", "Next or previous server"}},
+		{"tab", []string{"Open the list, on a /, #, @ or : word", "Move in the list", "Next or previous server"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
 		{"ctrl+", []string{"Go to or join a room", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
 		{"room", []string{"Go to or join a room", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
@@ -321,7 +321,7 @@ func TestHelpScrollAfterResize(t *testing.T) {
 	m := shellWith(Options{}, 72, 14, nil)
 	m.welcome = false
 	keys(m, "f1")
-	keys(m, slices.Repeat([]string{"j"}, 90)...) // to the end
+	keys(m, slices.Repeat([]string{"j"}, 200)...) // to the end
 	feed(m, tea.WindowSizeMsg{Width: 72, Height: 20})
 	mx := m.helpMaxScroll()
 	keys(m, "k")
@@ -398,5 +398,71 @@ func TestHelpHintInSelection(t *testing.T) {
 	keys(m, "esc")
 	if s := status(); !strings.Contains(s, "? help") {
 		t.Errorf("selection status bar: %q", s)
+	}
+}
+
+// The note under "Anywhere" (fix-help-keys-anywhere-screens): the keys
+// listed there that a menu, the switcher, the input history or another
+// overlay ignores need Esc first. Wrapped to the width, whole at the
+// widths the help is drawn at (30 columns up: 26 inside its frame); shown
+// with an empty filter and while an Anywhere entry matches (Page up is
+// one).
+func TestHelpAnywhereNote(t *testing.T) {
+	const note = "In a menu, the switcher, the input history or another overlay, Esc first for F1–F3, Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	const asciiNote = "In a menu, the switcher, the input history or another overlay, Esc first for F1-F3, Ctrl+N/P, Alt+1-9, PgUp/PgDn and Shift+Up/Down; in the view also Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	noteOf := func(rows []line) string {
+		var words []string
+		in := false
+		for _, r := range rows {
+			s := strings.TrimSpace(linePlain(r))
+			if strings.HasPrefix(s, "In a menu,") {
+				in = true
+			}
+			if in {
+				if s == "" {
+					break
+				}
+				words = append(words, s)
+			}
+		}
+		return strings.Join(words, " ")
+	}
+	servers, ev := twoServers()
+	for _, tc := range []struct {
+		o    Options
+		w    int
+		want string
+	}{{Options{}, 72, note}, {Options{}, 40, note}, {Options{}, 26, note}, {Options{ASCII: true}, 72, asciiNote}} {
+		m := shellWith(tc.o, 100, 30, servers, ev...)
+		keys(m, "f1")
+		rows := m.helpRows(tc.w)
+		if got := noteOf(rows); got != tc.want {
+			t.Errorf("width %d ascii %v: note %q, want %q", tc.w, tc.o.ASCII, got, tc.want)
+		}
+		for _, r := range rows {
+			if r.width() > tc.w {
+				t.Errorf("width %d: row %q too wide", tc.w, linePlain(r))
+			}
+		}
+		// It follows the Anywhere group, before the next heading.
+		var plain []string
+		for _, r := range rows {
+			plain = append(plain, strings.TrimSpace(linePlain(r)))
+		}
+		at, next := slices.IndexFunc(plain, func(s string) bool { return strings.HasPrefix(s, "In a menu,") }), slices.Index(plain, "While typing")
+		if at < 0 || next < at || !strings.HasPrefix(plain[0], "Anywhere") {
+			t.Errorf("width %d: note at %d, While typing at %d, first %q", tc.w, at, next, plain[0])
+		}
+	}
+	for _, f := range []struct {
+		typed string
+		shown bool
+	}{{"redraw", true}, {"page up", true}, {"send", false}} {
+		m := shellWith(Options{}, 100, 30, servers, ev...)
+		keys(m, "f1", "/")
+		keys(m, typed(f.typed)...)
+		if got := noteOf(m.helpRows(72)) != ""; got != f.shown {
+			t.Errorf("filter %q: note shown %v, want %v", f.typed, got, f.shown)
+		}
 	}
 }

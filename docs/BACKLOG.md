@@ -107,183 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### On a server without `rooms`, the UI's room list grows without bound
-
-- **Kind:** bug
-- **What goes wrong:** the rooms learned from messages and from the
-  probe now stop at the store's room limit (fix ui-rooms-learned-cap,
-  2026-12-19), but a `room_update` still adds a sidebar row for each
-  room in its `joined`, with no bound (`sidebar.update`,
-  internal/client/roomlist.go, from `liveRoomUpdate`,
-  internal/client/live.go), and a whole RoomList goes out after each
-  frame. The loop applies `room_update` whenever it has a store
-  (internal/client/loop.go), on a server without `rooms` too. A
-  hostile server sending one `room_update` per new room id makes each
-  RoomList build, sort and compare every row, and the UI rebuild and
-  sort its sidebar: n² row visits on both sides, until the relay fills
-  and blocks the session.
-- **Where seen:** the M2 code review (2026-12-15, seams pass), by
-  reading the code; narrowed to `room_update` by the spec review of
-  fix ui-rooms-learned-cap (2026-12-19).
-- **Severity:** low: a hostile or broken server only, but the stall
-  lasts until the process is killed, which loses unsent posts (so not
-  a known gap of docs/DESIGN.md §9.10).
-- **Fix:** the fix lane (`internal/client`). A `joined` is a listing,
-  and docs/DESIGN.md §4.6 keeps joined rooms past the room limit, so a
-  cap is not the plain answer: the user decides whether a `room_update`
-  on a server without `rooms` is ignored (spec 3.1, 4.2.3), and how
-  many joined rooms one server may list.
-
-### `tail '#title'` with no match never finds the room later
-
-- **Kind:** bug
-- **What goes wrong:** when no joined room has the title, `tail host
-  '#general'` says it will print the room's messages if any arrive,
-  but pins the title as a room id (cmd/apron-tui/tail.go). After you
-  join the room, the next listing says "#general is not among your
-  joined rooms now", and none of its messages print.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: restart `tail` after joining.
-- **Fix:** the fix lane (`cmd/apron-tui`): leave the room id empty until
-  a listing resolves the title; a `TestN44_` case.
-
-### `tail host '#'` tails every room
-
-- **Kind:** bug
-- **What goes wrong:** a `#` with no name after it, or an empty
-  `--room`, gives an empty room name, and `tail` prints every room
-  without a word (cmd/apron-tui/tail.go).
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: a typo prints more than asked.
-- **Fix:** the fix lane (`cmd/apron-tui`): exit 2 with "the room name
-  is empty"; a test.
-
-### `tail` loses the `)` of "(moved from #room)" for a long title
-
-- **Kind:** bug
-- **What goes wrong:** the `)` is inside the `sanitize.Ident` that cuts
-  `#` + title at 64 cells (cmd/apron-tui/tail.go), so a message moved
-  from a room with a 70-character title prints `(moved from #…` with no
-  closing parenthesis.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: the wording only.
-- **Fix:** the fix lane (`cmd/apron-tui`): add the `)` after the cut
-  title; a test with a long title.
-
-### `logout` says it removed a token that was never stored
-
-- **Kind:** bug
-- **What goes wrong:** after `tail --token-stdin --resume host`, which
-  stores state but no account (N68), `apron-tui logout host` prints
-  "Removed the local token and state for host. … the token stays valid
-  there" (cmd/apron-tui/logout.go): there was no token.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: the wording only.
-- **Fix:** the fix lane (`cmd/apron-tui`): say "token and state" only
-  when an account was stored, "state" otherwise; a test for each. With
-  it, README's `logout` section gets the exit status every other
-  command's section has.
-
-### The UI's sign-in names `--insecure`, a flag the user never typed
-
-- **Kind:** bug
-- **What goes wrong:** after a yes to the UI's question for a ws://
-  server, its sign-in runs `login` with `--insecure`
-  (cmd/apron-tui/signin_ui.go), so the sign-in screen prints "login:
-  insecure connection to ws://… (--insecure): …", naming a development
-  flag.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: the wording only.
-- **Fix:** the fix lane (`cmd/apron-tui`): pass the yes to
-  `loginOutcome` as a field of `loginEnv`, not a flag, and print a
-  plain line for it.
-
-### `servers.toml` over 1 MiB is cut, and the cut is saved
-
-- **Kind:** bug
-- **What goes wrong:** `decode` (internal/config/config.go) reads at most
-  1 MiB without saying so. Cut at a line break, the file parses, the
-  later servers are missing, and the next `login`, `logout` or `tail
-  --save` writes the shortened list back: those entries are lost.
-  `readLimited` cuts the same way, so a change past 1 MiB is not seen.
-  `persist.ReadPrivate` refuses an oversized file instead.
-- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
-  `config`, `debuglog`), by reading the code.
-- **Severity:** low: a very large hand-written or generated file only,
-  but the loss is silent and kept.
-- **Fix:** the fix lane (`internal/config`): read one byte more than
-  the limit and refuse a larger file, in both; a test.
-
-### `check` cuts a long sign-in row and measures runes, not cells
-
-- **Kind:** bug
-- **What goes wrong:** `wrapList` (cmd/apron-tui/check.go) wraps the
-  capabilities by rune count, so wide runes make a line twice the
-  width; and the sign-in and sign-up rows are not wrapped at all, so a
-  server listing eight or more long schemes gets the row cut at 512
-  cells with an ellipsis, which the capabilities' wrap was added to
-  prevent. `wrapList` has no property test (STANDARDS, Go: a function
-  that wraps text to a width).
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: `check`'s layout only.
-- **Fix:** the fix lane (`cmd/apron-tui`): measure in cells, wrap the
-  sign-in and sign-up rows the same way, and the STANDARDS property
-  test.
-
-### Help lists keys under "Anywhere" that some screens ignore
-
-- **Kind:** bug
-- **What goes wrong:** with the mute or status menu open, `Ctrl+L` does
-  not redraw and `Ctrl+T` does not reconnect (`menuKey` takes only
-  `Ctrl+C` and `Ctrl+Y`): a garbled screen on the phone cannot be fixed
-  while the menu is up. `Ctrl+K` does nothing in the history popup, and
-  `Shift+Up`/`Down` and `PgUp`/`PgDn` do nothing in ROOMS
-  (internal/ui/mute.go, keymap.go). The help lists only what works.
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code.
-- **Severity:** low: the key does nothing; `Esc` and press it again.
-- **Fix:** the fix lane (`internal/ui`): the menus run redraw and
-  reconnect as the other popups do, and `Ctrl+K` in the popup is
-  decided; or the help notes the screens that ignore them.
-
-### A long word in an outbox row's error can never be read
-
-- **Kind:** bug
-- **What goes wrong:** `wrapWords` (internal/ui/states.go) keeps a word
-  longer than the width whole, though its comment says it is cut; the
-  caller's fit then ends it in `…`. In an outbox row, a server's error
-  with one long word (`failWords` → `wrapFirst`, outbox.go) loses its
-  end, and `openView` refuses outbox rows, so the text cannot be read
-  anywhere. `wrapWords`, `breakAt` (which adds ` ·` to a line that may
-  already be too wide), `wrapFirst` and `wrap` have no property test
-  (STANDARDS, Go: a function that wraps text to a width).
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code.
-- **Severity:** low: a server error word longer than the pane.
-- **Fix:** the fix lane (`internal/ui`): cut long words as the comment
-  says (or wrap them over lines), or fold the four into one tested
-  wrapper; the STANDARDS property test.
-
-### The conformance adapter answers a redirect after its login ended
-
-- **Kind:** bug
-- **What goes wrong:** once a `login` has ended, its process stays in
-  `a.login` (cmd/apron-conform-adapter/adapter.go), so a later
-  `redirect --paste` replies `done`, then writes to the closed stdin
-  and replies `error: pasting the redirect: broken pipe` for the same
-  command: the driver gets two replies.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code; the conformance suite does not send that order today.
-- **Severity:** low: the test driver only.
-- **Fix:** the fix lane (`cmd/apron-conform-adapter`): reply "no sign-in
-  is waiting" when the login has ended; a test.
-
 ### Ctrl+C at `login`'s replace question is a no, not a cancel
 
 - **Kind:** bug
@@ -772,6 +595,208 @@ lost data, a crash or a stall: the §9.10 list).
   `changeFailedWords`, as `memberFailedWords` does, with a case each
   for `Expired`, `InvalidReply` and a written and an unwritten
   `OtherUser` in `TestRoomChangeFailed`.
+
+### `tail '#title'` stays silent where `room_list` is refused
+
+- **Kind:** bug
+- **What goes wrong:** on a server that offers `rooms` but answers
+  `room_list` with `denied` or `unsupported` (N62), no full listing
+  comes, every `RoomList` has `Listed` false, and no history probe runs
+  (it runs only without `rooms`). A `'#title'` filter then never says
+  the no-match line, never resolves at a join, and filters out the
+  room's messages (whose `room_id` is not the title) without a word.
+  README's `'#room'` row limits "prints once you join it" to "a server
+  with a room list", which such a server reads as.
+- **Where seen:** the second code review of fix/tail-room-filter,
+  2026-12-19, by reading the code; main was silent here too.
+- **Severity:** low: no known server refuses `room_list`; a room id
+  still works there.
+- **Fix:** fix lane (`cmd/apron-tui/tail.go`): at the first Live of a
+  connection with no full listing, say that only a room id works there
+  for an unresolved name; the README says so too. The line's words are
+  the user's to agree.
+
+### Past the dropped-room record, each own join or watch lists again
+
+- **Kind:** bug
+- **What goes wrong:** once the session has noted more joined rooms
+  with no row than it keeps (`droppedMore`, DESIGN 4.6: it can persist
+  on a very large account), `droppedPred` (internal/client/rowless.go)
+  counts any room this connection's listing could have named and the
+  store does not hold. A `/join` or create whose result comes before
+  its `room_update` (aprond answers `{}` first) then reads as a dropped
+  room in `ownRoom`, and the watch of a room not joined reads so in
+  `watchRelist`: each asks the server for that one room (a `room_list`
+  with `room_id`, relist.go), at most once per room per listing, though
+  the listing never named the room.
+- **Where seen:** the code review of fix/joined-rooms-cap, 2026-12-19,
+  by reading the code.
+- **Severity:** low: only an account with more joined rooms than the
+  room limit and 64 more; each join, create or watch the user makes
+  costs one small request for a room the server may not list, and the
+  room still gets its row or the Warning says why not.
+- **Fix:** fix lane (`internal/client`): in `ownRoom` and
+  `watchRelist`, count a room as dropped by the flag only when the
+  store held it on this connection (a bounded record of the rooms the
+  store dropped since the listing), or let the `room_update` that
+  brings an own room admit it with no relist; a test that a join and a
+  watch past the flag send no `room_list` for a room the listing never named.
+
+### A typed user ID can be taken by someone named like it
+
+- **Kind:** bug
+- **What goes wrong:** `/invite @u_42` (or `/remove`), when the user
+  `u_42` is in none of the rooms the app holds, finds by name anyone
+  whose display name is `u_42` and adds or removes them instead: the
+  lookup tries names before sending a valid ID as typed, and a valid ID
+  can't be told from a name. Since M3.2a5 (brief B10) the bar shows the
+  real ID, `adding u_42 (@u_99) to #ops…`, so the swap is seen, but only
+  after the write is sent.
+- **Where seen:** the code, security and spec reviews of M3.2a5 (#457),
+  2026-12-19; not seen in use.
+- **Severity:** medium: needs someone in a shared room to take another
+  user's ID as their name; for a private room it lets them in until
+  `/remove`.
+- **Fix:** the user decides the form: a way to say "this is an ID" (a
+  prefix or a flag) that skips the name step, or a `[y/N]` question
+  before a write whose person was found by name with a different ID; a
+  test that a member named like a valid ID not in the index does not
+  take the write.
+
+### `logout` names a token for a guest account that has none
+
+- **Kind:** bug
+- **What goes wrong:** `apron-tui login --guest host` on a server that
+  gives a guest no token stores an account with scheme `guest` and no
+  token (decision D1, `auth.Replaceable`). `apron-tui logout host` then
+  prints "Removed the local token and state for host. The server was
+  not told: the token stays valid there" (cmd/apron-tui/logout.go):
+  there was no token. A sibling of the state-only case that
+  fix/logout-token-wording fixed; its brief counts every account file
+  as a stored token.
+- **Where seen:** the code and spec reviews of fix/logout-token-wording,
+  2026-12-19, by reading the code.
+- **Severity:** low: the wording only; what is removed is right.
+- **Fix:** fix lane (`cmd/apron-tui`, `internal/auth`): the user picks
+  a third wording for an account file that parses, is for this
+  address and has no token (a file that does not read keeps the token
+  lines). `Store.Remove` already reports whether it removed an account
+  file; what is left is telling a tokenless guest file apart, which
+  needs a read under the lock, and a test for the tokenless guest.
+
+### A named pipe as `servers.toml` or `config.toml` hangs the commands that read it
+
+- **Kind:** bug
+- **What goes wrong:** with `servers.toml` or `config.toml` a named
+  pipe (or a symlink to one), each command that reads the config
+  (`login`, `logout`, `tail`, `check` without an address, and the UI)
+  hangs at start with no error: `decode`
+  (`internal/config/config.go`) opens the file before `checkInfo` can
+  refuse it as "not a regular file", and opening a FIFO to read blocks
+  until a writer comes. `readLimited` (the
+  Preferences overlay's `Recheck`) opens it the same way, with no check.
+- **Where seen:** the code review of fix/servers-toml-limit,
+  2026-12-19, by reading the code; not seen in use.
+- **Severity:** low: only a FIFO the user made in their own config
+  directory.
+- **Fix:** fix lane: open with `O_NONBLOCK` (or Stat first and refuse a
+  file that is not regular before opening), in both readers; a test
+  with a FIFO that wants the "not a regular file" error, not a hang.
+
+### `WriteServers` reads `servers.toml` with no size limit
+
+- **Kind:** bug
+- **What goes wrong:** `WriteServers` (`internal/config/config.go`)
+  reads the file it replaces again with `os.ReadFile`, which has no
+  limit, only to look for its version line; `Load` refuses a file over
+  1 MiB. If the file grows past the limit between `UpdateServers`'
+  `Load` and that read (a hand edit or a generator that does not take
+  the lock), it is read whole into memory, then replaced.
+- **Where seen:** the code review of fix/servers-toml-limit,
+  2026-12-19, by reading the code; not seen in use.
+- **Severity:** low: needs a write to the file in that short window
+  by something that skips the lock.
+- **Fix:** fix lane: read it through `readCapped`, and refuse to
+  replace a file over the limit (as `Load` does); a test that a file
+  grown past the limit before `WriteServers` is left as it was.
+
+### Landscape on a phone with the keyboard up shows only "terminal too small"
+
+- **Kind:** bug
+- **What goes wrong:** with the on-screen keyboard up in landscape,
+  the pane is under 8 rows high, so the UI shows only `apron-tui:
+  terminal too small` (`internal/ui/view.go`, DESIGN 8.1) and you
+  cannot read or type in a room. The 8-row minimum predates phone use.
+- **Where seen:** 2026-12-19, rex on an iPhone in landscape, after
+  opening a room with the keyboard up (about 57 columns, 6 or 7 rows).
+- **Severity:** medium: the phone is a main way to view the app, and
+  landscape with the keyboard up is not usable at all.
+- **Fix:** a compact layout for short screens (about 4 to 7 rows): the
+  last pane lines, the input and the status bar, the room header
+  dropped, and the minimum height lowered to about 4. This changes
+  DESIGN 8.1, so the user decides the layout first; then the fix lane
+  (fix-brief), with a golden at each short height.
+
+### A mention's name ignores a user the people index knows only as a sender
+
+- **Kind:** bug
+- **What goes wrong:** message text adds ` (Name)` after a mention only
+  when no other user has the name's collision key (S-M1). The check
+  counts the index's people (`PeopleIndex.NameShared`, from `twins`) and
+  the pane's authors, but not the senders the index keeps names for
+  without a member list (`extra`). So in a room with no member list,
+  mallory and eve both named Alice and both senders there, a message in
+  another pane that lists mallory draws `@mallory (Alice)` while eve has
+  not posted in that pane.
+- **Where seen:** the code review of M3.3a3 (2026-12-20), by reading
+  the code; not seen in use.
+- **Severity:** low: needs two senders with one name, no member list,
+  and a pane where only one of them wrote; the author line still tells
+  them apart.
+- **Fix:** fix lane: count the collision keys of `extra`'s names (the
+  users the index holds no person for) in the build, beside `twins`,
+  and have `NameShared` read both; a test where the other Alice is a
+  sender only. The build's cost grows by one key per such sender
+  (DESIGN §4.6), which M3.3a3's brief left to the user (its Stop and
+  ask).
+
+### Markdown can draw text hidden inside an escape sequence
+
+- **Kind:** bug
+- **What goes wrong:** in markdown, an escape sequence that crosses a
+  markdown element (emphasis, a code span, a link, a bare URL) is
+  cleaned piece by piece, so what the server hid inside it is drawn:
+  `x \x1b]0;*@bob*\x07 y` draws `x ␛` then `@bob` styled as a
+  mention; `x \x1b]0;[@bob](https://e.example/)\x07 y` draws an
+  openable `<https://e.example/>`; a bare URL can run over an ESC or a
+  C1 control, so `see https://x.example/\u009d0;title\u009c ok`
+  links to a URL holding the title. `sanitize.Block` of the whole text
+  gives `x ␛ y`. No raw byte reaches the terminal.
+- **Where seen:** the last re-check of M3.3a3 (2026-12-20), by probes;
+  older than that slice (plain text was fixed in it).
+- **Severity:** medium: needs a hostile sender; hidden text can show as
+  a mention or an openable link.
+- **Fix:** fix lane: before goldmark parses, replace each
+  `sanitize.EscapeRanges` range of the source with one marker drawn as
+  `␛` (attrEsc in the view), so no markdown element starts or ends
+  inside an escape; at least keep C0 and C1 controls out of `bareURL`
+  and `bareWWW` (`internal/render/markdown.go`). Tests: the cases
+  above in `TestMentionURLInEscape`, markdown.
+
+### A link whose label is an image misjudges a mention beside it
+
+- **Kind:** bug
+- **What goes wrong:** to apply the token rule across markdown
+  elements, `edge` reads a link's drawn label from `label`
+  (`internal/render/markdown.go`), which skips images. So
+  `@bob[![https://x.example](i.png)](https://x.example)`, drawn
+  `@bob[image: https://x.example] <i.png> <https://x.example>`, leaves
+  a listed `@bob` unstyled; the same at the end of the link.
+- **Where seen:** the last re-check of M3.3a3 (2026-12-20), by probes.
+- **Severity:** low: a mention drawn plain in a rare markdown shape.
+- **Fix:** fix lane: build the label from what `inline` draws
+  (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
+  a parallel walk; both orders in `TestMentionAcrossInlines`.
 
 ## Before the first release
 
@@ -1439,10 +1464,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 - **Kind:** chore
 - **What:** the helpers that wrap text to a width have example tests
-  only: `wrap` (`internal/ui/keys.go`), `wrapFirst`
-  (`internal/ui/outbox.go`), `breakAt` and `wrapWords`
-  (`internal/ui/states.go`), `wrapWords` (`internal/config/settings.go`)
-  and `wrapList` (`cmd/apron-tui/check.go`). #172 found a word longer
+  only: `wrapWords` (`internal/config/settings.go`); the `internal/ui`
+  ones have theirs (`TestWrapWordsProperty`). #172 found a word longer
   than the width pushing a line past it in one such helper. The
   renderer's wrap is covered: `FuzzBody` checks each line's width.
 - **Proposal:** one property test per helper, over random text and
@@ -1781,6 +1804,40 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** M3.7a's brief settles whether a private thread can be
   made and with which command, and the private-room check (N124)
   covers it.
+
+### Say in the app that a server lists more rooms than apron-tui keeps
+
+- **Kind:** feature
+- **What:** joined rooms past the room limit (5,000) get no sidebar row
+  and no history recovery (docs/DESIGN.md §4.6). Today only a log line
+  says so; the user sees a room list that stops short, with no word why.
+- **Proposal:** a notice in the app, `this server lists more rooms than
+  apron-tui keeps`, shown once per sign-in when the first joined room is
+  refused, as the log line is (`sidebar.warnJoined`,
+  internal/client/roomlist.go).
+- **Why later:** the user chose a log line only for the fix that capped
+  the rows (2026-12-19); the notice needs a place in the UI, which no
+  one asked for yet.
+- **Done when:** a session whose server lists more joined rooms than
+  the limit shows the notice once, with a UI test and a hand-check
+  scenario.
+
+### The look-alike mark on an author's ID
+
+- **Kind:** enhancement
+- **What:** docs/DESIGN.md §4.3 puts `[≈]` on a look-alike `user_id`
+  wherever it is shown. Message text marks one since M3.3a3, but an
+  author line does not: `Alice (@aIice)` carries no mark when another
+  user's ID has the same collision key (the line already adds the ID
+  when the name is shared).
+- **Proposal:** mark the ID in the author line, the reply quote and the
+  view overlay's header the way message text does (`PeopleIndex.
+  LookAlike`, and `sanitize.IdentUnchanged` for an ID with invisible
+  characters), with `[~=]` in ASCII mode.
+- **Why later:** M3.3a3 left author lines unchanged (its brief, B9);
+  the member list's mark is M4.
+- **Done when:** an author whose ID looks like another user's shows the
+  mark in the pane, the quote and the overlay, with a golden each.
 
 ## When the phone can reach the Pi
 

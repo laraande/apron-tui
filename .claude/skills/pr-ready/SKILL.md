@@ -210,8 +210,9 @@ branch's worktree, uses it on its own, and a by-hand check makes it
 app's focus) when it is not there yet. Never use another session's
 window, `handcheck` included. At the end of the step, once its panes
 are read, close it with `make handcheck-close` in the worktree: it
-closes every pane in it, which stops its aprond (`rex window close`
-alone leaves the programs running).
+closes every pane in it, which stops its aprond, and removes its run
+folder with the server log (`rex window close` alone leaves the
+programs running).
 
 - UI change: the PR's `handcheck/*.hc` scenario must exist and pass with
   `make handcheck` (aprond at the commit in `handcheck/handcheck.conf`).
@@ -239,10 +240,21 @@ reviews with the draft description's path.
 
 1. **Checks** (general-purpose agent, model `sonnet`): `make check`, then on
    a Mac `GOOS=linux go vet ./...`, `make conform`, and
-   `go test -cover ./...`. Return: pass/fail per step, the first failure's
-   output trimmed to what matters, each conform mode's result line
-   (`13 pass, 0 fail, …`), the coverage of each package, and the HEAD
-   it ran on (step 4 compares it).
+   `go test -cover ./...` (on the docs fast path, its commands
+   instead), each to its end whatever the one before did. The agent
+   is launched in the background with the others, but inside it every
+   command runs in the foreground, one after the other: no
+   `run_in_background`, no `&`, the longest Bash timeout (10
+   minutes). A command the harness moves to the background on its
+   own (a call that runs past about 3 minutes) is waited for until it
+   exits, never run again, and nothing runs beside it; nothing of the
+   agent's is still running when it returns, and it returns once
+   (step 4's `mark-ready.sh` runs the tests in the same worktree, and
+   a second report would come on the same HEAD). Return: pass/fail
+   per step, the first failure's output trimmed to what matters, each
+   conform mode's result line (`13 pass, 0 fail, …`), every line
+   `go test -cover` printed, verbatim and in its order (no table made
+   from them), and the HEAD it ran on (step 4 compares it).
 2. **Code review** (general-purpose agent): first run `git -C <worktree>
    rev-parse HEAD` and `git -C <worktree> diff --no-renames --shortstat
    main...HEAD`, and keep both lines. Then invoke the `code-review`
@@ -258,20 +270,27 @@ reviews with the draft description's path.
    another agent: the agent waits for its result, and never answers
    "no findings" because nothing came back yet. A line missing from
    the result is not an empty one: the agent looks for it in the
-   skill's earlier output, or asks the agent that ran the skill once
-   more for those two lines only (never runs the review again for
-   them, except for a result with no report, below). An empty
-   shortstat output is an empty line, not a missing one. Before the
-   rules below, a finished result with no report (both lines still
-   missing after that, and no findings) gets the skill invoked once
-   more with the same arguments, as part of the same pass; a second
-   result with no report goes on to them. If both lines are still
-   missing, and the review returned at least one finding and every
-   finding names a file and line in the worktree's `main...HEAD`
-   diff, the agent gives its own two lines in their place, keeps the
-   findings, and says so: its lines then count as the skill's. With
-   only one line missing, no findings, or a finding outside that
-   diff, the lines count as differing. If a line is empty or differs
+   skill's earlier output, and never runs the review again for it
+   (except for a result with no report, below). When the skill runs
+   its review forked, the fork ends with its findings list, prints
+   the two lines only some of the time, and can't be asked for them
+   again, so a line the skill did print is compared with the agent's,
+   and a missing one is checked through the findings.
+   An empty shortstat output is an empty line, not a missing one.
+   Before the rules below, a finished result with no report (both
+   lines still missing after that, and no findings) gets the skill
+   invoked once more with the same arguments, as part of the same
+   pass; a second result with no report goes on to them. If either
+   line is still missing, the line the skill did print (if any)
+   matches the agent's, at least one finding names a file and line
+   in the worktree's `main...HEAD` diff (what ties the review to this
+   branch), and each of the others names a file and a line that exist
+   in the worktree at HEAD or lie in that diff (a stale comment
+   elsewhere is a valid finding, and so is one on a line the branch
+   deleted), the agent gives its own two lines in place of the
+   skill's, keeps the findings, and says so: its lines then count as
+   the skill's. Otherwise the lines count as differing. If a line is
+   empty or differs
    from the agent's, the agent reviews `main...HEAD` in the worktree
    itself, at the table's level, with the claims list below and
    docs/review/STANDARDS.md, says so, and does not invoke the skill
@@ -330,9 +349,9 @@ cite the rule a finding breaks, and to give, before its findings, the HEAD it
 reviewed (`git -C <worktree> rev-parse HEAD`) and the line `git -C
 <worktree> diff --no-renames --shortstat main...HEAD` printed; for the
 code review, the skill's own (tell it to print both), not the agent's,
-unless the agent reviewed the worktree itself or, both of the skill's
-lines missing, found each of its findings in the worktree's diff (2,
-above). Before
+unless the agent reviewed the worktree itself or, a line of the
+skill's missing, kept its findings under the exception in 2, above.
+Before
 you take its findings, compare both with your own: a review whose line
 is empty or differs read another checkout (the built-in skills fill
 their diff from the agent's working directory, often the main
@@ -471,12 +490,16 @@ they are what they are, and other guides point here:
   @{u}` on a pushed one (as "Fold and rebase" says); a commit already
   pushed: ask the user.
   Once it passes, one agent (model `sonnet`) runs the two it doesn't,
-  `make conform` and `go test -cover ./...`, and
-  returns each conform mode's result line and the coverage of each
-  package: the PR gives those from this run, after the fixes, not
-  from step 2.1's. It runs after the hook, not beside it, so two test
-  runs don't compete in one worktree. It doesn't run when HEAD is
-  still the commit step 2.1 checked (nothing fixed, folded or
+  `make conform` and `go test -cover ./...`, under step 2.1's rules,
+  whose sentences its brief copies word for word (it never sees this
+  skill): each command in the foreground with the longest timeout, one
+  moved to the background waited for and never run again, nothing
+  still running when it returns. It returns each conform mode's
+  result line and every line `go test -cover` printed, verbatim: the
+  PR gives those from this run, after the fixes, not from step 2.1's.
+  It runs after the hook, not beside it, so two test runs don't
+  compete in one worktree. It doesn't run when HEAD is still the
+  commit step 2.1 checked (nothing fixed, folded or
   rebased): the PR gives step 2.1's results. Nor on the docs fast
   path, where `make conform` runs nothing and coverage is skipped (the
   review table). The PR waits for the agent to come back green, as it
@@ -509,7 +532,8 @@ they are what they are, and other guides point here:
     "Nothing changes in the app";
   - **How it was tested**: first a one-line plain summary ("All checks
     pass"), then the detail: each conform mode's result line
-    (`13 pass, 0 fail, …`), coverage per package, the hand check;
+    (`13 pass, 0 fail, …`), the coverage lines as the agent returned
+    them, the hand check;
   - what to try by hand: for a PR that changes what the UI shows, its
     `handcheck/<increment>.hc` scenario, with one `check` per thing to
     verify, run with `make handcheck PR=<n>`, and what to look at in the

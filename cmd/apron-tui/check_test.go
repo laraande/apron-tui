@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"math/rand/v2"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +18,7 @@ import (
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -375,7 +379,7 @@ func TestCheckItemsKeepApart(t *testing.T) {
 		}
 	}
 	for l := range strings.SplitSeq(got, "\n") {
-		if strings.Contains(l, "…") || len(l) > 2+13+1+capsWidth+1 {
+		if strings.Contains(l, "…") || len(l) > 2+13+1+wrapWidth+1 {
 			t.Errorf("line too long or cut: %q", l)
 		}
 	}
@@ -457,4 +461,289 @@ func FuzzPrintServer(f *testing.F) {
 			t.Fatalf("%d lines in %q", n, got)
 		}
 	})
+}
+
+// A server listing many long sign-in and sign-up schemes gets every one
+// shown, none cut with "…", wrapped as the capabilities are: the label on
+// the first line only, later lines under the value with a blank label,
+// each line but the last ending in ",", in the server's order (BACKLOG:
+// "`check` cuts a long sign-in row and measures runes, not cells").
+func TestCheckWrapsLongSignInRows(t *testing.T) {
+	var auth, up []string
+	for i := range 10 {
+		auth = append(auth, "ext:"+strings.Repeat("s", 50)+"-"+strconv.Itoa(i))
+		up = append(up, "ext:"+strings.Repeat("u", 50)+"-"+strconv.Itoa(i))
+	}
+	// The server's order, not sorted: the last scheme first.
+	auth[0], auth[9] = auth[9], auth[0]
+	srv := proto.Server{Apron: 11, Auth: auth, Signup: proto.Some(up), Capabilities: []string{"rooms"}}
+	if slices.Equal(srv.SignupSchemes(), srv.Auth) {
+		t.Fatal("the test needs a sign-up row of its own")
+	}
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", srv)
+	got := b.String()
+	// Two 55-cell schemes don't fit in wrapWidth: one to a line.
+	want := "wss://x/\n  protocol      Apron v11\n"
+	for _, r := range []struct {
+		label   string
+		schemes []string
+	}{{"sign-in", auth}, {"sign-up", up}} {
+		for i, s := range r.schemes {
+			label, comma := r.label, ","
+			if i > 0 {
+				label = ""
+			}
+			if i == len(r.schemes)-1 {
+				comma = ""
+			}
+			want += fmt.Sprintf("  %-13s %s%s\n", label, s, comma)
+		}
+	}
+	want += "  capabilities  rooms\n"
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	for l := range strings.SplitSeq(got, "\n") {
+		if strings.Contains(l, "…") || sanitize.StringWidth(l) > 2+13+1+wrapWidth {
+			t.Errorf("line too long or cut (%d cells): %q", sanitize.StringWidth(l), l)
+		}
+	}
+}
+
+// An item as wide as the width, not the last, is alone on its line with
+// its comma, one cell past the width (wrapList's doc comment); the next
+// item starts the next line.
+func TestWrapListFullWidthItemAlone(t *testing.T) {
+	full := strings.Repeat("s", wrapWidth)
+	for _, c := range []struct {
+		items []string
+		want  []string
+	}{
+		{[]string{full, "guest"}, []string{full + ",", "guest"}},
+		{[]string{"guest", full}, []string{"guest,", full}},
+		{[]string{full}, []string{full}},
+		{[]string{"a", full[1:], "b"}, []string{"a,", full[1:] + ",", "b"}},
+	} {
+		if got := wrapList(c.items, wrapWidth); !slices.Equal(got, c.want) {
+			t.Errorf("wrapList(%q) = %q, want %q", c.items, got, c.want)
+		}
+	}
+}
+
+// STANDARDS, Go: wrapList over random items and widths from the smallest
+// it takes (1), wide runes, commas (quoted items) and items that sanitize
+// to nothing among them. The lines joined give every non-empty item, in
+// order, as item shows it; each line holds as many items as fit; and a
+// line is at most width cells, its trailing comma counted, unless it is
+// one item that is wider than that once its own comma is counted.
+func TestWrapListProperty(t *testing.T) {
+	r := rand.New(rand.NewPCG(3, 4))
+	parts := []string{"a", "ext:", "rooms", "漢", "字字", "é", "🙂", "x", "-", "longerwordthanmost", ",", ", ", "\u202e", "\x1b", `"`, `\`, `""""`}
+	for range 3000 {
+		var items, shown []string
+		for range r.IntN(12) {
+			var b strings.Builder
+			for range r.IntN(8) + 1 {
+				b.WriteString(parts[r.IntN(len(parts))])
+			}
+			items = append(items, b.String())
+			if v := item(b.String()); v != "" {
+				shown = append(shown, v)
+			}
+		}
+		w := r.IntN(40) + 1
+		lines := wrapList(items, w)
+		if got, want := strings.Join(lines, " "), strings.Join(shown, ", "); got != want {
+			t.Fatalf("width %d: %q, want %q", w, got, want)
+		}
+		// Match each line to the items it holds, in order.
+		k := 0
+		for li, l := range lines {
+			last := li == len(lines)-1
+			n := 0
+			for m := 1; k+m <= len(shown); m++ {
+				body := strings.Join(shown[k:k+m], ", ")
+				if !last {
+					body += ","
+				}
+				if body == l {
+					n = m
+					break
+				}
+			}
+			if n == 0 {
+				t.Fatalf("width %d: line %q is not the next items of %q", w, l, shown[k:])
+			}
+			comma := 1
+			if last {
+				comma = 0
+			}
+			lw := sanitize.StringWidth(l)
+			if lw > w && (n > 1 || sanitize.StringWidth(shown[k])+comma <= w) {
+				t.Fatalf("width %d: %q is %d cells (items %q)", w, l, lw, items)
+			}
+			if !last {
+				// The next item did not fit: greedy, nothing left short.
+				nextComma := 1
+				if k+n == len(shown)-1 {
+					nextComma = 0
+				}
+				if lw-1+2+sanitize.StringWidth(shown[k+n])+nextComma <= w {
+					t.Fatalf("width %d: %q ends early, %q fits (items %q)", w, l, shown[k+n], items)
+				}
+			}
+			k += n
+		}
+		if k != len(shown) {
+			t.Fatalf("width %d: %d of %d items in %q", w, k, len(shown), lines)
+		}
+	}
+}
+
+// A hostile scheme on a wrapped (not the first) sign-in line prints
+// sanitized, and cannot start a line of its own.
+func TestCheckSanitizesWrappedSignInRows(t *testing.T) {
+	auth := []string{"ext:" + strings.Repeat("a", 55), "ext:\u001b[2Jb\u202e\nfake", "ext:" + strings.Repeat("c", 55)}
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: auth})
+	got := b.String()
+	if strings.ContainsFunc(got, func(r rune) bool { return r != '\n' && (unicode.IsControl(r) || (r >= 0x202a && r <= 0x202e)) }) {
+		t.Errorf("control character in %q", got)
+	}
+	// address, protocol, three sign-in lines, no capabilities row output beyond (none)
+	if n := strings.Count(got, "\n"); n != 6 {
+		t.Errorf("%d lines, want 6:\n%s", n, got)
+	}
+}
+
+// A hostile scheme on a wrapped (not the first) sign-up line prints
+// sanitized too: the sign-up row's sibling form of the test above.
+func TestCheckSanitizesWrappedSignUpRows(t *testing.T) {
+	up := []string{"ext:" + strings.Repeat("a", 55), "ext:\u001b[2Jb\u202e\nfake", "ext:" + strings.Repeat("c", 55)}
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{"guest"}, Signup: proto.Some(up)})
+	got := b.String()
+	if strings.ContainsFunc(got, func(r rune) bool { return r != '\n' && (unicode.IsControl(r) || (r >= 0x202a && r <= 0x202e)) }) {
+		t.Errorf("control character in %q", got)
+	}
+	if !strings.Contains(got, "  sign-up       ext:"+strings.Repeat("a", 55)+",\n") {
+		t.Errorf("sign-up row does not start with its first scheme:\n%s", got)
+	}
+	// address, protocol, sign-in, three sign-up lines, capabilities (none)
+	if n := strings.Count(got, "\n"); n != 7 {
+		t.Errorf("%d lines, want 7:\n%s", n, got)
+	}
+}
+
+// A quoted item keeps the runes sanitize.Ident kept: quoting escapes only
+// `"` and `\`, so a 64-cell item with a comma and private-use runes is
+// not grown past sanitize.Line's bound and cut, as strconv.Quote's
+// \U000f0000 escapes made it.
+func TestCheckQuotedItemNotCut(t *testing.T) {
+	scheme := "," + strings.Repeat("\U000F0000", 63)
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{scheme}, Capabilities: []string{scheme}})
+	got := b.String()
+	if strings.Contains(got, "…") || strings.Contains(got, `\U`) {
+		t.Errorf("a quoted item was escaped or cut:\n%s", got)
+	}
+	want := `"` + scheme + `"`
+	for _, row := range []string{"  sign-in       " + want + "\n", "  capabilities  " + want + "\n"} {
+		if !strings.Contains(got, row) {
+			t.Errorf("output lacks %q:\n%s", row, got)
+		}
+	}
+}
+
+// The sign-up row is left out when it shows the same items as sign-in,
+// though the server's strings differ in what sanitizing removes, in an
+// empty item or past sanitize.Ident's cut. A sign-up list that shows
+// differently still prints.
+func TestCheckSignUpSameAsShown(t *testing.T) {
+	long := strings.Repeat("a", 70)
+	for _, c := range []struct{ auth, up []string }{
+		{[]string{"guest"}, []string{"guest\u200b"}},
+		{[]string{"guest"}, []string{"guest", ""}},
+		{[]string{"guest"}, []string{"", "guest"}},
+		{[]string{long + "x"}, []string{long + "y"}}, // the same once cut
+	} {
+		auth, up := c.auth, c.up
+		var b bytes.Buffer
+		printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: auth, Signup: proto.Some(up)})
+		if got := b.String(); strings.Contains(got, "sign-up") {
+			t.Errorf("signup %q: a sign-up row like sign-in is shown:\n%s", up, got)
+		}
+	}
+	// Sign-in shows nothing, so has no row: a sign-up list the server sent
+	// that shows nothing says (none) rather than vanish; so it does beside
+	// a sign-in row.
+	for _, c := range []struct{ auth, up []string }{
+		{[]string{"\u200b"}, nil}, {nil, []string{"\u200b"}}, {nil, []string{}},
+		{[]string{"\u200b"}, []string{"\u200b"}}, {[]string{"\u200b"}, []string{"\u200c"}},
+		{[]string{"guest"}, []string{"\u200b"}},
+	} {
+		var b bytes.Buffer
+		printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: c.auth, Signup: proto.Some(c.up)})
+		if got := b.String(); !strings.Contains(got, "  sign-up       (none)\n") {
+			t.Errorf("auth %q, signup %q: no sign-up (none) row:\n%s", c.auth, c.up, got)
+		}
+	}
+	// Sign-in shows nothing and no sign-up list was sent: no sign-up row.
+	for _, srv := range []proto.Server{{Apron: 11}, {Apron: 11, Auth: []string{"\u200b"}}} {
+		var b bytes.Buffer
+		printServer(out.New(&b), "wss://x/", srv)
+		if got := b.String(); strings.Contains(got, "sign-up") {
+			t.Errorf("signup %v: a sign-up row is shown:\n%s", srv.Signup, got)
+		}
+	}
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{"guest", "token"}, Signup: proto.Some([]string{"guest\u200b"})})
+	if got := b.String(); !strings.Contains(got, "  sign-up       guest\n") {
+		t.Errorf("a sign-up row that differs is missing:\n%s", got)
+	}
+}
+
+// An item holding `"` is quoted, its quotes escaped, so two items such as
+// `"webauthn` and `token"` cannot pass for one quoted item.
+func TestCheckQuoteMarksKeepApart(t *testing.T) {
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11,
+		Auth:         []string{`"webauthn`, `token"`, `a\b`, `x\", "y`, `a\,b`},
+		Signup:       proto.Some([]string{`"webauthn`, `token"`, "guest"}),
+		Capabilities: []string{"rooms", `token"`, `"webauthn`}})
+	got := b.String()
+	// A quoted item's backslash is escaped too, so `x\", "y` stays one
+	// item; the sign-up and the sorted capabilities rows quote the same way.
+	for _, want := range []string{
+		`  sign-in       "\"webauthn", "token\"", "a\\b", "x\\\", \"y", "a\\,b"` + "\n",
+		`  sign-up       "\"webauthn", "token\"", guest` + "\n",
+		`  capabilities  "\"webauthn", "token\"", rooms` + "\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %q:\n%s", want, got)
+		}
+	}
+}
+
+// Every backslash shown is an escaped one, and a name that reads as the
+// empty-list placeholder is quoted, so neither can pass for something
+// else; the widest quoted item stays far under sanitize.Line's bound.
+func TestCheckQuotesBackslashAndPlaceholder(t *testing.T) {
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{`a\`, "b"},
+		Signup: proto.Some([]string{"(none)"}), Capabilities: []string{"(none)"}})
+	got := b.String()
+	for _, want := range []string{
+		`  sign-in       "a\\", b` + "\n",
+		`  sign-up       "(none)"` + "\n",
+		`  capabilities  "(none)"` + "\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %q:\n%s", want, got)
+		}
+	}
+	if w := sanitize.StringWidth(item(strings.Repeat(`"`, sanitize.MaxIdentWidth))); w != 2*sanitize.MaxIdentWidth+2 {
+		t.Errorf("a quoted item of 64 quote marks is %d cells, want %d", w, 2*sanitize.MaxIdentWidth+2)
+	}
 }

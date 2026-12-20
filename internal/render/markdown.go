@@ -360,13 +360,16 @@ func fitColumns(widths []int, room int) {
 func (r *mdRenderer) inlines(n ast.Node, a attr) []span {
 	var out []span
 	var text strings.Builder
+	var first, last ast.Node // the run's text nodes
 	flush := func() {
 		if text.Len() > 0 {
 			var sp []span
-			sp, r.prev = textSpansAfter(text.String(), a, r.o, r.prev)
+			before, after := r.around(first, last)
+			sp, r.prev = textSpansNear(text.String(), a, r.o, r.prev, before, after)
 			out = append(out, sp...)
 			text.Reset()
 		}
+		first = nil
 	}
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 		t, ok := c.(*ast.Text)
@@ -375,6 +378,10 @@ func (r *mdRenderer) inlines(n ast.Node, a attr) []span {
 			out = append(out, r.inline(c, a)...)
 			continue
 		}
+		if first == nil {
+			first = c
+		}
+		last = c
 		v := t.Segment.Value(r.src)
 		if t.IsRaw() {
 			text.Write(v)
@@ -390,6 +397,177 @@ func (r *mdRenderer) inlines(n ast.Node, a attr) []span {
 	}
 	flush()
 	return out
+}
+
+// around is the drawn characters just before the text nodes first to last
+// and just after them, 0 for none, across the inline nodes around them
+// (M3.3a3 B2): `@bob**by**` is drawn `@bobby`, and its mentions are read
+// as the drawn text has them. Our own marks count as drawn (a code span's
+// tick, a strikethrough's ~~, the bracket of a link's URL).
+func (r *mdRenderer) around(first, last ast.Node) (before, after rune) {
+	if first == nil {
+		return 0, 0
+	}
+	before = r.beside(first, true)
+	if t, ok := last.(*ast.Text); ok && (t.SoftLineBreak() || t.HardLineBreak()) {
+		return before, '\n'
+	}
+	return before, r.beside(last, false)
+}
+
+// beside is the drawn character before n (back) or after it, 0 for none:
+// its siblings' edges, then its inline parent's, up to the block.
+func (r *mdRenderer) beside(n ast.Node, back bool) rune {
+	for {
+		s := n.NextSibling()
+		if back {
+			s = n.PreviousSibling()
+		}
+		for ; s != nil; s = sibling(s, back) {
+			if c, ok := r.edge(s, back); ok {
+				return c
+			}
+		}
+		p := n.Parent()
+		if p == nil || p.Type() != ast.TypeInline {
+			return 0
+		}
+		switch p := p.(type) {
+		case *east.Strikethrough:
+			return '~'
+		case *ast.Image:
+			return ' '
+		case *ast.Link:
+			if !back && len(p.Destination) > 0 {
+				return ' '
+			}
+		}
+		n = p
+	}
+}
+
+func sibling(n ast.Node, back bool) ast.Node {
+	if back {
+		return n.PreviousSibling()
+	}
+	return n.NextSibling()
+}
+
+// edge is the last drawn character of n (last) or its first, and whether
+// it draws any.
+func (r *mdRenderer) edge(n ast.Node, last bool) (rune, bool) {
+	ends := func(s string) (rune, bool) {
+		if s == "" {
+			return 0, false
+		}
+		if last {
+			c, _ := utf8.DecodeLastRuneInString(s)
+			return c, true
+		}
+		c, _ := utf8.DecodeRuneInString(s)
+		return c, true
+	}
+	switch n := n.(type) {
+	case *ast.Text:
+		brk := n.SoftLineBreak() || n.HardLineBreak()
+		if last && brk {
+			return '\n', true
+		}
+		v := n.Segment.Value(r.src)
+		s := string(v)
+		if !n.IsRaw() {
+			s = unescape(v)
+		}
+		if c, ok := ends(s); ok {
+			return c, true
+		}
+		if brk {
+			return '\n', true
+		}
+		return 0, false
+	case *ast.String:
+		return ends(string(n.Value))
+	case *ast.CodeSpan:
+		return '`', true
+	case *east.Strikethrough:
+		return '~', true
+	case *ast.Image:
+		return ' ', true
+	case *ast.AutoLink:
+		return ends(string(n.Label(r.src)))
+	case *ast.Link:
+		if len(n.Destination) > 0 {
+			// What link() draws (linkForm): the label then `<url>`, the URL
+			// alone when the label is the URL, `<url>` for an empty label.
+			// The label's own first character is its children's.
+			label := sanitize.Block(r.label(n)).String()
+			dest := r.o.restore(unescape(n.Destination))
+			if last || linkForm(label, sanitize.URL(dest), dest) != linkLabel {
+				var b strings.Builder
+				for _, sp := range link([]span{{label, 0}}, unescape(n.Destination), 0, r.o) {
+					b.WriteString(sp.text)
+				}
+				return ends(b.String())
+			}
+		}
+	}
+	c := n.FirstChild()
+	if last {
+		c = n.LastChild()
+	}
+	for ; c != nil; c = sibling(c, last) {
+		if x, ok := r.edge(c, last); ok {
+			return x, true
+		}
+	}
+	return 0, false
+}
+
+// label is the text of a link's label, as inline draws its text nodes, code
+// spans and strikethroughs: what edge compares with the URL, as link() does
+// with the drawn label.
+func (r *mdRenderer) label(n ast.Node) string {
+	var b strings.Builder
+	_ = ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
+		if c == n {
+			return ast.WalkContinue, nil
+		}
+		if !entering {
+			// What inline draws after a strikethrough's children.
+			if _, ok := c.(*east.Strikethrough); ok {
+				b.WriteString("~~")
+			}
+			return ast.WalkContinue, nil
+		}
+		switch c := c.(type) {
+		case *east.Strikethrough:
+			b.WriteString("~~")
+		case *ast.CodeSpan:
+			// The ticks and the code, as inline draws them (link() keeps
+			// both in the label it compares with the URL).
+			var code strings.Builder
+			for k := c.FirstChild(); k != nil; k = k.NextSibling() {
+				if t, ok := k.(*ast.Text); ok {
+					code.Write(t.Segment.Value(r.src))
+				} else if s, ok := k.(*ast.String); ok {
+					code.Write(s.Value)
+				}
+			}
+			b.WriteString("`" + strings.ReplaceAll(code.String(), "\n", " ") + "`")
+			return ast.WalkSkipChildren, nil
+		case *ast.Text:
+			v := c.Segment.Value(r.src)
+			if c.IsRaw() {
+				b.Write(v)
+			} else {
+				b.WriteString(unescape(v))
+			}
+		case *ast.String:
+			b.Write(c.Value)
+		}
+		return ast.WalkContinue, nil
+	})
+	return b.String()
 }
 
 func (r *mdRenderer) inline(n ast.Node, a attr) []span {

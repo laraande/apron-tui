@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -446,6 +447,64 @@ class ReportTest(unittest.TestCase):
                 code = maintain.report(self.fake, self.snap, NOW, 3, lambda: got)
             self.assertEqual(code, 1)
             self.assertIn("incomplete", out.getvalue().split("6. Worktrees")[1])
+
+    def test_handcheck_windows_of_merged_prs(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = maintain.report(self.fake, self.snap, NOW, 3, None,
+                                   lambda: ("lines", ["hc-compose: #376 merged", "hc-\x1b[31mx: #9 closed"]))
+        eight = out.getvalue().split("8. Hand-check windows")[1]
+        self.assertEqual(code, 0)
+        self.assertIn("   hc-compose: #376 merged", eight)
+        self.assertIn("hc-", eight.splitlines()[2])
+        self.assertNotIn("\x1b", eight)
+        self.assertIn("make worktree-prune", eight.splitlines()[0])
+
+    def test_handcheck_windows_failing_is_incomplete_skipped_is_not(self):
+        for got, code_want, line in ((("failed", "gh pr list: HTTP 401"), 1, "incomplete: gh pr list: HTTP 401"),
+                                     (("skipped", "not in a rex terminal"), 0, "not looked at: not in a rex terminal")):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = maintain.report(self.fake, self.snap, NOW, 3, None, lambda: got)
+            self.assertEqual(code, code_want)
+            self.assertIn(line, out.getvalue().split("8. Hand-check windows")[1])
+
+    def test_no_windows_list_when_not_given(self):
+        _, out = self.report()
+        self.assertNotIn("8. Hand-check windows", out)
+
+    def test_windows_runs_handcheck_stale_only_in_rex(self):
+        with unittest.mock.patch.dict(os.environ, {"REX_BLOCK": ""}):
+            self.assertEqual(maintain._windows()[0], "skipped")
+        ran = []
+
+        def fake_run(argv, **kw):
+            ran.append((argv, kw.get("env", {}).get("GH_TOKEN")))
+            return subprocess.CompletedProcess(argv, 0, "hc-a: #5 merged\n\n", "")
+        with unittest.mock.patch.dict(os.environ, {"REX_BLOCK": "block:x", "GH_TOKEN": "t"}), \
+                unittest.mock.patch.object(maintain.subprocess, "run", fake_run):
+            self.assertEqual(maintain._windows(), ("lines", ["hc-a: #5 merged"]))
+        self.assertEqual(ran, [(["go", "run", "./tools/handcheck", "stale"], None)])
+
+        def failing(argv, **kw):
+            # as go run prints it: the program's error, then its own exit line
+            return subprocess.CompletedProcess(argv, 1, "", "handcheck: gh pr list: HTTP 401\nexit status 1\n")
+        with unittest.mock.patch.dict(os.environ, {"REX_BLOCK": "block:x"}), \
+                unittest.mock.patch.object(maintain.subprocess, "run", failing):
+            self.assertEqual(maintain._windows(), ("failed", "handcheck: gh pr list: HTTP 401"))
+
+        def silent(argv, **kw):
+            return subprocess.CompletedProcess(argv, 3, "", "")
+        with unittest.mock.patch.dict(os.environ, {"REX_BLOCK": "block:x"}), \
+                unittest.mock.patch.object(maintain.subprocess, "run", silent):
+            self.assertEqual(maintain._windows(), ("failed", "handcheck stale: exit 3"))
+
+        def no_go(argv, **kw):
+            raise FileNotFoundError("go")
+        with unittest.mock.patch.dict(os.environ, {"REX_BLOCK": "block:x"}), \
+                unittest.mock.patch.object(maintain.subprocess, "run", no_go):
+            self.assertEqual(maintain._windows()[0], "failed")
+            self.assertIn("handcheck stale:", maintain._windows()[1])
 
     def test_main_passes_the_survey_of_this_repository(self):
         with unittest.mock.patch.object(maintain.worktree, "survey", return_value=[]) as s:

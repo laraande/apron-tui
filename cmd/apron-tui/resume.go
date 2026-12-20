@@ -223,8 +223,11 @@ func (t *tailer) resumeGuest(ev client.SignedIn) {
 	r.release()
 }
 
-// resumeListed reports, once per user, where the listed rooms start.
-func (t *tailer) resumeListed(joined []client.Room) {
+// resumeListed reports, once per user, where the listed rooms start. With
+// no '#room', a joined room with no row (noRow, past the room limit) is
+// not recovered, so it is not counted; the room '#room' picks is watched,
+// gets a row and is.
+func (t *tailer) resumeListed(joined []client.Room, noRow []string) {
 	r := t.res
 	if r == nil || r.c0 == nil || r.told[t.user] {
 		return
@@ -235,10 +238,14 @@ func (t *tailer) resumeListed(joined []client.Room) {
 		return
 	}
 	saved := r.c0[t.user]
+	cut := make(map[string]bool, len(noRow))
+	for _, id := range noRow {
+		cut[id] = true
+	}
 	n := 0
 	var missing []string
 	for _, room := range joined {
-		if !t.wants(room.ID) {
+		if !t.wants(room.ID) || t.want == "" && cut[room.ID] {
 			continue
 		}
 		if _, ok := saved[room.ID]; ok {
@@ -257,6 +264,37 @@ func (t *tailer) resumeListed(joined []client.Room) {
 	for _, id := range missing {
 		t.e.Printf("tail: no saved position for %s; printing from now", sanitize.Ident("#"+t.label(id)))
 	}
+}
+
+// resumeWaiting says, once per listing, how many joined rooms with a saved
+// position still got no row (a thread whose parent is not joined, a position
+// saved by a '#room' run past the limit, a lowered limit): they wait, print
+// nothing and keep their position, until '#room' names one (docs/DESIGN.md
+// §6.4 "A joined room with no row"). The room '#room' names is watched and
+// gets a row, so it does not wait.
+//
+// waiting is the client's list (RoomsListed.Waiting): the rooms it holds
+// back, less those tail does not print (--room) and the one '#room' names,
+// which t.rooms resolved against this listing before.
+func (t *tailer) resumeWaiting(waiting []string) {
+	r := t.res
+	if r == nil || r.c0 == nil || !t.history {
+		return
+	}
+	n := 0
+	for _, id := range waiting {
+		if t.wants(id) && id != t.roomID {
+			n++
+		}
+	}
+	if n == 0 {
+		return
+	}
+	verb := "wait"
+	if n == 1 {
+		verb = "waits"
+	}
+	t.e.Printf("tail: %s past the room limit %s; name one with '#room' to print it", sanitize.Line(plural(n, "room")), sanitize.Line(verb))
 }
 
 // accountRemoved forgets every saved position of the removed account
@@ -296,8 +334,8 @@ func plural(n int, s string) string {
 // onlyRoom keeps, with --room given as a room id, only that room's saved
 // positions (N68): the other rooms' positions are not saved by this run,
 // so seeding them would page through their whole backlog on every run
-// and print none of it. A room given by title is resolved only by the
-// listing, after the positions are seeded: every room is seeded then.
+// and print none of it. A room given by title is resolved by a listing or
+// a join, after the positions are seeded: every room is seeded then.
 func onlyRoom(c0 map[string]map[string]proto.LogID, room string) map[string]map[string]proto.LogID {
 	if room == "" || c0 == nil {
 		return c0

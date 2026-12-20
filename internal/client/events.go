@@ -178,7 +178,16 @@ type Person struct {
 // server without rooms, it reports the rooms that a history request
 // without room_id found (N6), with Partial set.
 type RoomsListed struct {
+	// Joined names every joined room of the listing, once each, with or
+	// without a row; NoRow names those that got none (past the room limit,
+	// docs/DESIGN.md §4.6), which are not tracked. A probe's partial
+	// listing names only the rooms the sidebar holds.
 	Joined []Room
+	NoRow  []string
+	// Waiting names those of NoRow that have a saved position
+	// (Config.Positions, tail --resume): they print nothing until they
+	// get a row (docs/DESIGN.md §6.4 "A joined room with no row").
+	Waiting []string
 	// Partial: the rooms of a history page without room_id (N6), not a
 	// full listing: a room missing from it may still be joined.
 	Partial bool

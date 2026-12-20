@@ -302,6 +302,10 @@ type Shell struct {
 	draftAt roomRef
 	inTop   int
 	inCache inputCache
+	// mentions are the mention spans of the draft as last scanned (B8).
+	mentions mentionCache
+	// persons are the `@` popup's rows as last worked out (M3.3a2, B7).
+	persons personCache
 	// draftWent: the last room-less draft that went with the view
 	// (swapDraft), from its room-less ref to the room; an /add-server
 	// line in it whose sign-in ends later leaves that room's input
@@ -352,6 +356,9 @@ type Shell struct {
 	// writeMember stands in for the session's AddMember and RemoveMember
 	// (slice M3.2a4).
 	writeMember func(i int, room, user string, add bool) (uint64, error)
+	// people stands in for the session's People, the index /invite and
+	// /remove look a person up in (slice M3.2a5).
+	people func(i int) *client.PeopleIndex
 	// createChecks are the /create-private rooms that wait for their row
 	// to be checked for private: true (create.go, B6).
 	createChecks []pubCheck
