@@ -61,6 +61,19 @@ here (in Intended behavior, quoted), not in a review round: in the trial
 a reviewer found the agreed line unclear, a fix round a question at the
 brief would have saved. Internal choices stay the builder's.
 
+A settled text the UI draws (in a box, a row or the status bar; a CLI
+command's output is wrapped by the terminal and is not counted) gets its
+cells counted against the column it is drawn in, at the narrowest place
+it shows: on the phone's 44 columns, and at the cap of each box it is in
+(the `*BoxMax` constants and the menus' `maxW` in `internal/ui`, such as
+60 for the help overlay and the command popup, 52 for the room menu),
+less the borders, the padding and any column before the text. A text
+that doesn't fit says how it wraps or is cut, and the user agrees to
+that too. Either way the Checklist gets a golden item at that narrowest
+width. fix-help-text-server's
+agreed `/help` text took 53 cells, was cut at every width, and only the
+second code review found it.
+
 A start or threshold value the fix compares with (where a count starts,
 which cursor or time a record is measured against) that has more than one
 plausible source in the code is the user's choice too: name the sources,

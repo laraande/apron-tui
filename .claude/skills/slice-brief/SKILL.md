@@ -173,7 +173,8 @@ rest:
   reachable, each a one-line decision).
 - **A fixed text.** A decision that fixes a text on screen (a hint, a
   label, a value) says whether that text holds in every case (such as
-  one server or several, a narrow box, a value missing). Each row of a
+  one server or several, a narrow box, a value missing); for a narrow
+  box, its cells are counted as fix-brief, step 3, says. Each row of a
   panel or table names its value in every state (M2.4e1's B4: Title
   gave the title and `not yet`, and the untitled server's value went
   to the reviews).
