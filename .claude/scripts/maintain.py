@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """What waits on the maintainer, in one view (MAINTAINING.md): the
 `maintain` skill's report. Read only: it runs `gh pr list`, `gh api` GETs,
-`gh pr view`, `git for-each-ref`, `git show`, `git archive`, and, through
+`gh pr view`, `git for-each-ref`, `git show`, `git archive`, through
 worktree.survey, `git worktree list`, `git status` and `git config`, and
-changes nothing, here or on GitHub.
+`go run ./tools/handcheck stale` (`rex window list` and `gh pr list`),
+and changes nothing, here, in rex or on GitHub.
 
     maintain.py report [--stale-days N] [--rev R]
     maintain.py plan [--rev R]      list 7 alone, for a slice's start
 
-Seven lists:
+Eight lists:
 
 1. Pull requests ready to merge, in a suggested order: docs-only first
    (only Markdown no line of docs-coupled.txt lists), then by lines changed. Each
@@ -42,6 +43,10 @@ Seven lists:
    row's PR cell, or from its Status where the table has no PR cell;
    each asked with `gh pr view`): the next slice's start sets them to
    `done`. A row in review that names no pull request is skipped.
+8. Hand-check windows `make worktree-prune` would offer to close
+   (`handcheck stale`): this rex session's `hc-*` windows whose pull
+   requests have all merged or closed. Not looked at outside a rex
+   terminal (no REX_BLOCK), which is no failure.
 
 The repo files (both backlogs, the plan, docs-coupled.txt)
 are read from --rev (origin/main), not the checkout: fetch first.
@@ -377,10 +382,11 @@ def _read(snap, rel):
         return None
 
 
-def report(run, snap, now, days, worktrees=None):
+def report(run, snap, now, days, worktrees=None, windows=None):
     """Print the seven lists. `run(argv)` returns a command's stdout, or None on failure;
     `snap` holds the repo files (SNAPSHOT) as --rev has them; `worktrees()`
-    returns worktree.survey's list, or None on failure (no list 6 when not given)."""
+    returns worktree.survey's list, or None on failure (no list 6 when not given);
+    `windows()` returns _windows' pair (no list 8 when not given)."""
     failed = False
     c = printsafe.clean
     backlog = _read(snap, "docs/BACKLOG.md") or ""
@@ -540,6 +546,18 @@ def report(run, snap, now, days, worktrees=None):
         print("   incomplete: no docs/PLAN.md")
     elif plan_rows(run, plan)[1]:
         failed = True
+    if windows is not None:
+        print()
+        print("8. Hand-check windows of merged or closed PRs (make worktree-prune offers to close them)")
+        kind, got = windows()
+        if kind == "lines":
+            for line in got:
+                print("   %s" % c(line, 100))
+        elif kind == "skipped":
+            print("   not looked at: %s" % c(got, 100))
+        else:
+            failed = True
+            print("   incomplete: %s" % c(got, 100))
     if failed:
         print()
         print("Some sources failed: the lists marked incomplete are partial.")
@@ -559,6 +577,23 @@ def _worktrees():
         return worktree.survey(REPO)
     except worktree.Refused:
         return None
+
+
+def _windows():
+    """`handcheck stale`'s lines, as ("lines", [...]); ("skipped", why)
+    outside a rex terminal; ("failed", its error) when it fails. gh runs
+    without GH_TOKEN, as in make worktree-prune."""
+    if not os.environ.get("REX_BLOCK"):
+        return "skipped", "not in a rex terminal"
+    env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN"}
+    try:
+        r = subprocess.run(["go", "run", "./tools/handcheck", "stale"], cwd=REPO, capture_output=True,
+                           encoding="utf-8", errors="replace", timeout=300, env=env)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return "failed", "handcheck stale: %s" % e
+    if r.returncode != 0:
+        return "failed", (r.stderr or r.stdout).strip() or "handcheck stale: exit %d" % r.returncode
+    return "lines", [line for line in r.stdout.splitlines() if line.strip()]
 
 
 def snapshot(rev, into):
@@ -598,7 +633,7 @@ def main(argv=None):
                 return 2
             found, failed = plan_rows(_run, plan)
             return 1 if found or failed else 0
-        return report(_run, snap, datetime.now(timezone.utc), a.stale_days, _worktrees)
+        return report(_run, snap, datetime.now(timezone.utc), a.stale_days, _worktrees, _windows)
 
 
 if __name__ == "__main__":

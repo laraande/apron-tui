@@ -47,19 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Hand-check windows of merged PRs are left open
-
-What hurt: `hc-*` windows stay open in rex after their PR merges,
-because a session ends or hands off before `make handcheck-close`
-(pr-ready's hand-check step), and nothing else closes them;
-`make worktree-prune` removes the worktree but not its window.
-Evidence: 2026-12-19, 12 such windows (#376 to #457 and two
-`fix/` branches), closed by hand; hits: 1.
-Fix sketch: `tools/handcheck` lists the `hc-*` windows whose PR or
-branch has merged or closed; `make worktree-prune` offers to close
-each (as `make handcheck-close` does), and `/maintain` lists them.
-Size: M.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

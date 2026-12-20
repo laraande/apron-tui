@@ -14,6 +14,7 @@ make handcheck           # this checkout as it is, with the scenarios it adds or
 make handcheck PR=73 HC=handcheck/m2.2f3.hc    # a scenario of this checkout instead
 make handcheck HCFLAGS=-step                   # stop before each step, until Enter
 make handcheck-close     # when done: close the run's window, stop its server (PR=73 too)
+go run ./tools/handcheck stale   # the hc-* windows whose pull requests merged or closed
 ```
 
 `PR=` builds and runs the pull request's code as you, at once: use it
@@ -207,6 +208,15 @@ close a window when you are done with it: `make handcheck-close`, with
 the run's `PR=` (or `WINDOW=<label>` for a window named otherwise),
 closes the window and every pane in it, which stops the server (`rex
 window close` alone leaves the programs running).
+
+A session that ends before that leaves its window open.
+`go run ./tools/handcheck stale` lists this rex session's `hc-*`
+windows whose pull requests have all merged or closed: those whose
+branch names the window (`hc-<slug>`) or whose number does
+(`hc-pr<N>`), among the newest 300. A window that an open pull request
+names, or that none names, is kept. `make worktree-prune`, in a rex
+terminal, then asks for each whether to close it (as
+`make handcheck-close` does), and `/maintain` lists them (its list 8).
 
 ## The scenario language
 
