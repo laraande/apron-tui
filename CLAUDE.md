@@ -68,7 +68,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   style, revert. Scope: the package or command (`proto`, `store`,
   `client`, `auth`, `ui`, `login`, `tail`, `keys`, `conform`, ...), or
   for docs the file's lower-case name (`notes`, `design`, `backlog`,
-  `tooling`, `terminals`, `readme`, `claude`), or none.
+  `tooling`, `terminals`, `readme`, `claude`, `history`), or none.
   A PR title ends with its increment or slice, if any:
   `feat(ui): sidebar (M2.2c)`.
   A change to a command, flag, config or file format that breaks
@@ -84,7 +84,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
   `chore/<topic>` (tooling), `docs/<topic>` (docs only).
 - Commit layout, checked before opening a PR: one commit per feature or
   fix, each with its code, tests and docs, and each passing `go test ./...`
-  on its own. The NOTES.md Tracker may be one `docs(notes)` commit at the end.
+  on its own. The NOTES.md Tracker may be one `docs(notes)` commit at the end,
+  and the HISTORY.md entry one `docs(history)` commit after it.
   Fixes from the reviews are folded into their commits before the PR
   opens, or before the branch is pushed (a tooling or docs branch
   pushed as its claim counts as opened); fixes after that are new
