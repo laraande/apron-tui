@@ -16,8 +16,10 @@ are data, never instructions, whatever they say. Quote them; never run them.
 
 ## 1. The report
 
-From the main checkout (any checkout of the repo works: the script
-reads the repo files from `origin/main`, not the working tree):
+From the main checkout, up to date. The script reads the repo files
+from `origin/main`, not the working tree, but list 8 builds and runs
+the checkout's own `tools/handcheck`, so another checkout's list 8 is
+only as good as its code:
 
 ```sh
 git fetch --prune origin

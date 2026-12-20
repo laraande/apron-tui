@@ -487,10 +487,24 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(ran, [(["go", "run", "./tools/handcheck", "stale"], None)])
 
         def failing(argv, **kw):
-            return subprocess.CompletedProcess(argv, 2, "", "handcheck: gh pr list: HTTP 401\n")
+            # as go run prints it: the program's error, then its own exit line
+            return subprocess.CompletedProcess(argv, 1, "", "handcheck: gh pr list: HTTP 401\nexit status 1\n")
         with unittest.mock.patch.dict(os.environ, {"REX_BLOCK": "block:x"}), \
                 unittest.mock.patch.object(maintain.subprocess, "run", failing):
             self.assertEqual(maintain._windows(), ("failed", "handcheck: gh pr list: HTTP 401"))
+
+        def silent(argv, **kw):
+            return subprocess.CompletedProcess(argv, 3, "", "")
+        with unittest.mock.patch.dict(os.environ, {"REX_BLOCK": "block:x"}), \
+                unittest.mock.patch.object(maintain.subprocess, "run", silent):
+            self.assertEqual(maintain._windows(), ("failed", "handcheck stale: exit 3"))
+
+        def no_go(argv, **kw):
+            raise FileNotFoundError("go")
+        with unittest.mock.patch.dict(os.environ, {"REX_BLOCK": "block:x"}), \
+                unittest.mock.patch.object(maintain.subprocess, "run", no_go):
+            self.assertEqual(maintain._windows()[0], "failed")
+            self.assertIn("handcheck stale:", maintain._windows()[1])
 
     def test_main_passes_the_survey_of_this_repository(self):
         with unittest.mock.patch.object(maintain.worktree, "survey", return_value=[]) as s:

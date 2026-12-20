@@ -592,7 +592,10 @@ def _windows():
     except (OSError, subprocess.TimeoutExpired) as e:
         return "failed", "handcheck stale: %s" % e
     if r.returncode != 0:
-        return "failed", (r.stderr or r.stdout).strip() or "handcheck stale: exit %d" % r.returncode
+        # go run adds its own "exit status N" line after the program's error.
+        lines = [line for line in (r.stderr or r.stdout).splitlines()
+                 if line.strip() and not re.fullmatch(r"exit status \d+", line.strip())]
+        return "failed", "; ".join(lines) or "handcheck stale: exit %d" % r.returncode
     return "lines", [line for line in r.stdout.splitlines() if line.strip()]
 
 
