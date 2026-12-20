@@ -188,6 +188,11 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   even when the brief's Stop and ask lets the builder leave it out. Hit
   once (#316, 2026-12-15: red at the checks, no review ran; a brief
   change dropped the item). Un-parks on a second hit.
+- **`check_brief.py` asks a test-only fix for an `hc` item.** Its rule
+  fires on `internal/ui` anywhere in the Code section, also for a
+  `_test.go` file whose fix changes nothing on screen. Hit once
+  (fix-pastetap-race-flake, 2026-12-20: the brief named the test file
+  without its folder to pass). Un-parks on a second hit.
 - **A fix branch has no claim until pr-ready.** The red test keeps it
   unpushed, so nothing on GitHub shows the fix is taken and PLAN can
   only guess its PR number. Hit once (fix-signin-welcome-markdown,
