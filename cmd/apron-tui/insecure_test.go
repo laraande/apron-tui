@@ -272,3 +272,82 @@ func TestN79_CancelledWhileAsking(t *testing.T) {
 		t.Errorf("exit %d: %s", code, stderr.String())
 	}
 }
+
+// N79: the UI's yes connects with the plain line, asks nothing, and does
+// nothing for an address that needs no yes.
+func TestN79_UIYesLine(t *testing.T) {
+	for _, tt := range []struct {
+		addr string
+		want bool
+		line string
+	}{
+		{"ws://192.0.2.5/", true, "login: insecure connection to ws://192.0.2.5/: the token and every message cross the network unencrypted\n"},
+		{"wss://chat.example/", false, ""},
+		{"ws://localhost/", false, ""},
+	} {
+		var b strings.Builder
+		ok, code := confirmInsecureYes(t.Context(), "login", tt.addr, false, true, nil, false, out.New(&b))
+		if ok != tt.want || code != 0 || b.String() != tt.line {
+			t.Errorf("%s: insecure %v code %d, output %q", tt.addr, ok, code, b.String())
+		}
+	}
+}
+
+// N79: the UI's yes, as loginEnv.insecureYes, reaches login's dial: a ws://
+// address of another machine dials with Insecure set, after the plain line,
+// with the terminal not read; wss:// and loopback ws:// dial as before, with
+// no line.
+func TestN79_UIYesDials(t *testing.T) {
+	for _, tt := range []struct {
+		addr     string
+		insecure bool
+		line     bool
+	}{
+		{"ws://192.0.2.5/", true, true},
+		{"wss://chat.example/", false, false},
+		{"ws://localhost/", false, false},
+	} {
+		var dialed []client.Config
+		term := &answerTerm{answer: "n\n", tty: true}
+		stderr := &syncBuf{}
+		env := loginEnv{
+			getenv:    func(string) string { return "" },
+			term:      term,
+			tty:       &syncBuf{},
+			configDir: func() (string, error) { return filepath.Join(t.TempDir(), "config"), nil },
+			stateDir:  func() (string, error) { return filepath.Join(t.TempDir(), "state"), nil },
+			dialBare: func(_ context.Context, c client.Config) (*client.Bare, error) {
+				dialed = append(dialed, c)
+				return nil, errStopHere
+			},
+			listen:      auth.Listen,
+			goos:        "linux",
+			wait:        time.Second,
+			insecureYes: true,
+		}
+		loginWith(t.Context(), env, []string{"--guest", tt.addr}, out.New(&syncBuf{}), out.New(stderr))
+		s := stderr.String()
+		if len(dialed) != 1 || dialed[0].Insecure != tt.insecure {
+			t.Errorf("%s: dialed %+v", tt.addr, dialed)
+		}
+		// Not asked: no question on stderr (its "n" would also have
+		// stopped the dial). The terminal's reads are no sign: the
+		// sign-in's key reader may read it before the dial fails.
+		if strings.Contains(s, "[y/N]") || strings.Contains(s, "--insecure") {
+			t.Errorf("%s: asked or named the flag: %s", tt.addr, s)
+		}
+		want := "login: insecure connection to " + tt.addr + ": the token and every message cross the network unencrypted"
+		if strings.Contains(s, want) != tt.line || !tt.line && strings.Contains(s, "insecure connection") {
+			t.Errorf("%s: line %v, want %v: %s", tt.addr, strings.Contains(s, want), tt.line, s)
+		}
+	}
+}
+
+// N79: --insecure's line wins over the UI's yes when a caller has both.
+func TestN79_FlagLineWinsOverUIYes(t *testing.T) {
+	var b strings.Builder
+	ok, code := confirmInsecureYes(t.Context(), "login", "ws://192.0.2.5/", true, true, nil, false, out.New(&b))
+	if !ok || code != 0 || !strings.Contains(b.String(), "(--insecure)") {
+		t.Errorf("insecure %v code %d, output %q", ok, code, b.String())
+	}
+}

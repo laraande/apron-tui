@@ -97,6 +97,9 @@ type loginEnv struct {
 	// (stderr; the UI's terminal when the UI runs it); nil, or an error:
 	// unknown (the welcome is then 80 columns).
 	width func() (int, error)
+	// insecureYes: the UI asked about a ws:// address in its status bar and
+	// got a yes (N79); it is no flag, so the sign-in names none.
+	insecureYes bool
 }
 
 func defaultLoginEnv(stderr io.Writer) loginEnv {
@@ -240,7 +243,7 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 		}
 	}
 
-	insecure, code := confirmInsecure(ctx, "login", addr, f.insecure, env.term, env.tty != nil, e)
+	insecure, code := confirmInsecureYes(ctx, "login", addr, f.insecure, env.insecureYes, env.term, env.tty != nil, e)
 	if code != 0 {
 		return signInOutcome{code: code}
 	}

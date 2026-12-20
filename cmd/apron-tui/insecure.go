@@ -13,16 +13,31 @@ import (
 // confirmInsecure decides whether cmd may connect addr, before anything is
 // sent. N79: a ws:// address of another machine is asked about every time,
 // defaulting to no, and the answer is never saved; --insecure (flag) is for
-// development and answers yes ahead of time. The question needs a terminal
+// development and answers yes ahead of time (the UI's own yes goes through
+// confirmInsecureYes). The question needs a terminal
 // to read the answer from (t) and to show it on (shown: stderr is one);
 // without both, the answer is no. It returns the Insecure value for
 // client.Config and, when cmd must stop, its exit code (2: nobody can be
 // asked, 1: the user said no or the run was cancelled).
 func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t terminal, shown bool, e *out.Printer) (insecure bool, code int) {
+	return confirmInsecureYes(ctx, cmd, addr, flag, false, t, shown, e)
+}
+
+// confirmInsecureYes is confirmInsecure for a caller that may already have
+// the user's yes (asked: the UI asked in its status bar): that yes connects
+// with a plain risk line, which names no flag the user never typed. With
+// both asked and flag, the flag's "(--insecure)" line is printed. Neither
+// does anything for an address that needs no yes (auth.IsInsecure false:
+// wss://, loopback ws://): no line, not insecure.
+func confirmInsecureYes(ctx context.Context, cmd, addr string, flag, asked bool, t terminal, shown bool, e *out.Printer) (insecure bool, code int) {
 	if !auth.IsInsecure(addr) {
 		return false, 0
 	}
 	c, a := sanitize.Line(cmd), addrLabel(addr)
+	if asked && !flag {
+		e.Printf("%s: insecure connection to %s: %s", c, a, sanitize.Line(insecureRisk(cmd, false)))
+		return true, 0
+	}
 	if flag {
 		e.Printf("%s: insecure connection to %s (--insecure): %s", c, a, sanitize.Line(insecureRisk(cmd, false)))
 		return true, 0

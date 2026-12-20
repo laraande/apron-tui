@@ -107,21 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### The UI's sign-in names `--insecure`, a flag the user never typed
-
-- **Kind:** bug
-- **What goes wrong:** after a yes to the UI's question for a ws://
-  server, its sign-in runs `login` with `--insecure`
-  (cmd/apron-tui/signin_ui.go), so the sign-in screen prints "login:
-  insecure connection to ws://… (--insecure): …", naming a development
-  flag.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: the wording only.
-- **Fix:** the fix lane (`cmd/apron-tui`): pass the yes to
-  `loginOutcome` as a field of `loginEnv`, not a flag, and print a
-  plain line for it.
-
 ### `servers.toml` over 1 MiB is cut, and the cut is saved
 
 - **Kind:** bug
