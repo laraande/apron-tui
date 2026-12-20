@@ -107,21 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### `logout` says it removed a token that was never stored
-
-- **Kind:** bug
-- **What goes wrong:** after `tail --token-stdin --resume host`, which
-  stores state but no account (N68), `apron-tui logout host` prints
-  "Removed the local token and state for host. … the token stays valid
-  there" (cmd/apron-tui/logout.go): there was no token.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: the wording only.
-- **Fix:** the fix lane (`cmd/apron-tui`): say "token and state" only
-  when an account was stored, "state" otherwise; a test for each. With
-  it, README's `logout` section gets the exit status every other
-  command's section has.
-
 ### The UI's sign-in names `--insecure`, a flag the user never typed
 
 - **Kind:** bug
