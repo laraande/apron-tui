@@ -110,8 +110,10 @@ touches a `full` file gets the full checks.
 A slice or a fix is built by the `brief-to-pr` workflow
 (`.claude/workflows/brief-to-pr.js`; docs/PROCESS.md, "The workflow"),
 which the planner starts from slice-brief or fix-brief, step 5. The
-run does this skill's step 1 for a `.hc` scenario, steps 2 and 3, and
-step 4's re-check and second code review, in agents. It pushes
+run does this skill's step 1 for a `.hc` scenario, steps 2 and 3,
+step 4's re-check and second code review, and after the last fix a
+final check (`make check`, and `rebase.py --dry-run yes` for the fold
+and `go test` on each commit), in agents. It pushes
 nothing, rebases nothing and opens no PR: the session that started it
 does the rest when the run returns, without stopping and without
 asking whether to go on. What the run returned says where to start:
@@ -152,10 +154,10 @@ asking whether to go on. What the run returned says where to start:
      answer). A missing draft description is no gap: the run's
      reviews read the diff only, and step 5's last read covers the
      description.
-  4. The re-check the run did not do (step 4): when the last entry
-     of `fixes` has `nontest_changed` true (the fix after the second
-     code review), and for any fix of yours that changes non-test
-     code.
+  4. The re-check the run did not do (step 4): when an entry of
+     `fixes` named `fix again` or `fix final check` has
+     `nontest_changed` true (fixes no review of the run looked at
+     again), and for any fix of yours that changes non-test code.
   5. The hand check the run could not do (step 1), which for a
      workflow-built branch comes after the reviews: a change with no
      `.hc` scenario is tried against a local aprond, and each id in
@@ -196,7 +198,13 @@ asking whether to go on. What the run returned says where to start:
   Tell the user the `stage` and the `reason`. If the cause is in the
   branch, fix it and go on by hand from that step of this skill; if
   an agent died, start the run again with the Workflow tool's
-  `resumeFromRunId`, which reuses what finished. A stop whose cause
+  `resumeFromRunId`, which reuses what finished. A `red` at stage
+  `final check` comes after the reviews and their fixes: fix the red
+  (step 3; a layout or fold problem the fixer left is the
+  rearranging of commits step 4's `rebase.py` asks for), then go on
+  as for `built` from item 1, running yourself the hand check after
+  the fixes that the run skipped (item 3's `make handcheck`, when a
+  `.hc` file changed since `checks.head`). A stop whose cause
   is the workflow's own tooling goes to `docs/TOOLING.md` as any
   tooling problem does (handoff, step 4); in one of the first three
   M3 slice runs it also counts against the workflow's trial

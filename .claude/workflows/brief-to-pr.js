@@ -237,13 +237,15 @@ function recheckPrompt(since) {
 // with no make check and no per-commit go test (pr-ready of #472: an unused
 // test helper failed lint, and a commit failed go test alone). rebase.py
 // onto the branch's own base is only the fold and go test on each folded
-// commit; it moves nothing with --dry-run yes. A slice's claim is on origin:
-// rebase.py takes it with --pushed-brief yes, which asks origin fresh.
+// commit; with --dry-run yes it moves no branch. A slice's claim is on
+// origin: rebase.py takes it with --pushed-brief yes, which fetches origin
+// first. rebase.py runs before make check, whose tidy check can leave go.mod
+// and go.sum changed, which rebase.py would refuse as a dirty tree.
 function finalCheckPrompt() {
   const flags = FIX ? '--no-fetch yes' : '--pushed-brief yes'
   return [
     'Run the final checks of one branch, after its review fixes, and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
-    'In this order, each to its end whatever the one before did: `make check` in the worktree; then the fold and `go test` on each commit, in a scratch worktree, moving nothing: `mkdir -p -m 700 ~/.local/state/apron-tui/chain && S=$(mktemp -d ~/.local/state/apron-tui/chain/rebase-XXXXXX) && python3 -I -B ' + WT + '/.claude/scripts/rebase.py --worktree ' + WT + ' --scratch "$S/wt" --onto ' + A.base + ' --dry-run yes ' + flags + '`.',
+    'In this order, each to its end whatever the one before did: first the fold and `go test` on each commit, in a scratch worktree, moving no branch: `mkdir -p -m 700 ~/.local/state/apron-tui/chain && S=$(mktemp -d ~/.local/state/apron-tui/chain/rebase-XXXXXX) && python3 -I -B ' + WT + '/.claude/scripts/rebase.py --worktree ' + WT + ' --scratch "$S/wt" --onto ' + A.base + ' --dry-run yes ' + flags + '`; then `make check` in the worktree.',
     'Run every command in the foreground, one after the other: no `run_in_background`, no `&`, the longest Bash timeout (10 minutes). A command the harness moves to the background on its own is waited for until it exits, never run again, and nothing runs beside it. Nothing of yours is still running when you return.',
     'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for rebase.py, its `verdict`, and for a red one the commit that failed with its subject and `go_test` lines, the conflict\'s files, or the refusal. `green` is true only when both passed.',
     DATA,
@@ -253,7 +255,7 @@ function finalCheckPrompt() {
 function fixFinalPrompt(final) {
   return [
     'The final checks of this branch, run after its review fixes, are red. Find the cause and fix it. ' + WHERE,
-    'Each fix is a fixup (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds): ' + FIXUP_TARGET + '. A commit that fails `go test` on its own (rebase.py\'s `fail`) needs a fixup of that commit that makes it pass without conflicting with a later commit at the fold; when the part it lacks sits in a later commit\'s lines, so that only moving lines between commits would do, leave it and say so in `summary`: the planner rearranges the commits in pr-ready.' + FIX_LANE + ' Run the red command again before you end.',
+    'Each fix is a fixup (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds): ' + FIXUP_TARGET + '. A commit that fails `go test` on its own (rebase.py\'s `fail`) needs a fixup of that commit that makes it pass without conflicting with a later commit at the fold; when the part it lacks sits in a later commit\'s lines, so that only moving lines between commits would do, leave it and say so in `summary`: the planner rearranges the commits in pr-ready. A rebase.py refusal (it exits 2 with no `verdict`: a dirty tree, an upstream, a stale fetch, a branch to merge main into) is not the branch\'s to fix: take none of the steps it names (no merge, no fetch, no upstream or branch change), leave it and say so in `summary`.' + FIX_LANE + ' Run the red command again before you end.',
     NO_STOP, LIMITS, TRAILER, DATA,
     'The red steps:\n' + redSteps(final),
   ].join('\n\n')
@@ -312,7 +314,7 @@ async function afterFixes() {
     out.fixes.push({ name: 'fix final check', ...f }); ask(f)
     final = await agent(finalCheckPrompt(), FINAL_OPTS)
   }
-  if (!final) out.not_run.push('final check')
+  if (!final) { out.final_check = null; out.not_run.push('final check') }
   else {
     out.final_check = final
     if (!final.green) return end('red', 'final check', 'the final check is red after one fix round')

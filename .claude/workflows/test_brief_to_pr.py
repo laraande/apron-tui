@@ -126,6 +126,16 @@ def data_list(sentence):
     return [i.strip() for i in re.split(r",| and ", head) if i.strip()]
 
 
+def final_fixed(**over):
+    # A review fix that moved head, a red final check, and its fixer: the
+    # path on which the 'fix final check' builder starts.
+    moved = dict(FIXED, head="d" * 40, fixed=["F1"])
+    return clean(**dict({"code review": finding("F1"), "fix": moved,
+                         "final check": [{"__seq": 1}, FINAL_RED, FINAL_GREEN],
+                         "fix final check": dict(moved, head="e" * 40),
+                         "hand check": HC_GREEN}, **over))
+
+
 def clean(**over):
     r = {"build": BUILD, "checks": GREEN, "checklist": LIST_OK,
          "code review": NONE, "security review": NONE, "final check": FINAL_GREEN}
@@ -576,6 +586,14 @@ class BriefToPr(unittest.TestCase):
         r = out["result"]
         self.assertEqual((r["status"], r["stage"]), ("stopped", "final check"))
         self.assertEqual(r["final_check"], FINAL_RED)
+        # The fixer committed, then the second final check died: the first
+        # red result no longer describes the branch.
+        out = self.run_script(FIX_ARGS, final_fixed(**{"final check": [{"__seq": 1}, FINAL_RED, None]}))
+        r = out["result"]
+        self.assertEqual(r["status"], "built")
+        self.assertIsNone(r["final_check"])
+        self.assertEqual(r["not_run"], ["final check"])
+        self.assertIn("hand check", self.labels(out))
 
     def test_no_commit_after_the_checks_starts_no_final_check(self):
         for results in (clean(), clean(**{"code review": finding("F1"), "fix": FIXED}),
@@ -634,6 +652,10 @@ class BriefToPr(unittest.TestCase):
                 self.assertNotIn("introduced the lines", p, label)
             if args is SLICE_ARGS:
                 self.assertIn("unless a later commit changed that line", self.call(out, "fix")["prompt"])
+            out = self.run_script(args, final_fixed(**({"spec review": NONE} if args is SLICE_ARGS else {})))
+            p = self.call(out, "fix final check")["prompt"]
+            self.assertIn("the newest commit that last changed any of its lines", p)
+            self.assertIn("`git -C " + wt + " log -L<start>,<end>:<file> " + args["base"] + "..HEAD`", p)
 
     def test_every_committing_agent_gets_the_trailer_and_no_session_link(self):
         # The user's instructions forbid a session link in a commit
@@ -650,6 +672,11 @@ class BriefToPr(unittest.TestCase):
                 self.assertIn("a `BREAKING CHANGE:` line next to it only where CLAUDE.md asks", p, label)
             for label in ("checks", "checklist", "code review", "security review"):
                 self.assertNotIn("Co-Authored-By", self.call(out, label)["prompt"], label)
+            out = self.run_script(args, final_fixed(**({"spec review": NONE} if args is SLICE_ARGS else {})))
+            p = self.call(out, "fix final check")["prompt"]
+            self.assertIn("`Co-Authored-By: Claude <model> <noreply@anthropic.com>`", p)
+            self.assertIn("no `Claude-Session` line and no claude.ai session link", p)
+            self.assertNotIn("Co-Authored-By", self.call(out, "final check")["prompt"])
 
     def test_builder_prompts_keep_builder_md_wording(self):
         # .claude/agents/builder.md is the home of the builder's rules; the
@@ -665,8 +692,9 @@ class BriefToPr(unittest.TestCase):
         for args in (FIX_ARGS, SLICE_ARGS):
             r = dict(results, **({"spec review": NONE} if args is SLICE_ARGS else {}))
             out = self.run_script(args, r)
-            for label in ("build", "fix checks", "fix"):
-                p = plain(self.call(out, label)["prompt"])
+            final = self.run_script(args, final_fixed(**({"spec review": NONE} if args is SLICE_ARGS else {})))
+            for label, run in (("build", out), ("fix checks", out), ("fix", out), ("fix final check", final)):
+                p = plain(self.call(run, label)["prompt"])
                 for anchor in BUILDER_ANCHORS:
                     found = [s for s in rules if s.startswith(anchor)]
                     self.assertEqual(len(found), 1, anchor)
@@ -682,8 +710,9 @@ class BriefToPr(unittest.TestCase):
             "fix checks": FIXED, "code review": finding("F1"), "fix": changed,
             "re-check": finding("R1"), "fix re-check": changed,
             "second code review": finding("F9"), "fix again": changed})
-        out = self.run_script(FIX_ARGS, results)
-        for c in out["calls"]:
+        calls = self.run_script(FIX_ARGS, results)["calls"] + self.run_script(FIX_ARGS, final_fixed())["calls"]
+        self.assertIn("fix final check", [c["label"] for c in calls])
+        for c in calls:
             for m in re.finditer(r"`git (?!-C )[^`]*`", c["prompt"]):
                 # `git commit --fixup=<sha>` names a form, not a command to run as is.
                 self.assertIn("--fixup", m.group(0), c["label"] + ": " + m.group(0))

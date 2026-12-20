@@ -80,7 +80,7 @@ What a run does, in order:
 | Review | at once: the checklist pass (`sonnet`, read-only), the code review, the security review (`security-reviewer`), and the spec review (`spec-architect`) for a slice, or for a fix when the planner's `spec` says pr-ready's review table calls for it or a path the checks list as changed is in its Spec column | nothing: findings go to the fixer; a review that did not return is named in the result |
 | Fix | one `builder` (`opus`), only when something was found: triage and fixes as pr-ready, step 3, says | its fixes, deferred findings and questions are kept |
 | Re-check | only when a fix changed non-test code: a re-check of the fixes, a second code review, each with one fix round | there is no third review |
-| Final check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make check`, and `rebase.py --dry-run yes` onto the branch's own base (the fold and `go test` on each commit, moving nothing) | both passed; red gets one fix round by a `builder`, and red again ends the run; an agent that did not return is named in the result |
+| Final check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `rebase.py --dry-run yes` onto the branch's own base (the fold and `go test` on each commit, moving no branch; a slice's adds `--pushed-brief yes`, which fetches origin), then `make check` | both passed; red gets one fix round by a `builder`, and red again ends the run; an agent that did not return is named in the result |
 | Hand check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make handcheck` again when a `.hc` scenario changed since the checks ran | it passed, or no scenario changed; red ends the run; an agent that did not return is named in the result |
 
 A run starts at most 17 agents; 5, or 6 with a spec review, when the
@@ -113,7 +113,8 @@ names it.
 ### The builder agent and its limits
 
 The workflow starts each agent that writes code (the build, the fix
-of red checks, the fix of the reviews' findings) as a `builder` agent
+of red checks, the fix of the reviews' findings, the fix of a red
+final check) as a `builder` agent
 (`.claude/agents/builder.md`, model `sonnet` unless the workflow names
 another) in the branch's worktree, with the brief's path. What it is
 told is in its definition and the script's prompts. Its definition is
@@ -221,7 +222,7 @@ through the fix lane. What differs from a slice:
   before a build only when the builder can't go on against its base
   (a check red on the base that main has fixed). An agent never
   rebases or amends; the workflow's final check runs `rebase.py
-  --dry-run yes`, which moves nothing ("The workflow"). Once a branch is
+  --dry-run yes`, which moves no branch ("The workflow"). Once a branch is
   pushed (a draft PR's claim, or the PR), `main` is merged in only
   when it conflicts (CONTRIBUTING.md, "Pull requests and CI").
   `rebase.py` refuses a pushed branch, except a slice's claim (below).
