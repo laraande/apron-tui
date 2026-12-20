@@ -901,3 +901,327 @@ func TestN153_PartialListingNoRoom(t *testing.T) {
 	}
 	joinKept(t, m, rec, "/join no such")
 }
+
+// fix-join-leave-signed-out, F1: a /join typed while the connection syncs
+// (Listing) waits for Live and looks up then: a name that is a valid
+// room_id is not queued as typed, a name with spaces does not say `not
+// connected`, and a room the room list brings meanwhile is found among the
+// joined rooms. The stub's ask answers NotLive outside Live, as the session
+// does (notJoinedCmd).
+func TestJoinWhileSyncingWaitsForLive(t *testing.T) {
+	at := func(st client.State) (*Shell, *joinRec) {
+		m, _, rec := joinShell(Options{}, 100, 30)
+		feed(m, serverMsg{0, client.StateChanged{State: st}})
+		return m, rec
+	}
+	syncing := func() (*Shell, *joinRec) { return at(client.Listing) }
+	// run enters line; an ask made outside Live gets the session's NotLive.
+	run := func(t *testing.T, m *Shell, rec *joinRec, line string) {
+		n := len(rec.asks)
+		joinLineRun(m, line)
+		if len(rec.asks) > n && m.servers[0].state != client.Live {
+			t.Errorf("%q: asked while %v", line, m.servers[0].state)
+			feed(m, serverMsg{0, client.NotJoined{NotSent: client.NotLive}})
+		}
+	}
+	live := func(m *Shell) { feed(m, serverMsg{0, client.StateChanged{State: client.Live}}) }
+
+	// The connection is up but not Live yet: each such state waits (the
+	// user, 2026-12-20).
+	for _, st := range []client.State{client.AwaitServer, client.SigningIn, client.Listing} {
+		t.Run(st.String()+": a valid room_id waits and finds the title", func(t *testing.T) {
+			m, rec := at(st)
+			waitsForLive(t, m, rec, run, live)
+		})
+	}
+	t.Run("a name with spaces waits", func(t *testing.T) {
+		m, rec := syncing()
+		run(t, m, rec, "/join my room")
+		if strings.Contains(noteText(m), "not connected") || len(m.servers[0].joins) != 1 {
+			t.Fatalf("bar %q, waits %v", noteText(m), m.servers[0].joins)
+		}
+		live(m)
+		askBegins(m)
+		feed(m, listing(0, client.NotJoinedRoom{ID: "r1", Title: "my room", Members: -1}))
+		if !slices.Equal(rec.rooms, []roomRef{{0, "r1"}}) {
+			t.Errorf("joins %v, want r1", rec.rooms)
+		}
+	})
+	t.Run("a room listed meanwhile is joined already", func(t *testing.T) {
+		m, rec := syncing()
+		run(t, m, rec, "/join Zed")
+		feed(m, roomsPut(0, client.Room{ID: "zed", Title: "Zed"}))
+		live(m)
+		if len(rec.asks) != 0 || len(rec.rooms) != 0 || noteText(m) != "already in #Zed" {
+			t.Errorf("asks %v, joins %v, bar %q", rec.asks, rec.rooms, noteText(m))
+		}
+	})
+}
+
+// waitsForLive is TestJoinWhileSyncingWaitsForLive's first case on m, at a
+// state before Live: /join Zed waits, then asks at Live and joins zed-id.
+func waitsForLive(t *testing.T, m *Shell, rec *joinRec, run func(*testing.T, *Shell, *joinRec, string), live func(*Shell)) {
+	t.Helper()
+	run(t, m, rec, "/join Zed")
+	if len(rec.rooms) != 0 || len(m.servers[0].joins) != 1 {
+		t.Fatalf("joins %v, waits %v", rec.rooms, m.servers[0].joins)
+	}
+	if want := "looking for #Zed" + m.glyphs().ell; noteText(m) != want {
+		t.Errorf("bar %q, want %q", noteText(m), want)
+	}
+	joinKept(t, m, rec, "/join Zed")
+	live(m)
+	if len(rec.asks) != 1 {
+		t.Fatalf("asks at Live %v", rec.asks)
+	}
+	askBegins(m)
+	feed(m, listing(0, client.NotJoinedRoom{ID: "zed-id", Title: "Zed", Members: -1}))
+	if !slices.Equal(rec.rooms, []roomRef{{0, "zed-id"}}) {
+		t.Errorf("joins %v, want zed-id", rec.rooms)
+	}
+}
+
+// fix-join-leave-signed-out, C2-C8, C13: the other cases of a line that
+// waits for Live.
+func TestJoinWaitsForLiveCases(t *testing.T) {
+	at := func(st client.State) (*Shell, *joinRec) {
+		m, _, rec := joinShell(Options{}, 100, 30)
+		feed(m, serverMsg{0, client.StateChanged{State: st}})
+		return m, rec
+	}
+	live := func(m *Shell) { feed(m, serverMsg{0, client.StateChanged{State: client.Live}}) }
+	t.Run("C2 before the connection is up the ask goes as today", func(t *testing.T) {
+		for _, st := range []client.State{client.Idle, client.Connecting, client.Backoff} {
+			m, rec := at(st)
+			joinLineRun(m, "/join Qux")
+			if len(rec.asks) != 1 {
+				t.Fatalf("%v: asks %v", st, rec.asks)
+			}
+			feed(m, serverMsg{0, client.NotJoined{NotSent: client.NotLive}})
+			if !slices.Equal(rec.rooms, []roomRef{{0, "Qux"}}) {
+				t.Errorf("%v: joins %v", st, rec.rooms)
+			}
+			m, _ = at(st)
+			joinLineRun(m, "/join my room")
+			feed(m, serverMsg{0, client.NotJoined{NotSent: client.NotLive}})
+			if want := "could not look up #my room on Example Chat: not connected"; noteText(m) != want {
+				t.Errorf("%v: bar %q", st, noteText(m))
+			}
+		}
+	})
+	t.Run("C3 N44 order at Live", func(t *testing.T) {
+		m, rec := at(client.Listing)
+		joinLineRun(m, "/join zed")
+		feed(m, roomsPut(0, client.Room{ID: "x", Title: "zed"}), listing(0, client.NotJoinedRoom{ID: "zed", Title: "Other", Members: -1}))
+		live(m)
+		if len(rec.rooms) != 0 || noteText(m) != "already in #zed" {
+			t.Errorf("joins %v, bar %q", rec.rooms, noteText(m))
+		}
+		m, _ = at(client.Listing)
+		feed(m, listing(0, client.NotJoinedRoom{ID: "a", Title: "Dup", Members: -1}, client.NotJoinedRoom{ID: "b", Title: "dup", Members: -1}))
+		joinLineRun(m, "/join dup")
+		live(m)
+		if noteText(m) != "#dup matches 2 rooms: use the room_id" {
+			t.Errorf("bar %q", noteText(m))
+		}
+	})
+	t.Run("C4 one ask for several lines, Enter again waits once", func(t *testing.T) {
+		m, rec := at(client.Listing)
+		joinLineRun(m, "/join one")
+		joinLineRun(m, "/join one")
+		joinLineRun(m, "/join two")
+		if n := len(m.servers[0].joins); n != 2 {
+			t.Fatalf("waits %d", n)
+		}
+		live(m)
+		if len(rec.asks) != 1 || len(m.servers[0].joins) != 2 {
+			t.Errorf("asks %v, waits %d", rec.asks, len(m.servers[0].joins))
+		}
+	})
+	t.Run("C5 backoff ends the wait", func(t *testing.T) {
+		// Idle and Connecting end it as Backoff does (joinsState).
+		for _, st := range []client.State{client.Backoff, client.Idle, client.Connecting} {
+			m, rec := at(client.Listing)
+			joinLineRun(m, "/join Qux")
+			feed(m, serverMsg{0, client.StateChanged{State: st}})
+			if !slices.Equal(rec.rooms, []roomRef{{0, "Qux"}}) || len(m.servers[0].joins) != 0 {
+				t.Errorf("%v: joins %v", st, rec.rooms)
+			}
+			m, rec = at(client.Listing)
+			joinLineRun(m, "/join my room")
+			feed(m, serverMsg{0, client.StateChanged{State: st}})
+			want := "could not look up #my room on Example Chat: the connection ended before it answered"
+			if noteText(m) != want || len(rec.rooms) != 0 || len(m.servers[0].joins) != 0 {
+				t.Errorf("%v: bar %q", st, noteText(m))
+			}
+		}
+	})
+	t.Run("one room listed during the wait is queued at Live with no ask", func(t *testing.T) {
+		m, rec := at(client.Listing)
+		joinLineRun(m, "/join Zed")
+		feed(m, listing(0, client.NotJoinedRoom{ID: "zed-id", Title: "Zed", Members: -1}))
+		if len(rec.rooms) != 0 || len(m.servers[0].joins) != 1 {
+			t.Fatalf("before Live: joins %v, waits %v", rec.rooms, m.servers[0].joins)
+		}
+		live(m)
+		if len(rec.asks) != 0 || !slices.Equal(rec.rooms, []roomRef{{0, "zed-id"}}) || len(m.servers[0].joins) != 0 {
+			t.Errorf("asks %v, joins %v, waits %v", rec.asks, rec.rooms, m.servers[0].joins)
+		}
+	})
+	t.Run("Live while an earlier ask waits asks no second time", func(t *testing.T) {
+		m, rec := at(client.Listing)
+		askBegins(m)
+		joinLineRun(m, "/join Zed")
+		live(m)
+		if w := m.servers[0].joins; len(rec.asks) != 0 || len(w) != 1 || !w[0].begun || w[0].forLive {
+			t.Fatalf("asks %v, waits %+v", rec.asks, w)
+		}
+		feed(m, listing(0, client.NotJoinedRoom{ID: "zed-id", Title: "Zed", Members: -1}))
+		if !slices.Equal(rec.rooms, []roomRef{{0, "zed-id"}}) || len(m.servers[0].joins) != 0 {
+			t.Errorf("joins %v, waits %v", rec.rooms, m.servers[0].joins)
+		}
+	})
+	t.Run("a frame without rooms during the wait ends it as an ask's end does", func(t *testing.T) {
+		// DESIGN 8.7: the gates are checked again after a wait (joinEnded).
+		for _, st := range []client.State{client.Backoff, client.Live} {
+			m, rec := at(client.AwaitServer)
+			joinLineRun(m, "/join Qux")
+			srvFrame(m, 0, "Example Chat", "history")
+			feed(m, serverMsg{0, client.StateChanged{State: st}})
+			if noteText(m) != "Example Chat has no rooms" || len(rec.rooms) != 0 || len(rec.asks) != 0 || len(m.servers[0].joins) != 0 {
+				t.Errorf("%v: bar %q, joins %v, asks %v, waits %v", st, noteText(m), rec.rooms, rec.asks, m.servers[0].joins)
+			}
+		}
+	})
+	t.Run("C6 sign-out and Closed end it", func(t *testing.T) {
+		for _, st := range []client.State{client.SignedOut, client.Closed} {
+			m, rec := at(client.Listing)
+			joinLineRun(m, "/join Qux")
+			feed(m, serverMsg{0, client.StateChanged{State: st}})
+			if noteText(m) != "! Example Chat is not signed in: nothing sent" || len(rec.rooms) != 0 || len(m.servers[0].joins) != 0 {
+				t.Errorf("%v: bar %q", st, noteText(m))
+			}
+		}
+	})
+	t.Run("C6 a new session drops it", func(t *testing.T) {
+		m, rec := at(client.Listing)
+		joinLineRun(m, "/join Qux")
+		m.connect(0, Server{Session: m.servers[0].session})
+		if len(m.servers[0].joins) != 0 || strings.Contains(noteText(m), "Qux") || strings.Contains(noteText(m), "not signed in") {
+			t.Fatalf("connect: waits %v, bar %q", m.servers[0].joins, noteText(m))
+		}
+		feed(m, serverMsg{0, client.StateChanged{State: client.Listing}})
+		live(m)
+		if len(rec.asks) != 0 || len(rec.rooms) != 0 {
+			t.Errorf("asks %v, joins %v", rec.asks, rec.rooms)
+		}
+	})
+	t.Run("an earlier ask's events leave it waiting", func(t *testing.T) {
+		// A relist takes Live back to Listing with an ask in flight: its
+		// Waiting and its answer are not this line's, which asked nothing.
+		m, rec := at(client.Listing)
+		joinLineRun(m, "/join Zed")
+		askBegins(m)
+		if w := m.servers[0].joins; len(w) != 1 || w[0].begun {
+			t.Fatalf("Waiting marks the line begun: %+v", w)
+		}
+		feed(m, listing(0, client.NotJoinedRoom{ID: "other", Title: "Other", Members: -1}))
+		if len(m.servers[0].joins) != 1 || len(rec.rooms) != 0 {
+			t.Fatalf("an earlier answer ended the line: waits %v, joins %v, bar %q", m.servers[0].joins, rec.rooms, noteText(m))
+		}
+		live(m)
+		if len(rec.asks) != 1 {
+			t.Fatalf("asks at Live %v", rec.asks)
+		}
+		askBegins(m)
+		feed(m, listing(0, client.NotJoinedRoom{ID: "zed-id", Title: "Zed", Members: -1}))
+		if !slices.Equal(rec.rooms, []roomRef{{0, "zed-id"}}) {
+			t.Errorf("joins %v, want zed-id", rec.rooms)
+		}
+	})
+	t.Run("C7 a user notification as another account queues nothing", func(t *testing.T) {
+		m, rec := at(client.Listing)
+		joinLineRun(m, "/join Qux")
+		feed(m, serverMsg{0, client.IdentityChanged{You: proto.User{UserID: "bob"}, Previous: "ada"}})
+		want := "could not look up #Qux on Example Chat: you are signed in as another account now"
+		if noteText(m) != want || len(m.servers[0].joins) != 0 {
+			t.Errorf("bar %q, waits %v", noteText(m), m.servers[0].joins)
+		}
+		live(m)
+		if len(rec.asks) != 0 || len(rec.rooms) != 0 {
+			t.Errorf("asks %v, joins %v", rec.asks, rec.rooms)
+		}
+		// N70: the same account under a new user_id keeps the wait.
+		m, rec = at(client.Listing)
+		joinLineRun(m, "/join Qux")
+		feed(m, serverMsg{0, client.IdentityChanged{You: proto.User{UserID: "ada2"}, Previous: "ada", SameAccount: true}})
+		if len(m.servers[0].joins) != 1 {
+			t.Fatalf("same account: waits %v, bar %q", m.servers[0].joins, noteText(m))
+		}
+		live(m)
+		if len(rec.asks) != 1 {
+			t.Errorf("same account: asks at Live %v", rec.asks)
+		}
+	})
+	t.Run("C7 another account queues nothing", func(t *testing.T) {
+		m, rec := at(client.Listing)
+		m.servers[0].youID = "ada"
+		joinLineRun(m, "/join Qux")
+		feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "bob"}, Previous: "ada"}})
+		want := "could not look up #Qux on Example Chat: you are signed in as another account now"
+		if noteText(m) != want || len(rec.rooms) != 0 || len(m.servers[0].joins) != 0 {
+			t.Errorf("bar %q, joins %v", noteText(m), rec.rooms)
+		}
+	})
+	t.Run("C8 the follow opens the room after the wait", func(t *testing.T) {
+		m, rec := at(client.Listing)
+		joinLineRun(m, "/join Zed")
+		if m.jf == nil {
+			t.Fatal("no follow at Enter")
+		}
+		live(m)
+		askBegins(m)
+		feed(m, listing(0, client.NotJoinedRoom{ID: "zed-id", Title: "Zed", Members: -1}))
+		if len(rec.rooms) != 1 {
+			t.Fatalf("joins %v", rec.rooms)
+		}
+		feed(m, outboxOf(joinEntry(401, "zed-id", client.Queued)), roomsPut(0, client.Room{ID: "zed-id", Title: "Zed"}), joinEnd(401, "zed-id", nil), outboxOf())
+		if m.cur != (roomRef{0, "zed-id"}) {
+			t.Errorf("view %v after the wait for Live, want zed-id; follow %+v", m.cur, m.jf)
+		}
+		m2, _ := at(client.Listing)
+		joinLineRun(m2, "/join Zed")
+		keys(m2, typed(" x")...)
+		if m2.jf != nil {
+			t.Errorf("an edit during the wait leaves the follow")
+		}
+	})
+	t.Run("C13 a hostile name is sanitized", func(t *testing.T) {
+		name := "my " + hostile.All
+		typed := typedName(name).String()
+		check := func(what, text, want string) {
+			t.Helper()
+			if strings.ContainsAny(text, "\x1b\x07\u202e\u009b") || !strings.Contains(text, "\ufffd") || text != want {
+				t.Errorf("%s: bar %q, want %q", what, text, want)
+			}
+		}
+		m, _ := at(client.Listing)
+		joinLineRun(m, "/join "+name)
+		check("looking for", noteText(m), "looking for "+typed+m.glyphs().ell)
+		feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
+		check("F3", noteText(m), "could not look up "+typed+" on Example Chat: the connection ended before it answered")
+		// F4: another account.
+		m, _ = at(client.Listing)
+		joinLineRun(m, "/join "+name)
+		feed(m, serverMsg{0, client.IdentityChanged{You: proto.User{UserID: "bob"}, Previous: "ada"}})
+		check("F4", noteText(m), "could not look up "+typed+" on Example Chat: you are signed in as another account now")
+		// At Live: the lookup asks, and its answer lacks the room.
+		m, _ = at(client.Listing)
+		joinLineRun(m, "/join "+name)
+		live(m)
+		check("at Live", noteText(m), "looking for "+typed+m.glyphs().ell)
+		askBegins(m)
+		feed(m, listing(0))
+		check("no room", noteText(m), "no room "+typed+" on Example Chat; Ctrl+K lists rooms to join")
+	})
+}

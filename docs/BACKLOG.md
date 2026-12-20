@@ -373,43 +373,6 @@ lost data, a crash or a stall: the §9.10 list).
   and the frame queue's worst case in docs/DESIGN.md §4.6; a test with the
   fake server.
 
-### `/join` while the room list syncs skips the lookup
-
-- **Kind:** bug
-- **What goes wrong:** a `/join` typed while the connection is up but
-  still syncing (state Listing, at start or just after a reconnect) is
-  treated as `not connected`: `notJoinedCmd` in
-  `internal/client/notjoined.go` asks only when Live. A name that is a
-  valid room ID (`/join Ops`) is then sent as `room_id` `Ops`, and the
-  server answers not found, though the room titled Ops would have been
-  found a moment later; a name with spaces says `could not look up
-  #my room on <server>: not connected` while the bar says syncing.
-- **Where seen:** the second code review of M3.1d3 (`/join`,
-  m3/join), 2026-12-18.
-- **Severity:** low: only in the seconds of a sync; the server's error
-  says the join failed and the line can be run again.
-- **Fix:** fix lane: in Listing the line waits for Live and asks then
-  (or the session asks in Listing), with a UI test of `/join` during a
-  sync.
-
-### `/leave` after a sign-out queues into the ended session
-
-- **Kind:** bug
-- **What goes wrong:** `leaveLine` and `queueLeave`
-  (`internal/ui/localcmd.go`) decide "signed out" from
-  `s.session == nil` only, while the UI keeps the ended session after a
-  sign-out. So after the token is denied, `/leave` says `leaving #ops…`
-  and queues into the dead session's outbox, against DESIGN §8.7's
-  `/leave` row (`<server> is not signed in: nothing sent`); `/join` on
-  the same server says the signed-out text (`joinSignedOut` in
-  `internal/ui/join.go`, which also reads `s.signedOut`).
-- **Where seen:** the second code review of M3.1d3 (`/join`,
-  m3/join), 2026-12-18. It predates the PR (M3.1d2).
-- **Severity:** low: the leave is never sent; the bar wrongly says it
-  waits.
-- **Fix:** fix lane: one signed-out helper for `/join` and `/leave`,
-  with a test of `/leave` after `StateChanged{SignedOut}`.
-
 ### `login --register` drops a rotated token it could not save
 
 - **Kind:** bug

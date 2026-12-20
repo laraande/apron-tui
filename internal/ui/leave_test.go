@@ -511,3 +511,72 @@ func TestLeaveQuestionKeepsItsAccount(t *testing.T) {
 		})
 	}
 }
+
+// fix-join-leave-signed-out, F2: a private room's question still open when
+// the session signs out (the UI keeps the ended session; here its
+// stand-in, the leaveRoom stub): y queues nothing and says the signed-out
+// text, as /join does. (A /leave typed after the sign-out meets no room:
+// the server's rooms leave the sidebar with it.)
+func TestLeaveAnsweredAfterSignOut(t *testing.T) {
+	m, s, rec := leaveShell(Options{}, 100, 30)
+	askLeave(t, m, "dm")
+	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut, Reason: "denied"}})
+	if m.confirm == nil {
+		t.Fatal("the question closed at the sign-out")
+	}
+	keys(m, "y")
+	if len(rec.rooms) != 0 || noteText(m) != "! Example Chat is not signed in: nothing sent" {
+		t.Errorf("y after the sign-out: leaves %v, bar %q", rec.rooms, noteText(m))
+	}
+	if len(s.cmds) != 0 {
+		t.Errorf("commands %q", s.cmdTexts())
+	}
+}
+
+// fix-join-leave-signed-out, C9: a Closed session counts as signed out for
+// a private room's y, as for /join.
+func TestLeaveAnsweredAfterClosed(t *testing.T) {
+	m, _, rec := leaveShell(Options{}, 100, 30)
+	askLeave(t, m, "dm")
+	feed(m, serverMsg{0, client.StateChanged{State: client.Closed}})
+	if m.confirm == nil {
+		t.Fatal("the question closed with the session")
+	}
+	keys(m, "y")
+	if len(rec.rooms) != 0 || noteText(m) != "! Example Chat is not signed in: nothing sent" {
+		t.Errorf("leaves %v, bar %q", rec.rooms, noteText(m))
+	}
+}
+
+// fix-join-leave-signed-out, C9: /leave typed after StateChanged{Closed},
+// the room still in view, sends nothing and says F6's text (the leaveRoom
+// stub stands in for the kept session). After {SignedOut} the server's
+// rooms leave the view with it, so /leave meets no room and sends nothing.
+func TestLeaveTypedAfterSignOut(t *testing.T) {
+	m, s, rec := leaveShell(Options{}, 100, 30)
+	m.goTo(roomRef{0, "general"})
+	m.swapDraft()
+	feed(m, serverMsg{0, client.StateChanged{State: client.Closed}})
+	if m.cur != (roomRef{0, "general"}) {
+		t.Fatalf("Closed: view %v", m.cur)
+	}
+	enterLine(m, "/leave")
+	if len(rec.rooms) != 0 || m.confirm != nil || noteText(m) != "! Example Chat is not signed in: nothing sent" {
+		t.Errorf("Closed: leaves %v, question %v, bar %q", rec.rooms, m.confirm != nil, noteText(m))
+	}
+	if len(s.cmds) != 0 {
+		t.Errorf("Closed: commands %q", s.cmdTexts())
+	}
+
+	m, s, rec = leaveShell(Options{}, 100, 30)
+	m.goTo(roomRef{0, "general"})
+	m.swapDraft()
+	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut, Reason: "denied"}})
+	if m.roomOf(roomRef{0, "general"}) != nil {
+		t.Fatal("SignedOut: the room stays")
+	}
+	enterLine(m, "/leave")
+	if len(rec.rooms) != 0 || m.confirm != nil || len(s.cmds) != 0 {
+		t.Errorf("SignedOut: leaves %v, question %v, commands %q", rec.rooms, m.confirm != nil, s.cmdTexts())
+	}
+}

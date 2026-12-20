@@ -330,6 +330,17 @@ and your replies; reactions come in the next versions. What it has:
   the last list of rooms you have not joined; when the name is in
   neither, it asks the server for that list once, with `looking for
   #ops…` in the status bar while it waits (the line stays in the input).
+  Once the connection is up but not yet live (connected and waiting
+  for the server, signing in or syncing), the line waits with `looking
+  for #ops…` and looks once it is live. Before that, a dropped
+  connection or a sign-in as another account ends it as it ends a wait
+  for the list (below), a sign-out or a closed session says
+  `<server> is not signed in: nothing sent`, and a server that drops
+  rooms meanwhile says `<server> has no rooms` and sends nothing.
+  While the connection is still dialing or waiting to reconnect, the
+  list can't be asked for: a name neither has is joined as a room ID,
+  as typed, if it has no spaces, and otherwise says `could not look up
+  #my room on <server>: not connected`.
   Two rooms of one name say `#general matches 2 rooms: use the room_id`
   and send nothing. A found room waits in the outbox as a `/leave`
   does: the bar says `joining #ops…` and counts it in `1 unsent`. The
@@ -451,7 +462,9 @@ and your replies; reactions come in the next versions. What it has:
   `leave 🔒 ada, bob? you can only come back if a member adds you y/N`;
   `y` leaves, any other key sends nothing. If you signed in as another
   account while it asked, `y` sends nothing too and the bar says
-  `nothing sent: you are signed in as another account now`. The room
+  `nothing sent: you are signed in as another account now`. If the
+  session signed out or closed while it asked, `y` sends nothing and
+  the bar says `<server> is not signed in: nothing sent`. The room
   goes from the sidebar when the server says so, and the bar says
   `left #ops` (or `could not leave #ops: <why>`) for 10 seconds or
   until the next key. Anything after `/leave` says `/leave takes
