@@ -3315,14 +3315,14 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   keyboard enhancements too, where `Ctrl+J` is an escape sequence and a
   bare `\n` after a `\r` can only be a terminal's `\r\n` (found by the
   M2.3c hand check in rex). It holds in every screen and popup, wherever
-  the `\r` lands (the input, selection mode, the sidebar cursor, a
-  question, the switcher, the history popup, a menu, help, the
-  Preferences, the server panel, the view overlay), not only where the
-  `\r` sends: the `\n` is dropped and does nothing. Alt+Enter (a real
-  one, or Esc then Return, 8.2) holds a `\r` too. The welcome screen is
-  the exception, but not its sign-in question. A `\n` that
+  the `\r` lands (the welcome screen, the input, selection mode, the
+  sidebar cursor, a question, the switcher, the history popup, a menu,
+  help, the Preferences, the server panel, the view overlay), not only
+  where the `\r` sends: the `\n` is dropped and does nothing. Alt+Enter (a real
+  one, or Esc then Return, 8.2) holds a `\r` too, and on the welcome
+  screen signs in as Return does (Esc does nothing there). A `\n` that
   `return_key = "lf"` turns into Return (in the input, a question,
-  selection mode) is no `\r`.
+  selection mode, the welcome screen, where it signs in) is no `\r`.
 - The prompts of `login` (address, scheme choice, token, the paste) accept
   any of the three as "done".
 

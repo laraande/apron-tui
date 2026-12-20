@@ -26,19 +26,12 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 	}
-	if m.welcome && m.top() != modeConfirm {
-		// No help here: the welcome screen's few keys are on it, but
-		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md
-		// §8.3). Its question (N79) has the keys first.
-		// A notice (Ctrl+Y's) goes at the next key, as below.
-		m.notice = nil
-		return m.welcomeKey(msg, k)
-	}
 	m.afterCR, m.justCR = m.justCR, false
-	// A notice goes at the next key (slice M2.2h3).
+	// A notice goes at the next key (slice M2.2h3); on the welcome screen
+	// too (Ctrl+Y's).
 	m.notice = nil
-	// Every Return past the welcome screen (above) marks its press, in
-	// any mode, so that a \n right after it is the same press, not a line
+	// Every Return marks its press, in any mode and on the welcome screen,
+	// so that a \n right after it is the same press, not a line
 	// break wherever it lands (docs/DESIGN.md §8.3). Also with keyboard
 	// enhancements, where Ctrl+J is an escape sequence and a bare \n can
 	// only be a terminal's \r\n (found by the M2.3c hand check in rex).
@@ -51,12 +44,15 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	switch {
 	case k == "enter" || k == "alt+enter":
 		m.lastEnter, m.justCR, m.crFrame = m.clock(), true, true
-		if !m.enhanced {
-			// A \r ends the /set return lf hint (F2).
-			m.sawCR, m.lfHint = true, false
-		}
+		m.markCR()
 	case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
 		return nil // the \n of a \r\n
+	}
+	if m.welcome && m.top() != modeConfirm {
+		// No help here: the welcome screen's few keys are on it, but
+		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md
+		// §8.3). Its question (N79) has the keys first.
+		return m.welcomeKey(msg, k)
 	}
 	if m.top() == modeConfirm {
 		// Over a menu too: Ctrl+C's question (slice M2.3b2).
@@ -349,6 +345,24 @@ func (m *Shell) toInput() {
 	}
 }
 
+// markCR notes a Return or Alt+Enter: in legacy mode it is a \r, which
+// ends the /set return lf hint (docs/DESIGN.md §8.3, "The hint").
+// With keyboard enhancements Return is no \r and marks nothing.
+func (m *Shell) markCR() {
+	if !m.enhanced {
+		m.sawCR, m.lfHint = true, false
+	}
+}
+
+// welcomeSignIn runs the sign-in (signin.go) to the address typed, if it
+// works; the line under the field already says why one does not.
+func (m *Shell) welcomeSignIn() tea.Cmd {
+	if a, err := auth.Normalize(strings.TrimSpace(string(m.addr))); err == nil {
+		return m.signIn(-1, a)
+	}
+	return nil
+}
+
 // welcomeKey handles the welcome screen's keys: the address field. Esc does
 // nothing: there is nothing to select (agreed on the M2.2b mockup).
 // Ctrl+Y turns mouse capture off and on, as anywhere but VIEW, SERVER and
@@ -361,11 +375,17 @@ func (m *Shell) welcomeKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return m.toggleMouse()
 	case "ctrl+l":
 		return tea.ClearScreen
-	case "enter":
-		// The sign-in (signin.go), to an address that works; the line
-		// under the field already says why one does not.
-		if a, err := auth.Normalize(strings.TrimSpace(string(m.addr))); err == nil {
-			return m.signIn(-1, a)
+	case "enter", "alt+enter":
+		// Alt+Enter is Esc then Return (docs/DESIGN.md §8.3), and Esc
+		// does nothing here: it signs in as Return does. key marked
+		// either as a \r, whether or not a sign-in starts.
+		return m.welcomeSignIn()
+	case "ctrl+j":
+		// key dropped the \n of a \r\n.
+		if !m.enhanced && m.returnLF() {
+			// return_key = "lf": the \n is Return, but no \r (§8.3), so
+			// it leaves the /set return lf hint's state alone.
+			return m.welcomeSignIn()
 		}
 	case "backspace", "ctrl+h":
 		if n := len(m.addr); n > 0 {
