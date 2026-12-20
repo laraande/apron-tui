@@ -3016,3 +3016,72 @@ func TestLoginRegisterFinishKeptAfterCancelKey(t *testing.T) {
 		t.Errorf("stored %+v", a)
 	}
 }
+
+// F9: with --register, a cancel key while the token lock is awaited and the
+// key reader still runs is read at once. Before the new passkey's link
+// (the sign-in with the existing passkey, notePasskey) it ends the wait:
+// nothing stored, "sign-in cancelled", exit 1. After the server added the
+// passkey (finishAdd) it prints that the token is being saved, and the
+// save finishes once the lock is free.
+func TestLoginRegisterCancelKeyDuringLockWait(t *testing.T) {
+	t.Run("before the new passkey's link", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
+		before, _ := os.ReadFile(path)
+		r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+		c := srv.Accept()
+		c.SendServer(passkeyServer)
+		f, _ := expectAuth(t, c)
+		c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+		f, _ = pageRound(t, r, c, srv.URL, "login", 1)
+		h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer h.Unlock()
+		c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+		time.Sleep(300 * time.Millisecond) // notePasskey waits for the lock
+		r.term.typeKeys(t, "\x03")
+		code := r.wait(t) // the lock is still held
+		e := r.stderr.String()
+		if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "Now the new passkey") {
+			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+		}
+		if after, _ := os.ReadFile(path); string(after) != string(before) {
+			t.Error("the account file changed")
+		}
+	})
+	t.Run("after the passkey was added", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+		r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+		c := srv.Accept()
+		c.SendServer(passkeyServer)
+		f, _ := expectAuth(t, c)
+		c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+		f, _ = pageRound(t, r, c, srv.URL, "register", 1)
+		h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer h.Unlock()
+		c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+		time.Sleep(300 * time.Millisecond) // finishAdd waits for the lock
+		r.term.typeKeys(t, "\x03")
+		const line = "The passkey was added; its token is being saved. Wait..."
+		waitFor(t, r.stderr, line)
+		time.Sleep(100 * time.Millisecond)
+		if code, ok := r.exited(); ok {
+			t.Fatalf("exit %d before the lock was free:\n%s", code, r.stderr.String())
+		}
+		h.Unlock()
+		code := r.wait(t)
+		e := r.stderr.String()
+		if code != 0 || r.outcome.cancelled || strings.Count(e, line) != 1 || !strings.Contains(e, "Added a passkey to @ada.") {
+			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+		}
+		if a, _ := storedAccount(t, sd, srv.URL); !a.Passkey || a.Token != "st_ADA2" {
+			t.Errorf("stored %+v", a)
+		}
+	})
+}

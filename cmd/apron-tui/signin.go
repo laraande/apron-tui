@@ -270,7 +270,14 @@ func (s *pageSignIn) add(ctx context.Context, b **client.Bare) (signInResult, er
 		if ar.You.UserID != s.adding {
 			return errors.New("the passkey signed in @" + sanitize.Ident(ar.You.UserID).String() + ", not @" + sanitize.Ident(s.adding).String() + "; nothing was added, and the stored account was not changed")
 		}
-		if err := notePasskey(ctx, s.store, s.addr, ar.You.UserID, ar.Token, offers(srv, "token")); err != nil {
+		// F9: before the new passkey's link nothing is added on the server
+		// yet, so a cancel key during the lock's wait cancels.
+		var lockKey atomic.Bool
+		lock := s.lockWithKeys(s.store, func() bool { return s.raw }, false, nil, &lockKey)
+		if err := notePasskeyWith(ctx, lock, ar.You.UserID, ar.Token, offers(srv, "token")); err != nil {
+			if lockKey.Load() {
+				return errCancelled
+			}
 			return errors.New("the stored account could not be updated: " + err.Error())
 		}
 		s.e.Printf("Now the new passkey: a second link follows. Finish it within a few minutes; the server may not count the sign-in for longer.")
