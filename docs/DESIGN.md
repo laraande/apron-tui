@@ -1102,7 +1102,10 @@ refused then, as for a post (P-m8). A write that sets state is checked
 before each write (but `R` on `no reply yet`, which writes the same frame
 again, as the table says), and built from the state as it is then, once
 per request `id`: written again with that `id` it goes unchanged, and one
-never written is built again. Built too large, it fails with `too large`.
+never written is built again. A save is the exception to both: one whose
+message has a newer snapshot than it was built from is checked and built
+again under a new `id` (the saves paragraph below). Built too large, it fails
+with `too large`.
 
 The exceptions are `status` (mute, pause, idle) and `me {status}`,
 whichever key or command sends them: the Preferences' pause, the
@@ -1123,8 +1126,8 @@ its frame was **written** to a socket, if ever.
 | State | Meaning | What the user sees | What happens next |
 |---|---|---|---|
 | `queued` | Never written: the connection is down, or the room is not ready. | `queued (offline)` | Sent after the next sign-in **as the same user**, whatever the wait. A frame that was never written cannot be a duplicate. |
-| `sending` | Written, no result yet. | `sending…` | The result resolves it. After 30 s: `no reply yet — R retry · x discard`. `R` then writes the same frame again, with the same `id` (§1.2); whichever result comes first resolves the entry. |
-| `unconfirmed` | Written; the connection dropped before the result. | `sending…` | If the next sign-in as the same user is within **60 s of the write**: sent again with the **same `id`, method, and params** (§1.2), after the room's recovery completed. Otherwise it becomes `failed`. |
+| `sending` | Written, no result yet. | `sending…` | The result resolves it. After 30 s: `no reply yet — R retry · x discard`. `R` then writes the same frame again, with the same `id` (§1.2); whichever result comes first resolves the entry. A save whose message has a newer snapshot since is checked and built again under a new `id` instead (saves, below). |
+| `unconfirmed` | Written; the connection dropped before the result. | `sending…` | If the next sign-in as the same user is within **60 s of the write**: sent again with the **same `id`, method, and params** (§1.2), after the room's recovery completed; a save whose message has a newer snapshot is built again under a new `id` (saves, below). Otherwise it becomes `failed`. |
 | `failed` | An error result (other than `retry_after`), a third `retry_after`, an expired retry, or an identity change. | `failed: <reason> — R retry · x discard · e edit and resend · y copy` | Nothing, until the user acts. The text is never lost. |
 
 Rules:
@@ -1177,9 +1180,48 @@ Rules:
   room's failed recovery does not hold them (N143). The writes take room
   IDs, user IDs and field values, never a command's name;
   a reaction is "add 👍" or
-  "remove 👍" (§4.7: the request carries the complete set); an edit or
-  delete holds the fields it sets and the `log_id` of the snapshot it was
-  based on; `me {name}` holds the name it sets, and is the first of
+  "remove 👍" (§4.7: the request carries the complete set); an edit, a
+  delete and a move hold the fields they set and the `log_id` of the
+  snapshot they were based on, and are built (slice M3.5a1, brief
+  docs/briefs/M3.5a1.md): each is one `message` with the message's
+  `message_id`, in the queue of the room the message is in when the save is
+  made (a move: its source room), behind that room's unsent posts. It is
+  built from the message's latest snapshot as held then, never from its
+  base: the snapshot's `room_id` (a move: the destination's), its `body`
+  whole with the members this client does not know (an edit replaces
+  `body.text`, and `body.mentions` when given: an empty list removes it),
+  embeds as they are with their `embed_id`, and a bare `reply_to`; a delete
+  sends no `body`; never `ext` (spec 4.13) and never a top-level member this
+  client does not know (N172). Step 1: an edit holds when the latest
+  snapshot is not a tombstone and has the text (and the mentions, when it
+  sets them), compared exactly (N142), a delete when it is a tombstone, a
+  move when its `room_id` is the destination. Step 2, `changed meanwhile`,
+  only for an edit: the latest snapshot is newer than the base and its text
+  differs from the base's, from the edit's own text (N142: a snapshot
+  with it is the edit applied, its mentions as the server rewrote them;
+  it is sent again), and from the text of each earlier edit of the
+  message that waited, not failed, when it was made, or that `R` sent
+  again since (so the snapshot such an edit makes is no change); a delete
+  is never changed meanwhile, nor a move.
+  Written and not confirmed (a drop, a `retry_after`: N141, or `R` on
+  `no reply yet`), a save is
+  built again under a new id when the latest snapshot is newer than the
+  one it was built from, so that its old params undo no change. An edit
+  with no text is refused when asked for, as a post is (M4's captions of
+  uploads may change this). An edit or a move whose latest snapshot is a
+  tombstone fails as `changed meanwhile`, so a save never brings a
+  deleted message back (N171). A message the session no longer holds
+  fails `Unavailable`, not sent, and so does an edit or a move whose latest
+  snapshot's body does not decode whole, or does not encode again (an
+  embed or an unknown member with invalid UTF-8 or a lone surrogate
+  escape, which decoding keeps, N29). A save
+  fails as a post does, not as a command (`Rejected`, `TooLarge`), and is
+  never written to a connection whose server frame lacks `edit`
+  (`NoEdit`, `MayBePosted` when a write may have run; none when step 1
+  finds it done, which it does not look for in a room whose recovery
+  failed, N143). A snapshot whose body does not decode whole, or does not
+  encode again, is no base for an edit or a move. `me {name}` holds the
+  name it sets, and is the first of
   them (slice M3.1b3, brief docs/briefs/M3.1b3.md): it compares the name
   held for `you` with the name exactly (N142), so a name the server
   normalized is sent again, and it is never `changed meanwhile`, since
@@ -1202,7 +1244,9 @@ Rules:
      text (§4.4 "the later save wins"). One written before may have been
      applied before the change, and says so (N4).
   3. **Otherwise:** an `unconfirmed` entry inside its 60 s is sent again
-     unchanged, with the same `id`; past them at the sign-in it fails as
+     unchanged, with the same `id` (a save whose message has a newer
+     snapshot than it was built from: built again under a new `id`, as
+     above); past them at the sign-in it fails as
      the table says. That rule waits for steps 1 and 2: one that already
      holds is done however late. A `queued` entry is built from the current
      state and sent: a reaction intent is applied to my current set. My set
@@ -2162,7 +2206,7 @@ fixture that depends on one of these is skipped in the test, with this reason
 | Overtaken, or a floor past `C`: rebuild by paging forward from `F` | Clear, then load the newest page; older pages on demand | No page cap could hold otherwise; §4.3.5 allows either start without a checkpoint (N20) | `history-boundaries` (case `overtaken-checkpoint` of `history.json` is checked for the clear and the new floor, not for `rebuild_from`) |
 | After a failure, the next room record frame rebuilds | Resumes from `C`, which includes the pages applied before the failure (I2d, N67) | `C` is still a true checkpoint (I1), so nothing needs to be fetched twice | `history-recovery-failure` |
 | `retry_after`: apply the pages so far and the buffer, not failed, ask again by itself | A short wait keeps buffering; a long one is `failed` with a delay until the wait is over (D§6.5, N65) | Live records stay visible during a long wait; a short one costs no state change | `history-recovery-failure` (`rate-limited`) |
-| A rejected operation settles and the next one goes | A failed post holds its room's queue until the user acts (D§5.4, V-UX-7); the runner discards it (`x`) when the fixture expects `rejected` | Two posts are never posted in the wrong order | `request-errors` (its sends run as `TestRequestErrorsSends`) |
+| A rejected operation settles and the next one goes | A failed post holds its room's queue until the user acts (D§5.4, V-UX-7); the runner discards it (`x`) when the fixture expects `rejected` | Two posts are never posted in the wrong order | `request-errors` (its sends and its edit run as `TestRequestErrorsSends`) |
 | Threads never recover on their own | A thread opened once is tracked for the rest of the process | The profile's own MAY | `thread-recovery` runs; the reconnect variant differs |
 | A full forward fill, however long | Capped; a gap segment | Decision 3 | none (fixtures stay under the cap) |
 

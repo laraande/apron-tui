@@ -60,11 +60,8 @@ var fixtureSkips = map[string]string{
 	"live-checkpoint.json/thread-live-records-move-its-load": "threads: loadRoom arrives with M3",
 	"thread-recovery.json":                                   "threads: loadRoom arrives with M3",
 	"core-session.json":                                      "typing (M3.x) and notices state; without rooms, the visible set from messages",
-	"ext-merge.json":                                         "saves (edit, move, delete): M3",
-	"ext-without-capability.json":                            "saves: M3",
-	"message-saves.json":                                     "saves: M3",
 	"reactions.json":                                         "the react operation: M3",
-	"request-errors.json":                                    "editMessage: M3.5a; its sends, its command and its createRoom are TestRequestErrorsSends",
+	"request-errors.json":                                    "docs/DESIGN.md §6.8 row 6: a failed entry holds its queue, and its command goes to a server without command (N146); TestRequestErrorsSends runs the rest, the edit included",
 	"sign-in.json":                                           "users state and the token resume: M2.4 and M3",
 	"status-seen.json":                                       "status, seen, and users state: M4",
 	"status.json":                                            "status and mute: M4",
@@ -130,7 +127,7 @@ type fixtureVariant struct {
 // supportedSteps and supportedState are what the runner can drive and
 // check in this increment.
 var (
-	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true}
+	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true, "editMessage": true, "moveMessage": true, "deleteMessage": true}
 	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true, "users": true, "senders": true}
 )
 
@@ -352,6 +349,8 @@ func (r *fxRun) step(i int) {
 			r.createRoom(arg)
 		case "updateRoom":
 			r.updateRoom(arg)
+		case "editMessage", "moveMessage", "deleteMessage":
+			r.save(op, arg)
 		case "expect":
 			synctest.Wait()
 			r.drain()
@@ -375,6 +374,10 @@ func (r *fxRun) post(arg jsontext.Value) {
 		Mentions []string `json:"mentions"`
 	}
 	unmarshalT(r.t, arg, &p)
+	// A failed entry of an earlier operation, which the user would discard
+	// (x), holds the queue: the runner does it before the next post.
+	synctest.Wait()
+	r.drain()
 	k, err := r.h.s.Send(Post{RoomID: p.Room, Text: p.Text, Format: p.Format, ReplyTo: p.ReplyTo, Mentions: p.Mentions})
 	if err != nil {
 		r.t.Fatalf("send %s: %v", p.As, err)
@@ -464,6 +467,44 @@ func (r *fxRun) updateRoom(arg jsontext.Value) {
 	k, err := r.h.s.UpdateRoom(p.Room, f)
 	if err != nil {
 		r.t.Fatalf("updateRoom %s: %v", p.As, err)
+	}
+	r.ops[p.As], r.opKeys[k] = "pending", p.As
+}
+
+// save runs an editMessage, moveMessage or deleteMessage operation: a save
+// based on the message's latest snapshot, pending until its result or error
+// (wire README, operations).
+func (r *fxRun) save(op string, arg jsontext.Value) {
+	r.t.Helper()
+	var p struct {
+		As      string `json:"as"`
+		Message string `json:"message_id"`
+		Text    string `json:"text"`
+		Room    string `json:"room"`
+	}
+	unmarshalT(r.t, arg, &p)
+	id, err := proto.ParseLogID(p.Message)
+	if err != nil {
+		r.t.Fatalf("%s %s: %v", op, p.As, err)
+	}
+	var base store.Message
+	var held bool
+	synctest.Wait() // the frames received so far are applied
+	inspect(r.h, func(st *store.Store) { base, held = st.Message(id) })
+	if !held {
+		r.t.Fatalf("%s %s: message %s not held", op, p.As, p.Message)
+	}
+	var k uint64
+	switch op {
+	case "editMessage":
+		k, err = r.h.s.EditMessage(base, p.Text, nil)
+	case "moveMessage":
+		k, err = r.h.s.MoveMessage(base, p.Room)
+	default:
+		k, err = r.h.s.DeleteMessage(base)
+	}
+	if err != nil {
+		r.t.Fatalf("%s %s: %v", op, p.As, err)
 	}
 	r.ops[p.As], r.opKeys[k] = "pending", p.As
 }
@@ -723,6 +764,21 @@ func (r *fxRun) check(want map[string]jsontext.Value, where string) {
 			withoutDeviations(r.file, map[string]any{k: wv})
 			withoutDeviations(r.file, map[string]any{k: gv})
 		}
+		if k == "you" {
+			// The you object is compared on the user fields too: the
+			// client keeps no user's ext, so ext-merge.json's merged ext
+			// is left out on both sides, and its user_id and name are
+			// compared.
+			if obj, ok := wv.(map[string]any); ok {
+				projectUser(r.t, obj)
+			}
+			if obj, ok := gv.(map[string]any); ok {
+				for f := range fixtureIgnoredFields {
+					delete(obj, f)
+				}
+			}
+			gb, _ = json.Marshal(gv)
+		}
 		if !fakeserver.Subset(wv, gv) || !fakeserver.Subset(gv, wv) {
 			r.t.Errorf("%s: %s:\n got %s\nwant %s", where, k, gb, w)
 		}
@@ -790,6 +846,7 @@ var fixtureUserFields = map[string]bool{"user_id": true, "name": true}
 var fixtureIgnoredFields = map[string]string{
 	"avatar": "not kept: kept with the screen that shows it (M4; docs/DESIGN.md §4.3)",
 	"roles":  "not kept: kept with the screen that shows it (M4; docs/DESIGN.md §4.3)",
+	"ext":    "not kept: the client keeps no user's ext (spec 4.13: clients do not have to parse ext)",
 }
 
 // projectUsers keeps only the compared fields of each object of a `users` or
@@ -800,21 +857,29 @@ func projectUsers(t *testing.T, w jsontext.Value) jsontext.Value {
 	var m map[string]map[string]any
 	unmarshalT(t, w, &m)
 	for _, obj := range m {
-		for f := range obj {
-			if fixtureUserFields[f] {
-				continue
-			}
-			if _, ok := fixtureIgnoredFields[f]; !ok {
-				t.Errorf("a user object holds field %q, neither compared nor listed in fixtureIgnoredFields", f)
-			}
-			delete(obj, f)
-		}
+		projectUser(t, obj)
 	}
 	b, err := json.Marshal(m)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// projectUser keeps only the compared fields of one user object, the
+// `you` expectation's included; a field neither compared nor listed in
+// fixtureIgnoredFields is an error.
+func projectUser(t *testing.T, obj map[string]any) {
+	t.Helper()
+	for f := range obj {
+		if fixtureUserFields[f] {
+			continue
+		}
+		if _, ok := fixtureIgnoredFields[f]; !ok {
+			t.Errorf("a user object holds field %q, neither compared nor listed in fixtureIgnoredFields", f)
+		}
+		delete(obj, f)
+	}
 }
 
 // userObject is a kept or sent user as compared: its user_id, and its name
@@ -899,7 +964,13 @@ func (r *fxRun) state() map[string]any {
 func projectRoom(t *testing.T, s *store.Store, id string) map[string]any {
 	p := map[string]any{}
 	if ri, ok := s.Room(id); ok && ri.Record != nil {
-		unmarshalT(t, ri.Record, &p)
+		var rec map[string]any
+		unmarshalT(t, ri.Record, &rec)
+		for _, k := range []string{"log_id", "parent_room_id", "title", "description", "ext"} {
+			if v, ok := rec[k]; ok {
+				p[k] = v
+			}
+		}
 	}
 	p["room_id"] = id
 	msgs := []any{}
@@ -983,9 +1054,9 @@ func TestReconnectHistoryOurOrder(t *testing.T) {
 	}
 }
 
-// request-errors is skipped for its edit operation (M3.5a). Its sends, its
-// createRoom and its command run here: the fixture without the edit and the
-// steps that answer it. A rejected post fails and is
+// request-errors is skipped for its command. Its sends, its edit, its
+// createRoom and its command run here: the fixture without the steps that
+// answer the command. A rejected post or edit fails and is
 // discarded (the runner's x); the next post in the room goes on (wire
 // README, operations).
 //
@@ -1005,7 +1076,6 @@ func TestRequestErrorsSends(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := fx.Variants[0]
-	m3 := map[string]bool{"editMessage": true}
 	drop := map[string]bool{} // its label, and its request's label
 	var steps []map[string]jsontext.Value
 	for _, st := range v.Steps {
@@ -1017,8 +1087,6 @@ func TestRequestErrorsSends(t *testing.T) {
 		for op, arg := range st {
 			_ = proto.Unmarshal(arg, &lbl) // labels only: a step whose argument is not an object has none
 			switch {
-			case m3[op]:
-				drop[lbl.As], keep = true, false
 			case op == "command":
 				drop[lbl.As+"-request"] = true // the command stays; its request and reply go
 			case op == "request" && drop[strings.TrimSuffix(lbl.As, "-request")]:
@@ -1033,20 +1101,19 @@ func TestRequestErrorsSends(t *testing.T) {
 			steps = append(steps, st)
 		}
 	}
-	if len(drop) != 3 {
-		t.Fatalf("dropped %v, want the edit and its request, and the command's request: the fixture changed", drop)
+	if len(drop) != 1 {
+		t.Fatalf("dropped %v, want the command's request: the fixture changed", drop)
 	}
 	v.Steps = steps
 	var ops map[string]string
 	unmarshalT(t, fx.Expected["operations"], &ops)
-	delete(ops, "edit-denied")
 	want := map[string]jsontext.Value{}
 	for k, val := range fx.Expected {
 		want[k] = val
 	}
 	want["operations"], _ = json.Marshal(ops)
-	if len(ops) != 6 || ops["unsupported"] != "rejected" || ops["room-denied"] != "rejected" {
-		t.Fatalf("operations %v, want the 4 sends, the createRoom and the command", ops)
+	if len(ops) != 7 || ops["edit-denied"] != "rejected" || ops["unsupported"] != "rejected" || ops["room-denied"] != "rejected" {
+		t.Fatalf("operations %v, want the 4 sends, the edit, the createRoom and the command", ops)
 	}
 	for _, rpc := range []bool{false, true} {
 		synctest.Test(t, func(t *testing.T) { runVariant(t, v, want, rpc) })
