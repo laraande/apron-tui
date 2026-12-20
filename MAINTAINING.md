@@ -119,7 +119,9 @@ below says what ran and what it found. The maintainer checks:
    and impact, not by the reviewer's label.
 2. **The nits stayed within that step's budget.**
 3. **Each deferred bug has its entry** (or its known-gap row), where
-   that step puts it.
+   that step puts it; a low one that ordinary use can't reach, or one
+   past the one low entry a fix PR may file, has its why in Reviews
+   instead.
 4. **What to try by hand.** For UI changes, the hand-check report
    (`make handcheck PR=<n>`); otherwise the steps the description gives.
    `make handcheck PR=<n>` builds and runs the PR's code as your user

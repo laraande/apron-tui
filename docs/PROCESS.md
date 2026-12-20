@@ -341,9 +341,10 @@ they are what they are.
   are an archive (`docs/review/nits/`, `docs/review/patterns/`) and
   the rules they produced are in `docs/review/STANDARDS.md`. A small
   budget of fixes, and nothing written down, keeps a PR moving.
-- **A deferred bug is an entry, not a note.** A Bugs entry in
-  `docs/BACKLOG.md` is a fix-lane candidate, so it can be worked in
-  parallel with the next slice instead of waiting in a PR thread. One
+- **A deferred bug someone can meet is an entry, not a note.** A
+  Bugs entry in `docs/BACKLOG.md` is a fix-lane candidate, so it can
+  be worked in parallel with the next slice instead of waiting in a
+  PR thread. One
   only a server without `rooms` meets goes under "Servers without
   `rooms`" instead, support kept for later (that section's intro).
 - **A found bug is its own fix.** Until 2026-12-20 a bug found in an
@@ -351,6 +352,15 @@ they are what they are.
   each fold added a brief commit and one to three review rounds, and
   pushed the main thread's context past 180k. Its own Bugs entry and
   fix session cost less, unless the fix is one line.
+- **A bug no one can meet is not filed.** On 2026-12-20, 30 of the
+  32 open Bugs entries came from reviews, and in that day the reviews
+  of fixes filed 7 new ones while 17 were fixed. A fix cost more than
+  a slice (about 45M tokens against 34M). So a low finding that
+  ordinary use with a server that follows the spec can't reach is
+  noted in the PR, not filed, and a fix PR files at most one low bug,
+  for its own lines (BACKLOG, the Bugs intro). Until M3 is done
+  `fix-session` offers only bugs seen in use or rated medium or high,
+  and asks before starting any other.
 - **A hostile server's cost may be a known gap.** docs/DESIGN.md
   §9.10 lists the costs that wait for the milestone that closes them;
   filing each as a bug would bury the real ones.

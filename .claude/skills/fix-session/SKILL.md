@@ -28,7 +28,10 @@ paths you checked exist, quoted.
 `## Bugs` (a slug, or words of the title). More than one fits: ask
 with AskUserQuestion; none: say so and show the list. A bare number is
 a line of a list shown earlier in this session; in a fresh session,
-build the list and confirm the title first. Then step 2.
+build the list and confirm the title first. An entry the hold of
+step 3 keeps out of the list (low, not seen in use, before M3 ends)
+goes on only once the user says to work it anyway: ask that first.
+Then step 2.
 
 **Without one:** build the list.
 
@@ -62,7 +65,14 @@ build the list and confirm the title first. Then step 2.
    waits on a condition (a server seen doing it, a measurement, a
    later milestone): `— waits: <the condition>`. Mark entries that
    name the same file or the same fix as a possible group (`group
-   with 7`). Then, below the ten, every entry whose Fix is "the user
+   with 7`). **The hold until M3 ends** (docs/PROCESS.md, "Triage";
+   agreed 2026-12-20): until M3's last increment merges
+   (docs/PLAN.md), the ten hold only entries rated medium or high, or
+   seen in use (a **Where seen** that names a person running
+   apron-tui: not a review, a re-check, a fix round, a builder or CI).
+   The other entries are not listed one by one: one line below the
+   ten gives their count, `<n> low entries no one met: held until M3
+   ends`. Then, below the ten, every entry whose Fix is "the user
    decides" (`— the user decides`), never among the ten; then
    `hidden: <title> (<worktree>, #<pr>)` lines; then how many more
    are left out.
@@ -73,7 +83,9 @@ build the list and confirm the title first. Then step 2.
    (no `— waits:`, no `— the user decides`), as options, the first
    marked "(Recommended)"; Other takes any number, name or group.
    With one such entry, ask a yes/no question naming it; with none,
-   say so and stop. An entry that waits, picked through Other or
+   say so and stop. An entry the hold keeps out, picked through
+   Other, goes on only once the user says to work it anyway. An
+   entry that waits, picked through Other or
    named as the argument, goes on only once the user has settled its
    decision or said the condition holds: ask that first,
    and write the answer into the brief's Symptom.
@@ -101,5 +113,7 @@ removes them from `docs/BACKLOG.md` (the Bugs intro).
 
 A group is chosen here, at the start, and only here. A bug found later,
 while writing the brief, in the run or in the reviews, is handled as
-pr-ready, step 3, says for a found bug (its own Bugs entry, filed in
-this PR's docs commit, unless its fix is one line).
+pr-ready, step 3, says for a found bug: a one-line fix is its own
+commit; otherwise a Bugs entry in this PR's docs commit, a §9.10 row,
+or only its why in Reviews (a low bug no one can meet, or one past
+the one low entry a fix PR may file).
