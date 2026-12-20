@@ -545,7 +545,8 @@ decisions hold for a1 to a3.
 Agreed 2026-12-20 (the user), at the increment's start: two slices,
 one PR each, in the table's order. a1 opens with refactor #4 of the
 M2 health review (docs/health/2026-12-15-m2.md) and adds `r` and the
-reply bar, a2 folds long messages. One mockup, in a1's PR, for both.
+reply bar, a2 folds long messages. One mockup, in a1's PR, for both:
+`docs/mockups/m3.4-replies.html`.
 Decisions agreed with the slice list (2026-12-20): the reply bar is a
 dim row above the input, with the `REPLY → alice` badge in the status
 bar; a reply stays with its room's draft across a switch; a target
