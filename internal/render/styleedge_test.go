@@ -52,7 +52,9 @@ func TestMarkAtStyleEdge(t *testing.T) {
 		// After the ␛ Block leaves (S-M3) at a real edge: the link text ends in ␛ and its
 		// empty destination draws no glyph, so the mark comes right after
 		// the ␛ across the link's edge.
-		"[x&#27;]()\u0301 ok",
+		// (`&#27;]` would start an OSC that runs to the line's end, as a raw ESC ]
+		// does; ESC c is a two-byte sequence, so the label still ends in ␛.)
+		"[x&#27;c]()\u0301 ok",
 	}
 	for _, pl := range []bool{false, true} {
 		for _, md := range keep {
