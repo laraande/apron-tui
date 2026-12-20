@@ -1,27 +1,27 @@
 {
  "date": "2026-12-20",
- "commit": "c5a9510f4a4a94358a856d0784febdceb0a26b9d",
+ "commit": "e84212449176f6d7610ba271ff9268cf7be3e170",
  "lines": {
   "ci": 1477,
-  "docs": 45255,
-  "integration": 769,
-  "production": 41239,
+  "docs": 45966,
+  "integration": 953,
+  "production": 41606,
   "testdata": 13139,
   "testinfra": 2222,
-  "tests": 88977,
+  "tests": 90396,
   "tooling": 18431,
   "website": 18268
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 17127,
-   "tests": 35127
+   "code": 17199,
+   "tests": 35507
   },
   {
    "path": "internal/client",
-   "code": 9754,
-   "tests": 26804
+   "code": 10049,
+   "tests": 27843
   },
   {
    "path": "cmd/apron-tui",
@@ -123,14 +123,20 @@
    "internal/render/links.go:312,317"
   ]
  ],
- "funcs": 2349,
- "avg_cyclo": 5.33,
+ "funcs": 2373,
+ "avg_cyclo": 5.32,
  "hot": [
   {
    "score": 106,
    "pkg": "ui",
    "func": "(*Shell).prefsRows",
    "at": "internal/ui/prefs.go:239"
+  },
+  {
+   "score": 89,
+   "pkg": "client",
+   "func": "(*loop).writable",
+   "at": "internal/client/outbox.go:869"
   },
   {
    "score": 70,
@@ -143,12 +149,6 @@
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
    "at": "internal/ui/statusbar.go:380"
-  },
-  {
-   "score": 59,
-   "pkg": "client",
-   "func": "(*loop).writable",
-   "at": "internal/client/outbox.go:838"
   },
   {
    "score": 59,
@@ -250,13 +250,13 @@
    "score": 42,
    "pkg": "client",
    "func": "(*loop).outboxReplyLocked",
-   "at": "internal/client/outbox.go:1185"
+   "at": "internal/client/outbox.go:1285"
   }
  ],
  "biggest": [
   {
    "file": "internal/client/outbox.go",
-   "lines": 1500
+   "lines": 1600
   },
   {
    "file": "internal/ui/pane.go",
