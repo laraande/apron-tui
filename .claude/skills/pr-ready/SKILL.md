@@ -139,7 +139,9 @@ asking whether to go on. What the run returned says where to start:
      items listed), and the hand check after the fixes by `make
      handcheck` (step 1) when a `.hc` file changed since
      `checks.head`. The run's `handcheck`, when there is one, is that
-     hand check, run on its `head`: the last fix's.
+     hand check, run on its `head`: the last fix's. A `final check`
+     in `not_run` needs nothing here: item 6's `rebase.py` and
+     `mark-ready.sh` cover it.
      Findings are triaged and fixed as step 3 says.
      A code review whose findings say the skill came back with no
      report twice is a tooling hit for `docs/TOOLING.md`, under its
@@ -186,7 +188,9 @@ asking whether to go on. What the run returned says where to start:
      question is answered, the push and the wait of step 5, then
      `gh pr ready`. Then the watch, as step 5
      says, and `handoff` after the merge.
-- **`status` `red`** (the checks were red after one fix round) or
+- **`status` `red`** (the checks, or the final check after the
+  review fixes, were red after one fix round; or the hand check after
+  the fixes was red) or
   **`stopped`** (an agent did not return, or the builder could build
   nothing): the branch is as the agents left it, with nothing pushed.
   Tell the user the `stage` and the `reason`. If the cause is in the

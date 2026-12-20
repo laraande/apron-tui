@@ -80,9 +80,10 @@ What a run does, in order:
 | Review | at once: the checklist pass (`sonnet`, read-only), the code review, the security review (`security-reviewer`), and the spec review (`spec-architect`) for a slice, or for a fix when the planner's `spec` says pr-ready's review table calls for it or a path the checks list as changed is in its Spec column | nothing: findings go to the fixer; a review that did not return is named in the result |
 | Fix | one `builder` (`opus`), only when something was found: triage and fixes as pr-ready, step 3, says | its fixes, deferred findings and questions are kept |
 | Re-check | only when a fix changed non-test code: a re-check of the fixes, a second code review, each with one fix round | there is no third review |
+| Final check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make check`, and `rebase.py --dry-run yes` onto the branch's own base (the fold and `go test` on each commit, moving nothing) | both passed; red gets one fix round by a `builder`, and red again ends the run; an agent that did not return is named in the result |
 | Hand check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make handcheck` again when a `.hc` scenario changed since the checks ran | it passed, or no scenario changed; red ends the run; an agent that did not return is named in the result |
 
-A run starts at most 14 agents; 5, or 6 with a spec review, when the
+A run starts at most 17 agents; 5, or 6 with a spec review, when the
 checks are green and nothing is found. It never pushes, rebases,
 amends or opens a PR: a
 workflow script starts agents and reads what they return, and runs no
@@ -91,13 +92,15 @@ through an agent that retyped it. The fold and rebase (`rebase.py`),
 `mark-ready.sh`, the description, the push and the PR are the
 planner's, in the session that started the run.
 
-The run returns one object: `status` (`built`; `red`, the checks after
-their fix round, or the hand check after the fixes; `stopped`, an
+The run returns one object: `status` (`built`; `red`, the checks or
+the final check after their fix round, or the hand check after the
+fixes; `stopped`, an
 agent that did not return or a builder that could build nothing;
 `args`), the `stage` and `reason` of a stop,
 `spec_paths` (a fix's changed paths that called for the spec review),
 and what each phase returned (`build`, `checks`, `checklist`,
-`by_hand`, `reviews`, `not_run`, `fixes`, `handcheck`, `questions`). pr-ready,
+`by_hand`, `reviews`, `not_run`, `fixes`, `final_check`, `handcheck`,
+`questions`). pr-ready,
 "After a workflow run", says what the planner does with each.
 
 When the workflow itself can't run, the planner builds by hand with
@@ -217,7 +220,8 @@ through the fix lane. What differs from a slice:
   `rebase.py`: once in pr-ready (step 4), before the PR opens, and
   before a build only when the builder can't go on against its base
   (a check red on the base that main has fixed). An agent never
-  rebases or amends. Once a branch is
+  rebases or amends; the workflow's final check runs `rebase.py
+  --dry-run yes`, which moves nothing ("The workflow"). Once a branch is
   pushed (a draft PR's claim, or the PR), `main` is merged in only
   when it conflicts (CONTRIBUTING.md, "Pull requests and CI").
   `rebase.py` refuses a pushed branch, except a slice's claim (below).
@@ -520,7 +524,7 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 
 | Script | Used by |
 |---|---|
-| `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch") |
+| `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch"); `--dry-run yes`: the workflow's final check |
 | `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes") |
 | `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
 | `backlog_merge.py` | the BACKLOG merge driver and its `check` |
