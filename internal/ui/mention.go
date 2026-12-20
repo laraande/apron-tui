@@ -119,6 +119,7 @@ type mentionKey struct {
 	runes int
 	ref   roomRef
 	idx   *client.PeopleIndex
+	edit  bool // an edit's text is a message's, whatever it starts with (M3.5a2, B9)
 }
 
 // mentionSpans are the runs of the draft d the input draws as mentions
@@ -138,15 +139,16 @@ func (m *Shell) mentionSpans(d []rune) []runSpan {
 	if ref.srv >= 0 && ref.srv < len(m.servers) {
 		idx = m.peopleOf(ref.srv)
 	}
-	k := mentionKey{first(d), len(d), ref, idx}
+	edit := m.editing()
+	k := mentionKey{first(d), len(d), ref, idx, edit}
 	if !c.set || c.key != k {
 		c.scans++
 		*c = mentionCache{key: k, set: true, scans: c.scans}
 		text, off := d, 0
-		if len(d) > 1 && d[0] == '/' && d[1] == '/' {
+		if len(d) > 1 && d[0] == '/' && d[1] == '/' && !edit {
 			text, off = d[1:], 1 // "//x" sends "/x" (B6)
 		}
-		if off == 0 {
+		if off == 0 && !edit {
 			c.name, c.f2 = commandWords(text)
 		}
 		c.spans = spansOf(text, m.memberOf(ref.srv, ref.id))

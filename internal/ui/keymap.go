@@ -282,6 +282,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		if o := m.selOut(); o != nil {
 			return m.editRow(o), true
 		}
+		return m.editKey(), true // your message (M3.5a2)
+
 	case actReconnect:
 		m.reconnectNow() // silent when no server waits (B10 of M2.4d)
 	case actMouse:
@@ -335,6 +337,9 @@ func (m *Shell) escape() {
 		if m.compShown() {
 			m.comp.closed = true // rule 1: the popup first (M3.1c1, B7)
 			return
+		}
+		if m.cancelEdit() {
+			return // rule 2: the edit ends, the draft comes back (M3.5a2, B6)
 		}
 		if m.dropReply() {
 			return // rule 2: the reply goes, the text stays (M3.4a1, B4)

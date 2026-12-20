@@ -222,7 +222,7 @@ func (m *Shell) compState() (prefix string, rows []compRow, ok bool) {
 func (m *Shell) commandSet() compSet {
 	d := m.draft
 	p := m.pos()
-	if !isCommand(string(d)) || p < 1 {
+	if !isCommand(string(d)) || p < 1 || m.editing() { // B9: no / popup in an edit
 		return compSet{}
 	}
 	for _, r := range d {

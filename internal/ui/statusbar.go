@@ -29,6 +29,9 @@ func (m *Shell) status(w int) line {
 	if top == modeInput && m.replying() {
 		badgeText = m.replyBadge() // M3.4a1, B1, B7
 	}
+	if top == modeInput && m.editing() {
+		badgeText = "EDIT" // M3.5a2, B4
+	}
 	badge := glyph(" "+badgeText+" ", badgeStyle(top))
 	if m.asking() {
 		return m.askStatus(w, badge)
@@ -242,6 +245,10 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		// The completion popup (slice M3.1c1, B13): the badge stays INSERT;
 		// the hint wins over a notice's.
 		return []string{g.up[:len(g.up)-1] + g.down[:len(g.down)-1] + " move" + g.sep + "Enter choose" + g.sep + "Esc close"}
+	}
+	if top == modeInput && m.editing() {
+		// M3.5a2, B4: in place of INSERT's hint.
+		return []string{"Enter save" + g.sep + "Esc cancel", "Esc cancel"}
 	}
 	if top == modeInput && m.replying() {
 		// M3.4a1, B8: in place of INSERT's hint.

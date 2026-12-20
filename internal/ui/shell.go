@@ -279,6 +279,11 @@ type server struct {
 	// outbox is its outbox as the session last sent it (outbox.go, slice
 	// M2.3b2): the posts that wait, in the order sent.
 	outbox []client.OutboxEntry
+	// saveBases are the bases of the edits saved in this run, by outbox
+	// key (edit.go, M3.5a2 B11): `e edit again` on a failed one keeps it,
+	// so a change made meanwhile is still told. Kept while the key is in
+	// the outbox.
+	saveBases map[uint64]store.Message
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -301,6 +306,10 @@ type Shell struct {
 	// reply is the current draft's reply (reply.go, M3.4a1 B1); replyCopies
 	// are the targets' copies of the replies in the outbox (B5, B9).
 	reply *replyDraft
+	// edit is the current draft's edit, nil for none (edit.go, M3.5a2 B5);
+	// editSave stands in for the session's EditMessage in tests.
+	edit     *editDraft
+	editSave func(i int, base store.Message, text string, mentions *[]string) (uint64, error)
 	// unfolded are the messages unfolded in this run, by room and key
 	// (fold.go, M3.4a2 B5); foldBack the view before the last unfold.
 	unfolded    map[foldKey]bool
