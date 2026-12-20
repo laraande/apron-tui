@@ -6,7 +6,10 @@
 # no commit message carries a session link (commit_trailers.py, both
 # paths) with a clean tree,
 # so the pr-gate hook lets `gh pr create` and `gh pr ready` through.
-# Run by the pr-ready skill after the reviews' fixes are folded in.
+# make check's output is kept in claude-mark-ready.log in the git dir
+# (`git rev-parse --git-path`), and a red run ends with the failed
+# tests' lines. Run by the pr-ready skill after the reviews' fixes are
+# folded in.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -44,7 +47,20 @@ $(printf '%s\n' "$out" | sed 1d)
 EOF
 	what="go test -count=1 ./internal/archtest and the tests of the changed docs (docs-only)"
 else
-	make check
+	# The output is long, and a reader that keeps only its tail lost the
+	# name of a hook test that failed once (docs/TOOLING.md had it as an
+	# entry): it is kept in a log, and on a red run the failed tests'
+	# lines (unittest's FAIL: and ERROR:, go test's --- FAIL:) come last.
+	log=$(git rev-parse --path-format=absolute --git-path claude-mark-ready.log)
+	{ if make check 2>&1; then rc=0; else rc=$?; fi; echo "$rc" >"$log.rc"; } | tee "$log"
+	rc=$(cat "$log.rc")
+	rm -f "$log.rc"
+	if [ "$rc" != 0 ]; then
+		echo "mark-ready: make check failed (exit $rc); its output is in $log" >&2
+		grep -E '^(FAIL: |ERROR: |--- FAIL: )' "$log" >&2 ||
+			echo "mark-ready: no failed test named in it; read the log" >&2
+		exit 1
+	fi
 	if [ "$(uname -s)" = Darwin ]; then
 		GOOS=linux go vet ./...
 	fi

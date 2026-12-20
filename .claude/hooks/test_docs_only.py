@@ -553,6 +553,57 @@ class MarkReadyTest(unittest.TestCase):
             self.assertEqual(calls[1:], ["go GOOS=linux vet ./..."])
         self.assertEqual(marked, self.repo.rev("HEAD"))
 
+    def log_path(self):
+        return subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-path", "claude-mark-ready.log"],
+                              cwd=self.repo.root, env=self.repo.env, capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    def fail_make(self, output, code=2):
+        # A make that prints output, then exits with code.
+        with open(os.path.join(self.bin, "make"), "w") as f:
+            f.write("#!/bin/sh\ncat <<'OUT'\n%sOUT\nexit %d\n" % (output, code))
+
+    def test_red_make_check_names_the_failed_tests_last_and_keeps_its_log(self):
+        # The flaky hooktest entry (docs/TOOLING.md): a reader that keeps only
+        # the tail of the long output lost unittest's FAIL line.
+        out = ("======================================================================\n"
+               "FAIL: test_x (test_pr_gate.GateTest.test_x)\n"
+               "AssertionError: 0 != 1\n"
+               "ERROR: test_y (test_rebase.RebaseTest.test_y)\n"
+               "--- FAIL: TestZ (0.00s)\n"
+               + "".join("filler %d\n" % i for i in range(500)))
+        self.fail_make(out)
+        self.repo.change(files=["main.go"])
+        r, _, marked = self.mark()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIsNone(marked)
+        self.assertIn("filler 499", r.stdout)  # still shown as it runs
+        log = self.log_path()
+        self.assertEqual(read(log), out)
+        tail = r.stderr.splitlines()[-4:]
+        self.assertEqual(tail, ["mark-ready: make check failed (exit 2); its output is in " + log,
+                                "FAIL: test_x (test_pr_gate.GateTest.test_x)",
+                                "ERROR: test_y (test_rebase.RebaseTest.test_y)",
+                                "--- FAIL: TestZ (0.00s)"])
+
+    def test_red_make_check_without_a_failed_test_says_so(self):
+        self.fail_make("gofmt needed:\nmain.go\n", code=1)
+        self.repo.change(files=["main.go"])
+        r, _, marked = self.mark()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIsNone(marked)
+        self.assertEqual(r.stderr.splitlines()[-1],
+                         "mark-ready: no failed test named in it; read the log")
+
+    def test_green_make_check_keeps_its_log(self):
+        self.fail_make("ok\n", code=0)
+        self.repo.change(files=["main.go"])
+        r, _, marked = self.mark()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(marked, self.repo.rev("HEAD"))
+        self.assertIn("ok\n", r.stdout)
+        self.assertEqual(read(self.log_path()), "ok\n")
+
     def test_classifier_error_runs_make_check(self):
         # No docs-coupled.txt: docs-only.sh exits 2, so mark-ready falls back.
         self.repo.change(files=["docs/BACKLOG.md"], remove=[".github/scripts/docs-coupled.txt"])
