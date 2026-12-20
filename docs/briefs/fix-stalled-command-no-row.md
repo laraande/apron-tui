@@ -42,7 +42,7 @@ These fail at the brief commit (`internal/ui/stalled_test.go`):
   with `bar "› /nick Ada"`, `discards []`, `still 1 unsent`.
 - `TestStalledRoomlessCommandDropped`: a roomless `/help`, stalled.
   Wants the bar line, its server-log entry `(no room) › /help — no
-  reply in 30 s, dropped` (F3), and that the same stalled entry listed
+  reply in 30 s` (F3), and that the same stalled entry listed
   again is not discarded or said again (F1).
 - `TestStalledUnsavedLine`: an unsaved line's bar has no `; it is in
   the input history` (F2).
@@ -78,15 +78,16 @@ must still pass.
   and the member's lines), then:
 
   ```text
-  <line>: no reply in 30 s, dropped; the server may still do it; it is in the input history
+  <line>: dropped, no reply in 30 s; the server may still do it; it is in the input history
   ```
 
   with `; it is in the input history` left out for an unsaved line (as
   for a failure). The bar cuts it to the width left, as it cuts a
-  failure's line today; at 44 columns the start (`/nick Ada: no reply
-  in 30 s, dropped; …`) shows, which the user agreed.
+  failure's line today; at 44 columns the start (`/nick Ada: dropped,
+  no reply in 3…`) shows, which the user agreed (2026-12-20, after the
+  run found the first words cut to `dropp…`).
 - **F3** A command with no room gets its server-log entry, warning
-  style: `(no room) › /help — no reply in 30 s, dropped`. The other
+  style: `(no room) › /help — dropped, no reply in 30 s`. The other
   kinds get no log entry, as on a failure.
 - **F4** A dropped join or create ends its follow (`joinFailed`), as a
   failure does.
@@ -99,12 +100,36 @@ must still pass.
 - **F7** N142: once dropped, a name write no longer waits
   (`nameWaits`), so a `/nick` of the name held says it is already so.
 
+- **F8** A silently dead link drops nothing (the user, 2026-12-20,
+  after the run's reviews): the drop of F1 fires only once the server
+  has been heard (a frame or a pong, the wire's `lastHeard`) after the
+  entry was written. The client gives the entry a flag for that (a new
+  `OutboxEntry` field set when it is Stalled and the server was heard
+  since its write; the name is the builder's), and the UI drops on that
+  flag, never on `Stalled` alone. On a link that died silently the
+  entry stays Sending until the dead-link check ends the connection;
+  it then becomes Unconfirmed and is sent again under the same id
+  after the reconnect, as before this fix (N4). A post's `Stalled` and
+  its `no reply yet` row are unchanged.
+
 ## Code
 
 - `internal/ui/command.go`: `commandsFailed` (or a sibling it calls)
   ends the stalled rowless entries as F1-F5 say; the shared parts (the
   line, `; it is in the input history`, `joinFailed`, `delete(s.cmds)`)
   are not copied twice.
+- `internal/client/outbox.go`: the F8 flag on `OutboxEntry`, set in
+  `outboxStep` from the wire's `lastHeard`; a frame heard after the
+  30 s mark sets it at the next step. Client tests: written, nothing
+  heard for 30 s and more: Stalled, flag unset; then a frame: flag
+  set; a connection that drops first: Unconfirmed and sent again with
+  the same id (a fakeserver test). The BACKLOG entry "A rowless write
+  on a link not yet found dead is dropped, not sent again" that the run
+  filed is removed (this fix closes it), and DESIGN 5.4's sending row
+  no longer names that cost.
+- The red tests' `stalledAt` helper also sets the F8 flag (needed by
+  the new rule, not a weakening); a UI test that an entry Stalled
+  without the flag is not dropped.
 - `internal/ui/outbox.go`: `outboxEvent` already calls `commandsFailed`
   with the outbox before the event; no change expected there.
 - NOTES.md: N145's text says the stalled command now ends at 30 s
@@ -132,6 +157,8 @@ must still pass.
 | C10 | The BACKLOG entry is removed | Symptom | test |
 | C11 | `handcheck/fix-stalled-command-no-row.hc`, against aprond: a `/nick` and a `/join` that aprond answers end as before (the name shown, the room opened); after a 31 s wait the bar shows no `dropped` and the unsent count is gone | F1, F6 | hc fix-stalled-command-no-row.hc |
 | C12 | Hostile data: the line in the bar and the log goes through `sanitize` as a failure's does (`say`, `oneLine`, `logCommand`); a test with a hostile `/nick` name and a hostile command text, stalled | F2, F3 | test |
+| C13 | A client test: Stalled with nothing heard since the write leaves the flag unset; a frame heard after it sets it; a dropped connection sends the entry again with the same id (fakeserver) | F8 | test |
+| C14 | A UI test: a rowless entry Stalled without the F8 flag is not dropped | F8 | test |
 
 The stall itself has no hand-check scenario: it needs a server that never
 answers on a connection that stays up, which a local aprond can't give (a
@@ -144,10 +171,10 @@ the bar; C11 checks by hand that answered entries are never dropped.
   pick).
 - A changed `StalledAfter`, or a stall mark for entries not yet
   written.
-- The client's outbox (`internal/client`): no change; if one seems
-  needed, stop and ask.
+- Any client change beyond F8's flag (the stall mark's time,
+  `DiscardSend`, the dead-link check).
 
 ## Stop and ask
 
 - Any change to the words in F2 or F3, or to which kinds are dropped.
-- A need to change `internal/client` (the stall mark, `DiscardSend`).
+- A need to change `internal/client` beyond F8's flag.
