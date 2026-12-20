@@ -107,22 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### Help lists keys under "Anywhere" that some screens ignore
-
-- **Kind:** bug
-- **What goes wrong:** with the mute or status menu open, `Ctrl+L` does
-  not redraw and `Ctrl+T` does not reconnect (`menuKey` takes only
-  `Ctrl+C` and `Ctrl+Y`): a garbled screen on the phone cannot be fixed
-  while the menu is up. `Ctrl+K` does nothing in the history popup, and
-  `Shift+Up`/`Down` and `PgUp`/`PgDn` do nothing in ROOMS
-  (internal/ui/mute.go, keymap.go). The help lists only what works.
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code.
-- **Severity:** low: the key does nothing; `Esc` and press it again.
-- **Fix:** the fix lane (`internal/ui`): the menus run redraw and
-  reconnect as the other popups do, and `Ctrl+K` in the popup is
-  decided; or the help notes the screens that ignore them.
-
 ### The conformance adapter answers a redirect after its login ended
 
 - **Kind:** bug

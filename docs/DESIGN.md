@@ -2973,11 +2973,12 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy, `/leave` in a private room or a thread of one (D§8.7) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4) |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
-| Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft) | The switcher's box, D§8.3 |
+| Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
-| Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
+| Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
+| Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+Y`, `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
 | View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close`; nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
 
@@ -3137,7 +3138,8 @@ A test walks the binding table and fails if an action has only extras.
   `Ctrl+R` moves to the next older match, typing and `Backspace` edit
   the query, `Enter` puts the chosen text in the input in place of the
   draft, the cursor at its end, and never sends; `Esc` closes and leaves
-  the draft as it was; `Ctrl+C` quits as anywhere. With text in the
+  the draft as it was; `Ctrl+K` closes it as `Esc` does and opens the
+  switcher in its place; `Ctrl+C` quits as anywhere. With text in the
   draft the box's last line says `Enter replaces your draft`. The status
   bar's hint is `Enter use · Esc close`. The box covers the pane, so the
   room under it is not read, as under the switcher.
@@ -3186,7 +3188,15 @@ A test walks the binding table and fails if an action has only extras.
   Extras are listed dimmed, after the key that always works. `/` filters
   the list; while it is typed, the help's last line reads `filter: <text>`,
   as when it is kept, so it is not taken for a slash command. Esc clears a
-  filter first, then closes the help (§8.2, rule 1).
+  filter first, then closes the help (§8.2, rule 1). Under the
+  "Anywhere" group a dim note names the keys of that group that need
+  `Esc` first in a menu, the switcher, the input history or another
+  overlay, which ignore them or give them another use: `In a menu, the
+  switcher, the input history or another overlay, Esc first for F1–F3,
+  Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+K
+  and Ctrl+Y, in the server panel Ctrl+Y.` (`-` and `Up/Down` in
+  ASCII), wrapped to the width; with a filter it shows while an
+  "Anywhere" entry matches (fix-help-keys-anywhere-screens).
   The welcome screen has no help: its few keys are on the screen, but
   for `Ctrl+Y` (slice M2.4g, B5), which works there too and says what it
   did in the status bar.
@@ -3436,7 +3446,11 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   or `i` go to the input without switching. Meanwhile the
   selected message's `▶` is dim and untinted, so that one `▶` is bright.
   `Ctrl+N`/`Ctrl+P` switch as anywhere and the cursor follows; `Ctrl+K`
-  opens the switcher over it, whose `Enter` also lands in selection mode. `m`
+  opens the switcher over it, whose `Enter` also lands in selection mode.
+  `Shift+Up`/`Shift+Down` and `PgUp`/`PgDn` scroll the pane as in
+  selection mode, the cursor staying on its row (under the help opened
+  from the cursor they do nothing; the wheel still leaves the cursor
+  first, D§8.1). `m`
   mutes or unmutes the cursor's room (M2.2h3, D§8.14). On a heading, `s`
   chooses your status on that server (M2.2h5, D§8.14), and `Enter`, the
   digits and `m` do nothing but say so in the status bar (`s sets your
@@ -4453,7 +4467,8 @@ it (D§7.1).
   and `/mute` and `/unmute` do it for the room in view (slice M3.1b3;
   the user's choice). A menu is
   a numbered box (decision 5A): a digit, or `j`/`k` and `Enter`, chooses;
-  `Esc` or `q` sends nothing. The pause menu: `Resume all` first while a
+  `Esc` or `q` sends nothing; `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as
+  the D§8.2 Menu row says. The pause menu: `Resume all` first while a
   server is paused (also by another client), then `For 1 hour`, `For 8
   hours`, `Until tomorrow` (9:00 by the local clock, `Until this morning`
   before 9:00, sent as the seconds until then, as the web client) and
