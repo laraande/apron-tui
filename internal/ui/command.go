@@ -85,6 +85,13 @@ func (m *Shell) noticeAfter(p *paneData) store.LogID {
 	return after
 }
 
+// ownError reports an end with the client's own error, for a command never
+// written to a server without the command capability (N146), not the
+// server's answer.
+func ownError(e *proto.Error) bool {
+	return e != nil && e.Code == 0 && e.Message == client.ErrNoCommands
+}
+
 // errWords are an error's message as drawn: sanitized and cut (S-M11); a
 // server that sent none gets the error's name or number.
 func (m *Shell) errWords(e *proto.Error) string {
@@ -103,6 +110,12 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 	s := &m.servers[i]
 	note, known := s.cmds[d.Key]
 	delete(s.cmds, d.Key)
+	if d.Command.RoomID == "" && !ownError(d.Err) {
+		// N145: the server answered a roomless command, after the answers
+		// of those written before it; one ended never written (the
+		// client's own error, N146) says nothing of them.
+		s.roomlessHeld = false
+	}
 	words := ""
 	if d.Err != nil {
 		words = m.errWords(d.Err)
@@ -163,18 +176,44 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 // server i's outbox that failed since prev, the outbox before this event (M3.1b2's B3 kinds), its
 // words in the status bar, and discards it, out of the outbox too, so it
 // no longer counts as unsent: it has no row to act on, and would hold its
-// queue (B9).
+// queue (B9). One with no answer for client.StalledAfter (Sending and
+// Stalled, not so in prev) ends the same way, with the words `no reply in
+// 30 s, dropped; the server may still do it` (fix-stalled-command-no-row,
+// F1-F5, F7): it has no row for R or x either. One the session no longer
+// holds is not said again. N145: the link from roomless notices to a
+// dropped command ends at the drop; N142: a dropped name write no longer
+// waits, so a /nick of the name held is "already" so.
 func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 	var cmds []tea.Cmd
 	s := &m.servers[i]
+	for k := range s.stallDropped {
+		if !slices.ContainsFunc(s.outbox, func(e client.OutboxEntry) bool { return e.Key == k }) {
+			delete(s.stallDropped, k)
+		}
+	}
 	for _, e := range slices.Clone(s.outbox) {
-		if !(isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isCreateEntry(e) || isChangeEntry(e) || isMemberEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") || e.State != client.Failed {
+		if !(isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isCreateEntry(e) || isChangeEntry(e) || isMemberEntry(e) || isCommandEntry(e) && e.Command.RoomID == "") {
 			continue
 		}
-		if slices.ContainsFunc(prev, func(o client.OutboxEntry) bool { return o.Key == e.Key && o.State == client.Failed }) {
+		stall := e.State == client.Sending && e.Stalled && e.HeardSince
+		if e.State != client.Failed && !stall {
+			continue
+		}
+		if slices.ContainsFunc(prev, func(o client.OutboxEntry) bool {
+			return o.Key == e.Key && (o.State == client.Failed || stall && o.Stalled && o.HeardSince)
+		}) {
 			continue // said already
 		}
+		if stall && s.stallDropped[e.Key] {
+			// Dropped already, listed again by an event in flight: out of
+			// the shell's outbox again, so it counts as unsent no more.
+			m.dropOut(i, e.Key)
+			continue
+		}
 		failed := strings.TrimPrefix(m.failWords(e), "failed: ")
+		if stall {
+			failed = stalledWords
+		}
 		words := failed
 		// Read before dropOut, which forgets it: its answer goes on the entry.
 		note := s.cmds[e.Key]
@@ -183,6 +222,28 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		}
 		if _, ok := m.discardPost(i, e.Key); ok {
 			m.dropOut(i, e.Key)
+		} else if stall {
+			continue // the session dropped it already: said once
+		}
+		if stall {
+			if s.stallDropped == nil {
+				s.stallDropped = map[uint64]bool{}
+			}
+			s.stallDropped[e.Key] = true
+		}
+		if isCommandEntry(e) && e.Command.RoomID == "" {
+			// N145: a roomless command dropped at its stall, or failed
+			// after a write with no answer of the server's, frees the
+			// roomless queue while its answer may still come; until the
+			// server answers the next roomless command, no roomless
+			// notice is taken as a command's answer. One never written,
+			// or failed with the server's answer (Err: rejected, too
+			// large, or three retry_after, N113), leaves the hold as it
+			// is: nothing late can come for it.
+			answered := e.Failure != nil && e.Failure.Err != nil
+			if stall || e.MayBePosted || !e.Written.IsZero() && !answered {
+				s.roomlessHeld = true
+			}
 		}
 		line := e.Command.Text
 		switch {
@@ -225,13 +286,30 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		default:
 			// M3.1b4, B2: a command with no room that fails gets its entry
 			// now; B4: a name write gets none.
-			m.logCommand(i, note, e.Command, m.glyphs().dash+"failed: "+failed, stWarn)
+			end := "failed: " + failed
+			if stall {
+				end = stalledLog
+			}
+			m.logCommand(i, note, e.Command, m.glyphs().dash+end, stWarn)
 		}
 		delete(s.cmds, e.Key)
-		cmds = append(cmds, m.say(m.oneLine(line)+" failed: "+words, stWarn))
+		sep := " failed: "
+		if stall {
+			sep = ": "
+		}
+		cmds = append(cmds, m.say(m.oneLine(line)+sep+words, stWarn))
 	}
 	return cmds
 }
+
+// stalledWords and stalledLog end a rowless entry that got no answer for
+// client.StalledAfter, the server heard since: in the status bar and in
+// the server's log. `dropped` first, so it shows when the bar cuts the
+// line at phone width.
+const (
+	stalledWords = "dropped, no reply in 30 s; the server may still do it"
+	stalledLog   = "dropped, no reply in 30 s"
+)
 
 // echoLines draws an echo (B5, B6) at width w: the prompt's glyph and the
 // line, dim, every line of the command; an error follows the last line.

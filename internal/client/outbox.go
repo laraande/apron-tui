@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/laraande/apron-tui/internal/proto"
@@ -230,6 +231,16 @@ type OutboxEntry struct {
 	// NoReply: Sending for NoReplyAfter. Stalled: Sending for
 	// StalledAfter; R writes it again with the same id.
 	NoReply, Stalled bool
+	// HeardSince: Stalled, and the server was heard (a frame or a pong)
+	// since its write, with no answer to it (fix-stalled-command-no-row,
+	// F8). It says no more than that: a link that dies silently after one
+	// frame heard since the write still sets it. Set at the loop's step
+	// after the frame or pong. With nothing heard it stays unset until the
+	// dead-link check ends the connection (docs/DESIGN.md §5.2 step 3);
+	// the entry is then sent again with its id if the next sign-in comes
+	// within ResendWindow of the write, and fails otherwise (N4). The UI
+	// drops an entry with no row on it, never on Stalled alone.
+	HeardSince bool
 	// RetryAt is when a retry_after wait ends; zero when none runs, or once
 	// the loop saw it end. R does nothing meanwhile: sending sooner goes
 	// against the server's delay. A post failed by its third retry_after
@@ -402,6 +413,12 @@ type entry struct {
 	writtenWall time.Time
 	noReply     bool
 	stalled     bool
+	// heard: stalled, and the server was heard since the write
+	// (OutboxEntry.HeardSince): the wire's lastHeard moved past heardAt,
+	// its value when the write ended. A mark, not a time compared with
+	// written: a frame and the write may read the same clock.
+	heard   bool
+	heardAt time.Time
 	// pending: a command, join, leave or room write that failed as
 	// NoCommands or NoRoomsCapability, whose write may still be answered on this
 	// connection (N146).
@@ -449,6 +466,11 @@ type outbox struct {
 	// user is the user_id of the latest sign-in; "" before the first.
 	user  string
 	dirty bool // changed since the last OutboxChanged
+	// waitHeard: an entry is stalled and not yet heard (F8), so a pong
+	// pokes the loop (loop.pong): a pong posts nothing else to it. Set in
+	// outboxStep before it reads lastHeard, and read by a pong after it
+	// moved lastHeard, so one of the two sees the other.
+	waitHeard atomic.Bool
 	// forget are the ids of entries discarded while sending, or answered
 	// under an id R replaced: the loop drops
 	// their calls.
@@ -751,6 +773,17 @@ func (s *Session) DiscardSend(key uint64) (OutboxEntry, bool) {
 	return out, true
 }
 
+// pong takes a WebSocket pong, on the connection's reader: it moves
+// lastHeard and, while an entry waits to be heard (F8), pokes the loop to
+// run outboxStep. Nothing else runs a step for a pong, and on a server
+// with no ping the next frame may be far off.
+func (l *loop) pong() {
+	l.heard()
+	if l.s.ob.waitHeard.Load() {
+		l.s.pokeOutbox()
+	}
+}
+
 func (s *Session) pokeOutbox() {
 	select {
 	case s.obPoke <- struct{}{}:
@@ -772,7 +805,7 @@ func (e *entry) view(held bool) OutboxEntry {
 	cmd.Mentions = slices.Clone(cmd.Mentions)
 	name, _ := e.name()
 	mw, _ := e.membership()
-	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, Command: cmd, Name: name, Room: mw.room, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
+	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, Command: cmd, Name: name, Room: mw.room, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, HeardSince: e.heard, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
 	e.roomsView(&v)
 	e.saveView(&v)
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
@@ -829,6 +862,7 @@ type outboxDueMsg struct{ gen uint64 }
 func (l *loop) outboxStep() {
 	ob := &l.s.ob
 	now := time.Now()
+	waiting := false
 	ob.mu.Lock()
 	for _, e := range ob.entries {
 		if e.state != Sending {
@@ -840,6 +874,23 @@ func (l *loop) outboxStep() {
 		if !e.stalled && now.Sub(e.written) >= StalledAfter {
 			e.stalled, ob.dirty = true, true
 		}
+		// F8 (fix-stalled-command-no-row): a frame or pong since the
+		// write says the server was heard since then (docs/DESIGN.md
+		// §5.2 step 3) and has not answered; with none, the link may
+		// have died silently, and the entry waits for the dead-link
+		// check, to be sent again with its id within ResendWindow of
+		// the write (§1.2, N4).
+		if e.stalled && !e.heard {
+			ob.waitHeard.Store(true)
+			if l.lastHeard().After(e.heardAt) {
+				e.heard, ob.dirty = true, true
+			} else {
+				waiting = true
+			}
+		}
+	}
+	if !waiting {
+		ob.waitHeard.Store(false)
 	}
 	for _, e := range ob.entries {
 		if !e.retryAt.IsZero() && !e.retryAt.After(now) {
@@ -1049,7 +1100,7 @@ func (l *loop) writable(now time.Time) []*entry {
 				// that change (§4.4), so it is no rewrite. Taken as an
 				// unconfirmed write, it is checked, and built again under a
 				// new id, as one is above (found by the second code review).
-				e.state, e.rewrite, e.noReply, e.stalled = Unconfirmed, false, false, false
+				e.state, e.rewrite, e.noReply, e.stalled, e.heard = Unconfirmed, false, false, false, false
 				i--
 				seen[q] = false
 				continue
@@ -1199,9 +1250,9 @@ func (l *loop) write(e *entry) {
 	switch {
 	case err == nil:
 		now := time.Now()
-		e.written, e.writtenWall = now, now.Round(0)
+		e.written, e.writtenWall, e.heardAt = now, now.Round(0), l.lastHeard()
 		e.writes++
-		e.noReply, e.stalled, e.retryAt, e.rewrite, e.late, e.held, e.pending = false, false, time.Time{}, false, false, false, false
+		e.noReply, e.stalled, e.heard, e.retryAt, e.rewrite, e.late, e.held, e.pending = false, false, false, time.Time{}, false, false, false, false
 	case errors.Is(err, proto.ErrClosed):
 		// Never written: it is as it was, and goes on the next connection.
 		e.state = prev
@@ -1596,5 +1647,5 @@ func (ob *outbox) otherUser(e *entry, same bool) {
 // sendEnded clears what describes a write in flight, when a Sending entry
 // ends (answered, failed, lost, or another user's).
 func (e *entry) sendEnded() {
-	e.noReply, e.stalled, e.rewrite = false, false, false
+	e.noReply, e.stalled, e.heard, e.rewrite = false, false, false, false
 }
