@@ -79,3 +79,10 @@ check "Ctrl+R then Ctrl+K opens the switcher, the draft kept"
   key   esc
   see   "INSERT"
   see   "my draft"
+
+check "the help's Anywhere group says which keys need Esc first"
+  key   esc                 # from the input to selection mode
+  key   f1
+  see   "Anywhere"
+  see   "In a menu, the switcher, the input history"
+  key   esc

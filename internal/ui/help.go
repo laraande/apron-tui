@@ -43,7 +43,7 @@ type helpGroup struct {
 // (M2.2h2), in the server panel (M2.4e1), then commands once they
 // exist. In the table's order.
 func helpGroups() []helpGroup {
-	groups := []helpGroup{{title: "Anywhere"}, {title: "While typing"}, {title: "Command list (/)"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
+	groups := []helpGroup{{title: anywhereTitle}, {title: "While typing"}, {title: "Command list (/)"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
 	for _, r := range bindings {
 		if !r.works {
 			continue
@@ -182,6 +182,20 @@ func helpMatches(e helpEntry, f string, ascii bool) bool {
 	return false
 }
 
+// anywhereTitle is the help's first group: the keys that hold anywhere.
+const anywhereTitle = "Anywhere"
+
+// anywhereNote is the dim note under the Anywhere group: which of its keys
+// need Esc first, out of a menu, the switcher, the input history or
+// another overlay (the help, the Preferences, the server panel, the view).
+func anywhereNote(ascii bool) string {
+	dash := "–"
+	if ascii {
+		dash = "-"
+	}
+	return "In a menu, the switcher, the input history or another overlay, Esc first for F1" + dash + "F3, Ctrl+N/P, Alt+1" + dash + "9, PgUp/PgDn and Shift+" + helpKeyName("up", ascii) + "/" + helpKeyName("down", ascii) + "."
+}
+
 // helpRows draws the list, without title and footer, for a width of w.
 func (m *Shell) helpRows(w int) []line {
 	ascii := m.opts.ASCII
@@ -232,6 +246,16 @@ func (m *Shell) helpRows(w int) []line {
 			}
 			l = append(l, glyph(strings.Repeat(" ", max(2+keyW-l.width()+2, 2)), stPlain), glyph(e.name, stPlain))
 			out = append(out, l)
+		}
+		if g.title == anywhereTitle {
+			// The Anywhere keys that a menu, the switcher, the input
+			// history and the other overlays ignore, or give another
+			// use (helpKey, menuKey, historyKey, switchKey, prefsKey,
+			// serverKey, viewKey): the help lists only what works
+			// (fix-help-keys-anywhere-screens).
+			for _, s := range wrapWords(anywhereNote(ascii), max(w-2, 1)) {
+				out = append(out, line{glyph("  "+s, stFaint)})
+			}
 		}
 	}
 	if len(groups) == 0 {

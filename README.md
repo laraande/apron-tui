@@ -641,8 +641,10 @@ replies and reactions come in the next versions. What it has:
 - **Help:** `?` in selection mode (or `F1`, where the terminal sends it)
   lists the keys that work now, grouped by where they work. `/` and a word
   filters the list; `Esc` clears the filter, and `Esc` or `q` closes the
-  help. Keys that some terminals do not send are dimmed. The list grows as
-  apron-tui does: a key shows in it once it works. In selection mode the
+  help. Keys that some terminals do not send are dimmed. A note under
+  "Anywhere" names the keys there that need `Esc` first when a menu,
+  the switcher, the input history or another overlay is open. The list
+  grows as apron-tui does: a key shows in it once it works. In selection mode the
   status bar says `? help`.
 - **Preferences:** `F2` (or `,` in selection mode and the sidebar
   cursor) shows every setting of `config.toml` with the value in effect,
