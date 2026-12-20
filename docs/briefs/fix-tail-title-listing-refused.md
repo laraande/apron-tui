@@ -54,8 +54,14 @@ The builder may tighten them, never weaken them.
   unresolved, tail prints once per run:
 
   ```text
-  tail: no room is #<name> yet; this server refused the room list, so name the room by its id
+  tail: this server refused the room list, so #<name> prints only if it is a room id, not a title
   ```
+
+  Changed 2026-12-20 (the user, after the code review): the first
+  words, `no room is #<name> yet; ... so name the room by its id`,
+  were false for a name that is a room id, which still prints there
+  (`tailed` falls back to the name as given). At the Live nothing
+  tells an id from a title, so the line holds for both.
 
   `<name>` through `sanitize.Ident`, as the other no-match lines.
   The name stays unresolved: a later connection's full listing still
