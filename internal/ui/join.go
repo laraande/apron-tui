@@ -464,6 +464,15 @@ func (m *Shell) joinAccepted(w joinWait) bool {
 	}
 	same := func(d []rune) bool { return strings.TrimRightFunc(string(d), unicode.IsSpace) == w.text }
 	switch {
+	case m.draftAt == w.ref && m.edit != nil:
+		// An edit holds the line in the draft it set aside (M3.5a2, B5).
+		if same(m.edit.aside.text) {
+			m.edit.aside = draftState{}
+		}
+	case m.draftAt != w.ref && m.drafts[w.ref].edit != nil:
+		if e := m.drafts[w.ref].edit; same(e.aside.text) {
+			e.aside = draftState{}
+		}
 	case m.draftAt == w.ref && same(m.draft):
 		return m.accepted(w.text)
 	case m.draftAt != w.ref:

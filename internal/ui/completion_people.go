@@ -86,6 +86,9 @@ func (m *Shell) wordKey() int {
 // not in the room, even where it goes to the server (a server known to
 // lack rooms); nor any other line a local row runs in the client.
 func (m *Shell) personLine() bool {
+	if m.editing() {
+		return true // an edit's text is a message's (M3.5a2, B9)
+	}
 	name, f2 := commandWords(m.draft)
 	return name == "/remove" || name != "/invite" && m.lineSendsTokens(name, f2)
 }

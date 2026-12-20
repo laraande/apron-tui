@@ -711,6 +711,30 @@ lost data, a crash or a stall: the §9.10 list).
   editor on a file that is neither regular nor missing; a symlink to a
   missing file still opens. A test with a pipe config.toml.
 
+### An edit's loaded text rewrites tabs and escape sequences it saves
+
+- **Kind:** bug
+- **What goes wrong:** `e` loads the message's `body.text` through
+  `sanitize.Block` and the input's cleaning (M3.5a2, B3), and Enter
+  saves the input's text whole (§4.4). `Block` leaves one `␛` where it
+  removed an escape sequence and turns U+2028 and U+2029 into line
+  breaks; the input's cleaning turns each tab into a space. Fixing one
+  word in a message another client posted with a tab-indented code
+  block saves it without its tabs, and a message that held an escape
+  sequence is saved with a literal `␛` that every client then shows.
+  Enter with the text unchanged sends nothing, so only a changed edit
+  rewrites them.
+- **Where seen:** the spec review of M3.5a2 (2026-12-20, finding 5), by
+  reading `internal/ui/edit.go` (`cleanLoad`, `startEdit`).
+- **Severity:** medium: an edit changes characters the user did not
+  touch, for every reader; B3's words cover removed bidi controls, not
+  replaced tabs or an inserted marker.
+- **Fix:** the user decides the route first: strip escape sequences
+  without the marker and keep tabs in what is loaded (the input draws a
+  tab as it does a typed one), say in the status bar when the loaded
+  text differs from the snapshot's, or refuse such a message; then a
+  NOTES "ours" row with its `TestNxx_` pin, through the fix lane.
+
 ### `tail '#title'` stays silent after a refused re-listing
 
 - **Kind:** bug

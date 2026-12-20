@@ -53,6 +53,18 @@ func (m *Shell) restoreEnds(i int) {
 	}
 }
 
+// youIn is your user_id in room ref, as its pane draws you: the view's
+// You, else the server's. `e` (edit.go) and the divider ask it.
+func (m *Shell) youIn(ref roomRef) string {
+	if p := m.panes[ref]; p != nil && p.you() != "" {
+		return p.you()
+	}
+	if ref.srv >= 0 && ref.srv < len(m.servers) {
+		return m.servers[ref.srv].youID
+	}
+	return ""
+}
+
 // divFor is where the divider goes when the current room r comes into
 // view: at R, or where the last run read to when that is below it
 // (D§4.5), but no earlier than your newest message in (saved, R]: a
@@ -62,16 +74,12 @@ func (m *Shell) restoreEnds(i int) {
 // none.
 func (m *Shell) divFor(r *room) (div, own store.LogID) {
 	div = r.read.r
-	s := &m.servers[m.cur.srv]
 	sv := r.read.saved
 	if sv <= 0 || sv >= div {
 		return div, 0
 	}
 	div = sv
-	you := s.youID
-	if p := m.panes[m.cur]; p != nil && p.you() != "" {
-		you = p.you()
-	}
+	you := m.youIn(m.cur)
 	if you == "" {
 		return div, 0
 	}

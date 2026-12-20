@@ -207,6 +207,13 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 
 ### Other
 
+- **brief-to-pr runs main's workflow against the branch's older
+  scripts.** The workflow is read from the main checkout, which another
+  session may have pulled; its steps call the worktree's scripts, which
+  stay at the branch's base. Hit once (#513, 2026-12-20: #506 added
+  `check_brief.py --closed` during the run, the worktree's copy had no
+  such option, the checks went red and no review ran; the reviews ran by
+  hand after a rebase). Un-parks on a second hit.
 - **A brief's `hc` item the run can't meet stops brief-to-pr.**
   `check_brief.py` asks for an `hc` item when the Code section names
   `internal/render`, and the run's checks run the scenario it names,

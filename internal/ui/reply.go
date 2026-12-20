@@ -143,7 +143,7 @@ func (m *Shell) replying() bool {
 
 // replyBarHeight is the rows the reply bar takes: one while replying.
 func (m *Shell) replyBarHeight() int {
-	if m.replying() {
+	if m.replying() || m.editing() { // the edit's bar takes the reply bar's place (M3.5a2, B4)
 		return 1
 	}
 	return 0
@@ -181,6 +181,9 @@ func (m *Shell) replyKey() tea.Cmd {
 	it := m.selReply()
 	if it == nil {
 		return nil
+	}
+	if m.edit != nil {
+		return m.editBusy() // an edit is no draft to reply from (M3.5a2)
 	}
 	if it.row.Msg.Deleted {
 		return m.say("can't reply to a deleted message", stWarn)

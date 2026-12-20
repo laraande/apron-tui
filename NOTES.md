@@ -266,9 +266,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none; a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
 | N169 | A reply whose target was deleted while it was written: sent as is, or refused (§3.5.4: `reply_to.message_id` MUST refer to an existing message; is a tombstone one?) | upstream | M3 | `TestN169_ReplyToDeletedStillSends` | open, interim; the user, 2026-12-20 (M3.4a1, B14): the reply is sent as is, a refusal fails the row with the server's message (DESIGN §5.4) and `e` brings it back with its reply; not yet seen on apron-go/11 or the demo |
 | N170 | A folded message hides its embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown with `v`, the marker counts them; decided by the user, 2026-12-20: kept, the marker names nothing more |
-| N171 | An edit or a move of a message that is a tombstone: a save on one may bring it back (§4.13); the client refuses | ours | M3 | `TestN171_SaveOfDeletedFailsChanged` | open, interim; the user, 2026-12-20 (M3.5a1, B4): the save fails `changed meanwhile` and is not sent; a delete of a tombstone holds |
+| N171 | An edit or a move of a message that is a tombstone: a save on one may bring it back (§4.13); the client refuses | ours | M3 | `TestN171_SaveOfDeletedFailsChanged`, `TestEditFailureRows` | open, interim; the user, 2026-12-20 (M3.5a1, B4): the save fails `changed meanwhile` and is not sent; a delete of a tombstone holds |
 | N172 | A top-level member of a snapshot that the client does not know, in a save: client field or not (§4.4, §4.13) | upstream | M3 | `TestN172_UnknownTopLevelKeyNotSent` | open, interim; the user, 2026-12-20 (M3.5a1, B8): not sent, as the wire README's exact save params require (PROTOCOL.md does not say); a save carries `message_id`, `room_id`, `body`, a bare `reply_to` and `deleted` only; not yet seen on apron-go/11 or the demo |
 | N173 | An escape spelled with control references in a code span, code block (kept as written by CommonMark), autolink or bare URL (kept by goldmark): drawn as written or taken out as one `␛` (§3.5.2, §5.4, A.3) | ours | M3 | `TestN173_ReferenceEscapeTakenOutInCode` | open, interim; the user, 2026-12-20 (fix-charref-escape-markdown, F3): taken out there too, except after a backslash; what the web client draws is not observed |
+| N174 | What a save sends as `body.mentions`: the new text's mentions, or the snapshot's kept (§4.4, §3.5.5, A.3) | upstream | M3 | `TestN174_EditMentionsFromNewText` | open, interim; the user, 2026-12-20 (M3.5a2, B8): the mentions of the new text by a post's rule (M3.3a1), the list replacing the snapshot's; found in the M3.5a2 spec review, 2026-12-20; decided by the user, 2026-12-20: the new text only, snapshot mentions without a token dropped; not yet seen on apron-go/11 or the demo |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5619,6 +5620,35 @@ question.
 - Code and tests: `internal/render/markdown.go` (`escapeSpans`,
   `controlView`); `TestN173_ReferenceEscapeTakenOutInCode`,
   `TestMarkdownEscapeReferenceInCodeAndURLs`.
+
+### N174. What a save sends as `body.mentions` (§4.4, §3.5.5, A.3)
+
+A save replaces objects and arrays whole (§4.4) and "mentions only the
+users that it adds to `mentions`". §3.5.5 treats only the users in
+`mentions` as mentioned, and says the text "usually" shows each one, not
+always; an `@&role` token lists each user with the role (A.3). The spec
+does not say how an editor composes `mentions` on a save: from the new
+text, or by keeping the snapshot's.
+
+- Question (upstream, clarification needed): does a save work its
+  mentions out again from the new text, or keep the snapshot's users
+  (those another client listed for an `@&role`, with no token, or that
+  this client's member list lacks)?
+- Interim (M3.5a2, B8, the user, 2026-12-20): the mentions of the new
+  text by a post's rule (`sentMentions`, M3.3a1: the members' `@id`
+  tokens, not `@&`), the list replacing the snapshot's; an empty list
+  removes them.
+- Cost: an edit drops snapshot mentions the text does not carry as a
+  member's token, for every client; an edit that brings one back
+  mentions that user again (§4.4). Keeping the snapshot's users whose
+  token the edit did not remove, plus the new text's, is the other
+  choice.
+- Decided by the user, 2026-12-20 (PR #504): the interim answer stands;
+  an edit's mentions are the new text's only, and those of the snapshot
+  without a member's token in it (a role's users, people who have left)
+  go. It stays open only for the spec.
+- Code and tests: `internal/ui/edit.go` (`saveEdit`);
+  `TestN174_EditMentionsFromNewText`.
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 
