@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 477,
+  "head": "213cd76597646a374f1e0fb63f82ec0193ccfaed",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "9bdf47436f9db61c473df6d1d14f6b79c07ad4b6",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-19T22:37:24-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-outbox-error-long-word.hc",
+      "sha256": "1da506ac7901febce5989f482d5b65bbd9ed839eca7acfa4fe0b7731c8eeea0b",
+      "checks": [
+        {
+          "label": "Preferences show a long muted room name whole, broken over lines",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=477",
+  "published_by": "laraande"
+}
