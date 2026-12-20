@@ -261,11 +261,8 @@ func (m *Shell) mentionSpans(d []rune) []runSpan {
 		if len(d) > 1 && d[0] == '/' && d[1] == '/' {
 			text, off = d[1:], 1 // "//x" sends "/x" (B6)
 		}
-		if off == 0 && len(text) > 0 && text[0] == '/' {
-			f := strings.Fields(string(text[:min(len(text), 4096)]))
-			if len(f) > 0 {
-				c.name, c.f2 = f[0], f[:min(len(f), 2)]
-			}
+		if off == 0 {
+			c.name, c.f2 = commandWords(text)
 		}
 		c.spans = spansOf(text, m.memberOf(ref.srv, ref.id))
 		if c.name != "" {
@@ -279,10 +276,32 @@ func (m *Shell) mentionSpans(d []rune) []runSpan {
 		}
 	}
 	if c.name != "" {
-		if keptBack(c.name) || m.localRow(c.name, c.f2) != nil {
+		if !m.lineSendsTokens(c.name, c.f2) {
 			return nil // a line a local row runs in the client sends none (B6)
 		}
 		return c.all // a line sent as a command carries every token (N167)
 	}
 	return c.spans
+}
+
+// commandWords are the first word of a draft d that starts with one `/`
+// (not `//`) and its first two words; "" and nil for any other draft.
+func commandWords(d []rune) (name string, f2 []string) {
+	if len(d) == 0 || d[0] != '/' || len(d) > 1 && d[1] == '/' {
+		return "", nil
+	}
+	f := strings.Fields(string(d[:min(len(d), 4096)]))
+	if len(f) == 0 {
+		return "", nil
+	}
+	return f[0], f[:min(len(f), 2)]
+}
+
+// lineSendsTokens reports whether a line whose command words are name and
+// f2 (commandWords; "" for a message) carries its mention tokens (B6): a
+// message, or a line sent to the server as a command; not a line a local
+// row runs in the client. mentionSpans and the `@` popup's personLine
+// (slice M3.3a2, B2) both ask it.
+func (m *Shell) lineSendsTokens(name string, f2 []string) bool {
+	return name == "" || !keptBack(name) && m.localRow(name, f2) == nil
 }

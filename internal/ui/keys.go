@@ -264,24 +264,9 @@ func (m *KeysModel) render() string {
 	return b.String()
 }
 
-// wrap breaks s at spaces into lines of at most w cells; a word wider than
-// w stays whole (Fit cuts it when drawn).
-func wrap(s string, w int) []string {
-	var lines []string
-	var cur string
-	for _, word := range strings.Fields(s) {
-		switch {
-		case cur == "":
-			cur = word
-		case sanitize.Line(cur+" "+word).Width() <= w:
-			cur += " " + word
-		default:
-			lines = append(lines, cur)
-			cur = word
-		}
-	}
-	return append(lines, cur)
-}
+// wrap breaks s into lines as wrapWords does: of at most w cells, but a
+// single cluster wider than w.
+func wrap(s string, w int) []string { return wrapWords(s, w) }
 
 func (e keyEvent) line() string {
 	gap := ""

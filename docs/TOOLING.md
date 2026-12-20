@@ -47,18 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A scenario can need a newer hand-check runner than the checkout's
-
-`make handcheck` runs `./tools/handcheck` from the checkout it is
-typed in, so a scenario that uses a step the runner learned on `main`
-later fails to parse on an older checkout. Hits: 2. The M3.3a1 build
-run (#465) stopped red at its checks because the branch's runner
-didn't have #467's `user … id`; and `make handcheck PR=465`, run from a
-main checkout behind `origin/main`, failed the same way. Fix sketch:
-the runner compares its own tree with `origin/main`'s
-`tools/handcheck` and, when it is behind, says to pull (or uses
-`RUNNER=pr`) before parsing. Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

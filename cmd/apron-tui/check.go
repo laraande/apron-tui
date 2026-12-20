@@ -183,10 +183,15 @@ func printServer(o *out.Printer, shown string, srv proto.Server) {
 	}
 	// Auth keeps the order sent: a preference order (§3.1).
 	wrapped("sign-in", wrapList(srv.Auth, wrapWidth))
-	if up := srv.SignupSchemes(); !slices.Equal(up, srv.Auth) {
+	// Compared as shown, so a sign-up row is never a copy of sign-in; but
+	// when sign-in shows nothing (so has no row), a sign-up list the server
+	// sent that shows nothing too still says (none).
+	up := srv.SignupSchemes()
+	shownIn := shownItems(srv.Auth)
+	if _, sent := srv.Signup.Get(); !slices.Equal(shownItems(up), shownIn) || (len(shownIn) == 0 && sent) {
 		su := wrapList(up, wrapWidth)
 		if len(su) == 0 {
-			su = []string{"(none)"}
+			su = []string{noneShown}
 		}
 		wrapped("sign-up", su)
 	}
@@ -194,7 +199,7 @@ func printServer(o *out.Printer, shown string, srv proto.Server) {
 	// nothing (§4), unlike auth's.
 	caps := wrapList(sortedItems(srv.Capabilities), wrapWidth)
 	if len(caps) == 0 {
-		caps = []string{"(none)"}
+		caps = []string{noneShown}
 	}
 	wrapped("capabilities", caps)
 }
@@ -204,19 +209,40 @@ func printServer(o *out.Printer, shown string, srv proto.Server) {
 // off by sanitize.Line's bound. An item that is wider once its comma is
 // counted goes past it, on a line of its own: a sanitize.Ident of
 // sanitize.MaxIdentWidth cells (64, as wide as this) followed by its comma
-// is 65. A quoted item whose runes strconv.Quote escapes can still be cut
-// (BACKLOG: "`check` can still cut a quoted item whose runes
-// `strconv.Quote` escapes").
+// is 65, and a quoted one (see item) at most 2*64+2+1.
 const wrapWidth = 64
 
-// item is s as sanitize.Ident shows it, quoted when it holds a comma, so
-// that one item cannot pass for several.
+// item is s as sanitize.Ident shows it, quoted when it holds a comma, a
+// `"` or a `\`, or reads as the empty-list placeholder, so that one item
+// cannot pass for several, two cannot pass for one, and a list of one is
+// not taken for none. Only the ASCII `,` `"` `\` and the exact text
+// (none) count: look-alikes (“ ”, ， or a Cyrillic о) are not caught.
+// Quoting escapes only `"` and `\`, so every `\` shown is an escaped one:
+// sanitize.Ident has made the rest safe, and escaping more (as
+// strconv.Quote does) would grow an item past sanitize.Line's bound.
 func item(s string) string {
 	v := sanitize.Ident(s).String()
-	if strings.Contains(v, ",") {
-		v = strconv.Quote(v)
+	if strings.ContainsAny(v, `,"\`) || v == noneShown {
+		v = `"` + quoteEscaper.Replace(v) + `"`
 	}
 	return v
+}
+
+// noneShown is what the sign-up and capabilities rows show for an empty
+// list.
+const noneShown = "(none)"
+
+var quoteEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+
+// shownItems is items as item shows them, the empty ones left out.
+func shownItems(items []string) []string {
+	var vs []string
+	for _, s := range items {
+		if v := item(s); v != "" {
+			vs = append(vs, v)
+		}
+	}
+	return vs
 }
 
 // sortedItems is items sorted as item shows them.
@@ -231,12 +257,7 @@ func sortedItems(items []string) []string {
 // counted; an item wider than width once its own comma is counted is on a
 // line of its own, and that line is wider than width.
 func wrapList(items []string, width int) []string {
-	var vs []string
-	for _, s := range items {
-		if v := item(s); v != "" {
-			vs = append(vs, v)
-		}
-	}
+	vs := shownItems(items)
 	var lines []string
 	cur := ""
 	for i, v := range vs {

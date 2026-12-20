@@ -345,7 +345,8 @@ func (m *Shell) prefsRows(w int) []line {
 			lead = line{glyph(m.glyphs().applied, stApplied), glyph(col, stApplied)}
 		}
 		valW := max(w-lead.width(), 1)
-		// A value wider than its column wraps at its spaces, under itself.
+		// A value wider than its column wraps under itself (wrapWords: at
+		// its spaces, a word wider than the column broken).
 		// One of several parts, such as a room and when its mute ends,
 		// goes on a row of its own first.
 		vals := []line{value}
