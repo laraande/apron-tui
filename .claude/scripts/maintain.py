@@ -383,7 +383,7 @@ def _read(snap, rel):
 
 
 def report(run, snap, now, days, worktrees=None, windows=None):
-    """Print the seven lists. `run(argv)` returns a command's stdout, or None on failure;
+    """Print the lists (7, and 8 when `windows` is given). `run(argv)` returns a command's stdout, or None on failure;
     `snap` holds the repo files (SNAPSHOT) as --rev has them; `worktrees()`
     returns worktree.survey's list, or None on failure (no list 6 when not given);
     `windows()` returns _windows' pair (no list 8 when not given)."""
