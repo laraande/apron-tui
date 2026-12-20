@@ -403,27 +403,6 @@ lost data, a crash or a stall: the §9.10 list).
   `TestNotifyMutes`, `TestQuiet`, `TestRoomScope` and
   `TestN103_TimedMuteEndsLocally`.
 
-### The Preferences and pause hand checks fail on old text
-
-- **Kind:** bug
-- **What goes wrong:** two hand-check scenarios look for Preferences
-  text that has changed. `handcheck/m2.2h1.hc` fails its first check at
-  `see "To change: create"`: with no config.toml the overlay now says
-  `To change: e creates it, …` (since slice M2.2h6, 2026-12-06,
-  `internal/ui/prefs.go`). `handcheck/m2.2h3.hc` fails its timed-mute
-  check at `see "p pauses" above "m in the sidebar mutes a room."`: the
-  footer's second part is not on screen after the scroll, so its pause
-  checks never run.
-- **Where seen:** the hand check of fix/status-drop-keeps-mutes,
-  2026-12-19, on the branch and against main's text; a copy of
-  m2.2h3 without that one line passed all 9 checks.
-- **Severity:** low: the app is right; a PR that runs these scenarios
-  reports failures that are not its own, and the pause checks go
-  unrun.
-- **Fix:** fix lane: update both scenarios to today's Preferences text
-  (the m2.2h3 footer check to what the box shows after the scroll),
-  and run them with `make handcheck`.
-
 ### A change's lost reply does not say it may have changed already
 
 - **Kind:** bug
