@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 488,
+  "head": "bd505f33b9a896f82de375014e8912064e8437b6",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "b3e3bef92fc91217d67bcdf24ae4a0789f8fdaf0",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-20T12:06:56-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.4a2.hc",
+      "sha256": "d8a9e344fd19065c850a2591512af3e9ec268a5e9482887ea24e2074d4c21da5",
+      "checks": [
+        {
+          "label": "a 40-line message shows its first 10 lines and the marker",
+          "result": "pass"
+        },
+        {
+          "label": "in selection mode the hint offers Enter unfold, and Enter unfolds",
+          "result": "pass"
+        },
+        {
+          "label": "Enter again folds it, and the marker is back",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=488",
+  "published_by": "laraande"
+}
