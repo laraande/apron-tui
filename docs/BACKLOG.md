@@ -819,6 +819,23 @@ lost data, a crash or a stall: the §9.10 list).
 - **Fix:** fix lane: also quote an item whose shown text holds `"`,
   with a test of the pair.
 
+### Landscape on a phone with the keyboard up shows only "terminal too small"
+
+- **Kind:** bug
+- **What goes wrong:** with the on-screen keyboard up in landscape,
+  the pane is under 8 rows high, so the UI shows only `apron-tui:
+  terminal too small` (`internal/ui/view.go`, DESIGN 8.1) and you
+  cannot read or type in a room. The 8-row minimum predates phone use.
+- **Where seen:** 2026-12-19, rex on an iPhone in landscape, after
+  opening a room with the keyboard up (about 57 columns, 6 or 7 rows).
+- **Severity:** medium: the phone is a main way to view the app, and
+  landscape with the keyboard up is not usable at all.
+- **Fix:** a compact layout for short screens (about 4 to 7 rows): the
+  last pane lines, the input and the status bar, the room header
+  dropped, and the minimum height lowered to about 4. This changes
+  DESIGN 8.1, so the user decides the layout first; then the fix lane
+  (fix-brief), with a golden at each short height.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
