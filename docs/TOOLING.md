@@ -47,6 +47,28 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
+### A scenario can need a newer hand-check runner than the checkout's
+
+`make handcheck` runs `./tools/handcheck` from the checkout it is
+typed in, so a scenario that uses a step the runner learned on `main`
+later fails to parse on an older checkout. Hits: 2. The M3.3a1 build
+run (#465) stopped red at its checks because the branch's runner
+didn't have #467's `user … id`; and `make handcheck PR=465`, run from a
+main checkout behind `origin/main`, failed the same way. Fix sketch:
+the runner compares its own tree with `origin/main`'s
+`tools/handcheck` and, when it is behind, says to pull (or uses
+`RUNNER=pr`) before parsing. Size: S.
+
+### `make conform` can fail on a port another test run holds
+
+`make conform` failed once with "address already in use" while
+another test run was going on the same machine, and passed when run
+again. Hits: 1 (#465, the M3.3a1 build run's checks). The test picks
+free ports (`freeListen`), but frees them before the driver binds
+them, so another run can take one in between. Fix sketch: run a mode
+once more, on new ports, when the driver's output says the address
+is in use. Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
