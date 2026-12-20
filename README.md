@@ -477,7 +477,9 @@ replies and reactions come in the next versions. What it has:
   selection mode, on the first message you have not read (with nothing
   unread, on the bottom row, which can be a post of yours not sent yet),
   so `j`/`k` go on moving through messages; `→` (or `l`) goes back to the
-  messages without switching; `Esc` (or `i`) goes back to typing. When
+  messages without switching; `Esc` (or `i`) goes back to typing.
+  `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` scroll the messages as in
+  selection mode, the `▶` staying on its room. When
   rooms are cut off, the sidebar says how many: `↑ 3 more`, `↓ 5 more`.
   Under 60 columns, with no sidebar, `←` opens the switcher, and its
   `Enter` also opens the room in selection mode.

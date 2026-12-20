@@ -267,7 +267,10 @@ func (m *Shell) openMute() tea.Cmd {
 // menuKey handles a key while a menu is open: a digit or Enter chooses,
 // j/k and the arrows move, Esc or q closes it and sends nothing.
 // Ctrl+C quits, as anywhere: first warning of unsent posts. Ctrl+Y turns
-// mouse capture off and on, the menu staying open (B5 of M2.4g).
+// mouse capture off and on, the menu staying open (B5 of M2.4g). Ctrl+L
+// redraws and Ctrl+T asks every server to reconnect, the menu staying
+// open; Ctrl+K closes the menu, sending nothing, and opens the switcher
+// as the screen under it does: over ROOMS, or in the Preferences' place.
 func (m *Shell) menuKey(k string) tea.Cmd {
 	mn := m.menu
 	switch k {
@@ -276,6 +279,18 @@ func (m *Shell) menuKey(k string) tea.Cmd {
 		return c
 	case "ctrl+y":
 		return m.toggleMouse()
+	case "ctrl+l", "ctrl+t":
+		c, _ := m.do(lookupAnywhere(k), k, tea.KeyPressMsg{})
+		return c
+	case "ctrl+k":
+		m.menu = nil
+		if m.top() == modePrefs {
+			m.pop() // the switcher takes the Preferences' place
+		}
+		// Through do, so that it ends the /add-server follow as Ctrl+K
+		// from the input does (B8).
+		c, _ := m.do(actSwitcher, k, tea.KeyPressMsg{})
+		return c
 	case "esc", "q":
 		m.menu = nil
 	case "down", "j":

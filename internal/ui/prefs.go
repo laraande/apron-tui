@@ -141,9 +141,10 @@ func (m *Shell) prefsKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		m.prefsScroll = max(min(m.prefsScroll+step, m.prefsMaxScroll()), 0)
 		return nil
 	case actSwitcher:
+		// Through do, so that it ends the /add-server follow (B8).
 		m.pop()
-		m.openSwitcher()
-		return nil
+		cmd, _ := m.do(a, k, msg)
+		return cmd
 	default:
 		if rowOf(a).works {
 			cmd, _ := m.do(a, k, msg)

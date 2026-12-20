@@ -107,22 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### Help lists keys under "Anywhere" that some screens ignore
-
-- **Kind:** bug
-- **What goes wrong:** with the mute or status menu open, `Ctrl+L` does
-  not redraw and `Ctrl+T` does not reconnect (`menuKey` takes only
-  `Ctrl+C` and `Ctrl+Y`): a garbled screen on the phone cannot be fixed
-  while the menu is up. `Ctrl+K` does nothing in the history popup, and
-  `Shift+Up`/`Down` and `PgUp`/`PgDn` do nothing in ROOMS
-  (internal/ui/mute.go, keymap.go). The help lists only what works.
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code.
-- **Severity:** low: the key does nothing; `Esc` and press it again.
-- **Fix:** the fix lane (`internal/ui`): the menus run redraw and
-  reconnect as the other popups do, and `Ctrl+K` in the popup is
-  decided; or the help notes the screens that ignore them.
-
 ### A long word in an outbox row's error can never be read
 
 - **Kind:** bug
@@ -835,6 +819,32 @@ lost data, a crash or a stall: the §9.10 list).
   dropped, and the minimum height lowered to about 4. This changes
   DESIGN 8.1, so the user decides the layout first; then the fix lane
   (fix-brief), with a golden at each short height.
+
+### Some "Anywhere" keys in the help do nothing on some screens
+
+- **Kind:** bug
+- **What goes wrong:** the help lists keys under "Anywhere" that some
+  screens ignore, though CLAUDE.md says the help lists only what works:
+  - a menu (mute, status, pause) ignores `F1`–`F3`, `Ctrl+N`/`Ctrl+P`,
+    `Alt+1`–`Alt+9` and the scroll keys (`PgUp`/`PgDn`,
+    `Shift+Up`/`Down`): in the mute menu `F1` or `PgUp` does nothing;
+  - the input-history popup and the switcher ignore `F1`–`F3`,
+    `Alt+1`–`Alt+9` and the scroll keys (`Ctrl+N`/`Ctrl+P` move their
+    selection);
+  - the help ignores `F2`, `F3`, `Ctrl+N`/`Ctrl+P`, `Alt+1`–`Alt+9`
+    and the scroll keys;
+  - the view takes only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` (DESIGN 8.2,
+    View row).
+
+  What is left of the entry fix-help-keys-anywhere-screens fixed
+  (`Ctrl+L`, `Ctrl+T` and `Ctrl+K` in a menu, `Ctrl+K` in the popup,
+  the scroll keys in ROOMS); its brief kept these out (F5).
+- **Where seen:** the second code review and the re-check of
+  fix/help-keys-anywhere-screens, 2026-12-19, by reading the code.
+- **Severity:** low: the key does nothing; `Esc` and press it again.
+- **Fix:** fix lane (`internal/ui`), a choice for the user: the help
+  names the screens that ignore these keys (a line under "Anywhere"),
+  or each screen closes and runs them as `Ctrl+K` does.
 
 ## Before the first release
 

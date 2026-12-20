@@ -104,9 +104,10 @@ func (m *Shell) serverKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	case actScrollUp, actScrollDown, actPageUp, actPageDown:
 		scroll = map[action]int{actScrollUp: -1, actScrollDown: 1, actPageUp: -page, actPageDown: page}[a]
 	case actSwitcher:
+		// Through do, so that it ends the /add-server follow (B8).
 		m.pop()
-		m.openSwitcher()
-		return nil
+		cmd, _ := m.do(a, k, msg)
+		return cmd
 	default:
 		if rowOf(a).works {
 			cmd, _ := m.do(a, k, msg)

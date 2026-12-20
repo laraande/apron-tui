@@ -479,10 +479,11 @@ func (m *Shell) helpKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		// it.
 	case actSwitcher:
 		// The switcher takes the help's place: after Enter the room is
-		// in view (the M2.2c code review).
+		// in view (the M2.2c code review). Through do, so that it ends
+		// the /add-server follow as Ctrl+K from the input does (B8).
 		m.pop()
-		m.openSwitcher()
-		return nil
+		cmd, _ := m.do(a, k, msg)
+		return cmd
 	default:
 		if rowOf(a).works {
 			cmd, _ := m.do(a, k, msg)
