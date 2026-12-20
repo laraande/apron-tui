@@ -336,7 +336,7 @@ func decode(path string, v any, strict bool) ([]byte, bool, error) {
 	if err := checkInfo(path, fi, false); err != nil {
 		return nil, false, err
 	}
-	b, err := io.ReadAll(io.LimitReader(f, maxFile))
+	b, err := readCapped(path, f)
 	if err != nil {
 		return nil, false, err
 	}
@@ -355,8 +355,12 @@ func decode(path string, v any, strict bool) ([]byte, bool, error) {
 	return b, true, nil
 }
 
-// maxFile is the most of a config file that is read.
+// maxFile is the largest config file accepted; a larger one is refused
+// (errTooLarge), never read cut.
 const maxFile = 1 << 20
+
+// errTooLarge is readCapped's refusal of a file over maxFile.
+var errTooLarge = fmt.Errorf("larger than %d MiB", maxFile>>20)
 
 // Change is what Recheck found of config.toml.
 type Change struct {
@@ -380,7 +384,10 @@ func Recheck(dir string, was Config) Change {
 	path := filepath.Join(dir, ConfigFile)
 	var ch Change
 	b, err := readLimited(path)
-	found := err == nil
+	// Only a missing file is missing: one refused for its size, or one
+	// that cannot be read (a directory, no permission), is there, so a
+	// new one is a change.
+	found := err == nil || !errors.Is(err, fs.ErrNotExist)
 	if found != was.Found || !bytes.Equal(b, was.raw) {
 		ch.Changed = true
 		if fi, err := os.Stat(path); err == nil {
@@ -395,14 +402,27 @@ func Recheck(dir string, was Config) Change {
 	return ch
 }
 
-// readLimited reads at most maxFile bytes of path, as decode does.
+// readLimited reads path, refusing one over maxFile, as decode does.
 func readLimited(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	return io.ReadAll(io.LimitReader(f, maxFile))
+	return readCapped(path, f)
+}
+
+// readCapped reads f whole, or fails when it holds more than maxFile
+// bytes: a cut file would parse short and be written back short.
+func readCapped(path string, f io.Reader) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(f, maxFile+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > maxFile {
+		return nil, fmt.Errorf("%s is %w", path, errTooLarge)
+	}
+	return b, nil
 }
 
 // checkOwned applies the rule of docs/DESIGN.md §9.6 "The config directory".

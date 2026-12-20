@@ -107,22 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### `servers.toml` over 1 MiB is cut, and the cut is saved
-
-- **Kind:** bug
-- **What goes wrong:** `decode` (internal/config/config.go) reads at most
-  1 MiB without saying so. Cut at a line break, the file parses, the
-  later servers are missing, and the next `login`, `logout` or `tail
-  --save` writes the shortened list back: those entries are lost.
-  `readLimited` cuts the same way, so a change past 1 MiB is not seen.
-  `persist.ReadPrivate` refuses an oversized file instead.
-- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
-  `config`, `debuglog`), by reading the code.
-- **Severity:** low: a very large hand-written or generated file only,
-  but the loss is silent and kept.
-- **Fix:** the fix lane (`internal/config`): read one byte more than
-  the limit and refuse a larger file, in both; a test.
-
 ### `check` cuts a long sign-in row and measures runes, not cells
 
 - **Kind:** bug
@@ -764,6 +748,42 @@ lost data, a crash or a stall: the §9.10 list).
   lines). `Store.Remove` already reports whether it removed an account
   file; what is left is telling a tokenless guest file apart, which
   needs a read under the lock, and a test for the tokenless guest.
+
+### A named pipe as `servers.toml` or `config.toml` hangs the commands that read it
+
+- **Kind:** bug
+- **What goes wrong:** with `servers.toml` or `config.toml` a named
+  pipe (or a symlink to one), each command that reads the config
+  (`login`, `logout`, `tail`, `check` without an address, and the UI)
+  hangs at start with no error: `decode`
+  (`internal/config/config.go`) opens the file before `checkInfo` can
+  refuse it as "not a regular file", and opening a FIFO to read blocks
+  until a writer comes. `readLimited` (the
+  Preferences overlay's `Recheck`) opens it the same way, with no check.
+- **Where seen:** the code review of fix/servers-toml-limit,
+  2026-12-19, by reading the code; not seen in use.
+- **Severity:** low: only a FIFO the user made in their own config
+  directory.
+- **Fix:** fix lane: open with `O_NONBLOCK` (or Stat first and refuse a
+  file that is not regular before opening), in both readers; a test
+  with a FIFO that wants the "not a regular file" error, not a hang.
+
+### `WriteServers` reads `servers.toml` with no size limit
+
+- **Kind:** bug
+- **What goes wrong:** `WriteServers` (`internal/config/config.go`)
+  reads the file it replaces again with `os.ReadFile`, which has no
+  limit, only to look for its version line; `Load` refuses a file over
+  1 MiB. If the file grows past the limit between `UpdateServers`'
+  `Load` and that read (a hand edit or a generator that does not take
+  the lock), it is read whole into memory, then replaced.
+- **Where seen:** the code review of fix/servers-toml-limit,
+  2026-12-19, by reading the code; not seen in use.
+- **Severity:** low: needs a write to the file in that short window
+  by something that skips the lock.
+- **Fix:** fix lane: read it through `readCapped`, and refuse to
+  replace a file over the limit (as `Load` does); a test that a file
+  grown past the limit before `WriteServers` is left as it was.
 
 ## Before the first release
 
