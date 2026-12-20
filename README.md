@@ -182,6 +182,10 @@ and your replies; reactions come in the next versions. What it has:
   there (`/status`, `/mute` and `/unmute` say the server has no status
   or no mutes when its server frame lists no `status` either).
   Start a line with `//` to send a message that starts with `/`.
+  After a sign-out or a closed session, a message, a command and
+  `/nick` send nothing and keep the line: the bar says `<server> is not
+  signed in: nothing sent` (`/read` says `not connected`), and a bare
+  `/help` opens the local help.
   `/upload` and `/notify` come in a later version.
 - **Completing a command:** typing `/` as the first character of the
   draft opens a small list right above the input of apron-tui's own
