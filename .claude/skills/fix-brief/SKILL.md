@@ -95,9 +95,14 @@ Kind: fix
 ## Symptom
 
 What goes wrong, where (`uiState.Close`, `cmd/apron-tui/state.go`), how it
-was found, and its severity. It names, by its title, each
-`docs/BACKLOG.md` Bugs entry the fix closes (`fix-session` hides an
-entry by it). Any context the builder needs (why this is the
+was found, and its severity. It names, by its whole title in double
+quotes, each `docs/BACKLOG.md` Bugs entry the fix closes
+(`fix-session` hides an entry by it, and the run's checks fail while
+`check_brief.py --closed` finds it still listed: the fix removes it).
+One it closes only in part, which stays (updated), is followed by
+`(in part)`; a related entry it does not close is named in another
+section.
+Any context the builder needs (why this is the
 last write) goes here: nothing comes between the header and this section.
 
 ## Reproducing test

@@ -2,6 +2,7 @@
 """Check a slice or fix brief (docs/briefs/<id>.md) before anything builds from it.
 
 Usage: check_brief.py [--draft] [--json] [--staged] [--plan docs/PLAN.md] docs/briefs/<id>.md
+       check_brief.py --closed [--backlog docs/BACKLOG.md] docs/briefs/fix-<slug>.md
 
 The format is in .claude/skills/slice-brief/SKILL.md. This checks what a
 script can: the title and header lines, the sections in order, the
@@ -33,6 +34,18 @@ locally, no fetch) to the working tree against the same 80 columns:
 once the brief is built, a long line turns the run's checks red, which
 stopped one run before its reviews (M3.1b1, #366). Without an
 origin/main ref it refuses: it cannot tell which lines the branch adds.
+
+--closed checks a built fix branch instead, and nothing else: each
+docs/BACKLOG.md entry the brief's Symptom names, by its whole `### `
+title in double quotes (whitespace runs and line breaks count as one
+space; curly double quotes count as straight ones), must be gone from
+BACKLOG. The brief-to-pr workflow's checks run it: the fixed entry
+still listed came up in the reviews of 6 of 9 fix PRs (#476, #481,
+#486, #487, #489, #490). A title named without quotes, or outside the
+Symptom, is not read; nor is one followed by "(in part)" (a space
+before it or none), an entry the fix closes only in part and leaves
+listed. --backlog defaults to BACKLOG.md in the docs/ folder the brief
+is in, as --plan does.
 
 Exit status 0 with no output (or the brief as JSON with --json) when the
 brief passes; 1 with one problem per line on stderr when it does not; 2 on
@@ -528,12 +541,55 @@ def plan_line_problems(root, env, base="origin/main"):
             for n, w in md_line_length.long_lines(text, added)]
 
 
+def backlog_titles(text):
+    """Every `### ` heading of a BACKLOG text outside code fences, its
+    whitespace runs one space."""
+    titles = []
+    fence = False
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            fence = not fence
+            continue
+        if not fence and line.startswith("### "):
+            titles.append(" ".join(line[4:].split()))
+    return titles
+
+
+IN_PART = "(in part)"
+
+
+def closed_problems(path, backlog_path):
+    """For --closed: one problem per BACKLOG entry the fix brief's Symptom
+    names, in double quotes and whole, that backlog_path still lists. A
+    title followed by "(in part)" names an entry the fix closes only in
+    part, which stays (updated); the same title named again without it
+    still counts."""
+    with open(path, encoding="utf-8") as f:
+        b = parse(f.read())
+    if not FIX_ID.match(os.path.basename(path)[:-3] if path.endswith(".md") else "") or "Symptom" not in b["body"]:
+        return ["--closed takes a fix brief (docs/briefs/fix-<slug>.md, with a ## Symptom)"]
+    symptom = " ".join(" ".join(b["body"]["Symptom"]).split())
+    symptom = symptom.replace("\u201c", '"').replace("\u201d", '"')
+    with open(backlog_path, encoding="utf-8") as f:
+        titles = backlog_titles(f.read())
+    problems = []
+    for t in titles:
+        named = re.finditer(r'(?="%s"(\s?%s)?)' % (re.escape(t), re.escape(IN_PART)), symptom)
+        if t and t not in problems and any(m.group(1) is None for m in named):
+            problems.append(t)
+    return ["the Symptom names the docs/BACKLOG.md entry \"%s\", which is still listed: "
+            "the fix removes the entry it closes" % t for t in problems]
+
+
 def main(argv):
     args = argv[1:]
     as_json = False
     draft = False
     staged = False
+    closed = False
     plan = None
+    backlog = None
     paths = []
     while args:
         a = args.pop(0)
@@ -545,15 +601,30 @@ def main(argv):
             staged = True
         elif a == "--plan" and args:
             plan = args.pop(0)
+        elif a == "--closed":
+            closed = True
+        elif a == "--backlog" and args:
+            backlog = args.pop(0)
         elif a.startswith("-"):
             paths = []
             break
         else:
             paths.append(a)
-    if len(paths) != 1:
-        print(__doc__.strip().splitlines()[2], file=sys.stderr)
+    if len(paths) != 1 or (closed and (draft or staged or as_json or plan is not None)) or (backlog is not None and not closed):
+        print("\n".join(__doc__.strip().splitlines()[2:4]), file=sys.stderr)
         return 2
     path = paths[0]
+    if closed:
+        if backlog is None:
+            backlog = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "BACKLOG.md")
+        for p in (path, backlog):
+            if not os.path.isfile(p):
+                print("%s: no such file" % p, file=sys.stderr)
+                return 2
+        problems = closed_problems(path, backlog)
+        for p in problems:
+            print("%s: %s" % (path, p), file=sys.stderr)
+        return 1 if problems else 0
     if plan is None:
         plan = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "PLAN.md")
     if not os.path.isfile(path):
