@@ -375,6 +375,10 @@ func isIgnorable(r rune) bool {
 		(r >= 0xfff9 && r <= 0xfffb)
 }
 
+// Visible reports whether an Ident result shows anything: a rune other
+// than white space and the blank-looking U+2800 (as Name decides).
+func Visible(s string) bool { return visible(s) }
+
 // visible reports whether an Ident result shows anything: a rune other than
 // white space and the blank-looking U+2800.
 func visible(s string) bool {

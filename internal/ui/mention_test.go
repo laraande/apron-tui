@@ -198,6 +198,9 @@ func TestMentionsHighlightIsSent(t *testing.T) {
 				drawn = append(drawn, id)
 			}
 		}
+		// M3.3a2: a draft ending in an @ word opens the `@` popup, whose
+		// Enter chooses; this test is about the scan, so it is closed.
+		m.comp.closed = true
 		keys(m, "enter")
 		var sent []string
 		switch {
