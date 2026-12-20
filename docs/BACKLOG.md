@@ -229,28 +229,6 @@ lost data, a crash or a stall: the §9.10 list).
   for the `[≈]` rows; update `TestEmojiChoose` and add the same case for
   `/` and `#`.
 
-### The paging rows' hand check fails at its first check
-
-- **Kind:** bug
-- **What goes wrong:** `make handcheck` fails `handcheck/m2.4a2.hc`
-  at its first check, "scrolling to the top loads the page before,
-  under the older row": its last step, `see-not "m020"`, finds `m020`
-  on screen, since the whole history had loaded by then. The cause is
-  not confirmed: it may be the load ahead while scrolling (slice
-  M2.4a3, PR #187, 2026-12-11), which loads the next page when `g`
-  reaches the top, added after the scenario was written (2026-12-10).
-  Then the scenario is stale and the app is right; otherwise the pane
-  loads more than one page on `g`, a product bug.
-- **Where seen:** the hand check of the RoomList refactor
-  (refactor/roomlist-snapshot, PR #380), 2026-12-17; it fails the
-  same way on main (PR #378's head).
-- **Severity:** low: the paging works; the hand check of a PR that
-  runs this scenario reports a failure that is not its own.
-- **Fix:** fix lane: find which it is (the `--debug` frame log shows
-  each history request the pane makes on `g`); then change the
-  scenario's checks to what the load ahead shows, or fix the extra
-  load with a failing test first.
-
 ### A RoomList for each room that catches up
 
 - **Kind:** bug
@@ -424,27 +402,6 @@ lost data, a crash or a stall: the §9.10 list).
   `TestN102_MutesKeptOverSignIn`, `TestN102_StatusFrameAgainBeforeLive`,
   `TestNotifyMutes`, `TestQuiet`, `TestRoomScope` and
   `TestN103_TimedMuteEndsLocally`.
-
-### The Preferences and pause hand checks fail on old text
-
-- **Kind:** bug
-- **What goes wrong:** two hand-check scenarios look for Preferences
-  text that has changed. `handcheck/m2.2h1.hc` fails its first check at
-  `see "To change: create"`: with no config.toml the overlay now says
-  `To change: e creates it, …` (since slice M2.2h6, 2026-12-06,
-  `internal/ui/prefs.go`). `handcheck/m2.2h3.hc` fails its timed-mute
-  check at `see "p pauses" above "m in the sidebar mutes a room."`: the
-  footer's second part is not on screen after the scroll, so its pause
-  checks never run.
-- **Where seen:** the hand check of fix/status-drop-keeps-mutes,
-  2026-12-19, on the branch and against main's text; a copy of
-  m2.2h3 without that one line passed all 9 checks.
-- **Severity:** low: the app is right; a PR that runs these scenarios
-  reports failures that are not its own, and the pause checks go
-  unrun.
-- **Fix:** fix lane: update both scenarios to today's Preferences text
-  (the m2.2h3 footer check to what the box shows after the scroll),
-  and run them with `make handcheck`.
 
 ### A change's lost reply does not say it may have changed already
 
@@ -712,6 +669,31 @@ lost data, a crash or a stall: the §9.10 list).
 - **Fix:** fix lane: also wait until the room of the latest snapshot
   held is ready when it differs from the queue's room; a fakeserver
   test with B's recovery held back.
+
+### `TestInterruptRouterIgnore` can hang the `cmd/apron-tui` tests
+
+- **Kind:** bug
+- **What goes wrong:** after the end, the test sends two SIGINTs while
+  the editor's ignore is on and calls `undo()` at once
+  (`cmd/apron-tui/signals_test.go`, lines 159 to 166). An unbuffered
+  send returns when `route` has received the signal, before it reads
+  `quiet`, so `route` can see the undo, take the second SIGINT as a
+  kill and return. The send after the undo (line 174) then blocks
+  forever, and the package fails on the 10-minute test timeout with
+  no message of its own.
+- **Where seen:** CI of PR #505, `test (ubuntu-24.04-arm)` under
+  `-race`, 2026-12-20: `TestInterruptRouterIgnore (9m14s)`, the test
+  blocked in `chan send` at `signals_test.go:174`. The branch changed
+  no Go code.
+- **Severity:** low: the app is right (a real SIGINT racing an undo
+  may go either way); a PR's CI goes red with a failure that is not
+  its own.
+- **Fix:** fix lane: make the test wait until `route` has handled the
+  second SIGINT before the undo (a hook in `route`, or a third signal
+  whose handling is seen), and give its later sends a timeout so a
+  stuck `route` fails the test at once; with the race reproduced
+  first (a `runtime.Gosched` or a hook between the receive and the
+  read of `quiet`).
 
 ### `R` after a closed session retries into the ended session
 
