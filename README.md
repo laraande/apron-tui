@@ -1132,9 +1132,11 @@ wss://chat.example/ws
   in the server's order of preference.
   `sign-up` is left out when it is the same as `sign-in`.
 - `capabilities` are the features the server offers (spec section 4), in
-  alphabetical order so that two servers are easy to compare. A
-  long list goes on over several lines. An item with a comma in it is
-  shown in quotes, so it cannot pass for two.
+  alphabetical order so that two servers are easy to compare.
+
+A long `sign-in`, `sign-up` or `capabilities` list goes on over several
+lines, the label on the first only. An item with a comma in it is shown
+in quotes, so it cannot pass for two.
 
 Without an address, every server in `servers.toml` is checked, with a
 blank line between them; two spellings of one address are checked once,
