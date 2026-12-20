@@ -902,7 +902,14 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (#486) fixed a dozen bugs at the seams between them, each found by the
   review of the fix before it: a key at a handover, a repeat key after a
   late one, a signal and a key deciding differently, a wait no reader
-  covered.
+  covered. Left for this rewrite, from #486's last re-check: a `SIGINT`
+  in the token-lock wait with a token that is the only copy prints the
+  saving line, then the replace question ends at once as a no (a key
+  there shows the question); with `--register` a repeat key after a kept
+  sign-in is read at the lock wait (token saved, then cancelled) where
+  plain `login` drops it; a cancel key in the instant between the
+  question's drain and its prompt read answers it; and `"\x03\x03"` in
+  one read counts as one press.
 - **Proposal:** one reader for the whole sign-in, and the sign-in's step
   held in one place (connecting, a prompt, waiting for the server, the
   server done, saving a token that is the only copy, the replace
