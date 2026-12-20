@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 482,
+  "head": "5e844c94b91587f3707ea42302bea7bb6e495ccb",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "fed8e5b0f6b5b8571aad5317c9a1d78c801b2d6d",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-20T10:04:28-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.4a1.hc",
+      "sha256": "606293d181cf23488ffb09bf91810e7e534fd2ca8ca150abc45716399b2a94d8",
+      "checks": [
+        {
+          "label": "r on Bob's message: the badge says REPLY → Bob, the bar sits above the input, and the hint lists Enter and Esc",
+          "result": "pass"
+        },
+        {
+          "label": "Enter posts it with the quote under your name, and the input is plain INSERT",
+          "result": "pass"
+        },
+        {
+          "label": "r then Esc drops the reply and keeps the text; a second Esc enters selection mode",
+          "result": "pass"
+        },
+        {
+          "label": "a reply stays with its room's draft across a switch and back",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=482",
+  "published_by": "laraande"
+}
