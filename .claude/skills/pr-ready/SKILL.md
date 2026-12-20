@@ -9,8 +9,9 @@ The rules behind each step are in CLAUDE.md ("Git workflow", "Testing
 standard"), except two this skill holds: how deep each kind of PR is
 reviewed (the "Review table") and what is done with the findings (step
 3). This skill is the order to run them in. Keep the main thread
-for decisions and fixes; send long output to agents and take back only
-result lines and findings.
+for decisions, and for fixes only on a branch no workflow built (after
+a run, fixes go to agents too: "After a workflow run"); send long
+output to agents and take back only result lines and findings.
 
 ## 0. Before anything
 
@@ -116,7 +117,35 @@ final check (`make check`, and `rebase.py --dry-run yes` for the fold
 and `go test` on each commit), in agents. It pushes
 nothing, rebases nothing and opens no PR: the session that started it
 does the rest when the run returns, without stopping and without
-asking whether to go on. What the run returned says where to start:
+asking whether to go on.
+
+After the run, the main thread makes no fix itself. Each fix round
+goes to one `builder` agent, briefed as the run's fixer is: the
+worktree, the brief, the findings verbatim, step 3 to follow (it
+reads "3. Fixes" in this file), what the run's `fixes` already
+handled and how many of the 5 nits they used. A round is the findings
+of a review run again (item 3), a re-check's (item 4), the stale guide
+claims (item 2), an answer that changes something (item 8), a red
+`mark-ready.sh`, conform or coverage run (item 6), or a failed CI
+check (step 5). The agent returns `head`, `nontest_changed`, each
+finding as fixed (with its commits), deferred or dropped (each with
+its why), and its questions; the main thread takes back only that,
+and starts the re-check (step 4) in another agent when
+`nontest_changed` is true. The fold (`rebase.py`, `fix_lane.py
+move`), `mark-ready.sh`, the description and the PR stay in the main
+thread.
+
+Before each fix round and before the fold, look at the main context:
+past about 150k tokens, hand off (`handoff`) instead of going on.
+First write the run's returned object, with what this session did
+since (each round's return, the triage, the user's answers, the item
+to go on from), to `$(git -C <worktree> rev-parse
+--absolute-git-dir)/pr-ready-run.json`: outside the tree, so
+`mark-ready.sh`'s clean-tree check doesn't see it, and removed with
+the worktree. The next session reads that file in place of the run's
+return and goes on from the item it names.
+
+What the run returned says where to start:
 
 - **`status` `built`.** In this order:
   1. Read the branch's changed paths once for a protected one

@@ -61,20 +61,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   columns, the box caps), with a golden item at that width.
 - Size: S.
 
-### The main thread grows past 180k after a fix run
-
-- What hurt: after brief-to-pr returns, pr-ready's re-checks, folds
-  and fix rounds run in the main thread, so its context climbs. The six
-  fix sessions with a median of 184k or more used about 246M of the
-  293M tokens of nine fix PRs; the workflow's own agents cost about 1M
-  per run.
-- Evidence: #475, #477, #485, #486 (80.7M, median 221k), #487, #490;
-  analysis of 2026-12-20. Hits: 6.
-- Fix sketch: pr-ready sends each fix round after the run (with its
-  re-check) to an agent, and handoff happens at about 150k before a new
-  fold, not after the merge.
-- Size: M.
-
 ### Bugs found in a PR are folded in, adding rounds
 
 - What hurt: pre-existing or newly found bugs folded into an open fix

@@ -168,7 +168,9 @@ hand check, the checks (`make check`, conformance, coverage), the
 reviews its kind of PR calls for, the fixes, the fold and rebase, the
 description, and the watch on CI and the merge. For a slice or a fix
 the workflow has done the checks, the reviews and the fixes in its
-agents, and the skill's "After a workflow run" starts from its result;
+agents, and the skill's "After a workflow run" starts from its result
+(a fix after the run goes to an agent too, and the session hands off
+at about 150k tokens of main context);
 a tooling or docs branch runs the skill from the top. How deep the
 reviews go, by kind of PR, is in its "Review table".
 
