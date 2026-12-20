@@ -29,7 +29,7 @@ import (
 // exists is reported too: the doc should drop it.
 //
 // Records, never edited after the fact, are not living docs
-// (docRecords, the records of pr-ready step 0): the journal, the
+// (docRecords, the records of pr-ready step 0): HISTORY.md, the journal, the
 // chain's ledgers, the nits and pattern files, the briefs, the
 // 2026-12-01 reviews, the dated health reviews, the mockups, and test
 // data. A brief also names the files its slice is still to make, and
@@ -38,7 +38,7 @@ import (
 // docRecords are the path prefixes of docs that are records, not
 // living docs. docs/health/README.md is the one living doc under
 // docs/health/ (docHealthReview tells the two apart).
-var docRecords = []string{"docs/journal/", "docs/chain/", "docs/review/nits/",
+var docRecords = []string{"HISTORY.md", "docs/journal/", "docs/chain/", "docs/review/nits/",
 	"docs/review/patterns/", "docs/briefs/", "docs/reviews/", "docs/mockups/", "protocol/"}
 
 // docHealthReview matches a dated health review, docs/health/YYYY-MM-DD-*.md.
