@@ -17,7 +17,7 @@ import (
 // so that no test depends on the name of the one it runs on, and points
 // the private-hosts file at none, so that no test reads the user's, and
 // the runner's cache directory at a temporary one, so that no test
-// removes a run directory of the user's (closeRun).
+// removes a run directory of the user's (TestCloseRunRemovesItsRunDir).
 func TestMain(m *testing.M) {
 	testBase := filepath.Join(os.TempDir(), "handcheck-test-"+strconv.Itoa(os.Getpid()), "cache")
 	handcheckBase = func() (string, error) { return testBase, nil }

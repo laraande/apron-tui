@@ -197,10 +197,13 @@ Policy allows only that one), and works without it.
 Every run starts from nothing: aprond with `--store memory` on a free
 port of 127.0.0.1, and empty config and state folders for apron-tui in
 its window's run folder in the user cache directory
-(`~/Library/Caches/handcheck/run/<window>` on macOS), replaced by the
-next run in that window and removed when the window is closed (`make
-handcheck-close`, or `stale -close`). Each window has its own, so runs
-of parallel sessions leave each other's files alone. Before anything
+(`~/Library/Caches/handcheck/runs/<window>` on macOS), replaced by the
+next run in that window and removed by `make handcheck-close` or
+`stale -close`, and by nothing else: a window closed another way (`rex
+window close`, the rex app) leaves its folder. Each window label has
+its own, so runs of parallel sessions in windows of their own leave
+each other's files alone; two runs in windows of one label (or of
+labels that differ only in case, on macOS) share one. Before anything
 runs apron-tui (`login` too), the runner checks that `client-env`
 places both its config and its state there, and that every variable of
 it points into that folder, so apron-tui never reads your own config,
@@ -214,7 +217,9 @@ characters other than a-z and 0-9 made one `-` (`fix/foo-bar` →
 working in parallel, each in its own worktree, get one each unless
 their branches end in the same slug (`m2/sidebar` and `design/sidebar`).
 On `main` or a detached HEAD it is `hc-pr<n>` for `PR=<n>`, else
-`handcheck`; `-window` names another. `RUNNER=pr` uses the window of
+`handcheck`; `-window` names another, made of letters, digits, `.`,
+`_` and `-`, not starting with `.`, `_` or `-` (it names the run
+folder too). `RUNNER=pr` uses the window of
 the checkout it is run from. The runner makes the window when it is
 not there, and prints its name at the end. It keeps the panes as they
 ended, and the server runs on until the next run in that window, so

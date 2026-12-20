@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,15 +10,15 @@ import (
 	"testing"
 )
 
-// Each window has its own run directory, under run/ in the cache: parallel
+// Each window has its own run directory, under runs/ in the cache: parallel
 // sessions, each in its own window, never share one.
 func TestRunDirPerWindow(t *testing.T) {
 	base := t.TempDir()
-	a, err := runDir(base, "hc-a")
+	a, err := windowRunDir(base, "hc-a")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := runDir(base, "hc-b")
+	b, err := windowRunDir(base, "hc-b")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,8 +26,8 @@ func TestRunDirPerWindow(t *testing.T) {
 		t.Fatalf("both windows run in %s", a)
 	}
 	for _, d := range []string{a, b} {
-		if filepath.Dir(d) != filepath.Join(base, "run") {
-			t.Errorf("%s is not under %s", d, filepath.Join(base, "run"))
+		if filepath.Dir(d) != filepath.Join(base, "runs") {
+			t.Errorf("%s is not under %s", d, filepath.Join(base, "runs"))
 		}
 	}
 }
@@ -35,7 +36,7 @@ func TestRunDirPerWindow(t *testing.T) {
 // is refused, never joined into a path.
 func TestRunDirRefusesBadLabel(t *testing.T) {
 	for _, bad := range []string{"", ".", "..", "../x", "a/b", `a\b`, "-x", "a b", "hc\x00"} {
-		if d, err := runDir(t.TempDir(), bad); err == nil {
+		if d, err := windowRunDir(t.TempDir(), bad); err == nil {
 			t.Errorf("%q: run directory %s, want an error", bad, d)
 		}
 	}
@@ -143,8 +144,8 @@ func TestRemoveRunDir(t *testing.T) {
 	}
 }
 
-// The tests' runner cache is not the user's (TestMain), so closeRun in
-// the stale tests removes nothing of the user's.
+// The tests' runner cache is not the user's (TestMain), so closeRun in a
+// test removes nothing of the user's.
 func TestHandcheckBaseIsTemporaryInTests(t *testing.T) {
 	base, err := handcheckBase()
 	if err != nil {
@@ -152,5 +153,62 @@ func TestHandcheckBaseIsTemporaryInTests(t *testing.T) {
 	}
 	if cache, err := os.UserCacheDir(); err == nil && strings.HasPrefix(base, cache) {
 		t.Errorf("tests use the user's cache: %s", base)
+	}
+}
+
+// Closing a window (handcheck close, stale -close) closes its blocks and
+// then removes its run directory, never another window's; a window with
+// nothing left in it still loses its run directory.
+func TestCloseRunRemovesItsRunDir(t *testing.T) {
+	base, err := handcheckBase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine, err := freshRunDir(base, "hc-foo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := freshRunDir(base, "hc-other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(filepath.Join(base, "runs")) })
+	f := &fakeRex{
+		windows: `{"windows":[{"window_id":"w1","label":"hc-foo"},{"window_id":"w2","label":"hc-other"}]}`,
+		blocks:  `{"blocks":[{"block_id":"b1","label":"hc server","window_id":"w1"},{"block_id":"b2","label":"hc server","window_id":"w2"}]}`,
+	}
+	n, err := closeRun(&rexDriver{r: f, session: "s", window: "hc-foo"}, "self")
+	if err != nil || n != 1 {
+		t.Fatalf("closeRun = %d, %v", n, err)
+	}
+	if _, err := os.Stat(mine); !os.IsNotExist(err) {
+		t.Errorf("%s is left: %v", mine, err)
+	}
+	if _, err := os.Stat(other); err != nil {
+		t.Errorf("the other window's run directory is gone: %v", err)
+	}
+	// No window by that label any more: its run directory still goes.
+	empty := &fakeRex{windows: `{"windows":[]}`, blocks: `{"blocks":[]}`}
+	if n, err := closeRun(&rexDriver{r: empty, session: "s", window: "hc-other"}, ""); err != nil || n != 0 {
+		t.Fatalf("closeRun with no window = %d, %v", n, err)
+	}
+	if _, err := os.Stat(other); !os.IsNotExist(err) {
+		t.Errorf("%s is left: %v", other, err)
+	}
+}
+
+// A -window label no run directory can take stops a run and a close
+// before either fetches, builds or closes anything: the refusal comes
+// before the rex session is even looked for.
+func TestBadWindowLabelRefusedFirst(t *testing.T) {
+	t.Setenv("REX_BLOCK", "")
+	for _, args := range [][]string{
+		{"-window", "my check", "x.hc"},
+		{"close", "-window", "a/b"},
+	} {
+		err := run(args, nil, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "not a label a run directory can take") {
+			t.Errorf("%q: %v, want the label refused", args, err)
+		}
 	}
 }

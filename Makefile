@@ -31,7 +31,7 @@ help:
 	@echo "    RUNNER=pr             with the pull request's own runner (it adds a scenario command); never publishable"
 	@echo "    COMMENT=yes|no        post the report on the pull request without asking (default: ask)"
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
-	@echo "make handcheck-close      close the hand-check window a run here used (hc-<slug>) and stop its server; PR=73 or WINDOW=<label> as for the run"
+	@echo "make handcheck-close      close the hand-check window a run here used (hc-<slug>), stop its server and remove its run folder; PR=73 or WINDOW=<label> as for the run"
 	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
 	@echo "    DIR=<dir>             another directory for it"
 	@echo "make worktree-done BRANCH=fix/x  in the main checkout: remove fix/x's worktree and branch once its PR has merged and nothing is left in it"
@@ -84,7 +84,8 @@ handcheck:
 	go run ./tools/handcheck $(if $(RUNNER),with-pr-runner $(PR)) $(if $(PR),-pr $(PR)) $(if $(COMMENT),-comment $(COMMENT)) $(if $(PUBLISH),-publish $(PUBLISH)) $(HCFLAGS) $(HC)
 
 # The branch's hand-check window (hc-<slug>), every pane in it, by-hand
-# ones too: closing them stops the server (rex window close would not).
+# ones too: closing them stops the server (rex window close would not),
+# and its run folder is removed.
 handcheck-close:
 	go run ./tools/handcheck close $(if $(PR),-pr $(PR)) $(if $(WINDOW),-window $(WINDOW))
 

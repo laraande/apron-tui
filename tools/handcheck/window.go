@@ -53,7 +53,8 @@ func checkoutBranch(dir string) string {
 
 // closeCmd is `handcheck close`: it closes the branch's window (the one
 // a run with the same flags would use) and every block in it, so its
-// aprond and clients stop. With no branch to name it, the window would
+// aprond and clients stop, and removes the window's run directory
+// (closeRun) with the server log and client state in it. With no branch to name it, the window would
 // be the shared "handcheck", which may be another session's: then it
 // wants -window (make handcheck-close WINDOW=<label>).
 func closeCmd(args []string, stdout io.Writer) error {
@@ -76,6 +77,9 @@ func closeCmd(args []string, stdout io.Writer) error {
 		if *window == "handcheck" {
 			return fmt.Errorf("no branch to name the window (main or a detached HEAD): the handcheck window may be another session's; name it with make handcheck-close WINDOW=<label>")
 		}
+	}
+	if err := checkRunLabel(*window); err != nil {
+		return err
 	}
 	self := os.Getenv("REX_BLOCK")
 	*session = sessionOr(*session)
