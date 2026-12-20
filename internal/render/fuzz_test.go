@@ -1,8 +1,10 @@
 package render
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -22,6 +24,17 @@ func FuzzBody(f *testing.F) {
 		"see https://x.example/\u009d0;title\u009c ok", "see https://x.example/\x1b]0;title\x07 ok",
 		"x \x1b]0;\n\n# h\x07 y", "a\x1b]0;\n- item\x07", "```\n\x1b]0;\n```\nhidden\x07\n",
 		"[a](https://x.example/\x1b[1m) <https://x.example/\x1b[1m> \ue000\x1b[m",
+		"x &#27;]0;*@bob*&#7; y", "x &#x1B;]0;[@bob](https://e.example/)&#x07; y", "x &#x9d;0;*@bob*&#x9c; y",
+		"x &#27;]0;*@bob*\x07 y", "`&#27;[1m` see https://x.example/&#27;[1m \\&#27;]0;*@bob*&#7;", "[a](https://x.example/&#27;[1m)",
+		"&#27;\\&#27;]0;*@bob*&#7;", "\x1b\\&#27;]0;[@bob](https://e.example/)&#7;", "&#27;[\\&#27;]0;*@bob*&#7;",
+		"&#x9b;\\&#27;]0;*@bob*&#7;", "x \x1b]0;hidden&NewLine;*@bob* &#65;",
+		"&#27;\\\\&#27;]0;*@bob*&#7;", "&#27;\\\\\\&#27;]0;*@bob*&#7;", "\x1b[\\\\\\\\&#27;]0;*@bob*&#7;",
+		"&#27;]0;title\nmore text \\&#7; end *@bob*", "\x1b]0;title\nmore text \\&#7; end",
+		"&#x9d;title\nsee `\\&#27;` here", "&#27;Ptitle\nx \\&#x9c; y \\&#24; z", "\u009ftitle\nx \\&#27;\\ y",
+		"&#27;]0;title\nmore \\&#7; end &#7; after",
+		"&#x9d;title\n*@bob* &#x9d;\\&#7; end", "&#x9d;title\n*@bob* &#x9b;\\&#27;]0;x",
+		"&#x9d;title\nmore \\&#7; end &#x9d;\\&#7; *@bob*", "&#x9d;\\&#7;&#x9d;\\&#7;&#x9d;\\&#7;",
+		"&#x9d;\\&#10;&#x9d;\\&#10;\n\\&#7;",
 	} {
 		f.Add(c, uint8(30))
 	}
@@ -99,4 +112,59 @@ func lineUntouched(s string) bool {
 		kept.WriteString(p.Text.String())
 	}
 	return kept.String() == s
+}
+
+// FuzzMarkdownEscapeReference: an escape sequence spelled with character
+// references draws as the same sequence written as raw bytes, whatever
+// markdown is around it and inside it, so no mention, URL or link comes
+// from inside one (fix-charref-escape-markdown, C10). The text around and
+// inside holds no `&`, `\` or control, so the raw drawing is exact.
+func FuzzMarkdownEscapeReference(f *testing.F) {
+	forms := [][4]string{
+		{"&#27;]0;", "&#7;", "\x1b]0;", "\x07"},
+		{"&#x9d;", "&#x9c;", "\u009d", "\u009c"},
+		{"&#27;]0;", "&#27;\\", "\x1b]0;", "\x1b\\"},
+		{"&#0027;]0;", "&#X07;", "\x1b]0;", "\x07"},
+		// A CSI whose final byte is a backslash, an escaped backslash, an OSC.
+		{"&#27;[\\\\\\&#27;]0;", "&#7;", "\x1b[\\\\\\\x1b]0;", "\x07"},
+	}
+	for _, c := range [][3]string{
+		{"x ", "*@bob*", " y"}, {"x ", "[@bob](https://e.example/)", " y"}, {"`", "a", "`"},
+		{"[", "a", "](https://x.example/)"}, {"see https://x.example/", "t", " ok"}, {"**", "a** b", ""},
+		{"x ", "a\\", " *@bob* y"}, {"x ", "\\\\*a", "* y"},
+	} {
+		for form := range uint8(len(forms)) {
+			f.Add(c[0], c[1], c[2], form)
+		}
+	}
+	f.Fuzz(func(t *testing.T, before, inside, after string, form uint8) {
+		// A backslash inside the sequence is part of it and escapes
+		// nothing, so inside may hold one (design §9.1).
+		if !plainPart(before, false) || !plainPart(inside, true) || !plainPart(after, false) {
+			return
+		}
+		fm := forms[int(form)%len(forms)]
+		ref := before + fm[0] + inside + fm[1] + after
+		raw := before + fm[2] + inside + fm[3] + after
+		for _, ph := range []bool{false, true} {
+			if want, got := mdLines(raw, ph), mdLines(ref, ph); fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Errorf("%q, placeholders %v:\nreference %+v\nraw       %+v", ref, ph, got, want)
+			}
+		}
+	})
+}
+
+// plainPart reports whether p is valid UTF-8 with no `&`, C0 or C1
+// control or DEL, and no `\` unless backslash, so it neither starts nor
+// ends a reference or an escape.
+func plainPart(p string, backslash bool) bool {
+	if !utf8.ValidString(p) || len(p) > 200 {
+		return false
+	}
+	for _, r := range p {
+		if r == '&' || (r == '\\' && !backslash) || r < 0x20 || (r >= 0x7f && r <= 0x9f) {
+			return false
+		}
+	}
+	return true
 }

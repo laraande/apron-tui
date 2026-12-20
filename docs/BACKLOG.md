@@ -647,30 +647,6 @@ lost data, a crash or a stall: the §9.10 list).
   (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
   a parallel walk; both orders in `TestMentionAcrossInlines`.
 
-### A character reference can make an escape that markdown draws the inside of
-
-- **Kind:** bug
-- **What goes wrong:** markdown takes each escape sequence out of the
-  source before it parses (fix-markdown-escape-hidden-text), but a
-  character reference that makes one is resolved by goldmark inside each
-  text node, after the parse. So `&#27;]0;*@bob*&#7;` draws `@bob` as
-  a mention, in italics, where the escape it spells would hide it; a
-  reference to ESC or a C1 control is still removed as one `␛`
-  (`TestMentionNotInEscapeReference`), but the elements around it were
-  parsed with its inside in view.
-- **Where seen:** the build of fix-markdown-escape-hidden-text
-  (2026-12-20), by a probe; older than that fix.
-- **Severity:** medium (the user, 2026-12-20): needs a hostile sender,
-  who can type `&#27;` as easily as a raw ESC; hidden text can show as
-  a mention or an openable link, as in the bug
-  fix-markdown-escape-hidden-text fixed. No raw byte reaches the
-  terminal.
-- **Fix:** fix lane: resolve the references that make a control
-  character before the marker step, so the escape they spell is taken
-  out with the others. That also turns `&#27;` written inside a code
-  span into `␛`, so the brief says which shapes change (the user's
-  decision, 2026-12-20: its own entry).
-
 ### `/nick`, a `//` command and a send queue into an ended session
 
 - **Kind:** bug
