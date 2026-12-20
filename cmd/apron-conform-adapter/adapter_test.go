@@ -51,6 +51,18 @@ func fakeApronTUI(args []string) int {
 			fmt.Fprintln(os.Stderr, "Sign in to Example")
 			fmt.Fprintln(os.Stderr, "login: the sign-in was declined")
 			return 1
+		case "signedinfirst":
+			// The first login ends at once; a later one waits.
+			b, _ := os.ReadFile(os.Getenv("FAKE_RECORD"))
+			if strings.Count(string(b), "run login") <= 1 {
+				fmt.Fprintln(os.Stderr, "Signed in to Example as @ada.")
+				return 0
+			}
+		case "signedin":
+			// The sign-in ends without a redirect from the driver, as
+			// after the user signed in elsewhere.
+			fmt.Fprintln(os.Stderr, "Signed in to Example as @ada.")
+			return 0
 		}
 		fmt.Fprintln(os.Stderr, "1. Open this link in a browser on any device:")
 		fmt.Fprintln(os.Stderr, "")
@@ -552,5 +564,208 @@ func TestN58_DoneBeforeHandover(t *testing.T) {
 	close(sawDone)
 	if got := <-order; got != "done, then the request" {
 		t.Error(got)
+	}
+}
+
+// A redirect after login has ended gets one reply, an error, and nothing
+// is handed over: neither pasted on the closed stdin nor loaded in the
+// listener that is gone.
+func TestRedirect_AfterLoginEnded(t *testing.T) {
+	for _, paste := range []bool{true, false} {
+		t.Run(fmt.Sprintf("paste=%v", paste), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			h := newHarness(t, paste, "FAKE_MODE=signedin")
+			serverAt(srv, `{"apron":10,"auth":["external","token"]}`)
+			h.mustDo(fmt.Sprintf(`{"cmd":"connect","id":"d1","url":%q}`, srv.URL))
+			h.mustDo(`{"cmd":"sign_in","id":"d2","scheme":"external"}`)
+			// The login must have ended before the redirect, so that the
+			// redirect meets an ended login, not a running one.
+			h.a.mu.Lock()
+			p := h.a.login
+			h.a.mu.Unlock()
+			if p == nil {
+				t.Fatal("no login after sign_in")
+			}
+			select {
+			case <-p.done:
+			case <-time.After(10 * time.Second):
+				t.Fatal("login did not end")
+			}
+			// Port 1 is closed: a load fails at once, as a paste on the
+			// closed stdin does.
+			r, _ := h.do(`{"cmd":"redirect","id":"d3","url":"http://127.0.0.1:1/callback?code=c&state=s"}`)
+			if r["event"] != "error" || r["message"] != "no sign-in is waiting for a redirect" {
+				t.Errorf("reply %v, want the error that no sign-in is waiting", r)
+			}
+			// A URL the running login would refuse for its own reason
+			// (a line break when pasted, not loopback http when loaded)
+			// gets the same error: no login is waiting at all.
+			for _, u := range []string{"http://127.0.0.1:1/c\nx", "http://example.com/c"} {
+				r, _ := h.do(fmt.Sprintf(`{"cmd":"redirect","id":"d5","url":%q}`, u))
+				if r["event"] != "error" || r["message"] != "no sign-in is waiting for a redirect" {
+					t.Errorf("%q: reply %v, want the error that no sign-in is waiting", u, r)
+				}
+			}
+			// Any event of the handover would come before the reply to a
+			// later command.
+			_, others := h.do(`{"cmd":"no_such_command","id":"d4"}`)
+			for _, e := range others {
+				t.Errorf("a second reply to the redirect: %v", e)
+			}
+		})
+	}
+}
+
+// A login that failed, and a null redirect after a login ended.
+func TestRedirect_AfterLoginDeclined(t *testing.T) {
+	for _, paste := range []bool{true, false} {
+		t.Run(fmt.Sprintf("paste=%v", paste), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			h := newHarness(t, paste, "FAKE_MODE=decline")
+			serverAt(srv, `{"apron":10,"auth":["external","token"]}`)
+			h.mustDo(fmt.Sprintf(`{"cmd":"connect","id":"d1","url":%q}`, srv.URL))
+			_, others := h.do(`{"cmd":"sign_in","id":"d2","scheme":"external"}`)
+			var e map[string]any
+			if len(others) == 0 {
+				e = h.next()
+			} else {
+				e = others[0]
+			}
+			if e["event"] != "stopped" {
+				t.Fatalf("event %v, want stopped", e)
+			}
+			// No wait for the process: the login's end is marked before
+			// its stopped event goes out.
+			r, _ := h.do(`{"cmd":"redirect","id":"d3","url":"http://127.0.0.1:1/callback?code=c&state=s"}`)
+			if r["event"] != "error" || r["message"] != "no sign-in is waiting for a redirect" {
+				t.Errorf("reply %v, want the error that no sign-in is waiting", r)
+			}
+			r, others = h.do(`{"cmd":"redirect","id":"d4","url":null}`)
+			if r["event"] != "done" || len(others) != 0 {
+				t.Errorf("null redirect: %v then %v", r, others)
+			}
+		})
+	}
+}
+
+// A new sign_in after an ended login gets the redirect, pasted or loaded
+// in the new login's listener.
+func TestRedirect_NewLoginAfterEnded(t *testing.T) {
+	for _, paste := range []bool{true, false} {
+		t.Run(fmt.Sprintf("paste=%v", paste), func(t *testing.T) {
+			got := make(chan string, 1)
+			ls := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				got <- r.URL.RequestURI()
+				_, _ = io.WriteString(w, "ok") // the test cannot act on a failed write
+			}))
+			defer ls.Close()
+			srv := fakeserver.Start(t)
+			h := newHarness(t, paste, "FAKE_MODE=signedinfirst", "FAKE_LINK=http://127.0.0.1:9/a")
+			serverAt(srv, `{"apron":10,"auth":["external","token"]}`)
+			h.mustDo(fmt.Sprintf(`{"cmd":"connect","id":"d1","url":%q}`, srv.URL))
+			h.mustDo(`{"cmd":"sign_in","id":"d2","scheme":"external"}`)
+			h.a.mu.Lock()
+			p := h.a.login
+			h.a.mu.Unlock()
+			if p == nil {
+				t.Fatal("no login after sign_in")
+			}
+			select {
+			case <-p.done:
+			case <-time.After(10 * time.Second):
+				t.Fatal("first login did not end")
+			}
+			h.mustDo(`{"cmd":"sign_in","id":"d3","scheme":"external"}`)
+			u := ls.URL + "/callback?code=c&state=s"
+			h.mustDo(fmt.Sprintf(`{"cmd":"redirect","id":"d4","url":%q}`, u))
+			if paste {
+				if got := h.waitRecord("pasted "); got != "pasted "+u {
+					t.Errorf("%q, want the URL pasted into the new login", got)
+				}
+				return
+			}
+			select {
+			case r := <-got:
+				if r != "/callback?code=c&state=s" {
+					t.Errorf("listener got %q", r)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("the new login's listener was not loaded")
+			}
+		})
+	}
+}
+
+// atStopped is the adapter's output: when the stopped event is written,
+// it runs onStopped then, while the login's watch is still in its emit.
+type atStopped struct {
+	onStopped func()
+}
+
+func (w *atStopped) Write(b []byte) (int, error) {
+	if strings.Contains(string(b), `"event":"stopped"`) && w.onStopped != nil {
+		w.onStopped()
+	}
+	return len(b), nil
+}
+
+// A redirect sent as the stopped event goes out already meets an ended
+// login: the end is marked before the event, not after it.
+func TestRedirect_AtStoppedEvent(t *testing.T) {
+	for _, paste := range []bool{true, false} {
+		t.Run(fmt.Sprintf("paste=%v", paste), func(t *testing.T) {
+			exe, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := &atStopped{}
+			a, err := newAdapter(config{
+				bin: exe, root: t.TempDir(), paste: paste, rpID: "localhost",
+				out: w, log: io.Discard,
+				env: []string{"FAKE_APRON_TUI=1", "FAKE_MODE=decline", "FAKE_RECORD=" + filepath.Join(t.TempDir(), "record"), "GOCOVERDIR=" + t.TempDir()},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var handover func()
+			var rerr error
+			var p *proc
+			ran, current := false, false
+			// The redirect waits until a.login is p: start's watch may
+			// emit stopped before the test sets it, and a nil a.login
+			// would refuse the redirect without reading p.ended.
+			set := make(chan struct{})
+			w.onStopped = func() {
+				ran = true
+				<-set
+				a.mu.Lock()
+				current = a.login == p
+				a.mu.Unlock()
+				u := "http://127.0.0.1:1/callback?code=c&state=s"
+				handover, rerr = a.redirect(context.Background(), &u)
+			}
+			p, err = a.start("login", "login", "ws://127.0.0.1:1/")
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.mu.Lock()
+			a.login = p
+			a.mu.Unlock()
+			close(set)
+			select {
+			case <-p.done:
+			case <-time.After(10 * time.Second):
+				t.Fatal("login did not end")
+			}
+			if !ran {
+				t.Fatal("no stopped event")
+			}
+			if !current {
+				t.Fatal("the redirect ran while a.login was not the ended login")
+			}
+			if handover != nil || rerr == nil || rerr.Error() != "no sign-in is waiting for a redirect" {
+				t.Errorf("redirect at the stopped event: handover %v, error %v; want the error that no sign-in is waiting", handover != nil, rerr)
+			}
+		})
 	}
 }

@@ -44,7 +44,10 @@ import (
 //   - redirect: load the URL in login's loopback listener, as the browser
 //     does on the same machine, or with --paste write it to login's stdin.
 //     That is login's paste path without a terminal: the same paste
-//     parser, without raw mode or bracketed paste.
+//     parser, without raw mode or bracketed paste. A redirect with a URL
+//     when no login is running (none started, or it has ended) gets the
+//     error "no sign-in is waiting for a redirect", and nothing is handed
+//     over.
 //   - done for redirect goes out before the handover (N58).
 //   - login ending with an error is stopped: the sign-in ended, and waits
 //     for the user.
@@ -91,6 +94,7 @@ type proc struct {
 
 	mu      sync.Mutex
 	stopped bool   // the adapter stopped it: its end is not reported
+	ended   bool   // it has exited: set before its end is reported
 	last    string // its last non-empty line on stderr
 }
 
@@ -419,6 +423,17 @@ func (a *adapter) redirect(ctx context.Context, raw *string) (func(), error) {
 	a.mu.Lock()
 	p := a.login
 	a.mu.Unlock()
+	if p != nil {
+		p.mu.Lock()
+		ended := p.ended
+		p.mu.Unlock()
+		if ended {
+			// The login has ended: nothing waits for the URL. ended is
+			// set before the stopped event, so a redirect sent on that
+			// event meets it (done closes only after the event).
+			p = nil
+		}
+	}
 	if p == nil {
 		return nil, errors.New("no sign-in is waiting for a redirect")
 	}
@@ -518,6 +533,7 @@ func (a *adapter) watch(p *proc, stderr io.Reader) {
 	}
 	err := p.cmd.Wait()
 	p.mu.Lock()
+	p.ended = true
 	stopped, last := p.stopped, p.last
 	p.mu.Unlock()
 	if stopped {

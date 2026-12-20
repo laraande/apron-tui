@@ -107,20 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### The conformance adapter answers a redirect after its login ended
-
-- **Kind:** bug
-- **What goes wrong:** once a `login` has ended, its process stays in
-  `a.login` (cmd/apron-conform-adapter/adapter.go), so a later
-  `redirect --paste` replies `done`, then writes to the closed stdin
-  and replies `error: pasting the redirect: broken pipe` for the same
-  command: the driver gets two replies.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code; the conformance suite does not send that order today.
-- **Severity:** low: the test driver only.
-- **Fix:** the fix lane (`cmd/apron-conform-adapter`): reply "no sign-in
-  is waiting" when the login has ended; a test.
-
 ### Ctrl+C at `login`'s replace question is a no, not a cancel
 
 - **Kind:** bug
@@ -750,6 +736,27 @@ lost data, a crash or a stall: the §9.10 list).
   dropped, and the minimum height lowered to about 4. This changes
   DESIGN 8.1, so the user decides the layout first; then the fix lane
   (fix-brief), with a golden at each short height.
+
+### The conformance adapter answers twice a redirect that outlives its login
+
+- **Kind:** bug
+- **What goes wrong:** a `redirect` with a URL sent after `login` has
+  exited but before the adapter marks it ended
+  (cmd/apron-conform-adapter/adapter.go) still replies `done`, then
+  an `error` event for the same command (`pasting the redirect` or
+  `loading the redirect`): the driver gets two replies. The window
+  opens when the process exits: the adapter marks a login ended only
+  once `watch` has read the last of its stderr and `cmd.Wait`
+  returned, and it stays open through the handover, which runs after
+  `done` by N58, so the check cannot close it. A
+  redirect after the login has ended gets one reply since
+  fix/conform-redirect-after-login.
+- **Where seen:** that fix's brief (Out of scope), by reading the
+  code; the conformance suite does not send that order today.
+- **Severity:** low: the test driver only, and a narrow race.
+- **Fix:** the fix lane (`cmd/apron-conform-adapter`): such as no
+  error event for a handover that fails because the login has ended
+  since `done`; a test.
 
 ## Before the first release
 
