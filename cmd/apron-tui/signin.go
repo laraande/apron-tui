@@ -45,6 +45,9 @@ type pageSignIn struct {
 	server        proto.Server
 	keyCancel     atomic.Bool // a cancel key was pressed outside a prompt
 	guardCancel   atomic.Bool // a guard took a cancel key in this sign-in; never reset
+	// keepToken: the new token is the only copy (N55): a cancel key typed
+	// before the replace question does not end the sign-in unasked.
+	keepToken bool
 
 	store       *auth.Store
 	stored      auth.Account // the stored account, if any
@@ -948,8 +951,10 @@ func hostOf(s string) string {
 // (cancelsBeforeQuestion). A cancel key is dropped, and the question
 // asked, when a guard took one in this sign-in and the sign-in still went
 // on (s.guardCancel): the server had already signed in, the kept line was
-// printed, and the key is the user pressing it again. Other keys typed
-// before the question are dropped. A closed key channel is a plain no.
+// printed, and the key is the user pressing it again. With the only copy
+// of the new token (s.keepToken, N55) a cancel key typed before the
+// question is dropped too: the question is asked, and a cancel key at it
+// cancels. Other keys typed before the question are dropped. A closed key channel is a plain no.
 func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr error, newUser string) bool {
 	s.kept, s.keptFile = stored, readErr != nil
 	// Keys typed before the question, after the last guard ended, are
@@ -962,7 +967,7 @@ func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr erro
 	for drained := false; !drained; {
 		select {
 		case b, ok := <-s.keys:
-			if ok && s.cancelsBeforeQuestion(b) {
+			if ok && s.cancelsBeforeQuestion(b) && !s.keepToken {
 				s.replaceCancel = true
 				return false
 			}

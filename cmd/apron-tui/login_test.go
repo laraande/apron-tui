@@ -96,6 +96,7 @@ type loginOpts struct {
 	dialBare func(context.Context, client.Config) (*client.Bare, error)
 	// afterFinish, afterLock and lockWaiting are loginEnv's hooks.
 	afterFinish, afterLock, lockWaiting func()
+	afterLockWait                       func(keys <-chan []byte)
 }
 
 func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
@@ -133,6 +134,7 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 		env.dialBare = opts.dialBare
 	}
 	env.afterFinish, env.afterLock, env.lockWaiting = opts.afterFinish, opts.afterLock, opts.lockWaiting
+	env.afterLockWait = opts.afterLockWait
 	if opts.noTTY {
 		env.tty = nil
 	}
@@ -3254,5 +3256,48 @@ func TestLoginSignalAfterYesWithUnreadableFileCancels(t *testing.T) {
 	e := r.stderr.String()
 	if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "not stored: ") || !strings.Contains(e, "login: the token of @ada was not stored") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+}
+
+// With the only copy of the new token (N55), a cancel key typed before the
+// replace question, with the lock free (here: after the lock wait's reader
+// ended), does not end the sign-in unasked: it is dropped, the question is
+// asked, and y stores the token. A cancel key at the question still
+// cancels, with warnLost's note.
+func TestN55_CancelKeyBeforeQuestionKeepsNewToken(t *testing.T) {
+	for _, answer := range []string{"y", "\x03"} {
+		t.Run(fmt.Sprintf("%q", answer), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			var r *loginRun
+			var once sync.Once
+			hook := func(keys <-chan []byte) {
+				once.Do(func() {
+					r.term.typeKeys(t, "\x03")
+					for i := 0; len(keys) == 0 && i < 400; i++ {
+						time.Sleep(5 * time.Millisecond) // the key reaches the channel
+					}
+				})
+			}
+			r = startLogin(t, loginOpts{stateDir: sd, afterLockWait: hook}, "--guest", srv.URL)
+			c := srv.Accept()
+			c.SendServer(`{"apron":10,"auth":["webauthn","token","guest"]}`)
+			f, _ := expectAuth(t, c)
+			c.Reply(f.ID, adaResult)
+			waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+			r.term.typeKeys(t, answer)
+			code := r.wait(t)
+			e := r.stderr.String()
+			a, ok := storedAccount(t, sd, srv.URL)
+			if answer == "y" {
+				if code != 0 || !ok || a.UserID != "ada" {
+					t.Errorf("exit %d, stored %+v %v:\n%s", code, a, ok, e)
+				}
+				return
+			}
+			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "login: the token of @ada was not stored") || a.UserID != "bob" {
+				t.Errorf("exit %d, outcome %+v, stored %+v:\n%s", code, r.outcome, a, e)
+			}
+		})
 	}
 }

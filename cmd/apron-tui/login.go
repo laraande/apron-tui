@@ -96,6 +96,9 @@ type loginEnv struct {
 	// afterLock is a test hook: called when the token lock has been taken
 	// while the reader of its wait still runs; nil: none.
 	afterLock func()
+	// afterLockWait is a test hook: called when a lock wait's reader has
+	// ended, with the keys it left; nil: none.
+	afterLockWait func(keys <-chan []byte)
 	// lockWaiting is a test hook: called once the reader of a lock wait
 	// runs, before the lock is awaited; nil: none.
 	lockWaiting func()
@@ -450,6 +453,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	saveCtx, stopSaying, release := ctx, func() bool { return true }, func() {}
 	said := make(chan struct{}) // closed when the saving line is done
 	keep := lost
+	s.keepToken = keep
 	var sayOnce sync.Once
 	saving := func() {
 		sayOnce.Do(func() {
@@ -623,6 +627,9 @@ func (s *pageSignIn) lockWithKeys(store *auth.Store, readKeys func() bool, cance
 		}
 		close(stop)
 		<-done
+		if s.env.afterLockWait != nil {
+			s.env.afterLockWait(s.keys)
+		}
 		if err == nil && !keep && pressed.Load() {
 			// The key came as the lock was taken: it still cancels.
 			h.Unlock()
