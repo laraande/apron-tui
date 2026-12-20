@@ -779,27 +779,6 @@ lost data, a crash or a stall: the §9.10 list).
   (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
   a parallel walk; both orders in `TestMentionAcrossInlines`.
 
-### `login` asks the replace question a second time with no keys
-
-- **Kind:** bug
-- **What goes wrong:** `saveAccount` (cmd/apron-tui/login.go) can ask
-  twice in one sign-in: a yes over an account file that does not read,
-  or over another user's account, and then a `login` run at the same
-  time stores another user's account before the lock is taken again.
-  The `ask` wrapper in `finishLogin` stops the key reader after every
-  question (B6), so the second "Replace it with @ada? [y/N]" reads a
-  stopped key channel: it shows and at once ends as a no ("not stored:
-  the stored account of @carol was kept", exit 1), and a key typed
-  there, a cancel key too, is never read.
-- **Where seen:** the code review of the fix-login-replace-ctrl-c run
-  (2026-12-20), by reading the code; older than that fix.
-- **Severity:** low: needs two `login` runs at once; the outcome is a
-  no, so nothing is overwritten.
-- **Fix:** fix lane: stop the keys after `saveAccount` returns (it
-  already does, after the store) instead of after each question, or in
-  the wrapper only after a no; a test that writes a third account
-  between the two questions and answers the second.
-
 ### A cancel key during `login`'s wait for the token lock waits for the lock
 
 - **Kind:** bug

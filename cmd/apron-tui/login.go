@@ -385,11 +385,22 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	// with --replace; without a terminal nobody is asked.
 	var ask func(string, error, string) bool
 	var asking atomic.Bool // the replace question is open
+	// F5: the key reader stops after the first question (B6), so a second
+	// one, after another login run changed the account again, could not be
+	// answered: it is not asked, and the save ends as when nobody can be
+	// asked (below).
+	var answered bool
+	var unasked *skippedQuestion
 	switch {
 	case s.flags.replace:
 		ask = func(string, error, string) bool { return true }
 	case s.raw:
 		ask = func(stored string, readErr error, newUser string) bool {
+			if answered {
+				unasked = &skippedQuestion{stored, readErr}
+				return false
+			}
+			answered = true
 			asking.Store(true)
 			yes := s.askReplace(ctx, stored, readErr, newUser)
 			if ctx.Err() == nil {
@@ -456,6 +467,15 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	s.stopKeys()
 	var oe *auth.OtherUserError
 	var ue *unreadableError
+	if unasked != nil && errors.Is(err, errNotReplaced) {
+		// F5: the question that was not asked ends as when nobody can be
+		// asked.
+		if unasked.readErr != nil {
+			err = &unreadableError{unasked.readErr}
+		} else {
+			err = &auth.OtherUserError{Stored: unasked.stored}
+		}
+	}
 	switch {
 	case err != nil && ctx.Err() != nil && !keep:
 		// A signal during the question or the wait for the lock.
@@ -593,6 +613,12 @@ func (s *pageSignIn) warnLost(lost bool, user string) {
 func (s *pageSignIn) mayAskReplace(user string) bool {
 	old, ok, err := s.store.Load(s.addr)
 	return err != nil || ok && old.UserID != "" && old.UserID != user && !auth.Replaceable(old)
+}
+
+// skippedQuestion is a replace question that was not asked (F5).
+type skippedQuestion struct {
+	stored  string
+	readErr error
 }
 
 // errNotReplaced: the user kept the stored account of another user.

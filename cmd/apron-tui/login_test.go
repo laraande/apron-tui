@@ -2426,3 +2426,85 @@ func TestLoginGuardLeftoverCancelKeyIsNotReplaceCancel(t *testing.T) {
 		})
 	}
 }
+
+// BACKLOG "login asks the replace question a second time with no keys":
+// after a yes, another login run changes the stored account again (to
+// yet another user's, or to a file that does not read) before this run
+// stores. The reader has stopped by then (B6), so nobody could answer a
+// second question: it is not printed, and the sign-in ends as when
+// nobody can be asked (exit 1, not cancelled, nothing stored), with
+// warnLost's note only when the new token was the only copy.
+func TestLoginReplaceNoSecondQuestion(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		then  string // what the other run leaves: "carol" or "unreadable"
+		lost  bool
+		wants []string
+	}{
+		{"carol", "carol", false, []string{"login: not stored: the stored account of this server is @carol's. --replace replaces it."}},
+		{"carol lost", "carol", true, []string{"login: not stored: the stored account of this server is @carol's. --replace replaces it.", "login: the token of @ada was not stored"}},
+		{"unreadable", "unreadable", false, []string{"login: not stored: ", "login: --replace writes over it, or apron-tui logout "}},
+		{"unreadable lost", "unreadable", true, []string{"login: not stored: ", "login: --replace writes over it, or apron-tui logout ", "login: the token of @ada was not stored"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			var args []string
+			if tt.lost {
+				args = []string{"--token", "inv_X"}
+			}
+			r := startLogin(t, loginOpts{stateDir: sd}, append(args, srv.URL)...)
+			if tt.lost {
+				c := srv.Accept()
+				c.SendServer(passkeyServer)
+				f, _ := expectAuth(t, c)
+				c.Reply(f.ID, adaResult)
+			} else {
+				c := begin(t, r, srv, passkeyServer)
+				q := r.link(t, 1)
+				r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+				finish(t, c, q, "C", adaResult)
+			}
+			waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+			h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.term.typeKeys(t, "y")
+			waitKeysStopped(t, r, h)
+			// The other run's write, while this one waits for the lock.
+			if tt.then == "carol" {
+				if err := h.Save(auth.Account{Scheme: "token", Token: "CAROL", UserID: "carol"}); err != nil {
+					h.Unlock()
+					t.Fatal(err)
+				}
+			} else {
+				unreadableAccount(t, path, "mode")
+			}
+			before, _ := os.ReadFile(path)
+			h.Unlock()
+			code := r.wait(t)
+			e := r.stderr.String()
+			if code != 1 || r.outcome.cancelled {
+				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+			}
+			if n := strings.Count(e, "Replace it with"); n != 1 {
+				t.Errorf("the replace question was printed %d times:\n%s", n, e)
+			}
+			for _, w := range tt.wants {
+				if !strings.Contains(e, w) {
+					t.Errorf("missing %q:\n%s", w, e)
+				}
+			}
+			if lost := strings.Contains(e, "login: the token of @ada was not stored"); lost != tt.lost {
+				t.Errorf("lost note %v:\n%s", lost, e)
+			}
+			if strings.Contains(e, "was kept") {
+				t.Errorf("a 'was kept' line:\n%s", e)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Error("the account file changed")
+			}
+		})
+	}
+}
