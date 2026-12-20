@@ -194,6 +194,12 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		gctx, end = s.guard(ctx)
 		b, err = s.dial(gctx)
 		end()
+		if err == nil && s.keyCancel.Load() {
+			// As after the first dial: a cancel key read as the redial
+			// ended still cancels, before anything is sent.
+			b.Close()
+			err = errCancelled
+		}
 		if err != nil {
 			return signInResult{}, err
 		}

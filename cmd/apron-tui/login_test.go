@@ -92,6 +92,8 @@ type loginOpts struct {
 	width    int  // the terminal's width in columns; 0: unknown
 	// ctx is the run's parent context; nil: the test's.
 	ctx context.Context
+	// dialBare replaces client.DialBare; nil: it.
+	dialBare func(context.Context, client.Config) (*client.Bare, error)
 }
 
 func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
@@ -124,6 +126,9 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 		},
 		goos: opts.goos,
 		wait: wait,
+	}
+	if opts.dialBare != nil {
+		env.dialBare = opts.dialBare
 	}
 	if opts.noTTY {
 		env.tty = nil
@@ -2504,6 +2509,59 @@ func TestLoginReplaceNoSecondQuestion(t *testing.T) {
 			}
 			if after, _ := os.ReadFile(path); string(after) != string(before) {
 				t.Error("the account file changed")
+			}
+		})
+	}
+}
+
+// BACKLOG "A cancel key during login's redial is not acted on": the
+// connection died while the token prompt was open, so run dials again
+// under a guard; a cancel key read during that redial cancels the
+// sign-in as one during the first dial does, though the dial itself
+// succeeds: the new connection is closed and nothing is sent on it.
+func TestLoginCancelKeyDuringRedial(t *testing.T) {
+	for _, key := range []string{"\x03", "\x04", "\x1b"} {
+		t.Run(fmt.Sprintf("%q", key), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			var dials atomic.Int32
+			redialing, release := make(chan struct{}), make(chan struct{})
+			dial := func(ctx context.Context, cfg client.Config) (*client.Bare, error) {
+				if dials.Add(1) == 2 {
+					close(redialing)
+					<-release
+					// The dial succeeds although the key was read.
+					ctx = context.WithoutCancel(ctx)
+				}
+				return client.DialBare(ctx, cfg)
+			}
+			r := startLogin(t, loginOpts{dialBare: dial}, "--token-stdin", srv.URL)
+			c := srv.Accept()
+			c.SendServer(passkeyServer)
+			waitFor(t, r.stderr, "Token (not shown) > ")
+			c.Close()
+			time.Sleep(100 * time.Millisecond)
+			r.term.typeKeys(t, "st_X\r")
+			select {
+			case <-redialing:
+			case <-time.After(10 * time.Second):
+				t.Fatalf("no redial:\n%s", r.stderr.String())
+			}
+			r.term.typeKeys(t, key)
+			time.Sleep(100 * time.Millisecond)
+			close(release)
+			c2 := srv.Accept()
+			c2.SendServer(passkeyServer)
+			code := r.wait(t)
+			e := r.stderr.String()
+			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") {
+				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+			}
+			if strings.Contains(e, "Signing in...") || strings.Contains(e, "already signed in") {
+				t.Errorf("a sign-in was sent:\n%s", e)
+			}
+			c2.ExpectClosed()
+			if _, ok := storedAccount(t, r.stateDir, srv.URL); ok {
+				t.Error("an account was stored")
 			}
 		})
 	}

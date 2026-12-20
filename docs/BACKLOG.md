@@ -829,28 +829,6 @@ lost data, a crash or a stall: the §9.10 list).
   the reset turns the late cancel into going on with the passkey: say
   which the fix picks.
 
-### A cancel key during `login`'s redial is not acted on
-
-- **Kind:** bug
-- **What goes wrong:** when the connection died while the sign-in
-  chose a method or read a token, `run` (cmd/apron-tui/signin.go)
-  dials again under a `guard`, but unlike the first dial it never
-  checks `keyCancel` after a dial that returned no error. A `Ctrl+C`,
-  `Ctrl+D` or `Esc` typed during that redial is not acted on: a token
-  or guest sign-in is still sent, and `direct` then wrongly prints
-  "The server had already signed in when the key was pressed: the
-  sign-in is kept." (and later cancel keys typed before the replace
-  question are dropped); a passkey sign-in cancels only at `round`'s
-  begin.
-- **Where seen:** the re-check of the fix-login-replace-ctrl-c run
-  (2026-12-20), by reading the code; older than that fix.
-- **Severity:** low: needs a connection that died during the prompt
-  and a key typed in the redial's short window.
-- **Fix:** fix lane: after the redial, do what the first dial does
-  (`if err == nil && s.keyCancel.Load()`: close and return
-  `errCancelled`); a test that types a cancel key while the redial
-  runs.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
