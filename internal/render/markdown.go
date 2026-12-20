@@ -2,6 +2,7 @@ package render
 
 import (
 	"bytes"
+	"maps"
 	"regexp"
 	"strconv"
 	"strings"
@@ -372,6 +373,20 @@ func (r *mdRenderer) inlines(n ast.Node, a attr) []span {
 		first = nil
 	}
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		// A URL autolink that holds an escape is no URL (F3): its text
+		// joins the run, so its mentions are read with the whole run, as
+		// plain text reads them (an ID runs on through the `.` or `_`
+		// that linkify cut off the URL).
+		if al, ok := c.(*ast.AutoLink); ok && al.AutoLinkType != ast.AutoLinkEmail {
+			if lt, ok := r.markedAutoLink(al); ok {
+				if first == nil {
+					first = c
+				}
+				last = c
+				text.WriteString(lt)
+				continue
+			}
+		}
 		t, ok := c.(*ast.Text)
 		if !ok {
 			flush()
@@ -460,11 +475,15 @@ func (r *mdRenderer) edge(n ast.Node, last bool) (rune, bool) {
 		if s == "" {
 			return 0, false
 		}
+		var c rune
 		if last {
-			c, _ := utf8.DecodeLastRuneInString(s)
-			return c, true
+			c, _ = utf8.DecodeLastRuneInString(s)
+		} else {
+			c, _ = utf8.DecodeRuneInString(s)
 		}
-		c, _ := utf8.DecodeRuneInString(s)
+		if r.o.esc != nil && c == r.o.esc.r {
+			c = 0x1b // a marker is drawn as its escape sequence is
+		}
 		return c, true
 	}
 	switch n := n.(type) {
@@ -494,13 +513,16 @@ func (r *mdRenderer) edge(n ast.Node, last bool) (rune, bool) {
 	case *ast.Image:
 		return ' ', true
 	case *ast.AutoLink:
+		if t, ok := r.markedAutoLink(n); ok {
+			return ends(t)
+		}
 		return ends(string(n.Label(r.src)))
 	case *ast.Link:
 		if len(n.Destination) > 0 {
 			// What link() draws (linkForm): the label then `<url>`, the URL
 			// alone when the label is the URL, `<url>` for an empty label.
 			// The label's own first character is its children's.
-			label := sanitize.Block(r.label(n)).String()
+			label := sanitize.Block(r.o.expand(r.label(n))).String()
 			dest := r.o.restore(unescape(n.Destination))
 			if last || linkForm(label, sanitize.URL(dest), dest) != linkLabel {
 				var b strings.Builder
@@ -614,6 +636,8 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 			return sp
 		}
 		r.prev = ""
+		// One that holds a marker never comes here: inlines writes its
+		// text into the text run (markedAutoLink).
 		u := r.o.restore(string(n.URL(r.src)))
 		return r.o.url(sanitize.URL(u), u, a)
 	case *ast.Image:
@@ -635,6 +659,28 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		}
 		return nil
 	}
+}
+
+// markedAutoLink is the text of a URL autolink that holds a marker, and
+// whether it holds one (F3): a URL that holds an escape sequence is no
+// URL, as in plain text, so inlines writes it into the text run as the
+// text it is, with the brackets of an angle-bracket autolink. edge reads
+// its ends from the same text.
+func (r *mdRenderer) markedAutoLink(n *ast.AutoLink) (string, bool) {
+	label := n.Label(r.src)
+	if !r.o.hasMark(string(label)) {
+		return "", false
+	}
+	// The label is r.src[off:off+len(label)] (goldmark's segment); a URL
+	// that linkify found never starts after a `<` (its triggers are a
+	// space, a line's start, `*`, `_`, `~` and `(`), so a `<` before it is
+	// an angle-bracket autolink's.
+	off := cap(r.src) - cap(label)
+	if len(label) > 0 && off > 0 && off+len(label) < len(r.src) && &r.src[off] == &label[0] &&
+		r.src[off-1] == '<' && r.src[off+len(label)] == '>' {
+		return "<" + string(label) + ">", true
+	}
+	return string(label), true
 }
 
 // unescape resolves backslash escapes and entity and numeric character
@@ -754,17 +800,13 @@ func hold(s string, o Options) (string, Options) {
 	if !lone && strings.IndexByte(s, 0) < 0 {
 		return strings.ReplaceAll(s, "\r\n", "\n"), o
 	}
-	used := map[rune]bool{}
-	for i, c := range s {
-		used[c] = true
-		if c == '&' {
-			// unescape's references, which reference reads in at most
-			// 34 bytes.
-			if d, n := reference([]byte(s[i:min(len(s), i+40)])); n > 0 {
-				for _, u := range d {
-					used[u] = true
-				}
-			}
+	used := usedRunes(s)
+	if o.esc != nil {
+		// The escape sequences markEscapes took out are put back before
+		// the stand-ins are (restore), so a stand-in is no character they
+		// hold either.
+		for _, q := range o.esc.seqs {
+			maps.Copy(used, usedRunes(q))
 		}
 	}
 	free := func() rune {
@@ -800,9 +842,129 @@ func hold(s string, o Options) (string, Options) {
 	return b.String(), o
 }
 
+// usedRunes is the runes s holds as themselves or as a character reference
+// (unescape's references, which reference reads in at most 34 bytes).
+func usedRunes(s string) map[rune]bool {
+	used := map[rune]bool{}
+	for i, c := range s {
+		used[c] = true
+		if c == '&' {
+			if d, n := reference([]byte(s[i:min(len(s), i+40)])); n > 0 {
+				for _, u := range d {
+					used[u] = true
+				}
+			}
+		}
+	}
+	return used
+}
+
+// escMarks is the escape sequences that markEscapes took out of a markdown
+// source: seqs[i] is the bytes of each one written as the rune r, the
+// decimal i, and r again (one number per distinct sequence).
+type escMarks struct {
+	r    rune
+	seqs []string
+}
+
+// markEscapes readies markdown s for goldmark: each escape sequence of s
+// (sanitize.EscapeRanges) becomes a marker of plain characters that
+// markdown can neither start, end nor split an element in (F1): a
+// private-use rune that s holds neither as itself nor as a character
+// reference, the sequence's number, and the rune again. Text drawn from
+// the parse has the sequences put back (Options.restore), so they are
+// drawn as plain text draws them: one ␛, nothing inside styled. s with its
+// line ends normalized is at most MaxMarkdownBytes (bodyText); s itself is
+// at most twice that, with Options.Placeholders, which keeps each \r\n.
+// Even 16 KiB is too short to hold all 6400 private-use runes (3 bytes
+// each), so one is always free. It runs before hold, which picks its stand-ins
+// clear of the sequences' characters too. A marker is at most 10 bytes
+// (two 3-byte runes and a number below 8192), so the parsed source is at
+// most ten times s (design §9.10).
+func markEscapes(s string, o Options) (string, Options) {
+	escs := sanitize.EscapeRanges(s)
+	if len(escs) == 0 {
+		return s, o
+	}
+	used := usedRunes(s)
+	var m rune
+	for c := rune(0xE000); c <= 0xF8FF; c++ {
+		if !used[c] {
+			m = c
+			break
+		}
+	}
+	if m == 0 {
+		return s, o
+	}
+	em := &escMarks{r: m}
+	// One number per distinct sequence, so that two copies of a sequence
+	// are one marker: a link label that holds one still matches its
+	// reference definition's (CommonMark 4.7).
+	num := map[string]int{}
+	var b strings.Builder
+	b.Grow(len(s))
+	at := 0
+	for _, e := range escs {
+		q := s[e[0]:e[1]]
+		i, ok := num[q]
+		if !ok {
+			i = len(em.seqs)
+			num[q] = i
+			em.seqs = append(em.seqs, q)
+		}
+		b.WriteString(s[at:e[0]])
+		b.WriteRune(m)
+		b.WriteString(strconv.Itoa(i))
+		b.WriteRune(m)
+		at = e[1]
+	}
+	b.WriteString(s[at:])
+	o.esc = em
+	return b.String(), o
+}
+
+// expand puts the escape sequences back where markEscapes put markers.
+func (o Options) expand(s string) string {
+	if o.esc == nil || !strings.ContainsRune(s, o.esc.r) {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	mk := string(o.esc.r)
+	for {
+		i := strings.Index(s, mk)
+		if i < 0 {
+			break
+		}
+		b.WriteString(s[:i])
+		rest := s[i+len(mk):]
+		j := strings.Index(rest, mk)
+		n, err := 0, error(nil)
+		if j >= 0 {
+			n, err = strconv.Atoi(rest[:j])
+		}
+		if j < 0 || err != nil || n < 0 || n >= len(o.esc.seqs) {
+			b.WriteString(mk)
+			s = rest
+			continue
+		}
+		b.WriteString(o.esc.seqs[n])
+		s = rest[j+len(mk):]
+	}
+	b.WriteString(s)
+	return b.String()
+}
+
+// hasMark reports whether s holds a marker of markEscapes.
+func (o Options) hasMark(s string) bool {
+	return o.esc != nil && strings.ContainsRune(s, o.esc.r)
+}
+
 // restore swaps the stand-ins of hold back for the \r and NUL they stand
 // for; with none, s is returned as it is.
 func (o Options) restore(s string) string {
+	s = o.expand(s)
 	if o.held.cr != 0 {
 		s = strings.ReplaceAll(s, string(o.held.cr), "\r")
 	}

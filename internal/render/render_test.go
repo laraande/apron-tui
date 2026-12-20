@@ -574,3 +574,47 @@ func TestWrapClustersFromTable(t *testing.T) {
 		t.Fatalf("%d lines, widths %v", len(lines), ws)
 	}
 }
+
+// An escape sequence in markdown is drawn as plain text draws it: one ␛,
+// or with Options.Placeholders its ESC as a placeholder and the rest as
+// written. No markdown element starts, ends or is styled inside it, so
+// what the server hid there (a mention, an openable link, a heading, a
+// list item, a fenced block's end) is not drawn. Each case has no
+// markdown outside its escape, so the markdown drawing must equal the
+// plain one, span for span.
+func TestMarkdownEscapeDrawnAsPlain(t *testing.T) {
+	for _, text := range []string{
+		"x \x1b]0;*@bob*\x07 y",                        // emphasis: a mention
+		"x \x1b]0;[@bob](https://e.example/)\x07 y",    // a link: an openable URL
+		"see https://x.example/\u009d0;title\u009c ok", // a bare URL over a C1 OSC
+		"see www.x.example/\u009b31m ok",               // a bare www over a C1 CSI
+		"see https://x.example/\x1b]0;title\x07 ok",    // a bare URL against an ESC OSC: the ␛ kept
+		"x \x1b]0;`@bob`\x07 y",                        // a code span
+		"x \x1b]0;\n\n# h\x07 y",                       // a heading after a blank line
+		"a\x1b]0;\n- item\x07",                         // a list item
+	} {
+		for _, ph := range []bool{false, true} {
+			o := Options{Width: 80, Placeholders: ph}
+			want := Body(Message{Text: text, Mentions: plain("bob")}, o)
+			got := Body(Message{Text: text, Markdown: true, Mentions: plain("bob")}, o)
+			if fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Errorf("%q, placeholders %v:\nmarkdown %+v\nplain    %+v", text, ph, got, want)
+			}
+		}
+	}
+}
+
+// An escape sequence that runs over a fenced block's closing fence keeps
+// the text after the fence inside it: none of it is drawn.
+func TestMarkdownEscapeOverFence(t *testing.T) {
+	for _, ph := range []bool{false, true} {
+		lines := Body(Message{Text: "```\n\x1b]0;\n```\nhidden\x07\n", Markdown: true}, Options{Width: 80, Placeholders: ph})
+		for _, l := range lines {
+			for _, s := range l.spans {
+				if strings.Contains(s.text, "hidden") && s.attr&attrShown == 0 {
+					t.Errorf("placeholders %v: %q drawn as text in %q", ph, s.text, l.Text())
+				}
+			}
+		}
+	}
+}

@@ -165,7 +165,7 @@ func hostEnd(text, host string) int {
 // end too.
 func (o Options) line(raw string, a attr) []span {
 	if !o.Placeholders {
-		return []span{{sanitize.Line(raw).String(), a}}
+		return []span{{sanitize.Line(o.expand(raw)).String(), a}}
 	}
 	return shown(sanitize.LineShown(o.restore(raw), o.ASCII), a, false, 0)
 }
@@ -268,7 +268,7 @@ func (o Options) blockAfter(prev, raw string, a attr) ([]span, string) {
 	}
 	var sp []span
 	if !o.Placeholders {
-		if s := sanitize.Block(prev + raw).String(); strings.HasPrefix(s, prev) {
+		if s := sanitize.Block(prev + o.expand(raw)).String(); strings.HasPrefix(s, prev) {
 			sp = []span{{s[len(prev):], a}}
 		}
 	} else if ps := sanitize.BlockShown(prev+o.restore(raw), o.ASCII); len(ps) > 0 &&
@@ -311,7 +311,7 @@ func tailCluster(spans []span, prev string) string {
 // o.Placeholders, as sanitize.BlockShown shows it (shown).
 func (o Options) block(raw string, a attr) []span {
 	if !o.Placeholders {
-		return []span{{sanitize.Block(raw).String(), a}}
+		return []span{{sanitize.Block(o.expand(raw)).String(), a}}
 	}
 	return shown(sanitize.BlockShown(o.restore(raw), o.ASCII), a, true, 0)
 }

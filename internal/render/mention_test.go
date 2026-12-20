@@ -458,9 +458,18 @@ func TestMentionNotInEscape(t *testing.T) {
 	}
 	// A mention beside an escape is still one.
 	styledAs(t, Message{Text: "\x1b[1m@bob\x1b[m", Mentions: plain("bob")}, attrMention, "@bob")
-	// ... also when the escape is the neighbor node's text in markdown.
-	for _, text := range []string{"*x\x1b*[@bob", "*x\u009b*@bob"} {
-		styledAs(t, Message{Text: text, Markdown: true, Mentions: plain("bob")}, attrMention, "@bob")
+	// ... also in markdown, where `\x1b*[` is one escape and makes no
+	// emphasis (TestMarkdownEscapeMentions checks the drawing).
+	styledAs(t, Message{Text: "*x\x1b*[@bob", Markdown: true, Mentions: plain("bob")}, attrMention, "@bob")
+	// A CSI that takes `@` as its final byte takes it in markdown too: the
+	// escape is read as in plain text, `*x\u009b*@` and then `bob`
+	// (F4, 2026-12-20).
+	for _, md := range []bool{false, true} {
+		m := Message{Text: "*x\u009b*@bob", Markdown: md, Mentions: plain("bob")}
+		styledAs(t, m, attrMention)
+		if got := Body(m, Options{Width: 80})[0].Text(); got != "▏ *x\u241bbob" {
+			t.Errorf("markdown %v: drawn %q", md, got)
+		}
 	}
 }
 

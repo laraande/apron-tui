@@ -17,9 +17,18 @@ func FuzzBody(f *testing.F) {
 	}
 	f.Add("&#27;[2J\x1b]8;;https://e.example\x07x\x1b]8;;\x07", uint8(12))
 	f.Add("**e**\u0301 *\u200d*\u200c**\u0301x** `x`\u0301 &#27;**\u0301** \u0085**\u0301**", uint8(20))
+	for _, c := range []string{
+		"x \x1b]0;*@bob*\x07 y", "x \x1b]0;[@bob](https://e.example/)\x07 y",
+		"see https://x.example/\u009d0;title\u009c ok", "see https://x.example/\x1b]0;title\x07 ok",
+		"x \x1b]0;\n\n# h\x07 y", "a\x1b]0;\n- item\x07", "```\n\x1b]0;\n```\nhidden\x07\n",
+		"[a](https://x.example/\x1b[1m) <https://x.example/\x1b[1m> \ue000\x1b[m",
+	} {
+		f.Add(c, uint8(30))
+	}
 	f.Add("| a | b |\n|---|---|\n| 1 | 2 |", uint8(5))
 	f.Add("> - > - > 1. ```\ncode\n```", uint8(7))
 	f.Fuzz(func(t *testing.T, text string, width uint8) {
+		used := usedRunes(text)
 		for _, mode := range goldenModes {
 			o := mode.o
 			o.Width = int(width)
@@ -28,6 +37,7 @@ func FuzzBody(f *testing.F) {
 				for _, l := range Body(m, o) {
 					checkLine(t, l, o)
 					checkSpans(t, l)
+					checkPrivateUse(t, l, used)
 				}
 				// The reply bar's quote (slice M3.4a1, B6): one line that
 				// sanitize leaves as it is (LineShown, as Line cuts a long one),
@@ -43,10 +53,23 @@ func FuzzBody(f *testing.F) {
 				for _, l := range View(m, v) {
 					checkGutterless(t, l, v)
 					checkSpans(t, l)
+					checkPrivateUse(t, l, used)
 				}
 			}
 		}
 	})
+}
+
+// checkPrivateUse: the line holds no private-use character that the text
+// does not hold, as itself or as a character reference, so no marker of
+// markEscapes or stand-in of hold is drawn in place of what it stands for.
+func checkPrivateUse(t *testing.T, l Line, used map[rune]bool) {
+	t.Helper()
+	for _, r := range l.Text() {
+		if r >= 0xE000 && r <= 0xF8FF && !used[r] {
+			t.Errorf("private-use %U drawn, not in the text: %q", r, l.Text())
+		}
+	}
 }
 
 // checkSpans: the runs draw the line's text, when it is safe as a whole.
