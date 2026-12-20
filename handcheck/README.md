@@ -213,8 +213,11 @@ A session that ends before that leaves its window open.
 `go run ./tools/handcheck stale` lists this rex session's `hc-*`
 windows whose pull requests have all merged or closed: those whose
 branch names the window (`hc-<slug>`) or whose number does
-(`hc-pr<N>`), among the newest 300. A window that an open pull request
-names, or that none names, is kept. `make worktree-prune`, in a rex
+(`hc-pr<N>`, a fork's pull request too), among the newest 300. A
+window is kept when an open pull request names it, when none does, or
+when a local branch names it that no merged or closed pull request
+came from (`chore/reused`, after `fix/reused` merged).
+`make worktree-prune`, in a rex
 terminal, then asks for each whether to close it (as
 `make handcheck-close` does), and `/maintain` lists them (its list 8).
 

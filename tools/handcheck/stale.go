@@ -41,21 +41,21 @@ const prLimit = 300
 
 // staleWindows picks, from the window labels given, in their order, the
 // hand-check windows whose pull requests have all merged or closed. A
-// window's pull requests are those whose branch names it (hc-<slug>,
-// windowLabel) or whose number does (hc-pr<N>, a run on main or a
-// detached HEAD), from this repository only. A window that an open pull
-// request names, or that none names (a branch with no pull request yet,
-// a -window of someone's own), is kept.
-func staleWindows(labels []string, prs []prState) []staleWindow {
+// window's pull requests are those of this repository whose branch names
+// it (hc-<slug>, windowLabel) and those, a fork's too, whose number does
+// (hc-pr<N>, a run on main or a detached HEAD). A window is kept when an
+// open pull request names it, when none does (a branch with no pull
+// request yet, a -window of someone's own), or when a local branch
+// (branches) names it that is no merged or closed pull request's branch:
+// a new branch whose name ends as an older merged one's did
+// (chore/reused after fix/reused) may be running in it.
+func staleWindows(labels []string, prs []prState, branches []string) []staleWindow {
 	named := map[string][]prState{}
 	for _, p := range prs {
-		if p.Cross {
-			continue
-		}
-		if l := windowLabel(p.Head, ""); l != "handcheck" {
+		if l := windowLabel(p.Head, ""); !p.Cross && l != "handcheck" {
 			named[l] = append(named[l], p)
 		}
-		pl := "hc-pr" + strconv.Itoa(p.Number)
+		pl := windowLabel("", strconv.Itoa(p.Number))
 		named[pl] = append(named[pl], p)
 	}
 	var got []staleWindow
@@ -66,10 +66,19 @@ func staleWindows(labels []string, prs []prState) []staleWindow {
 		}
 		open := false
 		newest := ps[0]
+		heads := map[string]bool{}
 		for _, p := range ps {
 			open = open || strings.EqualFold(p.State, "open")
 			if p.Number > newest.Number {
 				newest = p
+			}
+			if !p.Cross {
+				heads[p.Head] = true
+			}
+		}
+		for _, b := range branches {
+			if windowLabel(b, "") == l && !heads[b] {
+				open = true
 			}
 		}
 		if !open {
@@ -77,6 +86,23 @@ func staleWindows(labels []string, prs []prState) []staleWindow {
 		}
 	}
 	return got
+}
+
+// listBranches is this repository's local branches, from git. Tests
+// replace it.
+var listBranches = func() ([]string, error) {
+	cmd := exec.Command("git", "for-each-ref", "--format=%(refname:short)", "refs/heads/")
+	cmd.Env = cleanGitEnv(os.Environ())
+	out, err := cmd.Output()
+	if err != nil {
+		msg := err.Error()
+		var ee *exec.ExitError
+		if errors.As(err, &ee) && len(ee.Stderr) > 0 {
+			msg = strings.TrimSpace(string(ee.Stderr))
+		}
+		return nil, fmt.Errorf("git for-each-ref: %s", msg)
+	}
+	return strings.Fields(string(out)), nil
 }
 
 // listPRs is the repository's newest pull requests, of any state, from
@@ -141,8 +167,9 @@ func (d *rexDriver) windowLabels() ([]string, error) {
 // one line each, and changes nothing. With -close it asks, for each, on
 // the terminal, and closes those said yes to as `handcheck close` does
 // (every block in the window but this terminal's, which stops their
-// programs); with no terminal to ask on, it keeps them all. A gh or rex
-// failure is an error, never an empty list.
+// programs); with no terminal to ask on, it keeps them all. A gh, git or
+// rex failure is an error, never an empty list; a window that fails to
+// close is named, and the others are still asked about.
 func staleCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 	fs := flag.NewFlagSet("handcheck stale", flag.ContinueOnError)
 	closeThem := fs.Bool("close", false, "ask, for each window listed, whether to close it")
@@ -166,7 +193,11 @@ func staleCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	stale := staleWindows(labels, prs)
+	branches, err := listBranches()
+	if err != nil {
+		return err
+	}
+	stale := staleWindows(labels, prs, branches)
 	sort.SliceStable(stale, func(i, j int) bool { return stale[i].PR < stale[j].PR })
 	if len(stale) == 0 {
 		fmt.Fprintln(stdout, "No hand-check window of a merged or closed pull request.")
@@ -180,6 +211,7 @@ func staleCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	self := os.Getenv("REX_BLOCK")
 	in := bufio.NewReader(stdin)
+	var failed []string
 	for _, w := range stale {
 		if !isTerminal() {
 			fmt.Fprintf(stdout, "no terminal to ask on: kept %s (#%d %s)\n", w.Label, w.PR, w.State)
@@ -193,10 +225,18 @@ func staleCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 		}
 		wd := &rexDriver{r: d.r, session: d.session, window: w.Label}
 		n, err := wd.closeWindow(self)
-		if err != nil {
-			return err
+		switch {
+		case err != nil:
+			fmt.Fprintf(stdout, "could not close %s: %v\n", w.Label, err)
+			failed = append(failed, w.Label)
+		case n == 0:
+			fmt.Fprintf(stdout, "No %s window, or nothing in it to close.\n", w.Label)
+		default:
+			fmt.Fprintf(stdout, "Closed the %s window's %d panes.\n", w.Label, n)
 		}
-		fmt.Fprintf(stdout, "Closed the %s window's %d panes.\n", w.Label, n)
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("could not close: %s", strings.Join(failed, ", "))
 	}
 	return nil
 }
