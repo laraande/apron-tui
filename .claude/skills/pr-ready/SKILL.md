@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the reviews its kind of PR calls for (code, security and spec for product code; one code review for tooling; for docs and records only one pass for private data and security claims), with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for a slice or fix the brief-to-pr workflow built, in the session that started the run ("After a workflow run"); for other code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
+description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the reviews its kind of PR calls for (code, security and spec for product code; one code review for tooling; for docs and records only one pass for private data and security claims), with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for a slice or fix the brief-to-pr workflow built, in the session that started the run, or the next one after a handoff at about 150k tokens ("After a workflow run"); for other code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
 ---
 
 # pr-ready: checks, reviews, and the PR
@@ -9,8 +9,9 @@ The rules behind each step are in CLAUDE.md ("Git workflow", "Testing
 standard"), except two this skill holds: how deep each kind of PR is
 reviewed (the "Review table") and what is done with the findings (step
 3). This skill is the order to run them in. Keep the main thread
-for decisions and fixes; send long output to agents and take back only
-result lines and findings.
+for decisions, and for fixes only on a branch no workflow built (after
+a run, fixes go to agents too: "After a workflow run"); send long
+output to agents and take back only result lines and findings.
 
 ## 0. Before anything
 
@@ -53,7 +54,8 @@ result lines and findings.
   pushed branch, a plain commit (step 3). CLAUDE.md
   changes only with the user's OK on its old and new text. A branch
   a builder agent built (slice-brief, fix-brief) also brings the stale
-  guide claims its builder listed and could not fix; fix them here.
+  guide claims its builder listed and could not fix; fix them here
+  (in a fix round: "After a workflow run").
 - Pick the PR's row in the review table below. A PR (or a file) that
   matches more than one row takes, in each column, the strictest value of
   the rows it matches.
@@ -116,7 +118,43 @@ final check (`make check`, and `rebase.py --dry-run yes` for the fold
 and `go test` on each commit), in agents. It pushes
 nothing, rebases nothing and opens no PR: the session that started it
 does the rest when the run returns, without stopping and without
-asking whether to go on. What the run returned says where to start:
+asking whether to go on.
+
+After the run, the main thread makes no fix itself, except a brief
+change (item 8; the builder never changes the brief) and the
+rearranging of commits the fold asks for. Every other fix goes to one
+`builder` agent at a time (a fix round), with model `opus`, as the
+run's fixer has, and briefed as that fixer is: the worktree, the
+brief, the findings verbatim, step 3 to follow (it reads "3. Fixes"
+in this file), what the run's `fixes` already handled and how many of
+the 5 nits they used, and, in place of builder.md's "The end", to
+return only what is listed below. Rounds come from any finding or red
+after the run, such as a review run again or run for the first time,
+the checklist pass read by hand (item 3), a re-check (item 4), the
+stale guide claims (step 0, item 2), the hand check (item 5), an
+answer that changes something (item 8), a red `mark-ready.sh`,
+conform or coverage run (item 6), a `red` run whose cause is in the
+branch, or a failed CI check (step 5). The agent returns `head`,
+`nontest_changed`, each finding as fixed (with its commits), deferred
+or dropped (each with its why), and its questions; the main thread
+takes back only that, and starts the re-check (step 4) in another
+agent when `nontest_changed` is true. The fold (`rebase.py`,
+`fix_lane.py move`), `mark-ready.sh`, the description and the PR stay
+in the main thread.
+
+Before each fix round and before the fold, look at the main context:
+past about 150k tokens, hand off (`handoff`) instead of going on.
+First write the run's returned object, with what this session did
+since (each round's return, the triage, the user's answers, and where
+to go on: an item of `built`, or a step, such as step 5's CI watch on
+PR #n, which the next session starts again), to `$(git -C <worktree>
+rev-parse --absolute-git-dir)/pr-ready-run.json`: outside the tree, so
+it stays out of `git status`, of a `git add -A` and of `make
+worktree-done`'s check for leftover files, and it goes with the
+worktree. The next session reads that file in place of the run's
+return, deletes it, and goes on from where it says.
+
+What the run returned says where to start:
 
 - **`status` `built`.** In this order:
   1. Read the branch's changed paths once for a protected one
@@ -126,7 +164,8 @@ asking whether to go on. What the run returned says where to start:
      (the brief's `notes` and `plan` items), so the run's reviews read
      them; add neither now unless the checklist pass found one
      missing. The guide claims include the run's `build.stale_claims`;
-     a claim fixed now is a change made after the reviews (step 4).
+     a claim fixed now (in a fix round) is a change made after the
+     reviews (step 4).
   3. The reviews, from the run's `reviews`. The first reviews read
      the commit the checks ran on: compare each one's `head` with
      `checks.head`, and its `shortstat` with `git -C <worktree> diff
@@ -157,7 +196,8 @@ asking whether to go on. What the run returned says where to start:
   4. The re-check the run did not do (step 4): when an entry of
      `fixes` named `fix again` or `fix final check` has
      `nontest_changed` true (fixes no review of the run looked at
-     again), and for any fix of yours that changes non-test code.
+     again), and for any fix round since whose `nontest_changed` is
+     true.
   5. The hand check the run could not do (step 1), which for a
      workflow-built branch comes after the reviews: a change with no
      `.hc` scenario is tried against a local aprond, and each id in
@@ -196,11 +236,11 @@ asking whether to go on. What the run returned says where to start:
   **`stopped`** (an agent did not return, or the builder could build
   nothing): the branch is as the agents left it, with nothing pushed.
   Tell the user the `stage` and the `reason`. If the cause is in the
-  branch, fix it and go on by hand from that step of this skill; if
-  an agent died, start the run again with the Workflow tool's
+  branch, fix it (a fix round) and go on by hand from that step of
+  this skill; if an agent died, start the run again with the Workflow tool's
   `resumeFromRunId`, which reuses what finished. A `red` at stage
   `final check` comes after the reviews and their fixes: fix the red
-  (step 3; a layout or fold problem the fixer left is the
+  (a fix round, under step 3; a layout or fold problem the fixer left is the
   rearranging of commits step 4's `rebase.py` asks for), then go on
   as for `built` from item 1, running yourself the hand check after
   the fixes that the run skipped (item 3's `make handcheck`, when a
@@ -658,7 +698,8 @@ they are what they are, and other guides point here:
 
   The first line printed is the PR's state and whether it can merge.
   `OPEN` with a failed check: fix it without being asked (tests, lint,
-  vulncheck, CodeQL): a new commit (a failing test first for a
+  vulncheck, CodeQL; after a workflow run, in a fix round: "After a
+  workflow run"): a new commit (a failing test first for a
   bug), `make check` again (in a product PR, a re-check of it if it
   changes non-test code: step 4), the Reviews section updated, push, watch
   again; then say what failed and what was done. Never dismiss a CodeQL

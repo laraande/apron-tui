@@ -483,8 +483,9 @@ checklist pass, the reviews and their fixes:
   reconnects, history and snapshots in other code. The tool reads the
   script from the session's own checkout, by its name.
 - When the run returns, go on at once with pr-ready, "After a workflow
-  run", in this session: it says what each result means and does the
-  fold, `mark-ready.sh`, the description and the PR.
+  run", in this session (or the next, after a handoff at about 150k
+  tokens): it says what each result means and does the fold,
+  `mark-ready.sh`, the description and the PR.
 - **A question never ends the run** (docs/PROCESS.md, "The workflow",
   rule 1). The planner puts the run's questions to the user once the
   PR is up as a draft (pr-ready, "After a workflow run"). An answer

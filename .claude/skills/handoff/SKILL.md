@@ -11,7 +11,9 @@ session, started by this skill's prompt. A slice or a fix is the
 other way round: the `brief-to-pr` workflow builds, reviews and fixes
 in its agents, so the session that started it goes on with pr-ready's
 "After a workflow run", and hands off after the merge, or earlier
-when its main context is past about 150k tokens. The M2.3 slices that built
+when its main context is past about 150k tokens: pr-ready looks before
+each fix round and before the fold, and saves the run's result to a
+file first ("After a workflow run"). The M2.3 slices that built
 and ran `pr-ready` in one session (b1, a, c, and b2's code) ran a
 median main context of 178k to 257k per call (`session-usage-trend`
 in memory); the reviews' fixes on top of the build cost the most. Step 1
@@ -114,7 +116,11 @@ records row), so a fresh session costs more than it saves.
      list before any code; for a session after the build: run `pr-ready`
      on the branch, naming the hand check's report and the commit it
      ran on, `git rev-parse HEAD`, since the report names aprond's
-     commit, not the branch's).
+     commit, not the branch's; for a handoff in the middle of
+     pr-ready's "After a workflow run": go on from where the saved
+     file says (an item, or a step such as step 5's CI watch, started
+     again), with that file's path, `pr-ready-run.json` in the
+     worktree's git directory).
 5. **Name the tab idle**, so the user sees at a glance which tabs are
    free (docs/PROCESS.md, "Session names"). Inside rex (`REX_BLOCK`
    set), read the tab's name: `rex window inspect --json
