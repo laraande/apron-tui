@@ -266,15 +266,25 @@ func (s *pageSignIn) add(ctx context.Context, b **client.Bare) (signInResult, er
 		if ar.You.UserID != s.adding {
 			return errors.New("the passkey signed in @" + sanitize.Ident(ar.You.UserID).String() + ", not @" + sanitize.Ident(s.adding).String() + "; nothing was added, and the stored account was not changed")
 		}
-		// F9: before the new passkey's link nothing is added on the server
-		// yet, so a cancel key during the lock's wait cancels.
-		var lockKey atomic.Bool
-		lock := s.lockWithKeys(s.store, func() bool { return s.raw }, false, nil, &lockKey)
+		// F9, N59: the server returned a new token, and apron-go stops
+		// accepting the stored one, so a cancel key during the lock's wait
+		// still saves it (N55): the line, the wait goes on, and the
+		// sign-in is cancelled once it is stored, before the new
+		// passkey's link. With no token to keep, the key cancels the wait.
+		keep := ar.Token != "" && offers(srv, "token")
+		var pressed atomic.Bool
+		saving := func() {
+			s.e.Printf("The new token is being saved: it is the only way back into this account. Wait...")
+		}
+		lock := s.lockWithKeys(s.store, func() bool { return s.raw }, isCancelKey, keep, saving, &pressed)
 		if err := notePasskeyWith(ctx, lock, ar.You.UserID, ar.Token, offers(srv, "token")); err != nil {
-			if lockKey.Load() {
+			if pressed.Load() && !keep {
 				return errCancelled
 			}
 			return errors.New("the stored account could not be updated: " + err.Error())
+		}
+		if pressed.Load() {
+			return errCancelled
 		}
 		s.e.Printf("Now the new passkey: a second link follows. Finish it within a few minutes; the server may not count the sign-in for longer.")
 		return nil

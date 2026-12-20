@@ -94,8 +94,8 @@ type loginOpts struct {
 	ctx context.Context
 	// dialBare replaces client.DialBare; nil: it.
 	dialBare func(context.Context, client.Config) (*client.Bare, error)
-	// afterFinish and afterLock are loginEnv's hooks.
-	afterFinish, afterLock func()
+	// afterFinish, afterLock and lockWaiting are loginEnv's hooks.
+	afterFinish, afterLock, lockWaiting func()
 }
 
 func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
@@ -132,7 +132,7 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	if opts.dialBare != nil {
 		env.dialBare = opts.dialBare
 	}
-	env.afterFinish, env.afterLock = opts.afterFinish, opts.afterLock
+	env.afterFinish, env.afterLock, env.lockWaiting = opts.afterFinish, opts.afterLock, opts.lockWaiting
 	if opts.noTTY {
 		env.tty = nil
 	}
@@ -3035,59 +3035,58 @@ func TestLoginRegisterFinishKeptAfterCancelKey(t *testing.T) {
 	}
 }
 
-// F9: with --register, a cancel key while the token lock is awaited and the
-// key reader still runs is read at once. Before the new passkey's link
-// (the sign-in with the existing passkey, notePasskey) it ends the wait:
-// nothing stored, "sign-in cancelled", exit 1. After the server added the
-// passkey (finishAdd) it prints that the token is being saved, and the
-// save finishes once the lock is free.
-func TestLoginRegisterCancelKeyDuringLockWait(t *testing.T) {
-	t.Run("before the new passkey's link", func(t *testing.T) {
+// F9, with --register, a cancel key while the token lock is awaited and
+// the key reader still runs is read at once, and every cancel key counts
+// (no question follows these waits).
+//   - Before the new passkey's link (the sign-in with the existing passkey,
+//     notePasskey) its new token is kept (N55, N59): the saving line, the
+//     wait goes on, the token is stored with the passkey note, then the
+//     sign-in is cancelled with no second link. That holds for a key
+//     pressed again after a kept sign-in too.
+//   - After the server added the passkey (finishAdd) the line says the
+//     token (or the account) is being saved, and the save finishes.
+//
+// Each test waits for the lock wait's reader (the lockWaiting hook), not
+// for time.
+func TestN59_RegisterCancelKeyDuringLockWait(t *testing.T) {
+	const saving = "The new token is being saved: it is the only way back into this account. Wait..."
+	// before runs --register over an account with a passkey up to the
+	// passkey sign-in's finish; afterFinish, when not nil, runs at it.
+	before := func(t *testing.T, afterFinish func(*loginRun)) (r *loginRun, sd, addr string, h *auth.Held, waiting chan struct{}) {
 		srv := fakeserver.Start(t)
-		sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
-		before, _ := os.ReadFile(path)
-		r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+		addr = srv.URL
+		sd, _ = storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
+		waiting = make(chan struct{}, 4)
+		opts := loginOpts{stateDir: sd, lockWaiting: func() { waiting <- struct{}{} }}
+		if afterFinish != nil {
+			var once sync.Once
+			opts.afterFinish = func() { once.Do(func() { afterFinish(r) }) }
+		}
+		r = startLogin(t, opts, "--register", srv.URL)
 		c := srv.Accept()
 		c.SendServer(passkeyServer)
 		f, _ := expectAuth(t, c)
 		c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
 		f, _ = pageRound(t, r, c, srv.URL, "login", 1)
-		h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
-		if err != nil {
+		var err error
+		if h, err = auth.NewStore(sd).Lock(t.Context(), srv.URL); err != nil {
 			t.Fatal(err)
 		}
-		defer h.Unlock()
+		t.Cleanup(h.Unlock)
 		c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
-		time.Sleep(300 * time.Millisecond) // notePasskey waits for the lock
-		r.term.typeKeys(t, "\x03")
-		code := r.wait(t) // the lock is still held
-		e := r.stderr.String()
-		if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "Now the new passkey") {
-			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+		return r, sd, addr, h, waiting
+	}
+	await := func(t *testing.T, waiting chan struct{}) {
+		t.Helper()
+		select {
+		case <-waiting:
+		case <-time.After(10 * time.Second):
+			t.Fatal("no wait for the lock")
 		}
-		if after, _ := os.ReadFile(path); string(after) != string(before) {
-			t.Error("the account file changed")
-		}
-	})
-	t.Run("after the passkey was added", func(t *testing.T) {
-		srv := fakeserver.Start(t)
-		sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
-		r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
-		c := srv.Accept()
-		c.SendServer(passkeyServer)
-		f, _ := expectAuth(t, c)
-		c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
-		f, _ = pageRound(t, r, c, srv.URL, "register", 1)
-		h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer h.Unlock()
-		c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
-		time.Sleep(300 * time.Millisecond) // finishAdd waits for the lock
-		r.term.typeKeys(t, "\x03")
-		const line = "The passkey was added; its token is being saved. Wait..."
-		waitFor(t, r.stderr, line)
+	}
+	checkCancelled := func(t *testing.T, r *loginRun, sd, addr string, h *auth.Held) {
+		t.Helper()
+		waitFor(t, r.stderr, saving)
 		time.Sleep(100 * time.Millisecond)
 		if code, ok := r.exited(); ok {
 			t.Fatalf("exit %d before the lock was free:\n%s", code, r.stderr.String())
@@ -3095,11 +3094,92 @@ func TestLoginRegisterCancelKeyDuringLockWait(t *testing.T) {
 		h.Unlock()
 		code := r.wait(t)
 		e := r.stderr.String()
-		if code != 0 || r.outcome.cancelled || strings.Count(e, line) != 1 || !strings.Contains(e, "Added a passkey to @ada.") {
+		if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Count(e, saving) != 1 || strings.Contains(e, "Now the new passkey") || strings.Contains(e, "could not be updated") {
 			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 		}
-		if a, _ := storedAccount(t, sd, srv.URL); !a.Passkey || a.Token != "st_ADA2" {
+		if a, _ := storedAccount(t, sd, addr); a.Token != "st_ADA2" || !a.Passkey {
 			t.Errorf("stored %+v", a)
 		}
+	}
+	t.Run("before the new passkey's link", func(t *testing.T) {
+		r, sd, addr, h, waiting := before(t, nil)
+		await(t, waiting)
+		r.term.typeKeys(t, "\x03")
+		checkCancelled(t, r, sd, addr, h)
 	})
+	t.Run("a repeat key after a kept sign-in acts", func(t *testing.T) {
+		r, sd, addr, h, waiting := before(t, func(r *loginRun) {
+			r.term.typeKeys(t, "\x03") // the late key: the sign-in is kept
+			time.Sleep(100 * time.Millisecond)
+		})
+		await(t, waiting)
+		r.term.typeKeys(t, "\x03") // pressed again: not dropped here
+		checkCancelled(t, r, sd, addr, h)
+		if !strings.Contains(r.stderr.String(), "the sign-in is kept") {
+			t.Errorf("no kept line:\n%s", r.stderr.String())
+		}
+	})
+	t.Run("the key arrives as the lock is taken", func(t *testing.T) {
+		// A token that is not the only copy: none is returned.
+		srv := fakeserver.Start(t)
+		sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
+		before, _ := os.ReadFile(path)
+		var r *loginRun
+		r = startLogin(t, loginOpts{stateDir: sd, afterLock: func() {
+			r.term.typeKeys(t, "\x03")
+			time.Sleep(100 * time.Millisecond)
+		}}, "--register", srv.URL)
+		c := srv.Accept()
+		c.SendServer(passkeyServer)
+		f, _ := expectAuth(t, c)
+		c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+		f, _ = pageRound(t, r, c, srv.URL, "login", 1)
+		c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+		code := r.wait(t)
+		e := r.stderr.String()
+		if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "could not be updated") || strings.Contains(e, "Now the new passkey") {
+			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+		}
+		if after, _ := os.ReadFile(path); string(after) != string(before) {
+			t.Error("the account file changed")
+		}
+	})
+	for _, tc := range []struct{ name, result, line, token string }{
+		{"with a token", `{"you":{"user_id":"ada"},"token":"st_ADA2"}`, "The passkey was added; its token is being saved. Wait...", "st_ADA2"},
+		{"without a token", `{"you":{"user_id":"ada"}}`, "The passkey was added; the stored account is being updated. Wait...", "st_ADA"},
+	} {
+		t.Run("after the passkey was added "+tc.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+			waiting := make(chan struct{}, 4)
+			r := startLogin(t, loginOpts{stateDir: sd, lockWaiting: func() { waiting <- struct{}{} }}, "--register", srv.URL)
+			c := srv.Accept()
+			c.SendServer(passkeyServer)
+			f, _ := expectAuth(t, c)
+			c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+			f, _ = pageRound(t, r, c, srv.URL, "register", 1)
+			h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer h.Unlock()
+			c.Reply(f.ID, tc.result)
+			await(t, waiting)
+			r.term.typeKeys(t, "\x03")
+			waitFor(t, r.stderr, tc.line)
+			time.Sleep(100 * time.Millisecond)
+			if code, ok := r.exited(); ok {
+				t.Fatalf("exit %d before the lock was free:\n%s", code, r.stderr.String())
+			}
+			h.Unlock()
+			code := r.wait(t)
+			e := r.stderr.String()
+			if code != 0 || r.outcome.cancelled || strings.Count(e, tc.line) != 1 || !strings.Contains(e, "Added a passkey to @ada.") {
+				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+			}
+			if a, _ := storedAccount(t, sd, srv.URL); !a.Passkey || a.Token != tc.token {
+				t.Errorf("stored %+v", a)
+			}
+		})
+	}
 }

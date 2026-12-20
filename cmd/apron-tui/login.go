@@ -96,6 +96,9 @@ type loginEnv struct {
 	// afterLock is a test hook: called when the token lock has been taken
 	// while the reader of its wait still runs; nil: none.
 	afterLock func()
+	// lockWaiting is a test hook: called once the reader of a lock wait
+	// runs, before the lock is awaited; nil: none.
+	lockWaiting func()
 	// sessionGuest: the sign-in runs from inside the UI, whose session
 	// signs in after it. A guest that cannot get a token is then left
 	// to the session to make (B12, N118).
@@ -476,7 +479,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	}
 	// F6: see lockWithKeys.
 	var lockKey atomic.Bool // a cancel key ended the wait
-	lock := s.lockWithKeys(store, func() bool { return keysRead }, keep, saving, &lockKey)
+	lock := s.lockWithKeys(store, func() bool { return keysRead }, s.cancelsBeforeQuestion, keep, saving, &lockKey)
 	err := saveAccountWith(saveCtx, lock, acct, ask)
 	if !stopSaying() {
 		// The line has started: it ends before anything after it is
@@ -501,7 +504,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	case err != nil && ctx.Err() != nil && !keep:
 		// A signal during the question or the wait for the lock.
 		return s.cancelled()
-	case err != nil && lockKey.Load():
+	case err != nil && lockKey.Load() && !keep:
 		// F6: a cancel key during the wait for the lock.
 		return s.cancelled()
 	case errors.As(err, &oe):
@@ -572,13 +575,15 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 // reader of s.keys still runs (readKeys; a replace question may follow, or
 // none does and a cancel key still must act): raw mode has turned off the
 // terminal's own Ctrl+C, so a reader of the keys runs for the wait only,
-// never while a question reads them. A cancel key (cancelsBeforeQuestion,
-// so a repeat key after a kept sign-in is dropped) ends the wait at once
-// by cancelling the wait's own context, never the sign-in's, and sets
-// *lockKey; or, with keep (the new token or passkey is already out there
-// and must be saved), calls saying, and the wait goes on; a question that
-// follows is still asked (N55: the new token is kept through the key).
-func (s *pageSignIn) lockWithKeys(store *auth.Store, readKeys func() bool, keep bool, saying func(), lockKey *atomic.Bool) func(context.Context) (*auth.Held, error) {
+// never while a question reads them. A key for which cancels says yes
+// (a replace sign-in drops a repeat key after a kept sign-in:
+// cancelsBeforeQuestion; --register's waits, which no question follows,
+// read every cancel key: isCancelKey) sets *pressed and either ends the
+// wait at once by cancelling the wait's own context, never the sign-in's,
+// or, with keep (the new token is already out there and must be saved:
+// N55, N59), calls saying, and the wait goes on; a question that follows
+// is still asked.
+func (s *pageSignIn) lockWithKeys(store *auth.Store, readKeys func() bool, cancels func([]byte) bool, keep bool, saying func(), pressed *atomic.Bool) func(context.Context) (*auth.Held, error) {
 	return func(ctx context.Context) (*auth.Held, error) {
 		if !readKeys() {
 			return store.Lock(ctx, s.addr)
@@ -596,26 +601,29 @@ func (s *pageSignIn) lockWithKeys(store *auth.Store, readKeys func() bool, keep 
 					if !ok {
 						return
 					}
-					if !s.cancelsBeforeQuestion(b) {
+					if !cancels(b) {
 						continue // typed ahead of any question: dropped
 					}
+					pressed.Store(true)
 					if keep {
 						saying()
 						continue
 					}
-					lockKey.Store(true)
 					cancel()
 					return
 				}
 			}
 		}()
+		if s.env.lockWaiting != nil {
+			s.env.lockWaiting()
+		}
 		h, err := store.Lock(lctx, s.addr)
 		if err == nil && s.env.afterLock != nil {
 			s.env.afterLock()
 		}
 		close(stop)
 		<-done
-		if err == nil && lockKey.Load() {
+		if err == nil && !keep && pressed.Load() {
 			// The key came as the lock was taken: it still cancels.
 			h.Unlock()
 			return nil, context.Canceled
@@ -638,11 +646,18 @@ func finishAdd(ctx context.Context, s *pageSignIn, cfgDir string, res signInResu
 	// passkey sign-in before it) returned replaces the stored one.
 	// F9: a cancel key while the lock is awaited cannot cancel: the server
 	// added the passkey already. It says so, and the save finishes.
+	tokenSaved := res.token != "" && offers(res.server, "token")
 	var sayOnce sync.Once
 	saying := func() {
-		sayOnce.Do(func() { e.Printf("The passkey was added; its token is being saved. Wait...") })
+		sayOnce.Do(func() {
+			if tokenSaved {
+				e.Printf("The passkey was added; its token is being saved. Wait...")
+				return
+			}
+			e.Printf("The passkey was added; the stored account is being updated. Wait...")
+		})
 	}
-	lock := s.lockWithKeys(store, func() bool { return s.raw }, true, saying, new(atomic.Bool))
+	lock := s.lockWithKeys(store, func() bool { return s.raw }, isCancelKey, true, saying, new(atomic.Bool))
 	if err := notePasskeyWith(ctx, lock, res.you.UserID, res.token, offers(res.server, "token")); err != nil {
 		return s.fail("the stored account could not be updated: %s", sanitize.Line(err.Error()))
 	}
