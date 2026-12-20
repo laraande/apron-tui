@@ -713,6 +713,28 @@ lost data, a crash or a stall: the §9.10 list).
   held is ready when it differs from the queue's room; a fakeserver
   test with B's recovery held back.
 
+### `R` after a closed session retries into the ended session
+
+- **Kind:** bug
+- **What goes wrong:** after `StateChanged{Closed}` the UI keeps the
+  session, and the server's rooms, their failed outbox rows and their
+  failure rows stay in view. `R` on a failed post or command row
+  (`retryPost`, `internal/ui/outbox.go`) decides from the session (or
+  `m.retrySend`) alone, so it hands the entry back to the ended
+  session's outbox: no loop reads it, the row goes back to waiting with
+  no end, and the bar never says `not signed in`. `R` on a failure row
+  (`retry`, `internal/ui/states.go`) asks the ended session's `Retry`
+  the same way. The send gates use `writeSignedOut` since
+  fix-signed-out-send-gates; these two do not.
+- **Where seen:** the code review of fix-signed-out-send-gates
+  (fix/signed-out-send-gates), 2026-12-20; its brief kept other gates
+  out of scope; not seen in use.
+- **Severity:** low: it needs a failed row in view when a session
+  closes; nothing is sent, but the row waits with no word why.
+- **Fix:** fix lane: gate `retryPost` and `retry` with `writeSignedOut`
+  (`<server> is not signed in: nothing sent`, or no change, as the
+  brief decides), with a test each after Closed and after SignedOut.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
