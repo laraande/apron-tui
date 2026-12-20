@@ -141,3 +141,95 @@ func TestDriverArgs_PassesListen(t *testing.T) {
 		t.Errorf("driverArgs = %q, want %q", got, want)
 	}
 }
+
+// The driver binds its three ports before it prints its "servers:"
+// line; a port taken in between ends it with Python's bind error.
+func TestBindClash(t *testing.T) {
+	for _, tc := range []struct {
+		name, out string
+		want      bool
+	}{
+		{"asyncio, macOS", "Traceback (most recent call last):\nOSError: [Errno 48] error while attempting to bind on address ('127.0.0.1', 41000): [errno 48] address already in use\n", true},
+		{"asyncio, Linux", "OSError: [Errno 98] error while attempting to bind on address ('127.0.0.1', 41001): address already in use\n", true},
+		{"issuer", "OSError: [Errno 48] Address already in use\n", true},
+		{"after the servers started", "servers: A ws://127.0.0.1:41000, B ws://127.0.0.1:41001, issuer http://127.0.0.1:41002\nFAIL   x  §1  t: OSError: [Errno 48] Address already in use\n", false},
+		{"other failure", "Traceback (most recent call last):\nFileNotFoundError: adapter\n", false},
+		{"empty", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := bindClash([]byte(tc.out)); got != tc.want {
+				t.Errorf("bindClash = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// fakeDriver plays conform_client.py runs: each run returns the next
+// output, failing when it is a bind clash or says "fail".
+type fakeDriver struct {
+	outs    []string
+	listens []string
+	picks   int
+}
+
+func (f *fakeDriver) pick() (string, error) {
+	f.picks++
+	return "127.0.0.1:" + strconv.Itoa(41000+10*f.picks), nil
+}
+
+func (f *fakeDriver) run(listen string) ([]byte, error) {
+	out := f.outs[len(f.listens)]
+	f.listens = append(f.listens, listen)
+	if bindClash([]byte(out)) || strings.Contains(out, "fail") {
+		return []byte(out), errors.New("exit status 1")
+	}
+	return []byte(out), nil
+}
+
+const clashOut = "OSError: [Errno 48] Address already in use\n"
+
+func TestRunDriver_RetriesBindClashOnNewPorts(t *testing.T) {
+	f := &fakeDriver{outs: []string{clashOut, "servers: A\n13 pass\n"}}
+	var logged []string
+	out, err := runDriver(f.pick, f.run, func(format string, args ...any) {
+		logged = append(logged, format)
+	})
+	if err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	if string(out) != "servers: A\n13 pass\n" {
+		t.Errorf("out = %q, want the second run's", out)
+	}
+	if len(f.listens) != 2 || f.listens[0] == f.listens[1] {
+		t.Errorf("runs on %q, want two runs on different ports", f.listens)
+	}
+	if len(logged) != 1 {
+		t.Errorf("logged %d lines, want 1 for the retry", len(logged))
+	}
+}
+
+func TestRunDriver_NoRetryOnOtherFailure(t *testing.T) {
+	f := &fakeDriver{outs: []string{"servers: A\nfail\n", "unused"}}
+	out, err := runDriver(f.pick, f.run, func(string, ...any) {})
+	if err == nil || string(out) != "servers: A\nfail\n" || len(f.listens) != 1 {
+		t.Errorf("out %q, err %v, %d runs; want the failure of one run", out, err, len(f.listens))
+	}
+}
+
+func TestRunDriver_OnceMoreOnly(t *testing.T) {
+	f := &fakeDriver{outs: []string{clashOut, clashOut, "unused"}}
+	_, err := runDriver(f.pick, f.run, func(string, ...any) {})
+	if err == nil || len(f.listens) != 2 {
+		t.Errorf("err %v after %d runs; want a failure after 2", err, len(f.listens))
+	}
+}
+
+func TestRunDriver_PickError(t *testing.T) {
+	want := errors.New("no ports")
+	_, err := runDriver(func() (string, error) { return "", want },
+		func(string) ([]byte, error) { t.Fatal("ran without ports"); return nil, nil },
+		func(string, ...any) {})
+	if !errors.Is(err, want) {
+		t.Errorf("err = %v, want %v", err, want)
+	}
+}

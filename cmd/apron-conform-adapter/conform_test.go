@@ -15,7 +15,9 @@ import (
 // (docs/DESIGN.md §11; docs/CONFORMANCE.md). It needs uv. Run it with
 // -count=1, since the cache does not see apron-tui or the driver, and -v
 // for the driver's report. Each mode's driver listens on free ports
-// (freeListen), so two runs at once rarely clash:
+// (freeListen), so two runs at once rarely clash, and a mode whose
+// ports were taken before the driver bound them runs once more on new
+// ones (runDriver):
 //
 //	go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
 func TestConformance(t *testing.T) {
@@ -35,14 +37,14 @@ func TestConformance(t *testing.T) {
 		t.Run(mode.name, func(t *testing.T) {
 			report := filepath.Join(t.TempDir(), "report.json")
 			// Free ports, not the driver's default 38765-38767, which
-			// another worktree's run may hold (docs/CONFORMANCE.md).
-			listen, err := freeListen()
-			if err != nil {
-				t.Fatal(err)
-			}
-			cmd := exec.Command("uv", driverArgs(adapter+mode.flag+" --bin "+bin, listen, report)...)
-			cmd.Dir = "../.."
-			b, err := cmd.CombinedOutput()
+			// another worktree's run may hold, and once more on new ones
+			// when a port is taken before the driver binds it
+			// (docs/CONFORMANCE.md).
+			b, err := runDriver(freeListen, func(listen string) ([]byte, error) {
+				cmd := exec.Command("uv", driverArgs(adapter+mode.flag+" --bin "+bin, listen, report)...)
+				cmd.Dir = "../.."
+				return cmd.CombinedOutput()
+			}, t.Logf)
 			t.Logf("%s", b)
 			if err != nil {
 				t.Fatalf("conform_client.py: %v", err)
