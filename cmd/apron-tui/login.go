@@ -529,7 +529,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	s.stopKeys()
 	var oe *auth.OtherUserError
 	var ue *unreadableError
-	if unasked != nil && errors.Is(err, errNotReplaced) {
+	if unasked != nil && errors.Is(err, errNotReplaced) && ctx.Err() == nil {
 		// F5: the question that was not asked ends as when nobody can be
 		// asked.
 		if unasked.readErr != nil {

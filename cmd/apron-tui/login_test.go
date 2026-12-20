@@ -2861,3 +2861,36 @@ func TestLoginRepeatCancelKeyAfterKeptSignInIsDropped(t *testing.T) {
 		})
 	}
 }
+
+// A signal during the store after a yes (raw mode is off then, so Ctrl+C is
+// a SIGINT) cancels the sign-in with a token that is kept (B7) even when
+// another run changed the account meanwhile and the second question is not
+// asked (F5): "sign-in cancelled" and warnLost's note, not the
+// no-terminal "not stored" line.
+func TestLoginSignalAfterYesWithSecondQuestionCancels(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--token", "inv_X", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, adaResult)
+	waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.term.typeKeys(t, "y")
+	waitKeysStopped(t, r, h)
+	r.cancel() // SIGINT
+	waitFor(t, r.stderr, "The new token is being saved")
+	if err := h.Save(auth.Account{Scheme: "token", Token: "CAROL", UserID: "carol"}); err != nil {
+		t.Fatal(err)
+	}
+	h.Unlock()
+	code := r.wait(t)
+	e := r.stderr.String()
+	if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "not stored: the stored") || !strings.Contains(e, "login: the token of @ada was not stored") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+}
