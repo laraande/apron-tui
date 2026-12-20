@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 480,
+  "head": "cdd796b36c860bcac9edfbf01d6c94b3cdbddbcf",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "754db0c8a579798e80cac4247c3c6a080a702d1f",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-20T08:00:42-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.3a3.hc",
+      "sha256": "c28c0b6fb174b60c25ff9f3bab2e5b194fb0ec35fe73849025d35f2f0a0b48d4",
+      "checks": [
+        {
+          "label": "a mentioned @bob is cyan and @u_42 gets its name, dim",
+          "result": "pass"
+        },
+        {
+          "label": "@carol, not mentioned, is drawn as written (no step asserts no color: look that it is plain)",
+          "result": "pass"
+        },
+        {
+          "label": "both look-alike IDs carry [≈]",
+          "result": "pass"
+        },
+        {
+          "label": "@mallory shows no name: another user is called Alice",
+          "result": "pass"
+        },
+        {
+          "label": "@\u0026ops is a role: magenta, and no mention",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=480",
+  "published_by": "laraande"
+}
