@@ -1,14 +1,14 @@
 {
  "date": "2026-12-19",
- "commit": "0f80a7df3be7bca51e6ddf0067a9f0b78b0ade3d",
+ "commit": "248ea7f97b447ec264f766acbb2d009fe261dfc6",
  "lines": {
   "ci": 1477,
-  "docs": 42155,
+  "docs": 42414,
   "integration": 771,
-  "production": 38747,
+  "production": 38769,
   "testdata": 12093,
   "testinfra": 2222,
-  "tests": 80978,
+  "tests": 81285,
   "tooling": 17327,
   "website": 17800
  },
@@ -25,8 +25,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4492,
-   "tests": 10231
+   "code": 4510,
+   "tests": 10468
   },
   {
    "path": "internal/store",
@@ -40,8 +40,8 @@
   },
   {
    "path": "internal/auth",
-   "code": 1211,
-   "tests": 2479
+   "code": 1215,
+   "tests": 2549
   },
   {
    "path": "internal/sanitize",
@@ -103,7 +103,7 @@
    "cmd/apron-tui/signals.go:73,85"
   ],
   [
-   "cmd/apron-tui/logout.go:47,53",
+   "cmd/apron-tui/logout.go:50,56",
    "cmd/apron-tui/tail.go:81,88"
   ],
   [
@@ -115,7 +115,7 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 2216,
+ "funcs": 2218,
  "avg_cyclo": 5.28,
  "hot": [
   {
