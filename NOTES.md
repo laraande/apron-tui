@@ -265,7 +265,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
 | N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none; a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
 | N169 | A reply whose target was deleted while it was written: sent as is, or refused (§3.5.4: `reply_to.message_id` MUST refer to an existing message; is a tombstone one?) | upstream | M3 | `TestN169_ReplyToDeletedStillSends` | open, interim; the user, 2026-12-20 (M3.4a1, B14): the reply is sent as is, a refusal fails the row with the server's message (DESIGN §5.4) and `e` brings it back with its reply; not yet seen on apron-go/11 or the demo |
-| N170 | A folded message hides its embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown with `v`, the marker counts them; the user to decide whether the marker names them |
+| N170 | A folded message hides its embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown with `v`, the marker counts them; decided by the user, 2026-12-20: kept, the marker names nothing more |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5502,8 +5502,10 @@ that its embeds are drawn only when the user asks.
   folds because it was edited.
 - Cost: an embed or an edit past the tenth line is not seen until the user
   unfolds the message; the marker says lines are hidden.
-- What would settle it: the user's choice on the marker's words (a visible
-  decision), or the spec saying whether an embed may be collapsed.
+- Decided by the user, 2026-12-20 (PR #488): the interim answer stands;
+  the marker stays `… N more lines · Enter` and names no embeds or
+  `(edited)`. It stays open only for the spec: whether an embed may be
+  collapsed.
 - Code and tests: `internal/ui/fold.go` (`foldBody`), DESIGN §8.5 "Long
   messages"; `TestN170_FoldHidesLabelsAndEdited`.
 
