@@ -89,6 +89,22 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   PROCESS.md, pr-ready step 4 and slice-brief's claim say so.
 - Size: S.
 
+### A handoff prompt that resumes a skill doesn't lead with it
+
+- What hurt: handoff's step 4 shows the short `/skill args` form only
+  for `/tools-session` and `/fix-session`; a session after the build,
+  or one in the middle of pr-ready, gets "the long form", so the
+  prompt says "go on with pr-ready" in prose and the next session has
+  to recognise it and load the skill itself. The user asked why it no
+  longer led with a skill call.
+- Evidence: the handoff of fix/charref-escape-markdown (2026-12-20).
+  Hits: 1.
+- Fix sketch: step 4 says that a prompt whose first step runs a skill
+  starts with that skill's slash command, the rest as its arguments
+  (`/pr-ready <branch> in <worktree>, resumed from <saved file>`), and
+  drops the tab-rename line when that skill names the tab.
+- Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
