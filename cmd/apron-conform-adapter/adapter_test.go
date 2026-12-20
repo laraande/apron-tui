@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -70,6 +71,10 @@ func fakeApronTUI(args []string) int {
 		fmt.Fprintln(os.Stderr, "2. After you sign in, the browser goes to http://127.0.0.1:1/callback")
 		for in.Scan() {
 			fmt.Fprintf(rec, "pasted %s\n", in.Text())
+		}
+		if os.Getenv("FAKE_MODE") == "failonend" {
+			fmt.Fprintln(os.Stderr, "login: the sign-in was declined")
+			return 1
 		}
 		return 0
 	}
@@ -767,5 +772,147 @@ func TestRedirect_AtStoppedEvent(t *testing.T) {
 				t.Errorf("redirect at the stopped event: handover %v, error %v; want the error that no sign-in is waiting", handover != nil, rerr)
 			}
 		})
+	}
+}
+
+// lines records the adapter's JSON lines.
+type lines struct {
+	mu  sync.Mutex
+	got []string
+}
+
+func (w *lines) Write(b []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.got = append(w.got, strings.TrimSpace(string(b)))
+	return len(b), nil
+}
+
+func (w *lines) all() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return append([]string(nil), w.got...)
+}
+
+// A login that ends after redirect has checked it, but before the
+// handover that runs after done (N58), sends no second reply: the
+// handover's failure is logged, not emitted.
+func TestRedirect_LoginEndsBeforeHandover(t *testing.T) {
+	for _, tc := range []struct {
+		paste bool
+		mode  string // "" ends with 0; failonend with 1, and stopped
+	}{{true, ""}, {false, ""}, {true, "failonend"}, {false, "failonend"}} {
+		paste := tc.paste
+		t.Run(fmt.Sprintf("paste=%v,mode=%q", tc.paste, tc.mode), func(t *testing.T) {
+			exe, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := &lines{}
+			a, err := newAdapter(config{
+				bin: exe, root: t.TempDir(), paste: paste, rpID: "localhost",
+				out: w, log: io.Discard,
+				env: []string{"FAKE_APRON_TUI=1", "FAKE_MODE=" + tc.mode, "FAKE_LINK=http://127.0.0.1:9/a", "FAKE_RECORD=" + filepath.Join(t.TempDir(), "record"), "GOCOVERDIR=" + t.TempDir()},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := a.start("login", "login", "ws://127.0.0.1:1/")
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.mu.Lock()
+			a.login = p
+			a.mu.Unlock()
+			// The check meets a running login.
+			u := "http://127.0.0.1:1/callback?code=c&state=s"
+			handover, err := a.redirect(context.Background(), &u)
+			if err != nil || handover == nil {
+				t.Fatalf("redirect while login runs: handover %v, error %v", handover != nil, err)
+			}
+			// Then login ends (the fake ends at the end of its stdin), before
+			// the handover runs.
+			p.stdin.Close()
+			select {
+			case <-p.done:
+			case <-time.After(10 * time.Second):
+				t.Fatal("login did not end")
+			}
+			if tc.mode == "failonend" {
+				if all := w.all(); len(all) == 0 || !strings.Contains(all[len(all)-1], `"event":"stopped"`) {
+					t.Fatalf("events %q, want stopped last before the handover", all)
+				}
+			}
+			before := len(w.all())
+			handover()
+			if got := w.all()[before:]; len(got) != 0 {
+				t.Errorf("events after the handover to an ended login: %q, want none", got)
+			}
+		})
+	}
+}
+
+// A handover that fails while login still runs is still reported.
+func TestRedirect_HandoverFailsWhileLoginRuns(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &lines{}
+	a, err := newAdapter(config{
+		bin: exe, root: t.TempDir(), paste: false, rpID: "localhost",
+		out: w, log: io.Discard,
+		env: []string{"FAKE_APRON_TUI=1", "FAKE_LINK=http://127.0.0.1:9/a", "FAKE_RECORD=" + filepath.Join(t.TempDir(), "record"), "GOCOVERDIR=" + t.TempDir()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := a.start("login", "login", "ws://127.0.0.1:1/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mu.Lock()
+	a.login = p
+	a.mu.Unlock()
+	t.Cleanup(func() { a.stop(&a.login) })
+	// Port 1 is closed: the load fails while the fake login still runs.
+	u := "http://127.0.0.1:1/callback?code=c&state=s"
+	handover, err := a.redirect(context.Background(), &u)
+	if err != nil || handover == nil {
+		t.Fatalf("redirect while login runs: handover %v, error %v", handover != nil, err)
+	}
+	handover()
+	var got []string // the fake's open_url line may come too
+	for _, l := range w.all() {
+		if strings.Contains(l, `"event":"error"`) {
+			got = append(got, l)
+		}
+	}
+	if len(got) != 1 || !strings.Contains(got[0], `"message":"loading the redirect: `) {
+		t.Errorf("events %q, want the one error that loading the redirect failed", got)
+	}
+}
+
+// A handover that fails a moment before watch sees login end (the exit
+// and cmd.Wait still to come) waits for the end, and only logs: the case
+// TestRedirect_LoginEndsBeforeHandover reaches only once done has closed.
+func TestHandoverFailed_LoginEndsDuringWait(t *testing.T) {
+	w := &lines{}
+	a, err := newAdapter(config{bin: "unused", root: t.TempDir(), out: w, log: io.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &proc{name: "login", done: make(chan struct{})}
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		close(p.done)
+	}()
+	start := time.Now()
+	a.handoverFailed(p, "pasting the redirect: write |1: broken pipe")
+	if d := time.Since(start); d < 100*time.Millisecond || d >= handoverGrace {
+		t.Errorf("waited %v, want until login ended (100ms), less than %v", d, handoverGrace)
+	}
+	if got := w.all(); len(got) != 0 {
+		t.Errorf("events %q, want none: login ended during the wait", got)
 	}
 }
