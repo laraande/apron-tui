@@ -1536,6 +1536,21 @@ func TestN114_CommandErrorOtherUserFlag(t *testing.T) {
 			t.Errorf("commands %+v, want a's own refusal", s.ob.commands)
 		}
 	})
+	t.Run("a b a, late error", func(t *testing.T) {
+		s := &Session{obPoke: make(chan struct{}, 1)}
+		l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+		e := &entry{key: 1, user: "a", reqID: "r1", w: cw, state: Failed,
+			fail: &Failure{Cause: NoCommands}, maybe: true, pending: true,
+			written: time.Now(), writtenWall: time.Now()}
+		s.ob.entries = []*entry{e}
+		s.ob.user = "a"
+		l.outboxIdentity("b", false)
+		l.outboxIdentity("a", false)
+		l.outboxReply("r1", nil, pe)
+		if len(s.ob.commands) != 1 || s.ob.commands[0].Err != pe || s.ob.commands[0].OtherUser {
+			t.Errorf("commands %+v, want a's own refusal", s.ob.commands)
+		}
+	})
 	t.Run("late error", func(t *testing.T) {
 		s := &Session{obPoke: make(chan struct{}, 1)}
 		l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
