@@ -59,16 +59,6 @@ the runner compares its own tree with `origin/main`'s
 `tools/handcheck` and, when it is behind, says to pull (or uses
 `RUNNER=pr`) before parsing. Size: S.
 
-### `make conform` can fail on a port another test run holds
-
-`make conform` failed once with "address already in use" while
-another test run was going on the same machine, and passed when run
-again. Hits: 1 (#465, the M3.3a1 build run's checks). The test picks
-free ports (`freeListen`), but frees them before the driver binds
-them, so another run can take one in between. Fix sketch: run a mode
-once more, on new ports, when the driver's output says the address
-is in use. Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

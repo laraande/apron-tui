@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"net"
 	"strconv"
@@ -65,4 +66,41 @@ func freeListenWith(listen func(addr string) (net.Listener, error)) (string, err
 func driverArgs(adapter, listen, report string) []string {
 	return []string{"run", "protocol/tests/conformance/conform_client.py",
 		"--adapter", adapter, "--json", report, "--listen", listen}
+}
+
+// bindClash reports whether a conform_client.py run ended because one
+// of its ports was taken: it binds them all before it prints its
+// "servers:" line, so the output has Python's "address already in use"
+// and no such line. freeListen frees its ports before the driver binds
+// them, so another program can take one in between.
+func bindClash(out []byte) bool {
+	for l := range bytes.Lines(out) {
+		if bytes.HasPrefix(l, []byte("servers: ")) {
+			return false
+		}
+	}
+	return bytes.Contains(bytes.ToLower(out), []byte("address already in use"))
+}
+
+// runDriver runs one conform_client.py mode: run on ports from pick,
+// and, when that run ends in a bind clash (bindClash), once more on new
+// ports from pick, saying so through logf with the first run's output.
+// It returns the last run's output and error, the error labelled with
+// the step that failed: picking ports, or the driver.
+func runDriver(pick func() (string, error), run func(listen string) ([]byte, error),
+	logf func(format string, args ...any)) ([]byte, error) {
+	for try := 1; ; try++ {
+		listen, err := pick()
+		if err != nil {
+			return nil, fmt.Errorf("picking ports: %w", err)
+		}
+		out, err := run(listen)
+		if err == nil {
+			return out, nil
+		}
+		if try == 2 || !bindClash(out) {
+			return out, fmt.Errorf("conform_client.py: %w", err)
+		}
+		logf("a port of --listen %s was taken before the driver bound it; once more on new ports:\n%s", listen, out)
+	}
 }
