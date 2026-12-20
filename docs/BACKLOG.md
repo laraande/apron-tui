@@ -716,6 +716,47 @@ lost data, a crash or a stall: the §9.10 list).
   held is ready when it differs from the queue's room; a fakeserver
   test with B's recovery held back.
 
+### A mention typed inside a reference-spelled escape rings unseen
+
+- **Kind:** bug
+- **What goes wrong:** the composer's `sentMentions`
+  (`internal/ui/mention.go`) reads A.3 tokens in the typed text and
+  knows nothing of escapes, so `x &#27;]0;@bob&#7; y` sends `@bob` in
+  `body.mentions` and the input draws it in the mention style. Since
+  fix-charref-escape-markdown the renderer takes that sequence out as
+  one `␛`, so bob's client rings (WhyMention) on a message that draws
+  `x ␛ y`.
+- **Where seen:** the second code review of fix-charref-escape-markdown
+  (2026-12-20), by reading the code; not seen in use.
+- **Severity:** low: the sender has to type the escape on purpose, and a
+  hostile client can already send any `mentions` list whatever the body
+  shows.
+- **Fix:** fix lane: have the composer skip tokens inside escape
+  sequences, found with the render package's `escapeSpans` (one shared
+  helper), and draw them unstyled in the input; a test with the
+  reference and raw forms.
+
+### A reference escape cut at a line break can show what its raw form hides
+
+- **Kind:** bug
+- **What goes wrong:** markdown cuts an unterminated control string
+  spelled with references at the line break when its first terminator
+  is a backslash-escaped reference (`\&#7;`) on a later line
+  (fix-charref-escape-markdown). When a later sequence then reads a
+  different escaped terminator, the cut still stands, so
+  `&#x9d;title\nmore \&#7; end &#x9d;\&#7; *@bob*` shows line 2
+  (`more &#7; end ␛ @bob`), where the raw-byte form hides `title`, the
+  line break and `more \`. Documented in docs/DESIGN.md §9.1 and the
+  `escapeSpans` comment, pinned by
+  TestMarkdownEscapeReferenceCutReadLater.
+- **Where seen:** the second fix round of fix-charref-escape-markdown
+  (2026-12-20), by the builder; not seen in use.
+- **Severity:** low (the user, 2026-12-20): needs a hostile sender; it
+  shows text the raw form hides, and nothing hidden parses as markdown.
+- **Fix:** fix lane: only once a linear way is found to know whether a
+  reference is read anywhere later in the text; until then, as
+  documented.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
