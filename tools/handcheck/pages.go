@@ -571,32 +571,36 @@ func pagesURL(repository string, pr int, runDir string) string {
 // handled: the question took the comment's place, so the comment's own
 // question is not asked. A run that can't be published, PUBLISH=no, no
 // terminal, or a no with COMMENT=yes leave the comment to offerComment.
-func offerPublish(mode, commentMode string, o pubOptions, p *publication, stdin io.Reader, out io.Writer) (handled bool, err error) {
+// posted: after a yes (asked, or PUBLISH=yes), the copy was pushed and
+// the comment with its link posted, both in this call; the run then
+// closes its window (closeIfPublished).
+func offerPublish(mode, commentMode string, o pubOptions, p *publication, stdin io.Reader, out io.Writer) (handled, posted bool, err error) {
 	if mode == "no" {
-		return false, nil
+		return false, false, nil
 	}
 	if p == nil || len(p.reasons) > 0 {
 		if mode == "yes" {
-			return false, fmt.Errorf("%w: the run is not publishable (above)", errNotPublished)
+			return false, false, fmt.Errorf("%w: the run is not publishable (above)", errNotPublished)
 		}
-		return false, nil
+		return false, false, nil
 	}
 	if mode == "ask" && !isTerminal() {
-		return false, nil
+		return false, false, nil
 	}
 	return publishCopy(mode, commentMode, o.runner, o.remote, p.dir, stdin, out)
 }
 
 // publishCopy publishes the checked copy in dir (a run's publish/
 // folder) and posts the comment with its link: the step that both a run
-// and `handcheck publish <dir>` end with.
-func publishCopy(mode, commentMode, checkout, remote, dir string, stdin io.Reader, out io.Writer) (handled bool, err error) {
-	fail := func(err error) (bool, error) {
+// and `handcheck publish <dir>` end with. handled is offerPublish's;
+// commented is its posted: true only once the comment is posted.
+func publishCopy(mode, commentMode, checkout, remote, dir string, stdin io.Reader, out io.Writer) (handled, commented bool, err error) {
+	fail := func(err error) (bool, bool, error) {
 		if mode == "yes" {
-			return true, fmt.Errorf("%w: %w", errNotPublished, err)
+			return true, false, fmt.Errorf("%w: %w", errNotPublished, err)
 		}
 		fmt.Fprintln(out, "handcheck: not published:", err)
-		return true, nil
+		return true, false, nil
 	}
 	m, files, err := readCopy(dir)
 	if err != nil {
@@ -638,7 +642,7 @@ func publishCopy(mode, commentMode, checkout, remote, dir string, stdin io.Reade
 		fmt.Fprintf(out, "\n%s on pull request %d? [y/N] ", q, m.PR)
 		line, _ := readLine(stdin)
 		if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
-			return commentMode != "yes", nil
+			return commentMode != "yes", false, nil
 		}
 	}
 	// saveManifest replaces publish.json whole (a rename), so a later
@@ -686,24 +690,24 @@ func publishCopy(mode, commentMode, checkout, remote, dir string, stdin io.Reade
 		}
 		fmt.Fprintf(out, "pushed:  %s handcheck/pr-%d/%s/ (and the lists handcheck/, handcheck/pr-%d/)\n", pagesBranch, m.PR, m.RunDir, m.PR)
 		if werr != nil {
-			return true, fmt.Errorf("%w: published, but the local copy was not updated (%w), so it can't post the comment later", errNotPosted, werr)
+			return true, false, fmt.Errorf("%w: published, but the local copy was not updated (%w), so it can't post the comment later", errNotPosted, werr)
 		}
 	}
 	// Published: from here on, only the comment can fail.
-	notPosted := func(err error) (bool, error) {
+	notPosted := func(err error) (bool, bool, error) {
 		err = fmt.Errorf("%w; post it later with: go run ./tools/handcheck publish %s", err, filepath.Dir(dir))
 		if mode == "yes" || commentMode == "yes" {
-			return true, fmt.Errorf("%w: %w", errNotPosted, err)
+			return true, false, fmt.Errorf("%w: %w", errNotPosted, err)
 		}
 		fmt.Fprintln(out, "handcheck: published; the comment was not posted:", err)
-		return true, nil
+		return true, false, nil
 	}
 	if commentMode == "no" {
-		return true, nil
+		return true, false, nil
 	}
 	if m.CommentRefused != "" {
 		fmt.Fprintln(out, "handcheck: published; the comment was not posted:", m.CommentRefused)
-		return true, nil
+		return true, false, nil
 	}
 	fmt.Fprintf(out, "waiting for %s …", m.URL)
 	if err := waitServed(m.URL, servedWait, servedEvery); err != nil {
@@ -720,7 +724,7 @@ func publishCopy(mode, commentMode, checkout, remote, dir string, stdin io.Reade
 		fmt.Fprintln(out, "handcheck: posted, but", manifestName, "was not updated:", err)
 	}
 	fmt.Fprintln(out, posted(url, edited))
-	return true, nil
+	return true, true, nil
 }
 
 // mustTime is a run's start as its folder names it ("" if it can't be read).

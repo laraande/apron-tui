@@ -210,7 +210,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 				site = prSite("https://github.com/"+slug, n)
 			}
 		}
-		handled, perr := offerPublish(*publish, *comment, po, p, stdin, stdout)
+		handled, posted, perr := offerPublish(*publish, *comment, po, p, stdin, stdout)
+		// Published and posted: nobody needs the window now.
+		closeIfPublished(posted, &rexDriver{r: newRexer(), session: *session, window: *window}, os.Getenv("REX_BLOCK"), stdout)
 		if perr != nil {
 			if !handled && *comment == "yes" {
 				// Not publishable, and the text-only comment asked for.
@@ -389,6 +391,27 @@ func pageBudget(rep report) int {
 // change before the recording takes its frame.
 const inputWait = 500 * time.Millisecond
 
+// closeIfPublished closes the run's window and removes its run
+// directory, as `handcheck close` does (closeRun), when posted: the
+// report is on Pages and its comment on the pull request, after a yes to
+// the publish question or PUBLISH=yes. Not posted (a no, PUBLISH=no,
+// COMMENT=no, a run that can't be published, a failed push or comment),
+// the window stays, and its server with it. `handcheck publish <run dir>`,
+// the comment's retry, reads only the report's folder, never the run
+// directory. A close that fails is printed, never an error: the run is
+// published.
+func closeIfPublished(posted bool, d *rexDriver, self string, out io.Writer) {
+	if !posted {
+		return
+	}
+	n, err := closeRun(d, self)
+	if err != nil {
+		fmt.Fprintf(out, "handcheck: published and posted, but the %s window was not closed: %v; close it with make handcheck-close WINDOW=%[1]s\n", d.window, err)
+		return
+	}
+	fmt.Fprintf(out, "Closed the %s window's %d panes: the report is published and its comment posted.\n", d.window, n)
+}
+
 // sessionOr is the -session flag, or this terminal's block: Rex sets
 // REX_BLOCK in each terminal (not REX_SESSION, since its 0.1.0-preview.23),
 // and a block's full ID names the session that holds it.
@@ -435,6 +458,6 @@ func publishLater(args []string, stdin io.Reader, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	_, err = publishCopy(*publish, *comment, checkout, *remote, dir, stdin, stdout)
+	_, _, err = publishCopy(*publish, *comment, checkout, *remote, dir, stdin, stdout)
 	return err
 }
