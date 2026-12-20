@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 457,
+  "head": "858efc61fe80e7a4ccc97a53eda0bd09c846a998",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "674fc9e405b79a5328c519955bd8179c46cec74f",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-19T16:52:57-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.2a5.hc",
+      "sha256": "b37e8e5ae832a948da2767231b0ffd9ab209971a316cf599cf964ed33f46fba3",
+      "checks": [
+        {
+          "label": "/invite @Carol adds her to #ops by her name",
+          "result": "pass"
+        },
+        {
+          "label": "/remove @carol, case apart, removes her",
+          "result": "pass"
+        },
+        {
+          "label": "two users called Bob name their user_id",
+          "result": "pass"
+        },
+        {
+          "label": "someone no one is called says so",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=457",
+  "published_by": "laraande"
+}
