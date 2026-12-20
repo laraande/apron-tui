@@ -194,6 +194,24 @@ class BriefToPr(unittest.TestCase):
         self.assertIn("HC=handcheck/", prompt)
         self.assertIn("check_brief.py --json", prompt)
 
+    def test_fix_checks_fail_while_the_closed_entry_is_listed(self):
+        # The fixed BACKLOG entry still listed came up in 6 of 9 fix PRs'
+        # reviews (docs/TOOLING.md, 2026-12-20): a fix's checks run
+        # check_brief.py --closed on the brief, a slice's do not.
+        fix = self.call(self.run_script(FIX_ARGS, clean()), "checks")["prompt"]
+        self.assertIn("check_brief.py --closed " + FIX_ARGS["brief"], fix)
+        sl = self.call(self.run_script(SLICE_ARGS, clean(**{"spec review": NONE})), "checks")["prompt"]
+        self.assertNotIn("--closed", sl)
+
+    def test_fix_builder_asks_for_a_red_test_per_behavior_and_the_records(self):
+        # Of 138 findings in nine fix PRs, 42 were test gaps and 38 records.
+        fix = plain(self.call(self.run_script(FIX_ARGS, clean()), "build")["prompt"])
+        self.assertIn("Each intended behavior (F1, F2, ...) has a test that fails without its fix", fix)
+        for doc in ("docs/DESIGN.md", "NOTES.md", "README.md", "docs/BACKLOG.md"):
+            self.assertIn(doc, fix)
+        sl = plain(self.call(self.run_script(SLICE_ARGS, clean(**{"spec review": NONE})), "build")["prompt"])
+        self.assertNotIn("Each intended behavior", sl)
+
     def test_bad_args_start_no_agent(self):
         for bad in ({"kind": "tooling"}, {"worktree": "relative/path"},
                     {"worktree": WT + "'; rm -rf /"}, {"base": "origin/main"},

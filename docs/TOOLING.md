@@ -47,19 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Records and test gaps are half of all review findings
-
-- What hurt: of 138 findings in nine fix PRs, 42 were test gaps and 38
-  records (BACKLOG, NOTES, DESIGN, README); "the fixed BACKLOG entry is
-  still listed" came up in 6 of 9.
-- Evidence: #476, #481, #486, #487, #489, #490; analysis of
-  2026-12-20. Hits: 6.
-- Fix sketch: a check in the workflow's checks that fails while the
-  brief's Symptom names a BACKLOG entry still there; the builder's
-  prompt asks for a test per F that fails without its fix and for the
-  DESIGN, NOTES and README claims it changes.
-- Size: S.
-
 ### Briefs of stateful fixes leave cases undecided
 
 - What hurt: 11 of 15 brief gaps were in stateful code (sign-in keys
