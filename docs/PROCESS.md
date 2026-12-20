@@ -35,7 +35,7 @@ maintainer merges.
 | Brief | `docs/briefs/<row-id>.md` | `docs/briefs/fix-<slug>.md`, with its red test | none: the entry holds what was decided |
 | Claim | the brief commit pushed without `-u`, as a draft PR | the worktree and the brief; nothing is pushed | the branch pushed at the start, then a draft PR |
 | Built by | the `brief-to-pr` workflow | the same workflow | the session itself |
-| Then | `pr-ready`, "After a workflow run", in the same session | the same | `handoff`; a docs-only branch runs `pr-ready` first |
+| Then | `pr-ready`, "After a workflow run", in the same session (or the next, after a handoff at about 150k tokens) | the same | `handoff`; a docs-only branch runs `pr-ready` first |
 
 ### The brief
 
@@ -53,7 +53,8 @@ A slice or a fix goes from its brief to an open PR in one run: the
 planner starts the `brief-to-pr` workflow
 (`.claude/workflows/brief-to-pr.js`, with the Workflow tool:
 slice-brief, step 5), and when it returns the same session does what
-is left (pr-ready, "After a workflow run"). Three rules:
+is left (pr-ready, "After a workflow run"), handing off to the next
+one if its context passes about 150k tokens. Three rules:
 
 1. **A run never ends for a question.** The agents do what does not
    depend on the answer. For what does, a part the brief's Stop and
@@ -168,7 +169,10 @@ hand check, the checks (`make check`, conformance, coverage), the
 reviews its kind of PR calls for, the fixes, the fold and rebase, the
 description, and the watch on CI and the merge. For a slice or a fix
 the workflow has done the checks, the reviews and the fixes in its
-agents, and the skill's "After a workflow run" starts from its result;
+agents, and the skill's "After a workflow run" starts from its result
+(a fix after the run goes to an agent too, and before each fix round
+and before the fold the session hands off if its main context is past
+about 150k tokens);
 a tooling or docs branch runs the skill from the top. How deep the
 reviews go, by kind of PR, is in its "Review table".
 

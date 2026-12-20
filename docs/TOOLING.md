@@ -61,20 +61,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   columns, the box caps), with a golden item at that width.
 - Size: S.
 
-### The main thread grows past 180k after a fix run
-
-- What hurt: after brief-to-pr returns, pr-ready's re-checks, folds
-  and fix rounds run in the main thread, so its context climbs. The six
-  fix sessions with a median of 184k or more used about 246M of the
-  293M tokens of nine fix PRs; the workflow's own agents cost about 1M
-  per run.
-- Evidence: #475, #477, #485, #486 (80.7M, median 221k), #487, #490;
-  analysis of 2026-12-20. Hits: 6.
-- Fix sketch: pr-ready sends each fix round after the run (with its
-  re-check) to an agent, and handoff happens at about 150k before a new
-  fold, not after the merge.
-- Size: M.
-
 ### Records and test gaps are half of all review findings
 
 - What hurt: of 138 findings in nine fix PRs, 42 were test gaps and 38
@@ -131,8 +117,6 @@ is restored.
   sweeps.** Chain prompts (12 ledger rows); un-parks with the chain.
 - **audit_run: fewer false flags.** The command audit is removed; un-parks
   with the chain.
-- **pr-ready makes its fixes in a fix agent.** The thin workflow takes
-  over that step; un-parks if its trial leaves fixes in the main thread.
 - **pr-ready's own triage takes the workflow's labeling rules.** Rewrite
   with the new review depths; un-parks on a review finding mislabeled.
 - **rebase.py reads another branch's ref as the branch on origin.** Chain
