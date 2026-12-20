@@ -1419,15 +1419,14 @@ func refusedInFlight(t *testing.T, signIn func(*loop, string), same bool, pe *pr
 	}
 }
 
-// A command, name write, join or leave, or room write refused in flight
-// across an identity change keeps no failure of its own, unlike a post:
-// its own error would end it (B6, B3, B2), but this one is only failed as
-// another user's, and when its user comes back it is unconfirmed with its
-// id, to be written again with no R. That is the known bug of BACKLOG "A
-// command or join refused across a sign-in round trip is sent again"
-// (found by the re-check of fix/failed-post-resent): its fix changes what
-// this test expects.
-func TestOutboxRefusedWriteInFlightGoesBackAcrossIdentityRoundTrip(t *testing.T) {
+// F7: a command, name write, join or leave, or room write refused in
+// flight across an identity change ends as its own refusal ends it (B6,
+// B3, B2, and room writes' B3, B4): its done record with the server's
+// error, and no entry left, so nothing is written again when its user is
+// back (BACKLOG "A command or join refused across a sign-in round trip is
+// sent again"). A retry_after is no refusal (N113): failed as another
+// user's, as before.
+func TestOutboxRefusedWriteInFlightEndsAcrossIdentityChange(t *testing.T) {
 	writes := map[string]write{
 		"command":    commandWrite{c: Command{RoomID: "general", Text: "/ban @x"}},
 		"name":       nameWrite{name: "x"},
@@ -1436,6 +1435,26 @@ func TestOutboxRefusedWriteInFlightGoesBackAcrossIdentityRoundTrip(t *testing.T)
 		"room_set":   roomSetWrite{room: "ops", title: sp("x")},
 		"member_add": memberWrite{room: "ops", user: "u", add: true},
 		"member_del": memberWrite{room: "ops", user: "u", add: false},
+	}
+	// errs reads the error of e's done record, wherever its kind puts it.
+	errs := func(ob *outbox) []*proto.Error {
+		var out []*proto.Error
+		for _, d := range ob.commands {
+			out = append(out, d.Err)
+		}
+		for _, d := range ob.names {
+			out = append(out, d.Err)
+		}
+		for _, d := range ob.memberships {
+			out = append(out, d.Err)
+		}
+		for _, d := range ob.roomSets {
+			out = append(out, d.Err)
+		}
+		for _, d := range ob.members {
+			out = append(out, d.Err)
+		}
+		return out
 	}
 	for name, w := range writes {
 		for _, same := range []bool{false, true} {
@@ -1452,15 +1471,36 @@ func TestOutboxRefusedWriteInFlightGoesBackAcrossIdentityRoundTrip(t *testing.T)
 				s.ob.user = "a"
 				l.outboxIdentity("b", same)
 				l.outboxReply("r1", nil, pe)
-				if e.state != Failed || e.fail == nil || e.fail.Cause != OtherUser || e.own != nil {
-					t.Fatalf("as b: %v %+v own %+v, want failed as a's, nothing kept", e.state, e.fail, e.own)
+				if len(s.ob.entries) != 0 {
+					t.Fatalf("as b: entry left %v %+v, want it ended", e.state, e.fail)
+				}
+				if got := errs(&s.ob); len(got) != 1 || got[0] != pe {
+					t.Fatalf("as b: done errors %v, want the one refusal", got)
 				}
 				l.outboxIdentity("a", false)
-				if e.state != Unconfirmed || e.fail != nil || e.own != nil || e.reqID != "r1" || len(s.ob.entries) != 1 {
-					t.Errorf("back as a: %v %+v own %+v %q, want unconfirmed r1, nothing kept", e.state, e.fail, e.own, e.reqID)
+				s.ob.mu.Lock()
+				todo := l.writable(time.Now())
+				s.ob.mu.Unlock()
+				if len(s.ob.entries) != 0 || len(todo) != 0 {
+					t.Errorf("back as a: %d entries, writes %v, want none", len(s.ob.entries), todo)
 				}
 			})
 		}
+		t.Run(name+"/retry_after", func(t *testing.T) {
+			pe := &proto.Error{Code: proto.CodeRetryAfter, Message: "Wait"}
+			s := &Session{obPoke: make(chan struct{}, 1)}
+			l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+			e := &entry{key: 1, user: "a", reqID: "r1", w: w, state: Sending,
+				written: time.Now(), writtenWall: time.Now()}
+			s.ob.entries = []*entry{e}
+			s.ob.user = "a"
+			l.outboxIdentity("b", false)
+			l.outboxReply("r1", nil, pe)
+			if e.state != Failed || e.fail == nil || e.fail.Cause != OtherUser || e.own != nil || len(errs(&s.ob)) != 0 {
+				t.Errorf("as b: %v %+v own %+v done %v, want failed as a's, nothing kept, not ended",
+					e.state, e.fail, e.own, errs(&s.ob))
+			}
+		})
 	}
 }
 

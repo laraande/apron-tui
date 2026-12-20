@@ -1264,16 +1264,17 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 	case !errors.As(err, &pe):
 		// Lost with the connection: the disconnect marks it.
 		return true
-	case e.user != ob.user:
+	case e.user != ob.user && (pe.Code == proto.CodeRetryAfter || !endsOnError(e.w)):
 		// Written before an identity change; it waited for its answer. A
 		// refusal is its own failure, kept for when its user is back, so
 		// the refused post is not written again with its id (found by the
 		// code review of fix/failed-post-resent). Which user the server
 		// ran it as is open (N114): taken as its own user's. A retry_after
-		// is none (N113). A write that ends on an error keeps no failure
-		// and is written again when its user is back (BACKLOG "A command
-		// or join refused across a sign-in round trip is sent again").
-		if pe.Code != proto.CodeRetryAfter && !endsOnError(e.w) {
+		// is none (N113). A write that ends on an error is not this case:
+		// a refusal ends it below, as for its own user, so it is not
+		// written again when its user is back (found by the re-check of
+		// fix/failed-post-resent).
+		if pe.Code != proto.CodeRetryAfter {
 			e.state, e.fail = Failed, refused(pe)
 		}
 		ob.otherUser(e, e.sameAccount)
