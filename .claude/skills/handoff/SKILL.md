@@ -117,8 +117,9 @@ records row), so a fresh session costs more than it saves.
      on the branch, naming the hand check's report and the commit it
      ran on, `git rev-parse HEAD`, since the report names aprond's
      commit, not the branch's; for a handoff in the middle of
-     pr-ready's "After a workflow run": go on from the item the saved
-     file names, with that file's path, `pr-ready-run.json` in the
+     pr-ready's "After a workflow run": go on from where the saved
+     file says (an item, or a step such as step 5's CI watch, started
+     again), with that file's path, `pr-ready-run.json` in the
      worktree's git directory).
 5. **Name the tab idle**, so the user sees at a glance which tabs are
    free (docs/PROCESS.md, "Session names"). Inside rex (`REX_BLOCK`
