@@ -1,0 +1,235 @@
+# History
+
+What changed in apron-tui for the people using it, a week at a time,
+newest first.
+
+<!--
+These rules are adapted from apron-web's HISTORY.md
+(https://github.com/apron-chat/apron-web/blob/main/HISTORY.md).
+
+Who writes it. A PR that changes what users can do or must know adds its
+own entry (the pr-ready skill, step 4). A weekly catch-up fills the gaps:
+entries a PR missed, and the PR links an entry could not have yet (a PR
+that had no number when its entry was written).
+
+To catch up: run `git fetch --unshallow origin` if the clone is shallow,
+and start from the commit on the "Caught up through" line at the end of
+this comment, not from the newest week below (PRs start weeks too).
+Check every commit that landed on origin/main after it, as main records
+it, and add entries only for those that qualify but have none:
+`TZ=America/Los_Angeles git log --first-parent --reverse
+--format='%h %cd %s' --date=short-local <hash>..origin/main`.
+A merge commit counts as one change; read it with
+`git diff <hash>^1 <hash>`. Add the missing PR links. Add new weeks
+above the old ones. Don't edit past weeks unless an entry is wrong.
+Last, set the "Caught up through" line to the newest commit checked.
+
+From a PR: add the entry to the current week (start its section if
+there is none) and link the PR when it has a number. If the week
+already has an entry for the same feature, update that entry and add
+the link to it instead, rewriting it rather than adding to it, so it
+stays the length its impact warrants. A conflict here with another PR
+is resolved by keeping both, merged into one entry if they're about
+the same feature.
+
+Don't trust commit messages and PR descriptions alone: they can
+describe plans that changed or miss work added in later commits. Check
+each commit's diff (`git show --stat <hash>`, then the files that
+matter) to see what actually shipped. Where a message and its diff
+disagree, write from the diff. If a later commit in the same week
+reverts or reworks an earlier one, describe how it ended up.
+
+Weeks start Monday, in Pacific time: `## Week of 2026-12-14`. Skip a
+week if nothing in it qualifies. The first week (2026-11-30) opens with
+a short paragraph on what apron-tui could do at its end, then lists the
+rest of that week as usual.
+
+Write for someone who uses apron-tui, not someone who works on its
+code. Name the feature as users see it ("the room switcher", not
+"switcher.Model"); name keys, commands and flags as typed (`Ctrl-K`,
+`/join`, `apron-tui tail`). End each entry with links to its PRs, like
+([#256](https://github.com/laraande/apron-tui/pull/256),
+[#257](https://github.com/laraande/apron-tui/pull/257)), or to its
+commit (`.../commit/<hash>`) when a commit has no PR number. If
+several PRs built one feature, give it one entry. Each entry is one
+line, however long: the links keep it out of the .md line-length check.
+
+When an entry names an extension, or a change works only on servers
+with one, name it in the entry and link it to its definition in
+shazow/apron, which is the authority on extensions, like
+([`ext:bio`](https://github.com/shazow/apron/blob/main/extensions/ext_bio.md)).
+When a change works only on servers with a capability (such as
+`rooms` or `history`), say so in plain words. Link an Apron project or
+resource to its repository or page when an entry names it, like
+[apron-web](https://github.com/apron-chat/apron-web); leave outside
+products, such as rex or tmux, unlinked.
+
+Size each entry by its impact, not by how much work went into it. Each
+week's 3–8 most important changes are its highlights (a quiet week may
+have fewer): the changes most users will meet, or must act on. A
+highlight gets up to two sentences, and only a big change, such as a
+new way the whole app works, gets three. Everything else is a compact
+one-line mention of about 20 words, and a week can have as many of
+those as it needs.
+
+Say what users can now do and what they need to know. Leave out what
+they'll find in the app: every message's exact wording, edge cases,
+every other way to do the same thing, and which key moved where, unless
+users must relearn a habit to find it. One example is enough. When an
+entry runs long, cut detail rather than chaining on more clauses.
+
+Lead with why the change matters, not what changed: the problem it
+solves or what it lets people do, then how, briefly. Write "One
+invalid entry in `servers.toml` no longer keeps the UI from opening:
+that server shows as not connected and the rest connect", not
+"servers.toml is validated per entry". Take the
+reason from the commit message, PR description or diff; don't invent
+one. If a change explains itself, just state it.
+
+Order within a week: the highlights first, then the one-line mentions,
+and within each of those by kind, so the order by kind starts again
+after the highlights. Each entry is a list item that starts with its
+kind in bold, like `- **New feature:** ...`. Don't re-sort a week into
+one list:
+1. **New feature:** something users can now do that they couldn't
+   before, including what was possible only in some setups and now
+   works in more (another server, another terminal, the Pi). Name the
+   setup. Judge by what users can do now, not by how a commit names it:
+   a "fallback" can be a new feature.
+2. **Changed:** something works differently, and someone used to the
+   old way would trip over it or need to act: relearn a key, change a
+   flag or config, sign in again, or update their server. Say what's
+   different and what to do. If a change is both better and different,
+   it's Changed: the label tells readers what needs their attention.
+3. **Removed:** something users could do before and can't now.
+4. **Improved:** it works the same way, only better: faster, more
+   reliable, clearer, safer or more accessible. There's nothing to
+   relearn.
+5. **Fixed:** a bug that users would have noticed or reported, such as
+   lost drafts, a stuck sign-in or wrong unread counts. Leave out flaky
+   tests and fixes for bugs that never reached main.
+
+Mark protocol or server-compatibility changes with **Requires server
+protocol vN**.
+
+Deciding what goes in. Include a change if any of these is true:
+- A user would notice it in normal use without being told.
+- A user has to do something about it: relearn a key, change a flag or
+  config, sign in again, or update their server.
+- It changes what others can see or do: privacy, security, permissions,
+  or what servers learn about you, and what reaches your terminal.
+- It fixes a bug a user could have hit on main and might have reported.
+
+Leave it out if:
+- It only changes the look: colours, spacing or wording.
+- It polishes a feature from the same week: fold it into that entry
+  instead.
+- It fixes a bug that never reached main, or changes only tests, CI,
+  tooling (skills, hooks, the hand-check runner, `tools/`, the Pages
+  site), process docs, mockups, refactors or dependencies.
+- It's a speed-up that only shows up when measured. Include one users
+  would feel, with the number.
+
+When unsure, ask whether a regular user reading it would be glad to
+know, or surprised that nobody told them. If neither, leave it out.
+
+This file is public, like the repository: no server addresses, host
+names, session links or claude.ai links.
+
+Caught up through: 591fc514 (2026-12-20)
+-->
+
+## Week of 2026-12-14
+
+- **New feature:** Slash commands work: a line starting with `/` that apron-tui doesn't run itself goes to the server (`/help`, `/kick @bob`), waits in the room's queue like a message, and the server's answer shows under a dim `› /help` line, with each command also logged in the server panel (`F3`). `/nick`, `/status`, `/mute` and `/unmute` run in apron-tui itself, so they work on a phone too narrow for the sidebar. ([#368](https://github.com/laraande/apron-tui/pull/368), [#370](https://github.com/laraande/apron-tui/pull/370), [#371](https://github.com/laraande/apron-tui/pull/371))
+- **New feature:** Typing `/`, `#` or `:` opens a completion list above the input, of commands (with the server's own on servers with [`ext:command_list`](https://github.com/shazow/apron/blob/main/extensions/ext_command_list.md)), the server's rooms, or emoji by name (`:ta` lists `:tada:`). `Enter` puts the choice in the draft without sending it. ([#372](https://github.com/laraande/apron-tui/pull/372), [#373](https://github.com/laraande/apron-tui/pull/373), [#375](https://github.com/laraande/apron-tui/pull/375), [#376](https://github.com/laraande/apron-tui/pull/376))
+- **New feature:** You can join and leave rooms: the room switcher (`Ctrl+K`) also lists the rooms you haven't joined, with their member counts, and `Enter` joins and opens one; `/join ops` does the same by name, and `/leave` leaves the room in view, asking first for a private one. Needs a server with rooms. ([#384](https://github.com/laraande/apron-tui/pull/384), [#394](https://github.com/laraande/apron-tui/pull/394), [#399](https://github.com/laraande/apron-tui/pull/399), [#407](https://github.com/laraande/apron-tui/pull/407), [#412](https://github.com/laraande/apron-tui/pull/412), [#498](https://github.com/laraande/apron-tui/pull/498))
+- **New feature:** You can manage rooms from the input: `/create` and `/create-private` make a room and open it, `/rename` and `/topic` change the room in view, and `/invite @Carol` and `/remove @Carol` add or remove someone by user ID or by name. Needs a server with rooms that allows the change. ([#419](https://github.com/laraande/apron-tui/pull/419), [#433](https://github.com/laraande/apron-tui/pull/433), [#440](https://github.com/laraande/apron-tui/pull/440), [#451](https://github.com/laraande/apron-tui/pull/451), [#457](https://github.com/laraande/apron-tui/pull/457))
+- **New feature:** Mentions work both ways: an `@user_id` of a room member in your message pings them, typing `@` lists the room's people to pick from, and mentions in messages are drawn in cyan, yours in yellow reverse video. A user ID that looks like another's (`aIice` beside `alice`) is flagged, so nobody can pass as someone else. ([#465](https://github.com/laraande/apron-tui/pull/465), [#472](https://github.com/laraande/apron-tui/pull/472), [#480](https://github.com/laraande/apron-tui/pull/480))
+- **New feature:** You can reply to a message: `r` on a selected message makes what you type a reply to it, shown in a bar above the input (`Esc` cancels), and the reply stays with the room's draft when you switch rooms. ([#482](https://github.com/laraande/apron-tui/pull/482))
+- **Changed:** apron-tui uses the mouse: the wheel or a swipe scrolls the messages, and a tap selects a message, so on a phone keys like `r` and `e` can act on it without reaching for `Esc`. Because the mouse is captured, your terminal's own text selection now needs `Ctrl+Y` (or `/mouse`) first, or `mouse = false` in `config.toml`. ([#296](https://github.com/laraande/apron-tui/pull/296), [#414](https://github.com/laraande/apron-tui/pull/414))
+- **New feature:** `v` on a selected message shows it alone as plain text, for copying with the terminal's selection, with hidden characters shown and who reacted listed. ([#293](https://github.com/laraande/apron-tui/pull/293))
+- **New feature:** A joined thread you haven't opened shows a faint `◦` when something new comes in, also while apron-tui was closed; needs a server with history and rooms. ([#362](https://github.com/laraande/apron-tui/pull/362))
+- **New feature:** Messages over 30 lines are folded to their first 10; `Enter` (or a second tap) in selection mode unfolds one. ([#488](https://github.com/laraande/apron-tui/pull/488))
+- **Improved:** Rooms full of long bot messages catch up without reconnecting to the whole server: apron-tui now reads frames of up to 16 MiB, up from 1 MiB. ([#323](https://github.com/laraande/apron-tui/pull/323))
+- **Improved:** An address with a secret in its query (`?key=…`) is printed as `?…` by `login`, `tail`, `logout`, `check` and the UI, so the secret stays out of scrollback. ([#356](https://github.com/laraande/apron-tui/pull/356))
+- **Improved:** `apron-tui login` no longer dead-ends on a damaged or unsafe account file: it asks whether to replace it, and `--replace` replaces it. ([#340](https://github.com/laraande/apron-tui/pull/340))
+- **Improved:** One invalid entry in `servers.toml` no longer keeps the UI from opening: that server shows as not connected and the rest connect. ([#348](https://github.com/laraande/apron-tui/pull/348))
+- **Improved:** A broken or hostile server can no longer freeze apron-tui or run it out of memory with huge reaction lists, endless new rooms or mutes. ([#353](https://github.com/laraande/apron-tui/pull/353), [#444](https://github.com/laraande/apron-tui/pull/444), [#453](https://github.com/laraande/apron-tui/pull/453), [#461](https://github.com/laraande/apron-tui/pull/461))
+- **Fixed:** The room under the input no longer changes without you choosing it; a newly joined room sorting first could take your half-typed text and your `Enter`. ([#342](https://github.com/laraande/apron-tui/pull/342))
+- **Fixed:** Switching from the input to a room you had open earlier shows the red new-messages line again, instead of marking its new messages read. ([#346](https://github.com/laraande/apron-tui/pull/346))
+- **Fixed:** A server's welcome on the sign-in screen is drawn as markdown instead of showing its asterisks. ([#316](https://github.com/laraande/apron-tui/pull/316))
+- **Fixed:** An accent typed after bold or italic text joins its letter instead of showing a dotted circle. ([#418](https://github.com/laraande/apron-tui/pull/418))
+- **Fixed:** Saving a sign-in no longer writes over an account file it can't read (`tail --save`), or one a newer apron-tui or a restore put there meanwhile. ([#326](https://github.com/laraande/apron-tui/pull/326), [#436](https://github.com/laraande/apron-tui/pull/436))
+- **Fixed:** A room whose title holds a broken character, as some servers send, is no longer dropped, so it no longer shows untitled and its renames land. ([#351](https://github.com/laraande/apron-tui/pull/351))
+- **Fixed:** On terminals that send Return as `\r\n`, picking a room in `Ctrl+K` or a line in `Ctrl+R` no longer adds a stray empty line to the input. ([#354](https://github.com/laraande/apron-tui/pull/354))
+- **Fixed:** `tail --token-stdin` takes a token pasted across lines whole and cancels on `Ctrl+C`; `logout`'s question also cancels and ignores keys typed before it. ([#355](https://github.com/laraande/apron-tui/pull/355))
+- **Fixed:** Very long room IDs no longer make the positions file too big to read back, which broke every `tail --resume` and the UI's saved state. ([#357](https://github.com/laraande/apron-tui/pull/357))
+- **Fixed:** A read made just as a room's history started over, or as you switched accounts, no longer saves a wrong read position. ([#363](https://github.com/laraande/apron-tui/pull/363))
+- **Fixed:** `e` in Preferences (`F2`) opens a working editor on `config.toml`, and `Ctrl+C` in the editor no longer quits apron-tui. ([#381](https://github.com/laraande/apron-tui/pull/381), [#385](https://github.com/laraande/apron-tui/pull/385))
+- **Fixed:** When a server's request queue is full, `/read`, `m` and `R` on a history failure row say so, instead of doing nothing or sticking on retrying. ([#387](https://github.com/laraande/apron-tui/pull/387), [#423](https://github.com/laraande/apron-tui/pull/423))
+- **Fixed:** At the memory limit, `Enter` on a not-loaded row reached from below loads it instead of doing nothing. ([#395](https://github.com/laraande/apron-tui/pull/395))
+- **Fixed:** Unread counts show `+` (at least this many) in more cases where messages may be missing, such as after a server stops offering history. ([#402](https://github.com/laraande/apron-tui/pull/402), [#408](https://github.com/laraande/apron-tui/pull/408))
+- **Fixed:** When a busy server says to retry in 30 s, apron-tui waits it out however the connection ends, instead of reconnecting at once. ([#415](https://github.com/laraande/apron-tui/pull/415))
+- **Fixed:** Your unsent messages show the name the room shows for you, with `(@user_id)` when someone shares it, so they can't pass for another's. ([#426](https://github.com/laraande/apron-tui/pull/426))
+- **Fixed:** On a server with history but no rooms, a history reply too large to read no longer makes apron-tui reconnect over and over. ([#430](https://github.com/laraande/apron-tui/pull/430))
+- **Fixed:** Setting your status or a mute just as the session signed out no longer leaves it saying `asking…` until a restart. ([#437](https://github.com/laraande/apron-tui/pull/437))
+- **Fixed:** When a server stops offering status, your mutes and notification pause go with it instead of staying stuck on. ([#445](https://github.com/laraande/apron-tui/pull/445))
+- **Fixed:** After a passkey sign-in, the browser's "go back to the terminal" page is no longer cut off when the browser holds a second connection. ([#452](https://github.com/laraande/apron-tui/pull/452))
+- **Fixed:** `apron-tui tail <server> '#general'` finds a room you join after tail starts, and a bare `#` is refused instead of printing every room. ([#459](https://github.com/laraande/apron-tui/pull/459))
+- **Fixed:** A `servers.toml` or `config.toml` over 1 MiB is refused instead of read cut short, which could lose the servers past that point for good. ([#468](https://github.com/laraande/apron-tui/pull/468))
+- **Fixed:** `apron-tui check` wraps long sign-in and sign-up lists instead of hiding their end behind `…`, and keeps quoted names whole. ([#469](https://github.com/laraande/apron-tui/pull/469), [#475](https://github.com/laraande/apron-tui/pull/475))
+- **Fixed:** `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work in the mute, status and pause menus, as do the other keys help lists under "Anywhere" elsewhere. ([#476](https://github.com/laraande/apron-tui/pull/476))
+- **Fixed:** A word wider than the pane, such as in a server's error on a failed post, wraps over lines instead of being cut with `…`. ([#477](https://github.com/laraande/apron-tui/pull/477))
+- **Fixed:** The Return that signs you in on the welcome screen counts as Return, so the `/set return lf` hint no longer shows by mistake afterwards. ([#485](https://github.com/laraande/apron-tui/pull/485))
+- **Fixed:** `Ctrl+C`, `Ctrl+D` or `Esc` at sign-in's "Replace it?" question cancels the sign-in instead of failing it. ([#486](https://github.com/laraande/apron-tui/pull/486))
+- **Fixed:** A failed post no longer resends on its own after the connection signs in as another account and back; it waits for `R`. ([#487](https://github.com/laraande/apron-tui/pull/487))
+- **Fixed:** A terminal escape sequence in a markdown message is drawn as one `␛`, as in plain text, so it can't hide a fake mention or link. ([#490](https://github.com/laraande/apron-tui/pull/490))
+
+## Week of 2026-12-07
+
+- **New feature:** You can now write in apron-tui, not just read: type in the input at the bottom and `Enter` sends to the room in view, with `Ctrl+J` for a new line and a draft kept per room. Until the server has it, your message is a dim row that says what it waits for (`sending…`, `queued (offline)`, `rate limited`), and it is sent once you are connected again. A refused message turns red and keeps its text, for `R` to retry or `e` to edit. ([#115](https://github.com/laraande/apron-tui/pull/115), [#116](https://github.com/laraande/apron-tui/pull/116), [#118](https://github.com/laraande/apron-tui/pull/118), [#123](https://github.com/laraande/apron-tui/pull/123))
+- **New feature:** You no longer have to quit to sign in: press `Enter` on a signed-out server, or type an address on the welcome screen, and the sign-in runs right there, coming back to the UI with your drafts as they were. `/add-server <address>` adds and signs in to another server while the UI runs, and a `ws://` address of another machine is asked about in the status bar first. ([#126](https://github.com/laraande/apron-tui/pull/126), [#129](https://github.com/laraande/apron-tui/pull/129), [#145](https://github.com/laraande/apron-tui/pull/145), [#149](https://github.com/laraande/apron-tui/pull/149))
+- **New feature:** You can scroll back past what a room held when it opened, on servers that keep history: older pages load as you scroll up, ahead of the top. After a long time away, a `not loaded: 14:02 – 16:40` row marks what apron-tui skipped, and moving onto it or `Enter` loads it. ([#157](https://github.com/laraande/apron-tui/pull/157), [#172](https://github.com/laraande/apron-tui/pull/172), [#187](https://github.com/laraande/apron-tui/pull/187))
+- **New feature:** To see why a server isn't working, `F3` (or `S` in selection mode) opens the server panel: its address, state, the account you're signed in with, its capabilities, and a log of connections, sign-ins, drops and server errors. A server's welcome or announcement now goes to that log, shown in the status bar for a minute, instead of into a room. ([#254](https://github.com/laraande/apron-tui/pull/254), [#260](https://github.com/laraande/apron-tui/pull/260), [#269](https://github.com/laraande/apron-tui/pull/269))
+- **Changed:** A room picked from the sidebar cursor or the switcher now opens in selection mode on your first unread message, so `j`/`k` keep moving through messages; press `Esc` or `i` to type. ([#195](https://github.com/laraande/apron-tui/pull/195))
+- **Improved:** While a connection is down, the status bar now says when the next try is and why, such as `reconnecting in 12s · connection refused · Ctrl+T now`, and `/reconnect` tries at once like `Ctrl+T`. For a minute after a connection comes back it says `reconnected` and why it dropped. ([#244](https://github.com/laraande/apron-tui/pull/244))
+- **Fixed:** The sidebar now marks rooms unread for messages that came while apron-tui was closed, in rooms with history; before, they showed under the `new messages` rule but the room never looked unread. ([#250](https://github.com/laraande/apron-tui/pull/250))
+- **New feature:** Pasting goes into the input and is never sent by itself; a paste of more than 20 lines offers to wrap it in a code block. ([#117](https://github.com/laraande/apron-tui/pull/117))
+- **New feature:** `Ctrl+R` searches what you sent in a popup, and `Alt+Up`/`Alt+Down` step through it; `input_history_mib` sets its size. ([#142](https://github.com/laraande/apron-tui/pull/142))
+- **New feature:** Set your status (Online, Do not disturb, Invisible) per server: `s` on a server's heading in the sidebar. ([#100](https://github.com/laraande/apron-tui/pull/100))
+- **New feature:** A room whose unread messages aren't loaded now stays unread; `/read` marks the room in view read, and `/read all` every room of its server. ([#206](https://github.com/laraande/apron-tui/pull/206))
+- **New feature:** The UI writes `logs/<key>/reads.log`, a record of read positions and divider placement, without message text or tokens, to trace a wrong unread mark. ([#162](https://github.com/laraande/apron-tui/pull/162))
+- **Improved:** Messages show their author's current name and follow a rename, and two people with the same name are told apart. ([#286](https://github.com/laraande/apron-tui/pull/286))
+- **Improved:** A room scrolled far back keeps what you're reading within apron-tui's memory limit, and says so when the server stops keeping history. ([#225](https://github.com/laraande/apron-tui/pull/225))
+- **Fixed:** A connection to a server without its own ping could drop in the middle of a WebSocket ping. ([#114](https://github.com/laraande/apron-tui/pull/114))
+- **Fixed:** On exit, apron-tui now says when it could not save a server's room and read positions, instead of losing them silently. ([#155](https://github.com/laraande/apron-tui/pull/155))
+- **Fixed:** `apron-tui tail --save` with a token no longer forgets that the account signed in with a passkey. ([#170](https://github.com/laraande/apron-tui/pull/170))
+- **Fixed:** The room switcher's search takes letters typed with Caps Lock on. ([#142](https://github.com/laraande/apron-tui/pull/142))
+- **Fixed:** An edit of an older message, or messages moved into a thread, no longer marks a room or thread unread. ([#218](https://github.com/laraande/apron-tui/pull/218))
+- **Fixed:** After a restart, the `new messages` rule no longer sits above messages you posted from another client. ([#232](https://github.com/laraande/apron-tui/pull/232))
+
+## Week of 2026-11-30
+
+apron-tui started this week. By its end you could sign in to an Apron server
+from the command line with a passkey, even when the browser is on your phone and
+the shell is on another machine, and `apron-tui tail` printed a server's live
+messages, catching up on what it missed after a dropped connection. Running
+`apron-tui` with no command opened a full-screen UI that lists your rooms, shows
+their messages, marks what you haven't read and tells you about mentions, but it
+couldn't send yet. It works with servers on protocol v11 and v10.
+
+- **New feature:** You can read your rooms in a full-screen UI: `apron-tui` connects every server you signed in to, lists each one's rooms and threads in a sidebar, and shows the current room's messages with markdown, replies, edits and reactions. `Esc` enters selection mode to scroll back through a room (`j`/`k`, `Space`/`b`, `g`/`G`), and `?` lists the keys that work. ([#40](https://github.com/laraande/apron-tui/pull/40), [#47](https://github.com/laraande/apron-tui/pull/47), [#55](https://github.com/laraande/apron-tui/pull/55), [#60](https://github.com/laraande/apron-tui/pull/60), [#61](https://github.com/laraande/apron-tui/pull/61), [#64](https://github.com/laraande/apron-tui/pull/64), [#66](https://github.com/laraande/apron-tui/pull/66), [#68](https://github.com/laraande/apron-tui/pull/68), [#94](https://github.com/laraande/apron-tui/pull/94))
+- **New feature:** You can move between rooms from the keyboard: `Ctrl+K` opens a switcher that finds a room by part of its name, and `Ctrl+N`/`Ctrl+P` step through the sidebar. In selection mode, `Left` puts a cursor in the sidebar, so you can look over your rooms without opening them. ([#57](https://github.com/laraande/apron-tui/pull/57), [#62](https://github.com/laraande/apron-tui/pull/62), [#67](https://github.com/laraande/apron-tui/pull/67))
+- **New feature:** You can sign in with a passkey when the browser is on another device: `apron-tui login` prints a link to open on your phone or Mac, then takes the address the browser ends up on, pasted back. It also signs in as a guest or with a token, and `--register` creates an account or adds a passkey to one. ([#18](https://github.com/laraande/apron-tui/pull/18), [#19](https://github.com/laraande/apron-tui/pull/19), [#20](https://github.com/laraande/apron-tui/pull/20), [#25](https://github.com/laraande/apron-tui/pull/25))
+- **New feature:** `apron-tui tail` prints every new, edited or deleted message on a server as one line (or as JSON with `--json`), for watching a server from a shell or a script. It signs in with the stored account, a token or as a guest, and `apron-tui logout` removes a server's account and local state. ([#11](https://github.com/laraande/apron-tui/pull/11), [#12](https://github.com/laraande/apron-tui/pull/12), [#13](https://github.com/laraande/apron-tui/pull/13), [#14](https://github.com/laraande/apron-tui/pull/14), [#15](https://github.com/laraande/apron-tui/pull/15), [#28](https://github.com/laraande/apron-tui/pull/28))
+- **New feature:** A dropped connection no longer loses messages: apron-tui reconnects by itself, waiting longer after each failure, then catches each room up on what was sent meanwhile, on servers with the `history` capability. `tail --resume` goes further and picks up where the last run stopped, across restarts and power cuts. ([#29](https://github.com/laraande/apron-tui/pull/29), [#31](https://github.com/laraande/apron-tui/pull/31), [#33](https://github.com/laraande/apron-tui/pull/33), [#34](https://github.com/laraande/apron-tui/pull/34), [#35](https://github.com/laraande/apron-tui/pull/35))
+- **New feature:** You can see what you haven't read: rooms with new messages show `●` in the sidebar, or a count for mentions, and open at a red `new messages` rule. apron-tui starts in the room you last had open, and doesn't mark anything read while the terminal is in the background or idle. ([#70](https://github.com/laraande/apron-tui/pull/70), [#71](https://github.com/laraande/apron-tui/pull/71), [#73](https://github.com/laraande/apron-tui/pull/73))
+- **New feature:** apron-tui tells you about mentions, replies and private messages while you're in another tab: Rex shows the unread count on the tab and in its watch panel, and the terminal bell can ring too (`notify = ["status", "bell"]`). You can pause notifications (`p` in Preferences) or mute a room (`m` on the sidebar cursor), and the server keeps both, so they follow you to your other clients. ([#72](https://github.com/laraande/apron-tui/pull/72), [#80](https://github.com/laraande/apron-tui/pull/80), [#96](https://github.com/laraande/apron-tui/pull/96))
+- **New feature:** You can see and change your settings without leaving the UI: `F2` opens Preferences, which shows each setting in `config.toml` with its value and where it came from. `e` edits the file and applies it at once, and `apron-tui config init` writes a starter file with every setting commented out. ([#88](https://github.com/laraande/apron-tui/pull/88), [#90](https://github.com/laraande/apron-tui/pull/90), [#97](https://github.com/laraande/apron-tui/pull/97))
+- **New feature:** `apron-tui check` shows a server's protocol version, sign-in methods and capabilities without signing in. ([#82](https://github.com/laraande/apron-tui/pull/82))
+- **New feature:** `apron-tui keys` shows what your terminal sends for each key, to find out which keys reach apron-tui. ([#23](https://github.com/laraande/apron-tui/pull/23), [#24](https://github.com/laraande/apron-tui/pull/24))
+- **New feature:** `login`, `tail` and `check` ask before an unencrypted `ws://` connection to another machine, every time; `--insecure` skips the question. ([#52](https://github.com/laraande/apron-tui/pull/52))
+- **Improved:** Harder to spoof: servers show their host beside their title, look-alike link hosts show as punycode, and users can't pose as the server or each other. ([#40](https://github.com/laraande/apron-tui/pull/40), [#51](https://github.com/laraande/apron-tui/pull/51), [#60](https://github.com/laraande/apron-tui/pull/60))
+- **Improved:** In terminals other than Rex, such as Terminal.app, emoji that would misalign rows draw as same-width stand-ins, like `US` for 🇺🇸. ([#56](https://github.com/laraande/apron-tui/pull/56))
+- **Improved:** An older apron-tui stops on account files written by a newer one instead of offering to delete them. ([#27](https://github.com/laraande/apron-tui/pull/27))

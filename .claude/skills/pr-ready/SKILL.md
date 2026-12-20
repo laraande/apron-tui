@@ -45,7 +45,8 @@ output to agents and take back only result lines and findings.
   `tools/README.md`, `.claude/skills/`, `.claude/agents/`, the
   workflow's prompts (`.claude/workflows/`), and scripts' usage text
   and docstrings (`.claude/scripts/guide_dupes.py` lists a rule's
-  copies across them, docstrings aside). Never the records:
+  copies across them, docstrings aside). Never the records
+  (HISTORY.md's past weeks among them):
   `docs/review/` nits and pattern files, merged briefs,
   `docs/journal/`, `docs/reviews/`, `docs/health/`,
   `docs/chain/` (the ledger and the archived chain design), merged
@@ -508,6 +509,18 @@ they are what they are, and other guides point here:
 - A change made after the reviews (any kind of PR) gets no review of
   its own: it reruns `make check` (`mark-ready.sh`), and in a product
   PR the re-check above if it changes non-test code.
+- HISTORY.md, for a product PR and for a README.md change to how a
+  command, flag or file is used: read the rules in the comment at the
+  top of HISTORY.md and decide from the branch's diff whether the
+  change goes in. If it does, add or update its entry in the current
+  week (Monday, Pacific time; start the week's section if there is
+  none) as the branch's last commit, `docs(history): <what>` (on a
+  pushed branch, a plain commit). Link the PR when it has a number (a
+  slice's or a claim's draft PR); otherwise leave the link out, and
+  the weekly catch-up adds it after the merge. The PR description's
+  line on whether the app changes ends with "HISTORY.md: new entry",
+  "entry updated", or "no entry" and why (tests only, a bug that never
+  reached main).
 - Fold and rebase with `.claude/scripts/rebase.py` (docs/PROCESS.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
   checks each file's changes and runs `go test` on every commit, and
@@ -598,7 +611,9 @@ they are what they are, and other guides point here:
     there's none); each deferred finding still gets its full entry
     under Deferred;
   - one line on whether the app changes (and what you'll notice), or
-    "Nothing changes in the app";
+    "Nothing changes in the app"; when step 4 decided on a HISTORY.md
+    entry (a product PR, a README.md change to how something is used),
+    it ends with that result;
   - **How it was tested**: first a one-line plain summary ("All checks
     pass"), then the detail: each conform mode's result line
     (`13 pass, 0 fail, …`), the coverage lines as the agent returned
