@@ -47,17 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### brief-to-pr's last fixes reach pr-ready unchecked
-
-The run's checks and its per-commit layout check come before the
-review fixes, so the last fix rounds reach pr-ready untested as a
-whole. Hits: 1 (#472, 2026-12-19: an unused test helper the last fix
-left failed lint at `mark-ready.sh`, and the client commit failed
-`go test` alone, its event's UI case being in the next commit; both
-found only in pr-ready). Sketch: after the last fix, the run runs
-`make check` and a `rebase.py --dry-run yes`, and a red one goes back
-to the fixer. Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.
