@@ -2894,3 +2894,31 @@ func TestLoginSignalAfterYesWithSecondQuestionCancels(t *testing.T) {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 }
+
+// When no question was expected, the reader stopped before the store; if
+// another run then stores another user's account before the lock is taken,
+// the question is not asked (nobody could answer it): the no-terminal
+// lines, as for a second question (F5).
+func TestLoginNoQuestionExpectedNotAskedLater(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd := filepath.Join(t.TempDir(), "state")
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	waitKeysStopped(t, r, h)
+	if err := h.Save(auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"}); err != nil {
+		t.Fatal(err)
+	}
+	h.Unlock()
+	code := r.wait(t)
+	e := r.stderr.String()
+	if code != 1 || r.outcome.cancelled || strings.Contains(e, "Replace it with") || !strings.Contains(e, "login: not stored: the stored account of this server is @bob's. --replace replaces it.") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+}

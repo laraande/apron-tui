@@ -401,7 +401,9 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		ask = func(string, error, string) bool { return true }
 	case s.raw:
 		ask = func(stored string, readErr error, newUser string) bool {
-			if answered {
+			if answered || !keysRead {
+				// The reader has stopped (a question was answered, or none
+				// was expected): nobody could answer this one.
 				unasked = &skippedQuestion{stored, readErr}
 				return false
 			}
