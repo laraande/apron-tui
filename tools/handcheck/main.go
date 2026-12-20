@@ -133,6 +133,19 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(scripts) == 0 {
 		return fmt.Errorf("%s adds or changes no %s/*.hc against %s: name a scenario (make handcheck HC=%s/<name>.hc)", what, *folder, *baseBranch, *folder)
 	}
+	// The runner is the checkout make runs in: say so before parsing if
+	// main has runner changes it lacks (a scenario may use one). Against
+	// the base just fetched for a pull request, else the remote-tracking
+	// ref the scenarios were found against; no ref, no notice.
+	behindRef := baseRef
+	if behindRef == "" && refRE.MatchString(*remote) && refRE.MatchString(*baseBranch) && !strings.Contains(*baseBranch, "..") {
+		behindRef = "refs/remotes/" + *remote + "/" + *baseBranch
+	}
+	if runnerDir, err := os.Getwd(); err == nil && behindRef != "" {
+		if commits, err := runnerBehind(runnerDir, behindRef); err == nil && len(commits) > 0 {
+			fmt.Fprint(stdout, behindNotice(commits, runnerDir, *remote, *baseBranch, *pr))
+		}
+	}
 	if *window == "" {
 		*window = windowLabel(checkoutBranch(checkout), *pr)
 	}

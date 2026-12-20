@@ -149,6 +149,15 @@ ends, Ctrl-C and a closed pane included. Such a run can't be published.
 If a run is killed outright, the next one says how to remove the
 worktree it left.
 
+The runner's checkout can also be behind `main`: a scenario that uses a
+step `main`'s runner learned since then fails to parse. Before it parses
+a scenario, the runner looks for commits on `origin/main` that change
+`tools/handcheck` (its tests aside) and that its checkout lacks: the
+base it fetched for a `PR=` run, else the `origin/main` you last
+fetched. If it finds any, it lists them and says to update first
+(`git pull` on main, or merge `origin/main` into a branch), or, for a
+`PR=` run, to use `RUNNER=pr`. Then it runs anyway.
+
 It needs `../apron-server-go` beside this repository with the commit named
 in `handcheck.conf`, and rex 0.1.0-preview.23 or later: run it in a rex
 terminal, which sets `REX_BLOCK` (the runner uses that terminal's

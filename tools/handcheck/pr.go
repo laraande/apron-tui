@@ -76,6 +76,57 @@ func prChangesRunner(checkout, head, baseRef string) bool {
 	return err == nil && changed != ""
 }
 
+// runnerBehind lists, newest first as "<short id> <subject>", the
+// commits on baseRef that change the runner (tools/handcheck, its tests
+// aside) and that the runner's own checkout, runnerDir's HEAD, doesn't
+// have. The runner is the checkout make runs in, so on a checkout behind
+// main a scenario that uses a step main's runner learned since fails to
+// parse; none listed means the runner has every runner change baseRef has
+// (it may have more of its own).
+func runnerBehind(runnerDir, baseRef string) ([]string, error) {
+	out, err := git(runnerDir, "log", "-z", "--format=%h %s", "HEAD.."+baseRef, "--",
+		":(top)tools/handcheck", ":(top,exclude)tools/handcheck/*_test.go", ":(top,exclude)tools/handcheck/testdata")
+	if err != nil {
+		return nil, err
+	}
+	var commits []string
+	for _, c := range strings.Split(out, "\x00") {
+		if c = strings.TrimSpace(c); c != "" {
+			commits = append(commits, c)
+		}
+	}
+	return commits, nil
+}
+
+// behindNotice says that the runner in runnerDir lacks the runner
+// commits remote/base has (runnerBehind), before any scenario is parsed:
+// how to update it, and, for a pull request's run, how to run the pull
+// request's own runner instead.
+func behindNotice(commits []string, runnerDir, remote, base, pr string) string {
+	var b strings.Builder
+	noun, verb := "commits", "change"
+	if len(commits) == 1 {
+		noun, verb = "commit", "changes"
+	}
+	fmt.Fprintf(&b, "handcheck: this runner (tools/handcheck in %s) is behind %s/%s:\n%d %s there %s it:\n",
+		runnerDir, remote, base, len(commits), noun, verb)
+	const shown = 5
+	for i, c := range commits {
+		if i == shown {
+			fmt.Fprintf(&b, "  ... and %d more\n", len(commits)-shown)
+			break
+		}
+		fmt.Fprintf(&b, "  %s\n", c)
+	}
+	fmt.Fprintf(&b, "A scenario that uses a step it doesn't know yet fails to parse. Update it\n"+
+		"first: git -C %s pull on main, or merge %s/%s into a branch", runnerDir, remote, base)
+	if pr != "" {
+		fmt.Fprintf(&b, ";\nor run the pull request's own runner: make handcheck PR=%s RUNNER=pr", pr)
+	}
+	b.WriteString(".\n")
+	return b.String()
+}
+
 // runnerHint explains an unknown command in a pull request's scenario
 // when the pull request changes the runner: the scenario needs the
 // runner it adds, which this checkout (the runner) doesn't have yet.

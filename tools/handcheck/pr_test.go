@@ -338,3 +338,96 @@ func TestChildErr(t *testing.T) {
 		t.Errorf("a runner error became %v", err)
 	}
 }
+
+// The runner is behind when the base has commits changing tools/handcheck
+// (its tests aside) that the runner's HEAD lacks; a runner ahead of the
+// base, or one that has merged it, is not.
+func TestRunnerBehind(t *testing.T) {
+	dir := t.TempDir()
+	pubGit(t, dir, "init", "-q", "-b", "main")
+	write(t, dir, "tools/handcheck/script.go", "package main\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "base")
+	pubGit(t, dir, "switch", "-q", "-c", "branch")
+	pubGit(t, dir, "switch", "-q", "main")
+	write(t, dir, "handcheck/a.hc", "x\n")
+	write(t, dir, "tools/handcheck/script_test.go", "package main\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "scenario and tests only")
+	pubGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	pubGit(t, dir, "switch", "-q", "branch")
+	if got, err := runnerBehind(dir, "refs/remotes/origin/main"); err != nil || len(got) != 0 {
+		t.Errorf("scenario and test changes on main: %q, %v; want none", got, err)
+	}
+	// The branch changes its own runner: ahead, not behind.
+	write(t, dir, "tools/handcheck/run.go", "package main\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "branch runner")
+	if got, err := runnerBehind(dir, "refs/remotes/origin/main"); err != nil || len(got) != 0 {
+		t.Errorf("a runner ahead of main: %q, %v; want none", got, err)
+	}
+	pubGit(t, dir, "switch", "-q", "main")
+	write(t, dir, "tools/handcheck/script.go", "package main\n// user id\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "a user step can ask for an id")
+	pubGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	pubGit(t, dir, "switch", "-q", "branch")
+	got, err := runnerBehind(dir, "refs/remotes/origin/main")
+	if err != nil || len(got) != 1 || !strings.HasSuffix(got[0], " a user step can ask for an id") {
+		t.Errorf("main changed the runner: %q, %v; want that one commit", got, err)
+	}
+	pubGit(t, dir, "merge", "-q", "--no-edit", "refs/remotes/origin/main")
+	if got, err := runnerBehind(dir, "refs/remotes/origin/main"); err != nil || len(got) != 0 {
+		t.Errorf("main merged in: %q, %v; want none", got, err)
+	}
+	if _, err := runnerBehind(dir, "refs/remotes/origin/nothing"); err == nil {
+		t.Error("a missing base ref gave no error")
+	}
+}
+
+func TestBehindNotice(t *testing.T) {
+	commits := []string{"abc1234 a user step can ask for an id", "def5678 another"}
+	got := behindNotice(commits, "/home/u/apron-tui", "origin", "main", "80")
+	for _, want := range []string{"behind origin/main", "2 commits", "abc1234 a user step can ask for an id",
+		"def5678 another", "git -C /home/u/apron-tui pull", "merge origin/main",
+		"make handcheck PR=80 RUNNER=pr"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("lacks %q:\n%s", want, got)
+		}
+	}
+	// Without a pull request there is no pull request's runner to offer.
+	one := behindNotice(commits[:1], "/c", "origin", "main", "")
+	if strings.Contains(one, "RUNNER=pr") || !strings.Contains(one, "1 commit ") {
+		t.Errorf("without -pr:\n%s", one)
+	}
+}
+
+// run says the runner is behind before it parses a scenario (here a
+// missing one), and says nothing once the runner has main's changes.
+func TestRunSaysRunnerBehind(t *testing.T) {
+	dir := t.TempDir()
+	pubGit(t, dir, "init", "-q", "-b", "main")
+	write(t, dir, "tools/handcheck/script.go", "package main\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "base")
+	write(t, dir, "tools/handcheck/script.go", "package main\n// new step\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "a new step")
+	pubGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	pubGit(t, dir, "reset", "-q", "--hard", "HEAD~1")
+	t.Chdir(dir)
+	missing := filepath.Join(t.TempDir(), "missing.hc")
+	var out strings.Builder
+	if err := run([]string{"-session", "s", "-client", dir, missing}, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), "no such file") {
+		t.Errorf("run: %v", err)
+	}
+	if !strings.Contains(out.String(), "is behind origin/main") || !strings.Contains(out.String(), " a new step") {
+		t.Errorf("no notice:\n%s", out.String())
+	}
+	pubGit(t, dir, "merge", "-q", "--ff-only", "refs/remotes/origin/main")
+	out.Reset()
+	_ = run([]string{"-session", "s", "-client", dir, missing}, strings.NewReader(""), &out)
+	if strings.Contains(out.String(), "behind") {
+		t.Errorf("a notice on an up-to-date runner:\n%s", out.String())
+	}
+}
