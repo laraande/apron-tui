@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 472,
+  "head": "0c60d8b4961a12ece1630aacdfbe849686e22017",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "9bdf47436f9db61c473df6d1d14f6b79c07ad4b6",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-19T23:01:51-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.3a2.hc",
+      "sha256": "aaf57b807ada9f9d72c0b68ed7a0b98fb9811c7e1944336856f61de651c67eb3",
+      "checks": [
+        {
+          "label": "@bo lists bob first (the ▶ on it), with bobby and u_42 (Bo Peep)",
+          "result": "pass"
+        },
+        {
+          "label": "@a lists alice and aIice marked [≈], each saying what it looks like",
+          "result": "pass"
+        },
+        {
+          "label": "picking @bob puts @bob and a space in the input, in cyan",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=472",
+  "published_by": "laraande"
+}
