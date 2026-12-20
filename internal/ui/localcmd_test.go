@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/laraande/apron-tui/internal/client"
@@ -768,4 +770,122 @@ func TestAskingMenuChosenAfterSessionEnds(t *testing.T) {
 			t.Errorf("askingFor %v, mutes %v, bar %q", s.askingFor, rec.mutes, noteText(m))
 		}
 	})
+}
+
+// soloShell is one server with a session, live and signed in, its frame
+// with rooms and command, and its sends recorded in place of the session.
+func soloShell() (*Shell, *outbox, *localRec) {
+	m := NewShell(oneServerWithSession(), Options{})
+	feed(m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	feed(m, serverMsg{0, client.StateChanged{State: client.Live}})
+	feed(m, serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat", Capabilities: []string{"rooms", "history", "command"}}}})
+	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "lars", Name: proto.Some("Lars")}}})
+	s, rec := &outbox{}, &localRec{}
+	m.send = func(i int, p client.Post) (uint64, error) {
+		s.posts, s.srv = append(s.posts, p), append(s.srv, i)
+		return uint64(len(s.posts)), nil
+	}
+	m.sendCmd = func(i int, c client.Command) (uint64, error) {
+		s.cmds, s.cmdSrv = append(s.cmds, c), append(s.cmdSrv, i)
+		return uint64(100 + len(s.cmds)), nil
+	}
+	m.sendName = func(_ int, name string) (uint64, error) {
+		rec.names = append(rec.names, name)
+		return uint64(200 + len(rec.names)), nil
+	}
+	return m, s, rec
+}
+
+// fix-signed-out-send-gates, F1: after StateChanged{SignedOut} or
+// {Closed} the UI keeps the ended session (the stubs stand in for it), so
+// /nick, a message, a // command and a server command (with words, /help
+// too) ask the same gate as /join (writeSignedOut): nothing sent, the
+// draft kept and not saved, and DESIGN §8.7's words. After SignedOut the
+// server's rooms leave the view, so that case is a lone server with no
+// room in view (serverAt takes it); after Closed the room stays in view.
+func TestSendGatesAfterSignOut(t *testing.T) {
+	const want = "! Example Chat is not signed in: nothing sent"
+	for _, st := range []client.State{client.SignedOut, client.Closed} {
+		for _, line := range []string{"/nick Ada", "hello", "//me waves", "/kick bob", "/help kick"} {
+			t.Run(st.String()+" "+line, func(t *testing.T) {
+				var m *Shell
+				var s *outbox
+				var rec *localRec
+				if st == client.SignedOut {
+					m, s, rec = soloShell()
+				} else {
+					m, s, rec = localShell(true)
+				}
+				feed(m, serverMsg{0, client.StateChanged{State: st, Reason: "denied"}})
+				if st == client.Closed && m.cur != (roomRef{0, "general"}) {
+					t.Fatalf("view %v", m.cur)
+				}
+				if i, ok := m.serverAt(); !ok || i != 0 {
+					t.Fatalf("serverAt %d %v, view %v", i, ok, m.cur)
+				}
+				before := m.historyHere()
+				enterLine(m, line)
+				if len(rec.names) != 0 || len(s.posts) != 0 || len(s.cmds) != 0 {
+					t.Errorf("names %q, posts %d, commands %q", rec.names, len(s.posts), s.cmdTexts())
+				}
+				if noteText(m) != want || string(m.draft) != line || !slices.Equal(m.historyHere(), before) {
+					t.Errorf("bar %q, draft %q, history %q", noteText(m), string(m.draft), m.historyHere())
+				}
+			})
+		}
+	}
+}
+
+// fix-signed-out-send-gates, F2: a bare /help after SignedOut or Closed
+// opens the local help overlay, as with no session: saved, the draft
+// cleared, nothing sent.
+func TestHelpLocalAfterSignOut(t *testing.T) {
+	for _, st := range []client.State{client.SignedOut, client.Closed} {
+		t.Run(st.String(), func(t *testing.T) {
+			var m *Shell
+			var s *outbox
+			if st == client.SignedOut {
+				m, s, _ = soloShell()
+			} else {
+				m, s, _ = localShell(true)
+			}
+			feed(m, serverMsg{0, client.StateChanged{State: st, Reason: "denied"}})
+			enterLine(m, "/help")
+			if len(s.cmds) != 0 || m.top() != modeHelp || len(m.draft) != 0 || !slices.Equal(m.historyHere(), []string{"/help"}) {
+				t.Errorf("stack %s, commands %q, draft %q, history %q", badges(m), s.cmdTexts(), string(m.draft), m.historyHere())
+			}
+		})
+	}
+}
+
+// fix-signed-out-send-gates, F4: while offline (Idle, Connecting,
+// Backoff) or before the first sign-in (AwaitServer, SigningIn, Listing)
+// the session is alive, so a message, a // line, a command and /nick
+// still reach the gate's send (they are queued, DESIGN §8.7).
+func TestSendGatesQueuedWhileOffline(t *testing.T) {
+	states := []client.State{client.Idle, client.Connecting, client.AwaitServer, client.SigningIn, client.Listing, client.Backoff}
+	for _, st := range states {
+		for _, line := range []string{"/nick Ada", "hello", "//me waves", "/kick bob"} {
+			t.Run(st.String()+" "+line, func(t *testing.T) {
+				m, s, rec := localShell(true)
+				feed(m, serverMsg{0, client.StateChanged{State: st}})
+				enterLine(m, line)
+				if len(rec.names)+len(s.posts)+len(s.cmds) != 1 || len(m.draft) != 0 {
+					t.Errorf("names %q, posts %d, commands %q, draft %q", rec.names, len(s.posts), s.cmdTexts(), string(m.draft))
+				}
+			})
+		}
+	}
+}
+
+// fix-signed-out-send-gates, C4: after Closed, /nick with your own name
+// says the not-signed-in text, not N142's "already".
+func TestNickClosedBeatsAlready(t *testing.T) {
+	m, _, rec := localShell(true)
+	m.servers[0].youID, m.servers[0].youName = "u1", "Ada"
+	feed(m, serverMsg{0, client.StateChanged{State: client.Closed}})
+	enterLine(m, "/nick Ada")
+	if noteText(m) != "! Example Chat is not signed in: nothing sent" || len(rec.names) != 0 {
+		t.Errorf("bar %q, names %q", noteText(m), rec.names)
+	}
 }

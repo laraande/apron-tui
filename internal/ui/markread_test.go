@@ -589,3 +589,61 @@ func TestMarkKeyDroppedSaysMarkAgain(t *testing.T) {
 		t.Errorf("notice %q, want %q", got, want)
 	}
 }
+
+// fix-signed-out-send-gates, F3: after StateChanged{Closed} the room stays
+// in view and the UI keeps the ended session (the hook stands in for it),
+// so /read and /read all (the gate m shares) say "not connected" and ask
+// nothing, the draft kept and not saved, as with no session (B12). After
+// {SignedOut} the server's rooms leave the view: "no room open"
+// (TestMarkReadWelcomeAndSignedOut).
+func TestMarkReadAfterClosed(t *testing.T) {
+	for _, line := range []string{"/read", "/read all"} {
+		m, _ := inputShell(Options{}, 100, 30)
+		m.goTo(roomRef{0, "general"})
+		feed(m, serverMsg{0, client.StateChanged{State: client.Closed}})
+		rec := recordMarks(m)
+		keys(m, typed(line)...)
+		keys(m, "enter")
+		if len(rec.asks) != 0 || noticeText(m) != "not connected" || string(m.draft) != line || len(m.historyHere()) != 0 {
+			t.Errorf("%q: asks %+v, notice %q, draft %q, history %q", line, rec.asks, noticeText(m), string(m.draft), m.historyHere())
+		}
+	}
+}
+
+// fix-signed-out-send-gates, F3: m on a selected gap row after Closed
+// shares /read's gate: "not connected", nothing asked.
+func TestMarkKeyAfterClosed(t *testing.T) {
+	m, _ := pagingShell(100, 40, gapView(true, nil))
+	rec := recordMarks(m)
+	feed(m, serverMsg{m.cur.srv, client.StateChanged{State: client.Closed}})
+	keys(m, "esc", "k", "k")
+	if selKind(m) != store.RowGap {
+		t.Fatalf("selected %v", selKind(m))
+	}
+	keys(m, "m")
+	if len(rec.asks) != 0 || noticeText(m) != "not connected" {
+		t.Errorf("asks %+v, notice %q", rec.asks, noticeText(m))
+	}
+}
+
+// fix-signed-out-send-gates, F4: while offline (Idle, Connecting,
+// Backoff) or before the first sign-in (AwaitServer, SigningIn, Listing)
+// the session is alive, so /read and /read all still ask.
+func TestMarkReadStillAsksInBackoff(t *testing.T) {
+	states := []client.State{client.Idle, client.Connecting, client.AwaitServer, client.SigningIn, client.Listing, client.Backoff}
+	for _, st := range states {
+		for _, line := range []string{"/read", "/read all"} {
+			t.Run(st.String()+" "+line, func(t *testing.T) {
+				m, _ := inputShell(Options{}, 100, 30)
+				m.goTo(roomRef{0, "general"})
+				feed(m, serverMsg{0, client.StateChanged{State: st}})
+				rec := recordMarks(m)
+				keys(m, typed(line)...)
+				keys(m, "enter")
+				if len(rec.asks) != 1 {
+					t.Errorf("asks %+v, notice %q", rec.asks, noticeText(m))
+				}
+			})
+		}
+	}
+}

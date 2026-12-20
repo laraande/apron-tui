@@ -47,19 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Records and test gaps are half of all review findings
-
-- What hurt: of 138 findings in nine fix PRs, 42 were test gaps and 38
-  records (BACKLOG, NOTES, DESIGN, README); "the fixed BACKLOG entry is
-  still listed" came up in 6 of 9.
-- Evidence: #476, #481, #486, #487, #489, #490; analysis of
-  2026-12-20. Hits: 6.
-- Fix sketch: a check in the workflow's checks that fails while the
-  brief's Symptom names a BACKLOG entry still there; the builder's
-  prompt asks for a test per F that fails without its fix and for the
-  DESIGN, NOTES and README claims it changes.
-- Size: S.
-
 ### Briefs of stateful fixes leave cases undecided
 
 - What hurt: 11 of 15 brief gaps were in stateful code (sign-in keys
@@ -87,23 +74,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   the printed push without asking when rebase.py reports `verdict:
   ok` with no `changed` files and no conflicts, and asks otherwise;
   PROCESS.md, pr-ready step 4 and slice-brief's claim say so.
-- Size: S.
-
-### Review windows stay open after their report is published
-
-- What hurt: `make handcheck PR=<n>` from the main checkout, the
-  maintainer's look before a merge (MAINTAINING.md, step 4), leaves
-  its `hc-pr<n>` window and aprond running; only a by-hand `make
-  handcheck-close PR=<n>` or `make worktree-prune` closes it, and
-  neither the merge nor the build session's handoff does.
-- Evidence: 2026-12-20, nine windows left open (#462, #465, #472,
-  #477, #480, #482, #485, #488, #489), all merged. Hits: 1.
-- Fix sketch: after a yes to the publish question (or `PUBLISH=yes`),
-  once the Pages push and the comment both succeed, the runner closes
-  the window as `make handcheck-close` does; a no, or a failed page or
-  comment, keeps it. Check first that `handcheck publish <run dir>`,
-  the comment's retry, needs nothing the close removes. handcheck/README.md
-  and MAINTAINING.md step 4 say so.
 - Size: S.
 
 ## Parked

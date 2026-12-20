@@ -210,7 +210,10 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 				site = prSite("https://github.com/"+slug, n)
 			}
 		}
-		handled, perr := offerPublish(*publish, *comment, po, p, stdin, stdout)
+		handled, posted, perr := offerPublish(*publish, *comment, po, p, stdin, stdout)
+		// Published and posted, every check passed: nobody needs the
+		// window now.
+		closeIfPublished(posted, err == nil, &rexDriver{r: newRexer(), session: *session, window: *window}, os.Getenv("REX_BLOCK"), stdout)
 		if perr != nil {
 			if !handled && *comment == "yes" {
 				// Not publishable, and the text-only comment asked for.
@@ -232,7 +235,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(scripts) == 1 {
 		err := runnerHint(runOne(o, scripts[0], stdin, stdout), *pr, checkout, changesRunner)
 		if err == nil || errors.Is(err, errFailed) {
-			fmt.Fprintf(stdout, "The %s window keeps the panes as they ended; the server runs there until the next run there,\nor until make handcheck-close WINDOW=%[1]s closes them.\n", *window)
+			fmt.Fprintf(stdout, "The %s window keeps the panes as they ended; the server runs there until the next run there,\nor until make handcheck-close WINDOW=%[1]s closes them (a passing run closes it itself once its report is published and its comment posted).\n", *window)
 			return offer(err)
 		}
 		return err // it did not run: nothing to report
@@ -257,7 +260,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			broken = append(broken, scenarioErr{script, err.Error()})
 		}
 	}
-	fmt.Fprintf(stdout, "\n%d scenarios:\n  %s\nThe %s window keeps the last one's panes; its server runs there until the next run there,\nor until make handcheck-close WINDOW=%[3]s closes them.\n", len(scripts), strings.Join(lines, "\n  "), *window)
+	fmt.Fprintf(stdout, "\n%d scenarios:\n  %s\nThe %s window keeps the last one's panes; its server runs there until the next run there,\nor until make handcheck-close WINDOW=%[3]s closes them (a passing run closes it itself once its report is published and its comment posted).\n", len(scripts), strings.Join(lines, "\n  "), *window)
 	if bad > 0 {
 		return offer(errFailed)
 	}
@@ -389,6 +392,39 @@ func pageBudget(rep report) int {
 // change before the recording takes its frame.
 const inputWait = 500 * time.Millisecond
 
+// closeIfPublished closes the run's window and removes its run
+// directory, as `handcheck close` does (closeRun), when posted and
+// passed: the report is on Pages and its comment on the pull request,
+// after a yes to the publish question or PUBLISH=yes, and every check
+// passed. A failed check keeps the window, so its panes and the server
+// log can be looked into. A run whose comment was not posted in this
+// call (a no, PUBLISH=no, COMMENT=no, no terminal to ask on, a run that
+// can't be published, a refused comment, a failed push, local save or
+// comment) keeps it too, and its server with it. `handcheck publish
+// <run dir>`, the comment's retry, takes the report's folder
+// (reports/<name>) and reads nothing else, never the run directory
+// (runs/<window>). A close
+// that fails is printed, never an error: the run is published.
+func closeIfPublished(posted, passed bool, d *rexDriver, self string, out io.Writer) {
+	if !posted {
+		return
+	}
+	if !passed {
+		fmt.Fprintf(out, "The %s window stays open: a check failed. Close it with make handcheck-close WINDOW=%[1]s when you are done.\n", d.window)
+		return
+	}
+	n, err := closeRun(d, self)
+	if err != nil {
+		fmt.Fprintf(out, "handcheck: published and posted, but the %s window was not closed: %v; close it with make handcheck-close WINDOW=%[1]s\n", d.window, err)
+		return
+	}
+	if n == 0 {
+		fmt.Fprintf(out, "No %s window was left to close; its run folder is removed: the report is published and its comment posted.\n", d.window)
+		return
+	}
+	fmt.Fprintf(out, "Closed the %s window's %s: the report is published and its comment posted.\n", d.window, plural(n, "pane", "panes"))
+}
+
 // sessionOr is the -session flag, or this terminal's block: Rex sets
 // REX_BLOCK in each terminal (not REX_SESSION, since its 0.1.0-preview.23),
 // and a block's full ID names the session that holds it.
@@ -435,6 +471,6 @@ func publishLater(args []string, stdin io.Reader, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	_, err = publishCopy(*publish, *comment, checkout, *remote, dir, stdin, stdout)
+	_, _, err = publishCopy(*publish, *comment, checkout, *remote, dir, stdin, stdout)
 	return err
 }

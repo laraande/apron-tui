@@ -4,7 +4,7 @@ export const meta = {
   whenToUse: 'Started by the planner session from slice-brief or fix-brief, step 5, once the brief is agreed and committed. Pass args as an object: {kind: "slice" or "fix", worktree (absolute), brief (absolute, in that worktree), base (the 40-character merge-base with origin/main), pr (a slice: its draft PR number), spec (a fix: true when the review table calls for the spec review; the run adds it when the changed paths are in that table\'s Spec column)}. When it returns, the same session goes on with pr-ready, "After a workflow run".',
   phases: [
     { title: 'Build', detail: 'one builder agent, from the brief; a question gets an interim answer and is listed' },
-    { title: 'Checks', detail: 'make check, linux vet, conform, cover, make handcheck for a .hc change or a scenario the checklist names; red: one fix round' },
+    { title: 'Checks', detail: 'make check, linux vet, conform, a fix\'s closed BACKLOG entries, cover, make handcheck for a .hc change or a scenario the checklist names; red: one fix round' },
     { title: 'Review', detail: 'the checklist pass, the code and security reviews, the spec review where the table calls for it' },
     { title: 'Fix', detail: 'one fixer triages and fixes (pr-ready, step 3); deferred findings and questions go on' },
     { title: 'Re-check', detail: 'only when a fix changed non-test code: a re-check of the fixes, a second code review; no third' },
@@ -132,15 +132,23 @@ function buildPrompt() {
       : 'The slice\'s draft PR is #' + A.pr + ': write that number in the PR cell of its docs/PLAN.md row.',
     NO_STOP,
     'An existing test outside the ' + A.kind + ' that pins behavior one of the brief\'s decisions changes is no question: update it and list it in `tests_changed`.',
+    // Of 138 findings in nine fix PRs' reviews (#476, #481, #486, #487,
+    // #489, #490 among them), 42 were test gaps and 38 records.
+    FIX ? 'Each intended behavior (F1, F2, ...) that changes what the code does has a test that fails without its fix; check it as CLAUDE.md, "Testing standard", says (a scratch worktree at an earlier commit, never by breaking the fix in this worktree). A test of an unchanged case the fix newly reaches may pass before it (docs/review/STANDARDS.md, Tests). Each claim in docs/DESIGN.md and README.md that the fix makes false, or that it now needs, changes in the fix\'s commit, and NOTES.md where fix-brief says. Each docs/BACKLOG.md entry the brief\'s Symptom names by its whole title in double quotes is removed, or updated when `(in part)` follows it; nothing else in BACKLOG is removed. An entry quoted there that the fix does not close is a question, never a removal.' : '',
     'Return `built` false only when nothing could be built at all (the brief cannot be built without a protected path, the worktree is broken), with why in `summary`. Otherwise `items` holds each checklist item with its evidence, and `stale_claims` each guide claim the change made false that you could not fix.',
     LIMITS, TRAILER, DATA,
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
 }
+
+// A fix's BACKLOG entry still listed came up in 6 of 9 fix PRs' reviews
+// (#476, #481, #486, #487, #489, #490):
+// check_brief.py --closed fails while an entry its Symptom names is there.
+const CLOSED = FIX ? ' `python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --closed ' + A.brief + '` (it fails while docs/BACKLOG.md still lists an entry the brief\'s Symptom names);' : ''
 
 function checksPrompt() {
   return [
     'Run the checks of one branch and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
-    'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`; `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git -C ' + WT + ' diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step. After the last hand-check run, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server).',
+    'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`;' + CLOSED + ' `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git -C ' + WT + ' diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step. After the last hand-check run, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server).',
     'Run every command in the foreground, one after the other: no `run_in_background`, no `&`, the longest Bash timeout (10 minutes). A command the harness moves to the background on its own (a call that runs past about 3 minutes) is waited for until it exits, never run again, and nothing runs beside it. Nothing of yours is still running when you return, and you return once: the planner runs `mark-ready.sh` in this worktree after you.',
     'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for `make conform`, each mode\'s result line; for the coverage run, every line `go test -cover` printed, verbatim and in its order; for `make handcheck`, the pass count and any failing check with its screen. `green` is true only when every step passed. `changed` is each path `git -C ' + WT + ' -c core.quotePath=false diff --no-renames --name-only ' + A.base + '...HEAD` prints, as printed (without --no-renames a file moved out of a package would list only its new path).',
     DATA,

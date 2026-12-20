@@ -604,33 +604,6 @@ lost data, a crash or a stall: the §9.10 list).
   (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
   a parallel walk; both orders in `TestMentionAcrossInlines`.
 
-### `/nick`, a `//` command and a send queue into an ended session
-
-- **Kind:** bug
-- **What goes wrong:** the UI keeps a session after it signs out or
-  closes (`StateChanged{SignedOut}` or `{Closed}`), but `nickLine`
-  (`internal/ui/localcmd.go`), `serverCommand` and the message send
-  (`internal/ui/input.go`) decide "signed out" from
-  `s.session == nil` alone, not through `writeSignedOut`
-  (`internal/ui/join.go`), which the room writes use (`/join` and the
-  switcher's join, `/create`, `/leave`, `/rename`, `/topic`, `/invite`,
-  `/remove`).
-  After a sign-out, `/nick Ada` with the view on that server (no room
-  in view: `serverAt` takes the view's server) says `› /nick Ada` and
-  queues the name write into the dead outbox. After a `Closed`
-  session the server's rooms stay in view, so a message or a `//`
-  command typed there is queued the same way. DESIGN §8.7 wants
-  `<server> is not signed in: nothing sent`. `markread.go` reads
-  `session == nil` alone too.
-- **Where seen:** the code review of fix/join-leave-signed-out,
-  2026-12-20, which the brief asked to file each such gate (its Out of
-  scope); not seen in use.
-- **Severity:** low: the write never goes out, and the bar does not
-  say so.
-- **Fix:** fix lane: route these gates through one shared helper with
-  `writeSignedOut`, each with a test after `SignedOut` and after
-  `Closed`.
-
 ### `/join` before Live finds a room in the last connection's listing
 
 - **Kind:** bug
@@ -697,6 +670,28 @@ lost data, a crash or a stall: the §9.10 list).
   stuck `route` fails the test at once; with the race reproduced
   first (a `runtime.Gosched` or a hook between the receive and the
   read of `quiet`).
+
+### `R` after a closed session retries into the ended session
+
+- **Kind:** bug
+- **What goes wrong:** after `StateChanged{Closed}` the UI keeps the
+  session, and the server's rooms, their failed outbox rows and their
+  failure rows stay in view. `R` on a failed post or command row
+  (`retryPost`, `internal/ui/outbox.go`) decides from the session (or
+  `m.retrySend`) alone, so it hands the entry back to the ended
+  session's outbox: no loop reads it, the row goes back to waiting with
+  no end, and the bar never says `not signed in`. `R` on a failure row
+  (`retry`, `internal/ui/states.go`) asks the ended session's `Retry`
+  the same way. The send gates use `writeSignedOut` since
+  fix-signed-out-send-gates; these two do not.
+- **Where seen:** the code review of fix-signed-out-send-gates
+  (fix/signed-out-send-gates), 2026-12-20; its brief kept other gates
+  out of scope; not seen in use.
+- **Severity:** low: it needs a failed row in view when a session
+  closes; nothing is sent, but the row waits with no word why.
+- **Fix:** fix lane: gate `retryPost` and `retry` with `writeSignedOut`
+  (`<server> is not signed in: nothing sent`, or no change, as the
+  brief decides), with a test each after Closed and after SignedOut.
 
 ### A mention typed inside a reference-spelled escape rings unseen
 
