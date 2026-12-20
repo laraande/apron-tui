@@ -93,6 +93,9 @@ type loginEnv struct {
 	// afterFinish is a test hook: called when a page sign-in's finish has
 	// been answered, while its guard still reads the keys; nil: none.
 	afterFinish func()
+	// afterLock is a test hook: called when the token lock has been taken
+	// while the reader of its wait still runs; nil: none.
+	afterLock func()
 	// sessionGuest: the sign-in runs from inside the UI, whose session
 	// signs in after it. A guest that cannot get a token is then left
 	// to the session to make (B12, N118).
@@ -511,6 +514,9 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 			}
 		}()
 		h, err := store.Lock(lctx, s.addr)
+		if err == nil && s.env.afterLock != nil {
+			s.env.afterLock()
+		}
 		close(stop)
 		<-done
 		if err == nil && lockKey.Load() {

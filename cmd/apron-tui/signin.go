@@ -929,9 +929,12 @@ func hostOf(s string) string {
 // for the token lock that kept the new token (s.lockCancel, F6) cancels
 // without the question. One typed before the question, after the last
 // guard ended (the "Signed in as" line), cancels too, without the
-// question, unless a guard
-// took a cancel key in this sign-in and it went on (s.guardCancel); other
-// keys typed before it are dropped. A closed key channel is a plain no.
+// question; the wait for the token lock reads them by the same rule
+// (cancelsBeforeQuestion). A cancel key is dropped, and the question
+// asked, when a guard took one in this sign-in and the sign-in still went
+// on (s.guardCancel): the server had already signed in, the kept line was
+// printed, and the key is the user pressing it again. Other keys typed
+// before the question are dropped. A closed key channel is a plain no.
 func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr error, newUser string) bool {
 	s.kept, s.keptFile = stored, readErr != nil
 	if s.lockCancel.Load() {
@@ -942,12 +945,11 @@ func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr erro
 	}
 	// Keys typed before the question, after the last guard ended, are
 	// not its answer, but a cancel key among them still cancels: raw
-	// mode turns off the terminal's own Ctrl+C, and no guard reads the
-	// keys while the token lock is awaited. When a guard took a cancel
-	// key and the sign-in still went on (direct, or a page sign-in's
-	// finish, when the server had already signed in), a cancel key typed
-	// after it is that key pressed again, as nothing seemed to happen:
-	// it is dropped, and the question, which reads cancel keys, is asked.
+	// mode turns off the terminal's own Ctrl+C. The wait for the token
+	// lock has its own reader (finishLogin), which a key typed then
+	// reaches first; this drain takes what is left (the keys of the
+	// "Signed in as" line, or of a lock that was free). Both decide by
+	// cancelsBeforeQuestion.
 	for drained := false; !drained; {
 		select {
 		case b, ok := <-s.keys:

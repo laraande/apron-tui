@@ -94,8 +94,8 @@ type loginOpts struct {
 	ctx context.Context
 	// dialBare replaces client.DialBare; nil: it.
 	dialBare func(context.Context, client.Config) (*client.Bare, error)
-	// afterFinish is loginEnv.afterFinish.
-	afterFinish func()
+	// afterFinish and afterLock are loginEnv's hooks.
+	afterFinish, afterLock func()
 }
 
 func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
@@ -132,7 +132,7 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	if opts.dialBare != nil {
 		env.dialBare = opts.dialBare
 	}
-	env.afterFinish = opts.afterFinish
+	env.afterFinish, env.afterLock = opts.afterFinish, opts.afterLock
 	if opts.noTTY {
 		env.tty = nil
 	}
@@ -2288,8 +2288,9 @@ func TestLoginReplaceQuestionKeysEndIsNo(t *testing.T) {
 // it: once the lock is free, the sign-in is cancelled without the
 // question (raw mode turns off the terminal's own Ctrl+C, docs/DESIGN.md
 // §7.1). Each key, at either question, with a plain key read on its own
-// first; with a new token (B7), warnLost's note follows. The wait itself
-// still runs to the lock: no guard reads the keys during it.
+// first; with a new token (B7), warnLost's note follows. This test frees
+// the lock before it looks for the exit; that the wait ends before the
+// lock is free (no new token) is TestLoginCancelKeyEndsLockWait's.
 func TestLoginReplaceCancelKeyDuringLockWait(t *testing.T) {
 	type tc struct {
 		question, key string
@@ -2920,5 +2921,98 @@ func TestLoginNoQuestionExpectedNotAskedLater(t *testing.T) {
 	e := r.stderr.String()
 	if code != 1 || r.outcome.cancelled || strings.Contains(e, "Replace it with") || !strings.Contains(e, "login: not stored: the stored account of this server is @bob's. --replace replaces it.") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+}
+
+// A cancel key read as the lock is taken still cancels (F6): the lock is
+// released, nothing is stored, and no question is shown.
+func TestLoginCancelKeyAsLockIsTaken(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	before, _ := os.ReadFile(path)
+	var r *loginRun
+	hook := func() {
+		r.term.typeKeys(t, "\x03")
+		time.Sleep(100 * time.Millisecond) // the lock's reader takes it
+	}
+	r = startLogin(t, loginOpts{stateDir: sd, afterLock: hook}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	code := r.wait(t)
+	e := r.stderr.String()
+	if code != 1 || !r.outcome.cancelled || strings.Contains(e, "Replace it with") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Error("the account file changed")
+	}
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatalf("the lock was not released: %v", err)
+	}
+	h.Unlock()
+}
+
+// Keys that end (stdin closed) during the wait for the lock end the
+// lock's reader only: the question follows and is a plain no, with the
+// "was kept" line (F4).
+func TestLoginKeysEndDuringLockWaitThenQuestionIsNo(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	before, _ := os.ReadFile(path)
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Unlock()
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	waitFor(t, r.stderr, "Signed in as")
+	time.Sleep(100 * time.Millisecond)
+	r.term.w.Close()
+	time.Sleep(100 * time.Millisecond)
+	h.Unlock()
+	code := r.wait(t)
+	e := r.stderr.String()
+	if code != 1 || r.outcome.cancelled || !strings.Contains(e, "the stored account of @bob was kept") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Error("the account file changed")
+	}
+}
+
+// F7 at the finish of an addition's registration round (add's loop): the
+// kept line, the passkey is added, exit 0, and the account notes it.
+func TestLoginRegisterFinishKeptAfterCancelKey(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	var r *loginRun
+	var once sync.Once
+	hook := func() {
+		once.Do(func() {
+			r.term.typeKeys(t, "\x03")
+			time.Sleep(100 * time.Millisecond)
+		})
+	}
+	r = startLogin(t, loginOpts{stateDir: sd, afterFinish: hook}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = pageRound(t, r, c, srv.URL, "register", 1)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	code := r.wait(t)
+	e := r.stderr.String()
+	if code != 0 || r.outcome.cancelled || strings.Count(e, "The server had already signed in when the key was pressed: the sign-in is kept.") != 1 || !strings.Contains(e, "Added a passkey to @ada.") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+	if a, _ := storedAccount(t, sd, srv.URL); !a.Passkey || a.Token != "st_ADA" {
+		t.Errorf("stored %+v", a)
 	}
 }
