@@ -79,6 +79,19 @@ type loginRun struct {
 	cancel              context.CancelFunc
 	cfgDir, stateDir    string
 	browser             *syncBuf // URLs passed to openBrowser
+	// read has a token for each key a guard or a lock wait's reader read
+	// (loginEnv.keyRead).
+	read chan struct{}
+}
+
+// awaitKey waits until a guard or a lock wait's reader has read a key.
+func (r *loginRun) awaitKey(t *testing.T) {
+	t.Helper()
+	select {
+	case <-r.read:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no reader read the key")
+	}
 }
 
 type loginOpts struct {
@@ -102,7 +115,7 @@ type loginOpts struct {
 func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	t.Helper()
 	r := &loginRun{stdout: &syncBuf{}, stderr: &syncBuf{}, tty: &syncBuf{}, browser: &syncBuf{},
-		code: make(chan int, 1), term: newFakeTerm(!opts.noTTY), stateDir: opts.stateDir, cfgDir: opts.cfgDir}
+		read: make(chan struct{}, 16), code: make(chan int, 1), term: newFakeTerm(!opts.noTTY), stateDir: opts.stateDir, cfgDir: opts.cfgDir}
 	if r.stateDir == "" {
 		r.stateDir = filepath.Join(t.TempDir(), "state")
 	}
@@ -132,6 +145,12 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	}
 	if opts.dialBare != nil {
 		env.dialBare = opts.dialBare
+	}
+	env.keyRead = func() {
+		select {
+		case r.read <- struct{}{}:
+		default:
+		}
 	}
 	env.afterFinish, env.afterLock, env.lockWaiting = opts.afterFinish, opts.afterLock, opts.lockWaiting
 	env.afterLockWait = opts.afterLockWait
@@ -2591,7 +2610,7 @@ func TestN54_PageFinishKeptAfterCancelKey(t *testing.T) {
 			hook := func() {
 				once.Do(func() {
 					r.term.typeKeys(t, key)
-					time.Sleep(100 * time.Millisecond) // the guard reads it
+					r.awaitKey(t) // the reader has the key
 				})
 			}
 			r = startLogin(t, loginOpts{afterFinish: hook}, srv.URL)
@@ -2620,7 +2639,7 @@ func TestN54_PageFinishKeptAfterCancelKey(t *testing.T) {
 		hook := func() {
 			once.Do(func() {
 				r.term.typeKeys(t, "\x03")
-				time.Sleep(100 * time.Millisecond)
+				r.awaitKey(t) // the reader has the key
 			})
 		}
 		r = startLogin(t, loginOpts{stateDir: sd, afterFinish: hook}, "--register", srv.URL)
@@ -2852,7 +2871,7 @@ func TestLoginRepeatCancelKeyAfterKeptSignInIsDropped(t *testing.T) {
 			hook := func() {
 				once.Do(func() {
 					r.term.typeKeys(t, "\x03") // the late key: the sign-in is kept
-					time.Sleep(100 * time.Millisecond)
+					r.awaitKey(t)              // the reader has the key
 					r.term.typeKeys(t, "\x03") // pressed again
 					time.Sleep(100 * time.Millisecond)
 				})
@@ -2953,7 +2972,7 @@ func TestLoginCancelKeyAsLockIsTaken(t *testing.T) {
 	var r *loginRun
 	hook := func() {
 		r.term.typeKeys(t, "\x03")
-		time.Sleep(100 * time.Millisecond) // the lock's reader takes it
+		r.awaitKey(t) // the reader has the key
 	}
 	r = startLogin(t, loginOpts{stateDir: sd, afterLock: hook}, srv.URL)
 	c := begin(t, r, srv, passkeyServer)
@@ -3017,7 +3036,7 @@ func TestLoginRegisterFinishKeptAfterCancelKey(t *testing.T) {
 	hook := func() {
 		once.Do(func() {
 			r.term.typeKeys(t, "\x03")
-			time.Sleep(100 * time.Millisecond)
+			r.awaitKey(t) // the reader has the key
 		})
 	}
 	r = startLogin(t, loginOpts{stateDir: sd, afterFinish: hook}, "--register", srv.URL)
@@ -3112,7 +3131,7 @@ func TestN59_RegisterCancelKeyDuringLockWait(t *testing.T) {
 	t.Run("a repeat key after a kept sign-in acts", func(t *testing.T) {
 		r, sd, addr, h, waiting := before(t, func(r *loginRun) {
 			r.term.typeKeys(t, "\x03") // the late key: the sign-in is kept
-			time.Sleep(100 * time.Millisecond)
+			r.awaitKey(t)              // the reader has the key
 		})
 		await(t, waiting)
 		r.term.typeKeys(t, "\x03") // pressed again: not dropped here
@@ -3129,7 +3148,7 @@ func TestN59_RegisterCancelKeyDuringLockWait(t *testing.T) {
 		var r *loginRun
 		r = startLogin(t, loginOpts{stateDir: sd, afterLock: func() {
 			r.term.typeKeys(t, "\x03")
-			time.Sleep(100 * time.Millisecond)
+			r.awaitKey(t) // the reader has the key
 		}}, "--register", srv.URL)
 		c := srv.Accept()
 		c.SendServer(passkeyServer)
@@ -3321,7 +3340,7 @@ func TestLoginOnlyFirstRepeatCancelKeyIsDropped(t *testing.T) {
 		afterFinish: func() {
 			once.Do(func() {
 				r.term.typeKeys(t, "\x03") // the late key: the sign-in is kept
-				time.Sleep(100 * time.Millisecond)
+				r.awaitKey(t)              // the reader has the key
 			})
 		}}, srv.URL)
 	c := begin(t, r, srv, passkeyServer)

@@ -584,6 +584,9 @@ func (s *pageSignIn) guard(ctx context.Context) (context.Context, func()) {
 				if !ok {
 					return
 				}
+				if s.env.keyRead != nil {
+					s.env.keyRead()
+				}
 				if isCancelKey(b) {
 					s.keyCancel.Store(true)
 					s.guardCancel.Store(true)

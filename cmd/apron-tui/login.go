@@ -99,6 +99,9 @@ type loginEnv struct {
 	// afterLockWait is a test hook: called when a lock wait's reader has
 	// ended, with the keys it left; nil: none.
 	afterLockWait func(keys <-chan []byte)
+	// keyRead is a test hook: called when a guard or a lock wait's reader
+	// has read a key, before it acts on it; nil: none.
+	keyRead func()
 	// lockWaiting is a test hook: called once the reader of a lock wait
 	// runs, before the lock is awaited; nil: none.
 	lockWaiting func()
@@ -605,6 +608,9 @@ func (s *pageSignIn) lockWithKeys(store *auth.Store, readKeys func() bool, cance
 				case b, ok := <-s.keys:
 					if !ok {
 						return
+					}
+					if s.env.keyRead != nil {
+						s.env.keyRead()
 					}
 					if !cancels(b) {
 						continue // typed ahead of any question: dropped
