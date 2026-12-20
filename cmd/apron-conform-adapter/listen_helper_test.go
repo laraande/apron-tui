@@ -85,17 +85,21 @@ func bindClash(out []byte) bool {
 // runDriver runs one conform_client.py mode: run on ports from pick,
 // and, when that run ends in a bind clash (bindClash), once more on new
 // ports from pick, saying so through logf with the first run's output.
-// It returns the last run's output and error.
+// It returns the last run's output and error, the error labelled with
+// the step that failed: picking ports, or the driver.
 func runDriver(pick func() (string, error), run func(listen string) ([]byte, error),
 	logf func(format string, args ...any)) ([]byte, error) {
 	for try := 1; ; try++ {
 		listen, err := pick()
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("picking ports: %w", err)
 		}
 		out, err := run(listen)
-		if err == nil || try == 2 || !bindClash(out) {
-			return out, err
+		if err == nil {
+			return out, nil
+		}
+		if try == 2 || !bindClash(out) {
+			return out, fmt.Errorf("conform_client.py: %w", err)
 		}
 		logf("a port of --listen %s was taken before the driver bound it; once more on new ports:\n%s", listen, out)
 	}

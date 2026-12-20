@@ -47,7 +47,7 @@ func TestConformance(t *testing.T) {
 			}, t.Logf)
 			t.Logf("%s", b)
 			if err != nil {
-				t.Fatalf("conform_client.py: %v", err)
+				t.Fatal(err)
 			}
 			// What DESIGN §11 expects: every other test passes, and these
 			// alone skip or need a person.
