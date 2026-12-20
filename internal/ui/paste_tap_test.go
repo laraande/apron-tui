@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -49,7 +50,7 @@ func (s *scripted) ready(d time.Duration) bool {
 // Bubble Tea does, and returns what it handed on.
 func tapRun(t testing.TB, bufSize int, writes ...arrival) string {
 	t.Helper()
-	s := &scripted{writes: writes}
+	s := &scripted{writes: slices.Clone(writes)}
 	start := time.Unix(0, 0)
 	tap := &pasteTap{src: s, ready: s.ready, now: func() time.Time { return start.Add(s.now) }}
 	var out bytes.Buffer
@@ -143,6 +144,43 @@ func TestPasteTap(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPasteTapCasesRunTwice: tapRun leaves the case table as it was, so each
+// case comes out the same when run a second time in one process. That is
+// what a rerun of TestPasteTap (go test -count=2 or more) needed: the first
+// run used to empty every case's writes. The tap runs on a fake clock, so a
+// run with -count=1 never met this; a failure there has another cause.
+func TestPasteTapCasesRunTwice(t *testing.T) {
+	for _, c := range pasteTapCases {
+		for run := 1; run <= 2; run++ {
+			if got := tapRun(t, 4096, c.writes...); got != c.want {
+				t.Errorf("%s, run %d: got %q\nwant %q", c.name, run, got, c.want)
+			}
+		}
+	}
+}
+
+// TestPasteTapKeepsWrites: a case's writes hold the same bytes after tapRun
+// ran them, so FuzzPasteTap's seeds, built from the table, are not empty.
+func TestPasteTapKeepsWrites(t *testing.T) {
+	for _, c := range pasteTapCases {
+		before := slices.Clone(c.writes)
+		tapRun(t, 4096, c.writes...)
+		if !slices.Equal(before, c.writes) {
+			t.Errorf("%s: writes changed: %q, was %q", c.name, arrivalBytes(c.writes), arrivalBytes(before))
+		}
+	}
+}
+
+// arrivalBytes gives each write's bytes, for a message that prints them
+// escaped (%q): the cases hold escape sequences.
+func arrivalBytes(ws []arrival) []string {
+	out := make([]string, len(ws))
+	for i, w := range ws {
+		out[i] = w.b
+	}
+	return out
 }
 
 // TestPasteTapSmallReads: a paste longer than a read stays one paste, and
