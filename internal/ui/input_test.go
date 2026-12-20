@@ -927,11 +927,17 @@ func TestWelcomeReturnMarksCR(t *testing.T) {
 		{"enhanced, Alt+Enter under an address", true, "chat.example", "alt+enter", false, false, true},
 	} {
 		m := shellWith(Options{}, 72, 18, nil)
+		at := time.Now()
+		m.now = func() time.Time { return at }
 		m.enhanced = tc.enhanced
 		m.lfHint = tc.hint
 		withAccounts(m, SignInOutcome{Cancelled: true})
 		keys(m, typed(tc.addr)...)
 		feed(m, ckey(tc.key))
+		if !m.justCR || !m.lastEnter.Equal(at) {
+			// In either mode: the \n of a \r\n after it is dropped.
+			t.Errorf("%s: justCR %v, lastEnter %v; want it marked as a press", tc.name, m.justCR, m.lastEnter)
+		}
 		if m.sawCR != tc.want || m.lfHint {
 			t.Errorf("%s: sawCR %v, hint %v; want sawCR %v, no hint", tc.name, m.sawCR, m.lfHint, tc.want)
 		}
@@ -989,7 +995,7 @@ func TestWelcomeLFSignsIn(t *testing.T) {
 		t.Errorf("the \\n of the answer's \\r\\n with lf: asking %v, runs %d, says %q; want it dropped",
 			m.asking(), len(fa.runs), m.welcomeSays)
 	}
-	// Later, the same \n is Return: it asks again.
+	// A \n with no \r just before it is Return: it asks again.
 	at = at.Add(time.Second)
 	keys(m, "ctrl+j")
 	if !m.asking() {
