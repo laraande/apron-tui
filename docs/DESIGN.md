@@ -3009,7 +3009,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Mode | Badge | Enters by | Leaves by | Notes |
 |---|---|---|---|---|
 | Input | `INSERT` | default | - | The draft is per room. |
-| Reply | `REPLY → alice` | `r` in selection | `Esc` (cancels the reply, keeps the text), Enter (sends) | Prompt: `reply to alice: "first line…" (Esc cancels)` |
+| Reply | `REPLY → alice` | `r` in selection, on a message of the room (not a tombstone) | `Esc` (cancels the reply, keeps the text, stays in the input; a second `Esc` is selection mode), Enter (sends) | A dim bar above the input: `↪ reply to alice: “first line…” (Esc cancels)` (`…` when the message has more) (`message unavailable` for a deleted target). The reply is the room's draft's: it stays when you switch rooms and back, and a line the client takes (a post, a command) ends it; one it refuses keeps it. Built in M3.4a1 (`docs/briefs/M3.4a1.md`). |
 | Edit | `EDIT` | `e` in selection | `Esc` (cancels; the previous draft comes back), Enter (saves) | Prompt: `editing your message (Esc cancels)` |
 | Thread title | `THREAD` | `t` in selection, `/thread` | `Esc`, Enter | A one-line prompt |
 | Selection | `SELECT` | `Esc` or `Up` in an empty input | `Esc`, `i` | The selected row has a `▶` marker |
@@ -3596,7 +3596,7 @@ a middle trim keeps (D§4.6).
 
 | Key | Action | Protocol | Capability | Fallback |
 |---|---|---|---|---|
-| `r` | Reply | Next `message` carries a bare `reply_to: {message_id}` (§3.5.4) | - | - |
+| `r` | Reply | The next `message`, or `command`, carries a bare `reply_to: {message_id}` (§3.5.4, §4.1) | - | - |
 | `e` | Edit own message | `message` with `message_id`, `room_id`, and every client field of the latest snapshot **except `ext`**, `body.text` replaced; embeds go back with their `embed_id`; `reply_to` bare (§4.4, §4.8.2, §4.13) | `edit` | Hidden in help |
 | `d` | Delete own | Inline confirm `Delete this message? y/N`, then `message {message_id, room_id, reply_to?, deleted: true}` (§4.4) | `edit` | Hidden in help |
 | `+` | React | The picker; then `reactions {message_id, emojis}` with my complete new set (§4.7) | `reactions` | Hidden in help |
@@ -3645,7 +3645,7 @@ How commands are named, take arguments and answer: D§8.15.
 |---|---|---|---|
 | `Enter` sends | `message {room_id, body:{text, format:"markdown", mentions?}, reply_to?}` (§3.5.1). Through the outbox (D§5.4). Confirmed by the result's `message_id`; shown when the broadcast arrives. | - | - |
 | Newline | `Ctrl+J`; extras in D§8.3 | - | - |
-| `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1); M3.1b2 sends `room_id`, M3.3a1 the `mentions` the line names (§8.8), `reply_to` comes with its slice. Through the outbox, in its room's queue (D§5.4; slice M3.1b2). | `command` | Status bar: `this server has no commands (// sends it as a message)`, nothing sent, the draft kept and not saved. Never sent as a message. Its end is one entry of the server's log, with the answer under it (D§8.13; slice M3.1b4, brief docs/briefs/M3.1b4.md). |
+| `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1); M3.1b2 sends `room_id`, M3.3a1 the `mentions` the line names (§8.8), M3.4a1 sends `reply_to` bare when the draft is a reply (`docs/briefs/M3.4a1.md`, B11). Through the outbox, in its room's queue (D§5.4; slice M3.1b2). | `command` | Status bar: `this server has no commands (// sends it as a message)`, nothing sent, the draft kept and not saved. Never sent as a message. Its end is one entry of the server's log, with the answer under it (D§8.13; slice M3.1b4, brief docs/briefs/M3.1b4.md). |
 | `//...` | A `message` whose text starts with one `/` (§4.1) | - | - |
 | Empty text | Not sent (§3.5.1: `invalid_params`) | - | - |
 | Outgoing text | Bidirectional controls are removed from what the user sends as well (decision 6; D§9.1) | - | - |

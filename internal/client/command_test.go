@@ -48,6 +48,33 @@ func TestSendCommandWritesAndReportsResult(t *testing.T) {
 	})
 }
 
+// M3.4a1 C16 (B11): a command with a ReplyTo carries reply_to as a bare
+// {message_id} beside room_id (spec 4.1); one without sends none.
+func TestSendCommandReplyTo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		for _, tc := range []struct{ reply, want string }{
+			{"77", `{"room_id":"general","body":{"text":"/me waves"},"reply_to":{"message_id":"77"}}`},
+			{"", `{"room_id":"general","body":{"text":"/me waves"}}`},
+		} {
+			if _, err := h.s.SendCommand(Command{RoomID: "general", Text: "/me waves", ReplyTo: tc.reply}); err != nil {
+				t.Fatal(err)
+			}
+			synctest.Wait()
+			f := c.Take("command", "")
+			if string(f.Params) != tc.want {
+				t.Errorf("params %s\nwant %s", f.Params, tc.want)
+			}
+			c.Reply(f.ID, `{}`)
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}
+
 // A command with no room goes without room_id, in the queue of posts
 // without one (C12).
 func TestSendCommandWithoutRoom(t *testing.T) {

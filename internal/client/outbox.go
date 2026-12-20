@@ -67,6 +67,9 @@ type Command struct {
 	// Mentions are the user_ids of every @ token of the line, members or not
 	// (M3.3a1, N167).
 	Mentions []string
+	// ReplyTo is the message_id the line replies to; "" for none (§3.5.4,
+	// §4.1; M3.4a1, B11).
+	ReplyTo string
 }
 
 // ErrNoCommands is the message of the error a command ends with when the
@@ -467,8 +470,9 @@ func (s *Session) SendCommand(c Command) (uint64, error) {
 type commandWrite struct{ c Command }
 
 type commandParams struct {
-	RoomID string      `json:"room_id,omitzero"`
-	Body   commandBody `json:"body"`
+	RoomID  string      `json:"room_id,omitzero"`
+	Body    commandBody `json:"body"`
+	ReplyTo *msgRef     `json:"reply_to,omitzero"`
 }
 
 type commandBody struct {
@@ -484,7 +488,11 @@ func (w commandWrite) build(st *sessionState) any {
 	if st != nil {
 		panic("a creating write is built once, by enqueue")
 	}
-	return commandParams{RoomID: w.c.RoomID, Body: commandBody{Text: w.c.Text, Mentions: slices.Clone(w.c.Mentions)}}
+	cp := commandParams{RoomID: w.c.RoomID, Body: commandBody{Text: w.c.Text, Mentions: slices.Clone(w.c.Mentions)}}
+	if w.c.ReplyTo != "" {
+		cp.ReplyTo = &msgRef{w.c.ReplyTo} // bare, as a post's (§3.5.4)
+	}
+	return cp
 }
 
 // command is e's command; false for any other entry.

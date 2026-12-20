@@ -25,7 +25,11 @@ func (m *Shell) status(w int) line {
 		// Confirm has the badge of the mode below it (docs/DESIGN.md §8.2).
 		top = m.stack[len(m.stack)-2]
 	}
-	badge := glyph(" "+top.badge()+" ", badgeStyle(top))
+	badgeText := top.badge()
+	if top == modeInput && m.replying() {
+		badgeText = m.replyBadge() // M3.4a1, B1, B7
+	}
+	badge := glyph(" "+badgeText+" ", badgeStyle(top))
 	if m.asking() {
 		return m.askStatus(w, badge)
 	}
@@ -239,6 +243,10 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		// the hint wins over a notice's.
 		return []string{g.up[:len(g.up)-1] + g.down[:len(g.down)-1] + " move" + g.sep + "Enter choose" + g.sep + "Esc close"}
 	}
+	if top == modeInput && m.replying() {
+		// M3.4a1, B8: in place of INSERT's hint.
+		return []string{"Enter send" + g.sep + "Esc cancel", "Esc cancel"}
+	}
 	if note {
 		// B8: F3 opens the log anywhere.
 		return []string{"F3 log" + g.sep + "Esc select", "F3 log"}
@@ -273,23 +281,36 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 		// selected.
 		return []string{"R retry" + g.sep + "j/k move" + g.sep + "i back", "R retry" + g.sep + "i back", "R retry"}
 	}
+	var forms []string
 	if note {
-		return []string{"S log" + g.sep + "i type", "S log"}
+		forms = []string{"S log" + g.sep + "i type", "S log"}
+	} else {
+		// The M2.2d mockup's hints, longest first.
+		// ← rooms came with the sidebar cursor (M2.2d4); under 60
+		// columns ← opens the switcher, so the hint stands there too.
+		// Without rooms ← does nothing, and the hint goes (the code
+		// review).
+		left := ""
+		if rooms {
+			left = g.left + " rooms" + g.sep
+		}
+		forms = m.withMouse([]string{
+			"j/k move" + g.sep + "g/G ends" + g.sep + "Space/b page" + g.sep + left + "? help" + g.sep + "i back",
+			"j/k move" + g.sep + left + "? help" + g.sep + "i back",
+			"? help" + g.sep + "i back",
+		})
 	}
-	// The M2.2d mockup's hints, longest first.
-	// ← rooms came with the sidebar cursor (M2.2d4); under 60
-	// columns ← opens the switcher, so the hint stands there too.
-	// Without rooms ← does nothing, and the hint goes (the code
-	// review).
-	left := ""
-	if rooms {
-		left = g.left + " rooms" + g.sep
+	if !m.selReplyable() {
+		return forms
 	}
-	return m.withMouse([]string{
-		"j/k move" + g.sep + "g/G ends" + g.sep + "Space/b page" + g.sep + left + "? help" + g.sep + "i back",
-		"j/k move" + g.sep + left + "? help" + g.sep + "i back",
-		"? help" + g.sep + "i back",
-	})
+	// M3.4a1, B8: `r reply` first on a message that takes it, in front of
+	// each form; the shortest form follows once more without it, so that
+	// the narrowest bar drops it last.
+	var out []string
+	for _, f := range forms {
+		out = append(out, "r reply"+g.sep+f)
+	}
+	return append(out, forms[len(forms)-1])
 }
 
 // roomsHints is the ROOMS mode's key hint: the M2.2d4 mockup's hints,

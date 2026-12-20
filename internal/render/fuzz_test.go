@@ -29,6 +29,13 @@ func FuzzBody(f *testing.F) {
 					checkLine(t, l, o)
 					checkSpans(t, l)
 				}
+				// The reply bar's quote (slice M3.4a1, B6): one line that
+				// sanitize leaves as it is (LineShown, as Line cuts a long one),
+				// but for a joiner at its end, which Line drops.
+				first := ReplyFirstLine(*m.Reply, o)
+				if strings.ContainsAny(first, "\n\r") || !lineUntouched(strings.TrimRight(first, "\u200d\u200c")) {
+					t.Errorf("ReplyFirstLine(%q) = %q: not one safe line", text, first)
+				}
 				// The view overlay's lines: no gutter, placeholders shown
 				// (slice M2.4f2).
 				v := o
@@ -55,4 +62,18 @@ func checkSpans(t *testing.T, l Line) {
 	if b.String() != l.Text() {
 		t.Errorf("spans %q, line %q", b.String(), l.Text())
 	}
+}
+
+// lineUntouched reports whether sanitize's Line rules remove nothing from
+// s: a control, escape sequence or bidi override left in it shows as a
+// removed piece. (Line itself would also cut s at MaxLineWidth.)
+func lineUntouched(s string) bool {
+	var kept strings.Builder
+	for _, p := range sanitize.LineShown(s, false) {
+		if p.Removed || p.Hole || p.Esc || p.Base {
+			return false
+		}
+		kept.WriteString(p.Text.String())
+	}
+	return kept.String() == s
 }

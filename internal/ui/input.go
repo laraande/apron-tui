@@ -32,8 +32,9 @@ import (
 // draftState is a room's draft while another room is current: its text
 // and the cursor, as runes after it.
 type draftState struct {
-	text []rune
-	back int
+	text  []rune
+	back  int
+	reply *replyDraft // the draft's reply (reply.go, M3.4a1 B1)
 }
 
 // returnSetting is what /set return chose for this run, if anything.
@@ -296,7 +297,13 @@ func (m *Shell) sendDraft() tea.Cmd {
 		return nil
 	}
 	if isCommand(text) {
-		return m.command(text)
+		cmd := m.command(text)
+		if len(m.draft) == 0 {
+			// A local command ran: the line the client took ends the
+			// reply (M3.4a1, B4). A refused one keeps its text.
+			m.reply = nil
+		}
+		return cmd
 	}
 	// The history saves it as typed: //x as //x (history.go, B1).
 	typed := text
@@ -322,12 +329,14 @@ func (m *Shell) sendDraft() tea.Cmd {
 	// sent, found once, now (slice M3.3a1, B6); the format is markdown
 	// (docs/DESIGN.md §8.6).
 	text = sanitize.Outgoing(text)
-	post := client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, false)}
+	post := client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, false),
+		ReplyTo: m.replyID()} // N169: a target deleted meanwhile is sent as is (B14)
 	var err error
+	var key uint64
 	if m.send != nil {
-		_, err = m.send(i, post)
+		key, err = m.send(i, post)
 	} else {
-		_, err = s.session.Send(post)
+		key, err = s.session.Send(post)
 	}
 	if tl, ok := errors.AsType[*proto.TooLargeError](err); ok {
 		// P-m8: not sent; the text stays to be cut.
@@ -336,6 +345,7 @@ func (m *Shell) sendDraft() tea.Cmd {
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error())
 	}
+	m.noteReply(i, key, m.reply)
 	m.accepted(typed)
 	return nil
 }
@@ -353,6 +363,7 @@ func (m *Shell) accepted(typed string) bool {
 		m.pv.moved, m.pv.late = true, false
 	}
 	m.draft, m.back, m.inTop = nil, 0, 0
+	m.reply = nil // a line the client took ends the reply (M3.4a1, B4)
 	return saved
 }
 
@@ -478,7 +489,8 @@ func (m *Shell) serverCommand(line string) tea.Cmd {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	text := sanitize.Outgoing(line)
-	c := client.Command{RoomID: room, Text: text, Mentions: m.sentMentions(i, room, text, true)}
+	c := client.Command{RoomID: room, Text: text, Mentions: m.sentMentions(i, room, text, true),
+		ReplyTo: m.replyID()} // N169: a target deleted meanwhile is sent as is (B14)
 	var key uint64
 	var err error
 	if m.sendCmd != nil {
@@ -492,6 +504,7 @@ func (m *Shell) serverCommand(line string) tea.Cmd {
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error())
 	}
+	m.noteReply(i, key, m.reply)
 	saved := m.accepted(line) // B2: saved when queued, also if it fails later
 	m.noteCommand(i, key, c, saved)
 	if room == "" {
@@ -586,15 +599,20 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		if d := m.drafts[m.cur]; len(d.text) > 0 {
 			delete(m.drafts, m.cur)
 			typed := m.draft
-			m.draft, m.back = d.text, 0
+			m.draft, m.back, m.reply = d.text, 0, d.reply
 			cmd = m.insert("\n" + string(typed))
 			m.back = 0
+		} else if d.reply != nil {
+			// A reply parked in the room, with no text (M3.4a1, B1): the
+			// typed text goes under it.
+			delete(m.drafts, m.cur)
+			m.reply = d.reply
 		}
 		m.inTop, m.draftAt = 0, m.cur
 		return true, cmd
 	}
-	if len(m.draft) > 0 {
-		m.drafts[m.draftAt] = draftState{m.draft, m.back}
+	if len(m.draft) > 0 || m.reply != nil {
+		m.drafts[m.draftAt] = draftState{m.draft, m.back, m.reply}
 	} else {
 		delete(m.drafts, m.draftAt)
 	}
@@ -604,7 +622,7 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	m.comp.closed = false // another room's draft starts afresh (completion.go, B7)
 	d := m.drafts[m.cur]
 	delete(m.drafts, m.cur)
-	m.draft, m.back, m.inTop, m.draftAt = d.text, d.back, 0, m.cur
+	m.draft, m.back, m.inTop, m.draftAt, m.reply = d.text, d.back, 0, m.cur, d.reply
 	return true, nil
 }
 
@@ -722,7 +740,7 @@ func first(d []rune) *rune {
 
 // bodyHeight is the rows above the rule: the sidebar's and, with it, the
 // pane's. An open question takes none: it is in the status bar.
-func (m *Shell) bodyHeight() int { return m.height - 2 - m.inputHeight() }
+func (m *Shell) bodyHeight() int { return m.height - 2 - m.inputHeight() - m.replyBarHeight() }
 
 // asking reports whether a question is open (paste.go): the status bar
 // then asks it.

@@ -7,7 +7,7 @@ insert waiting 100:
 insert waiting 50:
 [1;44;30m INSERT [m reconnecting in 20s[2m - [mExample Chat       
 select live 100:
-[1;43;30m SELECT [m live[2m - [mExample Chat[2m - [m[36m~server: restart at noon[m                               [2mS log - i type[m
+[1;43;30m SELECT [m live[2m - [mExample Chat[2m - [m[36m~server: restart at noon[m                     [2mr reply - S log - i type[m
 select live 50:
 [1;43;30m SELECT [m live[2m - [mExample Chat[2m - [m[36m~server: re…[m  [2mS log[m
 select waiting 100:

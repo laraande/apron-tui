@@ -91,8 +91,8 @@ func (m *Shell) snapView(p *paneData, it *item) {
 	v.msg, v.bkey = m.renderMessage(p, it), m.bodyKey(p, it, 0)
 	// The overlay draws the text as written (M3.3a3 B6): no mention.
 	v.msg.Mentions, v.bkey.ment = nil, mentionDeps{}
-	if r := v.msg.Reply; r != nil && !r.Unavailable && it.row.Reply != nil {
-		r.Author = viewAuthor(p, replyFrom(it.row.Reply), owners)
+	if r := v.msg.Reply; r != nil && !r.Unavailable && it.target != nil {
+		r.Author = viewAuthor(p, it.target.From, owners)
 		// The body's key names the quote's author as drawn here, so a
 		// reaction coming or going redraws it.
 		v.bkey.replyAuthor = r.Author.String()
