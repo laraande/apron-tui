@@ -136,7 +136,7 @@ func TestActorAgainstFakeServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.close()
-	if err := a.guest("Bob"); err != nil || a.userID != "u7" {
+	if err := a.guest("Bob", ""); err != nil || a.userID != "u7" {
 		t.Fatalf("guest: %v, %q", err, a.userID)
 	}
 	id, err := a.makeRoom("ops")
@@ -152,11 +152,11 @@ func TestActorAgainstFakeServer(t *testing.T) {
 	if err := a.post("r1", "hi"); err != nil {
 		t.Fatal(err)
 	}
-	tok, err := a.email("me@x.test", func(addr string) (string, error) { return "CODE", nil })
+	tok, err := a.email("me@x.test", "", func(addr string) (string, error) { return "CODE", nil })
 	if err != nil || tok != "tok" {
 		t.Errorf("email: %q, %v", tok, err)
 	}
-	if _, err := a.email("me@x.test", func(string) (string, error) { return "", fmt.Errorf("no code") }); err == nil {
+	if _, err := a.email("me@x.test", "", func(string) (string, error) { return "", fmt.Errorf("no code") }); err == nil {
 		t.Error("a missing code is not an error")
 	}
 	if _, err := a.call("nonsense", nil); err == nil {

@@ -158,10 +158,7 @@ func (c *uiSignIn) Run() error {
 		return getenv(k)
 	}
 	args := []string{c.addr}
-	if c.insecure {
-		// The yes the UI got (N79).
-		args = []string{"--insecure", c.addr}
-	}
+	env.insecureYes = c.insecure // the yes the UI got (N79), no flag
 	c.out = loginOutcome(ctx, env, args, p, p)
 	return nil
 }

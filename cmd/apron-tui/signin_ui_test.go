@@ -393,3 +393,25 @@ func TestUISignInDivertsFromItsStart(t *testing.T) {
 		t.Errorf("outcome %+v, want cancelled", o)
 	}
 }
+
+// The UI's yes to the N79 question is not a flag: its sign-in names no
+// --insecure, which the user never typed, and says the risk in a plain
+// line. login's own --insecure keeps its line (TestN79_LoginAsksBeforeInsecure).
+func TestN79_UISignInNamesNoFlag(t *testing.T) {
+	a, _, sd := uiSignInAccounts(t, false)
+	const lan = "ws://192.0.2.5/"
+	storeAccount2(t, sd, lan, auth.Account{Scheme: "token", Token: "L", UserID: "ada"})
+	a.ctx = cancelledCtx() // the line comes before anything is dialed
+	c := a.signIn(lan, true)
+	var term strings.Builder
+	c.SetStdout(&term)
+	_ = c.Run() // only the terminal's text is checked
+	got := term.String()
+	if strings.Contains(got, "--insecure") {
+		t.Errorf("names a flag the user never typed:\n%s", got)
+	}
+	const want = "login: insecure connection to ws://192.0.2.5/: the token and every message cross the network unencrypted\n"
+	if !strings.Contains(got, want) {
+		t.Errorf("terminal:\n%s\nwant the line %q", got, want)
+	}
+}

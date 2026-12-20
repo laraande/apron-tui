@@ -51,6 +51,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) > 0 && args[0] == "close" {
 		return closeCmd(args[1:], stdout)
 	}
+	if len(args) > 0 && args[0] == "stale" {
+		return staleCmd(args[1:], stdin, stdout)
+	}
 	if len(args) > 0 && args[0] == "with-pr-runner" {
 		return withPRRunner(args[1:], stdin, stdout)
 	}

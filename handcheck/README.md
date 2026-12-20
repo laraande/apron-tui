@@ -14,6 +14,7 @@ make handcheck           # this checkout as it is, with the scenarios it adds or
 make handcheck PR=73 HC=handcheck/m2.2f3.hc    # a scenario of this checkout instead
 make handcheck HCFLAGS=-step                   # stop before each step, until Enter
 make handcheck-close     # when done: close the run's window, stop its server (PR=73 too)
+go run ./tools/handcheck stale   # the hc-* windows whose pull requests merged or closed
 ```
 
 `PR=` builds and runs the pull request's code as you, at once: use it
@@ -208,6 +209,18 @@ the run's `PR=` (or `WINDOW=<label>` for a window named otherwise),
 closes the window and every pane in it, which stops the server (`rex
 window close` alone leaves the programs running).
 
+A session that ends before that leaves its window open.
+`go run ./tools/handcheck stale` lists this rex session's `hc-*`
+windows whose pull requests have all merged or closed: those whose
+branch names the window (`hc-<slug>`) or whose number does
+(`hc-pr<N>`, a fork's pull request too), among the newest 300. A
+window is kept when an open pull request names it, when none does, or
+when a local branch names it that no merged or closed pull request
+came from (`chore/reused`, after `fix/reused` merged).
+`make worktree-prune`, in a rex
+terminal, then asks for each whether to close it (as
+`make handcheck-close` does), and `/maintain` lists them (its list 8).
+
 ## The scenario language
 
 One step per line; `#` at the start of a word starts a comment; "double
@@ -228,7 +241,7 @@ scenario.
 | `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start. The runner stays signed in as `me` too, so `post me` and `room … by me` act as you on another client |
 | `me guest [NAME]` | the client's account as a guest: a new user on every start, so no step can name `me` (`with me`, `mention me`, `post me`, `by me`) |
 | *(no `me`)* | first run: no servers, the welcome screen (unless a `servers-entry` step lists one) |
-| `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner |
+| `user NAME guest [DISPLAY] [id ID]`, `user NAME email ADDRESS [id ID]` | another user, who posts from the runner. `id ID` asks aprond for that `user_id`, so a scenario can type `@ID`; the step fails when aprond gives another (taken, or not one it accepts), and a scenario that asks for one id twice (case apart; once per server) is refused before anything starts. Only a last pair `id ID` is the request: `user x guest id` names the display "id". Without it aprond picks one (`guest_<n>`, `user_<n>`) |
 | `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. USER may be `me` (after `me email`): the room is made by your account. Without `with`, the room is one you have not joined, unless USER is `me` |
 | `post USER ROOM TEXT [mention NAME...]` | USER posts in the room (joining it first if needed), mentioning the names (`me` too) in `body.mentions`. `post me ROOM TEXT` posts as you from the runner's own connection (after `me email`): your own message, sent from another client |
 | `servers-entry ADDRESS` | adds a `[[server]]` with `address = ADDRESS`, as written, to the end of apron-tui's `servers.toml` in the run's config folder: before `me`, it comes before the account's own address (login keeps it, adds its own after); a running apron-tui reads it at its next `start`. For an entry apron-tui refuses, such as `servers-entry "https://x.example/ws?key=s"`; no control characters |

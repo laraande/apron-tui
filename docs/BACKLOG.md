@@ -107,36 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### `logout` says it removed a token that was never stored
-
-- **Kind:** bug
-- **What goes wrong:** after `tail --token-stdin --resume host`, which
-  stores state but no account (N68), `apron-tui logout host` prints
-  "Removed the local token and state for host. … the token stays valid
-  there" (cmd/apron-tui/logout.go): there was no token.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: the wording only.
-- **Fix:** the fix lane (`cmd/apron-tui`): say "token and state" only
-  when an account was stored, "state" otherwise; a test for each. With
-  it, README's `logout` section gets the exit status every other
-  command's section has.
-
-### The UI's sign-in names `--insecure`, a flag the user never typed
-
-- **Kind:** bug
-- **What goes wrong:** after a yes to the UI's question for a ws://
-  server, its sign-in runs `login` with `--insecure`
-  (cmd/apron-tui/signin_ui.go), so the sign-in screen prints "login:
-  insecure connection to ws://… (--insecure): …", naming a development
-  flag.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: the wording only.
-- **Fix:** the fix lane (`cmd/apron-tui`): pass the yes to
-  `loginOutcome` as a field of `loginEnv`, not a flag, and print a
-  plain line for it.
-
 ### `servers.toml` over 1 MiB is cut, and the cut is saved
 
 - **Kind:** bug
@@ -773,6 +743,27 @@ lost data, a crash or a stall: the §9.10 list).
   before a write whose person was found by name with a different ID; a
   test that a member named like a valid ID not in the index does not
   take the write.
+
+### `logout` names a token for a guest account that has none
+
+- **Kind:** bug
+- **What goes wrong:** `apron-tui login --guest host` on a server that
+  gives a guest no token stores an account with scheme `guest` and no
+  token (decision D1, `auth.Replaceable`). `apron-tui logout host` then
+  prints "Removed the local token and state for host. The server was
+  not told: the token stays valid there" (cmd/apron-tui/logout.go):
+  there was no token. A sibling of the state-only case that
+  fix/logout-token-wording fixed; its brief counts every account file
+  as a stored token.
+- **Where seen:** the code and spec reviews of fix/logout-token-wording,
+  2026-12-19, by reading the code.
+- **Severity:** low: the wording only; what is removed is right.
+- **Fix:** fix lane (`cmd/apron-tui`, `internal/auth`): the user picks
+  a third wording for an account file that parses, is for this
+  address and has no token (a file that does not read keeps the token
+  lines). `Store.Remove` already reports whether it removed an account
+  file; what is left is telling a tokenless guest file apart, which
+  needs a read under the lock, and a test for the tokenless guest.
 
 ## Before the first release
 
