@@ -107,22 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### `servers.toml` over 1 MiB is cut, and the cut is saved
-
-- **Kind:** bug
-- **What goes wrong:** `decode` (internal/config/config.go) reads at most
-  1 MiB without saying so. Cut at a line break, the file parses, the
-  later servers are missing, and the next `login`, `logout` or `tail
-  --save` writes the shortened list back: those entries are lost.
-  `readLimited` cuts the same way, so a change past 1 MiB is not seen.
-  `persist.ReadPrivate` refuses an oversized file instead.
-- **Where seen:** the M2 code review (2026-12-15, `auth`, `persist`,
-  `config`, `debuglog`), by reading the code.
-- **Severity:** low: a very large hand-written or generated file only,
-  but the loss is silent and kept.
-- **Fix:** the fix lane (`internal/config`): read one byte more than
-  the limit and refuse a larger file, in both; a test.
-
 ### `check` cuts a long sign-in row and measures runes, not cells
 
 - **Kind:** bug
