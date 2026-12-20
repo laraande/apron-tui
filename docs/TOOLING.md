@@ -47,6 +47,20 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
+### fix-brief has no check that a fixed text fits its box
+
+- What hurt: fix-brief's step 3 settles a message's exact words, but
+  unlike slice-brief ("A fixed text") it never asks whether the text
+  holds in a narrow box. fix-help-text-server's agreed `/help` text
+  (53 cells) was cut at every width, since both boxes are capped at 60
+  columns; only the second code review found it, and it took a user
+  decision, a brief change and a re-check after the run.
+- Evidence: PR #489, 2026-12-20. Hits: 1.
+- Fix sketch: in fix-brief step 3, a text shown on screen gets its
+  cells counted against the narrowest place it shows (the phone's 44
+  columns, the box caps), with a golden item at that width.
+- Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
