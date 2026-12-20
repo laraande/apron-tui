@@ -334,8 +334,10 @@ var bindings = []row{
 	// session; nothing in the view overlay, the server panel or a question.
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, works: true},
 	// Enter loads a selected gap or older row, and tries again after a
-	// failure (slice M2.4a2 B4); on other rows it does nothing yet.
-	{act: actLoad, name: "Load the gap or earlier messages", keys: []binding{always("enter", inSelection)}, works: true},
+	// failure (slice M2.4a2 B4); on a selected message or server notice
+	// over 30 drawn lines it folds or unfolds it (slice M3.4a2 B4); on
+	// other rows it does nothing.
+	{act: actLoad, name: "Load the gap or earlier messages; fold or unfold a long message", keys: []binding{always("enter", inSelection)}, works: true},
 	// m acts on a selected gap, older or failure row only, and /read and
 	// /read all run locally (slice M2.4b, B4, B7); m in the sidebar
 	// cursor mutes.

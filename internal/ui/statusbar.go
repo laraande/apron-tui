@@ -300,13 +300,28 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 			"? help" + g.sep + "i back",
 		})
 	}
+	// M3.4a2, B8: `Enter unfold` or `Enter fold` on a message that folds,
+	// before `r reply`: the narrower forms drop it first.
+	fold := m.foldHint()
 	if !m.selReplyable() {
-		return forms
+		if fold == "" {
+			return forms
+		}
+		var out []string
+		for _, f := range forms {
+			out = append(out, fold+g.sep+f)
+		}
+		return append(out, forms...)
 	}
 	// M3.4a1, B8: `r reply` first on a message that takes it, in front of
 	// each form; the shortest form follows once more without it, so that
 	// the narrowest bar drops it last.
 	var out []string
+	if fold != "" {
+		for _, f := range forms {
+			out = append(out, fold+g.sep+"r reply"+g.sep+f)
+		}
+	}
 	for _, f := range forms {
 		out = append(out, "r reply"+g.sep+f)
 	}

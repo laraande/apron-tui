@@ -129,7 +129,8 @@ func TestEnterSelectBeforeRKnownMovesToFirstUnread(t *testing.T) {
 	}
 }
 
-// B7: b inside a selected message taller than the pane reads up through
+// B7: b inside a selected message taller than the pane (over 30 drawn
+// lines it would fold, M3.4a2: this one is 29) reads up through
 // it without changing the selection; that is the user moving, so once R
 // is known the selection and the view stay where the user read to (found
 // by the re-check: open moved both to the first unread).
@@ -137,11 +138,11 @@ func TestPageInTallMessageIsAMove(t *testing.T) {
 	var now time.Time
 	recs := opsRecs(40)
 	var tall []string
-	for i := range 60 {
+	for i := range 15 {
 		tall = append(tall, fmt.Sprintf("tall line %d", i))
 	}
 	recs[39].text = strings.Join(tall, "\n\n")
-	m, _ := unreadShell(t, 100, 24, 3, 3, &now)
+	m, _ := unreadShell(t, 100, 16, 3, 3, &now)
 	feed(m, opsView(recs))
 	enterOps(t, m)
 	last := messageAt(m.items(), store.LogID(recs[39].id))
@@ -150,7 +151,7 @@ func TestPageInTallMessageIsAMove(t *testing.T) {
 	}
 	keys(m, "b")
 	read := plainScreen(m)
-	if !selIs(m, last) || strings.Contains(read, "tall line 59") {
+	if !selIs(m, last) || strings.Contains(read, "tall line 14") {
 		t.Fatalf("b: selected %+v; want the tall message, read up through:\n%s", m.pv.sel, read)
 	}
 	feed(m, serverMsg{0, client.Unread{RoomID: "o", R: store.LogID(recs[19].id), Count: 20}})

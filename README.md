@@ -646,6 +646,19 @@ and your replies; reactions come in the next versions. What it has:
   mode. The reply stays with the room's draft when you switch rooms and
   back. `r` on a deleted message says `can't reply to a deleted
   message`.
+- **Long messages:** a message or server notice over 30 lines, as drawn
+  at the pane's width, is folded: it shows its first 10 lines and a dim
+  row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`);
+  embed labels and `(edited)` past those lines show once it is
+  unfolded. In selection mode, `Enter` on it, or a second tap on its
+  header, text or marker row, unfolds it (a tap on its reply quote or
+  reactions row keeps its own action), and the status bar says
+  `Enter unfold` or `Enter fold`.
+  Unfolding keeps its header where it is; folding again puts the view
+  back if you haven't moved since, and otherwise keeps the header where
+  it is, or puts it at the top if it had scrolled off. It stays unfolded
+  until you fold it or quit apron-tui, and `v` shows it whole either
+  way.
 - **Earlier messages and gaps:** at the top of a room, `··· earlier
   messages · scroll up to load ···`: moving the selection onto it (`k`,
   `g`) loads a page of older messages, and `Enter` on it does too. After
@@ -731,10 +744,11 @@ and your replies; reactions come in the next versions. What it has:
   `Tab` and `Shift+Tab` go to the next or previous server; `j`/`k`,
   `Space`/`b`, `g` and `G` scroll it; `Esc` or `q` closes it.
 - **Viewing a message as text:** `v` on a selected message, notice or
-  deleted message shows it alone, as the pane draws it but with no
-  gutter or frame, from the first column, so that your terminal's own
-  selection copies the text and nothing else. The first line is the
-  author with the day and time (`Bob  Today 14:02`). Characters that
+  deleted message shows it alone and whole (a folded message too), as
+  the pane draws it but with no gutter or frame, from the first column,
+  so that your terminal's own selection copies the text and nothing
+  else. The first line is the author with the day and time
+  (`Bob  Today 14:02`). Characters that
   apron-tui removes from a message's text to keep your terminal safe
   show as placeholders in reverse video, `⟨U+202E⟩` and `⟨ESC⟩` (ASCII
   `<U+202E>`), so a message that hides something can be told; names, the

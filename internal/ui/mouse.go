@@ -335,6 +335,7 @@ func (m *Shell) tapSelect(k int, enter bool) tea.Cmd {
 		}
 		return nil
 	}
+	m.foldBack = foldBack{} // M3.4a2 B7: a tap that selects is a move
 	if !m.selecting() {
 		// B8: the row under the finger is selected where it was drawn.
 		// enterSelect moves a pane held where open put it to the bottom

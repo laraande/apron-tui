@@ -1,0 +1,25 @@
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m      
+                                            
+                                            
+[2m──────────────────[m[1m Today [m[2m───────────────────[m
+[1mBob[m  [2m09:10[m                                  
+[2m▏ [mcan we ship today?                        
+                                            
+[1mAlice[m  [2m09:20[m                                
+[1;7m↪ [m[2;3mBob: [m[2;3mcan we ship today?[m                   
+[1;7m▶ [mline 1                                    
+[1;7m▶ [mline 2                                    
+[1;7m▶ [mline 3                                    
+[1;7m▶ [mline 4                                    
+[1;7m▶ [mline 5                                    
+[1;7m▶ [mline 6                                    
+[1;7m▶ [mline 7                                    
+[1;7m▶ [mline 8                                    
+[1;7m▶ [mline 9                                    
+[1;7m▶ [mline 10                                   
+[1;7m▶ [m[2m… 30 more lines · Enter[m                   
+[1;7m▶ [m👍 1                                      
+[2m────────────────────────────────────────────[m
+[2m› [m                                          
+[1;7m SELECT [m live[2m · [mExample Chat                
+-- no cursor
