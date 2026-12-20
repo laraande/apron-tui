@@ -89,6 +89,23 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   PROCESS.md, pr-ready step 4 and slice-brief's claim say so.
 - Size: S.
 
+### Review windows stay open after their report is published
+
+- What hurt: `make handcheck PR=<n>` from the main checkout, the
+  maintainer's look before a merge (MAINTAINING.md, step 4), leaves
+  its `hc-pr<n>` window and aprond running; only a by-hand `make
+  handcheck-close PR=<n>` or `make worktree-prune` closes it, and
+  neither the merge nor the build session's handoff does.
+- Evidence: 2026-12-20, nine windows left open (#462, #465, #472,
+  #477, #480, #482, #485, #488, #489), all merged. Hits: 1.
+- Fix sketch: after a yes to the publish question (or `PUBLISH=yes`),
+  once the Pages push and the comment both succeed, the runner closes
+  the window as `make handcheck-close` does; a no, or a failed page or
+  comment, keeps it. Check first that `handcheck publish <run dir>`,
+  the comment's retry, needs nothing the close removes. handcheck/README.md
+  and MAINTAINING.md step 4 say so.
+- Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
