@@ -61,6 +61,58 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   columns, the box caps), with a golden item at that width.
 - Size: S.
 
+### The main thread grows past 180k after a fix run
+
+- What hurt: after brief-to-pr returns, pr-ready's re-checks, folds
+  and fix rounds run in the main thread, so its context climbs. The six
+  fix sessions with a median of 184k or more used about 246M of the
+  293M tokens of nine fix PRs; the workflow's own agents cost about 1M
+  per run.
+- Evidence: #475, #477, #485, #486 (80.7M, median 221k), #487, #490;
+  analysis of 2026-12-20. Hits: 6.
+- Fix sketch: pr-ready sends each fix round after the run (with its
+  re-check) to an agent, and handoff happens at about 150k before a new
+  fold, not after the merge.
+- Size: M.
+
+### Bugs found in a PR are folded in, adding rounds
+
+- What hurt: pre-existing or newly found bugs folded into an open fix
+  PR each added a brief commit and 1 to 3 review rounds, and pushed the
+  main context past 180k. The user decided on 2026-12-20 that such a bug
+  becomes its own fix session unless it is a one-line change.
+- Evidence: #481, #485, #486 (3 brief commits, about 10 rounds), #487.
+  Hits: 4.
+- Fix sketch: pr-ready step 3 and fix-session say so: a found bug goes
+  to BACKLOG Bugs (the existing path), and the PR offers no fold.
+- Size: S.
+
+### Records and test gaps are half of all review findings
+
+- What hurt: of 138 findings in nine fix PRs, 42 were test gaps and 38
+  records (BACKLOG, NOTES, DESIGN, README); "the fixed BACKLOG entry is
+  still listed" came up in 6 of 9.
+- Evidence: #476, #481, #486, #487, #489, #490; analysis of
+  2026-12-20. Hits: 6.
+- Fix sketch: a check in the workflow's checks that fails while the
+  brief's Symptom names a BACKLOG entry still there; the builder's
+  prompt asks for a test per F that fails without its fix and for the
+  DESIGN, NOTES and README claims it changes.
+- Size: S.
+
+### Briefs of stateful fixes leave cases undecided
+
+- What hurt: 11 of 15 brief gaps were in stateful code (sign-in keys
+  and signals, lock waits, redials, in-flight posts); each became a
+  user question in the middle of the PR, and #486's 6 fix-round
+  regressions sat in the same cases. The simple fixes had none.
+- Evidence: #486 (8 gaps), #487 (3); analysis of 2026-12-20. Hits: 2.
+- Fix sketch: fix-brief asks, for a stateful path, a table of states
+  (waits, prompts, in-flight work) against inputs (key, signal, end of
+  input, a multi-byte read, error), each cell decided; an Opus read of
+  the draft brief looks only for undecided cells before it is agreed.
+- Size: M.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
