@@ -103,11 +103,13 @@ The builder may tighten these tests, never weaken them.
   - when the new token is not the only copy: the wait ends, nothing is
     stored, and `login: sign-in cancelled`, exit 1;
   - when it is the only copy (B7: a guest's token, or a token sign-in's
-    new one): the line a `SIGINT` prints there today (`The guest's
-    token is being saved: ...` or `The new token is being saved: ...
-    Wait...`), and the wait goes on; what follows is what follows a
-    `SIGINT` there today (the store finishes, or a replace question
-    after the wait ends as cancelled with warnLost's note).
+    new one): the line a `SIGINT` prints there (`The guest's token is
+    being saved: ...` or `The new token is being saved: ... Wait...`),
+    and the wait goes on. If a replace question follows the wait, it
+    is still asked (decided 2026-12-20, after the spec review): `y`
+    stores the token over the other account; `n` or a cancel key at the
+    question drops it with warnLost's note. Otherwise the store
+    finishes.
 
   Where the reader has stopped (no question can follow), raw mode is
   off and the terminal's own Ctrl+C is a `SIGINT`, as today.
@@ -128,22 +130,36 @@ The builder may tighten these tests, never weaken them.
   nothing is sent, `login: sign-in cancelled`, exit 1.
 
 - **F9** (added 2026-12-20 from the code review of F5 to F8, decided
-  by the user) With `login --register` (adding a passkey to the stored
-  account), a cancel key while `notePasskey` or `finishAdd` waits for
-  the token lock, with the key reader still running, is read at once:
+  by the user; point 1 corrected after the spec review) With `login
+  --register` (adding a passkey to the stored account), a cancel key
+  while `notePasskey` or `finishAdd` waits for the token lock, with the
+  key reader still running, is read at once:
   - in `add`'s sign-in with an existing passkey, before the new
-    passkey's link (nothing new on the server yet): the wait ends,
-    nothing is stored, `login: sign-in cancelled`, exit 1;
+    passkey's link: the server has already returned a new token, and
+    apron-go stops accepting the stored one (N59), so the token is
+    saved first:
+
+    ```text
+    login: The new token is being saved: it is the only way back into this account. Wait...
+    ```
+
+    then, once it is stored, the sign-in is cancelled before the new
+    passkey's link (`login: sign-in cancelled`, exit 1); no passkey is
+    added;
   - after the server added the new passkey (`finishAdd`), the line
 
     ```text
     login: The passkey was added; its token is being saved. Wait...
     ```
 
-    and the save finishes, as without the key.
+    or, when no token is stored (the result has none, or the server
+    offers no token sign-in), `login: The passkey was added; the stored
+    account is being updated. Wait...`; and the save finishes, as
+    without the key.
 
-  The same key rule as F6's lock wait (one shared reader, the repeat
-  key after a kept sign-in dropped).
+  F6's shared lock-wait reader, with every cancel key read (no replace
+  question follows these waits, so a repeat key after a kept sign-in is
+  not dropped there).
 
 ## Code
 
@@ -182,11 +198,11 @@ The builder may tighten these tests, never weaken them.
 | C6 | A key read that ends (stdin closed) at the question stays a no: a test that closes the keys at the prompt and wants the "was kept" line | F4 | test |
 | C7 | By hand in a rex pane, with a local aprond and an isolated `XDG_STATE_HOME` holding another user's account for it: `apron-tui login <addr>`, sign in as a second user, press Ctrl+C at "Replace it with @…? [y/N]"; the pane shows `login: sign-in cancelled`, and `echo $?` in the same pane prints 1 | F2 | by-hand |
 | C8 | A second question after a yes is not printed; the no-terminal message (both cases), exit 1, not cancelled, nothing stored, warnLost's note only with the only copy; TestSignInStopsKeysAfterReplace unchanged | F5 | test |
-| C9 | A cancel key during the lock wait with a question to follow: cancelled at once without the only copy (no wait for the lock); with it, the B7 line, the wait, then what a SIGINT gives; a test of each, with the lock held | F6 | test |
+| C9 | A cancel key during the lock wait with a question to follow: cancelled at once without the only copy (no wait for the lock); with it, the B7 line, the wait, then the question asked (y stores, n drops with the note); a test of each, with the lock held | F6 | test |
 | C10 | The lock wait with the reader stopped (no question) is unchanged: TestLoginInterruptKeepsNewToken passes as it is | F6 | test |
 | C11 | A passkey sign-in whose finish guard took a late cancel key prints the kept line and is stored; with `--register` it goes on to the new passkey's round; a later cancel key at a prompt still cancels | F7 | test |
 | C12 | A cancel key during the redial cancels: nothing sent on the new connection, exit 1 | F8 | test |
-| C13 | With `--register` and the lock held: a cancel key before the new passkey's link cancels at once, nothing stored; one after the passkey was added prints the F9 line and the account is stored with its passkey flag; a test of each | F9 | test |
+| C13 | With `--register` and the lock held: a cancel key before the new passkey's link prints the saving line, stores the new token, then cancels with no second link; one after the passkey was added prints the F9 line and the account is stored with its passkey flag; a test of each | F9 | test |
 
 ## Out of scope
 
