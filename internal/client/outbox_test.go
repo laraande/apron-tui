@@ -1515,6 +1515,43 @@ func TestN114_RefusedWriteInFlightEndsAcrossIdentityChange(t *testing.T) {
 	}
 }
 
+// A command's error says whose it was by the user signed in when it comes:
+// back with its user (a, b, a) before the answer, it is a's own and its
+// line may go back into the input (UX-10); refused late after it failed
+// as NoCommands (N146) and the user changed, it is another user's.
+func TestN114_CommandErrorOtherUserFlag(t *testing.T) {
+	pe := &proto.Error{Code: proto.CodeDenied, Message: "No"}
+	cw := commandWrite{c: Command{RoomID: "general", Text: "/ban @x"}}
+	t.Run("a b a", func(t *testing.T) {
+		s := &Session{obPoke: make(chan struct{}, 1)}
+		l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+		e := &entry{key: 1, user: "a", reqID: "r1", w: cw, state: Sending,
+			written: time.Now(), writtenWall: time.Now()}
+		s.ob.entries = []*entry{e}
+		s.ob.user = "a"
+		l.outboxIdentity("b", false)
+		l.outboxIdentity("a", false)
+		l.outboxReply("r1", nil, pe)
+		if len(s.ob.commands) != 1 || s.ob.commands[0].Err != pe || s.ob.commands[0].OtherUser {
+			t.Errorf("commands %+v, want a's own refusal", s.ob.commands)
+		}
+	})
+	t.Run("late error", func(t *testing.T) {
+		s := &Session{obPoke: make(chan struct{}, 1)}
+		l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+		e := &entry{key: 1, user: "a", reqID: "r1", w: cw, state: Failed,
+			fail: &Failure{Cause: NoCommands}, maybe: true, pending: true,
+			written: time.Now(), writtenWall: time.Now()}
+		s.ob.entries = []*entry{e}
+		s.ob.user = "a"
+		l.outboxIdentity("b", false)
+		l.outboxReply("r1", nil, pe)
+		if len(s.ob.commands) != 1 || s.ob.commands[0].Err != pe || !s.ob.commands[0].OtherUser {
+			t.Errorf("commands %+v, want another user's refusal", s.ob.commands)
+		}
+	})
+}
+
 // F3: an entry Sending when it failed as another user's (R on a stalled
 // write across an identity change) had no failure of its own: when its
 // user comes back it goes back to unconfirmed, as before the fix.

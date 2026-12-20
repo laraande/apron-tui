@@ -85,7 +85,7 @@ func TestCommandErrorEndsIt(t *testing.T) {
 		if ob := h.outbox(); len(ob) != 0 {
 			t.Fatalf("after the error: %+v", ob)
 		}
-		if len(h.commands) != 1 || h.commands[0].Key != k || h.commands[0].Err == nil || h.commands[0].Err.Message != "Only moderators can kick" {
+		if len(h.commands) != 1 || h.commands[0].Key != k || h.commands[0].Err == nil || h.commands[0].Err.Message != "Only moderators can kick" || h.commands[0].OtherUser {
 			t.Fatalf("commands %+v", h.commands)
 		}
 		h.cancel()

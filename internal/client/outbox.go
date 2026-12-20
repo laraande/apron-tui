@@ -1026,7 +1026,10 @@ func (e *entry) noCapability() FailCause {
 // (nil for a result). ob.mu held.
 func (ob *outbox) ended(e *entry, err *proto.Error) {
 	if c, ok := e.command(); ok {
-		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: err})
+		// N146's late error can come after the user changed: its line is
+		// then another user's (found by the re-check of
+		// fix/failed-post-resent).
+		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: err, OtherUser: e.user != ob.user})
 	}
 	if m, ok := e.membership(); ok {
 		ob.memberships = append(ob.memberships, m.done(e.key, err))
