@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: replies and folded messages (M3.4 mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a walkthrough of replying (r, the reply bar, the quote) and of long messages folded, with the decisions agreed at the slice list drawn out; same system as the M3.3 page
+   IDEA each step drawn at phone width and at Mac width, with what to notice
+   PICTURE two terminal screens drawn by one small renderer
+   COLOUR aluminium ground, black ink, orange for the step marker
+   TYPE Geist for the page, JetBrains Mono inside the terminals
+   LAYOUT the step and what happens; the two terminals side by side (stacked on a phone); Back and Next; then the summary */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;font-weight:700}
+.lede{max-width:72ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.stepbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:28px 0 14px}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.dots button[aria-current=step]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.nav{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.nav:disabled{opacity:.4;cursor:default}
+.nav:focus-visible,.dots button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ask{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:18px}
+.ask .k{font-size:13px;color:var(--mut);margin:0 0 2px;text-transform:uppercase;letter-spacing:.05em}
+.ask p{margin:0;font-size:18px}
+.typed{margin:0 0 12px;font:14px "JetBrains Mono",ui-monospace,monospace;color:var(--mut);min-height:1.5em}
+.typed b{color:var(--ink);background:color-mix(in srgb,var(--acc) 18%,transparent);padding:1px 5px;border-radius:4px}
+.pair{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,72fr);gap:20px;align-items:start}
+@media(max-width:980px){.pair{grid-template-columns:1fr}}
+.col h3{margin:0 0 6px;font-size:15px;font-weight:500;color:var(--mut)}
+.term{--tbg:#16181b;--tfg:#d7dade;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;--red:#e06c75;--sel:#323336;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0;border-radius:10px}
+.term pre{margin:0;padding:0 12px;font:13px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.ln{display:block;height:1.4em;overflow:hidden}
+.note{margin:14px 0 0;font-size:15px;color:var(--mut);max-width:80ch}
+.note b{color:var(--ink);font-weight:500}
+.b{font-weight:700}.f{opacity:.55}.it{font-style:italic}
+.q{opacity:.55;font-style:italic}                        /* the reply quote and the reply bar: dim italic, as render's reply style */
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--yel);color:var(--tbg);font-weight:700}
+.sl{background:var(--sel)}
+.pt{color:var(--acc);font-weight:700}
+.wa{color:var(--yel)}
+.cR{color:var(--red);font-weight:700}.cG{color:var(--grn);font-weight:700}.cC{color:var(--cyn);font-weight:700}.cM{color:var(--mag);font-weight:700}.cY{color:var(--yel);font-weight:700}
+.sum{margin-top:44px;border-top:2px solid var(--ink);padding-top:16px}
+ul.plain{padding-left:20px;max-width:82ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M3.4</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>Replies and folded messages</h1>
+<p class="lede">M3.4 lets you reply to a message. It comes in two slices: <b>a1</b> adds <code>r</code>, the reply bar and the quote on what you send; <b>a2</b> folds long messages. The decisions were agreed with the slice list; this page draws them, at phone width (44 columns) and at Mac width (72 columns), so they can be checked before the code.</p>
+<p class="lede">The quote under a reply already exists (it came with the message pane in M2.2): <code>↪ Bob: can we ship today?…</code>, dim and italic, in the gutter column that a message's own text cannot reach.</p>
+
+<div class="stepbar">
+  <button class="nav" id="back" type="button">← Back</button>
+  <div class="dots" id="dots" role="group" aria-label="Steps"></div>
+  <button class="nav" id="next" type="button">Next →</button>
+</div>
+
+<div class="ask"><p class="k" id="stepk"></p><p id="stepq"></p></div>
+<p class="typed" id="typed"></p>
+<div class="pair">
+  <div class="col"><h3>Phone, 44 columns</h3><div class="term"><pre id="sP"></pre></div></div>
+  <div class="col"><h3>Mac, 72 columns</h3><div class="term"><pre id="sW"></pre></div></div>
+</div>
+<p class="note" id="note"></p>
+
+<section class="sum">
+<h2>What was agreed, and what this page adds</h2>
+<p class="lede">Agreed with the slice list (2026-12-20), drawn in the steps above:</p>
+<ul class="plain">
+<li>The reply bar is a dim row right above the input, and the status bar's badge says <code>REPLY → Bob</code> (steps 2, 3).</li>
+<li><code>Esc</code> cancels the reply and keeps the text (step 6). A reply stays with its room's draft when you switch rooms (step 7).</li>
+<li>A target deleted while you reply turns the bar to <code>message unavailable</code>; Enter still sends (step 8). <code>r</code> on a deleted message says <code>can't reply to a deleted message</code> (step 9).</li>
+<li>A reply's pending row shows its quote at once (step 4).</li>
+<li>A message over 30 drawn lines folds to 10, with <code>… 42 more lines · Enter</code>, dim (ASCII <code>...</code>); your own messages too. Enter folds and unfolds; the state lasts the run and is not saved. The <code>v</code> view shows the whole message (steps 10 to 12).</li>
+</ul>
+<p class="lede">Small choices this page makes, my picks, open to change:</p>
+<ul class="plain">
+<li><b>The badge's color:</b> <code>REPLY → Bob</code> is blue, as <code>INSERT</code>: you are typing in both.</li>
+<li><b>The reply bar keeps <code>(Esc cancels)</code></b> whole and cuts the quoted line to fit, so at 44 columns the quote is short (step 2).</li>
+<li><b>The status bar's hint:</b> in Reply mode <code>Enter send · Esc cancel</code>; in selection mode on a message, <code>r reply</code> comes first; on a folded message, <code>Enter unfold</code> (later <code>Enter fold</code>) comes before it.</li>
+<li><b>Unfolding keeps the message's header where it was</b> and lets the rest run down past the pane's bottom, as when scrolled back; folding it again goes back to where the pane was (steps 11, 12).</li>
+<li><b>After Enter sends a reply</b>, the input returns to <code>INSERT</code>: the next line is not a reply unless you press <code>r</code> again.</li>
+</ul>
+</section>
+
+<p class="foot">A hand-written mockup for increment M3.4, <code>docs/mockups/m3.4-replies.html</code>. The screens are drawn by a script in this page; names and rooms are made up.</p>
+</div></div>
+
+<script>
+"use strict";
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const wid=s=>[...s].length;
+function cut(s,w){return [...s].slice(0,Math.max(w,0)).join("")}
+// fit spans [[text, cls]] into w columns, cutting the last with …, padding with pad's class
+function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;let p=t;if(wid(t)>room)p=cut(t,room-1)+"…";o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
+const H=19;
+
+const COL={Dave:"cC",Bob:"cR",Ada:"cG",Lars:"cM",Carol:"cY"};
+const NOTES=Array.from({length:52},(_,i)=>i===0?"release notes v0.5":"- change "+(i+1)+": "+["sidebar","switcher","outbox","paging","mentions","help"][i%6]+" fixes");
+// messages: {who, t, text:[lines], quote?:"Author: line" | "unavailable", sel, pend, del, fold:"folded"|"open"}
+const DAVE={who:"Dave",t:"10:02",text:["pager handover at 11"]};
+const BOB={who:"Bob",t:"10:05",text:["can we ship today? the checks","are green on main"]};
+const ADA={who:"Ada",t:"10:06",text:["Thursday works for me"]};
+const BASE=[DAVE,BOB,ADA];
+const Q_BOB="Bob: can we ship today? the checks";
+
+function paneLines(msgs,w){
+  const P=[];
+  for(const m of msgs){
+    const tint=m.sel?"sl":"";
+    const head=m.pend?[[m.who,"b "+COL[m.who]],["  sending…","f"]]:[[m.who,"b "+(COL[m.who]||"")],["  "+m.t,"f"]];
+    P.push({l:head,tint});
+    const gut=m.sel?["▶ ","b "+tint]:m.pend?["┆ ","f"]:["▏ ","f"];
+    if(m.quote){const g=m.sel?["▶ ","b "+tint]:["↪ ","q"];
+      P.push({l:[g,[m.quote==="unavailable"?"message unavailable":m.quote,"q"]],tint})}
+    if(m.del){P.push({l:[gut,["message deleted","f it"]],tint});P.push({l:[]});continue}
+    let text=m.text;
+    if(m.fold==="folded")text=text.slice(0,10);
+    for(const t of text)P.push({l:[gut,[t,""]],tint});
+    if(m.fold==="folded")P.push({l:[gut,["… "+(m.text.length-10)+" more lines · Enter","f"]],tint});
+    P.push({l:[]});
+  }
+  if(P.length)P.pop();
+  return P}
+
+// o: {msgs, bar, input, mode:"INSERT"|"SELECT"|"REPLY → Bob", left:[text,cls], hint, top (scroll: index of the first pane row), newer, room}
+function screen(W,o){
+  const wide=W>=60,SB=14;
+  const PW=wide?W-SB-1:W;
+  const room=o.room||"#ops";
+  const L=[];
+  const n=H-(wide?2:3)-(o.bar?1:0);
+  let pane=paneLines(o.msgs||BASE,PW);
+  if(o.keep){o={...o,top:Math.max(0,paneLines(o.keep,PW).length-n)}}
+  if(o.top!=null){pane=pane.slice(o.top,o.top+n)}
+  else{pane=pane.slice(-n)}
+  while(pane.length<n)(o.top!=null?pane.push.bind(pane):pane.unshift.bind(pane))({l:[]});
+  const rows=pane.map(p=>fit(p.l.map(([t,c])=>[t,(c+" "+(p.tint||"")).trim()]),PW-(wide?2:0),p.tint||""));
+  if(!wide)L.push(fit([[room,""],[" · Example Chat · Ctrl+K rooms","f"]],W));
+  const side=["Example Chat","chat.example","",room==="#ops"?"1 #general":"1 #general","2 #ops","",""];
+  for(let i=0;i<n;i++){
+    if(wide){
+      let s=side[i]||"",c=i===1?"f":i===0?"b":"";
+      const cur=(i===3&&room==="#general")||(i===4&&room==="#ops");
+      L.push([...fit([[s,cur?"sl":c]],SB,cur?"sl":""),[" │ ","f"],...rows[i]]);
+    }else L.push(rows[i]);
+  }
+  L.push(fit([[wide?"─".repeat(SB)+"─┴"+"─".repeat(W-SB-2):"─".repeat(W),"f"]],W));
+  if(o.bar){
+    // the reply bar: "(Esc cancels)" kept whole, the quoted line cut to fit
+    const tail=" (Esc cancels)";
+    let head=o.bar==="unavailable"?"↪ reply to: message unavailable":"↪ reply to "+o.bar[0]+": \u201C"+o.bar[1]+"\u201D";
+    if(wid(head)+wid(tail)>W){const keep=W-wid(tail)-2;head=cut(head,keep)+"…\u201D"}
+    L.push(fit([[head+tail,"q"]],W));
+  }
+  L.push(fit([["› ","f"],[o.input||"",""],o.mode==="SELECT"?["",""]:["▏","pt"]],W));
+  const mode=o.mode||"INSERT";
+  const badge=[" "+mode+" ",mode==="SELECT"?"bs":"bi"];
+  const left=o.left||["live · Example Chat",""];
+  let hint=o.hint||"";
+  const used=wid(badge[0])+1+wid(left[0]);
+  const st=[badge,[" ",""],left];
+  if(hint&&used+2+wid(hint)<=W){st.push([" ".repeat(W-used-wid(hint)),""],[hint,"f"])}
+  L.push(fit(st,W));
+  return L}
+function html(L){return L.map(l=>l.map(([t,c])=>{const s=esc(t);return c?'<span class="'+c+'">'+s+"</span>":s}).join("")).map(l=>'<span class="ln">'+(l||" ")+"</span>").join("")}
+
+const sel=m=>({...m,sel:1});
+const REPLY=[DAVE,BOB,ADA,{who:"Lars",t:"10:08",text:["yes, ship it"],quote:Q_BOB}];
+const PEND=[DAVE,BOB,ADA,{who:"Lars",pend:1,text:["yes, ship it"],quote:Q_BOB}];
+const BOBDEL={...BOB,del:1};
+const LONG={who:"Ada",t:"10:20",text:NOTES};
+const FOLD=[DAVE,BOB,{...LONG,fold:"folded"}];
+const FOLDSEL=[DAVE,BOB,sel({...LONG,fold:"folded"})];
+const OPEN=[DAVE,BOB,sel({...LONG,fold:"open"})];
+const HS="r reply · j/k move · ? help · i back";
+const STEPS=[
+ {k:"Step 1 · a1: select a message",q:"In #ops, Esc enters selection mode; you move up to Bob’s message.",t:"Esc k",
+  o:{msgs:[DAVE,sel(BOB),ADA],mode:"SELECT",hint:HS},
+  n:"The status bar's hint now starts with <code>r reply</code> on a message (Mac width; the phone's bar has no room for a hint)."},
+ {k:"Step 2 · a1: r starts a reply",q:"You press r.",t:"r",
+  o:{bar:["Bob","can we ship today? the checks"],mode:"REPLY → Bob",hint:"Enter send · Esc cancel"},
+  n:"The input comes back, with the reply bar above it: what you reply to, its first line, and <code>(Esc cancels)</code>. The badge says who. At 44 columns the quoted line is cut and <code>(Esc cancels)</code> stays whole. The pane gives up one row to the bar."},
+ {k:"Step 3 · a1: type",q:"You type your answer.",t:"yes, ship it",
+  o:{bar:["Bob","can we ship today? the checks"],input:"yes, ship it",mode:"REPLY → Bob",hint:"Enter send · Esc cancel"},
+  n:"Typing is as in <code>INSERT</code>: the popups, <code>Ctrl+J</code> for a new line, and a <code>/command</code> carries the reply too."},
+ {k:"Step 4 · a1: Enter sends",q:"You press Enter. The post goes out with reply_to naming Bob’s message.",t:"Enter",
+  o:{msgs:PEND},
+  n:"The pending row shows the quote at once, under <code>sending…</code>, so you see what you answered before the server's copy arrives. The bar is gone and the badge is <code>INSERT</code> again: the next line is not a reply."},
+ {k:"Step 5 · a1: the reply in the room",q:"The server’s copy arrives.",t:"",
+  o:{msgs:REPLY},
+  n:"The message as everyone sees it: the quote above your text, as replies are drawn today. A tap on the quote line goes to Bob's message (M2.4)."},
+ {k:"Step 6 · a1: Esc cancels, the text stays",q:"You start another reply to Bob, type a little, then change your mind.",t:"r  not sure  Esc",
+  o:{msgs:REPLY,input:"not sure",hint:"Esc select · Ctrl+K rooms · Ctrl+Y select text"},
+  n:"<code>Esc</code> drops the reply, not the text: <code>not sure</code> stays in the input as a plain message. A second <code>Esc</code> enters selection mode, as today."},
+ {k:"Step 7 · a1: a reply stays with its room",q:"You are replying to Bob in #ops, switch to #general, and come back.",t:"r  Ctrl+K general  …  Ctrl+K ops",
+  o:{bar:["Bob","can we ship today? the checks"],input:"we could",mode:"REPLY → Bob",hint:"Enter send · Esc cancel"},
+  n:"The draft is per room, and the reply goes with it: back in #ops you are still replying to Bob. In #general the input was that room's own draft, not a reply."},
+ {k:"Step 8 · a1: the target is deleted meanwhile",q:"While you type, Bob deletes his message.",t:"",
+  o:{msgs:[DAVE,BOBDEL,ADA],bar:"unavailable",input:"we could",mode:"REPLY → Bob",hint:"Enter send · Esc cancel"},
+  n:"The bar says <code>message unavailable</code>, as the quote of a deleted message does. Enter still sends; if the server refuses the reply, the post fails as any refused post does, with the server's words, and <code>e</code> puts the text back."},
+ {k:"Step 9 · a1: r on a deleted message",q:"In selection mode, on Bob’s deleted message, you press r.",t:"Esc k  r",
+  o:{msgs:[DAVE,sel(BOBDEL),ADA],mode:"SELECT",left:["can't reply to a deleted message","wa"],hint:""},
+  n:"Nothing starts; the status bar says why. On a pending row, a local notice or a state row (a gap, the older row) <code>r</code> does nothing, as <code>R</code> does on an ordinary message."},
+ {k:"Step 10 · a2: a long message folds",q:"Ada posts the release notes: 52 lines.",t:"",
+  o:{msgs:FOLD},
+  n:"Over 30 drawn lines, so the pane shows the first 10 and <code>… 42 more lines · Enter</code>, dim. The count is of lines as drawn at this width: a long paragraph that wraps folds too. Your own long messages fold the same way."},
+ {k:"Step 11 · a2: Enter unfolds",q:"You select Ada’s message and press Enter (or tap it a second time).",t:"Esc  Enter",
+  o:{msgs:OPEN,keep:FOLDSEL,mode:"SELECT",hint:"Enter fold · r reply · j/k move · i back"},
+  n:"The whole message, its header kept where it was; the rest runs down past the pane's bottom, so <code>Space</code> pages through it (a newer message below would bring the <code>↓ newer</code> row, as when scrolled back). It stays open for this run, at any width and after switching rooms; it is folded again after a restart. The <code>v</code> view always shows it whole."},
+ {k:"Step 12 · a2: Enter folds it again",q:"You press Enter again.",t:"Enter",
+  o:{msgs:FOLDSEL,mode:"SELECT",hint:"Enter unfold · r reply · j/k move · i back"},
+  n:"Folded again, and the pane goes back to where it was. In selection mode a folded message is one stop for <code>j</code>/<code>k</code>, as any message."}];
+
+let cur=0;
+function draw(){
+  const s=STEPS[cur];
+  $("stepk").textContent=s.k;$("stepq").textContent=s.q;
+  $("typed").innerHTML=s.t?"you type <b>"+esc(s.t)+"</b>":"";
+  $("sP").innerHTML=html(screen(44,s.o));$("sW").innerHTML=html(screen(72,s.o));
+  $("note").innerHTML=s.n;
+  $("back").disabled=cur===0;$("next").disabled=cur===STEPS.length-1;
+  $("dots").innerHTML=STEPS.map((_,i)=>'<button type="button" data-i="'+i+'"'+(i===cur?' aria-current="step"':"")+' aria-label="Step '+(i+1)+'">'+(i+1)+"</button>").join("");
+}
+$("back").addEventListener("click",()=>{if(cur>0){cur--;draw()}});
+$("next").addEventListener("click",()=>{if(cur<STEPS.length-1){cur++;draw()}});
+$("dots").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;cur=+b.dataset.i;draw()});
+document.addEventListener("keydown",ev=>{if(ev.target.closest("input,textarea"))return;if(ev.key==="ArrowRight")$("next").click();if(ev.key==="ArrowLeft")$("back").click()});
+draw();
+})();
+</script>
+</body>
+</html>

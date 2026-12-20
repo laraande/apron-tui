@@ -1,27 +1,27 @@
 {
  "date": "2026-12-20",
- "commit": "16fb5a353498ae92884758aa890ec0828a63bb11",
+ "commit": "0c25371087aa4662ef0b37e63b452873de90cc84",
  "lines": {
   "ci": 1477,
-  "docs": 43951,
+  "docs": 44345,
   "integration": 769,
-  "production": 40286,
-  "testdata": 12484,
+  "production": 40713,
+  "testdata": 12857,
   "testinfra": 2222,
-  "tests": 85360,
+  "tests": 86492,
   "tooling": 18431,
-  "website": 18018
+  "website": 18268
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 16542,
-   "tests": 33479
+   "code": 16953,
+   "tests": 34554
   },
   {
    "path": "internal/client",
-   "code": 9723,
-   "tests": 26359
+   "code": 9729,
+   "tests": 26383
   },
   {
    "path": "cmd/apron-tui",
@@ -35,8 +35,8 @@
   },
   {
    "path": "internal/render",
-   "code": 2033,
-   "tests": 1701
+   "code": 2043,
+   "tests": 1734
   },
   {
    "path": "internal/auth",
@@ -95,7 +95,7 @@
    "internal/persist/private.go:286,303"
   ],
   [
-   "internal/ui/input.go:527,534",
+   "internal/ui/input.go:540,547",
    "internal/ui/mouse.go:403,410"
   ],
   [
@@ -119,8 +119,8 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 2295,
- "avg_cyclo": 5.32,
+ "funcs": 2324,
+ "avg_cyclo": 5.31,
  "hot": [
   {
    "score": 106,
@@ -138,13 +138,13 @@
    "score": 63,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:344"
+   "at": "internal/ui/statusbar.go:365"
   },
   {
    "score": 59,
    "pkg": "client",
    "func": "(*loop).writable",
-   "at": "internal/client/outbox.go:808"
+   "at": "internal/client/outbox.go:816"
   },
   {
    "score": 59,
@@ -195,12 +195,6 @@
    "at": "internal/ui/completion.go:745"
   },
   {
-   "score": 54,
-   "pkg": "ui",
-   "func": "(*paneData).build",
-   "at": "internal/ui/pane.go:355"
-  },
-  {
    "score": 50,
    "pkg": "client",
    "func": "(*loop).liveRoomUpdate",
@@ -222,7 +216,7 @@
    "score": 46,
    "pkg": "ui",
    "func": "(*Shell).do",
-   "at": "internal/ui/keymap.go:139"
+   "at": "internal/ui/keymap.go:135"
   },
   {
    "score": 46,
@@ -234,7 +228,7 @@
    "score": 45,
    "pkg": "ui",
    "func": "(*Shell).layoutItems",
-   "at": "internal/ui/pane.go:575"
+   "at": "internal/ui/pane.go:645"
   },
   {
    "score": 44,
@@ -252,11 +246,11 @@
  "biggest": [
   {
    "file": "internal/client/outbox.go",
-   "lines": 1432
+   "lines": 1440
   },
   {
    "file": "internal/ui/pane.go",
-   "lines": 1073
+   "lines": 1145
   },
   {
    "file": "cmd/apron-tui/tail.go",
