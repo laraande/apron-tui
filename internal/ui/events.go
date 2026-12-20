@@ -44,6 +44,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	}
 	s := &m.servers[i]
 	roomless := !s.hasRooms && len(s.rooms) == 0
+	var out tea.Cmd
 	switch ev := msg.ev.(type) {
 	case client.StateChanged:
 		m.logState(i, ev)
@@ -61,6 +62,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		if ev.State == client.SignedOut || ev.State == client.Closed {
 			return m.dropJoins(i, true) // B12 for Closed
 		}
+		out = m.joinsState(i, ev.State)
 	case client.ServerChanged:
 		m.logServer(i, ev)
 		s.roomsFrame(ev)
@@ -73,8 +75,9 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.SignedIn:
 		m.logSignedIn(i, ev)
 		if ev.AnotherAccount() {
-			m.endJoinFollow(i)    // B9
-			m.dropCreateChecks(i) // M3.2a2, B6
+			m.endJoinFollow(i)                                                // B9
+			m.dropCreateChecks(i)                                             // M3.2a2, B6
+			out = m.endForLive(i, "you are signed in as another account now") // F4
 		}
 		m.roomsSignedIn(i, ev)
 		m.sideRooms(i, roomless, true)
@@ -87,6 +90,11 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.logIdentity(i, ev.You.UserID, ev.Previous)
 		m.endJoinFollow(i)    // B9: another user_id
 		m.dropCreateChecks(i) // M3.2a2, B6
+		if !ev.SameAccount {
+			// F4: a §3.3.3 user notification as another account; an N70
+			// rename keeps the wait.
+			out = m.endForLive(i, "you are signed in as another account now")
+		}
 		m.roomsIdentity(i, ev)
 		m.sideRooms(i, roomless, true)
 		m.paneIdentity(i, ev)
@@ -178,7 +186,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		// (bodyKey); the others keep theirs.
 		m.dirtyPanes(i)
 	}
-	return nil
+	return out
 }
 
 // sideRooms orders the sidebar again when server i's rooms changed. When

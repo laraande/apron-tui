@@ -350,7 +350,7 @@ func (m *Shell) leaveLine(text string, f []string) tea.Cmd {
 		return m.say("no room to leave", stWarn)
 	}
 	s := &m.servers[i]
-	if s.session == nil && m.leaveRoom == nil {
+	if m.leaveSignedOut(s) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	name := m.roomName(i, ref.id)
@@ -383,6 +383,11 @@ func (m *Shell) leaveLine(text string, f []string) tea.Cmd {
 	return nil
 }
 
+// leaveSignedOut reports server s unable to take a leave now: the same
+// gate as /join's (fix-join-leave-signed-out, F6), so a private room's y
+// after a sign-out sends nothing.
+func (m *Shell) leaveSignedOut(s *server) bool { return writeSignedOut(s, m.leaveRoom != nil) }
+
 // queueLeave puts the leave of room of server i into the outbox (B3):
 // the line is saved, the draft clears, and the bar says it waits.
 func (m *Shell) queueLeave(i int, room string, name sanitize.Safe, text string) tea.Cmd {
@@ -390,7 +395,7 @@ func (m *Shell) queueLeave(i int, room string, name sanitize.Safe, text string) 
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if s.session == nil && m.leaveRoom == nil {
+	if m.leaveSignedOut(s) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	var key uint64
