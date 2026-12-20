@@ -123,23 +123,6 @@ lost data, a crash or a stall: the §9.10 list).
 - **Fix:** the fix lane (`internal/config`): read one byte more than
   the limit and refuse a larger file, in both; a test.
 
-### `check` cuts a long sign-in row and measures runes, not cells
-
-- **Kind:** bug
-- **What goes wrong:** `wrapList` (cmd/apron-tui/check.go) wraps the
-  capabilities by rune count, so wide runes make a line twice the
-  width; and the sign-in and sign-up rows are not wrapped at all, so a
-  server listing eight or more long schemes gets the row cut at 512
-  cells with an ellipsis, which the capabilities' wrap was added to
-  prevent. `wrapList` has no property test (STANDARDS, Go: a function
-  that wraps text to a width).
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code.
-- **Severity:** low: `check`'s layout only.
-- **Fix:** the fix lane (`cmd/apron-tui`): measure in cells, wrap the
-  sign-in and sign-up rows the same way, and the STANDARDS property
-  test.
-
 ### Help lists keys under "Anywhere" that some screens ignore
 
 - **Kind:** bug
@@ -1433,8 +1416,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **What:** the helpers that wrap text to a width have example tests
   only: `wrap` (`internal/ui/keys.go`), `wrapFirst`
   (`internal/ui/outbox.go`), `breakAt` and `wrapWords`
-  (`internal/ui/states.go`), `wrapWords` (`internal/config/settings.go`)
-  and `wrapList` (`cmd/apron-tui/check.go`). #172 found a word longer
+  (`internal/ui/states.go`) and `wrapWords`
+  (`internal/config/settings.go`). #172 found a word longer
   than the width pushing a line past it in one such helper. The
   renderer's wrap is covered: `FuzzBody` checks each line's width.
 - **Proposal:** one property test per helper, over random text and
