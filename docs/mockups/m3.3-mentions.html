@@ -73,6 +73,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>Mentions: two ways to show them</h1>
 <p class="lede">M3.3 lets you mention someone. It comes in three slices: <b>a1</b> sends <code>@bob</code> as a real mention and highlights it as you type; <b>a2</b> adds the <code>@</code> popup; <b>a3</b> shows mentions in messages. What is settled is the same on both sides below. The open choice is how a mention looks.</p>
 <p class="lede"><b>A</b> colors the mention itself: cyan, and a mention of you in yellow reverse video. <b>B</b> underlines mentions, and a message that mentions you gets a yellow gutter, so you can spot it while scrolling.</p>
+<p class="lede"><b>Chosen: A</b> (2026-12-19). The walkthrough stays as the record of why.</p>
 <p class="lede">You are <b>sam</b> in <b>#ops</b>, on a phone-sized screen. Step through with <b>Next</b>; you don't need to type anything.</p>
 
 <div class="stepbar">
@@ -108,7 +109,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <tr><td>a3 messages</td><td><code>@user_id</code> is shown as written, with the name only when no one else has a name like it, so <code>@mallory</code> named "Alice" stays <code>@mallory</code>. Look-alike IDs carry <code>[≈]</code>. Only the message's own mention list is highlighted, never what the text happens to say.</td></tr>
 </tbody>
 </table>
-<p class="lede"><b>Open: A or B.</b></p>
+<p class="lede"><b>Chosen: A</b>, color on the mention (the user, 2026-12-19). It needs no second meaning for the gutter, which marks the selected message; it uses the sidebar's mention yellow; and it stays clear without color. A gutter for messages that mention you can come later as an option.</p>
 <ul class="plain">
 <li><b>A</b> is the smaller change: one color for every mention, and yellow, the color of the sidebar's mention count, for you. Without color (<code>NO_COLOR</code>) mentions are bold and yours is reverse video.</li>
 <li><b>B</b> also works without color (underline), and its gutter marks a whole message that mentions you, even a long one where the <code>@sam</code> is out of view. It changes the gutter, which also shows the selected message in selection mode.</li>
