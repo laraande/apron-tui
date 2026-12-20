@@ -779,6 +779,99 @@ lost data, a crash or a stall: the §9.10 list).
   (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
   a parallel walk; both orders in `TestMentionAcrossInlines`.
 
+### `login` asks the replace question a second time with no keys
+
+- **Kind:** bug
+- **What goes wrong:** `saveAccount` (cmd/apron-tui/login.go) can ask
+  twice in one sign-in: a yes over an account file that does not read,
+  or over another user's account, and then a `login` run at the same
+  time stores another user's account before the lock is taken again.
+  The `ask` wrapper in `finishLogin` stops the key reader after every
+  question (B6), so the second "Replace it with @ada? [y/N]" reads a
+  stopped key channel: it shows and at once ends as a no ("not stored:
+  the stored account of @carol was kept", exit 1), and a key typed
+  there, a cancel key too, is never read.
+- **Where seen:** the code review of the fix-login-replace-ctrl-c run
+  (2026-12-20), by reading the code; older than that fix.
+- **Severity:** low: needs two `login` runs at once; the outcome is a
+  no, so nothing is overwritten.
+- **Fix:** fix lane: stop the keys after `saveAccount` returns (it
+  already does, after the store) instead of after each question, or in
+  the wrapper only after a no; a test that writes a third account
+  between the two questions and answers the second.
+
+### A cancel key during `login`'s wait for the token lock waits for the lock
+
+- **Kind:** bug
+- **What goes wrong:** in raw mode, no `guard` reads the keys while
+  `saveAccount` waits for the token lock (up to `auth.LockWait`, 30 s),
+  and raw mode turns off the terminal's own `SIGINT`. A `Ctrl+C`,
+  `Ctrl+D` or `Esc` there does nothing until the lock is free; then
+  `askReplace` reads it and the sign-in is cancelled (the
+  fix-login-replace-ctrl-c run; unless a guard took a cancel key
+  earlier in the sign-in, when the key is dropped and the question is
+  asked), or, with no question to ask, the
+  account is stored and the key is left for the UI. docs/DESIGN.md §7.1
+  says these keys cancel the sign-in.
+- **Where seen:** the code review of the fix-login-replace-ctrl-c run
+  (2026-12-20), by reading the code; older than that fix.
+- **Severity:** low: needs another `login` holding the lock; at most a
+  30 s wait.
+- **Fix:** fix lane: run `guard` around the lock wait in `finishLogin`
+  for sign-ins whose token is not the only copy; with B7's hold (a
+  guest's or a new token) the wait runs on, and a line could say so.
+  Tests: a cancel key while the lock is held, with and without `lost`.
+
+### A passkey sign-in kept after a cancel key says nothing
+
+- **Kind:** bug
+- **What goes wrong:** in raw mode, when the guard around a page
+  sign-in's finish ("Signing in...", `round` in
+  cmd/apron-tui/signin.go) takes a `Ctrl+C`, `Ctrl+D` or `Esc` just
+  after the server answered, the finish succeeds and the sign-in goes
+  on with no line saying it was kept, so the key seems to have done
+  nothing. `direct` (schemes.go) handles the same case with "The server
+  had already signed in when the key was pressed: the sign-in is kept."
+  and resets `keyCancel`; `round` and `run` do neither, so `keyCancel`
+  stays set for the rest of the run. In `add` (a passkey added to the
+  stored account) the stale `keyCancel` then cancels the next round at
+  its begin, after "Now the new passkey: a second link follows." and
+  with the token already stored: the key cancels late, not never.
+- **Where seen:** the second code review of the
+  fix-login-replace-ctrl-c run (2026-12-20), by reading the code;
+  older than that fix.
+- **Severity:** low: a narrow race; in `run` the sign-in is kept and
+  only the line is missing; in `add` the registration is cancelled
+  late.
+- **Fix:** fix lane: after `round`'s finish guard ends, handle a set
+  `keyCancel` with a nil error as `direct` does (the line, the reset),
+  in both `run`'s and `add`'s use of `round`; a test in which the
+  guard takes the cancel key after the finish reply arrived. In `add`
+  the reset turns the late cancel into going on with the passkey: say
+  which the fix picks.
+
+### A cancel key during `login`'s redial is not acted on
+
+- **Kind:** bug
+- **What goes wrong:** when the connection died while the sign-in
+  chose a method or read a token, `run` (cmd/apron-tui/signin.go)
+  dials again under a `guard`, but unlike the first dial it never
+  checks `keyCancel` after a dial that returned no error. A `Ctrl+C`,
+  `Ctrl+D` or `Esc` typed during that redial is not acted on: a token
+  or guest sign-in is still sent, and `direct` then wrongly prints
+  "The server had already signed in when the key was pressed: the
+  sign-in is kept." (and later cancel keys typed before the replace
+  question are dropped); a passkey sign-in cancels only at `round`'s
+  begin.
+- **Where seen:** the re-check of the fix-login-replace-ctrl-c run
+  (2026-12-20), by reading the code; older than that fix.
+- **Severity:** low: needs a connection that died during the prompt
+  and a key typed in the redial's short window.
+- **Fix:** fix lane: after the redial, do what the first dial does
+  (`if err == nil && s.keyCancel.Load()`: close and return
+  `errCancelled`); a test that types a cancel key while the redial
+  runs.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
