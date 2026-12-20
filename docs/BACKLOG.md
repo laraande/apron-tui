@@ -436,26 +436,6 @@ lost data, a crash or a stall: the §9.10 list).
   for `Expired`, `InvalidReply` and a written and an unwritten
   `OtherUser` in `TestRoomChangeFailed`.
 
-### `tail '#title'` stays silent where `room_list` is refused
-
-- **Kind:** bug
-- **What goes wrong:** on a server that offers `rooms` but answers
-  `room_list` with `denied` or `unsupported` (N62), no full listing
-  comes, every `RoomList` has `Listed` false, and no history probe runs
-  (it runs only without `rooms`). A `'#title'` filter then never says
-  the no-match line, never resolves at a join, and filters out the
-  room's messages (whose `room_id` is not the title) without a word.
-  README's `'#room'` row limits "prints once you join it" to "a server
-  with a room list", which such a server reads as.
-- **Where seen:** the second code review of fix/tail-room-filter,
-  2026-12-19, by reading the code; main was silent here too.
-- **Severity:** low: no known server refuses `room_list`; a room id
-  still works there.
-- **Fix:** fix lane (`cmd/apron-tui/tail.go`): at the first Live of a
-  connection with no full listing, say that only a room id works there
-  for an unresolved name; the README says so too. The line's words are
-  the user's to agree.
-
 ### Past the dropped-room record, each own join or watch lists again
 
 - **Kind:** bug

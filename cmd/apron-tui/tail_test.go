@@ -1197,3 +1197,180 @@ func TestTailPastRoomLimitFindsDroppedRoom(t *testing.T) {
 	r.cancel()
 	r.wait(t)
 }
+
+// N44, N62: where room_list is refused as unsupported, no full listing
+// comes, so a title cannot resolve on that connection: after the first
+// Live with no listing, an unresolved name says once that it prints only
+// if it is a room id.
+func TestN44_ListingRefusedSaysNameByID(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", srv.URL, "#Lobby")
+	c := srv.Accept()
+	c.SendServer(`{"apron":11,"auth":["token"],"signup":["guest"],"capabilities":["rooms"],"title":"Fake Chat"}`)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"guest_7"}}`)
+	rl := c.Expect("room_list")
+	c.ReplyError(rl.ID, -32601, "no")
+	waitFor(t, r.stderr, "tail: live")
+	const line = "tail: this server refused the room list, so #Lobby prints only if it is a room id, not a title\n"
+	waitFor(t, r.stderr, line)
+	got := r.stderr.String()
+	if n := strings.Count(got, line); n != 1 {
+		t.Errorf("line %d times:\n%s", n, got)
+	}
+	if strings.Index(got, line) < strings.Index(got, "tail: live") {
+		t.Errorf("line before tail: live:\n%s", got)
+	}
+}
+
+// N44, N62: the refused-listing line, case by case: said once per run,
+// at a Live with no full listing on that connection, while the name is
+// unresolved, on a server that offers rooms.
+func TestN44_ListingRefusedLineCases(t *testing.T) {
+	const line = "tail: this server refused the room list, so #Lobby prints only if it is a room id, not a title\n"
+	live := client.StateChanged{State: client.Live}
+	backoff := client.StateChanged{State: client.Backoff, Reason: "dropped"}
+	listed := client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}}
+	for _, tc := range []struct {
+		name     string
+		roomsCap bool
+		evs      []client.Event
+		want     int
+	}{
+		{"refused", true, []client.Event{live}, 1},
+		{"refused twice", true, []client.Event{live, backoff, live}, 1},
+		{"listed", true, []client.Event{listed, live}, 0},
+		{"listed then refused", true, []client.Event{listed, live, backoff, live}, 1},
+		{"refused then listed", true, []client.Event{live, backoff, listed, live}, 1},
+		{"no rooms capability", false, []client.Event{live}, 0},
+		{"resolved by id, then refused", true, []client.Event{
+			client.RoomsListed{Joined: []client.Room{{ID: "Lobby"}}}, live, backoff, live}, 0},
+		{"partial listing only", true, []client.Event{
+			client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "ops"}}}, live}, 1},
+		{"rooms offered on a live connection, then refused", false, []client.Event{
+			live, client.ServerChanged{Server: proto.Server{Apron: 11, Capabilities: []string{"rooms", "history"}}},
+			client.StateChanged{State: client.Listing}, live}, 1},
+		{"listed, then refused again on the same connection", true, []client.Event{
+			listed, live, client.StateChanged{State: client.Listing}, live}, 0},
+		{"rooms offered on a live connection, then listed", false, []client.Event{
+			live, client.ServerChanged{Server: proto.Server{Apron: 11, Capabilities: []string{"rooms", "history"}}},
+			client.StateChanged{State: client.Listing}, listed, live}, 0},
+		{"resolved, then refused again on the same connection", true, []client.Event{
+			client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "Lobby"}}}, live,
+			client.StateChanged{State: client.Listing}, live}, 0},
+		{"refused, then refused again after a new identity", true, []client.Event{
+			live, client.IdentityChanged{You: proto.User{UserID: "bob"}, Previous: "ada"},
+			client.StateChanged{State: client.Listing}, live}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var eb syncBuf
+			tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {},
+				roomsCap: tc.roomsCap, history: true, now: time.Now, loc: time.UTC}
+			for _, ev := range tc.evs {
+				tl.event(ev)
+			}
+			if n := strings.Count(eb.String(), line); n != tc.want {
+				t.Errorf("line %d times, want %d:\n%s", n, tc.want, eb.String())
+			}
+		})
+	}
+	// A room id never listed: the line holds for it too, said once, and
+	// the room's messages still pass the filter.
+	t.Run("room id never listed", func(t *testing.T) {
+		const idLine = "tail: this server refused the room list, so #room_abc prints only if it is a room id, not a title\n"
+		var eb syncBuf
+		tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "room_abc", stop: func() {},
+			roomsCap: true, history: true, now: time.Now, loc: time.UTC}
+		for _, ev := range []client.Event{live, backoff, live} {
+			tl.event(ev)
+		}
+		if n := strings.Count(eb.String(), idLine); n != 1 {
+			t.Errorf("line %d times, want 1:\n%s", n, eb.String())
+		}
+		if !tl.wanted(proto.Message{RoomID: "room_abc"}) {
+			t.Error("a message in room_abc is filtered out")
+		}
+		if tl.wanted(proto.Message{RoomID: "ops"}) {
+			t.Error("a message in ops passes the filter")
+		}
+	})
+	// A run with no '#room' reaches the check at every Live too, and
+	// says nothing.
+	t.Run("no room named", func(t *testing.T) {
+		var eb syncBuf
+		tl := &tailer{e: out.New(&eb), titles: map[string]string{}, stop: func() {},
+			roomsCap: true, history: true, now: time.Now, loc: time.UTC}
+		for _, ev := range []client.Event{live, backoff, live} {
+			tl.event(ev)
+		}
+		if got := eb.String(); strings.Contains(got, "refused the room list") {
+			t.Errorf("refused-listing line with no '#room':\n%s", got)
+		}
+	})
+}
+
+// N44, N6: on a server with no rooms, the probe's partial listing says
+// the roomless line; rooms offered later on the same connection and then
+// refused say the refused line too, each once: each is true when said.
+func TestN44_RoomlessThenRefusedSaysBothLines(t *testing.T) {
+	const roomless = "tail: no room is #Lobby yet; this server has no room list, so name the room by its id\n"
+	const refused = "tail: this server refused the room list, so #Lobby prints only if it is a room id, not a title\n"
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {},
+		roomsCap: false, history: true, now: time.Now, loc: time.UTC}
+	for _, ev := range []client.Event{
+		client.RoomsListed{Partial: true, Joined: []client.Room{{ID: "ops"}}},
+		client.StateChanged{State: client.Live},
+		client.ServerChanged{Server: proto.Server{Apron: 11, Capabilities: []string{"rooms", "history"}}},
+		client.StateChanged{State: client.Listing},
+		client.StateChanged{State: client.Live},
+	} {
+		tl.event(ev)
+	}
+	got := eb.String()
+	if n := strings.Count(got, roomless); n != 1 {
+		t.Errorf("roomless line %d times, want 1:\n%s", n, got)
+	}
+	if n := strings.Count(got, refused); n != 1 {
+		t.Errorf("refused line %d times, want 1:\n%s", n, got)
+	}
+	if strings.Index(got, refused) < strings.Index(got, roomless) {
+		t.Errorf("refused line before the roomless line:\n%s", got)
+	}
+}
+
+// N44: after the refused-listing line, a later connection's full listing
+// still resolves the name and says the printing line.
+func TestN44_ListingRefusedThenListedResolves(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {},
+		roomsCap: true, history: true, now: time.Now, loc: time.UTC}
+	tl.event(client.StateChanged{State: client.Live})
+	tl.event(client.StateChanged{State: client.Backoff, Reason: "dropped"})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "x", Title: "Lobby"}}})
+	tl.event(client.StateChanged{State: client.Live})
+	got := eb.String()
+	refused := strings.Index(got, "this server refused the room list")
+	printing := strings.Index(got, "tail: printing #Lobby (room id x)\n")
+	if refused < 0 || printing < refused {
+		t.Errorf("want the refused line, then the printing line:\n%s", got)
+	}
+	if tl.roomID != "x" {
+		t.Errorf("roomID = %q, want x", tl.roomID)
+	}
+}
+
+// N44: the name in the refused-listing line is sanitized.
+func TestN44_ListingRefusedLineSanitizesName(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lo\x07b\x1b[31mby", stop: func() {},
+		roomsCap: true, history: true, now: time.Now, loc: time.UTC}
+	tl.event(client.StateChanged{State: client.Live})
+	got := eb.String()
+	if !strings.Contains(got, "this server refused the room list") {
+		t.Fatalf("no line:\n%s", got)
+	}
+	if strings.ContainsAny(got, "\x07\x1b") {
+		t.Errorf("raw control in output: %q", got)
+	}
+}
