@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 489,
+  "head": "c2e4aea0475276738e8133c7e00163d03441eb21",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "0c25371087aa4662ef0b37e63b452873de90cc84",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-20T10:26:57-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-help-text-server.hc",
+      "sha256": "8799170b7b94f50deb043a6e86a2bad29066d70bf6c8d64b38f8daa5e0a1382f",
+      "checks": [
+        {
+          "label": "typing /he lists /help with the text that holds on either server",
+          "result": "pass"
+        },
+        {
+          "label": "/keys opens the help; its filter /help shows the same text",
+          "result": "pass"
+        },
+        {
+          "label": "the filter /keys still reads This help",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=489",
+  "published_by": "laraande"
+}
