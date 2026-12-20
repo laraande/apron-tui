@@ -2769,3 +2769,41 @@ func TestLoginCancelKeyDuringLockWaitKeepsNewToken(t *testing.T) {
 		}
 	}
 }
+
+// An Esc followed by a control byte in one read ("\x1b\r": a phone's Esc,
+// then Enter) is a lone Esc, as auth.PasteReader.Feed reads it, so it
+// cancels at the scheme question and at the replace question too.
+func TestLoginEscThenEnterCancels(t *testing.T) {
+	t.Run("scheme question", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		r := startLogin(t, loginOpts{}, srv.URL)
+		c := srv.Accept()
+		c.SendServer(guestServer)
+		waitFor(t, r.stderr, "Enter = passkey > ")
+		r.term.typeKeys(t, "\x1b\r")
+		if code := r.wait(t); code != 1 || !r.outcome.cancelled {
+			t.Errorf("exit %d:\n%s", code, r.stderr.String())
+		}
+		c.ExpectClosed()
+	})
+	t.Run("replace question", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+		before, _ := os.ReadFile(path)
+		r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+		c := begin(t, r, srv, passkeyServer)
+		q := r.link(t, 1)
+		r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+		finish(t, c, q, "C", adaResult)
+		waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+		r.term.typeKeys(t, "\x1b\r")
+		code := r.wait(t)
+		e := r.stderr.String()
+		if code != 1 || !r.outcome.cancelled || strings.Contains(e, "was kept") {
+			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+		}
+		if after, _ := os.ReadFile(path); string(after) != string(before) {
+			t.Error("the account file changed")
+		}
+	})
+}

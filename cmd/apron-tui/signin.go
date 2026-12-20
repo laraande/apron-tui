@@ -991,7 +991,17 @@ func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr erro
 // prompt (ask, schemes.go), guard and askReplace read it here; the token
 // and redirect prompts read theirs in auth.PasteReader.Feed.
 func isCancelKey(b []byte) bool {
-	return bytes.ContainsAny(b, "\x03\x04") || string(b) == "\x1b"
+	if bytes.ContainsAny(b, "\x03\x04") || string(b) == "\x1b" {
+		return true
+	}
+	// An Esc followed by a control byte in the same read (a phone's Esc,
+	// then Enter) is a lone Esc, as auth.PasteReader.Feed reads it.
+	for i := 0; i+1 < len(b); i++ {
+		if b[i] == 0x1b && auth.EscEndsLone(b[i+1]) {
+			return true
+		}
+	}
+	return false
 }
 
 // isYes reports a y or Y alone, or followed by Enter in the same read (a
