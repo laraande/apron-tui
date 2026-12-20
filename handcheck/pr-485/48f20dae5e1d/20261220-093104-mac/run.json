@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 485,
+  "head": "48f20dae5e1d4ee3d2b882ff586d4b879d39d5eb",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "16fb5a353498ae92884758aa890ec0828a63bb11",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-20T09:31:04-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/welcome-return-hint.hc",
+      "sha256": "c96ba0e366077965917df256a0dd31b3948a9c6c0166aa0530ef8a35aa9f7b6e",
+      "checks": [
+        {
+          "label": "Return under an empty field stays on the welcome screen",
+          "result": "pass"
+        },
+        {
+          "label": "Return under a refused address says so and keeps the address",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 0,
+    "paths": 1
+  },
+  "again": "make handcheck PR=485",
+  "published_by": "laraande"
+}
