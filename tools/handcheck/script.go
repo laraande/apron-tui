@@ -52,7 +52,7 @@ var clientCmds = map[string]bool{
 // error never quotes a word of a file outside. A scenario named outside
 // the scenarios folder (on the command line) is the user's own: its own
 // folder is the root. An email address two sign-in lines use is refused
-// (emailsOnce).
+// (emailsOnce), and so is a user_id two `user` lines ask for (idsOnce).
 func parseFile(path, scenarios string) ([]step, error) {
 	steps, _, err := parseScenario(path, scenarios)
 	return steps, err
@@ -87,6 +87,9 @@ func parseScenario(path, scenarios string) ([]step, []byte, error) {
 	steps, err := parseFileDepth(root, path, name, data, 0)
 	if err == nil {
 		err = emailsOnce(steps)
+	}
+	if err == nil {
+		err = idsOnce(steps)
 	}
 	return steps, data, err
 }
@@ -126,6 +129,35 @@ func emailsOnce(steps []step) error {
 			return fmt.Errorf("%s: %s: email %s already signs in at %s; aprond refuses a second sign-in "+
 				"email to one address within 30 s: give each user its own address, and use `post me` to post as me "+
 				"from another client", s.pos, s.cmd, addr, at)
+		}
+		first[key] = s.pos
+	}
+	return nil
+}
+
+// idsOnce refuses a second `user ... id ID` line asking for an ID an
+// earlier one asked for (case apart: aprond compares user_ids without
+// case): the server gives the second user another id, so the step would
+// fail only once everything is built and started. A `server restart`
+// starts a server with nothing in it, so the ids are free again.
+func idsOnce(steps []step) error {
+	first := map[string]string{}
+	for _, s := range steps {
+		if s.cmd == "server" && len(s.args) == 1 && s.args[0] == "restart" {
+			first = map[string]string{}
+			continue
+		}
+		if s.cmd != "user" {
+			continue
+		}
+		_, id, hasID := userForm(s.args)
+		if !hasID {
+			continue
+		}
+		key := strings.ToLower(id)
+		if at, ok := first[key]; ok {
+			return fmt.Errorf("%s: user: id %s is already asked for at %s; aprond gives a user_id once: "+
+				"give each user its own id", s.pos, id, at)
 		}
 		first[key] = s.pos
 	}
@@ -280,6 +312,9 @@ func validate(s step) error {
 		}
 		if hasID && id == "" {
 			return fmt.Errorf("id needs a user_id")
+		}
+		if strings.HasPrefix(id, "@") {
+			return fmt.Errorf("id %s: give the user_id without the @", id)
 		}
 		if a[0] == "me" {
 			return fmt.Errorf("me is the client's account; name the user otherwise")

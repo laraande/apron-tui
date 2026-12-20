@@ -106,18 +106,47 @@ func TestUserIDIsRequested(t *testing.T) {
 }
 
 // A server may assign another user_id than the one asked for (taken, or
-// not one it accepts); the step fails then, as `@<id>` would name nobody.
+// not one it accepts); the step fails then, as `@<id>` would name nobody
+// or, when the id is taken, another user. Both sign-in forms.
 func TestUserIDOtherThanAskedFails(t *testing.T) {
 	r := newTestRunner(t, &fakeRex{screens: []string{""}})
-	addr, _ := userIDServer(t, "carol", nil)
+	r.c.vals["code-match"] = []string{"sign-in code", "code="}
+	r.logPath = filepath.Join(r.dir, "server.log")
+	mustWriteFile(t, r.logPath, nil, 0o600)
+	addr, _ := userIDServer(t, "carol", func(to string) {
+		f, _ := os.OpenFile(r.logPath, os.O_APPEND|os.O_WRONLY, 0)
+		fmt.Fprintf(f, "msg=\"sign-in code\" to=%s code=C1\n", to)
+		f.Close()
+	})
 	r.address = addr
 	defer r.closeActors()
-	err := r.do(mustParse(t, "user carol guest Carol id carol")[0])
-	if err == nil || !strings.Contains(err.Error(), `asked for user_id "carol"`) ||
-		!strings.Contains(err.Error(), `"guest_1"`) {
-		t.Fatalf("got %v, want the asked and the given user_id", err)
+	for _, line := range []string{"user carol guest Carol id carol", "user carol email carol@hc.test id carol"} {
+		err := r.do(mustParse(t, line)[0])
+		if err == nil || !strings.Contains(err.Error(), `asked for user_id "carol"`) ||
+			!strings.Contains(err.Error(), `"guest_`) {
+			t.Errorf("%s: got %v, want the asked and the given user_id", line, err)
+		}
+		if r.actors["carol"] != nil {
+			t.Errorf("%s: the user is kept after the step failed", line)
+		}
 	}
-	if r.actors["carol"] != nil {
-		t.Error("the user is kept after the step failed")
+}
+
+// A scenario asking for one user_id twice is refused when it is parsed,
+// before anything is built (case apart); a server restart frees the ids.
+func TestParseUserIDTwice(t *testing.T) {
+	for _, c := range []struct{ text, want string }{
+		{"user carol guest id carol\nuser zed guest id Carol\n", "s.hc:2: user: id Carol is already asked for at "},
+		{"user carol guest id carol\nserver restart\nuser zed guest id carol\n", ""},
+		{"user carol guest id carol\nuser zed guest id zed\n", ""},
+		{"user carol guest id @carol\n", "without the @"},
+	} {
+		_, err := parseFile(write(t, t.TempDir(), "s.hc", c.text), "")
+		if c.want == "" && err != nil {
+			t.Errorf("%q: %v", c.text, err)
+		}
+		if c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%q: %v, want an error with %q", c.text, err, c.want)
+		}
 	}
 }
