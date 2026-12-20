@@ -2807,3 +2807,57 @@ func TestLoginEscThenEnterCancels(t *testing.T) {
 		}
 	})
 }
+
+// A cancel key pressed again after a guard took one and the sign-in went on
+// (the server had already signed in, F7) is dropped before the replace
+// question, whether the lock is free or held: the question is asked, as
+// askReplace's drain does, and the lock's reader follows the same rule.
+func TestLoginRepeatCancelKeyAfterKeptSignInIsDropped(t *testing.T) {
+	for _, held := range []bool{false, true} {
+		t.Run(fmt.Sprintf("lock held %v", held), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			before, _ := os.ReadFile(path)
+			var h *auth.Held
+			if held {
+				var err error
+				if h, err = auth.NewStore(sd).Lock(t.Context(), srv.URL); err != nil {
+					t.Fatal(err)
+				}
+				defer h.Unlock()
+			}
+			var r *loginRun
+			var once sync.Once
+			hook := func() {
+				once.Do(func() {
+					r.term.typeKeys(t, "\x03") // the late key: the sign-in is kept
+					time.Sleep(100 * time.Millisecond)
+					r.term.typeKeys(t, "\x03") // pressed again
+					time.Sleep(100 * time.Millisecond)
+				})
+			}
+			r = startLogin(t, loginOpts{stateDir: sd, afterFinish: hook}, srv.URL)
+			c := begin(t, r, srv, passkeyServer)
+			q := r.link(t, 1)
+			r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+			finish(t, c, q, "C", adaResult)
+			if held {
+				time.Sleep(300 * time.Millisecond)
+				if code, ok := r.exited(); ok {
+					t.Fatalf("exit %d while the lock was held:\n%s", code, r.stderr.String())
+				}
+				h.Unlock()
+			}
+			waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+			r.term.typeKeys(t, "n")
+			code := r.wait(t)
+			e := r.stderr.String()
+			if code != 1 || r.outcome.cancelled || !strings.Contains(e, "the stored account of @bob was kept") {
+				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Error("the account file changed")
+			}
+		})
+	}
+}

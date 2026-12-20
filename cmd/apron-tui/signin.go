@@ -951,7 +951,7 @@ func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr erro
 	for drained := false; !drained; {
 		select {
 		case b, ok := <-s.keys:
-			if ok && isCancelKey(b) && !s.guardCancel.Load() {
+			if ok && s.cancelsBeforeQuestion(b) {
 				s.replaceCancel = true
 				return false
 			}
@@ -984,6 +984,16 @@ func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr erro
 		return false
 	}
 	return ok && isYes(b)
+}
+
+// cancelsBeforeQuestion reports a key read, typed before the replace
+// question and after the last guard ended, that cancels the sign-in: a
+// cancel key, unless a guard took one in this sign-in and it went on (the
+// server had already signed in): then it is that key pressed again, and
+// is dropped. The drain in askReplace and the reader of the wait for the
+// token lock (finishLogin) both decide by this.
+func (s *pageSignIn) cancelsBeforeQuestion(b []byte) bool {
+	return isCancelKey(b) && !s.guardCancel.Load()
 }
 
 // isCancelKey reports a key read that cancels a raw-mode prompt: one that

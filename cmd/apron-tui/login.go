@@ -494,7 +494,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 					if !ok {
 						return
 					}
-					if !isCancelKey(b) {
+					if !s.cancelsBeforeQuestion(b) {
 						continue // typed ahead of any question: dropped
 					}
 					s.lockCancel.Store(true)
