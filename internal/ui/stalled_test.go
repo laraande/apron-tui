@@ -361,3 +361,66 @@ func TestN145_NoHoldAfterServerAnswer(t *testing.T) {
 		}
 	}
 }
+
+// The shell's record of entries said and dropped, and N145's hold, go
+// with the outbox they belong to when a sign-in drops it (signed in as
+// another user, or a new session that cannot take it over): the new
+// session numbers its keys from 1 again, so an old key would hide its
+// entry's end, and no late answer of the old session's commands is linked
+// (found by the second code review).
+func TestStalledStateGoesWithTheOutbox(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		drop func(t *testing.T, m *Shell)
+	}{
+		{"signed in as another user", func(t *testing.T, m *Shell) {
+			s := &m.servers[0]
+			s.session = ended(t, s.addr)
+			next := ended(t, s.addr)
+			m.dropOtherUsers(0, Server{Address: s.addr, Session: next}, SignInOutcome{User: ada()})
+			s.session = next
+		}},
+		{"the outbox not taken over", func(t *testing.T, m *Shell) {
+			s := &m.servers[0]
+			s.session = ended(t, s.addr)
+			next, err := client.New(client.Config{Address: s.addr})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := next.SetName("x"); err != nil {
+				t.Fatal(err)
+			}
+			m.connect(0, Server{Address: s.addr, Session: next}) // Adopt after Send fails
+			if !strings.Contains(noteText(m), "could not be kept") {
+				t.Fatalf("Adopt did not fail: bar %q", noteText(m))
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, s, _ := localShell(true)
+			// The old session: a roomless command dropped at its stall,
+			// listed again by an event in flight.
+			c := client.Command{Text: "/help"}
+			e := client.OutboxEntry{Key: 3, Method: proto.MethodCommand, Command: c, State: client.Sending}
+			m.noteCommand(0, 3, c, true)
+			feed(m, outboxOf(written(e, m.clock())), outboxOf(stalledAt(e, m.clock())), outboxOf(stalledAt(e, m.clock())))
+			tc.drop(t, m)
+			m.notice, s.discards = nil, nil
+			// The new session's key 3 is a name write that stalls.
+			n := nickEntry(3, "Ada", client.Sending)
+			feed(m, outboxOf(written(n, m.clock())), outboxOf(stalledAt(n, m.clock())))
+			if !strings.Contains(noteText(m), "/nick Ada"+stallWords) || !slices.Equal(s.discards, []uint64{3}) {
+				t.Errorf("bar %q, discards %v", noteText(m), s.discards)
+			}
+			// Its roomless command's answer goes under its line.
+			h := client.Command{Text: "/status-y"}
+			o := client.OutboxEntry{Key: 4, Method: proto.MethodCommand, Command: h, State: client.Sending}
+			m.noteCommand(0, 4, h, true)
+			feed(m, outboxOf(written(o, m.clock())), privateTo("", "the answer"),
+				doneMsg(client.CommandDone{Key: 4, Command: h}), outboxOf())
+			if got := cmdEntries(m); !slices.Contains(got, "  | the answer") {
+				t.Errorf("answer not under its line: %q", got)
+			}
+		})
+	}
+}

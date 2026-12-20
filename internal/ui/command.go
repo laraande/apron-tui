@@ -176,19 +176,23 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 // server i's outbox that failed since prev, the outbox before this event (M3.1b2's B3 kinds), its
 // words in the status bar, and discards it, out of the outbox too, so it
 // no longer counts as unsent: it has no row to act on, and would hold its
-// queue (B9). One with no answer for client.StalledAfter (Sending and
-// Stalled, not so in prev) ends the same way, with the words `no reply in
-// 30 s, dropped; the server may still do it` (fix-stalled-command-no-row,
-// F1-F5, F7): it has no row for R or x either. One the session no longer
-// holds is not said again. N145: the link from roomless notices to a
-// dropped command ends at the drop; N142: a dropped name write no longer
+// queue (B9). One with no answer for client.StalledAfter while the server
+// was heard since its write (Sending, Stalled and HeardSince, not so in
+// prev) ends the same way, with the words `dropped, no reply in 30 s; the
+// server may still do it` (fix-stalled-command-no-row, F1-F5, F7): it has
+// no row for R or x either. Stalled alone drops nothing (F8): on a link
+// that died silently the entry waits for the dead-link check, then is sent
+// again under its id after the reconnect (N4). One said and dropped is
+// not said again; one the session ended meanwhile is not said. N145: the
+// link from roomless notices to a dropped command ends at the drop; N142:
+// a dropped name write no longer
 // waits, so a /nick of the name held is "already" so.
 func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 	var cmds []tea.Cmd
 	s := &m.servers[i]
-	for k := range s.stallDropped {
+	for k := range s.saidDropped {
 		if !slices.ContainsFunc(s.outbox, func(e client.OutboxEntry) bool { return e.Key == k }) {
-			delete(s.stallDropped, k)
+			delete(s.saidDropped, k)
 		}
 	}
 	for _, e := range slices.Clone(s.outbox) {
@@ -204,9 +208,10 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		}) {
 			continue // said already
 		}
-		if stall && s.stallDropped[e.Key] {
-			// Dropped already, listed again by an event in flight: out of
-			// the shell's outbox again, so it counts as unsent no more.
+		if s.saidDropped[e.Key] {
+			// Said and dropped already, listed again by an event in
+			// flight: out of the shell's outbox again, so it counts as
+			// unsent no more, and not said again.
 			m.dropOut(i, e.Key)
 			continue
 		}
@@ -222,15 +227,17 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		}
 		if _, ok := m.discardPost(i, e.Key); ok {
 			m.dropOut(i, e.Key)
-		} else if stall {
-			continue // the session dropped it already: said once
+		} else {
+			// The session holds it no more and the shell never said it
+			// (one it said is in saidDropped): the session ended it
+			// meanwhile, answered late or failed with N146's late
+			// error. Its end comes in the next event, its note kept.
+			continue
 		}
-		if stall {
-			if s.stallDropped == nil {
-				s.stallDropped = map[uint64]bool{}
-			}
-			s.stallDropped[e.Key] = true
+		if s.saidDropped == nil {
+			s.saidDropped = map[uint64]bool{}
 		}
+		s.saidDropped[e.Key] = true
 		if isCommandEntry(e) && e.Command.RoomID == "" {
 			// N145: a roomless command dropped at its stall, or failed
 			// after a write with no answer of the server's, frees the
