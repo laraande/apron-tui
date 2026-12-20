@@ -8,13 +8,14 @@
 [2m6 [m[2m ↳ [mpager rota     │   [2mF3[m                            Server panel             │                    
 [2m7 [m#random           │ [2m  In a menu, the switcher, the input history or another[m  │                    
                     │ [2m  overlay, Esc first for F1–F3, Ctrl+N/P, Alt+1–9,[m       │                    
-[1mHome Lab[m            │ [2m  PgUp/PgDn and Shift+↑/↓.[m                               │                    
-[2mhome.example[m        │                                                          │                    
-[2m8 [m#rm-1a07d4        │ [1mWhile typing[m                                             │                    
-[2m9 [m#rm-4f2a91        │   [1mEnter[m                         Send                     │                    
-[2m  [m#rm-8c11e0        │   [1mCtrl+J[m[2m, [m[2mAlt+Enter[m[2m, [m[2mShift+Enter[m  New line               │                    
-[2m  [m#rm-c07e3b        │   [1mEsc[m                           Selection mode           │                    
-[2m  [m#rm-f3d2a6        │   [1m↑[m                             Selection mode, input e… │                    
+[1mHome Lab[m            │ [2m  PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+K and[m   │                    
+[2mhome.example[m        │ [2m  Ctrl+Y, in the server panel Ctrl+Y.[m                    │                    
+[2m8 [m#rm-1a07d4        │                                                          │                    
+[2m9 [m#rm-4f2a91        │ [1mWhile typing[m                                             │                    
+[2m  [m#rm-8c11e0        │   [1mEnter[m                         Send                     │                    
+[2m  [m#rm-c07e3b        │   [1mCtrl+J[m[2m, [m[2mAlt+Enter[m[2m, [m[2mShift+Enter[m  New line               │                    
+[2m  [m#rm-f3d2a6        │   [1mEsc[m                           Selection mode           │                    
+                    │   [1m↑[m                             Selection mode, input e… │                    
                     │   [1mCtrl+R[m[2m, [m[2mAlt+↑[m[2m, [m[2mAlt+↓[m          Input history            │                    
                     │   [1mTab[m                           Open the list, on a /, … │                    
                     │   [1mBackspace[m[2m, [m[1mCtrl+H[m             Delete backward          │                    
@@ -37,7 +38,6 @@
                     │   [1mg[m                             Oldest message, or load  │                    
                     │   [1mG[m                             Newest message           │                    
                     │   [1mSpace[m                         Page down                │                    
-                    │   [1mb[m                             Page up                  │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  

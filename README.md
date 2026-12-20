@@ -644,8 +644,8 @@ replies and reactions come in the next versions. What it has:
   help. Keys that some terminals do not send are dimmed. A note under
   "Anywhere" names the keys there that need `Esc` first when a menu,
   the switcher, the input history or another overlay is open. The list
-  grows as apron-tui does: a key shows in it once it works. In selection mode the
-  status bar says `? help`.
+  grows as apron-tui does: a key shows in it once it works. In selection
+  mode the status bar says `? help`.
 - **Preferences:** `F2` (or `,` in selection mode and the sidebar
   cursor) shows every setting of `config.toml` with the value in effect,
   where it comes from (`config.toml`, `default`, the locale,

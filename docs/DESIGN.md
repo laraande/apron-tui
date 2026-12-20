@@ -3193,7 +3193,8 @@ A test walks the binding table and fails if an action has only extras.
   `Esc` first in a menu, the switcher, the input history or another
   overlay, which ignore them or give them another use: `In a menu, the
   switcher, the input history or another overlay, Esc first for F1–F3,
-  Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓.` (`-` and `Up/Down` in
+  Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+K
+  and Ctrl+Y, in the server panel Ctrl+Y.` (`-` and `Up/Down` in
   ASCII), wrapped to the width; with a filter it shows while an
   "Anywhere" entry matches (fix-help-keys-anywhere-screens).
   The welcome screen has no help: its few keys are on the screen, but

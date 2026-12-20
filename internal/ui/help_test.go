@@ -403,11 +403,13 @@ func TestHelpHintInSelection(t *testing.T) {
 
 // The note under "Anywhere" (fix-help-keys-anywhere-screens): the keys
 // listed there that a menu, the switcher, the input history or another
-// overlay ignores need Esc first. Wrapped to the width, whole at every
-// width; shown with an empty filter and while an Anywhere entry matches.
+// overlay ignores need Esc first. Wrapped to the width, whole at the
+// widths the help is drawn at (30 columns up: 26 inside its frame); shown
+// with an empty filter and while an Anywhere entry matches (Page up is
+// one).
 func TestHelpAnywhereNote(t *testing.T) {
-	const note = "In a menu, the switcher, the input history or another overlay, Esc first for F1–F3, Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓."
-	const asciiNote = "In a menu, the switcher, the input history or another overlay, Esc first for F1-F3, Ctrl+N/P, Alt+1-9, PgUp/PgDn and Shift+Up/Down."
+	const note = "In a menu, the switcher, the input history or another overlay, Esc first for F1–F3, Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	const asciiNote = "In a menu, the switcher, the input history or another overlay, Esc first for F1-F3, Ctrl+N/P, Alt+1-9, PgUp/PgDn and Shift+Up/Down; in the view also Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
 	noteOf := func(rows []line) string {
 		var words []string
 		in := false
@@ -430,7 +432,7 @@ func TestHelpAnywhereNote(t *testing.T) {
 		o    Options
 		w    int
 		want string
-	}{{Options{}, 72, note}, {Options{}, 40, note}, {Options{ASCII: true}, 72, asciiNote}} {
+	}{{Options{}, 72, note}, {Options{}, 40, note}, {Options{}, 26, note}, {Options{ASCII: true}, 72, asciiNote}} {
 		m := shellWith(tc.o, 100, 30, servers, ev...)
 		keys(m, "f1")
 		rows := m.helpRows(tc.w)
@@ -455,7 +457,7 @@ func TestHelpAnywhereNote(t *testing.T) {
 	for _, f := range []struct {
 		typed string
 		shown bool
-	}{{"redraw", true}, {"send", false}} {
+	}{{"redraw", true}, {"page up", true}, {"send", false}} {
 		m := shellWith(Options{}, 100, 30, servers, ev...)
 		keys(m, "f1", "/")
 		keys(m, typed(f.typed)...)

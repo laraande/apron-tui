@@ -187,13 +187,15 @@ const anywhereTitle = "Anywhere"
 
 // anywhereNote is the dim note under the Anywhere group: which of its keys
 // need Esc first, out of a menu, the switcher, the input history or
-// another overlay (the help, the Preferences, the server panel, the view).
+// another overlay (the help, the Preferences, the server panel, the view),
+// and the two more the view ignores (its agreed keys, slice M2.4f2 B8)
+// and the server panel's Ctrl+Y (capture is off there, M2.4g B5).
 func anywhereNote(ascii bool) string {
 	dash := "–"
 	if ascii {
 		dash = "-"
 	}
-	return "In a menu, the switcher, the input history or another overlay, Esc first for F1" + dash + "F3, Ctrl+N/P, Alt+1" + dash + "9, PgUp/PgDn and Shift+" + helpKeyName("up", ascii) + "/" + helpKeyName("down", ascii) + "."
+	return "In a menu, the switcher, the input history or another overlay, Esc first for F1" + dash + "F3, Ctrl+N/P, Alt+1" + dash + "9, PgUp/PgDn and Shift+" + helpKeyName("up", ascii) + "/" + helpKeyName("down", ascii) + "; in the view also Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
 }
 
 // helpRows draws the list, without title and footer, for a width of w.
