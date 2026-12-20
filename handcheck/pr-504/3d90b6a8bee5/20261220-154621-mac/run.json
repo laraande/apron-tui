@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 504,
+  "head": "3d90b6a8bee5d56881f0920f579c91c83aeea3fc",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "1402d57602d4cf5eedd613c5a48fd4c0dfa9e720",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-20T15:46:21-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.5a2.hc",
+      "sha256": "44c948c64e2ce9b2a0cbeebc198bdf7eceddcedc55e61904e6117b806ca5ba2e",
+      "checks": [
+        {
+          "label": "e on your message: the badge says EDIT, the bar sits above the input, and the hint lists Enter and Esc",
+          "result": "pass"
+        },
+        {
+          "label": "Esc cancels and the draft comes back: nothing was typed, the input is plain INSERT",
+          "result": "pass"
+        },
+        {
+          "label": "e on bob's message says why and changes nothing",
+          "result": "pass"
+        },
+        {
+          "label": "a draft is set aside while you edit and comes back after Esc",
+          "result": "pass"
+        },
+        {
+          "label": "Enter saves: saving… shows, then the message has the new text and the row is gone",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=504",
+  "published_by": "laraande"
+}
