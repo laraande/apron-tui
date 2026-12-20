@@ -140,7 +140,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing`, `TestN41_StoppedPingerKeepsWriteInProgress`, `TestN41_StoppedPingerSendsNoMore` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
-| N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle`, `TestN44_TitleJoinedLaterPrints`, `TestN44_TitleNoMatchSaidOnce`, `TestN44_TitleJoinedTwiceLaterExits`, `TestN44_RoomListResolution`, `TestN44_LaterListings`, `TestN44_RoomListHostile`, `TestN44_AmbiguousTitleSaidOnce`, `TestN44_AmbiguousTitleOnceOverServer`, `TestN44_RoomListChurnKeepsNoTitles`, `TestN44_ResolvedByTitleStatusLinesFollowFilter`, `TestN44_PartialListingNoMatchSilent`, `TestN44_RoomlessPartialListingSaysNoMatchOnce`, `TestN44_ResolvedByTitleResumeSavesOnlyTailed`, `TestN44_TitleRematchedAfterLoss`, `TestN44_TitleLostSaysJoinHintOnce`, `TestN44_TitleLostTwoRoomsExits`, `TestN44_LossKeepsIDMatchAndPartial`, `TestN44_TitleLostAtRoomListOrder`, `TestN44_JoinJoinedNameBeforeListedID` | open, interim; `/join` (M3.1d3, 2026-12-18): the joined rooms first, by ID then by name, then the listing of the rooms not joined, by ID then by title (the user's decision, the slice's B4); two matches at a step say `matches 2 rooms: use the room_id` |
+| N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle`, `TestN44_TitleJoinedLaterPrints`, `TestN44_TitleNoMatchSaidOnce`, `TestN44_TitleJoinedTwiceLaterExits`, `TestN44_RoomListResolution`, `TestN44_LaterListings`, `TestN44_RoomListHostile`, `TestN44_AmbiguousTitleSaidOnce`, `TestN44_AmbiguousTitleOnceOverServer`, `TestN44_RoomListChurnKeepsNoTitles`, `TestN44_ResolvedByTitleStatusLinesFollowFilter`, `TestN44_PartialListingNoMatchSilent`, `TestN44_RoomlessPartialListingSaysNoMatchOnce`, `TestN44_ResolvedByTitleResumeSavesOnlyTailed`, `TestN44_TitleRematchedAfterLoss`, `TestN44_TitleLostSaysJoinHintOnce`, `TestN44_TitleLostTwoRoomsExits`, `TestN44_LossKeepsIDMatchAndPartial`, `TestN44_TitleLostAtRoomListOrder`, `TestN44_JoinJoinedNameBeforeListedID`, `TestN44_ListingRefusedSaysNameByID`, `TestN44_ListingRefusedLineCases`, `TestN44_ListingRefusedThenListedResolves`, `TestN44_ListingRefusedLineSanitizesName`, `TestN44_RoomlessThenRefusedSaysBothLines` | open, interim; `/join` (M3.1d3, 2026-12-18): the joined rooms first, by ID then by name, then the listing of the rooms not joined, by ID then by title (the user's decision, the slice's B4); two matches at a step say `matches 2 rooms: use the room_id` |
 | N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin` signs in on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02; on the demo not observed yet (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`). A local apron-go/11 binds an email sign-in's token to the `Origin` of the connection that signed in, 2026-12-02 |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent`, `TestN46_LoginTokenInSignupOnly` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
@@ -1403,7 +1403,16 @@ into its output under the same label.
   a joined room out), except on a server with no `rooms`, whose partial listings
   are the only ones: the first says `no room is #<name> yet; this server has no
   room list, so name the room by its id` (messages there carry the room's id,
-  not its title; the user's decision, 2026-12-19).
+  not its title; the user's decision, 2026-12-19). On a server with `rooms`
+  where `room_list` was refused (N62) the same silence would hide the
+  filter, so a `Live` with no full listing on the connection, while the name is
+  unresolved, says once per run `this server refused the room list, so
+  #<name> prints only if it is a room id, not a title` (a room id, which
+  prints there, gets it too: nothing tells the two apart at the `Live`; the
+  user's decision, 2026-12-20); a later full listing still
+  resolves the name. A refusal after a full listing on the same
+  connection (a re-listing at a change of identity, N84) is not said:
+  BACKLOG "`tail '#title'` stays silent after a refused re-listing".
 - Code: `cmd/apron-tui/tail.go` (`tailer.rooms`, `tailer.resolve`,
   `tailer.roomList`, `tailer.lose`). Tests:
   `TestN44_RoomFilterAmbiguousTitle`, `TestN44_TitleJoinedLaterPrints`,
@@ -1418,7 +1427,11 @@ into its output under the same label.
   `TestN44_ResolvedByTitleResumeSavesOnlyTailed`,
   `TestN44_TitleRematchedAfterLoss`, `TestN44_TitleLostSaysJoinHintOnce`,
   `TestN44_TitleLostTwoRoomsExits`, `TestN44_LossKeepsIDMatchAndPartial`,
-  `TestN44_TitleLostAtRoomListOrder`.
+  `TestN44_TitleLostAtRoomListOrder`, `TestN44_ListingRefusedSaysNameByID`,
+  `TestN44_ListingRefusedLineCases`,
+  `TestN44_ListingRefusedThenListedResolves`,
+  `TestN44_ListingRefusedLineSanitizesName`,
+  `TestN44_RoomlessThenRefusedSaysBothLines`.
 - `/join #general` (M3.1d3, 2026-12-18; the user's decision, the
   slice's B4) looks in two places in order: the joined rooms and
   threads, by `room_id` then by the name the sidebar shows; then the
