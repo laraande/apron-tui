@@ -90,8 +90,8 @@ and adds something the user can run or check.
 | **M3.1** | After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands and completion; rooms not joined, `/join` and `/leave` — sliced | Each feature as it lands | done |
 | **M3.2** | Room management: `/create`, `/create-private`, `/rename`, `/topic`, `/invite`, `/remove` (DESIGN §8.15) — sliced | `/create` a room and rename it | done |
 | **M3.3** | Mentions: `@` completion and `body.mentions` — sliced | Mention someone; their client counts it | done |
-| **M3.4** | Replies: `r`, the reply bar, long messages folded — sliced | Reply to a message | in progress |
-| **M3.5** | Edit and delete, moving a message — sliced | Edit and delete your message | next |
+| **M3.4** | Replies: `r`, the reply bar, long messages folded — sliced | Reply to a message | done |
+| **M3.5** | Edit and delete, moving a message — sliced | Edit and delete your message | in progress |
 | **M3.6** | Reactions: the `+` picker — sliced | React to a message | next |
 | **M3.7** | Threads: `t`, `/thread` — sliced | Start a thread and post in it | next |
 | **M3.8** | Read cursor sync through `activity` — sliced | Read on the web; the count clears here | next |
@@ -510,6 +510,32 @@ decisions hold for a1 to a3.
 | **a2** `@` popup | After a1. The room's members, not you, each `@user_id` and name: the ID typed in full, then IDs, then names that start with the text; a look-alike ID marked `[≈]`, `looks like @…`; an ID that can't be typed inserts nothing and says why | item 6 (the popup) [V-S-3] | done; brief `docs/briefs/M3.3a2.md`; closes item 6's popup part [V-S-3] | #472 |
 | **a3** in messages | After a2. `@user_id` shown as written, `(Name)` only when the name is unique and not the ID; look-alike IDs marked `[≈]`; `@&role` dim purple italic; mentions styled from `body.mentions` alone, yours yellow reverse | item 3 [S-M1]; item 6 (message text), with M0's "both marked look-alikes"; the member list's mark: M4; item 19 (`users.json`) | done; brief `docs/briefs/M3.3a3.md`; closes item 3 [S-M1], item 6's message-text part [V-S-3] and item 19's `users.json` (one entry left out, N150/N87) | #480 |
 
+### M3.4: replies
+
+Agreed 2026-12-20 (the user), at the increment's start: two slices,
+one PR each, in the table's order. a1 opens with refactor #4 of the
+M2 health review (docs/health/2026-12-15-m2.md) and adds `r` and the
+reply bar, a2 folds long messages. One mockup, in a1's PR, for both:
+`docs/mockups/m3.4-replies.html`.
+Decisions agreed with the slice list (2026-12-20): the reply bar is a
+dim row above the input, with the `REPLY → alice` badge in the status
+bar; a reply stays with its room's draft across a switch; a target
+deleted meanwhile turns the bar to `message unavailable` and Enter
+still sends; `r` works on any message with a `message_id` but a
+tombstone (`can't reply to a deleted message`), and does nothing on a
+pending row, a local notice or a state row; a reply's pending row
+shows its quote; a fold counts drawn lines at the pane's width; Enter
+folds and unfolds, the state kept for the run, not saved; your own
+messages fold too, and the `v` view shows the whole message; the mark
+is `… 42 more lines · Enter`, dim (ASCII `...`). Item 12's picker
+golden [UX-16] stays with M3.6a, UX-13 was M3.1c1's, decision 1 is
+M3.5a's.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a1** reply | First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once, cached by `log_id` beside the message). `r` in selection mode makes the room's draft a reply (DESIGN §8.2): badge `REPLY → alice`, a dim reply bar `↪ reply to alice: “first line” (Esc cancels)` above the input; Enter sends the post with a bare `reply_to` (spec 3.5.4), a `/command` carries `reply_to` as an argument (DESIGN §8.7); `Esc` drops the reply and keeps the text; `r` in the help; the pending row shows the quote; `e` on an unsent reply brings it back. Mockup first | item 12 (the reply golden) [UX-4] | done; brief `docs/briefs/M3.4a1.md`; closes item 12's reply golden [UX-4] | #482 |
+| **a2** folding | After a1. A message over 30 drawn lines folds to 10 with `… 42 more lines · Enter` (DESIGN §8.5); Enter in selection mode or a second tap folds and unfolds | item 12 (folding) [UX-N-e] | done; brief `docs/briefs/M3.4a2.md`; closes item 12's folding part [UX-N-e] | #488 |
+
 ### Other work
 
 | PR | What landed |
@@ -540,33 +566,49 @@ decisions hold for a1 to a3.
 | #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 
-## Now: M3.4, replies
+## Now: M3.5, edit and delete
 
-Agreed 2026-12-20 (the user), at the increment's start: two slices,
-one PR each, in the table's order. a1 opens with refactor #4 of the
-M2 health review (docs/health/2026-12-15-m2.md) and adds `r` and the
-reply bar, a2 folds long messages. One mockup, in a1's PR, for both:
-`docs/mockups/m3.4-replies.html`.
-Decisions agreed with the slice list (2026-12-20): the reply bar is a
-dim row above the input, with the `REPLY → alice` badge in the status
-bar; a reply stays with its room's draft across a switch; a target
-deleted meanwhile turns the bar to `message unavailable` and Enter
-still sends; `r` works on any message with a `message_id` but a
-tombstone (`can't reply to a deleted message`), and does nothing on a
-pending row, a local notice or a state row; a reply's pending row
-shows its quote; a fold counts drawn lines at the pane's width; Enter
-folds and unfolds, the state kept for the run, not saved; your own
-messages fold too, and the `v` view shows the whole message; the mark
-is `… 42 more lines · Enter`, dim (ASCII `...`). Item 12's picker
-golden [UX-16] stays with M3.6a, UX-13 was M3.1c1's, decision 1 is
-M3.5a's.
+Agreed 2026-12-20 (the user), at the increment's start: four slices,
+one PR each, in the table's order. a1 builds the save write in the
+client (edit, delete and move are one write, as `message-saves.json`
+drives them), a2 to a4 the keys. No mockup: the EDIT mode is DESIGN
+§8.2's, `d`'s confirm one line, `M`'s picker the switcher.
+Decisions agreed with the slice list (2026-12-20): `e` on someone
+else's message says `can't edit someone else's message`, on a
+tombstone `can't edit a deleted message`, on a server without `edit`
+`this server doesn't allow editing`; on an unsent row it edits and
+resends as now, on a notice or state row it does nothing. The edit
+bar is a dim row above the input, `✎ editing your message (Esc
+cancels)`, with the `EDIT` badge; the draft and its reply are set
+aside and come back after Esc or Enter; the edit stays with its
+room's draft across a switch. Enter with the text unchanged leaves
+the mode and sends nothing; with no text it is refused, `empty —
+press d to delete`. A pending save keeps the server's text, with a
+dim `saving…` row under the message (no optimistic text); a failure
+reads `failed: changed meanwhile — e edit again · x discard`. `d` is
+for your own messages (`can't delete someone else's message`), works
+while an embed is live, any key but `y` cancels, and `deleting…`
+shows until the tombstone. `up_edits_last`: `Up` in an empty input
+edits your newest loaded message in the room, else selection mode as
+now. `M` works on any message but a tombstone, a pending row or a
+notice (the server decides who may move what, and its refusal is
+shown); the picker lists joined rooms and their threads, never the
+current room; no confirm; `moved to #ops`. The help's `e` splits:
+"Edit unsent message" always, "Edit your message" only when the
+focused room's server lists `edit` (hidden before its server frame);
+`d` and `M` the same.
+**Changes:** 2026-12-20 (the user, at a1's brief): item 4's
+`ext:settings` half moved to M3.8a, where the client first reads
+`server.ext.settings`.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** reply | First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once, cached by `log_id` beside the message). `r` in selection mode makes the room's draft a reply (DESIGN §8.2): badge `REPLY → alice`, a dim reply bar `↪ reply to alice: “first line” (Esc cancels)` above the input; Enter sends the post with a bare `reply_to` (spec 3.5.4), a `/command` carries `reply_to` as an argument (DESIGN §8.7); `Esc` drops the reply and keeps the text; `r` in the help; the pending row shows the quote; `e` on an unsent reply brings it back. Mockup first | item 12 (the reply golden) [UX-4] | done; brief `docs/briefs/M3.4a1.md`; closes item 12's reply golden [UX-4] | #482 |
-| **a2** folding | After a1. A message over 30 drawn lines folds to 10 with `… 42 more lines · Enter` (DESIGN §8.5); Enter in selection mode or a second tap folds and unfolds | item 12 (folding) [UX-N-e] | in review; brief `docs/briefs/M3.4a2.md`; closes item 12's folding part [UX-N-e] | #488 |
+| **a1** saves | The outbox's save write (DESIGN §5.4): edit, delete and move, an intent holding the fields it sets and its base `log_id`; step 1 holds, step 2 `changed meanwhile`; built from the latest snapshot, every client field but `ext`, embeds by `embed_id`, a bare `reply_to` (spec 4.4, 4.13); never `ext`; it fails as a post does (`Unavailable` and `NoEdit` are new causes). No UI | item 4 (an edit sends no `ext`; `ext:settings`: M3.8a) [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | in review; brief `docs/briefs/M3.5a1.md`; closes item 4 (`ext`), item 5 (edit), item 19 (3 fixtures and `request-errors.json`'s editMessage) | #494 |
+| **a2** edit | After a1. `e` and the EDIT mode: the text loaded with no bidi control, Enter saves, Esc brings the draft back; refused while an embed is live (DESIGN §8.6); the `changed meanwhile` row, `e` editing again on the current text; keys hidden in the help without a capability, `e` the first | item 1 (hidden by capability; `d`'s row a3's, `M`'s a4's) [UX-N-c]; item 9 (edit load); item 12 (the edit golden) | planned | |
+| **a3** delete | After a2. `d` with its confirm `Delete this message? y/N`, hidden without `edit`; `up_edits_last` in `config.toml` and README | item 12 (`up_edits_last`) [decision 1]; item 1's `d` row | planned | |
+| **a4** move | After a3. `M` in selection mode opens the switcher as a picker, `Move to…`; a save with the new `room_id`; hidden without `edit` | item 15 (moving a message); item 1's `M` row | planned | |
 
-## Planned: M3.5 to M3.11
+## Planned: M3.6 to M3.11
 
 The rest of M3, agreed 2026-12-16 as rows e to o of M3.1 and made
 increments of their own on 2026-12-18 (the user): one feature each,
@@ -576,12 +618,6 @@ slice list is proposed at its start, and its table moves under
 to its letter (`**a**`). Until then a row is labeled with its full id
 (`**M3.5a**`), which `check_brief.py` reads and the Pages index leaves
 out. Item numbers are those of "Design coverage", M3.
-
-### M3.5: edit and delete
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **M3.5a** edit and delete | `e`, `d` with its confirm, `up_edits_last`; an edit sends no `ext`, `ext:settings` ignored without it; a queued edit against the current state, a lost edit result; keys hidden in the help without `edit` (the first key a capability hides); an edit's load holds no bidi control; moving a message to another room: `M` in selection mode, then the switcher's picker, hidden without `edit`. No mockup | item 1 (hidden by capability) [UX-N-c]; item 4 [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 9 (edit load); item 12 (the edit golden, `up_edits_last`) [decision 1]; item 15 (moving a message); item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | planned | |
 
 ### M3.6: reactions
 
@@ -599,7 +635,7 @@ out. Item numbers are those of "Design coverage", M3.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M3.8a** read cursor sync | `read_message_id` through `activity` (DESIGN §4.5), sent whenever the server allows it, with no setting; counts survive a reconnect and a restart; other users' cursors ignored; N122 and N107 decided again. First commit: the Bugs entry "A read or mark made just before a log restart or account switch can be saved wrong" (the generation in `Unread`). No mockup | item 11 [P-n6 (cursors), N14] | planned | |
+| **M3.8a** read cursor sync | `read_message_id` through `activity` (DESIGN §4.5), sent whenever the server allows it, with no setting; counts survive a reconnect and a restart; other users' cursors ignored; N122 and N107 decided again; `server.ext.settings` read only with `ext:settings` (moved from M3.5a1). First commit: the Bugs entry "A read or mark made just before a log restart or account switch can be saved wrong" (the generation in `Unread`). No mockup | item 11 [P-n6 (cursors), N14]; item 4 (`ext:settings` ignored without it) [P-m7] | planned | |
 
 ### M3.9: presence: idle and typing
 
@@ -874,17 +910,18 @@ places lists each part.
 ### M3
 
 All open but item 9's view part; the slice each goes to is in brackets
-(the slice lists of "Done", "Now" and "Planned: M3.5 to M3.11"):
+(the slice lists of "Done", "Now" and "Planned: M3.6 to M3.11"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
-   b3; M3.5a, M3.9b)
+   b3; M3.5a2, a3, a4; M3.9b)
 2. Mentions in `body.mentions`, look-alikes not [decision 8, UX-24, P-n4].
    (M3.3a1)
 3. `@mallory` shown as `@mallory` [S-M1]. (M3.3a3)
-4. Edit sends no `ext`; `ext:settings` ignored [P-m7]. (M3.5a)
+4. Edit sends no `ext`; `ext:settings` ignored [P-m7]. (M3.5a1;
+   `ext:settings`: M3.8a)
 5. Queued edit and reaction against the current state; a lost edit result [P-M2,
-   V-P-6]. (M3.5a edit; M3.6a reaction)
+   V-P-6]. (M3.5a1 edit; M3.6a reaction)
 6. Completion with zero-width and look-alike IDs; look-alikes marked in the
    popup, the member list, and message text (also the M0 "both marked
    look-alikes" part) [V-S-3]. (M3.3a2 popup, a3 text; the member list: M4)
@@ -894,15 +931,15 @@ All open but item 9's view part; the slice each goes to is in brackets
    (M3.1b2 `/help`, `/keys`; M3.6a `:100`)
 8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.10a)
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
-   (M3.1c2 completion; M3.5a edit load; M3.7a thread prefill; the view: done
+   (M3.1c2 completion; M3.5a2 edit load; M3.7a thread prefill; the view: done
    #293, `TestViewGolden`)
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
     S-L9]. (M3.10a)
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
     the thread mark from `T`: item 13. (M3.8a)
 12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13,
-    decision 1, UX-N-e]. (M3.1c1 popup; M3.4a1 reply, a2 folding; M3.5a edit,
-    `up_edits_last`; M3.6a picker; M3.7a thread title)
+    decision 1, UX-N-e]. (M3.1c1 popup; M3.4a1 reply, a2 folding; M3.5a2 edit,
+    a3 `up_edits_last`; M3.6a picker; M3.7a thread title)
 13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in
     `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
     from `T` [P-m5]. (M3.1a)
@@ -912,7 +949,7 @@ All open but item 9's view part; the slice each goes to is in brackets
 15. Room management, with commands: create, rename, describe, add and remove
     people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4;
     open: N124, N126). (M3.2a2 create; a3 rename, describe; a4 add, remove;
-    a5 lookup by name; moving a message: M3.5a)
+    a5 lookup by name; moving a message: M3.5a4)
 16. Idle status with `status` (spec 4.5.3, N107). (M3.9a)
 17. Links: copy a room or message link without the address's query (spec A.4;
     open: N125); `/log` or `/server`; `#room_id` with its title (spec A.3).
@@ -920,7 +957,7 @@ All open but item 9's view part; the slice each goes to is in brackets
 18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
     UX-N-f). (M3.11a)
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
-    `status.json`'s idle cases. (M3.1b2, d1; M3.2a1, M3.3a1, a3, M3.5a, M3.6a,
+    `status.json`'s idle cases. (M3.1b2, d1; M3.2a1, M3.3a1, a3, M3.5a1, M3.6a,
     M3.7a, M3.9a, M3.9b: each slice's row names its fixtures)
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a OSC 52; M3.1c1 `Esc`
     delay)

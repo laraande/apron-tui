@@ -164,10 +164,20 @@ const (
 	// one, whose server frame now says an apron too old for it (N158: no
 	// new cause, since lacks covers both). It may have run (MayBePosted).
 	NoRoomsCapability
+	// Unavailable: a save whose message the session no longer holds when it
+	// is checked (evicted, never loaded, or forgotten), or, for an edit or
+	// a move, whose latest snapshot's body does not decode whole (its body
+	// would be sent cut down) or does not encode again (readSnap): not
+	// sent, never built from its base (slice M3.5a1, B5).
+	Unavailable
+	// NoEdit: a save whose connection's server frame lacks the edit
+	// capability (B6, as N146's): never written there. It may have been
+	// applied when written on an earlier connection (MayBePosted).
+	NoEdit
 )
 
 func (c FailCause) String() string {
-	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms"}[c]
+	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms", "unavailable", "no edit"}[c]
 }
 
 // Failure is why an entry failed.
@@ -190,7 +200,8 @@ type OutboxEntry struct {
 	// when the request id changes (R after OtherUser).
 	Key uint64
 	// Method is the write's method: proto.MethodMessage for a post, whose
-	// Post this is; another for the writes of M3, whose Post is zero.
+	// Post this is, or for a save (Save not nil), whose Post is zero;
+	// another for the other writes of M3, whose Post is zero.
 	Method string
 	Post   Post
 	// Command is the line of a command (Method proto.MethodCommand), whose
@@ -229,6 +240,9 @@ type OutboxEntry struct {
 	// out a retry_after (`waiting for the message above`), as of the event.
 	Held    bool
 	Failure *Failure
+	// Save is a save's (Method proto.MethodMessage, Post zero); nil for any
+	// other entry (slice M3.5a1).
+	Save *SaveInfo
 	// MayBePosted: it failed after a write with no usable answer (N4:
 	// Expired, InvalidReply, OtherUser once written), so the server may
 	// have posted it; R, which sends it again with its id where it can,
@@ -356,6 +370,11 @@ const (
 	// changed: step 2: a newer snapshot than the base differs from the
 	// intent; the entry fails with Changed.
 	changed
+	// unavailable: a save whose message the session does not hold, or an
+	// edit or a move whose latest snapshot's body does not decode whole or
+	// does not encode again;
+	// the entry fails with Unavailable (slice M3.5a1, B5).
+	unavailable
 )
 
 type entry struct {
@@ -366,7 +385,10 @@ type entry struct {
 	params postParams
 	w      write
 	built  any
-	reqID  string
+	// builtFrom is the log_id of the snapshot a save's built was built
+	// from (slice M3.5a1).
+	builtFrom proto.LogID
+	reqID     string
 	// prevIDs are the ids it was written with before R gave it a new one
 	// (OtherUser, or any write that sets state): a late result to one of them still means it was posted.
 	prevIDs []string
@@ -533,9 +555,16 @@ func (s *Session) enqueue(w write) (uint64, error) {
 }
 
 // add puts e at the end of the outbox and returns its key.
-func (s *Session) add(e *entry) uint64 {
+func (s *Session) add(e *entry) uint64 { return s.addWith(e, nil) }
+
+// addWith is add, which runs prep (when not nil) on e first, with ob.mu
+// held.
+func (s *Session) addWith(e *entry, prep func(*outbox, *entry)) uint64 {
 	ob := &s.ob
 	ob.mu.Lock()
+	if prep != nil {
+		prep(ob, e)
+	}
 	ob.seq++
 	e.key, e.user = ob.seq, ob.user
 	ob.entries = append(ob.entries, e)
@@ -644,6 +673,7 @@ func (s *Session) RetrySend(key uint64) {
 				q.maybe = q.ownMaybe
 			}
 			q.own, q.ownMaybe = nil, false
+			ob.ownText(q)
 			other := q.user != ob.user && ob.user != ""
 			if other || q.intent() {
 				// §1.2: deduplication is per user_id; a new operation. A
@@ -744,6 +774,7 @@ func (e *entry) view(held bool) OutboxEntry {
 	mw, _ := e.membership()
 	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, Command: cmd, Name: name, Room: mw.room, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
 	e.roomsView(&v)
+	e.saveView(&v)
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
 	if e.fail != nil {
 		f := *e.fail
@@ -855,6 +886,25 @@ func (l *loop) writable(now time.Time) []*entry {
 				continue
 			}
 			if l.lacks(e) {
+				if w, ok := e.save(); ok {
+					// B6: a save is never written to a connection without
+					// edit, and fails as an entry, written before or not;
+					// unless step 1 finds it done, which reads only the
+					// store (found by the code review); never on a room
+					// whose recovery failed, whose store is from before the
+					// drop (N143; found by the second code review).
+					if l.phase(q) != PhaseFailed && w.check(l.st) == holds {
+						ob.entries = slices.Delete(ob.entries, i, i+1)
+						ob.dirty = true
+						i--
+						seen[q] = false
+						continue
+					}
+					e.state, e.fail = Failed, &Failure{Cause: NoEdit}
+					e.maybe = e.maybe || e.ran()
+					ob.dirty = true
+					continue
+				}
 				// N146: never written to a connection without the
 				// capability (§4 names only the fallback: no commands; one
 				// default room, which no join or leave names).
@@ -920,11 +970,21 @@ func (l *loop) writable(now time.Time) []*entry {
 				i--
 				seen[q] = false
 				continue
+			case unavailable:
+				// B5: not sent, never built from the base.
+				e.state, e.fail = Failed, &Failure{Cause: Unavailable}
+				e.maybe = e.maybe || e.ran()
+				ob.dirty = true
+				continue
 			case changed:
 				// Step 2: not sent (again). Written before, it may have been
 				// applied before the change.
 				e.state, e.fail = Failed, &Failure{Cause: Changed}
-				e.maybe = e.maybe || !e.written.IsZero()
+				if _, ok := e.save(); ok {
+					e.maybe = e.maybe || e.ran()
+				} else {
+					e.maybe = e.maybe || !e.written.IsZero()
+				}
 				ob.dirty = true
 				continue
 			}
@@ -935,12 +995,27 @@ func (l *loop) writable(now time.Time) []*entry {
 				ob.dirty = true
 				continue
 			}
+			if w, ok := e.save(); ok && e.built != nil && w.latest(l.st) > e.builtFrom {
+				// A save written and not confirmed, whose message has a
+				// newer snapshot than the one it was built from: its old
+				// params would undo that change (§4.4: a save replaces
+				// every client field), so N141's kept params do not hold
+				// for it. Built again, it is a new operation (§1.2): a new
+				// id. Applied before, its check above found it done (found
+				// by the code and spec reviews).
+				e.prevIDs = append(e.prevIDs, e.reqID)
+				e.reqID = proto.NewRequestID()
+				e.built = nil
+			}
 			if e.built == nil {
 				// N141: kept across a retry_after wait. Step 3: built from the current state under this id, once.
 				// Written again with the same id (unconfirmed, after a
 				// retry_after) it goes unchanged (§1.2); R gives it a new id
 				// and builds it again.
 				e.built = e.w.build(l.st)
+				if w, ok := e.save(); ok {
+					e.builtFrom = w.latest(l.st)
+				}
 				if _, err := proto.EncodeRequest(e.reqID, e.w.method(), e.built); err != nil {
 					// P-m8: too large to write; the user decides. Its params
 					// go, so that it is built and measured again before any
@@ -957,13 +1032,26 @@ func (l *loop) writable(now time.Time) []*entry {
 				continue
 			}
 			if l.lacks(e) {
-				// N146: R on a stalled command, join, leave or room write,
-				// after a server frame dropped its capability (§3.1
-				// replaces the last): not written again. It was written, so it may have
-				// run (N4).
-				e.state, e.fail, e.maybe, e.pending = Failed, &Failure{Cause: e.noCapability()}, true, true
+				// N146: R on a stalled command, join, leave, room write or
+				// save (B6), after a server frame dropped its capability
+				// (§3.1 replaces the last): not written again. It was
+				// written, so it may have run (N4). A save sets no pending
+				// call: its late answer ends it as any write's does.
+				_, isSave := e.save()
+				e.state, e.fail, e.maybe, e.pending = Failed, &Failure{Cause: e.noCapability()}, true, !isSave
 				e.sendEnded()
 				ob.dirty = true
+				continue
+			}
+			if w, ok := e.save(); ok && e.built != nil && w.latest(l.st) > e.builtFrom {
+				// R on a stalled save whose message has a newer snapshot
+				// than the one it was built from: its old params would undo
+				// that change (§4.4), so it is no rewrite. Taken as an
+				// unconfirmed write, it is checked, and built again under a
+				// new id, as one is above (found by the second code review).
+				e.state, e.rewrite, e.noReply, e.stalled = Unconfirmed, false, false, false
+				i--
+				seen[q] = false
 				continue
 			}
 		default:
@@ -974,9 +1062,13 @@ func (l *loop) writable(now time.Time) []*entry {
 	return todo
 }
 
+// ran reports an entry with a write that may have run: one not answered
+// retry_after, which did not run (N113).
+func (e *entry) ran() bool { return e.writes > e.notRun }
+
 // capability is the capability e's write is never written without (§4;
-// N146): command for a command, rooms for a join, leave or room write;
-// "" for any other entry.
+// N146): command for a command, rooms for a join, leave or room write,
+// edit for a save (B6); "" for any other entry.
 func (e *entry) capability() string {
 	if _, ok := e.command(); ok {
 		return "command"
@@ -986,6 +1078,9 @@ func (e *entry) capability() string {
 	}
 	if e.w != nil && isRoomsWrite(e.w) {
 		return "rooms"
+	}
+	if _, ok := e.save(); ok {
+		return "edit"
 	}
 	return ""
 }
@@ -1022,8 +1117,13 @@ func (l *loop) tooOld(e *entry) bool {
 }
 
 // noCapability is the failure of an entry that lacks its capability after
-// a write that may have run (N146).
+// a write that may have run (N146): NoEdit for a save (B6),
+// NoRoomsCapability for a join, leave or room write, NoCommands for a
+// command.
 func (e *entry) noCapability() FailCause {
+	if e.capability() == "edit" {
+		return NoEdit
+	}
 	if e.capability() == "rooms" {
 		return NoRoomsCapability
 	}

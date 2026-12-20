@@ -1,0 +1,337 @@
+package client
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"slices"
+
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// The save write of docs/DESIGN.md §5.4 (slice M3.5a1,
+// docs/briefs/M3.5a1.md): an edit, a delete and a move of a message are
+// one write, `message` with the message's message_id (§4.4). It is an
+// intent: it holds the fields it sets and the log_id of the snapshot it
+// was based on, is checked before each write, and is built from the
+// message's latest snapshot as held then (step 3), never from its base.
+
+// Errors of a save that is refused when asked for.
+var (
+	// ErrNoBase is the error of a save whose base is no message of the
+	// store (no message_id), or, for an edit or a move, a snapshot whose
+	// body does not decode whole: its body would be sent cut down, and the
+	// save would remove the rest (§4.4).
+	ErrNoBase = errors.New("client: a save needs the message it is based on")
+)
+
+// SaveKind is what a save does to a message.
+type SaveKind uint8
+
+const (
+	// SaveEdit replaces body.text, and optionally body.mentions.
+	SaveEdit SaveKind = iota + 1
+	// SaveMove sets the room_id.
+	SaveMove
+	// SaveDelete makes the message a tombstone.
+	SaveDelete
+)
+
+// SaveInfo is the save of an OutboxEntry (Method proto.MethodMessage, its
+// Post zero), as the UI reads it.
+type SaveInfo struct {
+	Kind SaveKind
+	// Message is the message_id.
+	Message proto.LogID
+	// Text and Mentions are an edit's: Mentions nil leaves the snapshot's
+	// as they are, an empty list removes them (B7).
+	Text     string
+	Mentions []string
+	// Room is a move's destination.
+	Room string
+	// From is the room whose queue it waits in: the room the message was
+	// in when the save was made (B2), which the UI routes its row by.
+	From string
+}
+
+// EditMessage adds an edit of base's text, and optionally its mentions
+// (nil keeps the snapshot's, an empty list removes them), to the outbox
+// and returns its key at once. base is the snapshot the user saw: its
+// log_id and text are what "changed meanwhile" is judged against; the
+// save is built from the latest snapshot the store holds when it is
+// written. It waits behind the unsent posts of the room the message is in
+// (B2). A frame over proto.MaxFrameSize is not queued.
+func (s *Session) EditMessage(base store.Message, text string, mentions *[]string) (uint64, error) {
+	if text == "" {
+		return 0, ErrEmptyPost
+	}
+	w, err := newSave(SaveEdit, base)
+	if err != nil {
+		return 0, err
+	}
+	w.text = text
+	if mentions != nil {
+		w.mentions = slices.Clone(*mentions)
+		if w.mentions == nil {
+			w.mentions = []string{}
+		}
+	}
+	if _, err := proto.EncodeRequest(proto.NewRequestID(), w.method(), w.build(nil)); err != nil {
+		return 0, err
+	}
+	return s.addWith(&entry{reqID: proto.NewRequestID()}, func(ob *outbox, e *entry) {
+		// An earlier edit of the message still in the outbox and not
+		// failed may make a newer snapshot: its text is no change for this
+		// one (found by the code review). A failed one makes none, and the
+		// base's own text stays no change (the re-check of the fixes).
+		for _, q := range ob.entries {
+			if p, ok := q.save(); ok && q.state != Failed && p.kind == SaveEdit && p.id == w.id {
+				w.ownTexts = append(w.ownTexts, p.text)
+			}
+		}
+		e.w = w
+	}), nil
+}
+
+// MoveMessage adds a move of base to room (the destination), as
+// EditMessage does an edit; it waits in the queue of base's room.
+func (s *Session) MoveMessage(base store.Message, room string) (uint64, error) {
+	if !proto.ValidOpaqueID(room) {
+		return 0, ErrBadRoomID
+	}
+	w, err := newSave(SaveMove, base)
+	if err != nil {
+		return 0, err
+	}
+	w.dest = room
+	return s.enqueueMeasured(w)
+}
+
+// DeleteMessage adds a delete of base, as EditMessage does an edit.
+func (s *Session) DeleteMessage(base store.Message) (uint64, error) {
+	w, err := newSave(SaveDelete, base)
+	if err != nil {
+		return 0, err
+	}
+	return s.enqueueMeasured(w)
+}
+
+func newSave(kind SaveKind, base store.Message) (saveWrite, error) {
+	if base.ID <= 0 || base.Log <= 0 {
+		return saveWrite{}, ErrNoBase
+	}
+	snap, ok := readSnap(base.Raw)
+	if !ok && kind != SaveDelete {
+		return saveWrite{}, ErrNoBase
+	}
+	return saveWrite{kind: kind, id: base.ID, baseLog: base.Log, baseText: snap.text(), room: base.RoomID, baseMsg: base}, nil
+}
+
+// saveWrite is a save as an outbox write that sets state.
+type saveWrite struct {
+	kind     SaveKind
+	id       proto.LogID
+	baseLog  proto.LogID
+	baseText string
+	// ownTexts are the texts of the user's earlier edits of the message
+	// that waited when this edit was made, and of one R sent again after
+	// it was made (RetrySend): a newer snapshot with one of them is no
+	// change meanwhile.
+	ownTexts []string
+	// room is the queue: the room the message was in when the save was
+	// made.
+	room string
+	// text, mentions and dest are what an edit and a move set.
+	text     string
+	mentions []string // nil: keep the snapshot's; non-nil empty: remove them
+	dest     string
+	// baseMsg is the base snapshot, which only enqueueMeasured's build with
+	// a nil state reads, to measure the frame.
+	baseMsg store.Message
+}
+
+type saveParams struct {
+	MessageID string      `json:"message_id"`
+	RoomID    string      `json:"room_id,omitzero"`
+	Body      *proto.Body `json:"body,omitzero"`
+	ReplyTo   *msgRef     `json:"reply_to,omitzero"`
+	Deleted   bool        `json:"deleted,omitzero"`
+}
+
+func (saveWrite) method() string  { return proto.MethodMessage }
+func (w saveWrite) queue() string { return w.room }
+func (saveWrite) creates() bool   { return false }
+
+// snap is what a save reads of a snapshot: the client fields (§4.13),
+// never ext, and no other top-level member (B8, N172).
+type snap struct {
+	Body *proto.Body `json:"body"`
+}
+
+// readSnap is raw's client fields; false when raw does not decode whole,
+// whose body json/v2 has filled only up to the bad member, or when its body
+// does not encode again: an embed or an unknown member kept as raw bytes
+// with invalid UTF-8 or a lone surrogate escape, which decoding allows (N29)
+// and no request may hold. No save is built from either but a delete, which
+// sends no body (found by the second code review).
+func readSnap(raw jsontext.Value) (snap, bool) {
+	var s snap
+	if err := proto.Unmarshal(raw, &s); err != nil {
+		return snap{}, false
+	}
+	if s.Body != nil {
+		if _, err := json.Marshal(s.Body); err != nil {
+			return snap{}, false
+		}
+	}
+	return s, true
+}
+
+func (s snap) text() string {
+	if s.Body == nil {
+		return ""
+	}
+	t, _ := s.Body.Text.Get()
+	return t
+}
+
+func (s snap) mentions() []string {
+	if s.Body == nil {
+		return nil
+	}
+	m, _ := s.Body.Mentions.Get()
+	return m
+}
+
+// build is the params from the latest snapshot (step 3): its room_id (a
+// move's: the destination's), its body whole with the members this
+// client does not know (an edit's text replaced), embeds as they are, and
+// a bare reply_to; a delete sends neither body nor anything else (B8).
+// With a nil state it reads the base, to measure the frame.
+func (w saveWrite) build(st *sessionState) any {
+	m := w.baseMsg
+	if st != nil {
+		if latest, ok := st.store.Message(w.id); ok {
+			m = latest
+		}
+	}
+	p := saveParams{MessageID: w.id.String(), RoomID: m.RoomID}
+	if m.ReplyTo > 0 {
+		p.ReplyTo = &msgRef{m.ReplyTo.String()}
+	}
+	switch w.kind {
+	case SaveDelete:
+		p.Deleted = true
+		return p
+	case SaveMove:
+		p.RoomID = w.dest
+	}
+	if s, _ := readSnap(m.Raw); s.Body != nil {
+		body := s.Body
+		b := *body
+		if w.kind == SaveEdit {
+			b.Text = proto.Some(w.text)
+			if w.mentions != nil {
+				b.Mentions = proto.Opt[[]string]{}
+				if len(w.mentions) > 0 {
+					b.Mentions = proto.Some(slices.Clone(w.mentions))
+				}
+			}
+		}
+		p.Body = &b
+	} else if w.kind == SaveEdit {
+		p.Body = &proto.Body{Text: proto.Some(w.text)}
+		if len(w.mentions) > 0 {
+			p.Body.Mentions = proto.Some(slices.Clone(w.mentions))
+		}
+	}
+	return p
+}
+
+// check is steps 1 and 2 of §5.4 against the latest snapshot held (B3,
+// B4, B5; N142: an exact comparison).
+func (w saveWrite) check(st *sessionState) verdict {
+	m, ok := st.store.Message(w.id)
+	if !ok {
+		return unavailable
+	}
+	switch w.kind {
+	case SaveDelete:
+		if m.Deleted {
+			return holds
+		}
+		return sendIt // never changed meanwhile: the newest action wins
+	case SaveMove:
+		if m.Deleted {
+			return changed // N171
+		}
+		if m.RoomID == w.dest {
+			return holds
+		}
+		if _, ok := readSnap(m.Raw); !ok {
+			return unavailable // its body would be sent cut down
+		}
+		return sendIt
+	}
+	if m.Deleted {
+		return changed // N171: a save never brings a deleted message back
+	}
+	s, ok := readSnap(m.Raw)
+	if !ok {
+		return unavailable // its body would be sent cut down
+	}
+	if s.text() == w.text && (w.mentions == nil || slices.Equal(s.mentions(), w.mentions)) {
+		return holds
+	}
+	// A snapshot with this edit's own text is never a change meanwhile: the
+	// edit applied, with its mentions as the server rewrote them (N142;
+	// found by the second code review). It is sent again.
+	if m.Log > w.baseLog && s.text() != w.baseText && s.text() != w.text && !slices.Contains(w.ownTexts, s.text()) {
+		return changed
+	}
+	return sendIt
+}
+
+// latest is the log_id of the latest snapshot of the message st holds; 0
+// when it holds none.
+func (w saveWrite) latest(st *sessionState) proto.LogID {
+	if m, ok := st.store.Message(w.id); ok {
+		return m.Log
+	}
+	return 0
+}
+
+// ownText adds the text of e, when it is an edit that R sends again, to
+// the ownTexts of each edit of the same message made after it: applied
+// ahead of them, its snapshot is no change meanwhile for them (found by the
+// second code review). ob.mu held.
+func (ob *outbox) ownText(e *entry) {
+	p, ok := e.save()
+	if !ok || p.kind != SaveEdit {
+		return
+	}
+	for _, r := range ob.entries {
+		w, ok := r.save()
+		if !ok || r.key <= e.key || w.kind != SaveEdit || w.id != p.id || slices.Contains(w.ownTexts, p.text) {
+			continue
+		}
+		w.ownTexts = append(slices.Clone(w.ownTexts), p.text)
+		r.w = w
+	}
+}
+
+// save is e's save; false for any other entry.
+func (e *entry) save() (saveWrite, bool) {
+	w, ok := e.w.(saveWrite)
+	return w, ok
+}
+
+// saveView fills the Save of an OutboxEntry for e's save.
+func (e *entry) saveView(v *OutboxEntry) {
+	w, ok := e.save()
+	if !ok {
+		return
+	}
+	v.Save = &SaveInfo{Kind: w.kind, Message: w.id, Text: w.text, Mentions: slices.Clone(w.mentions), Room: w.dest, From: w.room}
+}

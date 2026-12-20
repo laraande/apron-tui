@@ -1259,6 +1259,10 @@ func TestOutboxFailedStaysFailedAcrossUserRoundTrip(t *testing.T) {
 		{"command", cmd, Failure{Cause: NoCommands}, true, true, true},
 		{"join", join, Failure{Cause: NoRoomsCapability}, true, true, true},
 		{"command", cmd, Failure{Cause: InvalidReply}, true, true, false},
+		// Slice M3.5a1: a save's Unavailable (never written), and its NoEdit
+		// after a write, which sets no pending call (B5, B6).
+		{"save", saveWrite{kind: SaveDelete, id: 5, baseLog: 5, room: "general"}, Failure{Cause: Unavailable}, false, false, false},
+		{"save", saveWrite{kind: SaveDelete, id: 5, baseLog: 5, room: "general"}, Failure{Cause: NoEdit}, true, true, false},
 	}
 	covered := map[FailCause]bool{}
 	for _, sh := range shapes {
