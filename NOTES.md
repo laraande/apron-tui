@@ -268,6 +268,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N170 | A folded message hides its embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown with `v`, the marker counts them; decided by the user, 2026-12-20: kept, the marker names nothing more |
 | N171 | An edit or a move of a message that is a tombstone: a save on one may bring it back (§4.13); the client refuses | ours | M3 | `TestN171_SaveOfDeletedFailsChanged` | open, interim; the user, 2026-12-20 (M3.5a1, B4): the save fails `changed meanwhile` and is not sent; a delete of a tombstone holds |
 | N172 | A top-level member of a snapshot that the client does not know, in a save: client field or not (§4.4, §4.13) | upstream | M3 | `TestN172_UnknownTopLevelKeyNotSent` | open, interim; the user, 2026-12-20 (M3.5a1, B8): not sent, as the wire README's exact save params require (PROTOCOL.md does not say); a save carries `message_id`, `room_id`, `body`, a bare `reply_to` and `deleted` only; not yet seen on apron-go/11 or the demo |
+| N173 | An escape spelled with control references in a code span, code block (kept as written by CommonMark), autolink or bare URL (kept by goldmark): drawn as written or taken out as one `␛` (§3.5.2, §5.4, A.3) | ours | M3 | `TestN173_ReferenceEscapeTakenOutInCode` | open, interim; the user, 2026-12-20 (fix-charref-escape-markdown, F3): taken out there too, except after a backslash; what the web client draws is not observed |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5572,6 +5573,39 @@ an unknown one is a client field that a save must keep, or a server field
   by an edit until this client knows it.
 - Code and tests: `internal/client/saves.go` (`saveWrite.build`);
   `TestN172_UnknownTopLevelKeyNotSent`, `FuzzSaveBuild`.
+
+### N173. A reference escape in code or an autolink (§3.5.2, §5.4, A.3)
+
+§3.5.2 reads `markdown` text as CommonMark, which keeps a character
+reference as written inside a code span and a code block, so
+`` `&#27;[1m` `` draws `&#27;[1m` there, which is already screen-safe.
+goldmark, the parser here, also keeps one as written in an autolink and a
+bare URL (its linkify extension); CommonMark itself reads references in
+URLs. apron-tui takes each escape sequence out of a markdown source before
+it parses it, and reads control references (`&#27;`, `&#x9d;`) in that
+scan wherever they are, so a sequence spelled with them draws one `␛`
+there too. The spec has no rule on control characters or escape sequences
+in message text (§3.5.2 and §5.4 do not cover them), and A.3 leaves how
+`text` renders to the client, so this is our choice, not an upstream
+question.
+
+- Question (ours): should a sequence spelled with control references be
+  taken out where markdown would keep the references as written?
+- Interim (fix-charref-escape-markdown, F3, the user, 2026-12-20): yes,
+  in one pass, everywhere but after a backslash (`\&#27;` keeps the
+  reference as written). So `` use `&#27;]0;title&#7;` to set it `` draws
+  ``use `␛` to set it``, where a CommonMark client draws the code as
+  written (the web client not observed), and a bare URL or autolink
+  holding `&#27;[` is no link. The exact form,
+  reading references only where markdown resolves them, needs a second
+  parse when a control reference is present.
+- Cost: text about terminal codes written with references shows `␛`
+  in code; nothing unsafe is drawn either way.
+- What would settle it: a user's report that such code should read as
+  written, or a client convention in the spec.
+- Code and tests: `internal/render/markdown.go` (`escapeSpans`,
+  `controlView`); `TestN173_ReferenceEscapeTakenOutInCode`,
+  `TestMarkdownEscapeReferenceInCodeAndURLs`.
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 
