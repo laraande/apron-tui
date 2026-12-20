@@ -129,8 +129,6 @@ is restored.
   sweeps.** Chain prompts (12 ledger rows); un-parks with the chain.
 - **audit_run: fewer false flags.** The command audit is removed; un-parks
   with the chain.
-- **pr-ready makes its fixes in a fix agent.** The thin workflow takes
-  over that step; un-parks if its trial leaves fixes in the main thread.
 - **pr-ready's own triage takes the workflow's labeling rules.** Rewrite
   with the new review depths; un-parks on a review finding mislabeled.
 - **rebase.py reads another branch's ref as the branch on origin.** Chain
