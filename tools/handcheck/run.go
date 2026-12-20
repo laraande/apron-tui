@@ -449,14 +449,18 @@ func (r *runner) doUser(a []string) error {
 	if err != nil {
 		return err
 	}
-	if a[1] == "guest" {
-		display := a[0]
-		if len(a) > 2 {
-			display = a[2]
+	form, id, _ := userForm(a)
+	if form[1] == "guest" {
+		display := form[0]
+		if len(form) > 2 {
+			display = form[2]
 		}
-		err = act.guest(display)
+		err = act.guest(display, id)
 	} else {
-		_, err = act.email(a[2], r.codeFor())
+		_, err = act.email(form[2], id, r.codeFor())
+	}
+	if err == nil && id != "" && act.userID != id {
+		err = fmt.Errorf("user %s: asked for user_id %q, the server gave %q (taken, or not one it accepts)", a[0], id, act.userID)
 	}
 	if err != nil {
 		act.close()
@@ -493,7 +497,7 @@ func (r *runner) doMe(a []string) error {
 		if err != nil {
 			return err
 		}
-		tok, err := act.email(a[1], r.codeFor())
+		tok, err := act.email(a[1], "", r.codeFor())
 		if err != nil {
 			act.close()
 			return err
