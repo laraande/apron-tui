@@ -324,11 +324,15 @@ One kept object per `user_id` (§3.3.1), of every user, separate from the
 record store. Until something draws its other fields, it holds the
 `user_id` and the name only (slice M2.4f1, `docs/briefs/M2.4f1.md`):
 status, avatar, roles and `ext` are kept with the screen that shows them
-(M3's member list for status). A name cleared shows as the `user_id`, not
-the recorded name.
+(M3's member list for status). A name cleared (`""` or null, by a merge)
+shows as the `user_id`, not the recorded name; a complete object with no
+`name` field keeps none, and the name of a message's `from` shows in the
+pane (N168), for other users: yours stays cleared, as your outbox rows
+have no `from`, and the people index and room titles take no name.
 
 - A complete object (`you` in a result, `users` in `room_list`/`room_update`)
-  replaces the kept object.
+  replaces the kept object: its `name`, or none when it has no `name`
+  field (absent, not cleared, N168).
 - Any other current object (`user` notification `you`/`new`, `room_list`
   `members[]`, and the `members[]` of `room_update`'s `joined` rooms: N136)
   merges: a present field replaces, an empty value (`""`, `[]`, `{}`)

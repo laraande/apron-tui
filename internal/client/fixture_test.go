@@ -78,15 +78,13 @@ var fixtureIgnored = map[string]map[string]string{
 }
 
 // fixtureDeviations are the entries of a fixture's `users` and `senders`
-// state that are left out of the comparison, by path (`users.dana`,
-// `senders.12.name`), each with the interim answer it comes from: the
+// state that are left out of the comparison, by path (`users.dana`), each with the interim answer it comes from: the
 // kept users keep what the user decided, where the wire README's state
 // differs (slice M3.3a3, B10, Stop and ask: the cause is a decision, not
 // a bug of the merge).
 var fixtureDeviations = map[string]map[string]string{
 	"users.json": {
-		"users.dana":      "N150: a live joiner's name is kept (the fixture keeps none until a complete object comes), and N87: an old user_id takes the new one's later names (the fixture's old object stays unchanged)",
-		"senders.12.name": "N168: a complete object without a name clears the kept name (shown as the user_id), where the fixture's object has no name field and the sender's `from` name shows",
+		"users.dana": "N150: a live joiner's name is kept (the fixture keeps none until a complete object comes), and N87: an old user_id takes the new one's later names (the fixture's old object stays unchanged)",
 	},
 }
 
@@ -868,7 +866,7 @@ func (r *fxRun) state() map[string]any {
 				// The kept object of the identity that stands for the
 				// from's user_id, else the from itself (wire README).
 				uid := k.newest(from.From.UserID)
-				if name, ok := k.name(uid); ok {
+				if name, ok := k.name(uid); ok && !k.absent(uid) {
 					senders[strconv.FormatUint(uint64(m.ID), 10)] = userObject(uid, name)
 				} else {
 					senders[strconv.FormatUint(uint64(m.ID), 10)] = userObject(from.From.UserID, from.From.Name.V)

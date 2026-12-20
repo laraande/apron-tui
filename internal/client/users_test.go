@@ -6,7 +6,9 @@ import (
 	"strconv"
 	"testing"
 	"testing/synctest"
+	"time"
 
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -471,18 +473,124 @@ func TestN85_NullNameClears(t *testing.T) {
 	})
 }
 
-// N168, slice M3.3a3 (B10): a complete user object with no name clears the
-// kept name, which this test pins in the kept-name map; the pane then shows
-// the user by the user_id, not by the name a record's `from` carries
-// (M2.4f1 B3). users.json's sender 12 expects the `from` name where the kept
-// object has no name field at all (the fixture runner leaves that one name
-// out, fixtureDeviations).
-func TestN168_CompleteObjectWithoutNameClears(t *testing.T) {
+// N168, slice M3.3a3 (B10; the user's decision, 2026-12-20): a complete user
+// object with no name field keeps no name at all, so a sender shows by the
+// name the record's `from` carries (§3.3.1, users.json's sender 12); a name
+// cleared later by a merged "" (a user notification) shows as the user_id,
+// whatever the `from` says, until a complete object replaces it. Before, a
+// complete object without a name cleared the kept name and the user_id
+// showed.
+func TestN168_CompleteObjectWithoutNameFallsBack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
 		c.Notify("room_update", `{"users":[{"user_id":"carol","name":"Carol"}]}`)
-		wantKept(t, h, "named", map[string]string{"carol": "Carol"})
 		c.Notify("room_update", `{"users":[{"user_id":"carol"}]}`)
-		wantKept(t, h, "complete, no name", map[string]string{"carol": ""})
+		c.Notify("message", `{"message_id":"101","log_id":"101","room_id":"a","from":{"user_id":"carol","name":"Carol"},"body":{"text":"hi"}}`)
+		synctest.Wait()
+		h.s.Watch("a")
+		if n, ok := namesOfView(h)["carol"]; ok {
+			t.Errorf("complete, no name: the view carries the name %q, want none (the from's shows)", n)
+		}
+		c.Notify("user", `{"new":{"user_id":"carol","name":""}}`)
+		time.Sleep(ViewEvery)
+		if n, ok := namesOfView(h)["carol"]; !ok || n != "" {
+			t.Errorf("cleared: the view carries %q (%v), want \"\" (the user_id shows)", n, ok)
+		}
+		c.Notify("room_update", `{"users":[{"user_id":"carol"}]}`)
+		time.Sleep(ViewEvery)
+		if n, ok := namesOfView(h)["carol"]; ok {
+			t.Errorf("complete again, no name: the view carries %q, want none", n)
+		}
+	})
+}
+
+// namesOfView is the Names of the newest view sent.
+func namesOfView(h *harness) map[string]string {
+	vs := views(h)
+	if len(vs) == 0 {
+		return nil
+	}
+	return vs[len(vs)-1].Names
+}
+
+// N168 (found by the re-check): a user kept with no name field passes to
+// the new user_id of a rename, and a complete object without a name reaches
+// the earlier ids of the account: each carries absent, not a cleared name.
+func TestN168_AbsentCarriedByRenameAndOldIDs(t *testing.T) {
+	var k keptUsers
+	k.replace(proto.User{UserID: "ken"})
+	k.renamed("ken", "kenji") // the new id is not kept: it takes ken's
+	if !k.absent("kenji") || !k.absent("ken") {
+		t.Errorf("old to new: kenji absent %v, ken absent %v, want both", k.absent("kenji"), k.absent("ken"))
+	}
+
+	var j keptUsers
+	j.set("old", "Old")
+	j.replace(proto.User{UserID: "new"})
+	j.renamed("old", "new") // new is kept, absent: old takes that
+	if !j.absent("old") {
+		t.Error("old did not take new's absent name")
+	}
+
+	var m keptUsers
+	m.set("a", "A")
+	m.renamed("a", "b")
+	m.replace(proto.User{UserID: "b"}) // a complete object reaches the old ids
+	if !m.absent("b") || !m.absent("a") {
+		t.Errorf("complete object: b absent %v, a absent %v, want both", m.absent("b"), m.absent("a"))
+	}
+}
+
+// N168: a later merged name replaces an absent one, in the kept users and in
+// the RoomView's Names.
+func TestN168_MergeNamesAbsentUser(t *testing.T) {
+	var k keptUsers
+	k.replace(proto.User{UserID: "bo"})
+	k.merge(proto.User{UserID: "bo", Name: proto.Some("Bo")})
+	if n, ok := k.name("bo"); !ok || n != "Bo" || k.absent("bo") {
+		t.Errorf("after a merge: %q kept %v absent %v", n, ok, k.absent("bo"))
+	}
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", `{"users":[{"user_id":"carol"}]}`)
+		c.Notify("message", `{"message_id":"101","log_id":"101","room_id":"a","from":{"user_id":"carol","name":"C"},"body":{"text":"hi"}}`)
+		synctest.Wait()
+		h.s.Watch("a")
+		c.Notify("user", `{"new":{"user_id":"carol","name":"Carol"}}`)
+		time.Sleep(ViewEvery)
+		if n := namesOfView(h)["carol"]; n != "Carol" {
+			t.Errorf("after a merged name: Names %q, want Carol", n)
+		}
+	})
+}
+
+// N168, your own name: absent for you stays cleared, so your delivered
+// messages show your user_id as your outbox rows do (they have no recorded
+// object); another user's absent name falls back to its from.
+func TestN168_YourAbsentNameStaysCleared(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAs(t, statusServer, false, `{"user_id":"ada"}`)
+		c.Notify("message", `{"message_id":"101","log_id":"101","room_id":"a","from":{"user_id":"ada","name":"Ada"},"body":{"text":"hi"}}`)
+		c.Notify("message", `{"message_id":"102","log_id":"102","room_id":"a","from":{"user_id":"bo","name":"Bo"},"body":{"text":"hi"}}`)
+		c.Notify("room_update", `{"users":[{"user_id":"bo"}]}`)
+		synctest.Wait()
+		h.s.Watch("a")
+		time.Sleep(ViewEvery)
+		names := namesOfView(h)
+		if n, ok := names["ada"]; !ok || n != "" {
+			t.Errorf("you: Names %q (%v), want \"\" (the user_id shows)", n, ok)
+		}
+		if n, ok := names["bo"]; ok {
+			t.Errorf("another user, absent: Names %q, want none", n)
+		}
+		// A rename of you (N87): your old ID's messages stay yours, so
+		// they keep the user_id, as your outbox rows do.
+		c.Notify("user", `{"old":{"user_id":"ada"},"new":{"user_id":"ada2"}}`)
+		synctest.Wait()
+		time.Sleep(ViewEvery)
+		names = namesOfView(h)
+		if n, ok := names["ada"]; !ok || n != "" {
+			t.Errorf("your old ID after a rename: Names %q (%v), want \"\"", n, ok)
+		}
 	})
 }
