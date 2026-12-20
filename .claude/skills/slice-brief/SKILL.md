@@ -424,9 +424,8 @@ Rules for the parts:
   pr-ready adds no commit for it after the reviews. A claimed branch
   is rebased with
   `rebase.py --pushed-brief yes`, and the push it prints runs without
-  asking when that rebase is clean (`verdict` `ok`, `changed` and
-  `rerere` empty), on the user's go otherwise (docs/PROCESS.md,
-  "Rebasing a branch").
+  asking when that rebase is clean, on the user's go otherwise
+  (docs/PROCESS.md, "Rebasing a branch", says what clean means).
   A branch whose mockup is already a draft PR is claimed by that PR:
   skip `gh pr create` (the mockup PR's number is the one the builder
   gets), run `git branch

@@ -208,8 +208,8 @@ What the run returned says where to start:
      move`, `mark-ready.sh`, then the agent for `make conform` and the
      coverage. The run's checks are not the record: `mark-ready.sh`
      is. The push `rebase.py --pushed-brief yes` prints for a
-     slice's claim runs without asking after a clean rebase, and on
-     the user's go otherwise, as step 4 says.
+     slice's claim runs without asking only when docs/PROCESS.md
+     ("Rebasing a branch") calls the rebase clean, as step 4 says.
   7. Step 5. Reviews is written from the run's `reviews` and `fixes`
      (which row, each finding and what was done, the nit counts),
      Deferred from the fixes' `deferred` and from `questions`.
@@ -530,13 +530,12 @@ they are what they are, and other guides point here:
   or docs branch pushed as its claim), except a slice claimed as a
   draft PR, pushed without `-u`, whose origin holds only the claim
   (PLAN, BACKLOG and brief edits): that one takes `--pushed-brief
-  yes` and its printed push, run without asking when the JSON's
-  `verdict` is `ok` with `changed` and `rerere` empty, and on the
-  user's go otherwise (docs/PROCESS.md, "Rebasing a branch"). Any
-  other pushed branch: fold
-  only its unpushed commits (`git rebase --autosquash @{u}`), and merge
-  main in only if it
-  conflicts (CONTRIBUTING.md; after a merge that touched
+  yes` and its printed push, run without asking when the rebase is
+  clean and on the user's go otherwise (docs/PROCESS.md, "Rebasing a
+  branch", says what clean means). Any other pushed branch: fold only
+  its unpushed commits (`git rebase --autosquash @{u}`), and merge
+  main in only if it conflicts (CONTRIBUTING.md; after a merge that
+  touched
   `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
   check` passes); `git log --format=%s origin/main..HEAD`
   then shows no `fixup!` or `amend!` subject. The checks agent of step

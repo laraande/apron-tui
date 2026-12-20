@@ -270,14 +270,20 @@ through the fix lane. What differs from a slice:
   then `--accept-changed yes`. Once the branch has moved, its JSON's
   `push` is the `git push --force-with-lease=...` that puts the
   rebased counterparts of origin's commits there; the built commits
-  stay local. The planner runs it without asking when the JSON's
-  `verdict` is `ok` and its `changed` and `rerere` lists are empty
-  (the user's standing go, 2026-12-20: the push is offered only for a
-  claim origin holds alone, and its lease is on the head rebase.py
-  fetched). Otherwise (a file accepted with `--accept-changed yes`, a
-  conflict resolution rerere replayed) it asks the user first; if the
-  user declines, `git reset --keep <old_head>` undoes the rebase
-  before anything else is committed.
+  stay local. The planner runs it without asking when the rebase is
+  clean: the JSON's `verdict` is `ok`, its `changed` and `rerere`
+  lists are empty, and `git range-diff <old_base>..<remote_head>
+  <onto>..<sha>`, with `<sha>` the commit the push names, shows every
+  commit `=` (no local fixup was folded into a commit origin holds,
+  which `changed` does not show). That is the user's standing go of
+  2026-12-20: the push is offered only for a claim origin holds alone,
+  and its lease is on the head rebase.py fetched. Otherwise (a file
+  accepted with `--accept-changed yes`, a conflict resolution rerere
+  replayed, a claim commit the fold changed) it asks the user first;
+  if the user declines, `git reset --keep <old_head>` undoes the
+  rebase before anything else is committed. A push the lease rejects
+  (origin's claim moved after rebase.py fetched it) is undone the
+  same way, told to the user, and the rebase run again.
 - **A fix branch** whose brief commit still holds the reproducing
   test: that commit is red on purpose, so `rebase.py` runs the brief's
   tests there instead of the whole of `go test`, and each must still
