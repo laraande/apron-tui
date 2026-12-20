@@ -483,14 +483,15 @@ they are what they are, and other guides point here:
   the check that no commit message of the branch carries a session
   link (`commit_trailers.py`: a `Claude-Session` trailer or a
   claude.ai session link, which the user's instructions forbid), and
-  records the commit. A red `make check` ends with the failed tests'
-  lines and the path of its kept log: quote both when you report it.
-  A commit it names is reworded before the push, with an `amend!`
-  commit that needs no editor (`git commit
-  --allow-empty -m 'amend! <subject>' -m '<new message>'`), folded by
-  `rebase.py` on an unpushed branch, or by `git rebase --autosquash
-  @{u}` on a pushed one (as "Fold and rebase" says); a commit already
-  pushed: ask the user.
+  records the commit. A commit `commit_trailers.py` names is reworded
+  before the push, with an `amend!` commit that needs no editor (`git
+  commit --allow-empty -m 'amend! <subject>' -m '<new message>'`),
+  folded by `rebase.py` on an unpushed branch, or by `git rebase
+  --autosquash @{u}` on a pushed one (as "Fold and rebase" says); a
+  commit already pushed: ask the user. A red `make check` ends with
+  the path of its kept log, then the failed tests' lines or a line
+  saying it found none: quote the path and those lines when you report
+  it.
   Once it passes, one agent (model `sonnet`) runs the two it doesn't,
   `make conform` and `go test -cover ./...`, under step 2.1's rules,
   whose sentences its brief copies word for word (it never sees this
