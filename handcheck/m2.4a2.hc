@@ -1,10 +1,17 @@
 # M2.4a2: the paging rows. #archive holds 420 messages, more than two
 # pages of 200: opened, it shows the newest page, with the older row on
 # top. Moving onto the older row (g) loads the page before, under the row,
-# which stays selected; Enter on it loads the last one, and the start row takes its place. Each check is a
-# checkbox of the PR's "Try it by hand". The row's `loading earlier
-# messages…` lasts as long as a local aprond takes to answer, too short to
-# be seen here: the goldens pin it (TestPagingRowsGolden), and the gap
+# which stays selected; since the load ahead (M2.4a3, B6) the pane keeps
+# asking while the row stays within one pane height of the view, so it
+# loads page after page until the start row takes the older row's place.
+# The check sees only that end: the older row's own text and the pages
+# between are pinned by the goldens (TestPagingRowsGolden) and the Go
+# tests. Enter on the row can't be reached here, as the row is gone
+# before a key could be pressed: TestPagingEnter pins its ask, and
+# TestAheadEnterKeepsUp its keep-up. The checks were checkboxes of the
+# PR's "Try it by hand"; its two became one when the load ahead came. The
+# row's `loading earlier messages…` lasts as long as a local aprond takes
+# to answer, too short to be seen here: the goldens pin it, and the gap
 # row, which needs a capped recovery, is checked by hand.
 # aprond has a #General room of its own; #archive sorts first, so it is
 # the room shown at the start.
@@ -432,18 +439,12 @@ post  bob archive "m418"
 post  bob archive "m419"
 post  bob archive "m420"
 
-check "scrolling to the top loads the page before, under the older row"
+check "g loads the history up to the start row"
   start
   see   "m420"
   see-not "m220"
   key   esc
   see   "SELECT"
   key   g
-  see   "m021"
-  see   "earlier messages · scroll up to load" above "m021"
-  see-not "m020"
-
-check "Enter on the older row loads the rest, and the start row takes its place"
-  key   enter
   see   "start of the history the server keeps" above "m001"
   see-not "scroll up to load"
