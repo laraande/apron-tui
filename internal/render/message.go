@@ -33,6 +33,10 @@ type Message struct {
 	Edited bool
 	// Notice draws the text in the notice style (A.1, design §8.5).
 	Notice bool
+	// Mentions is what the text's mentions need (slice M3.3a3); nil for a
+	// message that lists none and whose text holds no look-alike. An
+	// `@&role` is drawn as one whatever it holds.
+	Mentions *Mentions
 	// Labels name the embeds that are not drawn, one line each, as
 	// `[image: cat.png]` (§3.5.2: a labelled fallback).
 	Labels []sanitize.Safe
@@ -58,6 +62,9 @@ type Reply struct {
 // and so are the reactions (Reactions), which change more often than the
 // text.
 func Body(m Message, o Options) []Line {
+	if !o.Placeholders {
+		o.men = newMentionCtx(m.Mentions)
+	}
 	return body(m, o, []span{{o.glyphs().gutter, attrGutter}})
 }
 

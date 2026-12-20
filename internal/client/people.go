@@ -154,6 +154,31 @@ func (x *PeopleIndex) nameOf(uid string) string {
 	return x.extra[uid]
 }
 
+// NameOf is the name the index keeps for uid (a person's, else a sender's
+// kept name), "" when it keeps none (slice M3.3a3, B5: the name added after
+// a mention in message text).
+func (x *PeopleIndex) NameOf(uid string) string {
+	if x == nil {
+		return ""
+	}
+	return x.nameOf(uid)
+}
+
+// NameShared reports whether another user of the index has the collision
+// key of the name the index keeps for uid (docs/DESIGN.md §4.3, N86), among
+// its people: the key counts uid itself once when uid is one of them
+// (slice M3.3a3, B5).
+func (x *PeopleIndex) NameShared(uid string) bool {
+	if x == nil {
+		return false
+	}
+	n := x.twins[sanitize.NameKey(x.nameOf(uid), uid)]
+	if _, ok := x.ByID(uid); ok {
+		return n > 1
+	}
+	return n > 0
+}
+
 // LookAlike is the first user_id, in byte order, other than uid with the
 // same collision key as uid (docs/DESIGN.md §4.3, V-S-3), among the people
 // of the index and the senders of its rooms; "" when none. It is O(1).
@@ -417,8 +442,12 @@ func (s *Session) People() *PeopleIndex {
 	if x := s.people.Load(); x != nil {
 		return x
 	}
-	return &PeopleIndex{}
+	return noPeople
 }
+
+// noPeople is the index before any is built: one value, so that the UI's
+// caches keyed by the index (M3.3a3, B7) hold across draws.
+var noPeople = &PeopleIndex{}
 
 // peopleState is what the session keeps to rebuild the index (B8): a
 // change marks it, and a rebuild runs at once when the last was

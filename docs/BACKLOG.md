@@ -737,6 +737,67 @@ lost data, a crash or a stall: the §9.10 list).
   DESIGN 8.1, so the user decides the layout first; then the fix lane
   (fix-brief), with a golden at each short height.
 
+### A mention's name ignores a user the people index knows only as a sender
+
+- **Kind:** bug
+- **What goes wrong:** message text adds ` (Name)` after a mention only
+  when no other user has the name's collision key (S-M1). The check
+  counts the index's people (`PeopleIndex.NameShared`, from `twins`) and
+  the pane's authors, but not the senders the index keeps names for
+  without a member list (`extra`). So in a room with no member list,
+  mallory and eve both named Alice and both senders there, a message in
+  another pane that lists mallory draws `@mallory (Alice)` while eve has
+  not posted in that pane.
+- **Where seen:** the code review of M3.3a3 (2026-12-20), by reading
+  the code; not seen in use.
+- **Severity:** low: needs two senders with one name, no member list,
+  and a pane where only one of them wrote; the author line still tells
+  them apart.
+- **Fix:** fix lane: count the collision keys of `extra`'s names (the
+  users the index holds no person for) in the build, beside `twins`,
+  and have `NameShared` read both; a test where the other Alice is a
+  sender only. The build's cost grows by one key per such sender
+  (DESIGN §4.6), which M3.3a3's brief left to the user (its Stop and
+  ask).
+
+### Markdown can draw text hidden inside an escape sequence
+
+- **Kind:** bug
+- **What goes wrong:** in markdown, an escape sequence that crosses a
+  markdown element (emphasis, a code span, a link, a bare URL) is
+  cleaned piece by piece, so what the server hid inside it is drawn:
+  `x \x1b]0;*@bob*\x07 y` draws `x ␛` then `@bob` styled as a
+  mention; `x \x1b]0;[@bob](https://e.example/)\x07 y` draws an
+  openable `<https://e.example/>`; a bare URL can run over an ESC or a
+  C1 control, so `see https://x.example/\u009d0;title\u009c ok`
+  links to a URL holding the title. `sanitize.Block` of the whole text
+  gives `x ␛ y`. No raw byte reaches the terminal.
+- **Where seen:** the last re-check of M3.3a3 (2026-12-20), by probes;
+  older than that slice (plain text was fixed in it).
+- **Severity:** medium: needs a hostile sender; hidden text can show as
+  a mention or an openable link.
+- **Fix:** fix lane: before goldmark parses, replace each
+  `sanitize.EscapeRanges` range of the source with one marker drawn as
+  `␛` (attrEsc in the view), so no markdown element starts or ends
+  inside an escape; at least keep C0 and C1 controls out of `bareURL`
+  and `bareWWW` (`internal/render/markdown.go`). Tests: the cases
+  above in `TestMentionURLInEscape`, markdown.
+
+### A link whose label is an image misjudges a mention beside it
+
+- **Kind:** bug
+- **What goes wrong:** to apply the token rule across markdown
+  elements, `edge` reads a link's drawn label from `label`
+  (`internal/render/markdown.go`), which skips images. So
+  `@bob[![https://x.example](i.png)](https://x.example)`, drawn
+  `@bob[image: https://x.example] <i.png> <https://x.example>`, leaves
+  a listed `@bob` unstyled; the same at the end of the link.
+- **Where seen:** the last re-check of M3.3a3 (2026-12-20), by probes.
+- **Severity:** low: a mention drawn plain in a rare markdown shape.
+- **Fix:** fix lane: build the label from what `inline` draws
+  (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
+  a parallel walk; both orders in `TestMentionAcrossInlines`.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1760,6 +1821,23 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a session whose server lists more joined rooms than
   the limit shows the notice once, with a UI test and a hand-check
   scenario.
+
+### The look-alike mark on an author's ID
+
+- **Kind:** enhancement
+- **What:** docs/DESIGN.md §4.3 puts `[≈]` on a look-alike `user_id`
+  wherever it is shown. Message text marks one since M3.3a3, but an
+  author line does not: `Alice (@aIice)` carries no mark when another
+  user's ID has the same collision key (the line already adds the ID
+  when the name is shared).
+- **Proposal:** mark the ID in the author line, the reply quote and the
+  view overlay's header the way message text does (`PeopleIndex.
+  LookAlike`, and `sanitize.IdentUnchanged` for an ID with invisible
+  characters), with `[~=]` in ASCII mode.
+- **Why later:** M3.3a3 left author lines unchanged (its brief, B9);
+  the member list's mark is M4.
+- **Done when:** an author whose ID looks like another user's shows the
+  mark in the pane, the quote and the overlay, with a golden each.
 
 ## When the phone can reach the Pi
 

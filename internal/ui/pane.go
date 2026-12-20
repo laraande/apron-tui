@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"hash/fnv"
 	"image/color"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -100,6 +101,7 @@ func (it *item) message() bool { return !it.block() && !it.notice }
 
 // paneData is what the shell holds of one room's pane.
 type paneData struct {
+	srv     int              // the index of the room's server in m.servers
 	view    *client.RoomView // the latest; nil until the first
 	notices []notice
 	own     []ownNote // the client's own notices (states.go)
@@ -123,6 +125,9 @@ type paneData struct {
 	hasDiv bool
 	divK   int
 	rev    int // counts the builds: the layout's cache key
+	// ownGen counts the builds that changed owners: a name that becomes
+	// shared (or stops being) redraws the mentions that carry it.
+	ownGen int
 	// parsed holds each message's parsed snapshot, by message_id, for the
 	// snapshot's log_id; bodies its rendered body (paneBody).
 	parsed map[store.LogID]parsedMsg
@@ -169,6 +174,9 @@ type bodyKey struct {
 	// replyAuthor is the quote's author as shown: a rename, or a name
 	// that becomes shared (owners), changes it without a new snapshot.
 	replyAuthor string
+	// ment: the mentions' dependencies, for a body whose text holds an @
+	// (mentiontext.go, M3.3a3 B7).
+	ment mentionDeps
 }
 
 // paneOf is ref's pane data, made when missing.
@@ -178,7 +186,7 @@ func (m *Shell) paneOf(ref roomRef) *paneData {
 	}
 	p := m.panes[ref]
 	if p == nil {
-		p = &paneData{parsed: map[store.LogID]parsedMsg{}, bodies: map[itemKey]paneBody{}, divK: -1}
+		p = &paneData{srv: ref.srv, parsed: map[store.LogID]parsedMsg{}, bodies: map[itemKey]paneBody{}, divK: -1}
 		m.panes[ref] = p
 	}
 	return p
@@ -396,6 +404,7 @@ func (p *paneData) build(youID, youName string) {
 		}
 	}
 	p.parsed = parsed
+	oldOwners := p.owners
 	p.owners = map[string]map[string]bool{}
 	own := func(u *proto.User) {
 		if u == nil || strings.HasPrefix(u.UserID, "~") {
@@ -414,6 +423,9 @@ func (p *paneData) build(youID, youName string) {
 	}
 	if youID != "" {
 		own(p.shown(&proto.User{UserID: youID, Name: proto.Some(youName)}))
+	}
+	if !ownersEqual(oldOwners, p.owners) {
+		p.ownGen++
 	}
 	for _, n := range p.notices {
 		it := item{key: n.key, notice: true, sys: true, at: n.at, m: n.m}
@@ -735,6 +747,7 @@ func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
 		key.reply, key.replyDel = r.Log, r.Deleted
 		key.replyAuthor = p.author(replyFrom(r)).String()
 	}
+	key.ment = m.mentionDepsOf(p, it)
 	return key
 }
 
@@ -746,12 +759,27 @@ func (m *Shell) renderMessage(p *paneData, it *item) render.Message {
 	if it.notice || !rm.Deleted {
 		rm.Text, rm.Markdown = bodyText(it.m.Body)
 		rm.Labels = embedLabels(it.m.Body)
+		rm.Mentions = m.textMentions(p, it)
 		rm.Edited = !it.notice && client.Edited(it.m)
 	}
 	if t := it.row.Msg.ReplyTo; t != 0 && !it.notice {
 		rm.Reply = p.replyOf(it.row.Reply)
 	}
 	return rm
+}
+
+// ownersEqual reports whether a and b hold the same user_ids under the
+// same keys.
+func ownersEqual(a, b map[string]map[string]bool) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, x := range a {
+		if !maps.Equal(x, b[k]) {
+			return false
+		}
+	}
+	return true
 }
 
 // bodyText is a body's text, and whether it is markdown: only for format
