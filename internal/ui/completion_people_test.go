@@ -13,6 +13,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
@@ -733,7 +734,7 @@ func FuzzCompletionPeople(f *testing.F) {
 					t.Fatalf("id %q: draft %q holds %U", id, got, r)
 				}
 			}
-			if got != before && (!sanitize.IdentUnchanged(ids[i]) || !wholeID(ids[i]) || got != "@"+ids[i]+" ") {
+			if got != before && (!sanitize.IdentUnchanged(ids[i]) || !render.IsA3ID(ids[i]) || got != "@"+ids[i]+" ") {
 				t.Fatalf("id %q: draft %q inserted", ids[i], got)
 			}
 			// A choice is a token a1 sends (B1, N148).

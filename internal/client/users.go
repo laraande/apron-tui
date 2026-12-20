@@ -31,9 +31,11 @@ const keepUsers = MaxUsers - MaxUsers/10
 const maxOldIDs = 64
 
 // keptUsers is the kept user objects of one server, by user_id. A user is
-// kept once a current object gave its name: name "" is a name cleared (a
-// complete object without one, or a merged ""), shown as the user_id
-// (B3), never the recorded name.
+// kept once a current object was applied: name "" is a name cleared (a
+// merged ""), shown as the user_id (B3), never the recorded name. A
+// complete object with no name field keeps no name at all (absent, N168):
+// another user's message then shows its recorded name in the pane
+// (§3.3.1); you, the people index and room titles take no name.
 type keptUsers struct {
 	m map[string]keptUser
 	// seq counts the changes, for the least recently changed (B5).
@@ -56,7 +58,10 @@ type keptUsers struct {
 
 type keptUser struct {
 	name string
-	at   uint64 // seq of its last change
+	// absent: the complete object that replaced the kept one had no name
+	// field (N168); name is "". A cleared name has absent false.
+	absent bool
+	at     uint64 // seq of its last change
 }
 
 // newest is the newest user_id of uid's account: the id whose olds hold
@@ -79,10 +84,13 @@ func (k *keptUsers) name(uid string) (string, bool) {
 
 // set keeps name for uid and for its earlier user_ids (olds), and reports
 // whether uid's changed. It walks at most maxOldIDs ids.
-func (k *keptUsers) set(uid, name string) bool {
-	changed := k.put(uid, name)
+func (k *keptUsers) set(uid, name string) bool { return k.setAs(uid, name, false) }
+
+// setAs is set for a name that may be absent (N168).
+func (k *keptUsers) setAs(uid, name string, absent bool) bool {
+	changed := k.put(uid, name, absent)
 	for _, o := range k.olds[uid] {
-		k.put(o, name)
+		k.put(o, name, absent)
 	}
 	return changed
 }
@@ -94,7 +102,7 @@ func (k *keptUsers) withOlds(uid string) []string {
 }
 
 // put keeps name for uid alone, and reports whether it changed.
-func (k *keptUsers) put(uid, name string) bool {
+func (k *keptUsers) put(uid, name string, absent bool) bool {
 	if uid == "" {
 		return false
 	}
@@ -102,18 +110,26 @@ func (k *keptUsers) put(uid, name string) bool {
 	if k.m == nil {
 		k.m = map[string]keptUser{}
 	}
-	if u, ok := k.m[uid]; ok && u.name == name {
+	if u, ok := k.m[uid]; ok && u.name == name && u.absent == absent {
 		return false
 	}
 	k.seq++
-	k.m[uid] = keptUser{name, k.seq}
+	k.m[uid] = keptUser{name, absent, k.seq}
 	return true
 }
 
-// replace applies a complete object (B2): its name, or none, which clears
-// the kept one.
+// replace applies a complete object (B2): its name, or none: with no name
+// field the kept object has no name (absent, N168), where a null name is a
+// name cleared (N85).
 func (k *keptUsers) replace(u proto.User) bool {
-	return k.set(u.UserID, u.Name.V) // absent or null: ""
+	return k.setAs(u.UserID, u.Name.V, !u.Name.Set)
+}
+
+// absent reports whether uid is kept with no name field (N168): the pane
+// shows another user's recorded name for it.
+func (k *keptUsers) absent(uid string) bool {
+	u, ok := k.m[uid]
+	return ok && u.absent
 }
 
 // merge applies another current object (B2): a present name replaces, ""
@@ -217,7 +233,7 @@ func (k *keptUsers) renamed(old, nu string) []string {
 	cur, ok := k.m[nu]
 	if !ok {
 		if was, kept := k.m[old]; kept {
-			k.put(nu, was.name)
+			k.put(nu, was.name, was.absent)
 			cur, ok, changed = k.m[nu], true, []string{nu}
 		}
 	}
@@ -251,7 +267,7 @@ func (k *keptUsers) renamed(old, nu string) []string {
 		if !ok && !kept {
 			k.pend[id] = true
 		}
-		if ok && k.put(id, cur.name) {
+		if ok && k.put(id, cur.name, cur.absent) {
 			changed = append(changed, id)
 		}
 	}
@@ -315,11 +331,15 @@ func (l *loop) capUsers() {
 
 // namesOf is the kept names of the users rows show (RoomView.Names): the
 // authors of its messages and of the targets they quote, and the
-// reactors; nil when none of them is kept.
-func (k *keptUsers) namesOf(rows []ViewRow) map[string]string {
+// reactors (not another user kept with no name field, N168: the recorded
+// name shows; you, under any of your IDs, are named by the kept name, ""
+// when absent); nil when none of them is kept.
+func (k *keptUsers) namesOf(rows []ViewRow, you string) map[string]string {
 	var out map[string]string
 	add := func(uid string) {
-		if n, ok := k.m[uid]; ok {
+		// Your own absent name stays cleared (N168): your outbox rows
+		// have no recorded object, so the user_id shows everywhere.
+		if n, ok := k.m[uid]; ok && (!n.absent || k.newest(uid) == you) {
 			if out == nil {
 				out = map[string]string{}
 			}

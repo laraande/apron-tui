@@ -575,3 +575,41 @@ func TestN87_NewestChangeBumpsSeq(t *testing.T) {
 		t.Errorf("seq stays %d though mover's newest changed", before)
 	}
 }
+
+// The name and the collision read of a mention in message text (slice
+// M3.3a3, B5).
+func TestPeopleNameOfAndShared(t *testing.T) {
+	x := NewPeopleIndex([]Person{{UserID: "a", Name: "Alice"}, {UserID: "b", Name: "alice"}, {UserID: "c", Name: "Carol"}, {UserID: "d"}})
+	for _, tc := range []struct {
+		uid, name string
+		shared    bool
+	}{
+		{"a", "Alice", true},
+		{"b", "alice", true},
+		{"c", "Carol", false},
+		{"d", "", false},
+		{"nobody", "", false},
+	} {
+		if got := x.NameOf(tc.uid); got != tc.name {
+			t.Errorf("NameOf(%q) = %q, want %q", tc.uid, got, tc.name)
+		}
+		if got := x.NameShared(tc.uid); got != tc.shared {
+			t.Errorf("NameShared(%q) = %v, want %v", tc.uid, got, tc.shared)
+		}
+	}
+	var none *PeopleIndex
+	if none.NameOf("a") != "" || none.NameShared("a") {
+		t.Error("a nil index names or shares")
+	}
+}
+
+// Before any index is built, People gives one value at each call, so that
+// the UI's caches keyed by it hold across draws (M3.3a3 B7; found by the
+// code review: a new empty index per call rendered every body with an `@`
+// again at each draw).
+func TestPeopleEmptyIsOneValue(t *testing.T) {
+	s := &Session{}
+	if a, b := s.People(), s.People(); a != b || a.Len() != 0 {
+		t.Errorf("People before a build: %p and %p (%d people), want one empty index", a, b, a.Len())
+	}
+}

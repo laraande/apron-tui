@@ -542,16 +542,17 @@ func TestWatchedRoomRecoversFirst(t *testing.T) {
 
 // Slice M2.4f1 (C8): the view carries the kept names of the users its rows
 // show, the authors, the quoted authors and the reactors, "" for a name
-// cleared and none for a user not kept; a rename sends the watched room's
+// cleared and none for a user not kept or kept with no name field (N168); a rename sends the watched room's
 // view again, with nothing else changed.
 func TestRoomViewNames(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
-		c.Notify("room_update", `{"users":[{"user_id":"bo","name":"Bo"},{"user_id":"qa","name":"Qa"},{"user_id":"ri","name":"Ri"},{"user_id":"cy"},{"user_id":"zz","name":"Zz"}]}`)
+		c.Notify("room_update", `{"users":[{"user_id":"bo","name":"Bo"},{"user_id":"qa","name":"Qa"},{"user_id":"ri","name":"Ri"},{"user_id":"cy","name":""},{"user_id":"ab"},{"user_id":"zz","name":"Zz"}]}`)
 		c.Notify("message", `{"message_id":"101","log_id":"101","room_id":"a","from":{"user_id":"qa","name":"Q"},"body":{"text":"q"}}`)
 		c.Notify("message", `{"message_id":"102","log_id":"102","room_id":"a","from":{"user_id":"bo","name":"Bobby"},"body":{"text":"re"},"reply_to":{"message_id":"101"}}`)
 		c.Notify("message", `{"message_id":"103","log_id":"103","room_id":"a","from":{"user_id":"cy","name":"Cy"},"body":{"text":"c"}}`)
 		c.Notify("message", `{"message_id":"104","log_id":"104","room_id":"a","from":{"user_id":"mo","name":"Mo"},"body":{"text":"m"}}`)
+		c.Notify("message", `{"message_id":"106","log_id":"106","room_id":"a","from":{"user_id":"ab","name":"Abe"},"body":{"text":"n"}}`)
 		c.Notify("reactions", `{"log_id":"105","message_id":"104","room_id":"a","reactions":[{"from":{"user_id":"ri"},"emojis":["x"]}]}`)
 		synctest.Wait()
 		h.s.Watch("a")

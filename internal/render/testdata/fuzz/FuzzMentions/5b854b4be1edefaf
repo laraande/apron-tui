@@ -1,0 +1,5 @@
+go test fuzz v1
+string("\xd1@bob 0")
+string("bob")
+string("0")
+byte('6')

@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -257,9 +258,7 @@ func (m *Shell) commandSet() compSet {
 }
 
 // asciiAlnum reports whether r is an ASCII letter or digit.
-func asciiAlnum(r rune) bool {
-	return r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
-}
+func asciiAlnum(r rune) bool { return render.IsASCIIAlnum(r) }
 
 // roomWord is where the `#` word at the cursor starts (c2, B1): the
 // nearest `#` before the cursor with no white space between, standing at
@@ -332,7 +331,7 @@ func compRoomRows(order []sideRow, s *server, srv int, text, mark string) (rows 
 		switch {
 		case !sanitize.IdentUnchanged(r.id):
 			bad = compUnsafe
-		case !wholeID(r.id):
+		case !render.IsA3ID(r.id):
 			bad = compNotAnID
 		}
 		label := "#" + id
@@ -391,23 +390,6 @@ func (s compSet) typedRow() int {
 		}
 	}
 	return max(fold, 0)
-}
-
-// wholeID reports whether id is one whole A.3 ID: only [A-Za-z0-9_.+@:-],
-// starting and ending with a letter, a digit or `_`, so that `#id`
-// writes all of it.
-func wholeID(id string) bool {
-	if id == "" {
-		return false
-	}
-	for i := range len(id) {
-		c := id[i]
-		edge := asciiAlnum(rune(c)) || c == '_'
-		if !edge && !strings.ContainsRune(".+@:-", rune(c)) || (i == 0 || i == len(id)-1) && !edge {
-			return false
-		}
-	}
-	return true
 }
 
 // foldPrefix reports whether s starts with p, ignoring case (Unicode

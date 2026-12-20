@@ -8,7 +8,7 @@ import (
 )
 
 // attr is a set of text attributes. The theme maps each set to one style.
-type attr uint16
+type attr uint32
 
 const (
 	attrBold    attr = 1 << iota // strong, heading text
@@ -26,6 +26,11 @@ const (
 	attrHole                     // a placeholder for what sanitize removed (Options.Placeholders)
 	attrShown                    // shown, not kept: a placeholder, an escape's rest, an added ◌ (Options.Placeholders)
 	attrEsc                      // a placeholder where sanitize.Block leaves ␛ (Options.Placeholders)
+	attrMention                  // a mention: @<user_id> of body.mentions (slice M3.3a3)
+	attrYou                      // with attrMention: a mention of you
+	attrRole                     // an @&role token
+	attrAlike                    // our [≈] mark before a look-alike ID
+	attrName                     // our (Name) after a mention
 )
 
 // span is a run of text with one set of attributes. Its text is either
@@ -81,19 +86,19 @@ func (l Line) Styled(o Options) string {
 // x/ansi, which writes one SGR sequence before a span and a reset after it.
 func styleFor(a attr, noColor bool) ansi.Style {
 	var st ansi.Style
-	if a&(attrBold|attrHeading|attrWarn) != 0 && a&attrMark == 0 {
+	if a&(attrBold|attrHeading|attrWarn|attrMention) != 0 && a&attrMark == 0 {
 		st = st.Bold()
 	}
-	if a&(attrMark|attrGutter|attrReply) != 0 {
+	if a&(attrMark|attrGutter|attrReply|attrRole|attrName) != 0 {
 		st = st.Faint()
 	}
-	if a&(attrItalic|attrReply|attrNotice) != 0 {
+	if a&(attrItalic|attrReply|attrNotice|attrRole) != 0 {
 		st = st.Italic(true)
 	}
 	if a&attrStrike != 0 {
 		st = st.Strikethrough(true)
 	}
-	if a&attrHole != 0 {
+	if a&attrHole != 0 || a&attrYou != 0 {
 		// A placeholder is told from the same text typed in a message,
 		// with or without color (the view overlay, design §8.6).
 		st = st.Reverse(true)
@@ -106,6 +111,14 @@ func styleFor(a attr, noColor bool) ansi.Style {
 		return st
 	}
 	switch {
+	case a&attrYou != 0 || a&attrAlike != 0:
+		// Yours is yellow reverse video, the mark yellow (the mockup's style A).
+		st = st.ForegroundColor(ansi.Yellow)
+	case a&attrMention != 0:
+		st = st.ForegroundColor(ansi.Cyan)
+	case a&attrRole != 0:
+		st = st.ForegroundColor(ansi.Magenta)
+	case a&attrName != 0:
 	case a&attrWarn != 0:
 		st = st.ForegroundColor(ansi.Red)
 	case a&attrNotice != 0 && a&(attrMark|attrURL|attrCode) == 0:
