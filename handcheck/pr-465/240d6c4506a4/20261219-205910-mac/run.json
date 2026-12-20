@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 465,
+  "head": "240d6c4506a413f59b52ff57ee5a0f9259ce1ce8",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "f6814a59e12696c51a6b0a855b18aabd4048c4a9",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-19T20:59:10-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.3a1.hc",
+      "sha256": "d337c605f7f6ec2463aaeecfa33e1029c99ae8c47f7333c1b57a3082fef24fad",
+      "checks": [
+        {
+          "label": "@carol, a member, is cyan in the input while it is typed",
+          "result": "pass"
+        },
+        {
+          "label": "Enter sends it, and the message shows in the room",
+          "result": "pass"
+        },
+        {
+          "label": "/kick @carol removes her, where the usage text came before",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=465",
+  "published_by": "laraande"
+}
