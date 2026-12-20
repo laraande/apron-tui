@@ -753,8 +753,11 @@ lost data, a crash or a stall: the §9.10 list).
   parsed with its inside in view.
 - **Where seen:** the build of fix-markdown-escape-hidden-text
   (2026-12-20), by a probe; older than that fix.
-- **Severity:** low: needs a hostile sender; no raw byte reaches the
-  terminal, and a reference spelled out is rarer in real text.
+- **Severity:** medium (the user, 2026-12-20): needs a hostile sender,
+  who can type `&#27;` as easily as a raw ESC; hidden text can show as
+  a mention or an openable link, as in the bug
+  fix-markdown-escape-hidden-text fixed. No raw byte reaches the
+  terminal.
 - **Fix:** fix lane: resolve the references that make a control
   character before the marker step, so the escape they spell is taken
   out with the others. That also turns `&#27;` written inside a code
