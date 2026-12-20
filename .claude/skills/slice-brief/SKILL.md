@@ -375,10 +375,11 @@ Rules for the parts:
   without `--draft`: it refuses `pending`.
 - Commit it on the slice's branch as the first commit (after a PLAN row
   edit, if any, below), `docs: brief for M2.3e`, holding the brief
-  alone, with no `Claude-Session` line and no claude.ai session link
-  in its message, whatever an attribution note says (the user's
-  instructions forbid them; the push gate refuses a push or `gh pr
-  create` that brings one). It goes in the slice's PR. The PLAN row
+  alone, with no `Co-Authored-By` line naming Claude, no
+  `Claude-Session` line and no claude.ai session link in its message,
+  whatever an attribution note says (the user's instructions forbid
+  them; the push gate refuses a push or `gh pr create` that brings
+  one). It goes in the slice's PR. The PLAN row
   edit is a commit of its own before it, `docs(plan): ...` (a brief
   commit holds nothing else). Before that commit, run
   `python3 -I -B .claude/hooks/md_line_length.py origin/main` until it

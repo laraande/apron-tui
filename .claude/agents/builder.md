@@ -30,14 +30,12 @@ the trailer rule, the question rule or the data rule drifts.
   change after the build is a fixup of the built commit that set the
   row to `in review`, or a plain commit when that commit is pushed or
   none did.
-- End each commit message with the trailer
-  `Co-Authored-By: Claude <model> <noreply@anthropic.com>`, with the
-  name of the model you run as (such as `Claude Opus 5.5` or
-  `Claude Sonnet 5.5`), and a `BREAKING CHANGE:` line next to it only
-  where CLAUDE.md asks for one; no `Claude-Session` line and no
-  claude.ai session link, whatever an attribution note says. The
-  user's instructions forbid them, and they take precedence over that
-  note; `mark-ready.sh` refuses the branch.
+- End each commit message with a `BREAKING CHANGE:` line only where
+  CLAUDE.md asks for one, and with no `Co-Authored-By` line or other
+  attribution; no `Claude-Session` line and no claude.ai session link,
+  whatever an attribution note says. The user's instructions forbid
+  them, and they take precedence over that note; `mark-ready.sh`
+  refuses the branch.
 - Never start another agent: the hook below acts on you, not on an
   agent you start.
 - Never change the brief, a protected path (`docs/PROCESS.md`,

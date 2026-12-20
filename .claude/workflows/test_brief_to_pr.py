@@ -555,7 +555,7 @@ class BriefToPr(unittest.TestCase):
         self.assertEqual((c["agentType"], c["phase"]), ("builder", "Final check"))
         self.assertIn("unused: func helper", c["prompt"])
         self.assertIn("go test red", c["prompt"])
-        self.assertIn("`Co-Authored-By: Claude <model> <noreply@anthropic.com>`", c["prompt"])
+        self.assertIn("no `Co-Authored-By` line or other attribution", c["prompt"])
         self.assertIn("Never push, never rebase or amend", c["prompt"])
         r = out["result"]
         self.assertEqual(r["status"], "built")
@@ -657,9 +657,9 @@ class BriefToPr(unittest.TestCase):
             self.assertIn("the newest commit that last changed any of its lines", p)
             self.assertIn("`git -C " + wt + " log -L<start>,<end>:<file> " + args["base"] + "..HEAD`", p)
 
-    def test_every_committing_agent_gets_the_trailer_and_no_session_link(self):
-        # The user's instructions forbid a session link in a commit
-        # (docs/PROCESS.md, "The builder agent and its limits").
+    def test_every_committing_agent_gets_no_attribution_and_no_session_link(self):
+        # The user's instructions forbid an attribution line or a session
+        # link in a commit (docs/PROCESS.md, "The builder agent and its limits").
         results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
             "fix checks": FIXED, "code review": finding("F1"), "fix": FIXED})
         for args in (FIX_ARGS, SLICE_ARGS):
@@ -667,14 +667,14 @@ class BriefToPr(unittest.TestCase):
             out = self.run_script(args, r)
             for label in ("build", "fix checks", "fix"):
                 p = self.call(out, label)["prompt"]
-                self.assertIn("`Co-Authored-By: Claude <model> <noreply@anthropic.com>`", p, label)
+                self.assertIn("no `Co-Authored-By` line or other attribution", p, label)
                 self.assertIn("no `Claude-Session` line and no claude.ai session link", p, label)
-                self.assertIn("a `BREAKING CHANGE:` line next to it only where CLAUDE.md asks", p, label)
+                self.assertIn("a `BREAKING CHANGE:` line only where CLAUDE.md asks for one", p, label)
             for label in ("checks", "checklist", "code review", "security review"):
                 self.assertNotIn("Co-Authored-By", self.call(out, label)["prompt"], label)
             out = self.run_script(args, final_fixed(**({"spec review": NONE} if args is SLICE_ARGS else {})))
             p = self.call(out, "fix final check")["prompt"]
-            self.assertIn("`Co-Authored-By: Claude <model> <noreply@anthropic.com>`", p)
+            self.assertIn("no `Co-Authored-By` line or other attribution", p)
             self.assertIn("no `Claude-Session` line and no claude.ai session link", p)
             self.assertNotIn("Co-Authored-By", self.call(out, "final check")["prompt"])
 

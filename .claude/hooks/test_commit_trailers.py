@@ -18,15 +18,38 @@ import commit_trailers as m  # noqa: E402
 
 SCRIPT = os.path.join(HERE, "commit_trailers.py")
 CO = "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+PERSON = "Co-Authored-By: Ada Lovelace <ada@example.com>"
 LINK = "https://claude.ai/code/session_0123abc"
 
 
 class SessionLinksTest(unittest.TestCase):
-    def test_co_authored_by_alone_passes(self):
-        self.assertEqual(m.session_links("fix(ui): x\n\nBody.\n\n" + CO + "\n"), [])
+    def test_a_person_as_co_author_passes(self):
+        self.assertEqual(m.session_links("fix(ui): x\n\nBody.\n\n" + PERSON + "\n"), [])
+        self.assertEqual(m.session_links("x\n\nCo-Authored-By: Claudette Roy <c@example.com>\n"), [])
+
+    def test_a_claude_co_author_is_found(self):
+        # The user's instructions forbid attribution lines in commits.
+        self.assertEqual(m.session_links("fix(ui): x\n\nBody.\n\n" + CO + "\n"), [CO])
+        for line in ("Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+                     "co-authored-by: claude <noreply@anthropic.com>",
+                     "CO-AUTHORED-BY:Claude Fable 5.2",
+                     "  Co-authored-by: Claude Haiku 5.5 <x@example.com>",
+                     "Co-Authored-By: Someone <noreply@anthropic.com>",
+                     # Accepted: a person whose name starts with the word Claude.
+                     "Co-Authored-By: Claude Shannon <cs@example.com>"):
+            self.assertEqual(m.session_links("x\n\n" + line + "\n"), [line.strip()], line)
+
+    def test_prose_naming_a_claude_co_author_mid_line_passes(self):
+        self.assertEqual(m.session_links("x\n\nIt added a Co-Authored-By: Claude line.\n"), [])
+
+    def test_prose_wrapped_to_start_with_a_claude_co_author_is_found(self):
+        # A line is read alone: wrapped so that it starts with the trailer,
+        # prose reads as one.
+        self.assertEqual(m.session_links("x\n\nIt added a\nCo-Authored-By: Claude line.\n"),
+                         ["Co-Authored-By: Claude line."])
 
     def test_a_session_trailer_is_found(self):
-        msg = "fix(ui): x\n\n" + CO + "\nClaude-Session: " + LINK + "\n"
+        msg = "fix(ui): x\n\n" + PERSON + "\nClaude-Session: " + LINK + "\n"
         self.assertEqual(m.session_links(msg), ["Claude-Session: " + LINK])
 
     def test_the_trailer_key_in_any_case(self):
@@ -81,14 +104,22 @@ class ScriptTest(unittest.TestCase):
                               capture_output=True, text=True)
 
     def test_clean_branch_exits_0(self):
-        self.commit("fix(ui): one\n\n" + CO)
+        self.commit("fix(ui): one\n\n" + PERSON)
         r = self.run_script("origin/main")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout, "")
 
+    def test_a_branch_commit_with_a_claude_co_author_exits_1(self):
+        self.commit("fix(ui): one\n\n" + PERSON)
+        sha = self.commit("fix(ui): two\n\n" + CO)
+        r = self.run_script("origin/main")
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.stdout, sha[:12] + " fix(ui): two: " + CO + "\n")
+        self.assertIn("Claude co-author line", r.stderr)
+
     def test_a_branch_commit_with_a_session_link_exits_1(self):
-        self.commit("fix(ui): one\n\n" + CO)
-        sha = self.commit("fix(ui): two\n\n" + CO + "\nClaude-Session: " + LINK)
+        self.commit("fix(ui): one\n\n" + PERSON)
+        sha = self.commit("fix(ui): two\n\n" + PERSON + "\nClaude-Session: " + LINK)
         r = self.run_script("origin/main")
         self.assertEqual(r.returncode, 1)
         self.assertIn(sha[:12] + " fix(ui): two: Claude-Session: " + LINK, r.stdout)
@@ -101,7 +132,7 @@ class ScriptTest(unittest.TestCase):
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.git("switch", "-q", "work")
         self.git("merge", "-q", "--no-edit", "main")
-        self.commit("fix(ui): one\n\n" + CO)
+        self.commit("fix(ui): one\n\n" + PERSON)
         r = self.run_script("origin/main")
         self.assertEqual(r.returncode, 0, r.stdout)
 
@@ -110,7 +141,7 @@ class ScriptTest(unittest.TestCase):
         self.assertEqual(self.run_script("origin/main").returncode, 1)
         # The form the message names, which needs no editor.
         self.assertEqual(sha, self.git("rev-parse", "HEAD").strip())
-        self.git("commit", "-q", "--allow-empty", "-m", "amend! fix(ui): one", "-m", "fix(ui): one\n\n" + CO)
+        self.git("commit", "-q", "--allow-empty", "-m", "amend! fix(ui): one", "-m", "fix(ui): one\n\n" + PERSON)
         self.git("-c", "sequence.editor=true", "rebase", "-q", "-i", "--autosquash", "origin/main")
         r = self.run_script("origin/main")
         self.assertEqual(r.returncode, 0, r.stdout)

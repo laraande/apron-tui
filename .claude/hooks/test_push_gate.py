@@ -172,6 +172,12 @@ class PushGateTest(unittest.TestCase):
             "git commit -F - <<'EOF'\nx\n\nClaude-Session: abc\nEOF",
             "git commit -m \"$(cat <<'EOF'\nx\n\nClaude-Session: abc\nEOF\n)\"",
             "bash -c \"git commit -m 'Claude-Session: abc'\"",
+            "git commit -m x -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'",
+            "git commit -m x --trailer 'co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>'",
+            "git commit -F - <<'EOF'\nx\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF",
+            # git also takes '=' between a --trailer value's key and value.
+            "git commit -m x --trailer 'Co-authored-by=Claude Opus 5.5 <noreply@anthropic.com>'",
+            "git commit -m x --trailer='Co-authored-by = Claude Opus 5.5'",
         ):
             r = self.bash(cmd, branch="chore/x")
             self.assertRefused(r, cmd)
@@ -186,6 +192,9 @@ class PushGateTest(unittest.TestCase):
             "git commit -F %s" % msg,
             "git commit -F /no/such/file",
             "git commit --amend --no-edit",
+            "git commit -m x -m 'Co-Authored-By: Ada Lovelace <ada@example.com>'",
+            "git commit -m x --trailer 'Co-authored-by=Ada Lovelace <ada@example.com>'",
+            "git commit -m 'docs: a commit may not add a Co-Authored-By: Claude line'",
         ):
             self.assertAllowed(self.bash(cmd, branch="chore/x"), cmd)
 

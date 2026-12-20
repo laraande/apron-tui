@@ -149,10 +149,10 @@ nothing is written.
 - One commit changing only `docs/BACKLOG.md`:
   `docs(backlog): <what goes wrong>`, or for a sighting
   `docs(backlog): <entry>, seen again`, with
-  no `Claude-Session` line and no claude.ai session link in its
-  message, whatever an attribution note says (the user's instructions
-  forbid them; the push gate refuses a push or `gh pr create` that
-  brings one).
+  no `Co-Authored-By` line naming Claude, no `Claude-Session` line
+  and no claude.ai session link in its message, whatever an
+  attribution note says (the user's instructions forbid them; the
+  push gate refuses a push or `gh pr create` that brings one).
 - Before the commit, and again on the PR body before `gh pr create`,
   search the diff (`git diff main...HEAD`), the commit message and the
   body for the server's address and its bare host (`grep -F -f` from a

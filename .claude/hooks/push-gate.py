@@ -14,7 +14,8 @@ Refuses, with exit 2, in every session:
   - MCP tools whose name holds "merge", delete_branch or delete_ref, and
     MCP branch writes (push, create_or_update_file, ...) to main;
   - a session link (a Claude-Session trailer or a claude.ai session
-    link, commit_trailers.py), which the user's instructions forbid in
+    link) or a Co-Authored-By line naming Claude (commit_trailers.py,
+    which says what counts), which the user's instructions forbid in
     a commit: a git commit whose message would carry one (its -m,
     --message and --trailer values, its -F file, and, for a message
     from a heredoc or $(...), the command's whole text, so a command
@@ -354,13 +355,14 @@ def resolves(d, ref):
 
 def gate_links(d, revs, what):
     """Refuses when a commit `git log revs` lists in d carries a session
-    link (commit_trailers.py); what says which commits, for the message."""
+    link or a Claude co-author line (commit_trailers.py); what says which
+    commits, for the message."""
     try:
         report = commit_trailers.found(revs, cwd=d)
     except subprocess.CalledProcessError as e:
         block("cannot read the commit messages %s: %s" % (what, e.stderr.decode(errors="replace").strip()))
     if report:
-        block("%d session link(s) in the commit messages %s (read against the remote-tracking refs "
+        block("%d session link(s) or Claude co-author line(s) in the commit messages %s (read against the remote-tracking refs "
               "as last fetched; `git fetch origin` refreshes them):\n%s\n%s"
               % (len(report), what, "\n".join(report), commit_trailers.FIX))
 
@@ -369,11 +371,19 @@ def gate_links(d, revs, what):
 COMMIT_SHORT_VALUE = "mFcCt"
 
 
+def trailer_line(value):
+    """A --trailer value as the line git writes: git takes '=' as well as
+    ':' after the key, and writes ':'."""
+    key, eq, rest = value.partition("=")
+    return key + ":" + rest if eq and ":" not in key else value
+
+
 def gate_commit(d, args, raw):
-    """Refuses a git commit whose message would carry a session link:
-    in an -m, --message or --trailer value, in its -F file, or anywhere in
-    the command's text raw (a heredoc body or a $(...) message is read
-    nowhere else)."""
+    """Refuses a git commit whose message would carry a session link or a
+    Claude co-author line (commit_trailers.py): in an -m, --message or
+    --trailer value (whose key git also takes before '='), in its -F file,
+    or anywhere in the command's text raw (a heredoc body or a $(...)
+    message is read nowhere else)."""
     texts, files = [raw], []
     i = 0
     while i < len(args):
@@ -381,12 +391,12 @@ def gate_commit(d, args, raw):
         if a == "--":
             break
         if a in ("--message", "--trailer", "--file"):
-            (files if a == "--file" else texts).append(nxt)
+            (files if a == "--file" else texts).append(trailer_line(nxt) if a == "--trailer" else nxt)
             i += 2
             continue
         name, eq, val = a.partition("=")
         if eq and name in ("--message", "--trailer", "--file"):
-            (files if name == "--file" else texts).append(val)
+            (files if name == "--file" else texts).append(trailer_line(val) if name == "--trailer" else val)
         elif re.fullmatch(r"-[A-Za-z].*", a):
             for j, c in enumerate(a[1:], 1):
                 if c in COMMIT_SHORT_VALUE:
@@ -411,7 +421,7 @@ def gate_commit(d, args, raw):
                 pass
     links = [line for t in texts for line in commit_trailers.session_links(t)]
     if links:
-        block("this git commit's message, or its command, holds %d session link(s):\n%s\n"
+        block("this git commit's message, or its command, holds %d session link(s) or Claude co-author line(s):\n%s\n"
               "The user's instructions forbid them in a commit: write the message without them."
               % (len(links), "\n".join(dict.fromkeys(links))))
 
@@ -523,7 +533,8 @@ def pr_create_head(args):
 
 def gate_pr_create(d, args):
     """A gh pr create's branch (HEAD, or --head's, without an owner:)
-    is checked for session links since its merge base with origin/main."""
+    is checked for session links and Claude co-author lines since its merge
+    base with origin/main."""
     if pr_gate.asks_help(args):
         return
     head = (pr_create_head(args) or "HEAD").rpartition(":")[2]

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""commit_trailers.py BASE: the branch's commit messages that carry a session link.
+"""commit_trailers.py BASE: the branch's commit messages that carry a session link or a Claude co-author line.
 
-The user's instructions forbid a Claude-Session trailer or a claude.ai
-session link in a commit, whatever an agent's attribution note says
+The user's instructions forbid a Claude-Session trailer, a claude.ai
+session link and a Co-Authored-By line naming Claude in a commit,
+whatever an agent's attribution note says
 (docs/PROCESS.md, "The builder agent and its limits"). Reads the
 message of each commit from the merge base of BASE and HEAD to HEAD
 (a merge of main into the branch brings none of main's commits in).
@@ -12,9 +13,14 @@ after a merge of main. Prints
 `<sha> <subject>: <line>` for each line found and exits 1; exits 0
 when there are none, 2 on a usage or git error.
 
-Found: a line whose trailer key is Claude-Session (any case), and a
-claude.ai/code/session link anywhere. Prose that names the trailer
-mid-line is no trailer and passes.
+Found: a line whose trailer key is Claude-Session (any case); a
+Co-Authored-By line (any case) whose name starts with the word Claude,
+with any model name or none, or whose address is at anthropic.com; and
+a claude.ai/code/session link anywhere. A co-author line naming a
+person passes, except a person whose name starts with the word Claude
+(accepted: rare here, and such a commit can name the person another
+way); so does prose that names a trailer mid-line, but a prose line
+wrapped so that it starts with `Co-Authored-By: Claude` is found.
 
 Run by .claude/hooks/mark-ready.sh on both of its paths; push-gate.py
 calls found() on what a `git push` adds and on what a `gh pr create`
@@ -28,11 +34,14 @@ import sys
 
 TRAILER = re.compile(r"^\s*claude-session\s*:", re.IGNORECASE)
 LINK = re.compile(r"claude\.ai/code/session", re.IGNORECASE)
+CO_AUTHOR = re.compile(r"^\s*co-authored-by\s*:\s*(claude\b|.*@anthropic\.com\b)", re.IGNORECASE)
 
 
 def session_links(message):
-    """The lines of message that carry a session trailer or link, stripped."""
-    return [line.strip() for line in message.split("\n") if TRAILER.match(line) or LINK.search(line)]
+    """The lines of message that carry a session trailer or link, or a
+    Claude co-author line, stripped."""
+    return [line.strip() for line in message.split("\n")
+            if TRAILER.match(line) or LINK.search(line) or CO_AUTHOR.match(line)]
 
 
 FIX = ("The user's instructions forbid them: reword each commit without them, as an amend! commit "
@@ -57,8 +66,9 @@ def commits(revs, cwd=None):
 
 
 def found(revs, cwd=None):
-    """`<sha> <subject>: <line>` for each session link in the messages of
-    the commits `git log revs` lists, in cwd. Raises
+    """`<sha> <subject>: <line>` for each session link or Claude co-author
+    line (session_links) in the messages of the commits `git log revs`
+    lists, in cwd. Raises
     subprocess.CalledProcessError when git fails."""
     report = []
     for sha, message in commits(revs, cwd):
@@ -82,7 +92,7 @@ def main(argv):
     for r in report:
         print(r)
     if report:
-        print("commit_trailers.py: %d session link(s) in the branch's commit messages. %s"
+        print("commit_trailers.py: %d session link(s) or Claude co-author line(s) in the branch's commit messages. %s"
               % (len(report), FIX), file=sys.stderr)
         return 1
     return 0

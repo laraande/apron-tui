@@ -130,11 +130,13 @@ they are:
   `rebase.py` ("Rebasing a branch", below), which folds a fixup of a
   pushed commit only in a slice's claim, and only when it changes
   docs alone.
-- Its commits carry no `Claude-Session` line or claude.ai session
-  link, whatever an attribution note says: the user's instructions
-  forbid them. `mark-ready.sh` refuses a branch whose commits carry
-  one (`commit_trailers.py`), and the push gate a push or `gh pr
-  create` that brings one ("Hooks", below).
+- Its commits carry no `Co-Authored-By` line or other attribution,
+  no `Claude-Session` line and no claude.ai session link, whatever an
+  attribution note says: the user's instructions forbid them.
+  `mark-ready.sh` refuses a branch whose commits carry a Claude
+  co-author line or a session link (`commit_trailers.py`), and the
+  push gate a push or `gh pr create` that brings one ("Hooks",
+  below).
 - A question never ends its work ("The workflow", rule 1). The
   planner puts each question to the user at the end and records the
   answer (a brief change, if it is a decision).
@@ -352,10 +354,10 @@ names", below):
   API writes that move `main` and GraphQL ref updates, `gh repo edit
   --enable-auto-merge`, MCP tools whose name holds `merge` or that
   delete a branch, and MCP writes to `main`. It also refuses a session
-  link (`commit_trailers.py`) in a commit message: a `git commit`
-  whose message holds one, a `git push` whose new commits (on no
-  remote yet) carry one, and a `gh pr create`, draft or not, whose
-  branch has one since `origin/main`. Force-pushes
+  link or a Claude co-author line (`commit_trailers.py`) in a commit
+  message: a `git commit` whose message holds one, a `git push` whose
+  new commits (on no remote yet) carry one, and a `gh pr create`,
+  draft or not, whose branch has one since `origin/main`. Force-pushes
   to other branches are allowed: a slice claim's rebase and a draft
   mockup PR's fold need one.
 - **`pr-gate.py`** (Bash) refuses `gh pr create` (except `--draft`)
