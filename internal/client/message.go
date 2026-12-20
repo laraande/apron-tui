@@ -2,6 +2,7 @@ package client
 
 import (
 	"encoding/json/jsontext"
+	"strings"
 
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
@@ -82,6 +83,18 @@ func (l *loop) applyDecoded(m *proto.Message, raw jsontext.Value) *candidate {
 	}
 	if !l.store.ApplyMessage(raw) {
 		return outer
+	}
+	if outer != nil {
+		// M3.3a1, B2: a room with no complete member list counts its
+		// senders. Only a sender the index does not count yet marks a
+		// rebuild: not a system identity, and not in a room whose set the
+		// visit bound cut (a rebuild would cut it again).
+		if sm, ok := l.store.Message(outer.id); ok && sm.From != "" && !strings.HasPrefix(sm.From, "~") &&
+			!l.store.MembersListed(sm.RoomID) {
+			if x := l.s.People(); x.complete(sm.RoomID) && !x.IsMember(sm.RoomID, l.st.users.newest(sm.From)) {
+				l.markPeople()
+			}
+		}
 	}
 	if inner != nil {
 		if ch, ok := inner.after(l, false); ok {

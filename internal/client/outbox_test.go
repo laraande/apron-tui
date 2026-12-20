@@ -1203,3 +1203,34 @@ func TestN114_OtherUserMayBePosted(t *testing.T) {
 		t.Errorf("written %v, never %v", written.maybe, never.maybe)
 	}
 }
+
+// C11 (slice M3.3a1, B6): a post queued offline keeps the mentions it was
+// given, though the caller reuses and changes its list before it is written
+// after the reconnect (the client does not look the members up again).
+func TestOutboxQueuedPostKeepsMentions(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		c.Close()
+		h.nextBackoff()
+		ms := []string{"bob"}
+		if _, err := h.s.Send(Post{RoomID: "general", Text: "@bob later", Format: "markdown", Mentions: ms}); err != nil {
+			t.Fatal(err)
+		}
+		ms[0] = "carol" // the caller reuses its list
+		h.outbox()      // past the Backoff
+		c = srv.Accept()
+		signInUser(t, c, guestServer, "guest_1", generalNew)
+		h.waitState(Live)
+		resumeGeneral(t, c)
+		f := takePost(t, c, "@bob later")
+		if want := `{"room_id":"general","body":{"text":"@bob later","format":"markdown","mentions":["bob"]}}`; string(f.Params) != want {
+			t.Errorf("params %s\nwant %s", f.Params, want)
+		}
+		c.Reply(f.ID, `{}`)
+		h.cancel()
+		h.runEnded()
+	})
+}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
@@ -240,6 +241,9 @@ type fxRun struct {
 	// (wire README, `directory`).
 	browse    string
 	directory []string
+	// indexChecks counts the checks of the people index against the
+	// expected members (checkIndex).
+	indexChecks int
 }
 
 func runVariant(t *testing.T, v fixtureVariant, expected map[string]jsontext.Value, rpc bool) *fxRun {
@@ -681,6 +685,32 @@ func (r *fxRun) check(want map[string]jsontext.Value, where string) {
 			r.t.Errorf("%s: %s:\n got %s\nwant %s", where, k, gb, w)
 		}
 	}
+	if w, ok := want["members"]; ok {
+		r.checkIndex(w, where)
+	}
+}
+
+// checkIndex compares the people index (slice M3.3a1, C20) with the
+// expected members: each room's own set is the room's members, as
+// IsMember counts them, once the index has had its second.
+func (r *fxRun) checkIndex(w jsontext.Value, where string) {
+	r.t.Helper()
+	var want map[string][]string
+	unmarshalT(r.t, w, &want)
+	synctest.Wait()
+	time.Sleep(PeopleEvery + time.Millisecond)
+	synctest.Wait()
+	x := r.h.s.People()
+	for room, ids := range want {
+		var got []string
+		if rs := x.rooms[room]; rs != nil {
+			got = rs.ids
+		}
+		if !slices.Equal(got, ids) && (len(got) != 0 || len(ids) != 0) {
+			r.t.Errorf("%s: the index counts %v in %s, the fixture expects %v", where, got, room, ids)
+		}
+	}
+	r.indexChecks++
 }
 
 // inspect runs fn on the session loop, or between connections on Run's
@@ -879,6 +909,29 @@ func TestRequestErrorsSends(t *testing.T) {
 	for _, rpc := range []bool{false, true} {
 		synctest.Test(t, func(t *testing.T) { runVariant(t, v, want, rpc) })
 	}
+}
+
+// runFixtureFile runs every variant of a session fixture file, in both
+// framings, and returns how many index checks they made.
+func runFixtureFile(t *testing.T, file string) (checks int) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "protocol", "tests", "fixtures", "wire", "session", file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx fixture
+	if err := json.Unmarshal(b, &fx); err != nil {
+		t.Fatal(err)
+	}
+	withoutIgnored(t, file, &fx)
+	for _, v := range fx.Variants {
+		for _, rpc := range []bool{false, true} {
+			synctest.Test(t, func(t *testing.T) {
+				checks += runVariant(t, v, fx.Expected, rpc).indexChecks
+			})
+		}
+	}
+	return checks
 }
 
 // unmarshalT decodes JSON the test built or was given, and fails the test
