@@ -768,57 +768,6 @@ lost data, a crash or a stall: the §9.10 list).
   replace a file over the limit (as `Load` does); a test that a file
   grown past the limit before `WriteServers` is left as it was.
 
-### `check` can still cut a quoted item whose runes `strconv.Quote` escapes
-
-- **Kind:** bug
-- **What goes wrong:** `check`'s `item` (`cmd/apron-tui/check.go`)
-  quotes a sign-in scheme or capability that holds a comma with
-  `strconv.Quote`, which escapes private-use and unassigned runes that
-  `sanitize.Ident` keeps at one cell each as `\U000f0000` (10 cells).
-  A 64-cell item of such runes and a comma grows to about 633 cells,
-  and `sanitize.Line` cuts it at 512 with "…", which the wrap is there
-  to prevent.
-- **Where seen:** the code review of fix/check-sign-in-wrap,
-  2026-12-19, by reading the code (`","` + 63 × U+F0000).
-- **Severity:** low: only a server that sends such names; `check`'s
-  layout only.
-- **Fix:** fix lane: quote with a function that escapes only `"` and
-  `\` (Ident has already made the text safe), with a test of a
-  64-cell private-use item.
-
-### `check` can print a sign-up row that looks like the sign-in row
-
-- **Kind:** bug
-- **What goes wrong:** `printServer` (`cmd/apron-tui/check.go`) leaves
-  the `sign-up` row out when `slices.Equal(up, srv.Auth)`, on the
-  strings the server sent, not on the items as shown. A scheme that
-  differs only in what sanitizing removes (a zero-width or control
-  character), or a list with an extra empty item, prints `sign-in
-  guest` and then `sign-up guest`, which the README says is never
-  both shown.
-- **Where seen:** the code review of fix/check-sign-in-wrap,
-  2026-12-19, by reading the code (auth `["guest"]`, signup
-  `["guest\u200b"]` or `["guest", ""]`).
-- **Severity:** low: only a server that sends such lists; one extra
-  row.
-- **Fix:** fix lane: compare the shown, non-empty items (`item`), and
-  leave the row out when they are equal.
-
-### `check` can show two items as one quoted item
-
-- **Kind:** bug
-- **What goes wrong:** `check`'s `item` (`cmd/apron-tui/check.go`)
-  quotes only an item that holds a comma, so an item that starts or
-  ends with `"` prints bare. Sign-in schemes `"webauthn` and `token"`
-  print as `"webauthn, token"`, which reads as one quoted scheme; the
-  same holds for capabilities and the sign-up row.
-- **Where seen:** the second code review of fix/check-sign-in-wrap,
-  2026-12-19, by reading the code (auth `["\"webauthn", "token\""]`).
-- **Severity:** low: only a server that sends such names; `check`'s
-  layout only.
-- **Fix:** fix lane: also quote an item whose shown text holds `"`,
-  with a test of the pair.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

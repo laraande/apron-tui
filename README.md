@@ -1130,13 +1130,18 @@ wss://chat.example/ws
 - `software` is what the server says it runs, when it says.
 - `sign-in` and `sign-up` are the ways to sign in and to make an account,
   in the server's order of preference.
-  `sign-up` is left out when it is the same as `sign-in`.
+  `sign-up` is left out when it would show the same as `sign-in`;
+  when `sign-in` shows nothing, a sign-up list the server sent that
+  shows nothing too says `(none)`.
 - `capabilities` are the features the server offers (spec section 4), in
   alphabetical order so that two servers are easy to compare.
 
 A long `sign-in`, `sign-up` or `capabilities` list goes on over several
-lines, the label on the first only. An item with a comma in it is shown
-in quotes, so it cannot pass for two.
+lines, the label on the first only. An item with a comma, a `"` or a
+backslash in it, or one named `(none)`, is shown in quotes, its `"`
+and backslashes escaped, so it cannot pass for two, nor two items for
+one, nor a list of one for an empty list. Look-alike characters (such
+as curly quotes) are not caught.
 
 Without an address, every server in `servers.toml` is checked, with a
 blank line between them; two spellings of one address are checked once,

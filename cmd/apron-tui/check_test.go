@@ -539,7 +539,7 @@ func TestWrapListFullWidthItemAlone(t *testing.T) {
 // one item that is wider than that once its own comma is counted.
 func TestWrapListProperty(t *testing.T) {
 	r := rand.New(rand.NewPCG(3, 4))
-	parts := []string{"a", "ext:", "rooms", "漢", "字字", "é", "🙂", "x", "-", "longerwordthanmost", ",", ", ", "\u202e", "\x1b"}
+	parts := []string{"a", "ext:", "rooms", "漢", "字字", "é", "🙂", "x", "-", "longerwordthanmost", ",", ", ", "\u202e", "\x1b", `"`, `\`, `""""`}
 	for range 3000 {
 		var items, shown []string
 		for range r.IntN(12) {
@@ -633,5 +633,117 @@ func TestCheckSanitizesWrappedSignUpRows(t *testing.T) {
 	// address, protocol, sign-in, three sign-up lines, capabilities (none)
 	if n := strings.Count(got, "\n"); n != 7 {
 		t.Errorf("%d lines, want 7:\n%s", n, got)
+	}
+}
+
+// A quoted item keeps the runes sanitize.Ident kept: quoting escapes only
+// `"` and `\`, so a 64-cell item with a comma and private-use runes is
+// not grown past sanitize.Line's bound and cut, as strconv.Quote's
+// \U000f0000 escapes made it.
+func TestCheckQuotedItemNotCut(t *testing.T) {
+	scheme := "," + strings.Repeat("\U000F0000", 63)
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{scheme}, Capabilities: []string{scheme}})
+	got := b.String()
+	if strings.Contains(got, "…") || strings.Contains(got, `\U`) {
+		t.Errorf("a quoted item was escaped or cut:\n%s", got)
+	}
+	want := `"` + scheme + `"`
+	for _, row := range []string{"  sign-in       " + want + "\n", "  capabilities  " + want + "\n"} {
+		if !strings.Contains(got, row) {
+			t.Errorf("output lacks %q:\n%s", row, got)
+		}
+	}
+}
+
+// The sign-up row is left out when it shows the same items as sign-in,
+// though the server's strings differ in what sanitizing removes, in an
+// empty item or past sanitize.Ident's cut. A sign-up list that shows
+// differently still prints.
+func TestCheckSignUpSameAsShown(t *testing.T) {
+	long := strings.Repeat("a", 70)
+	for _, c := range []struct{ auth, up []string }{
+		{[]string{"guest"}, []string{"guest\u200b"}},
+		{[]string{"guest"}, []string{"guest", ""}},
+		{[]string{"guest"}, []string{"", "guest"}},
+		{[]string{long + "x"}, []string{long + "y"}}, // the same once cut
+	} {
+		auth, up := c.auth, c.up
+		var b bytes.Buffer
+		printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: auth, Signup: proto.Some(up)})
+		if got := b.String(); strings.Contains(got, "sign-up") {
+			t.Errorf("signup %q: a sign-up row like sign-in is shown:\n%s", up, got)
+		}
+	}
+	// Sign-in shows nothing, so has no row: a sign-up list the server sent
+	// that shows nothing says (none) rather than vanish; so it does beside
+	// a sign-in row.
+	for _, c := range []struct{ auth, up []string }{
+		{[]string{"\u200b"}, nil}, {nil, []string{"\u200b"}}, {nil, []string{}},
+		{[]string{"\u200b"}, []string{"\u200b"}}, {[]string{"\u200b"}, []string{"\u200c"}},
+		{[]string{"guest"}, []string{"\u200b"}},
+	} {
+		var b bytes.Buffer
+		printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: c.auth, Signup: proto.Some(c.up)})
+		if got := b.String(); !strings.Contains(got, "  sign-up       (none)\n") {
+			t.Errorf("auth %q, signup %q: no sign-up (none) row:\n%s", c.auth, c.up, got)
+		}
+	}
+	// Sign-in shows nothing and no sign-up list was sent: no sign-up row.
+	for _, srv := range []proto.Server{{Apron: 11}, {Apron: 11, Auth: []string{"\u200b"}}} {
+		var b bytes.Buffer
+		printServer(out.New(&b), "wss://x/", srv)
+		if got := b.String(); strings.Contains(got, "sign-up") {
+			t.Errorf("signup %v: a sign-up row is shown:\n%s", srv.Signup, got)
+		}
+	}
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{"guest", "token"}, Signup: proto.Some([]string{"guest\u200b"})})
+	if got := b.String(); !strings.Contains(got, "  sign-up       guest\n") {
+		t.Errorf("a sign-up row that differs is missing:\n%s", got)
+	}
+}
+
+// An item holding `"` is quoted, its quotes escaped, so two items such as
+// `"webauthn` and `token"` cannot pass for one quoted item.
+func TestCheckQuoteMarksKeepApart(t *testing.T) {
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11,
+		Auth:         []string{`"webauthn`, `token"`, `a\b`, `x\", "y`, `a\,b`},
+		Signup:       proto.Some([]string{`"webauthn`, `token"`, "guest"}),
+		Capabilities: []string{"rooms", `token"`, `"webauthn`}})
+	got := b.String()
+	// A quoted item's backslash is escaped too, so `x\", "y` stays one
+	// item; the sign-up and the sorted capabilities rows quote the same way.
+	for _, want := range []string{
+		`  sign-in       "\"webauthn", "token\"", "a\\b", "x\\\", \"y", "a\\,b"` + "\n",
+		`  sign-up       "\"webauthn", "token\"", guest` + "\n",
+		`  capabilities  "\"webauthn", "token\"", rooms` + "\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %q:\n%s", want, got)
+		}
+	}
+}
+
+// Every backslash shown is an escaped one, and a name that reads as the
+// empty-list placeholder is quoted, so neither can pass for something
+// else; the widest quoted item stays far under sanitize.Line's bound.
+func TestCheckQuotesBackslashAndPlaceholder(t *testing.T) {
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{`a\`, "b"},
+		Signup: proto.Some([]string{"(none)"}), Capabilities: []string{"(none)"}})
+	got := b.String()
+	for _, want := range []string{
+		`  sign-in       "a\\", b` + "\n",
+		`  sign-up       "(none)"` + "\n",
+		`  capabilities  "(none)"` + "\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %q:\n%s", want, got)
+		}
+	}
+	if w := sanitize.StringWidth(item(strings.Repeat(`"`, sanitize.MaxIdentWidth))); w != 2*sanitize.MaxIdentWidth+2 {
+		t.Errorf("a quoted item of 64 quote marks is %d cells, want %d", w, 2*sanitize.MaxIdentWidth+2)
 	}
 }
