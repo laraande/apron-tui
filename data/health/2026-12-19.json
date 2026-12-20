@@ -1,32 +1,32 @@
 {
  "date": "2026-12-19",
- "commit": "93cfddb4ae04a908d506b009fa29843eea77d5d2",
+ "commit": "3ab7c96411b0cd3737584f84581fd7730bca16c2",
  "lines": {
   "ci": 1477,
-  "docs": 42730,
-  "integration": 771,
-  "production": 39221,
-  "testdata": 12191,
+  "docs": 43214,
+  "integration": 769,
+  "production": 39576,
+  "testdata": 12332,
   "testinfra": 2222,
-  "tests": 82187,
-  "tooling": 17923,
+  "tests": 83610,
+  "tooling": 18178,
   "website": 18018
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 16281,
-   "tests": 31968
+   "code": 16515,
+   "tests": 32749
   },
   {
    "path": "internal/client",
-   "code": 9603,
-   "tests": 25954
+   "code": 9700,
+   "tests": 26108
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4510,
-   "tests": 10468
+   "code": 4522,
+   "tests": 10705
   },
   {
    "path": "internal/store",
@@ -45,7 +45,7 @@
   },
   {
    "path": "internal/sanitize",
-   "code": 914,
+   "code": 915,
    "tests": 1081
   },
   {
@@ -61,12 +61,12 @@
   {
    "path": "cmd/apron-conform-adapter",
    "code": 545,
-   "tests": 663
+   "tests": 796
   },
   {
    "path": "internal/config",
-   "code": 525,
-   "tests": 911
+   "code": 536,
+   "tests": 1029
   },
   {
    "path": "internal/debuglog",
@@ -115,8 +115,8 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 2241,
- "avg_cyclo": 5.29,
+ "funcs": 2257,
+ "avg_cyclo": 5.31,
  "hot": [
   {
    "score": 106,
@@ -156,6 +156,12 @@
   },
   {
    "score": 57,
+   "pkg": "client",
+   "func": "buildPeopleIn",
+   "at": "internal/client/people.go:307"
+  },
+  {
+   "score": 57,
    "pkg": "render",
    "func": "(*mdRenderer).table",
    "at": "internal/render/markdown.go:227"
@@ -171,6 +177,12 @@
    "pkg": "store",
    "func": "(*Store).applyDelivery",
    "at": "internal/store/room.go:187"
+  },
+  {
+   "score": 55,
+   "pkg": "ui",
+   "func": "(*Shell).overlayComplete",
+   "at": "internal/ui/completion.go:763"
   },
   {
    "score": 53,
@@ -195,12 +207,6 @@
    "pkg": "client",
    "func": "(*Session).syncUnread",
    "at": "internal/client/unread.go:779"
-  },
-  {
-   "score": 47,
-   "pkg": "ui",
-   "func": "(*Shell).overlayComplete",
-   "at": "internal/ui/completion.go:728"
   },
   {
    "score": 47,
@@ -255,8 +261,8 @@
    "lines": 961
   },
   {
-   "file": "internal/client/loop.go",
-   "lines": 903
+   "file": "internal/ui/completion.go",
+   "lines": 905
   }
  ]
 }
