@@ -60,22 +60,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   the draft brief looks only for undecided cells before it is agreed.
 - Size: M.
 
-### The claim's force push waits on a question every slice
-
-- What hurt: after `rebase.py --pushed-brief yes`, the planner asks
-  the user before the push it prints (docs/PROCESS.md, "Rebasing a
-  branch"), once per slice; the user found it asked a lot, and the
-  answer adds nothing: rebase.py offers the push only when origin
-  holds the claim's PLAN, BACKLOG and brief commits alone, and the
-  push is a `--force-with-lease` on the head it fetched.
-- Evidence: #494 (2026-12-20), the user's report that it comes up on
-  most slices. Hits: 1.
-- Fix sketch: a standing go (the user, 2026-12-20): the planner runs
-  the printed push without asking when rebase.py reports `verdict:
-  ok` with no `changed` files and no conflicts, and asks otherwise;
-  PROCESS.md, pr-ready step 4 and slice-brief's claim say so.
-- Size: S.
-
 ### A HISTORY.md entry without a PR number fails the line check
 
 - What hurt: pr-ready step 4 says to leave out a HISTORY.md entry's

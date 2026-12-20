@@ -53,11 +53,12 @@ ls-remote). Origin's branch is the line for refs/heads/<branch> itself
   it away: rebase by hand);
 - a fixup!, squash! or amend! not on origin folds into a commit origin
   holds (fold with rebase.py --pushed-brief yes, which prints the push
-  for the user's go). The target is found as git's autosquash finds it:
-  the commit with the whole subject, else an earlier commit the name
-  resolves to, else the first earlier commit whose subject starts with
-  it; a fixup of a fixup folds where that one does. An amend! that keeps
-  the message is refused too, though git would keep the commit;
+  for the planner, who asks the user first: docs/PROCESS.md). The
+  target is found as git's autosquash finds it: the commit with the
+  whole subject, else an earlier commit the name resolves to, else the
+  first earlier commit whose subject starts with it; a fixup of a fixup
+  folds where that one does. An amend! that keeps the message is
+  refused too, though git would keep the commit;
 - origin holds a merge, or origin's commits after --base aren't on
   --base's line (the rebase drops merges and would give them a new
   parent: rebase by hand).
@@ -293,7 +294,8 @@ def pushed(wt, base):
     if not why:
         return None
     # rebase.py --pushed-brief yes folds them and prints the push that
-    # replaces origin's claim, for the user's go (docs/PROCESS.md).
+    # replaces origin's claim; a fold into origin's commits makes the
+    # planner ask the user before it (docs/PROCESS.md).
     return ("origin's %s holds commits a fold would rewrite (a slice's draft PR claim, pushed without -u): %s, "
             "which origin holds; when origin holds only the claim (PLAN, BACKLOG and brief edits), fold them with rebase.py "
             "--pushed-brief yes (docs/PROCESS.md, \"Rebasing a branch\"), else rebase by hand" % (branch, "; ".join(why)))
