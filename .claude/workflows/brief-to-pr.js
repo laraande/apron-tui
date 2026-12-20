@@ -8,6 +8,7 @@ export const meta = {
     { title: 'Review', detail: 'the checklist pass, the code and security reviews, the spec review where the table calls for it' },
     { title: 'Fix', detail: 'one fixer triages and fixes (pr-ready, step 3); deferred findings and questions go on' },
     { title: 'Re-check', detail: 'only when a fix changed non-test code: a re-check of the fixes, a second code review; no third' },
+    { title: 'Final check', detail: 'only when a fix committed after the checks: make check and rebase.py --dry-run yes on the last fix; red: one fix round, red again ends the run' },
     { title: 'Hand check', detail: 'only when a fix committed after the checks: make handcheck again if a .hc file changed since; red ends the run' },
   ],
 }
@@ -98,6 +99,10 @@ const FIXES = { type: 'object', properties: {
   nits_fixed: { type: 'integer' }, nits_dropped: { type: 'integer' },
   questions: QUESTIONS, summary: { type: 'string' },
 }, required: ['head', 'nontest_changed', 'fixed', 'deferred', 'dropped', 'nits_fixed', 'nits_dropped', 'questions', 'summary'] }
+const FINAL = { type: 'object', properties: {
+  head: { type: 'string' }, green: { type: 'boolean' },
+  steps: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, pass: { type: 'boolean' }, output: { type: 'string' } }, required: ['name', 'pass', 'output'] } },
+}, required: ['head', 'green', 'steps'] }
 const HANDCHECK = { type: 'object', properties: {
   head: { type: 'string' }, ran: { type: 'boolean' }, passed: { type: 'boolean' }, output: { type: 'string' },
 }, required: ['head', 'ran', 'passed', 'output'] }
@@ -228,6 +233,34 @@ function recheckPrompt(since) {
   ].join('\n\n')
 }
 
+// The checks ran before the review fixes, so the last fix reached pr-ready
+// with no make check and no per-commit go test (pr-ready of #472: an unused
+// test helper failed lint, and a commit failed go test alone). rebase.py
+// onto the branch's own base is only the fold and go test on each folded
+// commit; with --dry-run yes it moves no branch. A slice's claim is on
+// origin: rebase.py takes it with --pushed-brief yes, which fetches origin
+// first. rebase.py runs before make check, whose tidy check can leave go.mod
+// and go.sum changed, which rebase.py would refuse as a dirty tree.
+function finalCheckPrompt() {
+  const flags = FIX ? '--no-fetch yes' : '--pushed-brief yes'
+  return [
+    'Run the final checks of one branch, after its review fixes, and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
+    'In this order, each to its end whatever the one before did: first the fold and `go test` on each commit, in a scratch worktree, moving no branch: `mkdir -p -m 700 ~/.local/state/apron-tui/chain && S=$(mktemp -d ~/.local/state/apron-tui/chain/rebase-XXXXXX) && python3 -I -B ' + WT + '/.claude/scripts/rebase.py --worktree ' + WT + ' --scratch "$S/wt" --onto ' + A.base + ' --dry-run yes ' + flags + '`; then `make check` in the worktree.',
+    'Run every command in the foreground, one after the other: no `run_in_background`, no `&`, the longest Bash timeout (10 minutes). A command the harness moves to the background on its own is waited for until it exits, never run again, and nothing runs beside it. Nothing of yours is still running when you return.',
+    'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for rebase.py, its `verdict`, and for a red one the commit that failed with its subject and `go_test` lines, the conflict\'s files, or the refusal. `green` is true only when both passed.',
+    DATA,
+  ].join('\n\n')
+}
+
+function fixFinalPrompt(final) {
+  return [
+    'The final checks of this branch, run after its review fixes, are red. Find the cause and fix it. ' + WHERE,
+    'Each fix is a fixup (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds): ' + FIXUP_TARGET + '. A commit that fails `go test` on its own (rebase.py\'s `fail`) needs a fixup of that commit that makes it pass without conflicting with a later commit at the fold; when the part it lacks sits in a later commit\'s lines, so that only moving lines between commits would do, leave it and say so in `summary`: the planner rearranges the commits in pr-ready. A rebase.py refusal (it exits 2 with no `verdict`: a dirty tree, an upstream, a stale fetch, a branch to merge main into) is not the branch\'s to fix: take none of the steps it names (no merge, no fetch, no upstream or branch change), leave it and say so in `summary`.' + FIX_LANE + ' Run the red command again before you end.',
+    NO_STOP, LIMITS, TRAILER, DATA,
+    'The red steps:\n' + redSteps(final),
+  ].join('\n\n')
+}
+
 // A fixer can change a `.hc` scenario after the checks ran it (pr-ready of
 // #437: a `see` line no screen reaches). `since` is the commit the checks
 // ran on; a malformed one falls back to the branch's base, which reruns any
@@ -246,7 +279,7 @@ function handcheckPrompt(since) {
 // a workflow run".
 const out = {
   status: 'built', stage: '', reason: '', kind: A.kind, worktree: WT, brief: A.brief,
-  spec_paths: [], build: null, checks: null, checklist: null, by_hand: [], reviews: [], not_run: [], fixes: [], handcheck: null, questions: [],
+  spec_paths: [], build: null, checks: null, checklist: null, by_hand: [], reviews: [], not_run: [], fixes: [], final_check: null, handcheck: null, questions: [],
   next: 'pr-ready, "After a workflow run", in this session: the fold and rebase, mark-ready.sh, the description, the push and the PR',
 }
 function end(status, stage, reason) {
@@ -264,11 +297,28 @@ async function fix(label, found, what) {
   return f
 }
 
-// After the last fix: the hand check again when a fixer committed after the
-// checks (its `head` moved). A red one ends the run `red`, as red checks do.
-async function handcheckAgain() {
+// After the last fix, when a review fixer committed after the checks (its
+// `head` moved): the final check, with one fix round, then the hand check
+// again. A red one ends the run `red`, as red checks do.
+async function afterFixes() {
   const last = out.fixes.filter(f => f.name !== 'fix checks').pop()
   if (!last || last.head === checks.head) return out
+  phase('Final check')
+  const FINAL_OPTS = { label: 'final check', phase: 'Final check', model: 'sonnet', schema: FINAL }
+  let final = await agent(finalCheckPrompt(), FINAL_OPTS)
+  if (final && !final.green) {
+    log('final check red: one fix round')
+    out.final_check = final
+    const f = await agent(fixFinalPrompt(final), { label: 'fix final check', phase: 'Final check', agentType: 'builder', schema: FIXES })
+    if (!f) return end('stopped', 'final check', 'the final check is red and its fixer did not return')
+    out.fixes.push({ name: 'fix final check', ...f }); ask(f)
+    final = await agent(finalCheckPrompt(), FINAL_OPTS)
+  }
+  if (!final) { out.final_check = null; out.not_run.push('final check') }
+  else {
+    out.final_check = final
+    if (!final.green) return end('red', 'final check', 'the final check is red after one fix round')
+  }
   phase('Hand check')
   const hc = await agent(handcheckPrompt(checks.head), { label: 'hand check', phase: 'Hand check', model: 'sonnet', schema: HANDCHECK })
   out.handcheck = hc
@@ -336,7 +386,7 @@ if (!found.length) return out
 phase('Fix')
 const fixed = await fix('fix', found, 'the checklist pass and the reviews')
 if (!fixed) return end('stopped', 'fix', 'the fixer did not return; the findings are in reviews and checklist')
-if (!fixed.nontest_changed) return await handcheckAgain()
+if (!fixed.nontest_changed) return await afterFixes()
 
 // pr-ready, step 4: a re-check of the fixes, then a second code review of
 // the final diff, each with one fix round; there is no third review.
@@ -357,4 +407,4 @@ else {
     return end('stopped', 're-check', 'the fixer did not return; the findings are in reviews')
   }
 }
-return await handcheckAgain()
+return await afterFixes()

@@ -79,6 +79,13 @@ RED = {"head": HEAD, "green": False,
 LIST_OK = {"head": HEAD, "items": [{"id": "C1", "status": "found", "where": "x_test.go:3"}]}
 NONE = {"head": HEAD, "shortstat": "1 file changed", "count": 0, "findings": ""}
 HC_GREEN = {"head": "d" * 40, "ran": True, "passed": True, "output": "3 passed"}
+FINAL_GREEN = {"head": "d" * 40, "green": True,
+               "steps": [{"name": "make check", "pass": True, "output": ""},
+                         {"name": "rebase.py --dry-run yes", "pass": True, "output": "verdict ok"}]}
+FINAL_RED = {"head": "d" * 40, "green": False,
+             "steps": [{"name": "make check", "pass": False, "output": "unused: func helper"},
+                       {"name": "rebase.py --dry-run yes", "pass": False,
+                        "output": "verdict fail: 1a2b3c feat(client): mention event, go test red"}]}
 FIXED = {"head": HEAD, "nontest_changed": False, "fixed": [], "deferred": [], "dropped": [],
          "nits_fixed": 0, "nits_dropped": 0, "questions": [], "summary": "nothing to fix"}
 
@@ -119,9 +126,19 @@ def data_list(sentence):
     return [i.strip() for i in re.split(r",| and ", head) if i.strip()]
 
 
+def final_fixed(**over):
+    # A review fix that moved head, a red final check, and its fixer: the
+    # path on which the 'fix final check' builder starts.
+    moved = dict(FIXED, head="d" * 40, fixed=["F1"])
+    return clean(**dict({"code review": finding("F1"), "fix": moved,
+                         "final check": [{"__seq": 1}, FINAL_RED, FINAL_GREEN],
+                         "fix final check": dict(moved, head="e" * 40),
+                         "hand check": HC_GREEN}, **over))
+
+
 def clean(**over):
     r = {"build": BUILD, "checks": GREEN, "checklist": LIST_OK,
-         "code review": NONE, "security review": NONE}
+         "code review": NONE, "security review": NONE, "final check": FINAL_GREEN}
     r.update(over)
     return r
 
@@ -403,7 +420,7 @@ class BriefToPr(unittest.TestCase):
         fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
         results = clean(**{"code review": finding("F1"), "fix": fixed, "hand check": HC_GREEN})
         out = self.run_script(FIX_ARGS, results)
-        self.assertEqual(self.labels(out)[-2:], ["fix", "hand check"])
+        self.assertEqual(self.labels(out)[-3:], ["fix", "final check", "hand check"])
         c = self.call(out, "hand check")
         self.assertEqual(c["phase"], "Hand check")
         self.assertIn("`git -C " + WT + " diff --name-only " + HEAD + "..HEAD -- handcheck/`", c["prompt"])
@@ -419,7 +436,7 @@ class BriefToPr(unittest.TestCase):
                            "second code review": finding("F9"), "fix again": moved,
                            "hand check": HC_GREEN})
         out = self.run_script(FIX_ARGS, results)
-        self.assertEqual(self.labels(out)[-2:], ["fix again", "hand check"])
+        self.assertEqual(self.labels(out)[-3:], ["fix again", "final check", "hand check"])
         self.assertEqual(self.labels(out).count("hand check"), 1)
 
     def test_the_hand_check_runs_when_only_the_first_fix_moved_head(self):
@@ -428,7 +445,7 @@ class BriefToPr(unittest.TestCase):
         out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": moved,
                                                  "re-check": NONE, "second code review": NONE,
                                                  "hand check": red}))
-        self.assertEqual(self.labels(out)[-2:], ["second code review", "hand check"])
+        self.assertEqual(self.labels(out)[-3:], ["second code review", "final check", "hand check"])
         r = out["result"]
         self.assertEqual((r["status"], r["stage"]), ("red", "handcheck"))
 
@@ -480,6 +497,111 @@ class BriefToPr(unittest.TestCase):
         self.assertEqual(r["status"], "built")
         self.assertEqual(r["not_run"], ["hand check"])
 
+    def test_a_fix_after_the_checks_gets_the_final_check(self):
+        # pr-ready of #472: the last fix left an unused test helper (lint
+        # red) and a commit that failed go test alone; the run's checks had
+        # run before the fixes, so only mark-ready.sh found them.
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": HC_GREEN}))
+        self.assertEqual(self.labels(out)[-3:], ["fix", "final check", "hand check"])
+        c = self.call(out, "final check")
+        self.assertEqual((c["phase"], c["model"], c["schema"]), ("Final check", "sonnet", True))
+        p = c["prompt"]
+        self.assertIn("`make check`", p)
+        self.assertIn("rebase.py --worktree " + WT + " --scratch \"$S/wt\" --onto " + FIX_ARGS["base"]
+                      + " --dry-run yes --no-fetch yes", p)
+        self.assertNotIn("--pushed-brief", p)
+        r = out["result"]
+        self.assertEqual(r["status"], "built")
+        self.assertEqual(r["final_check"], FINAL_GREEN)
+
+    def test_a_test_only_fix_gets_the_final_check_too(self):
+        # #472's unused helper was test code: nontest_changed false.
+        fixed = dict(FIXED, head="d" * 40, nontest_changed=False, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": HC_GREEN}))
+        self.assertIn("final check", self.labels(out))
+
+    def test_a_slice_final_check_takes_its_claim_into_account(self):
+        # A slice's claim is on origin: rebase.py needs --pushed-brief yes,
+        # which asks origin fresh, so no --no-fetch.
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(SLICE_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                   "spec review": NONE, "hand check": HC_GREEN}))
+        p = self.call(out, "final check")["prompt"]
+        self.assertIn("--onto " + SLICE_ARGS["base"] + " --dry-run yes --pushed-brief yes", p)
+        self.assertNotIn("--no-fetch", p)
+
+    def test_the_final_check_runs_once_after_the_last_fix(self):
+        moved = dict(FIXED, nontest_changed=True, head="d" * 40, fixed=["F1"])
+        results = clean(**{"code review": finding("F1"), "fix": moved,
+                           "re-check": finding("R1"), "fix re-check": moved,
+                           "second code review": finding("F9"), "fix again": moved,
+                           "hand check": HC_GREEN})
+        out = self.run_script(FIX_ARGS, results)
+        self.assertEqual(self.labels(out)[-3:], ["fix again", "final check", "hand check"])
+        self.assertEqual(self.labels(out).count("final check"), 1)
+
+    def test_a_red_final_check_goes_back_to_a_fixer(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        refixed = dict(FIXED, head="e" * 40, fixed=["lint", "layout"])
+        out = self.run_script(FIX_ARGS, clean(**{
+            "code review": finding("F1"), "fix": fixed, "final check": [{"__seq": 1}, FINAL_RED, FINAL_GREEN],
+            "fix final check": refixed, "hand check": HC_GREEN}))
+        self.assertEqual(self.labels(out)[-5:],
+                         ["fix", "final check", "fix final check", "final check", "hand check"])
+        c = self.call(out, "fix final check")
+        self.assertEqual((c["agentType"], c["phase"]), ("builder", "Final check"))
+        self.assertIn("unused: func helper", c["prompt"])
+        self.assertIn("go test red", c["prompt"])
+        self.assertIn("`Co-Authored-By: Claude <model> <noreply@anthropic.com>`", c["prompt"])
+        self.assertIn("Never push, never rebase or amend", c["prompt"])
+        r = out["result"]
+        self.assertEqual(r["status"], "built")
+        self.assertEqual(r["final_check"], FINAL_GREEN)
+        self.assertEqual([f["name"] for f in r["fixes"]], ["fix", "fix final check"])
+
+    def test_a_final_check_red_twice_ends_the_run_red(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(**{
+            "code review": finding("F1"), "fix": fixed, "final check": FINAL_RED,
+            "fix final check": fixed}))
+        self.assertEqual(self.labels(out).count("final check"), 2)
+        self.assertNotIn("hand check", self.labels(out))
+        r = out["result"]
+        self.assertEqual((r["status"], r["stage"]), ("red", "final check"))
+        self.assertEqual(r["final_check"], FINAL_RED)
+
+    def test_dead_final_check_agents_are_reported(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "final check": None, "hand check": HC_GREEN}))
+        r = out["result"]
+        self.assertEqual(r["status"], "built")
+        self.assertEqual(r["not_run"], ["final check"])
+        self.assertIn("hand check", self.labels(out))
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "final check": FINAL_RED, "fix final check": None}))
+        r = out["result"]
+        self.assertEqual((r["status"], r["stage"]), ("stopped", "final check"))
+        self.assertEqual(r["final_check"], FINAL_RED)
+        # The fixer committed, then the second final check died: the first
+        # red result no longer describes the branch.
+        out = self.run_script(FIX_ARGS, final_fixed(**{"final check": [{"__seq": 1}, FINAL_RED, None]}))
+        r = out["result"]
+        self.assertEqual(r["status"], "built")
+        self.assertIsNone(r["final_check"])
+        self.assertEqual(r["not_run"], ["final check"])
+        self.assertIn("hand check", self.labels(out))
+
+    def test_no_commit_after_the_checks_starts_no_final_check(self):
+        for results in (clean(), clean(**{"code review": finding("F1"), "fix": FIXED}),
+                        clean(checks=[{"__seq": 1}, RED, GREEN], **{"fix checks": FIXED})):
+            out = self.run_script(FIX_ARGS, results)
+            self.assertNotIn("final check", self.labels(out))
+            self.assertIsNone(out["result"]["final_check"])
+
     def test_a_review_that_died_is_reported_and_the_run_goes_on(self):
         results = clean(**{"security review": None, "code review": finding("F1"), "fix": FIXED})
         out = self.run_script(FIX_ARGS, results)
@@ -530,6 +652,10 @@ class BriefToPr(unittest.TestCase):
                 self.assertNotIn("introduced the lines", p, label)
             if args is SLICE_ARGS:
                 self.assertIn("unless a later commit changed that line", self.call(out, "fix")["prompt"])
+            out = self.run_script(args, final_fixed(**({"spec review": NONE} if args is SLICE_ARGS else {})))
+            p = self.call(out, "fix final check")["prompt"]
+            self.assertIn("the newest commit that last changed any of its lines", p)
+            self.assertIn("`git -C " + wt + " log -L<start>,<end>:<file> " + args["base"] + "..HEAD`", p)
 
     def test_every_committing_agent_gets_the_trailer_and_no_session_link(self):
         # The user's instructions forbid a session link in a commit
@@ -546,6 +672,11 @@ class BriefToPr(unittest.TestCase):
                 self.assertIn("a `BREAKING CHANGE:` line next to it only where CLAUDE.md asks", p, label)
             for label in ("checks", "checklist", "code review", "security review"):
                 self.assertNotIn("Co-Authored-By", self.call(out, label)["prompt"], label)
+            out = self.run_script(args, final_fixed(**({"spec review": NONE} if args is SLICE_ARGS else {})))
+            p = self.call(out, "fix final check")["prompt"]
+            self.assertIn("`Co-Authored-By: Claude <model> <noreply@anthropic.com>`", p)
+            self.assertIn("no `Claude-Session` line and no claude.ai session link", p)
+            self.assertNotIn("Co-Authored-By", self.call(out, "final check")["prompt"])
 
     def test_builder_prompts_keep_builder_md_wording(self):
         # .claude/agents/builder.md is the home of the builder's rules; the
@@ -561,8 +692,9 @@ class BriefToPr(unittest.TestCase):
         for args in (FIX_ARGS, SLICE_ARGS):
             r = dict(results, **({"spec review": NONE} if args is SLICE_ARGS else {}))
             out = self.run_script(args, r)
-            for label in ("build", "fix checks", "fix"):
-                p = plain(self.call(out, label)["prompt"])
+            final = self.run_script(args, final_fixed(**({"spec review": NONE} if args is SLICE_ARGS else {})))
+            for label, run in (("build", out), ("fix checks", out), ("fix", out), ("fix final check", final)):
+                p = plain(self.call(run, label)["prompt"])
                 for anchor in BUILDER_ANCHORS:
                     found = [s for s in rules if s.startswith(anchor)]
                     self.assertEqual(len(found), 1, anchor)
@@ -578,8 +710,9 @@ class BriefToPr(unittest.TestCase):
             "fix checks": FIXED, "code review": finding("F1"), "fix": changed,
             "re-check": finding("R1"), "fix re-check": changed,
             "second code review": finding("F9"), "fix again": changed})
-        out = self.run_script(FIX_ARGS, results)
-        for c in out["calls"]:
+        calls = self.run_script(FIX_ARGS, results)["calls"] + self.run_script(FIX_ARGS, final_fixed())["calls"]
+        self.assertIn("fix final check", [c["label"] for c in calls])
+        for c in calls:
             for m in re.finditer(r"`git (?!-C )[^`]*`", c["prompt"]):
                 # `git commit --fixup=<sha>` names a form, not a command to run as is.
                 self.assertIn("--fixup", m.group(0), c["label"] + ": " + m.group(0))

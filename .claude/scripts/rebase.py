@@ -8,7 +8,11 @@ Usage:
 
 Only the planner runs it, by hand: once in pr-ready, before the PR
 opens, and before a build only when the builder can't go on against
-its base (a check red on base that main has fixed); never an agent. A branch with an
+its base (a check red on base that main has fixed); never an agent,
+except a --dry-run yes, which moves no branch: the brief-to-pr
+workflow's final check runs one onto the branch's own base after the
+review fixes, with --no-fetch yes for a fix and --pushed-brief yes
+(which fetches origin) for a slice (docs/PROCESS.md, "The workflow"). A branch with an
 upstream, or on origin (pushed: a claim, a draft or an open PR), is
 refused: once pushed, merge main in, and only if it conflicts
 (CONTRIBUTING.md).
