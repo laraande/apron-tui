@@ -179,7 +179,7 @@ func (s *Store) trimMessage(roomID string, id LogID, m *Message) {
 	if m.Moved {
 		s.remember(id, trimmed{m.Log, roomID})
 	}
-	delete(s.homed[roomID], id)
+	s.unhome(roomID, id)
 	delete(s.msgs, id)
 	s.bytes -= msgSize(m)
 	s.touch(roomID, id)

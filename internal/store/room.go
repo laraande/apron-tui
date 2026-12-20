@@ -407,6 +407,35 @@ func (r *room) members() map[string]jsontext.Value {
 	return cur
 }
 
+// Senders returns the distinct user_ids that wrote the messages homed in
+// the room (the snapshots' from), by user_id, skipping those whose newest
+// membership seen is a leave, and reading at most maxVisits of them: it
+// returns the users kept and how many it read (a user skipped is read too).
+// The set is kept as messages apply and drop, so the work is bounded by
+// maxVisits, not by the messages held, and what is kept past the bound is
+// the same set at every call (slice M3.3a1, B2, B8: the fallback of a room
+// with no member list). An empty from is no sender.
+func (s *Store) Senders(roomID string, maxVisits int) (uids []string, visited int) {
+	ss := s.senders[roomID]
+	if ss == nil || maxVisits <= 0 {
+		return nil, 0
+	}
+	r := s.rooms[roomID]
+	for _, uid := range ss.sorted {
+		if visited >= maxVisits {
+			break
+		}
+		visited++
+		if r != nil {
+			if ms, ok := r.mships[uid]; ok && !ms.joined {
+				continue // the newest membership seen is a leave
+			}
+		}
+		uids = append(uids, uid)
+	}
+	return uids, visited
+}
+
 // MembersListed reports whether a complete member list of the room was
 // given (room_list or room_update joined, §4.2.2): memberships alone are
 // only the changes that were seen.

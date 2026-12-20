@@ -52,7 +52,7 @@ type Post struct {
 	Format string
 	// ReplyTo is the message_id it replies to; "" for none.
 	ReplyTo string
-	// Mentions are user_ids; none until M3.
+	// Mentions are the user_ids of the members the text names (M3.3a1).
 	Mentions []string
 }
 
@@ -64,7 +64,8 @@ type Command struct {
 	// Text is the line as typed, slash included; line breaks are kept
 	// (N144).
 	Text string
-	// Mentions are user_ids; none until the mentions slice.
+	// Mentions are the user_ids of every @ token of the line, members or not
+	// (M3.3a1, N167).
 	Mentions []string
 }
 

@@ -138,9 +138,10 @@ func (a *actor) signedIn(res json.RawMessage) (token string, err error) {
 	return r.Token, nil
 }
 
-// guest signs in as a new guest with a display name.
-func (a *actor) guest(display string) error {
-	res, err := a.call("auth", map[string]any{"scheme": "guest", "name": display})
+// guest signs in as a new guest with a display name, asking for userID
+// when it is not empty (spec 3.2); the server may give another.
+func (a *actor) guest(display, userID string) error {
+	res, err := a.call("auth", withUserID(map[string]any{"scheme": "guest", "name": display}, userID))
 	if err != nil {
 		return err
 	}
@@ -150,7 +151,8 @@ func (a *actor) guest(display string) error {
 
 // email signs in by email: it asks for a code, waits for code(addr) to
 // return it (the test server writes it to its log), and approves. It
-// returns the session token.
+// returns the session token. A userID that is not empty goes with both
+// requests (spec 3.2); the server may give another.
 //
 // A server limits how often it emails one address (aprond: once in
 // 30 s), so a second sign-in with one address is refused with
@@ -159,9 +161,9 @@ func (a *actor) guest(display string) error {
 // emailTries times in all; a wait longer than maxEmailWait (aprond's
 // hourly limit) fails at once. Either way the error is the server's,
 // with why the runner stopped.
-func (a *actor) email(addr string, code func(addr string) (string, error)) (string, error) {
+func (a *actor) email(addr, userID string, code func(addr string) (string, error)) (string, error) {
 	for try := 1; ; try++ {
-		_, err := a.call("auth", map[string]any{"scheme": "email", "email": addr})
+		_, err := a.call("auth", withUserID(map[string]any{"scheme": "email", "email": addr}, userID))
 		if err == nil {
 			break
 		}
@@ -182,7 +184,7 @@ func (a *actor) email(addr string, code func(addr string) (string, error)) (stri
 	if err != nil {
 		return "", err
 	}
-	res, err := a.call("auth", map[string]any{"scheme": "email", "token": c})
+	res, err := a.call("auth", withUserID(map[string]any{"scheme": "email", "token": c}, userID))
 	if err != nil {
 		return "", err
 	}
@@ -191,6 +193,14 @@ func (a *actor) email(addr string, code func(addr string) (string, error)) (stri
 		err = fmt.Errorf("%s: email sign-in returned no token", a.name)
 	}
 	return tok, err
+}
+
+// withUserID adds a requested user_id to auth params, when there is one.
+func withUserID(p map[string]any, userID string) map[string]any {
+	if userID != "" {
+		p["user_id"] = userID
+	}
+	return p
 }
 
 const (

@@ -88,8 +88,8 @@ and adds something the user can run or check.
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | done |
 | **M2.5** | Tooling, alongside the M2 review and the first M3 PRs (it holds neither back): the docs describe how work is done now (`docs/PROCESS.md`); the parked slice-build chain's machinery removed; the gaps it left closed; a thin workflow from a brief to an open PR (`docs/TOOLING.md`, "Now") — sliced | One real backlog bug goes from its fix brief to an open PR in a single run | done |
 | **M3.1** | After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands and completion; rooms not joined, `/join` and `/leave` — sliced | Each feature as it lands | done |
-| **M3.2** | Room management: `/create`, `/create-private`, `/rename`, `/topic`, `/invite`, `/remove` (DESIGN §8.15) — sliced | `/create` a room and rename it | in progress |
-| **M3.3** | Mentions: `@` completion and `body.mentions` — sliced | Mention someone; their client counts it | next |
+| **M3.2** | Room management: `/create`, `/create-private`, `/rename`, `/topic`, `/invite`, `/remove` (DESIGN §8.15) — sliced | `/create` a room and rename it | done |
+| **M3.3** | Mentions: `@` completion and `body.mentions` — sliced | Mention someone; their client counts it | in progress |
 | **M3.4** | Replies: `r`, the reply bar, long messages folded — sliced | Reply to a message | next |
 | **M3.5** | Edit and delete, moving a message — sliced | Edit and delete your message | next |
 | **M3.6** | Reactions: the `+` picker — sliced | React to a message | next |
@@ -474,6 +474,27 @@ criteria went to b2 and b3 (the user).
 2026-12-16, b2's command log moved to a new row b4, for b2's size;
 b2 keeps its criteria (the user).
 
+### M3.2: room management
+
+Agreed 2026-12-18 (the user), at the increment's start: four slices,
+one PR each, in the table's order; a5 split from a4 on 2026-12-19, so
+five now. a1 holds the client's writes and draws nothing; a2 to a5 add
+the commands (a5 the lookup by name for a4's), named as DESIGN §8.15
+says:
+the familiar chat words, chosen on the mockup
+`docs/mockups/m3.2-room-management.html` (2026-12-18). The user expects
+to revisit the names, so each slice keeps a command's name in one place
+(the command table, the help, README and the goldens), and the client's
+writes never depend on it. The mockup's decisions hold for a2 to a5.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a1** client writes | `internal/client`, no UI: `room_set` creating a room (top-level, private, or a thread for M3.7a) and changing a room's title or description, sending only the fields given (`""` clears), and `room_join` and `room_leave` with a `user_id`, to add or remove someone, as outbox writes with their end events: a change checks the room's record and sends nothing when it holds, an add or remove is never checked against the members held (spec 4.2.2, 4.2.4; DESIGN §5.4). The session fixture `rooms.json` runs, and `request-errors.json`'s createRoom. Mockup `docs/mockups/m3.2-room-management.html` (agreed 2026-12-18), for a1 to a4 | item 19 (`rooms.json`, `request-errors.json`'s createRoom) | done; brief `docs/briefs/M3.2a1.md`; closes item 19 (`rooms.json`, createRoom) | #419 |
+| **a2** `/create` | After a1. `/create <title>` and `/create-private <title>` on the server in view (DESIGN §8.15), local with `rooms` and sent as a `command` without it (N116); one leading `#` dropped; the new room opens through d4's follow; the private-room check (N124); `unsupported` shown, not retried | item 15 (creating a room, the private-room check; N124) | done; brief `docs/briefs/M3.2a2.md`; closes item 15 (creating a room, the private-room check; N124) | #433 |
+| **a3** `/rename`, `/topic` | After a2. `/rename <title>` and `/topic [text]` on the room or thread in view, sending only the changed field; the value it has already sends nothing; `/topic` with no text clears and says what it held (DESIGN §8.15); local with `rooms`, a `command` without (N116) | item 15 (renaming and describing a room) | done; brief `docs/briefs/M3.2a3.md`; closes item 15 (renaming and describing a room) | #440 |
+| **a4** `/invite`, `/remove` | After a3. `/invite @user` and `/remove @user` by `user_id` (one leading `@` dropped, a valid ID sent as typed) as `room_join` and `room_leave` with `user_id`; no question before `/remove`; `/remove` of yourself points at `/leave`; `unsupported` in words of its own, not retried (N126); local with `rooms`, a `command` without (N116); the lookup by name is a5's (split agreed 2026-12-19) | item 15 (adding and removing people; N126) | done; brief `docs/briefs/M3.2a4.md`; closes item 15 (adding and removing people by user_id; N126) | #451 |
+| **a5** lookup by name | After a4. DESIGN §8.15's lookup of a person for `/invite` and `/remove`: `user_id` exactly, then the name the client keeps, case ignored, among the members of the current server's rooms it holds, through a bounded people index in the client; two matches name the IDs; the kept name in the texts | item 15 (the lookup of a person by name) | done; brief `docs/briefs/M3.2a5.md`; closes item 15 (the lookup of a person by name) | #457 |
+
 ### Other work
 
 | PR | What landed |
@@ -504,28 +525,23 @@ b2 keeps its criteria (the user).
 | #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 
-## Now: M3.2, room management
+## Now: M3.3, mentions
 
-Agreed 2026-12-18 (the user), at the increment's start: four slices,
-one PR each, in the table's order; a5 split from a4 on 2026-12-19, so
-five now. a1 holds the client's writes and draws nothing; a2 to a5 add
-the commands (a5 the lookup by name for a4's), named as DESIGN §8.15
-says:
-the familiar chat words, chosen on the mockup
-`docs/mockups/m3.2-room-management.html` (2026-12-18). The user expects
-to revisit the names, so each slice keeps a command's name in one place
-(the command table, the help, README and the goldens), and the client's
-writes never depend on it. The mockup's decisions hold for a2 to a5.
+Agreed 2026-12-19 (the user), at the increment's start: three slices,
+one PR each, in the table's order. a1 sends mentions and highlights
+them in the input, a2 adds the `@` popup, a3 shows mentions in
+messages. Mockup `docs/mockups/m3.3-mentions.html`, style A chosen
+(2026-12-19): a mention cyan, one of you yellow reverse video; its
+decisions hold for a1 to a3.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** client writes | `internal/client`, no UI: `room_set` creating a room (top-level, private, or a thread for M3.7a) and changing a room's title or description, sending only the fields given (`""` clears), and `room_join` and `room_leave` with a `user_id`, to add or remove someone, as outbox writes with their end events: a change checks the room's record and sends nothing when it holds, an add or remove is never checked against the members held (spec 4.2.2, 4.2.4; DESIGN §5.4). The session fixture `rooms.json` runs, and `request-errors.json`'s createRoom. Mockup `docs/mockups/m3.2-room-management.html` (agreed 2026-12-18), for a1 to a4 | item 19 (`rooms.json`, `request-errors.json`'s createRoom) | done; brief `docs/briefs/M3.2a1.md`; closes item 19 (`rooms.json`, createRoom) | #419 |
-| **a2** `/create` | After a1. `/create <title>` and `/create-private <title>` on the server in view (DESIGN §8.15), local with `rooms` and sent as a `command` without it (N116); one leading `#` dropped; the new room opens through d4's follow; the private-room check (N124); `unsupported` shown, not retried | item 15 (creating a room, the private-room check; N124) | done; brief `docs/briefs/M3.2a2.md`; closes item 15 (creating a room, the private-room check; N124) | #433 |
-| **a3** `/rename`, `/topic` | After a2. `/rename <title>` and `/topic [text]` on the room or thread in view, sending only the changed field; the value it has already sends nothing; `/topic` with no text clears and says what it held (DESIGN §8.15); local with `rooms`, a `command` without (N116) | item 15 (renaming and describing a room) | done; brief `docs/briefs/M3.2a3.md`; closes item 15 (renaming and describing a room) | #440 |
-| **a4** `/invite`, `/remove` | After a3. `/invite @user` and `/remove @user` by `user_id` (one leading `@` dropped, a valid ID sent as typed) as `room_join` and `room_leave` with `user_id`; no question before `/remove`; `/remove` of yourself points at `/leave`; `unsupported` in words of its own, not retried (N126); local with `rooms`, a `command` without (N116); the lookup by name is a5's (split agreed 2026-12-19) | item 15 (adding and removing people; N126) | done; brief `docs/briefs/M3.2a4.md`; closes item 15 (adding and removing people by user_id; N126) | #451 |
-| **a5** lookup by name | After a4. DESIGN §8.15's lookup of a person for `/invite` and `/remove`: `user_id` exactly, then the name the client keeps, case ignored, among the members of the current server's rooms it holds, through a bounded people index in the client; two matches name the IDs; the kept name in the texts | item 15 (the lookup of a person by name) | in review; brief `docs/briefs/M3.2a5.md`; closes item 15 (the lookup of a person by name) | #457 |
+| **a1** send | `body.mentions` of a message or a server command: the room's members whose `@user_id` (spec A.3, exact) is in the text; in a public thread its parent's members too; without a complete member list, the users memberships name plus those seen as `from` in the room, never a leaver or `~`; a message never carries a non-member or a look-alike that is not a member, a server command carries every token (N167); never `@&role` (N21) or an `@` inside a URL. The tokens that will be sent are highlighted in the input | item 2 [decision 8, UX-24, P-n4]; item 19 (`membership.json`'s members) | in review; brief `docs/briefs/M3.3a1.md`; closes item 2 and item 19's `membership.json` members [decision 8, UX-24, P-n4] | #465 |
+| **a2** `@` popup | After a1. The room's members, not you, each `@user_id` and name: the ID typed in full, then IDs, then names that start with the text; a look-alike ID marked `[≈]`, `looks like @…`; an ID that can't be typed inserts nothing and says why | item 6 (the popup) [V-S-3] | planned | |
+| **a3** in messages | After a2. `@user_id` shown as written, `(Name)` only when the name is unique and not the ID; look-alike IDs marked `[≈]`; `@&role` dim purple italic; mentions styled from `body.mentions` alone, yours yellow reverse | item 3 [S-M1]; item 6 (message text), with M0's "both marked look-alikes"; the member list's mark: M4; item 19 (`users.json`) | planned | |
 
-## Planned: M3.3 to M3.11
+
+## Planned: M3.4 to M3.11
 
 The rest of M3, agreed 2026-12-16 as rows e to o of M3.1 and made
 increments of their own on 2026-12-18 (the user): one feature each,
@@ -533,14 +549,8 @@ built in this order. Each row is the increment's agreed scope; its
 slice list is proposed at its start, and its table moves under
 `## Now:` then; each row keeps its id, and only its label is shortened
 to its letter (`**a**`). Until then a row is labeled with its full id
-(`**M3.3a**`), which `check_brief.py` reads and the Pages index leaves
+(`**M3.4a**`), which `check_brief.py` reads and the Pages index leaves
 out. Item numbers are those of "Design coverage", M3.
-
-### M3.3: mentions
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **M3.3a** mentions | `@` completion; a mention shown as typed; `body.mentions` from members only, never a look-alike or `@&role`; `@mallory` shown as `@mallory`; an ID with a zero-width character inserts nothing and says why; look-alikes marked in the popup and in message text (the member list's mark comes with M4's member list) | item 2 [decision 8, UX-24, P-n4]; item 3 [S-M1]; item 6 [V-S-3], but the member list (M4), with M0's "both marked look-alikes"; item 19 (`users.json`, `membership.json`'s members) | planned | |
 
 ### M3.4: replies
 
@@ -845,20 +855,20 @@ places lists each part.
 ### M3
 
 All open but item 9's view part; the slice each goes to is in brackets
-(the slice lists of "Done", "Now" and "Planned: M3.3 to M3.11"):
+(the slice lists of "Done", "Now" and "Planned: M3.4 to M3.11"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
    b3; M3.5a, M3.9b)
 2. Mentions in `body.mentions`, look-alikes not [decision 8, UX-24, P-n4].
-   (M3.3a)
-3. `@mallory` shown as `@mallory` [S-M1]. (M3.3a)
+   (M3.3a1)
+3. `@mallory` shown as `@mallory` [S-M1]. (M3.3a3)
 4. Edit sends no `ext`; `ext:settings` ignored [P-m7]. (M3.5a)
 5. Queued edit and reaction against the current state; a lost edit result [P-M2,
    V-P-6]. (M3.5a edit; M3.6a reaction)
 6. Completion with zero-width and look-alike IDs; look-alikes marked in the
    popup, the member list, and message text (also the M0 "both marked
-   look-alikes" part) [V-S-3]. (M3.3a; the member list: M4)
+   look-alikes" part) [V-S-3]. (M3.3a2 popup, a3 text; the member list: M4)
 7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13]; `/keys`
    opens the help and the help lists the commands that run locally (rows
    with a `run`).
@@ -891,8 +901,8 @@ All open but item 9's view part; the slice each goes to is in brackets
 18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
     UX-N-f). (M3.11a)
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
-    `status.json`'s idle cases. (M3.1b2, d1; M3.2a1, M3.3a, M3.5a, M3.6a, M3.7a,
-    M3.9a, M3.9b: each slice's row names its fixtures)
+    `status.json`'s idle cases. (M3.1b2, d1; M3.2a1, M3.3a1, a3, M3.5a, M3.6a,
+    M3.7a, M3.9a, M3.9b: each slice's row names its fixtures)
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a OSC 52; M3.1c1 `Esc`
     delay)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.

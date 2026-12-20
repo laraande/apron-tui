@@ -826,3 +826,145 @@ func TestLoadMouse(t *testing.T) {
 		}
 	}
 }
+
+// pad returns head, then comment lines, then tail, with the comment
+// lines making exactly size bytes before tail: a cut at size ends on a
+// line break, so the part before it still parses.
+func pad(t *testing.T, head string, size int, tail string) string {
+	t.Helper()
+	var b strings.Builder
+	b.WriteString(head)
+	for b.Len() < size {
+		n := min(size-b.Len(), 80)
+		if size-b.Len()-n == 1 {
+			n-- // leave 2 for the last line, not 1
+		}
+		if n < 2 {
+			t.Fatalf("pad: %d bytes left, too few for a comment line", n)
+		}
+		b.WriteString("#" + strings.Repeat("x", n-2) + "\n")
+	}
+	if b.Len() != size {
+		t.Fatalf("pad: %d bytes, want %d", b.Len(), size)
+	}
+	return b.String() + tail
+}
+
+// A servers.toml past the limit is refused, not read cut: cut at a line
+// break it parsed, and UpdateServers wrote the shorter list back, losing
+// the servers past the limit (the BACKLOG bug).
+func TestUpdateServersRefusesOversized(t *testing.T) {
+	d := cfgDir(t)
+	path := filepath.Join(d, ServersFile)
+	body := pad(t, "[[server]]\naddress = \"wss://a.example/ws\"\n", maxFile,
+		"[[server]]\naddress = \"wss://b.example/ws\"\n")
+	write(t, path, body, 0o600)
+	if _, err := Load(d); err == nil || !strings.Contains(err.Error(), path+" is larger than 1 MiB") {
+		t.Errorf("Load: %v, want %q", err, path+" is larger than 1 MiB")
+	}
+	err := UpdateServers(d, func(s []Server) ([]Server, bool) {
+		return append(s, Server{"wss://c.example/ws"}), true
+	})
+	if err == nil || !strings.Contains(err.Error(), path+" is larger than 1 MiB") {
+		t.Errorf("UpdateServers: %v, want %q", err, path+" is larger than 1 MiB")
+	}
+	if got, _ := os.ReadFile(path); string(got) != body {
+		t.Errorf("servers.toml rewritten: %d bytes, want the %d it had", len(got), len(body))
+	}
+}
+
+// A config.toml past the limit is refused too; one of exactly the limit
+// still loads.
+func TestLoadSettingsSizeLimit(t *testing.T) {
+	d := cfgDir(t)
+	path := filepath.Join(d, ConfigFile)
+	write(t, path, pad(t, "idle_after = \"15m\"\n", maxFile, ""), 0o600)
+	if c, err := LoadSettings(d); err != nil || c.IdleAfter != 15*time.Minute {
+		t.Fatalf("exactly the limit: idle_after %v, %v", c.IdleAfter, err)
+	}
+	write(t, path, pad(t, "idle_after = \"15m\"\n", maxFile, "#\n"), 0o600)
+	if _, err := LoadSettings(d); err == nil || !strings.Contains(err.Error(), path+" is larger than 1 MiB") {
+		t.Errorf("past the limit: %v", err)
+	}
+}
+
+// Recheck sees a change past the limit: it read the same cut bytes and
+// said unchanged.
+func TestRecheckSeesChangePastLimit(t *testing.T) {
+	d := cfgDir(t)
+	path := filepath.Join(d, ConfigFile)
+	head := pad(t, "idle_after = \"15m\"\n", maxFile, "")
+	write(t, path, head, 0o600)
+	was, err := Load(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ch := Recheck(d, was); ch.Changed || ch.Err != nil {
+		t.Errorf("unchanged at the limit: %+v", ch)
+	}
+	write(t, path, head+"idle_after = \"20m\"\n", 0o600)
+	if ch := Recheck(d, was); !ch.Changed || ch.Err == nil || !ch.Settings ||
+		!strings.Contains(ch.Err.Error(), path+" is larger than 1 MiB") {
+		t.Errorf("changed past the limit: %+v", ch)
+	}
+}
+
+// Recheck sees a config.toml made past the limit where Load found none:
+// the size refusal is a file that is there, not one that is missing.
+func TestRecheckSeesNewFilePastLimit(t *testing.T) {
+	d := cfgDir(t)
+	was, err := Load(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(d, ConfigFile), pad(t, "idle_after = \"15m\"\n", maxFile, "#\n"), 0o600)
+	if ch := Recheck(d, was); !ch.Changed || ch.Err == nil || !ch.Settings {
+		t.Errorf("new file past the limit: %+v", ch)
+	}
+}
+
+// A servers.toml of exactly the limit, its last server ending at it,
+// loads with every server.
+func TestLoadServersAtLimit(t *testing.T) {
+	d := cfgDir(t)
+	last := "[[server]]\naddress = \"wss://b.example/ws\"\n"
+	body := pad(t, "[[server]]\naddress = \"wss://a.example/ws\"\n", maxFile-len(last), last)
+	if len(body) != maxFile {
+		t.Fatalf("body %d bytes, want %d", len(body), maxFile)
+	}
+	write(t, filepath.Join(d, ServersFile), body, 0o600)
+	c, err := Load(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Server{{"wss://a.example/ws"}, {"wss://b.example/ws"}}
+	if !reflect.DeepEqual(c.Servers, want) {
+		t.Errorf("servers %v, want %v", c.Servers, want)
+	}
+}
+
+func TestPadLeavesNoOneByteLine(t *testing.T) {
+	for _, head := range []string{"", "x\n", strings.Repeat("y", 54) + "\n"} {
+		for _, size := range []int{len(head) + 81, len(head) + 161, maxFile} {
+			if got := pad(t, head, size, ""); len(got) != size {
+				t.Errorf("pad(%d, %d): %d bytes", len(head), size, len(got))
+			}
+		}
+	}
+}
+
+// Recheck sees a config.toml made where Load found none even when it
+// cannot be read (here a directory): only a missing file is missing.
+func TestRecheckSeesNewUnreadableFile(t *testing.T) {
+	d := cfgDir(t)
+	was, err := Load(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(d, ConfigFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if ch := Recheck(d, was); !ch.Changed || ch.Err == nil || !ch.Settings {
+		t.Errorf("new unreadable config.toml: %+v", ch)
+	}
+}

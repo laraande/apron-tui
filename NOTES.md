@@ -117,7 +117,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom`, `TestServerLogCapabilitiesChanged`, `TestN19_CapabilitiesNotComparedBeforeLive`, `TestN19_RoomlessReducedFrameLogsEachConnection`, `TestServerLogCapabilitiesComparedRaw` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet; documented, not observed: aprond's SERVER.md (apron-server-go `3b08304`) says a server without guests (`--disable-guests`, or a sign-in allowlist) sends a reduced frame before sign-in and the whole one after it |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
-| N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
+| N21 | Who expands `@&role` into mentions | upstream | M3 | `TestN21_RoleSentAsText` | open, interim; the input shows `@&role` plain and sends it as text, with a member of that name too, M3.3a1, 2026-12-19 |
 | N22 | `~server` notice for an unjoined room | observe | M2 | `TestN22_UnlistedServerNoticeLogged` | open, interim |
 | N23 | Is `write_url` always same-origin? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
 | N24 | When a backward history page is invalid | upstream | M0 | `TestN24_BackwardNewestPageWithMoreIsValid`, `TestN24_BackwardPagePastBeforeIsInvalid`, `TestN24_ForwardLastPagePastBeforeAccepted` | open, interim |
@@ -176,7 +176,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`, `TestAddServerHidesAddressQuery`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms` | open, interim (as the web client, the user's call, 2026-12-03) |
 | N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`, `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`, `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`, `TestN79_AddServerNeverMatchesABadRow`, `TestN79_OnlyBadEntriesOpenTheUI`, `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UISignInNamesNoFlag`, `TestN79_UIYesLine`, `TestN79_UIYesDials`, `TestN79_FlagLineWinsOverUIYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
-| N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
+| N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom`, `TestN80_ThreadMentionsUseDirectParentOnly` | open, interim; a public thread counts its direct parent's members for a mention, not a grandparent's, and a parent the client does not hold counts no one, M3.3a1, 2026-12-19 (the user's OK) |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
@@ -212,7 +212,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow`, `TestN141_IntentResentUnchangedAfterWait` | open, interim; a write that sets state goes again after the wait with the same `id` and params, checked first (N141); clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_OtherUserWrittenMayHaveBeenSent`, `TestLeaveQuestionKeepsItsAccount` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>`; the `/leave` question's `y` under another `user_id` sends nothing: `nothing sent: you are signed in as another account now`, M3.1d2, 2026-12-18, the text agreed by the user, 2026-12-18 |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
-| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame`, `TestStatusLinesWithoutStatus`, `TestN116_StartOfLocalNameCompletes`, `TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`, `TestN116_JoinIsLocal`, `TestN116_CreateIsLocal`, `TestN116_RenameTopicLocal`, `TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16; `/nick`, and `/status`, `/mute`, `/unmute` unless the frame lacks `status` and the server has commands, run in the client as the requests they match (§4.1's own case, no departure), M3.1b3, 2026-12-16 (`TestStatusLinesWithoutStatus`); a line that is a strict start of a local command's name (`/set`, `/re`) completes on Enter and sends nothing, the server's command of that name reached by `Esc`, then Enter, or with more words, M3.1c1, 2026-12-17 (`TestN116_StartOfLocalNameCompletes`); the same for a strict start of a listed server command's name (`/emb` puts `/embed-terminal `; the name in full sends it), M3.1c4, 2026-12-17 (`TestN116_StartOfServerNameCompletes`); `/leave` local as `room_leave` where the frame has `rooms` or is not known yet (§4.1's own case), and `/leave` with words after it refused, never sent (a departure: a server's `/leave <words>` cannot be reached while the frame has `rooms`), M3.1d2, 2026-12-18 (`TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`); `/join <name>` local as `room_join` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.1d3, 2026-12-18 (`TestN116_JoinIsLocal`); `/create <title>` and `/create-private <title>` local as `room_set` creating a room where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a2, 2026-12-18 (`TestN116_CreateIsLocal`); `/rename <title>` and `/topic [text]` local as `room_set` changing the room in view where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a3, 2026-12-19 (`TestN116_RenameTopicLocal`); `/invite @user` and `/remove @user` local as `room_join` and `room_leave` with a `user_id` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), and `/invite` in full then Enter runs the local command where the server lists a longer name that starts with it (aprond's `/invite-device`), M3.2a4, 2026-12-19 (`TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull`) |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame`, `TestStatusLinesWithoutStatus`, `TestN116_StartOfLocalNameCompletes`, `TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`, `TestN116_JoinIsLocal`, `TestN116_CreateIsLocal`, `TestN116_RenameTopicLocal`, `TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16; `/nick`, and `/status`, `/mute`, `/unmute` unless the frame lacks `status` and the server has commands, run in the client as the requests they match (§4.1's own case, no departure), M3.1b3, 2026-12-16 (`TestStatusLinesWithoutStatus`); a line that is a strict start of a local command's name (`/set`, `/re`) completes on Enter and sends nothing, the server's command of that name reached by `Esc`, then Enter, or with more words, M3.1c1, 2026-12-17 (`TestN116_StartOfLocalNameCompletes`); the same for a strict start of a listed server command's name (`/emb` puts `/embed-terminal `; the name in full sends it), M3.1c4, 2026-12-17 (`TestN116_StartOfServerNameCompletes`); `/leave` local as `room_leave` where the frame has `rooms` or is not known yet (§4.1's own case), and `/leave` with words after it refused, never sent (a departure: a server's `/leave <words>` cannot be reached while the frame has `rooms`), M3.1d2, 2026-12-18 (`TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`); `/join <name>` local as `room_join` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.1d3, 2026-12-18 (`TestN116_JoinIsLocal`); `/create <title>` and `/create-private <title>` local as `room_set` creating a room where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a2, 2026-12-18 (`TestN116_CreateIsLocal`); `/rename <title>` and `/topic [text]` local as `room_set` changing the room in view where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a3, 2026-12-19 (`TestN116_RenameTopicLocal`); `/invite @user` and `/remove @user` local as `room_join` and `room_leave` with a `user_id` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), and `/invite` in full then Enter runs the local command where the server lists a longer name that starts with it (aprond's `/invite-device`), M3.2a4, 2026-12-19 (`TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull`); observed: aprond's `/kick @carol` with `body.mentions` removes her, M3.3a1, 2026-12-19 (`handcheck/m3.3a1.hc`) |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
@@ -242,8 +242,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
 | N145 | The link from a `~private` notice to the command it answers | upstream | M3 | `TestN145_PrivateNoticeWhileWritten`, `TestN145_RoomlessAnswerUnderItsLine`, `TestN145_RoomlessAnswerKeptOnFailure`, `TestN145_RoomlessAnswerWithNameWritten`, `TestN145_AnswerAfterTheRoomLeft` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim, set in M3.1b4 (B5): linked while the command is written with no result and the rooms are the same (or both none), shown under its line in the server log; observed: aprond sends `/help`'s notice before its result, in the command's room, by reading its source, 2026-12-17; the live check is `handcheck/m3.1b4.hc`; linking while stalled and a roomless answer's 3 lines kept by the user, 2026-12-17 (N145's Cost) |
 | N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestInviteRemoveDone` (the no-rooms words of an add and a remove, M3.2a4), `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends`, `TestN146_JoinLeaveNeverWrittenWithoutRooms`, `TestN146_JoinWrittenThenRoomsGone`, `TestN146_StalledLeaveRetryAfterRoomsGone`, `TestN146_StalledLeaveSecondRetryKeepsPendingCall`, `TestN146_JoinLateErrorAfterSecondRetryBeforeStep`, `TestN146_CommandLateErrorUnderReplacedIDIgnored`, `TestN146_JoinLateErrorUnderReplacedIDIgnored`, `TestLeaveEnd`, `TestLeaveFailedWithoutRooms`, `TestN146_RoomWritesNeedRooms`, `TestN146_RoomSetWrittenThenRoomsGone`, `TestN146_CreateNoRooms` | open, interim; `room_set`, and `room_join` and `room_leave` with a `user_id`, the same way (M3.2a1, B5, the user, 2026-12-18: `this server has no rooms to join or leave` for a write queued before the frame, `NoRoomsCapability` for one written before; their words are a2 to a4's; a2's for a create: `could not create #x: <server> has no rooms`, and `/create #x failed: this server has no rooms now; it may have been created already`, M3.2a2, B5 and B7); `room_join` and `room_leave` without `rooms` the same way (M3.1d1, found by its code and spec reviews: `this server has no rooms to join or leave`, or a failed row as `NoRoomsCapability`); the UI shows that end of a `/leave` queued before the frame as `could not leave #ops: this server has no rooms to join or leave`, M3.1d2, 2026-12-18 (`TestLeaveEnd`), and a `NoRoomsCapability` failure as `/leave #ops failed: this server has no rooms now; it may have left already`, the text agreed by the user, 2026-12-18 (`TestLeaveFailedWithoutRooms`); clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
-| N147 | A.3's "not preceded by a letter or digit": ASCII or any Unicode letter | upstream | M3 | `TestN147_HashAfterNonASCIILetterOpens` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 code and spec reviews, 2026-12-17; interim: ASCII letters and digits (brief M3.1c2, B1): `é#o` opens the `#` popup, `tag#ops` does not |
-| N148 | A legal `room_id` with no `#` form (§2.4 against A.3) | upstream | M3 | `TestN148_IDWithNoHashFormNotInserted`, `TestCompletionRoomsUnsafe` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 spec review, 2026-12-17; interim: the user's B5 (M3.1c2, 2026-12-17): listed, marked `[≈]`, and never inserted, with its own notice |
+| N147 | A.3's "not preceded by a letter or digit": ASCII or any Unicode letter | upstream | M3 | `TestN147_HashAfterNonASCIILetterOpens`, `TestN147_AtAfterNonASCIILetterIsMention` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 code and spec reviews, 2026-12-17; interim: ASCII letters and digits (brief M3.1c2, B1): `é#o` opens the `#` popup, `tag#ops` does not; the same for an `@` that is a mention, `é@bob` gives `bob`, M3.3a1, 2026-12-19 |
+| N148 | A legal `room_id` with no `#` form (§2.4 against A.3) | upstream | M3 | `TestN148_IDWithNoHashFormNotInserted`, `TestCompletionRoomsUnsafe`, `TestN148_UserIDWithNoAtFormNotMentioned`, `TestN148_RunSwallowsInnerAt` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 spec review, 2026-12-17; interim: the user's B5 (M3.1c2, 2026-12-17): listed, marked `[≈]`, and never inserted, with its own notice; widened to `user_id`: one with a character outside A.3's set has no `@` form, can't be typed as a mention and is never sent, and in `@alice+@bob` (one A.3 run `alice+@bob`, no member) the inner `@bob` is no token, M3.3a1, 2026-12-19 (the user's OK) |
 | N149 | A command list kept for one `user_id`, asked per connection (`ext:command_list`) | upstream | M3 | `TestN149_KeptForOneUserID` | open, interim (the user, 2026-12-17: M3.1c4, B7, B8); found in M3.1c4's brief; interim: a list is kept across a reconnect as the same `user_id`, shown until the new connection's first `/` asks again, replaced by the answer and kept on a failure; dropped on another `user_id` (a tokenless guest's every connection included), sign-out, and a server frame without `ext:command_list` or `command`; a frame with `ext:command_list` and without `command` breaks the extension's rule and is never asked; observed: aprond (`3b08304`) lists `help`, `avatar`, `embed-terminal [<title>]` and `embed-append [<markdown>]` to every user, `kick` only to a room's creator or a moderator, `emoji add` only to a connection offered `ext:emoji`, by reading its source, 2026-12-17; the live check is `handcheck/m3.1c4.hc` |
 | N150 | A live joiner's name is kept (N85) against `membership.json` step 27 | upstream | M3 | `TestN150_JoinerNameKept` | open, interim (the user, 2026-12-17: M3.1d1, B6); found by M3.1d1 when `membership.json` first ran; interim: keep N85's behavior; `TestSessionFixtures` leaves the fixture's `users` state out (`fixtureIgnored`) |
 | N151 | What aprond answers to `room_join` of an unknown room, to `room_list` `not_joined`, to `room_set` and to `room_join` and `room_leave` with a `user_id` | observe | M3 | `TestIntegrationJoinLeave`, `TestIntegrationRoomWrites` | observed (M3.2a1, 2026-12-18, the same checkout `b9ca7aa`): `room_set` makes a room, a private one with `private: true` (it joins the creator, and the row has `private`), a rename and a description reach the record, `description: ""` takes the key out of the record; `room_join` with a `user_id` of the creator's room adds that user, and `room_leave` with one by a user who did not create the room is refused with `denied` and `Only the creator of <title> or a moderator can remove people from it`; from its source, not run: `denied` for adding to a room you have not joined, `too_large` for a title or description over its limits, `denied` past its private-room limit; observed: aprond (a checkout 13 commits after the hand-check pin `3b08304`, at `b9ca7aa`) answers `room_join` of an unknown room with `invalid_params` and the message `Unknown room "x"`, and `room_list` `not_joined` in its own order with `members`, 2026-12-17; the demo not observed; the switcher's hand check (`handcheck/m3.1d5.hc`, M3.1d5) counts on `members` for `1 member`; still open |
@@ -261,6 +261,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N163 | What an id'd `retry_after` or `denied` means for a repeat request on a live connection | upstream | M3 | `TestN163_RetryAfterRefusesThatRequestOnly`, `TestN163_DeniedRelistRefusesRelistsOnly` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
 | N164 | The `room_id` filter of `room_list`: a server that ignores it, a room the user cannot see, `filter` with it | upstream | M3 | `TestN164_FilterIgnoredIsNoListing`, `TestN164_RoomNotNamedIsNoLongerJoined`, `TestRoomListInvalidParamsKeepsPositionAndCursor`, `TestRoomListRelistReplyTable` | open, interim; observe: aprond honors `room_id` and answers a room the user cannot see with `invalid_params` (`aprond/rooms.go`, `listRooms`, read 2026-12-19); clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
 | N165 | Whether a room record's `latest_log_id` covers every record sent before the reply | upstream | M3 | `TestN165_HeadReachesEveryRecordSeen`, `TestRoomListWaitingRoomPrintsNothingThenOnce`, `TestRoomListSeededRoomCutDropsItsBuffer`, `TestRoomListWatchedRowlessRoomStartsPastLiveRecords`, `TestRoomListWatchedHeldThreadRecoversPastLiveRecords`, `TestN3_WaitingRoomBelowItsPositionRestarts`, `TestN3_CutLiveRoomAdoptedWithStaleRecordIsNotRestarted`, `TestN3_CutRoomBufferedRecordStaleRecordIsNotRestarted`, `TestN3_WaitingRoomRestartPagesWhatItDropped`, `TestN3_CutRoomKeepsTipReconnectToResetLogRestarts` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
+| N166 | Whether `@property` in a code span stays out of mentions for the code span or because no such user (§3.5.5) | upstream | M3 | `TestN166_CodeSpanTokenCounts` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: code spans count (the user's B5) |
+| N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -912,6 +914,10 @@ client lists them (it may not know every member: `members` can be truncated,
   `body.mentions`?
 - Interim: no. `@&role` is sent as text and adds nothing to `mentions`. In
   received text it is shown as a role, never as a user. Design §8.8, §4.3.
+  Built (M3.3a1, 2026-12-19): the `@` of `@&role` starts no token, so it is
+  never matched as a user, not even when a member's `user_id` is the
+  role's name, and the input draws it plain.
+- Test: `TestN21_RoleSentAsText`.
 
 ### N22. Where is a `~server` notice shown when its room is not joined? (A.1)
 
@@ -2485,8 +2491,12 @@ parent leaves its threads, nor how to show a thread without its parent.
   `parent_room_id` that is not a valid id, or the room's own, is shown as
   no parent. To the session every room with a `parent_room_id` is a thread:
   direct until opened (design §6.3), so none of these shows `…`.
+- Mentions (M3.3a1, the user's OK, 2026-12-19): a public thread counts
+  its direct parent's members for a mention, not a grandparent's; a
+  parent the client does not hold counts no one.
 - Tests: `TestN80_RoomsListedCarryParentAndPrivate`,
-  `TestN80_ThreadWithoutJoinedParentIsARoom`.
+  `TestN80_ThreadWithoutJoinedParentIsARoom`,
+  `TestN80_ThreadMentionsUseDirectParentOnly`.
 
 ### N81. An identity change on a server without `rooms` (§3.3.3, §3.4; design §5.7)
 
@@ -3802,7 +3812,14 @@ return cr|lf` or `/add-server` can never be reached from this client.
   @user [<reason>], mentioning exactly one user` (`kickCommand`, read
   from its source; `handcheck/m3.1b2.hc` expects it), 2026-12-16: M3.1b2
   sends no mentions, so a command that names a user waits for the
-  mentions slice.
+  mentions slice. M3.3a1 (2026-12-19) sends them: a server command that
+  names a member of the room in view as `@<user_id>` carries that
+  `user_id` in `mentions` (spec 4.1's `/kick @bob`), so aprond's `/kick
+  @carol` removes her where it showed the usage (observed:
+  `handcheck/m3.3a1.hc`, aprond at `handcheck.conf`'s commit,
+  2026-12-19). A line a local row runs in the client sends none; a line
+  a local row hands to the server is a command and carries every token
+  (N167).
 - Code and tests: `internal/ui/bindings.go` (`commandRow` and each
   row's `run`: which first words are local), `internal/ui/input.go`
   (`command`, `setReturnLine`), `internal/ui/signin.go`
@@ -4725,8 +4742,13 @@ reference under the first reading and not under the second.
   as a reference; the text still sends as typed, so only the popup
   differs.
 - What would settle it: A.3 naming the character class.
+- Mentions (M3.3a1, 2026-12-19): the same reading for an `@` before a
+  mention token: only an ASCII letter or digit before it stops it, so
+  `é@bob` gives `bob`.
 - Code and tests: `internal/ui/completion.go` (`roomWord`,
-  `asciiAlnum`); `TestN147_HashAfterNonASCIILetterOpens`.
+  `asciiAlnum`), `internal/ui/mention.go` (`scanTokens`);
+  `TestN147_HashAfterNonASCIILetterOpens`,
+  `TestN147_AtAfterNonASCIILetterIsMention`.
 
 ### N148. A legal `room_id` with no `#` form (§2.4, A.3)
 
@@ -4742,8 +4764,15 @@ starting and ending with a letter, a digit or `_`. A legal ID such as
   bar says `this room's ID cannot be written as #id; not inserted`.
 - Cost: such a room cannot be referenced from message text.
 - What would settle it: the spec giving the form, or limiting the IDs.
-- Code and tests: `internal/ui/completion.go` (`wholeID`, `compNotAnID`);
-  `TestN148_IDWithNoHashFormNotInserted`, `TestCompletionRoomsUnsafe`.
+- Widened to `user_id` (M3.3a1, the user's OK, 2026-12-19): §2.4's
+  `user_id` can hold characters outside A.3's set too, so such a user has
+  no `@` form and can't be typed as a mention; the input never sends it.
+  And in `@alice+@bob` the A.3 run is `alice+@bob`, so the inner `@bob` is
+  not a token (no member of that ID, nothing sent).
+- Code and tests: `internal/ui/completion.go` (`wholeID`, `compNotAnID`),
+  `internal/ui/mention.go`; `TestN148_IDWithNoHashFormNotInserted`,
+  `TestCompletionRoomsUnsafe`, `TestN148_UserIDWithNoAtFormNotMentioned`,
+  `TestN148_RunSwallowsInnerAt`.
 
 ### N149. A command list kept for one `user_id` (ext:command_list)
 
@@ -5290,6 +5319,47 @@ Open, interim. Not seen on a real server; found by reading.
   `TestN3_CutRoomBufferedRecordStaleRecordIsNotRestarted`,
   `TestN3_WaitingRoomRestartPagesWhatItDropped`,
   `TestN3_CutRoomKeepsTipReconnectToResetLogRestarts`.
+
+### N166. `@property` in a code span: left out for the span, or for no such user (§3.5.5, A.3)
+
+§3.5.5's example text, "@guest_1234 can you check `@property` in
+https://example.com/@bob?", gives `mentions` of `guest_1234` alone. It
+doesn't say whether `@property` is left out because it is in a code span, or
+because no user is called `property`.
+
+- Question (upstream, clarification needed): does a code span or block
+  hide an `@` token from the mentions?
+- Interim (M3.3a1, B5, the user's OK, 2026-12-19): no. A code span or block
+  is not skipped: an `@bob` there counts when `bob` is a member, and the
+  input shows it.
+- Cost: `` `@bob` `` in code pings bob; a client that reads the example the
+  other way would not.
+- What would settle it: the example naming its reason.
+- Code and tests: `internal/ui/mention.go` (`scanTokens`);
+  `TestN166_CodeSpanTokenCounts`.
+
+### N167. A command's mentions for users outside the room or unknown to the client (§4.1, §3.5.5)
+
+§4.1 says a command's mentions are its arguments (`/kick @bob`). It doesn't
+say how a composer fills them for a user who is not a member of the room in
+view, or one the client doesn't know. aprond's `/webhook remove @bot` acts on
+the caller when no mention comes with it, so leaving a non-member out is not
+harmless.
+
+- Question (upstream, clarification needed): which tokens of a command line
+  does a client list in `mentions`?
+- Interim (M3.3a1, B6, the user's OK, 2026-12-19, after the spec review): a
+  line sent to the server as a `command` carries every A.3 token the scan
+  finds, member or not, except `@&role` (N21) and an `@` in a URL; the
+  input highlights exactly those. A message keeps the room-member rule. A
+  line a local row runs in the client sends none; one a local row hands to
+  the server is a command and carries them.
+- Cost: a command names a user who is not a member in `mentions`; a command
+  notifies no one, so no one is pinged.
+- What would settle it: §4.1 saying how mentions are filled for a command.
+- Code and tests: `internal/ui/mention.go` (`sentMentions`,
+  `mentionSpans`), `internal/ui/input.go` (`serverCommand`);
+  `TestN167_CommandSendsEveryToken`.
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 

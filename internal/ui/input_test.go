@@ -97,8 +97,12 @@ func step(m *Shell, d time.Duration) {
 	m.now = func() time.Time { return at }
 }
 
+// mentionDraft is the draft of TestInputGolden's mention cases: a member
+// is highlighted, a name, a non-member, a role and a URL's @ are not.
+const mentionDraft = "hi @bob and @Bob, @dave, @&ops, https://x.example/@carol @carol"
+
 // Enter sends the draft to the current room through the outbox, as
-// markdown and without mentions (M3), and clears the input at once
+// markdown and without a mentions field (the text names no member), and clears the input at once
 // (docs/DESIGN.md §5.4); a draft of spaces and line breaks sends nothing,
 // line breaks at its end go, and // sends a line that starts with /.
 func TestSendDraft(t *testing.T) {
@@ -437,10 +441,18 @@ func TestInputGolden(t *testing.T) {
 		{"ascii", Options{ASCII: true}, 72, 24, append(append([]string{"enter"}, lines(12)...), "up", "up", "up"), nil},
 		{"hint", Options{}, 100, 30, append(typed("hi"), "ctrl+j"), nil},
 		{"select", Options{}, 72, 24, append(append([]string{"enter"}, lines(3)...), "esc"), nil},
+		{"mention100", Options{}, 100, 30, typed(mentionDraft), nil},
+		{"mention44", Options{}, 44, 26, typed(mentionDraft), nil},
+		{"mentionNocolor", Options{NoColor: true}, 100, 30, typed(mentionDraft), nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _ := inputShell(tc.o, tc.w, tc.h)
 			feed(m, tc.ev...)
+			if strings.HasPrefix(tc.name, "mention") {
+				// #general, whose members are bob and carol (slice M3.3a1, B7).
+				m.goTo(roomRef{0, "general"})
+				withMembers(m, "bob", "carol")
+			}
 			keys(m, tc.keys...)
 			checkGrid(t, m, tc.w, tc.h)
 			golden.RequireEqual(t, screen(m))

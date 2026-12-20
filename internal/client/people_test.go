@@ -400,9 +400,11 @@ func TestPeopleIndexTrimNoRebuild(t *testing.T) {
 		})
 		c.Notify("room_update", `{"joined":[{"room_id":"n","log_id":"200","title":"N","members":[{"user_id":"ned","name":"Ned"}]}]}`)
 		peopleLater(h)
+		flood(h, c, "a", 101, 101) // its first sender is counted once (M3.3a1, B2)
+		peopleLater(h)
 		var before, after int
 		onLoop(h, func(l *loop) { before = l.st.people.builds })
-		flood(h, c, "a", 101, 140)
+		flood(h, c, "a", 102, 140)
 		peopleLater(h)
 		inspect(h, func(s *store.Store) {
 			if n := len(s.Homed("a")); n > 10 {
