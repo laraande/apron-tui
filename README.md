@@ -1130,7 +1130,7 @@ wss://chat.example/ws
 - `software` is what the server says it runs, when it says.
 - `sign-in` and `sign-up` are the ways to sign in and to make an account,
   in the server's order of preference.
-  `sign-up` is left out when it is the same as `sign-in`.
+  `sign-up` is left out when it would show the same as `sign-in`.
 - `capabilities` are the features the server offers (spec section 4), in
   alphabetical order so that two servers are easy to compare.
 

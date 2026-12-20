@@ -668,6 +668,14 @@ func TestCheckSignUpSameAsShown(t *testing.T) {
 			t.Errorf("signup %q: a sign-up row like sign-in is shown:\n%s", up, got)
 		}
 	}
+	// Both empty as shown, though not as sent: no sign-up row either.
+	for _, c := range []struct{ auth, up []string }{{[]string{"\u200b"}, nil}, {nil, []string{"\u200b"}}} {
+		var b bytes.Buffer
+		printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: c.auth, Signup: proto.Some(c.up)})
+		if got := b.String(); strings.Contains(got, "sign-up") {
+			t.Errorf("auth %q, signup %q: a sign-up row is shown:\n%s", c.auth, c.up, got)
+		}
+	}
 	var b bytes.Buffer
 	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{"guest", "token"}, Signup: proto.Some([]string{"guest\u200b"})})
 	if got := b.String(); !strings.Contains(got, "  sign-up       guest\n") {
@@ -680,9 +688,20 @@ func TestCheckSignUpSameAsShown(t *testing.T) {
 // quoted item").
 func TestCheckQuoteMarksKeepApart(t *testing.T) {
 	var b bytes.Buffer
-	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{`"webauthn`, `token"`, `a\b`}})
-	want := `  sign-in       "\"webauthn", "token\"", a\b` + "\n"
-	if got := b.String(); !strings.Contains(got, want) {
-		t.Errorf("output lacks %q:\n%s", want, got)
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11,
+		Auth:         []string{`"webauthn`, `token"`, `a\b`, `x\", "y`, `a\,b`},
+		Signup:       proto.Some([]string{`"webauthn`, `token"`, "guest"}),
+		Capabilities: []string{"rooms", `token"`, `"webauthn`}})
+	got := b.String()
+	// A quoted item's backslash is escaped too, so `x\", "y` stays one
+	// item; the sign-up and the sorted capabilities rows quote the same way.
+	for _, want := range []string{
+		`  sign-in       "\"webauthn", "token\"", a\b, "x\\\", \"y", "a\\,b"` + "\n",
+		`  sign-up       "\"webauthn", "token\"", guest` + "\n",
+		`  capabilities  "\"webauthn", "token\"", rooms` + "\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %q:\n%s", want, got)
+		}
 	}
 }
