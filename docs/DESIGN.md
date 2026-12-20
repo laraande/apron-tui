@@ -1280,7 +1280,15 @@ Rules:
   way, and the row says it is the same account (N114). When the entry's
   own user signs in again, it goes back to where it was (agreed in the
   M2.3b1 spec review): queued when it was never written, else
-  unconfirmed, for the 60 s rule to decide at that sign-in.
+  unconfirmed, for the 60 s rule to decide at that sign-in. One that had
+  failed for its own user before the change (any cause: refused, expired,
+  changed meanwhile and the others) is failed again with that failure,
+  its own through any number of other users, and is not sent until `R`;
+  `R` as another user drops the kept failure. So is a post refused after
+  the change (which user the server ran it as is open, N114). A command,
+  `/nick`, join, leave or room write refused after the change keeps no
+  failure and goes back as above (BACKLOG "A command or join refused
+  across a sign-in round trip is sent again").
 - **Where it shows** (slice M2.3b2, the agreed options of
   `docs/mockups/m2.3b2-outbox.html`). A message entry is a row at the
   bottom of its room's pane, after the last message, in the order sent

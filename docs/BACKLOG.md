@@ -188,24 +188,6 @@ lost data, a crash or a stall: the §9.10 list).
   running beside it), then find what in the tap or the test still
   depends on real time or on scheduling.
 
-### A failed post is sent again on its own after a sign-in round trip
-
-- **Kind:** bug
-- **What goes wrong:** a post that failed (rejected by the server, or
-  rate limited three times) is failed again as another user's when
-  someone else signs in: `otherUser` (internal/client/outbox.go)
-  replaces its cause. When its own user signs in again, `back()`
-  returns every entry failed as another user's to queued or
-  unconfirmed, so the post goes out again, with no `R`. Writes that set
-  state, failed as `changed meanwhile`, would take the same path.
-- **Where seen:** the second code review of the outbox refactor
-  (refactor/outbox-writes), 2026-12-16; from before that branch.
-- **Severity:** low: it needs a sign-in as another account and back
-  while a post shows failed; the post the server refused may go again.
-- **Fix:** fix lane: `otherUser` keeps an earlier failure's cause (or
-  `back()` restores it), so only an entry failed for its user goes
-  back.
-
 ### A written command or `/nick` with no row and no answer can't be ended
 
 - **Kind:** bug

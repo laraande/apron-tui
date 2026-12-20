@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -1188,6 +1189,389 @@ func TestN113_WaitKeptAcrossIdentityRoundTrip(t *testing.T) {
 	l.outboxSignedIn("a")
 	if e.state != Queued || !e.retryAt.Equal(at) {
 		t.Errorf("back: %v, wait %v, want %v", e.state, e.retryAt, at)
+	}
+}
+
+// roundTripWays are the two ways a user other than an entry's own is
+// signed in on a session and its own user comes back: a sign-in
+// (outboxSignedIn), and an identity change on the connection
+// (outboxIdentity), another account's or the same account's new user_id
+// (N114).
+var roundTripWays = map[string]func(l *loop, user string){
+	"sign-in":      func(l *loop, user string) { l.outboxSignedIn(user) },
+	"identity":     func(l *loop, user string) { l.outboxIdentity(user, false) },
+	"same account": func(l *loop, user string) { l.outboxIdentity(user, true) },
+}
+
+// allCauses is every FailCause, read from its String table, which a new
+// cause has to extend.
+func allCauses() []FailCause {
+	var cs []FailCause
+	for c := Rejected; ; c++ {
+		ok := func() (ok bool) {
+			defer func() { ok = recover() == nil }()
+			_ = c.String()
+			return
+		}()
+		if !ok {
+			return cs
+		}
+		cs = append(cs, c)
+	}
+}
+
+// BACKLOG "A failed post is sent again on its own after a sign-in round
+// trip": an entry that failed for its own user (any cause but OtherUser)
+// fails as another user's while someone else is signed in, and shows its
+// own failure again, still failed, when its user comes back: never queued
+// or written again without R, and MayBePosted as it was. Each cause on the
+// kind of entry outbox.go gives it, with the maybe and pending it sets: a
+// post's Rejected, TooLarge, RateLimited, Expired and InvalidReply, written
+// (and TooLarge never written: too large to build); a write that sets
+// state's Changed (written or not), TooLarge (built, never written) and
+// Expired; a command's NoCommands and a join's NoRoomsCapability, written,
+// their call pending (N146).
+func TestOutboxFailedStaysFailedAcrossUserRoundTrip(t *testing.T) {
+	errNo := &proto.Error{Code: proto.CodeDenied, Message: "No"}
+	errBig := &proto.Error{Code: proto.CodeTooLarge, Message: "Big"}
+	errWait := &proto.Error{Code: proto.CodeRetryAfter, Message: "Wait"}
+	cmd := commandWrite{c: Command{RoomID: "general", Text: "/ban @x"}}
+	join := membershipWrite{room: "ops", join: true}
+	type shape struct {
+		kind    string
+		w       write
+		fail    Failure
+		maybe   bool
+		written bool
+		pending bool
+	}
+	shapes := []shape{
+		{"post", nil, Failure{Cause: Rejected, Err: errNo}, false, true, false},
+		{"post", nil, Failure{Cause: TooLarge, Err: errBig}, false, true, false},
+		{"post", nil, Failure{Cause: TooLarge}, false, false, false},
+		{"post", nil, Failure{Cause: RateLimited, Err: errWait}, false, true, false},
+		{"post", nil, Failure{Cause: Expired}, true, true, false},
+		{"post", nil, Failure{Cause: InvalidReply}, true, true, false},
+		{"name", nameWrite{name: "x"}, Failure{Cause: Changed}, true, true, false},
+		{"name", nameWrite{name: "x"}, Failure{Cause: Changed}, false, false, false},
+		{"leave", membershipWrite{room: "ops"}, Failure{Cause: TooLarge}, false, false, false},
+		{"room_set", roomSetWrite{room: "ops", title: sp("x")}, Failure{Cause: Expired}, true, true, false},
+		{"command", cmd, Failure{Cause: NoCommands}, true, true, true},
+		{"join", join, Failure{Cause: NoRoomsCapability}, true, true, true},
+		{"command", cmd, Failure{Cause: InvalidReply}, true, true, false},
+	}
+	covered := map[FailCause]bool{}
+	for _, sh := range shapes {
+		covered[sh.fail.Cause] = true
+	}
+	for _, c := range allCauses() {
+		if c != OtherUser && !covered[c] {
+			t.Errorf("no case for %v", c)
+		}
+	}
+	for way, signIn := range roundTripWays {
+		for _, sh := range shapes {
+			name := fmt.Sprintf("%s/%s/%s/maybe=%v/written=%v", way, sh.kind, sh.fail.Cause, sh.maybe, sh.written)
+			t.Run(name, func(t *testing.T) {
+				s := &Session{obPoke: make(chan struct{}, 1)}
+				l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+				fail := sh.fail
+				e := &entry{key: 1, user: "a", reqID: "r1", w: sh.w, state: Failed, fail: &fail, maybe: sh.maybe, pending: sh.pending}
+				if sh.written {
+					e.written, e.writtenWall = time.Now(), time.Now()
+				}
+				s.ob.entries = []*entry{e}
+				s.ob.user = "a"
+				signIn(l, "b")
+				if e.state != Failed || e.fail.Cause != OtherUser || e.fail.MadeAs != "a" || e.fail.Now != "b" {
+					t.Fatalf("as b: %v %+v, want failed as a's, b signed in", e.state, e.fail)
+				}
+				signIn(l, "a")
+				if e.state != Failed || e.fail == nil || *e.fail != sh.fail {
+					t.Errorf("back as a: %v %+v, want failed %+v", e.state, e.fail, sh.fail)
+				}
+				// Written, another user's failure says it may have been
+				// posted; back, its own failure says what it said before.
+				if e.reqID != "r1" || e.maybe != sh.maybe || e.pending != sh.pending || fmt.Sprintf("%T", e.w) != fmt.Sprintf("%T", sh.w) {
+					t.Errorf("back as a: id %q maybe %v pending %v %T, want r1 %v %v %T",
+						e.reqID, e.maybe, e.pending, e.w, sh.maybe, sh.pending, sh.w)
+				}
+				s.ob.mu.Lock()
+				todo := l.writable(time.Now())
+				s.ob.mu.Unlock()
+				if len(todo) != 0 {
+					t.Errorf("back as a: writes %v before R", todo)
+				}
+				if sh.pending {
+					// N146: the pending call's late error still ends it.
+					l.outboxReply("r1", nil, errNo)
+					if len(s.ob.entries) != 0 {
+						t.Errorf("after the late error: %v %+v, want ended", e.state, e.fail)
+					}
+				}
+			})
+		}
+	}
+}
+
+// A write failed for its own user before another user's sign-in, restored
+// when its user is back, then R as a: a command keeps its id (the same
+// user), a write that sets state gets a new id and is built again (§5.4),
+// and neither keeps what was restored. Then R as b, after another round
+// trip, makes it b's with a new id.
+func TestOutboxRestoredWriteThenR(t *testing.T) {
+	for way, signIn := range roundTripWays {
+		for _, c := range []struct {
+			kind   string
+			w      write
+			cause  FailCause
+			sameID bool
+		}{
+			{"command", commandWrite{c: Command{RoomID: "general", Text: "/ban @x"}}, NoCommands, true},
+			{"name", nameWrite{name: "x"}, Changed, false},
+			{"join", membershipWrite{room: "ops", join: true}, NoRoomsCapability, false},
+			{"room_set", roomSetWrite{room: "ops", title: sp("x")}, Changed, false},
+		} {
+			t.Run(way+"/"+c.kind, func(t *testing.T) {
+				s := &Session{obPoke: make(chan struct{}, 1)}
+				l := &loop{s: s}
+				e := &entry{key: 1, user: "a", reqID: "r1", w: c.w, state: Failed, fail: &Failure{Cause: c.cause},
+					maybe: true, written: time.Now(), writtenWall: time.Now(), built: []byte(`{}`)}
+				s.ob.entries = []*entry{e}
+				s.ob.user = "a"
+				signIn(l, "b")
+				signIn(l, "a")
+				s.RetrySend(e.key)
+				if e.state != Queued || e.fail != nil || e.own != nil || e.user != "a" || !e.maybe {
+					t.Fatalf("R as a: %v %+v own %+v %q maybe %v, want queued, a's, maybe kept", e.state, e.fail, e.own, e.user, e.maybe)
+				}
+				if (e.reqID == "r1") != c.sameID {
+					t.Errorf("R as a: id %q, same id %v", e.reqID, c.sameID)
+				}
+				if e.intent() && e.built != nil {
+					t.Errorf("R as a: built %s kept, want built again", e.built)
+				}
+				e.state, e.fail = Failed, &Failure{Cause: c.cause}
+				signIn(l, "b")
+				s.RetrySend(e.key)
+				if e.state != Queued || e.user != "b" || e.own != nil || e.reqID == "r1" {
+					t.Errorf("R as b: %v %q own %+v id %q, want queued b's with a new id", e.state, e.user, e.own, e.reqID)
+				}
+			})
+		}
+	}
+}
+
+// N114: a post in flight when the identity changed, refused by the server
+// after it, keeps that refusal as its own failure (found by the code
+// review of the fix), so it is not written again with the same id when
+// its user comes back, by any way back. A retry_after answer is no
+// refusal (N113): it goes back as before.
+func TestN114_RefusedInFlightStaysFailedAcrossIdentityRoundTrip(t *testing.T) {
+	for back, signIn := range roundTripWays {
+		for _, same := range []bool{false, true} {
+			for _, pe := range []*proto.Error{
+				{Code: proto.CodeDenied, Message: "No"},
+				{Code: proto.CodeTooLarge, Message: "Big"},
+				{Code: proto.CodeRetryAfter, Message: "Wait"},
+			} {
+				t.Run(fmt.Sprintf("back by %s/same=%v/%s", back, same, pe.Message), func(t *testing.T) {
+					refusedInFlight(t, signIn, same, pe)
+				})
+			}
+		}
+	}
+}
+
+// refusedInFlight is one case of
+// TestN114_RefusedInFlightStaysFailedAcrossIdentityRoundTrip.
+func refusedInFlight(t *testing.T, signIn func(*loop, string), same bool, pe *proto.Error) {
+	s := &Session{obPoke: make(chan struct{}, 1)}
+	l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+	e := &entry{key: 1, user: "a", reqID: "r1", state: Sending,
+		written: time.Now(), writtenWall: time.Now()}
+	s.ob.entries = []*entry{e}
+	s.ob.user = "a"
+	l.outboxIdentity("b", same)
+	l.outboxReply("r1", nil, pe)
+	if e.state != Failed || e.fail.Cause != OtherUser || e.fail.MadeAs != "a" {
+		t.Fatalf("as b: %v %+v, want failed as a's", e.state, e.fail)
+	}
+	signIn(l, "a")
+	s.ob.mu.Lock()
+	todo := l.writable(time.Now())
+	s.ob.mu.Unlock()
+	if pe.Code == proto.CodeRetryAfter {
+		if e.state != Unconfirmed || e.fail != nil || len(todo) != 1 {
+			t.Errorf("back as a: %v %+v, %d writable, want unconfirmed, written again", e.state, e.fail, len(todo))
+		}
+		return
+	}
+	want := Rejected
+	if pe.Code == proto.CodeTooLarge {
+		want = TooLarge
+	}
+	if e.state != Failed || e.fail == nil || e.fail.Cause != want || e.fail.Err != pe || e.maybe {
+		t.Errorf("back as a: %v %+v maybe %v, want failed %v with its error", e.state, e.fail, e.maybe, want)
+	}
+	if len(todo) != 0 {
+		t.Errorf("writes %v again", todo)
+	}
+}
+
+// A command, name write, join or leave, or room write refused in flight
+// across an identity change keeps no failure of its own, unlike a post:
+// its own error would end it (B6, B3, B2), but this one is only failed as
+// another user's, and when its user comes back it is unconfirmed with its
+// id, to be written again with no R. That is the known bug of BACKLOG "A
+// command or join refused across a sign-in round trip is sent again"
+// (found by the re-check of fix/failed-post-resent): its fix changes what
+// this test expects.
+func TestOutboxRefusedWriteInFlightGoesBackAcrossIdentityRoundTrip(t *testing.T) {
+	writes := map[string]write{
+		"command":    commandWrite{c: Command{RoomID: "general", Text: "/ban @x"}},
+		"name":       nameWrite{name: "x"},
+		"join":       membershipWrite{room: "ops", join: true},
+		"leave":      membershipWrite{room: "ops", join: false},
+		"room_set":   roomSetWrite{room: "ops", title: sp("x")},
+		"member_add": memberWrite{room: "ops", user: "u", add: true},
+		"member_del": memberWrite{room: "ops", user: "u", add: false},
+	}
+	for name, w := range writes {
+		for _, same := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/same=%v", name, same), func(t *testing.T) {
+				if !endsOnError(w) {
+					t.Fatalf("%T does not end on an error", w)
+				}
+				pe := &proto.Error{Code: proto.CodeDenied, Message: "No"}
+				s := &Session{obPoke: make(chan struct{}, 1)}
+				l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+				e := &entry{key: 1, user: "a", reqID: "r1", w: w, state: Sending,
+					written: time.Now(), writtenWall: time.Now()}
+				s.ob.entries = []*entry{e}
+				s.ob.user = "a"
+				l.outboxIdentity("b", same)
+				l.outboxReply("r1", nil, pe)
+				if e.state != Failed || e.fail == nil || e.fail.Cause != OtherUser || e.own != nil {
+					t.Fatalf("as b: %v %+v own %+v, want failed as a's, nothing kept", e.state, e.fail, e.own)
+				}
+				l.outboxIdentity("a", false)
+				if e.state != Unconfirmed || e.fail != nil || e.own != nil || e.reqID != "r1" || len(s.ob.entries) != 1 {
+					t.Errorf("back as a: %v %+v own %+v %q, want unconfirmed r1, nothing kept", e.state, e.fail, e.own, e.reqID)
+				}
+			})
+		}
+	}
+}
+
+// F3: an entry Sending when it failed as another user's (R on a stalled
+// write across an identity change) had no failure of its own: when its
+// user comes back it goes back to unconfirmed, as before the fix.
+func TestOutboxStalledFailedByOtherUserGoesBack(t *testing.T) {
+	for way, signIn := range roundTripWays {
+		t.Run(way, func(t *testing.T) {
+			s := &Session{obPoke: make(chan struct{}, 1)}
+			l := &loop{s: s}
+			e := &entry{key: 1, user: "a", reqID: "r1", state: Sending, stalled: true,
+				written: time.Now(), writtenWall: time.Now()}
+			s.ob.entries = []*entry{e}
+			s.ob.user = "a"
+			l.outboxIdentity("b", false)
+			s.RetrySend(e.key)
+			if e.state != Failed || e.fail.Cause != OtherUser || e.own != nil {
+				t.Fatalf("after R as b: %v %+v own %+v", e.state, e.fail, e.own)
+			}
+			signIn(l, "a")
+			if e.state != Unconfirmed || e.fail != nil || e.reqID != "r1" {
+				t.Errorf("back as a: %v %+v %q, want unconfirmed r1", e.state, e.fail, e.reqID)
+			}
+		})
+	}
+}
+
+// F2: a queued post behind a restored failed head stays queued, behind it,
+// and neither is written until R or x on the head.
+// F4: through a, b, c and back to a, the failure kept is a's own.
+// F5: R as b sends it as b's, not posted before (the server refused a's
+// write); nothing is restored when a returns.
+func TestOutboxFailedKeptThroughOtherUsers(t *testing.T) {
+	errNo := &proto.Error{Code: proto.CodeDenied, Message: "No"}
+	setup := func() (*loop, *entry, *entry, *Failure) {
+		s := &Session{obPoke: make(chan struct{}, 1)}
+		l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+		fail := &Failure{Cause: Rejected, Err: errNo}
+		head := &entry{key: 1, user: "a", reqID: "r1", state: Failed, fail: fail,
+			written: time.Now(), writtenWall: time.Now()}
+		next := &entry{key: 2, user: "a", reqID: "r2", state: Queued}
+		s.ob.entries = []*entry{head, next}
+		s.ob.user = "a"
+		return l, head, next, fail
+	}
+	writable := func(l *loop) []*entry {
+		l.s.ob.mu.Lock()
+		defer l.s.ob.mu.Unlock()
+		return l.writable(time.Now())
+	}
+	for way, signIn := range roundTripWays {
+		t.Run(way+"/follower held", func(t *testing.T) {
+			l, head, next, fail := setup()
+			signIn(l, "b")
+			signIn(l, "a")
+			if head.state != Failed || *head.fail != *fail {
+				t.Errorf("head %v %+v, want failed %+v", head.state, head.fail, fail)
+			}
+			if next.state != Queued || next.reqID != "r2" || next.fail != nil {
+				t.Errorf("follower %v %q %+v, want queued r2", next.state, next.reqID, next.fail)
+			}
+			if todo := writable(l); len(todo) != 0 {
+				t.Errorf("writes %v before R", todo)
+			}
+			l.s.RetrySend(head.key)
+			if todo := writable(l); len(todo) != 1 || todo[0] != head {
+				t.Errorf("after R writes %v, want the head", todo)
+			}
+		})
+		t.Run(way+"/follower after x", func(t *testing.T) {
+			l, head, next, _ := setup()
+			signIn(l, "b")
+			signIn(l, "a")
+			if todo := writable(l); len(todo) != 0 {
+				t.Fatalf("writes %v before x", todo)
+			}
+			if _, ok := l.s.DiscardSend(head.key); !ok {
+				t.Fatal("x found no head")
+			}
+			if todo := writable(l); len(todo) != 1 || todo[0] != next || next.reqID != "r2" {
+				t.Errorf("after x writes %v, want the follower with r2", todo)
+			}
+		})
+		t.Run(way+"/a b c a", func(t *testing.T) {
+			l, head, _, fail := setup()
+			for _, u := range []string{"b", "c", "a"} {
+				signIn(l, u)
+			}
+			if head.state != Failed || *head.fail != *fail || head.maybe {
+				t.Errorf("head %v %+v maybe %v, want failed %+v", head.state, head.fail, head.maybe, fail)
+			}
+		})
+		t.Run(way+"/R as b", func(t *testing.T) {
+			l, head, _, _ := setup()
+			signIn(l, "b")
+			l.s.RetrySend(head.key)
+			if head.user != "b" || head.reqID == "r1" || head.state != Queued {
+				t.Fatalf("after R: user %q id %q %v", head.user, head.reqID, head.state)
+			}
+			if head.maybe {
+				t.Errorf("after R: maybe, though the server refused a's write")
+			}
+			signIn(l, "a")
+			if head.user != "b" || head.state != Failed || head.fail.Cause != OtherUser {
+				t.Errorf("back as a: %q %v %+v, want b's, failed as another user's", head.user, head.state, head.fail)
+			}
+			if head.own != nil {
+				t.Errorf("kept failure not cleared: %+v", head.own)
+			}
+		})
 	}
 }
 
