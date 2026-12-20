@@ -60,6 +60,8 @@ been accepted by the maintainer, but not every one can be worked now:
   maintainer;
 - entries under "After M5" and "When the phone can reach the Pi" wait
   for that;
+- low Bugs entries that no one met in use wait until M3's last
+  increment merges (`fix-session` offers them after that);
 - entries under "Servers without `rooms`" (bugs too) wait until such a
   server is in use: that support is kept for later, and the fix lane
   does not offer them;

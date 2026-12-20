@@ -58,6 +58,17 @@ A cost that only a hostile or broken server can cause, not seen in
 use, is not filed here: it is a row of docs/DESIGN.md §9.10, which
 also says which such costs stay here.
 
+A bug a review finds is filed here only when someone using apron-tui
+with a server that follows the spec can meet it in ordinary use, or
+when it is rated medium or high. A low one that needs a narrow race, a
+count far past real use, or input typed on purpose to break it is not
+filed: the PR's Reviews section says why. A fix PR's reviews add at
+most one low entry, and only for lines that PR changed; the PR says
+why for each other low one. A known gap still gets its §9.10 row (the
+paragraph above). (Agreed
+2026-12-20: in one day 12 of 14 new entries came from reviews, 7 of
+them from reviews of fixes, and the list shrank by 3.)
+
 A bug that only a server without `rooms` meets is not filed here
 either: it goes under "Servers without `rooms`", support kept for
 later, which the fix lane does not work. That section's intro says

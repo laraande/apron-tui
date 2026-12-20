@@ -470,7 +470,14 @@ they are what they are, and other guides point here:
   The Reviews `Nits:` line (step 5) counts the fixed and the dropped.
   `docs/review/STANDARDS.md` stays, and the reviews still cite it.
 - Everything else in a product PR is **deferred**, with a one-line
-  why. Each deferred
+  why. A known gap (below) still gets its §9.10 row, and a bug only
+  a server without `rooms` meets its entry there. Of the other low
+  bugs, two are not filed, and Reviews gives the why instead, as for
+  a finding not fixed: one that ordinary use with a server that
+  follows the spec can't reach (a narrow race, a count far past real
+  use, input typed on purpose to break it); and, in a fix PR, each
+  one past the first, or on lines the PR didn't change (the BACKLOG
+  Bugs intro). Each other deferred
   bug becomes a `docs/BACKLOG.md` entry, in this PR's docs commit:
   under Bugs, a small fix/ PR candidate (its Kind line and fields: the
   BACKLOG intro); a finding docs/DESIGN.md §9.10 makes a known gap,
