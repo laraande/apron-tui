@@ -688,29 +688,6 @@ lost data, a crash or a stall: the §9.10 list).
   (DESIGN §4.6), which M3.3a3's brief left to the user (its Stop and
   ask).
 
-### Markdown can draw text hidden inside an escape sequence
-
-- **Kind:** bug
-- **What goes wrong:** in markdown, an escape sequence that crosses a
-  markdown element (emphasis, a code span, a link, a bare URL) is
-  cleaned piece by piece, so what the server hid inside it is drawn:
-  `x \x1b]0;*@bob*\x07 y` draws `x ␛` then `@bob` styled as a
-  mention; `x \x1b]0;[@bob](https://e.example/)\x07 y` draws an
-  openable `<https://e.example/>`; a bare URL can run over an ESC or a
-  C1 control, so `see https://x.example/\u009d0;title\u009c ok`
-  links to a URL holding the title. `sanitize.Block` of the whole text
-  gives `x ␛ y`. No raw byte reaches the terminal.
-- **Where seen:** the last re-check of M3.3a3 (2026-12-20), by probes;
-  older than that slice (plain text was fixed in it).
-- **Severity:** medium: needs a hostile sender; hidden text can show as
-  a mention or an openable link.
-- **Fix:** fix lane: before goldmark parses, replace each
-  `sanitize.EscapeRanges` range of the source with one marker drawn as
-  `␛` (attrEsc in the view), so no markdown element starts or ends
-  inside an escape; at least keep C0 and C1 controls out of `bareURL`
-  and `bareWWW` (`internal/render/markdown.go`). Tests: the cases
-  above in `TestMentionURLInEscape`, markdown.
-
 ### A link whose label is an image misjudges a mention beside it
 
 - **Kind:** bug
@@ -725,6 +702,30 @@ lost data, a crash or a stall: the §9.10 list).
 - **Fix:** fix lane: build the label from what `inline` draws
   (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
   a parallel walk; both orders in `TestMentionAcrossInlines`.
+
+### A character reference can make an escape that markdown draws the inside of
+
+- **Kind:** bug
+- **What goes wrong:** markdown takes each escape sequence out of the
+  source before it parses (fix-markdown-escape-hidden-text), but a
+  character reference that makes one is resolved by goldmark inside each
+  text node, after the parse. So `&#27;]0;*@bob*&#7;` draws `@bob` as
+  a mention, in italics, where the escape it spells would hide it; a
+  reference to ESC or a C1 control is still removed as one `␛`
+  (`TestMentionNotInEscapeReference`), but the elements around it were
+  parsed with its inside in view.
+- **Where seen:** the build of fix-markdown-escape-hidden-text
+  (2026-12-20), by a probe; older than that fix.
+- **Severity:** medium (the user, 2026-12-20): needs a hostile sender,
+  who can type `&#27;` as easily as a raw ESC; hidden text can show as
+  a mention or an openable link, as in the bug
+  fix-markdown-escape-hidden-text fixed. No raw byte reaches the
+  terminal.
+- **Fix:** fix lane: resolve the references that make a control
+  character before the marker step, so the escape they spell is taken
+  out with the others. That also turns `&#27;` written inside a code
+  span into `␛`, so the brief says which shapes change (the user's
+  decision, 2026-12-20: its own entry).
 
 ## Before the first release
 

@@ -24,6 +24,9 @@ type Options struct {
 	// held is what stands in for a lone \r and a NUL in markdown with
 	// Placeholders (hold, markdown.go).
 	held held
+	// esc is the escape sequences that stand as markers in markdown
+	// (markEscapes, markdown.go).
+	esc *escMarks
 	// men is the mentions of the message drawn (Body sets it; View, the
 	// reply quote and Markdown draw none, B6).
 	men *mentionCtx

@@ -140,6 +140,7 @@ func bodyText(s string, isMarkdown bool, o Options, prefix []span) []Line {
 		s = n
 	}
 	if parseAsMarkdown(n, isMarkdown) {
+		s, o = markEscapes(s, o)
 		if o.Placeholders {
 			s, o = hold(s, o)
 		}
