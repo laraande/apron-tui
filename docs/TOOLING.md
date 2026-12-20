@@ -76,6 +76,19 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   PROCESS.md, pr-ready step 4 and slice-brief's claim say so.
 - Size: S.
 
+### A HISTORY.md entry without a PR number fails the line check
+
+- What hurt: pr-ready step 4 says to leave out a HISTORY.md entry's
+  PR link when the PR has no number yet, but each entry is one long
+  line, and `md_line_length.py` lets a long line pass only when it
+  holds a URL. So `mark-ready.sh` refuses the entry, and a fix PR had
+  to be opened as a draft first to get its number.
+- Evidence: #509 (2026-12-20). Hits: 1.
+- Fix sketch: pr-ready step 4 opens the draft PR before the HISTORY
+  commit when the branch has no PR yet, or `md_line_length.py`
+  exempts HISTORY.md's `- **Kind:**` entry lines.
+- Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
