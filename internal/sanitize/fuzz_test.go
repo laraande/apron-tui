@@ -130,6 +130,11 @@ func FuzzIdent(f *testing.F) {
 		if full := clean(s, modeIdent, 0); cut(full, MaxIdentWidth) == full && IdentUnchanged(s) != (out == s) {
 			t.Fatal("IdentUnchanged disagrees with Ident")
 		}
+		// IdentCut answers whether Ident cut, by width or by bytes
+		// (slice M3.2a5, B1).
+		if full := clean(s, modeIdent, 0); IdentCut(s) != (out != full) {
+			t.Fatalf("IdentCut(%q) = %v, Ident gave %q", s, IdentCut(s), out)
+		}
 		if n := Name(s, s).String(); !visible(n) {
 			t.Fatalf("Name(%q, alice) = %q", s, n)
 		}

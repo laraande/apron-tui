@@ -266,6 +266,7 @@ func (l *loop) listAgain() error {
 // after its people is named again without it.
 func (l *loop) userRemoved(uid string) {
 	rooms := l.store.ForgetUser(uid)
+	l.markPeople()
 	l.st.users.forget(uid) // slice M2.4f1 B8
 	l.resendPeople(rooms)
 	l.emit(UserRemoved{UserID: uid, Rooms: rooms})
@@ -363,6 +364,7 @@ func (l *loop) probeResult(res jsontext.Value, err error) {
 		}
 		for _, raw := range hr.Memberships.V {
 			l.store.ApplyMembership(raw)
+			l.markPeople()
 		}
 	}
 	ids := roomIDs(slices.Concat(hr.Rooms.V, hr.Messages.V, hr.Reactions.V, hr.Memberships.V))

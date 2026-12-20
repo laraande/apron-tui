@@ -26,7 +26,9 @@ func (l *loop) applyList(res jsontext.Value) error {
 	// After a change of identity, every room the new one has not joined
 	// goes, joined or not (docs/DESIGN.md §5.7 step 4).
 	before := l.store.RoomIDs(!l.newIdentity)
-	l.store.ApplyRoomList(rl)
+	if l.store.ApplyRoomList(rl) {
+		l.markPeople()
+	}
 	name, was := l.yourName()
 	l.noteMembers(rl.Joined, rl.NotJoined)
 	l.noteNames(rl.Users)

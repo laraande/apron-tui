@@ -169,6 +169,8 @@ type sessionState struct {
 	// side is the joined rooms the sidebar draws, sent as RoomList
 	// (roomlist.go).
 	side sidebar
+	// people is what rebuilds the people index (people.go).
+	people peopleState
 }
 
 // loop is the state of one connection.
@@ -238,6 +240,9 @@ type loop struct {
 	// viewDue is the coalescing wait before the next RoomView; nil when
 	// none runs (view.go).
 	viewDue *time.Timer
+	// peopleTimer is the wait before the next rebuild of the people index;
+	// nil when none runs (people.go).
+	peopleTimer *time.Timer
 	// obDue fires at the next outbox mark, obAt (outbox.go); nil when
 	// none. obGen counts the armings, so that a stale due message is told
 	// apart.
@@ -447,6 +452,7 @@ func (l *loop) run() error {
 			l.s.syncUnread(l.st, l.emit)
 			l.outboxStep()
 			l.relistPump()
+			l.peopleStep()
 		case f := <-l.s.cmds:
 			f(l)
 			l.evict()
@@ -454,6 +460,7 @@ func (l *loop) run() error {
 			l.s.syncUnread(l.st, l.emit)
 			l.outboxStep()
 			l.relistPump()
+			l.peopleStep()
 		case <-l.s.obPoke:
 			l.outboxStep()
 		case <-l.s.watchPoke:
@@ -475,6 +482,7 @@ func (l *loop) run() error {
 				l.viewChanged()
 			}
 			l.s.syncUnread(l.st, l.emit)
+			l.peopleStep() // a dropped room takes its members (B8)
 		}
 	}
 }
@@ -511,6 +519,8 @@ func (l *loop) handle(m any) error {
 		l.loadUntilOver(m)
 	case outboxDueMsg:
 		l.outboxDue(m) // outboxStep follows
+	case peopleDueMsg:
+		l.peopleTimer = nil
 	case viewDueMsg:
 		l.viewDue = nil
 		l.s.sendView(l.st, l.emit, false)
@@ -695,6 +705,9 @@ func (l *loop) stopTimers() {
 		l.obDue.Stop()
 	}
 	l.stopRelists()
+	if l.peopleTimer != nil {
+		l.peopleTimer.Stop()
+	}
 }
 
 func (l *loop) timeout(id string) error {

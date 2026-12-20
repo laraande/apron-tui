@@ -385,23 +385,37 @@ replies and reactions come in the next versions. What it has:
   server as a command, or the bar says `<server> has no rooms`.
   `//rename` and `//topic` send messages.
 - **Adding and removing people, `/invite` and `/remove`:** `/invite
-  @carol` adds the person with that user ID to the room or thread in
-  view, and `/remove @carol` removes them (one leading `@` is dropped; a
-  name is not looked up yet, so the argument must be the user ID as the
-  server gives it). The line waits in the outbox behind the room's
-  unsent messages (`adding carol to #ops…`, `removing carol from
-  #ops…`, counted in `1 unsent`), and then the bar says `added carol to
-  #ops` or `removed carol from #ops`. An error shows as `could not add
-  carol to #ops: <why>`; a server that cannot do it says `<server>
-  cannot add people to rooms: nothing changed`, and one older than
-  protocol 7, or one that names no protocol version, `<server> is too
-  old to add people to rooms: nothing sent` (a line typed before the
-  server said its version waits, and then says `could not add carol to
-  #ops: <server> is too old to add people to rooms`). `/invite` and
-  `/remove` with no ID say `/invite @user` (`/remove @user`); an ID
-  with a space in it says `no one here is called @Bob Smith`; `/remove`
-  of yourself says `/leave leaves the room` once the server has said
-  who you are (before that the line waits and is sent). The client
+  @Carol` adds the person to the room or thread in view, and `/remove
+  @Carol` removes them (one leading `@` is dropped). The person is found
+  by user ID first, then by the name the client shows for them, case
+  ignored, among the members of the rooms it holds on that server, so
+  `@Bob Smith` finds a person called Bob Smith. When the name fits two
+  or more people, the bar says `@Bob matches 2 people: use the user_id
+  (u_17, u_42)` and nothing is sent; when it fits no one, a valid user
+  ID is sent as typed. A person who joined within the last second, or
+  past the first 50 000 people, may not be found by name yet. The bar
+  names the person as messages do (`Carol`, or `Carol (@u_17)` when
+  another person has the same name or the name starts with `~`, `@` or
+  `#`). A person found by a name that is not their user ID is always
+  followed by their ID (`/invite @Carol` says `adding Carol (@u_17) to
+  #ops…`, and `added Carol (@u_17) to #ops` after), so a user ID that a
+  name took is seen. The line waits in the outbox behind the room's
+  unsent messages (`/invite @u_17` says `adding Carol to #ops…`,
+  `/remove @u_17` says `removing Carol from #ops…`, counted in `1
+  unsent`), and then the bar says `added Carol to #ops` or `removed
+  Carol from #ops`.
+  An error shows as `could not add Carol to #ops: <why>`; a server
+  that cannot do it says `<server> cannot add people to rooms: nothing
+  changed`, and one older than protocol 7, or one that names no
+  protocol version, `<server> is too old to add people to rooms:
+  nothing sent` (a line typed before the server said its version
+  waits, and then says `could not add Carol to #ops: <server> is too
+  old to add people to rooms`). `/invite` and `/remove` with no
+  argument say `/invite @user` (`/remove @user`); a name no one has
+  that is no valid ID (one with a space, say) says `no one here is
+  called @Bob Smith`; `/remove` of yourself, by ID or name, says
+  `/leave leaves the room` once the server has said who you are
+  (before that the line waits and is sent). The client
   does not check the room's members: the server answers. On a server
   without rooms the line goes to the server as a command (a server's
   own `/kick` may do the same), or the bar says `<server> has no

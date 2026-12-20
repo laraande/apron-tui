@@ -129,7 +129,7 @@ func reactorOwners(p *paneData, it *item) map[string]map[string]bool {
 // nameKey is the owners key of u's shown name; u is as shown.
 func nameKey(u *proto.User) string {
 	n, _ := u.Name.Get()
-	return sanitize.Key(sanitize.Name(n, u.UserID).String())
+	return sanitize.NameKey(n, u.UserID)
 }
 
 // whoReacted is B5's pieces: each reaction's key as the pane draws it and

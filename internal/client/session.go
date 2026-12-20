@@ -152,6 +152,8 @@ type Session struct {
 	cmds chan func(*loop)
 	// cmdSeq numbers the AskCommands requests (commandlist.go).
 	cmdSeq atomic.Uint64
+	// people is the people index as last built (people.go).
+	people atomic.Pointer[PeopleIndex]
 	// runCtx is Run's context, for the events of a command run between
 	// connections (SetMute).
 	runCtx context.Context
@@ -230,6 +232,20 @@ func (s *Session) SeedRooms(rl RoomList) {
 	s.seed = &rl
 }
 
+// endsSignedOut reports whether the end ee stops the session for good: a
+// sign-out, or a permanent failure before the first sign-in.
+func endsSignedOut(ee *EndError, st *sessionState) bool {
+	return ee.State == SignedOut || (ee.Permanent && !st.signedIn)
+}
+
+// retries reports whether Run connects again after a connection that
+// ended with err: neither the program stopped nor the session ended for
+// good.
+func retries(ctx context.Context, err error, st *sessionState) bool {
+	var ee *EndError
+	return ctx.Err() == nil && errors.As(err, &ee) && !endsSignedOut(ee, st)
+}
+
 // Events delivers the session's events. It is closed when Run returns.
 func (s *Session) Events() <-chan Event { return s.events }
 
@@ -258,6 +274,9 @@ func (s *Session) Run(ctx context.Context) error {
 		l := &loop{s: s, st: st, ctx: cctx, store: st.store, msgs: make(chan any, 256), byReq: map[string]*recovery{}, heads: map[string]store.LogID{}}
 		err := l.run()
 		l.stopTimers()
+		if retries(ctx, err, st) {
+			l.flushPeople() // a rebuild that waited (people.go)
+		}
 		l.endConnection()
 		l.releaseAll(cancel)
 		// Posts written and not answered are unconfirmed (docs/DESIGN.md
@@ -287,8 +306,9 @@ func (s *Session) Run(ctx context.Context) error {
 		if !errors.As(err, &ee) {
 			return err
 		}
-		if ee.State == SignedOut || (ee.Permanent && !st.signedIn) {
+		if endsSignedOut(ee, st) {
 			// The rooms go with a sign-out, before the event says so.
+			s.clearPeople(st)
 			st.side.state(ee.State)
 			st.side.send(func(e Event) { s.emit(ctx, e) })
 			// Ended before it says so: the UI may Adopt this session as

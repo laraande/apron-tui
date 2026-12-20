@@ -297,7 +297,9 @@ func (l *loop) noteHeads(recs []jsontext.Value, greatest bool) {
 // (P-m9), and a room record frame that reports a head above C starts a
 // recovery, compared after the frame's own records counted (V-P-7).
 func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
-	l.store.ApplyRoomUpdate(u)
+	if l.store.ApplyRoomUpdate(u) {
+		l.markPeople()
+	}
 	// N136: the joined rooms' members merge before the frame's users.
 	name, was := l.yourName()
 	renamed := slices.Concat(l.noteMembers(u.Joined), l.noteNames(u.Users), l.noteJoiners(u.Memberships))
