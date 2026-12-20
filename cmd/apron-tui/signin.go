@@ -283,13 +283,20 @@ func (s *pageSignIn) add(ctx context.Context, b **client.Bare) (signInResult, er
 			})
 		}
 		lock := s.lockWithKeys(s.store, func() bool { return s.raw }, isCancelKey, keep, saving, &pressed)
-		if err := notePasskeyWith(ctx, lock, ar.You.UserID, ar.Token, offers(srv, "token")); err != nil {
-			if pressed.Load() && !keep {
+		saveCtx, endHold := ctx, func() {}
+		if keep {
+			// A signal keeps the token too (N55): the wait goes on.
+			saveCtx, endHold = holdSaving(ctx, saving)
+		}
+		err = notePasskeyWith(saveCtx, lock, ar.You.UserID, ar.Token, offers(srv, "token"))
+		endHold()
+		if err != nil {
+			if pressed.Load() && !keep || ctx.Err() != nil && !keep {
 				return errCancelled
 			}
 			return errors.New("the stored account could not be updated: " + err.Error())
 		}
-		if pressed.Load() {
+		if pressed.Load() || ctx.Err() != nil {
 			return errCancelled
 		}
 		s.e.Printf("Now the new passkey: a second link follows. Finish it within a few minutes; the server may not count the sign-in for longer.")

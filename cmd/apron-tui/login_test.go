@@ -3380,3 +3380,62 @@ func TestN59_RegisterSavingLineOnce(t *testing.T) {
 		t.Errorf("the line was printed %d times:\n%s", n, r.stderr.String())
 	}
 }
+
+// A signal (SIGINT) during --register's wait for the token lock keeps the
+// new token as a cancel key does (N55, N59): the saving line, the wait
+// goes on, the token is stored with the passkey note. Before the new
+// passkey's link the sign-in is then cancelled; after the passkey was
+// added it finishes.
+func TestN59_RegisterSignalDuringLockWait(t *testing.T) {
+	for _, point := range []string{"before the link", "after the passkey was added"} {
+		t.Run(point, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			stored := auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: point == "before the link"}
+			sd, _ := storeAccount(t, srv.URL, stored)
+			waiting := make(chan struct{}, 4)
+			r := startLogin(t, loginOpts{stateDir: sd, lockWaiting: func() { waiting <- struct{}{} }}, "--register", srv.URL)
+			c := srv.Accept()
+			c.SendServer(passkeyServer)
+			f, _ := expectAuth(t, c)
+			c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+			action, line := "register", "The passkey was added; its token is being saved. Wait..."
+			if point == "before the link" {
+				action, line = "login", "The new token is being saved: it is the only way back into this account. Wait..."
+			}
+			f, _ = pageRound(t, r, c, srv.URL, action, 1)
+			h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer h.Unlock()
+			c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+			select {
+			case <-waiting:
+			case <-time.After(10 * time.Second):
+				t.Fatal("no wait for the lock")
+			}
+			r.cancel() // SIGINT
+			waitFor(t, r.stderr, line)
+			time.Sleep(100 * time.Millisecond)
+			if code, ok := r.exited(); ok {
+				t.Fatalf("exit %d before the lock was free:\n%s", code, r.stderr.String())
+			}
+			h.Unlock()
+			code := r.wait(t)
+			e := r.stderr.String()
+			if a, _ := storedAccount(t, sd, srv.URL); !a.Passkey || a.Token != "st_ADA2" {
+				t.Errorf("stored %+v:\n%s", a, e)
+			}
+			if strings.Count(e, line) != 1 || strings.Contains(e, "Now the new passkey") {
+				t.Errorf("output:\n%s", e)
+			}
+			if point == "before the link" {
+				if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") {
+					t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+				}
+			} else if code != 0 || r.outcome.cancelled {
+				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+			}
+		})
+	}
+}

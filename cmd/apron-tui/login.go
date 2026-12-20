@@ -639,6 +639,26 @@ func (s *pageSignIn) lockWithKeys(store *auth.Store, readKeys func() bool, cance
 	}
 }
 
+// holdSaving keeps a save that must finish (N55, N59: a token that is the
+// only way back) through a signal, as finishLogin's B7 hold does: it
+// returns the context to wait on, which a signal does not cancel, and done,
+// which ends the hold. A signal says it with saying (the line ends before
+// done returns), and a second one does not kill the process meanwhile.
+func holdSaving(ctx context.Context, saying func()) (saveCtx context.Context, done func()) {
+	release := interrupts.hold()
+	said := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(said)
+		saying()
+	})
+	return context.WithoutCancel(ctx), func() {
+		if !stop() {
+			<-said
+		}
+		release()
+	}
+}
+
 // finishAdd ends a run that added a passkey to the stored account
 // (docs/DESIGN.md §7.2). The account stays; a token the finish returned
 // replaces the stored one.
@@ -666,7 +686,10 @@ func finishAdd(ctx context.Context, s *pageSignIn, cfgDir string, res signInResu
 		})
 	}
 	lock := s.lockWithKeys(store, func() bool { return s.raw }, isCancelKey, true, saying, new(atomic.Bool))
-	if err := notePasskeyWith(ctx, lock, res.you.UserID, res.token, offers(res.server, "token")); err != nil {
+	saveCtx, endHold := holdSaving(ctx, saying)
+	err := notePasskeyWith(saveCtx, lock, res.you.UserID, res.token, offers(res.server, "token"))
+	endHold()
+	if err != nil {
 		return s.fail("the stored account could not be updated: %s", sanitize.Line(err.Error()))
 	}
 	e.Printf("Added a passkey to @%s.", sanitize.Ident(res.you.UserID))
