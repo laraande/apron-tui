@@ -761,6 +761,37 @@ lost data, a crash or a stall: the §9.10 list).
   (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
   a parallel walk; both orders in `TestMentionAcrossInlines`.
 
+### A command or join refused across a sign-in round trip is sent again
+
+- **Kind:** bug
+- **What goes wrong:** a command, `/nick`, join or leave, or room
+  write (room_set, room_join or room_leave for another member) in
+  flight when the connection's identity changes to another user (a
+  `user` notification, or the same account's new `user_id`, N114:
+  `outboxIdentity`), and refused by the server after that, is only
+  marked as the old user's (`otherUser`, internal/client/outbox.go):
+  nothing reports that it ended (no `CommandDone`, `NameDone`,
+  membership or room result with the error). When its user is back,
+  `back()` sets it to unconfirmed, with no `R`: `writable` writes a
+  command again with the same id, and runs a write that sets state
+  (`/nick`, join, leave, a room change, a member add or remove)
+  through its check first, which may end it as done or changed, and
+  otherwise writes it again with the same id. A refused post no longer
+  takes this path (fix/failed-post-resent). A sign-in after a
+  reconnect can't cause it: the reconnect already made every write in
+  flight unconfirmed (`outboxLost`), with no refusal to come.
+- **Where seen:** the re-check of the fixes of fix/failed-post-resent,
+  2026-12-20; from before that branch.
+- **Severity:** low: it needs the connection's identity to change to
+  another user and back while such a write waits for its answer, and
+  the server refusing it.
+- **Fix:** fix lane: in `outboxReplyLocked`'s `e.user != ob.user`
+  case, end such a write on a refusal as its own case does (the done
+  record with its error, kept for or shown to its user), not
+  `otherUser`; a test per write kind, with
+  `TestOutboxRefusedWriteInFlightGoesBackAcrossIdentityRoundTrip`
+  changed to the new result.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
