@@ -71,6 +71,16 @@ entry). The builder may tighten it, never weaken it.
 - **F6** No new words on screen: the restored row reads as it did
   before the round trip.
 
+- **F7** Added after the reviews, on the user's request (2026-12-20),
+  for the docs/BACKLOG.md Bugs entry "A command or join refused across
+  a sign-in round trip is sent again", which this PR's reviews found:
+  a command, `/nick`, join, leave or room write in flight when the
+  connection's identity changes, and refused by the server after that
+  (any error but `retry_after`), ends as its own refusal ends it: its
+  done record with the server's error, and no entry left, so nothing
+  is written again when its user is back. A `retry_after` answer goes
+  as before (failed as another user's).
+
 ## Code
 
 - `internal/client/outbox.go`: `otherUser` keeps the failure it
@@ -103,6 +113,7 @@ entry). The builder may tighten it, never weaken it.
 | C6 | `a`, `b`, `c`, `a`: the restored failure is `a`'s own cause, not `OtherUser` | F4 | test |
 | C7 | `R` as `b` sends it as `b` with a new id; a later sign-in as `a` leaves it `b`'s, with nothing restored | F5 | test |
 | C8 | No new user-visible text; the UI packages' tests pass unchanged | F6 | test |
+| C9 | Each write kind refused in flight across an identity change ends with its done record and error, no entry left, by both kinds of identity change | F7 | test |
 
 ## Out of scope
 
@@ -110,7 +121,8 @@ entry). The builder may tighten it, never weaken it.
   `TestSignInOtherUserDropsQueued`): unchanged.
 - How `R` as another user builds the new operation (§1.2, N114):
   unchanged.
-- Other outbox bugs in docs/BACKLOG.md: their own fixes.
+- Other outbox bugs in docs/BACKLOG.md: their own fixes, except the
+  one F7 closes.
 
 ## Stop and ask
 
