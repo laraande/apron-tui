@@ -789,7 +789,7 @@ inside a segment (N37).
 | Count limit | Limit | Past it |
 |---|---|---|
 | Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops, and the older row reads `memory limit reached` (slice M2.4c). Past either, also from messages that kept coming while scrolled back: on a server with `history`, in a covered room (tracked, last recovery not failed), the store keeps what is read, from `keep` up to the last message two pane heights below the view, and the room's newest 4 000, and drops the middle as an ordinary gap row that loads again when scrolled down to (D§6.4 `LoadGap`); the pane stays where it is, `C` does not move, and loading older stays allowed (at the byte budget, its step 3 may already have stopped it). Where loading older has stopped, a gap row asked from below loads from above instead (N152, D§6.4 `LoadGap`). A message of the view part shown only by an edit in the cut (its `message_id` in no segment) hides until the gap loads again (N129, a known limit). While a recovery or a page load of the room runs it waits. A cut that would leave more than four segments first trims those older than `keep` (N92, slice M2.4c, `docs/briefs/M2.4c.md`). Otherwise (direct or failed mode, a server without `history`, a pane that gives no `hi` or one below `keep`, still more than four segments, or nothing between the two parts, N130) the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
-| Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. Rooms learned without a listing (from messages, or the probe's partial listing) get a row only while the sidebar holds fewer rows than the limit; the first one refused is logged once per sign-in (again after a sign-out; `rooms learned without a listing reached the limit; later rooms are not listed`), and its messages are still applied. The rows are the first rooms learned, while the store keeps the rooms used most recently: a room past the limit gets no row until a sign-out, though the store may keep its messages, and an early room the store dropped keeps its row. |
+| Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit get no row and are not tracked: a full listing keeps, in this order, the room the UI or `tail` watches and the rooms this session joined or created (kept whatever the limit), with `tail --resume` (saved positions) the rooms that have a saved position for the signed-in user, then the rooms that already have a row, then the listing's order, each room once; a thread only with its parent. A `room_update` joined room gets a row only while the sidebar holds fewer rows than the limit (a room that leaves frees one row, however often a frame repeats it), a thread only while its parent has one, and a room this session joined or created or the room watched always gets one (a room the UI or `tail` watches is given a row and tracked then). A joined room with no row leaves the store as one not joined does, past the room limit, least recently used, not tracked and not in view, with its messages, record and members (the newest few stay a moment, since the result of the user's own join may come after its `room_update`). The session then forgets it as the store does: it reads as a room never heard of (not joined, not private, no read cursor `R`, watermark, tip or thread position in memory); only its saved read cursor and saved checkpoint on disk stay, and its page limit (N13), and a later listing that names it starts it again as a room first listed. The session notes the joined rooms with no row that the store dropped (first in first out, at most the room limit and 64 more, and a flag past that, which can persist on a very large account until a full listing clears it; until the next full listing, a refused listing, the loss of `rooms` and a sign-out), and every rule asks one question, "joined with no row": held by the store as joined, or noted; with the flag, a room this connection's listing could have named counts too. A thread under such a room gets no row, below the limit too (one you own or watch brings its parent, asked for alone if the parent was dropped (up to 8 parent steps), and a forced thread keeps its whole chain of parents, walked with a visited set so a parent cycle ends; a repeated frame or join asks for a room once until a full listing comes); a leave of it is sent; a join of it is sent, and its result gives the row or asks for that room again; the watch of it asks for that room again; it never rings, even when an `updated` record brings it back; and a listing that keeps a dropped room reads it as first listed (N96), not as joined while running: its saved read cursor is used, nothing rings and nothing fills to the start of its log (with the flag, every kept room with no listed mark reads so). A room with no tip and a saved position (`tail --resume`) starts from that position, as a room seeded at start does. A tracked room that a relisting leaves without a row keeps its buffered records, its tip and its checkpoint while the store keeps the room; with a saved position (`tail --resume`) it drops its buffer instead and waits (D§6.4 "A joined room with no row"). A joined room with no row on a server with `rooms` (the overflow case: held by the store as joined, noted as dropped, or, with the flag, one this connection's listing could have named, except a thread whose parent the store holds as not joined) never rings and never counts as missed under `notify_about` joined or private; mentions and replies still ring. A thread past the limit gets a row only when its parent has one (a parent the session does not know has none); a thread you joined or created, or the one you watch, brings its parent. Your own join or create result starts a row and tracking only once the store holds the room's record: the `room_update` that brings it admits the room, and for a room the store dropped the session asks for that room again. The watch of a room the store dropped, and the room `tail '#title'` picks past the limit, ask for that one room once (D§5.3 "A relist of one room"): the record is applied as a `room_update` of that room would be, forced past the limit, and nothing of the listing changes. The first joined room refused is logged once per sign-in (`joined rooms reached the limit; later rooms are not listed`), and its messages are still applied; the room list event names every joined room and says which have no row, and the server log says `rooms listed: <n> joined, <m> without a row`. A server without `rooms` gets no `room_update` applied (N161). Rooms learned without a listing (from messages, or the probe's partial listing) get a row only while the sidebar holds fewer rows than the limit; the first one refused is logged once per sign-in (again after a sign-out; `rooms learned without a listing reached the limit; later rooms are not listed`), and its messages are still applied. The rows are the first rooms learned, while the store keeps the rooms used most recently: a room past the limit gets no row until a sign-out, though the store may keep its messages, and an early room the store dropped keeps its row. |
 | Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
 | Emojis in one user's reaction set | 256 | The first 256 distinct, in the order given, are kept; the rest are dropped with a log line, and nothing shows in the UI (N37). |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
@@ -986,6 +986,37 @@ deviations from the fixtures' profile (D§6.8).
   - a write keeps its waiter. Its row shows `no reply yet` with retry and
     discard. A late result still resolves it, so `pipe` still gets its
     `write_url`.
+
+- **A relist of one room** (docs/briefs/fix-joined-rooms-cap.md; spec 4.2.1's
+  `room_id` filter). A joined room the store dropped past the room limit
+  (D§4.6) is asked for alone: `room_list {room_id, members: true}`, no
+  `filter`, on a Live connection that has a listing and `rooms`, by a Watch,
+  your own join or create, or the parent of an own or watched thread (up to 8
+  parent steps; the parent's row first, then the thread's). The connection
+  stays Live and the outbox keeps writing. Only the record whose `room_id` is
+  the asked one counts, in `joined` or `not_joined`; a reply that names other
+  rooms is never taken as a full listing (a Debug line per connection). A
+  room in `joined` is applied as a `room_update` of that one room, forced
+  past the limit as a watched or own room is, reading as first listed (D§4.6,
+  N96); nothing of a listing changes. A room in `not_joined`, in neither array,
+  or answered `invalid_params` is no longer joined and is forgotten as a left
+  room is. At most 4 requests are in flight, the rest wait in a first-in queue
+  of 64 rooms, and a room is asked once until a full listing comes, unless a
+  new Watch asks. At most 64 rooms wait on one request, and the records held
+  for threads whose parent has no row yet are bounded in all, at 256 and at
+  16 MiB of record bytes; past a bound a thread is applied alone, forced. A
+  record asked again for the same room replaces the held one unless that
+  would pass the byte bound (then the older stays), and what waits behind
+  either waits behind the kept one, a nested record merged the same way.
+  `retry_after` (code -32002, `data.retry_after`) or no reply within 30 s gets
+  one more try after the clamped wait, with the same id (spec 1.2), and no
+  relist of any room goes out during a wait; a second failure
+  gives up. `unsupported` or `denied` give up and stop the relists of that
+  connection; any other error, or a malformed reply, gives up for that room.
+  Giving up sends one Warning event with the server's words. No outcome ends
+  the connection or changes the listing (N163, N164). A full listing (a server
+  frame, an identity change) forgets every relist and drops a late reply;
+  `rooms` going forgets them too.
 
 ### 5.4 The outbox: pending, retried, and failed writes
 
@@ -1603,11 +1634,16 @@ record in `room_update.updated`.
 | `live` | applied at once | yes (I2b) | Its recovery completed on this connection. |
 | `failed` | applied at once | no | Its last recovery failed (D§6.5). The pane is in failed mode (D§4.4). |
 
-A room is **tracked** when the server has `history` and the room is a joined
-top-level room, or a **joined** thread that the user opened in this process.
-Every rule that sets rooms to `pending` (D§5.5, D§5.6, D§5.7) applies to
-tracked rooms only, because only a tracked room has a `Recover` that will
-empty its buffer.
+A room is **tracked** when the server has `history`, the room is a joined
+top-level room, or a **joined** thread that the user opened in this process,
+and the room has a row in the sidebar. A joined room past the room limit has
+none (D§4.6), so it stays `direct`: its live records apply at once and no
+recovery starts for it, until a listing keeps it, or the user joins, creates
+or watches it. A room dropped by the store is asked for alone (D§5.3, "A
+relist of one room"), as the room the user opens: it gets its row and tracking
+from that one reply, with no full listing. Every rule that sets rooms to
+`pending` (D§5.5, D§5.6, D§5.7) applies to tracked rooms only, because only a
+tracked room has a `Recover` that will empty its buffer.
 
 A thread that is not joined is never tracked (V-P-8). It delivers nothing
 live, but changes of its room record still arrive in `updated`. If it were
@@ -1647,9 +1683,10 @@ first (D§8.4).
   and the room's recovery **restarts** from the unchanged `C`, with
   `H := head` at that moment (V-P-4). `head` counts the `log_id` of every live
   record, also the dropped ones, so the new `H` is at or above every dropped
-  record and the new pages bring them back. Records that arrive after the
-  restart are buffered anew. The room stays `recovering`, so `C` cannot pass
-  the dropped records.
+  record and the new pages bring them back. A room that starts over from
+  the head (step 1, a clear) pages forward from the least dropped record
+  (D§6.4). Records that arrive after the restart are buffered anew. The
+  room stays `recovering`, so `C` cannot pass the dropped records.
 - A recovery restarts at most **three times**. The fourth overflow fails it
   (D§6.5) with `too many changes arrive to catch up — R retry`. A `failed`
   room applies live records at once and buffers nothing, so a room that gets
@@ -1669,12 +1706,13 @@ first (D§8.4).
 
 `Recover(room)` runs for each tracked room after `room_list`, the active room
 first, at most four rooms at a time. It also runs after a join
-(`room_update.joined`), when a thread is opened, when a room record frame
-reports `latest_log_id > C` for a room in phase `live` (live delivery missed
-something), and on the retry key of a `failed` room. The comparison with `C`
-is made **after the frame's own records were applied**: a
-`room_update.updated` carries the record at that very `log_id`, and applying
-it moves `C` there, so a rename does not start a recovery (V-P-7).
+(`room_update.joined`) of a room that gets a row (D§4.6), when a thread is
+opened, when a room record frame reports `latest_log_id > C` for a room in
+phase `live` (live delivery missed something), and on the retry key of a
+`failed` room. The comparison with `C` is made **after the frame's own records
+were applied**: a `room_update.updated` carries the record at that very
+`log_id`, and applying it moves `C` there, so a rename does not start a
+recovery (V-P-7).
 
 ```text
 Recover(room):
@@ -1822,12 +1860,23 @@ How the steps map to §4.3.5:
   its head, with no request, so that the tip is the empty `[H+1, H]` (`tail`,
   N63); or forward from `F` to `H` (`tail` after a clear, and the fixtures'
   profile). A head below `C` (step 1, N3) starts the room as a new one.
-- `H` is the `latest_log_id` of the newest room record frame of the room
-  **on this connection**; without one, `head`, and step 1 is skipped: a
-  `latest_log_id` from an earlier connection may lie below `C`, which live
-  records moved since, and is no sign of another log (N3). A room that
-  waited for a slot takes the newer value: every record above it arrived
-  live after buffering started, so it is in the buffer.
+- `H` is built from the `latest_log_id` of the newest room record frame of
+  the room **on this connection**; without one, `head`, and step 1 is
+  skipped: a `latest_log_id` from an earlier connection may lie below `C`,
+  which live records moved since, and is no sign of another log (N3). Step 1
+  compares the frame's `H` alone with `C`, and runs unless a floor from this
+  connection is at or above `C`. After step 1, `H` is raised by floors:
+  `minH` (the greatest record a full buffer dropped, V-P-4), the greatest
+  `log_id` a waiting room dropped (`waitTop`, N165), and the greatest live
+  record this connection counted for the room, live (untracked, direct or
+  live) or in a recovery's buffer (N91); the store's head is no part of `H`
+  or of those floors unless it came live on this connection, since a head
+  from an earlier connection would hide a log that went back. A start at
+  the head with no tip pages forward from the least record dropped (a full
+  buffer's or a waiting room's) when it is at or below `H`, so a room that
+  restarts under step 1 still prints them.
+  A room that waited for a slot takes the newer value: every record above it
+  arrived live after buffering started, so it is in the buffer.
 - A tracked room stops being tracked, and its buffer applies, when a
   connection goes live without `history` or without a listing; a room
   missing from a full listing is reset, and its buffer goes with it.
@@ -1882,8 +1931,39 @@ it"):
 
 **Leaving** (`room_update.left`, §4.2.3; P-m9): stop the room's recovery, drop
 its buffer and requests, remove it from the sidebar, and forget its messages,
-segments, and `C` (the user may have been removed from a private room). The
-persisted read cursor stays. A later join starts as a new room.
+segments, and `C` (the user may have been removed from a private room), also
+for a room with no track: its known position (what `tail --resume` starts
+from) goes too. The persisted read cursor stays. A later join starts as a
+new room.
+
+**A joined room with no row** (D§4.6): a listing or a `room_update` past the
+room limit leaves it joined, `direct`, and out of the sidebar. A tracked room
+that a relisting leaves without a row stops being tracked and keeps what it
+holds: its buffered records apply, and its tip and checkpoint stay, so it
+recovers from `C` when a listing keeps it again. The store drops such a room
+as it drops one that is not joined, and the session forgets it as the store
+does: it reads as a room never heard of (no read cursor, watermark, head, tip
+or thread position, not joined, not private) until a listing names it again,
+or the user joins it; only the saved read cursor and the saved checkpoint
+stay, since the positions file bounds them. A cut room's recovery from `C`
+holds while the store keeps the room; once dropped, it starts again as a room
+first listed, from its saved checkpoint if it has one. With `tail --resume`
+(`Config.Positions`) a joined room that has a saved position keeps its row
+ahead of the others when a listing is past the limit (D§4.6), run after run.
+One that still gets no row (a thread whose parent is not joined, a position
+saved by a `'#room'` run past the limit, a lowered limit) **waits**: its live
+messages are neither applied nor reported (a transient notice still shows at
+once), its position stays, and `tail` says once per listing how many wait. The
+greatest `log_id` it dropped, live or in a buffer a listing cut, is kept, and
+its recovery's `H` is at least that (N165), so `C` never passes a record it
+dropped, and the least one is kept too: a recovery that starts the room over
+(step 1) pages forward from it. When it gets a row (`'#room'` names it) it
+recovers from `C0+1` and prints everything once, in order. A joined room with
+no row and no saved position prints live as before and saves nothing; it is
+not printed again, since nothing resumes it. A message moved into a waiting
+room from a live one applies and prints (the room it left must see it); the
+waiting room prints it again if the store dropped it first, a repeat, never a
+skip (N66).
 
 ### 6.5 Compaction, retention, and errors
 
@@ -3749,7 +3829,7 @@ Mentions (§3.5.5, A.3; decision 8):
 
 | Feature | Rule |
 |---|---|
-| Trigger | A **live** creation snapshot (`log_id == message_id`), not from me, in a room that is not in view (while the terminal is not attended, no room is in view; D§4.5), that matches a chosen trigger of §4.9.2: it mentions me (`body.mentions`), replies to a message of mine (held, or embedded in the reply), is in a `private` room or a thread of one, or is in a room I joined. `notify_about` in config.toml chooses them, as the web client's "Notify me about" (`notify-scopes.ts`); the default is mentions, replies, and private. Also a live edit that adds me to `mentions` (§4.4): it rings in the room in view too while that message is not drawn; when it is at or below `R`, it counts as an unread mention until it is drawn, and the room opens at it (N99). Records from recovery, and live records buffered during one, never ring one by one: a recovery after the first rings once for what it brought (mentions, and new messages, private or not), and so does the first load of a room joined while running; the first load at start rings nothing (N96, N100). The default room (no `room_id`) never rings: no pane shows it. |
+| Trigger | A **live** creation snapshot (`log_id == message_id`), not from me, in a room that is not in view (while the terminal is not attended, no room is in view; D§4.5), that matches a chosen trigger of §4.9.2: it mentions me (`body.mentions`), replies to a message of mine (held, or embedded in the reply), is in a `private` room or a thread of one, or is in a room I joined (not for a joined room with no row, on a server with `rooms`, past the room limit — the overflow case of §4.6, held by the store as joined or noted as dropped, or, with the flag, one this connection's listing could have named: it rings only for a mention or a reply, and no missed-while-away ring comes for it; a room learned without a listing is no such room). `notify_about` in config.toml chooses them, as the web client's "Notify me about" (`notify-scopes.ts`); the default is mentions, replies, and private. Also a live edit that adds me to `mentions` (§4.4): it rings in the room in view too while that message is not drawn; when it is at or below `R`, it counts as an unread mention until it is drawn, and the room opens at it (N99). Records from recovery, and live records buffered during one, never ring one by one: a recovery after the first rings once for what it brought (mentions, and new messages, private or not), and so does the first load of a room joined while running; the first load at start rings nothing (N96, N100). The default room (no `room_id`) never rings: no pane shows it. |
 | Suppressed by | My chosen status `dnd` (from `you`, §4.5.1); a global mute; a room mute, except for mentions (the suggested convention of §4.5.3, as the web client). M2.2f2 honors the ones the server sends; M2.2h3 sets them from the terminal: `p` in the Preferences, `m` in the sidebar cursor (D§8.14). |
 | Rate | At most one per room in 10 s; further ones are counted into the next (`3 mentions in #ops`). At most one bell per second overall (S-L7). |
 | Output | `notify` in config.toml: `"status"`, the default (M2.2f4); `"bell"`, the terminal's bell (M2.2f2); `notify = []` for neither. OSC 9 and OSC 777 by config (`notify = ["status", "osc9", "osc777"]`), from M4; until then the UI says once that they do not work yet. Their text is fixed words plus a sanitized, truncated room title and sender name, with `;`, `<`, and `&` removed. |
@@ -4077,7 +4157,8 @@ mockup; this is what it must cover.
   (AwaitServer and SigningIn log nothing);
   `server: <title>, apron <n>` on each server frame (an untitled server's
   address without the query); `signed in as @<user_id>`; `rooms listed:
-  <n> joined` (a re-list on a live connection logs nothing); `live`, or
+  <n> joined`, with `, <m> without a row` when joined rooms are past the
+  room limit (§4.6; a re-list on a live connection logs nothing); `live`, or
   `live · reconnected after 5s` in green after a live connection ended,
   counted from the Backoff that ended it in the status bar's duration
   words; on a Backoff its reason in the client's own words, the same as
@@ -5058,8 +5139,8 @@ listed cost worse updates its Worst case, and its review reports it.
 | One message can keep 1 000 reaction sets (`Limits.ReactionSets`) of 256 distinct emojis each (N37); `Reactions()` builds and sorts the totals on each view build. | `internal/store/reactions.go` | Up to 256 000 totals per view build of that message, from about 2–3 MB of records. | A cap on distinct emojis per message (§4.7 lets servers limit them too), or totals cached until the message's sets change; a test of the work in counted steps. | Reviews of fix-reactions-many-emojis-stall, 2026-12-16 |
 | A server command's name in the `/` popup has no length cap (the hint and description are cut at 200 characters); each draw sanitizes the name of every kept row (up to 200), not only the 8 shown. `Enter` on such a name inserts nothing and closes the popup with no word (BACKLOG "A completion past the draft's limit closes the popup with no word"). | `internal/ui` completion | Each key sanitizes up to a whole 256 KiB frame. | The user decides the rule first: a name over a limit (200 characters, say) is not listed, or is a `[≈]` row that inserts nothing; or the name column's text is built once per answer, as the hint is. A long-name case in `TestCompletionServerCap`, and a line in N149. | M3.1c4 spec review, 2026-12-17 |
 | A listed room's title (rooms not joined) has no length cap; the switcher builds every listed room's name (`listedName`: sanitize and lower-case of the whole title) and, with a query, its clusters, on each key and each draw. | `groupRooms`, `internal/ui` | A listing whose titles fill a frame up to the read limit (16 MiB, N13) is sanitized whole on every key while the switcher is open: seconds per key on the Pi. | Cap the title kept per listed room, or build the names once per answer; a test of the work in bytes (C10 bounds rooms, not bytes). | M3.1d5 spec review, 2026-12-18 |
-| A room's description has no length cap; `client.Room.Description` keeps it whole and decoded for every joined and listed room, beside the store's record, and `roomOf` decodes it again each time it runs (B4's and B12's texts read only a 160-byte prefix, B5). | `roomOf`, `internal/client`; `room.desc`, `internal/ui` | About twice the bytes of the descriptions held (each up to the read limit, 16 MiB, N13), and their decode at each `roomOf`: a constant factor, no unbounded growth. | Keep only a `changePrefix` prefix and a length or hash for `/topic`'s "already" check, or read the description from the store's record when `/topic` runs; a test of the bytes kept. | M3.2a3 spec review, 2026-12-19 |
-| Past the room limit (`Limits.Rooms`, 5 000), each new room drops one room by sorting every room that is not joined, tracked or in view by last use. | `evictRooms` and `lru`, `internal/store/limits.go`, run by the loop after each frame | Messages each from a new room id sort about 5 000 room ids per frame: 100 000 such messages take minutes on the Pi, while the relay fills and the session waits; it ends when the messages stop. | Drop the least recently used room without a full sort (a heap or a list ordered by use); a test of the work per frame in counted steps. | Second code review of fix-ui-rooms-learned-cap, 2026-12-19 |
+| A room's description has no length cap; `client.Room.Description` keeps it whole and decoded for every joined and listed room, beside the store's record, and `roomOf` decodes it again each time it runs (B4's and B12's texts read only a 160-byte prefix, B5). | `roomOf`, `internal/client`; `room.desc`, `internal/ui`; `droppedPred`, `internal/client` | About twice the bytes of the descriptions held (each up to the read limit, 16 MiB, N13), and their decode at each `roomOf`: a constant factor, no unbounded growth. With `droppedMore` (an account past the room limit and 64), `droppedPred` decodes the whole record of a held room that is not joined and not listed, for the room and its parent, at each live message (`why`) and at each turn's `sendScope`, past the decode cache `sendScope` keeps (found by fix/joined-rooms-cap's second code review): read the parent from a cached decode. | Keep only a `changePrefix` prefix and a length or hash for `/topic`'s "already" check, or read the description from the store's record when `/topic` runs; a test of the bytes kept. | M3.2a3 spec review, 2026-12-19 |
+| Past the room limit (`Limits.Rooms`, 5 000), each new room drops one room by sorting every room that is not joined, tracked or in view by last use; joined rooms with no row (§4.6) are droppable too, and each pass first counts every room (the rows that cannot go and the rooms with no row). | `evictRooms` and `lru`, `internal/store/limits.go`, run by the loop after each frame | Messages each from a new room id, or `room_update` frames each joining a new room id past the limit, sort about 5 000 room ids per frame after a full count of them: 100 000 such frames take minutes on the Pi, while the relay fills and the session waits; it ends when the frames stop. | Drop the least recently used room without a full sort (a heap or a list ordered by use); a test of the work per frame in counted steps. | Second code review of fix-ui-rooms-learned-cap, 2026-12-19 |
 | Every `status` notification with `mute` that is kept sets `mutesChanged`, even one that changes nothing (a repeat mute of a muted room, an unmute of a room not muted, a toggle of the pause); while any room is muted, the next turn then walks every store room and reads each one's parent from its record. | `statusNotice` and `sendBare`, `internal/client/bell.go` | A stream of about 40-byte notifications costs one walk of up to 5 000 rooms (`Limits.Rooms`) each: on the Pi, a turn's CPU per notification while the stream lasts; it ends when the notifications stop. | Set `mutesChanged` only when the mutes change, or walk only the rooms whose mute changed and their threads; a test of the work per notification in counted steps. | Code and spec reviews of fix-client-status-timers-growth, 2026-12-19 (the BACKLOG entry this fix closed named it) |
 
 ---

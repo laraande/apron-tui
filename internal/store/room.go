@@ -32,6 +32,7 @@ type room struct {
 	mode modeState // display-mode inputs and marks (docs/DESIGN.md §4.4)
 
 	joined  bool   // the user is in the room (SetJoined)
+	rowless bool   // joined, but the session lists it nowhere (SetRowless)
 	used    uint64 // when it was last in view (SetView); 0: never
 	limited bool   // Evict trimmed it in view: no loading older (CanLoadOlder)
 

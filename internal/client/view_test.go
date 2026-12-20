@@ -576,3 +576,31 @@ func TestRoomViewNames(t *testing.T) {
 		}
 	})
 }
+
+// NoView (tail, which shows no pane): a watched room builds and sends no
+// RoomView however many of its frames come, and is still in view for the
+// store's eviction (found by the code review: tail's watch of a room past
+// the room limit built a view of every held row about 30 times a second).
+func TestNoViewBuildsNoRoomView(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, func(cfg *Config) { cfg.NoView = true })
+		h.s.Watch("a")
+		for i := range 20 {
+			id := fmt.Sprint(101 + i)
+			c.Notify("message", m(id, id, "a"))
+			time.Sleep(time.Millisecond)
+		}
+		time.Sleep(10 * ViewEvery)
+		if vs := views(h); len(vs) != 0 {
+			t.Errorf("%d views sent with NoView", len(vs))
+		}
+		onLoop(h, func(l *loop) {
+			if n := l.st.view.builds; n != 0 {
+				t.Errorf("%d views built with NoView", n)
+			}
+			if l.st.view.inStore.room != "a" {
+				t.Errorf("the store's view is %q, want the watched room", l.st.view.inStore.room)
+			}
+		})
+	})
+}

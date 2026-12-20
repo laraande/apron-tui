@@ -187,6 +187,30 @@ type loop struct {
 	acquire sync.WaitGroup
 	listID  string
 	listed  bool
+	// updateIgnored: a room_update was ignored on this connection (N161).
+	updateIgnored bool
+	// rl is this connection's one-room relists (relist.go). relisted: the
+	// rooms one was asked for since the last full listing, so a repeated
+	// frame or join for one asks once. adopting: the rooms adopt is
+	// walking, for a parent cycle.
+	rl       relistState
+	relisted map[string]bool
+	adopting map[string]bool
+	adoptCtx adoptCtx
+	// waitTop is, of each waiting room (waiting), the greatest log_id it
+	// dropped on this connection, live or in a buffer a listing cut: its
+	// recovery's H is at least that, so C never passes a dropped record
+	// (spec 4.3.5 steps 1 and 2, I3). Bounded by the saved positions.
+	waitTop map[string]store.LogID
+	// waitLo is the least log_id of those: a start that has no tip pages
+	// forward from it (V-P-4).
+	waitLo map[string]store.LogID
+	// liveTop is, of each joined room, the greatest log_id of a live
+	// record counted on this connection while no recovery buffered it
+	// (untracked, direct or live), or that a recovery's buffer counted:
+	// the floor on H of a later track (N91, N165). Not the store's head, which may
+	// come from an earlier connection (spec 4.3.5 step 1).
+	liveTop map[string]store.LogID
 	// probeID is the history request without room_id that finds the
 	// rooms of a server without rooms (N6); "" when none is in flight.
 	probeID string
@@ -422,16 +446,19 @@ func (l *loop) run() error {
 			}
 			l.s.syncUnread(l.st, l.emit)
 			l.outboxStep()
+			l.relistPump()
 		case f := <-l.s.cmds:
 			f(l)
 			l.evict()
 			l.viewChanged()
 			l.s.syncUnread(l.st, l.emit)
 			l.outboxStep()
+			l.relistPump()
 		case <-l.s.obPoke:
 			l.outboxStep()
 		case <-l.s.watchPoke:
 			l.openWatched()
+			l.relistPump()
 			if l.s.takeNew() {
 				l.s.sendView(l.st, l.emit, true)
 				// A Read made with the Watch comes with the same poke
@@ -468,6 +495,10 @@ func (l *loop) handle(m any) error {
 		return l.timeout(m.id)
 	case historyTimeoutMsg:
 		l.historyTimeout(m)
+	case relistTimeoutMsg:
+		l.relistTimeout(m)
+	case relistWakeMsg:
+		l.relistWake()
 	case retryWaitMsg:
 		l.retryWait(m)
 	case delayOverMsg:
@@ -538,6 +569,16 @@ func (l *loop) notification(f proto.Frame) error {
 		if l.store == nil {
 			return nil
 		}
+		// N161: room_update belongs to the rooms capability (§1 "Unknown
+		// names", §4, §4.2.3; §3.1: the latest server frame replaces the
+		// last); a server that does not list it gets no room_update applied.
+		if l.server == nil || !l.server.HasCapability("rooms") {
+			if !l.updateIgnored {
+				l.s.log.Debug("room_update ignored: the server does not list rooms")
+			}
+			l.updateIgnored = true
+			return nil
+		}
 		if u, err := proto.DecodeParams[proto.RoomUpdate](f); err == nil {
 			l.liveRoomUpdate(u)
 		}
@@ -552,6 +593,10 @@ func (l *loop) applyServer(srv proto.Server) error {
 	prev := l.server
 	l.server = &srv
 	l.st.side.server(&srv)
+	if !srv.HasCapability("rooms") {
+		l.forgetRelists() // N161: no listing names a room now
+		l.relisted = nil
+	}
 	l.sendRooms()
 	l.emit(ServerChanged{Server: srv, OtherVersion: srv.Apron != 10 && srv.Apron != 11})
 	if !srv.HasCapability("status") {
@@ -649,6 +694,7 @@ func (l *loop) stopTimers() {
 	if l.obDue != nil {
 		l.obDue.Stop()
 	}
+	l.stopRelists()
 }
 
 func (l *loop) timeout(id string) error {
@@ -678,7 +724,7 @@ func (l *loop) timeout(id string) error {
 func (l *loop) reply(call *proto.Call) error {
 	l.dropTimer(call.ID)
 	res, err := call.Result()
-	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
+	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
 	}
 	if l.lateReply(call.ID) {

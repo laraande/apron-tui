@@ -175,6 +175,27 @@ func (s *Store) SetJoined(roomID string, joined bool) {
 		s.room(roomID).joined = joined
 	}
 	if !joined {
+		if r := s.rooms[roomID]; r != nil {
+			r.rowless = false // a room not joined is dropped as such
+		}
+		s.roomsStuck = 0 // the room may go now
+	}
+}
+
+// SetRowless records that the session lists a joined room nowhere: it has
+// no row, and is not tracked (docs/DESIGN.md §4.6). Past the room
+// limit the store drops such a room as it drops one that is not joined.
+func (s *Store) SetRowless(roomID string, rowless bool) {
+	r := s.rooms[roomID]
+	if r == nil || r.rowless == rowless {
+		return
+	}
+	r.rowless = rowless
+	if rowless {
+		// The newest goes last, so that a room refused a row just now,
+		// which the user may have joined themselves, outlasts the rest.
+		s.clock++
+		r.used = s.clock
 		s.roomsStuck = 0 // the room may go now
 	}
 }
@@ -193,6 +214,10 @@ func (s *Store) CanLoadOlder(roomID string) bool {
 type EvictReport struct {
 	Trimmed []string // rooms whose old end was trimmed, sorted
 	Dropped []string // rooms whose record was dropped, sorted
+	// DroppedRowless are the rooms of evictRooms that were joined with no
+	// row (SetRowless) when dropped, oldest use first: the session notes
+	// them, since the store no longer says they were joined.
+	DroppedRowless []string
 	// ViewLimited is true when the room in view had to be trimmed: loading
 	// older stops (CanLoadOlder), and its older row says "memory limit
 	// reached".
@@ -214,8 +239,8 @@ type EvictReport struct {
 //     pane is at the bottom or not in view, or past RoomMessagesMax when
 //     it is scrolled back: there, on a server with history, the middle
 //     goes (trimMiddle), else it is trimmed as at the bottom (N92);
-//   - past Rooms rooms, rooms that are not joined, not tracked, and not in
-//     view go entirely, least recently viewed first;
+//   - past Rooms rooms, rooms that are not joined (or joined with no row,
+//     SetRowless), not tracked, and not in view go entirely, least recently viewed first;
 //   - past RecordBytes: 1. rooms not in view, least recently viewed first,
 //     are trimmed each to its newest EvictKeep messages; 2. records and
 //     member state of rooms that are not joined are dropped; 3. the room in
@@ -279,10 +304,33 @@ func (s *Store) evictCounts(rep *EvictReport) {
 	}
 }
 
+// rowlessReserve is how many joined rooms with no row the store keeps
+// past Limits.Rooms: a room refused a row just now may be one the user
+// joined, whose result comes a moment after its room_update.
+const rowlessReserve = 16
+
+// droppable reports a room evictRooms may drop: not joined, or joined
+// with no row, and neither tracked nor in view.
+func droppable(s *Store, id string, r *room) bool {
+	return (!r.joined || r.rowless) && !r.mode.tracked && !s.inView(id)
+}
+
 func (s *Store) evictRooms(rep *EvictReport) {
 	if len(s.rooms) <= s.lim.Rooms || len(s.rooms) == s.roomsStuck {
 		return
 	}
+	// What cannot go (rooms with a row, tracked, in view) may itself pass
+	// the limit, as rooms the user joined do: the reserve is on top.
+	rowless, fixed := 0, 0
+	for id, r := range s.rooms {
+		if r.rowless && r.joined {
+			rowless++
+		}
+		if !droppable(s, id, r) {
+			fixed++
+		}
+	}
+	keep := max(s.lim.Rooms, fixed) + min(rowless, rowlessReserve)
 	defer func() {
 		if len(s.rooms) > s.lim.Rooms {
 			s.roomsStuck = len(s.rooms) // nothing more to drop until it changes
@@ -290,16 +338,20 @@ func (s *Store) evictRooms(rep *EvictReport) {
 			s.roomsStuck = 0
 		}
 	}()
-	for _, id := range s.lru(func(id string, r *room) bool { return !r.joined && !r.mode.tracked && !s.inView(id) }) {
-		if len(s.rooms) <= s.lim.Rooms {
+	for _, id := range s.lru(func(id string, r *room) bool { return droppable(s, id, r) }) {
+		if len(s.rooms) <= keep {
 			return
+		}
+		if r := s.rooms[id]; r.joined && r.rowless {
+			rep.DroppedRowless = append(rep.DroppedRowless, id)
 		}
 		s.dropRoom(id)
 		rep.Dropped = append(rep.Dropped, id)
 	}
 }
 
-// dropRoom forgets everything about a room that is not joined: its
+// dropRoom forgets everything about a room that is not joined, or has no
+// row: its
 // messages, segments, marks, record, and member state. It goes from the
 // store, with its floor; a later record or message starts it again.
 func (s *Store) dropRoom(id string) {

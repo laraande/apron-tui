@@ -7,6 +7,7 @@ import (
 	"flag"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -226,7 +227,10 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	// tail prints every joined room, threads included, so each joined
 	// thread counts as opened and recovers after a reconnect.
 	ccfg := client.Config{Address: addr, Insecure: insecureOK, Credentials: creds, Name: *name, Agent: "apron-tui/" + version,
-		Start: client.StartAtHead, Rebuild: client.StartFromFloor, OpenThreads: true}
+		Start: client.StartAtHead, Rebuild: client.StartFromFloor, OpenThreads: true,
+		// tail shows no pane: its watch of a room past the limit builds no
+		// RoomView (watchRoom).
+		NoView: true}
 	var res *resumer
 	if resume.on {
 		// N68: a run with a token that is not stored resumes too: the file
@@ -253,7 +257,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 
 	runCtx, stop := context.WithCancel(ctx)
 	defer stop()
-	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, titles: map[string]string{}, res: res}
+	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, watch: s.Watch, titles: map[string]string{}, res: res}
 	done := make(chan error, 1)
 	go func() { done <- s.Run(runCtx) }()
 	tick := time.NewTicker(saveEvery)
@@ -318,8 +322,9 @@ type tailer struct {
 	json        bool
 	now         func() time.Time
 	loc         *time.Location
-	stop        func() // ends the session, for an ambiguous #room
-	code        int    // exit code set by the tailer itself; 0 if none
+	stop        func()            // ends the session, for an ambiguous #room
+	watch       func(room string) // Session.Watch; nil in a test
+	code        int               // exit code set by the tailer itself; 0 if none
 
 	want   string            // #room as given; "" prints every room
 	roomID string            // the room_id want resolved to, once listed
@@ -336,6 +341,15 @@ type tailer struct {
 	seen     bool     // a room list came
 	saidNone bool     // the no-match line was printed
 	byTitle  bool     // roomID was matched by its title (N44: matched again once lost)
+	// noRowWatched: a listing named the room as joined with no row, and
+	// it was watched for that; no RoomList has shown it a row since.
+	// Only a listing's NoRow watches it, never a title tail did not
+	// resolve or a room it left.
+	noRowWatched bool
+	// noRow: the joined rooms the last listing named with no row (past the
+	// room limit): until the next listing, a full room list without them
+	// has not lost them (N44).
+	noRow []string
 }
 
 func (t *tailer) event(ev client.Event) {
@@ -372,13 +386,16 @@ func (t *tailer) event(ev client.Event) {
 		t.identity(ev)
 	case client.RoomsListed:
 		t.rooms(ev.Joined, ev.Partial)
+		t.watchNoRow(ev.NoRow)
 		if !ev.Partial {
 			// N6: a probe's rooms are not recovered; a listing that follows
 			// says where they start.
-			t.resumeListed(ev.Joined)
+			t.resumeListed(ev.Joined, ev.NoRow)
+			t.resumeWaiting(ev.Waiting)
 		}
 	case client.RoomList:
 		t.roomList(ev)
+		t.noteRow(ev)
 	case client.CheckpointMoved:
 		t.checkpoint(ev)
 	case client.Notice:
@@ -595,6 +612,9 @@ func (t *tailer) roomList(ev client.RoomList) {
 				return
 			}
 		}
+		if slices.Contains(t.noRow, t.roomID) {
+			return // joined with no row (docs/DESIGN.md §4.6), not left
+		}
 		t.lose(rooms)
 		return
 	}
@@ -623,6 +643,38 @@ func (t *tailer) lose(rooms []client.Room) {
 	if t.roomID == "" && t.code == 0 {
 		t.e.Printf("tail: #%s is not among your joined rooms now; printing it once you join it", sanitize.Ident(t.want))
 	}
+}
+
+// watchNoRow watches the room tail printed when the listing gave it no row
+// (past the room limit, docs/DESIGN.md §4.6): the session then gives it a
+// row, a recovery and its saved position. It watches once until
+// a RoomList shows the room with a row.
+func (t *tailer) watchNoRow(noRow []string) {
+	t.noRow = slices.Clone(noRow)
+	if t.watch == nil || t.roomID == "" || !slices.Contains(noRow, t.roomID) {
+		return
+	}
+	t.watchRoom()
+}
+
+// noteRow ends the watch for a missing row when a RoomList shows the room
+// with one: a later listing that names it with no row watches it again.
+// A RoomList alone never watches: a room that left, or a title no
+// joined room has, is not watched.
+func (t *tailer) noteRow(ev client.RoomList) {
+	if t.roomID != "" && slices.ContainsFunc(ev.Rooms, func(r client.RoomRow) bool { return r.ID == t.roomID }) {
+		t.noRowWatched = false
+	}
+}
+
+// watchRoom watches the room tail printed, unless it did for the same
+// absence of a row.
+func (t *tailer) watchRoom() {
+	if t.noRowWatched {
+		return
+	}
+	t.noRowWatched = true
+	t.watch(t.roomID)
 }
 
 // roundDelay shows a backoff delay to the second.

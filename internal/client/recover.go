@@ -88,6 +88,7 @@ func (l *loop) evict() bool {
 	}
 	l.syncLoading()
 	rep := l.store.Evict()
+	l.forgetRoom(rep.Dropped, rep.DroppedRowless)
 	if len(rep.Trimmed) > 0 || len(rep.Dropped) > 0 {
 		l.s.log.Debug("evicted", "trimmed", len(rep.Trimmed), "dropped", len(rep.Dropped))
 	}
@@ -305,7 +306,9 @@ func (l *loop) recover(t *track, r *recovery) {
 	// After an overflow H is the head (V-P-4), and forward pages may have
 	// moved C past the frame's H (I2d): the check would reset a room that
 	// is fine. It applies only to an H that a frame gave.
-	if ok && framed && t.minH == 0 && r.h < tip.Hi {
+	// A minH below C is no overflow's: it reaches C or more (V-P-4), so
+	// a waiting room's dropped record that lies below C does not stop it.
+	if ok && framed && t.minH < tip.Hi && r.h < tip.Hi {
 		l.store.ResetRoom(room)
 		l.st.restartRead(room)          // another log: R was the old one's
 		l.st.dropLoad(l, room, t)       // B3: its rows went
@@ -594,6 +597,7 @@ func (l *loop) complete(t *track, r *recovery) {
 	// them again would deliver them twice, below every segment.
 	l.applyBuffer(r, r.h)
 	c := max(r.h, r.top)
+	l.noteLiveTop(room, r.top) // N165: what the buffer counted floors a later H
 	if tip, ok := l.tip(room); ok && !r.gap {
 		c = max(c, tip.Hi)
 		l.store.Cover(room, tip.Hi+1, c)

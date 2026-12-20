@@ -66,6 +66,11 @@ type Config struct {
 	// since it prints every joined room; the UI opens each thread it
 	// watches (openWatched).
 	OpenThreads bool
+	// NoView: no pane takes the watched room's RoomView, so the session
+	// builds none; Watch still adopts, tracks and opens the room, and the
+	// store still keeps it in view (docs/DESIGN.md §3, §4.6). tail sets it
+	// for the room it watches past the room limit (§4.6).
+	NoView bool
 	// Positions holds the saved checkpoint C0 of each room, by user_id
 	// then room_id: where tail --resume starts (docs/DESIGN.md §6.2). At
 	// the first sign-in of a user, each of that user's rooms takes C0 as

@@ -1185,9 +1185,19 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 			// Slice M3.1d1, B2: the result is {} (§4.2.2); the room
 			// comes or goes by room_update.
 			ob.memberships = append(ob.memberships, m.done(e.key, nil))
+			if m.join {
+				// a room you joined always gets a row.
+				room := m.room
+				*after = func() { l.ownRoom(room) }
+			}
 		}
 		// Slice M3.2a1, B4: a room_set's result carries the room_id.
 		ob.roomsEnded(e, res, nil, false)
+		if w, ok := e.w.(roomSetWrite); ok && w.creates() {
+			if room := roomResultID(res); room != "" {
+				*after = func() { l.ownRoom(room) }
+			}
+		}
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case err == nil:
 		// Posted, whatever state the entry was in meanwhile (failed by an
