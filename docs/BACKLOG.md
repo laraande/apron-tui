@@ -698,6 +698,28 @@ lost data, a crash or a stall: the §9.10 list).
   reference is read anywhere later in the text; until then, as
   documented.
 
+### The Preferences editor key hangs on a config.toml made a named pipe
+
+- **Kind:** bug
+- **What goes wrong:** with the UI running, a config.toml replaced by a
+  named pipe (`mkfifo`) is still opened in the editor: the Edit hook
+  calls `config.Create`, which fails with `fs.ErrExist` for the pipe,
+  and lets that error through, so the editor is started on the pipe.
+  vi blocks opening it to read and the suspended UI stays frozen until
+  something writes to the pipe. Load, LoadSettings and Recheck refuse
+  such a file since fix-config-read-fifo-limit; the edit key does not.
+- **Where seen:** the code review of fix/config-read-fifo-limit
+  (2026-12-20), by reading the code (`cmd/apron-tui/ui.go`, the Edit
+  hook); not seen in use.
+- **Severity:** low: the user has to put a pipe in place of their own
+  config.toml while the UI runs, and the Preferences notice already
+  says the file is not a regular file; the editor can be killed from
+  another shell.
+- **Fix:** fix lane (`cmd/apron-tui`): in Edit, Stat the path and
+  return Recheck's "not a regular file" error instead of starting the
+  editor on a file that is neither regular nor missing; a symlink to a
+  missing file still opens. A test with a pipe config.toml.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
