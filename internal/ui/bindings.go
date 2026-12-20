@@ -102,6 +102,10 @@ const (
 	actCompleteMove
 	actCompleteChoose
 	actCompleteClose
+	// Replies (slice M3.4a1): r on a selected message; Esc in the input
+	// with a reply drops it (escape; the row is the help's).
+	actReply
+	actCancelReply
 )
 
 // scope is where a key has its binding.
@@ -116,6 +120,7 @@ const (
 	inPrefs           // the Preferences overlay (PREFS, slice M2.2h2)
 	inServer          // the server panel (SERVER, slice M2.4e1)
 	inComplete        // the completion popup over the input (slice M3.1c1): compKey has these keys
+	inReply           // the input while the draft holds a reply (slice M3.4a1): escape has this key
 )
 
 // binding is one key of an action.
@@ -287,6 +292,10 @@ var bindings = []row{
 	// Shift+Tab in it. /log and /server come with the commands (M3).
 	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, works: true, help: "Server panel"},
 	{act: actServerStep, name: "Server panel", keys: []binding{always("tab", inServer), extra("shift+tab", inServer)}, works: true, help: "Next or previous server"},
+	// Reply to a message (slice M3.4a1, B2, B15): r on a selected message
+	// of the room; Esc in the input drops the reply and keeps the text.
+	{act: actReply, name: "Reply", keys: []binding{always("r", inSelection)}, works: true, help: "Reply to the message"},
+	{act: actCancelReply, name: "Cancel the reply", keys: []binding{always("esc", inReply)}, works: true, help: "The text stays"},
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},
@@ -391,8 +400,8 @@ func lookup(key string, md mode, empty bool) action {
 				if md != modeServer {
 					continue
 				}
-			case inComplete:
-				continue // compKey's, while the popup is shown
+			case inComplete, inReply:
+				continue // compKey's, while the popup is shown; escape's, with a reply
 			case anywhere:
 				if found == 0 {
 					found = r.act

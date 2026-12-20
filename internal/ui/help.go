@@ -61,6 +61,7 @@ func helpGroups() []helpGroup {
 		add(0, by[anywhere], name)
 		add(1, by[inInput], name)
 		add(1, by[emptyInput], name+", input empty")
+		add(1, by[inReply], name)
 		add(2, by[inComplete], name)
 		add(3, by[inSelection], name)
 		add(4, by[inRooms], name)

@@ -264,6 +264,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N166 | Whether `@property` in a code span stays out of mentions for the code span or because no such user (§3.5.5) | upstream | M3 | `TestN166_CodeSpanTokenCounts` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: code spans count (the user's B5) |
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
 | N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none; a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
+| N169 | A reply whose target was deleted while it was written: sent as is, or refused (§3.5.4: `reply_to.message_id` MUST refer to an existing message; is a tombstone one?) | upstream | M3 | `TestN169_ReplyToDeletedStillSends` | open, interim; the user, 2026-12-20 (M3.4a1, B14): the reply is sent as is, a refusal fails the row with the server's message (DESIGN §5.4) and `e` brings it back with its reply; not yet seen on apron-go/11 or the demo |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5410,6 +5411,30 @@ does not. `users.json` has carol listed without a name and a message whose
   `TestN168_AbsentUserHasNoPeopleName`,
   `TestN168_AbsentCarriedByRenameAndOldIDs`,
   `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures`.
+
+### N169. A reply to a message deleted meanwhile (§3.5.4)
+
+§3.5.4 says `reply_to.message_id` MUST refer to an existing message other
+than the message itself. A deleted message stays as a tombstone at its
+`message_id` (§4.4), so it is not clear whether it counts as existing. A
+reply written while its target was deleted (the target's author deleted it
+while the reply was typed, or while the post waited in the outbox) may then
+be sent in good faith and refused.
+
+- Question (upstream, clarification needed): does a tombstone count as an
+  existing message for `reply_to.message_id`, and what does a server answer
+  to a reply whose target it does not hold?
+- Interim (M3.4a1, B14, the user, 2026-12-20): the client sends the reply as
+  is. The reply bar and the outbox row's quote say `message unavailable`
+  for the tombstone (§3.5.4: "clients show the replying message even when
+  the target is missing or deleted"). A refusal fails the row with the
+  server's message, as any refused post (DESIGN §5.4), and `e` brings the
+  text back as a reply to the same target.
+- Cost: a refused reply costs one failed row; the text is not lost.
+- What would settle it: §3.5.4 saying that a tombstone is a valid target, or
+  the error a server answers with.
+- Code and tests: `internal/ui/input.go` (`sendDraft`, `serverCommand`),
+  `internal/ui/reply.go`; `TestN169_ReplyToDeletedStillSends`.
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 

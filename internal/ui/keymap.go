@@ -277,6 +277,11 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		if o := m.selOut(); o != nil {
 			return m.discardRow(o), true
 		}
+	case actReply:
+		return m.replyKey(), true
+	case actCancelReply:
+		// Esc's own step (escape): the table row is for the help.
+		m.dropReply()
 	case actEditPost:
 		if o := m.selOut(); o != nil {
 			return m.editRow(o), true
@@ -334,6 +339,9 @@ func (m *Shell) escape() {
 		if m.compShown() {
 			m.comp.closed = true // rule 1: the popup first (M3.1c1, B7)
 			return
+		}
+		if m.dropReply() {
+			return // rule 2: the reply goes, the text stays (M3.4a1, B4)
 		}
 		m.enterSelect()
 	case modeSelection, modeRooms:

@@ -557,7 +557,8 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 	for _, r := range at {
 		if m.draftAt == r {
 			if d, ok := strip(m.draft); ok {
-				m.draft, m.back, m.inTop = d, 0, 0
+				// The line ran: it ends the reply (M3.4a1, B4).
+				m.draft, m.back, m.inTop, m.reply = d, 0, 0, nil
 				break
 			}
 		} else if d, ok := m.drafts[r]; ok {
@@ -565,7 +566,7 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 				if len(t) == 0 {
 					delete(m.drafts, r)
 				} else {
-					m.drafts[r] = draftState{t, 0}
+					m.drafts[r] = draftState{t, 0, nil} // the line ran: no reply (M3.4a1, B4)
 				}
 				break
 			}

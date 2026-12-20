@@ -746,7 +746,7 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 	set := m.compSet()
 	rows := set.rows
 	gl := m.glyphs()
-	rule := len(out) - 2 - m.inputHeight()
+	rule := len(out) - 2 - m.inputHeight() - m.replyBarHeight()
 	pw := sanitize.Line(gl.prompt).Width()
 	col, title := pw, " commands "
 	if wordKind(set.kind) {

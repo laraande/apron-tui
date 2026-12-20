@@ -78,7 +78,9 @@ type item struct {
 	// target is a reply's parsed target, nil when it is not held or is
 	// deleted ("message unavailable", §3.5.4).
 	target *proto.Message
-	log    store.LogID // the snapshot's log_id; 0 for a notice
+	// reply is the reply of an outbox row (M3.4a1, B9): the quote it draws.
+	reply *replyDraft
+	log   store.LogID // the snapshot's log_id; 0 for a notice
 	// The pane's state rows (states.go): local is a local row of the
 	// view, nil for a message or notice; own marks one of the client's
 	// notices, retry one that R acts on, retrying a failure row whose
@@ -145,6 +147,12 @@ type paneData struct {
 	// is told apart (§3.3.1 MUST, N86; found by the M2.2d2 spec review).
 	// N86: the names are the kept ones where the view has them (shown).
 	owners map[string]map[string]bool
+	// quoted are the copies of reply targets the pane may draw (the
+	// draft's reply, the outbox and sent rows'; M3.4a1 B5): their authors
+	// count among the owners while the view lacks the target; quotedStamp
+	// names them, so that a change rebuilds (syncQuoted).
+	quoted      []*replyDraft
+	quotedStamp string
 	// grouped caches groups for a build and time zone: a window is laid
 	// out on most keys scrolled back, and a room holds up to 50,000 items
 	// (found by the M2.2d3 spec review).
@@ -407,7 +415,7 @@ func (p *paneData) viewItems() {
 		}
 		parsed[r.Msg.ID] = pm
 		it := item{key: itemKey{r.Msg.ID, 0, 0}, at: time.UnixMilli(int64(r.Msg.ID)), m: pm.m, row: r, log: r.Msg.Log}
-		if t := r.Reply; t != nil && !t.Deleted {
+		if t := r.Reply; t != nil {
 			tm, ok := targets[t.ID]
 			if !ok {
 				tm, ok = p.targets[t.ID]
@@ -418,7 +426,9 @@ func (p *paneData) viewItems() {
 				p.parses++
 			}
 			targets[t.ID] = tm
-			it.target = &tm.m
+			if !t.Deleted { // a tombstone is held for the reply bar (B5), not drawn as a quote
+				it.target = &tm.m
+			}
 		}
 		if pm.m.From != nil {
 			it.userID = pm.m.From.UserID
@@ -452,7 +462,8 @@ func (p *paneData) localItem(r client.ViewRow, before store.LogID, sub int) item
 }
 
 // ownNames is build's second step: the owners of names among the view's
-// authors, the quoted ones and you.
+// authors, the quoted ones (the copies of reply targets the view lacks too)
+// and you.
 func (p *paneData) ownNames(youID, youName string) {
 	oldOwners := p.owners
 	p.owners = map[string]map[string]bool{}
@@ -467,6 +478,11 @@ func (p *paneData) ownNames(youID, youName string) {
 		own(p.shown(it.m.From))
 		if it.target != nil {
 			own(p.shown(it.target.From))
+		}
+	}
+	for _, r := range p.quoted {
+		if _, ok := p.parsed[r.id]; !ok {
+			own(p.shown(r.msg.From)) // the view lacks it: the copy names it (targetOf)
 		}
 	}
 	if youID != "" {
@@ -568,6 +584,7 @@ func (m *Shell) layoutPane() *paneData {
 	}
 	p := m.paneOf(m.cur)
 	m.syncOut(m.cur, p)
+	m.syncQuoted(p)
 	m.syncLoad(p)
 	s := &m.servers[m.cur.srv]
 	p.build(s.youID, s.youName)
@@ -804,6 +821,13 @@ func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
 			key.replyAuthor = p.author(nil).String()
 		}
 	}
+	if it.reply != nil {
+		tm, log := p.targetOf(it.reply)
+		key.reply, key.replyDel = log, tm == nil
+		if tm != nil {
+			key.replyAuthor = p.author(tm.From).String()
+		}
+	}
 	key.ment = m.mentionDepsOf(p, it)
 	return key
 }
@@ -821,6 +845,9 @@ func (m *Shell) renderMessage(p *paneData, it *item) render.Message {
 	}
 	if t := it.row.Msg.ReplyTo; t != 0 && !it.notice {
 		rm.Reply = p.replyOf(it.target)
+	}
+	if it.reply != nil {
+		rm.Reply = p.replyQuote(it.reply) // an outbox row's quote (B9)
 	}
 	return rm
 }
