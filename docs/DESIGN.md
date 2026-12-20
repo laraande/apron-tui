@@ -376,6 +376,13 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   under your new one (slice M3.2a5, B11). `/invite` and
   `/remove` look a person up in it (D§8.15), and M3.3's `@` completion reuses
   it. Limits: D§4.6.
+  It also holds each room's set of mentionable members (slice M3.3a1, brief
+  `docs/briefs/M3.3a1.md`, B1, B2), each under the newest `user_id`, for
+  `IsMember`: the room's members as held; a public thread adds its direct
+  parent's; a room with no complete member list holds the members its
+  memberships name plus the users seen as `from` in its held messages, never
+  a system identity (`~...`) and never a user whose newest membership seen is
+  a leave.
 - In message text, `@user_id` is shown **as written**. The display name is
   added, as `@user_id (Name)`, only when the name is unique under the collision
   key. A `#room_id` is shown as written, with the title added under the same
@@ -807,7 +814,7 @@ inside a segment (N37).
 | Emojis in one user's reaction set | 256 | The first 256 distinct, in the order given, are kept; the rest are dropped with a log line, and nothing shows in the UI (N37). |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
 | Kept user objects | 50 000 | Past it, trimmed to 45 000: users who are in no kept room's member list and wrote no kept message go first, then the least recently changed; your own is never dropped (slice M2.4f1). |
-| People in the people index (D§4.3) | 50 000 | The index holds the first 50 000 (members visited in room-id order, then user_id order in a room); the others are not found by name (a valid ID is still sent as typed). One rebuild takes at most 200 000 members from the store's member lists (each room's whole list is still built and sorted before the cut, and each name is cleaned whole: D§9.10), and runs at most once a second after a frame that changes a held room's record or a kept name, or the store's eviction drops a room (a trim of messages marks nothing): the first change at once, later ones together at the second's end, so the index may be 1 s behind; a change that waits when the connection ends and the client reconnects is built then, within the second if need be; a stop or a sign-out builds none (slice M3.2a5). |
+| People in the people index (D§4.3) | 50 000 | The index holds the first 50 000 (members visited in room-id order, then user_id order in a room); the others are not found by name (a valid ID is still sent as typed). One rebuild takes at most 200 000 members from the store's member lists (each room's whole list is still built and sorted before the cut, and each name is cleaned whole: D§9.10), and runs at most once a second after a frame that changes a held room's record or a kept name, or the store's eviction drops a room (a trim of messages marks nothing): the first change at once, later ones together at the second's end, so the index may be 1 s behind; a change that waits when the connection ends and the client reconnects is built then, within the second if need be; a stop or a sign-out builds none (slice M3.2a5). A room with no complete member list also counts its senders (slice M3.3a1): the store keeps each room's distinct senders as messages apply and drop, so the senders pass of a rebuild reads at most the members' remaining visits of them, by user_id, and a user it skips (one whose newest membership seen is a leave) is read too; a message from a sender the index does not count yet, in a room whose set the visit bound did not cut, marks a rebuild, and so does one from a sender whose newest membership seen is a leave (bounded by the once-a-second rebuild); a system identity, a sender already counted and a cut room's sender mark none. |
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. |
 | Typing entries per room | 50 | Further ones ignored. |
 | Muted rooms (`status` mutes of one connection) | the room limit above; 1 MiB of room ids together | A mute of a room not yet muted is not kept past either, and one line is logged (`muted rooms reached the limit; later rooms' mutes are not kept`) until the mutes are dropped (§4.5.4, N159). A change to a muted room and every unmute still apply. A `room_id` that is not a valid room id (§2.4) is ignored. |
@@ -3562,7 +3569,7 @@ How commands are named, take arguments and answer: D§8.15.
 |---|---|---|---|
 | `Enter` sends | `message {room_id, body:{text, format:"markdown", mentions?}, reply_to?}` (§3.5.1). Through the outbox (D§5.4). Confirmed by the result's `message_id`; shown when the broadcast arrives. | - | - |
 | Newline | `Ctrl+J`; extras in D§8.3 | - | - |
-| `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1); M3.1b2 sends `room_id` only, the others come with their slices (a command that names a user, such as aprond's `/kick`, waits for mentions). Through the outbox, in its room's queue (D§5.4; slice M3.1b2). | `command` | Status bar: `this server has no commands (// sends it as a message)`, nothing sent, the draft kept and not saved. Never sent as a message. Its end is one entry of the server's log, with the answer under it (D§8.13; slice M3.1b4, brief docs/briefs/M3.1b4.md). |
+| `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1); M3.1b2 sends `room_id`, M3.3a1 the `mentions` the line names (§8.8), `reply_to` comes with its slice. Through the outbox, in its room's queue (D§5.4; slice M3.1b2). | `command` | Status bar: `this server has no commands (// sends it as a message)`, nothing sent, the draft kept and not saved. Never sent as a message. Its end is one entry of the server's log, with the answer under it (D§8.13; slice M3.1b4, brief docs/briefs/M3.1b4.md). |
 | `//...` | A `message` whose text starts with one `/` (§4.1) | - | - |
 | Empty text | Not sent (§3.5.1: `invalid_params`) | - | - |
 | Outgoing text | Bidirectional controls are removed from what the user sends as well (decision 6; D§9.1) | - | - |
@@ -3795,13 +3802,51 @@ like @alice`.
 Mentions (§3.5.5, A.3; decision 8):
 
 - Completing `@user` writes `@<user_id>` into the text.
-- On send, `body.mentions` is the set of `user_id`s of **room members** whose
-  `@<user_id>` token is in the text, whether it was completed or typed in full
-  (token rule from A.3). The match is on the exact code points of the
-  `user_id`, never on a collision key. Nothing else in the text is a mention.
-- **The input shows who will be pinged**: a recognized `@<user_id>` is
-  highlighted as the user types. A typed `@Ada` that is a display name and not
-  a `user_id` stays plain, and Tab offers the completion.
+- On send, `body.mentions` of a message is the set of `user_id`s of **room
+  members** whose `@<user_id>` token is in the text, whether it was completed
+  or typed in full (token rule from A.3). The match is on the exact code
+  points of the `user_id`, never on a collision key. Nothing else in a
+  message's text is a mention; a line sent as a command carries every token
+  (N167, below).
+  Built (slice M3.3a1, `docs/briefs/M3.3a1.md`): found once, at `Enter`, in
+  the text as it is sent, for a message (a `//...` line too) and for a line
+  that goes to the server as a `command` (spec 4.1's `/kick @bob`). A line
+  sent as a `command` carries every token the rule finds, member or not
+  (N167): a command notifies no one, and a server command such as aprond's
+  `/webhook remove @bot` acts on the caller when no mention comes. A line a
+  local row runs in the client sends none; a line a local row hands to the
+  server (`localRow` gives it no row) is a command and carries them. A post
+  from a server's own row (no `room_id`, the server's default room) and a
+  line with no room in the pane send none (B6). A queued post or command
+  keeps the list it was given. Each ID is
+  listed once, in the order of its first token; with none, the field is left
+  out. The token is A.3's: an `@` not preceded by an ASCII letter or digit and
+  not followed by `&`, its ID the longest run of `[A-Za-z0-9_.+@:-]` shortened
+  to end with a letter, a digit or `_`. A token inside a URL (a run that
+  starts with `http://` or `https://`, ASCII case ignored, and ends before
+  the next whitespace or `>`) is no mention; a code span or block is not
+  skipped.
+- **Who counts as a member** (slice M3.3a1, B1, B2): the members of the room
+  in view as the client holds them (the list, then the memberships above it),
+  each under the newest `user_id` of their account (so a typed old guest ID is
+  not one), read from the people index (§4.3) without waiting on the session
+  loop, up to a second behind. In a public thread its parent's members count
+  too; in a private thread only its own. A truncated list counts only the
+  members it holds. While a room has no complete member list held (a server
+  without `rooms`, or a list not arrived yet), it counts the users seen as
+  `from` in its held messages, never a system identity (`~...`), together
+  with the members any memberships name; a complete list held, empty or not,
+  replaces both and never falls back. You count like anyone else.
+- **The input shows who will be pinged** (slice M3.3a1, B7): a recognized
+  `@<user_id>` is highlighted as the user types, in the mention style of the
+  mockup `docs/mockups/m3.3-mentions.html` (style A: cyan and bold; bold alone
+  with `NO_COLOR` or without color; the same in ASCII mode). A typed `@Ada`
+  that is a display name and not a `user_id` stays plain, and Tab offers the
+  completion (slice M3.3a2). One function scans the text for both the
+  highlight and the list sent, so what is highlighted is what is sent; the
+  draft is scanned once per change of the draft, of the room in view or of
+  the published index, and the result is kept in the input's own mention cache
+  (keyed by the draft, the room and the index), so a draw scans nothing.
 - On an edit, the same rule runs over the new text.
 - Incoming highlights use only `body.mentions`.
 - A token that starts with `@&` is a role (A.3). It is never matched as a
@@ -5174,7 +5219,8 @@ listed cost worse updates its Worst case, and its review reports it.
 | A room's description has no length cap; `client.Room.Description` keeps it whole and decoded for every joined and listed room, beside the store's record, and `roomOf` decodes it again each time it runs (B4's and B12's texts read only a 160-byte prefix, B5). | `roomOf`, `internal/client`; `room.desc`, `internal/ui`; `droppedPred`, `internal/client` | About twice the bytes of the descriptions held (each up to the read limit, 16 MiB, N13), and their decode at each `roomOf`: a constant factor, no unbounded growth. With `droppedMore` (an account past the room limit and 64), `droppedPred` decodes the whole record of a held room that is not joined and not listed, for the room and its parent, at each live message (`why`) and at each turn's `sendScope`, past the decode cache `sendScope` keeps (found by fix/joined-rooms-cap's second code review): read the parent from a cached decode. | Keep only a `changePrefix` prefix and a length or hash for `/topic`'s "already" check, or read the description from the store's record when `/topic` runs; a test of the bytes kept. | M3.2a3 spec review, 2026-12-19 |
 | Past the room limit (`Limits.Rooms`, 5 000), each new room drops one room by sorting every room that is not joined, tracked or in view by last use; joined rooms with no row (§4.6) are droppable too, and each pass first counts every room (the rows that cannot go and the rooms with no row). | `evictRooms` and `lru`, `internal/store/limits.go`, run by the loop after each frame | Messages each from a new room id, or `room_update` frames each joining a new room id past the limit, sort about 5 000 room ids per frame after a full count of them: 100 000 such frames take minutes on the Pi, while the relay fills and the session waits; it ends when the frames stop. | Drop the least recently used room without a full sort (a heap or a list ordered by use); a test of the work per frame in counted steps. | Second code review of fix-ui-rooms-learned-cap, 2026-12-19 |
 | Every `status` notification with `mute` that is kept sets `mutesChanged`, even one that changes nothing (a repeat mute of a muted room, an unmute of a room not muted, a toggle of the pause); while any room is muted, the next turn then walks every store room and reads each one's parent from its record. | `statusNotice` and `sendBare`, `internal/client/bell.go` | A stream of about 40-byte notifications costs one walk of up to 5 000 rooms (`Limits.Rooms`) each: on the Pi, a turn's CPU per notification while the stream lasts; it ends when the notifications stop. | Set `mutesChanged` only when the mutes change, or walk only the rooms whose mute changed and their threads; a test of the work per notification in counted steps. | Code and spec reviews of fix-client-status-timers-growth, 2026-12-19 (the BACKLOG entry this fix closed named it) |
-| The people index (D§4.3, D§4.6) cleans each person's kept name whole, twice (`sanitize.Ident`, and the collision key), and kept names have no byte cap; its 200 000-member bound counts the members taken, not the store's walk: `store.Members` walks a room's memberships, those with `joined: false` included, and builds and sorts its whole member list before the cut. | `buildPeople`, `internal/client/people.go`, run by the loop at most once a second after a frame that changes a held room's record or a kept name | 50 000 people with 1 KiB names cost about 1.7 s per rebuild on the Mac (spec review's benchmark, without the store's walk), several times that on the Pi; a server that changes one member a second keeps the loop busy that long each second. | Clean a capped prefix of each name (about 4 × `MaxIdentWidth` bytes, as `changePrefix` does), or keep the ident and key by (`user_id`, name) across rebuilds; count the store's walk against the bound; a test in counted bytes. | spec and code reviews, slice M3.2a5 (2026-12-19) |
+| The people index (D§4.3, D§4.6) cleans each person's kept name whole, twice (`sanitize.Ident`, and the collision key), and kept names have no byte cap; its 200 000-member bound counts the members taken, not the store's walk: `store.Members` walks a room's memberships, those with `joined: false` included, and builds and sorts its whole member list before the cut. The senders pass (slice M3.3a1) counts each sender it reads, and a message from a new sender in a room with no complete list rebuilds the index, at most once a second. | `buildPeople`, `internal/client/people.go`, run by the loop at most once a second after a frame that changes a held room's record or a kept name | 50 000 people with 1 KiB names cost about 1.7 s per rebuild on the Mac (spec review's benchmark, without the store's walk), several times that on the Pi; a server that changes one member a second keeps the loop busy that long each second. | Clean a capped prefix of each name (about 4 × `MaxIdentWidth` bytes, as `changePrefix` does), or keep the ident and key by (`user_id`, name) across rebuilds; count the store's walk against the bound; a test in counted bytes. | spec and code reviews, slice M3.2a5 (2026-12-19) |
+| The store's per-room sender index (`senderSet`, slice M3.3a1) is not counted in the store's byte budget (`s.bytes`), and a room's set keeps its peak capacity (Go maps do not shrink) while any message of the room stays; a hostile server that fills many joined rooms with messages from distinct senders could hold memory past the budget. | `internal/store/senders.go`, the store | a set holds one map entry and one sorted-slice entry per distinct sender, so a few dozen bytes each; bounded only by the messages and rooms the store keeps, so it adds to the budget's real size without being checked against it. | Account a fixed cost per distinct sender in `s.bytes`, or rebuild a set that falls well below its peak. | the re-check, slice M3.3a1 (2026-12-19) |
 
 ---
 

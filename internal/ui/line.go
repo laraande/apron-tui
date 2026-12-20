@@ -99,6 +99,8 @@ const (
 	stGood // `live · reconnected after 5s`: green
 	// The server's notices without a room (slice M2.4e2).
 	stNoticeText // a notice in the log and the status bar: the notice color
+	// The input's mentions (slice M3.3a1).
+	stPing // a mention the draft will send: bold, cyan
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -223,6 +225,12 @@ func styleOf(st style, noColor bool) ansi.Style {
 		return a.Bold()
 	case stMarkRev, stCursorCur, stCurBold:
 		return a.Bold().Reverse(true)
+	case stPing:
+		a = a.Bold()
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(ansi.Cyan)
 	case stMention, stAsk:
 		a = a.Bold()
 		if noColor {
