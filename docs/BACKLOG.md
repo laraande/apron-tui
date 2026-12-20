@@ -107,20 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### The conformance adapter answers a redirect after its login ended
-
-- **Kind:** bug
-- **What goes wrong:** once a `login` has ended, its process stays in
-  `a.login` (cmd/apron-conform-adapter/adapter.go), so a later
-  `redirect --paste` replies `done`, then writes to the closed stdin
-  and replies `error: pasting the redirect: broken pipe` for the same
-  command: the driver gets two replies.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code; the conformance suite does not send that order today.
-- **Severity:** low: the test driver only.
-- **Fix:** the fix lane (`cmd/apron-conform-adapter`): reply "no sign-in
-  is waiting" when the login has ended; a test.
-
 ### Ctrl+C at `login`'s replace question is a no, not a cancel
 
 - **Kind:** bug
