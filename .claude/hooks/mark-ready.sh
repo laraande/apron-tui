@@ -6,7 +6,12 @@
 # no commit message carries a session link (commit_trailers.py, both
 # paths) with a clean tree,
 # so the pr-gate hook lets `gh pr create` and `gh pr ready` through.
-# Run by the pr-ready skill after the reviews' fixes are folded in.
+# make check's output (its stderr merged into stdout) is kept in
+# claude-mark-ready.log in the git dir (`git rev-parse --git-path`),
+# its first line naming the commit; a red make check ends with the
+# log's path, then the failed tests' lines or a line saying none was
+# named. The other checks keep no log. Run by the pr-ready skill after
+# the reviews' fixes are folded in.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -44,7 +49,27 @@ $(printf '%s\n' "$out" | sed 1d)
 EOF
 	what="go test -count=1 ./internal/archtest and the tests of the changed docs (docs-only)"
 else
-	make check
+	# The output is long, and a reader that keeps only its tail lost the
+	# name of a hook test that failed once (docs/TOOLING.md had it as an
+	# entry): it is kept in a log, and on a red run the failed tests'
+	# lines come last: unittest's FAIL: and ERROR: (on stderr, hence
+	# 2>&1), go test's --- FAIL: (indented for a subtest), a package's
+	# FAIL<tab> line (a build failure) and panic: (a timeout).
+	log=$(git rev-parse --path-format=absolute --git-path claude-mark-ready.log)
+	# The exit status crosses the pipe in a file of this run's own.
+	rcf=$(mktemp "$log.rc.XXXXXX")
+	trap 'rm -f "$rcf"' EXIT
+	echo "mark-ready: make check on $head" >"$log"
+	{ if make check 2>&1; then rc=0; else rc=$?; fi; echo "$rc" >"$rcf"; } | tee -a "$log"
+	rc=$(cat "$rcf")
+	if [ "$rc" != 0 ]; then
+		echo "mark-ready: make check failed (exit $rc); its output is in $log" >&2
+		tab=$(printf '\t')
+		# -a: a NUL byte in a test's output must not turn the log binary.
+		grep -a -E "^(FAIL: |ERROR: | *--- FAIL: |FAIL$tab|panic: )" "$log" >&2 ||
+			echo "mark-ready: no failed test named in it; read the log" >&2
+		exit 1
+	fi
 	if [ "$(uname -s)" = Darwin ]; then
 		GOOS=linux go vet ./...
 	fi
