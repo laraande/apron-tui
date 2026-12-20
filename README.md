@@ -1063,8 +1063,11 @@ it reconnects within two seconds. Once live again, it prints what was sent
 while it was disconnected (in threads too), oldest first, then the new messages; a message
 edited several times meanwhile prints once, as it is now. If the server
 cannot send what was missed, `tail` says so on stderr and tries again at
-the next reconnect. If the server asks it to wait, the new messages keep
-printing and the missed ones follow when the wait is over. A server without history cannot send it: `tail` says
+the next reconnect; not yet on a server that refuses to send its room list,
+where what was missed does not print and nothing says so (a known bug,
+[docs/BACKLOG.md](docs/BACKLOG.md)). If the server asks it to wait, the new
+messages keep printing and the missed ones follow when the wait is over.
+A server without history cannot send it: `tail` says
 that those messages are lost. Before the first sign-in, an address that can
 never work (a bad certificate, not an Apron server) ends it instead.
 
