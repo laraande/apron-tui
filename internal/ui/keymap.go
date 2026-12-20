@@ -51,10 +51,7 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	switch {
 	case k == "enter" || k == "alt+enter":
 		m.lastEnter, m.justCR, m.crFrame = m.clock(), true, true
-		if !m.enhanced {
-			// A \r ends the /set return lf hint (F2).
-			m.sawCR, m.lfHint = true, false
-		}
+		m.markCR()
 	case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
 		return nil // the \n of a \r\n
 	}
@@ -349,6 +346,15 @@ func (m *Shell) toInput() {
 	}
 }
 
+// markCR notes a Return or Alt+Enter: in legacy mode it is a \r, which
+// ends the /set return lf hint (docs/DESIGN.md §8.3, "The hint").
+// With keyboard enhancements Return is no \r and marks nothing.
+func (m *Shell) markCR() {
+	if !m.enhanced {
+		m.sawCR, m.lfHint = true, false
+	}
+}
+
 // welcomeKey handles the welcome screen's keys: the address field. Esc does
 // nothing: there is nothing to select (agreed on the M2.2b mockup).
 // Ctrl+Y turns mouse capture off and on, as anywhere but VIEW, SERVER and
@@ -361,7 +367,12 @@ func (m *Shell) welcomeKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return m.toggleMouse()
 	case "ctrl+l":
 		return tea.ClearScreen
+	case "alt+enter":
+		// ESC and a \r (docs/DESIGN.md §8.3): it starts no sign-in.
+		m.markCR()
 	case "enter":
+		// Whether or not a sign-in starts.
+		m.markCR()
 		// The sign-in (signin.go), to an address that works; the line
 		// under the field already says why one does not.
 		if a, err := auth.Normalize(strings.TrimSpace(string(m.addr))); err == nil {

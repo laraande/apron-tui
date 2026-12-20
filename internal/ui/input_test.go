@@ -871,3 +871,72 @@ func TestCRLFAltEnter(t *testing.T) {
 		t.Errorf("Ctrl+J later: draft %q; want \"hi\\n\\n\"", string(m.draft))
 	}
 }
+
+// In legacy mode the Return that signs in on the welcome screen is a \r
+// too: after the sign-in, a Ctrl+J in a room's input makes a new line
+// and shows no /set return lf hint (docs/DESIGN.md §8.3, "The hint").
+func TestWelcomeReturnEndsLFHint(t *testing.T) {
+	hint := "Return made a new line? /set return lf"
+	m := shellWith(Options{}, 100, 30, nil)
+	at := time.Date(2026, 12, 8, 14, 30, 0, 0, time.UTC)
+	m.now, m.loc = func() time.Time { return at }, time.UTC
+	withAccounts(m, SignInOutcome{User: ada()})
+	keys(m, typed("chat.example")...)
+	finish(t, m, keys(m, "enter"))
+	if m.welcome {
+		t.Fatal("still on the welcome screen after the sign-in")
+	}
+	feed(m,
+		serverMsg{0, client.StateChanged{State: client.Live}},
+		serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat", Capabilities: []string{"rooms", "history"}}}},
+		serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "general", Title: "general", Tracked: true}}}},
+		serverMsg{0, client.RoomRecovered{RoomID: "general"}},
+	)
+	at = at.Add(time.Second)
+	keys(m, typed("hi")...)
+	keys(m, "ctrl+j")
+	bar := ansi.Strip(m.status(100).styled(false, true))
+	if string(m.draft) != "hi\n" || m.lfHint || strings.Contains(bar, hint) {
+		t.Errorf("Ctrl+J after a Return on the welcome screen: draft %q, hint %v, bar %q; want a new line and no hint",
+			string(m.draft), m.lfHint, bar)
+	}
+}
+
+// Any Return on the welcome screen is a \r in legacy mode, also one under
+// an address that does not parse (no sign-in starts), and so is Alt+Enter
+// (a real one, or Esc then Return typed quickly: docs/DESIGN.md §8.3); a
+// \r clears a hint already showing. Alt+Enter starts no sign-in, also
+// under an address that parses. With keyboard enhancements Return is no \r
+// and marks nothing, as past the welcome screen.
+func TestWelcomeReturnMarksCR(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		enhanced bool
+		addr     string
+		key      string
+		hint     bool // the /set return lf hint showing before the key
+		want     bool
+		signIn   bool // a sign-in starts
+	}{
+		{"legacy, no address", false, "", "enter", false, true, false},
+		{"legacy, an address that does not parse", false, "ws://[", "enter", false, true, false},
+		{"legacy, a hint showing", false, "", "enter", true, true, false},
+		{"legacy, Alt+Enter", false, "", "alt+enter", true, true, false},
+		{"legacy, Alt+Enter under an address", false, "chat.example", "alt+enter", false, true, false},
+		{"enhanced, an address", true, "chat.example", "enter", false, false, true},
+		{"enhanced, Alt+Enter under an address", true, "chat.example", "alt+enter", false, false, false},
+	} {
+		m := shellWith(Options{}, 72, 18, nil)
+		m.enhanced = tc.enhanced
+		m.lfHint = tc.hint
+		withAccounts(m, SignInOutcome{Cancelled: true})
+		keys(m, typed(tc.addr)...)
+		feed(m, ckey(tc.key))
+		if m.sawCR != tc.want || m.lfHint {
+			t.Errorf("%s: sawCR %v, hint %v; want sawCR %v, no hint", tc.name, m.sawCR, m.lfHint, tc.want)
+		}
+		if m.signing != tc.signIn || !m.welcome {
+			t.Errorf("%s: signing in %v, welcome screen %v; want signing in %v, the welcome screen", tc.name, m.signing, m.welcome, tc.signIn)
+		}
+	}
+}
