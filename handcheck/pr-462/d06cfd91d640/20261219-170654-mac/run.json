@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 462,
+  "head": "d06cfd91d6408f6655e729841542356c3667d8b9",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "0f80a7df3be7bca51e6ddf0067a9f0b78b0ade3d",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-19T17:06:54-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-insecure-signin-wording.hc",
+      "sha256": "0961c7a48976a2efb65a1de3754d0e35cac559dc2cab3959d5a0fc72a0a01b79",
+      "checks": [
+        {
+          "label": "the sign-in after a yes prints the plain risk line, no flag",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+C brings the UI back",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 0,
+    "paths": 1
+  },
+  "again": "make handcheck PR=462",
+  "published_by": "laraande"
+}
