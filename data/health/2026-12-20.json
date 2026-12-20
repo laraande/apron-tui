@@ -1,22 +1,22 @@
 {
  "date": "2026-12-20",
- "commit": "e84212449176f6d7610ba271ff9268cf7be3e170",
+ "commit": "9c47c74a6b026a65761f25b4608e61227a39b1ad",
  "lines": {
   "ci": 1477,
-  "docs": 45966,
+  "docs": 47186,
   "integration": 953,
-  "production": 41606,
-  "testdata": 13139,
+  "production": 42400,
+  "testdata": 13512,
   "testinfra": 2222,
-  "tests": 90396,
-  "tooling": 18431,
+  "tests": 92346,
+  "tooling": 18643,
   "website": 18268
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 17199,
-   "tests": 35507
+   "code": 17699,
+   "tests": 36786
   },
   {
    "path": "internal/client",
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/render",
-   "code": 2161,
-   "tests": 2073
+   "code": 2395,
+   "tests": 2513
   },
   {
    "path": "internal/store",
@@ -45,8 +45,8 @@
   },
   {
    "path": "internal/sanitize",
-   "code": 930,
-   "tests": 1115
+   "code": 950,
+   "tests": 1147
   },
   {
    "path": "internal/proto",
@@ -59,14 +59,14 @@
    "tests": 1197
   },
   {
+   "path": "internal/config",
+   "code": 576,
+   "tests": 1228
+  },
+  {
    "path": "cmd/apron-conform-adapter",
    "code": 564,
    "tests": 1107
-  },
-  {
-   "path": "internal/config",
-   "code": 536,
-   "tests": 1029
   },
   {
    "path": "internal/debuglog",
@@ -95,7 +95,7 @@
    "internal/persist/private.go:286,303"
   ],
   [
-   "internal/ui/input.go:540,547",
+   "internal/ui/input.go:545,552",
    "internal/ui/mouse.go:404,411"
   ],
   [
@@ -103,8 +103,8 @@
    "cmd/apron-tui/signals.go:73,85"
   ],
   [
-   "internal/render/markdown.go:571,577",
-   "internal/render/markdown.go:603,609"
+   "internal/render/markdown.go:572,578",
+   "internal/render/markdown.go:604,610"
   ],
   [
    "cmd/apron-tui/logout.go:50,56",
@@ -123,8 +123,8 @@
    "internal/render/links.go:312,317"
   ]
  ],
- "funcs": 2373,
- "avg_cyclo": 5.32,
+ "funcs": 2418,
+ "avg_cyclo": 5.34,
  "hot": [
   {
    "score": 106,
@@ -148,7 +148,7 @@
    "score": 63,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:380"
+   "at": "internal/ui/statusbar.go:387"
   },
   {
    "score": 59,
@@ -178,7 +178,7 @@
    "score": 57,
    "pkg": "render",
    "func": "(*mdRenderer).table",
-   "at": "internal/render/markdown.go:228"
+   "at": "internal/render/markdown.go:229"
   },
   {
    "score": 56,
@@ -219,20 +219,26 @@
   {
    "score": 47,
    "pkg": "ui",
+   "func": "(*Shell).layoutItems",
+   "at": "internal/ui/pane.go:648"
+  },
+  {
+   "score": 47,
+   "pkg": "ui",
    "func": "(*Shell).settle",
    "at": "internal/ui/select.go:273"
+  },
+  {
+   "score": 46,
+   "pkg": "render",
+   "func": "scanEscapes",
+   "at": "internal/render/markdown.go:985"
   },
   {
    "score": 46,
    "pkg": "ui",
    "func": "(*Shell).do",
    "at": "internal/ui/keymap.go:135"
-  },
-  {
-   "score": 46,
-   "pkg": "ui",
-   "func": "(*Shell).layoutItems",
-   "at": "internal/ui/pane.go:645"
   },
   {
    "score": 46,
@@ -259,8 +265,12 @@
    "lines": 1600
   },
   {
+   "file": "internal/render/markdown.go",
+   "lines": 1303
+  },
+  {
    "file": "internal/ui/pane.go",
-   "lines": 1149
+   "lines": 1153
   },
   {
    "file": "cmd/apron-tui/signin.go",
@@ -269,10 +279,6 @@
   {
    "file": "cmd/apron-tui/tail.go",
    "lines": 1003
-  },
-  {
-   "file": "internal/render/markdown.go",
-   "lines": 975
   },
   {
    "file": "internal/client/unread.go",
