@@ -154,9 +154,13 @@ step `main`'s runner learned since then fails to parse. Before it parses
 a scenario, the runner looks for commits on `origin/main` that change
 `tools/handcheck` (its tests aside) and that its checkout lacks: the
 base it fetched for a `PR=` run, else the `origin/main` you last
-fetched. If it finds any, it lists them and says to update first
-(`git pull` on main, or merge `origin/main` into a branch), or, for a
-`PR=` run, to use `RUNNER=pr`. Then it runs anyway.
+fetched (`git fetch origin main` refreshes it). If it finds any, it
+lists the first five, counts the rest, and says to update first:
+`git pull` on main, or rebase a branch onto `origin/main` (the planner
+rebases slice and fix branches: docs/PROCESS.md, "Rebasing a branch").
+For a `PR=` run it offers `RUNNER=pr` only when the pull request's
+runner has those commits; run with `RUNNER=pr` and behind, it says the
+pull request's branch needs them. Then it runs anyway.
 
 It needs `../apron-server-go` beside this repository with the commit named
 in `handcheck.conf`, and rex 0.1.0-preview.23 or later: run it in a rex

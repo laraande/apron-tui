@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // Which scenarios a run plays, when none is named: those a pull request,
@@ -78,52 +79,95 @@ func prChangesRunner(checkout, head, baseRef string) bool {
 
 // runnerBehind lists, newest first as "<short id> <subject>", the
 // commits on baseRef that change the runner (tools/handcheck, its tests
-// aside) and that the runner's own checkout, runnerDir's HEAD, doesn't
-// have. The runner is the checkout make runs in, so on a checkout behind
-// main a scenario that uses a step main's runner learned since fails to
-// parse; none listed means the runner has every runner change baseRef has
-// (it may have more of its own).
-func runnerBehind(runnerDir, baseRef string) ([]string, error) {
-	out, err := git(runnerDir, "log", "-z", "--format=%h %s", "HEAD.."+baseRef, "--",
+// aside) and that from (a revision in dir's repository) doesn't have.
+// The runner is the checkout make runs in, so on a checkout behind main a
+// scenario that uses a step main's runner learned since fails to parse;
+// none listed means from has every runner change baseRef has (it may have
+// more of its own). Subjects come from the remote: they are made safe to
+// print (screenSafe).
+func runnerBehind(dir, from, baseRef string) ([]string, error) {
+	out, err := git(dir, "-c", "log.showSignature=false", "log", "-z", "--no-color", "--format=%h %s", from+".."+baseRef, "--",
 		":(top)tools/handcheck", ":(top,exclude)tools/handcheck/*_test.go", ":(top,exclude)tools/handcheck/testdata")
 	if err != nil {
 		return nil, err
 	}
 	var commits []string
 	for _, c := range strings.Split(out, "\x00") {
-		if c = strings.TrimSpace(c); c != "" {
+		if c = strings.TrimSpace(screenSafe(c)); c != "" {
 			commits = append(commits, c)
 		}
 	}
 	return commits, nil
 }
 
-// behindNotice says that the runner in runnerDir lacks the runner
-// commits remote/base has (runnerBehind), before any scenario is parsed:
-// how to update it, and, for a pull request's run, how to run the pull
-// request's own runner instead.
-func behindNotice(commits []string, runnerDir, remote, base, pr string) string {
+// screenSafe drops what could act on the terminal from a line read from
+// the remote: control characters (C0, C1, ESC) and bidi controls.
+func screenSafe(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsControl(r), r >= 0x202A && r <= 0x202E, r >= 0x2066 && r <= 0x2069,
+			r == 0x200E, r == 0x200F, r == 0x061C:
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// behind is what behindNotice says: the runner's commits it lacks
+// (runnerBehind), where it is, the remote branch it is behind, and for a
+// pull request's run, its number, whether this runner is the pull
+// request's own (RUNNER=pr), and whether the pull request's runner lacks
+// some of them too.
+type behind struct {
+	commits      []string
+	runnerDir    string
+	remote, base string
+	pr           string
+	prRunner     bool
+	prBehind     bool
+	lastFetched  bool // the ref is the local remote-tracking one, not fetched by this run
+}
+
+// behindNotice says the runner lacks the runner commits remote/base has,
+// before any scenario is parsed, and how to get them: a pull on main, a
+// rebase for a branch, or, when the pull request's own runner has them,
+// RUNNER=pr. It shows the first five commits and counts the rest.
+func behindNotice(n behind) string {
 	var b strings.Builder
 	noun, verb := "commits", "change"
-	if len(commits) == 1 {
+	if len(n.commits) == 1 {
 		noun, verb = "commit", "changes"
 	}
-	fmt.Fprintf(&b, "handcheck: this runner (tools/handcheck in %s) is behind %s/%s:\n%d %s there %s it:\n",
-		runnerDir, remote, base, len(commits), noun, verb)
+	which := "this runner (tools/handcheck in " + n.runnerDir + ")"
+	if n.prRunner {
+		which = "pull request " + n.pr + "'s runner"
+	}
+	fmt.Fprintf(&b, "handcheck: %s is behind %s/%s", which, n.remote, n.base)
+	if n.lastFetched {
+		fmt.Fprintf(&b, " (as last fetched: git fetch %s %s)", n.remote, n.base)
+	}
+	fmt.Fprintf(&b, ":\n%d %s there %s it:\n", len(n.commits), noun, verb)
 	const shown = 5
-	for i, c := range commits {
+	for i, c := range n.commits {
 		if i == shown {
-			fmt.Fprintf(&b, "  ... and %d more\n", len(commits)-shown)
+			fmt.Fprintf(&b, "  ... and %d more\n", len(n.commits)-shown)
 			break
 		}
 		fmt.Fprintf(&b, "  %s\n", c)
 	}
-	fmt.Fprintf(&b, "A scenario that uses a step it doesn't know yet fails to parse. Update it\n"+
-		"first: git -C %s pull on main, or merge %s/%s into a branch", runnerDir, remote, base)
-	if pr != "" {
-		fmt.Fprintf(&b, ";\nor run the pull request's own runner: make handcheck PR=%s RUNNER=pr", pr)
+	b.WriteString("A scenario that uses a step it doesn't know yet fails to parse.\n")
+	rebase := fmt.Sprintf("a rebase onto %s/%s (the planner rebases slice and fix branches)", n.remote, n.base)
+	switch {
+	case n.prRunner:
+		fmt.Fprintf(&b, "The pull request's branch needs them: %s.\n", rebase)
+	default:
+		fmt.Fprintf(&b, "Update it first: git -C %s pull on main; on a branch, %s.\n", n.runnerDir, rebase)
+		if n.pr != "" && !n.prBehind {
+			fmt.Fprintf(&b, "Or run the pull request's own runner, which has them: make handcheck PR=%s RUNNER=pr.\n", n.pr)
+		} else if n.pr != "" {
+			b.WriteString("The pull request's own runner (RUNNER=pr) lacks some of them too: its branch needs them.\n")
+		}
 	}
-	b.WriteString(".\n")
 	return b.String()
 }
 

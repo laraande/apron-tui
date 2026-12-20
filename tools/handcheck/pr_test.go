@@ -356,14 +356,14 @@ func TestRunnerBehind(t *testing.T) {
 	pubGit(t, dir, "commit", "-q", "-m", "scenario and tests only")
 	pubGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	pubGit(t, dir, "switch", "-q", "branch")
-	if got, err := runnerBehind(dir, "refs/remotes/origin/main"); err != nil || len(got) != 0 {
+	if got, err := runnerBehind(dir, "HEAD", "refs/remotes/origin/main"); err != nil || len(got) != 0 {
 		t.Errorf("scenario and test changes on main: %q, %v; want none", got, err)
 	}
 	// The branch changes its own runner: ahead, not behind.
 	write(t, dir, "tools/handcheck/run.go", "package main\n")
 	pubGit(t, dir, "add", ".")
 	pubGit(t, dir, "commit", "-q", "-m", "branch runner")
-	if got, err := runnerBehind(dir, "refs/remotes/origin/main"); err != nil || len(got) != 0 {
+	if got, err := runnerBehind(dir, "HEAD", "refs/remotes/origin/main"); err != nil || len(got) != 0 {
 		t.Errorf("a runner ahead of main: %q, %v; want none", got, err)
 	}
 	pubGit(t, dir, "switch", "-q", "main")
@@ -372,33 +372,122 @@ func TestRunnerBehind(t *testing.T) {
 	pubGit(t, dir, "commit", "-q", "-m", "a user step can ask for an id")
 	pubGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	pubGit(t, dir, "switch", "-q", "branch")
-	got, err := runnerBehind(dir, "refs/remotes/origin/main")
+	got, err := runnerBehind(dir, "HEAD", "refs/remotes/origin/main")
 	if err != nil || len(got) != 1 || !strings.HasSuffix(got[0], " a user step can ask for an id") {
 		t.Errorf("main changed the runner: %q, %v; want that one commit", got, err)
 	}
 	pubGit(t, dir, "merge", "-q", "--no-edit", "refs/remotes/origin/main")
-	if got, err := runnerBehind(dir, "refs/remotes/origin/main"); err != nil || len(got) != 0 {
+	if got, err := runnerBehind(dir, "HEAD", "refs/remotes/origin/main"); err != nil || len(got) != 0 {
 		t.Errorf("main merged in: %q, %v; want none", got, err)
 	}
-	if _, err := runnerBehind(dir, "refs/remotes/origin/nothing"); err == nil {
+	if _, err := runnerBehind(dir, "HEAD", "refs/remotes/origin/nothing"); err == nil {
 		t.Error("a missing base ref gave no error")
+	}
+}
+
+// Subjects from the remote reach the terminal without their controls.
+func TestRunnerBehindScreenSafe(t *testing.T) {
+	dir := t.TempDir()
+	pubGit(t, dir, "init", "-q", "-b", "main")
+	write(t, dir, "tools/handcheck/script.go", "package main\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "base")
+	write(t, dir, "tools/handcheck/script.go", "package main\n// x\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "evil \x1b]52;c;aGk=\x07 \u202eok\u0085")
+	got, err := runnerBehind(dir, "HEAD~1", "HEAD")
+	if err != nil || len(got) != 1 || strings.ContainsAny(got[0], "\x1b\x07\u202e\u0085") || !strings.HasSuffix(got[0], " evil ]52;c;aGk= ok") {
+		t.Errorf("got %q, %v", got, err)
 	}
 }
 
 func TestBehindNotice(t *testing.T) {
 	commits := []string{"abc1234 a user step can ask for an id", "def5678 another"}
-	got := behindNotice(commits, "/home/u/apron-tui", "origin", "main", "80")
-	for _, want := range []string{"behind origin/main", "2 commits", "abc1234 a user step can ask for an id",
-		"def5678 another", "git -C /home/u/apron-tui pull", "merge origin/main",
-		"make handcheck PR=80 RUNNER=pr"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("lacks %q:\n%s", want, got)
+	base := behind{commits: commits, runnerDir: "/home/u/apron-tui", remote: "origin", base: "main"}
+	has := func(t *testing.T, got string, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if !strings.Contains(got, w) {
+				t.Errorf("lacks %q:\n%s", w, got)
+			}
 		}
 	}
-	// Without a pull request there is no pull request's runner to offer.
-	one := behindNotice(commits[:1], "/c", "origin", "main", "")
-	if strings.Contains(one, "RUNNER=pr") || !strings.Contains(one, "1 commit ") {
-		t.Errorf("without -pr:\n%s", one)
+	lacks := func(t *testing.T, got string, not ...string) {
+		t.Helper()
+		for _, w := range not {
+			if strings.Contains(got, w) {
+				t.Errorf("has %q:\n%s", w, got)
+			}
+		}
+	}
+	t.Run("pull request runner has them", func(t *testing.T) {
+		n := base
+		n.pr = "80"
+		got := behindNotice(n)
+		has(t, got, "this runner (tools/handcheck in /home/u/apron-tui) is behind origin/main:", "2 commits",
+			"abc1234 a user step can ask for an id", "def5678 another", "git -C /home/u/apron-tui pull on main",
+			"a rebase onto origin/main (the planner rebases slice and fix branches)", "make handcheck PR=80 RUNNER=pr")
+		lacks(t, got, "as last fetched", "merge")
+	})
+	t.Run("pull request runner lacks them too", func(t *testing.T) {
+		n := base
+		n.pr, n.prBehind = "80", true
+		got := behindNotice(n)
+		has(t, got, "git -C /home/u/apron-tui pull on main", "(RUNNER=pr) lacks some of them too")
+		lacks(t, got, "make handcheck PR=80 RUNNER=pr")
+	})
+	t.Run("this is the pull request's runner", func(t *testing.T) {
+		n := base
+		n.pr, n.prRunner, n.prBehind = "80", true, true
+		got := behindNotice(n)
+		has(t, got, "pull request 80's runner is behind origin/main", "branch needs them: a rebase onto origin/main")
+		lacks(t, got, "pull on main", "RUNNER=pr", "/home/u/apron-tui")
+	})
+	t.Run("local run, last fetched", func(t *testing.T) {
+		n := base
+		n.commits, n.lastFetched = commits[:1], true
+		got := behindNotice(n)
+		has(t, got, "behind origin/main (as last fetched: git fetch origin main):", "1 commit there changes it")
+		lacks(t, got, "RUNNER=pr")
+	})
+	t.Run("more than five", func(t *testing.T) {
+		n := base
+		n.commits = []string{"c1 a", "c2 b", "c3 c", "c4 d", "c5 e", "c6 f", "c7 g"}
+		got := behindNotice(n)
+		has(t, got, "7 commits", "  c5 e\n  ... and 2 more\n")
+		lacks(t, got, "c6 f")
+	})
+}
+
+// A pull request's run measures the runner against the base it fetched,
+// and offers the pull request's own runner only when that has the
+// changes; run as the pull request's own runner, it says the branch needs
+// them.
+func TestRunSaysRunnerBehindPR(t *testing.T) {
+	remote, clone := prRepos(t)
+	write(t, remote, "tools/handcheck/script.go", "package main\n")
+	pubGit(t, remote, "add", ".")
+	pubGit(t, remote, "commit", "-q", "-m", "a new step")
+	missing := filepath.Join(t.TempDir(), "missing.hc")
+	args := []string{"-session", "s", "-pr", "7", "-comment", "no", "-publish", "no", missing}
+	t.Chdir(clone)
+	var out strings.Builder
+	if err := run(args, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), "no such file") {
+		t.Fatalf("run: %v\n%s", err, out.String())
+	}
+	got := out.String()
+	if !strings.Contains(got, "this runner (tools/handcheck in ") || !strings.Contains(got, " a new step") ||
+		!strings.Contains(got, "(RUNNER=pr) lacks some of them too") || strings.Contains(got, "as last fetched") {
+		t.Errorf("a stale checkout, pull request also behind:\n%s", got)
+	}
+	wt := filepath.Join(t.TempDir(), "pr7")
+	pubGit(t, clone, "worktree", "add", "-q", "--detach", wt, "refs/handcheck/pr-7")
+	t.Chdir(wt)
+	out.Reset()
+	_ = run(args, strings.NewReader(""), &out)
+	got = out.String()
+	if !strings.Contains(got, "pull request 7's runner is behind origin/main") || strings.Contains(got, "RUNNER=pr") {
+		t.Errorf("run as the pull request's runner:\n%s", got)
 	}
 }
 

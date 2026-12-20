@@ -137,13 +137,22 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	// main has runner changes it lacks (a scenario may use one). Against
 	// the base just fetched for a pull request, else the remote-tracking
 	// ref the scenarios were found against; no ref, no notice.
-	behindRef := baseRef
+	behindRef, lastFetched := baseRef, false
 	if behindRef == "" && refRE.MatchString(*remote) && refRE.MatchString(*baseBranch) && !strings.Contains(*baseBranch, "..") {
-		behindRef = "refs/remotes/" + *remote + "/" + *baseBranch
+		behindRef, lastFetched = "refs/remotes/"+*remote+"/"+*baseBranch, true
 	}
 	if runnerDir, err := os.Getwd(); err == nil && behindRef != "" {
-		if commits, err := runnerBehind(runnerDir, behindRef); err == nil && len(commits) > 0 {
-			fmt.Fprint(stdout, behindNotice(commits, runnerDir, *remote, *baseBranch, *pr))
+		if commits, err := runnerBehind(runnerDir, "HEAD", behindRef); err == nil && len(commits) > 0 {
+			n := behind{commits: commits, runnerDir: runnerDir, remote: *remote, base: *baseBranch, pr: *pr, lastFetched: lastFetched}
+			if *pr != "" {
+				// With RUNNER=pr this runner is the pull request's head.
+				self, err1 := git(runnerDir, "rev-parse", "HEAD")
+				prHead, err2 := git(runnerDir, "rev-parse", *ref+"^{commit}")
+				n.prRunner = err1 == nil && err2 == nil && self == prHead
+				prCommits, err := runnerBehind(runnerDir, *ref, behindRef)
+				n.prBehind = err != nil || len(prCommits) > 0
+			}
+			fmt.Fprint(stdout, behindNotice(n))
 		}
 	}
 	if *window == "" {
