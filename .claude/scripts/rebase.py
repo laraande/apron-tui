@@ -26,8 +26,9 @@ a conflict in one of those: the fold must still rewrite the commits origin holds
 (M2.4e3). The rebase runs as below, and once it has moved the branch,
 the JSON's push is the command that puts the rebased counterparts of
 origin's commits there with --force-with-lease (built commits stay
-local). rebase.py never pushes: the planner runs the push after the
-user's go, right after the rebase; a declined push is undone with `git
+local). rebase.py never pushes: the planner runs the push right after
+the rebase, without asking when verdict is ok and changed and rerere
+are empty, else on the user's go; a declined push is undone with `git
 reset --keep <old_head>`, before anything else is committed. Refused:
 a fix branch (it stays unpushed until pr-ready, fix-brief); origin
 holding a built commit, a merge, a fixup or a commit HEAD doesn't
