@@ -1825,6 +1825,91 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** an author whose ID looks like another user's shows the
   mark in the pane, the quote and the overlay, with a golden each.
 
+### One place that says what each session state allows
+
+- **Kind:** chore
+- **What:** each command and key in `internal/ui` checks for itself
+  whether the session is live, ended or signed out (about ten files:
+  `join.go`, `signin.go`, `mute.go`, `command.go`, ...). Each fix
+  finds the next one that forgot: #437, #486, #498 and #509 on
+  2026-12-19 and 2026-12-20, and the open Bugs entries "`R` after a
+  closed session retries into the ended session" and "A written
+  command or `/nick` with no row and no answer can't be ended".
+- **Proposal:** one table from the session's state (connecting, live,
+  reconnecting, ended, signed out) to what may start in it (sends,
+  commands, server requests, retries, prompts), read by every action
+  before it starts; a test walks every action through every state, so
+  a new command can't miss the gate.
+- **Why later:** a refactor beside the M3 slices; the step-back
+  review of 2026-12-20 agreed it as a planned chore, before more
+  low-severity fixes of the same kind.
+- **Done when:** every action asks the table, the walk test passes,
+  and the two Bugs entries above are fixed by it or closed with a
+  test that shows them gone.
+
+### One bounded reader for the files the commands read
+
+- **Kind:** chore
+- **What:** `internal/config` (`config.go`, its own `LimitReader`)
+  and `internal/persist` (`private.go`) each cap a file's size their
+  own way, and `WriteServers` reads `servers.toml` with a plain
+  `os.ReadFile`. Two open Bugs entries come from the gaps: "A named
+  pipe as `servers.toml` or `config.toml` hangs the commands that read
+  it" and "`WriteServers` reads `servers.toml` with no size limit".
+- **Proposal:** one capped-read core under both readers, which keep
+  their own policies: config follows a symlink to its target, while
+  `persist.OpenPrivate` refuses one and checks the owner and mode 0600
+  (docs/DESIGN.md §9.6). The core checks that the path is a regular
+  file before it opens it (opening a FIFO for reading blocks in the
+  open itself), or opens with `O_NONBLOCK`, then reads at most the
+  given size; archtest refuses `os.ReadFile` in `internal/config` and
+  `internal/persist`.
+- **Why later:** found as two separate bugs; the step-back review of
+  2026-12-20 agreed one reader instead of two fixes.
+- **Done when:** every config and state file read goes through it, the
+  archtest rule passes, and both Bugs entries are removed.
+
+### One table of the size and count limits
+
+- **Kind:** chore
+- **What:** the limits (rooms joined, rooms learned without a listing,
+  muted rooms, `#` popup matches, the draft's 256 KiB, the recovery
+  buffer, config file sizes) are each chosen and enforced in their own
+  place. The fixes of 2026-12-19 and 2026-12-20 (#444, #453, #461,
+  #468) and several open Bugs entries are each "past this limit,
+  something else goes wrong".
+- **Proposal:** the limits named in one table (constants or config
+  defaults; DESIGN's configurable limits stay configurable), each with
+  what happens when it is reached (refuse, drop oldest, say so), and a
+  test per limit that goes one past it. Each limit stays in the
+  package that enforces it, under docs/DESIGN.md §2's import rules;
+  the table is DESIGN's "Memory limits", and a test checks that each
+  row names a constant that exists.
+- **Why later:** a refactor beside the M3 slices; agreed at the
+  step-back review of 2026-12-20.
+- **Done when:** every limit is in the table with its behavior and its
+  one-past test, and DESIGN's limits table names it.
+
+### Markdown hides nothing that plain text shows
+
+- **Kind:** chore
+- **What:** escape sequences written in markdown were fixed one
+  spelling at a time (#490, #508), and the reviews of the second fix
+  filed two more spellings ("A mention typed inside a reference-spelled
+  escape rings unseen", "A reference escape cut at a line break can
+  show what its raw form hides").
+- **Proposal:** a fuzz test that renders the same message as plain
+  text and as markdown and fails when the markdown screen shows text
+  that the plain screen hides, or hides a mention the plain screen
+  shows; its seeds include each spelling found so far. An accepted,
+  documented difference (the escape cut at a line break,
+  `TestMarkdownEscapeReferenceCutReadLater`, which the user rated low
+  on 2026-12-20) is an exemption the test names, not a failure.
+- **Why later:** agreed at the step-back review of 2026-12-20, so the
+  next spelling is found by the fuzz test, not by a review.
+- **Done when:** the fuzz test runs in `go test` with its committed
+  seeds, and what it finds is fixed or filed.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
