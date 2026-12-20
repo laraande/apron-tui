@@ -35,6 +35,7 @@ type rec struct {
 	name      string
 	text      string
 	markdown  bool
+	mentions  []string // body.mentions
 	extra     map[string]any
 	room      string
 	reactions map[string][]string // user_id -> emojis
@@ -50,6 +51,9 @@ func (r rec) json() string {
 	body := map[string]any{"text": r.text}
 	if r.markdown {
 		body["format"] = "markdown"
+	}
+	if r.mentions != nil {
+		body["mentions"] = r.mentions
 	}
 	m["body"] = body
 	for k, v := range r.extra {

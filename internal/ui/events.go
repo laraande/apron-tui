@@ -172,7 +172,11 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.PeopleIndexed:
 		// M3.3a2, B12: nothing to keep here; the compSync and the draw
 		// that follow every message read the new index, so an open `@`
-		// popup follows it with no key pressed.
+		// popup follows it with no key pressed. M3.3a3, B7: the panes
+		// are built again, and each body textHasAt passes (an `@`, or
+		// in markdown an `&`) renders again for the new index
+		// (bodyKey); the others keep theirs.
+		m.dirtyPanes(i)
 	}
 	return nil
 }

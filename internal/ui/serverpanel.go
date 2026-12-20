@@ -104,9 +104,10 @@ func (m *Shell) serverKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	case actScrollUp, actScrollDown, actPageUp, actPageDown:
 		scroll = map[action]int{actScrollUp: -1, actScrollDown: 1, actPageUp: -page, actPageDown: page}[a]
 	case actSwitcher:
+		// Through do, so that it ends the /add-server follow (B8).
 		m.pop()
-		m.openSwitcher()
-		return nil
+		cmd, _ := m.do(a, k, msg)
+		return cmd
 	default:
 		if rowOf(a).works {
 			cmd, _ := m.do(a, k, msg)
@@ -489,31 +490,13 @@ func (m *Shell) descLines(s *server, w int) []line {
 	return c.lines
 }
 
-// wrapSafe wraps t at its spaces to lines of at most w cells (w below 1
-// counts as 1). A word wider than w is broken between its clusters; only
-// a single cluster wider than w (a wide one at width 1) makes a line
-// wider than w, alone on it.
+// wrapSafe wraps t to lines of at most w cells as wrapWords does: at its
+// spaces, a word wider than w broken between its clusters; only a single
+// cluster wider than w makes a line wider than w, alone on it.
 func wrapSafe(t sanitize.Safe, w int) []sanitize.Safe {
-	w = max(w, 1)
 	var out []sanitize.Safe
 	for _, l := range wrapWords(t.String(), w) {
-		if sanitize.StringWidth(l) <= w {
-			out = append(out, sanitize.Line(l))
-			continue
-		}
-		var b strings.Builder
-		n := 0
-		sanitize.Clusters(l, func(c string, cw int) bool {
-			if n > 0 && n+cw > w {
-				out = append(out, sanitize.Line(b.String()))
-				b.Reset()
-				n = 0
-			}
-			b.WriteString(c)
-			n += cw
-			return true
-		})
-		out = append(out, sanitize.Line(b.String()))
+		out = append(out, sanitize.Line(l))
 	}
 	return out
 }

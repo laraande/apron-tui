@@ -89,6 +89,8 @@ func (m *Shell) snapView(p *paneData, it *item) {
 	// header's time.
 	v.head[len(v.head)-1] = glyph(m.dayWords(it.at, m.clock())+" "+it.at.In(m.zone()).Format("15:04"), stFaint)
 	v.msg, v.bkey = m.renderMessage(p, it), m.bodyKey(p, it, 0)
+	// The overlay draws the text as written (M3.3a3 B6): no mention.
+	v.msg.Mentions, v.bkey.ment = nil, mentionDeps{}
 	if r := v.msg.Reply; r != nil && !r.Unavailable && it.row.Reply != nil {
 		r.Author = viewAuthor(p, replyFrom(it.row.Reply), owners)
 		// The body's key names the quote's author as drawn here, so a

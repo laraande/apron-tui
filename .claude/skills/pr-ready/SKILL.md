@@ -210,8 +210,9 @@ branch's worktree, uses it on its own, and a by-hand check makes it
 app's focus) when it is not there yet. Never use another session's
 window, `handcheck` included. At the end of the step, once its panes
 are read, close it with `make handcheck-close` in the worktree: it
-closes every pane in it, which stops its aprond (`rex window close`
-alone leaves the programs running).
+closes every pane in it, which stops its aprond, and removes its run
+folder with the server log (`rex window close` alone leaves the
+programs running).
 
 - UI change: the PR's `handcheck/*.hc` scenario must exist and pass with
   `make handcheck` (aprond at the commit in `handcheck/handcheck.conf`).

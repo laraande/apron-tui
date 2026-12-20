@@ -16,14 +16,35 @@ func link(text []span, dest string, a attr, o Options) []span {
 	}
 	dest = o.restore(dest)
 	l := sanitize.URL(dest)
-	p := strings.TrimRight(kept(text), " ")
-	if p == l.Text().String() || p == sanitize.Block(dest).String() {
+	switch linkForm(kept(text), l, dest) {
+	case linkURL:
 		return o.url(l, dest, a)
-	}
-	if p == "" {
+	case linkBracket:
 		return o.bracketURL(l, dest, a)
 	}
 	return append(append(text, span{" ", a}), o.bracketURL(l, dest, a)...)
+}
+
+// How link draws a link: its label then `<url>`, the URL alone, or
+// `<url>` alone.
+const (
+	linkLabel = iota
+	linkURL
+	linkBracket
+)
+
+// linkForm is how link draws a link whose label is drawn as label, to the
+// URL dest (o.restore applied), l being sanitize.URL(dest): the URL alone
+// when the label is the URL, `<url>` alone when the label is empty.
+func linkForm(label string, l sanitize.Link, dest string) int {
+	p := strings.TrimRight(label, " ")
+	switch {
+	case p == l.Text().String() || p == sanitize.Block(dest).String():
+		return linkURL
+	case p == "":
+		return linkBracket
+	}
+	return linkLabel
 }
 
 // kept is the text of spans as the pane draws it: without a warning that
@@ -182,11 +203,29 @@ func textSpans(raw string, a attr, o Options) []span {
 // of the server's text just before it (see Options.blockAfter); it also
 // returns the prev for the text after.
 func textSpansAfter(raw string, a attr, o Options, prev string) ([]span, string) {
+	return textSpansNear(raw, a, o, prev, 0, 0)
+}
+
+// textSpansNear is textSpansAfter for text drawn between the characters
+// before and after (0 for none), which the mentions in it are read with
+// (M3.3a3 B2: markdown emphasis draws its text next to its neighbors').
+func textSpansNear(raw string, a attr, o Options, prev string, before, after rune) ([]span, string) {
 	raw = o.restore(raw)
+	marks := o.men.find(raw, before, after) // M3.3a3: mentions and roles, never inside a URL
 	var out []span
 	last := 0
+	escs := sanitize.EscapeRanges(raw)
+	ei := 0
 	for _, m := range textURL.FindAllStringIndex(raw, -1) {
 		if raw[m[0]] == 'w' && !wwwStart(raw, m[0], a) {
+			continue
+		}
+		// A URL in or touching an escape sequence is no URL: sanitize
+		// removes the sequence whole (one ␛), and what it held is not drawn.
+		for ei < len(escs) && escs[ei][1] <= m[0] {
+			ei++
+		}
+		if ei < len(escs) && escs[ei][0] < m[1] {
 			continue
 		}
 		end := m[0] + trimURL(raw[m[0]:m[1]])
@@ -195,7 +234,7 @@ func textSpansAfter(raw string, a attr, o Options, prev string) ([]span, string)
 		}
 		if m[0] > last {
 			var sp []span
-			sp, _ = o.blockAfter(prev, raw[last:m[0]], a)
+			sp, _ = o.segment(prev, raw, last, m[0], a, marks)
 			out = append(out, sp...)
 		}
 		prev = ""
@@ -208,7 +247,7 @@ func textSpansAfter(raw string, a attr, o Options, prev string) ([]span, string)
 	}
 	if last < len(raw) {
 		var sp []span
-		sp, prev = o.blockAfter(prev, raw[last:], a)
+		sp, prev = o.segment(prev, raw, last, len(raw), a, marks)
 		out = append(out, sp...)
 	}
 	return out, prev

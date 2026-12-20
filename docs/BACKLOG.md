@@ -107,54 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### Help lists keys under "Anywhere" that some screens ignore
-
-- **Kind:** bug
-- **What goes wrong:** with the mute or status menu open, `Ctrl+L` does
-  not redraw and `Ctrl+T` does not reconnect (`menuKey` takes only
-  `Ctrl+C` and `Ctrl+Y`): a garbled screen on the phone cannot be fixed
-  while the menu is up. `Ctrl+K` does nothing in the history popup, and
-  `Shift+Up`/`Down` and `PgUp`/`PgDn` do nothing in ROOMS
-  (internal/ui/mute.go, keymap.go). The help lists only what works.
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code.
-- **Severity:** low: the key does nothing; `Esc` and press it again.
-- **Fix:** the fix lane (`internal/ui`): the menus run redraw and
-  reconnect as the other popups do, and `Ctrl+K` in the popup is
-  decided; or the help notes the screens that ignore them.
-
-### A long word in an outbox row's error can never be read
-
-- **Kind:** bug
-- **What goes wrong:** `wrapWords` (internal/ui/states.go) keeps a word
-  longer than the width whole, though its comment says it is cut; the
-  caller's fit then ends it in `…`. In an outbox row, a server's error
-  with one long word (`failWords` → `wrapFirst`, outbox.go) loses its
-  end, and `openView` refuses outbox rows, so the text cannot be read
-  anywhere. `wrapWords`, `breakAt` (which adds ` ·` to a line that may
-  already be too wide), `wrapFirst` and `wrap` have no property test
-  (STANDARDS, Go: a function that wraps text to a width).
-- **Where seen:** the M2 code review (2026-12-15, `ui`), by reading the
-  code.
-- **Severity:** low: a server error word longer than the pane.
-- **Fix:** the fix lane (`internal/ui`): cut long words as the comment
-  says (or wrap them over lines), or fold the four into one tested
-  wrapper; the STANDARDS property test.
-
-### The conformance adapter answers a redirect after its login ended
-
-- **Kind:** bug
-- **What goes wrong:** once a `login` has ended, its process stays in
-  `a.login` (cmd/apron-conform-adapter/adapter.go), so a later
-  `redirect --paste` replies `done`, then writes to the closed stdin
-  and replies `error: pasting the redirect: broken pipe` for the same
-  command: the driver gets two replies.
-- **Where seen:** the M2 code review (2026-12-15, `cmd`), by reading
-  the code; the conformance suite does not send that order today.
-- **Severity:** low: the test driver only.
-- **Fix:** the fix lane (`cmd/apron-conform-adapter`): reply "no sign-in
-  is waiting" when the login has ended; a test.
-
 ### Ctrl+C at `login`'s replace question is a no, not a cancel
 
 - **Kind:** bug
@@ -784,6 +736,67 @@ lost data, a crash or a stall: the §9.10 list).
   dropped, and the minimum height lowered to about 4. This changes
   DESIGN 8.1, so the user decides the layout first; then the fix lane
   (fix-brief), with a golden at each short height.
+
+### A mention's name ignores a user the people index knows only as a sender
+
+- **Kind:** bug
+- **What goes wrong:** message text adds ` (Name)` after a mention only
+  when no other user has the name's collision key (S-M1). The check
+  counts the index's people (`PeopleIndex.NameShared`, from `twins`) and
+  the pane's authors, but not the senders the index keeps names for
+  without a member list (`extra`). So in a room with no member list,
+  mallory and eve both named Alice and both senders there, a message in
+  another pane that lists mallory draws `@mallory (Alice)` while eve has
+  not posted in that pane.
+- **Where seen:** the code review of M3.3a3 (2026-12-20), by reading
+  the code; not seen in use.
+- **Severity:** low: needs two senders with one name, no member list,
+  and a pane where only one of them wrote; the author line still tells
+  them apart.
+- **Fix:** fix lane: count the collision keys of `extra`'s names (the
+  users the index holds no person for) in the build, beside `twins`,
+  and have `NameShared` read both; a test where the other Alice is a
+  sender only. The build's cost grows by one key per such sender
+  (DESIGN §4.6), which M3.3a3's brief left to the user (its Stop and
+  ask).
+
+### Markdown can draw text hidden inside an escape sequence
+
+- **Kind:** bug
+- **What goes wrong:** in markdown, an escape sequence that crosses a
+  markdown element (emphasis, a code span, a link, a bare URL) is
+  cleaned piece by piece, so what the server hid inside it is drawn:
+  `x \x1b]0;*@bob*\x07 y` draws `x ␛` then `@bob` styled as a
+  mention; `x \x1b]0;[@bob](https://e.example/)\x07 y` draws an
+  openable `<https://e.example/>`; a bare URL can run over an ESC or a
+  C1 control, so `see https://x.example/\u009d0;title\u009c ok`
+  links to a URL holding the title. `sanitize.Block` of the whole text
+  gives `x ␛ y`. No raw byte reaches the terminal.
+- **Where seen:** the last re-check of M3.3a3 (2026-12-20), by probes;
+  older than that slice (plain text was fixed in it).
+- **Severity:** medium: needs a hostile sender; hidden text can show as
+  a mention or an openable link.
+- **Fix:** fix lane: before goldmark parses, replace each
+  `sanitize.EscapeRanges` range of the source with one marker drawn as
+  `␛` (attrEsc in the view), so no markdown element starts or ends
+  inside an escape; at least keep C0 and C1 controls out of `bareURL`
+  and `bareWWW` (`internal/render/markdown.go`). Tests: the cases
+  above in `TestMentionURLInEscape`, markdown.
+
+### A link whose label is an image misjudges a mention beside it
+
+- **Kind:** bug
+- **What goes wrong:** to apply the token rule across markdown
+  elements, `edge` reads a link's drawn label from `label`
+  (`internal/render/markdown.go`), which skips images. So
+  `@bob[![https://x.example](i.png)](https://x.example)`, drawn
+  `@bob[image: https://x.example] <i.png> <https://x.example>`, leaves
+  a listed `@bob` unstyled; the same at the end of the link.
+- **Where seen:** the last re-check of M3.3a3 (2026-12-20), by probes.
+- **Severity:** low: a mention drawn plain in a rare markdown shape.
+- **Fix:** fix lane: build the label from what `inline` draws
+  (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
+  a parallel walk; both orders in `TestMentionAcrossInlines`.
 
 ## Before the first release
 
@@ -1451,10 +1464,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 - **Kind:** chore
 - **What:** the helpers that wrap text to a width have example tests
-  only: `wrap` (`internal/ui/keys.go`), `wrapFirst`
-  (`internal/ui/outbox.go`), `breakAt` and `wrapWords`
-  (`internal/ui/states.go`) and `wrapWords`
-  (`internal/config/settings.go`). #172 found a word longer
+  only: `wrapWords` (`internal/config/settings.go`); the `internal/ui`
+  ones have theirs (`TestWrapWordsProperty`). #172 found a word longer
   than the width pushing a line past it in one such helper. The
   renderer's wrap is covered: `FuzzBody` checks each line's width.
 - **Proposal:** one property test per helper, over random text and
@@ -1810,6 +1821,23 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a session whose server lists more joined rooms than
   the limit shows the notice once, with a UI test and a hand-check
   scenario.
+
+### The look-alike mark on an author's ID
+
+- **Kind:** enhancement
+- **What:** docs/DESIGN.md §4.3 puts `[≈]` on a look-alike `user_id`
+  wherever it is shown. Message text marks one since M3.3a3, but an
+  author line does not: `Alice (@aIice)` carries no mark when another
+  user's ID has the same collision key (the line already adds the ID
+  when the name is shared).
+- **Proposal:** mark the ID in the author line, the reply quote and the
+  view overlay's header the way message text does (`PeopleIndex.
+  LookAlike`, and `sanitize.IdentUnchanged` for an ID with invisible
+  characters), with `[~=]` in ASCII mode.
+- **Why later:** M3.3a3 left author lines unchanged (its brief, B9);
+  the member list's mark is M4.
+- **Done when:** an author whose ID looks like another user's shows the
+  mark in the pane, the quote and the overlay, with a golden each.
 
 ## When the phone can reach the Pi
 

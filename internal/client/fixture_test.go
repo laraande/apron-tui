@@ -5,9 +5,11 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -66,7 +68,6 @@ var fixtureSkips = map[string]string{
 	"sign-in.json":                                           "users state and the token resume: M2.4 and M3",
 	"status-seen.json":                                       "status, seen, and users state: M4",
 	"status.json":                                            "status and mute: M4",
-	"users.json":                                             "users state: M3",
 }
 
 // fixtureIgnored are the state keys a fixture's expectations leave out here,
@@ -74,6 +75,17 @@ var fixtureSkips = map[string]string{
 // supported state: the rest of the fixture runs (slice M3.1d1, B6).
 var fixtureIgnored = map[string]map[string]string{
 	"membership.json": {"users": "its step 27 expects no user for carol, who joined by a live membership; the session keeps a joining member's name from one (N85, M2.4f1 B4), where the wire README says a recorded object never merges (N150, TestN150_JoinerNameKept; the user kept N85's behavior, 2026-12-17)"},
+}
+
+// fixtureDeviations are the entries of a fixture's `users` and `senders`
+// state that are left out of the comparison, by path (`users.dana`), each with the interim answer it comes from: the
+// kept users keep what the user decided, where the wire README's state
+// differs (slice M3.3a3, B10, Stop and ask: the cause is a decision, not
+// a bug of the merge).
+var fixtureDeviations = map[string]map[string]string{
+	"users.json": {
+		"users.dana": "N150: a live joiner's name is kept (the fixture keeps none until a complete object comes), and N87: an old user_id takes the new one's later names (the fixture's old object stays unchanged)",
+	},
 }
 
 // withoutIgnored drops the ignored keys of file from the expectations of
@@ -112,13 +124,14 @@ type fixture struct {
 type fixtureVariant struct {
 	Name  string                      `json:"name"`
 	Steps []map[string]jsontext.Value `json:"steps"`
+	file  string                      // the fixture file, set by TestSessionFixtures
 }
 
 // supportedSteps and supportedState are what the runner can drive and
 // check in this increment.
 var (
 	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true}
-	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true}
+	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true, "users": true, "senders": true}
 )
 
 func TestSessionFixtures(t *testing.T) {
@@ -140,6 +153,7 @@ func TestSessionFixtures(t *testing.T) {
 		}
 		withoutIgnored(t, file, &fx)
 		for _, v := range fx.Variants {
+			v.file = file
 			key := file + "/" + v.Name
 			reason, listed := fixtureSkips[key]
 			if !listed {
@@ -210,6 +224,7 @@ func unsupportedKey(t *testing.T, raw jsontext.Value) string {
 
 // fxRun is the state of one variant run.
 type fxRun struct {
+	file    string // the fixture file (fixtureDeviations)
 	t       *testing.T
 	h       *harness
 	c       *fakeserver.Conn
@@ -249,7 +264,7 @@ type fxRun struct {
 func runVariant(t *testing.T, v fixtureVariant, expected map[string]jsontext.Value, rpc bool) *fxRun {
 	srv := fakeserver.StartMem(t)
 	h := start(t, srv, func(c *Config) { c.Start, c.Rebuild = StartFromFloor, StartFromFloor })
-	r := &fxRun{t: t, h: h, rpc: rpc, steps: v.Steps, done: make([]bool, len(v.Steps)), ids: map[string]string{}, skipped: map[string]bool{}, caps: []string{}, ops: map[string]string{}, opKeys: map[uint64]string{}, seen: map[uint64]bool{}}
+	r := &fxRun{t: t, h: h, file: v.file, rpc: rpc, steps: v.Steps, done: make([]bool, len(v.Steps)), ids: map[string]string{}, skipped: map[string]bool{}, caps: []string{}, ops: map[string]string{}, opKeys: map[uint64]string{}, seen: map[uint64]bool{}}
 	for i := range v.Steps {
 		if r.done[i] {
 			continue
@@ -263,6 +278,26 @@ func runVariant(t *testing.T, v fixtureVariant, expected map[string]jsontext.Val
 	h.cancel()
 	h.runEnded()
 	return r
+}
+
+// withoutDeviations removes each path of the fixture's fixtureDeviations
+// from state m (`users.dana`: m["users"]["dana"]; `senders.12.name`).
+func withoutDeviations(file string, m map[string]any) {
+	for path := range fixtureDeviations[file] {
+		parts := strings.Split(path, ".")
+		var cur any = m
+		for i, p := range parts {
+			obj, ok := cur.(map[string]any)
+			if !ok {
+				break
+			}
+			if i == len(parts)-1 {
+				delete(obj, p)
+				break
+			}
+			cur = obj[p]
+		}
+	}
 }
 
 // untaken fails on a client request that no step took (wire README: the
@@ -677,10 +712,17 @@ func (r *fxRun) check(want map[string]jsontext.Value, where string) {
 	r.t.Helper()
 	got := r.state()
 	for k, w := range want {
+		if k == "users" || k == "senders" {
+			w = projectUsers(r.t, w)
+		}
 		var wv, gv any
 		unmarshalT(r.t, w, &wv)
 		gb, _ := json.Marshal(got[k])
 		unmarshalT(r.t, gb, &gv)
+		if k == "users" || k == "senders" {
+			withoutDeviations(r.file, map[string]any{k: wv})
+			withoutDeviations(r.file, map[string]any{k: gv})
+		}
 		if !fakeserver.Subset(wv, gv) || !fakeserver.Subset(gv, wv) {
 			r.t.Errorf("%s: %s:\n got %s\nwant %s", where, k, gb, w)
 		}
@@ -724,6 +766,67 @@ func inspect(h *harness, fn func(*store.Store)) {
 	<-done
 }
 
+// inspectUsers is inspect for the kept users beside the store.
+func inspectUsers(h *harness, fn func(*store.Store, *keptUsers)) {
+	done := make(chan struct{})
+	h.s.cmds <- func(*loop) {
+		fn(h.s.st.store, &h.s.st.users)
+		close(done)
+	}
+	<-done
+}
+
+// fixtureUserFields are the fields of a user object that the `users` and
+// `senders` state is compared on (slice M3.3a3, B10): the client keeps the
+// user_id and the name (docs/DESIGN.md §4.3, users.go). Any other field a
+// fixture's expectation holds must be listed in fixtureIgnoredFields with its
+// reason, or the test fails, so that a field the client starts to keep is not
+// dropped from the comparison unseen.
+var fixtureUserFields = map[string]bool{"user_id": true, "name": true}
+
+// fixtureIgnoredFields are the user fields the comparison leaves out, and
+// why. Each is a part of the runner that is left undone, not a supported
+// state.
+var fixtureIgnoredFields = map[string]string{
+	"avatar": "not kept: kept with the screen that shows it (M4; docs/DESIGN.md §4.3)",
+	"roles":  "not kept: kept with the screen that shows it (M4; docs/DESIGN.md §4.3)",
+}
+
+// projectUsers keeps only the compared fields of each object of a `users` or
+// `senders` expectation; a field neither compared nor listed in
+// fixtureIgnoredFields is an error.
+func projectUsers(t *testing.T, w jsontext.Value) jsontext.Value {
+	t.Helper()
+	var m map[string]map[string]any
+	unmarshalT(t, w, &m)
+	for _, obj := range m {
+		for f := range obj {
+			if fixtureUserFields[f] {
+				continue
+			}
+			if _, ok := fixtureIgnoredFields[f]; !ok {
+				t.Errorf("a user object holds field %q, neither compared nor listed in fixtureIgnoredFields", f)
+			}
+			delete(obj, f)
+		}
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// userObject is a kept or sent user as compared: its user_id, and its name
+// unless it is empty (cleared, or none).
+func userObject(uid, name string) map[string]any {
+	o := map[string]any{"user_id": uid}
+	if name != "" {
+		o["name"] = name
+	}
+	return o
+}
+
 // state is the normalized session state (wire README, "Session state").
 func (r *fxRun) state() map[string]any {
 	st := map[string]any{"you": r.you, "capabilities": r.caps, "operations": r.ops, "notices": append([]any{}, r.notices...)}
@@ -744,6 +847,45 @@ func (r *fxRun) state() map[string]any {
 		}
 	})
 	st["rooms"], st["members"] = rooms, members
+	users, senders := map[string]any{}, map[string]any{}
+	inspectUsers(r.h, func(s *store.Store, k *keptUsers) {
+		for uid, u := range k.m {
+			users[uid] = userObject(uid, u.name)
+		}
+		if !r.listed {
+			return
+		}
+		for _, id := range s.RoomIDs(true) {
+			for _, m := range s.Homed(id) {
+				var from struct {
+					From *proto.User `json:"from"`
+				}
+				if proto.Unmarshal(m.Raw, &from) != nil || from.From == nil {
+					continue
+				}
+				// The kept object of the identity that stands for the
+				// from's user_id, else the from itself (wire README).
+				uid := k.newest(from.From.UserID)
+				if name, ok := k.name(uid); ok && !k.absent(uid) {
+					senders[strconv.FormatUint(uint64(m.ID), 10)] = userObject(uid, name)
+				} else {
+					senders[strconv.FormatUint(uint64(m.ID), 10)] = userObject(from.From.UserID, from.From.Name.V)
+				}
+			}
+		}
+	})
+	st["users"], st["senders"] = users, senders
+	// A `user` notification's `you` changes your kept name; the sign-in's
+	// object is the state until then (wire README, `you`).
+	if you, ok := r.you.(map[string]any); ok {
+		if u, ok := users[fmt.Sprint(you["user_id"])].(map[string]any); ok {
+			if name, ok := u["name"]; ok {
+				you = maps.Clone(you)
+				you["name"] = name
+				st["you"] = you
+			}
+		}
+	}
 	dir := r.directory
 	if dir == nil {
 		dir = []string{}

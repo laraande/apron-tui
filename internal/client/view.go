@@ -177,7 +177,7 @@ func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 		v = roomView(st.store, room, st.userID)
 		v.Load = st.loadView(room, v.Rows)
 		v.OlderLimit = !st.store.CanLoadOlder(room)
-		v.Names = st.users.namesOf(v.Rows)
+		v.Names = st.users.namesOf(v.Rows, st.userID)
 	}
 	v.Epoch = st.epoch(room)
 	if st.view.seed == (maphash.Seed{}) {

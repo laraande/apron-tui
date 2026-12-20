@@ -141,9 +141,10 @@ func (m *Shell) prefsKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		m.prefsScroll = max(min(m.prefsScroll+step, m.prefsMaxScroll()), 0)
 		return nil
 	case actSwitcher:
+		// Through do, so that it ends the /add-server follow (B8).
 		m.pop()
-		m.openSwitcher()
-		return nil
+		cmd, _ := m.do(a, k, msg)
+		return cmd
 	default:
 		if rowOf(a).works {
 			cmd, _ := m.do(a, k, msg)
@@ -344,7 +345,8 @@ func (m *Shell) prefsRows(w int) []line {
 			lead = line{glyph(m.glyphs().applied, stApplied), glyph(col, stApplied)}
 		}
 		valW := max(w-lead.width(), 1)
-		// A value wider than its column wraps at its spaces, under itself.
+		// A value wider than its column wraps under itself (wrapWords: at
+		// its spaces, a word wider than the column broken).
 		// One of several parts, such as a room and when its mute ends,
 		// goes on a row of its own first.
 		vals := []line{value}

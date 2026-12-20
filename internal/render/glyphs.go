@@ -24,6 +24,9 @@ type Options struct {
 	// held is what stands in for a lone \r and a NUL in markdown with
 	// Placeholders (hold, markdown.go).
 	held held
+	// men is the mentions of the message drawn (Body sets it; View, the
+	// reply quote and Markdown draw none, B6).
+	men *mentionCtx
 }
 
 // minWidth is the narrowest width rendered: the gutter and minContent.
@@ -43,6 +46,7 @@ type glyphs struct {
 	tableRule  string // under a table header
 	tableCross string // where the header rule meets a column separator
 	ellipsis   string // a reply quote cut to its line
+	alike      string // before a look-alike ID (design §4.3, V-S-3)
 }
 
 var unicodeGlyphs = glyphs{
@@ -55,6 +59,7 @@ var unicodeGlyphs = glyphs{
 	tableRule:  "─",
 	tableCross: "─┼─",
 	ellipsis:   "…",
+	alike:      "[≈]",
 }
 
 // In ASCII mode the gutter is ':' and a block quote is '>', so the two stay
@@ -70,6 +75,7 @@ var asciiGlyphs = glyphs{
 	tableRule:  "-",
 	tableCross: "-+-",
 	ellipsis:   "...",
+	alike:      "[~=]",
 }
 
 func (o Options) glyphs() *glyphs {

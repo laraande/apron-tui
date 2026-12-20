@@ -5,6 +5,7 @@ import (
 	"unicode"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -199,7 +200,7 @@ func personCands(b personBase) []personCand {
 		switch {
 		case !sanitize.IdentUnchanged(p.UserID):
 			c.meta.bad, c.match = compUnsafe, id
-		case !wholeID(p.UserID):
+		case !render.IsA3ID(p.UserID):
 			c.meta.bad = compNotAnID
 		}
 		label := "@" + id

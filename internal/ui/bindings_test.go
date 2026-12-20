@@ -164,7 +164,7 @@ func TestLookup(t *testing.T) {
 		{"space", rooms, true, 0},
 		{"left", rooms, true, 0},
 		{"ctrl+n", rooms, true, actNextRoom},
-		{"shift+up", rooms, true, actScrollUp}, // an extra that holds anywhere: the shell ignores it in ROOMS
+		{"shift+up", rooms, true, actScrollUp}, // an extra that holds anywhere: the shell scrolls the pane in ROOMS too
 		{"R", sel, true, actRetry},
 		{"R", rooms, true, 0},
 		{"R", in, true, 0},

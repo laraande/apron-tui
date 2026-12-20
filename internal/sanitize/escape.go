@@ -70,6 +70,26 @@ func escapeLen(s string, i int) int {
 	return 0
 }
 
+// EscapeRanges are the escape sequences of s, as clean removes them (step
+// 2), as [from, to) byte offsets in order: what a scan of raw text must
+// not read as text, since Block draws each as one ␛. nil when s holds
+// none. Invalid UTF-8 is read as clean reads it.
+func EscapeRanges(s string) [][2]int {
+	if !strings.ContainsAny(s, "\x1b\u0090\u0098\u009b\u009d\u009e\u009f") {
+		return nil
+	}
+	var out [][2]int
+	for i := 0; i < len(s); {
+		if n := escapeLen(s, i); n > 0 {
+			out = append(out, [2]int{i, i + n})
+			i += n
+			continue
+		}
+		i++
+	}
+	return out
+}
+
 // csiLen is the length of a CSI body: parameter and intermediate bytes, then
 // one final byte. C0 controls inside are consumed, as a terminal executes them
 // without ending the sequence; ESC and anything else end it unconsumed.

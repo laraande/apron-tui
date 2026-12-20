@@ -12,8 +12,9 @@
 // handcheck/README.md of the project that uses it; the project file,
 // handcheck.conf, says how to build and run its client and server. Every
 // run starts from an empty server and empty client files, kept in the
-// user's cache directory under handcheck/run until the next run; the
-// panes stay open so the last screens can be read.
+// user's cache directory under handcheck/runs/<window> until the next run
+// in that window or until the window is closed; the panes stay open so
+// the last screens can be read.
 package main
 
 import (
@@ -78,6 +79,14 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	// A -window label no run directory can take stops the run here,
+	// before it fetches, builds or closes anything; the default label is
+	// checked once it is known, below.
+	if *window != "" {
+		if err := checkRunLabel(*window); err != nil {
+			return err
+		}
+	}
 	var cols, rows int
 	if _, err := fmt.Sscanf(*size, "%dx%d", &cols, &rows); err != nil || cols < 20 || rows < 5 {
 		return fmt.Errorf("-size %q: want COLUMNSxROWS, such as 100x30", *size)
@@ -114,11 +123,11 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		*ref, what = head, "pull request "+*pr
 		changesRunner = prChangesRunner(checkout, head, baseRef)
 		if len(scripts) == 0 {
-			cache, err := os.UserCacheDir()
+			base, err := handcheckBase()
 			if err != nil {
 				return err
 			}
-			dir := filepath.Join(cache, "handcheck", "pr", *pr)
+			dir := filepath.Join(base, "pr", *pr)
 			if scripts, err = prScenarios(checkout, head, baseRef, *folder, dir); err != nil {
 				return err
 			}
@@ -157,6 +166,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	if *window == "" {
 		*window = windowLabel(checkoutBranch(checkout), *pr)
+	}
+	if err := checkRunLabel(*window); err != nil {
+		return err
 	}
 	o := options{checkout: checkout, ref: *ref, stepMode: *stepMode, prDir: prDir,
 		timeout: *timeout, cols: cols, rows: rows, session: *session, window: *window}

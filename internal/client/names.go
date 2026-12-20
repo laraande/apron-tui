@@ -59,7 +59,9 @@ func (l *loop) roomOf(id string, raw jsontext.Value) Room {
 func namedByPeople(r Room) bool { return r.Private && r.Parent == "" }
 
 // nameOf is a member's name: the kept current one (users.go), else the
-// member's recorded object (§3.3.1); "" when neither has one.
+// member's recorded object (§3.3.1); "" when neither has one. A user kept
+// with no name field (N168) has none: the member's object is the one its
+// complete object replaced (N136), so it is not a recorded name.
 func (l *loop) nameOf(m store.Member) string {
 	if n, ok := l.st.users.name(m.UserID); ok {
 		return n
@@ -113,8 +115,9 @@ func (l *loop) noteYou(before string, was bool) {
 }
 
 // noteNames applies the complete objects of a listing's or a room_update's
-// users to the kept users (slice M2.4f1 B2): one without name clears it
-// (N85: room_update's users are taken as complete as the listing's). It
+// users to the kept users (slice M2.4f1 B2): one without a name field
+// keeps none, and a null or empty name clears it (N85, N168: room_update's
+// users are taken as complete as the listing's). It
 // returns the rooms named after their people whose names changed, for a
 // room_update to send again. A frame without users costs nothing.
 func (l *loop) noteNames(users []jsontext.Value) (changed []string) {

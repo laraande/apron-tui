@@ -324,11 +324,15 @@ One kept object per `user_id` (§3.3.1), of every user, separate from the
 record store. Until something draws its other fields, it holds the
 `user_id` and the name only (slice M2.4f1, `docs/briefs/M2.4f1.md`):
 status, avatar, roles and `ext` are kept with the screen that shows them
-(M3's member list for status). A name cleared shows as the `user_id`, not
-the recorded name.
+(M3's member list for status). A name cleared (`""` or null, by a merge)
+shows as the `user_id`, not the recorded name; a complete object with no
+`name` field keeps none, and the name of a message's `from` shows in the
+pane (N168), for other users: yours stays cleared, as your outbox rows
+have no `from`, and the people index and room titles take no name.
 
 - A complete object (`you` in a result, `users` in `room_list`/`room_update`)
-  replaces the kept object.
+  replaces the kept object: its `name`, or none when it has no `name`
+  field (absent, not cleared, N168).
 - Any other current object (`user` notification `you`/`new`, `room_list`
   `members[]`, and the `members[]` of `room_update`'s `joined` rooms: N136)
   merges: a present field replaces, an empty value (`""`, `[]`, `{}`)
@@ -387,6 +391,47 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   added, as `@user_id (Name)`, only when the name is unique under the collision
   key. A `#room_id` is shown as written, with the title added under the same
   rule. `@&role` is shown as written in a role style, never as a user (A.3).
+  Built for `@` (slice M3.3a3, `docs/briefs/M3.3a3.md`; `#room_id` is M3.10b):
+  a user in the message's latest `body.mentions` is styled where the text
+  writes `@<user_id>` with exactly the ID's code points (the `@` not after an
+  ASCII letter or digit; an ID A.3 can write must be the whole A.3 token, so
+  `@bob` in `@bobby` is no mention), cyan and bold, and one of you yellow
+  reverse video (bold and reverse without color; the same in ASCII mode);
+  nothing else is styled as a mention, whatever the text says. A look-alike ID
+  (another user's collision key in the people index, or an ID that
+  `sanitize.IdentUnchanged` refuses) carries `[≈] ` (`[~=] ` in ASCII mode)
+  before its `@`, also when the text writes an unlisted `@id` whose ID is a
+  look-alike (then without the mention style). The name follows a mention as
+  ` (Name)`, dim, cut at 24 cells, from the people index (the kept name, else a
+  sender's), and only when the name is unique among the index's people
+  (`NameShared`; a user it knows only as a sender is not counted:
+  docs/BACKLOG.md) and the pane's authors, is not the ID ignoring case, shows
+  something, and does not start with `~`, `@` or `#`: where the author line says
+  `Alice (@mallory)`, the text says `@mallory`. `@&role` (an `@&` token: `@&`
+  and an A.3 ID, which ends where the input's token scan would start a token, so
+  `@&ops+@bob` is the role `@&ops` and the token `@bob`; a bare `@&` is plain)
+  is dim magenta italic, dim italic without color, whatever `body.mentions`
+  holds. Nothing inside an escape sequence is styled (what sanitize removes with
+  one stays removed, drawn as one `␛`). Not styled: a code span or block, a URL,
+  the one-line reply quote, the view overlay, `tail` and `pipe`. In markdown the
+  rule reads the drawn text before sanitize: what CommonMark's emphasis takes
+  apart (`@_bob_`, N77) is not an ID, and text that emphasis or a link puts
+  beside a mention counts (`@bob*by*` is drawn `@bobby`: no mention of `bob`; a
+  link is drawn as its label and `<url>`, the URL alone when the label is the
+  URL, `<url>` for an empty label); a character reference that writes the `@`
+  (`&#64;`) counts as one. As in plain text, a character sanitize removes (a
+  bidi override) still parts a mention from the letter after it. Of the IDs A.3
+  cannot write, the first 64 a message lists, each up to 128 bytes, are looked
+  for (the scan stays linear in the text), and of all the IDs a message lists,
+  the first 1 024 are read; a listed user past them is not styled. The mark and
+  the name are our own spans, shown and not
+  kept. They follow the people index at the next index published (up to 1 s
+  behind, §4.6): only a message whose text holds an `@`, or in markdown an
+  `&` (a character reference can write the `@`), is rendered again.
+  Before the first index a mention is styled with no name and no look-alike
+  mark of the index's (an ID `IdentUnchanged` refuses is marked still). An
+  author's own look-alike mark is not built (docs/BACKLOG.md); the member
+  list's is M4.
 
 ### 4.4 Rooms, coverage, and the message pane
 
@@ -2973,11 +3018,12 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy, `/leave` in a private room or a thread of one (D§8.7) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4) |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
-| Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft) | The switcher's box, D§8.3 |
+| Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
-| Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
+| Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
+| Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+Y`, `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
 | View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close`; nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
 
@@ -3137,7 +3183,8 @@ A test walks the binding table and fails if an action has only extras.
   `Ctrl+R` moves to the next older match, typing and `Backspace` edit
   the query, `Enter` puts the chosen text in the input in place of the
   draft, the cursor at its end, and never sends; `Esc` closes and leaves
-  the draft as it was; `Ctrl+C` quits as anywhere. With text in the
+  the draft as it was; `Ctrl+K` closes it as `Esc` does and opens the
+  switcher in its place; `Ctrl+C` quits as anywhere. With text in the
   draft the box's last line says `Enter replaces your draft`. The status
   bar's hint is `Enter use · Esc close`. The box covers the pane, so the
   room under it is not read, as under the switcher.
@@ -3186,7 +3233,15 @@ A test walks the binding table and fails if an action has only extras.
   Extras are listed dimmed, after the key that always works. `/` filters
   the list; while it is typed, the help's last line reads `filter: <text>`,
   as when it is kept, so it is not taken for a slash command. Esc clears a
-  filter first, then closes the help (§8.2, rule 1).
+  filter first, then closes the help (§8.2, rule 1). Under the
+  "Anywhere" group a dim note names the keys of that group that need
+  `Esc` first in a menu, the switcher, the input history or another
+  overlay, which ignore them or give them another use: `In a menu, the
+  switcher, the input history or another overlay, Esc first for F1–F3,
+  Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+K
+  and Ctrl+Y, in the server panel Ctrl+Y.` (`-` and `Up/Down` in
+  ASCII), wrapped to the width; with a filter it shows while an
+  "Anywhere" entry matches (fix-help-keys-anywhere-screens).
   The welcome screen has no help: its few keys are on the screen, but
   for `Ctrl+Y` (slice M2.4g, B5), which works there too and says what it
   did in the status bar.
@@ -3436,7 +3491,11 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   or `i` go to the input without switching. Meanwhile the
   selected message's `▶` is dim and untinted, so that one `▶` is bright.
   `Ctrl+N`/`Ctrl+P` switch as anywhere and the cursor follows; `Ctrl+K`
-  opens the switcher over it, whose `Enter` also lands in selection mode. `m`
+  opens the switcher over it, whose `Enter` also lands in selection mode.
+  `Shift+Up`/`Shift+Down` and `PgUp`/`PgDn` scroll the pane as in
+  selection mode, the cursor staying on its row (under the help opened
+  from the cursor they do nothing; the wheel still leaves the cursor
+  first, D§8.1). `m`
   mutes or unmutes the cursor's room (M2.2h3, D§8.14). On a heading, `s`
   chooses your status on that server (M2.2h5, D§8.14), and `Enter`, the
   digits and `m` do nothing but say so in the status bar (`s sets your
@@ -4453,7 +4512,8 @@ it (D§7.1).
   and `/mute` and `/unmute` do it for the room in view (slice M3.1b3;
   the user's choice). A menu is
   a numbered box (decision 5A): a digit, or `j`/`k` and `Enter`, chooses;
-  `Esc` or `q` sends nothing. The pause menu: `Resume all` first while a
+  `Esc` or `q` sends nothing; `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as
+  the D§8.2 Menu row says. The pause menu: `Resume all` first while a
   server is paused (also by another client), then `For 1 hour`, `For 8
   hours`, `Until tomorrow` (9:00 by the local clock, `Until this morning`
   before 9:00, sent as the seconds until then, as the web client) and
@@ -5236,8 +5296,9 @@ listed cost worse updates its Worst case, and its review reports it.
 | A room's description has no length cap; `client.Room.Description` keeps it whole and decoded for every joined and listed room, beside the store's record, and `roomOf` decodes it again each time it runs (B4's and B12's texts read only a 160-byte prefix, B5). | `roomOf`, `internal/client`; `room.desc`, `internal/ui`; `droppedPred`, `internal/client` | About twice the bytes of the descriptions held (each up to the read limit, 16 MiB, N13), and their decode at each `roomOf`: a constant factor, no unbounded growth. With `droppedMore` (an account past the room limit and 64), `droppedPred` decodes the whole record of a held room that is not joined and not listed, for the room and its parent, at each live message (`why`) and at each turn's `sendScope`, past the decode cache `sendScope` keeps (found by fix/joined-rooms-cap's second code review): read the parent from a cached decode. | Keep only a `changePrefix` prefix and a length or hash for `/topic`'s "already" check, or read the description from the store's record when `/topic` runs; a test of the bytes kept. | M3.2a3 spec review, 2026-12-19 |
 | Past the room limit (`Limits.Rooms`, 5 000), each new room drops one room by sorting every room that is not joined, tracked or in view by last use; joined rooms with no row (§4.6) are droppable too, and each pass first counts every room (the rows that cannot go and the rooms with no row). | `evictRooms` and `lru`, `internal/store/limits.go`, run by the loop after each frame | Messages each from a new room id, or `room_update` frames each joining a new room id past the limit, sort about 5 000 room ids per frame after a full count of them: 100 000 such frames take minutes on the Pi, while the relay fills and the session waits; it ends when the frames stop. | Drop the least recently used room without a full sort (a heap or a list ordered by use); a test of the work per frame in counted steps. | Second code review of fix-ui-rooms-learned-cap, 2026-12-19 |
 | Every `status` notification with `mute` that is kept sets `mutesChanged`, even one that changes nothing (a repeat mute of a muted room, an unmute of a room not muted, a toggle of the pause); while any room is muted, the next turn then walks every store room and reads each one's parent from its record. | `statusNotice` and `sendBare`, `internal/client/bell.go` | A stream of about 40-byte notifications costs one walk of up to 5 000 rooms (`Limits.Rooms`) each: on the Pi, a turn's CPU per notification while the stream lasts; it ends when the notifications stop. | Set `mutesChanged` only when the mutes change, or walk only the rooms whose mute changed and their threads; a test of the work per notification in counted steps. | Code and spec reviews of fix-client-status-timers-growth, 2026-12-19 (the BACKLOG entry this fix closed named it) |
-| The people index (D§4.3, D§4.6) cleans each person's kept name whole, twice (`sanitize.Ident`, and the collision key), and kept names have no byte cap; its 200 000-member bound counts the members taken, not the store's walk: `store.Members` walks a room's memberships, those with `joined: false` included, and builds and sorts its whole member list before the cut. The senders pass (slice M3.3a1) counts each sender it reads, and a message from a new sender in a room with no complete list rebuilds the index, at most once a second. For the `@` popup (slice M3.3a2) a rebuild also takes `sanitize.Key` of each person's and sender's `user_id` (the look-alike count), and each sender's and past-cap member's kept name (kept in `extra`); the popup cleans each `user_id` and name of the room in view once more, whole, on the UI goroutine, when the room in view or the index published changes (a change of the `@` word's text cleans nothing). | `buildPeople`, `internal/client/people.go`, run by the loop at most once a second after a frame that changes a held room's record or a kept name | 50 000 people with 1 KiB names cost about 1.7 s per rebuild on the Mac (spec review's benchmark, without the store's walk), several times that on the Pi; a server that changes one member a second keeps the loop busy that long each second. With the `@` popup open on such a room, each index published cleans the room's names again on the UI goroutine (on the order of a second on the Mac, not measured), so the input lags once a second. | Clean a capped prefix of each name (about 4 × `MaxIdentWidth` bytes, as `changePrefix` does), or keep the ident and key by (`user_id`, name) across rebuilds; count the store's walk against the bound; a test in counted bytes. | spec and code reviews, slice M3.2a5 (2026-12-19) |
+| The people index (D§4.3, D§4.6) cleans each person's kept name whole, twice (`sanitize.Ident`, and the collision key), and kept names have no byte cap; its 200 000-member bound counts the members taken, not the store's walk: `store.Members` walks a room's memberships, those with `joined: false` included, and builds and sorts its whole member list before the cut. The senders pass (slice M3.3a1) counts each sender it reads, and a message from a new sender in a room with no complete list rebuilds the index, at most once a second. For the `@` popup (slice M3.3a2) a rebuild also takes `sanitize.Key` of each person's and sender's `user_id` (the look-alike count), and each sender's and past-cap member's kept name (kept in `extra`); the popup cleans each `user_id` and name of the room in view once more, whole, on the UI goroutine, when the room in view or the index published changes (a change of the `@` word's text cleans nothing). | `buildPeople`, `internal/client/people.go`, run by the loop at most once a second after a frame that changes a held room's record or a kept name | 50 000 people with 1 KiB names cost about 1.7 s per rebuild on the Mac (spec review's benchmark, without the store's walk), several times that on the Pi; a server that changes one member a second keeps the loop busy that long each second. With the `@` popup open on such a room, each index published cleans the room's names again on the UI goroutine (on the order of a second on the Mac, not measured), so the input lags once a second. Message text (slice M3.3a3) cleans the name of each distinct user a message mentions once per render, three times (`sanitize.Ident`, and the collision key twice), takes `sanitize.Key` of each distinct unlisted `@id` token once per render (the look-alike check), reads up to 1 024 of the IDs it lists, and copies its text as runes with an offset table (about 12 bytes per byte); each index published renders every message in view whose text holds an `@` (or, in markdown, an `&`) again: a few messages that mention such users, or a long text of distinct `@id` tokens, repeat the popup's cost on the UI goroutine once a second. | Clean a capped prefix of each name (about 4 × `MaxIdentWidth` bytes, as `changePrefix` does), or keep the ident and key by (`user_id`, name) across rebuilds; count the store's walk against the bound; a test in counted bytes. | spec and code reviews, slice M3.2a5 (2026-12-19); message text: the M3.3a3 reviews (2026-12-20) |
 | The store's per-room sender index (`senderSet`, slice M3.3a1) is not counted in the store's byte budget (`s.bytes`), and a room's set keeps its peak capacity (Go maps do not shrink) while any message of the room stays; a hostile server that fills many joined rooms with messages from distinct senders could hold memory past the budget. | `internal/store/senders.go`, the store | a set holds one map entry and one sorted-slice entry per distinct sender, so a few dozen bytes each; bounded only by the messages and rooms the store keeps, so it adds to the budget's real size without being checked against it. | Account a fixed cost per distinct sender in `s.bytes`, or rebuild a set that falls well below its peak. | the re-check, slice M3.3a1 (2026-12-19) |
+| An unterminated control string (a `U+009D` or `ESC ]` with no BEL or ST after it) is scanned to the end of the text each time one starts, so `sanitize.Block` and `sanitize.EscapeRanges` (M3.3a3 adds two passes for each scanned text run of a message: the mention scan's and the URL split's) are quadratic in a text of repeated ones. | `stringLen`, `internal/sanitize/escape.go` | About 1 s each for 120 KB of repeated `\u009d\n` on the Mac, several times that on the Pi, in each view build of such a message. | Remember the offset from which no terminator exists and stop rescanning. | Re-check of slice M3.3a3, 2026-12-20. |
 
 ---
 

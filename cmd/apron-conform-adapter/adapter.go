@@ -44,8 +44,15 @@ import (
 //   - redirect: load the URL in login's loopback listener, as the browser
 //     does on the same machine, or with --paste write it to login's stdin.
 //     That is login's paste path without a terminal: the same paste
-//     parser, without raw mode or bracketed paste.
-//   - done for redirect goes out before the handover (N58).
+//     parser, without raw mode or bracketed paste. A redirect with a URL
+//     when no login is running (none started, or it has ended) gets the
+//     error "no sign-in is waiting for a redirect", and nothing is handed
+//     over.
+//   - done for redirect goes out before the handover (N58). A handover
+//     that fails because login ended after redirect's check, or ends
+//     within loginGrace of the failure, is only logged: the redirect had
+//     its one reply. A handover that fails while login still runs after
+//     that is an error, and the next command waits for it.
 //   - login ending with an error is stopped: the sign-in ended, and waits
 //     for the user.
 //
@@ -91,6 +98,7 @@ type proc struct {
 
 	mu      sync.Mutex
 	stopped bool   // the adapter stopped it: its end is not reported
+	ended   bool   // it has exited: set before its end is reported
 	last    string // its last non-empty line on stderr
 }
 
@@ -419,6 +427,17 @@ func (a *adapter) redirect(ctx context.Context, raw *string) (func(), error) {
 	a.mu.Lock()
 	p := a.login
 	a.mu.Unlock()
+	if p != nil {
+		p.mu.Lock()
+		ended := p.ended
+		p.mu.Unlock()
+		if ended {
+			// The login has ended: nothing waits for the URL. ended is
+			// set before the stopped event, so a redirect sent on that
+			// event meets it (done closes only after the event).
+			p = nil
+		}
+	}
 	if p == nil {
 		return nil, errors.New("no sign-in is waiting for a redirect")
 	}
@@ -428,7 +447,7 @@ func (a *adapter) redirect(ctx context.Context, raw *string) (func(), error) {
 		}
 		return func() {
 			if _, err := io.WriteString(p.stdin, *raw+"\n"); err != nil {
-				a.emit(event{"event": "error", "message": "pasting the redirect: " + err.Error()})
+				a.handoverFailed(p, "pasting the redirect: "+err.Error())
 			}
 		}, nil
 	}
@@ -441,11 +460,31 @@ func (a *adapter) redirect(ctx context.Context, raw *string) (func(), error) {
 	if u.Scheme != "http" || !auth.IsLoopback(u.Hostname()) {
 		return nil, errors.New("the redirect is not to a loopback http address")
 	}
-	return func() { a.load(ctx, u) }, nil
+	return func() { a.load(ctx, p, u) }, nil
+}
+
+// handoverGrace is how long a failed handover waits for login to end:
+// as long as connect gives a login that is finishing, since login closes
+// its listener before it redeems the code and stores the account.
+const handoverGrace = loginGrace
+
+// handoverFailed reports a handover that failed, after done went out. If
+// login has ended meanwhile (it exited after redirect's check), the
+// failure is only logged: the redirect already had its one reply, and a
+// login that ended takes no URL. The wait covers the moment between the
+// exit and watch seeing it, and a login still finishing after its
+// listener closed.
+func (a *adapter) handoverFailed(p *proc, msg string) {
+	select {
+	case <-p.done:
+		a.logf("redirect: login had ended: " + msg)
+	case <-time.After(handoverGrace):
+		a.emit(event{"event": "error", "message": msg})
+	}
 }
 
 // load loads u in login's listener, as the browser does.
-func (a *adapter) load(ctx context.Context, u *url.URL) {
+func (a *adapter) load(ctx context.Context, p *proc, u *url.URL) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err == nil {
 		var resp *http.Response
@@ -458,7 +497,7 @@ func (a *adapter) load(ctx context.Context, u *url.URL) {
 			return
 		}
 	}
-	a.emit(event{"event": "error", "message": "loading the redirect: " + err.Error()})
+	a.handoverFailed(p, "loading the redirect: "+err.Error())
 }
 
 // start runs apron-tui with args, with its own home, config, and state.
@@ -518,6 +557,7 @@ func (a *adapter) watch(p *proc, stderr io.Reader) {
 	}
 	err := p.cmd.Wait()
 	p.mu.Lock()
+	p.ended = true
 	stopped, last := p.stopped, p.last
 	p.mu.Unlock()
 	if stopped {

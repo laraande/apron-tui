@@ -233,16 +233,18 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			m.enterSelect() // Up in an empty input (decision 1)
 		}
 	case actScrollUp, actScrollDown, actPageUp, actPageDown, actTop, actBottom:
-		if m.inRooms() || (m.top() == modeHelp && !m.selecting()) {
-			// The extras that hold anywhere: the cursor has the keys, also
-			// under the help opened from it, and the selection must stay
-			// where it was (the code review). From the help over the
-			// input they would push selection mode over the help.
+		if m.top() == modeHelp {
+			// Under the help the selection must stay where it was (the
+			// code review), from whatever mode it was opened: it covers
+			// the pane, and a scroll there would move the selection, ask
+			// for pages unseen, or push selection mode over the help. In
+			// ROOMS itself they scroll the pane, the cursor staying on
+			// its row.
 			break
 		}
 		// Shift+Up/Down and PgUp/PgDn work in the input too: they enter
 		// selection mode first.
-		if !m.selecting() {
+		if !m.selecting() && !m.inRooms() {
 			m.enterSelect()
 			if k == "shift+up" || k == "shift+down" {
 				break // on the newest message, as Up (found by the code review)

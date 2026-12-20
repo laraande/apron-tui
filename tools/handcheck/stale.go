@@ -167,7 +167,7 @@ func (d *rexDriver) windowLabels() ([]string, error) {
 // one line each, and changes nothing. With -close it asks, for each, on
 // the terminal, and closes those said yes to as `handcheck close` does
 // (every block in the window but this terminal's, which stops their
-// programs); with no terminal to ask on, it keeps them all. A gh, git or
+// programs, and the window's run directory); with no terminal to ask on, it keeps them all. A gh, git or
 // rex failure is an error, never an empty list; a window that fails to
 // close is named, and the others are still asked about.
 func staleCmd(args []string, stdin io.Reader, stdout io.Writer) error {
@@ -224,7 +224,7 @@ func staleCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 			continue
 		}
 		wd := &rexDriver{r: d.r, session: d.session, window: w.Label}
-		n, err := wd.closeWindow(self)
+		n, err := closeRun(wd, self)
 		switch {
 		case err != nil:
 			fmt.Fprintf(stdout, "could not close %s: %v\n", w.Label, err)

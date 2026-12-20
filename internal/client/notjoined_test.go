@@ -701,3 +701,19 @@ func TestNotJoinedLostOnIdentityChange(t *testing.T) {
 		})
 	})
 }
+
+// N168, N136 (found by the re-check): a member listed with a name whose
+// complete user object has no name field has no name in the people index:
+// the members[] object is the one the users replaced, not a recorded name.
+func TestN168_AbsentUserHasNoPeopleName(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", `{"joined":[{"room_id":"r1","log_id":"1006","latest_log_id":"1006","history_log_id":"1006","private":true,"members":[{"user_id":"ada"},{"user_id":"ken","name":"Ken R"}]}],"users":[{"user_id":"ken"},{"user_id":"ada","name":"Ada"}]}`)
+		c.Take("history", "")
+		evs := collect(h)
+		r, ok := lastRoom(evs, "r1")
+		if !ok || r.People == nil || !slices.Equal(r.People.Others, []Person{{"ken", ""}}) {
+			t.Fatalf("the room: %+v (found %v)", r.People, ok)
+		}
+	})
+}

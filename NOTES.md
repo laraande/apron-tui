@@ -173,7 +173,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N74 | Does removing an account erase what it wrote? | upstream | M2 | `TestN74_ForgetUserLeavesARowPerRun`, `TestN74_ForgetUserMembers`, `TestN74_LaterRecordsOfEveryKindIgnored`, `TestN74_RunsAsShown`, `TestN74_ManyRunsKeepOtherRows`, `TestN74_OtherAccountRemoved`, `TestN74_RemovedAccountRows` | open, interim |
 | N75 | Markdown shown as written when it is long | ours | M2 | `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten` | open, interim |
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
-| N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
+| N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark`, `TestN77_EmphasizedMentionNotStyled` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`, `TestAddServerHidesAddressQuery`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms` | open, interim (as the web client, the user's call, 2026-12-03) |
 | N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`, `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`, `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`, `TestN79_AddServerNeverMatchesABadRow`, `TestN79_OnlyBadEntriesOpenTheUI`, `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UISignInNamesNoFlag`, `TestN79_UIYesLine`, `TestN79_UIYesDials`, `TestN79_FlagLineWinsOverUIYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom`, `TestN80_ThreadMentionsUseDirectParentOnly` | open, interim; a public thread counts its direct parent's members for a mention, not a grandparent's, and a parent the client does not hold counts no one, M3.3a1, 2026-12-19 (the user's OK) |
@@ -263,6 +263,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N165 | Whether a room record's `latest_log_id` covers every record sent before the reply | upstream | M3 | `TestN165_HeadReachesEveryRecordSeen`, `TestRoomListWaitingRoomPrintsNothingThenOnce`, `TestRoomListSeededRoomCutDropsItsBuffer`, `TestRoomListWatchedRowlessRoomStartsPastLiveRecords`, `TestRoomListWatchedHeldThreadRecoversPastLiveRecords`, `TestN3_WaitingRoomBelowItsPositionRestarts`, `TestN3_CutLiveRoomAdoptedWithStaleRecordIsNotRestarted`, `TestN3_CutRoomBufferedRecordStaleRecordIsNotRestarted`, `TestN3_WaitingRoomRestartPagesWhatItDropped`, `TestN3_CutRoomKeepsTipReconnectToResetLogRestarts` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
 | N166 | Whether `@property` in a code span stays out of mentions for the code span or because no such user (§3.5.5) | upstream | M3 | `TestN166_CodeSpanTokenCounts` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: code spans count (the user's B5) |
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
+| N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none; a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2597,15 +2598,17 @@ rule as `private_1796…`.
     membership that joins, and since M2.4f1 the `members[]` of
     `room_list` and of `room_update`'s `joined` rooms, merged (N136), and the
     `you` of the `auth` and `me` results, complete; design §4.3), else the
-    member's recorded object (§3.3.1). A `users` object without `name`
-    clears it:
-    `room_update`'s `users` are taken as complete as the listing's
-    (§4.2.3 does not say). Since M2.4f1 (brief `docs/briefs/M2.4f1.md`)
-    every user's name is kept (design §4.3), and the name a live
-    membership that joins gives is taken for every user, not only these
-    rooms' members. A `name` of `null` (off-schema for a string) is a
-    value, as §3.3.1 has it, and clears the kept name as `""` does, in a
-    `user` notification and a joining membership too.
+    member's recorded object (§3.3.1). A `users` object with `name` `""`
+    clears it, one without a `name` field keeps none, so the title shows
+    the user_id, no name being known (N168, N136): `room_update`'s
+    `users` are taken as complete as the listing's (§4.2.3 does not
+    say). Since M2.4f1 (brief `docs/briefs/M2.4f1.md`) every user's name
+    is kept (design
+    §4.3), and the name a live membership that joins gives is taken for
+    every user, not only these rooms' members. A `name` of `null`
+    (off-schema for a string) is a value, as §3.3.1 has it, and clears
+    the kept name as `""` does, in a `user` notification and a joining
+    membership too.
   - A membership, a changed name in `users`, a rename in a `user`
     notification, or memberships in a catch-up page send the room again,
     so the name follows.
@@ -5365,6 +5368,48 @@ harmless.
 - Code and tests: `internal/ui/mention.go` (`sentMentions`,
   `mentionSpans`), `internal/ui/input.go` (`serverCommand`);
   `TestN167_CommandSendsEveryToken`.
+
+### N168. A complete user object with no name: cleared, or absent (§3.3.1)
+
+The wire README's `users` state says a complete object (a `users` entry of a
+listing, `you` in an `auth` result) replaces the kept object, an empty value
+is kept as a cleared field, and a sender renders field by field: the kept
+object, else the `from`, and "a field the kept object holds as an empty
+value is omitted, not taken from the `from`". So a kept object that has no
+`name` field at all falls back to the `from`'s name; one that holds `""`
+does not. `users.json` has carol listed without a name and a message whose
+`from` names her `Carol`: the fixture renders `Carol`.
+
+- Question (upstream, clarification needed): should the kept users tell a
+  name that is absent from a name that is cleared?
+- Answer (the user, 2026-12-20, M3.3a3 B10): yes, as §3.3.1 and the fixture
+  have it. A complete object without a `name` field leaves the kept user
+  with no name (absent): the pane shows the name of the `from` that a record
+  carries. A name present but empty, or null (N85), cleared by a merged
+  object (a `user` notification, `members[]`, a joining membership), shows
+  as the user_id, never the `from`'s name, until a complete object replaces
+  it. This changes N85's "a `users` object without `name` clears it": it
+  now means a name cleared by `""` or null. `users.json` runs with one entry
+  left out, `users.dana` (a live joiner's name is kept, N150, and an old
+  user_id takes the new one's names, N87, where the fixture keeps the old
+  object unchanged). Its other fields (`avatar`, `roles`) are not kept
+  (`fixtureIgnoredFields`).
+- Cost: your own name listed without one stays cleared everywhere (your
+  `YouUpdated`, the pane's names for your messages, under any of your
+  IDs after a rename, N87): your outbox rows have
+  no recorded object, so the user_id shows for them, and your delivered
+  messages must not name you another way (interim). The people index and
+  the room titles know no name for an absent user (no name is known; a
+  `members[]` object is the one the complete object replaced, N136), and
+  nothing there takes a sender's `from`: only the pane falls back, for
+  other users.
+- Code and tests: `internal/client/users.go` (`replace`, `keptUser.absent`,
+  `namesOf`), `internal/client/names.go` (`nameOf`);
+  `TestN168_CompleteObjectWithoutNameFallsBack`,
+  `TestN168_YourAbsentNameStaysCleared`,
+  `TestN168_AbsentUserHasNoPeopleName`,
+  `TestN168_AbsentCarriedByRenameAndOldIDs`,
+  `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures`.
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 
