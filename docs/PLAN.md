@@ -89,8 +89,8 @@ and adds something the user can run or check.
 | **M2.5** | Tooling, alongside the M2 review and the first M3 PRs (it holds neither back): the docs describe how work is done now (`docs/PROCESS.md`); the parked slice-build chain's machinery removed; the gaps it left closed; a thin workflow from a brief to an open PR (`docs/TOOLING.md`, "Now") — sliced | One real backlog bug goes from its fix brief to an open PR in a single run | done |
 | **M3.1** | After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands and completion; rooms not joined, `/join` and `/leave` — sliced | Each feature as it lands | done |
 | **M3.2** | Room management: `/create`, `/create-private`, `/rename`, `/topic`, `/invite`, `/remove` (DESIGN §8.15) — sliced | `/create` a room and rename it | done |
-| **M3.3** | Mentions: `@` completion and `body.mentions` — sliced | Mention someone; their client counts it | in progress |
-| **M3.4** | Replies: `r`, the reply bar, long messages folded — sliced | Reply to a message | next |
+| **M3.3** | Mentions: `@` completion and `body.mentions` — sliced | Mention someone; their client counts it | done |
+| **M3.4** | Replies: `r`, the reply bar, long messages folded — sliced | Reply to a message | in progress |
 | **M3.5** | Edit and delete, moving a message — sliced | Edit and delete your message | next |
 | **M3.6** | Reactions: the `+` picker — sliced | React to a message | next |
 | **M3.7** | Threads: `t`, `/thread` — sliced | Start a thread and post in it | next |
@@ -495,6 +495,21 @@ writes never depend on it. The mockup's decisions hold for a2 to a5.
 | **a4** `/invite`, `/remove` | After a3. `/invite @user` and `/remove @user` by `user_id` (one leading `@` dropped, a valid ID sent as typed) as `room_join` and `room_leave` with `user_id`; no question before `/remove`; `/remove` of yourself points at `/leave`; `unsupported` in words of its own, not retried (N126); local with `rooms`, a `command` without (N116); the lookup by name is a5's (split agreed 2026-12-19) | item 15 (adding and removing people; N126) | done; brief `docs/briefs/M3.2a4.md`; closes item 15 (adding and removing people by user_id; N126) | #451 |
 | **a5** lookup by name | After a4. DESIGN §8.15's lookup of a person for `/invite` and `/remove`: `user_id` exactly, then the name the client keeps, case ignored, among the members of the current server's rooms it holds, through a bounded people index in the client; two matches name the IDs; the kept name in the texts | item 15 (the lookup of a person by name) | done; brief `docs/briefs/M3.2a5.md`; closes item 15 (the lookup of a person by name) | #457 |
 
+### M3.3: mentions
+
+Agreed 2026-12-19 (the user), at the increment's start: three slices,
+one PR each, in the table's order. a1 sends mentions and highlights
+them in the input, a2 adds the `@` popup, a3 shows mentions in
+messages. Mockup `docs/mockups/m3.3-mentions.html`, style A chosen
+(2026-12-19): a mention cyan, one of you yellow reverse video; its
+decisions hold for a1 to a3.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a1** send | `body.mentions` of a message or a server command: the room's members whose `@user_id` (spec A.3, exact) is in the text; in a public thread its parent's members too; without a complete member list, the users memberships name plus those seen as `from` in the room, never a leaver or `~`; a message never carries a non-member or a look-alike that is not a member, a server command carries every token (N167); never `@&role` (N21) or an `@` inside a URL. The tokens that will be sent are highlighted in the input | item 2 [decision 8, UX-24, P-n4]; item 19 (`membership.json`'s members) | done; brief `docs/briefs/M3.3a1.md`; closes item 2 and item 19's `membership.json` members [decision 8, UX-24, P-n4] | #465 |
+| **a2** `@` popup | After a1. The room's members, not you, each `@user_id` and name: the ID typed in full, then IDs, then names that start with the text; a look-alike ID marked `[≈]`, `looks like @…`; an ID that can't be typed inserts nothing and says why | item 6 (the popup) [V-S-3] | done; brief `docs/briefs/M3.3a2.md`; closes item 6's popup part [V-S-3] | #472 |
+| **a3** in messages | After a2. `@user_id` shown as written, `(Name)` only when the name is unique and not the ID; look-alike IDs marked `[≈]`; `@&role` dim purple italic; mentions styled from `body.mentions` alone, yours yellow reverse | item 3 [S-M1]; item 6 (message text), with M0's "both marked look-alikes"; the member list's mark: M4; item 19 (`users.json`) | done; brief `docs/briefs/M3.3a3.md`; closes item 3 [S-M1], item 6's message-text part [V-S-3] and item 19's `users.json` (one entry left out, N150/N87) | #480 |
+
 ### Other work
 
 | PR | What landed |
@@ -525,23 +540,32 @@ writes never depend on it. The mockup's decisions hold for a2 to a5.
 | #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 
-## Now: M3.3, mentions
+## Now: M3.4, replies
 
-Agreed 2026-12-19 (the user), at the increment's start: three slices,
-one PR each, in the table's order. a1 sends mentions and highlights
-them in the input, a2 adds the `@` popup, a3 shows mentions in
-messages. Mockup `docs/mockups/m3.3-mentions.html`, style A chosen
-(2026-12-19): a mention cyan, one of you yellow reverse video; its
-decisions hold for a1 to a3.
+Agreed 2026-12-20 (the user), at the increment's start: two slices,
+one PR each, in the table's order. a1 opens with refactor #4 of the
+M2 health review (docs/health/2026-12-15-m2.md) and adds `r` and the
+reply bar, a2 folds long messages. One mockup, in a1's PR, for both.
+Decisions agreed with the slice list (2026-12-20): the reply bar is a
+dim row above the input, with the `REPLY → alice` badge in the status
+bar; a reply stays with its room's draft across a switch; a target
+deleted meanwhile turns the bar to `message unavailable` and Enter
+still sends; `r` works on any message with a `message_id` but a
+tombstone (`can't reply to a deleted message`), and does nothing on a
+pending row, a local notice or a state row; a reply's pending row
+shows its quote; a fold counts drawn lines at the pane's width; Enter
+folds and unfolds, the state kept for the run, not saved; your own
+messages fold too, and the `v` view shows the whole message; the mark
+is `… 42 more lines · Enter`, dim (ASCII `...`). Item 12's picker
+golden [UX-16] stays with M3.6a, UX-13 was M3.1c1's, decision 1 is
+M3.5a's.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** send | `body.mentions` of a message or a server command: the room's members whose `@user_id` (spec A.3, exact) is in the text; in a public thread its parent's members too; without a complete member list, the users memberships name plus those seen as `from` in the room, never a leaver or `~`; a message never carries a non-member or a look-alike that is not a member, a server command carries every token (N167); never `@&role` (N21) or an `@` inside a URL. The tokens that will be sent are highlighted in the input | item 2 [decision 8, UX-24, P-n4]; item 19 (`membership.json`'s members) | done; brief `docs/briefs/M3.3a1.md`; closes item 2 and item 19's `membership.json` members [decision 8, UX-24, P-n4] | #465 |
-| **a2** `@` popup | After a1. The room's members, not you, each `@user_id` and name: the ID typed in full, then IDs, then names that start with the text; a look-alike ID marked `[≈]`, `looks like @…`; an ID that can't be typed inserts nothing and says why | item 6 (the popup) [V-S-3] | done; brief `docs/briefs/M3.3a2.md`; closes item 6's popup part [V-S-3] | #472 |
-| **a3** in messages | After a2. `@user_id` shown as written, `(Name)` only when the name is unique and not the ID; look-alike IDs marked `[≈]`; `@&role` dim purple italic; mentions styled from `body.mentions` alone, yours yellow reverse | item 3 [S-M1]; item 6 (message text), with M0's "both marked look-alikes"; the member list's mark: M4; item 19 (`users.json`) | in review; brief `docs/briefs/M3.3a3.md`; closes item 3 [S-M1], item 6's message-text part [V-S-3] and item 19's `users.json` (one entry left out, N150/N87) | #480 |
+| **a1** reply | First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once, cached by `log_id` beside the message). `r` in selection mode enters Reply mode (DESIGN §8.2): badge `REPLY → alice`, the reply bar `reply to alice: "first line…" (Esc cancels)`; Enter sends the post with a bare `reply_to` (spec 3.5.4), a `/command` carries `reply_to` as an argument (DESIGN §8.7); `Esc` cancels the reply and keeps the text; `r` in the help; the pending row shows the quote. Mockup first | item 12 (the reply golden) [UX-4] | in progress (m3/replies) | |
+| **a2** folding | After a1. A message over 30 drawn lines folds to 10 with `… 42 more lines · Enter` (DESIGN §8.5); Enter in selection mode or a second tap folds and unfolds | item 12 (folding) [UX-N-e] | planned | |
 
-
-## Planned: M3.4 to M3.11
+## Planned: M3.5 to M3.11
 
 The rest of M3, agreed 2026-12-16 as rows e to o of M3.1 and made
 increments of their own on 2026-12-18 (the user): one feature each,
@@ -549,14 +573,8 @@ built in this order. Each row is the increment's agreed scope; its
 slice list is proposed at its start, and its table moves under
 `## Now:` then; each row keeps its id, and only its label is shortened
 to its letter (`**a**`). Until then a row is labeled with its full id
-(`**M3.4a**`), which `check_brief.py` reads and the Pages index leaves
+(`**M3.5a**`), which `check_brief.py` reads and the Pages index leaves
 out. Item numbers are those of "Design coverage", M3.
-
-### M3.4: replies
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **M3.4a** replies | `r` and the reply bar; long messages fold (DESIGN §8.5). First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once). Mockup first | item 12 (the reply golden, folding) [UX-N-e] | planned | |
 
 ### M3.5: edit and delete
 
@@ -855,7 +873,7 @@ places lists each part.
 ### M3
 
 All open but item 9's view part; the slice each goes to is in brackets
-(the slice lists of "Done", "Now" and "Planned: M3.4 to M3.11"):
+(the slice lists of "Done", "Now" and "Planned: M3.5 to M3.11"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
@@ -882,7 +900,7 @@ All open but item 9's view part; the slice each goes to is in brackets
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
     the thread mark from `T`: item 13. (M3.8a)
 12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13,
-    decision 1, UX-N-e]. (M3.1c1 popup; M3.4a reply, folding; M3.5a edit,
+    decision 1, UX-N-e]. (M3.1c1 popup; M3.4a1 reply, a2 folding; M3.5a edit,
     `up_edits_last`; M3.6a picker; M3.7a thread title)
 13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in
     `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
