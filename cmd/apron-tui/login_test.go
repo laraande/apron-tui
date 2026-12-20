@@ -94,6 +94,8 @@ type loginOpts struct {
 	ctx context.Context
 	// dialBare replaces client.DialBare; nil: it.
 	dialBare func(context.Context, client.Config) (*client.Bare, error)
+	// afterFinish is loginEnv.afterFinish.
+	afterFinish func()
 }
 
 func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
@@ -130,6 +132,7 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	if opts.dialBare != nil {
 		env.dialBare = opts.dialBare
 	}
+	env.afterFinish = opts.afterFinish
 	if opts.noTTY {
 		env.tty = nil
 	}
@@ -2565,4 +2568,78 @@ func TestLoginCancelKeyDuringRedial(t *testing.T) {
 			}
 		})
 	}
+}
+
+// BACKLOG "A passkey sign-in kept after a cancel key says nothing": a
+// cancel key that the guard around a page sign-in's finish reads after the
+// server answered leaves the sign-in kept, with the line direct prints
+// (the sign-in happened), and cancels nothing later. The hook types the
+// key once the finish has been answered, while the guard still reads.
+func TestLoginPageFinishKeptAfterCancelKey(t *testing.T) {
+	const kept = "The server had already signed in when the key was pressed: the sign-in is kept."
+	for _, key := range []string{"\x03", "\x04", "\x1b"} {
+		t.Run("login "+fmt.Sprintf("%q", key), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			var r *loginRun
+			var once sync.Once
+			hook := func() {
+				once.Do(func() {
+					r.term.typeKeys(t, key)
+					time.Sleep(100 * time.Millisecond) // the guard reads it
+				})
+			}
+			r = startLogin(t, loginOpts{afterFinish: hook}, srv.URL)
+			c := begin(t, r, srv, passkeyServer)
+			q := r.link(t, 1)
+			r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+			finish(t, c, q, "C", adaResult)
+			code := r.wait(t)
+			e := r.stderr.String()
+			if code != 0 || r.outcome.cancelled || strings.Count(e, kept) != 1 {
+				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+			}
+			if a, ok := storedAccount(t, r.stateDir, srv.URL); !ok || a.UserID != "ada" {
+				t.Errorf("stored %+v %v", a, ok)
+			}
+		})
+	}
+	// With --register the run goes on to the new passkey's link (decided
+	// 2026-12-20): the stale key cancels nothing there, and a cancel key
+	// typed at its prompt still does.
+	t.Run("register goes on", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
+		var r *loginRun
+		var once sync.Once
+		hook := func() {
+			once.Do(func() {
+				r.term.typeKeys(t, "\x03")
+				time.Sleep(100 * time.Millisecond)
+			})
+		}
+		r = startLogin(t, loginOpts{stateDir: sd, afterFinish: hook}, "--register", srv.URL)
+		c := srv.Accept()
+		c.SendServer(passkeyServer)
+		f, _ := expectAuth(t, c)
+		c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+		f, _ = pageRound(t, r, c, srv.URL, "login", 1)
+		c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+		waitFor(t, r.stderr, "Now the new passkey")
+		f, p := expectAuth(t, c)
+		if p.Action != "register" || p.Step != "begin" {
+			t.Fatalf("after the kept sign-in: %s", f.Params)
+		}
+		c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+		r.link(t, 2)
+		waitFor(t, r.stderr, "Ctrl+C cancels > ")
+		r.term.typeKeys(t, "http://127\x03")
+		code := r.wait(t)
+		e := r.stderr.String()
+		if code != 1 || !r.outcome.cancelled || strings.Count(e, kept) != 1 {
+			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+		}
+		if a, _ := storedAccount(t, sd, srv.URL); a.Token != "st_ADA2" {
+			t.Errorf("stored %+v", a)
+		}
+	})
 }

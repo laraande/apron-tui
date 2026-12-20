@@ -419,6 +419,18 @@ func (s *pageSignIn) round(ctx context.Context, b **client.Bare, only *page) (ar
 	if ar.You == nil || ar.You.UserID == "" {
 		return proto.AuthResult{}, proto.Server{}, page{}, fin, errors.New("the server's sign-in result has no identity")
 	}
+	if s.env.afterFinish != nil {
+		s.env.afterFinish()
+	}
+	end() // the guard has read what it will read
+	if s.keyCancel.Load() {
+		// The server signed in before the cancel key was read: the
+		// sign-in happened (a code is used up, an account may be made),
+		// so it is kept, as direct keeps it. The key cancels nothing
+		// later; one pressed again at a prompt still does.
+		s.keyCancel.Store(false)
+		s.e.Printf("The server had already signed in when the key was pressed: the sign-in is kept.")
+	}
 	return ar, srv, pg, fin, nil
 }
 

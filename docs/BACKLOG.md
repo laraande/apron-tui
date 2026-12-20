@@ -801,34 +801,6 @@ lost data, a crash or a stall: the §9.10 list).
   guest's or a new token) the wait runs on, and a line could say so.
   Tests: a cancel key while the lock is held, with and without `lost`.
 
-### A passkey sign-in kept after a cancel key says nothing
-
-- **Kind:** bug
-- **What goes wrong:** in raw mode, when the guard around a page
-  sign-in's finish ("Signing in...", `round` in
-  cmd/apron-tui/signin.go) takes a `Ctrl+C`, `Ctrl+D` or `Esc` just
-  after the server answered, the finish succeeds and the sign-in goes
-  on with no line saying it was kept, so the key seems to have done
-  nothing. `direct` (schemes.go) handles the same case with "The server
-  had already signed in when the key was pressed: the sign-in is kept."
-  and resets `keyCancel`; `round` and `run` do neither, so `keyCancel`
-  stays set for the rest of the run. In `add` (a passkey added to the
-  stored account) the stale `keyCancel` then cancels the next round at
-  its begin, after "Now the new passkey: a second link follows." and
-  with the token already stored: the key cancels late, not never.
-- **Where seen:** the second code review of the
-  fix-login-replace-ctrl-c run (2026-12-20), by reading the code;
-  older than that fix.
-- **Severity:** low: a narrow race; in `run` the sign-in is kept and
-  only the line is missing; in `add` the registration is cancelled
-  late.
-- **Fix:** fix lane: after `round`'s finish guard ends, handle a set
-  `keyCancel` with a nil error as `direct` does (the line, the reset),
-  in both `run`'s and `add`'s use of `round`; a test in which the
-  guard takes the cancel key after the finish reply arrived. In `add`
-  the reset turns the late cancel into going on with the passkey: say
-  which the fix picks.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

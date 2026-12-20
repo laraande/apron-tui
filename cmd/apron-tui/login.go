@@ -89,6 +89,9 @@ type loginEnv struct {
 	// silent reports a connection that heard nothing for too long
 	// (docs/DESIGN.md §7.3 step 9); nil: (*client.Bare).Silent.
 	silent func(*client.Bare) bool
+	// afterFinish is a test hook: called when a page sign-in's finish has
+	// been answered, while its guard still reads the keys; nil: none.
+	afterFinish func()
 	// sessionGuest: the sign-in runs from inside the UI, whose session
 	// signs in after it. A guest that cannot get a token is then left
 	// to the session to make (B12, N118).
