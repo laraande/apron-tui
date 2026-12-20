@@ -779,28 +779,6 @@ lost data, a crash or a stall: the §9.10 list).
   (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
   a parallel walk; both orders in `TestMentionAcrossInlines`.
 
-### A cancel key during `login`'s wait for the token lock waits for the lock
-
-- **Kind:** bug
-- **What goes wrong:** in raw mode, no `guard` reads the keys while
-  `saveAccount` waits for the token lock (up to `auth.LockWait`, 30 s),
-  and raw mode turns off the terminal's own `SIGINT`. A `Ctrl+C`,
-  `Ctrl+D` or `Esc` there does nothing until the lock is free; then
-  `askReplace` reads it and the sign-in is cancelled (the
-  fix-login-replace-ctrl-c run; unless a guard took a cancel key
-  earlier in the sign-in, when the key is dropped and the question is
-  asked), or, with no question to ask, the
-  account is stored and the key is left for the UI. docs/DESIGN.md §7.1
-  says these keys cancel the sign-in.
-- **Where seen:** the code review of the fix-login-replace-ctrl-c run
-  (2026-12-20), by reading the code; older than that fix.
-- **Severity:** low: needs another `login` holding the lock; at most a
-  30 s wait.
-- **Fix:** fix lane: run `guard` around the lock wait in `finishLogin`
-  for sign-ins whose token is not the only copy; with B7's hold (a
-  guest's or a new token) the wait runs on, and a line could say so.
-  Tests: a cancel key while the lock is held, with and without `lost`.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

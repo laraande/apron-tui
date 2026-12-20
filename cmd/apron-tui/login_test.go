@@ -2643,3 +2643,129 @@ func TestLoginPageFinishKeptAfterCancelKey(t *testing.T) {
 		}
 	})
 }
+
+// exited reports whether r's login has ended, without waiting.
+func (r *loginRun) exited() (code int, ok bool) {
+	select {
+	case code = <-r.code:
+		return code, true
+	default:
+		return 0, false
+	}
+}
+
+// BACKLOG "A cancel key during login's wait for the token lock waits for
+// the lock": while the reader still runs (a replace question may follow),
+// a cancel key typed during the wait is read at once. With no new token to
+// keep it ends the wait: the sign-in is cancelled while the lock is still
+// held elsewhere, nothing is stored, no question is shown (F6).
+func TestLoginCancelKeyEndsLockWait(t *testing.T) {
+	for _, tt := range []struct{ question, key string }{
+		{"other", "\x03"}, {"other", "\x04"}, {"other", "\x1b"},
+		{"unreadable", "\x03"},
+	} {
+		t.Run(fmt.Sprintf("%s %q", tt.question, tt.key), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			if tt.question == "unreadable" {
+				unreadableAccount(t, path, "mode")
+			}
+			before, _ := os.ReadFile(path)
+			h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer h.Unlock() // the lock is never freed before the exit
+			r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+			c := begin(t, r, srv, passkeyServer)
+			q := r.link(t, 1)
+			r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+			finish(t, c, q, "C", adaResult)
+			waitFor(t, r.stderr, "Signed in as")
+			time.Sleep(100 * time.Millisecond)
+			r.term.typeKeys(t, "x")
+			r.term.typeKeys(t, tt.key)
+			code := r.wait(t) // the lock is still held
+			e := r.stderr.String()
+			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "Replace it with") || strings.Contains(e, "was kept") {
+				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+			}
+			if strings.Contains(e, "was not stored") {
+				t.Errorf("a lost-token note without a new token:\n%s", e)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Error("the account file changed")
+			}
+			if r.term.raw.Load() {
+				t.Error("the terminal was left in raw mode")
+			}
+		})
+	}
+}
+
+// F6 when the new token is the only copy (B7: a guest's, or a token
+// sign-in's new one): the cancel key prints the saving line and the wait
+// goes on; what follows is what follows a signal there: a replace question
+// after the wait ends as cancelled without being shown, with warnLost's
+// note, or, with none to ask, the store finishes.
+func TestLoginCancelKeyDuringLockWaitKeepsNewToken(t *testing.T) {
+	for _, tt := range []struct {
+		name, server, result, line string
+		args                       []string
+	}{
+		{"new token", passkeyServer, adaResult, "The new token is being saved: it is the only way back into this account. Wait...", []string{"--token", "inv_X"}},
+		{"guest", `{"apron":10,"auth":["webauthn","token","guest"]}`, adaResult, "The guest's token is being saved: it is the only way back into this account. Wait...", []string{"--guest"}},
+	} {
+		for _, other := range []string{"question", "same user"} {
+			t.Run(tt.name+" "+other, func(t *testing.T) {
+				srv := fakeserver.Start(t)
+				sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+				before, _ := os.ReadFile(path)
+				h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer h.Unlock()
+				r := startLogin(t, loginOpts{stateDir: sd}, append(tt.args, srv.URL)...)
+				c := srv.Accept()
+				c.SendServer(tt.server)
+				f, _ := expectAuth(t, c)
+				c.Reply(f.ID, tt.result)
+				waitFor(t, r.stderr, "Signed in as")
+				time.Sleep(100 * time.Millisecond)
+				r.term.typeKeys(t, "\x03")
+				waitFor(t, r.stderr, tt.line)
+				time.Sleep(100 * time.Millisecond)
+				if code, ok := r.exited(); ok {
+					t.Fatalf("exit %d before the lock was free:\n%s", code, r.stderr.String())
+				}
+				if other == "same user" {
+					// The other run stored this user's account meanwhile:
+					// no question is left, and the store finishes.
+					if err := h.Save(auth.Account{Scheme: "token", Token: "OLD", UserID: "ada"}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				h.Unlock()
+				code := r.wait(t)
+				e := r.stderr.String()
+				if strings.Count(e, tt.line) != 1 || strings.Contains(e, "Replace it with") {
+					t.Errorf("output:\n%s", e)
+				}
+				a, ok := storedAccount(t, sd, srv.URL)
+				if other == "same user" {
+					if code != 0 || r.outcome.cancelled || !ok || a.UserID != "ada" || a.Token != "st_ADA_TOKEN" {
+						t.Errorf("exit %d, stored %+v %v:\n%s", code, a, ok, e)
+					}
+					return
+				}
+				if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || !strings.Contains(e, "login: the token of @ada was not stored") {
+					t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+				}
+				if after, _ := os.ReadFile(path); string(after) != string(before) {
+					t.Error("the account file changed")
+				}
+			})
+		}
+	}
+}

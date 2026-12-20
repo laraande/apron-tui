@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -394,6 +395,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	// asked (below).
 	var answered bool
 	var unasked *skippedQuestion
+	keysRead := s.raw // the key reader still runs (a question may follow)
 	switch {
 	case s.flags.replace:
 		ask = func(string, error, string) bool { return true }
@@ -414,6 +416,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 			}
 			// B6: the last question has ended (found by the M2.3d2
 			// code review).
+			keysRead = false
 			s.stopKeys()
 			return yes
 		}
@@ -424,6 +427,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		// account that turns into another user's meanwhile (a login run
 		// at the same time) then asks with no keys to read, which is a
 		// no.
+		keysRead = false
 		s.stopKeys()
 	}
 	// B7 (slice M2.3d2): a guest's token, or a new one a token sign-in's
@@ -438,6 +442,16 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	saveCtx, stopSaying, release := ctx, func() bool { return true }, func() {}
 	said := make(chan struct{}) // closed when the saving line is done
 	keep := lost
+	var sayOnce sync.Once
+	saving := func() {
+		sayOnce.Do(func() {
+			if res.m == methodGuest {
+				e.Printf("The guest's token is being saved: it is the only way back into this account. Wait...")
+				return
+			}
+			e.Printf("The new token is being saved: it is the only way back into this account. Wait...")
+		})
+	}
 	if keep {
 		// A second Ctrl+C, a SIGINT once the reader has stopped, must
 		// not kill the process before the store ends either (found by
@@ -452,14 +466,59 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 				// sign-in is cancelled (below).
 				return
 			}
-			if res.m == methodGuest {
-				e.Printf("The guest's token is being saved: it is the only way back into this account. Wait...")
-				return
-			}
-			e.Printf("The new token is being saved: it is the only way back into this account. Wait...")
+			saving()
 		})
 	}
-	err := saveAccount(saveCtx, store, s.addr, acct, ask)
+	// F6: while the lock is awaited and the reader still runs (a replace
+	// question may follow), raw mode has turned off the terminal's own
+	// Ctrl+C, so a guard reads the keys for the wait only, never while a
+	// question reads them. A cancel key ends the wait at once when the new
+	// token is not the only copy; when it is, the saving line says so,
+	// the wait goes on, and a question that follows ends as cancelled
+	// (askReplace, s.lockCancel), as after a SIGINT.
+	var lockKey atomic.Bool // a cancel key ended the wait
+	lock := func(ctx context.Context) (*auth.Held, error) {
+		if !keysRead {
+			return store.Lock(ctx, s.addr)
+		}
+		lctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop, done := make(chan struct{}), make(chan struct{})
+		go func() {
+			defer close(done)
+			for {
+				select {
+				case <-stop:
+					return
+				case b, ok := <-s.keys:
+					if !ok {
+						return
+					}
+					if !isCancelKey(b) {
+						continue // typed ahead of any question: dropped
+					}
+					s.lockCancel.Store(true)
+					if keep {
+						saving()
+						continue
+					}
+					lockKey.Store(true)
+					cancel()
+					return
+				}
+			}
+		}()
+		h, err := store.Lock(lctx, s.addr)
+		close(stop)
+		<-done
+		if err == nil && lockKey.Load() {
+			// The key came as the lock was taken: it still cancels.
+			h.Unlock()
+			return nil, context.Canceled
+		}
+		return h, err
+	}
+	err := saveAccountWith(saveCtx, lock, acct, ask)
 	if !stopSaying() {
 		// The line has started: it ends before anything after it is
 		// written, and before the UI has the terminal back (found by the
@@ -482,6 +541,9 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	switch {
 	case err != nil && ctx.Err() != nil && !keep:
 		// A signal during the question or the wait for the lock.
+		return s.cancelled()
+	case err != nil && lockKey.Load():
+		// F6: a cancel key during the wait for the lock.
 		return s.cancelled()
 	case errors.As(err, &oe):
 		o := s.fail("not stored: the stored account of this server is @%s's. --replace replaces it.", sanitize.Ident(oe.Stored))
@@ -643,10 +705,15 @@ func (u *unreadableError) Unwrap() error { return u.err }
 // asking: the account is read again afterwards, and a change meanwhile to
 // yet another user is asked about again.
 func saveAccount(ctx context.Context, store *auth.Store, addr string, a auth.Account, ask func(stored string, readErr error, newUser string) bool) error {
+	return saveAccountWith(ctx, func(ctx context.Context) (*auth.Held, error) { return store.Lock(ctx, addr) }, a, ask)
+}
+
+// saveAccountWith is saveAccount with the way the token lock is taken.
+func saveAccountWith(ctx context.Context, lock func(context.Context) (*auth.Held, error), a auth.Account, ask func(stored string, readErr error, newUser string) bool) error {
 	confirmed := ""
 	confirmedFile := false
 	for {
-		h, err := store.Lock(ctx, addr)
+		h, err := lock(ctx)
 		if err != nil {
 			return err
 		}
