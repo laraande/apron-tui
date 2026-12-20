@@ -70,10 +70,10 @@ func (m *Shell) tapTarget(x, y int) tapTarget {
 	}
 	body := m.bodyHeight()
 	switch {
-	case y >= body+1 && y < m.height-1:
+	case y >= body+1+m.replyBarHeight() && y < m.height-1:
 		return tapTarget{region: "input"}
 	case y >= body:
-		return tapTarget{}
+		return tapTarget{} // the rule, the reply bar and the status bar
 	}
 	side := sidebarWidth(m.width)
 	switch {

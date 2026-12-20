@@ -137,7 +137,17 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		// draft there is left as it is. S-M11: through Block and cleanTyped.
 		// Not another user's (refused after the connection changed user):
 		// Enter would run it as this one.
-		m.draft, m.back, m.inTop = []rune(cleanTyped(sanitize.Block(d.Command.Text).String())), 0, 0
+		// M3.4a1 (B12, spec 4.1): its reply_to comes back with it, as `e`
+		// brings back a post's; an empty draft that replies to a message
+		// meanwhile, another one or one the command had no reply to, is
+		// left as it is.
+		r := m.entryReply(i, client.OutboxEntry{Key: d.Key, Method: proto.MethodCommand, Command: d.Command})
+		if m.reply == nil || r != nil && m.reply.id == r.id {
+			m.draft, m.back, m.inTop = []rune(cleanTyped(sanitize.Block(d.Command.Text).String())), 0, 0
+			if r != nil && m.reply == nil {
+				m.reply = r
+			}
+		}
 	}
 	if strings.TrimSpace(d.Command.Text) == "/help" {
 		// B10: after the answer, or the error, the way to the keys' help.

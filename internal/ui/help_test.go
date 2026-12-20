@@ -140,17 +140,17 @@ func TestHelpFilter(t *testing.T) {
 		want   []string // the names listed
 	}{
 		{"", []string{"Go to or join a room", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Room by number",
-			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty",
+			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty", "The text stays",
 			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
-			"Preferences", "Server panel", "View as plain text", "Load the gap or earlier messages", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
+			"Preferences", "Server panel", "Reply to the message", "View as plain text", "Load the gap or earlier messages", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Edit config.toml, then apply it",
-			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "Mute or unmute this room", "Your status, on a server's heading", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
+			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "This help, or server's", "Mute or unmute this room", "Your status, on a server's heading", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
 			"Sign in to the server at <address>", "Quit"}},
 		{"add-server", []string{"Sign in to the server at <address>"}},
 		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
 		{"config", []string{"Edit config.toml, then apply it", "Read config.toml again, apply it"}},
-		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message, or load", "Newest message", "Discard unsent message", "Edit unsent message", "Load the gap or earlier messages", "Mark read past unloaded messages", "Back to the messages", "Mark read past unloaded messages"}},
+		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message, or load", "Newest message", "Discard unsent message", "Edit unsent message", "Reply to the message", "Load the gap or earlier messages", "Mark read past unloaded messages", "Back to the messages", "Mark read past unloaded messages"}},
 		// m in selection and /read, /read all (slice M2.4b, B10).
 		{"/read", []string{"Mark read past unloaded messages"}},
 		// Ctrl+T and /reconnect (slice M2.4d, B10).
@@ -160,7 +160,8 @@ func TestHelpFilter(t *testing.T) {
 		// /keys, /help and /quit (slice M3.1b2, B15); /nick, /mute, /unmute
 		// and /status (slice M3.1b3, B12).
 		{"/keys", []string{"This help"}},
-		{"/help", []string{"This help"}},
+		{"/help", []string{"This help, or server's"}},
+		{"or server's", []string{"This help, or server's"}},
 		{"/quit", []string{"Quit"}},
 		{"/mute", []string{"Mute or unmute this room"}},
 		{"/unmute", []string{"Mute or unmute this room"}},
@@ -251,6 +252,10 @@ func TestHelpGolden(t *testing.T) {
 		{"scrolled", Options{}, 72, 14, []string{"f1", "j", "j", "j", "j", "j", "j", "j", "j", "j", "j"}},
 		{"min30x8", Options{}, 30, 8, []string{"f1"}},
 		{"min60x8", Options{}, 60, 8, []string{"f1"}},
+		// fix/help-text-server: /help is an entry of its own in Commands,
+		// under /keys, in the box and on the phone, its text whole at both.
+		{"commands", Options{}, 72, 28, []string{"f1", "/", "h", "e", "l", "p", "enter"}},
+		{"commandsphone", Options{}, 44, 22, []string{"f1", "/", "h", "e", "l", "p", "enter"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := shellWith(tc.o, tc.w, tc.h, servers, ev...)
@@ -463,6 +468,55 @@ func TestHelpAnywhereNote(t *testing.T) {
 		keys(m, typed(f.typed)...)
 		if got := noteOf(m.helpRows(72)) != ""; got != f.shown {
 			t.Errorf("filter %q: note shown %v, want %v", f.typed, got, f.shown)
+		}
+	}
+}
+
+// The /help row says what /help does on either kind of server: a server
+// that lists command and has a session answers a bare /help itself
+// (localRow), so "This help" alone is wrong there. ?, F1 and /keys always
+// open the overlay, and keep "This help". Both the `/` popup and the
+// help overlay's Commands group show it.
+func TestHelpRowSaysServerMayAnswer(t *testing.T) {
+	const (
+		helpWant = "This help, or server's"
+		keysWant = "This help"
+	)
+	pop := map[string]string{}
+	for _, r := range compCommands() {
+		pop[r.name] = r.desc
+	}
+	for name, want := range map[string]string{"/help": helpWant, "/keys": keysWant} {
+		if got, ok := pop[name]; !ok || got != want {
+			t.Errorf("popup row %s: %q (listed %v); want %q", name, got, ok, want)
+		}
+	}
+	shown := map[string][]string{} // a key or command: the texts it is listed with
+	for _, g := range helpGroups() {
+		for _, e := range g.entries {
+			for _, b := range e.keys {
+				shown[b.key] = append(shown[b.key], g.title+": "+e.name)
+			}
+		}
+	}
+	for key, want := range map[string]string{"/help": "Commands: " + helpWant, "/keys": "Commands: " + keysWant, "?": "Selection mode (Esc): " + keysWant, "f1": anywhereTitle + ": " + keysWant} {
+		if !slices.Contains(shown[key], want) {
+			t.Errorf("help overlay %s: %q; want %q among them", key, shown[key], want)
+		}
+	}
+	if slices.Contains(shown["/help"], "Commands: "+keysWant) {
+		t.Errorf("help overlay /help still listed as %q", keysWant)
+	}
+}
+
+// Each commandHelp key is one of its row's commands: a misspelled or
+// renamed key would drop its text without a word (fix/help-text-server).
+func TestCommandHelpKeysAreCommands(t *testing.T) {
+	for _, r := range bindings {
+		for c := range r.commandHelp {
+			if !slices.Contains(r.commands, c) {
+				t.Errorf("row %q: commandHelp key %q is not among its commands %q", r.name, c, r.commands)
+			}
 		}
 	}
 }

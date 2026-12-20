@@ -305,7 +305,7 @@ func TestNoticeBarHints(t *testing.T) {
 	}{
 		{"insert", 100, nil, false, "F3 log · Esc select"},
 		{"insert short", 58, nil, false, "F3 log"},
-		{"select", 100, []string{"esc"}, false, "S log · i type"},
+		{"select", 100, []string{"esc"}, false, "r reply · S log · i type"}, // M3.4a1, B8: r on a message
 		{"select short", 56, []string{"esc"}, false, "S log"},
 		{"rooms room", 100, []string{"esc", "left"}, false, "S log · Enter go"},
 		{"rooms heading", 100, []string{"esc", "left"}, true, "S log · i back"},

@@ -499,6 +499,28 @@ func TestN75_HugeTableShownAsWritten(t *testing.T) {
 	}
 }
 
+// The reply bar's first line (M3.4a1, B6) is the quote line's, its
+// ellipsis included, without the author and the glyph.
+func TestReplyFirstLineExported(t *testing.T) {
+	b := sanitize.Ident("b")
+	for _, c := range []struct {
+		r     Reply
+		ascii bool
+		want  string
+	}{
+		{Reply{Author: b, Text: "one"}, false, "one"},
+		{Reply{Author: b, Text: "one\ntwo"}, false, "one…"},
+		{Reply{Author: b, Text: "one\ntwo"}, true, "one..."},
+		{Reply{Author: b, Text: "# Title\n\nbody", Markdown: true}, false, "# Title…"},
+		{Reply{Author: b, Text: ""}, false, ""},
+		{Reply{Unavailable: true, Author: b, Text: "hidden"}, false, ""},
+	} {
+		if got := ReplyFirstLine(c.r, Options{ASCII: c.ascii}); got != c.want {
+			t.Errorf("%q ascii %v: got %q, want %q", c.r.Text, c.ascii, got, c.want)
+		}
+	}
+}
+
 func TestReplyFirstLineSkipsEmpty(t *testing.T) {
 	o := Options{Width: 40}
 	b := sanitize.Ident("b")

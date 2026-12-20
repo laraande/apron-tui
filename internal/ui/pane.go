@@ -75,7 +75,12 @@ type item struct {
 	userID string    // the author's, or the notice's sender ID
 	m      proto.Message
 	row    client.ViewRow // a message's row of the view
-	log    store.LogID    // the snapshot's log_id; 0 for a notice
+	// target is a reply's parsed target, nil when it is not held or is
+	// deleted ("message unavailable", §3.5.4).
+	target *proto.Message
+	// reply is the reply of an outbox row (M3.4a1, B9): the quote it draws.
+	reply *replyDraft
+	log   store.LogID // the snapshot's log_id; 0 for a notice
 	// The pane's state rows (states.go): local is a local row of the
 	// view, nil for a message or notice; own marks one of the client's
 	// notices, retry one that R acts on, retrying a failure row whose
@@ -131,12 +136,23 @@ type paneData struct {
 	// parsed holds each message's parsed snapshot, by message_id, for the
 	// snapshot's log_id; bodies its rendered body (paneBody).
 	parsed map[store.LogID]parsedMsg
-	bodies map[itemKey]paneBody
+	// targets holds each reply target's parsed snapshot, by the target's
+	// message_id, for its log_id and deletion (M3.4a1 B10); parses counts
+	// the snapshots unmarshalled, for the work-bound test.
+	targets map[store.LogID]parsedMsg
+	parses  int
+	bodies  map[itemKey]paneBody
 	// owners are the user_ids under each shown name's key (sanitize.Key)
 	// among the view's authors, the quoted ones, and you: a name with two
 	// is told apart (§3.3.1 MUST, N86; found by the M2.2d2 spec review).
 	// N86: the names are the kept ones where the view has them (shown).
 	owners map[string]map[string]bool
+	// quoted are the copies of reply targets the pane may draw (the
+	// draft's reply, the outbox and sent rows'; M3.4a1 B5): their authors
+	// count among the owners while the view lacks the target; quotedStamp
+	// names them, so that a change rebuilds (syncQuoted).
+	quoted      []*replyDraft
+	quotedStamp string
 	// grouped caches groups for a build and time zone: a window is laid
 	// out on most keys scrolled back, and a room holds up to 50,000 items
 	// (found by the M2.2d3 spec review).
@@ -351,7 +367,7 @@ func failureUntracked(v *client.RoomView) bool {
 }
 
 // build makes p's items from its view and notices, parsing each snapshot
-// once, and drops what no item uses from the caches.
+// and each reply target once, and drops what no item uses from the caches.
 func (p *paneData) build(youID, youName string) {
 	if !p.dirty {
 		return
@@ -359,51 +375,96 @@ func (p *paneData) build(youID, youName string) {
 	p.dirty = false
 	p.rev++
 	p.items = p.items[:0]
+	p.viewItems()
+	p.ownNames(youID, youName)
+	p.mergeItems()
+	you := p.you() // the session's user_id, as for reactions
+	if you == "" {
+		you = youID
+	}
+	p.divK = p.divAt(you)
+	p.trimBodies()
+}
+
+// viewItems is build's first step: the items of the view's rows, with the
+// state rows' load rules, each message and reply target parsed once while
+// its log_id and deletion hold.
+func (p *paneData) viewItems() {
 	parsed := make(map[store.LogID]parsedMsg, len(p.parsed))
-	if p.view != nil {
-		var before store.LogID // the message before, in the view's order
-		sub := 0
-		for _, r := range p.view.Rows {
-			if r.Kind != store.RowMessage {
-				sub++
-				// A failed room loads no page until R brings it back, and a
-				// load it kept from before the failure is not drawn.
-				l := &localRow{kind: r.Kind, from: r.From, to: r.To, count: r.Count, tracked: r.Loadable,
-					load: r.Loadable && p.view.Mode != store.Failed}
-				if l.load {
-					l.page = pageOf(p.view, r.Row)
-					if r.Kind == store.RowOlder && p.view.OlderLimit {
-						// Slice M2.4c B5: at the memory limit the older row
-						// asks nothing; a failed load's retry would be
-						// dropped, so its failure gives way to the limit.
-						l.limit = true
-						if l.page != nil && l.page.Failed {
-							l.page = nil
-						}
-					}
-				}
-				p.items = append(p.items, item{key: itemKey{before, 0, sub}, at: time.UnixMilli(int64(before)),
-					row: r, retrying: p.retrying && r.Kind == store.RowFailure, local: l})
-				continue
+	targets := make(map[store.LogID]parsedMsg, len(p.targets))
+	defer func() { p.parsed, p.targets = parsed, targets }()
+	if p.view == nil {
+		return
+	}
+	var before store.LogID // the message before, in the view's order
+	sub := 0
+	for _, r := range p.view.Rows {
+		if r.Kind != store.RowMessage {
+			sub++
+			p.items = append(p.items, p.localItem(r, before, sub))
+			continue
+		}
+		before, sub = r.Msg.ID, 0
+		pm, ok := p.parsed[r.Msg.ID]
+		if !ok || pm.log != r.Msg.Log || pm.deleted != r.Msg.Deleted {
+			// The store installed it, so its head parses; a body of
+			// the wrong shape leaves the fields it holds empty.
+			pm = parsedMsg{log: r.Msg.Log, deleted: r.Msg.Deleted}
+			_ = proto.Unmarshal(r.Msg.Raw, &pm.m)
+			p.parses++
+		}
+		parsed[r.Msg.ID] = pm
+		it := item{key: itemKey{r.Msg.ID, 0, 0}, at: time.UnixMilli(int64(r.Msg.ID)), m: pm.m, row: r, log: r.Msg.Log}
+		if t := r.Reply; t != nil {
+			tm, ok := targets[t.ID]
+			if !ok {
+				tm, ok = p.targets[t.ID]
 			}
-			before, sub = r.Msg.ID, 0
-			pm, ok := p.parsed[r.Msg.ID]
-			if !ok || pm.log != r.Msg.Log || pm.deleted != r.Msg.Deleted {
-				// The store installed it, so its head parses; a body of
-				// the wrong shape leaves the fields it holds empty.
-				pm = parsedMsg{log: r.Msg.Log, deleted: r.Msg.Deleted}
-				_ = proto.Unmarshal(r.Msg.Raw, &pm.m)
+			if !ok || tm.log != t.Log || tm.deleted != t.Deleted {
+				tm = parsedMsg{log: t.Log, deleted: t.Deleted}
+				_ = proto.Unmarshal(t.Raw, &tm.m) // best effort: from a member of the wrong type on, the fields stay empty
+				p.parses++
 			}
-			parsed[r.Msg.ID] = pm
-			it := item{key: itemKey{r.Msg.ID, 0, 0}, at: time.UnixMilli(int64(r.Msg.ID)), m: pm.m, row: r, log: r.Msg.Log}
-			if pm.m.From != nil {
-				it.userID = pm.m.From.UserID
+			targets[t.ID] = tm
+			if !t.Deleted { // a tombstone is held for the reply bar (B5), not drawn as a quote
+				it.target = &tm.m
 			}
-			it.sys = strings.HasPrefix(it.userID, "~")
-			p.items = append(p.items, it)
+		}
+		if pm.m.From != nil {
+			it.userID = pm.m.From.UserID
+		}
+		it.sys = strings.HasPrefix(it.userID, "~")
+		p.items = append(p.items, it)
+	}
+}
+
+// localItem is the item of a state row r of the view: a gap, an older row,
+// a failure or the divider, after the message before.
+func (p *paneData) localItem(r client.ViewRow, before store.LogID, sub int) item {
+	// A failed room loads no page until R brings it back, and a
+	// load it kept from before the failure is not drawn.
+	l := &localRow{kind: r.Kind, from: r.From, to: r.To, count: r.Count, tracked: r.Loadable,
+		load: r.Loadable && p.view.Mode != store.Failed}
+	if l.load {
+		l.page = pageOf(p.view, r.Row)
+		if r.Kind == store.RowOlder && p.view.OlderLimit {
+			// Slice M2.4c B5: at the memory limit the older row
+			// asks nothing; a failed load's retry would be
+			// dropped, so its failure gives way to the limit.
+			l.limit = true
+			if l.page != nil && l.page.Failed {
+				l.page = nil
+			}
 		}
 	}
-	p.parsed = parsed
+	return item{key: itemKey{before, 0, sub}, at: time.UnixMilli(int64(before)),
+		row: r, retrying: p.retrying && r.Kind == store.RowFailure, local: l}
+}
+
+// ownNames is build's second step: the owners of names among the view's
+// authors, the quoted ones (the copies of reply targets the view lacks too)
+// and you.
+func (p *paneData) ownNames(youID, youName string) {
 	oldOwners := p.owners
 	p.owners = map[string]map[string]bool{}
 	own := func(u *proto.User) {
@@ -415,10 +476,13 @@ func (p *paneData) build(youID, youName string) {
 	}
 	for _, it := range p.items {
 		own(p.shown(it.m.From))
-		if t := it.row.Reply; t != nil && !t.Deleted {
-			var tm proto.Message
-			_ = proto.Unmarshal(t.Raw, &tm) // best effort: from a member of the wrong type on, the fields stay empty
-			own(p.shown(tm.From))
+		if it.target != nil {
+			own(p.shown(it.target.From))
+		}
+	}
+	for _, r := range p.quoted {
+		if _, ok := p.parsed[r.id]; !ok {
+			own(p.shown(r.msg.From)) // the view lacks it: the copy names it (targetOf)
 		}
 	}
 	if youID != "" {
@@ -427,6 +491,11 @@ func (p *paneData) build(youID, youName string) {
 	if !ownersEqual(oldOwners, p.owners) {
 		p.ownGen++
 	}
+}
+
+// mergeItems is build's third step: the notices, own notes, echoes and
+// outbox rows among the items, in key order.
+func (p *paneData) mergeItems() {
 	for _, n := range p.notices {
 		it := item{key: n.key, notice: true, sys: true, at: n.at, m: n.m}
 		if n.m.From != nil {
@@ -446,11 +515,11 @@ func (p *paneData) build(youID, youName string) {
 	}
 	p.items = append(p.items, p.outItems()...)
 	slices.SortStableFunc(p.items, func(a, b item) int { return a.key.cmp(b.key) })
-	you := p.you() // the session's user_id, as for reactions
-	if you == "" {
-		you = youID
-	}
-	p.divK = p.divAt(you)
+}
+
+// trimBodies is build's last step: the cache of rendered bodies loses
+// what no item holds.
+func (p *paneData) trimBodies() {
 	for k := range p.bodies {
 		if _, ok := slices.BinarySearchFunc(p.items, k, func(it item, k itemKey) int { return it.key.cmp(k) }); !ok {
 			delete(p.bodies, k)
@@ -515,6 +584,7 @@ func (m *Shell) layoutPane() *paneData {
 	}
 	p := m.paneOf(m.cur)
 	m.syncOut(m.cur, p)
+	m.syncQuoted(p)
 	m.syncLoad(p)
 	s := &m.servers[m.cur.srv]
 	p.build(s.youID, s.youName)
@@ -745,7 +815,18 @@ func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
 	key := bodyKey{log: it.log, deleted: it.row.Msg.Deleted, width: w, ascii: m.opts.ASCII, noColor: m.opts.NoColor}
 	if r := it.row.Reply; r != nil {
 		key.reply, key.replyDel = r.Log, r.Deleted
-		key.replyAuthor = p.author(replyFrom(r)).String()
+		if it.target != nil {
+			key.replyAuthor = p.author(it.target.From).String()
+		} else {
+			key.replyAuthor = p.author(nil).String()
+		}
+	}
+	if it.reply != nil {
+		tm, log := p.targetOf(it.reply)
+		key.reply, key.replyDel = log, tm == nil
+		if tm != nil {
+			key.replyAuthor = p.author(tm.From).String()
+		}
 	}
 	key.ment = m.mentionDepsOf(p, it)
 	return key
@@ -763,7 +844,10 @@ func (m *Shell) renderMessage(p *paneData, it *item) render.Message {
 		rm.Edited = !it.notice && client.Edited(it.m)
 	}
 	if t := it.row.Msg.ReplyTo; t != 0 && !it.notice {
-		rm.Reply = p.replyOf(it.row.Reply)
+		rm.Reply = p.replyOf(it.target)
+	}
+	if it.reply != nil {
+		rm.Reply = p.replyQuote(it.reply) // an outbox row's quote (B9)
 	}
 	return rm
 }
@@ -820,26 +904,14 @@ func embedLabels(b *proto.Body) []sanitize.Safe {
 	return out
 }
 
-// replyOf is the quote of a reply whose target is t: "message unavailable"
-// when it is not held or is deleted (§3.5.4).
-func (p *paneData) replyOf(t *store.Message) *render.Reply {
-	if t == nil || t.Deleted {
+// replyOf is the quote of a reply whose parsed target is tm: "message
+// unavailable" when it is not held or is deleted (§3.5.4).
+func (p *paneData) replyOf(tm *proto.Message) *render.Reply {
+	if tm == nil {
 		return &render.Reply{Unavailable: true}
 	}
-	var tm proto.Message
-	_ = proto.Unmarshal(t.Raw, &tm) // best effort: from a member of the wrong type on, the fields stay empty
 	text, md := bodyText(tm.Body)
 	return &render.Reply{Author: p.author(tm.From), Text: text, Markdown: md}
-}
-
-// replyFrom is the author of a held reply target; nil for a deleted one.
-func replyFrom(t *store.Message) *proto.User {
-	if t.Deleted {
-		return nil
-	}
-	var tm proto.Message
-	_ = proto.Unmarshal(t.Raw, &tm) // best effort: from a member of the wrong type on, the fields stay empty
-	return tm.From
 }
 
 // shown is u as the pane shows it (§3.3.1, slice M2.4f1 B7): with the kept

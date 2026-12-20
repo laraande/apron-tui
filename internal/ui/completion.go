@@ -113,7 +113,7 @@ func compCommands() []compRow {
 			continue
 		}
 		for _, c := range r.commands {
-			out = append(out, compRow{name: c, desc: r.helpText()})
+			out = append(out, compRow{name: c, desc: r.commandText(c)})
 		}
 	}
 	return out
@@ -746,7 +746,7 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 	set := m.compSet()
 	rows := set.rows
 	gl := m.glyphs()
-	rule := len(out) - 2 - m.inputHeight()
+	rule := len(out) - 2 - m.inputHeight() - m.replyBarHeight()
 	pw := sanitize.Line(gl.prompt).Width()
 	col, title := pw, " commands "
 	if wordKind(set.kind) {

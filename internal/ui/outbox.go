@@ -45,6 +45,9 @@ type outRow struct {
 	// What R, x and e do on it; attention: failed, or no reply for 30 s
 	// (the input's `↑ retry or discard`).
 	retry, discard, edit, attention bool
+	// reply is what the post replies to (M3.4a1, B9), nil for none and
+	// for a command.
+	reply *replyDraft
 }
 
 // sentNote is a post that was posted while its room lacked the message
@@ -55,6 +58,8 @@ type sentNote struct {
 	id   store.LogID
 	text string
 	form string // the post's format, as it was sent
+	// reply is what it replied to (M3.4a1, B9); nil for none.
+	reply *replyDraft
 }
 
 // maxSent bounds the sent rows a room keeps.
@@ -100,12 +105,14 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 		p := m.paneOf(ref)
 		m.seq++
 		// Keyed by its message_id: the row sorts where the message will.
-		p.sent = append(p.sent, sentNote{key: itemKey{id, m.seq, 0}, at: m.clock(), id: id, text: c.Post.Text, form: c.Post.Format})
+		p.sent = append(p.sent, sentNote{key: itemKey{id, m.seq, 0}, at: m.clock(), id: id, text: c.Post.Text, form: c.Post.Format,
+			reply: m.entryReply(i, client.OutboxEntry{Key: c.Key, Post: c.Post})})
 		if len(p.sent) > maxSent {
 			p.sent = p.sent[1:]
 		}
 		p.dirty = true
 	}
+	m.pruneReplies(i) // after the sent rows took their copies
 	if c := m.confirm; c != nil && c.quit {
 		// Ctrl+C's question says the count as it is now; with nothing
 		// left unsent it has nothing to ask.
@@ -271,6 +278,9 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	g := m.glyphs()
 	s := &m.servers[i]
 	o := outRow{e: e, st: stFaint, discard: true}
+	if !isCommandEntry(e) {
+		o.reply = m.entryReply(i, e) // B9: a post's row quotes its target, a command's none
+	}
 	keys := func(k ...string) string {
 		var short []string
 		for _, s := range k {
@@ -389,11 +399,11 @@ func (p *paneData) outItems() []item {
 		p.sent = slices.DeleteFunc(p.sent, func(s sentNote) bool { return have[s.id] })
 	}
 	for _, s := range p.sent {
-		items = append(items, item{key: s.key, at: s.at, out: &outRow{sent: true, st: stFaint}, m: postMessage(s.text, s.form)})
+		items = append(items, item{key: s.key, at: s.at, out: &outRow{sent: true, st: stFaint}, m: postMessage(s.text, s.form), reply: s.reply})
 	}
 	for k := range p.outs {
 		o := &p.outs[k]
-		items = append(items, item{key: itemKey{lastKey, postBase + int(o.e.Key), 0}, at: o.e.Written, out: o, m: entryMessage(o.e)})
+		items = append(items, item{key: itemKey{lastKey, postBase + int(o.e.Key), 0}, at: o.e.Written, out: o, m: entryMessage(o.e), reply: o.reply})
 	}
 	return items
 }
@@ -583,6 +593,7 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	m.dropOut(m.cur.srv, e.Key)
 	m.draft, m.inTop = join, 0
 	m.setPos(len(back))
+	m.replyFromEntry(o.e) // B12: the draft replies to it again
 	m.toInput()
 	if e.State == client.Sending || e.State == client.Unconfirmed {
 		// Written since the row was drawn: the call is forgotten, and the

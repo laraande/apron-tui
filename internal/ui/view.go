@@ -109,7 +109,8 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	g := m.glyphs()
 	side := sidebarWidth(w)
 	in, cx, cy := m.inputLines(w, h)
-	body := h - 2 - len(in) // the rule, the input, the status bar
+	bar := m.replyBarHeight()
+	body := h - 2 - len(in) - bar // the rule, the reply bar, the input, the status bar
 	var out []line
 	pw, ph := m.paneSize()
 	pane := m.paneLines(pw, ph)
@@ -136,6 +137,9 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 		out = append(out, append(line{glyph(strings.Repeat(g.hrule, side)+g.tee+strings.Repeat(g.hrule, rest), stFaint)}, tail...).fit(w))
 	} else {
 		out = append(out, append(line{glyph(strings.Repeat(g.hrule, rest+1), stFaint)}, tail...).fit(w))
+	}
+	if bar > 0 {
+		out = append(out, m.replyBar(w)) // M3.4a1, B6
 	}
 	out = append(out, in...)
 	out = append(out, m.status(w))

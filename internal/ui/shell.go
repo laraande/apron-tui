@@ -296,12 +296,16 @@ type Shell struct {
 	// The input (input.go, slice M2.3a): the current room's draft and
 	// the cursor in it, as runes after it; the other rooms' drafts, and
 	// the room the draft is of; the input's first row in view.
-	draft   []rune
-	back    int
-	drafts  map[roomRef]draftState
-	draftAt roomRef
-	inTop   int
-	inCache inputCache
+	draft []rune
+	back  int
+	// reply is the current draft's reply (reply.go, M3.4a1 B1); replyCopies
+	// are the targets' copies of the replies in the outbox (B5, B9).
+	reply       *replyDraft
+	replyCopies map[replyCopyKey]*replyCopy
+	drafts      map[roomRef]draftState
+	draftAt     roomRef
+	inTop       int
+	inCache     inputCache
 	// mentions are the mention spans of the draft as last scanned (B8).
 	mentions mentionCache
 	// persons are the `@` popup's rows as last worked out (M3.3a2, B7).

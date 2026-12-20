@@ -102,6 +102,10 @@ const (
 	actCompleteMove
 	actCompleteChoose
 	actCompleteClose
+	// Replies (slice M3.4a1): r on a selected message; Esc in the input
+	// with a reply drops it (escape; the row is the help's).
+	actReply
+	actCancelReply
 )
 
 // scope is where a key has its binding.
@@ -116,6 +120,7 @@ const (
 	inPrefs           // the Preferences overlay (PREFS, slice M2.2h2)
 	inServer          // the server panel (SERVER, slice M2.4e1)
 	inComplete        // the completion popup over the input (slice M3.1c1): compKey has these keys
+	inReply           // the input while the draft holds a reply (slice M3.4a1): escape has this key
 )
 
 // binding is one key of an action.
@@ -125,13 +130,22 @@ type binding struct {
 	extra bool // only where the terminal reports it (§8.3, right column)
 }
 
-// helpText is the row's text in the help and the command list: its
-// help's name for it, or else its name.
+// helpText is the row's text in the help and the command list (or
+// commandText, for a command with its own): its help's name for it, or
+// else its name.
 func (r row) helpText() string {
 	if r.help != "" {
 		return r.help
 	}
 	return r.name
+}
+
+// commandText is the help's text for one command of the row.
+func (r row) commandText(c string) string {
+	if t, ok := r.commandHelp[c]; ok {
+		return t
+	}
+	return r.helpText()
 }
 
 // row is one action of the table.
@@ -147,6 +161,9 @@ type row struct {
 	// action up sets it.
 	works bool
 	help  string // the help's name for it, when not name
+	// commandHelp is the text of a command that has its own, where the
+	// row's is wrong for it: /help may be answered by the server.
+	commandHelp map[string]string
 	// run is the step of a row whose commands the client runs itself
 	// (N116): /set return, slice M2.3a; /add-server, slice M2.3f; /read
 	// and /read all, slice M2.4b; /reconnect, slice M2.4d; /mouse, slice
@@ -269,7 +286,7 @@ var bindings = []row{
 	// nothing; e on your own message is M3's edit.
 	{act: actDiscard, name: "Discard", keys: []binding{always("x", inSelection)}, works: true, help: "Discard unsent message"},
 	{act: actEditPost, name: "Edit and resend", keys: []binding{always("e", inSelection)}, works: true, help: "Edit unsent message"},
-	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help"},
+	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help", commandHelp: map[string]string{"/help": "This help, or server's"}},
 	// F2, as htop's setup next to F1's help; , where a comma is not
 	// typed, for the phone (the M2.2h1 mockup's decision 1A).
 	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, works: true},
@@ -287,6 +304,10 @@ var bindings = []row{
 	// Shift+Tab in it. /log and /server come with the commands (M3).
 	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, works: true, help: "Server panel"},
 	{act: actServerStep, name: "Server panel", keys: []binding{always("tab", inServer), extra("shift+tab", inServer)}, works: true, help: "Next or previous server"},
+	// Reply to a message (slice M3.4a1, B2, B15): r on a selected message
+	// of the room; Esc in the input drops the reply and keeps the text.
+	{act: actReply, name: "Reply", keys: []binding{always("r", inSelection)}, works: true, help: "Reply to the message"},
+	{act: actCancelReply, name: "Cancel the reply", keys: []binding{always("esc", inReply)}, works: true, help: "The text stays"},
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},
@@ -391,8 +412,8 @@ func lookup(key string, md mode, empty bool) action {
 				if md != modeServer {
 					continue
 				}
-			case inComplete:
-				continue // compKey's, while the popup is shown
+			case inComplete, inReply:
+				continue // compKey's, while the popup is shown; escape's, with a reply
 			case anywhere:
 				if found == 0 {
 					found = r.act

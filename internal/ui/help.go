@@ -61,17 +61,28 @@ func helpGroups() []helpGroup {
 		add(0, by[anywhere], name)
 		add(1, by[inInput], name)
 		add(1, by[emptyInput], name+", input empty")
+		add(1, by[inReply], name)
 		add(2, by[inComplete], name)
 		add(3, by[inSelection], name)
 		add(4, by[inRooms], name)
 		add(5, by[inPrefs], name)
 		add(6, by[inServer], name)
 		if r.run != nil {
+			// Commands with their own text (commandText, as in the
+			// popup) are entries of their own, after the ones with the
+			// row's.
 			var cs []binding
 			for _, c := range r.commands {
-				cs = append(cs, always(c, anywhere))
+				if r.commandText(c) == name {
+					cs = append(cs, always(c, anywhere))
+				}
 			}
 			add(7, cs, name)
+			for _, c := range r.commands {
+				if t := r.commandText(c); t != name {
+					add(7, []binding{always(c, anywhere)}, t)
+				}
+			}
 		}
 	}
 	// An entry of extras only goes last in its group: the keys that always

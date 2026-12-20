@@ -119,8 +119,8 @@ about each such server at the start, one at a time, every run; a no
 leaves the server `not connected` until the next run, or until you ask
 again with `/add-server` and its address.
 
-So far the UI lists your rooms, shows their messages, and sends yours;
-replies and reactions come in the next versions. What it has:
+So far the UI lists your rooms, shows their messages, and sends yours
+and your replies; reactions come in the next versions. What it has:
 
 - **Typing and sending:** type in the input at the bottom and `Enter`
   sends to the room in view. `Ctrl+J` (or `Shift+Enter` and `Alt+Enter`,
@@ -634,8 +634,18 @@ replies and reactions come in the next versions. What it has:
   cursor), `SWITCH` (the room switcher), and the overlays `HELP`,
   `PREFS`, `SERVER` (the server panel) and `VIEW` (a message as text).
   `Esc` switches between
-  them, and so does `Up` in an empty input; `i` returns to the input. `Esc`
-  never deletes what you typed.
+  them (while you reply, the first `Esc` cancels the reply: see
+  Replies), and so does `Up` in an empty input; `i` returns to the
+  input. `Esc` never deletes what you typed.
+- **Replies:** in selection mode, `r` on a message makes what you type a
+  reply to it: the badge says `REPLY → <name>`, and a dim bar above the
+  input says `↪ reply to <name>: “first line…” (Esc cancels)`. `Enter`
+  sends it, with the quoted line under it; a `/command` the server runs
+  carries the reply too, and one apron-tui runs itself ends it. `Esc`
+  cancels the reply and keeps the text; a second `Esc` enters selection
+  mode. The reply stays with the room's draft when you switch rooms and
+  back. `r` on a deleted message says `can't reply to a deleted
+  message`.
 - **Earlier messages and gaps:** at the top of a room, `··· earlier
   messages · scroll up to load ···`: moving the selection onto it (`k`,
   `g`) loads a page of older messages, and `Enter` on it does too. After

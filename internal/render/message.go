@@ -228,6 +228,22 @@ func firstLine(r Reply, o Options) (Line, bool) {
 	return Line{}, more
 }
 
+// ReplyFirstLine is the first line of r's target that has text, as the
+// quote line draws it (markdown marks as drawn, one line, an ellipsis when
+// the target has more), without the author, the glyph or a cut to a width:
+// the reply bar's quote (M3.4a1, B6). Only o.ASCII and o.NoColor matter.
+// Its text is made of Safe text and this package's glyphs.
+func ReplyFirstLine(r Reply, o Options) string {
+	if r.Unavailable {
+		return ""
+	}
+	l, more := firstLine(r, o)
+	if more {
+		return l.Text() + o.glyphs().ellipsis
+	}
+	return l.Text()
+}
+
 // hasText reports a line with something other than spaces and a thematic
 // break (a span of our rule glyph); text that happens to be made of the
 // glyph counts.
