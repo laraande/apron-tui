@@ -436,8 +436,8 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		// No question is left: the reader stops now, so a key typed while
 		// the account is stored is left for the UI (M2.3d1's review). An
 		// account that turns into another user's meanwhile (a login run
-		// at the same time) then asks with no keys to read, which is a
-		// no.
+		// at the same time) is not asked about with no keys to read: it
+		// ends with the no-terminal lines (F5).
 		keysRead = false
 		s.stopKeys()
 	}
@@ -516,8 +516,9 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		s.warnLost(lost, you.UserID)
 		return o
 	case errors.As(err, &ue):
-		// F6: the file broke after the check before connecting, and
-		// nobody could be asked.
+		// The file broke after the check before connecting (the rule of
+		// the older F6 of the unreadable-file brief), and nobody could be
+		// asked.
 		o := s.fail("not stored: %s", sanitize.Line(ue.err.Error()))
 		e.Printf("login: --replace writes over it, or apron-tui logout %s removes it.", cmdAddr(s.addr))
 		noteQuery(e, s.addr) // the command is not in the outcome

@@ -453,16 +453,7 @@ func (s *pageSignIn) round(ctx context.Context, b **client.Bare, only *page) (ar
 		s.env.afterFinish()
 	}
 	end() // the guard has read what it will read
-	if s.keyCancel.Load() {
-		// The server signed in before the cancel key was read: the
-		// sign-in happened (a code is used up, an account may be made),
-		// so it is kept, as direct keeps it. The key cancels nothing
-		// later; one pressed again at a prompt still does. N59: an
-		// addition goes on to register after a kept finish; its token
-		// was stored at once.
-		s.keyCancel.Store(false)
-		s.e.Printf("The server had already signed in when the key was pressed: the sign-in is kept.")
-	}
+	s.keptAfterKey()
 	return ar, srv, pg, fin, nil
 }
 
@@ -611,6 +602,21 @@ func (s *pageSignIn) guard(ctx context.Context) (context.Context, func()) {
 		close(stop)
 		<-done
 		cancel()
+	}
+}
+
+// keptAfterKey handles a cancel key a guard read after the server had
+// signed in (the sign-in succeeded): the sign-in happened (an invite may
+// be used up, a code is used, an account may be made), so it is kept
+// rather than lost, with a line, and the key cancels nothing later; one
+// pressed again at a prompt still does. N54: the code of a finish that was
+// answered is used up, so a key cannot undo it. N59: an addition goes on
+// to register after a kept finish; its token was stored at once. direct
+// and round use it.
+func (s *pageSignIn) keptAfterKey() {
+	if s.keyCancel.Load() {
+		s.keyCancel.Store(false)
+		s.e.Printf("The server had already signed in when the key was pressed: the sign-in is kept.")
 	}
 }
 
@@ -1037,9 +1043,19 @@ func isCancelKey(b []byte) bool {
 		return true
 	}
 	// An Esc followed by a control byte in the same read (a phone's Esc,
-	// then Enter) is a lone Esc, as auth.PasteReader.Feed reads it.
-	for i := 0; i+1 < len(b); i++ {
-		if b[i] == 0x1b && auth.EscEndsLone(b[i+1]) {
+	// then Enter) is a lone Esc, as auth.PasteReader.Feed reads it, but
+	// not inside a bracketed paste, which Feed does not read it in.
+	const pasteStart, pasteEnd = "\x1b[200~", "\x1b[201~"
+	inPaste := false
+	for i := 0; i < len(b); i++ {
+		switch {
+		case bytes.HasPrefix(b[i:], []byte(pasteStart)):
+			inPaste = true
+			i += len(pasteStart) - 1
+		case bytes.HasPrefix(b[i:], []byte(pasteEnd)):
+			inPaste = false
+			i += len(pasteEnd) - 1
+		case !inPaste && b[i] == 0x1b && i+1 < len(b) && auth.EscEndsLone(b[i+1]):
 			return true
 		}
 	}

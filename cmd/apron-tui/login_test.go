@@ -2581,7 +2581,7 @@ func TestLoginCancelKeyDuringRedial(t *testing.T) {
 // server answered leaves the sign-in kept, with the line direct prints
 // (the sign-in happened), and cancels nothing later. The hook types the
 // key once the finish has been answered, while the guard still reads.
-func TestLoginPageFinishKeptAfterCancelKey(t *testing.T) {
+func TestN54_PageFinishKeptAfterCancelKey(t *testing.T) {
 	const kept = "The server had already signed in when the key was pressed: the sign-in is kept."
 	for _, key := range []string{"\x03", "\x04", "\x1b"} {
 		t.Run("login "+fmt.Sprintf("%q", key), func(t *testing.T) {
@@ -3194,7 +3194,7 @@ func TestIsCancelKey(t *testing.T) {
 			t.Errorf("%q does not cancel", k)
 		}
 	}
-	for _, k := range []string{"\x1b[A", "y\x1b[A", "\x1bOA", "\x1bb", "\x1b[200~abc\x1b[201~", "y", "\r"} {
+	for _, k := range []string{"\x1b[A", "y\x1b[A", "\x1bOA", "\x1bb", "\x1b[200~abc\x1b[201~", "\x1b[200~a\x1b\rb\x1b[201~", "y", "\r"} {
 		if isCancelKey([]byte(k)) {
 			t.Errorf("%q cancels", k)
 		}

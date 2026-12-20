@@ -179,12 +179,8 @@ func (s *pageSignIn) direct(ctx context.Context, b *client.Bare, m method, token
 	srv := b.Server()
 	ar, sent, err := s.directAuth(gctx, b, req)
 	end()
-	if err == nil && s.keyCancel.Load() {
-		// The server signed in before the cancel key was read: the
-		// sign-in happened (an invite may be used up, a guest made), so
-		// it is kept rather than lost.
-		s.keyCancel.Store(false)
-		s.e.Printf("The server had already signed in when the key was pressed: the sign-in is kept.")
+	if err == nil {
+		s.keptAfterKey()
 	}
 	if err != nil {
 		var pe *proto.Error
