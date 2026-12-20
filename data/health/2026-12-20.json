@@ -1,32 +1,37 @@
 {
  "date": "2026-12-20",
- "commit": "0c25371087aa4662ef0b37e63b452873de90cc84",
+ "commit": "c5a9510f4a4a94358a856d0784febdceb0a26b9d",
  "lines": {
   "ci": 1477,
-  "docs": 44345,
+  "docs": 45255,
   "integration": 769,
-  "production": 40713,
-  "testdata": 12857,
+  "production": 41239,
+  "testdata": 13139,
   "testinfra": 2222,
-  "tests": 86492,
+  "tests": 88977,
   "tooling": 18431,
   "website": 18268
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 16953,
-   "tests": 34554
+   "code": 17127,
+   "tests": 35127
   },
   {
    "path": "internal/client",
-   "code": 9729,
-   "tests": 26383
+   "code": 9754,
+   "tests": 26804
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4522,
-   "tests": 10705
+   "code": 4728,
+   "tests": 11857
+  },
+  {
+   "path": "internal/render",
+   "code": 2161,
+   "tests": 2073
   },
   {
    "path": "internal/store",
@@ -34,13 +39,8 @@
    "tests": 3711
   },
   {
-   "path": "internal/render",
-   "code": 2043,
-   "tests": 1734
-  },
-  {
    "path": "internal/auth",
-   "code": 1215,
+   "code": 1218,
    "tests": 2549
   },
   {
@@ -96,15 +96,15 @@
   ],
   [
    "internal/ui/input.go:540,547",
-   "internal/ui/mouse.go:403,410"
+   "internal/ui/mouse.go:404,411"
   ],
   [
    "cmd/apron-tui/signals.go:54,66",
    "cmd/apron-tui/signals.go:73,85"
   ],
   [
-   "internal/render/markdown.go:549,555",
-   "internal/render/markdown.go:581,587"
+   "internal/render/markdown.go:571,577",
+   "internal/render/markdown.go:603,609"
   ],
   [
    "cmd/apron-tui/logout.go:50,56",
@@ -117,10 +117,14 @@
   [
    "cmd/apron-tui/state.go:147,156",
    "cmd/apron-tui/state.go:160,169"
+  ],
+  [
+   "internal/render/links.go:166,171",
+   "internal/render/links.go:312,317"
   ]
  ],
- "funcs": 2324,
- "avg_cyclo": 5.31,
+ "funcs": 2349,
+ "avg_cyclo": 5.33,
  "hot": [
   {
    "score": 106,
@@ -132,19 +136,19 @@
    "score": 70,
    "pkg": "main",
    "func": "(*pageSignIn).wait",
-   "at": "cmd/apron-tui/signin.go:661"
+   "at": "cmd/apron-tui/signin.go:723"
   },
   {
    "score": 63,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:365"
+   "at": "internal/ui/statusbar.go:380"
   },
   {
    "score": 59,
    "pkg": "client",
    "func": "(*loop).writable",
-   "at": "internal/client/outbox.go:816"
+   "at": "internal/client/outbox.go:838"
   },
   {
    "score": 59,
@@ -174,7 +178,7 @@
    "score": 57,
    "pkg": "render",
    "func": "(*mdRenderer).table",
-   "at": "internal/render/markdown.go:227"
+   "at": "internal/render/markdown.go:228"
   },
   {
    "score": 56,
@@ -213,6 +217,12 @@
    "at": "internal/client/unread.go:779"
   },
   {
+   "score": 47,
+   "pkg": "ui",
+   "func": "(*Shell).settle",
+   "at": "internal/ui/select.go:273"
+  },
+  {
    "score": 46,
    "pkg": "ui",
    "func": "(*Shell).do",
@@ -221,14 +231,14 @@
   {
    "score": 46,
    "pkg": "ui",
-   "func": "(*Shell).switchList",
-   "at": "internal/ui/switcher.go:228"
-  },
-  {
-   "score": 45,
-   "pkg": "ui",
    "func": "(*Shell).layoutItems",
    "at": "internal/ui/pane.go:645"
+  },
+  {
+   "score": 46,
+   "pkg": "ui",
+   "func": "(*Shell).switchList",
+   "at": "internal/ui/switcher.go:228"
   },
   {
    "score": 44,
@@ -238,35 +248,35 @@
   },
   {
    "score": 42,
-   "pkg": "ui",
-   "func": "(*Shell).settle",
-   "at": "internal/ui/select.go:273"
+   "pkg": "client",
+   "func": "(*loop).outboxReplyLocked",
+   "at": "internal/client/outbox.go:1185"
   }
  ],
  "biggest": [
   {
    "file": "internal/client/outbox.go",
-   "lines": 1440
+   "lines": 1500
   },
   {
    "file": "internal/ui/pane.go",
-   "lines": 1145
+   "lines": 1149
+  },
+  {
+   "file": "cmd/apron-tui/signin.go",
+   "lines": 1093
   },
   {
    "file": "cmd/apron-tui/tail.go",
    "lines": 1003
   },
   {
+   "file": "internal/render/markdown.go",
+   "lines": 975
+  },
+  {
    "file": "internal/client/unread.go",
    "lines": 968
-  },
-  {
-   "file": "cmd/apron-tui/signin.go",
-   "lines": 961
-  },
-  {
-   "file": "internal/client/loop.go",
-   "lines": 903
   }
  ]
 }
