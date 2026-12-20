@@ -127,6 +127,24 @@ The builder may tighten these tests, never weaken them.
   as one during the first dial does: the new connection is closed,
   nothing is sent, `login: sign-in cancelled`, exit 1.
 
+- **F9** (added 2026-12-20 from the code review of F5 to F8, decided
+  by the user) With `login --register` (adding a passkey to the stored
+  account), a cancel key while `notePasskey` or `finishAdd` waits for
+  the token lock, with the key reader still running, is read at once:
+  - in `add`'s sign-in with an existing passkey, before the new
+    passkey's link (nothing new on the server yet): the wait ends,
+    nothing is stored, `login: sign-in cancelled`, exit 1;
+  - after the server added the new passkey (`finishAdd`), the line
+
+    ```text
+    login: The passkey was added; its token is being saved. Wait...
+    ```
+
+    and the save finishes, as without the key.
+
+  The same key rule as F6's lock wait (one shared reader, the repeat
+  key after a kept sign-in dropped).
+
 ## Code
 
 - `cmd/apron-tui/signin.go`: `askReplace` tells a cancel key apart from
@@ -144,6 +162,9 @@ The builder may tighten these tests, never weaken them.
 - F7: `round`'s finish (`cmd/apron-tui/signin.go`), for both `run`'s
   and `add`'s use.
 - F8: `run`'s redial, as its first dial does.
+- F9: `notePasskey` and `finishAdd` (`cmd/apron-tui/login.go`,
+  `cmd/apron-tui/signin.go`) wait for the lock through F6's guarded
+  wait, not a copy of it.
 - `docs/BACKLOG.md`: the four entries removed, in the commits that fix
   them.
 - Tests: the two reproducing tests; the existing replace-question tests
@@ -165,6 +186,7 @@ The builder may tighten these tests, never weaken them.
 | C10 | The lock wait with the reader stopped (no question) is unchanged: TestLoginInterruptKeepsNewToken passes as it is | F6 | test |
 | C11 | A passkey sign-in whose finish guard took a late cancel key prints the kept line and is stored; with `--register` it goes on to the new passkey's round; a later cancel key at a prompt still cancels | F7 | test |
 | C12 | A cancel key during the redial cancels: nothing sent on the new connection, exit 1 | F8 | test |
+| C13 | With `--register` and the lock held: a cancel key before the new passkey's link cancels at once, nothing stored; one after the passkey was added prints the F9 line and the account is stored with its passkey flag; a test of each | F9 | test |
 
 ## Out of scope
 
