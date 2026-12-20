@@ -407,12 +407,17 @@ they are what they are, and other guides point here:
   PR's, or a claim's), a fix to a pushed commit is a plain commit with
   a Conventional Commits subject instead: a `--fixup` of a pushed
   commit can't be folded and would reach `main` as `fixup! ...`.
-- A found bug, one the branch doesn't bring (already on `main`, or
-  outside the brief's Symptom or Scope), is deferred as below, to its
-  own Bugs entry and a later fix session, unless its fix is a one-line
-  change. Don't offer to fold it into this PR, and add no brief commit
-  for it; if the user asks for the fold anyway, say once what it costs
-  (docs/PROCESS.md, "Triage").
+- In a product PR, a found bug, one the branch doesn't bring (already
+  on `main`; a bug the branch's diff causes is the branch's, whatever
+  its brief's scope), is deferred as the "Everything else" bullet
+  below says (a Bugs entry for a later fix session, a §9.10 row, or
+  under "Servers without `rooms`"), unless its fix is a one-line
+  change: that one is a commit of its own (a fixup has no commit to
+  aim at), with its failing test first, named in Reviews. Don't offer
+  to fold it into this PR, and add no brief commit for it; if the user
+  asks for the fold anyway, say once what it costs (docs/PROCESS.md,
+  "Triage"), and a fold they still want changes the brief as
+  fix-brief says. A tooling PR's found bug: the tooling bullet below.
 - Nits: fix at most 5, about 15 minutes, in a batch, no failing-first
   test each; **drop** the rest. Only a finding the reviewer called
   minor (nit, minor, low, style, cosmetic, trivial) is dropped, never
