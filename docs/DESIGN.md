@@ -2300,7 +2300,15 @@ servers open (N79).
   the UI resumes on the welcome screen or on the `signed out` row, with the
   store, drafts, and outbox as they were. The prompt line names the key:
   `Waiting (9:58 left) · Ctrl+C cancels >`. In the stand-alone `apron-tui
-  login` the same keys end the command with exit status 1. A prompt line is
+  login` the same keys end the command with exit status 1. Three cases
+  are not a plain cancel: a key read only after the server answered the
+  sign-in keeps it, with `The server had already signed in when the key
+  was pressed: the sign-in is kept.` (NOTES N54); a token that is the
+  only way back into the account (a guest's, an invite's, or the token a
+  passkey addition's first sign-in returns) is saved first, with a line
+  saying so (N55, N59), and a question before replacing another user's
+  account that follows is still asked; and after a passkey addition the
+  server accepted, the store finishes (N59). A prompt line is
   redrawn in place, on one row, so it stays under 40 columns (a phone in
   rex): longer text, such as the question before replacing another user's
   account (`The stored account of this server is @bob's.`), goes on a line

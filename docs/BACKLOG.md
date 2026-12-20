@@ -107,25 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### Ctrl+C at `login`'s replace question is a no, not a cancel
-
-- **Kind:** bug
-- **What goes wrong:** at "Replace it with @ada? [y/N]" (the question
-  over another user's account, and over an account file that cannot be
-  read), the `Ctrl+C` key is read as a no (`askReplace`, signin.go):
-  `login` ends with exit 1 and "not stored: the stored account of @bob
-  was kept" (or "the account file was kept"), and the UI's sign-in shows
-  that as a failure, not as cancelled. docs/DESIGN.md §7.1 says the
-  raw-mode prompts read `Ctrl+C`, `Ctrl+D` and `Esc` as cancel. A
-  `SIGINT` at the question does cancel. Nothing is stored either way.
-- **Where seen:** the fix-login-replace-unreadable run (2026-12-15),
-  checking its brief's "Ctrl+C at the question is cancelled".
-- **Severity:** low: the wording and the UI's outcome only; the file
-  is kept.
-- **Fix:** the fix lane (`cmd/apron-tui`): `askReplace` returns a
-  cancel for `Ctrl+C`, `Ctrl+D` or a lone `Esc`, and `finishLogin`
-  prints "sign-in cancelled" for it; tests at both questions.
-
 ### The positions trim can drop the live user's room and keep a dead user's
 
 - **Kind:** bug
@@ -872,6 +853,45 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (2026-12-02); it needs a misuse to grow.
 - **Done when:** an entry unused for 90 days goes at the next write, with a
   test on a fake clock.
+
+### One key reader and a step table for the sign-in
+
+- **Kind:** chore
+- **What:** during a sign-in (`login`, and the UI's sign-in, in
+  `cmd/apron-tui/signin.go`, `login.go`, `schemes.go`) the keys are read
+  by several readers, each started and stopped around one wait (the
+  guards around each server call, the replace question and the drain
+  before it, the token-lock wait, the early stop before the store), each
+  with its own rule for `Ctrl+C`, `Ctrl+D` and `Esc`, passing what it saw
+  on through flags (`keyCancel`, `guardCancel`, `replaceCancel`); and a
+  `SIGINT` takes another path through `ctx`. fix/login-replace-ctrl-c
+  (#486) fixed a dozen bugs at the seams between them, each found by the
+  review of the fix before it: a key at a handover, a repeat key after a
+  late one, a signal and a key deciding differently, a wait no reader
+  covered. Left for this rewrite, from #486's last re-check: a `SIGINT`
+  in the token-lock wait with a token that is the only copy prints the
+  saving line, then the replace question ends at once as a no (a key
+  there shows the question); with `--register` a repeat key after a kept
+  sign-in is read at the lock wait (token saved, then cancelled) where
+  plain `login` drops it; a cancel key in the instant between the
+  question's drain and its prompt read answers it; and `"\x03\x03"` in
+  one read counts as one press.
+- **Proposal:** one reader for the whole sign-in, and the sign-in's step
+  held in one place (connecting, a prompt, waiting for the server, the
+  server done, saving a token that is the only copy, the replace
+  question, done). A cancel key and a `SIGINT` become one event; one
+  table maps step × event to what happens (cancel the step, say it is
+  kept, say it is being saved and wait, answer the prompt, ignore), and
+  prompts take their keys from the reader. Start with a short design
+  note listing the table, with every rule #486's brief
+  (`docs/briefs/fix-login-replace-ctrl-c.md`, F1 to F9) and NOTES N54,
+  N55 and N59 decided, for the user to check.
+- **Why later:** the user chose it on 2026-12-20, to land #486 first; it
+  rewrites the sign-in's key handling (about 400 to 600 lines) on the
+  path conformance checks.
+- **Done when:** the sign-in has one key reader, a table test covers
+  every step × event cell, #486's tests pass unchanged, and `make
+  conform` passes.
 
 ### End-to-end sign-in tests with a browser
 

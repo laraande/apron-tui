@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -89,6 +90,21 @@ type loginEnv struct {
 	// silent reports a connection that heard nothing for too long
 	// (docs/DESIGN.md §7.3 step 9); nil: (*client.Bare).Silent.
 	silent func(*client.Bare) bool
+	// afterFinish is a test hook: called when a page sign-in's finish has
+	// been answered, while its guard still reads the keys; nil: none.
+	afterFinish func()
+	// afterLock is a test hook: called when the token lock has been taken
+	// while the reader of its wait still runs; nil: none.
+	afterLock func()
+	// afterLockWait is a test hook: called when a lock wait's reader has
+	// ended, with the keys it left; nil: none.
+	afterLockWait func(keys <-chan []byte)
+	// keyRead is a test hook: called when a guard or a lock wait's reader
+	// has read a key, before it acts on it; nil: none.
+	keyRead func()
+	// lockWaiting is a test hook: called once the reader of a lock wait
+	// runs, before the lock is awaited; nil: none.
+	lockWaiting func()
 	// sessionGuest: the sign-in runs from inside the UI, whose session
 	// signs in after it. A guest that cannot get a token is then left
 	// to the session to make (B12, N118).
@@ -385,11 +401,25 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	// with --replace; without a terminal nobody is asked.
 	var ask func(string, error, string) bool
 	var asking atomic.Bool // the replace question is open
+	// F5: the key reader stops after the first question (B6), so a second
+	// one, after another login run changed the account again, could not be
+	// answered: it is not asked, and the save ends as when nobody can be
+	// asked (below).
+	var answered bool
+	var unasked *skippedQuestion
+	keysRead := s.raw // the key reader still runs (a question may follow)
 	switch {
 	case s.flags.replace:
 		ask = func(string, error, string) bool { return true }
 	case s.raw:
 		ask = func(stored string, readErr error, newUser string) bool {
+			if answered || !keysRead {
+				// The reader has stopped (a question was answered, or none
+				// was expected): nobody could answer this one.
+				unasked = &skippedQuestion{stored, readErr}
+				return false
+			}
+			answered = true
 			asking.Store(true)
 			yes := s.askReplace(ctx, stored, readErr, newUser)
 			if ctx.Err() == nil {
@@ -400,6 +430,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 			}
 			// B6: the last question has ended (found by the M2.3d2
 			// code review).
+			keysRead = false
 			s.stopKeys()
 			return yes
 		}
@@ -408,8 +439,9 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		// No question is left: the reader stops now, so a key typed while
 		// the account is stored is left for the UI (M2.3d1's review). An
 		// account that turns into another user's meanwhile (a login run
-		// at the same time) then asks with no keys to read, which is a
-		// no.
+		// at the same time) is not asked about with no keys to read: it
+		// ends with the no-terminal lines (F5).
+		keysRead = false
 		s.stopKeys()
 	}
 	// B7 (slice M2.3d2): a guest's token, or a new one a token sign-in's
@@ -424,6 +456,17 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	saveCtx, stopSaying, release := ctx, func() bool { return true }, func() {}
 	said := make(chan struct{}) // closed when the saving line is done
 	keep := lost
+	s.keepToken = keep
+	var sayOnce sync.Once
+	saving := func() {
+		sayOnce.Do(func() {
+			if res.m == methodGuest {
+				e.Printf("The guest's token is being saved: it is the only way back into this account. Wait...")
+				return
+			}
+			e.Printf("The new token is being saved: it is the only way back into this account. Wait...")
+		})
+	}
 	if keep {
 		// A second Ctrl+C, a SIGINT once the reader has stopped, must
 		// not kill the process before the store ends either (found by
@@ -438,14 +481,13 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 				// sign-in is cancelled (below).
 				return
 			}
-			if res.m == methodGuest {
-				e.Printf("The guest's token is being saved: it is the only way back into this account. Wait...")
-				return
-			}
-			e.Printf("The new token is being saved: it is the only way back into this account. Wait...")
+			saving()
 		})
 	}
-	err := saveAccount(saveCtx, store, s.addr, acct, ask)
+	// F6: see lockWithKeys.
+	var lockKey atomic.Bool // a cancel key ended the wait
+	lock := s.lockWithKeys(store, func() bool { return keysRead }, s.cancelsBeforeQuestion, keep, saving, &lockKey)
+	err := saveAccountWith(saveCtx, lock, acct, ask)
 	if !stopSaying() {
 		// The line has started: it ends before anything after it is
 		// written, and before the UI has the terminal back (found by the
@@ -456,17 +498,30 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	s.stopKeys()
 	var oe *auth.OtherUserError
 	var ue *unreadableError
+	if unasked != nil && errors.Is(err, errNotReplaced) && ctx.Err() == nil {
+		// F5: the question that was not asked ends as when nobody can be
+		// asked.
+		if unasked.readErr != nil {
+			err = &unreadableError{unasked.readErr}
+		} else {
+			err = &auth.OtherUserError{Stored: unasked.stored}
+		}
+	}
 	switch {
 	case err != nil && ctx.Err() != nil && !keep:
 		// A signal during the question or the wait for the lock.
+		return s.cancelled()
+	case err != nil && lockKey.Load() && !keep:
+		// F6: a cancel key during the wait for the lock.
 		return s.cancelled()
 	case errors.As(err, &oe):
 		o := s.fail("not stored: the stored account of this server is @%s's. --replace replaces it.", sanitize.Ident(oe.Stored))
 		s.warnLost(lost, you.UserID)
 		return o
 	case errors.As(err, &ue):
-		// F6: the file broke after the check before connecting, and
-		// nobody could be asked.
+		// The file broke after the check before connecting (the rule of
+		// the older F6 of the unreadable-file brief), and nobody could be
+		// asked.
 		o := s.fail("not stored: %s", sanitize.Line(ue.err.Error()))
 		e.Printf("login: --replace writes over it, or apron-tui logout %s removes it.", cmdAddr(s.addr))
 		noteQuery(e, s.addr) // the command is not in the outcome
@@ -475,6 +530,12 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	case errors.Is(err, errNotReplaced) && ctx.Err() != nil:
 		// A signal during the question: cancelled, with nothing stored
 		// (found by the d2 fix PR's code review).
+		o := s.cancelled()
+		s.warnLost(lost, you.UserID)
+		return o
+	case errors.Is(err, errNotReplaced) && s.replaceCancel:
+		// Ctrl+C, Ctrl+D or Esc at the question: cancelled, as after a
+		// signal there.
 		o := s.cancelled()
 		s.warnLost(lost, you.UserID)
 		return o
@@ -518,6 +579,93 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	return signInOutcome{user: you, guest: acct.Scheme == "guest"}
 }
 
+// lockWithKeys returns the way the token lock of s.addr is taken while the
+// reader of s.keys still runs (readKeys; a replace question may follow, or
+// none does and a cancel key still must act): raw mode has turned off the
+// terminal's own Ctrl+C, so a reader of the keys runs for the wait only,
+// never while a question reads them. A key for which cancels says yes
+// (a replace sign-in drops a repeat key after a kept sign-in:
+// cancelsBeforeQuestion; --register's waits, which no question follows,
+// read every cancel key: isCancelKey) sets *pressed and either ends the
+// wait at once by cancelling the wait's own context, never the sign-in's,
+// or, with keep (the new token is already out there and must be saved:
+// N55, N59), calls saying, and the wait goes on; a question that follows
+// is still asked.
+func (s *pageSignIn) lockWithKeys(store *auth.Store, readKeys func() bool, cancels func([]byte) bool, keep bool, saying func(), pressed *atomic.Bool) func(context.Context) (*auth.Held, error) {
+	return func(ctx context.Context) (*auth.Held, error) {
+		if !readKeys() {
+			return store.Lock(ctx, s.addr)
+		}
+		lctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop, done := make(chan struct{}), make(chan struct{})
+		go func() {
+			defer close(done)
+			for {
+				select {
+				case <-stop:
+					return
+				case b, ok := <-s.keys:
+					if !ok {
+						return
+					}
+					if s.env.keyRead != nil {
+						s.env.keyRead()
+					}
+					if !cancels(b) {
+						continue // typed ahead of any question: dropped
+					}
+					pressed.Store(true)
+					if keep {
+						saying()
+						continue
+					}
+					cancel()
+					return
+				}
+			}
+		}()
+		if s.env.lockWaiting != nil {
+			s.env.lockWaiting()
+		}
+		h, err := store.Lock(lctx, s.addr)
+		if err == nil && s.env.afterLock != nil {
+			s.env.afterLock()
+		}
+		close(stop)
+		<-done
+		if s.env.afterLockWait != nil {
+			s.env.afterLockWait(s.keys)
+		}
+		if err == nil && !keep && pressed.Load() {
+			// The key came as the lock was taken: it still cancels.
+			h.Unlock()
+			return nil, context.Canceled
+		}
+		return h, err
+	}
+}
+
+// holdSaving keeps a save that must finish (N55, N59: a token that is the
+// only way back) through a signal, as finishLogin's B7 hold does: it
+// returns the context to wait on, which a signal does not cancel, and done,
+// which ends the hold. A signal says it with saying (the line ends before
+// done returns), and a second one does not kill the process meanwhile.
+func holdSaving(ctx context.Context, saying func()) (saveCtx context.Context, done func()) {
+	release := interrupts.hold()
+	said := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(said)
+		saying()
+	})
+	return context.WithoutCancel(ctx), func() {
+		if !stop() {
+			<-said
+		}
+		release()
+	}
+}
+
 // finishAdd ends a run that added a passkey to the stored account
 // (docs/DESIGN.md §7.2). The account stays; a token the finish returned
 // replaces the stored one.
@@ -530,7 +678,25 @@ func finishAdd(ctx context.Context, s *pageSignIn, cfgDir string, res signInResu
 	}
 	// N59: the account has a passkey now; a token the finish (or the
 	// passkey sign-in before it) returned replaces the stored one.
-	if err := notePasskey(ctx, store, s.addr, res.you.UserID, res.token, offers(res.server, "token")); err != nil {
+	// F9, N59: a cancel key while the lock is awaited cannot cancel: the
+	// server added the passkey already (and a token it returned replaces
+	// the stored one). It says so, and the save finishes.
+	tokenSaved := res.token != "" && offers(res.server, "token")
+	var sayOnce sync.Once
+	saying := func() {
+		sayOnce.Do(func() {
+			if tokenSaved {
+				e.Printf("The passkey was added; its token is being saved. Wait...")
+				return
+			}
+			e.Printf("The passkey was added; the stored account is being updated. Wait...")
+		})
+	}
+	lock := s.lockWithKeys(store, func() bool { return s.raw }, isCancelKey, true, saying, new(atomic.Bool))
+	saveCtx, endHold := holdSaving(ctx, saying)
+	err := notePasskeyWith(saveCtx, lock, res.you.UserID, res.token, offers(res.server, "token"))
+	endHold()
+	if err != nil {
 		return s.fail("the stored account could not be updated: %s", sanitize.Line(err.Error()))
 	}
 	e.Printf("Added a passkey to @%s.", sanitize.Ident(res.you.UserID))
@@ -547,7 +713,12 @@ func finishAdd(ctx context.Context, s *pageSignIn, cfgDir string, res signInResu
 // a token for this user is then an *auth.OtherUserError, not dropped
 // silently.
 func notePasskey(ctx context.Context, store *auth.Store, addr, user, token string, tokens bool) error {
-	h, err := store.Lock(ctx, addr)
+	return notePasskeyWith(ctx, func(ctx context.Context) (*auth.Held, error) { return store.Lock(ctx, addr) }, user, token, tokens)
+}
+
+// notePasskeyWith is notePasskey with the way the token lock is taken.
+func notePasskeyWith(ctx context.Context, lock func(context.Context) (*auth.Held, error), user, token string, tokens bool) error {
+	h, err := lock(ctx)
 	if err != nil {
 		return err
 	}
@@ -589,6 +760,12 @@ func (s *pageSignIn) mayAskReplace(user string) bool {
 	return err != nil || ok && old.UserID != "" && old.UserID != user && !auth.Replaceable(old)
 }
 
+// skippedQuestion is a replace question that was not asked (F5).
+type skippedQuestion struct {
+	stored  string
+	readErr error
+}
+
 // errNotReplaced: the user kept the stored account of another user.
 var errNotReplaced = errors.New("the stored account was kept")
 
@@ -608,10 +785,15 @@ func (u *unreadableError) Unwrap() error { return u.err }
 // asking: the account is read again afterwards, and a change meanwhile to
 // yet another user is asked about again.
 func saveAccount(ctx context.Context, store *auth.Store, addr string, a auth.Account, ask func(stored string, readErr error, newUser string) bool) error {
+	return saveAccountWith(ctx, func(ctx context.Context) (*auth.Held, error) { return store.Lock(ctx, addr) }, a, ask)
+}
+
+// saveAccountWith is saveAccount with the way the token lock is taken.
+func saveAccountWith(ctx context.Context, lock func(context.Context) (*auth.Held, error), a auth.Account, ask func(stored string, readErr error, newUser string) bool) error {
 	confirmed := ""
 	confirmedFile := false
 	for {
-		h, err := store.Lock(ctx, addr)
+		h, err := lock(ctx)
 		if err != nil {
 			return err
 		}

@@ -37,12 +37,17 @@ type pageSignIn struct {
 	// The welcome's glyphs and color, as the UI's (displayFlags).
 	ascii, noColor bool
 
-	keys      <-chan []byte // the terminal's input, read by one goroutine
-	raw       bool          // the terminal is in raw mode
-	kept      string        // the user whose stored account was kept
-	keptFile  bool          // the account file that does not read was kept
-	server    proto.Server
-	keyCancel atomic.Bool // a cancel key was pressed outside a prompt
+	keys          <-chan []byte // the terminal's input, read by one goroutine
+	raw           bool          // the terminal is in raw mode
+	kept          string        // the user whose stored account was kept
+	keptFile      bool          // the account file that does not read was kept
+	replaceCancel bool          // Ctrl+C, Ctrl+D or Esc answered the replace question
+	server        proto.Server
+	keyCancel     atomic.Bool // a cancel key was pressed outside a prompt
+	guardCancel   atomic.Bool // a guard took a cancel key in this sign-in; reset by the first key dropped for it
+	// keepToken: the new token is the only copy (N55): a cancel key typed
+	// before the replace question does not end the sign-in unasked.
+	keepToken bool
 
 	store       *auth.Store
 	stored      auth.Account // the stored account, if any
@@ -192,6 +197,12 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		gctx, end = s.guard(ctx)
 		b, err = s.dial(gctx)
 		end()
+		if err == nil && s.keyCancel.Load() {
+			// As after the first dial: a cancel key read as the redial
+			// ended still cancels, before anything is sent.
+			b.Close()
+			err = errCancelled
+		}
 		if err != nil {
 			return signInResult{}, err
 		}
@@ -258,8 +269,35 @@ func (s *pageSignIn) add(ctx context.Context, b **client.Bare) (signInResult, er
 		if ar.You.UserID != s.adding {
 			return errors.New("the passkey signed in @" + sanitize.Ident(ar.You.UserID).String() + ", not @" + sanitize.Ident(s.adding).String() + "; nothing was added, and the stored account was not changed")
 		}
-		if err := notePasskey(ctx, s.store, s.addr, ar.You.UserID, ar.Token, offers(srv, "token")); err != nil {
+		// F9, N59: the server returned a new token, and apron-go stops
+		// accepting the stored one, so a cancel key during the lock's wait
+		// still saves it (N55): the line, the wait goes on, and the
+		// sign-in is cancelled once it is stored, before the new
+		// passkey's link. With no token to keep, the key cancels the wait.
+		keep := ar.Token != "" && offers(srv, "token")
+		var pressed atomic.Bool
+		var sayOnce sync.Once
+		saving := func() {
+			sayOnce.Do(func() {
+				s.e.Printf("The new token is being saved: it is the only way back into this account. Wait...")
+			})
+		}
+		lock := s.lockWithKeys(s.store, func() bool { return s.raw }, isCancelKey, keep, saving, &pressed)
+		saveCtx, endHold := ctx, func() {}
+		if keep {
+			// A signal keeps the token too (N55): the wait goes on.
+			saveCtx, endHold = holdSaving(ctx, saving)
+		}
+		err = notePasskeyWith(saveCtx, lock, ar.You.UserID, ar.Token, offers(srv, "token"))
+		endHold()
+		if err != nil {
+			if pressed.Load() && !keep || ctx.Err() != nil && !keep {
+				return errCancelled
+			}
 			return errors.New("the stored account could not be updated: " + err.Error())
+		}
+		if pressed.Load() || ctx.Err() != nil {
+			return errCancelled
 		}
 		s.e.Printf("Now the new passkey: a second link follows. Finish it within a few minutes; the server may not count the sign-in for longer.")
 		return nil
@@ -411,6 +449,11 @@ func (s *pageSignIn) round(ctx context.Context, b **client.Bare, only *page) (ar
 	if ar.You == nil || ar.You.UserID == "" {
 		return proto.AuthResult{}, proto.Server{}, page{}, fin, errors.New("the server's sign-in result has no identity")
 	}
+	if s.env.afterFinish != nil {
+		s.env.afterFinish()
+	}
+	end() // the guard has read what it will read
+	s.keptAfterKey()
 	return ar, srv, pg, fin, nil
 }
 
@@ -541,8 +584,12 @@ func (s *pageSignIn) guard(ctx context.Context) (context.Context, func()) {
 				if !ok {
 					return
 				}
-				if bytes.ContainsAny(b, "\x03\x04") || string(b) == "\x1b" {
+				if s.env.keyRead != nil {
+					s.env.keyRead()
+				}
+				if isCancelKey(b) {
 					s.keyCancel.Store(true)
+					s.guardCancel.Store(true)
 					cancel()
 					return
 				}
@@ -558,6 +605,21 @@ func (s *pageSignIn) guard(ctx context.Context) (context.Context, func()) {
 		close(stop)
 		<-done
 		cancel()
+	}
+}
+
+// keptAfterKey handles a cancel key a guard read after the server had
+// signed in (the sign-in succeeded): the sign-in happened (an invite may
+// be used up, a code is used, an account may be made), so it is kept
+// rather than lost, with a line, and the key cancels nothing later; one
+// pressed again at a prompt still does. N54: the code of a finish that was
+// answered is used up, so a key cannot undo it. N59: an addition goes on
+// to register after a kept finish; its token was stored at once. direct
+// and round use it.
+func (s *pageSignIn) keptAfterKey() {
+	if s.keyCancel.Load() {
+		s.keyCancel.Store(false)
+		s.e.Printf("The server had already signed in when the key was pressed: the sign-in is kept.")
 	}
 }
 
@@ -898,14 +960,36 @@ func hostOf(s string) string {
 
 // askReplace asks whether to replace the stored account of another user
 // (S-M5). Call it only with the terminal in raw mode. A ctx that ends
-// (a signal) is a no.
+// (a signal) is a no. Ctrl+C, Ctrl+D or a lone Esc (isCancelKey) is a no
+// too, and sets s.replaceCancel: the sign-in is cancelled, as the other
+// prompts read these keys (docs/DESIGN.md §7.1). One read during the wait
+// for the token lock that kept the new token (F6, N55) is read there and
+// does not cancel the question, which is still asked. One typed before the
+// question, after the last guard ended (the "Signed in as" line), cancels
+// too, without the question; the wait for the token lock reads them by the same rule
+// (cancelsBeforeQuestion). A cancel key is dropped, and the question
+// asked, when a guard took one in this sign-in and the sign-in still went
+// on (s.guardCancel): the server had already signed in, the kept line was
+// printed, and the key is the user pressing it again. With the only copy
+// of the new token (s.keepToken, N55) a cancel key typed before the
+// question is dropped too: the question is asked, and a cancel key at it
+// cancels. Other keys typed before the question are dropped. A closed key channel is a plain no.
 func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr error, newUser string) bool {
 	s.kept, s.keptFile = stored, readErr != nil
-	// Keys typed before the question (while "Signing in..." showed) are
-	// not its answer.
+	// Keys typed before the question, after the last guard ended, are
+	// not its answer, but a cancel key among them still cancels: raw
+	// mode turns off the terminal's own Ctrl+C. The wait for the token
+	// lock has its own reader (finishLogin), which a key typed then
+	// reaches first; this drain takes what is left (the keys of the
+	// "Signed in as" line, or of a lock that was free). Both decide by
+	// cancelsBeforeQuestion.
 	for drained := false; !drained; {
 		select {
-		case _, ok := <-s.keys:
+		case b, ok := <-s.keys:
+			if ok && s.cancelsBeforeQuestion(b) && !s.keepToken {
+				s.replaceCancel = true
+				return false
+			}
 			drained = !ok // stdin ended: nothing more will come
 		default:
 			drained = true
@@ -930,7 +1014,55 @@ func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr erro
 	case <-ctx.Done():
 	}
 	s.newline()
+	if ok && isCancelKey(b) {
+		s.replaceCancel = true
+		return false
+	}
 	return ok && isYes(b)
+}
+
+// cancelsBeforeQuestion reports a key read, typed before the replace
+// question and after the last guard ended, that cancels the sign-in: a
+// cancel key, unless a guard took one in this sign-in and it went on (the
+// server had already signed in): then it is that key pressed again, and
+// is dropped (only the first: a later one is a new press). The drain in
+// askReplace and the reader of the wait for the token lock (finishLogin)
+// both decide by this.
+func (s *pageSignIn) cancelsBeforeQuestion(b []byte) bool {
+	if !isCancelKey(b) {
+		return false
+	}
+	// The first key after a kept sign-in is the press repeated; the
+	// next one is a new press.
+	return !s.guardCancel.CompareAndSwap(true, false)
+}
+
+// isCancelKey reports a key read that cancels a raw-mode prompt: one that
+// holds Ctrl+C or Ctrl+D, or a lone Esc (docs/DESIGN.md §7.1). The scheme
+// prompt (ask, schemes.go), guard and askReplace read it here; the token
+// and redirect prompts read theirs in auth.PasteReader.Feed.
+func isCancelKey(b []byte) bool {
+	if bytes.ContainsAny(b, "\x03\x04") || string(b) == "\x1b" {
+		return true
+	}
+	// An Esc followed by a control byte in the same read (a phone's Esc,
+	// then Enter) is a lone Esc, as auth.PasteReader.Feed reads it, but
+	// not inside a bracketed paste, which Feed does not read it in.
+	const pasteStart, pasteEnd = "\x1b[200~", "\x1b[201~"
+	inPaste := false
+	for i := 0; i < len(b); i++ {
+		switch {
+		case bytes.HasPrefix(b[i:], []byte(pasteStart)):
+			inPaste = true
+			i += len(pasteStart) - 1
+		case bytes.HasPrefix(b[i:], []byte(pasteEnd)):
+			inPaste = false
+			i += len(pasteEnd) - 1
+		case !inPaste && b[i] == 0x1b && i+1 < len(b) && auth.EscEndsLone(b[i+1]):
+			return true
+		}
+	}
+	return false
 }
 
 // isYes reports a y or Y alone, or followed by Enter in the same read (a

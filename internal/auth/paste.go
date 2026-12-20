@@ -240,11 +240,19 @@ func (p *PasteReader) sequence() seqResult {
 		if p.inPaste {
 			return seqOther
 		}
-		if s[1] < 0x20 || s[1] == 0x7f {
+		if EscEndsLone(s[1]) {
 			return seqLoneEsc
 		}
 		return seqOther // Alt+key
 	}
+}
+
+// EscEndsLone reports whether an Esc followed by next is a lone Esc (a
+// cancel) and not the start of an escape sequence: next is a control
+// byte, as the Enter that a phone sends after Esc. An Esc followed by
+// Esc is one too, as the classifier reads it.
+func EscEndsLone(next byte) bool {
+	return next < 0x20 || next == 0x7f || next == 0x1b
 }
 
 // onlyLineBreaks reports a rest of a read that holds nothing but line
