@@ -767,9 +767,11 @@ func first(d []rune) *rune {
 	return &d[0]
 }
 
-// bodyHeight is the rows above the rule: the sidebar's and, with it, the
+// bodyHeight is the rows above the rule (or the reply bar and the input): the sidebar's and, with it, the
 // pane's. An open question takes none: it is in the status bar.
-func (m *Shell) bodyHeight() int { return m.height - 2 - m.inputHeight() - m.replyBarHeight() }
+func (m *Shell) bodyHeight() int {
+	return m.height - 1 - m.ruleRows() - m.inputHeight() - m.replyBarHeight()
+}
 
 // asking reports whether a question is open (paste.go): the status bar
 // then asks it.
@@ -849,7 +851,8 @@ func dimRange(r inputRow, from, to int, spans []runSpan) line {
 }
 
 // inputMore is what the rule above the input says of the rows out of view
-// (decision 2A): "↑ 5 more · ↓ 2 more"; "" when all show.
+// (decision 2A): "↑ 5 more · ↓ 2 more"; "" when all show. The compact
+// layout, which has no rule, shows it on the status bar (moreOnStatus).
 func (m *Shell) inputMore(w, h int) string {
 	rows, _, _, top := m.inputShape(w, h)
 	n := min(len(rows), inputMax(h))

@@ -126,7 +126,11 @@ and your replies; reactions come in the next versions. What it has:
   sends to the room in view. `Ctrl+J` (or `Shift+Enter` and `Alt+Enter`,
   where the terminal sends them) starts a new line; the input grows with
   its text up to a third of the screen, and then the rule above it says
-  how many lines are out of view (`↑ 5 more`). `←`/`→` move in the text,
+  how many lines are out of view (`↑ 5 more`); on a screen of 4 to 7
+  rows, which has no rule, the input shows one line, and the status bar
+  says how many are out of view at its right, where the key hint goes
+  (**Layouts by width** says what keeps its place there). `←`/`→` move
+  in the text,
   `↑`/`↓` move between its lines, `Backspace` (or `Ctrl+H`) deletes, and
   `Ctrl+U` deletes the line the cursor is on. Each room keeps its own
   draft while apron-tui runs.
@@ -548,7 +552,8 @@ and your replies; reactions come in the next versions. What it has:
   (ASCII `o`) at the end of its sidebar row and its name in bold; mentions
   of you show as a count instead, `(2)`, or `(2+)` when there may be more
   than apron-tui has seen. `…` means the room is still catching up.
-  Without a sidebar, the header says `3 unread elsewhere`. An unread room
+  Without a sidebar, the header says `3 unread elsewhere` (from 8 rows:
+  the compact layout of 4 to 7 rows has no header). An unread room
   opens with a red `new messages` rule in the upper part of the pane, above
   the first message you have not read; a room you had open earlier gets
   it when its new messages arrive, unless you move through the messages
@@ -645,7 +650,20 @@ and your replies; reactions come in the next versions. What it has:
 
 - **Layouts by width:** from 90 columns a sidebar of 24 columns; from 60 a
   narrow one of 14; below 60 no sidebar and a one-line header instead;
-  below 30 columns or 8 rows, only `apron-tui: terminal too small`.
+  from 8 rows the room header and a rule above the input; at 4 to 7 rows
+  (a phone in landscape with the keyboard up) a compact layout of the
+  pane, a one-line input and the status bar, with the count of a long
+  draft's rows out of view (`↑ 2 more`) at the status bar's right, where
+  the key hint goes (a question, a notice, the away hint, a warning, a
+  menu, the completion list of `/`, `#`, `@` and `:`, and the overlays
+  keep their own keys there). Where the count and the server's name do
+  not both fit, the count takes the name's place, never the place of
+  the reason or `Ctrl+T now` shown while the server is not connected:
+  the count shows beside those when it fits and gives way to them when
+  it does not.
+  Under 60 columns nothing there names the room: the switcher (`←`)
+  does. Below 30 columns or 4 rows, only `apron-tui: terminal too
+  small`.
 - **The status bar** (the last row): the mode badge, the connection state
   of the server (`live`, `reconnecting`, `signed out`, ...), its name, and
   a key hint. What does not fit on a narrow screen is dropped from the

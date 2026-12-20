@@ -355,7 +355,8 @@ func TestSwitcherGolden(t *testing.T) {
 func TestSwitcherSizes(t *testing.T) {
 	servers, ev := roomServers()
 	for w := minWidth; w <= 110; w += 7 {
-		for h := minHeight; h <= 30; h += 3 {
+		// Each compact height (4 to 7 rows) and the full layout's first.
+		for h := minHeight; h <= 30; h += 1 + 2*b2i(h >= fullHeight) {
 			m := shellWith(Options{}, w, h, servers, ev...)
 			keys(m, "ctrl+k")
 			for range 15 {
