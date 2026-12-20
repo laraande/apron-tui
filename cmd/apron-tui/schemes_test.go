@@ -842,7 +842,7 @@ func TestLoginStoredTokenChangedMeanwhile(t *testing.T) {
 			c := srv.Accept()
 			store := auth.NewStore(sd)
 			if tt.now == nil {
-				if err := store.Remove(srv.URL, true); err != nil {
+				if _, err := store.Remove(srv.URL, true); err != nil {
 					t.Fatal(err)
 				}
 			} else {

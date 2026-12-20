@@ -292,31 +292,46 @@ func (s *Store) Busy(addr string) (bool, error) {
 // It holds the token lock while it removes, so that no sign-in saves into
 // the directory meanwhile; a waiting sign-in then finds the lock file gone
 // and fails. When another process holds the lock, Remove returns
-// ErrLockBusy, unless force: then it removes anyway. That process's
-// Signed then finds its lock is no longer the lock file of the directory,
-// writes nothing (ErrLockLost), and keeps a changed result in memory for
-// that run.
-func (s *Store) Remove(addr string, force bool) error {
+// ErrLockBusy, unless force: then it removes anyway. Once the lock file
+// is gone, that process's Signed finds its lock is no longer the lock file
+// of the directory, writes nothing (ErrLockLost), and keeps a changed
+// result in memory for that run; until then (between the account file's
+// removal and the directory's), its Signed may still save, and that file
+// goes with the directory.
+//
+// hadAccount reports whether a token may have been stored: an account file
+// was removed, whether or not it could be read or parsed (one that was
+// there may have held a token still valid on the server), or Remove was
+// forced past a holder of the lock, which may have saved one in that
+// window. Unforced, it is told from the removal itself, under the lock, so
+// a sign-in that saves just before is counted. hadAccount may be true with
+// an error, when the rest of the directory could not be removed.
+func (s *Store) Remove(addr string, force bool) (hadAccount bool, err error) {
 	dir, err := persist.CheckServerDir(s.stateDir, addr)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	l, ok, err := persist.TryLock(filepath.Join(dir, LockFile))
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer l.Unlock()
 	if !ok && !force {
-		return ErrLockBusy
+		return false, ErrLockBusy
 	}
+	// Forced past a sign-in: it may save before the directory goes.
+	hadAccount = !ok
 	// The account goes first: a crash part way leaves no token behind.
-	if err := os.Remove(filepath.Join(dir, AccountFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	switch err := os.Remove(filepath.Join(dir, AccountFile)); {
+	case err == nil:
+		hadAccount = true
+	case !errors.Is(err, fs.ErrNotExist):
+		return false, err
 	}
-	return os.RemoveAll(dir)
+	return hadAccount, os.RemoveAll(dir)
 }
 
 // Credentials is where a session's account comes from and where the result

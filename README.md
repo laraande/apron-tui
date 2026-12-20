@@ -1083,13 +1083,25 @@ and its entry in `servers.toml`. It is local only: the server is not told, and
 the token stays valid there. To end it, use what the server offers. On apron-go
 a device token does not expire; sending `/invite-device <name>` again, with
 the same name, replaces it. That does not remove a passkey or session that
-someone added while signed in with the old token. Its lines show the
-address without its query ([Server addresses](#server-addresses)).
+someone added while signed in with the old token. When only local state was
+stored (as `tail --token-stdin --resume` leaves it), it says that no account
+or token was stored, unless it went past another process's sign-in (below),
+which may have saved a token: then it names the token. When it removes the
+token but cannot remove the rest of the state, it prints the token lines,
+then the error, and keeps the server in `servers.toml`; run it again once
+the error is fixed. Its lines show the address without its query
+([Server addresses](#server-addresses)).
 
 While another apron-tui process is signing in to that server, `logout` asks
 first (`y` or `yes`, then Return; `Ctrl+C` cancels). Unless stdin and stderr are
 both terminals it does not ask: it exits 1 and removes nothing. `--yes` goes on
 without asking.
+
+Exit status: 0 when something was removed, or for `--help`; 1 when
+nothing is stored for the server, when another process is signing in
+and logout does not go on, when servers.toml could not be changed, or
+on another error; 2 for a usage error (a bad flag or address, an extra
+argument, or no address when servers.toml lists none or several).
 
 ## `apron-tui check`
 

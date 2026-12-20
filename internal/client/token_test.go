@@ -413,7 +413,7 @@ func TestTokenSignInLostLockWarns(t *testing.T) {
 	c := srv.Accept()
 	c.SendServer(tokenServer)
 	a := c.Expect("auth")
-	if err := st.Remove(srv.URL, true); err != nil {
+	if _, err := st.Remove(srv.URL, true); err != nil {
 		t.Fatal(err)
 	}
 	c.Reply(a.ID, `{"you":{"user_id":"ada","name":"Ada"},"token":"t2"}`)
