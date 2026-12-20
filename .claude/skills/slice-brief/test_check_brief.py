@@ -621,6 +621,34 @@ class Closed(Base):
         self.assertEqual(len(self.closed(part.replace('" (in part)', '" in (in part)'))), 1)
         self.assertEqual(len(self.closed(part + ' Then "A long word in an outbox row\'s error can never be read".')), 1)
 
+    def test_curly_quotes_and_an_unspaced_marker_count(self):
+        # A brief written with curly quotes names the entry as well, and
+        # "(in part)" right after the closing quote is still the marker: a
+        # missed marker would have the fix round remove an open entry.
+        curly = 'Fixes \u201cA long word in an outbox row\'s error can never be read\u201d.'
+        self.assertEqual(len(self.closed(curly)), 1)
+        self.assertEqual(self.closed(curly.replace('\u201d.', '\u201d(in part).')), [])
+
+    def test_a_fix_brief_without_a_symptom_is_refused(self):
+        text = FIX.replace("## Symptom", "## Symptoms")
+        got = check_brief.closed_problems(self.write(text, self.NAME), self.backlog)
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("--closed takes a fix brief", got[0])
+
+    def test_cli_usage_errors(self):
+        # --closed checks one thing: the brief-check flags with it, and
+        # --backlog without it, are usage errors; so is a missing brief.
+        script = os.path.join(HERE, "check_brief.py")
+        brief = self.brief(self.NAMES)
+        for args in (["--closed", "--json"], ["--closed", "--draft"], ["--closed", "--staged"],
+                     ["--closed", "--plan", self.backlog], ["--backlog", self.backlog]):
+            r = subprocess.run([sys.executable, "-I", "-B", script] + args + [brief], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, (args, r.stderr))
+            self.assertIn("--closed [--backlog", r.stderr)
+        r = subprocess.run([sys.executable, "-I", "-B", script, "--closed", brief + ".no"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("no such file", r.stderr)
+
     def test_a_slice_brief_is_refused(self):
         got = check_brief.closed_problems(self.write(GOOD), self.backlog)
         self.assertEqual(len(got), 1, got)

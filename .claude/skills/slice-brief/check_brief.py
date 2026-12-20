@@ -38,12 +38,14 @@ origin/main ref it refuses: it cannot tell which lines the branch adds.
 --closed checks a built fix branch instead, and nothing else: each
 docs/BACKLOG.md entry the brief's Symptom names, by its whole `### `
 title in double quotes (whitespace runs and line breaks count as one
-space), must be gone from BACKLOG. The brief-to-pr workflow's checks run
-it: the fixed entry still listed came up in the reviews of 6 of 9 fix
-PRs (docs/TOOLING.md, 2026-12-20). A title named without quotes, or
-outside the Symptom, is not read; nor is one followed by " (in part)",
-an entry the fix closes only in part and leaves listed. --backlog defaults to BACKLOG.md
-beside the brief's docs/ folder, as --plan does.
+space; curly double quotes count as straight ones), must be gone from
+BACKLOG. The brief-to-pr workflow's checks run it: the fixed entry
+still listed came up in the reviews of 6 of 9 fix PRs (#476, #481,
+#486, #487, #489, #490). A title named without quotes, or outside the
+Symptom, is not read; nor is one followed by "(in part)" (a space
+before it or none), an entry the fix closes only in part and leaves
+listed. --backlog defaults to BACKLOG.md in the docs/ folder the brief
+is in, as --plan does.
 
 Exit status 0 with no output (or the brief as JSON with --json) when the
 brief passes; 1 with one problem per line on stderr when it does not; 2 on
@@ -560,7 +562,7 @@ IN_PART = "(in part)"
 def closed_problems(path, backlog_path):
     """For --closed: one problem per BACKLOG entry the fix brief's Symptom
     names, in double quotes and whole, that backlog_path still lists. A
-    title followed by " (in part)" names an entry the fix closes only in
+    title followed by "(in part)" names an entry the fix closes only in
     part, which stays (updated); the same title named again without it
     still counts."""
     with open(path, encoding="utf-8") as f:
@@ -568,17 +570,16 @@ def closed_problems(path, backlog_path):
     if not FIX_ID.match(os.path.basename(path)[:-3] if path.endswith(".md") else "") or "Symptom" not in b["body"]:
         return ["--closed takes a fix brief (docs/briefs/fix-<slug>.md, with a ## Symptom)"]
     symptom = " ".join(" ".join(b["body"]["Symptom"]).split())
+    symptom = symptom.replace("\u201c", '"').replace("\u201d", '"')
     with open(backlog_path, encoding="utf-8") as f:
         titles = backlog_titles(f.read())
     problems = []
     for t in titles:
-        quoted = '"%s"' % t
-        named = [i for i in range(len(symptom)) if symptom.startswith(quoted, i)]
-        whole = [i for i in named if not symptom.startswith(" " + IN_PART, i + len(quoted))]
-        if t and whole and t not in [p[1] for p in problems]:
-            problems.append(("the Symptom names the docs/BACKLOG.md entry \"%s\", which is still listed: "
-                             "the fix removes the entry it closes" % t, t))
-    return [p[0] for p in problems]
+        named = re.finditer(r'(?="%s"(\s?%s)?)' % (re.escape(t), re.escape(IN_PART)), symptom)
+        if t and t not in problems and any(m.group(1) is None for m in named):
+            problems.append(t)
+    return ["the Symptom names the docs/BACKLOG.md entry \"%s\", which is still listed: "
+            "the fix removes the entry it closes" % t for t in problems]
 
 
 def main(argv):
