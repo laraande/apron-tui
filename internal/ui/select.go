@@ -407,10 +407,12 @@ func (m *Shell) enterSelect() {
 	// selection, so open leaves it when R becomes known (found by the code
 	// and spec reviews). Without one, open still places it by B2 (found by
 	// the re-check).
-	if len(m.postsAt(m.cur)) > 0 {
+	// A save drawn under its message is no such post (M3.5a2).
+	bottom := len(m.bottomPostsAt(m.cur)) > 0
+	if bottom {
 		m.pv.moved, m.pv.late = true, false
 	}
-	if p := m.panes[m.cur]; m.pv.held && p != nil && p.divK >= 0 && len(m.postsAt(m.cur)) == 0 {
+	if p := m.panes[m.cur]; m.pv.held && p != nil && p.divK >= 0 && !bottom {
 		// Opened at the divider: selection starts on the first unread
 		// message, where the pane is (the M2.2f mockup). With posts
 		// unsent, Up reaches the newest of them first (V-UX-14): the

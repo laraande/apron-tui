@@ -146,7 +146,8 @@ and your replies; reactions come in the next versions. What it has:
   `Ctrl+C` with unsent messages asks in the status bar
   `quit and drop 2 unsent? y/N`; a second
   `Ctrl+C` quits too, and the unsent messages are lost.
-- **A line that starts with `/`** is a command. The commands that run
+- **A line that starts with `/`** is a command (not while you edit a
+  message: see Editing). The commands that run
   in apron-tui are `/add-server <address>` (above), `/read` and
   `/read all` (under "Unread messages", below), `/reconnect` (as
   `Ctrl+T`, under "Other keys"), `/mouse` (as `Ctrl+Y`, under "Mouse"),
@@ -650,10 +651,11 @@ and your replies; reactions come in the next versions. What it has:
   for moving through messages once they are there), `ROOMS` (the sidebar
   cursor), `SWITCH` (the room switcher), and the overlays `HELP`,
   `PREFS`, `SERVER` (the server panel) and `VIEW` (a message as text).
-  `Esc` switches between
+  `EDIT` (editing your message: see Editing). `Esc` switches between
   them (while you reply, the first `Esc` cancels the reply: see
-  Replies), and so does `Up` in an empty input; `i` returns to the
-  input. `Esc` never deletes what you typed.
+  Replies; while you edit, it cancels the edit: see Editing), and so
+  does `Up` in an empty input; `i` returns to the input. `Esc` never
+  deletes what you typed.
 - **Replies:** in selection mode, `r` on a message makes what you type a
   reply to it: the badge says `REPLY → <name>`, and a dim bar above the
   input says `↪ reply to <name>: “first line…” (Esc cancels)`. `Enter`
@@ -663,6 +665,22 @@ and your replies; reactions come in the next versions. What it has:
   mode. The reply stays with the room's draft when you switch rooms and
   back. `r` on a deleted message says `can't reply to a deleted
   message`.
+- **Editing:** in selection mode, `e` on your own message puts its text
+  into the input to change it, where the server allows editing: the
+  badge says `EDIT` and a dim bar above the input says `✎ editing your
+  message (Esc cancels)`. What you had typed, and its reply, are set
+  aside and come back after `Enter` or `Esc`; the edit stays with the
+  room's draft when you switch rooms and back. `Enter` saves the new
+  text (unchanged, it saves nothing; empty, it says `empty — press d to
+  delete`), and `Esc` cancels. While you edit, a line that starts with
+  `/` is text, not a command. Until the server has the new text, a dim
+  `saving…` row is under the message, which keeps its old text; if the
+  message changed meanwhile, the row says `failed: changed meanwhile —
+  e edit again · x discard`. On a selected save row `x` discards it,
+  and `e` edits again where the row offers `e edit again`. A save counts
+  as unsent. `e` says why when it
+  can't edit: `can't edit someone else's message`, `still streaming;
+  edit when it ends`, `this server doesn't allow editing` and others.
 - **Long messages:** a message or server notice over 30 lines, as drawn
   at the pane's width, is folded: it shows its first 10 lines and a dim
   row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`);

@@ -44,6 +44,23 @@ func TestHelpListsWorkingBindings(t *testing.T) {
 				t.Errorf("%s: command %s listed %v", r.name, c, in)
 			}
 		}
+		if r.capHelp != "" {
+			// A row's capability entry (M3.5a2, B14): listed only for a
+			// server that has the capability.
+			lists := func(has func(string) bool) bool {
+				for _, g := range helpGroupsFor(has) {
+					for _, e := range g.entries {
+						if e.name == r.capHelp {
+							return true
+						}
+					}
+				}
+				return false
+			}
+			if r.cap == "" || lists(func(string) bool { return false }) || lists(func(c string) bool { return c == r.cap }) != r.works {
+				t.Errorf("%s: %q not gated by %q", r.name, r.capHelp, r.cap)
+			}
+		}
 	}
 }
 
@@ -142,7 +159,7 @@ func TestHelpFilter(t *testing.T) {
 		{"", []string{"Go to or join a room", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Room by number",
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty", "The text stays",
 			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
-			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
+			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "Edit your message", "This help",
 			"Preferences", "Server panel", "Reply to the message", "View as plain text", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Edit config.toml, then apply it",
 			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "This help, or server's", "Mute or unmute this room", "Your status, on a server's heading", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
@@ -150,7 +167,7 @@ func TestHelpFilter(t *testing.T) {
 		{"add-server", []string{"Sign in to the server at <address>"}},
 		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
 		{"config", []string{"Edit config.toml, then apply it", "Read config.toml again, apply it"}},
-		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message, or load", "Newest message", "Discard unsent message", "Edit unsent message", "Reply to the message", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Back to the messages", "Mark read past unloaded messages"}},
+		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message, or load", "Newest message", "Discard unsent message", "Edit unsent message", "Edit your message", "Reply to the message", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Back to the messages", "Mark read past unloaded messages"}},
 		// m in selection and /read, /read all (slice M2.4b, B10).
 		{"/read", []string{"Mark read past unloaded messages"}},
 		// Ctrl+T and /reconnect (slice M2.4d, B10).

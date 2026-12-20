@@ -35,6 +35,7 @@ type draftState struct {
 	text  []rune
 	back  int
 	reply *replyDraft // the draft's reply (reply.go, M3.4a1 B1)
+	edit  *editDraft  // the draft is an edit of a message (edit.go, M3.5a2 B5)
 }
 
 // returnSetting is what /set return chose for this run, if anything.
@@ -262,7 +263,7 @@ func (m *Shell) keyNewline(k string) tea.Cmd {
 		if m.returnLF() {
 			return m.sendDraft()
 		}
-		if d := string(m.draft); isCommand(d) && !strings.Contains(d, "\n") {
+		if d := string(m.draft); isCommand(d) && !strings.Contains(d, "\n") && !m.editing() {
 			// A command is one line, so a \n runs it: otherwise /set
 			// return lf could not be run where Return sends a \n (found
 			// in the browser check of the mockup).
@@ -287,6 +288,9 @@ func isCommand(text string) bool {
 // sendDraft sends the draft to the current room through the outbox, runs
 // it when it is a command, or says why not and keeps it.
 func (m *Shell) sendDraft() tea.Cmd {
+	if m.editing() {
+		return m.saveEdit() // M3.5a2: Enter saves the edit; a / line is text (B9)
+	}
 	text := strings.TrimRight(string(m.draft), "\n")
 	if strings.TrimSpace(text) == "" {
 		if i := m.signInTarget(); i >= 0 && len(m.draft) == 0 {
@@ -597,11 +601,23 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		m.walk = histWalk{}
 		m.comp.closed = false
 		m.draftWent.from, m.draftWent.to = m.draftAt, m.cur
-		if d := m.drafts[m.cur]; len(d.text) > 0 {
+		d := m.drafts[m.cur]
+		if d.edit != nil {
+			// An edit parked in that room ends (M3.5a2, B5): the draft it
+			// set aside takes the typed text, which is never the
+			// message's. Changes it held are not kept, and the status
+			// bar says so (the re-check's interim, docs/BACKLOG.md).
+			delete(m.drafts, m.cur)
+			if strings.TrimRight(string(d.text), "\n") != strings.TrimRight(d.edit.loaded, "\n") {
+				cmd = m.say("your edit in "+m.roomName(m.cur.srv, m.cur.id).String()+" ended, not saved", stWarn)
+			}
+			d = d.edit.aside
+		}
+		if len(d.text) > 0 {
 			delete(m.drafts, m.cur)
 			typed := m.draft
 			m.draft, m.back, m.reply = d.text, 0, d.reply
-			cmd = m.insert("\n" + string(typed))
+			cmd = tea.Batch(cmd, m.insert("\n"+string(typed)))
 			m.back = 0
 		} else if d.reply != nil {
 			// A reply parked in the room, with no text (M3.4a1, B1): the
@@ -612,8 +628,20 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		m.inTop, m.draftAt = 0, m.cur
 		return true, cmd
 	}
-	if len(m.draft) > 0 || m.reply != nil {
-		m.drafts[m.draftAt] = draftState{m.draft, m.back, m.reply}
+	var cmd tea.Cmd
+	if m.edit != nil && m.roomOf(m.draftAt) == nil {
+		// The room gone from the list (a sign-out, the server's list): the
+		// edit ends and the draft it set aside is parked as a reply is
+		// (M3.5a2, B5); only /leave drops them (leaveAccepted). Changes it
+		// held are not kept, and the status bar says so, as above (found
+		// by the second code review).
+		if strings.TrimRight(string(m.draft), "\n") != strings.TrimRight(m.edit.loaded, "\n") {
+			cmd = m.say("your edit in "+m.roomName(m.draftAt.srv, m.draftAt.id).String()+" ended, not saved", stWarn)
+		}
+		m.endEdit()
+	}
+	if len(m.draft) > 0 || m.reply != nil || m.edit != nil {
+		m.drafts[m.draftAt] = draftState{m.draft, m.back, m.reply, m.edit}
 	} else {
 		delete(m.drafts, m.draftAt)
 	}
@@ -623,8 +651,8 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	m.comp.closed = false // another room's draft starts afresh (completion.go, B7)
 	d := m.drafts[m.cur]
 	delete(m.drafts, m.cur)
-	m.draft, m.back, m.inTop, m.draftAt, m.reply = d.text, d.back, 0, m.cur, d.reply
-	return true, nil
+	m.draft, m.back, m.inTop, m.draftAt, m.reply, m.edit = d.text, d.back, 0, m.cur, d.reply, d.edit
+	return true, cmd
 }
 
 // inputRow is one row of the input: the text of a line of the draft, or

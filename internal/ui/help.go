@@ -42,7 +42,11 @@ type helpGroup struct {
 // the completion popup (M3.1c1), in selection mode, in the sidebar cursor (M2.2d4), in the Preferences
 // (M2.2h2), in the server panel (M2.4e1), then commands once they
 // exist. In the table's order.
-func helpGroups() []helpGroup {
+func helpGroups() []helpGroup { return helpGroupsFor(func(string) bool { return true }) }
+
+// helpGroupsFor is helpGroups with the entries that need a capability
+// (a row's capHelp) listed for those has accepts (M3.5a2, B14).
+func helpGroupsFor(has func(string) bool) []helpGroup {
 	groups := []helpGroup{{title: anywhereTitle}, {title: "While typing"}, {title: "Command list (/)"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
 	for _, r := range bindings {
 		if !r.works {
@@ -64,6 +68,9 @@ func helpGroups() []helpGroup {
 		add(1, by[inReply], name)
 		add(2, by[inComplete], name)
 		add(3, by[inSelection], name)
+		if r.capHelp != "" && has(r.cap) {
+			add(3, by[inSelection], r.capHelp)
+		}
 		add(4, by[inRooms], name)
 		add(5, by[inPrefs], name)
 		add(6, by[inServer], name)
@@ -223,7 +230,9 @@ func (m *Shell) helpRows(w int) []line {
 	var groups []helpGroup
 	keyW := helpKeysMin
 	extras := false
-	for _, g := range helpGroups() {
+	s := m.current()
+	has := func(c string) bool { return s != nil && s.has(c) }
+	for _, g := range helpGroupsFor(has) {
 		var es []helpEntry
 		for _, e := range g.entries {
 			if helpMatches(e, f, ascii) {
