@@ -124,11 +124,13 @@ below says what ran and what it found. The maintainer checks:
    (`make handcheck PR=<n>`); otherwise the steps the description gives.
    `make handcheck PR=<n>` builds and runs the PR's code as your user
    (it can read your files, though its config and state start empty):
-   read an outside contributor's diff before running it. A yes to its
-   publish question closes its window and stops its server, once the
-   report is on Pages and the comment posted; after a no, or when
-   either fails, `make handcheck-close PR=<n>` does, when you are done
-   reading.
+   read an outside contributor's diff before running it. When every
+   check passed, the run closes its window and stops its server once
+   its report is on Pages and its comment posted, so do any by-hand
+   steps before you answer yes to its publish question. In every other
+   case (a failed check, a no, no comment, a run that can't be
+   published, a failed push or comment), `make handcheck-close PR=<n>`
+   does, when you are done reading.
 5. **CI is green**: `ci-ok` and `codeql-ok` are required. A docs-only PR
    runs archtest alone, and a planning-file PR archtest and the tests
    that read its files (CONTRIBUTING.md, "Pull requests and CI"); that

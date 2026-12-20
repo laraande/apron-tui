@@ -120,13 +120,18 @@ no terminal it publishes only with `PUBLISH=yes`; after a no,
   comment with its link and the start of `run.json`'s sha256. If the page
   isn't served in time or the comment fails, the run stays published, and
   `handcheck publish <run dir>` posts the comment later;
-- once the copy is pushed and the comment posted, closes the run's
-  window, every pane in it (by-hand ones too), and removes its run
-  folder, as `make handcheck-close` does, so its server stops. A no,
-  `PUBLISH=no`, `COMMENT=no`, or a failed push, page or comment keeps
-  the window open; a close that fails is printed, and the run stays
-  published. `handcheck publish <run dir>` reads only the report's
-  folder, never the run folder, and closes no window.
+- once the copy is pushed and the comment posted, and only if every
+  check passed, closes the run's window, every pane in it (by-hand
+  ones too), and removes its run folder, as `make handcheck-close`
+  does, so its server stops: do any by-hand checks before answering
+  yes. A failed check keeps the window, so its panes and server log
+  can be looked into, and so does any run whose comment was not posted
+  in this run (a no, `PUBLISH=no`, `COMMENT=no`, no terminal to ask
+  on, a run that can't be published, a refused comment, a failed push
+  or comment); a close that fails is printed, and the run stays
+  published. `handcheck publish <run dir>` takes the report's folder
+  (`reports/<name>`), never the window's run folder (`runs/<window>`)
+  that the close removes, and closes no window.
 
 The lists are on the site at `handcheck/`
 (https://laraande.github.io/apron-tui/handcheck/), linked from the
@@ -206,8 +211,8 @@ port of 127.0.0.1, and empty config and state folders for apron-tui in
 its window's run folder in the user cache directory
 (`~/Library/Caches/handcheck/runs/<window>` on macOS), replaced by the
 next run in that window and removed by `make handcheck-close`,
-`stale -close` or a run whose report is published and its comment
-posted (above), and by nothing else: a window closed another way (`rex
+`stale -close` or a passing run whose report is published and its
+comment posted (above), and by nothing else: a window closed another way (`rex
 window close`, the rex app) leaves its folder. Each window label has
 its own, so runs of parallel sessions in windows of their own leave
 each other's files alone; two runs in windows of one label (or of
@@ -237,8 +242,9 @@ leaves any others alone. Each window's server runs until then, so
 close a window when you are done with it: `make handcheck-close`, with
 the run's `PR=` (or `WINDOW=<label>` for a window named otherwise),
 closes the window and every pane in it, which stops the server (`rex
-window close` alone leaves the programs running). A run whose report is
-published and its comment posted closes its window that way itself.
+window close` alone leaves the programs running). A run whose checks
+all passed and whose report is published and its comment posted closes
+its window that way itself.
 
 A session that ends before that leaves its window open.
 `go run ./tools/handcheck stale` lists this rex session's `hc-*`
