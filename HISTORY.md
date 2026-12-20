@@ -185,6 +185,7 @@ Caught up through: 591fc514 (2026-12-20)
 - **Fixed:** `Ctrl+C`, `Ctrl+D` or `Esc` at sign-in's "Replace it?" question cancels the sign-in instead of failing it. ([#486](https://github.com/laraande/apron-tui/pull/486))
 - **Fixed:** A failed post no longer resends on its own after the connection signs in as another account and back; it waits for `R`. ([#487](https://github.com/laraande/apron-tui/pull/487))
 - **Fixed:** A terminal escape sequence in a markdown message is drawn as one `␛`, as in plain text, so it can't hide a fake mention or link. ([#490](https://github.com/laraande/apron-tui/pull/490))
+- **Fixed:** After a server signs you out or its connection ends for good, a message, a command, `/nick` or `/read` typed for it says it was not sent and keeps your text, instead of vanishing into the ended session. ([#509](https://github.com/laraande/apron-tui/pull/509))
 
 ## Week of 2026-12-07
 
