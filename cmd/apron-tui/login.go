@@ -577,7 +577,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 // by cancelling the wait's own context, never the sign-in's, and sets
 // *lockKey; or, with keep (the new token or passkey is already out there
 // and must be saved), calls saying, and the wait goes on; a question that
-// follows ends as cancelled (askReplace, s.lockCancel), as after a SIGINT.
+// follows is still asked (N55: the new token is kept through the key).
 func (s *pageSignIn) lockWithKeys(store *auth.Store, readKeys func() bool, keep bool, saying func(), lockKey *atomic.Bool) func(context.Context) (*auth.Held, error) {
 	return func(ctx context.Context) (*auth.Held, error) {
 		if !readKeys() {
@@ -599,7 +599,6 @@ func (s *pageSignIn) lockWithKeys(store *auth.Store, readKeys func() bool, keep 
 					if !s.cancelsBeforeQuestion(b) {
 						continue // typed ahead of any question: dropped
 					}
-					s.lockCancel.Store(true)
 					if keep {
 						saying()
 						continue

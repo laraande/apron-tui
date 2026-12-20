@@ -2288,7 +2288,8 @@ func TestLoginReplaceQuestionKeysEndIsNo(t *testing.T) {
 // it: once the lock is free, the sign-in is cancelled without the
 // question (raw mode turns off the terminal's own Ctrl+C, docs/DESIGN.md
 // §7.1). Each key, at either question, with a plain key read on its own
-// first; with a new token (B7), warnLost's note follows. This test frees
+// first. With a new token (B7, N55) the question is still asked after the
+// key, and a cancel key at it cancels, with warnLost's note. This test frees
 // the lock before it looks for the exit; that the wait ends before the
 // lock is free (no new token) is TestLoginCancelKeyEndsLockWait's.
 func TestLoginReplaceCancelKeyDuringLockWait(t *testing.T) {
@@ -2348,14 +2349,16 @@ func TestLoginReplaceCancelKeyDuringLockWait(t *testing.T) {
 					t.Fatalf("login did not exit:\n%s", r.stderr.String())
 				case <-time.After(10 * time.Millisecond):
 					if strings.Contains(r.stderr.String(), "Replace it with") {
-						r.term.typeKeys(t, "n")
+						// With a new token (N55) the question is still
+						// asked after the key; a cancel key answers it.
+						r.term.typeKeys(t, tt.key)
 						code = r.wait(t)
 						done = true
 					}
 				}
 			}
 			e := r.stderr.String()
-			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "Replace it with") || strings.Contains(e, "was kept") {
+			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "Replace it with") != tt.lost || strings.Contains(e, "was kept") {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 			if lost := strings.Contains(e, "login: the token of @ada was not stored"); lost != tt.lost {
@@ -2705,11 +2708,13 @@ func TestLoginCancelKeyEndsLockWait(t *testing.T) {
 }
 
 // F6 when the new token is the only copy (B7: a guest's, or a token
-// sign-in's new one): the cancel key prints the saving line and the wait
-// goes on; what follows is what follows a signal there: a replace question
-// after the wait ends as cancelled without being shown, with warnLost's
-// note, or, with none to ask, the store finishes.
-func TestLoginCancelKeyDuringLockWaitKeepsNewToken(t *testing.T) {
+// sign-in's new one) (N55): the cancel key prints the saving line and the
+// wait goes on. A replace question that follows the wait is still asked
+// (decided 2026-12-20): y stores the token over the other account; n or a
+// cancel key drops it with warnLost's note. With none to ask, the store
+// finishes. (The first version of this test expected the question to end as
+// cancelled unasked; the brief changed.)
+func TestN55_CancelKeyDuringLockWaitKeepsNewToken(t *testing.T) {
 	for _, tt := range []struct {
 		name, server, result, line string
 		args                       []string
@@ -2717,8 +2722,8 @@ func TestLoginCancelKeyDuringLockWaitKeepsNewToken(t *testing.T) {
 		{"new token", passkeyServer, adaResult, "The new token is being saved: it is the only way back into this account. Wait...", []string{"--token", "inv_X"}},
 		{"guest", `{"apron":10,"auth":["webauthn","token","guest"]}`, adaResult, "The guest's token is being saved: it is the only way back into this account. Wait...", []string{"--guest"}},
 	} {
-		for _, other := range []string{"question", "same user"} {
-			t.Run(tt.name+" "+other, func(t *testing.T) {
+		for _, then := range []string{"y", "n", "cancel key", "same user"} {
+			t.Run(tt.name+" "+then, func(t *testing.T) {
 				srv := fakeserver.Start(t)
 				sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
 				before, _ := os.ReadFile(path)
@@ -2740,7 +2745,7 @@ func TestLoginCancelKeyDuringLockWaitKeepsNewToken(t *testing.T) {
 				if code, ok := r.exited(); ok {
 					t.Fatalf("exit %d before the lock was free:\n%s", code, r.stderr.String())
 				}
-				if other == "same user" {
+				if then == "same user" {
 					// The other run stored this user's account meanwhile:
 					// no question is left, and the store finishes.
 					if err := h.Save(auth.Account{Scheme: "token", Token: "OLD", UserID: "ada"}); err != nil {
@@ -2748,20 +2753,33 @@ func TestLoginCancelKeyDuringLockWaitKeepsNewToken(t *testing.T) {
 					}
 				}
 				h.Unlock()
+				if then != "same user" {
+					waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+					r.term.typeKeys(t, map[string]string{"y": "y", "n": "n", "cancel key": "\x03"}[then])
+				}
 				code := r.wait(t)
 				e := r.stderr.String()
-				if strings.Count(e, tt.line) != 1 || strings.Contains(e, "Replace it with") {
+				if strings.Count(e, tt.line) != 1 {
 					t.Errorf("output:\n%s", e)
 				}
 				a, ok := storedAccount(t, sd, srv.URL)
-				if other == "same user" {
+				switch then {
+				case "y", "same user":
 					if code != 0 || r.outcome.cancelled || !ok || a.UserID != "ada" || a.Token != "st_ADA_TOKEN" {
 						t.Errorf("exit %d, stored %+v %v:\n%s", code, a, ok, e)
 					}
 					return
+				case "n":
+					if code != 1 || r.outcome.cancelled || !strings.Contains(e, "was kept") {
+						t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+					}
+				default:
+					if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") {
+						t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+					}
 				}
-				if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || !strings.Contains(e, "login: the token of @ada was not stored") {
-					t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+				if !strings.Contains(e, "login: the token of @ada was not stored") {
+					t.Errorf("no lost note:\n%s", e)
 				}
 				if after, _ := os.ReadFile(path); string(after) != string(before) {
 					t.Error("the account file changed")

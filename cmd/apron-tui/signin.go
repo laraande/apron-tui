@@ -45,10 +45,6 @@ type pageSignIn struct {
 	server        proto.Server
 	keyCancel     atomic.Bool // a cancel key was pressed outside a prompt
 	guardCancel   atomic.Bool // a guard took a cancel key in this sign-in; never reset
-	// lockCancel: a cancel key was read while the token lock was awaited
-	// and the new token had to be kept (F6): a question that follows ends
-	// as cancelled, as after a signal.
-	lockCancel atomic.Bool
 
 	store       *auth.Store
 	stored      auth.Account // the stored account, if any
@@ -933,10 +929,10 @@ func hostOf(s string) string {
 // (a signal) is a no. Ctrl+C, Ctrl+D or a lone Esc (isCancelKey) is a no
 // too, and sets s.replaceCancel: the sign-in is cancelled, as the other
 // prompts read these keys (docs/DESIGN.md §7.1). One read during the wait
-// for the token lock that kept the new token (s.lockCancel, F6) cancels
-// without the question. One typed before the question, after the last
-// guard ended (the "Signed in as" line), cancels too, without the
-// question; the wait for the token lock reads them by the same rule
+// for the token lock that kept the new token (F6, N55) is read there and
+// does not cancel the question, which is still asked. One typed before the
+// question, after the last guard ended (the "Signed in as" line), cancels
+// too, without the question; the wait for the token lock reads them by the same rule
 // (cancelsBeforeQuestion). A cancel key is dropped, and the question
 // asked, when a guard took one in this sign-in and the sign-in still went
 // on (s.guardCancel): the server had already signed in, the kept line was
@@ -944,12 +940,6 @@ func hostOf(s string) string {
 // before the question are dropped. A closed key channel is a plain no.
 func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr error, newUser string) bool {
 	s.kept, s.keptFile = stored, readErr != nil
-	if s.lockCancel.Load() {
-		// F6: a cancel key during the wait for the lock, which the save
-		// went on with (B7): the question is not shown.
-		s.replaceCancel = true
-		return false
-	}
 	// Keys typed before the question, after the last guard ended, are
 	// not its answer, but a cancel key among them still cancels: raw
 	// mode turns off the terminal's own Ctrl+C. The wait for the token
