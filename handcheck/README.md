@@ -196,11 +196,15 @@ Policy allows only that one), and works without it.
 
 Every run starts from nothing: aprond with `--store memory` on a free
 port of 127.0.0.1, and empty config and state folders for apron-tui in
-the user cache directory (`~/Library/Caches/handcheck/run` on macOS),
-replaced by the next run. Before anything runs apron-tui (`login` too),
-the runner checks that `client-env` places both its config and its state
-there, and that every variable of it points into that folder, so
-apron-tui never reads your own config, accounts or servers. aprond makes a
+its window's run folder in the user cache directory
+(`~/Library/Caches/handcheck/run/<window>` on macOS), replaced by the
+next run in that window and removed when the window is closed (`make
+handcheck-close`, or `stale -close`). Each window has its own, so runs
+of parallel sessions leave each other's files alone. Before anything
+runs apron-tui (`login` too), the runner checks that `client-env`
+places both its config and its state there, and that every variable of
+it points into that folder, so apron-tui never reads your own config,
+accounts or servers. aprond makes a
 `#General` room of its own.
 
 The window is the branch's: `hc-<slug>`, the slug being the checked-out

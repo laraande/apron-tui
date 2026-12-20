@@ -83,7 +83,7 @@ func closeCmd(args []string, stdout io.Writer) error {
 		return fmt.Errorf("no rex session: REX_BLOCK is not set; run it in a rex terminal, or pass -session")
 	}
 	d := &rexDriver{r: rexCLI{}, session: *session, window: *window}
-	n, err := d.closeWindow(self)
+	n, err := closeRun(d, self)
 	if err != nil {
 		return err
 	}

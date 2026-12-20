@@ -224,7 +224,7 @@ func staleCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 			continue
 		}
 		wd := &rexDriver{r: d.r, session: d.session, window: w.Label}
-		n, err := wd.closeWindow(self)
+		n, err := closeRun(wd, self)
 		switch {
 		case err != nil:
 			fmt.Fprintf(stdout, "could not close %s: %v\n", w.Label, err)

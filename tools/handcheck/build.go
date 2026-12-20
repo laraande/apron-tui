@@ -72,7 +72,9 @@ func resolve(repo, rev string) (string, error) {
 var buildFlags = []string{"-trimpath"}
 
 // buildCommit builds pkg at the full commit hash, once, into
-// cache/<commit>-<hash of the package and the flags>.
+// cache/<commit>-<hash of the package and the flags>. Builds of the same
+// commit at once each use their own temporary folder, and each gets the
+// binary.
 func buildCommit(repo, full, pkg, cache string) (string, error) {
 	h := sha256.Sum256([]byte(pkg + "\x00" + strings.Join(buildFlags, " ")))
 	dir := filepath.Join(cache, full+"-"+hex.EncodeToString(h[:4]))
@@ -80,8 +82,17 @@ func buildCommit(repo, full, pkg, cache string) (string, error) {
 	if _, err := os.Stat(bin); err == nil {
 		return bin, nil
 	}
-	src := filepath.Join(dir, "src")
-	os.RemoveAll(src)
+	// Each build has its own source folder and half-built file: two runs
+	// may build the same commit at once (two sessions on one server
+	// commit), and the rename puts a whole binary in place either way.
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	src, err := os.MkdirTemp(dir, "src-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(src)
 	cmd := exec.Command("git", "-C", repo, "archive", "--format=tar", full)
 	cmd.Env = cleanGitEnv(os.Environ())
 	var tarball, errb bytes.Buffer
@@ -92,14 +103,13 @@ func buildCommit(repo, full, pkg, cache string) (string, error) {
 	if err := untar(&tarball, src); err != nil {
 		return "", err
 	}
-	tmp := bin + ".tmp"
+	tmp := filepath.Join(src, "bin.tmp")
 	if err := goBuild(src, pkg, tmp); err != nil {
 		return "", err
 	}
 	if err := os.Rename(tmp, bin); err != nil {
 		return "", err
 	}
-	os.RemoveAll(src)
 	return bin, nil
 }
 

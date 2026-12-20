@@ -15,8 +15,12 @@ import (
 // TestMain keeps every test off GitHub: no comments yet, signed in as
 // "tester", and editing is a test's to allow. It names the machine too,
 // so that no test depends on the name of the one it runs on, and points
-// the private-hosts file at none, so that no test reads the user's.
+// the private-hosts file at none, so that no test reads the user's, and
+// the runner's cache directory at a temporary one, so that no test
+// removes a run directory of the user's (closeRun).
 func TestMain(m *testing.M) {
+	testBase := filepath.Join(os.TempDir(), "handcheck-test-"+strconv.Itoa(os.Getpid()), "cache")
+	handcheckBase = func() (string, error) { return testBase, nil }
 	hostName = func() (string, error) { return "hc-testhost.lan", nil }
 	noHosts := filepath.Join(os.TempDir(), "handcheck-test-"+strconv.Itoa(os.Getpid()), "private-hosts")
 	privateHostsFile = func() string { return noHosts }
