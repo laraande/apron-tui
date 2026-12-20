@@ -944,8 +944,7 @@ func TestWelcomeReturnMarksCR(t *testing.T) {
 // With return_key = "lf", in legacy mode, a \n on the welcome screen signs
 // in as Return does, and is no \r: it leaves the hint's state alone
 // (docs/DESIGN.md §8.3). With "cr", or with keyboard enhancements, it does
-// nothing there. The \n of a \r\n is the Return's press: the welcome
-// Return is marked for it, and a \n right after it is dropped.
+// nothing there. The \n of a \r\n is the Return's press, dropped.
 func TestWelcomeLFSignsIn(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -959,28 +958,41 @@ func TestWelcomeLFSignsIn(t *testing.T) {
 	} {
 		m := shellWith(Options{ReturnLF: tc.lf}, 72, 18, nil)
 		m.enhanced = tc.enhanced
+		m.lfHint = true // no \r: the hint's state stays as it was
 		fa := withAccounts(m, SignInOutcome{Cancelled: true})
 		keys(m, typed("chat.example")...)
 		feed(m, ckey("ctrl+j"))
 		if m.signing != tc.signIn || len(fa.runs) != 0 && !tc.signIn {
 			t.Errorf("%s: signing in %v; want %v", tc.name, m.signing, tc.signIn)
 		}
-		if m.sawCR || m.lfHint || string(m.addr) != "chat.example" {
-			t.Errorf("%s: sawCR %v, hint %v, addr %q; want no \\r, no hint, the address kept", tc.name, m.sawCR, m.lfHint, string(m.addr))
+		if m.sawCR || !m.lfHint || string(m.addr) != "chat.example" {
+			t.Errorf("%s: sawCR %v, hint %v, addr %q; want no \\r, the hint kept, the address kept", tc.name, m.sawCR, m.lfHint, string(m.addr))
 		}
 	}
 
+	// The \n of a \r\n after a Return that answered the welcome
+	// screen's question is dropped: with "lf" it would sign in again and
+	// ask again.
 	m := shellWith(Options{ReturnLF: true}, 72, 18, nil)
 	at := time.Now()
 	m.now = func() time.Time { return at }
-	withAccounts(m, SignInOutcome{Cancelled: true})
-	keys(m, typed("ws://[")...) // an address that does not parse: no sign-in
-	feed(m, ckey("enter"))
-	if !m.justCR || !m.lastEnter.Equal(at) {
-		t.Fatalf("welcome Return: justCR %v, lastEnter %v; want it marked for its \\n", m.justCR, m.lastEnter)
+	fa := withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://chat.example/ws")...)
+	keys(m, "enter")
+	if !m.asking() {
+		t.Fatal("no question")
 	}
-	feed(m, ckey("ctrl+j"))
-	if m.justCR {
-		t.Errorf("the \\n of a \\r\\n on the welcome screen marked as a \\r")
+	keys(settled(m), "enter") // no
+	says := slices.Clone(m.welcomeSays)
+	keys(m, "ctrl+j")
+	if m.asking() || len(fa.runs) != 0 || !slices.Equal(m.welcomeSays, says) {
+		t.Errorf("the \\n of the answer's \\r\\n with lf: asking %v, runs %d, says %q; want it dropped",
+			m.asking(), len(fa.runs), m.welcomeSays)
+	}
+	// Later, the same \n is Return: it asks again.
+	at = at.Add(time.Second)
+	keys(m, "ctrl+j")
+	if !m.asking() {
+		t.Errorf("a later \\n with lf on the welcome screen asked nothing")
 	}
 }

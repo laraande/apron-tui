@@ -26,20 +26,12 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 	}
-	// The \r\n window counts on the welcome screen too (welcomeKey).
 	m.afterCR, m.justCR = m.justCR, false
-	if m.welcome && m.top() != modeConfirm {
-		// No help here: the welcome screen's few keys are on it, but
-		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md
-		// §8.3). Its question (N79) has the keys first.
-		// A notice (Ctrl+Y's) goes at the next key, as below.
-		m.notice = nil
-		return m.welcomeKey(msg, k)
-	}
-	// A notice goes at the next key (slice M2.2h3).
+	// A notice goes at the next key (slice M2.2h3); on the welcome screen
+	// too (Ctrl+Y's).
 	m.notice = nil
-	// Every Return marks its press (on the welcome screen: welcomeKey), in
-	// any mode, so that a \n right after it is the same press, not a line
+	// Every Return marks its press, in any mode and on the welcome screen,
+	// so that a \n right after it is the same press, not a line
 	// break wherever it lands (docs/DESIGN.md §8.3). Also with keyboard
 	// enhancements, where Ctrl+J is an escape sequence and a bare \n can
 	// only be a terminal's \r\n (found by the M2.3c hand check in rex).
@@ -55,6 +47,12 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		m.markCR()
 	case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
 		return nil // the \n of a \r\n
+	}
+	if m.welcome && m.top() != modeConfirm {
+		// No help here: the welcome screen's few keys are on it, but
+		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md
+		// §8.3). Its question (N79) has the keys first.
+		return m.welcomeKey(msg, k)
 	}
 	if m.top() == modeConfirm {
 		// Over a menu too: Ctrl+C's question (slice M2.3b2).
@@ -379,16 +377,11 @@ func (m *Shell) welcomeKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return tea.ClearScreen
 	case "enter", "alt+enter":
 		// Alt+Enter is Esc then Return (docs/DESIGN.md §8.3), and Esc
-		// does nothing here: it signs in as Return does. Either is a \r,
-		// whether or not a sign-in starts, and marks its press for the
-		// \n of a \r\n.
-		m.lastEnter, m.justCR, m.crFrame = m.clock(), true, true
-		m.markCR()
+		// does nothing here: it signs in as Return does. key marked
+		// either as a \r, whether or not a sign-in starts.
 		return m.welcomeSignIn()
 	case "ctrl+j":
-		if m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow {
-			return nil // the \n of a \r\n
-		}
+		// key dropped the \n of a \r\n.
 		if !m.enhanced && m.returnLF() {
 			// return_key = "lf": the \n is Return, but no \r (§8.3), so
 			// it leaves the /set return lf hint's state alone.
