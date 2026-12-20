@@ -89,6 +89,32 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   exempts HISTORY.md's `- **Kind:**` entry lines.
 - Size: S.
 
+### Two open branches take the same NOTES number
+
+- What hurt: each branch takes "the next free" NOTES number from its
+  own base, so nothing sees the clash until the later one rebases or
+  merges; it then renames its entry, test and code comments after the
+  reviews, and the rebase conflicts on NOTES.md.
+- Evidence: #407 and #408 both took N154 (2026-12-18); #508's N170 was
+  taken on main by #488 and #494 while it was built, renamed N173 at
+  the fold (2026-12-20). Hits: 2.
+- Fix sketch: a check of open PRs' and main's NOTES numbers when a
+  brief or branch takes one, and again before the PR opens (mark-ready).
+- Size: S.
+
+### PROCESS.md's rerere step records a resolution rebase.py can't use
+
+- What hurt: docs/PROCESS.md says to resolve a conflict once with
+  `git -c rerere.enabled=true rebase ...` and let rebase.py replay it;
+  an interactive autosquash onto main meets different conflicts than
+  rebase.py, which folds first and then rebases the folded commits, so
+  the recorded resolution was not replayed and the step ran twice.
+- Evidence: #508 (2026-12-20), a NOTES.md conflict. Hits: 1.
+- Fix sketch: PROCESS.md (or rebase.py on a conflict) gives the exact
+  two commands: `git rebase --autosquash <old_base>`, then `git -c
+  rerere.enabled=true rebase --onto <onto> <old_base>`, resolve, reset.
+- Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -204,12 +230,6 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **protect-paths.py misses Bash writes before a builder's first edit**,
   so every workflow fixer agent's (the hook's header). One hit (run
   wf_a5d283b7-1f4), caught by the planner's read; un-parks on a second.
-- **Two open branches take the same NOTES number.** Each takes "the next
-  free" number from its own base, so nothing sees the other until the
-  second merge conflicts. Hit once (2026-12-18: #408 and #407 both took
-  N154; #407 renumbered its entry, test and brief after it was ready).
-  Sketch: a check of the open PRs' NOTES numbers before the PR opens.
-  Un-parks on a second hit.
 - **A merge queue, in an organization.** Needs a GitHub organization;
   un-parks on a red `main` that two PRs broke together.
 - **Trim the per-call context floor (the user decides).** Waits for the
