@@ -13,19 +13,19 @@
     "docs": 3792
   },
   "cost": {
-    "product": 67099289,
-    "tooling": 20641197,
-    "docs": 3922549
+    "product": 67682521,
+    "tooling": 21504505,
+    "docs": 4112007
   },
   "prompts": {
-    "product": 34,
-    "tooling": 34,
+    "product": 36,
+    "tooling": 35,
     "docs": 6
   },
   "sessions": {
     "product": 17,
-    "tooling": 22,
-    "docs": 9
+    "tooling": 23,
+    "docs": 10
   },
   "chain": {
     "green": 0,
