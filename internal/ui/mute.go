@@ -117,11 +117,11 @@ func (m *Shell) sendMute(i int, room string, mu client.Mute) bool {
 	return ok
 }
 
-// pauseTargets are the servers a pause goes to: live, with status.
+// pauseTargets are the servers a pause goes to: live, with status (the table's Requests).
 func (m *Shell) pauseTargets() (to, skip []int) {
 	for i := range m.servers {
 		s := &m.servers[i]
-		if s.live && s.mutes() && (s.session != nil || m.setMute != nil) {
+		if !m.refused(s, gaPause) && s.mutes() {
 			to = append(to, i)
 		} else {
 			skip = append(skip, i)
@@ -212,7 +212,7 @@ func (m *Shell) openMute() tea.Cmd {
 		return nil
 	}
 	s := &m.servers[ref.srv]
-	if cmd, no := m.statusGate(ref.srv, "mutes", m.setMute != nil); no {
+	if cmd, no := m.statusGate(ref.srv, "mutes", gaMute); no {
 		return cmd
 	}
 	now := m.clock()
@@ -318,11 +318,11 @@ func (m *Shell) choose(n int) tea.Cmd {
 		// The server may have gone while the menu was open: a request
 		// queued on a session that ended is never answered, and its
 		// asking mark would stay (fix-status-asked-at-signout).
-		noun, hooked := "mutes", m.setMute != nil
+		noun, act := "mutes", gaMute
 		if mn.status {
-			noun, hooked = "status", m.setStatus != nil
+			noun, act = "status", gaStatus
 		}
-		if cmd, no := m.statusGate(mn.ref.srv, noun, hooked); no {
+		if cmd, no := m.statusGate(mn.ref.srv, noun, act); no {
 			return cmd
 		}
 	}

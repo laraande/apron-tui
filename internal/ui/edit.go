@@ -334,7 +334,7 @@ func (m *Shell) saveEdit() tea.Cmd {
 	}
 	i, room := m.cur.srv, m.cur.id
 	s := &m.servers[i]
-	if s.session == nil && m.editSave == nil {
+	if m.refused(s, gaEditSave) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing saved")
 	}
 	text = sanitize.Outgoing(text)

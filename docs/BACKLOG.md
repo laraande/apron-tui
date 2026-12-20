@@ -626,28 +626,6 @@ lost data, a crash or a stall: the §9.10 list).
   first (a `runtime.Gosched` or a hook between the receive and the
   read of `quiet`).
 
-### `R` after a closed session retries into the ended session
-
-- **Kind:** bug
-- **What goes wrong:** after `StateChanged{Closed}` the UI keeps the
-  session, and the server's rooms, their failed outbox rows and their
-  failure rows stay in view. `R` on a failed post or command row
-  (`retryPost`, `internal/ui/outbox.go`) decides from the session (or
-  `m.retrySend`) alone, so it hands the entry back to the ended
-  session's outbox: no loop reads it, the row goes back to waiting with
-  no end, and the bar never says `not signed in`. `R` on a failure row
-  (`retry`, `internal/ui/states.go`) asks the ended session's `Retry`
-  the same way. The send gates use `writeSignedOut` since
-  fix-signed-out-send-gates; these two do not.
-- **Where seen:** the code review of fix-signed-out-send-gates
-  (fix/signed-out-send-gates), 2026-12-20; its brief kept other gates
-  out of scope; not seen in use.
-- **Severity:** low: it needs a failed row in view when a session
-  closes; nothing is sent, but the row waits with no word why.
-- **Fix:** fix lane: gate `retryPost` and `retry` with `writeSignedOut`
-  (`<server> is not signed in: nothing sent`, or no change, as the
-  brief decides), with a test each after Closed and after SignedOut.
-
 ### A mention typed inside a reference-spelled escape rings unseen
 
 - **Kind:** bug
@@ -1865,28 +1843,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the member list's mark is M4.
 - **Done when:** an author whose ID looks like another user's shows the
   mark in the pane, the quote and the overlay, with a golden each.
-
-### One place that says what each session state allows
-
-- **Kind:** chore
-- **What:** each command and key in `internal/ui` checks for itself
-  whether the session is live, ended or signed out (about ten files:
-  `join.go`, `signin.go`, `mute.go`, `command.go`, ...). Each fix
-  finds the next one that forgot: #437, #486, #498 and #509 on
-  2026-12-19 and 2026-12-20, and the open Bugs entries "`R` after a
-  closed session retries into the ended session" and "A written
-  command or `/nick` with no row and no answer can't be ended".
-- **Proposal:** one table from the session's state (connecting, live,
-  reconnecting, ended, signed out) to what may start in it (sends,
-  commands, server requests, retries, prompts), read by every action
-  before it starts; a test walks every action through every state, so
-  a new command can't miss the gate.
-- **Why later:** a refactor beside the M3 slices; the step-back
-  review of 2026-12-20 agreed it as a planned chore, before more
-  low-severity fixes of the same kind.
-- **Done when:** every action asks the table, the walk test passes,
-  and the two Bugs entries above are fixed by it or closed with a
-  test that shows them gone.
 
 ### One bounded reader for the files the commands read
 

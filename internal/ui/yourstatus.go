@@ -174,7 +174,7 @@ func (m *Shell) openStatus() tea.Cmd {
 	i := m.cursor.srv
 	s := &m.servers[i]
 	name := s.name().String()
-	if cmd, no := m.statusGate(i, "status", m.setStatus != nil); no {
+	if cmd, no := m.statusGate(i, "status", gaStatus); no {
 		return cmd
 	}
 	if s.askingStatus {

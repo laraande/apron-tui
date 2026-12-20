@@ -90,10 +90,10 @@ status bar says who signed in, and the server connects; or it says why
 not (on the welcome screen, under the address, which is kept for you to
 fix), or `sign-in cancelled`. `Ctrl+C`, `Ctrl+D` or `Esc` cancel the
 sign-in only, never the UI; your drafts and unsent messages stay as they
-were, and a failed message of that server stays failed until you press `R`
-on it. A notice worth keeping, such as a token that is the only way back
-into the account, is also left in the messages. The sign-in does not use
-`$APRON_TOKEN`.
+were, and a failed message of that server stays failed until you sign in
+and press `R` on it. A notice worth keeping, such as a token that is the
+only way back into the account, is also left in the messages. The sign-in
+does not use `$APRON_TOKEN`.
 
 **Adding a server from the UI:** type `/add-server <address>` in the
 input and press `Enter`, such as `/add-server chat.example` (a host name
@@ -139,8 +139,11 @@ and your replies; reactions come in the next versions. What it has:
   (`failed: …`), and the text stays. `↑` in an empty input selects the
   newest of them; on the selected row, `R` retries, `x` discards it,
   and `e` puts its text back into the input to change and send again;
-  the status bar lists what the row offers. The status bar counts them
-  (`3 unsent · 1 failed`) and says `no reply` while one has waited for
+  the status bar lists what the row offers. After the server's session
+  closed for good, `R` here and on a `history unavailable` row sends
+  nothing and the status bar says `<server> is not signed in: nothing
+  sent`. The status bar counts
+  them (`3 unsent · 1 failed`) and says `no reply` while one has waited for
   the server for a few seconds. A message the server took but did not
   send back shows as `sent · it shows here when the room reloads`.
   `Ctrl+C` with unsent messages asks in the status bar
@@ -168,13 +171,13 @@ and your replies; reactions come in the next versions. What it has:
   names someone, such as `/kick @bob`, needs mentions, which come in a
   later version: until then the server answers with its usage. A
   command waits in the room's queue behind what you sent before it,
-  with a row like a message's: `R` retries it, `x` discards it, `e`
-  puts it back in the input. When the server has run it, the row
-  becomes a dim line `› /help`; the server's answer comes as a notice
-  under it, and an error from the server goes on that line (`› /nosuch
-  — Unknown command /nosuch; try /help` from aprond). When you are
-  still in that room and the input is empty, the error also puts the
-  command back in the input; otherwise it is in the input history
+  with a row like a message's: `R` retries it (as for a message, above),
+  `x` discards it, `e` puts it back in the input. When the server has
+  run it, the row becomes a dim line `› /help`; the server's answer
+  comes as a notice under it, and an error from the server goes on that
+  line (`› /nosuch — Unknown command /nosuch; try /help` from aprond).
+  When you are still in that room and the input is empty, the error also puts
+  the command back in the input; otherwise it is in the input history
   (`Alt+Up`), unless you typed it before the sign-in finished. A
   server with no commands says
   `this server has no commands (// sends it as a message)` for a line

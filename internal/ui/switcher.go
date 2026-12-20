@@ -174,7 +174,7 @@ func (m *Shell) switchJoined(q []rune) []match {
 // joined (B1, B5): live, with rooms.
 func (m *Shell) listsNotJoined(i int) bool {
 	s := &m.servers[i]
-	return s.live && s.hasRooms
+	return !m.refused(s, gaListRooms) && s.hasRooms
 }
 
 // groupState is what server i's listing adds to the switcher (B5): a note
@@ -436,7 +436,7 @@ func (m *Shell) switchChosen(stops []match) (switchKey, bool) {
 // so, as d3's join does (B11); else the ▶ goes to the first room (B8),
 // drawn by the next frame, and nothing is sent.
 func (m *Shell) switchGone(stops []match, want switchKey, ok bool) tea.Cmd {
-	if i := want.ref.srv; ok && want.listed && i >= 0 && i < len(m.servers) && m.joinSignedOut(&m.servers[i]) {
+	if i := want.ref.srv; ok && want.listed && i >= 0 && i < len(m.servers) && m.refused(&m.servers[i], gaJoin) {
 		m.pop()
 		return m.switchJoin(match{row: sideRow{ref: want.ref}, listed: true})
 	}
@@ -453,7 +453,7 @@ func (m *Shell) switchJoin(mt match) tea.Cmd {
 		m.pop() // as Enter on a joined room (cursorGo)
 	}
 	i := mt.row.ref.srv
-	if i < 0 || i >= len(m.servers) || m.joinSignedOut(&m.servers[i]) {
+	if i < 0 || i >= len(m.servers) || m.refused(&m.servers[i], gaJoin) {
 		name := "no server to send to"
 		if i >= 0 && i < len(m.servers) {
 			name = m.servers[i].name().String() + " is not signed in"

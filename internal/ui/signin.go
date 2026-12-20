@@ -357,7 +357,8 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	m.noteState(i, srv.Note)
 	if srv.Session == nil && old != nil {
 		// No session to take the outbox over: keep the one that ended
-		// signed out, so its rows stay where R and x act on them.
+		// signed out, so its rows wait for the next sign-in. They are out
+		// of view until then (paneState drops the panes on SignedOut).
 		return nil
 	}
 	s.session, s.problem, s.askInsecure = srv.Session, srv.Problem, false

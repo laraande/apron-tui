@@ -51,15 +51,15 @@ func (m *Shell) statusToServer() bool {
 // statusGate is the refusals of a status or mute request of server i, the
 // s and m menus' and B10's for a line that runs here: the server lacks
 // status (for a line, and commands, or it would have gone as one), or is
-// not live. noun is the menus' word: "status" or "mutes"; hooked: a test
-// stands in for the session.
-func (m *Shell) statusGate(i int, noun string, hooked bool) (tea.Cmd, bool) {
+// not live (the table's Requests, gate.go). noun is the menus' word:
+// "status" or "mutes"; a is gaStatus or gaMute.
+func (m *Shell) statusGate(i int, noun string, a gateAct) (tea.Cmd, bool) {
 	s := &m.servers[i]
 	name := s.name().String()
 	switch {
 	case m.lacksStatus(i):
 		return m.sayErr(name + " has no " + noun + "."), true
-	case !s.live || (s.session == nil && !hooked):
+	case m.refused(s, a):
 		// These requests are never queued (docs/DESIGN.md §5.4).
 		return m.sayErr(name + " is not connected: nothing sent."), true
 	case !s.mutes():
@@ -90,7 +90,7 @@ func (m *Shell) statusLine(text string, f []string) tea.Cmd {
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if cmd, no := m.statusGate(i, "status", m.setStatus != nil); no {
+	if cmd, no := m.statusGate(i, "status", gaStatus); no {
 		return cmd
 	}
 	v, known := "", false
@@ -169,7 +169,7 @@ func (m *Shell) muteLine(text string, f []string) tea.Cmd {
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if cmd, no := m.statusGate(i, "mutes", m.setMute != nil); no {
+	if cmd, no := m.statusGate(i, "mutes", gaMute); no {
 		return cmd
 	}
 	ref := m.cur
@@ -242,7 +242,7 @@ func (m *Shell) nickLine(text string, _ []string) tea.Cmd {
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if writeSignedOut(s, m.sendName != nil) {
+	if m.refused(s, gaNick) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	if s.youID != "" && s.youName == name && !nameWaits(s) {
@@ -350,7 +350,7 @@ func (m *Shell) leaveLine(text string, f []string) tea.Cmd {
 		return m.say("no room to leave", stWarn)
 	}
 	s := &m.servers[i]
-	if m.leaveSignedOut(s) {
+	if m.refused(s, gaLeave) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	name := m.roomName(i, ref.id)
@@ -383,11 +383,6 @@ func (m *Shell) leaveLine(text string, f []string) tea.Cmd {
 	return nil
 }
 
-// leaveSignedOut reports server s unable to take a leave now: the same
-// gate as /join's (fix-join-leave-signed-out, F6), so a private room's y
-// after a sign-out sends nothing.
-func (m *Shell) leaveSignedOut(s *server) bool { return writeSignedOut(s, m.leaveRoom != nil) }
-
 // queueLeave puts the leave of room of server i into the outbox (B3):
 // the line is saved, the draft clears, and the bar says it waits.
 func (m *Shell) queueLeave(i int, room string, name sanitize.Safe, text string) tea.Cmd {
@@ -395,7 +390,7 @@ func (m *Shell) queueLeave(i int, room string, name sanitize.Safe, text string) 
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if m.leaveSignedOut(s) {
+	if m.refused(s, gaLeave) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	var key uint64
