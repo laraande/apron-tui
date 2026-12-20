@@ -130,13 +130,22 @@ type binding struct {
 	extra bool // only where the terminal reports it (§8.3, right column)
 }
 
-// helpText is the row's text in the help and the command list: its
-// help's name for it, or else its name.
+// helpText is the row's text in the help and the command list (or
+// commandText, for a command with its own): its help's name for it, or
+// else its name.
 func (r row) helpText() string {
 	if r.help != "" {
 		return r.help
 	}
 	return r.name
+}
+
+// commandText is the help's text for one command of the row.
+func (r row) commandText(c string) string {
+	if t, ok := r.commandHelp[c]; ok {
+		return t
+	}
+	return r.helpText()
 }
 
 // row is one action of the table.
@@ -152,6 +161,9 @@ type row struct {
 	// action up sets it.
 	works bool
 	help  string // the help's name for it, when not name
+	// commandHelp is the text of a command that has its own, where the
+	// row's is wrong for it: /help may be answered by the server.
+	commandHelp map[string]string
 	// run is the step of a row whose commands the client runs itself
 	// (N116): /set return, slice M2.3a; /add-server, slice M2.3f; /read
 	// and /read all, slice M2.4b; /reconnect, slice M2.4d; /mouse, slice
@@ -274,7 +286,7 @@ var bindings = []row{
 	// nothing; e on your own message is M3's edit.
 	{act: actDiscard, name: "Discard", keys: []binding{always("x", inSelection)}, works: true, help: "Discard unsent message"},
 	{act: actEditPost, name: "Edit and resend", keys: []binding{always("e", inSelection)}, works: true, help: "Edit unsent message"},
-	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help"},
+	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help", commandHelp: map[string]string{"/help": "This help, or server's"}},
 	// F2, as htop's setup next to F1's help; , where a comma is not
 	// typed, for the phone (the M2.2h1 mockup's decision 1A).
 	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, works: true},

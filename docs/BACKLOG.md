@@ -225,22 +225,6 @@ lost data, a crash or a stall: the §9.10 list).
   the input history), or let `R` and `x` reach an entry with no row,
   for example from the status bar.
 
-### `/help` says "This help" where the server answers it
-
-- **Kind:** bug
-- **What goes wrong:** the help and the completion popup describe
-  `/help` as "This help", but on a server whose `server` frame lists
-  `command`, a bare `/help` goes to the server (`localRow`, M3.1b2),
-  which answers with its command list as notices; the help overlay
-  does not open.
-- **Where seen:** the code review of slice M3.1c1 (m3/completion),
-  2026-12-17; the help has shown this text since M3.1b2.
-- **Severity:** low: the text is wrong, not the action; the server's
-  answer is shown.
-- **Fix:** fix lane: give `/help` a text that covers both cases (the
-  help here, or the server's commands), or a row text that follows the
-  server's frame.
-
 ### A `#room_id` typed in full past the first 200 matches is not sent
 
 - **Kind:** bug

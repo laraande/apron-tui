@@ -12,7 +12,7 @@
                                             
 [2m┌─ commands ─────────────────── Esc close ─┐[m
 [2m│[m[7m▶ [m[7m/keys[m[7m          [m[7m  [m[7mThis help[m[7m              [m[2m│[m
-[2m│[m  [1m/help[m            [2mThis help[m              [2m│[m
+[2m│[m  [1m/help[m            [2mThis help, or server's[m [2m│[m
 [2m│[m  [1m/mute[m            [2mMute or unmute this ro…[m[2m│[m
 [2m│[m  [1m/unmute[m          [2mMute or unmute this ro…[m[2m│[m
 [2m│[m  [1m/status[m          [2mYour status, on a serv…[m[2m│[m

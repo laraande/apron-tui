@@ -113,7 +113,7 @@ func compCommands() []compRow {
 			continue
 		}
 		for _, c := range r.commands {
-			out = append(out, compRow{name: c, desc: r.helpText()})
+			out = append(out, compRow{name: c, desc: r.commandText(c)})
 		}
 	}
 	return out
