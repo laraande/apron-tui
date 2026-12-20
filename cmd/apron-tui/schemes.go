@@ -143,7 +143,7 @@ func (s *pageSignIn) ask(ctx context.Context, opts []option) (method, error) {
 		}
 		key := strings.ToLower(strings.TrimRight(string(k), "\r\n"))
 		switch {
-		case bytes.ContainsAny(k, "\x03\x04") || string(k) == "\x1b":
+		case isCancelKey(k):
 			s.newline()
 			return "", errCancelled
 		case key == "" && len(k) > 0:

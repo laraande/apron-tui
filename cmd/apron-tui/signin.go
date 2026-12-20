@@ -37,12 +37,14 @@ type pageSignIn struct {
 	// The welcome's glyphs and color, as the UI's (displayFlags).
 	ascii, noColor bool
 
-	keys      <-chan []byte // the terminal's input, read by one goroutine
-	raw       bool          // the terminal is in raw mode
-	kept      string        // the user whose stored account was kept
-	keptFile  bool          // the account file that does not read was kept
-	server    proto.Server
-	keyCancel atomic.Bool // a cancel key was pressed outside a prompt
+	keys          <-chan []byte // the terminal's input, read by one goroutine
+	raw           bool          // the terminal is in raw mode
+	kept          string        // the user whose stored account was kept
+	keptFile      bool          // the account file that does not read was kept
+	replaceCancel bool          // Ctrl+C, Ctrl+D or Esc answered the replace question
+	server        proto.Server
+	keyCancel     atomic.Bool // a cancel key was pressed outside a prompt
+	guardCancel   atomic.Bool // a guard took a cancel key in this sign-in; never reset
 
 	store       *auth.Store
 	stored      auth.Account // the stored account, if any
@@ -541,8 +543,9 @@ func (s *pageSignIn) guard(ctx context.Context) (context.Context, func()) {
 				if !ok {
 					return
 				}
-				if bytes.ContainsAny(b, "\x03\x04") || string(b) == "\x1b" {
+				if isCancelKey(b) {
 					s.keyCancel.Store(true)
+					s.guardCancel.Store(true)
 					cancel()
 					return
 				}
@@ -898,14 +901,30 @@ func hostOf(s string) string {
 
 // askReplace asks whether to replace the stored account of another user
 // (S-M5). Call it only with the terminal in raw mode. A ctx that ends
-// (a signal) is a no.
+// (a signal) is a no. Ctrl+C, Ctrl+D or a lone Esc (isCancelKey) is a no
+// too, and sets s.replaceCancel: the sign-in is cancelled, as the other
+// prompts read these keys (docs/DESIGN.md §7.1). One typed before the
+// question, after the last guard ended (the "Signed in as" line, the wait
+// for the token lock), cancels too, without the question, unless a guard
+// took a cancel key in this sign-in and it went on (s.guardCancel); other
+// keys typed before it are dropped. A closed key channel is a plain no.
 func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr error, newUser string) bool {
 	s.kept, s.keptFile = stored, readErr != nil
-	// Keys typed before the question (while "Signing in..." showed) are
-	// not its answer.
+	// Keys typed before the question, after the last guard ended, are
+	// not its answer, but a cancel key among them still cancels: raw
+	// mode turns off the terminal's own Ctrl+C, and no guard reads the
+	// keys while the token lock is awaited. When a guard took a cancel
+	// key and the sign-in still went on (direct, or a page sign-in's
+	// finish, when the server had already signed in), a cancel key typed
+	// after it is that key pressed again, as nothing seemed to happen:
+	// it is dropped, and the question, which reads cancel keys, is asked.
 	for drained := false; !drained; {
 		select {
-		case _, ok := <-s.keys:
+		case b, ok := <-s.keys:
+			if ok && isCancelKey(b) && !s.guardCancel.Load() {
+				s.replaceCancel = true
+				return false
+			}
 			drained = !ok // stdin ended: nothing more will come
 		default:
 			drained = true
@@ -930,7 +949,19 @@ func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr erro
 	case <-ctx.Done():
 	}
 	s.newline()
+	if ok && isCancelKey(b) {
+		s.replaceCancel = true
+		return false
+	}
 	return ok && isYes(b)
+}
+
+// isCancelKey reports a key read that cancels a raw-mode prompt: one that
+// holds Ctrl+C or Ctrl+D, or a lone Esc (docs/DESIGN.md §7.1). The scheme
+// prompt (ask, schemes.go), guard and askReplace read it here; the token
+// and redirect prompts read theirs in auth.PasteReader.Feed.
+func isCancelKey(b []byte) bool {
+	return bytes.ContainsAny(b, "\x03\x04") || string(b) == "\x1b"
 }
 
 // isYes reports a y or Y alone, or followed by Enter in the same read (a

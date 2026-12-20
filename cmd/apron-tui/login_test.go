@@ -2185,3 +2185,244 @@ func TestLoginUnreadableHostileServerPrintsNoEscapes(t *testing.T) {
 		t.Errorf("output:\n%s", all)
 	}
 }
+
+// BACKLOG "Ctrl+C at login's replace question is a no, not a cancel":
+// Ctrl+C, Ctrl+D or a lone Esc typed at either replace question (over
+// another user's account, over an account file that does not read)
+// cancels the sign-in, as the raw-mode prompts do (docs/DESIGN.md §7.1)
+// and as a signal at the question does (TestLoginReplaceQuestionInterrupted,
+// TestLoginUnreadableQuestionInterrupted): exit 1, "sign-in cancelled",
+// the outcome cancelled, no "was kept" line, the file unchanged and the
+// terminal restored. With a new token (B7) the question still cancels,
+// and warnLost's note follows.
+func TestLoginReplaceQuestionCancelKeys(t *testing.T) {
+	type tc struct {
+		question, key string
+		lost          bool
+	}
+	var cases []tc
+	for _, q := range []string{"other", "unreadable"} {
+		for _, k := range []string{"\x03", "\x04", "\x1b"} {
+			cases = append(cases, tc{q, k, false})
+		}
+		cases = append(cases, tc{q, "\x03", true})
+	}
+	for _, tt := range cases {
+		name := fmt.Sprintf("%s %q lost=%v", tt.question, tt.key, tt.lost)
+		t.Run(name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			if tt.question == "unreadable" {
+				unreadableAccount(t, path, "mode")
+			}
+			before, _ := os.ReadFile(path)
+			var args []string
+			if tt.lost {
+				args = []string{"--token", "inv_X"}
+			}
+			r := startLogin(t, loginOpts{stateDir: sd}, append(args, srv.URL)...)
+			if tt.lost {
+				c := srv.Accept()
+				c.SendServer(passkeyServer)
+				f, _ := expectAuth(t, c)
+				c.Reply(f.ID, adaResult)
+			} else {
+				c := begin(t, r, srv, passkeyServer)
+				q := r.link(t, 1)
+				r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+				finish(t, c, q, "C", adaResult)
+			}
+			waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+			r.term.typeKeys(t, tt.key)
+			code := r.wait(t)
+			e := r.stderr.String()
+			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "was kept") {
+				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+			}
+			if lost := strings.Contains(e, "login: the token of @ada was not stored"); lost != tt.lost {
+				t.Errorf("lost note %v:\n%s", lost, e)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Error("the account file changed")
+			}
+			if r.term.raw.Load() {
+				t.Error("the terminal was left in raw mode")
+			}
+		})
+	}
+}
+
+// Keys that end (stdin closed) at the replace question stay a no, not a
+// cancel: the "was kept" line, exit 1, outcome not cancelled.
+func TestLoginReplaceQuestionKeysEndIsNo(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	before, _ := os.ReadFile(path)
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+	r.term.w.Close()
+	code := r.wait(t)
+	e := r.stderr.String()
+	if code != 1 || r.outcome.cancelled || !strings.Contains(e, "was kept") || strings.Contains(e, "sign-in cancelled") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Error("the account changed")
+	}
+}
+
+// A cancel key typed while login waits for the token lock, before the
+// replace question shows, is not dropped with the keys typed ahead of
+// it: once the lock is free, the sign-in is cancelled without the
+// question (raw mode turns off the terminal's own Ctrl+C, docs/DESIGN.md
+// §7.1). Each key, at either question, with a plain key read on its own
+// first; with a new token (B7), warnLost's note follows. The wait itself
+// still runs to the lock: no guard reads the keys during it.
+func TestLoginReplaceCancelKeyDuringLockWait(t *testing.T) {
+	type tc struct {
+		question, key string
+		lost          bool
+	}
+	var cases []tc
+	for _, q := range []string{"other", "unreadable"} {
+		for _, k := range []string{"\x03", "\x04", "\x1b"} {
+			cases = append(cases, tc{q, k, false})
+		}
+		cases = append(cases, tc{q, "\x03", true})
+	}
+	for _, tt := range cases {
+		t.Run(fmt.Sprintf("%s %q lost=%v", tt.question, tt.key, tt.lost), func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			if tt.question == "unreadable" {
+				unreadableAccount(t, path, "mode")
+			}
+			before, _ := os.ReadFile(path)
+			h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var args []string
+			if tt.lost {
+				args = []string{"--token", "inv_X"}
+			}
+			r := startLogin(t, loginOpts{stateDir: sd}, append(args, srv.URL)...)
+			if tt.lost {
+				c := srv.Accept()
+				c.SendServer(passkeyServer)
+				f, _ := expectAuth(t, c)
+				c.Reply(f.ID, adaResult)
+			} else {
+				c := begin(t, r, srv, passkeyServer)
+				q := r.link(t, 1)
+				r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+				finish(t, c, q, "C", adaResult)
+			}
+			waitFor(t, r.stderr, "Signed in as")
+			time.Sleep(100 * time.Millisecond)
+			r.term.typeKeys(t, "x")
+			time.Sleep(50 * time.Millisecond)
+			r.term.typeKeys(t, tt.key)
+			time.Sleep(100 * time.Millisecond)
+			h.Unlock()
+			var code int
+			deadline := time.After(15 * time.Second)
+			for done := false; !done; {
+				select {
+				case code = <-r.code:
+					done = true
+				case <-deadline:
+					t.Fatalf("login did not exit:\n%s", r.stderr.String())
+				case <-time.After(10 * time.Millisecond):
+					if strings.Contains(r.stderr.String(), "Replace it with") {
+						r.term.typeKeys(t, "n")
+						code = r.wait(t)
+						done = true
+					}
+				}
+			}
+			e := r.stderr.String()
+			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "Replace it with") || strings.Contains(e, "was kept") {
+				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+			}
+			if lost := strings.Contains(e, "login: the token of @ada was not stored"); lost != tt.lost {
+				t.Errorf("lost note %v:\n%s", lost, e)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Error("the account file changed")
+			}
+			if r.term.raw.Load() {
+				t.Error("the terminal was left in raw mode")
+			}
+		})
+	}
+}
+
+// A plain key typed while login waits for the token lock is still not
+// the replace question's answer: a y typed ahead is dropped, the question
+// is asked, and n at it keeps the stored account (F4).
+func TestLoginReplaceTypedAheadYesIsDropped(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	before, _ := os.ReadFile(path)
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	waitFor(t, r.stderr, "Signed in as")
+	time.Sleep(100 * time.Millisecond)
+	r.term.typeKeys(t, "y")
+	time.Sleep(100 * time.Millisecond)
+	h.Unlock()
+	waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+	r.term.typeKeys(t, "n")
+	code := r.wait(t)
+	e := r.stderr.String()
+	if code != 1 || r.outcome.cancelled || !strings.Contains(e, "the stored account of @bob was kept") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Error("the account file changed")
+	}
+}
+
+// A unit test of guard and askReplace for the case direct keeps a
+// sign-in after a cancel key (the server signed in before the guard read
+// it, so the sign-in is kept and keyCancel reset): the user presses the
+// key again, as nothing seemed to happen, after the guard has ended. The
+// replace question's drain does not read that key as a cancel, and the
+// question is asked (found by the fix's re-check and second review).
+func TestLoginGuardLeftoverCancelKeyIsNotReplaceCancel(t *testing.T) {
+	for _, k := range []string{"\x03", "\x04", "\x1b"} {
+		t.Run(fmt.Sprintf("%q", k), func(t *testing.T) {
+			keys := make(chan []byte, 16)
+			e := &syncBuf{}
+			s := &pageSignIn{raw: true, keys: keys, e: out.New(e)}
+			gctx, end := s.guard(t.Context())
+			keys <- []byte("\x03")
+			<-gctx.Done()
+			end()
+			if !s.keyCancel.Load() {
+				t.Fatal("the guard did not take the cancel key")
+			}
+			s.keyCancel.Store(false) // direct: the sign-in is kept
+			keys <- []byte(k)        // pressed again, after the guard ended
+			got := make(chan bool, 1)
+			go func() { got <- s.askReplace(t.Context(), "bob", nil, "ada") }()
+			waitFor(t, e, "Replace it with @ada? [y/N] ")
+			keys <- []byte("n")
+			if yes := <-got; yes || s.replaceCancel {
+				t.Errorf("yes %v, cancelled %v, want a plain no:\n%s", yes, s.replaceCancel, e.String())
+			}
+		})
+	}
+}

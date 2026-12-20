@@ -107,25 +107,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### Ctrl+C at `login`'s replace question is a no, not a cancel
-
-- **Kind:** bug
-- **What goes wrong:** at "Replace it with @ada? [y/N]" (the question
-  over another user's account, and over an account file that cannot be
-  read), the `Ctrl+C` key is read as a no (`askReplace`, signin.go):
-  `login` ends with exit 1 and "not stored: the stored account of @bob
-  was kept" (or "the account file was kept"), and the UI's sign-in shows
-  that as a failure, not as cancelled. docs/DESIGN.md §7.1 says the
-  raw-mode prompts read `Ctrl+C`, `Ctrl+D` and `Esc` as cancel. A
-  `SIGINT` at the question does cancel. Nothing is stored either way.
-- **Where seen:** the fix-login-replace-unreadable run (2026-12-15),
-  checking its brief's "Ctrl+C at the question is cancelled".
-- **Severity:** low: the wording and the UI's outcome only; the file
-  is kept.
-- **Fix:** the fix lane (`cmd/apron-tui`): `askReplace` returns a
-  cancel for `Ctrl+C`, `Ctrl+D` or a lone `Esc`, and `finishLogin`
-  prints "sign-in cancelled" for it; tests at both questions.
-
 ### A Return on the welcome screen does not end the `/set return lf` hint
 
 - **Kind:** bug

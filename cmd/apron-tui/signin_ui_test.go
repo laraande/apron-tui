@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -413,5 +414,50 @@ func TestN79_UISignInNamesNoFlag(t *testing.T) {
 	const want = "login: insecure connection to ws://192.0.2.5/: the token and every message cross the network unencrypted\n"
 	if !strings.Contains(got, want) {
 		t.Errorf("terminal:\n%s\nwant the line %q", got, want)
+	}
+}
+
+// BACKLOG "Ctrl+C at login's replace question is a no, not a cancel": in
+// the UI's sign-in, a Ctrl+C, Ctrl+D or lone Esc typed at either replace
+// question (over another user's account, over an account file that does
+// not read) is a cancel, not a failure: the outcome is Cancelled with no
+// Reason, and the stored account file is kept as it was.
+func TestUISignInReplaceCtrlCCancels(t *testing.T) {
+	for _, question := range []string{"other", "unreadable"} {
+		for _, key := range []string{"\x03", "\x04", "\x1b"} {
+			t.Run(fmt.Sprintf("%s %q", question, key), func(t *testing.T) {
+				srv := fakeserver.Start(t)
+				a, _, sd := uiSignInAccounts(t, false)
+				storeAccount2(t, sd, srv.URL, auth.Account{Scheme: "token", Token: "st_BOB", UserID: "bob"})
+				path := filepath.Join(persist.ServerDir(sd, srv.URL), auth.AccountFile)
+				if question == "unreadable" {
+					unreadableAccount(t, path, "mode")
+				}
+				before, _ := os.ReadFile(path)
+				ft := newFakeTerm(true)
+				t.Cleanup(func() { ft.w.Close() })
+				a.term = ft
+				c := a.accounts().SignIn(srv.URL, false)
+				var term syncBuf
+				c.SetStdout(&term)
+				done := make(chan error, 1)
+				go func() { done <- c.Run() }()
+				conn := srv.Accept()
+				conn.SendServer(guestServer)
+				waitFor(t, &term, "Enter = passkey > ")
+				ft.typeKeys(t, "g")
+				waitFor(t, &term, "Replace it with a new guest? [y/N] ")
+				ft.typeKeys(t, key)
+				if err := <-done; err != nil {
+					t.Fatal(err)
+				}
+				if o := c.Outcome(); !o.Cancelled || o.Reason != "" || o.User != nil {
+					t.Errorf("outcome %+v:\n%s", o, term.String())
+				}
+				if after, _ := os.ReadFile(path); string(after) != string(before) {
+					t.Error("the account file changed")
+				}
+			})
+		}
 	}
 }

@@ -478,6 +478,12 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		o := s.cancelled()
 		s.warnLost(lost, you.UserID)
 		return o
+	case errors.Is(err, errNotReplaced) && s.replaceCancel:
+		// Ctrl+C, Ctrl+D or Esc at the question: cancelled, as after a
+		// signal there.
+		o := s.cancelled()
+		s.warnLost(lost, you.UserID)
+		return o
 	case errors.Is(err, errNotReplaced) && s.keptFile:
 		o := s.fail("not stored: the account file was kept. apron-tui logout %s removes it.", cmdAddr(s.addr))
 		s.noteQuery()
