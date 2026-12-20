@@ -3301,3 +3301,47 @@ func TestN55_CancelKeyBeforeQuestionKeepsNewToken(t *testing.T) {
 		})
 	}
 }
+
+// After a sign-in kept by a late cancel key, only the first cancel key
+// pressed again is dropped (it is the same press, repeated); the next one
+// cancels the lock wait at once (no new token to keep), not after the
+// lock.
+func TestLoginOnlyFirstRepeatCancelKeyIsDropped(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Unlock()
+	var r *loginRun
+	var once sync.Once
+	waiting := make(chan struct{}, 4)
+	r = startLogin(t, loginOpts{stateDir: sd, lockWaiting: func() { waiting <- struct{}{} },
+		afterFinish: func() {
+			once.Do(func() {
+				r.term.typeKeys(t, "\x03") // the late key: the sign-in is kept
+				time.Sleep(100 * time.Millisecond)
+			})
+		}}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	select {
+	case <-waiting:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no wait for the lock")
+	}
+	r.term.typeKeys(t, "\x03") // pressed again: dropped
+	time.Sleep(100 * time.Millisecond)
+	if code, ok := r.exited(); ok {
+		t.Fatalf("exit %d after the repeat key:\n%s", code, r.stderr.String())
+	}
+	r.term.typeKeys(t, "\x03") // a new press: cancels
+	code := r.wait(t)          // the lock is still held
+	e := r.stderr.String()
+	if code != 1 || !r.outcome.cancelled || strings.Contains(e, "Replace it with") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
+	}
+}

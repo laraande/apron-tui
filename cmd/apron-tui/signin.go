@@ -44,7 +44,7 @@ type pageSignIn struct {
 	replaceCancel bool          // Ctrl+C, Ctrl+D or Esc answered the replace question
 	server        proto.Server
 	keyCancel     atomic.Bool // a cancel key was pressed outside a prompt
-	guardCancel   atomic.Bool // a guard took a cancel key in this sign-in; never reset
+	guardCancel   atomic.Bool // a guard took a cancel key in this sign-in; reset by the first key dropped for it
 	// keepToken: the new token is the only copy (N55): a cancel key typed
 	// before the replace question does not end the sign-in unasked.
 	keepToken bool
@@ -1006,10 +1006,16 @@ func (s *pageSignIn) askReplace(ctx context.Context, stored string, readErr erro
 // question and after the last guard ended, that cancels the sign-in: a
 // cancel key, unless a guard took one in this sign-in and it went on (the
 // server had already signed in): then it is that key pressed again, and
-// is dropped. The drain in askReplace and the reader of the wait for the
-// token lock (finishLogin) both decide by this.
+// is dropped (only the first: a later one is a new press). The drain in
+// askReplace and the reader of the wait for the token lock (finishLogin)
+// both decide by this.
 func (s *pageSignIn) cancelsBeforeQuestion(b []byte) bool {
-	return isCancelKey(b) && !s.guardCancel.Load()
+	if !isCancelKey(b) {
+		return false
+	}
+	// The first key after a kept sign-in is the press repeated; the
+	// next one is a new press.
+	return !s.guardCancel.CompareAndSwap(true, false)
 }
 
 // isCancelKey reports a key read that cancels a raw-mode prompt: one that
