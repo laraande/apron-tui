@@ -905,9 +905,9 @@ func TestWelcomeReturnEndsLFHint(t *testing.T) {
 // Any Return on the welcome screen is a \r in legacy mode, also one under
 // an address that does not parse (no sign-in starts), and so is Alt+Enter
 // (a real one, or Esc then Return typed quickly: docs/DESIGN.md §8.3); a
-// \r clears a hint already showing. Alt+Enter starts no sign-in, also
-// under an address that parses. With keyboard enhancements Return is no \r
-// and marks nothing, as past the welcome screen.
+// \r clears a hint already showing. Alt+Enter signs in as Return does:
+// Esc does nothing on the welcome screen. With keyboard enhancements
+// Return is no \r and marks nothing, as past the welcome screen.
 func TestWelcomeReturnMarksCR(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -922,9 +922,9 @@ func TestWelcomeReturnMarksCR(t *testing.T) {
 		{"legacy, an address that does not parse", false, "ws://[", "enter", false, true, false},
 		{"legacy, a hint showing", false, "", "enter", true, true, false},
 		{"legacy, Alt+Enter", false, "", "alt+enter", true, true, false},
-		{"legacy, Alt+Enter under an address", false, "chat.example", "alt+enter", false, true, false},
+		{"legacy, Alt+Enter under an address", false, "chat.example", "alt+enter", false, true, true},
 		{"enhanced, an address", true, "chat.example", "enter", false, false, true},
-		{"enhanced, Alt+Enter under an address", true, "chat.example", "alt+enter", false, false, false},
+		{"enhanced, Alt+Enter under an address", true, "chat.example", "alt+enter", false, false, true},
 	} {
 		m := shellWith(Options{}, 72, 18, nil)
 		m.enhanced = tc.enhanced
@@ -938,5 +938,49 @@ func TestWelcomeReturnMarksCR(t *testing.T) {
 		if m.signing != tc.signIn || !m.welcome {
 			t.Errorf("%s: signing in %v, welcome screen %v; want signing in %v, the welcome screen", tc.name, m.signing, m.welcome, tc.signIn)
 		}
+	}
+}
+
+// With return_key = "lf", in legacy mode, a \n on the welcome screen signs
+// in as Return does, and is no \r: it leaves the hint's state alone
+// (docs/DESIGN.md §8.3). With "cr", or with keyboard enhancements, it does
+// nothing there. The \n of a \r\n is the Return's press: the welcome
+// Return is marked for it, and a \n right after it is dropped.
+func TestWelcomeLFSignsIn(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		lf       bool
+		enhanced bool
+		signIn   bool
+	}{
+		{"legacy, lf", true, false, true},
+		{"legacy, cr", false, false, false},
+		{"enhanced, lf", true, true, false},
+	} {
+		m := shellWith(Options{ReturnLF: tc.lf}, 72, 18, nil)
+		m.enhanced = tc.enhanced
+		fa := withAccounts(m, SignInOutcome{Cancelled: true})
+		keys(m, typed("chat.example")...)
+		feed(m, ckey("ctrl+j"))
+		if m.signing != tc.signIn || len(fa.runs) != 0 && !tc.signIn {
+			t.Errorf("%s: signing in %v; want %v", tc.name, m.signing, tc.signIn)
+		}
+		if m.sawCR || m.lfHint || string(m.addr) != "chat.example" {
+			t.Errorf("%s: sawCR %v, hint %v, addr %q; want no \\r, no hint, the address kept", tc.name, m.sawCR, m.lfHint, string(m.addr))
+		}
+	}
+
+	m := shellWith(Options{ReturnLF: true}, 72, 18, nil)
+	at := time.Now()
+	m.now = func() time.Time { return at }
+	withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://[")...) // an address that does not parse: no sign-in
+	feed(m, ckey("enter"))
+	if !m.justCR || !m.lastEnter.Equal(at) {
+		t.Fatalf("welcome Return: justCR %v, lastEnter %v; want it marked for its \\n", m.justCR, m.lastEnter)
+	}
+	feed(m, ckey("ctrl+j"))
+	if m.justCR {
+		t.Errorf("the \\n of a \\r\\n on the welcome screen marked as a \\r")
 	}
 }

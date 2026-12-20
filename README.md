@@ -1288,9 +1288,7 @@ idle_after = "15m"
   `Ctrl+J` makes a new line. `"lf"` is for a terminal that sends `Ctrl+J`'s
   byte for Return, as some phone keyboards do: there `Ctrl+J` sends too.
   When Return makes a new line instead of sending, the status bar says so,
-  and `/set return lf` changes it until apron-tui quits. The welcome
-  screen does not follow `"lf"` yet: on such a terminal, Return there
-  starts no sign-in, so sign in with `apron-tui login <address>` instead.
+  and `/set return lf` changes it until apron-tui quits.
 - `input_history_mib`: how much the input history keeps of what you
   sent (`Ctrl+R` searches it), in MiB across all rooms: a whole number
   from 0 to 64. The default is `5`; `0` keeps none. It is in memory only

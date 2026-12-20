@@ -26,6 +26,8 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 	}
+	// The \r\n window counts on the welcome screen too (welcomeKey).
+	m.afterCR, m.justCR = m.justCR, false
 	if m.welcome && m.top() != modeConfirm {
 		// No help here: the welcome screen's few keys are on it, but
 		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md
@@ -34,10 +36,9 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		m.notice = nil
 		return m.welcomeKey(msg, k)
 	}
-	m.afterCR, m.justCR = m.justCR, false
 	// A notice goes at the next key (slice M2.2h3).
 	m.notice = nil
-	// Every Return past the welcome screen (above) marks its press, in
+	// Every Return marks its press (on the welcome screen: welcomeKey), in
 	// any mode, so that a \n right after it is the same press, not a line
 	// break wherever it lands (docs/DESIGN.md §8.3). Also with keyboard
 	// enhancements, where Ctrl+J is an escape sequence and a bare \n can
@@ -355,6 +356,15 @@ func (m *Shell) markCR() {
 	}
 }
 
+// welcomeSignIn runs the sign-in (signin.go) to the address typed, if it
+// works; the line under the field already says why one does not.
+func (m *Shell) welcomeSignIn() tea.Cmd {
+	if a, err := auth.Normalize(strings.TrimSpace(string(m.addr))); err == nil {
+		return m.signIn(-1, a)
+	}
+	return nil
+}
+
 // welcomeKey handles the welcome screen's keys: the address field. Esc does
 // nothing: there is nothing to select (agreed on the M2.2b mockup).
 // Ctrl+Y turns mouse capture off and on, as anywhere but VIEW, SERVER and
@@ -367,16 +377,22 @@ func (m *Shell) welcomeKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return m.toggleMouse()
 	case "ctrl+l":
 		return tea.ClearScreen
-	case "alt+enter":
-		// ESC and a \r (docs/DESIGN.md §8.3): it starts no sign-in.
+	case "enter", "alt+enter":
+		// Alt+Enter is Esc then Return (docs/DESIGN.md §8.3), and Esc
+		// does nothing here: it signs in as Return does. Either is a \r,
+		// whether or not a sign-in starts, and marks its press for the
+		// \n of a \r\n.
+		m.lastEnter, m.justCR, m.crFrame = m.clock(), true, true
 		m.markCR()
-	case "enter":
-		// Whether or not a sign-in starts.
-		m.markCR()
-		// The sign-in (signin.go), to an address that works; the line
-		// under the field already says why one does not.
-		if a, err := auth.Normalize(strings.TrimSpace(string(m.addr))); err == nil {
-			return m.signIn(-1, a)
+		return m.welcomeSignIn()
+	case "ctrl+j":
+		if m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow {
+			return nil // the \n of a \r\n
+		}
+		if !m.enhanced && m.returnLF() {
+			// return_key = "lf": the \n is Return, but no \r (§8.3), so
+			// it leaves the /set return lf hint's state alone.
+			return m.welcomeSignIn()
 		}
 	case "backspace", "ctrl+h":
 		if n := len(m.addr); n > 0 {

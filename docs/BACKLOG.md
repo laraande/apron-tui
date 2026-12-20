@@ -779,52 +779,6 @@ lost data, a crash or a stall: the §9.10 list).
   (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
   a parallel walk; both orders in `TestMentionAcrossInlines`.
 
-### With `return_key = "lf"` Return does nothing on the welcome screen
-
-- **Kind:** bug
-- **What goes wrong:** in legacy mode, on a phone terminal that sends
-  `\n` for Return, with `return_key = "lf"` and no servers yet, Return
-  under a typed address starts no sign-in: `welcomeKey`
-  (`internal/ui/keymap.go`) has no `ctrl+j` case and never checks
-  `returnLF()`, so the `\n` falls through to its default branch, which
-  does nothing for a key with no text. docs/DESIGN.md §8.3 lists where
-  `"lf"` turns a `\n` into Return (the input, a question, selection
-  mode) and leaves the welcome screen out; `apron-tui login` still
-  signs in.
-- **Where seen:** the code review of fix-welcome-return-hint
-  (2026-12-20, finding 5), by reading the code.
-- **Severity:** low: only a run with no servers, with that setting
-  and that terminal; `login` is the way round (README says so under
-  `return_key`).
-- **Fix:** fix lane, after the user decides whether the welcome screen
-  honors `return_key` (DESIGN §8.3 would name it): in legacy mode with
-  `m.returnLF()`, let `ctrl+j` start the sign-in in `welcomeKey`
-  without calling `markCR`, as `key` remaps it for selection mode only
-  after its marking switch: §8.3 says a `\n` that `"lf"` turns into
-  Return is no `\r`, so it must not end the hint. With a test.
-
-### Esc then Return on the welcome screen starts no sign-in
-
-- **Kind:** bug
-- **What goes wrong:** on the welcome screen, with an address typed,
-  Esc then Return pressed quickly reach apron-tui as one `alt+enter`
-  (a multiplexer joins them). `welcomeKey` (`internal/ui/keymap.go`)
-  only marks the `\r` for that key and starts no sign-in, so the user
-  presses Return again. Esc does nothing on the welcome screen, and
-  docs/DESIGN.md §8.3 reads Alt+Enter as Esc then Return; elsewhere
-  `escThenKey` handles an unbound Alt+key that way. Whether it should
-  sign in like Return was not decided: fix-welcome-return-hint kept
-  what the key did (its brief's Stop and ask), and
-  `TestWelcomeReturnMarksCR` pins that today, in its two "Alt+Enter
-  under an address" cases.
-- **Where seen:** the second code review of fix-welcome-return-hint
-  (2026-12-20, finding 1), by reading the code.
-- **Severity:** low: one extra Return, on a run with no servers.
-- **Fix:** fix lane, after the user decides whether a welcome-screen
-  Alt+Enter signs in like Return: if so, let `alt+enter` take the
-  `enter` path in `welcomeKey` (it marks the `\r` in legacy mode
-  either way) and flip the two test cases' sign-in column.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
