@@ -455,9 +455,15 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 	return out
 }
 
-// wrapFirst wraps s at spaces: the first line to w1 cells, the others to
-// w2.
+// wrapFirst wraps s as wrapWords does: the first line to w1 cells, the
+// others to w2. A first word too wide for w1 that fits w2 starts the
+// second line whole, leaving the first empty, rather than being broken.
 func wrapFirst(s string, w1, w2 int) []string {
+	if fs := strings.Fields(s); len(fs) > 0 {
+		if n := sanitize.StringWidth(fs[0]); n > max(w1, 1) && n <= max(w2, 1) {
+			return append([]string{""}, wrapWords(s, w2)...)
+		}
+	}
 	first := wrapWords(s, w1)
 	if len(first) == 1 {
 		return first
