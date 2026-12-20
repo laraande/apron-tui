@@ -64,9 +64,20 @@ The builder may tighten them, never weaken them.
   false, whether or not the address parses and a sign-in starts.
 - **F2** With keyboard enhancements, a welcome-screen `enter` leaves
   `sawCR` as it was, as past the welcome screen.
-- **F3** Nothing else on the welcome screen changes: what each key
-  does there, the question's keys (N79), and the `\r\n` handling of
-  the question's Return (TestCRLFEnterWelcomeQuestion).
+- **F3** Nothing else on the welcome screen changes but F4 and F5:
+  the other keys, the question's keys (N79), and the `\r\n` handling
+  of the question's Return (TestCRLFEnterWelcomeQuestion).
+- **F4** (decided 2026-12-20, after the reviews) Alt+Enter on the
+  welcome screen signs in as Return does (Esc then Return; Esc does
+  nothing there), and is a `\r` as F1 and F2 say. Its Return is marked
+  for `\r\n` (`justCR`, `lastEnter`), and the `\n` right after it is
+  dropped, as past the welcome screen.
+- **F5** (decided 2026-12-20, after the reviews) With
+  `return_key = "lf"` in legacy mode, a `\n` on the welcome screen
+  signs in as Return does, and is no `\r`: `sawCR` and `lfHint` stay
+  as they were. With `"cr"`, or with keyboard enhancements, it does
+  nothing there. DESIGN §8.3 names the welcome screen in both lists,
+  and the README's note that the welcome screen ignores `"lf"` goes.
 
 ## Code
 
@@ -96,6 +107,9 @@ The builder may tighten them, never weaken them.
 | C6 | By hand, in Terminal.app (no keyboard enhancements: Return is `\r`), with empty `XDG_CONFIG_HOME` and `XDG_STATE_HOME` echoed in that pane and a local aprond running: start `apron-tui`, type the aprond address on the welcome screen, Return, sign in; once a room is open, type `hi` and press `Ctrl+J`: a new line, and the status bar's right side shows the key hint, not `Return made a new line? /set return lf` | F1 | by-hand |
 | C7 | The BACKLOG Bugs entry removed | F1 | by-hand read the diff |
 | C8 | A welcome-screen Alt+Enter marks the `\r` in legacy mode, nothing with keyboard enhancements, and starts no sign-in in either | F1 | test |
+| C9 | Alt+Enter under an address signs in, in legacy mode and with keyboard enhancements (TestWelcomeReturnMarksCR's two cases flipped) | F4 | test |
+| C10 | A legacy `\n` with `"lf"` signs in and marks no `\r`; with `"cr"` or enhancements it does nothing; a welcome Return is marked for its `\n` (TestWelcomeLFSignsIn) | F5 | test |
+| C11 | DESIGN §8.3 and README say F4 and F5; the two BACKLOG entries the reviews filed for them are removed | F5 | by-hand read the diff |
 
 The hand-check runner can't make the terminal legacy (rex grants
 keyboard enhancements, where `Ctrl+J` never shows the hint), and can't
@@ -105,13 +119,10 @@ Returns do what they did (F3).
 
 ## Out of scope
 
-- Marking the welcome Return's time (`justCR`, `lastEnter`) for
-  `\r\n`: a `\n` on the welcome screen already does nothing, and the
-  sign-in runs before any room's input exists.
 - The other welcome-screen keys and the hint's words.
 
 ## Stop and ask
 
 - Any change to a test other than the two reproducing tests.
 - Any change to what a welcome-screen key does beyond marking the
-  `\r`.
+  `\r`, F4 and F5.
