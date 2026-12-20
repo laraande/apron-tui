@@ -1,37 +1,37 @@
 {
  "date": "2026-12-19",
- "commit": "03d8649f3128d7f4492281c680798850d7be70f4",
+ "commit": "0f80a7df3be7bca51e6ddf0067a9f0b78b0ade3d",
  "lines": {
   "ci": 1477,
-  "docs": 41010,
-  "integration": 768,
-  "production": 37123,
+  "docs": 42155,
+  "integration": 771,
+  "production": 38747,
   "testdata": 12093,
   "testinfra": 2222,
-  "tests": 75885,
+  "tests": 80978,
   "tooling": 17327,
   "website": 17800
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 15980,
-   "tests": 31350
+   "code": 16039,
+   "tests": 31632
   },
   {
    "path": "internal/client",
-   "code": 8062,
-   "tests": 21715
+   "code": 9461,
+   "tests": 25600
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4365,
-   "tests": 9514
+   "code": 4492,
+   "tests": 10231
   },
   {
    "path": "internal/store",
-   "code": 1983,
-   "tests": 3478
+   "code": 2017,
+   "tests": 3499
   },
   {
    "path": "internal/render",
@@ -45,8 +45,8 @@
   },
   {
    "path": "internal/sanitize",
-   "code": 909,
-   "tests": 1059
+   "code": 914,
+   "tests": 1081
   },
   {
    "path": "internal/proto",
@@ -61,7 +61,7 @@
   {
    "path": "cmd/apron-conform-adapter",
    "code": 545,
-   "tests": 497
+   "tests": 663
   },
   {
    "path": "internal/config",
@@ -91,10 +91,6 @@
  ],
  "clones": [
   [
-   "internal/client/message.go:13,27",
-   "internal/client/message.go:42,56"
-  ],
-  [
    "internal/persist/files.go:37,54",
    "internal/persist/private.go:286,303"
   ],
@@ -108,7 +104,7 @@
   ],
   [
    "cmd/apron-tui/logout.go:47,53",
-   "cmd/apron-tui/tail.go:79,86"
+   "cmd/apron-tui/tail.go:81,88"
   ],
   [
    "cmd/apron-tui/state.go:109,119",
@@ -119,8 +115,8 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 2124,
- "avg_cyclo": 5.25,
+ "funcs": 2216,
+ "avg_cyclo": 5.28,
  "hot": [
   {
    "score": 106,
@@ -148,6 +144,12 @@
   },
   {
    "score": 59,
+   "pkg": "client",
+   "func": "(*sidebar).capListing",
+   "at": "internal/client/roomlist.go:203"
+  },
+  {
+   "score": 59,
    "pkg": "persist",
    "func": "scanVersion",
    "at": "internal/persist/positions.go:468"
@@ -160,21 +162,27 @@
   },
   {
    "score": 56,
-   "pkg": "store",
-   "func": "(*Store).applyDelivery",
-   "at": "internal/store/room.go:186"
-  },
-  {
-   "score": 53,
    "pkg": "main",
    "func": "tailWith",
-   "at": "cmd/apron-tui/tail.go:88"
+   "at": "cmd/apron-tui/tail.go:90"
+  },
+  {
+   "score": 56,
+   "pkg": "store",
+   "func": "(*Store).applyDelivery",
+   "at": "internal/store/room.go:187"
   },
   {
    "score": 53,
    "pkg": "ui",
    "func": "(*paneData).build",
    "at": "internal/ui/pane.go:347"
+  },
+  {
+   "score": 50,
+   "pkg": "client",
+   "func": "(*loop).liveRoomUpdate",
+   "at": "internal/client/live.go:299"
   },
   {
    "score": 48,
@@ -186,7 +194,7 @@
    "score": 47,
    "pkg": "client",
    "func": "(*Session).syncUnread",
-   "at": "internal/client/unread.go:762"
+   "at": "internal/client/unread.go:779"
   },
   {
    "score": 47,
@@ -216,7 +224,7 @@
    "score": 44,
    "pkg": "store",
    "func": "(*Store).evictSteps",
-   "at": "internal/store/limits.go:331"
+   "at": "internal/store/limits.go:383"
   },
   {
    "score": 42,
@@ -228,27 +236,27 @@
  "biggest": [
   {
    "file": "internal/client/outbox.go",
-   "lines": 1421
+   "lines": 1431
   },
   {
    "file": "internal/ui/pane.go",
    "lines": 1045
   },
   {
+   "file": "cmd/apron-tui/tail.go",
+   "lines": 1003
+  },
+  {
+   "file": "internal/client/unread.go",
+   "lines": 968
+  },
+  {
    "file": "cmd/apron-tui/signin.go",
    "lines": 961
   },
   {
-   "file": "internal/client/unread.go",
-   "lines": 944
-  },
-  {
-   "file": "internal/ui/completion.go",
-   "lines": 852
-  },
-  {
-   "file": "cmd/apron-tui/tail.go",
-   "lines": 847
+   "file": "internal/client/loop.go",
+   "lines": 903
   }
  ]
 }
