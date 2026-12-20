@@ -420,7 +420,8 @@ gap, records, test, nit) and impact, not by the reviewer's label.
 This step is the rules' one home; docs/PROCESS.md, "Triage", says why
 they are what they are, and other guides point here:
 
-- Fix: a bug a user can meet (a "nit" that is really one of the kinds
+- Fix: a bug a user can meet that the branch brings (one it doesn't
+  bring: the next bullet; a "nit" that is really one of the kinds
   in this list is fixed as one, such as a wait that never ends, or a
   silent no-op after a side effect); anything that
   reaches the wrong account, server or data; security; a spec rule;
@@ -446,6 +447,17 @@ they are what they are, and other guides point here:
   PR's, or a claim's), a fix to a pushed commit is a plain commit with
   a Conventional Commits subject instead: a `--fixup` of a pushed
   commit can't be folded and would reach `main` as `fixup! ...`.
+- In a product PR, a found bug, one the branch doesn't bring (already
+  on `main`; a bug the branch's diff causes is the branch's, whatever
+  its brief's scope), is deferred as the "Everything else" bullet
+  below says (a Bugs entry for a later fix session, a §9.10 row, or
+  under "Servers without `rooms`"), unless its fix is a one-line
+  change: that one is a commit of its own (a fixup has no commit to
+  aim at), with its failing test first, named in Reviews. Don't offer
+  to fold it into this PR, and add no brief commit for it; if the user
+  asks for the fold anyway, say once what it costs (docs/PROCESS.md,
+  "Triage"), and a fold they still want changes the brief as
+  fix-brief says. A tooling PR's found bug: the tooling bullet below.
 - Nits: fix at most 5, about 15 minutes, in a batch, no failing-first
   test each; **drop** the rest. Only a finding the reviewer called
   minor (nit, minor, low, style, cosmetic, trivial) is dropped, never

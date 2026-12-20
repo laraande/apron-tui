@@ -61,18 +61,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   columns, the box caps), with a golden item at that width.
 - Size: S.
 
-### Bugs found in a PR are folded in, adding rounds
-
-- What hurt: pre-existing or newly found bugs folded into an open fix
-  PR each added a brief commit and 1 to 3 review rounds, and pushed the
-  main context past 180k. The user decided on 2026-12-20 that such a bug
-  becomes its own fix session unless it is a one-line change.
-- Evidence: #481, #485, #486 (3 brief commits, about 10 rounds), #487.
-  Hits: 4.
-- Fix sketch: pr-ready step 3 and fix-session say so: a found bug goes
-  to BACKLOG Bugs (the existing path), and the PR offers no fold.
-- Size: S.
-
 ### Records and test gaps are half of all review findings
 
 - What hurt: of 138 findings in nine fix PRs, 42 were test gaps and 38
