@@ -304,6 +304,8 @@ type Shell struct {
 	inCache inputCache
 	// mentions are the mention spans of the draft as last scanned (B8).
 	mentions mentionCache
+	// persons are the `@` popup's rows as last worked out (M3.3a2, B7).
+	persons personCache
 	// draftWent: the last room-less draft that went with the view
 	// (swapDraft), from its room-less ref to the room; an /add-server
 	// line in it whose sign-in ends later leaves that room's input

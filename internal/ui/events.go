@@ -169,6 +169,10 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		return m.outboxEvent(i, ev)
 	case client.NotJoined:
 		return m.notJoinedEvent(i, ev)
+	case client.PeopleIndexed:
+		// M3.3a2, B12: nothing to keep here; the compSync and the draw
+		// that follow every message read the new index, so an open `@`
+		// popup follows it with no key pressed.
 	}
 	return nil
 }

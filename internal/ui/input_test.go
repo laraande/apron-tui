@@ -441,9 +441,9 @@ func TestInputGolden(t *testing.T) {
 		{"ascii", Options{ASCII: true}, 72, 24, append(append([]string{"enter"}, lines(12)...), "up", "up", "up"), nil},
 		{"hint", Options{}, 100, 30, append(typed("hi"), "ctrl+j"), nil},
 		{"select", Options{}, 72, 24, append(append([]string{"enter"}, lines(3)...), "esc"), nil},
-		{"mention100", Options{}, 100, 30, typed(mentionDraft), nil},
-		{"mention44", Options{}, 44, 26, typed(mentionDraft), nil},
-		{"mentionNocolor", Options{NoColor: true}, 100, 30, typed(mentionDraft), nil},
+		{"mention100", Options{}, 100, 30, append(typed(mentionDraft), "esc"), nil},
+		{"mention44", Options{}, 44, 26, append(typed(mentionDraft), "esc"), nil},
+		{"mentionNocolor", Options{NoColor: true}, 100, 30, append(typed(mentionDraft), "esc"), nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _ := inputShell(tc.o, tc.w, tc.h)

@@ -269,6 +269,29 @@ replies and reactions come in the next versions. What it has:
   characters (as elsewhere), unless the list was already shown on that
   word. The two are one word: `Esc` closes both, and the list follows
   when rooms join or leave.
+- **Completing a person, `@`:** typing `@` at the start of a word (the
+  start of the draft, or after anything but an ASCII letter or digit:
+  `(@bo` and `é@bo` open it, `foo@bo`, `@&ops` and an `@` inside a URL
+  do not; a paste never opens it) opens a list titled `people`, above
+  the input at the `@`: the members of the room in view, except you,
+  each as `@user_id` and, dim, their name (left out when it is the ID,
+  case ignored, or shows nothing). In a public thread its parent's
+  members are listed too. A person matches when their ID or their name
+  starts with what you typed after the `@`, ignoring case (`@bo` finds
+  `bob`, `bobby` and, by her name, `u_42` "Bo Peep", but `@pe` does not
+  find her); the ID typed in full comes first, then IDs that start with
+  it, then names, and at most 200 are listed. The list opens in a
+  message, in a line sent to the server as a command (`/kick @bo`) and
+  in `/remove`, not in `/invite` or in a command apron-tui runs itself
+  (`/topic`, `/nick`, ...). `Enter` puts `@user_id` and a space in place
+  of the word and sends nothing; the token is then drawn in cyan as a
+  mention, and a `@user_id` typed in full, your own too, sends with
+  `Enter`. The keys, `Esc`, `Tab`, a paste, a cursor move and a recalled
+  draft are those of the `#` list. An ID that looks like another
+  person's (`alice` and `aIice`) is marked `[≈]` (`[~=]` with `--ascii`)
+  and says `looks like @…`; each inserts its own ID. One that cannot be
+  typed safely or written as `@id` is marked too, and `Enter` on it
+  inserts nothing and says why in the status bar.
 - **Completing an emoji, `:`:** typing `:` at the start of the draft
   or after anything but an ASCII letter or digit (`(:ta` and `::ta`
   open it, `10:30` and `https:` do not) and then two

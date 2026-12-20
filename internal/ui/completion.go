@@ -38,6 +38,7 @@ const (
 	compBoxMax  = 60  // the box is at most this wide, borders included
 	compColMax  = 26  // the name column is at most this wide, with help text
 	compRowPad  = 7   // a box's cells besides the name column: borders, ▶, gaps
+	compIDMin   = 8   // an `@` look-alike row's ID column gives way down to this (M3.3a2, B8)
 	compRooms   = 200 // the most `#` rows kept (c2, B4)
 )
 
@@ -46,6 +47,7 @@ const (
 	kindCommand = '/'
 	kindRoom    = '#'
 	kindEmoji   = ':'
+	kindPerson  = '@'
 )
 
 // completion is the popup's state: closed by Esc (or by a key that
@@ -140,6 +142,10 @@ func (r compRow) labelWidth() int {
 type compMeta struct {
 	id  string
 	bad int
+	// alike is the other user_id an `@` row looks like, as sanitize.Ident
+	// shows it; "" when none (M3.3a2, B8). The layout reads it, never the
+	// row's text, which a name could imitate.
+	alike string
 }
 
 const (
@@ -178,12 +184,19 @@ func (m *Shell) compSet() compSet {
 	if s.ok && len(s.rows) > 0 {
 		return s
 	}
+	a := m.personSet() // M3.3a2, B3: after `/`, before `#` and `:`
+	if a.ok && len(a.rows) > 0 {
+		return a
+	}
 	r := m.roomSet()
 	if r.ok && len(r.rows) > 0 {
 		return r
 	}
 	if _, ok := m.emojiWord(); ok {
 		return m.emojiSet()
+	}
+	if a.ok && !(s.ok && s.asking) {
+		return a
 	}
 	if r.ok && !(s.ok && s.asking) {
 		return r
@@ -331,7 +344,7 @@ func compRoomRows(order []sideRow, s *server, srv int, text, mark string) (rows 
 			desc = ""
 		}
 		rows = append(rows, compRow{name: label, desc: desc})
-		meta = append(meta, compMeta{r.id, bad})
+		meta = append(meta, compMeta{id: r.id, bad: bad})
 	}
 	return rows, meta, false, visits
 }
@@ -368,11 +381,12 @@ func (s compSet) typedRow() int {
 		return 0
 	}
 	fold := -1
+	trig := string(s.kind)
 	for i, mt := range s.meta {
 		switch {
-		case "#"+mt.id == s.prefix:
+		case trig+mt.id == s.prefix:
 			return i
-		case fold < 0 && strings.EqualFold("#"+mt.id, s.prefix):
+		case fold < 0 && strings.EqualFold(trig+mt.id, s.prefix):
 			fold = i
 		}
 	}
@@ -424,6 +438,10 @@ func foldEq(a, b rune) bool {
 	}
 }
 
+// wordKind reports whether k is a kind of word that opens as the user types
+// and waits after a cursor move or a recall: `#`, `@` and `:`.
+func wordKind(k rune) bool { return k == kindRoom || k == kindPerson || k == kindEmoji }
+
 // compSync follows the draft after each update: the ▶ goes back to the
 // first row when the word changed (for `#`, to the room typed in full),
 // and the popup closed by Esc or by a choice starts afresh once the
@@ -442,16 +460,14 @@ func (m *Shell) compSync() {
 		draft = slices.Clone(m.draft)
 	}
 	hash := -1
-	if s.kind == kindRoom {
-		hash = s.start
-	} else if h, ok := m.roomWord(); ok && s.kind == kindEmoji {
-		hash = h
+	if wordKind(s.kind) {
+		hash = m.wordKey()
 	}
 	// A `#` word and a `:` word inside it are one word for the popup's
 	// state (c3, B7): the rows moving it from one to the other carry closed,
 	// waiting and shown over, and a flip never starts a wait.
 	flip := s.ok && hash >= 0 && c.hash == hash && s.kind != c.kind &&
-		(c.kind == kindRoom || c.kind == kindEmoji) && (s.kind == kindRoom || s.kind == kindEmoji)
+		wordKind(c.kind) && wordKind(s.kind)
 	wasListed := c.listed
 	defer func() {
 		c.draft = draft
@@ -463,7 +479,7 @@ func (m *Shell) compSync() {
 			// asks nothing until it is typed in or Tab opens it.
 			m.askCommands()
 		}
-		c.listed = s.ok && len(s.rows) > 0 && !c.closed && !c.waiting && (s.kind == kindRoom || s.kind == kindEmoji && c.opened)
+		c.listed = s.ok && len(s.rows) > 0 && !c.closed && !c.waiting && (s.kind == kindRoom || s.kind == kindPerson || s.kind == kindEmoji && c.opened)
 	}()
 	switch {
 	case !s.ok:
@@ -481,7 +497,7 @@ func (m *Shell) compSync() {
 		// draft of several lines would otherwise move the ▶ instead of
 		// the cursor (B1, found by the second code review).
 		closed := c.closed && (c.kind == 0 || pasted)
-		waiting := (s.kind == kindRoom || s.kind == kindEmoji) && moved
+		waiting := wordKind(s.kind) && moved
 		*c = completion{kind: s.kind, start: s.start, prefix: s.prefix, closed: closed, waiting: waiting}
 		c.opened = s.emojiShows(c)
 		m.compPut(s, s.typedRow())
@@ -490,7 +506,7 @@ func (m *Shell) compSync() {
 		c.waiting = c.waiting && moved
 		c.opened = c.opened || s.emojiShows(c)
 		m.compPut(s, s.typedRow())
-	case s.kind == kindRoom:
+	case s.kind == kindRoom || s.kind == kindPerson:
 		for i, mt := range s.meta {
 			if mt.id == c.selID {
 				c.sel = i
@@ -515,7 +531,7 @@ func (m *Shell) compSync() {
 // changes nothing there (found by the third re-check).
 func (m *Shell) compUntyped() {
 	m.comp.draft = slices.Clone(m.draft)
-	if m.comp.kind == kindRoom || m.comp.kind == kindEmoji {
+	if wordKind(m.comp.kind) {
 		m.comp.kind, m.comp.closed = 0, false
 	}
 }
@@ -621,16 +637,20 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 			// open on it.
 			return m.sayErr("this command's name holds characters that cannot be typed safely; not inserted"), true
 		}
-		if set.kind == kindRoom {
-			// c2, B5: an ID that cannot be typed safely, or written as
-			// #id, inserts nothing; the popup stays open on it.
+		if set.kind == kindRoom || set.kind == kindPerson {
+			// c2, B5; M3.3a2, B10: an ID that cannot be typed safely, or
+			// written as #id or @id, inserts nothing; the popup stays open
+			// on it.
 			switch set.meta[sel].bad {
 			case compUnsafe:
 				return m.sayErr("this ID holds characters that cannot be typed safely; not inserted"), true
 			case compNotAnID:
+				if set.kind == kindPerson {
+					return m.sayErr("this user's ID cannot be written as @id; not inserted"), true
+				}
 				return m.sayErr("this room's ID cannot be written as #id; not inserted"), true
 			}
-			name = "#" + set.meta[sel].id // B6: as the server sent it
+			name = string(set.kind) + set.meta[sel].id // B6: as the server sent it
 		}
 		if set.kind == kindEmoji {
 			name = set.meta[sel].id // c3, B5: as the table has it; never sends
@@ -711,9 +731,9 @@ func compBox(rows []compRow, sel, col, w, side, rule, colMax int) (g compLayout,
 		descW = max(descW, sanitize.Line(r.desc).Width())
 	}
 	natural := max(24, 2+g.colW+2+descW+1) + 2
-	g.bw = min(natural, compBoxMax, w-minX)
-	if w < narrowWidth {
-		g.bw = w
+	g.bw = compBoxWidth(w, side)
+	if w >= narrowWidth {
+		g.bw = min(natural, g.bw)
 	}
 	if colMax > compColMax {
 		g.colW = min(g.colW, max(g.bw-4, 1)) // cut at the box's edge: borders and ▶
@@ -724,6 +744,21 @@ func compBox(rows []compRow, sel, col, w, side, rule, colMax int) (g compLayout,
 	return g, true
 }
 
+// compBoxWidth is the widest the box may be on a w-wide screen with a
+// sidebar of side cells (0: none): at most compBoxMax, never over the
+// sidebar, the whole width under narrowWidth (B12). compBox takes it, or
+// less where its rows are narrower.
+func compBoxWidth(w, side int) int {
+	if w < narrowWidth {
+		return w
+	}
+	minX := 0
+	if side > 0 {
+		minX = side + 2 // the pane's first cell
+	}
+	return min(compBoxMax, w-minX)
+}
+
 // overlayComplete draws the popup over the shell's lines.
 func (m *Shell) overlayComplete(out []line, w, h int) {
 	set := m.compSet()
@@ -732,18 +767,36 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 	rule := len(out) - 2 - m.inputHeight()
 	pw := sanitize.Line(gl.prompt).Width()
 	col, title := pw, " commands "
-	if set.kind == kindRoom || set.kind == kindEmoji {
-		// The box's left edge is at the screen column of the `#` or `:`
-		// (c2, B8; c3, B8).
+	if wordKind(set.kind) {
+		// The box's left edge is at the screen column of the `#`, `@` or `:`
+		// (c2, B8; c3, B8; M3.3a2, B13).
 		_, _, cc := inputLayout(m.draft, set.start, w-pw)
 		col, title = pw+cc, " rooms "
-		if set.kind == kindEmoji {
+		switch set.kind {
+		case kindEmoji:
 			title = " emoji "
+		case kindPerson:
+			title = " people "
 		}
 	}
 	colMax := compColMax
 	if set.kind == kindEmoji {
 		colMax = compBoxMax - compRowPad // no help text (c3, B4)
+	}
+	if set.kind == kindPerson {
+		// M3.3a2, B8: a narrow box keeps `looks like @<other>` whole: the
+		// ID column gives way to the widest shown, down to compIDMin cells.
+		// The row's meta says it is a look-alike, never its text, which a
+		// name could imitate.
+		need := 0
+		for _, mt := range set.meta {
+			if mt.alike != "" {
+				need = max(need, sanitize.Line(lookLike+mt.alike).Width())
+			}
+		}
+		if need > 0 {
+			colMax = min(colMax, max(compBoxWidth(w, sidebarWidth(w))-compRowPad-need, compIDMin))
+		}
 	}
 	lay := rows
 	if set.asking {
@@ -803,7 +856,7 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 				nm = sanitize.Fit(nm, min(g.colW, nm.Width()))
 			}
 		}
-		if set.kind == kindRoom && set.meta[j].bad != compOK && j != sel || r.bad && j != sel {
+		if (set.kind == kindRoom || set.kind == kindPerson) && set.meta[j].bad != compOK && j != sel || r.bad && j != sel {
 			name = stFaint // an ID or name that is not inserted (B5)
 		}
 		l := line{glyph(mark, plain), sp(nm, name)}
