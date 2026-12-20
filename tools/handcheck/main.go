@@ -12,8 +12,9 @@
 // handcheck/README.md of the project that uses it; the project file,
 // handcheck.conf, says how to build and run its client and server. Every
 // run starts from an empty server and empty client files, kept in the
-// user's cache directory under handcheck/run until the next run; the
-// panes stay open so the last screens can be read.
+// user's cache directory under handcheck/run/<window> until the next run
+// in that window or until the window is closed; the panes stay open so
+// the last screens can be read.
 package main
 
 import (
