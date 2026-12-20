@@ -721,6 +721,25 @@ lost data, a crash or a stall: the §9.10 list).
   trying the listing (or without trying anything), and look up at Live
   as F2 of that brief does; with a test of the case above.
 
+### A save can be checked against a stale snapshot of a message moved away
+
+- **Kind:** bug
+- **What goes wrong:** a save waits only for the recovery of the room
+  the message was in when the save was made (M3.5a1, B2). If another
+  connection moved the message to room B while this client was offline
+  and then edited it there, room A's recovery brings the move's snapshot
+  but not the later edit (later saves are logged only in B). The save's
+  check runs once A is ready while B may still be recovering, so an
+  edit passes `changed meanwhile` and overwrites B's newer text.
+- **Where seen:** the spec review of M3.5a1 (2026-12-20), by reading
+  the code (`internal/client/saves.go`, `queue` and `check`;
+  `outbox.go`, `ready`).
+- **Severity:** low: a move and an edit by another connection, both
+  while this client is offline, before its own queued edit.
+- **Fix:** fix lane: also wait until the room of the latest snapshot
+  held is ready when it differs from the queue's room; a fakeserver
+  test with B's recovery held back.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
