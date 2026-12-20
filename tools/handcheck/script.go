@@ -91,6 +91,17 @@ func parseScenario(path, scenarios string) ([]step, []byte, error) {
 	return steps, data, err
 }
 
+// userForm splits a `user` step's arguments into its form (NAME guest
+// [DISPLAY], or NAME email ADDRESS) and the user_id a trailing `id ID`
+// asks the server for (spec 3.2: user_id is a request with any scheme).
+// hasID reports an `id` pair; `user x guest id` names the display "id".
+func userForm(a []string) (form []string, id string, hasID bool) {
+	if n := len(a); n >= 4 && a[n-2] == "id" {
+		return a[:n-2], a[n-1], true
+	}
+	return a, "", false
+}
+
 // emailsOnce refuses a second `me email` or `user NAME email` line with an
 // address an earlier one used (case apart, includes too): aprond refuses a
 // second sign-in email to one address within 30 s, so the scenario would
@@ -260,11 +271,15 @@ func validate(s step) error {
 			return fmt.Errorf("me guest [NAME] | me email ADDRESS")
 		}
 	case "user":
+		form, id, hasID := userForm(a)
 		switch {
-		case len(a) >= 2 && len(a) <= 3 && a[1] == "guest":
-		case len(a) == 3 && a[1] == "email":
+		case len(form) >= 2 && len(form) <= 3 && form[1] == "guest":
+		case len(form) == 3 && form[1] == "email":
 		default:
-			return fmt.Errorf("user NAME guest [DISPLAY] | user NAME email ADDRESS")
+			return fmt.Errorf("user NAME guest [DISPLAY] [id ID] | user NAME email ADDRESS [id ID]")
+		}
+		if hasID && id == "" {
+			return fmt.Errorf("id needs a user_id")
 		}
 		if a[0] == "me" {
 			return fmt.Errorf("me is the client's account; name the user otherwise")
