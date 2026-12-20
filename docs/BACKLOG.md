@@ -759,6 +759,27 @@ lost data, a crash or a stall: the §9.10 list).
   test that a member named like a valid ID not in the index does not
   take the write.
 
+### `logout` names a token for a guest account that has none
+
+- **Kind:** bug
+- **What goes wrong:** `apron-tui login --guest host` on a server that
+  gives a guest no token stores an account with scheme `guest` and no
+  token (decision D1, `auth.Replaceable`). `apron-tui logout host` then
+  prints "Removed the local token and state for host. The server was
+  not told: the token stays valid there" (cmd/apron-tui/logout.go):
+  there was no token. A sibling of the state-only case that
+  fix/logout-token-wording fixed; its brief counts every account file
+  as a stored token.
+- **Where seen:** the code and spec reviews of fix/logout-token-wording,
+  2026-12-19, by reading the code.
+- **Severity:** low: the wording only; what is removed is right.
+- **Fix:** fix lane (`cmd/apron-tui`, `internal/auth`): the user picks
+  a third wording for an account file that parses, is for this
+  address and has no token (a file that does not read keeps the token
+  lines). `Store.Remove` already reports whether it removed an account
+  file; what is left is telling a tokenless guest file apart, which
+  needs a read under the lock, and a test for the tokenless guest.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
