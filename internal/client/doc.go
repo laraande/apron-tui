@@ -116,6 +116,10 @@
 //     (RoomScope) and the quiet state (Quiet);
 //   - follow… (signin.go): a sign-in started from inside the UI.
 //
+// PeopleIndexed (people.go) says a new people index is published
+// (Session.People); its UI case does nothing, as the compSync and draw
+// after every event read the new index.
+//
 // StatusResult, MuteResult, Marked and OutboxChanged each end in one
 // step that returns a command.
 //

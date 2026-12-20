@@ -264,6 +264,44 @@ func TestPeopleIndexRebuildsOncePerSecond(t *testing.T) {
 	})
 }
 
+// M3.3a2, B12: each index published is told to the UI, also by a rebuild
+// the second held back, which no other event follows: an open `@` popup
+// follows it with no key pressed (found by the code review).
+func TestPeopleIndexPublishedEvent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", `{"joined":[{"room_id":"n","log_id":"200","title":"N","members":[{"user_id":"ned","name":"Ned"}]}]}`)
+		peopleLater(h)
+		c.Notify("room_update", `{"users":[{"user_id":"ned","name":"Ned 1"}]}`) // built at once
+		synctest.Wait()
+		c.Notify("room_update", `{"users":[{"user_id":"ned","name":"Ned 2"}]}`) // held to the second's end
+		synctest.Wait()
+		drained := func() (n int) {
+			for {
+				select {
+				case e := <-h.events:
+					if _, ok := e.(PeopleIndexed); ok {
+						n++
+					}
+				default:
+					return n
+				}
+			}
+		}
+		if n := drained(); n != 1 {
+			t.Errorf("%d PeopleIndexed for the rebuild at once, want 1", n)
+		}
+		time.Sleep(PeopleEvery + time.Millisecond)
+		synctest.Wait()
+		if n := drained(); n != 1 {
+			t.Errorf("%d PeopleIndexed for the rebuild held back, want 1", n)
+		}
+		if n := nameIn(t, h.s.People(), "ned"); n != "Ned 2" {
+			t.Errorf("ned is %q", n)
+		}
+	})
+}
+
 // C15 (B8): the UI's read answers while the loop is blocked.
 func TestPeopleIndexNoWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

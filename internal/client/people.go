@@ -39,6 +39,14 @@ type PeopleIndex struct {
 	rooms map[string]*roomSet
 	// full is set when the visit bound left rooms out of rooms.
 	full bool
+	// extra holds the names of the users a room's set counts that p does
+	// not (the senders of a room with no complete list, and the members
+	// past maxPeople, M3.3a2 B4): their kept names, "" when none is known.
+	extra map[string]string
+	// alike gives, for each collision key held by two users or more, the
+	// first two user_ids with it in byte order, over p and extra (M3.3a2
+	// B8).
+	alike map[string][2]string
 }
 
 // roomSet is the user_ids that count as one room's members, each under the
@@ -91,6 +99,76 @@ func (x *PeopleIndex) IsMember(room, uid string) bool {
 		}
 	}
 	return false
+}
+
+// RoomPerson is a user a room's set counts for a mention, with the name the
+// client keeps for them ("" when none).
+type RoomPerson struct {
+	UserID string
+	Name   string
+}
+
+// RoomPeople is the users IsMember counts for room (slice M3.3a2, B4): its
+// set and, in a public thread, its parent's, each once, sorted by user_id,
+// with their names (the index's, else the kept name of a sender). It visits
+// each user once; nil for an unknown room. The slice is the caller's.
+func (x *PeopleIndex) RoomPeople(room string) []RoomPerson {
+	if x == nil {
+		return nil
+	}
+	r := x.rooms[room]
+	if r == nil {
+		return nil
+	}
+	a := r.ids
+	var b []string
+	if r.parent != "" && r.parent != room {
+		if p := x.rooms[r.parent]; p != nil {
+			b = p.ids
+		}
+	}
+	out := make([]RoomPerson, 0, len(a)+len(b))
+	for i, j := 0, 0; i < len(a) || j < len(b); {
+		var uid string
+		switch {
+		case j >= len(b) || i < len(a) && a[i] <= b[j]:
+			uid = a[i]
+			if j < len(b) && b[j] == uid {
+				j++
+			}
+			i++
+		default:
+			uid = b[j]
+			j++
+		}
+		out = append(out, RoomPerson{UserID: uid, Name: x.nameOf(uid)})
+	}
+	return out
+}
+
+// nameOf is the name the index keeps for uid: a person's, else a sender's.
+func (x *PeopleIndex) nameOf(uid string) string {
+	if p, ok := x.ByID(uid); ok {
+		return p.Name
+	}
+	return x.extra[uid]
+}
+
+// LookAlike is the first user_id, in byte order, other than uid with the
+// same collision key as uid (docs/DESIGN.md §4.3, V-S-3), among the people
+// of the index and the senders of its rooms; "" when none. It is O(1).
+func (x *PeopleIndex) LookAlike(uid string) string {
+	if x == nil {
+		return ""
+	}
+	two, ok := x.alike[sanitize.Key(uid)]
+	if !ok {
+		return ""
+	}
+	if two[0] != uid {
+		return two[0]
+	}
+	return two[1]
 }
 
 type indexed struct {
@@ -230,6 +308,7 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 	seen := map[string]int{}
 	var list []indexed
 	sets := map[string]*roomSet{}
+	extra := map[string]string{}
 	visits := 0
 	newest := func(uid string) string {
 		if src.newest != nil {
@@ -261,7 +340,15 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 			}
 			uid := newest(m.UserID)
 			rs.ids = append(rs.ids, uid)
-			if _, ok := seen[uid]; ok || len(list) >= maxPeople {
+			if _, ok := seen[uid]; ok {
+				continue
+			}
+			if len(list) >= maxPeople {
+				// Past the cap: no person, but its room counts it, so it
+				// keeps a name and counts for look-alikes (M3.3a2, B4, B8).
+				if _, ok := extra[uid]; !ok {
+					extra[uid] = src.name(m)
+				}
 				continue
 			}
 			seen[uid] = len(list)
@@ -279,7 +366,11 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 			}
 			for _, uid := range uids {
 				if uid != "" && !strings.HasPrefix(uid, "~") {
-					rs.ids = append(rs.ids, newest(uid))
+					uid = newest(uid)
+					rs.ids = append(rs.ids, uid)
+					if _, ok := extra[uid]; !ok {
+						extra[uid] = src.name(store.Member{UserID: uid})
+					}
 				}
 			}
 		}
@@ -287,9 +378,34 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 		rs.ids = slices.Compact(rs.ids)
 	}
 	slices.SortFunc(list, func(a, b indexed) int { return strings.Compare(a.UserID, b.UserID) })
-	x := &PeopleIndex{p: list, twins: make(map[string]int, len(list)), rooms: sets, full: full}
+	x := &PeopleIndex{p: list, twins: make(map[string]int, len(list)), rooms: sets, full: full, extra: extra}
+	keys := map[string][2]string{}
+	note := func(uid string) {
+		k := sanitize.Key(uid)
+		two, ok := keys[k]
+		switch {
+		case !ok:
+			keys[k] = [2]string{uid, ""}
+		case uid < two[0]:
+			keys[k] = [2]string{uid, two[0]}
+		case two[1] == "" || uid < two[1]:
+			keys[k] = [2]string{two[0], uid}
+		}
+	}
 	for _, e := range x.p {
 		x.twins[sanitize.NameKey(e.Name, e.UserID)]++
+		note(e.UserID)
+	}
+	for uid := range extra {
+		if _, ok := x.ByID(uid); !ok {
+			note(uid)
+		}
+	}
+	x.alike = map[string][2]string{}
+	for k, two := range keys {
+		if two[1] != "" {
+			x.alike[k] = two
+		}
 	}
 	return x
 }
@@ -330,6 +446,13 @@ func (p *peopleState) due(now time.Time, dirty bool) (build bool, wait time.Dura
 	}
 	return true, 0
 }
+
+// PeopleIndexed: a new people index is published (Session.People). It
+// carries nothing: the index is read with People. At most one a
+// PeopleEvery, but for the one at a connection's end (flushPeople).
+type PeopleIndexed struct{}
+
+func (PeopleIndexed) event() {}
 
 // peopleDueMsg: the wait before the next rebuild is over.
 type peopleDueMsg struct{}
@@ -396,6 +519,10 @@ func (l *loop) buildPeople() {
 		kind:    l.roomKind,
 	}, MaxPeople, cmp.Or(p.visits, MaxPeopleVisits)))
 	p.at = time.Now()
+	// M3.3a2, B12: a rebuild the second held back runs from peopleDueMsg,
+	// which no other event follows; the UI hears of each index so that an
+	// open `@` popup follows it with no key pressed.
+	l.emit(PeopleIndexed{})
 }
 
 // clearPeople empties the index (a sign-out).
