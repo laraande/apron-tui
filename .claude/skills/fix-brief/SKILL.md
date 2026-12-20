@@ -61,6 +61,15 @@ here (in Intended behavior, quoted), not in a review round: in the trial
 a reviewer found the agreed line unclear, a fix round a question at the
 brief would have saved. Internal choices stay the builder's.
 
+A settled text shown on screen gets its cells counted against the
+narrowest place it shows: the phone's 44 columns, or a box's cap when
+that is narrower (the help overlay and the command popup stop at 60
+columns, borders included, less any column before the text). A text that
+doesn't fit says how it wraps or is cut, and the user agrees to that
+too; the Checklist gets a golden item at that width. fix-help-text-server's
+agreed `/help` text took 53 cells, was cut at every width, and only the
+second code review found it.
+
 A start or threshold value the fix compares with (where a count starts,
 which cursor or time a record is measured against) that has more than one
 plausible source in the code is the user's choice too: name the sources,
