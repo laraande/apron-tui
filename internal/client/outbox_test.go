@@ -1423,10 +1423,10 @@ func refusedInFlight(t *testing.T, signIn func(*loop, string), same bool, pe *pr
 // flight across an identity change ends as its own refusal ends it (B6,
 // B3, B2, and room writes' B3, B4): its done record with the server's
 // error, and no entry left, so nothing is written again when its user is
-// back (BACKLOG "A command or join refused across a sign-in round trip is
-// sent again"). A retry_after is no refusal (N113): failed as another
-// user's, as before.
-func TestOutboxRefusedWriteInFlightEndsAcrossIdentityChange(t *testing.T) {
+// back. Which user the server ran it as is open (N114): taken as its own
+// user's. A retry_after is no refusal (N113): failed as another user's, as
+// before.
+func TestN114_RefusedWriteInFlightEndsAcrossIdentityChange(t *testing.T) {
 	writes := map[string]write{
 		"command":    commandWrite{c: Command{RoomID: "general", Text: "/ban @x"}},
 		"name":       nameWrite{name: "x"},
@@ -1436,23 +1436,37 @@ func TestOutboxRefusedWriteInFlightEndsAcrossIdentityChange(t *testing.T) {
 		"member_add": memberWrite{room: "ops", user: "u", add: true},
 		"member_del": memberWrite{room: "ops", user: "u", add: false},
 	}
-	// errs reads the error of e's done record, wherever its kind puts it.
-	errs := func(ob *outbox) []*proto.Error {
-		var out []*proto.Error
+	// done reads the done records, each as its kind and key, with its error.
+	type rec struct {
+		kind  string
+		key   uint64
+		err   *proto.Error
+		other bool
+	}
+	done := func(ob *outbox) []rec {
+		var out []rec
 		for _, d := range ob.commands {
-			out = append(out, d.Err)
+			out = append(out, rec{"command", d.Key, d.Err, d.OtherUser})
 		}
 		for _, d := range ob.names {
-			out = append(out, d.Err)
+			out = append(out, rec{"name", d.Key, d.Err, false})
 		}
 		for _, d := range ob.memberships {
-			out = append(out, d.Err)
+			k := "leave"
+			if d.Join {
+				k = "join"
+			}
+			out = append(out, rec{k, d.Key, d.Err, false})
 		}
 		for _, d := range ob.roomSets {
-			out = append(out, d.Err)
+			out = append(out, rec{"room_set", d.Key, d.Err, false})
 		}
 		for _, d := range ob.members {
-			out = append(out, d.Err)
+			k := "member_del"
+			if d.Add {
+				k = "member_add"
+			}
+			out = append(out, rec{k, d.Key, d.Err, false})
 		}
 		return out
 	}
@@ -1474,19 +1488,16 @@ func TestOutboxRefusedWriteInFlightEndsAcrossIdentityChange(t *testing.T) {
 				if len(s.ob.entries) != 0 {
 					t.Fatalf("as b: entry left %v %+v, want it ended", e.state, e.fail)
 				}
-				if got := errs(&s.ob); len(got) != 1 || got[0] != pe {
-					t.Fatalf("as b: done errors %v, want the one refusal", got)
-				}
-				l.outboxIdentity("a", false)
-				s.ob.mu.Lock()
-				todo := l.writable(time.Now())
-				s.ob.mu.Unlock()
-				if len(s.ob.entries) != 0 || len(todo) != 0 {
-					t.Errorf("back as a: %d entries, writes %v, want none", len(s.ob.entries), todo)
+				// A command's record says it was another user's, so that the
+				// UI does not put its line back into that user's input.
+				want := rec{name, 1, pe, name == "command"}
+				if got := done(&s.ob); len(got) != 1 || got[0] != want {
+					t.Fatalf("as b: done %+v, want %+v", got, want)
 				}
 			})
 		}
 		t.Run(name+"/retry_after", func(t *testing.T) {
+			// The guard does not read same: one way is enough.
 			pe := &proto.Error{Code: proto.CodeRetryAfter, Message: "Wait"}
 			s := &Session{obPoke: make(chan struct{}, 1)}
 			l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
@@ -1496,9 +1507,9 @@ func TestOutboxRefusedWriteInFlightEndsAcrossIdentityChange(t *testing.T) {
 			s.ob.user = "a"
 			l.outboxIdentity("b", false)
 			l.outboxReply("r1", nil, pe)
-			if e.state != Failed || e.fail == nil || e.fail.Cause != OtherUser || e.own != nil || len(errs(&s.ob)) != 0 {
-				t.Errorf("as b: %v %+v own %+v done %v, want failed as a's, nothing kept, not ended",
-					e.state, e.fail, e.own, errs(&s.ob))
+			if e.state != Failed || e.fail == nil || e.fail.Cause != OtherUser || e.own != nil || len(done(&s.ob)) != 0 {
+				t.Errorf("as b: %v %+v own %+v done %+v, want failed as a's, nothing kept, not ended",
+					e.state, e.fail, e.own, done(&s.ob))
 			}
 		})
 	}

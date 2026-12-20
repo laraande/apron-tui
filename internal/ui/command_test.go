@@ -245,6 +245,19 @@ func TestCommandErrorOnEcho(t *testing.T) {
 	if string(m.draft) != "typing" {
 		t.Errorf("a draft there: %q", string(m.draft))
 	}
+	// fix/failed-post-resent: a command another user wrote, refused after
+	// the connection changed user, keeps its echo and error, but its line
+	// does not go into this user's input, where Enter would run it as them.
+	m, _ = outShell(Options{}, 100, 30)
+	other := done(e, denied)
+	other.OtherUser = true
+	feed(m, outboxOf(e), doneMsg(other), outboxOf())
+	if s := plainScreen(m); !strings.Contains(s, "› /kick @bob spamming — Only moderators can kick") {
+		t.Errorf("another user's, screen:\n%s", s)
+	}
+	if len(m.draft) != 0 {
+		t.Errorf("another user's: draft %q, want empty", string(m.draft))
+	}
 	// A success leaves the input alone.
 	m, _ = outShell(Options{}, 100, 30)
 	feed(m, outboxOf(e), doneMsg(done(e, nil)), outboxOf())

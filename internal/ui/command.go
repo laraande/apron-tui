@@ -132,9 +132,11 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		p.echoes = p.echoes[1:]
 	}
 	p.dirty = true
-	if d.Err != nil && ref == m.cur && len(m.draft) == 0 {
+	if d.Err != nil && ref == m.cur && len(m.draft) == 0 && !d.OtherUser {
 		// B6, UX-10: with the input empty the line goes back into it; a
 		// draft there is left as it is. S-M11: through Block and cleanTyped.
+		// Not another user's (refused after the connection changed user):
+		// Enter would run it as this one.
 		m.draft, m.back, m.inTop = []rune(cleanTyped(sanitize.Block(d.Command.Text).String())), 0, 0
 	}
 	if strings.TrimSpace(d.Command.Text) == "/help" {

@@ -97,6 +97,11 @@ type CommandDone struct {
 	// without commands (ErrNoCommands as its message). Its message is
 	// server text: sanitize it before display.
 	Err *proto.Error
+	// OtherUser: it was written as another user than the one signed in
+	// now, and refused after the connection changed user (§3.3.3): the UI
+	// does not put its line back into this user's input (found by the
+	// re-check of fix/failed-post-resent).
+	OtherUser bool
 }
 
 // EntryState is where an outbox entry is (docs/DESIGN.md §5.4).
@@ -1270,10 +1275,10 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		// the refused post is not written again with its id (found by the
 		// code review of fix/failed-post-resent). Which user the server
 		// ran it as is open (N114): taken as its own user's. A retry_after
-		// is none (N113). A write that ends on an error is not this case:
-		// a refusal ends it below, as for its own user, so it is not
-		// written again when its user is back (found by the re-check of
-		// fix/failed-post-resent).
+		// is none (N113). A refusal other than retry_after of a write that
+		// ends on an error is not this case: it ends below, as for its own
+		// user, so it is not written again when its user is back (found by
+		// the re-check of fix/failed-post-resent).
 		if pe.Code != proto.CodeRetryAfter {
 			e.state, e.fail = Failed, refused(pe)
 		}
@@ -1292,7 +1297,7 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		// Slice M3.1b2, B6: any other error ends a command; no failed
 		// entry, the UI shows the error on its echo.
 		c, _ := e.command()
-		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: pe})
+		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: pe, OtherUser: e.user != ob.user})
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case e.w != nil && isNameWrite(e.w):
 		// Slice M3.1b3, B3: any other error ends a name write; no failed

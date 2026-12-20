@@ -1377,7 +1377,10 @@ Rules:
     no failed row, and the echo gets the error's `message`, sanitized,
     after its last line: `› /kick @bob spamming — Only moderators can
     kick`. With the input empty the line also goes back into it
-    (UX-10); with a draft there, the draft is left. The server's answer
+    (UX-10); with a draft there, the draft is left. A command written as
+    another user, refused after the connection changed user (Identity,
+    above), does not go back: Enter would run it as the new user. The
+    server's answer
     is a `~private` notice in the room (spec A.1), shown as notices are
     and never stored.
   - **A command with no room** (B9) has no row and no echo: the status
