@@ -690,6 +690,56 @@ lost data, a crash or a stall: the §9.10 list).
   span into `␛`, so the brief says which shapes change (the user's
   decision, 2026-12-20: its own entry).
 
+### `/nick`, a `//` command and a send queue into an ended session
+
+- **Kind:** bug
+- **What goes wrong:** the UI keeps a session after it signs out or
+  closes (`StateChanged{SignedOut}` or `{Closed}`), but `nickLine`
+  (`internal/ui/localcmd.go`), `serverCommand` and the message send
+  (`internal/ui/input.go`) decide "signed out" from
+  `s.session == nil` alone, not through `writeSignedOut`
+  (`internal/ui/join.go`), which the room writes use (`/join` and the
+  switcher's join, `/create`, `/leave`, `/rename`, `/topic`, `/invite`,
+  `/remove`).
+  After a sign-out, `/nick Ada` with the view on that server (no room
+  in view: `serverAt` takes the view's server) says `› /nick Ada` and
+  queues the name write into the dead outbox. After a `Closed`
+  session the server's rooms stay in view, so a message or a `//`
+  command typed there is queued the same way. DESIGN §8.7 wants
+  `<server> is not signed in: nothing sent`. `markread.go` reads
+  `session == nil` alone too.
+- **Where seen:** the code review of fix/join-leave-signed-out,
+  2026-12-20, which the brief asked to file each such gate (its Out of
+  scope); not seen in use.
+- **Severity:** low: the write never goes out, and the bar does not
+  say so.
+- **Fix:** fix lane: route these gates through one shared helper with
+  `writeSignedOut`, each with a test after `SignedOut` and after
+  `Closed`.
+
+### `/join` before Live finds a room in the last connection's listing
+
+- **Kind:** bug
+- **What goes wrong:** while the connection is up but not live
+  (AwaitServer, SigningIn, Listing), `joinLine`
+  (`internal/ui/join.go`) still tries the joined rooms and the last
+  listing (`s.nj`) before it waits for Live. The joined rooms are not
+  complete yet, and `s.nj` may be the previous connection's (the
+  session keeps its rooms over the reconnect). A hit in the listing is
+  queued at once, and N44's order (a joined room's name before a
+  listed room's ID or title) is lost: say the old listing holds a room
+  with ID `zed`, and while offline you joined a room titled `zed` from
+  another device; after the reconnect, in Listing, `/join zed` queues
+  `room_join zed` instead of saying `already in #zed` at Live.
+- **Where seen:** the second code review of fix/join-leave-signed-out,
+  2026-12-20 (finding 2); the brief's F1 keeps the lookup before the
+  wait, so it was left as it is; not seen in use.
+- **Severity:** low: it needs a stale listing entry whose ID is the
+  name of a room joined elsewhere, during the seconds before Live.
+- **Fix:** fix lane: while up but not live, wait for Live without
+  trying the listing (or without trying anything), and look up at Live
+  as F2 of that brief does; with a test of the case above.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
