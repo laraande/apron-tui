@@ -265,6 +265,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
 | N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none; a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
 | N169 | A reply whose target was deleted while it was written: sent as is, or refused (§3.5.4: `reply_to.message_id` MUST refer to an existing message; is a tombstone one?) | upstream | M3 | `TestN169_ReplyToDeletedStillSends` | open, interim; the user, 2026-12-20 (M3.4a1, B14): the reply is sent as is, a refusal fails the row with the server's message (DESIGN §5.4) and `e` brings it back with its reply; not yet seen on apron-go/11 or the demo |
+| N170 | A folded message hides its embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown with `v`, the marker counts them; the user to decide whether the marker names them |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5478,6 +5479,33 @@ be sent in good faith and refused.
   the error a server answers with.
 - Code and tests: `internal/ui/input.go` (`sendDraft`, `serverCommand`),
   `internal/ui/reply.go`; `TestN169_ReplyToDeletedStillSends`.
+
+### N170. A folded message hides its embed labels and "(edited)" (§3.5.2; N7)
+
+Slice M3.4a2 folds a message whose body is over 30 lines as drawn: the
+pane shows its first 10 body lines and `… N more lines · Enter`.
+`render.Body` puts the embed labels after the text and the `(edited)` mark
+on the last line, so a folded message whose text is 10 lines or more shows
+neither. §3.5.2 says clients MUST render an embed (from its `og`, or a
+labeled fallback card), and N7's interim answer marks an edited message in
+the pane. The spec does not say whether a client may collapse a message so
+that its embeds are drawn only when the user asks.
+
+- Question (ours): is a fold that hides the labels and `(edited)` until the
+  user unfolds it enough, or should the marker row name them (`… 42 more
+  lines, 2 embeds · Enter`, with `(edited)` kept)?
+- Interim (found in the M3.4a2 spec review, 2026-12-20): hidden until the
+  message is unfolded (`Enter`, a second tap) or shown with `v`, which
+  draw it whole; the marker's count includes them. A side effect of
+  counting drawn lines (the brief's B1): a 30-line message whose
+  `(edited)` does not fit on its last line gets a line of its own and
+  folds because it was edited.
+- Cost: an embed or an edit past the tenth line is not seen until the user
+  unfolds the message; the marker says lines are hidden.
+- What would settle it: the user's choice on the marker's words (a visible
+  decision), or the spec saying whether an embed may be collapsed.
+- Code and tests: `internal/ui/fold.go` (`foldBody`), DESIGN §8.5 "Long
+  messages"; `TestN170_FoldHidesLabelsAndEdited`.
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 
