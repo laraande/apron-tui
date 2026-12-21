@@ -14,6 +14,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -666,21 +667,43 @@ type inputRow struct {
 
 // inputLayout wraps the draft into rows of at most w cells, and gives the
 // cursor's row and column. A line break starts a row; a cursor at the end
-// of a full row is at the start of the next one.
+// of a full row is at the start of the next one. A cluster wider than w,
+// or a tab (4 cells at a row's start) when w is under 4, is alone on its
+// row, past w; the shell's least width keeps both out of reach. Each
+// cluster counts the cells the row draws (dimRange): a tab its spaces, and
+// a mark with no base the ◌ Line draws it on.
 func inputLayout(draft []rune, pos, w int) (rows []inputRow, cr, cc int) {
 	w = max(w, 1)
 	off := 0
 	for l := range strings.SplitSeq(string(draft), "\n") {
 		row, rw, start := strings.Builder{}, 0, off
+		prev := rune(-1) // the rune the row draws before the cluster; -1 at its start
+		afterTab := false
 		put := func() {
 			rows = append(rows, inputRow{text: row.String(), first: len(rows) == 0, off: start})
 			row.Reset()
-			rw, start = 0, off
+			rw, start, prev, afterTab = 0, off, -1, false
 		}
-		sanitize.Clusters(l, func(c string, cw int) bool {
+		sanitize.Clusters(l, func(c string, own int) bool {
+			// A loaded tab (F3): spaces to the next stop, counted from the
+			// row's start; at a row's end it wraps as a cluster.
+			width := func() int {
+				if c == "\t" {
+					return tabWidth(rw)
+				}
+				if afterTab {
+					// Drawn after the tab's last space, which a mark joins.
+					own = sanitize.StringWidth(" "+c) - 1
+				}
+				return drawnWidth(prev, c, own)
+			}
+			cw := width()
 			if rw+cw > w && rw > 0 {
 				put()
+				cw = width()
 			}
+			based(c, &prev)
+			afterTab = c == "\t"
 			// In a cluster, the cursor shows where it starts: an insert
 			// can join clusters, such as a ZWJ before an emoji.
 			if n := utf8.RuneCountInString(c); off <= pos && pos < off+n {
@@ -702,6 +725,73 @@ func inputLayout(draft []rune, pos, w int) (rows []inputRow, cr, cc int) {
 		off++ // the \n
 	}
 	return rows, cr, cc
+}
+
+// drawnWidth is the cells cluster c, of width own, takes on the input's
+// row after the rune prev (-1 at the row's start): with the ◌ the row draws
+// a mark with no base on (dimRange; a load adds none to the draft, N177).
+func drawnWidth(prev rune, c string, own int) int {
+	if b := based(c, &prev); len(b) != len(c) {
+		return sanitize.StringWidth(b)
+	}
+	return own
+}
+
+// based is s with U+25CC before each code point that has no base by
+// sanitize.NeedsBase, *prev being the rune drawn before s (-1 at a row's
+// start); *prev moves to s's last rune, a tab counting as the spaces it is
+// drawn as. The input draws its rows so, rather than leave the ◌ to Line,
+// for Line puts it only by the rune before it in one string, and drops a
+// ZWJ at a string's end, before it would put it.
+func based(s string, prev *rune) string {
+	var b strings.Builder
+	last := 0 // s[:last] is in b
+	for i, r := range s {
+		if sanitize.NeedsBase(*prev, r) {
+			b.WriteString(s[last:i])
+			b.WriteRune('\u25CC')
+			last = i
+		}
+		*prev = r
+		if r == '\t' {
+			*prev = ' '
+		}
+	}
+	if last == 0 && b.Len() == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+// tabWidth is the cells a tab takes at column col of a row: to the next
+// stop of the message pane's tab stops (F3 of fix-edit-load-keeps-tabs).
+func tabWidth(col int) int { return render.TabStop - col%render.TabStop }
+
+// expandTabs is seg with each tab as spaces to the next stop, the row's
+// column being *col where seg starts; *col moves to where it ends. The
+// tab is never written to the terminal.
+func expandTabs(seg string, col *int) string {
+	if !strings.Contains(seg, "\t") {
+		*col += sanitize.StringWidth(seg)
+		return seg
+	}
+	var b strings.Builder
+	for i, part := range strings.Split(seg, "\t") {
+		if i > 0 {
+			n := tabWidth(*col)
+			b.WriteString(strings.Repeat(" ", n))
+			*col += n
+		}
+		b.WriteString(part)
+		if i > 0 {
+			// After the spaces: a mark at part's start joins the last.
+			*col += sanitize.StringWidth(" "+part) - 1
+		} else {
+			*col += sanitize.StringWidth(part)
+		}
+	}
+	return b.String()
 }
 
 // inputMax is the most rows the input takes at terminal height h.
@@ -734,7 +824,7 @@ func (m *Shell) inputHeight() int {
 		return 1
 	}
 	// The prompt takes two cells, in both glyph sets; a rune at most two.
-	if 2*len(d) < m.width-2 && !slices.Contains(d, '\n') {
+	if 2*len(d) < m.width-2 && !slices.Contains(d, '\n') && !slices.Contains(d, '\t') {
 		return 1
 	}
 	rows, _, _, _ := m.inputShape(m.width, m.height)
@@ -814,17 +904,30 @@ func (m *Shell) inputLines(w, h int) ([]line, int, int) {
 // dimRange draws row r with the runes from..to of the input faint: a paste
 // that waits for the question's answer (paste.go). Without one, from and to
 // are 0 and the row is plain. The runes of spans, sorted, are drawn in the
-// mention style (slice M3.3a1, B7), unless they are faint.
+// mention style (slice M3.3a1, B7), unless they are faint. A style
+// starts or ends only before a rune that doesn't attach (a mark takes its
+// base's style), and never inside a cluster.
 func dimRange(r inputRow, from, to int, spans []runSpan) line {
 	rs := []rune(r.text)
 	var l line
-	start, cur := 0, stPlain
+	start, cur, col, prev := 0, stPlain, 0, rune(-1)
 	flush := func(end int) {
 		if end > start {
-			l = append(l, sp(sanitize.Line(string(rs[start:end])), cur))
+			// As inputLayout measures it: the ◌s, then the tabs.
+			seg := expandTabs(based(string(rs[start:end]), &prev), &col)
+			l = append(l, sp(sanitize.Line(seg), cur))
 		}
 		start = end
 	}
+	starts := make([]bool, len(rs)) // starts[i]: a cluster starts at rune i
+	n := 0
+	sanitize.Clusters(r.text, func(c string, _ int) bool {
+		if n < len(starts) {
+			starts[n] = true
+		}
+		n += utf8.RuneCountInString(c)
+		return true
+	})
 	// k is the first span that may reach the row.
 	k := sort.Search(len(spans), func(i int) bool { return spans[i].to > r.off })
 	for i := range rs {
@@ -841,7 +944,12 @@ func dimRange(r inputRow, from, to int, spans []runSpan) line {
 				st = stPing
 			}
 		}
-		if st != cur {
+		// A style changes only where a cluster starts with a rune that
+		// doesn't attach: drawn apart, the halves of a cluster can take
+		// more cells than it, and Line would put a ◌ before a mark at a
+		// segment's start, a cell inputLayout doesn't count where based()
+		// needs none (a mark after a tab).
+		if st != cur && (i == 0 || starts[i] && !sanitize.NeedsBase(-1, rs[i])) {
 			flush(i)
 			cur = st
 		}

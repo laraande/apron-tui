@@ -1,0 +1,2 @@
+go test fuzz v1
+string("a\tb\x1b[31mc\u202ed\u2028e\r\nf\rg\u0301")

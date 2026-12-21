@@ -139,6 +139,10 @@ names, session links or claude.ai links.
 Caught up through: 591fc514 (2026-12-20)
 -->
 
+## Week of 2026-12-21
+
+- **Fixed:** Editing a message with `e` no longer rewrites what you didn't touch: tabs are kept (a tab-indented code block stays indented with tabs), and hidden control characters are removed without leaving a `␛` or `◌` in the saved text, with a `hidden characters removed` note when there were any. ([#539](https://github.com/laraande/apron-tui/pull/539))
+
 ## Week of 2026-12-14
 
 - **New feature:** Slash commands work: a line starting with `/` that apron-tui doesn't run itself goes to the server (`/help`, `/kick @bob`), waits in the room's queue like a message, and the server's answer shows under a dim `› /help` line, with each command also logged in the server panel (`F3`). `/nick`, `/status`, `/mute` and `/unmute` run in apron-tui itself, so they work on a phone too narrow for the sidebar. ([#368](https://github.com/laraande/apron-tui/pull/368), [#370](https://github.com/laraande/apron-tui/pull/370), [#371](https://github.com/laraande/apron-tui/pull/371))
