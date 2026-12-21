@@ -559,14 +559,6 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 // (its row under the message, B10; at the room's bottom otherwise, B12),
 // and whether as a tombstone (a change meanwhile that deleted it, B11).
 func (m *Shell) saveMsg(i int, e client.OutboxEntry) (held, gone bool) {
-	p := m.panes[m.postRoom(i, entryRoom(e))]
-	if p == nil || p.view == nil {
-		return false, false
-	}
-	for _, r := range p.view.Rows {
-		if r.Kind == store.RowMessage && r.Msg.ID == e.Save.Message {
-			return true, r.Msg.Deleted
-		}
-	}
-	return false, false
+	r := m.heldRow(m.postRoom(i, entryRoom(e)), e.Save.Message)
+	return r != nil, r != nil && r.Msg.Deleted
 }

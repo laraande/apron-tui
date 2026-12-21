@@ -241,6 +241,9 @@ func entryRoom(e client.OutboxEntry) string {
 	if e.Save != nil {
 		return e.Save.From // the queue the save waits in (M3.5a2, B12)
 	}
+	if e.React != nil {
+		return e.React.Room // the queue the reaction waits in (M3.6a2, B8)
+	}
 	if isLeaveEntry(e) || isJoinEntry(e) || isRoomSetEntry(e) || isMemberEntry(e) {
 		return e.Room
 	}
@@ -253,6 +256,9 @@ func entryRoom(e client.OutboxEntry) string {
 // entryMessage is what an entry's row draws as its text: a post as
 // markdown as it will be posted, a command's line as typed.
 func entryMessage(e client.OutboxEntry) proto.Message {
+	if e.React != nil {
+		return postMessage("", "plain") // a reaction has no text (M3.6a2)
+	}
 	if e.Save != nil {
 		return postMessage(e.Save.Text, "markdown") // a save's, as an edit sets it (B12)
 	}
@@ -283,14 +289,19 @@ func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 }
 
 // bottomPostsAt are postsAt's entries whose rows are at the room's bottom,
-// where Up reaches them first: all but the saves drawn under their
-// messages (M3.5a2, B10, B12).
+// where Up reaches them first: all but the saves and reactions
+// drawn under their messages (M3.5a2, B10, B12; M3.6a2, B6).
 func (m *Shell) bottomPostsAt(ref roomRef) []client.OutboxEntry {
 	var out []client.OutboxEntry
 	for _, e := range m.postsAt(ref) {
 		if e.Save != nil {
 			if held, _ := m.saveMsg(ref.srv, e); held {
 				continue
+			}
+		}
+		if e.React != nil {
+			if m.reactHeld(ref.srv, e) {
+				continue // under its message (M3.6a2, B6)
 			}
 		}
 		out = append(out, e)
@@ -323,6 +334,9 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	o := outRow{e: e, st: stFaint, discard: true}
 	if e.Save != nil {
 		return m.saveRowOf(i, e, now, o)
+	}
+	if e.React != nil {
+		return m.reactRowOf(i, e, now, o) // M3.6a2, B6-B8
 	}
 	if !isCommandEntry(e) {
 		o.reply = m.entryReply(i, e) // B9: a post's row quotes its target, a command's none
@@ -429,6 +443,17 @@ func (m *Shell) failWords(e client.OutboxEntry) string {
 			w += "; it may have " + m.did(e) + " already"
 		}
 		return w
+	case client.SetCut:
+		// M3.6a2, B7.
+		return "can't react: this message has more reactions than the client keeps"
+	case client.NoReactions:
+		// M3.6a2, B7: written on an earlier connection, it may have been
+		// applied.
+		w := "failed: this server doesn't allow reactions now"
+		if e.MayBePosted {
+			w += "; it may have " + m.did(e) + " already"
+		}
+		return w
 	case client.NoCommands:
 		// B8: written on an earlier connection, which may have run it.
 		return "failed: this server has no commands now; it may have " + m.did(e) + " already"
@@ -484,6 +509,13 @@ func (p *paneData) outItems() []item {
 				// M3.5a2, B10: under its message; B12 otherwise.
 				o.under = true
 				key = itemKey{sv.Message, 0, 1 + int(o.e.Key)}
+			}
+		}
+		if r := o.e.React; r != nil {
+			if _, ok := p.parsed[r.Message]; ok {
+				// M3.6a2, B6: under its message; B8 otherwise.
+				o.under = true
+				key = itemKey{r.Message, 0, 1 + int(o.e.Key)}
 			}
 		}
 		msg := entryMessage(o.e)
@@ -543,6 +575,9 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 	if o.e.State == client.Failed {
 		mark, markSt = g.fail, stFailed
 	}
+	if o.e.React != nil {
+		return out // a reaction has no text to draw (M3.6a2, B8)
+	}
 	for _, rl := range m.body(p, it, w) {
 		l := fromRender(rl, m.opts.NoColor)
 		if !o.sent {
@@ -593,7 +628,8 @@ func (m *Shell) selOut() *outRow {
 
 // outAttention reports whether a post of the current room needs you:
 // failed, or no reply for 30 s (decision 2B's `↑ retry or discard`). A
-// save drawn under its message is not one Up reaches (M3.5a2).
+// save or a reaction drawn under its message is not one Up reaches
+// (M3.5a2, M3.6a2).
 func (m *Shell) outAttention() bool {
 	now := m.clock()
 	for _, e := range m.bottomPostsAt(m.cur) {
@@ -733,8 +769,15 @@ func (m *Shell) logEnded(i int, e client.OutboxEntry, end string) {
 // post's `been posted` and `post`, a command's `run` (B3), a leave's
 // `left` (slice M3.1d2, B7), a join's `joined` (M3.1d3, B9), a create's
 // `been created` (M3.2a2, B10), a change's `changed` (M3.2a3, B12), an
-// add's `been added` and a remove's `been removed` (M3.2a4, B10).
+// add's `been added` and a remove's `been removed` (M3.2a4, B10), and a
+// reaction's the same (M3.6a2, B6).
 func (m *Shell) did(e client.OutboxEntry) string {
+	if r := e.React; r != nil {
+		if len(r.Adds) == 0 && len(r.Removes) > 0 {
+			return "been removed" // M3.6a2, B6
+		}
+		return "been added"
+	}
 	if e.Save != nil {
 		if e.Save.Kind == client.SaveDelete {
 			return "deleted" // M3.5a3, B6
@@ -770,6 +813,12 @@ func (m *Shell) did(e client.OutboxEntry) string {
 }
 
 func (m *Shell) do1(e client.OutboxEntry) string {
+	if r := e.React; r != nil {
+		if len(r.Adds) == 0 && len(r.Removes) > 0 {
+			return "be removed" // M3.6a2, B6
+		}
+		return "be added"
+	}
 	if e.Save != nil {
 		if e.Save.Kind == client.SaveDelete {
 			return "be deleted" // M3.5a3, B6

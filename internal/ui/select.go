@@ -107,9 +107,17 @@ func (m *Shell) seenAll(items []item) seenMark {
 // selecting reports selection mode, also under an overlay opened from it.
 func (m *Shell) selecting() bool { return slices.Contains(m.stack, modeSelection) }
 
-// paneSize is the pane's width and height at the current size: beside the
-// sidebar after the rule and a space, or under the room header.
+// paneSize is the pane's width and height at the current size, less the
+// rows the reaction picker takes at its bottom (M3.6a2, C16): the pane is
+// shorter, so it keeps the selected message in view above the box.
 func (m *Shell) paneSize() (int, int) {
+	w, n := m.paneRoom()
+	return w, n - m.reactRows(n)
+}
+
+// paneRoom is the pane's width and height without the reaction picker:
+// beside the sidebar after the rule and a space, or under the room header.
+func (m *Shell) paneRoom() (int, int) {
 	if m.width < minWidth || m.height < minHeight || m.welcome {
 		return 0, 0
 	}
@@ -275,8 +283,14 @@ func (m *Shell) settle() {
 		m.pv = paneView{ref: m.cur}
 		m.foldBack = foldBack{} // B7: a room switch is a move
 	}
+	if m.react != nil && m.react.ref != m.cur {
+		// Its room went (you were removed from it), and the view with it: a
+		// digit must not react in a room you left (found by the code review).
+		m.closeReact()
+	}
 	w, n := m.paneSize()
-	if f := m.foldBack; f.ok && (!m.selecting() || f.w != w || f.n != n) {
+	// The height without the reaction picker: opening it is no resize.
+	if _, room := m.paneRoom(); m.foldBack.ok && (!m.selecting() || m.foldBack.w != w || m.foldBack.n != room) {
 		m.foldBack = foldBack{} // B7: leaving selection mode and a resize are moves
 	}
 	if w <= 0 || n <= 0 {
