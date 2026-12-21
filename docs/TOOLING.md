@@ -185,6 +185,11 @@ is restored.
   happens 31 s after an answer (fix-stalled-command-no-row, C11) can't
   be written: `see-not` looks a second later (hits: 1; checked by
   hand). Un-parks on a second scenario that needs a wait.
+- **A hand-check scenario that sets its pane's size.** Every scenario
+  runs at the run's `-size` (100x30), and a run at another size can't
+  be published, so the compact layout of 4 to 7 rows
+  (fix-short-screen-compact-layout, C8) was checked by hand (hits: 1).
+  Un-parks on a second screen change that only a small pane shows.
 - **A hand-check step that cuts the connection.** Reconnect states are
   checked behind an `ncat` proxy by hand; un-parks on a reconnect slice.
 - **A hand-check step that reaches a signed-out server's sign-in.** One
