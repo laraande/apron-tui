@@ -247,8 +247,10 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   of the brief alone, the red test kept local until pr-ready. Un-parks
   on a second hit or a fix that two sessions take.
 - **protect-paths.py misses Bash writes before a builder's first edit**,
-  so every workflow fixer agent's (the hook's header). One hit (run
-  wf_a5d283b7-1f4), caught by the planner's read; un-parks on a second.
+  so every workflow fixer agent's (the hook's header). Two hits (run
+  wf_a5d283b7-1f4; run wf_8774372c-877, 2026-12-20: the checks' fixer
+  wrote the Makefile and conformance.yml), each caught by the planner's
+  read; un-parks when Now has room.
 - **A merge queue, in an organization.** Needs a GitHub organization;
   un-parks on a red `main` that two PRs broke together.
 - **Trim the per-call context floor (the user decides).** Waits for the
