@@ -282,6 +282,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actCancelReply:
 		// Esc's own step (escape): the table row is for the help.
 		m.dropReply()
+	case actDelete:
+		return m.deleteKey(), true // your message (M3.5a3)
 	case actEditPost:
 		if o := m.selOut(); o != nil {
 			return m.editRow(o), true

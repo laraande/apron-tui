@@ -67,7 +67,9 @@ func helpGroupsFor(has func(string) bool) []helpGroup {
 		add(1, by[emptyInput], name+", input empty")
 		add(1, by[inReply], name)
 		add(2, by[inComplete], name)
-		add(3, by[inSelection], name)
+		if !r.capOnly {
+			add(3, by[inSelection], name)
+		}
 		if r.capHelp != "" && has(r.cap) {
 			add(3, by[inSelection], r.capHelp)
 		}

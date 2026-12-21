@@ -707,6 +707,24 @@ and your replies; reactions come in the next versions. What it has:
   as unsent. `e` says why when it
   can't edit: `can't edit someone else's message`, `still streaming;
   edit when it ends`, `this server doesn't allow editing` and others.
+- **Deleting:** in selection mode, `d` on your own message asks `Delete
+  this message? y/N` in the status bar, where the server allows editing;
+  `y` deletes it, and any other key says `not deleted`. A dim
+  `deleting…` row is under the message until the server has made it a
+  deleted message; `x` on that row discards the delete before it is
+  written. A delete cannot be undone once the server has it. `d` says why
+  when it can't ask: `can't delete someone else's message`, `already
+  deleted`, `not sent — x discards it` (on a message that is not sent yet),
+  `still saving your edit`, `this server doesn't allow deleting` and
+  others. A failed delete's row says why, with `R retry · x discard`, or
+  `x discard` only where `R` can't help: the server no longer allows
+  deleting, the message is no longer loaded, or the delete was made as
+  another user than you are now. While such a delete waits in a room,
+  no failed or held (`waiting for the message above`) row of that room
+  offers `R`: it would send that delete again as you. Discard it first.
+  A delete whose message the room no longer shows has its row at the
+  room's bottom, with the message's text dim and `x discard` its only
+  key.
 - **Long messages:** a message or server notice over 30 lines, as drawn
   at the pane's width, is folded: it shows its first 10 lines and a dim
   row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`);

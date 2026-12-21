@@ -114,6 +114,8 @@ func (m *Shell) editRefusal(it *item) string {
 	case it.row.Msg.Deleted:
 		return "can't edit a deleted message"
 	case it.userID == "" || it.userID != m.youIn(m.cur):
+		// N175: your own messages only; the server's denied is the
+		// other path.
 		return "can't edit someone else's message"
 	}
 	s := m.current()
@@ -125,7 +127,22 @@ func (m *Shell) editRefusal(it *item) string {
 	case streams(it.m.Body):
 		return "still streaming; edit when it ends"
 	}
-	return ""
+	// M3.5a3 (B11): a delete of it that is pending, as `d` refuses one
+	// being edited (B1), or failed after a write with no usable answer
+	// (Expired, InvalidReply, OtherUser once written: MayBePosted). An
+	// edit behind a pending one could only fail; after one whose answer
+	// was lost, it could save over a tombstone the client never got
+	// (N171), until the delete is discarded.
+	why := ""
+	for _, e := range m.saveEntries(m.cur.srv, it.row.Msg.ID, client.SaveDelete) {
+		switch {
+		case e.State != client.Failed:
+			return "still deleting this message"
+		case e.MayBePosted:
+			why = "may be deleted already — x discards the delete first"
+		}
+	}
+	return why
 }
 
 // editBusy is `e` or `r` with an edit open (B1: each refusal has its
@@ -430,6 +447,9 @@ func (m *Shell) saveEdit() tea.Cmd {
 // saveRowOf is the row of a save, entry e of server i (B10, B11), as
 // outRowOf gives a post's: its words, style and the keys it offers.
 func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) outRow {
+	if e.Save.Kind == client.SaveDelete {
+		return m.deleteRowOf(i, e, now, o) // M3.5a3, B5-B7
+	}
 	g := m.glyphs()
 	s := &m.servers[i]
 	keys := func(k ...string) string {
@@ -470,6 +490,13 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 			o.words = m.failWords(e)
 			o.retry = true
 			switch {
+			case m.retryBlocked(i, e):
+				// R would send a delete made as another user again (B4).
+				o.retry, o.edit = false, !other
+				o.keys = keys("x discard", "e edit again")
+				if other {
+					o.keys = keys("x discard")
+				}
 			case other:
 				// Under the message, it is the other user's now: `e edit
 				// again` could only refuse (B1), so the row does not offer

@@ -1311,3 +1311,23 @@ func TestEditSaveBasesDroppedWithTheOutbox(t *testing.T) {
 		t.Errorf("not taken over: bases %v", saveBaseKeys(m))
 	}
 }
+
+// Enter in the EDIT mode on a server that can take no write now (signed
+// out with its session kept, or closed) saves nothing, as the delete's y
+// says nothing deleted there.
+func TestEditSaveSignedOut(t *testing.T) {
+	for name, set := range map[string]func(m *Shell){
+		"signed out, session kept": func(m *Shell) { m.servers[0].signedOut = true },
+		"closed":                   func(m *Shell) { m.servers[0].state = client.Closed },
+	} {
+		m, _, l := editShell(Options{}, 100, 30)
+		editOnAda(m)
+		keys(m, "ctrl+u")
+		keys(m, typed("new words")...)
+		set(m)
+		keys(m, "enter")
+		if len(l.calls) != 0 || !strings.Contains(noteText(m), "Example Chat is not signed in: nothing saved") {
+			t.Errorf("%s: calls %+v, note %q", name, l.calls, noteText(m))
+		}
+	}
+}
