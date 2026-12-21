@@ -47,25 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Briefs of stateful work leave cases undecided
-
-- What hurt: 11 of 15 brief gaps were in stateful code (sign-in keys
-  and signals, lock waits, redials, in-flight posts); each became a
-  user question in the middle of the PR, and #486's 6 fix-round
-  regressions sat in the same cases. The simple fixes had none. A
-  slice brief does the same with rules that depend on order.
-- Evidence: #486 (8 gaps), #487 (3); analysis of 2026-12-20; #535
-  (2026-12-21), whose B7 (the kept reaction set) left the orders of
-  a write, its reply and a newer record undecided and changed twice
-  in review. Hits: 3.
-- Fix sketch: fix-brief and slice-brief ask, for a stateful path, a
-  table of states (waits, prompts, in-flight work) against inputs
-  (key, signal, end of input, a multi-byte read, error), and for a
-  rule that depends on order, a table of the orders the events can
-  arrive in, each cell decided; an Opus read of the draft brief looks
-  only for undecided cells before it is agreed.
-- Size: M.
-
 ### A HISTORY.md entry without a PR number fails the line check
 
 - What hurt: pr-ready step 4 says to leave out a HISTORY.md entry's
