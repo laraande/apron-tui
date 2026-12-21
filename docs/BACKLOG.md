@@ -1864,40 +1864,26 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** an author whose ID looks like another user's shows the
   mark in the pane, the quote and the overlay, with a golden each.
 
-### One place that says what each session state allows
+### One place that says what each session state ends
 
 - **Kind:** chore
-- **What:** each command and key in `internal/ui` checks for itself
-  whether the session is live, ended or signed out (about ten files:
-  `join.go`, `signin.go`, `mute.go`, `command.go`, ...). Each fix
-  finds the next one that forgot: #437, #486, #498 and #509 on
-  2026-12-19 and 2026-12-20, and the open Bugs entries "`R` after a
-  closed session retries into the ended session" and "A written
-  command or `/nick` with no row and no answer can't be ended".
-- **Proposal:** one table from the session's state (connecting, live,
-  reconnecting, ended, signed out) to what may start in it (sends,
-  commands, server requests, retries, prompts), read by every action
-  before it starts; a test walks every action through every state, so
-  a new command can't miss the gate.
-- **Second commit:** what a state ends, beside what it allows (the
-  2026-12-20 repo health review, docs/health/2026-12-20-m3.4.md, #2).
-  Six UI waits (the `/join` lines, the join follow, the create checks,
-  the command list's ask, the status asks and their notice, the in-UI
-  sign-in's follow) each end on their own list of states
-  (`createState`, `joinState`, `joinsState`, `onState`, `askingEnds`,
-  `askingNoticeEnds`, `followState`), and the account changes repeat
-  the lists. Each wait gets an `end(cause)` (the connection lost,
+- **What:** six UI waits (the `/join` lines, the join follow, the
+  create checks, the command list's ask, the status asks and their
+  notice, the in-UI sign-in's follow) each end on their own list of
+  states (`createState`, `joinState`, `joinsState`, `onState`,
+  `askingEnds`, `askingNoticeEnds`, `followState`), and the account
+  changes repeat the lists (the 2026-12-20 repo health review,
+  docs/health/2026-12-20-m3.4.md, #2). What each state allows is one
+  table since fix-session-state-gate (`internal/ui/gate.go`).
+- **Proposal:** each wait gets an `end(cause)` (the connection lost,
   signed out, closed, another account), the waits are listed in one
   place, and `(*Shell).event` calls one step per cause.
-- **Why later:** a refactor beside the M3 slices; the step-back
-  review of 2026-12-20 agreed it as a planned chore, before more
-  low-severity fixes of the same kind; the waits' half before M3.7a,
-  whose `/thread` adds a create check.
-- **Done when:** every action asks the table, the walk test passes,
-  and the two Bugs entries above are fixed by it or closed with a
-  test that shows them gone; every wait ends through its `end(cause)`,
-  its B- and F-numbered tests pass unchanged, and the M2.3d hand check
-  (the in-UI sign-in's follow) passes.
+- **Why later:** a refactor beside the M3 slices; the waits' half of
+  the 2026-12-20 step-back review's chore, before M3.7a, whose
+  `/thread` adds a create check.
+- **Done when:** every wait ends through its `end(cause)`, its B- and
+  F-numbered tests pass unchanged, and the M2.3d hand check (the in-UI
+  sign-in's follow) passes.
 
 ### One bounded reader for the files the commands read
 
