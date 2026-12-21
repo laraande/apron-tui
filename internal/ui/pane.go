@@ -101,6 +101,9 @@ type item struct {
 // a state row or an outbox row.
 func (it *item) block() bool { return it.local != nil || it.out != nil || it.echo != nil }
 
+// under reports a save's row drawn under its message (M3.5a2, B10).
+func (it *item) under() bool { return it.out != nil && it.out.under }
+
 // message reports an item that is a message of the room.
 func (it *item) message() bool { return !it.block() && !it.notice }
 
@@ -397,14 +400,14 @@ func (p *paneData) viewItems() {
 		return
 	}
 	var before store.LogID // the message before, in the view's order
-	sub := 0
+	sub := stateSub        // after a save's row under the message (outbox.go)
 	for _, r := range p.view.Rows {
 		if r.Kind != store.RowMessage {
 			sub++
 			p.items = append(p.items, p.localItem(r, before, sub))
 			continue
 		}
-		before, sub = r.Msg.ID, 0
+		before, sub = r.Msg.ID, stateSub
 		pm, ok := p.parsed[r.Msg.ID]
 		if !ok || pm.log != r.Msg.Log || pm.deleted != r.Msg.Deleted {
 			// The store installed it, so its head parses; a body of
@@ -655,8 +658,9 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 		it := &p.items[k]
 		if it.block() {
 			// A state row (states.go) or an outbox row (outbox.go): a
-			// blank row above, then the row.
-			if k > 0 {
+			// blank row above, then the row; a save's row under its message
+			// has none (M3.5a2, B10).
+			if k > 0 && !it.under() {
 				add(nil, -1, partNone)
 			}
 			c.first[k] = len(c.rows)
@@ -759,7 +763,7 @@ func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
 		} else {
 			rows = len(m.localLines(it, w))
 		}
-		if k > 0 {
+		if k > 0 && !it.under() {
 			rows++ // the blank row above
 		}
 		return rows

@@ -45,6 +45,14 @@
 # 64. 0 keeps none.
 # input_history_mib = 5
 
+# true: Up in an empty input edits your newest message in the
+# room, or your newest unsent one; where e would refuse, or
+# while the status bar says retry or discard, it selects as
+# before. false: Up selects as before (the newest row, or the
+# first unread message in a room opened at its unread line), and
+# e edits a message of yours.
+# up_edits_last = false
+
 # --- Display ---
 
 # true: ASCII glyphs; false: line glyphs. Unset: from the locale

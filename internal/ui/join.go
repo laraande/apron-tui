@@ -52,17 +52,6 @@ func joinName(text string) string {
 // the name, sanitized.
 func typedName(name string) sanitize.Safe { return sanitize.Ident("#" + name) }
 
-// joinSignedOut reports server s unable to take a join now (B3 step 4).
-func (m *Shell) joinSignedOut(s *server) bool { return writeSignedOut(s, m.joinRoom != nil) }
-
-// writeSignedOut reports server s unable to take a room write now: a join
-// or a create (M3.2a2, B2). stub: a test stands in for the session.
-func writeSignedOut(s *server, stub bool) bool {
-	// B12: a session that ended before any sign-in (Closed, such as a host
-	// that is no Apron server) counts as signed out.
-	return s.signedOut || s.state == client.Closed || s.session == nil && !stub
-}
-
 // joinLine is /join (B1-B5), through the gates of B3 in order.
 func (m *Shell) joinLine(text string, _ []string) tea.Cmd {
 	i, ok := m.serverAt()
@@ -78,7 +67,7 @@ func (m *Shell) joinLine(text string, _ []string) tea.Cmd {
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if m.joinSignedOut(s) {
+	if m.refused(s, gaJoin) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	w := joinWait{ref: m.cur, text: text, name: name, f: m.startJoinFollow(i)}
@@ -286,7 +275,7 @@ func (m *Shell) joinGatesAgain(i int, noRooms, signedOut bool) (cmd tea.Cmd, end
 	switch {
 	case m.lacksRooms(i) || noRooms:
 		return m.say(s.name().String()+" has no rooms", stWarn), true
-	case m.joinSignedOut(s) || signedOut:
+	case m.refused(s, gaJoin) || signedOut:
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent"), true
 	}
 	return nil, false
@@ -425,7 +414,7 @@ func (m *Shell) queueJoin(i int, room string, name sanitize.Safe, w joinWait) te
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if m.joinSignedOut(s) {
+	if m.refused(s, gaJoin) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	var key uint64
@@ -463,6 +452,15 @@ func (m *Shell) joinAccepted(w joinWait) bool {
 	}
 	same := func(d []rune) bool { return strings.TrimRightFunc(string(d), unicode.IsSpace) == w.text }
 	switch {
+	case m.draftAt == w.ref && m.edit != nil:
+		// An edit holds the line in the draft it set aside (M3.5a2, B5).
+		if same(m.edit.aside.text) {
+			m.edit.aside = draftState{}
+		}
+	case m.draftAt != w.ref && m.drafts[w.ref].edit != nil:
+		if e := m.drafts[w.ref].edit; same(e.aside.text) {
+			e.aside = draftState{}
+		}
 	case m.draftAt == w.ref && same(m.draft):
 		return m.accepted(w.text)
 	case m.draftAt != w.ref:

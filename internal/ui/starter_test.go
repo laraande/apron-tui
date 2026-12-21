@@ -204,6 +204,8 @@ func TestSettingsTableDefaults(t *testing.T) {
 			want = "true" // Options.MouseOff false (slice M2.4g)
 		case "return_key":
 			want = `"cr"` // Options.ReturnLF false (slice M2.3a)
+		case "up_edits_last":
+			want = "false" // Options.UpEditsLast false (slice M3.5a3)
 		case "input_history_mib":
 			// Options.InputHistory 0 (slice M2.3e).
 			want = fmt.Sprint(defaultHistory >> 20)

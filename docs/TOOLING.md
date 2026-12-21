@@ -27,8 +27,8 @@ The four rules:
 The tooling milestone is M2.5 in `docs/PLAN.md`. The pull requests of
 its rows a, b, c and e removed their entries, as a working PR does when
 nothing of its entry is left; row d's entry went in row e's PR, after
-its acceptance run passed, and the rule of its trial on the first three
-M3 slices moved to `docs/PLAN.md`.
+its acceptance run passed; its trial on the first three M3 slices
+passed (`docs/PLAN.md`, M2.5).
 
 The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
@@ -47,19 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Records and test gaps are half of all review findings
-
-- What hurt: of 138 findings in nine fix PRs, 42 were test gaps and 38
-  records (BACKLOG, NOTES, DESIGN, README); "the fixed BACKLOG entry is
-  still listed" came up in 6 of 9.
-- Evidence: #476, #481, #486, #487, #489, #490; analysis of
-  2026-12-20. Hits: 6.
-- Fix sketch: a check in the workflow's checks that fails while the
-  brief's Symptom names a BACKLOG entry still there; the builder's
-  prompt asks for a test per F that fails without its fix and for the
-  DESIGN, NOTES and README claims it changes.
-- Size: S.
-
 ### Briefs of stateful fixes leave cases undecided
 
 - What hurt: 11 of 15 brief gaps were in stateful code (sign-in keys
@@ -73,37 +60,65 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   the draft brief looks only for undecided cells before it is agreed.
 - Size: M.
 
-### The claim's force push waits on a question every slice
+### A HISTORY.md entry without a PR number fails the line check
 
-- What hurt: after `rebase.py --pushed-brief yes`, the planner asks
-  the user before the push it prints (docs/PROCESS.md, "Rebasing a
-  branch"), once per slice; the user found it asked a lot, and the
-  answer adds nothing: rebase.py offers the push only when origin
-  holds the claim's PLAN, BACKLOG and brief commits alone, and the
-  push is a `--force-with-lease` on the head it fetched.
-- Evidence: #494 (2026-12-20), the user's report that it comes up on
-  most slices. Hits: 1.
-- Fix sketch: a standing go (the user, 2026-12-20): the planner runs
-  the printed push without asking when rebase.py reports `verdict:
-  ok` with no `changed` files and no conflicts, and asks otherwise;
-  PROCESS.md, pr-ready step 4 and slice-brief's claim say so.
+- What hurt: pr-ready step 4 says to leave out a HISTORY.md entry's
+  PR link when the PR has no number yet, but each entry is one long
+  line, and `md_line_length.py` lets a long line pass only when it
+  holds a URL. So `mark-ready.sh` refuses the entry, and a fix PR had
+  to be opened as a draft first to get its number.
+- Evidence: #509 (2026-12-20); #521 (2026-12-20), which put a
+  guessed PR number in the entry before `gh pr create` instead of a
+  draft first. Hits: 2.
+- Fix sketch: pr-ready step 4 opens the draft PR before the HISTORY
+  commit when the branch has no PR yet, or `md_line_length.py`
+  exempts HISTORY.md's `- **Kind:**` entry lines.
 - Size: S.
 
-### A handoff prompt that resumes a skill doesn't lead with it
+### Two open branches take the same NOTES number
 
-- What hurt: handoff's step 4 shows the short `/skill args` form only
-  for `/tools-session` and `/fix-session`; a session after the build,
-  or one in the middle of pr-ready, gets "the long form", so the
-  prompt says "go on with pr-ready" in prose and the next session has
-  to recognise it and load the skill itself. The user asked why it no
-  longer led with a skill call.
-- Evidence: the handoff of fix/charref-escape-markdown (2026-12-20).
-  Hits: 1.
-- Fix sketch: step 4 says that a prompt whose first step runs a skill
-  starts with that skill's slash command, the rest as its arguments
-  (`/pr-ready <branch> in <worktree>, resumed from <saved file>`), and
-  drops the tab-rename line when that skill names the tab.
+- What hurt: each branch takes "the next free" NOTES number from its
+  own base, so nothing sees the clash until the later one rebases or
+  merges; it then renames its entry, test and code comments after the
+  reviews, and the rebase conflicts on NOTES.md.
+- Evidence: #407 and #408 both took N154 (2026-12-18); #508's N170 was
+  taken on main by #488 and #494 while it was built, renamed N173 at
+  the fold (2026-12-20). Hits: 2.
+- Fix sketch: a check of open PRs' and main's NOTES numbers when a
+  brief or branch takes one, and again before the PR opens (mark-ready).
 - Size: S.
+
+### PROCESS.md's rerere step records a resolution rebase.py can't use
+
+- What hurt: docs/PROCESS.md says to resolve a conflict once with
+  `git -c rerere.enabled=true rebase ...` and let rebase.py replay it;
+  an interactive autosquash onto main meets different conflicts than
+  rebase.py, which folds first and then rebases the folded commits, so
+  the recorded resolution was not replayed and the step ran twice.
+- Evidence: #508 (2026-12-20), a NOTES.md conflict; #521
+  (2026-12-20), an internal/ui/signin.go conflict, where the first try
+  met the autosquash's conflict, and the recorded resolution also had
+  to be gofmt'd before `git add`, or rerere replays the unformatted
+  file; fix-short-screen-compact-layout (2026-12-20), a BACKLOG.md
+  conflict, where the fix sketch's two commands worked first time.
+  Hits: 3.
+- Fix sketch: PROCESS.md (or rebase.py on a conflict) gives the exact
+  two commands: `git rebase --autosquash <old_base>`, then `git -c
+  rerere.enabled=true rebase --onto <onto> <old_base>`, resolve, reset.
+- Size: S.
+
+### Hand-check windows are fixed one case at a time
+
+- What hurt: when a hand-check window opens, goes stale and closes was
+  patched case by case: 5 PRs in two days (#464, #466, #478, #502,
+  #507), and the user still found stale windows open.
+- Evidence: those PRs, 2026-12-19 and 2026-12-20; the step-back review
+  of 2026-12-20. Hits: 5.
+- Fix sketch: one design, written first in handcheck/README.md: which
+  run owns which window, the states a window goes through (running,
+  published, failed, PR merged or closed), and what closes it in each;
+  the runner and `maintain` follow it, with a test per state.
+- Size: M.
 
 ## Parked
 
@@ -137,8 +152,6 @@ is restored.
   with the chain.
 - **pr-ready's own triage takes the workflow's labeling rules.** Rewrite
   with the new review depths; un-parks on a review finding mislabeled.
-- **rebase.py reads another branch's ref as the branch on origin.** Chain
-  script; un-parks on a wrong rebase in a real PR.
 - **The run audit keeps a scratch worktree the add never made.** Audit
   only; un-parks with the chain.
 - **A resumed slice-build run sends an expected-to-fail item to a fixer.**
@@ -170,6 +183,15 @@ is restored.
 - **The hand check can publish a host's domain split at its dot.**
   Found while fixing the cut and split shapes (2026-12-13), not seen in a
   real report; un-parks when a report shows a name split that way.
+- **A `wait` step in hand-check scenarios.** A check that nothing
+  happens 31 s after an answer (fix-stalled-command-no-row, C11) can't
+  be written: `see-not` looks a second later (hits: 1; checked by
+  hand). Un-parks on a second scenario that needs a wait.
+- **A hand-check scenario that sets its pane's size.** Every scenario
+  runs at the run's `-size` (100x30), and a run at another size can't
+  be published, so the compact layout of 4 to 7 rows
+  (fix-short-screen-compact-layout, C8) was checked by hand (hits: 1).
+  Un-parks on a second screen change that only a small pane shows.
 - **A hand-check step that cuts the connection.** Reconnect states are
   checked behind an `ncat` proxy by hand; un-parks on a reconnect slice.
 - **A hand-check step that reaches a signed-out server's sign-in.** One
@@ -181,6 +203,12 @@ is restored.
   wf_c9482ddc-6a3, #426, caught by the reviews; hits: 1). Parked: the
   check was rewritten to match its own line; un-parks on a second
   scenario that passes without its fix.
+- **`key M` doesn't send an uppercase letter.** The `key` step goes
+  through rex's send-key, which doesn't deliver `M`, so M3.5a4's
+  picker never opened and the run took a fix round to find why (run
+  wf_8c2cbee1-d96, #526; hits: 1). Parked: the scenario uses `type "M"`;
+  un-parks on a second scenario that hits it, or the README's `key`
+  row could say to `type` uppercase letters.
 
 ### Gate and hook parsing bugs
 
@@ -200,6 +228,13 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 
 ### Other
 
+- **brief-to-pr runs main's workflow against the branch's older
+  scripts.** The workflow is read from the main checkout, which another
+  session may have pulled; its steps call the worktree's scripts, which
+  stay at the branch's base. Hit once (#513, 2026-12-20: #506 added
+  `check_brief.py --closed` during the run, the worktree's copy had no
+  such option, the checks went red and no review ran; the reviews ran by
+  hand after a rebase). Un-parks on a second hit.
 - **A brief's `hc` item the run can't meet stops brief-to-pr.**
   `check_brief.py` asks for an `hc` item when the Code section names
   `internal/render`, and the run's checks run the scenario it names,
@@ -218,14 +253,10 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   of the brief alone, the red test kept local until pr-ready. Un-parks
   on a second hit or a fix that two sessions take.
 - **protect-paths.py misses Bash writes before a builder's first edit**,
-  so every workflow fixer agent's (the hook's header). One hit (run
-  wf_a5d283b7-1f4), caught by the planner's read; un-parks on a second.
-- **Two open branches take the same NOTES number.** Each takes "the next
-  free" number from its own base, so nothing sees the other until the
-  second merge conflicts. Hit once (2026-12-18: #408 and #407 both took
-  N154; #407 renumbered its entry, test and brief after it was ready).
-  Sketch: a check of the open PRs' NOTES numbers before the PR opens.
-  Un-parks on a second hit.
+  so every workflow fixer agent's (the hook's header). Two hits (run
+  wf_a5d283b7-1f4; run wf_8774372c-877, 2026-12-20: the checks' fixer
+  wrote the Makefile and conformance.yml), each caught by the planner's
+  read; un-parks when Now has room.
 - **A merge queue, in an organization.** Needs a GitHub organization;
   un-parks on a red `main` that two PRs broke together.
 - **Trim the per-call context floor (the user decides).** Waits for the
@@ -244,12 +275,8 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   hit; un-parks at a milestone boundary review of the skills.
 - **Archive finished memories regularly.** No hit; un-parks when the
   memory index loads too much.
-- **A binary built in `cmd/apron-tui` is not ignored.** `.gitignore`
-  covers `/apron-tui` at the root only; a build session's
-  `go build` there was committed (17 MB, two commits) and removed in
-  pr-ready of #328 (hits: 1). Parked: Now is full; un-parks on a second
-  hit, with the binary that `go build` writes in a command's folder
-  ignored.
+- **rebase.py reads another branch's ref as the branch on origin.** No
+  hit; un-parks on a wrong rebase in a real PR.
 - **check_brief.py passes a backticked test that is not red.** A fix
   brief's Reproducing test named a passing test in backticks; the
   check said nothing, and `rebase.py` then refused the branch as
@@ -274,3 +301,12 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   so a random temp name such as `tmp…wred` fails `make check` (once in
   pr-ready of #405, passed on the rerun; hits: 1). Parked: Now is full;
   un-parks on a second hit, with the check matching the scratch path.
+- **A handoff prompt that resumes a skill doesn't lead with it.**
+  handoff's step 4 shows the short `/skill args` form only for
+  `/tools-session` and `/fix-session`; a session after the build, or
+  in the middle of pr-ready, gets the long form, which says "go on
+  with pr-ready" in prose. Hit once (the handoff of
+  fix/charref-escape-markdown, 2026-12-20: the user asked why it no
+  longer led with a skill call). Parked: Now is full; un-parks on a
+  second hit, with step 4 starting such a prompt with the skill's
+  slash command.

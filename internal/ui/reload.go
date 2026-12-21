@@ -254,6 +254,7 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 	m.opts.ASCII, m.opts.AwayAfter, m.opts.IdleAfter = n.ASCII, n.AwayAfter, n.IdleAfter
 	m.opts.Bell, m.opts.Status, m.opts.NotifyAbout = n.Bell, n.Status, n.NotifyAbout
 	m.opts.Note, m.opts.Prefs = n.Note, n.Prefs
+	m.opts.UpEditsLast = n.UpEditsLast // M3.5a3, B9: applies without a restart
 	if n.InputHistory != was.InputHistory {
 		// A lower limit drops the oldest entries at once (history.go, B4).
 		m.opts.InputHistory = n.InputHistory
@@ -322,6 +323,7 @@ func prefsDiff(a, b *Prefs) []string {
 		{"mouse", ascii(a.Mouse), ascii(b.Mouse)},
 		{"return_key", a.ReturnKey, b.ReturnKey},
 		{"input_history_mib", mib(a.InputHistoryMiB), mib(b.InputHistoryMiB)},
+		{"up_edits_last", ascii(a.UpEditsLast), ascii(b.UpEditsLast)},
 	} {
 		if d.x != d.y {
 			out = append(out, d.name)

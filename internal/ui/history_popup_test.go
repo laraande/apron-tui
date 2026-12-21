@@ -257,7 +257,8 @@ func TestHistoryPopupSizes(t *testing.T) {
 		many = append(many, strings.Repeat("x", i)+"\nline")
 	}
 	for w := minWidth; w <= 110; w += 7 {
-		for h := minHeight; h <= 30; h += 3 {
+		// Each compact height (4 to 7 rows) and the full layout's first.
+		for h := minHeight; h <= 30; h += 1 + 2*b2i(h >= fullHeight) {
 			m := histShellAt(Options{}, w, h, many...)
 			keys(m, typed("d")...)
 			keys(m, "ctrl+r")

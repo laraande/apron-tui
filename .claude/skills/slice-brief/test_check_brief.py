@@ -539,6 +539,148 @@ class FixBrief(Base):
         self.assertEqual(problems, [])
 
 
+BACKLOG = """# Backlog
+
+## Bugs
+
+### `/help` says "This help" where the server answers it
+
+- Severity: low.
+
+### Other
+
+## Chores
+
+### A long word in an outbox row's error can never be read
+"""
+
+
+class Closed(Base):
+    """--closed: the BACKLOG entries a fix brief's Symptom names are gone,
+    run by the brief-to-pr workflow's checks on the built branch (the fixed
+    entry was still listed in 6 of 9 fix PRs' reviews)."""
+
+    NAME = "fix-state-close-write.md"
+    NAMES = ('Fixes the BACKLOG Bugs entry "`/help` says\n"This help" where the '
+             'server answers it" and the\nChores entry "A long word in an outbox '
+             'row\'s error can\nnever be read". Other things are older.')
+
+    def setUp(self):
+        super().setUp()
+        self.backlog = os.path.join(self.tmp.name, "docs", "BACKLOG.md")
+        with open(self.backlog, "w") as f:
+            f.write(BACKLOG)
+
+    def brief(self, symptom):
+        return self.write(FIX.replace("On exit `uiState.Close` drops the final write's error.", symptom), self.NAME)
+
+    def closed(self, symptom):
+        return check_brief.closed_problems(self.brief(symptom), self.backlog)
+
+    def drop(self, title):
+        with open(self.backlog) as f:
+            text = f.read()
+        self.assertIn("### " + title + "\n", text)
+        with open(self.backlog, "w") as f:
+            f.write(text.replace("### " + title + "\n", ""))
+
+    def test_an_entry_still_listed_is_a_problem(self):
+        got = self.closed(self.NAMES)
+        self.assertEqual(len(got), 2, got)
+        self.assertIn('the Symptom names the docs/BACKLOG.md entry "`/help` says "This help" where the server answers it"', got[0])
+        self.assertIn("still listed", got[0])
+        self.assertIn("A long word in an outbox row's error can never be read", got[1])
+
+    def test_entries_gone_pass(self):
+        self.drop("`/help` says \"This help\" where the server answers it")
+        got = self.closed(self.NAMES)
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("A long word", got[0])
+        self.drop("A long word in an outbox row's error can never be read")
+        self.assertEqual(self.closed(self.NAMES), [])
+
+    def test_a_title_named_without_quotes_or_outside_the_symptom_is_not_read(self):
+        # "Other" is a word of the Symptom, not a quoted title; a title in
+        # Out of scope is context, not an entry the fix closes.
+        text = FIX.replace("- `tail`'s position file.", '- "A long word in an outbox row\'s error can never be read".')
+        p = self.write(text.replace("On exit `uiState.Close` drops the final write's error.", "Other things."), self.NAME)
+        self.assertEqual(check_brief.closed_problems(p, self.backlog), [])
+
+    def test_a_quoted_part_of_a_title_is_not_the_title(self):
+        # Only the whole title in quotes names the entry: its start does not.
+        self.assertEqual(self.closed('The entry "`/help` says "This help" where" is cut short.'), [])
+
+    def test_an_entry_closed_in_part_stays(self):
+        # fix-missing-after-position closed one part of an entry and left
+        # the rest listed: "(in part)" right after the title says so.
+        part = ('Fixes the Chores entry "A long word in an outbox row\'s error\n'
+                'can never be read" (in part): its error rows only.')
+        self.assertEqual(self.closed(part), [])
+        # The marker counts only right after the title, and a second naming
+        # of the same title without it still counts.
+        self.assertEqual(len(self.closed(part.replace('" (in part)', '" in (in part)'))), 1)
+        self.assertEqual(len(self.closed(part + ' Then "A long word in an outbox row\'s error can never be read".')), 1)
+
+    def test_curly_quotes_and_an_unspaced_marker_count(self):
+        # A brief written with curly quotes names the entry as well, and
+        # "(in part)" right after the closing quote is still the marker: a
+        # missed marker would have the fix round remove an open entry.
+        curly = 'Fixes \u201cA long word in an outbox row\'s error can never be read\u201d.'
+        self.assertEqual(len(self.closed(curly)), 1)
+        self.assertEqual(self.closed(curly.replace('\u201d.', '\u201d(in part).')), [])
+
+    def test_a_fix_brief_without_a_symptom_is_refused(self):
+        text = FIX.replace("## Symptom", "## Symptoms")
+        got = check_brief.closed_problems(self.write(text, self.NAME), self.backlog)
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("--closed takes a fix brief", got[0])
+
+    def test_cli_usage_errors(self):
+        # --closed checks one thing: the brief-check flags with it, and
+        # --backlog without it, are usage errors; so is a missing brief.
+        script = os.path.join(HERE, "check_brief.py")
+        brief = self.brief(self.NAMES)
+        for args in (["--closed", "--json"], ["--closed", "--draft"], ["--closed", "--staged"],
+                     ["--closed", "--plan", self.backlog], ["--backlog", self.backlog]):
+            r = subprocess.run([sys.executable, "-I", "-B", script] + args + [brief], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, (args, r.stderr))
+            self.assertIn("--closed [--backlog", r.stderr)
+        r = subprocess.run([sys.executable, "-I", "-B", script, "--closed", brief + ".no"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("no such file", r.stderr)
+
+    def test_a_slice_brief_is_refused(self):
+        got = check_brief.closed_problems(self.write(GOOD), self.backlog)
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("--closed takes a fix brief", got[0])
+
+    def test_cli(self):
+        cmd = [sys.executable, "-I", "-B", os.path.join(HERE, "check_brief.py"), "--closed"]
+        r = subprocess.run(cmd + [self.brief(self.NAMES)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(len(r.stderr.splitlines()), 2, r.stderr)
+        self.drop("`/help` says \"This help\" where the server answers it")
+        self.drop("A long word in an outbox row's error can never be read")
+        r = subprocess.run(cmd + [self.brief(self.NAMES)], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+        # --backlog names another file; a missing one is a usage error.
+        other = os.path.join(self.tmp.name, "B.md")
+        with open(other, "w") as f:
+            f.write(BACKLOG)
+        r = subprocess.run(cmd + ["--backlog", other, self.brief(self.NAMES)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        r = subprocess.run(cmd + ["--backlog", other + ".no", self.brief(self.NAMES)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("no such file", r.stderr)
+
+    def test_the_skill_says_titles_are_quoted(self):
+        with open(os.path.join(REPO, ".claude", "skills", "fix-brief", "SKILL.md"), encoding="utf-8") as f:
+            skill = " ".join(f.read().split())
+        for want in ("check_brief.py --closed", "in double quotes"):
+            self.assertTrue(want in skill, "fix-brief/SKILL.md lacks %r" % want)
+
+
 class BriefChanges(Base):
     """A brief changed after its commit (wf_cad7c54c-df4): the planner
     revised it at a rebase, added a `Revised:` header, and committed it

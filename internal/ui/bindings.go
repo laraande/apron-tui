@@ -106,6 +106,10 @@ const (
 	// with a reply drops it (escape; the row is the help's).
 	actReply
 	actCancelReply
+	// Delete your message (slice M3.5a3): d on a selected message.
+	actDelete
+	// Move a message (slice M3.5a4): M on a selected message.
+	actMove
 )
 
 // scope is where a key has its binding.
@@ -161,6 +165,13 @@ type row struct {
 	// action up sets it.
 	works bool
 	help  string // the help's name for it, when not name
+	// capHelp is a second help entry for the row's selection-mode keys,
+	// listed only while the focused room's server frame lists cap (slice
+	// M3.5a2, B14); the first is always listed.
+	cap, capHelp string
+	// capOnly: the row has no help entry of its own, only capHelp's
+	// (slice M3.5a3, B8).
+	capOnly bool
 	// commandHelp is the text of a command that has its own, where the
 	// row's is wrong for it: /help may be answered by the server.
 	commandHelp map[string]string
@@ -283,9 +294,15 @@ var bindings = []row{
 	// capitalize r (docs/DESIGN.md §8.6; slice M2.2e).
 	{act: actRetry, name: "Retry", keys: []binding{always("R", inSelection)}, works: true, help: "Retry failure or unsent"},
 	// x and e on an unsent message (slice M2.3b2): elsewhere they do
-	// nothing; e on your own message is M3's edit.
+	// nothing; e on your own message edits it (slice M3.5a2).
 	{act: actDiscard, name: "Discard", keys: []binding{always("x", inSelection)}, works: true, help: "Discard unsent message"},
-	{act: actEditPost, name: "Edit and resend", keys: []binding{always("e", inSelection)}, works: true, help: "Edit unsent message"},
+	{act: actEditPost, name: "Edit and resend", keys: []binding{always("e", inSelection)}, works: true, help: "Edit unsent message", cap: "edit", capHelp: "Edit your message"},
+	// d on your own message asks first, then deletes it (slice M3.5a3,
+	// B8): listed in the help only for a server that lists edit.
+	{act: actDelete, name: "Delete", keys: []binding{always("d", inSelection)}, works: true, cap: "edit", capHelp: "Delete your message", capOnly: true},
+	// M opens the room switcher as a picker for the message's move (slice
+	// M3.5a4, B11): listed in the help only for a server that lists edit.
+	{act: actMove, name: "Move", keys: []binding{always("M", inSelection)}, works: true, cap: "edit", capHelp: "Move a message", capOnly: true},
 	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help", commandHelp: map[string]string{"/help": "This help, or server's"}},
 	// F2, as htop's setup next to F1's help; , where a comma is not
 	// typed, for the phone (the M2.2h1 mockup's decision 1A).

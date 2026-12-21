@@ -116,7 +116,7 @@ func (m *Shell) paneSize() (int, int) {
 	if side := sidebarWidth(m.width); side > 0 {
 		return m.width - side - 2, m.bodyHeight()
 	}
-	return m.width, m.bodyHeight() - 1
+	return m.width, m.bodyHeight() - 1 + b2i(m.compact())
 }
 
 // viewLayout is the layout the pane's view needs (layout is bounded): its
@@ -362,7 +362,7 @@ func (m *Shell) settle() {
 	}
 	// The newer row covers the last row: a selection there moves up one
 	// (found by the code review: the row hid it).
-	if top < maxTop && b == top+n-1 && b-a+1 < n && m.newer(c, top+n-1) > 0 {
+	if top < maxTop && b == top+n-1 && b-a+1 < n && m.newerIn(c, top, n) > 0 {
 		top++
 	}
 	top = min(max(top, 0), maxTop)
@@ -407,10 +407,12 @@ func (m *Shell) enterSelect() {
 	// selection, so open leaves it when R becomes known (found by the code
 	// and spec reviews). Without one, open still places it by B2 (found by
 	// the re-check).
-	if len(m.postsAt(m.cur)) > 0 {
+	// A save drawn under its message is no such post (M3.5a2).
+	bottom := len(m.bottomPostsAt(m.cur)) > 0
+	if bottom {
 		m.pv.moved, m.pv.late = true, false
 	}
-	if p := m.panes[m.cur]; m.pv.held && p != nil && p.divK >= 0 && len(m.postsAt(m.cur)) == 0 {
+	if p := m.panes[m.cur]; m.pv.held && p != nil && p.divK >= 0 && !bottom {
 		// Opened at the divider: selection starts on the first unread
 		// message, where the pane is (the M2.2f mockup). With posts
 		// unsent, Up reaches the newest of them first (V-UX-14): the
@@ -565,7 +567,17 @@ func (m *Shell) paneWindow(w, n int) (c *paneLayout, top, pad, newer int) {
 	pad = n - (min(top+n, len(c.rows)) - top)
 	// The row covers the pane's last row: a message there counts as
 	// below (found by the hand check).
-	return c, top, pad, m.newer(c, top+n-1)
+	return c, top, pad, m.newerIn(c, top, n)
+}
+
+// newerIn is what the newer row counts in a pane of n rows from row top:
+// none in a pane of one row, which the selection keeps (found by the
+// second code review: at 4 rows with the reply bar up, the row hid it).
+func (m *Shell) newerIn(c *paneLayout, top, n int) int {
+	if n < 2 {
+		return 0
+	}
+	return m.newer(c, top+n-1)
 }
 
 // newer counts the items below row end that came since the newest was last

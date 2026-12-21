@@ -1,13 +1,13 @@
 export const meta = {
   name: 'brief-to-pr',
   description: 'Build an agreed apron-tui slice or fix from its brief, then the checks, the checklist pass, the reviews and their fixes (docs/PROCESS.md, "The workflow"). Never pushes, never rebases.',
-  whenToUse: 'Started by the planner session from slice-brief or fix-brief, step 5, once the brief is agreed and committed. Pass args as an object: {kind: "slice" or "fix", worktree (absolute), brief (absolute, in that worktree), base (the 40-character merge-base with origin/main), pr (a slice: its draft PR number), spec (a fix: true when the review table calls for the spec review; the run adds it when the changed paths are in that table\'s Spec column)}. When it returns, the same session goes on with pr-ready, "After a workflow run".',
+  whenToUse: 'Started by the planner session from slice-brief or fix-brief, step 5, once the brief is agreed and committed. Pass args as an object: {kind: "slice" or "fix", worktree (absolute), brief (absolute, in that worktree), base (the 40-character merge-base with origin/main), pr (a slice: its draft PR number), spec (a fix: true when the review table calls for the spec review; the run adds it when the changed paths are in that table\'s Spec column)}. When it returns, the session saves the result to pr-ready-run.json and hands off: pr-ready, "After a workflow run", goes on in a fresh session.',
   phases: [
     { title: 'Build', detail: 'one builder agent, from the brief; a question gets an interim answer and is listed' },
-    { title: 'Checks', detail: 'make check, linux vet, conform, cover, make handcheck for a .hc change or a scenario the checklist names; red: one fix round' },
+    { title: 'Checks', detail: 'make check, linux vet, conform, a fix\'s closed BACKLOG entries, cover, make handcheck for a .hc change or a scenario the checklist names; red: one fix round' },
     { title: 'Review', detail: 'the checklist pass, the code and security reviews, the spec review where the table calls for it' },
-    { title: 'Fix', detail: 'one fixer triages and fixes (pr-ready, step 3); deferred findings and questions go on' },
-    { title: 'Re-check', detail: 'only when a fix changed non-test code: a re-check of the fixes, a second code review; no third' },
+    { title: 'Fix', detail: 'one fixer triages and fixes (pr-ready, step 3), on sonnet when no finding is code; deferred findings and questions go on' },
+    { title: 'Re-check', detail: 'only when a fix changed non-test code: a re-check of the fixes, a second code review; what they find is left to the planner\'s triage, with no second fix round' },
     { title: 'Final check', detail: 'only when a fix committed after the checks: make check and rebase.py --dry-run yes on the last fix; red: one fix round, red again ends the run' },
     { title: 'Hand check', detail: 'only when a fix committed after the checks: make handcheck again if a .hc file changed since; red ends the run' },
   ],
@@ -24,8 +24,8 @@ export const meta = {
 //
 // A script starts agents and reads what they return; it runs no command and
 // reads no file. So the fold, the rebase, mark-ready.sh, the description and
-// the PR are the planner's, in the session that started the run (pr-ready,
-// "After a workflow run"): no agent relays a script's output.
+// the PR are the planner's, in a fresh session after the run's handoff
+// (pr-ready, "After a workflow run"): no agent relays a script's output.
 //
 // args: {kind, worktree, brief, base, pr?, spec?}
 //   kind      'slice' or 'fix'
@@ -91,8 +91,8 @@ const CHECKLIST = { type: 'object', properties: {
   }, required: ['id', 'status', 'where'] } },
 }, required: ['head', 'items'] }
 const REVIEW = { type: 'object', properties: {
-  head: { type: 'string' }, shortstat: { type: 'string' }, count: { type: 'integer' }, findings: { type: 'string' },
-}, required: ['head', 'shortstat', 'count', 'findings'] }
+  head: { type: 'string' }, shortstat: { type: 'string' }, count: { type: 'integer' }, findings: { type: 'string' }, code: { type: 'boolean' },
+}, required: ['head', 'shortstat', 'count', 'findings', 'code'] }
 const FIXES = { type: 'object', properties: {
   head: { type: 'string' }, nontest_changed: { type: 'boolean' },
   fixed: STRINGS, deferred: STRINGS, dropped: STRINGS,
@@ -132,15 +132,23 @@ function buildPrompt() {
       : 'The slice\'s draft PR is #' + A.pr + ': write that number in the PR cell of its docs/PLAN.md row.',
     NO_STOP,
     'An existing test outside the ' + A.kind + ' that pins behavior one of the brief\'s decisions changes is no question: update it and list it in `tests_changed`.',
+    // Of 138 findings in nine fix PRs' reviews (#476, #481, #486, #487,
+    // #489, #490 among them), 42 were test gaps and 38 records.
+    FIX ? 'Each intended behavior (F1, F2, ...) that changes what the code does has a test that fails without its fix; check it as CLAUDE.md, "Testing standard", says (a scratch worktree at an earlier commit, never by breaking the fix in this worktree). A test of an unchanged case the fix newly reaches may pass before it (docs/review/STANDARDS.md, Tests). Each claim in docs/DESIGN.md and README.md that the fix makes false, or that it now needs, changes in the fix\'s commit, and NOTES.md where fix-brief says. Each docs/BACKLOG.md entry the brief\'s Symptom names by its whole title in double quotes is removed, or updated when `(in part)` follows it; nothing else in BACKLOG is removed. An entry quoted there that the fix does not close is a question, never a removal.' : '',
     'Return `built` false only when nothing could be built at all (the brief cannot be built without a protected path, the worktree is broken), with why in `summary`. Otherwise `items` holds each checklist item with its evidence, and `stale_claims` each guide claim the change made false that you could not fix.',
     LIMITS, TRAILER, DATA,
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
 }
+
+// A fix's BACKLOG entry still listed came up in 6 of 9 fix PRs' reviews
+// (#476, #481, #486, #487, #489, #490):
+// check_brief.py --closed fails while an entry its Symptom names is there.
+const CLOSED = FIX ? ' `python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --closed ' + A.brief + '` (it fails while docs/BACKLOG.md still lists an entry the brief\'s Symptom names);' : ''
 
 function checksPrompt() {
   return [
     'Run the checks of one branch and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
-    'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`; `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git -C ' + WT + ' diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step. After the last hand-check run, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server).',
+    'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`;' + CLOSED + ' `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git -C ' + WT + ' diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step. After the last hand-check run, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server).',
     'Run every command in the foreground, one after the other: no `run_in_background`, no `&`, the longest Bash timeout (10 minutes). A command the harness moves to the background on its own (a call that runs past about 3 minutes) is waited for until it exits, never run again, and nothing runs beside it. Nothing of yours is still running when you return, and you return once: the planner runs `mark-ready.sh` in this worktree after you.',
     'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for `make conform`, each mode\'s result line; for the coverage run, every line `go test -cover` printed, verbatim and in its order; for `make handcheck`, the pass count and any failing check with its screen. `green` is true only when every step passed. `changed` is each path `git -C ' + WT + ' -c core.quotePath=false diff --no-renames --name-only ' + A.base + '...HEAD` prints, as printed (without --no-renames a file moved out of a package would list only its new path).',
     DATA,
@@ -171,7 +179,7 @@ function checklistPrompt() {
   ].join('\n\n')
 }
 
-const REVIEW_RETURN = 'Read ' + WT + '/docs/review/STANDARDS.md first and cite the rule a finding breaks. Return `head` (`git -C ' + WT + ' rev-parse HEAD`), `shortstat` (the line `git -C ' + WT + ' diff --no-renames --shortstat main...HEAD` prints), `count` (how many findings; 0 only when `findings` holds none) and `findings`, each whole, with its file and line and how serious you rate it. Change nothing.'
+const REVIEW_RETURN = 'Read ' + WT + '/docs/review/STANDARDS.md first and cite the rule a finding breaks. Return `head` (`git -C ' + WT + ' rev-parse HEAD`), `shortstat` (the line `git -C ' + WT + ' diff --no-renames --shortstat main...HEAD` prints), `count` (how many findings; 0 only when `findings` holds none), `findings`, each whole, with its file and line and how serious you rate it, and `code` (true when the fix of any finding would change a file that is not a test or a doc, such as Go code outside `_test.go` files, a script or a workflow). Change nothing.'
 
 function codeReviewPrompt(second) {
   return [
@@ -208,21 +216,14 @@ function specPrompt() {
 }
 
 function fixPrompt(found, what) {
-  // What the run's earlier fixers did: a later review reads the whole diff
-  // and reports a deferred bug or a dropped nit again.
-  const before = out.fixes.filter(f => f.name !== 'fix checks')
-  const nits = before.reduce((n, f) => n + f.nits_fixed, 0)
-  const earlier = before.length
-    ? 'Earlier rounds of this run already handled these: do not fix, defer or record them again, and ' + nits + ' nits of the 5 are used.\n' + JSON.stringify(before.map(f => ({ fixed: f.fixed, deferred: f.deferred, dropped: f.dropped })), null, 1)
-    : ''
   return [
     'Triage and fix what ' + what + ' found on this branch. ' + WHERE,
     'Follow pr-ready, step 3, as written: read "3. Fixes" in ' + READY + '. Triage by kind and impact, not by the reviewer\'s label. A fix is a fixup (a plain commit for a commit origin already holds; a slice\'s PLAN change goes into the built commit that set its row to `in review` instead, as your Limits say, unless a later commit changed that line): ' + FIXUP_TARGET + '. A bug fix starts with a failing test.' + FIX_LANE + ' At most 5 nits in the whole run, the rest dropped. A deferred finding goes where pr-ready step 3 says, in a docs commit. A missing checklist item is a finding like any other: fixed, or returned as a question when the brief cannot be met as worded.',
     NO_STOP,
     'Run `go test ./...` before you end. Return `head` (`git -C ' + WT + ' rev-parse HEAD`), `nontest_changed` (a fix changed code that is not a test or a doc), and each finding by its id or first words under `fixed` (with its commit or commits), `deferred` (with its one-line why and where it went) or `dropped` (with its why), and the nit counts.',
-    LIMITS, TRAILER, DATA, earlier,
+    LIMITS, TRAILER, DATA,
     'The findings:\n' + found.join('\n\n'),
-  ].filter(Boolean).join('\n\n')
+  ].join('\n\n')
 }
 
 function recheckPrompt(since) {
@@ -280,8 +281,8 @@ function handcheckPrompt(since) {
 // a workflow run".
 const out = {
   status: 'built', stage: '', reason: '', kind: A.kind, worktree: WT, brief: A.brief,
-  spec_paths: [], build: null, checks: null, checklist: null, by_hand: [], reviews: [], not_run: [], fixes: [], final_check: null, handcheck: null, questions: [],
-  next: 'pr-ready, "After a workflow run", in this session: the fold and rebase, mark-ready.sh, the description, the push and the PR',
+  spec_paths: [], build: null, checks: null, checklist: null, by_hand: [], reviews: [], not_run: [], fixes: [], left: [], final_check: null, handcheck: null, questions: [],
+  next: 'handoff: save this result to pr-ready-run.json in the worktree\'s git directory; then pr-ready, "After a workflow run", in a fresh session: the triage of `left`, the fold and rebase, mark-ready.sh, the description, the push and the PR',
 }
 function end(status, stage, reason) {
   out.status = status; out.stage = stage; out.reason = reason
@@ -290,11 +291,13 @@ function end(status, stage, reason) {
 }
 function ask(r) { if (r && Array.isArray(r.questions)) out.questions.push(...r.questions) }
 
-// One fixer for a set of findings; a dead one ends the run, with the
-// findings kept in the result.
-async function fix(label, found, what) {
-  const f = await agent(fixPrompt(found, what), { label, phase: label === 'fix' ? 'Fix' : 'Re-check', agentType: 'builder', model: 'opus', schema: FIXES })
-  if (f) { out.fixes.push({ name: label, ...f }); ask(f) }
+// The one fixer of the reviews' findings; a dead one ends the run, with the
+// findings kept in the result. It runs on sonnet when no finding is code
+// (only tests and docs to change), on opus otherwise (pr-ready, "After a
+// workflow run").
+async function fix(found, what, code) {
+  const f = await agent(fixPrompt(found, what), { label: 'fix', phase: 'Fix', agentType: 'builder', model: code ? 'opus' : 'sonnet', schema: FIXES })
+  if (f) { out.fixes.push({ name: 'fix', ...f }); ask(f) }
   return f
 }
 
@@ -369,43 +372,42 @@ const [list, ...reviews] = await parallel([
 ])
 out.checklist = list
 const found = []
+// A missing checklist item may need code: no review says, so it counts as code.
+let code = false
 if (!list) out.not_run.push('checklist')
 else {
   out.by_hand = list.items.filter(i => i.status === 'by-hand').map(i => i.id)
   const missing = list.items.filter(i => i.status === 'missing')
+  if (missing.length) code = true
   if (missing.length) found.push('From the checklist pass, items with no evidence:\n' + missing.map(i => '- ' + i.id + ': ' + i.where).join('\n'))
 }
 reviews.forEach((r, i) => {
   const name = reviewers[i].name
   if (!r) { out.not_run.push(name); return }
   out.reviews.push({ name, ...r })
-  if (r.count > 0) found.push('From the ' + name + ':\n' + r.findings)
+  if (r.count > 0) { found.push('From the ' + name + ':\n' + r.findings); if (r.code !== false) code = true }
 })
 if (out.not_run.length) log('not run: ' + out.not_run.join(', '))
 if (!found.length) return out
 
 phase('Fix')
-const fixed = await fix('fix', found, 'the checklist pass and the reviews')
+const fixed = await fix(found, 'the checklist pass and the reviews', code)
 if (!fixed) return end('stopped', 'fix', 'the fixer did not return; the findings are in reviews and checklist')
 if (!fixed.nontest_changed) return await afterFixes()
 
 // pr-ready, step 4: a re-check of the fixes, then a second code review of
-// the final diff, each with one fix round; there is no third review.
+// the final diff; there is no third review. One fix round per PR: what these
+// two find goes back in `left`, for the planner to triage into the PR
+// (pr-ready, "After a workflow run"), with no second fixer.
 phase('Re-check')
-const recheck = await agent(recheckPrompt(checks.head), { label: 're-check', agentType: 'general-purpose', schema: REVIEW })
-if (!recheck) out.not_run.push('re-check')
-else {
-  out.reviews.push({ name: 're-check', ...recheck })
-  if (recheck.count > 0 && !(await fix('fix re-check', ['From the re-check of the fixes:\n' + recheck.findings], 'the re-check of the fixes'))) {
-    return end('stopped', 're-check', 'the fixer did not return; the findings are in reviews')
-  }
-}
-const second = await agent(codeReviewPrompt(true), { label: 'second code review', agentType: 'general-purpose', schema: REVIEW })
-if (!second) out.not_run.push('second code review')
-else {
-  out.reviews.push({ name: 'second code review', ...second })
-  if (second.count > 0 && !(await fix('fix again', ['From the second code review:\n' + second.findings], 'the second code review'))) {
-    return end('stopped', 're-check', 'the fixer did not return; the findings are in reviews')
-  }
+const later = [
+  { name: 're-check', run: () => agent(recheckPrompt(checks.head), { label: 're-check', agentType: 'general-purpose', schema: REVIEW }) },
+  { name: 'second code review', run: () => agent(codeReviewPrompt(true), { label: 'second code review', agentType: 'general-purpose', schema: REVIEW }) },
+]
+for (const l of later) {
+  const r = await l.run()
+  if (!r) { out.not_run.push(l.name); continue }
+  out.reviews.push({ name: l.name, ...r })
+  if (r.count > 0) out.left.push({ from: l.name, findings: r.findings, code: r.code === true })
 }
 return await afterFixes()

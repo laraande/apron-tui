@@ -280,6 +280,11 @@ func (m *Shell) dropOtherUsers(i int, srv Server, o SignInOutcome) string {
 	// The commands' notes go with their entries: a name write left
 	// noted would keep nameWaits true (N142).
 	s.session, s.outbox, s.cmds = nil, nil, nil
+	s.saveBases, s.saveBodies, s.saveMoves, s.discarded = nil, nil, nil, nil // the new session's keys start again
+	// What the shell said of them, and N145's hold, go too: the new
+	// session's keys start from 1 again, and no old command's answer
+	// comes on it.
+	s.saidDropped, s.roomlessHeld = nil, false
 	m.dropJoins(i, false) // the old user's waits and listing go too
 	// DESIGN §5.7 (N84), as a reconnect as another user does: the new
 	// session's first SignedIn names no previous user (it adopted
@@ -356,7 +361,8 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	m.noteState(i, srv.Note)
 	if srv.Session == nil && old != nil {
 		// No session to take the outbox over: keep the one that ended
-		// signed out, so its rows stay where R and x act on them.
+		// signed out, so its rows wait for the next sign-in. They are out
+		// of view until then (paneState drops the panes on SignedOut).
 		return nil
 	}
 	s.session, s.problem, s.askInsecure = srv.Session, srv.Problem, false
@@ -392,7 +398,10 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	var cmd tea.Cmd
 	if old != nil {
 		if err := srv.Session.Adopt(old); err != nil {
-			s.outbox, s.cmds = nil, nil // the notes go with their entries (N142)
+			s.outbox, s.cmds = nil, nil                                              // the notes go with their entries (N142)
+			s.saveBases, s.saveBodies, s.saveMoves, s.discarded = nil, nil, nil, nil // and the saves' bases with theirs
+			// What the shell said of them, and N145's hold, as dropOtherUsers.
+			s.saidDropped, s.roomlessHeld = nil, false
 			cmd = m.sayErr("the unsent messages of " + s.name().String() + " could not be kept")
 		}
 	}
@@ -555,7 +564,19 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 		at = append(at, m.draftWent.to)
 	}
 	for _, r := range at {
-		if m.draftAt == r {
+		// An edit holds the line in the draft it set aside (M3.5a2, B5):
+		// stripped there, the edit kept.
+		if e := m.edit; m.draftAt == r && e != nil {
+			if t, ok := strip(e.aside.text); ok {
+				e.aside = draftState{text: t}
+				break
+			}
+		} else if d, ok := m.drafts[r]; m.draftAt != r && ok && d.edit != nil {
+			if t, ok := strip(d.edit.aside.text); ok {
+				d.edit.aside = draftState{text: t}
+				break
+			}
+		} else if m.draftAt == r {
 			if d, ok := strip(m.draft); ok {
 				// The line ran: it ends the reply (M3.4a1, B4).
 				m.draft, m.back, m.inTop, m.reply = d, 0, 0, nil
@@ -566,7 +587,7 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 				if len(t) == 0 {
 					delete(m.drafts, r)
 				} else {
-					m.drafts[r] = draftState{t, 0, nil} // the line ran: no reply (M3.4a1, B4)
+					m.drafts[r] = draftState{t, 0, nil, nil} // the line ran: no reply (M3.4a1, B4)
 				}
 				break
 			}

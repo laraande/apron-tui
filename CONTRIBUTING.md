@@ -41,7 +41,7 @@ taken when it is needed:
 | The spec | `protocol/` (a submodule) | nobody here; it is updated from upstream |
 | The plan: milestones, increments, slices | `docs/PLAN.md` | the slice or plan PR that agrees a change |
 | Product bugs and requests not yet scheduled | `docs/BACKLOG.md` (Linear from phase 2) | any PR adds an entry; the PR that does the work removes it |
-| Tooling work: skills, hooks, the workflow, the hand-check runner, CI, the Makefile, `tools/`, process docs | `docs/TOOLING.md` | a docs PR adds an entry or raises its hit count, when a run or PR ran into it; the PR that does the work removes it |
+| Tooling work: skills, hooks, the workflow, the hand-check runner, CI, the Makefile, `tools/`, process docs | `docs/TOOLING.md` | an entry is added or its hit count raised, when a run or PR ran into it, where the `handoff` skill's step 4 puts it; the PR that does the work removes it |
 | Spec questions and their interim answers | `NOTES.md` (the Tracker) | the PR whose code implements the answer |
 | Briefs for slices and fixes | `docs/briefs/` | its own commit at the start of the slice or fix branch (slice-brief, fix-brief) |
 | Review standards: the rules code and reviews follow | `docs/review/STANDARDS.md` | the PR that adopts a rule |
@@ -60,6 +60,8 @@ been accepted by the maintainer, but not every one can be worked now:
   maintainer;
 - entries under "After M5" and "When the phone can reach the Pi" wait
   for that;
+- low Bugs entries that no one met in use wait until M3's last
+  increment merges (`fix-session` offers them after that);
 - entries under "Servers without `rooms`" (bugs too) wait until such a
   server is in use: that support is kept for later, and the fix lane
   does not offer them;
@@ -159,11 +161,12 @@ yourself and move it to In Progress.
    the topic.
 2. Write the failing test first, then the change. Tests come in the same
    PR (CLAUDE.md, "Testing standard").
-3. Commit subjects follow Conventional Commits:
-   `type(scope): description`, lower-case, no period
-   (CLAUDE.md lists the types and scopes).
-4. Remove the entry from `docs/BACKLOG.md` (a tooling item: from
-   `docs/TOOLING.md`) in the same PR.
+3. Commit subjects and PR titles follow Conventional Commits, as
+   CLAUDE.md's "Git workflow" says (the types, scopes, `!` and the
+   exemptions are there).
+4. Remove the entry from `docs/BACKLOG.md` in the same PR; a tooling
+   item's TOOLING.md entry is removed or updated as the `tools-session`
+   skill says.
 
 A slice or a fix-lane bug is built from its brief (the `slice-brief`
 and `fix-brief` skills) by the `brief-to-pr` workflow the planner

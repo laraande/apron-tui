@@ -31,6 +31,11 @@ import (
 // the failure notice at lastKey, whose n counts the client's notices.
 const postBase = 1 << 40
 
+// stateSub is where the subs of the state rows after a message start
+// (pane.go's viewItems), so that a save's row, sub 1 plus its key, comes
+// right under its message, before them (M3.5a2, B10).
+const stateSub = 1 << 30
+
 // outRow is an outbox row of a pane: a post that waits, or one that was
 // posted and whose message the room lacks (sent).
 type outRow struct {
@@ -45,9 +50,17 @@ type outRow struct {
 	// What R, x and e do on it; attention: failed, or no reply for 30 s
 	// (the input's `↑ retry or discard`).
 	retry, discard, edit, attention bool
+	// under: a save's row drawn as one dim row under its message (M3.5a2,
+	// B10), the view holding the message; a save whose message the view
+	// lacks is drawn as an unsent post's row (B12).
+	under bool
 	// reply is what the post replies to (M3.4a1, B9), nil for none and
 	// for a command.
 	reply *replyDraft
+	// body is what the row draws as its text, when entryMessage's is not:
+	// a delete's at the room's bottom draws the message's own (M3.5a3,
+	// B7).
+	body *proto.Message
 }
 
 // sentNote is a post that was posted while its room lacked the message
@@ -72,7 +85,15 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	s := &m.servers[i]
 	prev := s.outbox
 	s.outbox = ev.Entries
+	moved := m.movesDone(i, prev) // before their bases and names are pruned
+	for k := range s.discarded {
+		if !slices.ContainsFunc(s.outbox, func(e client.OutboxEntry) bool { return e.Key == k }) {
+			delete(s.discarded, k)
+		}
+	}
+	m.pruneSaveBases(i, prev)
 	cmds := m.commandsFailed(i, prev)
+	cmds = append(cmds, m.movedStart(moved))
 	for _, d := range ev.Commands {
 		cmds = append(cmds, m.commandDone(i, d))
 	}
@@ -217,6 +238,9 @@ func isCommandEntry(e client.OutboxEntry) bool { return e.Method == proto.Method
 
 // entryRoom is the room an entry is for: a post's or a command's.
 func entryRoom(e client.OutboxEntry) string {
+	if e.Save != nil {
+		return e.Save.From // the queue the save waits in (M3.5a2, B12)
+	}
 	if isLeaveEntry(e) || isJoinEntry(e) || isRoomSetEntry(e) || isMemberEntry(e) {
 		return e.Room
 	}
@@ -229,6 +253,9 @@ func entryRoom(e client.OutboxEntry) string {
 // entryMessage is what an entry's row draws as its text: a post as
 // markdown as it will be posted, a command's line as typed.
 func entryMessage(e client.OutboxEntry) proto.Message {
+	if e.Save != nil {
+		return postMessage(e.Save.Text, "markdown") // a save's, as an edit sets it (B12)
+	}
 	if isCommandEntry(e) {
 		return postMessage(e.Command.Text, "plain")
 	}
@@ -251,6 +278,22 @@ func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 		if m.postRoom(ref.srv, entryRoom(e)) == ref {
 			out = append(out, e)
 		}
+	}
+	return out
+}
+
+// bottomPostsAt are postsAt's entries whose rows are at the room's bottom,
+// where Up reaches them first: all but the saves drawn under their
+// messages (M3.5a2, B10, B12).
+func (m *Shell) bottomPostsAt(ref roomRef) []client.OutboxEntry {
+	var out []client.OutboxEntry
+	for _, e := range m.postsAt(ref) {
+		if e.Save != nil {
+			if held, _ := m.saveMsg(ref.srv, e); held {
+				continue
+			}
+		}
+		out = append(out, e)
 	}
 	return out
 }
@@ -278,6 +321,9 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	g := m.glyphs()
 	s := &m.servers[i]
 	o := outRow{e: e, st: stFaint, discard: true}
+	if e.Save != nil {
+		return m.saveRowOf(i, e, now, o)
+	}
 	if !isCommandEntry(e) {
 		o.reply = m.entryReply(i, e) // B9: a post's row quotes its target, a command's none
 	}
@@ -300,10 +346,15 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 			// for the old user's retry_after does not apply to it.
 			r, other = "R send as @"+sanitize.Ident(s.youID).String(), true
 		}
-		o.keys = keys(r, "x discard", "e edit")
-		if waiting && !other {
+		switch {
+		case m.retryBlocked(i, e):
+			o.retry = false
+			o.keys = keys("x discard", "e edit")
+		case waiting && !other:
 			// N113: R waits out the third retry_after's delay.
 			o.keys = keys("x discard", "e edit", "R "+m.untilWords(e.RetryAt, now))
+		default:
+			o.keys = keys(r, "x discard", "e edit")
 		}
 	case waiting:
 		// N113: the row of DESIGN §5.4; R is not offered meanwhile.
@@ -313,6 +364,10 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 		// V-UX-7: R acts on the head of the queue.
 		o.words, o.retry, o.edit = "waiting for the message above", true, true
 		o.keys = keys("R retry the one above", "x discard", "e edit")
+		if m.retryBlocked(i, e) {
+			o.retry = false
+			o.keys = keys("x discard", "e edit")
+		}
 	case e.State == client.Queued:
 		o.words, o.edit = "queued", true
 		if s.state != client.Live && s.state != client.Listing {
@@ -355,6 +410,25 @@ func (m *Shell) failWords(e client.OutboxEntry) string {
 		return "may not have been sent: no answer before the connection dropped"
 	case client.InvalidReply:
 		return "may not have been sent: the server's answer was not understood"
+	case client.Changed:
+		return "failed: changed meanwhile"
+	case client.Unavailable:
+		// M3.5a2, B11: the session no longer holds the message.
+		return "failed: the message is no longer loaded"
+	case client.NoEdit:
+		// M3.5a2, B11: the server's frame lacks edit now; written on an
+		// earlier connection, it may have been saved.
+		w := "failed: this server doesn't allow editing now"
+		if e.Save != nil && e.Save.Kind == client.SaveDelete {
+			w = "failed: this server doesn't allow deleting now" // M3.5a3, B6
+		}
+		if e.Save != nil && e.Save.Kind == client.SaveMove {
+			w = "failed: this server doesn't allow moving now" // M3.5a4, B7
+		}
+		if e.MayBePosted {
+			w += "; it may have " + m.did(e) + " already"
+		}
+		return w
 	case client.NoCommands:
 		// B8: written on an earlier connection, which may have run it.
 		return "failed: this server has no commands now; it may have " + m.did(e) + " already"
@@ -403,7 +477,20 @@ func (p *paneData) outItems() []item {
 	}
 	for k := range p.outs {
 		o := &p.outs[k]
-		items = append(items, item{key: itemKey{lastKey, postBase + int(o.e.Key), 0}, at: o.e.Written, out: o, m: entryMessage(o.e), reply: o.reply})
+		key := itemKey{lastKey, postBase + int(o.e.Key), 0}
+		o.under = false
+		if sv := o.e.Save; sv != nil {
+			if _, ok := p.parsed[sv.Message]; ok {
+				// M3.5a2, B10: under its message; B12 otherwise.
+				o.under = true
+				key = itemKey{sv.Message, 0, 1 + int(o.e.Key)}
+			}
+		}
+		msg := entryMessage(o.e)
+		if o.body != nil && !o.under {
+			msg = *o.body
+		}
+		items = append(items, item{key: key, at: o.e.Written, out: o, m: msg, reply: o.reply})
 	}
 	return items
 }
@@ -421,6 +508,15 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 	o := it.out
 	g := m.glyphs()
 	s := &m.servers[m.cur.srv]
+	if o.under {
+		// M3.5a2, B10, B11: one row under the message, no header, no text.
+		ws := wrapWords(o.words, max(w-2, 1))
+		var out []line
+		for _, l := range ws {
+			out = append(out, line{glyph("  ", stPlain), glyph(l, o.st)})
+		}
+		return out
+	}
 	name, by := sanitize.Line("you"), s.youID
 	if f := o.e.Failure; f != nil && f.Cause == client.OtherUser && f.MadeAs != "" {
 		// Made as the user before: named by its user_id, the only name
@@ -496,10 +592,11 @@ func (m *Shell) selOut() *outRow {
 }
 
 // outAttention reports whether a post of the current room needs you:
-// failed, or no reply for 30 s (decision 2B's `↑ retry or discard`).
+// failed, or no reply for 30 s (decision 2B's `↑ retry or discard`). A
+// save drawn under its message is not one Up reaches (M3.5a2).
 func (m *Shell) outAttention() bool {
 	now := m.clock()
-	for _, e := range m.postsAt(m.cur) {
+	for _, e := range m.bottomPostsAt(m.cur) {
 		if m.outRowOf(m.cur.srv, e, now).attention {
 			return true
 		}
@@ -510,17 +607,26 @@ func (m *Shell) outAttention() bool {
 // retryPost is R on a selected outbox row (docs/DESIGN.md §5.4): the
 // session retries the room's failed posts, or the head the row waits
 // behind, or writes a stalled one again with its id.
-func (m *Shell) retryPost(o *outRow) {
+func (m *Shell) retryPost(o *outRow) tea.Cmd {
 	if !o.retry {
-		return
+		return nil
 	}
 	i := m.cur.srv
+	// The session ended or signed out: nothing is retried, the row keeps
+	// offering R and the bar says why (the table's Retries, gate.go).
+	switch s := &m.servers[i]; m.gate(s, gaRetryPost) {
+	case vRefuse:
+		return m.notSignedIn(s)
+	case vQuiet:
+		return nil
+	}
 	switch {
 	case m.retrySend != nil:
 		m.retrySend(i, o.e.Key)
 	case m.servers[i].session != nil:
 		m.servers[i].session.RetrySend(o.e.Key)
 	}
+	return nil
 }
 
 // discardPost takes a post out of server i's outbox.
@@ -561,6 +667,12 @@ func (m *Shell) discardRow(o *outRow) tea.Cmd {
 func (m *Shell) editRow(o *outRow) tea.Cmd {
 	if !o.edit {
 		return nil
+	}
+	if m.edit != nil {
+		return m.editBusy() // one edit at a time (M3.5a2)
+	}
+	if o.e.Save != nil {
+		return m.saveAgain(o.e, nil) // M3.5a2, B11, B12
 	}
 	// S-M11: text back into the input goes through Block.
 	text := o.e.Post.Text
@@ -623,6 +735,15 @@ func (m *Shell) logEnded(i int, e client.OutboxEntry, end string) {
 // `been created` (M3.2a2, B10), a change's `changed` (M3.2a3, B12), an
 // add's `been added` and a remove's `been removed` (M3.2a4, B10).
 func (m *Shell) did(e client.OutboxEntry) string {
+	if e.Save != nil {
+		if e.Save.Kind == client.SaveDelete {
+			return "deleted" // M3.5a3, B6
+		}
+		if e.Save.Kind == client.SaveMove {
+			return "moved" // M3.5a4, B7
+		}
+		return "saved" // M3.5a2, B11
+	}
 	if isCommandEntry(e) {
 		return "run"
 	}
@@ -649,10 +770,51 @@ func (m *Shell) did(e client.OutboxEntry) string {
 }
 
 func (m *Shell) do1(e client.OutboxEntry) string {
+	if e.Save != nil {
+		if e.Save.Kind == client.SaveDelete {
+			return "be deleted" // M3.5a3, B6
+		}
+		if e.Save.Kind == client.SaveMove {
+			return "be moved" // M3.5a4, B7
+		}
+		return "be saved" // M3.5a2, B11
+	}
 	if isCommandEntry(e) {
 		return "run"
 	}
 	return "be posted"
+}
+
+// pruneSaveBases drops the bases of server i's saves that left its
+// outbox, prev before the outbox's last event. A save's base goes once
+// an event lacks its entry and was sent after the save: the entry was
+// in prev, or the event holds a later entry (keys only grow), so a save
+// the dirty flag merged away between two events goes too. One the
+// outbox has not shown yet, under an event sent before the save, stays.
+func (m *Shell) pruneSaveBases(i int, prev []client.OutboxEntry) {
+	s := &m.servers[i]
+	has := func(o []client.OutboxEntry, k uint64) bool {
+		return slices.ContainsFunc(o, func(e client.OutboxEntry) bool { return e.Key == k })
+	}
+	var last uint64
+	for _, e := range s.outbox {
+		last = max(last, e.Key)
+	}
+	for k := range s.saveBases {
+		if !has(s.outbox, k) && (k < last || has(prev, k)) {
+			delete(s.saveBases, k)
+		}
+	}
+	for k := range s.saveBodies {
+		if _, ok := s.saveBases[k]; !ok {
+			delete(s.saveBodies, k)
+		}
+	}
+	for k := range s.saveMoves {
+		if _, ok := s.saveBases[k]; !ok {
+			delete(s.saveMoves, k)
+		}
+	}
 }
 
 // dropOut takes an entry out of server i's outbox as the shell holds it,
@@ -661,6 +823,13 @@ func (m *Shell) dropOut(i int, key uint64) {
 	s := &m.servers[i]
 	s.outbox = slices.DeleteFunc(slices.Clone(s.outbox), func(e client.OutboxEntry) bool { return e.Key == key })
 	delete(s.cmds, key) // a command's note goes with it
+	delete(s.saveBases, key)
+	delete(s.saveBodies, key)
+	delete(s.saveMoves, key)
+	if s.discarded == nil {
+		s.discarded = map[uint64]bool{}
+	}
+	s.discarded[key] = true
 }
 
 // quit is Ctrl+C: with posts in any outbox it asks first (decision 4A), in

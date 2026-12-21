@@ -83,6 +83,10 @@ type Config struct {
 	// false starts the UI with mouse capture off; nil when the file does
 	// not set it, which is on.
 	Mouse *bool
+	// UpEditsLast is config.toml's `up_edits_last` (docs/DESIGN.md §8.14,
+	// slice M3.5a3): true makes Up in an empty input edit your newest
+	// loaded message; nil when the file does not set it, which is false.
+	UpEditsLast *bool
 	// AwayAfter and IdleAfter are config.toml's `away_after` and
 	// `idle_after` (docs/DESIGN.md §4.5, §8.1): how long focus is out
 	// before the status bar says "away", and how long without input the
@@ -192,7 +196,7 @@ func LoadSettings(dir string) (Config, error) {
 	for _, d := range []struct {
 		key string
 		to  **bool
-	}{{"ascii", &c.ASCII}, {"mouse", &c.Mouse}} {
+	}{{"ascii", &c.ASCII}, {"mouse", &c.Mouse}, {"up_edits_last", &c.UpEditsLast}} {
 		if v, ok := settings[d.key]; ok {
 			b, isBool := v.(bool)
 			if !isBool {
@@ -314,14 +318,69 @@ func checkVersion(path string, b []byte) error {
 	return nil
 }
 
+// openFile opens path for reading and returns its descriptor and info.
+// It follows a symlink: the rule is for the target. A file the Stat sees
+// as not regular (a named pipe, a device, a socket) is refused unopened:
+// opening a device can have side effects, and opening a named pipe waits
+// for a writer. One swapped in after the Stat is opened, O_NONBLOCK
+// keeping a named pipe's open from waiting, but the descriptor check
+// refuses it before anything is read; only someone who can write the
+// config directory, which checkOwned limits to the user, can swap it.
+// For a regular file the flag is cleared before the file is read.
+func openFile(path string) (*os.File, fs.FileInfo, error) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, nil, errNotRegular(path)
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	fi, err = f.Stat()
+	if err == nil && !fi.Mode().IsRegular() {
+		err = errNotRegular(path)
+	}
+	if err == nil {
+		err = clearNonblock(f)
+	}
+	if err != nil {
+		f.Close()
+		return nil, nil, err
+	}
+	return f, fi, nil
+}
+
+// clearNonblock puts f's descriptor back in blocking mode: O_NONBLOCK
+// from the open may stay set on it, so clear it and reads behave as before.
+func clearNonblock(f *os.File) error {
+	rc, err := f.SyscallConn()
+	if err != nil {
+		return err
+	}
+	var serr error
+	if err := rc.Control(func(fd uintptr) { serr = syscall.SetNonblock(int(fd), false) }); err != nil {
+		return err
+	}
+	return serr
+}
+
+// errNotRegular is the refusal of a config file that is not a regular file.
+func errNotRegular(path string) error {
+	return fmt.Errorf("%w: %s is not a regular file", ErrUnsafe, path)
+}
+
 // decode checks and parses one TOML file, and returns what it held and
-// whether it was there; a missing file leaves v as it is.
+// whether it was there; a missing file leaves v as it is. A file that is
+// not regular (a named pipe, a device) is refused before it is opened.
 // The file is checked through the descriptor it is read from, so it cannot
 // be swapped between the check and the read. With strict, the file is
 // versioned (ServersVersion) and a key that v does not know is an error,
 // so a typo such as [[servers]] is not read as an empty list.
 func decode(path string, v any, strict bool) ([]byte, bool, error) {
-	f, err := os.Open(path) // follows a symlink: the rule is for the target
+	f, fi, err := openFile(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, false, nil
@@ -329,10 +388,6 @@ func decode(path string, v any, strict bool) ([]byte, bool, error) {
 		return nil, false, err
 	}
 	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return nil, false, err
-	}
 	if err := checkInfo(path, fi, false); err != nil {
 		return nil, false, err
 	}
@@ -402,9 +457,10 @@ func Recheck(dir string, was Config) Change {
 	return ch
 }
 
-// readLimited reads path, refusing one over maxFile, as decode does.
+// readLimited reads path, refusing one over maxFile or not regular, as
+// decode does.
 func readLimited(path string) ([]byte, error) {
-	f, err := os.Open(path)
+	f, _, err := openFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -435,8 +491,11 @@ func checkOwned(path string, dir bool) error {
 }
 
 func checkInfo(path string, fi fs.FileInfo, dir bool) error {
-	if dir != fi.IsDir() || (!dir && !fi.Mode().IsRegular()) {
-		return fmt.Errorf("%w: %s is not a %s", ErrUnsafe, path, map[bool]string{true: "directory", false: "regular file"}[dir])
+	if !dir && !fi.Mode().IsRegular() {
+		return errNotRegular(path)
+	}
+	if dir && !fi.IsDir() {
+		return fmt.Errorf("%w: %s is not a directory", ErrUnsafe, path)
 	}
 	if st, ok := fi.Sys().(*syscall.Stat_t); ok && int(st.Uid) != os.Getuid() && st.Uid != 0 {
 		return fmt.Errorf("%w: %s is owned by another user", ErrUnsafe, path)
@@ -516,7 +575,8 @@ func lock(path string) (func(), error) {
 // is written through to its target, whose directory must pass the rule
 // too; a symlink that does not resolve is an error, not replaced. The file
 // is written whole: comments in it are not kept. A file of a newer version
-// is refused (ErrNewerFile), not replaced.
+// is refused (ErrNewerFile), not replaced. An existing servers.toml that is
+// not a regular file or is over 1 MiB is refused before it is read.
 func WriteServers(dir string, servers []Server) (err error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -540,10 +600,13 @@ func WriteServers(dir string, servers []Server) (err error) {
 	}
 	// docs/DESIGN.md §7.7: a newer file is never overwritten. Only its
 	// version is looked at: a file this build cannot read is replaced.
-	if old, err := os.ReadFile(path); err == nil {
+	// A file that is not regular, or over maxFile, is refused unread.
+	if old, err := readLimited(path); err == nil {
 		if err := checkVersion(path, old); errors.Is(err, ErrNewerFile) {
 			return err
 		}
+	} else if errors.Is(err, ErrUnsafe) || errors.Is(err, errTooLarge) {
+		return err
 	}
 	var b strings.Builder
 	b.WriteString("# Servers apron-tui connects to. apron-tui login, logout, and\n# tail --save rewrite this file.\n")

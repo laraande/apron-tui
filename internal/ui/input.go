@@ -35,6 +35,7 @@ type draftState struct {
 	text  []rune
 	back  int
 	reply *replyDraft // the draft's reply (reply.go, M3.4a1 B1)
+	edit  *editDraft  // the draft is an edit of a message (edit.go, M3.5a2 B5)
 }
 
 // returnSetting is what /set return chose for this run, if anything.
@@ -262,7 +263,7 @@ func (m *Shell) keyNewline(k string) tea.Cmd {
 		if m.returnLF() {
 			return m.sendDraft()
 		}
-		if d := string(m.draft); isCommand(d) && !strings.Contains(d, "\n") {
+		if d := string(m.draft); isCommand(d) && !strings.Contains(d, "\n") && !m.editing() {
 			// A command is one line, so a \n runs it: otherwise /set
 			// return lf could not be run where Return sends a \n (found
 			// in the browser check of the mockup).
@@ -287,6 +288,9 @@ func isCommand(text string) bool {
 // sendDraft sends the draft to the current room through the outbox, runs
 // it when it is a command, or says why not and keeps it.
 func (m *Shell) sendDraft() tea.Cmd {
+	if m.editing() {
+		return m.saveEdit() // M3.5a2: Enter saves the edit; a / line is text (B9)
+	}
 	text := strings.TrimRight(string(m.draft), "\n")
 	if strings.TrimSpace(text) == "" {
 		if i := m.signInTarget(); i >= 0 && len(m.draft) == 0 {
@@ -316,7 +320,7 @@ func (m *Shell) sendDraft() tea.Cmd {
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if s.session == nil && m.send == nil {
+	if m.refused(s, gaMessage) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	if room == "" && (s.hasRooms || !s.hasStatusKnown) {
@@ -423,8 +427,8 @@ var localMaySend = []string{"/set", "/help", "/status", "/mute", "/unmute", "/jo
 // /rename, /topic, /invite and /remove run locally unless the server is
 // known to lack rooms and has commands, or may (leaveToServer; N116), and
 // /help runs locally unless the current server is known to have commands
-// and has a session (B10; the user's answer, 2026-12-16: signed out, or
-// capabilities not known yet, it is local too).
+// and takes writes (B10, the table, gate.go; the user's answer, 2026-12-16:
+// signed out or closed, or capabilities not known yet, it is local too).
 func (m *Shell) localRow(name string, f []string) *row {
 	r := commandRow(name)
 	switch {
@@ -448,14 +452,15 @@ func (m *Shell) localRow(name string, f []string) *row {
 }
 
 // helpToServer reports a current server that can take /help as a command:
-// its server frame is known to have command, and it has a session.
+// its server frame is known to have command, and it takes writes
+// (the table's Writes, gate.go).
 func (m *Shell) helpToServer() bool {
 	i := m.cur.srv
 	if i < 0 || i >= len(m.servers) {
 		return false
 	}
 	s := &m.servers[i]
-	return s.hasCommandKnown && s.hasCommand && (s.session != nil || m.sendCmd != nil)
+	return s.hasCommandKnown && s.hasCommand && !m.refused(s, gaHelp)
 }
 
 // noCommands reports a current server known to lack the command
@@ -485,7 +490,7 @@ func (m *Shell) serverCommand(line string) tea.Cmd {
 	if m.noCommands() {
 		return m.say(noCommandsText, stWarn)
 	}
-	if s.session == nil && m.sendCmd == nil {
+	if m.refused(s, gaCommand) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	text := sanitize.Outgoing(line)
@@ -596,11 +601,23 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		m.walk = histWalk{}
 		m.comp.closed = false
 		m.draftWent.from, m.draftWent.to = m.draftAt, m.cur
-		if d := m.drafts[m.cur]; len(d.text) > 0 {
+		d := m.drafts[m.cur]
+		if d.edit != nil {
+			// An edit parked in that room ends (M3.5a2, B5): the draft it
+			// set aside takes the typed text, which is never the
+			// message's. Changes it held are not kept, and the status
+			// bar says so (the re-check's interim, docs/BACKLOG.md).
+			delete(m.drafts, m.cur)
+			if strings.TrimRight(string(d.text), "\n") != strings.TrimRight(d.edit.loaded, "\n") {
+				cmd = m.say("your edit in "+m.roomName(m.cur.srv, m.cur.id).String()+" ended, not saved", stWarn)
+			}
+			d = d.edit.aside
+		}
+		if len(d.text) > 0 {
 			delete(m.drafts, m.cur)
 			typed := m.draft
 			m.draft, m.back, m.reply = d.text, 0, d.reply
-			cmd = m.insert("\n" + string(typed))
+			cmd = tea.Batch(cmd, m.insert("\n"+string(typed)))
 			m.back = 0
 		} else if d.reply != nil {
 			// A reply parked in the room, with no text (M3.4a1, B1): the
@@ -611,8 +628,20 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		m.inTop, m.draftAt = 0, m.cur
 		return true, cmd
 	}
-	if len(m.draft) > 0 || m.reply != nil {
-		m.drafts[m.draftAt] = draftState{m.draft, m.back, m.reply}
+	var cmd tea.Cmd
+	if m.edit != nil && m.roomOf(m.draftAt) == nil {
+		// The room gone from the list (a sign-out, the server's list): the
+		// edit ends and the draft it set aside is parked as a reply is
+		// (M3.5a2, B5); only /leave drops them (leaveAccepted). Changes it
+		// held are not kept, and the status bar says so, as above (found
+		// by the second code review).
+		if strings.TrimRight(string(m.draft), "\n") != strings.TrimRight(m.edit.loaded, "\n") {
+			cmd = m.say("your edit in "+m.roomName(m.draftAt.srv, m.draftAt.id).String()+" ended, not saved", stWarn)
+		}
+		m.endEdit()
+	}
+	if len(m.draft) > 0 || m.reply != nil || m.edit != nil {
+		m.drafts[m.draftAt] = draftState{m.draft, m.back, m.reply, m.edit}
 	} else {
 		delete(m.drafts, m.draftAt)
 	}
@@ -622,8 +651,8 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	m.comp.closed = false // another room's draft starts afresh (completion.go, B7)
 	d := m.drafts[m.cur]
 	delete(m.drafts, m.cur)
-	m.draft, m.back, m.inTop, m.draftAt, m.reply = d.text, d.back, 0, m.cur, d.reply
-	return true, nil
+	m.draft, m.back, m.inTop, m.draftAt, m.reply, m.edit = d.text, d.back, 0, m.cur, d.reply, d.edit
+	return true, cmd
 }
 
 // inputRow is one row of the input: the text of a line of the draft, or
@@ -738,9 +767,11 @@ func first(d []rune) *rune {
 	return &d[0]
 }
 
-// bodyHeight is the rows above the rule: the sidebar's and, with it, the
+// bodyHeight is the rows above the rule (or the reply bar and the input): the sidebar's and, with it, the
 // pane's. An open question takes none: it is in the status bar.
-func (m *Shell) bodyHeight() int { return m.height - 2 - m.inputHeight() - m.replyBarHeight() }
+func (m *Shell) bodyHeight() int {
+	return m.height - 1 - m.ruleRows() - m.inputHeight() - m.replyBarHeight()
+}
 
 // asking reports whether a question is open (paste.go): the status bar
 // then asks it.
@@ -820,7 +851,8 @@ func dimRange(r inputRow, from, to int, spans []runSpan) line {
 }
 
 // inputMore is what the rule above the input says of the rows out of view
-// (decision 2A): "↑ 5 more · ↓ 2 more"; "" when all show.
+// (decision 2A): "↑ 5 more · ↓ 2 more"; "" when all show. The compact
+// layout, which has no rule, shows it on the status bar (moreOnStatus).
 func (m *Shell) inputMore(w, h int) string {
 	rows, _, _, top := m.inputShape(w, h)
 	n := min(len(rows), inputMax(h))

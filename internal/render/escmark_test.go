@@ -2,6 +2,8 @@ package render
 
 import (
 	"fmt"
+	"math"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -341,6 +343,492 @@ func TestMarkdownEscapeAutolinkRun(t *testing.T) {
 			if fmt.Sprint(got) != fmt.Sprint(want) {
 				t.Errorf("%q, placeholders %v:\nmarkdown %+v\nplain    %+v", text, ph, got, want)
 			}
+		}
+	}
+}
+
+// An escape sequence that character references spell, in whole or in
+// part, is drawn as the same sequence written as raw bytes: one ␛, or with
+// placeholders its ESC's placeholder and the rest as written, with no
+// markdown parsed inside it (fix-charref-escape-markdown, F1, F2).
+func TestMarkdownEscapeReferenceAsRaw(t *testing.T) {
+	for _, tc := range []struct{ ref, raw string }{
+		{"x &#27;]0;*@bob*&#7; y", "x \x1b]0;*@bob*\x07 y"},                                            // emphasis: a mention
+		{"x &#x1B;]0;[@bob](https://e.example/)&#x07; y", "x \x1b]0;[@bob](https://e.example/)\x07 y"}, // a link
+		{"x &#x9d;0;*@bob*&#x9c; y", "x \u009d0;*@bob*\u009c y"},                                       // a C1 OSC
+		{"x &#27;]0;*@bob*\x07 y", "x \x1b]0;*@bob*\x07 y"},                                            // a reference, then a raw BEL
+		{"x \x1b]0;*@bob*&#7; y", "x \x1b]0;*@bob*\x07 y"},                                             // a raw ESC, then a reference
+		{"x &#x9b;*@bob* y", "x \u009b*@bob* y"},                                                       // a C1 CSI
+		{"x &#00027;]0;\n\n# h&#7; y", "x \x1b]0;\n\n# h\x07 y"},                                       // a heading inside
+		{"a&#27;]0;\n- item&#7;", "a\x1b]0;\n- item\x07"},                                              // a list item inside
+	} {
+		for _, ph := range []bool{false, true} {
+			want, got := mdLines(tc.raw, ph), mdLines(tc.ref, ph)
+			if fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Errorf("%q, placeholders %v:\nreference %+v\nraw       %+v", tc.ref, ph, got, want)
+			}
+		}
+	}
+}
+
+func linesText(ls []Line) string {
+	var b strings.Builder
+	for _, l := range ls {
+		b.WriteString(l.Text() + "\n")
+	}
+	return b.String()
+}
+
+func hasSpanText(ls []Line, a attr, text string) bool {
+	for _, l := range ls {
+		for _, s := range l.spans {
+			if s.attr&a != 0 && strings.Contains(s.text, text) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// C2, F1: a backslash keeps a reference as written; a doubled one does
+// not; a reference outside every sequence stays for goldmark.
+func TestMarkdownEscapeReferenceBackslashAndOutside(t *testing.T) {
+	got := linesText(mdLines(`\&#27;]0;*@bob*&#7;`, false))
+	if !strings.Contains(got, "&#27;]0;") || !hasAttr(mdLines(`\&#27;]0;*@bob*&#7;`, false), attrMention) {
+		t.Errorf("backslash reference: %q", got)
+	}
+	for _, ph := range []bool{false, true} {
+		want, got := mdLines("\\\\\x1b]0;*@bob*\x07", ph), mdLines(`\\&#27;]0;*@bob*&#7;`, ph)
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("doubled backslash, placeholders %v:\n%+v\n%+v", ph, got, want)
+		}
+	}
+	for text, want := range map[string]string{
+		"a &#10; b": "a\n▏  b\n", "a &#7; b": "a  b\n", "a &amp; b": "a & b\n",
+	} {
+		if got := linesText(mdLines(text, false)); !strings.HasSuffix(got, want) {
+			t.Errorf("%q drew %q, want it to end %q", text, got, want)
+		}
+	}
+}
+
+// C3, F2: with placeholders the references are read in the sequence's
+// bytes, and every other byte stays as written.
+func TestMarkdownEscapeReferencePlaceholders(t *testing.T) {
+	ls := mdLines("&#27;]0;*@bob*&#7;", true)
+	if got := linesText(ls); !strings.Contains(got, "⟨ESC⟩]0;*@bob*⟨U+0007⟩") {
+		t.Errorf("got %q", got)
+	}
+	if !hasSpanText(ls, attrEsc, "⟨ESC⟩") || hasAttr(ls, attrMention) {
+		t.Errorf("ESC placeholder or mention wrong: %+v", ls)
+	}
+	if got := linesText(mdLines("&#27;]0;a&amp;b&#7;", true)); !strings.Contains(got, "]0;a&amp;b⟨U+0007⟩") {
+		t.Errorf("got %q", got)
+	}
+}
+
+// C4, F3: code and bare URLs.
+func TestMarkdownEscapeReferenceInCodeAndURLs(t *testing.T) {
+	for _, md := range []string{"`&#27;[1m`", "```\n&#27;[1m\n```", "    &#27;[1m"} {
+		ls := mdLines(md, false)
+		if got := linesText(ls); !strings.Contains(got, "␛") || strings.Contains(got, "&#27;") || !hasSpanText(ls, attrCode, "␛") {
+			t.Errorf("%q drew %q", md, got)
+		}
+	}
+	if got := linesText(mdLines("`&#7;`", false)); !strings.Contains(got, "&#7;") {
+		t.Errorf("lone reference in code: %q", got)
+	}
+	for _, md := range []string{"see https://x.example/&#27;[1m ok", "www.x.example/&#27;[1m ok", "<https://x.example/&#27;[1m>"} {
+		for _, ph := range []bool{false, true} {
+			if hasAttr(mdLines(md, ph), attrURL) {
+				t.Errorf("%q, placeholders %v: an openable URL", md, ph)
+			}
+		}
+	}
+}
+
+// C5, F4: a destination holding a reference escape is as before.
+func TestMarkdownEscapeReferenceInDestination(t *testing.T) {
+	ls := mdLines("[a](https://x.example/&#27;[1m)", false)
+	if got := linesText(ls); !strings.Contains(got, "<https://x.example/>") {
+		t.Errorf("got %q", got)
+	}
+	if got := linesText(mdLines("[a](https://x.example/&#27;[1m)", true)); !strings.Contains(got, "<https://x.example/⟨ESC⟩[1m>") {
+		t.Errorf("placeholders: %q", got)
+	}
+}
+
+// C6, F5: the mention rule reads a marker from references as a raw one.
+func TestMarkdownEscapeReferenceMention(t *testing.T) {
+	for _, md := range []string{"&#27;[@bob", "&#x9b;@bob"} {
+		if hasAttr(mdLines(md, false), attrMention) {
+			t.Errorf("%q: a mention", md)
+		}
+	}
+	for _, md := range []string{"hi @bob&#27;[31m x", "&#27;[1m@bob&#27;[m"} {
+		if !hasAttr(mdLines(md, false), attrMention) {
+			t.Errorf("%q: no mention", md)
+		}
+	}
+}
+
+// C8, C9, F6: the marker character as itself and as a reference, a lone
+// \r and NUL (the stand-ins of hold), and text over MaxMarkdownBytes. Each
+// text draws span for span as the same text with its reference escapes
+// written as raw bytes, which draw as at the brief commit; the marker
+// character stays, and with placeholders the \r and the NUL show as
+// theirs; without them the \r breaks the line and the NUL is U+FFFD.
+func TestMarkdownEscapeReferenceMarkerAndLimits(t *testing.T) {
+	for _, tc := range []struct{ ref, raw string }{
+		{"\ue000 &#xE000; &#27;]0;x&#7; \ue001", "\ue000 &#xE000; \x1b]0;x\x07 \ue001"},
+		{"&#27;]0;x&#7;\r a\x00b &#27;[1m", "\x1b]0;x\x07\r a\x00b \x1b[1m"},
+	} {
+		for _, ph := range []bool{false, true} {
+			ls := mdLines(tc.ref, ph)
+			if want := mdLines(tc.raw, ph); fmt.Sprint(ls) != fmt.Sprint(want) {
+				t.Errorf("%q, placeholders %v:\nreference %+v\nraw       %+v", tc.ref, ph, ls, want)
+			}
+			got := linesText(ls)
+			if strings.Contains(tc.ref, "\ue000") && strings.Count(got, "\ue000") != 2 {
+				t.Errorf("%q, placeholders %v: U+E000 not drawn twice: %q", tc.ref, ph, got)
+			}
+			if !strings.Contains(tc.ref, "\r") {
+				continue
+			}
+			want := "a\uFFFDb" // CommonMark 2.3
+			if ph {
+				want = "a⟨U+0000⟩b"
+			}
+			if !strings.Contains(got, want) || ph != strings.Contains(got, "⟨U+000D⟩") || strings.ContainsAny(got, "\r\x00") {
+				t.Errorf("%q, placeholders %v: the \\r or NUL drawn wrong: %q", tc.ref, ph, got)
+			}
+		}
+	}
+	big := strings.Repeat("a ", MaxMarkdownBytes) + "&#27;]0;*@bob*&#7;"
+	if got := linesText(mdLines(big, false)); !strings.Contains(got, "*@bob*") {
+		t.Errorf("over the limit is not shown as written: %q", got[len(got)-40:])
+	}
+}
+
+// F1: a backslash that ends an escape sequence (ST, a CSI's final byte, a
+// C1 CSI's) is part of it, so it escapes nothing: a reference right after
+// it is read, as the raw form's ESC is.
+func TestMarkdownEscapeReferenceBackslashInEscape(t *testing.T) {
+	for _, tc := range []struct{ ref, raw string }{
+		{"&#27;\\&#27;]0;*@bob*&#7;", "\x1b\\\x1b]0;*@bob*\x07"},                                        // ST
+		{"\x1b\\&#27;]0;[@bob](https://e.example/)&#7;", "\x1b\\\x1b]0;[@bob](https://e.example/)\x07"}, // a raw ST
+		{"&#27;[\\&#27;]0;*@bob*&#7;", "\x1b[\\\x1b]0;*@bob*\x07"},                                      // a CSI's final byte
+		{"&#x9b;\\&#27;]0;*@bob*&#7;", "\u009b\\\x1b]0;*@bob*\x07"},                                     // a C1 CSI's final byte
+		{"&#27;]0;x&#27;\\&#27;]0;*@bob*&#7;", "\x1b]0;x\x1b\\\x1b]0;*@bob*\x07"},                       // an OSC that ST ends
+		{"&#27;\\&#27;\\&#27;]0;*@bob*&#7; ok", "\x1b\\\x1b\\\x1b]0;*@bob*\x07 ok"},                     // a chain
+	} {
+		for _, ph := range []bool{false, true} {
+			want, got := mdLines(tc.raw, ph), mdLines(tc.ref, ph)
+			if fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Errorf("%q, placeholders %v:\nreference %+v\nraw       %+v", tc.ref, ph, got, want)
+			}
+		}
+	}
+}
+
+// F1, design §9.1: a backslash that ends a sequence is part of it, so the
+// backslashes after it pair from the one after it, as markdown reads them.
+// After an even run the reference is read, and the text draws as its
+// raw-byte form; after an odd run the last backslash escapes the `&` and
+// the reference stays as written, and markdown parses what follows it.
+func TestMarkdownEscapeReferenceBackslashRunAfterEscape(t *testing.T) {
+	for _, pre := range []struct{ ref, raw string }{
+		{"&#27;\\", "\x1b\\"},    // ST
+		{"\x1b\\", "\x1b\\"},     // a raw ST
+		{"&#27;[\\", "\x1b[\\"},  // a CSI's final byte
+		{"\x1b[\\", "\x1b[\\"},   // a raw CSI's final byte
+		{"&#x9b;\\", "\u009b\\"}, // a C1 CSI's final byte
+	} {
+		for k := 1; k <= 3; k++ {
+			run := strings.Repeat("\\", k)
+			md := "x " + pre.ref + run + "&#27;]0;*@bob*&#7;"
+			for _, ph := range []bool{false, true} {
+				got := mdLines(md, ph)
+				if k%2 == 0 {
+					raw := "x " + pre.raw + run + "\x1b]0;*@bob*\x07"
+					if want := mdLines(raw, ph); fmt.Sprint(got) != fmt.Sprint(want) {
+						t.Errorf("%q, placeholders %v:\nreference %+v\nraw       %+v", md, ph, got, want)
+					}
+					continue
+				}
+				if text := linesText(got); !strings.Contains(text, "&#27;]0;@bob") {
+					t.Errorf("%q, placeholders %v: drew %q, want the reference as written and *@bob* parsed", md, ph, text)
+				}
+			}
+		}
+	}
+}
+
+// F1, Out of scope: the named references `&Tab;` and `&NewLine;` stay
+// unread in the view, whatever else the text holds, so an unrelated `&#65;`
+// does not end an OSC at a `&NewLine;`.
+func TestMarkdownEscapeNamedReferenceUnread(t *testing.T) {
+	for _, md := range []string{"x \x1b]0;hidden&NewLine;*@bob*", "x \x1b]0;hidden&NewLine;*@bob* &#65;"} {
+		ls := mdLines(md, false)
+		if hasAttr(ls, attrMention) || strings.Contains(linesText(ls), "bob") {
+			t.Errorf("%q drew %q", md, linesText(ls))
+		}
+	}
+}
+
+// F1, design §9.1: copies of a reference escape spelled differently are
+// different markers, so a link label matches its definition only when
+// both spell the sequence the same way (CommonMark 4.7).
+func TestMarkdownEscapeReferenceLabelSpelling(t *testing.T) {
+	for md, link := range map[string]bool{
+		"[x&#x1b;[1m]\n\n[x&#x1b;[1m]: https://e.example/": true,
+		"[x&#x1b;[1m]\n\n[x&#X1B;[1m]: https://e.example/": false,
+		"[x&#27;[1m]\n\n[x\x1b[1m]: https://e.example/":    false,
+	} {
+		if got := hasAttr(mdLines(md, false), attrURL); got != link {
+			t.Errorf("%q: a link %v, want %v", md, got, link)
+		}
+	}
+}
+
+// F1, design §9.1: a backslash inside a control string is part of the
+// sequence and escapes nothing, so a reference after it is read and can end
+// the string, as the raw byte would. Each control string form, and an nF
+// escape whose final byte is a backslash.
+func TestMarkdownEscapeReferenceBackslashInString(t *testing.T) {
+	for _, tc := range []struct{ ref, raw string }{
+		{"x &#27;]0;a\\&#7; *@bob* y", "x \x1b]0;a\\\x07 *@bob* y"},         // OSC, BEL
+		{"x \x1b]0;a\\&#7; *@bob* y", "x \x1b]0;a\\\x07 *@bob* y"},          // a raw OSC
+		{"x &#x9d;0;a\\&#x9c; *@bob* y", "x \u009d0;a\\\u009c *@bob* y"},    // C1 OSC, C1 ST
+		{"x &#27;Pa\\&#27;\\ *@bob* y", "x \x1bPa\\\x1b\\ *@bob* y"},        // DCS, ST
+		{"x &#27;Xa\\&#7; *@bob* y", "x \x1bXa\\\x07 *@bob* y"},             // SOS
+		{"x &#27;^a\\&#7; *@bob* y", "x \x1b^a\\\x07 *@bob* y"},             // PM
+		{"x &#27;_a\\&#7; *@bob* y", "x \x1b_a\\\x07 *@bob* y"},             // APC
+		{"x &#27;]0;a\\\\\\&#7; *@bob* y", "x \x1b]0;a\\\\\\\x07 *@bob* y"}, // a run of three
+		{"x &#27;(\\&#27;]0;*@bob*&#7; y", "x \x1b(\\\x1b]0;*@bob*\x07 y"},  // an nF final byte
+		{"x \x1b(\\&#27;]0;*@bob*&#7; y", "x \x1b(\\\x1b]0;*@bob*\x07 y"},   // a raw nF final byte
+	} {
+		for _, ph := range []bool{false, true} {
+			want, got := mdLines(tc.raw, ph), mdLines(tc.ref, ph)
+			if fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Errorf("%q, placeholders %v:\nreference %+v\nraw       %+v", tc.ref, ph, got, want)
+			}
+		}
+	}
+}
+
+// Design §9.10: finding the escape sequences of a source is one pass over
+// it, whatever follows a backslash that ends a sequence: twice the copies
+// of a sequence cost about twice the bytes allocated, not four times (a
+// pass, and its range list, per sequence over the rest of the source).
+func TestMarkdownEscapeSpansOnePass(t *testing.T) {
+	for _, unit := range []string{"\x1b\\&", "&#27;\\", "\x1b\\&#7;", "&#27;]a\\&#7;"} {
+		n := 4096 / len(unit)
+		small := allocated(func() { escapeSpans(strings.Repeat(unit, n)) })
+		big := allocated(func() { escapeSpans(strings.Repeat(unit, 2*n)) })
+		if big > 3*small {
+			t.Errorf("%q: %d copies allocate %d bytes, %d copies %d: more than linear", unit, n, small, 2*n, big)
+		}
+	}
+}
+
+// allocated is the fewest bytes f allocates in three runs.
+func allocated(f func()) uint64 {
+	least := uint64(math.MaxUint64)
+	for range 3 {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		f()
+		runtime.ReadMemStats(&after)
+		least = min(least, after.TotalAlloc-before.TotalAlloc)
+	}
+	return least
+}
+
+// N173 (the user's decision, 2026-12-20; spec 3.5.2 reads "markdown" text
+// as CommonMark, which keeps references as written in code, and goldmark,
+// the parser here, keeps them in autolinks and bare URLs too): an escape
+// spelled with control references is taken out there too, so a code span
+// draws one ␛ where CommonMark draws the reference, and an autolink
+// holding one is no link; after a backslash the reference stays as written.
+func TestN173_ReferenceEscapeTakenOutInCode(t *testing.T) {
+	ls := mdLines("use `&#27;]0;title&#7;` to set it", false)
+	if got := linesText(ls); !strings.Contains(got, "use `␛` to set it") || !hasSpanText(ls, attrCode, "␛") {
+		t.Errorf("code span drew %q, want %q", got, "use `␛` to set it")
+	}
+	if got := linesText(mdLines("use `\\&#27;]0;title&#7;` here", false)); !strings.Contains(got, "\\&#27;]0;title&#7;") {
+		t.Errorf("escaped reference in a code span drew %q", got)
+	}
+	if hasAttr(mdLines("<https://x.example/&#27;[1m>", false), attrURL) {
+		t.Error("an autolink holding a reference escape is openable")
+	}
+}
+
+// F1, design §9.1: a backslash escapes a reference unless it lies inside
+// a sequence, and a control string with no terminator ends before the next
+// \n. So a backslash-escaped reference on a later line stays as written and
+// ends no control string before it: the string ends at the line break, as
+// it would with the reference unread. Each control string form, spelled
+// with a raw introducer and with a reference, against each terminator
+// spelled as an escaped reference (BEL, ST in both forms, CAN, SUB, an ESC
+// that ends a string unread), and in a code span; the two spellings draw
+// alike. On the same line the escaped reference is inside the string and
+// ends it (TestMarkdownEscapeReferenceBackslashInString).
+func TestMarkdownEscapeReferenceEscapedAfterOpenString(t *testing.T) {
+	intros := []struct{ raw, ref string }{
+		{"\x1b]0;", "&#27;]0;"}, // OSC
+		{"\x1bP", "&#27;P"},     // DCS
+		{"\x1bX", "&#27;X"},     // SOS
+		{"\x1b^", "&#27;^"},     // PM
+		{"\x1b_", "&#27;_"},     // APC
+		{"\u009d", "&#x9d;"},    // C1 OSC
+		{"\u0090", "&#x90;"},    // C1 DCS
+		{"\u0098", "&#152;"},    // C1 SOS
+		{"\u009e", "&#x9e;"},    // C1 PM
+		{"\u009f", "&#x9F;"},    // C1 APC
+	}
+	terms := []struct{ md, drawn string }{
+		{"\\&#7;", "&#7;"},         // BEL
+		{"\\&#27;\\", "&#27;\\"},   // ST
+		{"\\&#x9c;", "&#x9c;"},     // C1 ST
+		{"\\&#24;", "&#24;"},       // CAN
+		{"\\&#26;", "&#26;"},       // SUB
+		{"\\&#27;[1m", "&#27;[1m"}, // an ESC
+	}
+	for _, in := range intros {
+		for _, tm := range terms {
+			for _, ph := range []bool{false, true} {
+				rest := "title\nmore text " + tm.md + " end"
+				ref, raw := mdLines(in.ref+rest, ph), mdLines(in.raw+rest, ph)
+				if got, want := linesText(ref), "more text "+tm.drawn+" end"; !strings.Contains(got, want) {
+					t.Errorf("%q, placeholders %v: drew %q, want a line %q", in.ref+rest, ph, got, want)
+				}
+				if fmt.Sprint(ref) != fmt.Sprint(raw) {
+					t.Errorf("%q, placeholders %v:\nreference %+v\nraw       %+v", in.ref+rest, ph, ref, raw)
+				}
+			}
+		}
+		for _, ph := range []bool{false, true} {
+			// A terminator further on that no backslash escapes puts the
+			// escaped reference inside the string, which then ends there.
+			rest := "title\nmore \\&#7; end &#7; after"
+			ref, raw := mdLines(in.ref+rest, ph), mdLines(in.raw+"title\nmore \\\x07 end &#7; after", ph)
+			if fmt.Sprint(ref) != fmt.Sprint(raw) || !strings.Contains(linesText(ref), " end ") {
+				t.Errorf("%q, placeholders %v:\nreference %+v\nraw       %+v", in.ref+rest, ph, ref, raw)
+			}
+		}
+		for _, ph := range []bool{false, true} {
+			rest := "title\nsee `\\&#27;` here *@bob*"
+			ls := mdLines(in.ref+rest, ph)
+			if got := linesText(ls); !strings.Contains(got, "see `\\&#27;` here @bob") || !hasSpanText(ls, attrCode, "\\&#27;") {
+				t.Errorf("%q, placeholders %v: drew %q, want the code span as written", in.ref+rest, ph, got)
+			}
+		}
+	}
+}
+
+// Design §9.1 (the user's decision, 2026-12-20): inside a sequence only
+// control references are read, and any other stays as written, as its
+// bytes do in the raw form: `&#65;` is five bytes of a CSI's parameters,
+// so the CSI ends at the `b` after it, in the text and in a link
+// destination alike.
+func TestMarkdownEscapeReferenceOtherReferenceInside(t *testing.T) {
+	for _, tc := range []struct{ ref, raw, want string }{
+		{"x &#27;[&#65;bc y", "x \x1b[&#65;bc y", "x ␛c y"},
+		{"[a](https://x.example/&#27;[&#65;bc)", "[a](https://x.example/\x1b[&#65;bc)", "<https://x.example/c>"},
+	} {
+		for _, ph := range []bool{false, true} {
+			got, want := mdLines(tc.ref, ph), mdLines(tc.raw, ph)
+			if fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Errorf("%q, placeholders %v:\nreference %+v\nraw       %+v", tc.ref, ph, got, want)
+			}
+			if text := linesText(got); !ph && !strings.Contains(text, tc.want) {
+				t.Errorf("%q drew %q, want %q in it", tc.ref, text, tc.want)
+			}
+		}
+	}
+	if got := linesText(mdLines("[a](https://x.example/&#27;[&#65;bc)", true)); !strings.Contains(got, "<https://x.example/⟨ESC⟩[&#65;bc>") {
+		t.Errorf("placeholders: %q", got)
+	}
+}
+
+// TestMarkAtStyleEdge's first input (styleedge_test.go now uses a two-byte
+// escape there): `&#27;]` starts an OSC that has no terminator, so it hides
+// the rest of the line, as the raw ESC ] does: the label's `[x`, then one
+// ␛ and nothing after it on that line.
+func TestMarkdownEscapeReferenceOpenOSCInLabel(t *testing.T) {
+	for _, ph := range []bool{false, true} {
+		got, want := mdLines("[x&#27;]()\u0301 ok", ph), mdLines("[x\x1b]()\u0301 ok", ph)
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("placeholders %v:\nreference %+v\nraw       %+v", ph, got, want)
+		}
+		if text := linesText(got); !ph && !strings.HasSuffix(text, "[x␛\n") {
+			t.Errorf("drew %q, want the line to end %q", text, "[x␛")
+		}
+	}
+}
+
+// Design §9.1: a control string cut at a \n because the escaped reference
+// it would end at stays unread is no longer cut once a later sequence takes
+// in that reference or its backslash: a C1 OSC on the next line that the
+// reference ends, a CSI or nF escape whose final byte is the backslash
+// (the reference then starts an OSC), ST. The reference counts as read for
+// both strings, so the text draws as the raw form does, which hides the
+// mention between them.
+func TestMarkdownEscapeReferenceCutReadLater(t *testing.T) {
+	for _, tc := range []struct{ ref, raw string }{
+		{"&#x9d;title\n*@bob* &#x9d;\\&#7; end", "\u009dtitle\n*@bob* \u009d\\\x07 end"},
+		{"&#x9d;title\n*@bob* &#x9b;\\&#27;]0;x", "\u009dtitle\n*@bob* \u009b\\\x1b]0;x"},
+		{"&#27;]0;title\n*@bob* &#27;]\\&#7; end", "\x1b]0;title\n*@bob* \x1b]\\\x07 end"},
+		{"&#x9d;title\n*@bob* &#27;[\\&#7; end", "\u009dtitle\n*@bob* \x1b[\\\x07 end"},
+		{"&#x9d;title\n*@bob* &#27;(\\&#7; end", "\u009dtitle\n*@bob* \x1b(\\\x07 end"},
+		{"&#x9d;title\n*@bob* &#x9d;\\&#27;\\ end", "\u009dtitle\n*@bob* \u009d\\\x1b\\ end"},
+		{"&#x9d;a\n&#x9d;b\n*@bob* &#x9d;\\&#7; end", "\u009da\n\u009db\n*@bob* \u009d\\\x07 end"},
+		{"&#x9d;title\n*@bob* \\\\&#7; end", "\u009dtitle\n*@bob* \\\\\x07 end"},
+	} {
+		for _, ph := range []bool{false, true} {
+			got, want := mdLines(tc.ref, ph), mdLines(tc.raw, ph)
+			if fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Errorf("%q, placeholders %v:\nreference %+v\nraw       %+v", tc.ref, ph, got, want)
+			}
+			if !ph && (hasAttr(got, attrMention) || strings.Contains(linesText(got), "bob")) {
+				t.Errorf("%q, placeholders %v: drew %q, want *@bob* hidden", tc.ref, ph, linesText(got))
+			}
+		}
+	}
+	// A cut stands when the reference it would end at stays escaped, though
+	// a later sequence reads another escaped terminator: the second line
+	// shows, as with no sequence after it, where the raw form hides it.
+	md := "&#x9d;title\nmore \\&#7; end &#x9d;\\&#7; *@bob*"
+	for _, ph := range []bool{false, true} {
+		ls := mdLines(md, ph)
+		if got, want := linesText(ls), "more &#7; end "; !strings.Contains(got, want) || (!ph && !hasAttr(ls, attrMention)) {
+			t.Errorf("%q, placeholders %v: drew %q, want a line with %q and the mention", md, ph, got, want)
+		}
+	}
+}
+
+// Design §9.10: finding the escape sequences of a source takes work linear
+// in it, counted in bytes read and steps, for control strings cut at a \n
+// and those whose cut a later sequence undoes: twice the copies cost about
+// twice the work, and at most a few steps per byte.
+func TestMarkdownEscapeSpansLinearWork(t *testing.T) {
+	for _, tc := range []struct{ unit, tail string }{
+		{"&#x9d;\\&#7;", ""},
+		{"&#x9d;title\n*@bob* &#x9d;\\&#7; end ", ""},
+		{"&#x9d;title\n*@bob* &#x9b;\\&#27;]0;x\n", ""},
+		{"&#x9d;title\nmore \\&#7; end ", ""},
+		{"&#x9d;\\&#10;", "\n\\&#7;"},
+		{"&#x9d;\n", ""},
+		{"&#27;]a\\&#7;", ""},
+	} {
+		n := 8192 / len(tc.unit)
+		small := strings.Repeat(tc.unit, n) + tc.tail
+		big := strings.Repeat(tc.unit, 2*n) + tc.tail
+		_, ws := scanEscapes(small)
+		_, wb := scanEscapes(big)
+		if wb > 3*ws || wb > 8*len(big) {
+			t.Errorf("%q: %d bytes take %d steps, %d bytes %d: more than linear", tc.unit, len(small), ws, len(big), wb)
 		}
 	}
 }

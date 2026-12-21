@@ -40,6 +40,9 @@ var Settings = []Setting{
 		`What Return does: "cr" sends, and Ctrl+J makes a new line. "lf" is for a terminal that sends Ctrl+J's byte for Return (some phone keyboards): it sends too. /set return lf changes it until apron-tui quits.`},
 	{"input_history_mib", "Typing", "5",
 		`How much the input history (Ctrl+R) keeps of what you sent, in MiB across all rooms, in memory only: a whole number from 0 to 64. 0 keeps none.`},
+	// Slice M3.5a3, B9.
+	{"up_edits_last", "Typing", "false",
+		"true: Up in an empty input edits your newest message in the room, or your newest unsent one; where e would refuse, or while the status bar says retry or discard, it selects as before. false: Up selects as before (the newest row, or the first unread message in a room opened at its unread line), and e edits a message of yours."},
 	{"ascii", "Display", "true",
 		"true: ASCII glyphs; false: line glyphs. Unset: from the locale (ASCII when it is not UTF-8)."},
 	// Slice M2.4g, B9.

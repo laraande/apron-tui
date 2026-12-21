@@ -222,7 +222,7 @@ func (m *Shell) compState() (prefix string, rows []compRow, ok bool) {
 func (m *Shell) commandSet() compSet {
 	d := m.draft
 	p := m.pos()
-	if !isCommand(string(d)) || p < 1 {
+	if !isCommand(string(d)) || p < 1 || m.editing() { // B9: no / popup in an edit
 		return compSet{}
 	}
 	for _, r := range d {
@@ -559,8 +559,22 @@ func (m *Shell) compShown() bool {
 	if s.kind == kindEmoji && !m.comp.opened {
 		return false // one character after the `:`, not yet asked for (B2)
 	}
-	return s.ok && (len(s.rows) > 0 || s.asking)
+	return s.ok && (len(s.rows) > 0 || s.asking) && m.compRoom() > 0
 }
+
+// compRule is the row the popup's bottom border stands on: the rule above
+// the input, or in the compact layout, which has none, the pane's last
+// row (overlayComplete).
+func (m *Shell) compRule() int { return m.height - 2 - m.inputHeight() - m.replyBarHeight() }
+
+// compHead is the rows the room header takes above the pane: one without
+// a sidebar, none with one or in the compact layout (§8.1).
+func (m *Shell) compHead() int { return b2i(sidebarWidth(m.width) == 0 && !m.compact()) }
+
+// compRoom is the rows of its list the popup has room for under its top
+// border; with none (a 4-row screen) it is not drawn, and so not shown:
+// its keys and its hint never act for a popup that is not on the screen.
+func (m *Shell) compRoom() int { return m.compRule() - m.compHead() - 1 }
 
 // compTab is Tab with the popup closed (B6): on a word it would open
 // for, it opens it, also after Esc; elsewhere nothing.
@@ -696,11 +710,16 @@ type compLayout struct {
 // a long name takes the box's width and is cut only at its edge (c3,
 // B4; found by the code review).
 func compBox(rows []compRow, sel, col, w, side, rule, colMax int) (g compLayout, ok bool) {
+	return compBoxAt(rows, sel, col, w, side, rule, b2i(side == 0), colMax)
+}
+
+// compBoxAt is compBox with head, the rows the room header takes above
+// the pane (compHead): none in the compact layout.
+func compBoxAt(rows []compRow, sel, col, w, side, rule, head, colMax int) (g compLayout, ok bool) {
 	minX := 0
-	avail := rule - 1 // the room header takes a row without a sidebar
+	avail := rule - head
 	if side > 0 {
 		minX = side + 2 // the pane's first cell
-		avail = rule
 	}
 	// The bottom border sits on the rule, so only the top one takes a row.
 	g.list = min(compRowsMax, len(rows), avail-1)
@@ -746,7 +765,7 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 	set := m.compSet()
 	rows := set.rows
 	gl := m.glyphs()
-	rule := len(out) - 2 - m.inputHeight() - m.replyBarHeight()
+	rule := len(out) - 2 - m.inputHeight() - m.replyBarHeight() // compRule, for the lines given
 	pw := sanitize.Line(gl.prompt).Width()
 	col, title := pw, " commands "
 	if wordKind(set.kind) {
@@ -786,7 +805,7 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 		// B4): the box is laid out with one more row, of no width.
 		lay = append(slices.Clone(rows), compRow{})
 	}
-	g, ok := compBox(lay, m.comp.sel, col, w, sidebarWidth(w), rule, colMax)
+	g, ok := compBoxAt(lay, m.comp.sel, col, w, sidebarWidth(w), rule, m.compHead(), colMax)
 	if !ok {
 		return
 	}

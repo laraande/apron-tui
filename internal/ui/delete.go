@@ -1,0 +1,279 @@
+package ui
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// Delete your message (docs/DESIGN.md §8.2, §8.6; slice M3.5a3, brief
+// docs/briefs/M3.5a3.md): `d` in selection mode on your own message asks
+// `Delete this message? y/N` in the status bar; `y` hands the delete to
+// the session's DeleteMessage, and a dim `deleting…` row stays under the
+// message until its tombstone arrives. Nothing brings a tombstone back
+// (N171), so `x discard` before the delete is written is the only undo.
+
+// deleteAsk is the question (B3): the same text at every width.
+const deleteAsk = "Delete this message? y/N"
+
+// deleteRefusal is why `d` does not ask about the message of item it (B1),
+// "" when it may: the first match wins. It checks a message row; the
+// others are deleteKey's.
+func (m *Shell) deleteRefusal(it *item) string {
+	if it.row.Msg.Deleted {
+		return "already deleted"
+	}
+	if it.userID == "" || it.userID != m.youIn(m.cur) {
+		// N175: your own messages only; the server's denied is the other
+		// path.
+		return "can't delete someone else's message"
+	}
+	s := m.current()
+	switch {
+	case s == nil || !s.hasStatusKnown: // no server frame yet
+		return "not connected yet"
+	case !s.has("edit"):
+		return "this server doesn't allow deleting"
+	case m.edit != nil && m.edit.base.ID == it.row.Msg.ID:
+		return "finish or Esc the edit first"
+	}
+	id := it.row.Msg.ID
+	for _, e := range m.saveEntries(m.cur.srv, id, client.SaveEdit) {
+		if e.State != client.Failed {
+			return "still saving your edit"
+		}
+	}
+	for _, e := range m.saveEntries(m.cur.srv, id, client.SaveDelete) {
+		if e.State != client.Failed {
+			return "still deleting this message"
+		}
+	}
+	return ""
+}
+
+// deleteKey is `d` on the selected item (B1): it asks, or says why not, or
+// does nothing on the rows that are no message.
+func (m *Shell) deleteKey() tea.Cmd {
+	it := m.selItem()
+	if it == nil {
+		return nil
+	}
+	if o := it.out; o != nil {
+		if o.sent || o.e.Save == nil && isCommandEntry(o.e) {
+			return nil
+		}
+		return m.say("not sent"+m.glyphs().dash+"x discards it", stWarn)
+	}
+	if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
+		return nil
+	}
+	if why := m.deleteRefusal(it); why != "" {
+		return m.say(why, stWarn)
+	}
+	// B4: the message asked about, and the account asked for, wherever the
+	// view is by then.
+	ref, base := m.cur, it.row.Msg
+	you := m.youIn(ref)
+	m.ask(&confirmState{
+		question: deleteAsk,
+		anyNo:    true,
+		yes:      func() tea.Cmd { return m.deleteNow(ref, base, you) },
+		no:       func() tea.Cmd { return m.say("not deleted", stPlain) },
+	})
+	return nil
+}
+
+// heldMessage is the room's current snapshot of message id; nil when the
+// view lacks it.
+func (m *Shell) heldMessage(ref roomRef, id store.LogID) *store.Message {
+	p := m.panes[ref]
+	if p == nil || p.view == nil {
+		return nil
+	}
+	for k := range p.view.Rows {
+		if r := &p.view.Rows[k]; r.Kind == store.RowMessage && r.Msg.ID == id {
+			return &r.Msg
+		}
+	}
+	return nil
+}
+
+// deleteNow is `y` (B2, B4): the checks again, in order, then the delete
+// of base after the message's failed saves are discarded.
+func (m *Shell) deleteNow(ref roomRef, base store.Message, you string) tea.Cmd {
+	i := ref.srv
+	if i < 0 || i >= len(m.servers) {
+		return m.sayErr("no server to send to: nothing deleted")
+	}
+	s := &m.servers[i]
+	if cur := m.heldMessage(ref, base.ID); cur != nil {
+		if cur.Deleted {
+			return m.say("already deleted", stWarn)
+		}
+		base = *cur
+	}
+	switch {
+	case you != "" && m.youIn(ref) != you:
+		return m.say("nothing sent: you are signed in as another account now", stPlain)
+	case !s.has("edit"):
+		return m.say("this server doesn't allow deleting", stWarn)
+	case m.refused(s, gaDeleteSave):
+		// Signed out (a rejected token keeps the session), ended or not
+		// connected: the gate table's row for a write (gate.go).
+		return m.sayErr(s.name().String() + " is not signed in: nothing deleted")
+	}
+	// B2: a failed save of the message goes first; a failed move too
+	// (M3.5a4), or the delete would wait behind it.
+	for _, e := range m.saveEntries(i, base.ID, client.SaveEdit, client.SaveDelete, client.SaveMove) {
+		if e.State != client.Failed {
+			continue
+		}
+		if _, ok := m.discardPost(i, e.Key); ok {
+			m.dropOut(i, e.Key)
+		}
+	}
+	var key uint64
+	var err error
+	if m.deleteSave != nil {
+		key, err = m.deleteSave(i, base)
+	} else {
+		key, err = s.session.DeleteMessage(base)
+	}
+	if tl, ok := errors.AsType[*proto.TooLargeError](err); ok {
+		return m.sayErr(fmt.Sprintf("too long to send: %d KiB, at most %d KiB", (tl.Size+1023)/1024, proto.MaxFrameSize/1024))
+	}
+	if err != nil {
+		return m.sayErr("not deleted: " + err.Error())
+	}
+	if s.saveBases == nil {
+		s.saveBases = map[uint64]store.Message{}
+	}
+	s.saveBases[key] = base // its text, if the room's view lacks the message (B7)
+	return nil
+}
+
+// deleteBody is the text of delete key's message, as its bottom row draws
+// it (B7): decoded from its base once and kept beside it, not on every
+// build of the rows (a record may be as large as the read limit). An
+// empty message when the base is not known.
+func (m *Shell) deleteBody(i int, key uint64) *proto.Message {
+	s := &m.servers[i]
+	if pm, ok := s.saveBodies[key]; ok {
+		return pm
+	}
+	b, ok := s.saveBases[key]
+	if !ok {
+		return &proto.Message{}
+	}
+	pm := &proto.Message{}
+	_ = proto.Unmarshal(b.Raw, pm) // best effort: the fields it holds
+	if s.saveBodies == nil {
+		s.saveBodies = map[uint64]*proto.Message{}
+	}
+	s.saveBodies[key] = pm
+	return pm
+}
+
+// retryBlocked reports whether R on entry e of server i would also send
+// again a failed delete or move made as another user than you now. RetrySend
+// sends every failed entry of a queue again, as you (R on a held entry
+// acts on its queue's head), and a delete can't be taken back (B4's
+// re-check refuses the same at `y`): no failed or held row of that queue
+// offers R until the delete is discarded.
+func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
+	if e.State != client.Failed && !e.Held {
+		return false
+	}
+	s := &m.servers[i]
+	q := entryRoom(e)
+	for _, d := range s.outbox {
+		if d.Save != nil && (d.Save.Kind == client.SaveDelete || d.Save.Kind == client.SaveMove) && d.State == client.Failed &&
+			d.Failure != nil && d.Failure.Cause == client.OtherUser && d.Failure.MadeAs != s.youID &&
+			entryRoom(d) == q {
+			return true
+		}
+	}
+	return false
+}
+
+// deleteRowOf is the row of a delete, entry e of server i (B5-B7), as
+// saveRowOf gives an edit's: its words, style and the keys it offers. It
+// never offers `e`: a delete has no text to edit. A move's row (M3.5a4,
+// B6-B8) is the same with its own words.
+func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) outRow {
+	g := m.glyphs()
+	s := &m.servers[i]
+	keys := func(k ...string) string {
+		var short []string
+		for _, s := range k {
+			short = append(short, s[:1])
+		}
+		o.short = strings.Join(short, " ")
+		return strings.Join(k, g.sep)
+	}
+	waiting := e.RetryAt.After(now)
+	// B7: at the room's bottom it draws the message's text. Set whether or
+	// not the view holds the message, so that a row kept by syncOut's stamp
+	// has it when the message leaves the view; outItems draws it only at
+	// the bottom.
+	o.body = m.deleteBody(i, e.Key)
+	switch {
+	case e.State == client.Failed:
+		o.st, o.attention = stFailed, true
+		o.words = m.failWords(e)
+		cause := client.FailCause(0)
+		if f := e.Failure; f != nil {
+			cause = f.Cause
+		}
+		// Made as another user than you now, or in the queue of one: R
+		// would delete that user's message as you (retryBlocked), so x
+		// discard only.
+		other := m.retryBlocked(i, e)
+		move := e.Save.Kind == client.SaveMove
+		if move && cause == client.Changed {
+			// M3.5a4, B7: a move changes meanwhile only into a tombstone
+			// (N171).
+			o.words = "failed: deleted meanwhile"
+		}
+		switch {
+		case cause == client.NoEdit || cause == client.Unavailable || other || move && cause == client.Changed:
+			o.keys = keys("x discard")
+		default:
+			o.retry = true
+			if waiting {
+				o.keys = keys("x discard", "R "+m.untilWords(e.RetryAt, now))
+			} else {
+				o.keys = keys("R retry", "x discard")
+			}
+		}
+	case waiting:
+		o.words, o.st = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn
+		o.keys = keys("x discard")
+	case e.Stalled:
+		o.words, o.st, o.retry, o.attention = "no reply yet", stWarn, true, true
+		o.keys = keys("R retry", "x discard")
+	default:
+		o.words = "deleting" + g.ell
+		if e.Save.Kind == client.SaveMove {
+			o.words = "moving to " + m.moveName(i, e) + g.ell // M3.5a4, B6
+		}
+		if e.State == client.Queued && s.state != client.Live && s.state != client.Listing {
+			o.words += " (offline)"
+		}
+		o.keys = keys("x discard")
+	}
+	if held, _ := m.saveMsg(i, e); !held {
+		// B7: at the room's bottom, x discard is its only key, whatever
+		// its words.
+		o.retry = false
+		o.keys = keys("x discard")
+	}
+	return o
+}

@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the reviews its kind of PR calls for (code, security and spec for product code; one code review for tooling; for docs and records only one pass for private data and security claims), with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for a slice or fix the brief-to-pr workflow built, in the session that started the run, or the next one after a handoff at about 150k tokens ("After a workflow run"); for other code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
+description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the reviews its kind of PR calls for (code, security and spec for product code; one code review for tooling; for docs and records only one pass for private data and security claims), with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for a slice or fix the brief-to-pr workflow built, in a fresh session after the handoff that follows the run ("After a workflow run"); for other code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
 ---
 
 # pr-ready: checks, reviews, and the PR
@@ -48,7 +48,7 @@ output to agents and take back only result lines and findings.
   copies across them, docstrings aside). Never the records
   (HISTORY.md's past weeks among them):
   `docs/review/` nits and pattern files, merged briefs,
-  `docs/journal/`, `docs/reviews/`, `docs/health/`,
+  `docs/journal/`, `docs/reviews/`, the dated reviews in `docs/health/`,
   `docs/chain/` (the ledger and the archived chain design), merged
   mockups. Each fix is a fixup aimed as
   step 3 says (`git commit --fixup=<sha>`, folded in step 4); on a
@@ -114,28 +114,36 @@ A slice or a fix is built by the `brief-to-pr` workflow
 (`.claude/workflows/brief-to-pr.js`; docs/PROCESS.md, "The workflow"),
 which the planner starts from slice-brief or fix-brief, step 5. The
 run does this skill's step 1 for a `.hc` scenario, steps 2 and 3,
-step 4's re-check and second code review, and after the last fix a
-final check (`make check`, and `rebase.py --dry-run yes` for the fold
-and `go test` on each commit), in agents. It pushes
-nothing, rebases nothing and opens no PR: the session that started it
-does the rest when the run returns, without stopping and without
-asking whether to go on.
+step 4's re-check and second code review (what they find it leaves
+unfixed, in `left`), and after the last fix a final check (`make
+check`, and `rebase.py --dry-run yes` for the fold and `go test` on
+each commit), in agents. It pushes nothing, rebases nothing and opens
+no PR. When it returns `built`, the session that started it hands
+off at once, whatever its context (below), and a fresh session does
+the rest,
+without stopping and without asking whether to go on: the pr-ready
+tail run in the session that built ran at 250k tokens and more
+(2026-12-20).
 
 After the run, the main thread makes no fix itself, except a brief
 change (item 8; the builder never changes the brief) and the
 rearranging of commits the fold asks for. Every other fix goes to one
-`builder` agent at a time (a fix round), with model `opus`, as the
-run's fixer has, and briefed as that fixer is: the worktree, the
+`builder` agent at a time (a fix round), with model `opus`, or
+`sonnet` when every finding it gets would change only tests or docs
+(as the run picks its fixer's), and briefed as that fixer is: the worktree, the
 brief, the findings verbatim, step 3 to follow (it reads "3. Fixes"
 in this file), what the run's `fixes` already handled and how many of
 the 5 nits they used, and, in place of builder.md's "The end", to
-return only what is listed below. Rounds come from any finding or red
-after the run, such as a review run again or run for the first time,
-the checklist pass read by hand (item 3), a re-check (item 4), the
-stale guide claims (step 0, item 2), the hand check (item 5), an
-answer that changes something (item 8), a red `mark-ready.sh`,
-conform or coverage run (item 6), a `red` run whose cause is in the
-branch, or a failed CI check (step 5). The agent returns `head`,
+return only what is listed below. The run's fixer was the PR's one
+fix round of the reviews' findings: what a review finds after it (the
+run's `left`, a review run again or for the first time, the checklist
+pass read by hand, item 3, a re-check, item 4, the stale guide
+claims, step 0, item 2) is triaged straight into the PR as step 4
+says, and only what step 4 names gets a round. A red still gets
+the round it needs: the hand check (item 5), an answer that changes
+something (item 8), a red `mark-ready.sh`, conform or coverage run
+(item 6), a `red` run whose cause is in the branch, or a failed CI
+check (step 5). The agent returns `head`,
 `nontest_changed`, each finding as fixed (with its commits), deferred
 or dropped (each with its why), and its questions; the main thread
 takes back only that, and starts the re-check (step 4) in another
@@ -143,17 +151,22 @@ agent when `nontest_changed` is true. The fold (`rebase.py`,
 `fix_lane.py move`), `mark-ready.sh`, the description and the PR stay
 in the main thread.
 
-Before each fix round and before the fold, look at the main context:
-past about 150k tokens, hand off (`handoff`) instead of going on.
-First write the run's returned object, with what this session did
-since (each round's return, the triage, the user's answers, and where
-to go on: an item of `built`, or a step, such as step 5's CI watch on
-PR #n, which the next session starts again), to `$(git -C <worktree>
-rev-parse --absolute-git-dir)/pr-ready-run.json`: outside the tree, so
-it stays out of `git status`, of a `git add -A` and of `make
-worktree-done`'s check for leftover files, and it goes with the
+When the run returns `built`, its session writes the returned object to
+`$(git -C <worktree> rev-parse --absolute-git-dir)/pr-ready-run.json`
+and hands off (`handoff`) at once. A `red`, `stopped` or `args` run
+is handled first in the session that started it (below): a run is
+resumed with `resumeFromRunId` only in its own session. The file is
+outside the
+tree, the file stays out of `git status`, of a `git add -A` and of
+`make worktree-done`'s check for leftover files, and it goes with the
 worktree. The next session reads that file in place of the run's
-return, deletes it, and goes on from where it says.
+return, deletes it, and goes on from where it says. In that session,
+before each fix round and before the fold, look at the main context:
+past about 150k tokens, hand off again, first writing to the same file
+the run's object with what this session did since (each round's
+return, the triage, the user's answers, and where to go on: an item of
+`built`, or a step, such as step 5's CI watch on PR #n, which the next
+session starts again).
 
 What the run returned says where to start:
 
@@ -188,17 +201,22 @@ What the run returned says where to start:
      A code review whose findings say the skill came back with no
      report twice is a tooling hit for `docs/TOOLING.md`, under its
      rules.
+     The run's `left` (the re-check's and the second code review's
+     findings) is triaged now, with any finding above, as step 4
+     says: the run's fixer was the one round of the reviews'
+     findings. Match each against the run's `fixes` first: a finding
+     their fixer already fixed, deferred or dropped is not triaged
+     again, and fixed nits count against the 5.
      The spec review runs now, when the run had none, if the branch's
      changed paths match the review table's Spec column or any commit
      of the run changed NOTES.md (the first run's fixer reworded an
      answer). A missing draft description is no gap: the run's
      reviews read the diff only, and step 5's last read covers the
      description.
-  4. The re-check the run did not do (step 4): when an entry of
-     `fixes` named `fix again` or `fix final check` has
-     `nontest_changed` true (fixes no review of the run looked at
-     again), and for any fix round since whose `nontest_changed` is
-     true.
+  4. The re-check the run did not do (step 4): when the entry of
+     `fixes` named `fix final check` has `nontest_changed` true (a fix
+     no review of the run looked at again), and for any fix round
+     since whose `nontest_changed` is true, under step 4's limit.
   5. The hand check the run could not do (step 1), which for a
      workflow-built branch comes after the reviews: a change with no
      `.hc` scenario is tried against a local aprond, and each id in
@@ -207,9 +225,9 @@ What the run returned says where to start:
   6. Step 4 from "Fold and rebase": `rebase.py`, a fix's `fix_lane.py
      move`, `mark-ready.sh`, then the agent for `make conform` and the
      coverage. The run's checks are not the record: `mark-ready.sh`
-     is. One step here waits for the user: the push `rebase.py
-     --pushed-brief yes` prints for a slice's claim runs on the
-     user's go, as step 4 says.
+     is. The push `rebase.py --pushed-brief yes` prints for a
+     slice's claim runs without asking only when docs/PROCESS.md
+     ("Rebasing a branch") calls the rebase clean, as step 4 says.
   7. Step 5. Reviews is written from the run's `reviews` and `fixes`
      (which row, each finding and what was done, the nit counts),
      Deferred from the fixes' `deferred` and from `questions`.
@@ -247,9 +265,8 @@ What the run returned says where to start:
   the fixes that the run skipped (item 3's `make handcheck`, when a
   `.hc` file changed since `checks.head`). A stop whose cause
   is the workflow's own tooling goes to `docs/TOOLING.md` as any
-  tooling problem does (handoff, step 4); in one of the first three
-  M3 slice runs it also counts against the workflow's trial
-  (`docs/PLAN.md`, M2.5), and the slice PR's Reviews names it.
+  tooling problem does (handoff, step 4), and the slice PR's Reviews
+  names it.
 - **`status` `args`**: no agent ran; `reason` names the argument.
   Correct it and start again.
 
@@ -414,8 +431,10 @@ While they run, fill in what the draft still lacks.
 
 ## 3. Fixes
 
-One review pass per branch: after the fixes, only what the review
-table's last column names looks again (step 4). Triage each finding
+One review pass per branch and one fix round of its findings: after
+the fixes, only what the review table's last column names looks
+again, and what it finds is triaged into the PR, with a round only
+for what step 4 names. Triage each finding
 by its kind (bug,
 gap, records, test, nit) and impact, not by the reviewer's label.
 This step is the rules' one home; docs/PROCESS.md, "Triage", says why
@@ -470,7 +489,14 @@ they are what they are, and other guides point here:
   The Reviews `Nits:` line (step 5) counts the fixed and the dropped.
   `docs/review/STANDARDS.md` stays, and the reviews still cite it.
 - Everything else in a product PR is **deferred**, with a one-line
-  why. Each deferred
+  why. A known gap (below) still gets its §9.10 row, and a bug only
+  a server without `rooms` meets its entry there. Of the other low
+  bugs, two are not filed, and Reviews gives the why instead, as for
+  a finding not fixed: one that ordinary use with a server that
+  follows the spec can't reach (a narrow race, a count far past real
+  use, input typed on purpose to break it); and, in a fix PR, each
+  one past the first, or on lines the PR didn't change (the BACKLOG
+  Bugs intro). Each other deferred
   bug becomes a `docs/BACKLOG.md` entry, in this PR's docs commit:
   under Bugs, a small fix/ PR candidate (its Kind line and fields: the
   BACKLOG intro); a finding docs/DESIGN.md §9.10 makes a known gap,
@@ -497,13 +523,21 @@ they are what they are, and other guides point here:
 
 - A product PR (the review table) in which a fix changed non-test
   code: a re-check of the fixup commits only (general-purpose agent),
-  since fixes can add bugs. Fix what it finds, as more fixups (plain
-  commits on a pushed branch, as in step 3). Then a second code
-  review of the final diff (`main...HEAD`, as step 2.2, one pass),
-  triaged as in step 3. A fix it leads to reruns the checks, and gets
-  a re-check of its own only if it changes non-test code; there is no
-  third review. A product PR whose fixes changed only tests or docs
-  gets neither.
+  since fixes can add bugs, then a second code review of the final
+  diff (`main...HEAD`, as step 2.2, one pass). A PR gets one fix round
+  of its reviews' findings, and it came before these two: what they
+  find is triaged straight into the PR, with no further round for
+  what step 3's Fix list doesn't name. A finding a user can meet, or
+  any other kind that list fixes (security, the wrong account, server
+  or data, a spec rule, the user guide, a guide claim the branch made
+  false), is fixed (all of them in one round, as more fixups; plain
+  commits on a pushed branch, as in step 3); anything else is dropped
+  with its why in
+  Reviews, or deferred as step 3 says (a BACKLOG entry). That round
+  reruns the checks and gets a re-check only if it changes non-test
+  code; the re-check's findings are triaged the same way, and a fix
+  they lead to gets no review: there is no third review. A product PR
+  whose fixes changed only tests or docs gets neither.
 - Tooling, mockup and Go-bump PRs get no re-check and no second
   review: `mark-ready.sh` (below) runs `make check` on the fixes.
 - A change made after the reviews (any kind of PR) gets no review of
@@ -530,11 +564,12 @@ they are what they are, and other guides point here:
   or docs branch pushed as its claim), except a slice claimed as a
   draft PR, pushed without `-u`, whose origin holds only the claim
   (PLAN, BACKLOG and brief edits): that one takes `--pushed-brief
-  yes` and its printed push, on the user's go (docs/PROCESS.md,
-  "Rebasing a branch"). Any other pushed branch: fold
-  only its unpushed commits (`git rebase --autosquash @{u}`), and merge
-  main in only if it
-  conflicts (CONTRIBUTING.md; after a merge that touched
+  yes` and its printed push, run without asking when the rebase is
+  clean and on the user's go otherwise (docs/PROCESS.md, "Rebasing a
+  branch", says what clean means). Any other pushed branch: fold only
+  its unpushed commits (`git rebase --autosquash @{u}`), and merge
+  main in only if it conflicts (CONTRIBUTING.md; after a merge that
+  touched
   `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
   check` passes); `git log --format=%s origin/main..HEAD`
   then shows no `fixup!` or `amend!` subject. The checks agent of step

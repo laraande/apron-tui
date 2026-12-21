@@ -14,13 +14,27 @@ import (
 // Sizes of docs/DESIGN.md §8.1.
 const (
 	minWidth     = 30 // narrower: "terminal too small"
-	minHeight    = 8
+	minHeight    = 4  // shorter: "terminal too small"
+	fullHeight   = 8  // from here, the room header and the rule; below, the compact layout
 	fullWidth    = 90 // from here, the full sidebar
 	narrowWidth  = 60 // from here, the narrow sidebar; below, none
 	sidebarFull  = 24
 	sidebarSmall = 14
 	welcomeWidth = 64 // the welcome screen's text is at most this wide
 )
+
+// compact reports the compact layout of 4 to 7 rows: no room header and
+// no rule (§8.1). The one place that decides it.
+func (m *Shell) compact() bool { return m.height < fullHeight }
+
+// ruleRows is the rows the rule above the input takes: one, none in the
+// compact layout.
+func (m *Shell) ruleRows() int {
+	if m.compact() {
+		return 0
+	}
+	return 1
+}
 
 func (m *Shell) View() tea.View {
 	if m.crFrame {
@@ -110,7 +124,8 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	side := sidebarWidth(w)
 	in, cx, cy := m.inputLines(w, h)
 	bar := m.replyBarHeight()
-	body := h - 2 - len(in) - bar // the rule, the reply bar, the input, the status bar
+	rule := m.ruleRows()
+	body := h - 1 - rule - len(in) - bar // the rule, the reply bar, the input, the status bar
 	var out []line
 	pw, ph := m.paneSize()
 	pane := m.paneLines(pw, ph)
@@ -129,17 +144,27 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 			out = append(out, append(append(sl[i], glyph(g.vrule, stFaint), glyph(" ", stPlain)), pane[i]...).fit(w))
 		}
 	} else {
-		// No sidebar: a one-line header names where the pane is (§8.1).
-		out = append(out, m.header(w).fit(w))
+		// No sidebar: a one-line header names where the pane is (§8.1);
+		// the compact layout has none.
+		if !m.compact() {
+			out = append(out, m.header(w).fit(w))
+		}
 		out = append(out, pane...)
 	}
-	if side > 0 {
+	switch {
+	case rule == 0:
+		// The compact layout has no rule: the count is on the status bar.
+	case side > 0:
 		out = append(out, append(line{glyph(strings.Repeat(g.hrule, side)+g.tee+strings.Repeat(g.hrule, rest), stFaint)}, tail...).fit(w))
-	} else {
+	default:
 		out = append(out, append(line{glyph(strings.Repeat(g.hrule, rest+1), stFaint)}, tail...).fit(w))
 	}
 	if bar > 0 {
-		out = append(out, m.replyBar(w)) // M3.4a1, B6
+		if m.editing() {
+			out = append(out, m.editBar(w)) // M3.5a2, B4
+		} else {
+			out = append(out, m.replyBar(w)) // M3.4a1, B6
+		}
 	}
 	out = append(out, in...)
 	out = append(out, m.status(w))

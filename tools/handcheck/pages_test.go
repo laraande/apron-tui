@@ -216,7 +216,7 @@ func TestOfferPublish(t *testing.T) {
 	if p == nil || len(p.reasons) > 0 {
 		t.Fatalf("not publishable:\n%s", out.String())
 	}
-	handled, err := offerPublish("yes", "ask", f.o, p, strings.NewReader(""), &out)
+	handled, _, err := offerPublish("yes", "ask", f.o, p, strings.NewReader(""), &out)
 	if !handled || err != nil {
 		t.Fatalf("%v %v\n%s", handled, err, out.String())
 	}
@@ -257,7 +257,7 @@ func TestOfferPublishAsks(t *testing.T) {
 			isTerminal = func() bool { return tc.terminal }
 			var out strings.Builder
 			p := preparePublish(f.o, []*report{f.rep}, nil, &out)
-			handled, err := offerPublish(tc.mode, tc.comment, f.o, p, strings.NewReader(tc.answer), &out)
+			handled, _, err := offerPublish(tc.mode, tc.comment, f.o, p, strings.NewReader(tc.answer), &out)
 			if err != nil || handled != tc.handled {
 				t.Fatalf("handled %v, err %v\n%s", handled, err, out.String())
 			}
@@ -277,7 +277,7 @@ func TestOfferPublishYesThatCantIsAnError(t *testing.T) {
 	f.o.stepMode = true // not publishable
 	var out strings.Builder
 	p := preparePublish(f.o, []*report{f.rep}, nil, &out)
-	if _, err := offerPublish("yes", "ask", f.o, p, strings.NewReader(""), &out); !errors.Is(err, errNotPublished) {
+	if _, _, err := offerPublish("yes", "ask", f.o, p, strings.NewReader(""), &out); !errors.Is(err, errNotPublished) {
 		t.Errorf("err %v", err)
 	}
 	// A page that never comes up: published, no comment, an error under
@@ -285,7 +285,7 @@ func TestOfferPublishYesThatCantIsAnError(t *testing.T) {
 	f, bare, posted := publishFixture(t)
 	pageServed = func(string) (int, error) { return 404, nil }
 	p = preparePublish(f.o, []*report{f.rep}, nil, &out)
-	if _, err := offerPublish("yes", "yes", f.o, p, strings.NewReader(""), &out); !errors.Is(err, errNotPosted) || *posted != "" ||
+	if _, _, err := offerPublish("yes", "yes", f.o, p, strings.NewReader(""), &out); !errors.Is(err, errNotPosted) || *posted != "" ||
 		!strings.Contains(err.Error(), "handcheck publish") {
 		t.Errorf("err %v, posted %q", err, *posted)
 	}
@@ -293,10 +293,10 @@ func TestOfferPublishYesThatCantIsAnError(t *testing.T) {
 		t.Fatal("not pushed")
 	}
 	pageServed = func(string) (int, error) { return 200, nil }
-	if _, err := publishCopy("yes", "ask", f.o.runner, "origin", p.dir, strings.NewReader(""), &out); err != nil || !strings.Contains(*posted, "The full report") {
+	if _, _, err := publishCopy("yes", "ask", f.o.runner, "origin", p.dir, strings.NewReader(""), &out); err != nil || !strings.Contains(*posted, "The full report") {
 		t.Fatalf("comment later: %v, posted %q", err, *posted)
 	}
-	_, err := publishCopy("yes", "ask", f.o.runner, "origin", p.dir, strings.NewReader(""), &out)
+	_, _, err := publishCopy("yes", "ask", f.o.runner, "origin", p.dir, strings.NewReader(""), &out)
 	if err == nil || !strings.Contains(err.Error(), "comment posted") {
 		t.Errorf("a third time: %v", err)
 	}
@@ -360,7 +360,7 @@ func TestPublishLaterRefusesAnUncheckedCopy(t *testing.T) {
 			var out strings.Builder
 			p := preparePublish(f.o, []*report{f.rep}, nil, &out)
 			tc.change(t, p)
-			_, err := publishCopy("yes", "ask", f.o.runner, "origin", p.dir, strings.NewReader(""), &out)
+			_, _, err := publishCopy("yes", "ask", f.o.runner, "origin", p.dir, strings.NewReader(""), &out)
 			if !errors.Is(err, errNotPublished) || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("err %v, want %q", err, tc.want)
 			}
@@ -429,7 +429,7 @@ func TestPublishRefusesAnotherRemote(t *testing.T) {
 	var out strings.Builder
 	p := preparePublish(f.o, []*report{f.rep}, nil, &out)
 	remoteURLOf = func(string, string, bool) string { return "git@github.com:Someone/else.git" }
-	_, err := publishCopy("yes", "no", f.o.runner, "origin", p.dir, strings.NewReader(""), &out)
+	_, _, err := publishCopy("yes", "no", f.o.runner, "origin", p.dir, strings.NewReader(""), &out)
 	if !errors.Is(err, errNotPublished) || !strings.Contains(err.Error(), "does not push") || strings.Contains(remoteTree(t, bare), "pr-7") {
 		t.Errorf("err %v", err)
 	}
@@ -441,7 +441,7 @@ func TestPublishShowsTheCommentFirst(t *testing.T) {
 	var out strings.Builder
 	p := preparePublish(f.o, []*report{f.rep}, nil, &out)
 	out.Reset()
-	if _, err := offerPublish("ask", "ask", f.o, p, strings.NewReader("n\n"), &out); err != nil {
+	if _, _, err := offerPublish("ask", "ask", f.o, p, strings.NewReader("n\n"), &out); err != nil {
 		t.Fatal(err)
 	}
 	got := out.String()

@@ -30,14 +30,14 @@ How work is built and merged: `docs/PROCESS.md`.
     in the PR description.
   - Never post upstream issues to shazow/apron without the user approving the text.
 - Use the `spec-architect` subagent to review each increment PR against the spec
-  before committing it, and for any bug involving reconnects, history, or snapshots.
+  before it opens, and for any bug involving reconnects, history, or snapshots.
 
 ## Commands
 
 ```sh
 git submodule update --init         # fetch the spec
 go build ./...                      # build
-go test ./...                       # unit tests (must be green before any commit)
+go test ./...                       # unit tests (must be green before any push)
 go test -race ./...                 # run before every PR
 make check                          # most of CI's checks (gofmt, tidy, vet, test -race, golangci-lint, govulncheck, hooktest) and the .md line length, before every PR
 make handcheck PR=<n>               # a PR's hand-check scenarios, inside rex; builds and runs the PR's code as you (handcheck/README.md)
@@ -104,8 +104,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
   the `brief-to-pr` workflow the planner starts: one Sonnet builder agent
   in the branch's worktree, then the checks, the reviews and their fixes
   in agents. A question never ends a run (docs/PROCESS.md, "The
-  workflow", rule 1). When the run returns, the same session goes on
-  with `pr-ready`. The slice-build chain was parked on
+  workflow", rule 1). When the run returns, the session hands off and
+  `pr-ready` goes on in a fresh session. The slice-build chain was parked on
   2026-12-14 and its machinery removed; its design is archived in
   docs/chain/.
 - Reviews depend on the kind of PR, on the full branch diff against

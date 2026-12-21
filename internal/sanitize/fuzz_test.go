@@ -266,7 +266,23 @@ func FuzzEscapeRanges(f *testing.F) {
 			if r[0] < end || r[1] <= r[0] || r[1] > len(s) {
 				t.Fatalf("EscapeRanges(%q) = %v", s, rs)
 			}
+			for i := end; i < r[0]; i++ {
+				if n := EscapeLen(s, i); n != 0 {
+					t.Fatalf("EscapeLen(%q, %d) = %d outside every range %v", s, i, n, rs)
+				}
+			}
+			if n := EscapeLen(s, r[0]); n != r[1]-r[0] {
+				t.Fatalf("EscapeLen(%q, %d) = %d, want %d", s, r[0], n, r[1]-r[0])
+			}
+			if k := StringIntro(s, r[0]); k > 0 && k+StringLen(s[r[0]+k:]) != r[1]-r[0] {
+				t.Fatalf("StringIntro(%q, %d) = %d and StringLen = %d, want %d in all", s, r[0], k, StringLen(s[r[0]+k:]), r[1]-r[0])
+			}
 			end = r[1]
+		}
+		for i := end; i < len(s); i++ {
+			if n := EscapeLen(s, i); n != 0 {
+				t.Fatalf("EscapeLen(%q, %d) = %d outside every range %v", s, i, n, rs)
+			}
 		}
 		in := strings.Count(strings.ToValidUTF8(s, "\uFFFD"), escMark)
 		if got := strings.Count(Block(s).String(), escMark); got != in+len(rs) {
@@ -287,6 +303,24 @@ func TestEscapeRanges(t *testing.T) {
 	} {
 		if got := EscapeRanges(tc.in); !slices.Equal(got, tc.want) {
 			t.Errorf("EscapeRanges(%q) = %v, want %v", tc.in, got, tc.want)
+		}
+	}
+}
+
+// TermLen is the terminator StringLen ends a control string's body at.
+func TestTermLen(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want int
+	}{
+		{"\x07x", 1}, {"\x18", 1}, {"\x1a", 1}, {"\x1b\\x", 2}, {"\x1b]", 0}, {"\x1b", 0},
+		{"\u009cx", 2}, {"\xc2", -1}, {"\u009d", -1}, {"\n", -1}, {"a", -1}, {"\\", -1},
+	} {
+		if got := TermLen(tc.in, 0); got != tc.want {
+			t.Errorf("TermLen(%q, 0) = %d, want %d", tc.in, got, tc.want)
+		}
+		if n := StringLen(tc.in); tc.want >= 0 && n != tc.want {
+			t.Errorf("StringLen(%q) = %d, want %d", tc.in, n, tc.want)
 		}
 	}
 }

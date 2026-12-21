@@ -827,6 +827,40 @@ func TestLoadMouse(t *testing.T) {
 	}
 }
 
+// up_edits_last (slice M3.5a3, B9): true or false; unset is nil (false),
+// and another value is refused with its key.
+func TestLoadUpEditsLast(t *testing.T) {
+	dir := cfgDir(t)
+	path := filepath.Join(dir, ConfigFile)
+	for _, tc := range []struct {
+		file string
+		want string // "nil", "true" or "false"
+		bad  bool
+	}{
+		{"", "nil", false},
+		{"up_edits_last = true\n", "true", false},
+		{"up_edits_last = false\n", "false", false},
+		{"up_edits_last = \"yes\"\n", "", true},
+		{"up_edits_last = 1\n", "", true},
+	} {
+		write(t, path, tc.file, 0o600)
+		c, err := LoadSettings(dir)
+		if tc.bad {
+			if err == nil || !strings.Contains(err.Error(), "up_edits_last must be true or false") {
+				t.Errorf("%q: %v", tc.file, err)
+			}
+			continue
+		}
+		got := "nil"
+		if c.UpEditsLast != nil {
+			got = fmt.Sprint(*c.UpEditsLast)
+		}
+		if err != nil || got != tc.want || len(c.Unknown) > 0 {
+			t.Errorf("%q: UpEditsLast %s, Unknown %q, %v", tc.file, got, c.Unknown, err)
+		}
+	}
+}
+
 // pad returns head, then comment lines, then tail, with the comment
 // lines making exactly size bytes before tail: a cut at size ends on a
 // line break, so the part before it still parses.

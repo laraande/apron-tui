@@ -29,6 +29,9 @@ func (m *Shell) status(w int) line {
 	if top == modeInput && m.replying() {
 		badgeText = m.replyBadge() // M3.4a1, B1, B7
 	}
+	if top == modeInput && m.editing() {
+		badgeText = "EDIT" // M3.5a2, B4
+	}
 	badge := glyph(" "+badgeText+" ", badgeStyle(top))
 	if m.asking() {
 		return m.askStatus(w, badge)
@@ -187,6 +190,11 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 		hints = []string{"Esc back"}
 	}
 	hintSt := stFaint
+	if more := m.moreOnStatus(top, note); more != "" {
+		// The compact layout has no rule to carry the count of the
+		// draft's rows out of view: it takes the key hint's place.
+		hints, hintSt = []string{more}, stWarn
+	}
 	if a := m.away(); a != "" {
 		// Not attended (the M2.2f mockup's decision 3A), in every mode.
 		hints, hintSt = []string{a + g.sep + "not marking read" + g.sep + "any key", a + g.sep + "any key", a}, stWarn
@@ -213,6 +221,9 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 	rooms := len(m.order) > 0
 	switch top {
 	case modeSwitch:
+		if m.picking() {
+			return []string{"Enter move" + g.sep + "Esc close"} // M3.5a4
+		}
 		return []string{"Enter go" + g.sep + "Esc close"}
 	case modeHistory:
 		// B9, as the switcher's (slice M2.3e).
@@ -242,6 +253,10 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		// The completion popup (slice M3.1c1, B13): the badge stays INSERT;
 		// the hint wins over a notice's.
 		return []string{g.up[:len(g.up)-1] + g.down[:len(g.down)-1] + " move" + g.sep + "Enter choose" + g.sep + "Esc close"}
+	}
+	if top == modeInput && m.editing() {
+		// M3.5a2, B4: in place of INSERT's hint.
+		return []string{"Enter save" + g.sep + "Esc cancel", "Esc cancel"}
 	}
 	if top == modeInput && m.replying() {
 		// M3.4a1, B8: in place of INSERT's hint.
@@ -425,6 +440,21 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		}
 	}
 	fitHint()
+	if more := m.moreOnStatus(top, note0(left)); !withHint && more != "" && len(hints) == 1 && hints[0] == more &&
+		left.reason.Width() == 0 && left.tail.Width() == 0 && left.stateWhy.Width() == 0 {
+		// The draft's count (compact layout) is worth more than the
+		// name and the guest mark: they go from the right until it fits
+		// beside the state and the badge. Never a reason or `Ctrl+T
+		// now`, which go with the name: with one of them the count is
+		// the key hint, and gives way.
+		hint = more
+		for k := len(items) - 1; k >= 1; k-- {
+			if need(k, true) <= w {
+				n, withHint = k, true
+				break
+			}
+		}
+	}
 	if left.held && !withHint && (hintSt == stWarn || top == modeSelection) && items[0].Width() > heldShortHint(g).Width() {
 		// A warning, or the selected row's keys, is worth more than the
 		// held hint's long form: the short one leaves it room (K1 of PR
@@ -617,3 +647,24 @@ func stateText(s server) string {
 	}
 	return s.state.String()
 }
+
+// moreOnStatus is the count of the draft's rows out of view
+// (`↑ 2 more · ↓ 1 more`, inputMore) for the status bar's right side in the
+// compact layout, where the rule that shows it is gone; "" elsewhere, with
+// all rows in view, or where a hint of more weight stands: a menu's, the
+// completion popup's, a notice's. The away hint, a failed post's and a
+// line-feed warning come after it in statusHints and win over it.
+func (m *Shell) moreOnStatus(top mode, note bool) string {
+	if !m.compact() || m.welcome || m.menu != nil || m.compShown() || note {
+		return ""
+	}
+	switch top {
+	case modeInput, modeSelection, modeRooms:
+		return strings.TrimSpace(m.inputMore(m.width, m.height))
+	}
+	return ""
+}
+
+// note0 reports whether the status bar has a notice without a room, for
+// moreOnStatus.
+func note0(left statusParts) bool { return left.note.Width() > 0 }

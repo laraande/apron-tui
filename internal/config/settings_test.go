@@ -47,7 +47,7 @@ func TestTemplateEachLineLoads(t *testing.T) {
 			}
 			set := map[string]bool{"notify": c.Notify != nil, "notify_about": c.NotifyAbout != nil,
 				"away_after": c.AwayAfter != 0, "idle_after": c.IdleAfter != 0, "ascii": c.ASCII != nil, "mouse": c.Mouse != nil,
-				"return_key": c.ReturnKey != "", "input_history_mib": c.InputHistoryMiB != nil}
+				"return_key": c.ReturnKey != "", "input_history_mib": c.InputHistoryMiB != nil, "up_edits_last": c.UpEditsLast != nil}
 			if _, ok := set[s.Key]; !ok {
 				t.Fatalf("%s is not checked here: add it to set", s.Key)
 			}

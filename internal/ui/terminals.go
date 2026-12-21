@@ -87,8 +87,9 @@ var keySteps = []keyStep{
 	{"text6", "Type these 2 keys: 7p", stepText, []string{"7p"}, false},
 	// s (your status on a server's heading, M2.2h5), assumed like i.
 	{"text7", "Type these 2 keys: 8s", stepText, []string{"8s"}, false},
-	// S (the server panel, M2.4e1), assumed like i.
-	{"text8", "Type these 2 keys: 9S", stepText, []string{"9S"}, false},
+	// S (the server panel, M2.4e1) and M (the move's picker, M3.5a4),
+	// assumed like i.
+	{"text8", "Type these 3 keys: 9SM", stepText, []string{"9SM"}, false},
 	// Extras (§8.3 "Extra, where the terminal reports it").
 	{"shift+enter", "Press Shift+Return", stepKey, []string{"shift+enter"}, false},
 	{"alt+enter", "Press Alt+Return (Option+Return on a Mac)", stepKey, []string{"alt+enter"}, false},

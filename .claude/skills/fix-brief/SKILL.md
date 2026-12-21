@@ -95,9 +95,14 @@ Kind: fix
 ## Symptom
 
 What goes wrong, where (`uiState.Close`, `cmd/apron-tui/state.go`), how it
-was found, and its severity. It names, by its title, each
-`docs/BACKLOG.md` Bugs entry the fix closes (`fix-session` hides an
-entry by it). Any context the builder needs (why this is the
+was found, and its severity. It names, by its whole title in double
+quotes, each `docs/BACKLOG.md` Bugs entry the fix closes
+(`fix-session` hides an entry by it, and the run's checks fail while
+`check_brief.py --closed` finds it still listed: the fix removes it).
+One it closes only in part, which stays (updated), is followed by
+`(in part)`; a related entry it does not close is named in another
+section.
+Any context the builder needs (why this is the
 last write) goes here: nothing comes between the header and this section.
 
 ## Reproducing test
@@ -199,8 +204,8 @@ are):
 - **Build** as slice-brief's step 5 says: the planner starts the
   `brief-to-pr` workflow with `kind` `fix`, the fix's worktree, the
   brief's path, the base and `spec` (no `pr`), and when it returns
-  goes on with pr-ready, "After a workflow run", in the same session
-  (or the next, after a handoff at about 150k tokens).
+  saves its result and hands off (a `built` run), so pr-ready, "After a workflow
+  run", goes on in the next session.
   A question never ends the run (docs/PROCESS.md, "The workflow",
   rule 1). The builder's rules (`.claude/agents/builder.md`) hold here
   too, and so does the hook that holds the protected paths for every

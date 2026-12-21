@@ -174,7 +174,7 @@ func (m *Shell) switchJoined(q []rune) []match {
 // joined (B1, B5): live, with rooms.
 func (m *Shell) listsNotJoined(i int) bool {
 	s := &m.servers[i]
-	return s.live && s.hasRooms
+	return !m.refused(s, gaListRooms) && s.hasRooms
 }
 
 // groupState is what server i's listing adds to the switcher (B5): a note
@@ -226,6 +226,9 @@ func (m *Shell) groupRooms(i int, q []rune, joined map[roomRef]bool) []match {
 // then not joined, B4) and the rows with the heading, the states and the
 // dim rows (B2, B5, B6, B7).
 func (m *Shell) switchList() (stops []match, items []swItem) {
+	if m.picking() {
+		return m.moveList() // M3.5a4, B3
+	}
 	m.switchMatched = 0
 	q := []rune(strings.ToLower(string(m.query)))
 	joined := m.switchJoined(q)
@@ -344,6 +347,7 @@ func (m *Shell) askNotJoinedAll() {
 // openSwitcher pushes the switcher with an empty query.
 func (m *Shell) openSwitcher() {
 	m.push(modeSwitch)
+	m.move = nil
 	m.query, m.switchKeyed, m.switchSeen = nil, false, false
 	m.askNotJoinedAll() // B1
 }
@@ -356,6 +360,7 @@ func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	case "esc", "ctrl+k":
 		// Esc rule 1; Ctrl+K closes the switcher too (§8.2).
 		m.pop()
+		m.move = nil
 		return nil
 	case "enter":
 		// The rows are worked out again here (B11), and Enter goes to the
@@ -370,7 +375,11 @@ func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 			return m.switchGone(ms, want, ok)
 		}
 		mt := ms[k]
+		picker := m.picking()
 		m.pop()
+		if picker {
+			return m.moveEnter(mt) // M3.5a4, B4
+		}
 		if mt.listed {
 			return m.switchJoin(mt)
 		}
@@ -436,7 +445,7 @@ func (m *Shell) switchChosen(stops []match) (switchKey, bool) {
 // so, as d3's join does (B11); else the ▶ goes to the first room (B8),
 // drawn by the next frame, and nothing is sent.
 func (m *Shell) switchGone(stops []match, want switchKey, ok bool) tea.Cmd {
-	if i := want.ref.srv; ok && want.listed && i >= 0 && i < len(m.servers) && m.joinSignedOut(&m.servers[i]) {
+	if i := want.ref.srv; ok && want.listed && i >= 0 && i < len(m.servers) && m.refused(&m.servers[i], gaJoin) {
 		m.pop()
 		return m.switchJoin(match{row: sideRow{ref: want.ref}, listed: true})
 	}
@@ -453,7 +462,7 @@ func (m *Shell) switchJoin(mt match) tea.Cmd {
 		m.pop() // as Enter on a joined room (cursorGo)
 	}
 	i := mt.row.ref.srv
-	if i < 0 || i >= len(m.servers) || m.joinSignedOut(&m.servers[i]) {
+	if i < 0 || i >= len(m.servers) || m.refused(&m.servers[i], gaJoin) {
 		name := "no server to send to"
 		if i >= 0 && i < len(m.servers) {
 			name = m.servers[i].name().String() + " is not signed in"
@@ -471,6 +480,9 @@ func (m *Shell) switchJoin(mt match) tea.Cmd {
 func (m *Shell) switchHeight(n int) int {
 	if len(m.query) == 0 {
 		return n
+	}
+	if m.picking() {
+		return max(len(m.moveStops(m.move.from, nil)), n)
 	}
 	all := len(m.order)
 	for i := range m.servers {
@@ -490,9 +502,10 @@ func (m *Shell) switchHeight(n int) int {
 // screen above the status bar.
 type switchGeom struct {
 	box               bool
-	left, top, bw, bh int // the box with its borders
-	inner, list       int // the content's width; rows of the list
-	col, row0         int // the content's first cell
+	left, top, bw, bh int  // the box with its borders
+	inner, list       int  // the content's width; rows of the list
+	noRule            bool // no rule under the query: it gave way to a row of the list
+	col, row0         int  // the content's first cell
 }
 
 func (m *Shell) switchGeom(w, h, n int) switchGeom { return popupGeom(w, h, n, 0) }
@@ -502,7 +515,14 @@ func (m *Shell) switchGeom(w, h, n int) switchGeom { return popupGeom(w, h, n, 0
 func popupGeom(w, h, n, extra int) switchGeom {
 	avail := h - 1 // above the status bar
 	if w < narrowWidth || avail < 2+2+1+2+extra {
-		return switchGeom{inner: w - 2, list: max(avail-2-extra, 0), col: 1}
+		g := switchGeom{inner: w - 2, list: max(avail-2-extra, 0), col: 1}
+		if g.list < 1 {
+			// With no room for a row of the list (the history's with a
+			// draft on a 4-row screen), the rule under the query gives way
+			// to one (fix-short-screen-compact-layout, F5).
+			g.list, g.noRule = max(avail-1-extra, 0), true
+		}
+		return g
 	}
 	bw := min(w-6, switchBoxMax)
 	list := min(switchRowsMax, avail-6-extra, max(n, 1))
@@ -513,14 +533,27 @@ func popupGeom(w, h, n, extra int) switchGeom {
 	return g
 }
 
+// switchTitle is the switcher's title before the query: the picker of a
+// move's is `Move to ` (M3.5a4, B3).
+func (m *Shell) switchTitle() string {
+	if m.picking() {
+		return "Move to "
+	}
+	return "Go to "
+}
+
 // switchRows draws the switcher's content: the query, a rule, and the list
 // rows (the stops, the heading and the dim rows of switchList), scrolled so
 // that the ▶ is in view.
 func (m *Shell) switchRows(g switchGeom, stops []match, items []swItem) []line {
 	gl := m.glyphs()
 	w := g.inner
-	q := sanitize.Tail(string(m.query), w-len("Go to ")-1)
-	out := []line{line{glyph("Go to ", stBold), sp(q, stPlain)}.fit(w), {glyph(strings.Repeat(gl.hrule, w), stFaint)}}
+	title := m.switchTitle()
+	q := sanitize.Tail(string(m.query), w-len(title)-1)
+	out := []line{line{glyph(title, stBold), sp(q, stPlain)}.fit(w)}
+	if !g.noRule {
+		out = append(out, line{glyph(strings.Repeat(gl.hrule, w), stFaint)})
+	}
 	sel := m.selIndex(stops)
 	at, n := 0, 0 // the item the ▶ is on; the stops passed
 	for k, it := range items {
@@ -677,8 +710,9 @@ func (m *Shell) overlaySwitch(out []line, w, h int) *tea.Cursor {
 	if m.switchDrawnAny {
 		m.switchDrawn = stops[m.selIndex(stops)].key()
 	}
-	q := sanitize.Tail(string(m.query), g.inner-len("Go to ")-1)
-	return tea.NewCursor(g.col+len("Go to ")+q.Width(), g.row0)
+	title := m.switchTitle()
+	q := sanitize.Tail(string(m.query), g.inner-len(title)-1)
+	return tea.NewCursor(g.col+len(title)+q.Width(), g.row0)
 }
 
 // drawPopup draws blk in the switcher's box g, or over the whole screen

@@ -6,7 +6,7 @@ What is done, what is being built now, and what comes next, measured against
 - `docs/DESIGN.md` §12 says what "done" means: the acceptance criteria.
 - This file says who does it, when, and the status of each criterion.
 - `NOTES.md` holds the spec questions. `docs/BACKLOG.md` holds the work
-  outside the milestones: bugs, requests, and what comes after M5.
+  outside the milestones: bugs, requests, and what comes after M7.
 - `CLAUDE.md` holds the rules for doing the work.
 
 **Keeping it current.** Before an increment that is built in slices starts,
@@ -87,7 +87,7 @@ and adds something the user can run or check.
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | done |
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | done |
 | **M2.5** | Tooling, alongside the M2 review and the first M3 PRs (it holds neither back): the docs describe how work is done now (`docs/PROCESS.md`); the parked slice-build chain's machinery removed; the gaps it left closed; a thin workflow from a brief to an open PR (`docs/TOOLING.md`, "Now") — sliced | One real backlog bug goes from its fix brief to an open PR in a single run | done |
-| **M3.1** | After the M2 review (see Next). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands and completion; rooms not joined, `/join` and `/leave` — sliced | Each feature as it lands | done |
+| **M3.1** | After the M2 review (done, #361). One PR per slice, checkpoints first: checkpoints (saved, not resumed); commands and completion; rooms not joined, `/join` and `/leave` — sliced | Each feature as it lands | done |
 | **M3.2** | Room management: `/create`, `/create-private`, `/rename`, `/topic`, `/invite`, `/remove` (DESIGN §8.15) — sliced | `/create` a room and rename it | done |
 | **M3.3** | Mentions: `@` completion and `body.mentions` — sliced | Mention someone; their client counts it | done |
 | **M3.4** | Replies: `r`, the reply bar, long messages folded — sliced | Reply to a message | done |
@@ -99,7 +99,7 @@ and adds something the user can run or check.
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log`, `/server` — sliced | Copy a message link | next |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
 | **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
-| **M5** | `pipe`; `send`; `login --qr` (in M2 instead if OSC 52 doesn't reach the phone); the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
+| **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
 | **M7** | Pi performance and compatibility: M5's owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6's load mode (see Next) — sliced | Run the load scenarios on the Pi; each budget's number is in its PR | next |
 
@@ -419,8 +419,10 @@ Tooling row. Inside this milestone tooling PRs are the planned work
 
 Done when row d's acceptance run passed (#310): one real backlog bug
 went from its fix brief to an open PR in a single run. The optional
-row e merged as #318 on 2026-12-15. The workflow's trial over three
-slices runs on the first M3 slices (Next).
+row e merged as #318 on 2026-12-15. The workflow's trial over the
+first three M3 slices passed, so the workflow stays: runs 1 and 3 ran
+through (#362, #368), and run 2 stopped on the planner's commit, not
+the workflow's tooling (#366), so the result holds however it counts.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
@@ -434,11 +436,11 @@ slices runs on the first M3 slices (Next).
 
 Agreed 2026-12-16 (the user), after the M2 review (done, #361), as
 one increment with rows a to o; on 2026-12-18 rows e to o became the
-increments M3.2 to M3.11 (the user; "Planned: M3.3 to M3.11"), so M3.1
+increments M3.2 to M3.11 (the user; "Planned: M3.6 to M3.11"), so M3.1
 holds a to d. Item numbers are those of "Design coverage", M3. Each slice
 is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
 row's scope is its own PR, merged before that slice starts. The
-workflow's trial (M2.5, Next) runs on a, b1 and b2.
+workflow's trial (M2.5) ran on a, b1 and b2, and passed.
 Row b was split in three on 2026-12-16 (the user); b2's command log
 became b4 the same day. Row c was split in three on 2026-12-17 (the
 user): c1 the popup and `/`, c2 `#` and `:`, c3 the server's commands.
@@ -565,6 +567,7 @@ M3.5a's.
 | #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
 | #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
+| #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
 
 ## Now: M3.5, edit and delete
 
@@ -603,10 +606,10 @@ focused room's server lists `edit` (hidden before its server frame);
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** saves | The outbox's save write (DESIGN §5.4): edit, delete and move, an intent holding the fields it sets and its base `log_id`; step 1 holds, step 2 `changed meanwhile`; built from the latest snapshot, every client field but `ext`, embeds by `embed_id`, a bare `reply_to` (spec 4.4, 4.13); never `ext`; it fails as a post does (`Unavailable` and `NoEdit` are new causes). No UI | item 4 (an edit sends no `ext`; `ext:settings`: M3.8a) [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | in review; brief `docs/briefs/M3.5a1.md`; closes item 4 (`ext`), item 5 (edit), item 19 (3 fixtures and `request-errors.json`'s editMessage) | #494 |
-| **a2** edit | After a1. `e` and the EDIT mode: the text loaded with no bidi control, Enter saves, Esc brings the draft back; refused while an embed is live (DESIGN §8.6); the `changed meanwhile` row, `e` editing again on the current text; keys hidden in the help without a capability, `e` the first | item 1 (hidden by capability; `d`'s row a3's, `M`'s a4's) [UX-N-c]; item 9 (edit load); item 12 (the edit golden) | planned | |
-| **a3** delete | After a2. `d` with its confirm `Delete this message? y/N`, hidden without `edit`; `up_edits_last` in `config.toml` and README | item 12 (`up_edits_last`) [decision 1]; item 1's `d` row | planned | |
-| **a4** move | After a3. `M` in selection mode opens the switcher as a picker, `Move to…`; a save with the new `room_id`; hidden without `edit` | item 15 (moving a message); item 1's `M` row | planned | |
+| **a1** saves | The outbox's save write (DESIGN §5.4): edit, delete and move, an intent holding the fields it sets and its base `log_id`; step 1 holds, step 2 `changed meanwhile`; built from the latest snapshot, every client field but `ext`, embeds by `embed_id`, a bare `reply_to` (spec 4.4, 4.13); never `ext`; it fails as a post does (`Unavailable` and `NoEdit` are new causes). No UI | item 4 (an edit sends no `ext`; `ext:settings`: M3.8a) [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | done; brief `docs/briefs/M3.5a1.md`; closes item 4 (`ext`), item 5 (edit), item 19 (3 fixtures and `request-errors.json`'s editMessage) | #494 |
+| **a2** edit | After a1. `e` and the EDIT mode: the text loaded with no bidi control, Enter saves, Esc brings the draft back; refused while an embed is live (DESIGN §8.6); the `saving…` and failure rows (`changed meanwhile`, `e` editing again on the current text), the refusals' words; keys hidden in the help without a capability, `e` the first | item 1 (hidden by capability; `d`'s row a3's, `M`'s a4's) [UX-N-c]; item 9 (edit load); item 12 (the edit golden) | done; brief `docs/briefs/M3.5a2.md`; closes item 1's `e` row (hidden by capability) [UX-N-c], item 9 (edit load), item 12 (the edit golden) | #504 |
+| **a3** delete | After a2. `d` with its confirm `Delete this message? y/N`, hidden without `edit`; `up_edits_last` in `config.toml` and README | item 12 (`up_edits_last`) [decision 1]; item 1's `d` row | done; brief `docs/briefs/M3.5a3.md`; closes item 12 (`up_edits_last`) [decision 1], item 1's `d` row | #519 |
+| **a4** move | After a3. `M` in selection mode opens the switcher as a picker, `Move to…`; a save with the new `room_id`; hidden without `edit` | item 15 (moving a message); item 1's `M` row | in review; brief `docs/briefs/M3.5a4.md`; closes item 15 (moving a message), item 1's `M` row | #526 |
 
 ## Planned: M3.6 to M3.11
 
@@ -620,6 +623,11 @@ to its letter (`**a**`). Until then a row is labeled with its full id
 out. Item numbers are those of "Design coverage", M3.
 
 ### M3.6: reactions
+
+Before a, in its own refactor PR after M3.5a4: the outbox's step in
+named steps, a write's end in its write (docs/BACKLOG.md, from the
+2026-12-20 repo health review, #1), so `reactions` is one new write
+type.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
@@ -635,7 +643,7 @@ out. Item numbers are those of "Design coverage", M3.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M3.8a** read cursor sync | `read_message_id` through `activity` (DESIGN §4.5), sent whenever the server allows it, with no setting; counts survive a reconnect and a restart; other users' cursors ignored; N122 and N107 decided again; `server.ext.settings` read only with `ext:settings` (moved from M3.5a1). First commit: the Bugs entry "A read or mark made just before a log restart or account switch can be saved wrong" (the generation in `Unread`). No mockup | item 11 [P-n6 (cursors), N14]; item 4 (`ext:settings` ignored without it) [P-m7] | planned | |
+| **M3.8a** read cursor sync | `read_message_id` through `activity` (DESIGN §4.5), sent whenever the server allows it, with no setting; counts survive a reconnect and a restart; other users' cursors ignored; N122 and N107 decided again; `server.ext.settings` read only with `ext:settings` (moved from M3.5a1). No mockup | item 11 [P-n6 (cursors), N14]; item 4 (`ext:settings` ignored without it) [P-m7] | planned | |
 
 ### M3.9: presence: idle and typing
 
@@ -659,81 +667,8 @@ out. Item numbers are those of "Design coverage", M3.
 
 ## Next
 
-- **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
-  1. The M2 to M3 repo-health review of docs/health/README.md, by the
-     `repo-health` agent. The later steps start from its numbers and
-     recommendations (docs/health/2026-12-15-m2.md; its six recommendations
-     accepted 2026-12-15).
-  2. A design review by the `spec-architect` agent, briefed with DESIGN,
-     PROTOCOL.md and the open NOTES rows. It checks whether the package
-     boundaries of DESIGN §2 still hold (and the packages §2 does not list, such
-     as `debuglog`), where the code drifted from DESIGN, which interim answers
-     have piled up into design debt, and whether the reconnect and recovery
-     model is still the simplest that works. It also adds the rows of
-     `internal/debuglog` and `internal/out` to DESIGN §2's table, with what each
-     may import (the 2026-12-15 review, #6). It goes in `docs/reviews/`, beside
-     the earlier design reviews, with decisions for the user.
-  3. First, the refactors the 2026-12-10 repo health review accepted
-     (docs/health/2026-12-10-m2.4.md), one PR each, so the reviewers read the
-     result: **#2** `client/session.go` and `client/recover.go` split by topic
-     (about eight files) with a `client/doc.go` that traces a frame from the
-     socket to the screen and names which `ui` handler takes which event; a live
-     message decoded once (`messageFrame`, `applyMessage`, `liveApply`); one
-     classifier for a history reply and its waits (`historyReply`/`loadReply`,
-     `retryAfter`/`loadRetryAfter`, N65); with no slice branch open on `client`,
-     and the spec-architect review (reconnects, history). **#1** one set-up for
-     the commands before M5's `pipe` and `send`: `resolveServer`, `openDebug`,
-     `checkName` with an exported `sanitize.HasControl`, and
-     `persist.OpenPositions` for the UI's and `tail --resume`'s positions file
-     (`loadAccount` comes earlier, with the `tail --save` bug fix in
-     docs/BACKLOG.md Bugs); sign-in paths, so the conformance run. Then the two
-     the 2026-12-15 repo health review accepted (docs/health/2026-12-15-m2.md),
-     after the `client` split: **#2** `(*Shell).event` turned round, one switch
-     on the event type whose cases call named steps in order, in place of seven
-     type switches in seven files; the step order per event unchanged, and the
-     hand check of M2.3d (the in-UI sign-in's follow-up); its own PR. **#5** the
-     key dispatch (`key`, `escThenKey`, `do`, `escape`, `toInput`, `welcomeKey`)
-     moved from `ui/shell.go` to `ui/keymap.go` beside `bindings.go`, moves
-     only, in #2's PR or right after it. Then a code review of every package,
-     run as a Claude Code workflow (the Workflow tool) of under 10 agents, which
-     the user starts. One reviewer per group, each briefed on how its code is
-     used: `proto` and `store`; `client`; `auth`, `persist`, `config` and
-     `debuglog`; `sanitize`, `render`, `out` and `notify`; `ui`; `cmd/apron-tui`
-     and `cmd/apron-conform-adapter`. Packages that M2.3 and M2.4 add join their
-     group. Then one pass over the seams (client↔ui messages, store invariants,
-     every place server bytes come in), and one security pass against
-     CLAUDE.md's Security rules: tokens never logged and redacted in `--debug`,
-     files mode 0600, OAuth `state` and PKCE.
-  4. The fixes go in as small PRs, as any others. Done for every major
-     and medium finding (#340 to #357). The low Bugs entries of
-     docs/BACKLOG.md do not hold M3 back: they stay in the fix lane
-     (`/fix-session`) beside M3 (the user, 2026-12-16).
-  5. The design review's decisions (docs/reviews/design-m2.md) not yet
-     built. Decisions 4 and 5 are done (one request type, and the 16 MiB
-     read limit with one halving rule); 6 and 8 are standing rules for
-     M3. **Decision 1 (D-M1)**, before the checkpoints slice: the
-     session owns `R`, `C` and `T` through one injected store
-     (`Reads(user)`, `SetRead`, `SetCheckpoint`, and the copy of D§5.7
-     step 1); the UI keeps `active_room` only and gets the last run's
-     cursor in the `Unread` event; `tail` keeps `CheckpointMoved`;
-     `client` still imports no `persist`. It removes N132 and the merge
-     code in `ui/state.go`. Its own refactor PR, with the spec-architect
-     review (positions, reconnects). D-m3 (`Config.Checkpoints` reports
-     and seeds) goes into the checkpoints slice's brief. Decisions 2, 3
-     and 7 are docs/BACKLOG.md chores, each due before the M3 work it
-     names: "Sidebar rooms as one `RoomList` snapshot" (done, #380),
-     "The outbox takes every write" and "Import rules per package". The
-     M2 review is done when decision 1 is merged: done 2026-12-16
-     (#361).
-- **M2.5** The tooling milestone is done (Done, above): row d's
-  acceptance run passed (#310). The workflow's trial over three slices
-  runs on the first three M3 slices: the workflow stays if at least 2
-  of the 3 runs finish without a stop whose cause is its own tooling.
-  Each slice PR's Reviews names such a stop; fix runs don't count.
-- **M3.1** Sliced and in progress: the slice list is under "Now"
-  (agreed 2026-12-16).
 - **M4.x** Upload embeds (the card and `/upload`); append embeds, with `actions` embeds; VT pre-filter and terminal embeds; notifications; member list and status, with room descriptions.
-- **M5** `pipe`, `send` and `login --qr` (in M2 instead if OSC 52 doesn't reach the phone).
+- **M5** `pipe`, `send` and `login --qr`.
   With it, the phone hand checks owed from M2.2, M2.3 and M2.4, moved
   here from the M2 review on 2026-12-14 (the user): the whole UI on the
   phone (rex app); the phone boxes left open in #88, #90, #94, #96, #97
@@ -754,10 +689,10 @@ out. Item numbers are those of "Design coverage", M3.
   command names. Where it lives (a dev command, or a test that starts
   the binary) is decided when M6 is sliced: `fakeserver` works only
   inside a test today. M6 closes every row of DESIGN §9.10, and the load
-  mode reproduces the two Bugs entries that only a hostile server causes
-  ("On a server without `rooms`, the UI's room list grows without bound"
-  and "Status notifications and `rooms` toggles grow client state without
-  bound"), which stay in Bugs until then. **Done when** §9.10 has no rows
+  mode reproduces, as checks, the two bugs that only a hostile server
+  caused ("On a server without `rooms`, the UI's room list grows without
+  bound" and "Status notifications and `rooms` toggles grow client state
+  without bound", fixed in #444 and #453). **Done when** §9.10 has no rows
   left, each closed row with a test that counts the work (rows built,
   names sanitized, bytes), not time, and the load mode runs each §9.10
   case against the built binary.
@@ -793,7 +728,9 @@ places lists each part.
 7. Byte accounting and eviction, I1 after [S-M9, V-S-6]: done #10.
 8. Reaction totals by least `log_id` [P-n3]: done #7.
 9. Room record without `log_id` replaces [N2]: done #7.
-10. Sanitizer table and fuzz [decision 6, S-M2, V-S-3, S-M3, S-L8]: done #6, except "both marked look-alikes" [V-S-3], which needs the known users: open (M3, item 6).
+10. Sanitizer table and fuzz [decision 6, S-M2, V-S-3, S-M3, S-L8]: done #6;
+    "both marked look-alikes" [V-S-3], which needed the known users: done #480
+    (M3, item 6).
 11. `sanitize.URL` [S-M4]: done #6.
 12. No Charm import outside `ui`, `render`, `vtembed`, `notify`: done #5.
 
@@ -909,47 +846,52 @@ places lists each part.
 
 ### M3
 
-All open but item 9's view part; the slice each goes to is in brackets
-(the slice lists of "Done", "Now" and "Planned: M3.6 to M3.11"):
+Each done part is tagged with its PR, as in M2's list; the slice each
+open part goes to is in brackets (the slice lists of "Done", "Now" and
+"Planned: M3.6 to M3.11"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
-   b3; M3.5a2, a3, a4; M3.9b)
+   b3; M3.5a2, a3, a4; M3.9b) The `/...`, `//` and fallback rows of D§8.7: done
+   #368; the local rows: done #370; `e`: done #504.
 2. Mentions in `body.mentions`, look-alikes not [decision 8, UX-24, P-n4].
-   (M3.3a1)
-3. `@mallory` shown as `@mallory` [S-M1]. (M3.3a3)
+   (M3.3a1) Done #465.
+3. `@mallory` shown as `@mallory` [S-M1]. (M3.3a3) Done #480.
 4. Edit sends no `ext`; `ext:settings` ignored [P-m7]. (M3.5a1;
-   `ext:settings`: M3.8a)
+   `ext:settings`: M3.8a) `ext`: done #494.
 5. Queued edit and reaction against the current state; a lost edit result [P-M2,
-   V-P-6]. (M3.5a1 edit; M3.6a reaction)
+   V-P-6]. (M3.5a1 edit; M3.6a reaction) Edit: done #494.
 6. Completion with zero-width and look-alike IDs; look-alikes marked in the
    popup, the member list, and message text (also the M0 "both marked
    look-alikes" part) [V-S-3]. (M3.3a2 popup, a3 text; the member list: M4)
+   Popup: done #472; message text and M0's part: done #480.
 7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13]; `/keys`
    opens the help and the help lists the commands that run locally (rows
    with a `run`).
-   (M3.1b2 `/help`, `/keys`; M3.6a `:100`)
+   (M3.1b2 `/help`, `/keys`; M3.6a `:100`) `/help`, `/keys`: done #368.
 8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.10a)
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
-   (M3.1c2 completion; M3.5a2 edit load; M3.7a thread prefill; the view: done
-   #293, `TestViewGolden`)
+   (M3.1c2 completion; M3.5a2 edit load; M3.7a thread prefill) Completion: done
+   #373; edit load: done #504; the view: done #293 (`TestViewGolden`).
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
     S-L9]. (M3.10a)
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
     the thread mark from `T`: item 13. (M3.8a)
 12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13,
     decision 1, UX-N-e]. (M3.1c1 popup; M3.4a1 reply, a2 folding; M3.5a2 edit,
-    a3 `up_edits_last`; M3.6a picker; M3.7a thread title)
+    a3 `up_edits_last`; M3.6a picker; M3.7a thread title) Popup golden and keys:
+    done #372; reply: done #482; folding: done #488; edit: done #504.
 13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in
     `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
-    from `T` [P-m5]. (M3.1a)
+    from `T` [P-m5]. (M3.1a) Done #362.
 14. Rooms not joined, with commands: listed in the switcher and joined on Enter,
     with `rooms` (spec 4.2.1). (M3.1d2 `/leave`; M3.1d3 `/join`; M3.1d4
-    open once joined; M3.1d5 switcher)
+    open once joined; M3.1d5 switcher) Done #394, #399, #407, #412.
 15. Room management, with commands: create, rename, describe, add and remove
     people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4;
     open: N124, N126). (M3.2a2 create; a3 rename, describe; a4 add, remove;
-    a5 lookup by name; moving a message: M3.5a4)
+    a5 lookup by name; moving a message: M3.5a4) All but moving a message: done
+    #433, #440, #451, #457.
 16. Idle status with `status` (spec 4.5.3, N107). (M3.9a)
 17. Links: copy a room or message link without the address's query (spec A.4;
     open: N125); `/log` or `/server`; `#room_id` with its title (spec A.3).
@@ -958,9 +900,13 @@ All open but item 9's view part; the slice each goes to is in brackets
     UX-N-f). (M3.11a)
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
     `status.json`'s idle cases. (M3.1b2, d1; M3.2a1, M3.3a1, a3, M3.5a1, M3.6a,
-    M3.7a, M3.9a, M3.9b: each slice's row names its fixtures)
+    M3.7a, M3.9a, M3.9b: each slice's row names its fixtures) `commands.json`
+    and `request-errors.json`'s command: done #368; join and leave: done #384;
+    `rooms.json` and createRoom: done #419; `membership.json`'s members: done
+    #465; `users.json`: done #480; `message-saves.json`, `ext-merge.json`,
+    `ext-without-capability.json` and editMessage: done #494.
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a OSC 52; M3.1c1 `Esc`
-    delay)
+    delay) `Esc` delay: done #372.
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4
@@ -1002,4 +948,4 @@ All open, for M5:
 8. Retry with the same `id`; delete-and-repost [P-m10, N18].
 9. Output copied locally; `Ctrl+C`; exit status [UX-26].
 10. `send` with text and files [S-M7, D3].
-11. `login --qr`, or in M2 if OSC 52 doesn't reach the phone (D§7.3, UX-2; added 2026-12-11, from the same pass).
+11. `login --qr` (D§7.3, UX-2; added 2026-12-11, from the same pass).

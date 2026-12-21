@@ -13,6 +13,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/notify"
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -105,6 +106,9 @@ type Options struct {
 	// without keyboard enhancements, a \n from the keyboard sends, as
 	// Return does (input.go).
 	ReturnLF bool
+	// UpEditsLast is config.toml's up_edits_last (docs/DESIGN.md §8.14,
+	// slice M3.5a3, B9): Up in an empty input edits your newest message.
+	UpEditsLast bool
 	// Accounts signs in from inside the UI and connects the servers it
 	// asked about (signin.go, slice M2.3d2); nil: neither.
 	Accounts *Accounts
@@ -237,7 +241,17 @@ type server struct {
 	// cmds are the commands in the outbox, by key, for their echoes
 	// (outbox.go).
 	cmds map[uint64]cmdNote
-	live bool // the connection is live
+	// saidDropped: the rowless entries said and dropped, failed or at
+	// their stall, that an event still lists (a session event in
+	// flight); they are said once.
+	saidDropped map[uint64]bool
+	// roomlessHeld: a roomless command was dropped at its stall, or failed
+	// after a write with no answer of the server's, and the server has
+	// answered no roomless command
+	// since; its late answer may still come, so no roomless notice is
+	// linked to a command (N145).
+	roomlessHeld bool
+	live         bool // the connection is live
 	// youID and youName are yours, from the latest sign-in: a room's
 	// people are told apart from you (N86).
 	youID, youName string
@@ -279,6 +293,24 @@ type server struct {
 	// outbox is its outbox as the session last sent it (outbox.go, slice
 	// M2.3b2): the posts that wait, in the order sent.
 	outbox []client.OutboxEntry
+	// saveBases are the bases of the edits, deletes and moves saved in this run, by outbox
+	// key (edit.go, M3.5a2 B11): `e edit again` on a failed one keeps it,
+	// so a change made meanwhile is still told. Kept while the key is in
+	// the outbox.
+	saveBases map[uint64]store.Message
+	// saveBodies are the deletes' and moves' bases decoded, by outbox key (delete.go,
+	// M3.5a3 B7): decoded once for the bottom row. Kept while the base is.
+	saveBodies map[uint64]*proto.Message
+	// saveMoves are the destinations of the moves saved in this run, by
+	// outbox key (move.go, M3.5a4 B6): as the picker named them, kept
+	// while the key is in the outbox.
+	saveMoves map[uint64]string
+	// discarded are the keys the shell took out of the outbox itself
+	// (dropOut), kept until an event lacks them: an event the session
+	// sent before the discard can bring the entry back, and the next
+	// one's lack of it is no move that is done (movesDone, found in the
+	// second code review).
+	discarded map[uint64]bool
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -301,6 +333,19 @@ type Shell struct {
 	// reply is the current draft's reply (reply.go, M3.4a1 B1); replyCopies
 	// are the targets' copies of the replies in the outbox (B5, B9).
 	reply *replyDraft
+	// edit is the current draft's edit, nil for none (edit.go, M3.5a2 B5);
+	// editSave stands in for the session's EditMessage in tests.
+	edit     *editDraft
+	editSave func(i int, base store.Message, text string, mentions *[]string) (uint64, error)
+	// deleteSave stands in for the session's DeleteMessage in tests
+	// (delete.go, M3.5a3).
+	deleteSave func(i int, base store.Message) (uint64, error)
+	// move is the move whose picker is open, moveSave stands in for the
+	// session's MoveMessage in tests, and movedWait are the moves that
+	// are done and whose message the view still holds (move.go, M3.5a4).
+	move      *moveState
+	moveSave  func(i int, base store.Message, room string) (uint64, error)
+	movedWait []movedNote
 	// unfolded are the messages unfolded in this run, by room and key
 	// (fold.go, M3.4a2 B5); foldBack the view before the last unfold.
 	unfolded    map[foldKey]bool
@@ -764,6 +809,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		if msg.at.Equal(m.connDue) {
 			m.connDue = time.Time{} // Update asks for the next
 		}
+	case movedTick:
+		return m.movedSettle(msg.at)
 	case noticeTick:
 		if m.notice != nil && m.notice.at.Equal(msg.at) {
 			m.notice = nil

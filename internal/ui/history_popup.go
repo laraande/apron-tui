@@ -204,14 +204,18 @@ func (m *Shell) histGeom(w, h int) switchGeom {
 	return popupGeom(w, h, m.histView().total, extra)
 }
 
-// historyRows draws the popup's content: the query, a rule, the list
+// historyRows draws the popup's content: the query, a rule (unless
+// g.noRule), the list
 // rows, scrolled so that the ▶ is in view, and with a draft, the line
 // that says Enter replaces it.
 func (m *Shell) historyRows(g switchGeom) []line {
 	gl := m.glyphs()
 	w := g.inner
 	q := sanitize.Tail(string(m.histQuery), w-len(histLabel)-1)
-	out := []line{line{glyph(histLabel, stBold), sp(q, stPlain)}.fit(w), {glyph(strings.Repeat(gl.hrule, w), stFaint)}}
+	out := []line{line{glyph(histLabel, stBold), sp(q, stPlain)}.fit(w)}
+	if !g.noRule {
+		out = append(out, line{glyph(strings.Repeat(gl.hrule, w), stFaint)})
+	}
 	ms := m.histMatches()
 	m.histSel = min(m.histSel, max(len(ms)-1, 0))
 	first := max(0, m.histSel-g.list+1)

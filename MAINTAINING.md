@@ -33,7 +33,7 @@ the Makefile, `tools/`, process docs). Work reaches them from four places:
 | Source | How it arrives |
 |---|---|
 | Something odd seen while using apron-tui | the `bug-report` skill reads the logs and code and drafts an entry |
-| A review finding not fixed in its PR | listed under "Deferred" in that PR, and drafted as an entry (or, for a known gap, a row of docs/DESIGN.md §9.10) |
+| A review finding not fixed in its PR | listed under "Deferred" in that PR, and filed or not as the `pr-ready` skill's step 3 says: an entry or a row of docs/DESIGN.md §9.10, or, for a low bug it leaves unfiled, its why in the PR's Reviews |
 | An idea or request, from anyone | an entry drafted by hand |
 | A tooling problem a run or PR ran into | an entry in `docs/TOOLING.md`, or one more hit on an existing one, where the `handoff` skill's step 4 puts it |
 
@@ -70,7 +70,8 @@ comment. Only the maintainer moves an issue into Ready.
 
 ## Scheduling: what is worked next
 
-- **Bugs** first, by severity, unless one waits on a slice.
+- **Bugs** first, in the order `fix-session` lists them (its step 1:
+  by severity, with the hold until M3 ends), unless one waits on a slice.
 - **Planned work** follows `docs/PLAN.md`: one increment at a time, the
   next starting when the last is merged. Before a sliced increment
   starts, the maintainer agrees its slice list (CLAUDE.md, "Milestones
@@ -81,8 +82,8 @@ comment. Only the maintainer moves an issue into Ready.
 - **Tooling items** come from the Now section of `docs/TOOLING.md`,
   under the rules in its header. `tools-session` lists them, and the
   maintainer picks one when a session is free for tooling. Product
-  bugs come from the Bugs section of `docs/BACKLOG.md`: `fix-session`
-  lists them the same way.
+  bugs come from the Bugs section of `docs/BACKLOG.md`, as `fix-session`
+  lists them (its step 1).
 - **At each milestone boundary** (a milestone's last increment
   merged: `docs/TOOLING.md`'s header) the maintainer grooms the tooling
   backlog: a parked entry that no run or PR hit again since the last
@@ -118,14 +119,19 @@ below says what ran and what it found. The maintainer checks:
 1. **The findings were triaged as pr-ready, step 3, says**: by kind
    and impact, not by the reviewer's label.
 2. **The nits stayed within that step's budget.**
-3. **Each deferred bug has its entry** (or its known-gap row), where
-   that step puts it.
+3. **Each bug not fixed was filed or not as that step says**: its
+   entry, its known-gap row, or its why in Reviews.
 4. **What to try by hand.** For UI changes, the hand-check report
    (`make handcheck PR=<n>`); otherwise the steps the description gives.
    `make handcheck PR=<n>` builds and runs the PR's code as your user
    (it can read your files, though its config and state start empty):
-   read an outside contributor's diff before running it. When you are
-   done reading, `make handcheck-close PR=<n>` stops its server.
+   read an outside contributor's diff before running it. When every
+   check passed, the run closes its window and stops its server once
+   its report is on Pages and its comment posted, so do any by-hand
+   steps before you answer yes to its publish question. In every other
+   case (a failed check, a no, no comment, a run that can't be
+   published, a failed push or comment), `make handcheck-close PR=<n>`
+   does, when you are done reading.
 5. **CI is green**: `ci-ok` and `codeql-ok` are required. A docs-only PR
    runs archtest alone, and a planning-file PR archtest and the tests
    that read its files (CONTRIBUTING.md, "Pull requests and CI"); that

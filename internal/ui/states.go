@@ -500,6 +500,14 @@ func (m *Shell) retry() tea.Cmd {
 		return nil
 	}
 	s := &m.servers[m.cur.srv]
+	// N95: the table's Retries (gate.go): an ended or signed-out session
+	// is asked nothing, the row keeps offering R, and the bar says why.
+	switch m.gate(s, gaRetryRow) {
+	case vRefuse:
+		return m.notSignedIn(s)
+	case vQuiet:
+		return nil
+	}
 	if s.session == nil {
 		return nil
 	}

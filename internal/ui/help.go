@@ -42,7 +42,11 @@ type helpGroup struct {
 // the completion popup (M3.1c1), in selection mode, in the sidebar cursor (M2.2d4), in the Preferences
 // (M2.2h2), in the server panel (M2.4e1), then commands once they
 // exist. In the table's order.
-func helpGroups() []helpGroup {
+func helpGroups() []helpGroup { return helpGroupsFor(func(string) bool { return true }) }
+
+// helpGroupsFor is helpGroups with the entries that need a capability
+// (a row's capHelp) listed for those has accepts (M3.5a2, B14).
+func helpGroupsFor(has func(string) bool) []helpGroup {
 	groups := []helpGroup{{title: anywhereTitle}, {title: "While typing"}, {title: "Command list (/)"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
 	for _, r := range bindings {
 		if !r.works {
@@ -63,7 +67,12 @@ func helpGroups() []helpGroup {
 		add(1, by[emptyInput], name+", input empty")
 		add(1, by[inReply], name)
 		add(2, by[inComplete], name)
-		add(3, by[inSelection], name)
+		if !r.capOnly {
+			add(3, by[inSelection], name)
+		}
+		if r.capHelp != "" && has(r.cap) {
+			add(3, by[inSelection], r.capHelp)
+		}
 		add(4, by[inRooms], name)
 		add(5, by[inPrefs], name)
 		add(6, by[inServer], name)
@@ -223,7 +232,9 @@ func (m *Shell) helpRows(w int) []line {
 	var groups []helpGroup
 	keyW := helpKeysMin
 	extras := false
-	for _, g := range helpGroups() {
+	s := m.current()
+	has := func(c string) bool { return s != nil && s.has(c) }
+	for _, g := range helpGroupsFor(has) {
 		var es []helpEntry
 		for _, e := range g.entries {
 			if helpMatches(e, f, ascii) {
@@ -241,10 +252,18 @@ func (m *Shell) helpRows(w int) []line {
 	keyW = min(keyW, w/2)
 	var out []line
 	for _, g := range groups {
-		if len(out) > 0 {
-			out = append(out, line{})
+		if m.height-1-3 >= 2 {
+			// With room for fewer than two rows of the list (a screen of
+			// 4 or 5 rows), the keys are listed alone: a heading and a
+			// blank row would take the rows there are, and no key would
+			// show. The box form always has room, so the whole screen's
+			// rows above the status bar, less the title, the blank row
+			// and the footer, decide it.
+			if len(out) > 0 {
+				out = append(out, line{})
+			}
+			out = append(out, line{glyph(g.title, stBold)})
 		}
-		out = append(out, line{glyph(g.title, stBold)})
 		for _, e := range g.entries {
 			l := line{glyph("  ", stPlain)}
 			for i, b := range shownKeys(e.keys) {
@@ -325,22 +344,40 @@ func overlayGeom(w, h, boxMax int, want func(inner int) int) helpGeom {
 // helpMaxScroll is how far the list scrolls at the current size.
 func (m *Shell) helpMaxScroll() int {
 	g := m.helpGeom(m.width, m.height)
-	return max(len(m.helpRows(g.inner))-(g.rows-3), 0)
+	return max(len(m.helpRows(g.inner))-m.helpBody(g), 0)
 }
 
 // helpBlock draws the help's content: the title (with a mark when the list
 // scrolls), a blank row, the visible rows, and the footer.
 func (m *Shell) helpBlock(g helpGeom) []line {
 	rows := m.helpRows(g.inner)
-	body := g.rows - 3
+	body, blank := overlayList(g.rows)
 	maxTop := max(len(rows)-body, 0)
 	top := min(m.helpScroll, maxTop)
-	return append(overlayBody("Help", rows, top, body, g.inner, m.opts.ASCII), m.helpFooter(g.inner, maxTop > 0))
+	return append(overlayBody("Help", rows, top, body, blank, g.inner, m.opts.ASCII), m.helpFooter(g.inner, maxTop > 0))
+}
+
+// helpBody is the list rows the help shows (overlayList).
+func (m *Shell) helpBody(g helpGeom) int {
+	body, _ := overlayList(g.rows)
+	return body
+}
+
+// overlayList is the rows of its list an overlay of rows rows of content
+// (a title, a blank row, the list, a footer) shows, and whether it keeps
+// the blank row: with no room for a list row (3 rows, a 4-row screen) the
+// blank row gives way to one (fix-short-screen-compact-layout, F5).
+func overlayList(rows int) (body int, blank bool) {
+	if rows-3 >= 1 {
+		return rows - 3, true
+	}
+	return max(rows-2, 0), false
 }
 
 // overlayBody is an overlay's title, with a mark when its list scrolls, a
-// blank row, and body rows of the list from top, at width w.
-func overlayBody(name string, rows []line, top, body, w int, ascii bool) []line {
+// blank row where blank says (overlayList), and body rows of the list from
+// top, at width w.
+func overlayBody(name string, rows []line, top, body int, blank bool, w int, ascii bool) []line {
 	maxTop := max(len(rows)-body, 0)
 	var more string
 	switch {
@@ -364,7 +401,10 @@ func overlayBody(name string, rows []line, top, body, w int, ascii bool) []line 
 	if more != "" {
 		title = append(title, glyph(strings.Repeat(" ", max(w-len([]rune(name))-len([]rune(more)), 1)), stPlain), glyph(more, stFaint))
 	}
-	out := []line{title.fit(w), line{}.fit(w)}
+	out := []line{title.fit(w)}
+	if blank {
+		out = append(out, line{}.fit(w))
+	}
 	for i := range body {
 		var l line
 		if top+i < len(rows) {

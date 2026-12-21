@@ -98,7 +98,7 @@ func (c *cmdList) serverFrame(caps bool) {
 // in, its latest server frame lists both capabilities, and not asked on
 // this connection.
 func (s *server) askable() bool {
-	return s.cl.ask == askIdle && s.state == client.Live && s.acct.known && s.hasCmdList
+	return s.cl.ask == askIdle && gateOf(s, true, gaCommandList) == vAllow && s.acct.known && s.hasCmdList
 }
 
 // askCommands asks the current room's server for its commands, at the

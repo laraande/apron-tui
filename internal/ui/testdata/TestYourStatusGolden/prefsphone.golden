@@ -1,8 +1,8 @@
  [1mPreferences[m                        [2m↑ above[m 
                                             
-     [2mkeeps of what you sent, in MiB across[m  
-     [2mall rooms, in memory only: a whole[m     
-     [2mnumber from 0 to 64. 0 keeps none.[m     
+     [2m(the newest row, or the first unread[m   
+     [2mmessage in a room opened at its unread[m 
+     [2mline), and e edits a message of yours.[m 
                                             
  [1mDisplay[m                                    
    ascii          false              [2mlocale[m 

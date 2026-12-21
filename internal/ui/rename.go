@@ -129,7 +129,7 @@ func (m *Shell) changeCmd(text string, f []string, kind changeKind) tea.Cmd {
 		return m.say("no room to change the topic of", stWarn)
 	}
 	s := &m.servers[i]
-	if writeSignedOut(s, m.updateRoom != nil) {
+	if m.refused(s, gaRename) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	if s.hasCommandKnown && s.apron < oldRoomWrite {
