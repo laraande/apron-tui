@@ -1,27 +1,27 @@
 {
  "date": "2026-12-21",
- "commit": "5e0ca2ab458a82e29799f95c6438602bfba63638",
+ "commit": "539f86aa5b77f057bc72f6852ae0c9f8aa59cdd1",
  "lines": {
   "ci": 1478,
-  "docs": 49791,
-  "integration": 953,
-  "production": 43565,
-  "testdata": 14082,
+  "docs": 50421,
+  "integration": 1024,
+  "production": 43945,
+  "testdata": 14106,
   "testinfra": 2687,
-  "tests": 96233,
+  "tests": 97385,
   "tooling": 18643,
   "website": 18268
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 18598,
-   "tests": 39476
+   "code": 18680,
+   "tests": 39758
   },
   {
    "path": "internal/client",
-   "code": 10193,
-   "tests": 28120
+   "code": 10432,
+   "tests": 28820
   },
   {
    "path": "cmd/apron-tui",
@@ -35,8 +35,8 @@
   },
   {
    "path": "internal/store",
-   "code": 2085,
-   "tests": 3711
+   "code": 2131,
+   "tests": 3839
   },
   {
    "path": "internal/auth",
@@ -45,8 +45,8 @@
   },
   {
    "path": "internal/sanitize",
-   "code": 950,
-   "tests": 1147
+   "code": 963,
+   "tests": 1189
   },
   {
    "path": "internal/proto",
@@ -96,8 +96,12 @@
  ],
  "clones": [
   [
-   "internal/ui/input.go:545,552",
+   "internal/ui/input.go:546,553",
    "internal/ui/mouse.go:404,411"
+  ],
+  [
+   "internal/client/reaction.go:288,293",
+   "internal/client/saves.go:346,351"
   ],
   [
    "cmd/apron-tui/signals.go:54,66",
@@ -124,8 +128,8 @@
    "internal/render/links.go:312,317"
   ]
  ],
- "funcs": 2509,
- "avg_cyclo": 5.29,
+ "funcs": 2544,
+ "avg_cyclo": 5.26,
  "hot": [
   {
    "score": 106,
@@ -209,7 +213,7 @@
    "score": 50,
    "pkg": "client",
    "func": "(*loop).liveRoomUpdate",
-   "at": "internal/client/live.go:299"
+   "at": "internal/client/live.go:300"
   },
   {
    "score": 48,
@@ -278,12 +282,12 @@
    "lines": 1030
   },
   {
-   "file": "internal/client/unread.go",
-   "lines": 968
+   "file": "internal/ui/input.go",
+   "lines": 980
   },
   {
    "file": "internal/client/outbox.go",
-   "lines": 929
+   "lines": 979
   }
  ]
 }
