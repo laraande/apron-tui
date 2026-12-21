@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 526,
+  "head": "3be9570a89dbde21444a019fb6cca0362adab973",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "50a70a8adc0ef2e98b33b23f88bf788a2cd35875",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-20T19:58:46-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.5a4.hc",
+      "sha256": "cdc784ba8ce042e55f4cb969965c472a9d8b41ab6b674ad2d0dc86172d4a1202",
+      "checks": [
+        {
+          "label": "M on your message opens Move to, listing #ops",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes the picker saying nothing, and the message stays",
+          "result": "pass"
+        },
+        {
+          "label": "M then Enter on #ops moves it: it leaves #design and the bar says moved to #ops",
+          "result": "pass"
+        },
+        {
+          "label": "the message is in #ops",
+          "result": "pass"
+        },
+        {
+          "label": "M on bob's message, Enter: aprond refuses it and the failed row says why",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=526",
+  "published_by": "laraande"
+}
