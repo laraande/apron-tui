@@ -228,6 +228,22 @@ func TestCodeSpanLineBreakInLinkLabel(t *testing.T) {
 	}
 }
 
+// TestMentionAfterLinkLabelOverTwoLines: a link whose label is its URL but
+// for a line break is drawn as the label, then `<url>`, so the mention
+// after it follows our `>` and is styled (M3.3a3 B2).
+func TestMentionAfterLinkLabelOverTwoLines(t *testing.T) {
+	for _, md := range []string{
+		"[https://e.\nexample/x](https://e.example/x)@bob",
+		"[https://e.\\\nexample/x](https://e.example/x)@bob",
+	} {
+		m := Message{Text: md, Markdown: true, Mentions: plain("bob")}
+		if got, want := linesText(Body(m, Options{Width: 80})), "▏ https://e.\n▏ example/x <https://e.example/x>@bob\n"; got != want {
+			t.Errorf("%q: drew %q, want %q", md, got, want)
+		}
+		styledAs(t, m, attrMention, "@bob")
+	}
+}
+
 // TestMarkdownOwnHiddenText pins the text that markdown's own syntax
 // leaves undrawn (docs/DESIGN.md §9.3), which FuzzMarkdownHidesNothing
 // leaves out: a link's or image's title, a link reference definition, and

@@ -578,6 +578,9 @@ func (r *mdRenderer) label(n ast.Node) string {
 			} else {
 				b.WriteString(unescape(v))
 			}
+			if c.SoftLineBreak() || c.HardLineBreak() {
+				b.WriteByte('\n') // §3.5.2, as inlines draws it
+			}
 		case *ast.String:
 			b.Write(c.Value)
 		}
