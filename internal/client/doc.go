@@ -49,15 +49,35 @@
 //   - roomlist.go: the joined rooms as the sidebar draws them, sent whole
 //     as RoomList when they change: listings, room_update, rooms learned
 //     from messages, the ready and failed marks, a thread's changed mark.
-//   - membership.go: the join and leave writes (room_join, room_leave).
-//     roomwrites.go: the room_set writes (create, change) and the add and
-//     remove of someone (room_join, room_leave with a user_id).
-//     notjoined.go: the rooms not joined, kept as the NotJoined snapshot
+//   - notjoined.go: the rooms not joined, kept as the NotJoined snapshot
 //     beside RoomList (its state lives in the sidebar of roomlist.go).
-//   - outbox.go, unread.go, view.go, bell.go, identity.go, users.go,
-//     mute.go, status.go, readlog.go, classify.go: the topics they name.
+//   - relist.go: the relist of one joined room the store dropped past the
+//     room limit. rowless.go: the joined rooms with no row.
+//   - outbox.go: the outbox's types, the write interface and its optional
+//     interfaces, and the Session methods (Send, SendCommand, RetrySend,
+//     DiscardSend, Adopt). outboxstep.go: the step, which writes the heads
+//     that can go and arms the timer for the next mark. outboxreply.go: the
+//     replies to its writes. outboxidentity.go: what a lost connection
+//     and a sign-in, as the same user or another, do to its entries.
+//   - The writes, in their own files: command.go (command), name.go
+//     (me {name}), membership.go (the join and leave: room_join,
+//     room_leave), roomwrites.go (room_set: create and change; and the
+//     add and remove of someone: room_join, room_leave with a user_id),
+//     saves.go (an edit, a delete or a move of a message).
+//   - commandlist.go: the server's command list (ext:command_list).
+//   - people.go: the people index (Session.People).
+//   - saved.go: the saved positions, which the session owns.
+//   - epoch.go: the log epoch, which tells a Read or a mark that its log
+//     or account has gone (N3).
+//   - threadpos.go: a joined thread's position and its "changed" mark.
+//   - late.go: the timed-out room requests kept on a connection (N13).
+//   - roomrules.go: RoomRules, the session's room rules for tests that
+//     feed a UI events by hand.
+//   - unread.go, view.go, bell.go, identity.go, users.go, mute.go,
+//     status.go, readlog.go, classify.go: the topics they name.
 //   - bare.go: the bare connection of a page sign-in. wire.go, ws.go: the
 //     socket.
+//   - doc.go: this overview.
 //
 // # A frame's path from the socket to the screen
 //
@@ -139,8 +159,10 @@
 //     not All). ReconnectNow pokes only.
 //   - The outbox, for every post the user makes: Send, RetrySend and
 //     DiscardSend (outbox.go); the writes beside them, SendCommand,
-//     SetName, JoinRoom and LeaveRoom. The outbox survives a reconnect,
-//     and Adopt moves it from a session that has ended to a new one.
+//     SetName, JoinRoom, LeaveRoom, CreateRoom, UpdateRoom, AddMember,
+//     RemoveMember, EditMessage, MoveMessage and DeleteMessage. The outbox
+//     survives a reconnect, and Adopt moves it from a session that has
+//     ended to a new one.
 //   - A queue of functions the loop runs, 16 deep, for one-off asks.
 //     SetMute, SetStatus, Retry, AskCommands and AskNotJoined answer false
 //     when it is full; LoadOlder, LoadNewer and LoadGap drop the ask

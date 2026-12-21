@@ -562,7 +562,7 @@ lost data, a crash or a stall: the §9.10 list).
   edit passes `changed meanwhile` and overwrites B's newer text.
 - **Where seen:** the spec review of M3.5a1 (2026-12-20), by reading
   the code (`internal/client/saves.go`, `queue` and `check`;
-  `outbox.go`, `ready`).
+  `outboxstep.go`, `ready`).
 - **Severity:** low: a move and an edit by another connection, both
   while this client is offline, before its own queued edit.
 - **Fix:** fix lane: also wait until the room of the latest snapshot
@@ -1663,8 +1663,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (2026-12-15); each names the code it pins:
   - `client`: a long `retry_after` wait (`t.delay`) cleared at a
     disconnect and at an identity change (live.go, identity.go); the
-    N4 expiry in `outboxIdentity` (A, then B, then A past the resend
-    window: `Failed{Expired}`, no second write) and `DiscardSend` of a
+    N4 expiry in `outboxIdentity` (outboxidentity.go; A, then B, then A
+    past the resend window: `Failed{Expired}`, no second write) and
+    `DiscardSend` of a
     post being sent (outbox.go); a page load whose segment goes during
     its short `retry_after` wait (`loadWait`, paging.go);
   - `persist`: `TryLock`'s retry when the lock file is removed or
@@ -1939,26 +1940,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (status bar at narrow widths and in ASCII; help, switcher, mute,
   completion and Preferences boxes at narrow widths and in ASCII; the
   N116, completion and help tests); the item goes when the last one is.
-
-### The outbox's file split, and client/doc.go brought up to date
-
-- **Kind:** chore
-- **What:** the second half of the 2026-12-20 repo health review's #1
-  (docs/health/2026-12-20-m3.4.md). Its first half, the outbox's step in
-  named steps and a write's end in its write, was done in
-  `fix/outbox-steps` (docs/briefs/fix-outbox-steps.md, PR 1 of 2), which
-  left `outbox.go` whole but for `commandWrite`, now in `command.go`.
-- **Proposal:** split `internal/client/outbox.go` into files (the types
-  and the Session methods, the step, the replies, the identity changes),
-  and bring `client/doc.go`'s Files list (ten files missing, and
-  `command.go`) and its outbox bullet (it names four writes) up to date.
-  docs/PLAN.md M3.6's "Before a" line still points at the first half's
-  entry, now gone: the next PLAN commit (M3.6a's) drops or repoints it.
-- **When:** `fix/outbox-split`, by hand, after `fix/outbox-steps`
-  merges (the brief's Out of scope).
-- **Done when:** `outbox.go` holds no more than one of those parts, no
-  file moves but by `git diff -M`, doc.go's Files list matches the
-  package's files, and every test passes unchanged.
 
 ## When the phone can reach the Pi
 
