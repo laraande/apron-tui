@@ -207,8 +207,8 @@ func (m *Shell) openEdit(it *item, saves []client.OutboxEntry) tea.Cmd {
 }
 
 // upEdit is Up in an empty input with up_edits_last (M3.5a3, B10): it acts
-// on your newest row of the loaded view, tombstones and saves skipped: an
-// unsent post is edited and resent as `e` on its row does, a message as
+// on your newest row of the loaded view, tombstones, saves and reactions
+// skipped: an unsent post is edited and resent as `e` on its row does, a message as
 // `e` does; a posted row the view lacks is one `e` offers nothing on. It
 // says whether it did: with no such row, one `e` would refuse, or a row
 // the input's `↑ retry or discard` hint points at, Up enters selection
@@ -230,7 +230,7 @@ func (m *Shell) upEdit() (tea.Cmd, bool) {
 			if o.sent {
 				return nil, false // posted, the view lacks it: `e` offers nothing
 			}
-			if o.e.Save != nil || isCommandEntry(o.e) {
+			if o.e.Save != nil || o.e.React != nil || isCommandEntry(o.e) {
 				continue
 			}
 			if !o.edit {

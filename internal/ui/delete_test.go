@@ -486,6 +486,23 @@ func TestDeleteBlocksEdit(t *testing.T) {
 	}
 }
 
+// up_edits_last: Up passes over a reaction, pending or failed, as over a
+// save, and edits your newest message (found by the M3.6a2 code review: a
+// reaction's row stopped it).
+func TestUpEditsLastPastReaction(t *testing.T) {
+	for _, e := range []client.OutboxEntry{
+		reactEntry(1, client.Queued, []string{"👍"}, nil),
+		failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.Rejected),
+	} {
+		m, _, _ := delShell(Options{UpEditsLast: true}, 100, 30)
+		feed(m, outboxOf(e))
+		keys(m, "up")
+		if !m.editing() || m.edit.base.ID != proto.LogID(adaRec.id) {
+			t.Errorf("state %v: editing %v, mode %v", e.State, m.editing(), m.top())
+		}
+	}
+}
+
 // C9 (B7): a delete whose message the view lacks has its row at the
 // bottom with the message's text dim, and x discard only.
 func TestDeleteWithoutMessage(t *testing.T) {
