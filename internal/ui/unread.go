@@ -385,7 +385,7 @@ func (m *Shell) drawn(k int) bool {
 	}
 	top := m.paneTop(c, n)
 	end := min(top+n, len(c.rows)) - 1
-	if m.newer(c, top+n-1) > 0 {
+	if m.newerIn(c, top, n) > 0 {
 		end = top + n - 2
 	}
 	return c.first[k] <= end && c.last[k] >= top

@@ -489,23 +489,6 @@ lost data, a crash or a stall: the §9.10 list).
   file; what is left is telling a tokenless guest file apart, which
   needs a read under the lock, and a test for the tokenless guest.
 
-### Landscape on a phone with the keyboard up shows only "terminal too small"
-
-- **Kind:** bug
-- **What goes wrong:** with the on-screen keyboard up in landscape,
-  the pane is under 8 rows high, so the UI shows only `apron-tui:
-  terminal too small` (`internal/ui/view.go`, DESIGN 8.1) and you
-  cannot read or type in a room. The 8-row minimum predates phone use.
-- **Where seen:** 2026-12-19, rex on an iPhone in landscape, after
-  opening a room with the keyboard up (about 57 columns, 6 or 7 rows).
-- **Severity:** medium: the phone is a main way to view the app, and
-  landscape with the keyboard up is not usable at all.
-- **Fix:** a compact layout for short screens (about 4 to 7 rows): the
-  last pane lines, the input and the status bar, the room header
-  dropped, and the minimum height lowered to about 4. This changes
-  DESIGN 8.1, so the user decides the layout first; then the fix lane
-  (fix-brief), with a golden at each short height.
-
 ### A mention's name ignores a user the people index knows only as a sender
 
 - **Kind:** bug
@@ -787,6 +770,28 @@ lost data, a crash or a stall: the §9.10 list).
 - **Fix:** fix lane: a hold per room, set on `x` or `e` of a written
   command and cleared when the server answers that room's next
   command, as `roomlessHeld` does with no room; a `TestN145_...` test.
+
+### A menu or the completion popup at 4 rows shows no choice
+
+- **Kind:** bug
+- **What goes wrong:** at 44x4 the mute and status menus (`overlayMenu`)
+  draw a box of title, blank row, items and keys; with three rows above
+  the status bar only the top border and the title are drawn, so no
+  choice shows. The completion popup (`/`, `#`, `@`, `:`) needs its two
+  borders and a row in the two pane rows of a 4-row screen, so there it
+  stays closed and Enter sends the draft as typed. Found while building
+  fix-short-screen-compact-layout, whose brief held each to one list row
+  "as far as its own fallback allows" and stops at an overlay that needs
+  a layout of its own.
+- **Where seen:** 2026-12-20, `TestShortScreenOtherOverlaysFit`,
+  `TestShortScreenCompletionRoom`.
+- **Severity:** low: 4-row screens are rare; the menu's keys (1-9, Esc)
+  still work, and at 5 rows both show a row.
+- **Fix:** left so for now (the user, 2026-12-20); the fix lane if
+  someone meets it: a compact form for each under 5 rows (the menu with
+  no sub rows, blank rows or border, the choice at the cursor shown;
+  the popup with no bottom border) (`internal/ui/mute.go`,
+  `completion.go`), goldens at 44x4.
 
 ### The EDIT mode's empty-text hint names a key it can't take
 

@@ -272,7 +272,7 @@ func TestPrefsGrid(t *testing.T) {
 	}
 	ev := append(muted(), serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "o", Title: strings.Repeat("中文", 40)}, {ID: "r", Title: "random"}}}})
 	for w := minWidth; w <= 130; w += 3 {
-		for _, h := range []int{minHeight, 12, 40} {
+		for _, h := range []int{minHeight, fullHeight - 1, fullHeight, 12, 40} {
 			m := prefsShell(o, w, h, ev...)
 			keys(m, "f2")
 			rechecked(m)

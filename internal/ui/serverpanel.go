@@ -94,7 +94,8 @@ func (m *Shell) serverKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return nil
 	}
 	g, rows, refs := m.panelLayout(m.width, m.height)
-	page := max(g.rows-3, 1)
+	page, _ := overlayList(g.rows)
+	page = max(page, 1)
 	scroll := 0
 	switch a := lookupAnywhere(k); a {
 	case 0, actHelp, actPrefs, actServerPanel, actNextRoom, actPrevRoom, actRoomByNumber, actMouse:
@@ -133,7 +134,8 @@ func (m *Shell) serverKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return nil
 	}
 	if scroll != 0 {
-		maxTop := max(len(rows)-(g.rows-3), 0)
+		body, _ := overlayList(g.rows)
+		maxTop := max(len(rows)-body, 0)
 		top := m.panelTop(refs, maxTop)
 		m.setPanelTop(max(min(top+scroll, maxTop), 0), refs, maxTop)
 	}
@@ -207,13 +209,17 @@ func (m *Shell) panelLayout(w, h int) (helpGeom, []line, []panelRef) {
 }
 
 // overlayServer draws the panel over the shell's lines (B3): its first
-// row, a blank row, the page from where it is scrolled, and the keys.
+// row, a blank row where there is room for it (overlayList), the page
+// from where it is scrolled, and the keys.
 func (m *Shell) overlayServer(out []line, w, h int) {
 	g, rows, refs := m.panelLayout(w, h)
-	page := max(g.rows-3, 0)
+	page, blank := overlayList(g.rows)
 	maxTop := max(len(rows)-page, 0)
 	top := m.panelTop(refs, maxTop)
-	blk := []line{m.panelHead(g.inner, top, maxTop), line{}.fit(g.inner)}
+	blk := []line{m.panelHead(g.inner, top, maxTop)}
+	if blank {
+		blk = append(blk, line{}.fit(g.inner))
+	}
 	for i := range page {
 		var l line
 		if top+i < len(rows) {
