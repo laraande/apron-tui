@@ -777,27 +777,44 @@ your replies and your reactions. What it has:
   failed move made as another user than you are now takes `R` from its
   room's failed and held rows, as such a delete does: discard it first.
 - **Reactions:** in selection mode, `+` on a message opens the reaction
-  picker, a box above the input titled `react to <name>`, where the
-  server allows reactions. It shows five emojis, 👍 ❤️ 😂 🎉 👀 at first:
-  `1` to `5` adds that one to your reactions on the message, or removes
-  it when it is already there (marked `[👍]`), and closes the picker;
-  `Esc` closes it. Other keys and taps do nothing while it is open, but
-  `Ctrl+C` and `Ctrl+L`. The one you pick moves to the front of the five,
-  on every server, until you quit; the list is never saved. On a screen
-  too short for the box, the status bar's `REACT` says that the picker is
-  open, and its keys work. A dim `adding 👍…` or `removing 👍…` row is
-  under the message until the server has it, and only then does the
-  message's row of reactions change; `x` on that row discards the
-  reaction before it is written. A reaction counts as unsent. `+` says
-  why when it can't open the picker: `can't react to a deleted message`,
-  `not connected yet`, `this server doesn't allow reactions`, or `can't
-  react: this message has more reactions than the client keeps`. A
-  failed reaction's row says why, with `R retry · x discard`, or `x
-  discard` only where `R` can't help. One made as another user than you
-  are now takes `R` from its room's failed and held rows, as such a
-  delete does: discard it first. A reaction whose message the room no
-  longer shows has its row at the room's bottom, with `x discard` its
-  only key.
+  picker, a box above the input titled `react to <name>`, where the server
+  allows reactions. It shows five emojis, 👍 ❤️ 😂 🎉 👀 at first: `1` to `5`
+  adds that one to your reactions on the message, or removes it when it is
+  already there (marked `[👍]`), and closes the picker; `Esc` closes it. Type
+  `:` to search for an emoji by its shortcode, such as `:100` for 💯; one
+  with a skin tone is listed only when the message has it. The search lists
+  at most 8 matches: the emoji with exactly that name, then the message's
+  own reactions (a custom one such as `:partyparrot:` too, so you can join
+  in), then other emojis. A reaction that is some other text is in quotes,
+  so that `"💯 :100:"` can't pass for 💯. A bare `:` lists the message's own
+  reactions alone, or says `type an emoji's name` when it has none. While
+  you search, `↑`/`↓` (also `Shift+Tab`/`Tab` and `Ctrl+P`/`Ctrl+N`) move
+  the `▶`, and `Enter` picks (so does `Ctrl+J`, in a terminal that can't
+  tell the two apart). `Backspace` or `Ctrl+H` deletes, and on a bare `:`
+  goes back to `1` to `5`. Any other character you type, digits too, joins
+  the search, as does the first line of a paste; a paste that starts with
+  `:` also opens it. You can only pick what it lists, not send other text as
+  a reaction. `Ctrl+C` and `Ctrl+L` work as anywhere; other keys, and taps,
+  do nothing while the picker is open. The emoji you pick moves to the front
+  of the five, on every server, until you quit; one without a shortcode does
+  not, and the list is never saved. A short screen shows fewer matches, then
+  drops the line of five; on a shorter one `:` says `no room to search
+  here`. On one too short for any box the status bar's `REACT` says that the
+  picker is open, and `1` to `5` and `Esc` still work. If the screen shrinks
+  too far while you search, the box goes but the search stays: digits still
+  join it, `Enter` picks nothing until there is room again, and `Backspace`
+  past the `:` brings `1` to `5` back. A dim `adding 👍…` or `removing 👍…`
+  row is under the message until the server has it, and only then does the
+  message's row of reactions change; `x` on that row discards the reaction
+  before it is written. A reaction counts as unsent. `+` says why when it
+  can't open the picker: `can't react to a deleted message`, `not connected
+  yet`, `this server doesn't allow reactions`, or `can't react: this message
+  has more reactions than the client keeps`. A failed reaction's row says
+  why, with `R retry · x discard`, or `x discard` only where `R` can't help.
+  One made as another user than you are now takes `R` from its room's failed
+  and held rows, as such a delete does: discard it first. A reaction whose
+  message the room no longer shows has its row at the room's bottom, with `x
+  discard` its only key.
 - **Long messages:** a message or server notice over 30 lines, as drawn
   at the pane's width, is folded: it shows its first 10 lines and a dim
   row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`);

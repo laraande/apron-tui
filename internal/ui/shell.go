@@ -353,6 +353,10 @@ type Shell struct {
 	react       *reactState
 	reactRecent []string
 	reactSend   func(i int, msg store.LogID, room string, adds, removes []string) (uint64, error)
+	// reactSearches counts the times the picker's rows were worked out: at
+	// a change of the query, never in a draw; reactSteps, the reactions,
+	// names and own keys those visited (tests bound the work).
+	reactSearches, reactSteps int
 	// unfolded are the messages unfolded in this run, by room and key
 	// (fold.go, M3.4a2 B5); foldBack the view before the last unfold.
 	unfolded    map[foldKey]bool
@@ -784,6 +788,9 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 		if m.top() == modeHistory {
 			m.addHistQuery(msg.Content)
+		}
+		if m.top() == modeReact {
+			return m.reactPaste(msg.Content) // M3.6a3, B7
 		}
 		if !m.welcome && m.top() == modeInput && m.menu == nil {
 			// A paste never opens the completion popup, and closes an

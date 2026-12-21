@@ -95,7 +95,7 @@ func noteIs(t *testing.T, m *Shell, want string) {
 }
 
 // C1, C9 (B1, B5): `+` opens the picker: the badge, the title with the
-// author, the recent line, the hint with no search.
+// author, the recent line, the hint with `: search` (M3.6a3, B10).
 func TestReactOpens(t *testing.T) {
 	for _, w := range []int{100, 44} {
 		m, _, l := reactShell(Options{}, w, 24, nil)
@@ -110,7 +110,7 @@ func TestReactOpens(t *testing.T) {
 				t.Errorf("width %d: no %q:\n%s", w, want, s)
 			}
 		}
-		if st := lastRow(m); !strings.Contains(st, " REACT ") || w >= 60 && !strings.Contains(st, "1–5 pick · Esc close") || strings.Contains(st, "search") {
+		if st := lastRow(m); !strings.Contains(st, " REACT ") || w >= 60 && !strings.Contains(st, "1–5 pick · : search · Esc close") {
 			t.Errorf("width %d: status %q", w, st)
 		}
 		if len(l.calls) != 0 {
@@ -351,13 +351,13 @@ func TestReactSendError(t *testing.T) {
 	}
 }
 
-// C9 (B5): in the REACT mode every key but 1–5 and Esc does nothing, and a
-// tap does nothing.
+// C9 (B5): on the recent line every key but 1–5, `:` (M3.6a3) and Esc does
+// nothing, and a tap does nothing.
 func TestReactKeys(t *testing.T) {
 	m, _, l := reactShell(Options{}, 100, 24, nil)
 	keys(m, "up", "+")
 	before := screen(m)
-	for _, k := range []string{"?", ":", "a", "j", "k", "up", "down", "enter", "tab", "6", "0", "+", "r", "e", "x", "d", "M", "g", "G", "space", "backspace", "left", "right", "ctrl+k", "f1", "f2", "f3", "shift+up", "pgup"} {
+	for _, k := range []string{"?", "a", "j", "k", "up", "down", "enter", "tab", "6", "0", "+", "r", "e", "x", "d", "M", "g", "G", "space", "backspace", "left", "right", "ctrl+k", "f1", "f2", "f3", "shift+up", "pgup"} {
 		keys(m, k)
 		if m.top() != modeReact || len(l.calls) != 0 || m.react == nil {
 			t.Fatalf("key %q: mode %s, calls %d", k, badges(m), len(l.calls))

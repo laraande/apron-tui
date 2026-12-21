@@ -24,7 +24,7 @@ check "+ opens the picker above the input, titled with the author"
   see   "1 👍"
   see   "5 👀"
   see   "REACT"
-  see   "1–5 pick · Esc close"
+  see   "1–5 pick · : search · Esc close"
 
 check "Esc closes the picker, and the selection stays"
   key   esc

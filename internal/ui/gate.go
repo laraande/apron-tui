@@ -49,7 +49,7 @@ const (
 	gaEditSave                   // Enter in the EDIT mode: the edit's save
 	gaDeleteSave                 // y at the delete's confirm (M3.5a3, B4)
 	gaMoveSave                   // Enter in the move's picker (M3.5a4, B4)
-	gaReactSend                  // a digit in the reaction picker (M3.6a2, B3)
+	gaReactSend                  // a digit or the search's Enter in the reaction picker (M3.6a2, B3; M3.6a3, B8)
 	gaStatus                     // /status and the s menu
 	gaMute                       // /mute, /unmute and the m menu
 	gaPause                      // pause

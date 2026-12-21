@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -24,14 +26,39 @@ import (
 // set as it will be (B4), and closes the picker; Esc closes it. A dim row
 // under the message says `adding 👍…` or `removing 👍…` until the server's
 // record arrives (react rows, outbox.go's neighbours: reactRowOf); the
-// reactions row itself changes only with that record. The `:` search is
-// M3.6a3 (B1).
+// reactions row itself changes only with that record.
+//
+// `:` on the recent line searches emojis by gemoji's names (slice M3.6a3,
+// docs/briefs/M3.6a3.md): the exact name first, then the message's own
+// reactions, at most 8 rows, worked out when the query changes and never in
+// a draw; Up and Down move the `▶`, Enter picks.
 
 // recentDefault is the recent list before the run's first reaction.
 var recentDefault = []string{"👍", "❤️", "😂", "🎉", "👀"}
 
-// reactBoxRows is the picker's height: its two edges and the recent line.
-const reactBoxRows = 3
+const (
+	// reactMaxMatches is the most rows a search lists (B5).
+	reactMaxMatches = 8
+	// reactKeyCells is the most cells of a key or an emoji a row keeps.
+	reactKeyCells = 64
+	// reactNameCells is the fewest cells a narrow box cuts a name to
+	// before the note goes (B5).
+	reactNameCells = 8
+	// reactNoRoom refuses a search on a pane under 5 rows (B9).
+	reactNoRoom = "no room to search here"
+)
+
+// reactMatch is one row of the search.
+type reactMatch struct {
+	emoji string // what Enter sends (B8)
+	// recent is the form that moves to the front of the recent list: the
+	// table's; "" for a key the table lacks.
+	recent string
+	drawn  sanitize.Safe // the emoji; a key the table lacks, its text
+	name   sanitize.Safe // `:name:`; empty for a key the table lacks
+	own    bool          // on the message when the rows were worked out
+	quoted bool          // drawn in double quotes (B5, oddKey)
+}
 
 // reactState is the open picker: the message `+` was pressed on, its room
 // and author as they were then, and the account it was pressed as (B3).
@@ -46,7 +73,14 @@ type reactState struct {
 	placed, bottom bool
 	sel            itemKey
 	off, w, n      int
+	// The `:` search: query starts with `:`, and is empty while the recent
+	// line is active; matches are its rows, at the one with the `▶`.
+	query   []rune
+	matches []reactMatch
+	at      int
 }
+
+func (st *reactState) searching() bool { return len(st.query) > 0 }
 
 // recentEmojis is the picker's `1`–`5`: the run's list, kept in memory for
 // every server, never saved (the PLAN row).
@@ -127,6 +161,9 @@ func (m *Shell) reactOpen() tea.Cmd {
 		st.placed, st.bottom, st.sel, st.off, st.w, st.n = true, m.pv.bottom, m.pv.sel, c.first[k]-m.paneTop(c, n), w, n
 	}
 	m.react = st
+	// B11: the room in view is your choice, so that a room list that
+	// arrives can't move the view and close the picker under your typing.
+	m.moved = true
 	m.push(modeReact)
 	return nil
 }
@@ -151,26 +188,295 @@ func (m *Shell) closeReact() {
 	}
 }
 
-// reactKey is a key in the REACT mode (B5): `1`–`5` pick, Esc closes, and
-// every other key does nothing, but those that quit or redraw (N180).
+// reactKey is a key in the REACT mode (M3.6a2, B5; M3.6a3, B1, B6): Esc
+// closes, searching or not; on the recent line `1`–`5` pick and `:` opens
+// the search; while searching, reactSearchKey has the keys. Every other
+// key does nothing, but those that quit or redraw (N180).
 func (m *Shell) reactKey(msg tea.KeyPressMsg, k string) tea.Cmd {
-	switch k {
-	case "esc":
-		st := m.react
+	st := m.react
+	if k == "esc" {
 		m.closeReact()
 		if st != nil {
 			m.reactBack(st)
 		}
 		return nil
-	case "1", "2", "3", "4", "5":
-		return m.reactPick(int(k[0] - '1'))
 	}
-	switch a := lookupAnywhere(k); a {
-	case actQuit, actRedraw: // N180: they work as anywhere
+	if a := lookupAnywhere(k); a == actQuit || a == actRedraw { // N180
 		cmd, _ := m.do(a, k, msg)
 		return cmd
 	}
+	switch {
+	case st == nil:
+	case st.searching():
+		return m.reactSearchKey(msg, k)
+	case k == "1", k == "2", k == "3", k == "4", k == "5":
+		return m.reactPick(int(k[0] - '1'))
+	case k == ":":
+		return m.reactStartSearch(k)
+	}
 	return nil
+}
+
+// reactSearchKey is a key while searching (B1, B6).
+func (m *Shell) reactSearchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
+	st := m.react
+	if k == "ctrl+j" && !m.enhanced {
+		k = "enter" // as the completion popup takes it (compKey)
+	}
+	_, n := m.paneRoom()
+	rows := len(st.matches)
+	move := func(by int) {
+		if n >= 5 && rows > 0 { // B9: no box, nothing to move in
+			st.at = (st.at + by + rows) % rows
+		}
+	}
+	switch k {
+	case "up", "ctrl+p", "shift+tab":
+		move(-1)
+	case "down", "ctrl+n", "tab":
+		move(1)
+	case "enter":
+		if n < 5 {
+			return m.say(reactNoRoom, stWarn) // B9
+		}
+		if rows > 0 {
+			mt := st.matches[st.at]
+			return m.reactDo(mt.emoji, mt.recent)
+		}
+	case "backspace", "ctrl+h":
+		// B1: on a bare `:` it removes the `:`.
+		m.setReactQuery(st.query[:len(st.query)-1])
+	default:
+		if msg.Text != "" && msg.Mod&^(tea.ModShift|tea.ModCapsLock|tea.ModNumLock) == 0 {
+			m.addReactQuery(msg.Text)
+		}
+	}
+	return nil
+}
+
+// reactPaste is a paste in the REACT mode (B7): its first line, cleaned as
+// the input's. It joins the query; on the recent line one that starts with
+// `:` opens the search with it. It never picks.
+func (m *Shell) reactPaste(s string) tea.Cmd {
+	st := m.react
+	if st == nil {
+		return nil
+	}
+	s, _, _ = strings.Cut(strings.ReplaceAll(s, "\r", "\n"), "\n")
+	switch {
+	case st.searching():
+		m.addReactQuery(s)
+	case strings.HasPrefix(cleanTyped(s), ":"):
+		return m.reactStartSearch(s)
+	}
+	return nil
+}
+
+// reactStartSearch opens the search with s, which starts with `:`, or
+// refuses it on a pane under 5 rows (B9).
+func (m *Shell) reactStartSearch(s string) tea.Cmd {
+	if _, n := m.paneRoom(); n < 5 {
+		return m.say(reactNoRoom, stWarn)
+	}
+	m.addReactQuery(s)
+	return nil
+}
+
+// addReactQuery adds typed or pasted text, one line, to the query, up to
+// maxQuery runes (B6).
+func (m *Shell) addReactQuery(s string) {
+	q := append(slices.Clone(m.react.query), []rune(cleanTyped(s))...)
+	m.setReactQuery(q[:min(len(q), maxQuery)])
+}
+
+// setReactQuery makes q the query and works out its rows, the `▶` on the
+// first (B3, B6). The same query changes neither.
+func (m *Shell) setReactQuery(q []rune) {
+	st := m.react
+	if slices.Equal(q, st.query) {
+		return
+	}
+	st.query, st.at, st.matches = q, 0, nil
+	if st.searching() {
+		st.matches = m.reactSearch(st)
+	}
+}
+
+// reactText is what a query searches for (B4): without the `:`s it starts
+// with and without one closing `:`, in lower case.
+func reactText(q []rune) string {
+	return strings.ToLower(strings.TrimSuffix(strings.TrimLeft(string(q), ":"), ":"))
+}
+
+// reactSearch is the rows of the query (B4): the emoji with a table name
+// equal to the text, on the message or not; then the message's own
+// reactions, then the table's names, each group with the names that start
+// with the text before those that only hold it; own ones in the reactions
+// row's order, the table's in byte order; one row per emoji (§4.7: compared
+// without U+FE0F), at most reactMaxMatches. A bare `:` lists the own ones
+// alone (B2). It reads the message's reactions and the table once.
+func (m *Shell) reactSearch(st *reactState) []reactMatch {
+	m.reactSearches++
+	text := reactText(st.query)
+	var totals []store.Reaction
+	if r := m.heldRow(st.ref, st.id); r != nil {
+		totals = r.Reactions
+	}
+	// ownKey is one of the message's keys and what the table says of it:
+	// its form, its first names that start with the text and hold it, and
+	// whether one is the text.
+	type ownKey struct {
+		emoji, form, starts, holds string
+		exact                      bool
+	}
+	own := make([]ownKey, 0, len(totals))
+	at := make(map[string]int, len(totals))
+	for _, r := range totals {
+		m.reactSteps++
+		k := store.EmojiKey(r.Emoji)
+		if _, ok := at[k]; !ok {
+			at[k] = len(own)
+			own = append(own, ownKey{emoji: r.Emoji})
+		}
+	}
+	var exact, starts, holds []gemojiName // exact: one at most
+	for _, g := range gemojiTable() {
+		m.reactSteps++
+		if i, ok := at[store.EmojiKey(g.emoji)]; ok {
+			o := &own[i]
+			if o.form == "" {
+				o.form = g.emoji
+			}
+			o.exact = o.exact || g.name == text
+			switch {
+			case strings.HasPrefix(g.name, text):
+				o.starts = cmp.Or(o.starts, g.name)
+			case strings.Contains(g.name, text):
+				o.holds = cmp.Or(o.holds, g.name)
+			}
+			continue
+		}
+		switch {
+		case text == "": // B2
+		case g.name == text:
+			exact = append(exact, g)
+		case strings.HasPrefix(g.name, text):
+			starts = append(starts, g)
+		case strings.Contains(g.name, text):
+			holds = append(holds, g)
+		}
+	}
+	ell := m.glyphs().ell
+	cut := func(s string) sanitize.Safe { return cutCells(sanitize.Line(s), reactKeyCells, ell) }
+	var out, first, second []reactMatch
+	seen := map[string]bool{}
+	table := func(names []gemojiName) {
+		for _, g := range names {
+			if len(out) >= reactMaxMatches {
+				return
+			}
+			if k := store.EmojiKey(g.emoji); !seen[k] {
+				seen[k] = true
+				out = append(out, reactMatch{emoji: g.emoji, recent: g.emoji, drawn: cut(g.emoji), name: cut(":" + g.name + ":")})
+			}
+		}
+	}
+	table(exact)
+	for _, o := range own {
+		m.reactSteps++
+		mt := reactMatch{emoji: o.emoji, recent: o.form, own: true}
+		var name string
+		var start bool
+		if o.form != "" {
+			if name = cmp.Or(o.starts, o.holds); name == "" {
+				continue
+			}
+			start = o.starts != ""
+			mt.drawn, mt.name = cut(o.emoji), cut(":"+name+":")
+		} else {
+			// A key the table lacks matches by its text as drawn, without
+			// one `:` at each end; one that shows nothing is left out.
+			if !showsText(o.emoji) {
+				continue
+			}
+			drawn := sanitize.Line(o.emoji)
+			t := strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(drawn.String(), ":"), ":"))
+			if !strings.Contains(t, text) {
+				continue
+			}
+			start = strings.HasPrefix(t, text)
+			mt.drawn, mt.quoted = cutCells(drawn, reactKeyCells, ell), oddKey(o.emoji)
+		}
+		switch {
+		case o.exact:
+			out = append(out, mt)
+		case start:
+			first = append(first, mt)
+		default:
+			second = append(second, mt)
+		}
+	}
+	out = append(append(out, first...), second...)
+	table(starts)
+	table(holds)
+	return out[:min(len(out), reactMaxMatches)]
+}
+
+// showsText reports whether key, drawn whole by Line, shows anything (B4),
+// as sanitize.Visible decides it for a name. It reads past the cuts of Line
+// and Ident: the `…` of a cut is no text of the key, and text may follow
+// many blanks.
+func showsText(key string) bool {
+	whole := sanitize.Tail(key, 2*len(key)+2).String() // more cells than it can take
+	return sanitize.Visible(sanitize.IdentTail(whole, 2*len(whole)+2).String())
+}
+
+// oddKey reports whether key, which the table lacks, is drawn in double
+// quotes (B5), so that a key whose text is `💯 :100:` can't pass for 💯's
+// row: any but one emoji and a plain `:name:`.
+func oddKey(key string) bool { return !plainName(key) && !oneEmoji(key) }
+
+// plainName reports a `:name:` of ASCII letters, digits, `_`, `+` and `-`.
+func plainName(key string) bool {
+	return len(key) > 2 && key[0] == ':' && key[len(key)-1] == ':' &&
+		!strings.ContainsFunc(key[1:len(key)-1], func(r rune) bool { return !emojiChar(r) && !asciiAlnum(r) })
+}
+
+// tonedPairs are the sequences that exist only with skin tones: without
+// them each is an emoji of one character (👭, 👫, 👬, 🤝, 💑, 💏).
+var tonedPairs = []string{
+	"👩\u200d🤝\u200d👩", "👩\u200d🤝\u200d👨", "👨\u200d🤝\u200d👨", "🫱\u200d🫲",
+	"🧑\u200d❤\u200d🧑", "🧑\u200d❤\u200d💋\u200d🧑",
+}
+
+// oneEmoji reports whether key, which the table lacks, is one emoji: one of
+// the table with skin tones, each after an emoji that takes one, or a single
+// character of the blocks that newer emojis are added to. What only draws as
+// one is none: an emoji with a joiner, a variation selector other than
+// U+FE0F (§4.7), a tag or a tone it doesn't take.
+func oneEmoji(key string) bool {
+	if sanitize.Line(key).String() != key {
+		return false
+	}
+	k := store.EmojiKey(key)
+	if r, n := utf8.DecodeRuneInString(k); n == len(k) && (r >= 0x1f680 && r <= 0x1f6ff || r >= 0x1fa70 && r <= 0x1faff) {
+		return true
+	}
+	tones := emojiTones()
+	var bare strings.Builder // k without its tones
+	prev := ""
+	for _, r := range k {
+		if r < 0x1f3fb || r > 0x1f3ff {
+			bare.WriteRune(r)
+		} else if !tones[prev] {
+			return false
+		}
+		prev = string(r)
+	}
+	if bare.Len() == len(k) {
+		return false // no tone: not the table's
+	}
+	return tones[bare.String()] || slices.Contains(tonedPairs, bare.String())
 }
 
 // heldRow is the room's current row of message id; nil when the view lacks
@@ -188,12 +494,20 @@ func (m *Shell) heldRow(ref roomRef, id store.LogID) *client.ViewRow {
 	return nil
 }
 
-// reactPick is a digit (B3, B4): the picker closes whatever comes, the
-// checks run again, in order, and the emoji goes to the session as an add,
-// or as a remove when my set as it will be holds it. The pane goes back to
-// where it was, as with Esc, but when the reaction is sent: its row comes
-// under the message, in the rows the box took.
+// reactPick is a digit (B3, B4).
 func (m *Shell) reactPick(n int) tea.Cmd {
+	e := m.recentEmojis()[n]
+	return m.reactDo(e, e)
+}
+
+// reactDo is a pick, by a digit or by Enter in the search: the picker
+// closes whatever comes, the checks run again, in order, and emoji goes to
+// the session as an add, or as a remove when my set as it will be holds
+// it. The pane goes back to where it was, as with Esc, but when the
+// reaction is sent: its row comes under the message, in the rows the box
+// took. Sent, recent moves to the front of the recent list, unless it is ""
+// (M3.6a3, B8).
+func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 	st := m.react
 	m.closeReact()
 	if st == nil {
@@ -221,10 +535,8 @@ func (m *Shell) reactPick(n int) tea.Cmd {
 		// write (gate.go).
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
-	emoji := m.recentEmojis()[n]
-	key := store.EmojiKey(emoji)
 	var adds, removes []string
-	if slices.ContainsFunc(held.WillBe(id, s.outbox), func(e string) bool { return store.EmojiKey(e) == key }) {
+	if emojiMarked(held.WillBe(id, s.outbox), emoji) {
 		removes = []string{emoji} // B4: a marked one always removes
 	} else {
 		adds = []string{emoji}
@@ -243,35 +555,77 @@ func (m *Shell) reactPick(n int) tea.Cmd {
 		return m.sayErr("not sent: " + err.Error())
 	}
 	m.pv = shown
-	m.recentFront(emoji)
+	if recent != "" {
+		m.recentFront(recent)
+	}
 	return nil
 }
 
 // reactRows is the rows the picker takes of the pane when it is open and
 // the pane of n rows has room for it; the pane is that much shorter, so
-// that it keeps the message in view above the box (C16). N180: under four
-// rows no box is drawn. n is the pane's height without the picker
-// (paneRoom), never the one paneSize already made shorter.
+// that it keeps the message in view above the box (C16). The pane keeps at
+// least one row (M3.6a3, B9): on the recent line 4 rows from a pane of 5,
+// 3 on one of 4, none under that (N180); while searching the recent line,
+// the query and the rows that fit, on a pane of 5 the query and one row,
+// none under 5. n is the pane's height without the picker (paneRoom),
+// never the one paneSize already made shorter.
 func (m *Shell) reactRows(n int) int {
-	if !slices.Contains(m.stack, modeReact) || n < reactBoxRows+1 {
+	if !slices.Contains(m.stack, modeReact) {
 		return 0
 	}
-	return reactBoxRows
+	if st := m.react; st != nil && st.searching() {
+		switch {
+		case n < 5:
+			return 0
+		case n == 5:
+			return 4
+		}
+		return 4 + m.reactShown(n)
+	}
+	switch {
+	case n < 4:
+		return 0
+	case n == 4:
+		return 3
+	}
+	return 4
+}
+
+// reactShown is how many rows of the search a pane of n rows, 5 or more,
+// draws: one when there are none, for the words that say so (B9).
+func (m *Shell) reactShown(n int) int {
+	return min(max(len(m.react.matches), 1), max(n-5, 1))
+}
+
+// reactMine is my set on the picker's message as it will be (B4).
+func (m *Shell) reactMine() []string {
+	st := m.react
+	if st == nil || st.ref.srv < 0 || st.ref.srv >= len(m.servers) {
+		return nil
+	}
+	var held client.MySet
+	if r := m.heldRow(st.ref, st.id); r != nil {
+		held = r.Mine
+	}
+	return held.WillBe(st.id, m.servers[st.ref.srv].outbox)
+}
+
+// emojiMarked reports whether e is in mine, compared without U+FE0F (§4.7).
+func emojiMarked(mine []string, e string) bool {
+	k := store.EmojiKey(e)
+	return slices.ContainsFunc(mine, func(x string) bool { return store.EmojiKey(x) == k })
 }
 
 // reactLine is the picker's recent line: each emoji after its digit, in
-// brackets when it is in my set as it will be (B4). N180: where the line is
-// wider than the box, its spaces go, the widest first, so that every emoji
-// a digit picks is drawn.
-func (m *Shell) reactLine(inner int) line {
-	st := m.react
-	var mine []string
-	if st != nil && st.ref.srv >= 0 && st.ref.srv < len(m.servers) {
-		var held client.MySet
-		if r := m.heldRow(st.ref, st.id); r != nil {
-			held = r.Mine
-		}
-		mine = held.WillBe(st.id, m.servers[st.ref.srv].outbox)
+// brackets when it is in my set as it will be (B4). dim: while searching,
+// when the digits pick nothing (M3.6a3). N180: where the line is wider
+// than the box, its spaces go, the widest first, so that every emoji a
+// digit picks is drawn.
+func (m *Shell) reactLine(inner int, dim bool) line {
+	mine := m.reactMine()
+	digit, emoji := stBold, stPlain
+	if dim {
+		digit, emoji = stFaint, stFaint
 	}
 	var l line
 	for _, gap := range []struct{ between, digit string }{{"  ", " "}, {" ", " "}, {" ", ""}, {"", ""}} {
@@ -281,10 +635,10 @@ func (m *Shell) reactLine(inner int) line {
 				l = append(l, glyph(gap.between, stPlain))
 			}
 			show := sanitize.Line(e).String()
-			if slices.ContainsFunc(mine, func(x string) bool { return store.EmojiKey(x) == store.EmojiKey(e) }) {
+			if emojiMarked(mine, e) {
 				show = "[" + show + "]"
 			}
-			l = append(l, glyph(strconv.Itoa(i+1)+gap.digit, stBold), glyph(show, stPlain))
+			l = append(l, glyph(strconv.Itoa(i+1)+gap.digit, digit), glyph(show, emoji))
 		}
 		if l.width() <= inner {
 			break
@@ -293,14 +647,66 @@ func (m *Shell) reactLine(inner int) line {
 	return l.fit(inner)
 }
 
+// reactMatchLine is one row of the search, inner cells wide (B5): the `▶`
+// on the chosen one, the emoji and its `:name:`, or a key's text alone,
+// in quotes when odd (oddKey), in brackets when marked, and on an own row
+// the note. In a narrow box the name is cut first, down to reactNameCells,
+// then the note goes; the quotes and brackets stay.
+func (m *Shell) reactMatchLine(mt reactMatch, chosen, isMarked bool, inner int) line {
+	g := m.glyphs()
+	st, noteSt, mark := stPlain, stFaint, "  "
+	if chosen {
+		st, noteSt, mark = stChosen, stChosen, g.sel
+	}
+	l := line{glyph(mark, st)}
+	name, before, after := mt.name, "", ""
+	if mt.name.Width() == 0 {
+		name = mt.drawn
+		if mt.quoted {
+			before, after = `"`, `"`
+		}
+		if isMarked {
+			before, after = "["+before, after+"]"
+		}
+	} else if isMarked {
+		l = append(l, glyph("[", st), sp(mt.drawn, st), glyph("] ", st))
+	} else {
+		l = append(l, sp(mt.drawn, st), glyph(" ", st))
+	}
+	note := ""
+	if mt.own {
+		note = "  on this message"
+	}
+	room := inner - l.width() - len(before) - len(after)
+	if name.Width()+len(note) > room {
+		if room-len(note) >= min(name.Width(), reactNameCells) {
+			room -= len(note)
+		} else {
+			note = ""
+		}
+		name = cutCells(name, max(room, 0), g.ell)
+	}
+	if before != "" {
+		l = append(l, glyph(before, st), sp(name, st), glyph(after, st))
+	} else {
+		l = append(l, sp(name, st))
+	}
+	l = append(l, glyph(note, noteSt))
+	if pad := inner - l.width(); pad > 0 {
+		l = append(l, glyph(strings.Repeat(" ", pad), st))
+	}
+	return l.fit(inner)
+}
+
 // overlayReact draws the picker over the bottom of the pane, which
-// paneSize made room for (reactRows).
-func (m *Shell) overlayReact(out []line, w, h int) {
+// paneSize made room for (reactRows), and says where the cursor goes: at
+// the query's end while searching (M3.6a3, B10), else nil.
+func (m *Shell) overlayReact(out []line, w, h int) *tea.Cursor {
 	st := m.react
 	pw, n := m.paneRoom()
 	bh := m.reactRows(n)
 	if st == nil || bh == 0 || pw <= 0 {
-		return
+		return nil
 	}
 	x, y := 0, 0
 	if side := sidebarWidth(w); side > 0 {
@@ -313,7 +719,60 @@ func (m *Shell) overlayReact(out []line, w, h int) {
 		title += cutCells(p.author(st.from), max(pw-sanitize.StringWidth(title)-sanitize.StringWidth(" Esc close ")-5, 1), m.glyphs().ell).String()
 	}
 	b := box{x: x, y: y + n - bh, bw: pw, bh: bh}
-	m.drawBox(out, w, b, boxFrame{st: stFaint, title: title + " ", right: " Esc close "}, []line{m.reactLine(pw - 2)})
+	inner := pw - 2
+	var rows []line
+	var cur *tea.Cursor
+	if !st.searching() {
+		rows = []line{m.reactLine(inner, false)}
+		if bh > 3 {
+			rows = append(rows, line{glyph(" : search", stFaint)}.fit(inner))
+		}
+	} else {
+		if n > 5 {
+			rows = append(rows, m.reactLine(inner, true))
+		}
+		// A query wider than the box shows its end (B10).
+		q := sanitize.Tail(string(st.query), max(inner-2, 0))
+		cur = tea.NewCursor(b.x+2+q.Width(), b.y+1+len(rows))
+		rows = append(rows, line{glyph(" ", stPlain), sp(q, stPlain)}.fit(inner))
+		if len(st.matches) == 0 {
+			say := "  no match"
+			if reactText(st.query) == "" {
+				say = "  type an emoji's name" // B2
+			}
+			rows = append(rows, line{glyph(say, stFaint)}.fit(inner))
+		} else {
+			shown, mine := m.reactShown(n), m.reactMine()
+			// The list scrolls to keep the `▶` in view (B9).
+			for i := max(st.at-shown+1, 0); len(rows) < bh-2 && i < len(st.matches); i++ {
+				rows = append(rows, m.reactMatchLine(st.matches[i], i == st.at, emojiMarked(mine, st.matches[i].emoji), inner))
+			}
+		}
+	}
+	m.drawBox(out, w, b, boxFrame{st: stFaint, title: title + " ", right: " Esc close "}, rows)
+	return cur
+}
+
+// reactHints is the REACT mode's hints (M3.6a3, B10): `: search` only
+// where `:` is not refused, and the search's keys only with a row to pick.
+func (m *Shell) reactHints(g glyphs) []string {
+	_, n := m.paneRoom()
+	if st := m.react; st != nil && st.searching() {
+		if n < 5 || len(st.matches) == 0 {
+			return []string{"Esc close"}
+		}
+		arrows := g.up[:len(g.up)-1] + g.down[:len(g.down)-1]
+		return []string{"Enter pick" + g.sep + arrows + " move" + g.sep + "Esc close", "Esc close"}
+	}
+	digits := "1–5"
+	if m.opts.ASCII {
+		digits = "1-5"
+	}
+	search := ""
+	if n >= 5 {
+		search = g.sep + ": search"
+	}
+	return []string{digits + " pick" + search + g.sep + "Esc close", "Esc close"}
 }
 
 // reactRowOf is the row of a reaction, entry e of server i (B6, B7, B8), as
