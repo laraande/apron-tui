@@ -221,6 +221,77 @@ func TestOpenEscapeInDestination(t *testing.T) {
 	}
 }
 
+// TestURLAfterEscape: a URL after an escape sequence, open or whole, is
+// drawn as any bare URL in text: a look-alike host (a Cyrillic а) as
+// punycode, though linkify takes a URL that runs into the sequence and all
+// that follows it as one (docs/DESIGN.md §9.1, §9.3). The URL that runs
+// into the sequence is no URL, as before.
+func TestURLAfterEscape(t *testing.T) {
+	wide := func(s string, markdown, ph bool) []Line {
+		return Body(Message{Text: s, Markdown: markdown}, Options{Width: 200, Placeholders: ph})
+	}
+	const evil, safe = "https://ex\u0430mple.com/", "https://xn--exmple-4nf.com/"
+	for _, tc := range []struct{ in, pane, view string }{
+		// Markdown: `&#10;` in a URL is drawn as written.
+		{"https://e.example/\x1b]0;t&#10;" + evil + " b", "https://e.example/␛&#10;" + safe + " b", "https://e.example/⟨ESC⟩]0;t&#10;" + safe + " b"},
+		{"https://e.example/&#27;]0;t&#10;" + evil + " b", "https://e.example/␛&#10;" + safe + " b", "https://e.example/⟨ESC⟩]0;t&#10;" + safe + " b"},
+		{"https://e.example/&#27;&#10;" + evil + " b", "https://e.example/␛&#10;" + safe + " b", "https://e.example/⟨ESC⟩&#10;" + safe + " b"},
+		{"https://e.example/&#27;[1&#x85;" + evil + " b", "https://e.example/␛&#x85;" + safe + " b", "https://e.example/⟨ESC⟩[1&#x85;" + safe + " b"},
+		{"https://e.example/&#27;(&#10;" + evil + " b", "https://e.example/␛&#10;" + safe + " b", "https://e.example/⟨ESC⟩(&#10;" + safe + " b"},
+		// Several in one match: each URL that runs into the next is none.
+		{"https://e.example/&#27;&#10;" + safe + "&#27;&#10;" + evil + " b", "https://e.example/␛&#10;" + safe + "␛&#10;" + safe + " b", ""},
+		// Punctuation at its end is no part of it.
+		{"https://e.example/&#27;&#10;" + evil + ". b", "https://e.example/␛&#10;" + safe + ". b", ""},
+		// www. as GFM has it: after ( it starts a URL, after ; it is text.
+		{"https://e.example/&#27;&#10;(www.ex\u0430mple.com b", "https://e.example/␛&#10;(http://www.xn--exmple-4nf.com b", ""},
+		{"www.e.example/&#27;&#10;" + evil + " b", "www.e.example/␛&#10;" + safe + " b", "www.e.example/⟨ESC⟩&#10;" + safe + " b"},
+		{"<https://e.example/&#27;]0;t&#10;" + evil + "> b", "<https://e.example/␛&#10;" + safe + "> b", "<https://e.example/⟨ESC⟩]0;t&#10;" + safe + "> b"},
+		{"[&#27;[1m" + evil + "](https://e.example/)", "␛" + safe + " <https://e.example/>", "⟨ESC⟩[1m" + safe + " <https://e.example/>"},
+		// A whole sequence, also when its last byte is a letter.
+		{"https://e.example/\x1b]0;t\x07" + evil + " b", "https://e.example/␛" + safe + " b", "https://e.example/⟨ESC⟩]0;t⟨U+0007⟩" + safe + " b"},
+		{"https://e.example/\x1b[31m" + evil + " b", "https://e.example/␛" + safe + " b", "https://e.example/⟨ESC⟩[31m" + safe + " b"},
+		{"\x1b[31m" + evil + " b", "␛" + safe + " b", "⟨ESC⟩[31m" + safe + " b"},
+	} {
+		if got := linesText(wide(tc.in, true, false)); got != "▏ "+tc.pane+"\n" || strings.Contains(got, "\u0430") {
+			t.Errorf("%q: drew %q, want %q", tc.in, got, tc.pane)
+		}
+		if got := linesText(wide(tc.in, true, true)); tc.view != "" && got != "▏ "+tc.view+"\n" || strings.Contains(got, "\u0430") {
+			t.Errorf("%q with placeholders: drew %q, want %q", tc.in, got, tc.view)
+		}
+	}
+	// It is openable but right after a byte of a sequence that \b takes for
+	// a word's (TestMarkdownEscapeURLs).
+	for in, open := range map[string]bool{
+		"https://e.example/&#27;]0;t&#10;https://f.example/ b": true,
+		"see \x1b]0;t\x07https://f.example/ b":                 true,
+		"see \x1b[31mhttps://f.example/ b":                     false,
+	} {
+		for _, ph := range []bool{false, true} {
+			if got := wide(in, true, ph); hasAttr(got, attrURL) != open {
+				t.Errorf("%q, placeholders %v: openable %v, want %v", in, ph, !open, open)
+			}
+		}
+	}
+	// The same text as plain text, where a raw \n ends an open sequence.
+	for _, tc := range []struct{ in, pane, view string }{
+		{"https://e.example/\x1b]0;t\n" + evil + " b", "▏ https://e.example/␛\n▏ " + safe + " b\n", "▏ https://e.example/⟨ESC⟩]0;t\n▏ " + safe + " b\n"},
+		{"https://e.example/\x1b]0;t\x07" + evil + " b", "▏ https://e.example/␛" + safe + " b\n", "▏ https://e.example/⟨ESC⟩]0;t⟨U+0007⟩" + safe + " b\n"},
+		{"https://e.example/\x1b[31m" + evil + " b", "▏ https://e.example/␛" + safe + " b\n", "▏ https://e.example/⟨ESC⟩[31m" + safe + " b\n"},
+		{"\x1b[31m" + evil + "\x1b[m " + evil, "▏ ␛" + evil + "␛ " + safe + "\n", ""}, // the first runs into a sequence
+	} {
+		for _, ph := range []bool{false, true} {
+			want := tc.pane
+			if ph {
+				want = tc.view
+			}
+			got := linesText(wide(tc.in, false, ph))
+			if want != "" && got != want {
+				t.Errorf("plain %q, placeholders %v: drew %q, want %q", tc.in, ph, got, want)
+			}
+		}
+	}
+}
+
 // TestCodeSpanLineBreakInReplyQuote: a reply's quote of a code span with an
 // open control string shows the code after it (brief F1).
 func TestCodeSpanLineBreakInReplyQuote(t *testing.T) {
