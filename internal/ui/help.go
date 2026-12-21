@@ -306,12 +306,13 @@ func (m *Shell) helpRows(w int) []line {
 // helpGeom is where the help goes on a w × h screen (the mockup's
 // decision 1): a box over the screen, or under 60 columns the whole
 // screen above the status bar. inner is the list's width, rows the help's
-// height inside the box (title, list, footer), and left, top where the
-// box's first cell is.
+// height inside the box (title, list, footer), col and row0 the
+// content's first cell, and box the box's place and size with its
+// borders.
 type helpGeom struct {
-	box                    bool
-	left, top, bw, bh      int // the box with its borders
-	inner, rows, col, row0 int // the content: width, height, first cell
+	framed                 bool // a box, else the whole screen
+	box                         // the box with its borders
+	inner, rows, col, row0 int  // the content: width, height, first cell
 }
 
 func (m *Shell) helpGeom(w, h int) helpGeom {
@@ -334,10 +335,9 @@ func overlayGeom(w, h, boxMax int, want func(inner int) int) helpGeom {
 	bw := min(w-6, boxMax)
 	inner := bw - 4
 	bh := min(avail-2, want(inner)+2)
-	g := helpGeom{box: true, bw: bw, bh: bh, inner: inner, rows: bh - 2}
-	g.left = (w - bw) / 2
-	g.top = (avail - bh) / 2
-	g.col, g.row0 = g.left+2, g.top+1
+	g := helpGeom{framed: true, inner: inner, rows: bh - 2}
+	g.box = box{x: (w - bw) / 2, y: (avail - bh) / 2, bw: bw, bh: bh}
+	g.col, g.row0 = g.x+2, g.y+1
 	return g
 }
 
@@ -471,21 +471,11 @@ func (m *Shell) filterTyped(w int) (line, int) {
 // drawOverlay draws an overlay's content blk over the shell's lines, in a
 // box or across the screen, as g says.
 func (m *Shell) drawOverlay(out []line, w int, g helpGeom, blk []line) {
-	if !g.box {
-		for i := range g.rows {
-			out[i] = append(line{glyph(" ", stPlain)}, blk[i]...).fit(w)
-		}
-	} else {
-		gl := m.glyphs()
-		over := func(i int, mid line) {
-			out[i] = out[i].take(g.left).cat(mid).cat(out[i].drop(g.left + g.bw)).fit(w)
-		}
-		over(g.top, line{glyph(gl.tl+strings.Repeat(gl.hrule, g.bw-2)+gl.tr, stPlain)})
-		for i := range g.rows {
-			over(g.top+1+i, line{glyph(gl.vrule+" ", stPlain)}.cat(blk[i]).cat(line{glyph(" "+gl.vrule, stPlain)}))
-		}
-		over(g.top+g.bh-1, line{glyph(gl.bl+strings.Repeat(gl.hrule, g.bw-2)+gl.br, stPlain)})
+	if !g.framed {
+		drawFull(out, w, g.rows, blk)
+		return
 	}
+	m.drawBox(out, w, g.box, boxFrame{st: stPlain, pad: " "}, blk[:min(len(blk), g.rows)])
 }
 
 func (l line) cat(o line) line { return append(append(line{}, l...), o...) }
