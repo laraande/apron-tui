@@ -1067,7 +1067,7 @@ and a file written by a newer apron-tui is never written over.
 
 | Flag | Effect |
 |---|---|
-| `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. A title no joined room has prints once you join it, on a server with a room list; if you later leave the room matched by its title (or a reconnect signs you in as a new guest), tail matches the title again. On a server without a room list, name the room by its id. An empty name is refused. |
+| `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. A title no joined room has prints once you join it, on a server with a room list; if you later leave the room matched by its title (or a reconnect signs you in as a new guest), tail matches the title again. On a server without a room list, or one that refuses to send it, name the room by its id. An empty name is refused. |
 | `--name <name>` | The display name to ask for. |
 | `--json` | One JSON object per change, for scripts. |
 | `--resume[=name]` | Start each room where the last `--resume` run stopped, and save where this one is as it goes. See below. |
@@ -1081,8 +1081,11 @@ it reconnects within two seconds. Once live again, it prints what was sent
 while it was disconnected (in threads too), oldest first, then the new messages; a message
 edited several times meanwhile prints once, as it is now. If the server
 cannot send what was missed, `tail` says so on stderr and tries again at
-the next reconnect. If the server asks it to wait, the new messages keep
-printing and the missed ones follow when the wait is over. A server without history cannot send it: `tail` says
+the next reconnect; not yet on a server that refuses to send its room list,
+where what was missed does not print and nothing says so (a known bug,
+[docs/BACKLOG.md](docs/BACKLOG.md)). If the server asks it to wait, the new
+messages keep printing and the missed ones follow when the wait is over.
+A server without history cannot send it: `tail` says
 that those messages are lost. Before the first sign-in, an address that can
 never work (a bad certificate, not an Apron server) ends it instead.
 

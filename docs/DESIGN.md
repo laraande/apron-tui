@@ -4073,7 +4073,12 @@ something can be stored, N53), otherwise how to store a token.
   A room matched by its title that a later full room list no longer has (a
   leave, a new identity) is matched again in that list by the same rules.
   On a server without `rooms` the no-match line says to name the room by
-  its id. An empty name is refused before any connection. A move out of the room
+  its id. On a server with `rooms` that refuses the room list (N62), a
+  connection that goes live with no full listing can't resolve a title: an
+  unresolved name gets a line once per run: it prints only if it is a room
+  id, not a title; a later connection's full listing still resolves it.
+  An empty name is
+  refused before any connection. A move out of the room
   and a notice without a room are printed too.
 - The time is the `log_id` (§2.1); a notice, which has none, shows its
   arrival time (N17). Text is folded to one line and cut at 512 cells; each

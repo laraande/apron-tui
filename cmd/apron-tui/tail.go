@@ -36,7 +36,8 @@ Print the live messages of a server, one line each:
 '#room' (quoted: an unquoted # starts a comment in the shell) or --room
 prints only that room, named by its id or by its title. A title that more
 than one joined room has is refused; use the room id. A title no joined room
-has prints once you join it, on a server with a room list.
+has prints once you join it, on a server with a room list. On a server
+without one, or one that refuses to send it, name the room by its id.
 
 tail signs in with the account stored for the server (apron-tui login stores
 one). For one run, sign in instead with a token (--token-stdin, or $APRON_TOKEN), or as a new guest
@@ -340,7 +341,10 @@ type tailer struct {
 	live     bool     // Live was printed for this connection
 	seen     bool     // a room list came
 	saidNone bool     // the no-match line was printed
-	byTitle  bool     // roomID was matched by its title (N44: matched again once lost)
+	// fullList: a full listing came on this connection; saidRefused: the
+	// refused-listing line was printed (once per run, N44).
+	fullList, saidRefused bool
+	byTitle               bool // roomID was matched by its title (N44: matched again once lost)
 	// noRowWatched: a listing named the room as joined with no row, and
 	// it was watched for that; no RoomList has shown it a row since.
 	// Only a listing's NoRow watches it, never a title tail did not
@@ -386,6 +390,9 @@ func (t *tailer) event(ev client.Event) {
 		t.identity(ev)
 	case client.RoomsListed:
 		t.rooms(ev.Joined, ev.Partial)
+		if !ev.Partial {
+			t.fullList = true
+		}
 		t.watchNoRow(ev.NoRow)
 		if !ev.Partial {
 			// N6: a probe's rooms are not recovered; a listing that follows
@@ -623,13 +630,30 @@ func (t *tailer) roomList(ev client.RoomList) {
 	t.resolve(rooms, "")
 }
 
-// The no-match lines of resolve (N44). Without rooms only a history
-// probe's partial listing comes, never a join or a full listing, and
-// messages carry the room's id, not its title.
+// The lines for a name no room has matched (N44): noneJoined and
+// noneRoomless are resolve's no-match lines, noneRefused is
+// refusedListing's. Without rooms only a history probe's partial listing
+// comes, never a join or a full listing, and messages carry the room's
+// id, not its title.
 const (
 	noneJoined   = "tail: no joined room is #%s; printing it once you join it"
 	noneRoomless = "tail: no room is #%s yet; this server has no room list, so name the room by its id"
+	// noneRefused: a connection went live on a server with rooms and no
+	// full listing (room_list refused, N62): a title cannot resolve, while
+	// a room id still prints (tailed falls back to the name as given), and
+	// nothing tells the two apart, so the line holds for both.
+	noneRefused = "tail: this server refused the room list, so #%s prints only if it is a room id, not a title"
 )
+
+// refusedListing says, once per run, that an unresolved name cannot
+// resolve: the connection went live on a server with rooms and brought no
+// full listing (N44, N62).
+func (t *tailer) refusedListing() {
+	if t.want != "" && t.roomsCap && !t.fullList && t.roomID == "" && !t.saidRefused {
+		t.saidRefused = true
+		t.e.Printf(noneRefused, sanitize.Ident(t.want))
+	}
+}
 
 // lose forgets a room matched by its title that a full room list no
 // longer has (a new identity, a leave) and matches the title again in
@@ -700,12 +724,15 @@ func (t *tailer) state(ev client.StateChanged) {
 	case client.Live:
 		if t.live {
 			// A listing again on the same connection (docs/DESIGN.md §5.6,
-			// §5.7): nothing dropped.
+			// §5.7): nothing dropped. §3.1: rooms offered on a live
+			// connection may be refused there too.
+			t.refusedListing()
 			return
 		}
 		t.live = true
 		t.e.Printf("tail: live at %s", t.clock())
 		t.resumeLive()
+		t.refusedListing()
 		if t.backoff {
 			// With history, each room recovers what was sent meanwhile, and
 			// it prints next (docs/DESIGN.md §6).
@@ -720,7 +747,7 @@ func (t *tailer) state(ev client.StateChanged) {
 		}
 		t.backoff = false
 	case client.Backoff:
-		t.backoff, t.live = true, false
+		t.backoff, t.live, t.fullList = true, false, false
 		t.flush() // docs/DESIGN.md §6.2: on a disconnect
 		if ev.RetryAfter > 0 {
 			t.e.Printf("tail: reconnecting in %s at %s: %s (the server asks to wait %s)", sanitize.Line(roundDelay(ev.Delay)), t.clock(), sanitize.Line(ev.Reason), sanitize.Line(roundDelay(ev.RetryAfter)))
