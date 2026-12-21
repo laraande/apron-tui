@@ -468,14 +468,14 @@ your replies and your reactions. What it has:
   about first, in the status bar, since a user ID you typed may be
   someone else's name: `/invite @Carol` asks `add Carol (@u_17) to
   #ops? y/N` (a narrow bar: `add @u_17? y/N`), `/remove` asks `remove
-  Carol (@u_17) from #ops? y/N`. Someone whose user ID is what you
-  typed except for upper and lower case is not asked about: `/invite
-  @carol` that finds a Carol with the ID `CAROL` adds her at once. `y`
-  sends it; any other key says `nothing sent` and keeps the line, except
-  that keys in the question's first half second are ignored (`Ctrl+C`
-  is not), and so is `Ctrl+J` where it is not your Return key. Such a
-  person is then always followed by their ID (`adding Carol (@u_17) to
-  #ops…`, and `added Carol (@u_17) to #ops` after). While the `@` popup
+  Carol (@u_17) from #ops? y/N`. User IDs that differ only by upper
+  and lower case are different people, so `/invite @carol` that finds a
+  Carol with the ID `CAROL` asks too. `y` sends it; any other key says
+  `nothing sent` and keeps the line, except that keys in the question's
+  first half second are ignored (`Ctrl+C` is not), and so is `Ctrl+J`
+  where it is not your Return key. Such a person is then always followed
+  by their ID (`adding Carol (@u_17) to #ops…`, and `added Carol
+  (@u_17) to #ops` after). While the `@` popup
   is open in `/remove`, `Enter` first puts the chosen member's user ID
   in the line, and the next `Enter` removes them without asking. An ID
   you typed in full is removed on the first `Enter`; one that cannot be

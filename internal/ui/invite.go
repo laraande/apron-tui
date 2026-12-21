@@ -116,7 +116,8 @@ func (m *Shell) memberCmd(text string, f []string, add bool) tea.Cmd {
 	}
 	// a5 B10: a person a name took is named with the ID it took. The
 	// person and the room are named as they are when the line runs.
-	byName := found.N == 1 && !strings.EqualFold(id, arg)
+	// An ID that differs from the argument only by case is another one.
+	byName := found.N == 1 && id != arg
 	name := m.roomName(i, ref.id)
 	n := &memberNote{add: add, user: m.personWords(idx, id, byName), typed: m.cutWords(arg).String()}
 	if byName {
@@ -281,8 +282,8 @@ func (m *Shell) idWords(id string) string {
 // user_id when another person of the index has its collision key or it
 // starts with ~, @ or #; the ID itself when the index holds no name for
 // it. Cut to changeCut cells. With byName (a5 B10: found by a name that
-// is not the user_id under case folding) the name is followed by
-// (@user_id) whatever the rest says, the name cleaned and cut as above.
+// is not exactly the user_id) the name is followed by (@user_id) whatever
+// the rest says, the name cleaned and cut as above.
 func (m *Shell) personWords(idx *client.PeopleIndex, id string, byName bool) string {
 	if p, ok := idx.ByID(id); ok && p.Name != "" {
 		if byName {

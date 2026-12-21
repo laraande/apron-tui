@@ -897,9 +897,9 @@ func TestInviteHostileByName(t *testing.T) {
 }
 
 // C21 (a5 B10): a person found by name whose user_id is not the argument
-// (case ignored) is named `Name (@user_id)` in the waiting, done, error
-// and failed texts; one found by ID, or whose ID is the argument in other
-// case, is named as B3 says.
+// is named `Name (@user_id)` in the waiting, done, error and failed texts,
+// also when the two differ only by case; one found by ID is named as B3
+// says.
 func TestInviteByNameShowsID(t *testing.T) {
 	people := []client.Person{
 		{UserID: "u_99", Name: "u_42"},
@@ -914,7 +914,7 @@ func TestInviteByNameShowsID(t *testing.T) {
 		line, id, who string
 	}{
 		{"/invite @u_42", "u_99", "u_42 (@u_99)"},
-		{"/invite @carol", "Carol", "Carol"},
+		{"/invite @carol", "Carol", "Carol (@Carol)"},
 		{"/invite @Dan", "u_17", "Dan (@u_17)"},
 	} {
 		m, rec, _ := peopleShell(people...)
@@ -979,9 +979,8 @@ func TestN87_RemoveYourselfByNameNewID(t *testing.T) {
 // not their user_id is asked about before anything is sent: a valid ID
 // can't be told from a name, so `/invite @u_42` may have found someone
 // else named u_42. y sends to the user_id the question named; any other
-// key sends nothing and keeps the line, once the question has settled. One found by user_id, or whose
-// user_id is the argument in other case, and an ID no one held has, are
-// sent at once.
+// key sends nothing and keeps the line, once the question has settled. One
+// found by user_id, and an ID no one held has, are sent at once.
 func TestInviteByNameAsks(t *testing.T) {
 	people := []client.Person{
 		{UserID: "u_99", Name: "u_42"},
@@ -995,6 +994,7 @@ func TestInviteByNameAsks(t *testing.T) {
 		{"/invite @u_42", "add u_42 (@u_99) to #ops? y/N", "add @u_99? y/N", "adding u_42 (@u_99) to #ops", memberAsked{"ops", "u_99", true}},
 		{"/remove @u_42", "remove u_42 (@u_99) from #ops? y/N", "remove @u_99? y/N", "removing u_42 (@u_99) from #ops", memberAsked{"ops", "u_99", false}},
 		{"/invite @dan", "add Dan (@u_17) to #ops? y/N", "add @u_17? y/N", "adding Dan (@u_17) to #ops", memberAsked{"ops", "u_17", true}},
+		{"/remove @Carol", "remove Carol (@carol) from #ops? y/N", "remove @carol? y/N", "removing Carol (@carol) from #ops", memberAsked{"ops", "carol", false}},
 	} {
 		m, rec, _ := peopleShell(people...)
 		joinLineRun(m, tc.line)
@@ -1028,12 +1028,53 @@ func TestInviteByNameAsks(t *testing.T) {
 			inviteKept(t, m, rec, tc.line)
 		}
 	}
-	// No question: found by user_id, by one equal but for case, or not held.
-	for line, id := range map[string]string{"/invite @u_99": "u_99", "/remove @Carol": "carol", "/invite @u_50": "u_50"} {
+	// No question: found by user_id, or not held.
+	for line, id := range map[string]string{"/invite @u_99": "u_99", "/remove @carol": "carol", "/invite @u_50": "u_50"} {
 		m, rec, _ := peopleShell(people...)
 		joinLineRun(m, line)
 		if m.confirm != nil || len(rec.rec) != 1 || rec.rec[0].user != id {
 			t.Errorf("%q: question %+v, writes %+v", line, m.confirm, rec.rec)
+		}
+	}
+}
+
+// fix-typed-id-name-question, C15 (F1, F4): an ID that differs from the
+// argument only by case is another person's to the server, so a name that
+// found it is asked about, and the texts name the ID. The ID typed exactly
+// asks nothing, though the name differs from it by case.
+func TestInviteAsksIDOtherCase(t *testing.T) {
+	alice := client.Person{UserID: "Alice", Name: "alice"}
+	for _, tc := range []struct {
+		word, question, waiting, done, exact string
+		add                                  bool
+	}{
+		{"/invite", "add alice (@Alice) to #ops? y/N", "adding alice (@Alice) to #ops", "added alice (@Alice) to #ops", "adding alice to #ops", true},
+		{"/remove", "remove alice (@Alice) from #ops? y/N", "removing alice (@Alice) from #ops", "removed alice (@Alice) from #ops", "removing alice from #ops", false},
+	} {
+		line := tc.word + " @alice"
+		m, rec, _ := peopleShell(alice)
+		joinLineRun(m, line)
+		if !m.asking() || m.confirm.question != tc.question {
+			t.Errorf("%q: question %+v, want %q; writes %+v, bar %q", line, m.confirm, tc.question, rec.rec, noteText(m))
+			continue
+		}
+		inviteKept(t, m, rec, line)
+		step(m, settleTime)
+		keys(m, "y")
+		want := []memberAsked{{"ops", "Alice", tc.add}}
+		if !slices.Equal(rec.rec, want) || noteText(m) != tc.waiting+m.glyphs().ell {
+			t.Errorf("%q, y: writes %+v, bar %q", line, rec.rec, noteText(m))
+		}
+		feed(m, outboxOf(memberEntry(701, tc.add, "Alice", client.Queued)))
+		feed(m, memberEnd(701, tc.add, "Alice", nil), outboxOf())
+		if noteText(m) != tc.done {
+			t.Errorf("%q: done %q, want %q", line, noteText(m), tc.done)
+		}
+
+		m, rec, _ = peopleShell(alice)
+		joinLineRun(m, tc.word+" @Alice")
+		if m.confirm != nil || !slices.Equal(rec.rec, want) || noteText(m) != tc.exact+m.glyphs().ell {
+			t.Errorf("%s @Alice: question %+v, writes %+v, bar %q", tc.word, m.confirm, rec.rec, noteText(m))
 		}
 	}
 }
@@ -1254,7 +1295,7 @@ func TestInviteNoQuestion(t *testing.T) {
 		"/remove @Me":      "/leave leaves the room",
 		"/remove @lars":    "/leave leaves the room",
 		"/invite @u_50 ":   "adding u_50 to #ops…",
-		"/invite @CAROL":   "adding Carol to #ops…",
+		"/invite @carol":   "adding Carol to #ops…", // the ID, her name apart from it by case
 		"/remove @u_2":     "removing Bob (@u_2) from #ops…",
 		"/invite @nobody1": "adding nobody1 to #ops…",
 	} {
