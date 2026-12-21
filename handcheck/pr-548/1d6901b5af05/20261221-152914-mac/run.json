@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 548,
+  "head": "1d6901b5af05afff64ecf1f76ab0f9e7ed5f8e7a",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "82bfcfe90de53b8a2dae3e97c7c50502ebaccb05",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-21T15:29:14-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-typed-id-name-question.hc",
+      "sha256": "99ad39eaf5b29000229684281d459a48e00dbe3c798909c2df855f4629a7a0b3",
+      "checks": [
+        {
+          "label": "/invite @Carol asks with her ID, and n sends nothing and keeps the line",
+          "result": "pass"
+        },
+        {
+          "label": "y adds her",
+          "result": "pass"
+        },
+        {
+          "label": "/remove @carol asks, and y removes her",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.2a5.hc",
+      "sha256": "c5c076af1db7dbdf280a31fce9f406c0dfa08562cef7a677cb6b44e67d75edd6",
+      "checks": [
+        {
+          "label": "/invite @Carol adds her to #ops by her name",
+          "result": "pass"
+        },
+        {
+          "label": "/remove @carol, case apart, removes her",
+          "result": "pass"
+        },
+        {
+          "label": "two users called Bob name their user_id",
+          "result": "pass"
+        },
+        {
+          "label": "someone no one is called says so",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 2,
+    "paths": 1
+  },
+  "again": "make handcheck PR=548",
+  "published_by": "laraande"
+}
