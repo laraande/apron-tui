@@ -6,12 +6,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"github.com/laraande/apron-tui/internal/safeopen"
 )
 
 // ServersDir is the directory under the state directory that holds one
@@ -88,38 +89,30 @@ func CheckServerDir(stateDir, addr string) (string, error) {
 }
 
 // ErrTooLarge: a file is larger than the limit given to ReadPrivate.
-var ErrTooLarge = errors.New("file is too large")
+var ErrTooLarge = safeopen.ErrTooLarge
 
-// tooLargeError is the error of ReadPrivate for a file over its limit; it
-// matches ErrTooLarge and keeps its own text.
-type tooLargeError struct {
-	path  string
-	limit int64
+// unsafeOpen gives safeopen's refusals the prefix of ErrUnsafe: a symlink,
+// or a file that is not regular.
+func unsafeOpen(err error) error {
+	var nr *safeopen.NotRegularError
+	switch {
+	case errors.Is(err, safeopen.ErrSymlink), errors.As(err, &nr):
+		return fmt.Errorf("%w: %w", ErrUnsafe, err)
+	}
+	return err
 }
-
-func (e *tooLargeError) Error() string {
-	return fmt.Sprintf("%s is larger than %d bytes", e.path, e.limit)
-}
-
-func (e *tooLargeError) Is(target error) bool { return target == ErrTooLarge }
 
 // OpenPrivate opens a file without following a symlink, after checking
 // the file it opened: a regular file owned by the current user, mode 0600
-// (docs/DESIGN.md §9.6). A missing file is an error that matches
-// fs.ErrNotExist. The caller closes it.
+// (docs/DESIGN.md §9.6). A file that is not regular is refused unopened,
+// so a named pipe does not hang it. A missing file is an error that
+// matches fs.ErrNotExist. The caller closes it.
 func OpenPrivate(path string) (*os.File, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, fi, err := safeopen.Open(path, false)
 	if err != nil {
-		if errors.Is(err, syscall.ELOOP) {
-			return nil, fmt.Errorf("%w: %s is a symlink", ErrUnsafe, path)
-		}
-		return nil, err
+		return nil, unsafeOpen(err)
 	}
-	fi, err := f.Stat()
-	if err == nil {
-		err = checkPrivate(path, fi, false)
-	}
-	if err != nil {
+	if err := checkPrivate(path, fi, false); err != nil {
 		f.Close()
 		return nil, err
 	}
@@ -134,14 +127,7 @@ func ReadPrivate(path string, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(b)) > limit {
-		return nil, &tooLargeError{path, limit}
-	}
-	return b, nil
+	return safeopen.ReadCapped(f, path, limit)
 }
 
 // WritePrivate replaces path with data: a temp file from os.CreateTemp in

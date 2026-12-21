@@ -87,6 +87,7 @@ internal/store/      in-memory record store: replay rule, coverage segments, pag
 internal/client/     session: dial, server frame, auth, ping, reconnect, recovery, outbox
 internal/auth/       account store (token, scheme), address normalization, loopback test, OAuth/PKCE sign-in flow
 internal/persist/    checkpoints and read cursors on disk (XDG state dir)
+internal/safeopen/   opens and reads the config and state files: refuses a file that is not regular without waiting on it, caps the size; a leaf, imported by config and persist only
 internal/config/     config file, server list, flags (XDG config dir); the settings table and the starter config.toml
 internal/sanitize/   the only producer of screen-safe text; confusable skeleton; safe URL form
 internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe and render.Line
@@ -108,25 +109,31 @@ Dependency direction (an arrow means "imports"; nothing imports upward):
 cmd ──> ui ──> client ──> proto
  │       │       ├──> store ──> proto
  │       │       ├──> auth ──> proto
- │       │       │     └──> persist
- │       │       ├──> persist
+ │       │       │     └──> persist ──> safeopen
+ │       │       ├──> persist ──> safeopen
  │       │       └──> livetext
  │       ├──> render ──> sanitize
  │       ├──> vtembed ──> sanitize
  │       ├──> notify ──> sanitize
- │       └──> config   (the settings table of the Preferences, M2.2h6)
+ │       └──> config ──> safeopen   (the settings table of the Preferences, M2.2h6)
  ├──> out ──> sanitize
  │    └──> render ──> sanitize
- ├──> debuglog ──> persist
+ ├──> debuglog ──> persist ──> safeopen
  │    └──> sanitize
  ├──> render ──> sanitize   (the sign-in's welcome, D§7.2)
- └──> config
+ └──> config ──> safeopen
 ```
 
 Rules that tests enforce (an import-graph test in `internal/`):
 
 - `proto`, `store`, `auth`, `persist`, `client`, `livetext` import no Charm
   package and nothing from `ui`, `render`, or `vtembed`.
+- `safeopen` imports nothing of this module, and only `config` and `persist`
+  import it: the one place that opens and reads the config and state files
+  (§9.6). No non-test file of `config`, `persist` or `auth` calls
+  `os.ReadFile`, `io.ReadAll`, `ioutil.ReadFile`, `ioutil.ReadAll` or
+  `fs.ReadFile`, or dot-imports their packages; the one uncapped call left
+  is safeopen's own `io.ReadAll` on a reader it caps (`ReadCapped`).
 - `proto` imports only the standard library. It defines a `Transport` interface
   (`ReadFrame`, `WriteFrame`, `Close`). The WebSocket implementation lives in
   `client`, so `proto` tests need no network.
@@ -5209,6 +5216,21 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   client refuses, and says which path. Files are opened with `O_NOFOLLOW`.
   Writes are a temp file from `os.CreateTemp` in the same directory, then
   `rename`.
+- **Reading a config or state file** goes through `internal/safeopen`: a file
+  that is not regular (a named pipe, a device, a socket, a directory) is
+  refused before it is opened, as `<path> is not a regular file (a named
+  pipe)`, because opening a pipe waits for a writer and opening a device can
+  have side effects. One swapped in after that check is opened with
+  `O_NONBLOCK` and refused by the check on the descriptor. A file over its
+  limit (config 1 MiB, an account file 64 KiB, the positions file 4 MiB) is
+  refused as `<path> is larger than 1 MiB`, never read cut; the positions
+  file is discarded instead, and the command starts with none, unless a
+  newer apron-tui wrote it: to know, `persist.streamVersion` scans the whole
+  file through a 64 KiB buffer, the one read of a file over its limit, which
+  holds no more than that buffer. `--debug` and
+  `reads.log` are opened for append the same way. `internal/safeopen` is a leaf,
+  imported by `config` and `persist` only; the owner and mode rules above stay
+  with each of them.
 - **The config directory** (V-S-7). `config.toml` and `servers.toml` decide
   which servers are dialed and which origins `pipe` may write to, so another
   user must not be able to change them. Each file, and the directory, must be

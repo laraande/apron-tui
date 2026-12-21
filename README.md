@@ -818,10 +818,13 @@ and your replies; reactions come in the next versions. What it has:
   applies it when the editor exits (a `Ctrl+C` there goes to the
   editor, and apron-tui stays); when there is no `config.toml`, it
   first creates one with every setting commented out (as
-  [`apron-tui config init`](#apron-tui-config) does); `r` reads the file again and applies
-  it, after you edit it somewhere else. The settings that changed are
-  marked with ✓. A file that does not load changes nothing, and it says
-  why. An editor that exits with an error (`:cq` in vim) applies nothing.
+  [`apron-tui config init`](#apron-tui-config) does); a `config.toml` that
+  is not a regular file (a named pipe, a device, a socket, a directory, or
+  a link to one) starts no editor, and the notice says why; `r` reads the
+  file again and applies it, after you edit it somewhere else. The
+  settings that changed are marked with ✓. A file that does not load
+  changes nothing, and it says why. An editor that exits with an error
+  (`:cq` in vim) applies nothing.
   For an editor that opens a window, use its wait flag:
   `VISUAL="code -w"`. Keys it does not know are named, in case of a typo.
   When the file has changed since it was read, it says so. `servers.toml`,
@@ -1051,12 +1054,14 @@ ssh -L 41234:127.0.0.1:41234 pi        # on the machine with the browser
 Logging in as another user than the one stored for the server asks before it
 replaces that account (`--replace` replaces without asking, and is needed
 without a terminal; `login` says so before it prints the link). An account
-file that cannot be read (invalid, too large, or unsafe: mode, owner or a
-symlink) is treated the same way: `--replace`, or a yes to the question,
-writes over it. Without either, `apron-tui logout <server>` removes it. A file
-written by a newer apron-tui is never written over, and `login --register`,
-which adds a passkey to the stored account, refuses a file that cannot be
-read even with `--replace`: `apron-tui logout <server>` removes it.
+file that cannot be read (invalid, too large, or unsafe: mode, owner, a
+symlink, or not a regular file, such as a named pipe) is treated the
+same way: `--replace`, or a yes to the question, writes over it (a
+directory in its place is refused either way). Without either,
+`apron-tui logout <server>` removes it. A file written by a newer
+apron-tui is never written over, and `login --register`, which adds a passkey
+to the stored account, refuses a file that cannot be read even with
+`--replace`: `apron-tui logout <server>` removes it.
 
 `--register` makes a new account with a passkey, on a server that offers
 passkeys. With an account stored, it adds a passkey to that account instead:
@@ -1141,7 +1146,8 @@ server to `servers.toml`. `--save` does not replace an account of another
 user stored for that server unless you add `--replace`; a stored guest without
 a token (one that can never sign in again) is replaced without it. `--save`
 also stops, before it connects, at an account file that cannot be read (not a
-valid account file, not mode 0600, another owner's, a link, or too large);
+valid account file, not mode 0600, another owner's, a link, not a regular
+file such as a named pipe, or too large);
 `--replace` writes over it. A directory in its place is refused either way,
 and a file written by a newer apron-tui is never written over.
 

@@ -163,6 +163,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `internal/client` — connection lifecycle, auth, ping, reconnect, per-room recovery (§4.3.5).
 - `internal/auth` — token store keyed by normalized server address (never title); OAuth/PKCE sign-in.
 - `internal/persist` — checkpoints and read cursors on disk. `internal/config` — config + flags.
+  `internal/safeopen` — the one opener and capped reader of config and
+  state files (a leaf).
 - `internal/out` — the CLI commands' only writer of server data to
   stdout/stderr. `internal/debuglog` — the `--debug` frame log and
   `reads.log`, redacted; only `cmd` imports it (and `client`'s tests).

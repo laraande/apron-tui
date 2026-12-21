@@ -48,7 +48,7 @@ failure found here costs 75 s instead of a red PR. `make conform` checks the pat
 for you; by hand:
 
 ```sh
-git diff --name-only main...HEAD -- cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/render internal/out internal/debuglog internal/notify protocol go.mod go.sum
+git diff --name-only main...HEAD -- cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/render internal/out internal/debuglog internal/notify internal/safeopen protocol go.mod go.sum
 ```
 
 If it lists any file, run both modes and give each mode's result line in the
@@ -74,6 +74,8 @@ on the list:
   server's welcome, rendered as markdown on the sign-in screen.
 - `internal/debuglog`, `internal/notify`: `login` and `tail` open the
   `--debug` frame log, and the sign-in flow copies its link with OSC 52.
+- `internal/safeopen`: the bounded, regular-file open that `internal/persist`
+  and `internal/config` read the token store and config through.
 - `protocol`: the driver itself, after `git submodule update --remote protocol`
   (it may have new tests).
 - `go.mod`, `go.sum`: the WebSocket library and the rest of the dependencies.
