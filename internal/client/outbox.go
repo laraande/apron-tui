@@ -175,10 +175,20 @@ const (
 	// capability (B6, as N146's): never written there. It may have been
 	// applied when written on an earlier connection (MayBePosted).
 	NoEdit
+	// SetCut: a reaction whose set on the message the session holds cut:
+	// at store.Limits.ReactionEmojis, or counted and not kept past
+	// store.Limits.ReactionSets. Built from it, the reaction would drop
+	// emojis it cannot see, so it is not sent (slice M3.6a1, B4; N37).
+	SetCut
+	// NoReactions: a reaction whose connection's server frame lacks the
+	// reactions capability (B8, as N146's): never written there. It may
+	// have been applied when written on an earlier connection
+	// (MayBePosted).
+	NoReactions
 )
 
 func (c FailCause) String() string {
-	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms", "unavailable", "no edit"}[c]
+	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms", "unavailable", "no edit", "set cut", "no reactions"}[c]
 }
 
 // Failure is why an entry failed.
@@ -254,6 +264,9 @@ type OutboxEntry struct {
 	// Save is a save's (Method proto.MethodMessage, Post zero); nil for any
 	// other entry (slice M3.5a1).
 	Save *SaveInfo
+	// React is a reaction's (Method proto.MethodReactions); nil for any
+	// other entry (slice M3.6a1).
+	React *ReactInfo
 	// MayBePosted: it failed after a write with no usable answer (N4:
 	// Expired, InvalidReply, OtherUser once written), so the server may
 	// have posted it; R, which sends it again with its id where it can,
@@ -441,9 +454,43 @@ type snapshotWrite interface {
 // R's send changed for them (a save's ownTexts). ob.mu held.
 type resendingWrite interface{ resent(ob *outbox, e *entry) }
 
+// failingWrite is a write that words its own failure for the UI: failView
+// may change f, the failure of the entry as the UI sees it (a copy). A
+// reaction's checks fail with the causes the steps know, and say theirs
+// here (SetCut, NoReactions).
+type failingWrite interface{ failView(f *Failure) }
+
+// repliedWrite is a write that reads its result before the entry ends: the
+// loop calls replied for an entry whose current id the reply answers with
+// a result, ahead of the outbox's own take of it (a reaction keeps the set
+// it sent, B7). It changes nothing of the entry.
+type repliedWrite interface {
+	replied(l *loop, e *entry, res jsontext.Value)
+}
+
 // viewingWrite is a write that adds to an OutboxEntry what the UI reads of
 // it (entry.view).
 type viewingWrite interface{ view(v *OutboxEntry) }
+
+// peekReply gives a write that wants it (repliedWrite) the result res to
+// the request id, and leaves the reply to the outbox's own take of it.
+func (l *loop) peekReply(id string, res jsontext.Value, err error) bool {
+	if err != nil {
+		return false
+	}
+	ob := &l.s.ob
+	ob.mu.Lock()
+	defer ob.mu.Unlock()
+	for _, e := range ob.entries {
+		if e.reqID == id {
+			if w, ok := opt[repliedWrite](e.w); ok {
+				w.replied(l, e, res)
+			}
+			break
+		}
+	}
+	return false
+}
 
 // opt is w's implementation of I, if it has one.
 func opt[I any](w write) (I, bool) {
@@ -887,6 +934,9 @@ func (e *entry) view(held bool) OutboxEntry {
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
 	if e.fail != nil {
 		f := *e.fail
+		if w, ok := opt[failingWrite](e.w); ok {
+			w.failView(&f)
+		}
 		v.Failure = &f
 	}
 	return v

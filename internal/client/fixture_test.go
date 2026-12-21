@@ -60,7 +60,6 @@ var fixtureSkips = map[string]string{
 	"live-checkpoint.json/thread-live-records-move-its-load": "threads: loadRoom arrives with M3",
 	"thread-recovery.json":                                   "threads: loadRoom arrives with M3",
 	"core-session.json":                                      "typing (M3.x) and notices state; without rooms, the visible set from messages",
-	"reactions.json":                                         "the react operation: M3",
 	"request-errors.json":                                    "docs/DESIGN.md §6.8 row 6: a failed entry holds its queue, and its command goes to a server without command (N146); TestRequestErrorsSends runs the rest, the edit included",
 	"sign-in.json":                                           "users state and the token resume: M2.4 and M3",
 	"status-seen.json":                                       "status, seen, and users state: M4",
@@ -127,7 +126,7 @@ type fixtureVariant struct {
 // supportedSteps and supportedState are what the runner can drive and
 // check in this increment.
 var (
-	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true, "editMessage": true, "moveMessage": true, "deleteMessage": true}
+	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true, "editMessage": true, "moveMessage": true, "deleteMessage": true, "react": true}
 	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true, "users": true, "senders": true}
 )
 
@@ -351,6 +350,8 @@ func (r *fxRun) step(i int) {
 			r.updateRoom(arg)
 		case "editMessage", "moveMessage", "deleteMessage":
 			r.save(op, arg)
+		case "react":
+			r.react(arg)
 		case "expect":
 			synctest.Wait()
 			r.drain()
@@ -505,6 +506,54 @@ func (r *fxRun) save(op string, arg jsontext.Value) {
 	}
 	if err != nil {
 		r.t.Fatalf("%s %s: %v", op, p.As, err)
+	}
+	r.ops[p.As], r.opKeys[k] = "pending", p.As
+}
+
+// react runs a react operation: the user's complete emoji set, which the
+// runner turns into adds and removes against the set the session holds
+// (slice M3.6a1, B1), pending until its result or error (wire README,
+// operations).
+func (r *fxRun) react(arg jsontext.Value) {
+	r.t.Helper()
+	var p struct {
+		As      string   `json:"as"`
+		Message string   `json:"message_id"`
+		Emojis  []string `json:"emojis"`
+	}
+	unmarshalT(r.t, arg, &p)
+	id, err := proto.ParseLogID(p.Message)
+	if err != nil {
+		r.t.Fatalf("react %s: %v", p.As, err)
+	}
+	synctest.Wait() // the frames received so far are applied
+	var cur setView
+	var room string
+	done := make(chan struct{})
+	r.h.s.cmds <- func(l *loop) {
+		defer close(done)
+		cur = l.st.mySet(id)
+		room = cur.room
+		if m, ok := l.st.store.Message(id); ok {
+			room = m.RoomID
+		}
+	}
+	<-done
+	var adds, removes []string
+	want, have := emojiKeys(p.Emojis), emojiKeys(cur.emojis)
+	for _, e := range p.Emojis {
+		if !have[emojiKey(e)] {
+			adds = append(adds, e)
+		}
+	}
+	for _, e := range cur.emojis {
+		if !want[emojiKey(e)] {
+			removes = append(removes, e)
+		}
+	}
+	k, err := r.h.s.React(id, room, adds, removes)
+	if err != nil {
+		r.t.Fatalf("react %s: %v", p.As, err)
 	}
 	r.ops[p.As], r.opKeys[k] = "pending", p.As
 }

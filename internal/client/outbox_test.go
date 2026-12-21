@@ -1244,29 +1244,43 @@ func TestOutboxFailedStaysFailedAcrossUserRoundTrip(t *testing.T) {
 		maybe   bool
 		written bool
 		pending bool
+		shown   FailCause // the cause the UI sees, when failView words it; 0: as stored
 	}
 	shapes := []shape{
-		{"post", nil, Failure{Cause: Rejected, Err: errNo}, false, true, false},
-		{"post", nil, Failure{Cause: TooLarge, Err: errBig}, false, true, false},
-		{"post", nil, Failure{Cause: TooLarge}, false, false, false},
-		{"post", nil, Failure{Cause: RateLimited, Err: errWait}, false, true, false},
-		{"post", nil, Failure{Cause: Expired}, true, true, false},
-		{"post", nil, Failure{Cause: InvalidReply}, true, true, false},
-		{"name", nameWrite{name: "x"}, Failure{Cause: Changed}, true, true, false},
-		{"name", nameWrite{name: "x"}, Failure{Cause: Changed}, false, false, false},
-		{"leave", membershipWrite{room: "ops"}, Failure{Cause: TooLarge}, false, false, false},
-		{"room_set", roomSetWrite{room: "ops", title: sp("x")}, Failure{Cause: Expired}, true, true, false},
-		{"command", cmd, Failure{Cause: NoCommands}, true, true, true},
-		{"join", join, Failure{Cause: NoRoomsCapability}, true, true, true},
-		{"command", cmd, Failure{Cause: InvalidReply}, true, true, false},
+		{"post", nil, Failure{Cause: Rejected, Err: errNo}, false, true, false, 0},
+		{"post", nil, Failure{Cause: TooLarge, Err: errBig}, false, true, false, 0},
+		{"post", nil, Failure{Cause: TooLarge}, false, false, false, 0},
+		{"post", nil, Failure{Cause: RateLimited, Err: errWait}, false, true, false, 0},
+		{"post", nil, Failure{Cause: Expired}, true, true, false, 0},
+		{"post", nil, Failure{Cause: InvalidReply}, true, true, false, 0},
+		{"name", nameWrite{name: "x"}, Failure{Cause: Changed}, true, true, false, 0},
+		{"name", nameWrite{name: "x"}, Failure{Cause: Changed}, false, false, false, 0},
+		{"leave", membershipWrite{room: "ops"}, Failure{Cause: TooLarge}, false, false, false, 0},
+		{"room_set", roomSetWrite{room: "ops", title: sp("x")}, Failure{Cause: Expired}, true, true, false, 0},
+		{"command", cmd, Failure{Cause: NoCommands}, true, true, true, 0},
+		{"join", join, Failure{Cause: NoRoomsCapability}, true, true, true, 0},
+		{"command", cmd, Failure{Cause: InvalidReply}, true, true, false, 0},
 		// Slice M3.5a1: a save's Unavailable (never written), and its NoEdit
 		// after a write, which sets no pending call (B5, B6).
-		{"save", saveWrite{kind: SaveDelete, id: 5, baseLog: 5, room: "general"}, Failure{Cause: Unavailable}, false, false, false},
-		{"save", saveWrite{kind: SaveDelete, id: 5, baseLog: 5, room: "general"}, Failure{Cause: NoEdit}, true, true, false},
+		{"save", saveWrite{kind: SaveDelete, id: 5, baseLog: 5, room: "general"}, Failure{Cause: Unavailable}, false, false, false, 0},
+		{"save", saveWrite{kind: SaveDelete, id: 5, baseLog: 5, room: "general"}, Failure{Cause: NoEdit}, true, true, false, 0},
+		// Slice M3.6a1: a reaction stores the steps' causes, which the UI
+		// sees as its own: a cut set's Unavailable as SetCut (B4, never
+		// written), a stalled one's NoCommands on R as NoReactions; and the
+		// NoReactions its lost gives, written before (B8).
+		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: Unavailable}, false, false, false, SetCut},
+		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: NoCommands}, true, true, false, NoReactions},
+		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: NoReactions}, true, true, false, 0},
+	}
+	shownOf := func(sh shape) FailCause {
+		if sh.shown != 0 {
+			return sh.shown
+		}
+		return sh.fail.Cause
 	}
 	covered := map[FailCause]bool{}
 	for _, sh := range shapes {
-		covered[sh.fail.Cause] = true
+		covered[shownOf(sh)] = true
 	}
 	for _, c := range allCauses() {
 		if c != OtherUser && !covered[c] {
@@ -1293,6 +1307,9 @@ func TestOutboxFailedStaysFailedAcrossUserRoundTrip(t *testing.T) {
 				signIn(l, "a")
 				if e.state != Failed || e.fail == nil || *e.fail != sh.fail {
 					t.Errorf("back as a: %v %+v, want failed %+v", e.state, e.fail, sh.fail)
+				}
+				if v := e.view(false); v.Failure == nil || v.Failure.Cause != shownOf(sh) {
+					t.Errorf("back as a: shown %+v, want %v", v.Failure, shownOf(sh))
 				}
 				// Written, another user's failure says it may have been
 				// posted; back, its own failure says what it said before.

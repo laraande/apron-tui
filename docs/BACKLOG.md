@@ -1894,7 +1894,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     complexity 63) as a list of parts, each with its text, style, the
     least it may be cut to and its place in the drop order, and one loop
     that drops and cuts by that order (DESIGN §8.1's priority order).
-  - **2026-12-20 #4, M3.6a (before the `+` picker):** one box for
+  - **2026-12-20 #4, M3.6a2 (before the `+` picker):** one box for
     overlays and popups (docs/health/2026-12-20-m3.4.md). `drawOverlay`
     (help.go), `drawPopup` (switcher.go), the mute menu (mute.go) and
     the completion popup (completion.go) each draw a framed box with
@@ -1916,6 +1916,29 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (status bar at narrow widths and in ASCII; help, switcher, mute,
   completion and Preferences boxes at narrow widths and in ASCII; the
   N116, completion and help tests); the item goes when the last one is.
+
+### The reaction's queue from my set's record
+
+- **Kind:** enhancement
+- **What:** M3.6a1's B6 puts a reaction in the queue of the room of its
+  message, or, when only my set's record is held, of that record's room.
+  `Session.React` takes the room from its caller, and the store's reader
+  (`store.UserSet`) gives the record's room, but the session does not
+  look it up itself: the store belongs to the session loop, and a write's
+  queue is read on any goroutine under the outbox's lock. A caller that
+  holds neither the message nor a room passes "" and the reaction waits
+  in the queue of no room, shared with every write that names no room,
+  and is written at once when nothing is ahead of it there. The check then
+  runs before any room's recovery, so a reaction queued offline is built
+  from my set as held before the recovery, not the current one (P-M2 not
+  met for that caller).
+- **Why later:** M3.6a2's picker always has the message's row, so it
+  names the room; only the fixture runner and a future caller with a bare
+  message_id are affected, and the runner looks the room up itself.
+- **Done when:** `React` fills in the room from the store when the caller
+  gives none (a request to the loop that fixes the queue before the entry
+  is added), with a test of a reaction to an unheld message whose set's
+  record is held, queued behind that room's unsent post.
 
 ## When the phone can reach the Pi
 

@@ -530,7 +530,7 @@ shows its quote; a fold counts drawn lines at the pane's width; Enter
 folds and unfolds, the state kept for the run, not saved; your own
 messages fold too, and the `v` view shows the whole message; the mark
 is `… 42 more lines · Enter`, dim (ASCII `...`). Item 12's picker
-golden [UX-16] stays with M3.6a, UX-13 was M3.1c1's, decision 1 is
+golden [UX-16] stays with M3.6a2, UX-13 was M3.1c1's, decision 1 is
 M3.5a's.
 
 | Slice | Scope | §12 criteria | Status | PR |
@@ -639,8 +639,8 @@ row still opens the `v` view.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** reaction write | The outbox's reaction write (DESIGN §5.4): an intent of adds and removes, applied to my set when written (spec 4.7, the complete set); step 1 holds; my set cut at the emoji cap fails (N37); never written without `reactions`. No UI | item 5 (reaction) [P-M2]; item 19 (`reactions.json`) | in progress (m3/react-write) | |
-| **a2** `+` picker | After a1. The `+` picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; `:` searches, `:100` picks no recent; the adding and removing rows, the failures' words; `+` hidden in the help without `reactions`. Mockup first | item 7 (`:100`) [V-UX-10]; item 12 (the picker golden) [UX-16] | planned | #534 |
+| **a1** reaction write | The outbox's reaction write (DESIGN §5.4): an intent of adds and removes, applied to my set when written (spec 4.7, the complete set); step 1 holds; my set cut at the emoji cap, or counted and not kept, fails (N37); a tombstone fails `changed meanwhile` (N171); the set sent counts until its record arrives (N178); never written without `reactions`. No UI | item 5 (reaction) [P-M2]; item 19 (`reactions.json`) | in review; brief `docs/briefs/M3.6a1.md`; closes item 5 (reaction), item 19 (`reactions.json`) | #535 |
+| **a2** `+` picker | After a1. The `+` picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; `:` searches, `:100` picks no recent; the adding and removing rows, the failures' words; `+` hidden in the help without `reactions`. Mockup first; its first commit the one box for overlays and popups (BACKLOG, the 2026-12-20 health review's #4) | item 7 (`:100`) [V-UX-10]; item 12 (the picker golden) [UX-16] | planned | #534 |
 
 ## Planned: M3.7 to M3.11
 
