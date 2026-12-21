@@ -301,3 +301,21 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   so a random temp name such as `tmp…wred` fails `make check` (once in
   pr-ready of #405, passed on the rerun; hits: 1). Parked: Now is full;
   un-parks on a second hit, with the check matching the scratch path.
+- **A handoff prompt that resumes a skill doesn't lead with it.**
+  handoff's step 4 shows the short `/skill args` form only for
+  `/tools-session` and `/fix-session`; a session after the build, or
+  in the middle of pr-ready, gets the long form, which says "go on
+  with pr-ready" in prose. Hit once (the handoff of
+  fix/charref-escape-markdown, 2026-12-20: the user asked why it no
+  longer led with a skill call). Parked: Now is full; un-parks on a
+  second hit, with step 4 starting such a prompt with the skill's
+  slash command.
+- **A docs-only tooling draft is left with no owner.** handoff's
+  step 1 pushes a session's TOOLING notes and opens a draft PR, but
+  skips their pr-ready past about 150k tokens, and the next prompt
+  names one task, so nothing comes back to the draft. Hit once
+  (2026-12-21: #503, #518 and #525 sat as drafts until the user asked
+  why; one session readied them). Parked: Now is full; un-parks on a
+  second hit, with handoff running a docs-only branch's pr-ready
+  whatever the context (the docs fast path is cheap) or the next
+  prompt naming open drafts.
