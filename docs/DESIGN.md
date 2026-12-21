@@ -4919,9 +4919,9 @@ and a valid ID that no one held has or is named, are not asked about; the
 gates, `matches N people`, `no one here is called` and `/leave leaves the
 room` come before the question. Nor is a member chosen in `/remove`'s
 `@` popup (D§8.8), also one listed for their name: `Enter` there puts their
-`user_id` in the line, and the next `Enter` finds them by it
-(whether to ask then is open: docs/BACKLOG.md, "The @ popup puts a name's
-user ID in /remove, and nothing asks").
+`user_id` in the line, and the next `Enter` finds them by it. It is kept that
+way (the user, 2026-12-21), since the chosen ID shows in the input before
+anything is sent.
 
 The `/invite` and `/remove` question:
 
