@@ -302,22 +302,21 @@ func (w saveWrite) latest(st *sessionState) proto.LogID {
 	return 0
 }
 
-// ownText adds the text of e, when it is an edit that R sends again, to
-// the ownTexts of each edit of the same message made after it: applied
-// ahead of them, its snapshot is no change meanwhile for them (found by the
-// second code review). ob.mu held.
-func (ob *outbox) ownText(e *entry) {
-	p, ok := e.save()
-	if !ok || p.kind != SaveEdit {
+// resent (R on a failed entry): adds the text of e, when it is an edit
+// that R sends again, to the ownTexts of each edit of the same message
+// made after it: applied ahead of them, its snapshot is no change meanwhile
+// for them (found by the second code review). ob.mu held.
+func (w saveWrite) resent(ob *outbox, e *entry) {
+	if w.kind != SaveEdit {
 		return
 	}
 	for _, r := range ob.entries {
-		w, ok := r.save()
-		if !ok || r.key <= e.key || w.kind != SaveEdit || w.id != p.id || slices.Contains(w.ownTexts, p.text) {
+		p, ok := r.save()
+		if !ok || r.key <= e.key || p.kind != SaveEdit || p.id != w.id || slices.Contains(p.ownTexts, w.text) {
 			continue
 		}
-		w.ownTexts = append(slices.Clone(w.ownTexts), p.text)
-		r.w = w
+		p.ownTexts = append(slices.Clone(p.ownTexts), w.text)
+		r.w = p
 	}
 }
 
@@ -327,11 +326,26 @@ func (e *entry) save() (saveWrite, bool) {
 	return w, ok
 }
 
-// saveView fills the Save of an OutboxEntry for e's save.
-func (e *entry) saveView(v *OutboxEntry) {
-	w, ok := e.save()
-	if !ok {
-		return
-	}
+// view fills the Save of an OutboxEntry for e's save.
+func (w saveWrite) view(v *OutboxEntry) {
 	v.Save = &SaveInfo{Kind: w.kind, Message: w.id, Text: w.text, Mentions: slices.Clone(w.mentions), Room: w.dest, From: w.room}
+}
+
+// capability: B6, as N146's.
+func (saveWrite) capability() string { return "edit" }
+
+// byRuns: a save's maybe, on changed, follows the writes that ran, not
+// whether it was written (retry_after answers did not run, N113).
+func (saveWrite) byRuns() bool { return true }
+
+// lost is a save that lacks the edit capability (B6): never written to a
+// connection without it, and failed as an entry, written before or not.
+// Unless step 1 finds it done, which reads only the store (found by the code
+// review); never on a room whose recovery failed, whose store is from before
+// the drop (N143; found by the second code review).
+func (w saveWrite) lost(l *loop, e *entry) outcome {
+	if l.phase(e.queue()) != PhaseFailed && w.check(l.st) == holds {
+		return outcome{kind: outDone}
+	}
+	return outcome{kind: outFail, cause: NoEdit, maybe: e.ran()}
 }

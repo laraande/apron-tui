@@ -4530,7 +4530,8 @@ params built again ("changing the params makes a new operation").
 - Question (ours): after `retry_after`, is a write that sets state sent
   again unchanged under its `id`, or built again under a new one?
 - Interim: the same `id` and params, after the check of D§5.4 steps 1
-  and 2 (`internal/client/outbox.go`, `writable`): one that already holds
+  and 2 (`internal/client/outbox.go`, `stepCheck`, then `stepBuild`, which
+  builds once per `id`): one that already holds
   is done, one changed meanwhile fails.
 - Cost: a reaction set built before the wait can undo a change another
   device made to my set during it, when the check does not see that
@@ -4640,7 +4641,7 @@ could send the write again over another device's change.
   until a later recovery of the room completes: at the next reconnect,
   or on the same connection after a room record, the room's Retry, or
   the end of a long `retry_after` wait (`internal/client/outbox.go`,
-  `writable`). Unconfirmed and past its 60 s by then, it fails as
+  `stepHold`). Unconfirmed and past its 60 s by then, it fails as
   expired unless its check finds it done or changed (N4). Its row stays
   as it was meanwhile.
 - Cost: a post behind it waits as long; nothing tells the user why. A
@@ -4807,7 +4808,8 @@ Unsupported method` as the rejection (wire README, operations).
 - Cost: none against a server; the fixture's command step runs in a
   changed form (`TestRequestErrorsSends` drops its request and reply).
 - What would settle it: the fixture or the spec naming one.
-- Code and tests: `internal/client/outbox.go` (`writable`),
+- Code and tests: `internal/client/outbox.go` (`stepCapability`,
+  `stepRewrite`, and each write's `capability`),
   `internal/ui/input.go` (`serverCommand`);
   `TestN146_CommandNeverWrittenWithoutCapability`,
   `TestN146_CommandWrittenThenCapabilityGone`,

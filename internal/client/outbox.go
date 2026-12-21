@@ -368,6 +368,121 @@ type write interface {
 	build(st *sessionState) any
 }
 
+// A write says its own end and its particulars through the interfaces
+// below, which the step and the replies reach by asserting them, never by
+// the write's type (TestWriteEndsAreMethods). A write implements the ones
+// that apply; a write with nothing particular for one gets its default from
+// the helper that asserts it (opt), so the step has no branch for it. A
+// new write is one type in one file.
+
+// endingWrite is a write that its result and any error answer end, with no
+// failed entry (a command, a name write, a join or leave, a room write): a
+// retry_after answer apart (the third fails as RateLimited). It can still
+// fail as an entry where no answer ends it: the failures step gives a
+// write (too large, the 60 s rule, changed or unavailable at the check, a
+// lost capability after a write that may have run), an invalid reply, and
+// another user. A save is none: an error fails its entry, and it sets no
+// pending call.
+type endingWrite interface {
+	// resultEnd reports that the result res ended e: the event it
+	// reports, if any, on ob (l.s.ob). It returns what to run once the
+	// lock is released (nil for none): the name's apply, ownRoom.
+	resultEnd(l *loop, e *entry, res jsontext.Value) func()
+	// errorEnd reports that err ended e: the server's error, or the
+	// client's own for a connection without its capability (N146).
+	errorEnd(ob *outbox, e *entry, err *proto.Error)
+}
+
+// holdingWrite is a write whose check can find it done (step 1 of §5.4),
+// and which reports that: holdsEnd is the event it reports, if any. A write
+// without it reports nothing.
+type holdingWrite interface{ holdsEnd(ob *outbox, e *entry) }
+
+// capableWrite is a write never written without a capability of the
+// connection's server frame (§4; N146): command, rooms or edit. A write
+// without it needs none.
+type capableWrite interface{ capability() string }
+
+// versionedWrite is a write whose capability's loss is also an apron
+// version too old for it: minApron is the lowest, 0 for none (N158, B9).
+type versionedWrite interface{ minApron() int }
+
+// historyFreeWrite is a write whose check reads no history, so that a
+// room's failed recovery does not hold it (N143).
+type historyFreeWrite interface{ readsNoHistory() bool }
+
+// replacedWrite is a write that a late N146 error reaches also under an
+// id R replaced: R gives it a new id (§5.4), and the pending call is the
+// only one this connection can answer. A write without it only under its
+// current id.
+type replacedWrite interface{ answersReplaced() bool }
+
+// lossyWrite is a write that has its own end for a lost capability: a
+// save's B6.
+type lossyWrite interface {
+	// lost is the outcome for e, which lacks its capability.
+	lost(l *loop, e *entry) outcome
+}
+
+// runCountingWrite is a write whose maybe, on changed, follows the writes
+// that ran (entry.ran), not whether it was written (a save's, retry_after
+// answers did not run, N113).
+type runCountingWrite interface{ byRuns() bool }
+
+// snapshotWrite is a write built from a snapshot of the store (a save's):
+// latest is the log_id of the one held, 0 for none. The step builds it
+// again, under a new id, when a newer one came since it was built (§4.4).
+type snapshotWrite interface {
+	latest(st *sessionState) proto.LogID
+}
+
+// resendingWrite is a write that R sends again with a say in the others of
+// its queue: resent tells the writes behind e, the entry made from it, what
+// R's send changed for them (a save's ownTexts). ob.mu held.
+type resendingWrite interface{ resent(ob *outbox, e *entry) }
+
+// viewingWrite is a write that adds to an OutboxEntry what the UI reads of
+// it (entry.view).
+type viewingWrite interface{ view(v *OutboxEntry) }
+
+// opt is w's implementation of I, if it has one.
+func opt[I any](w write) (I, bool) {
+	i, ok := w.(I)
+	return i, ok
+}
+
+// resent tells the writes behind e what R's send of e changes for them.
+// ob.mu held.
+func (ob *outbox) resent(e *entry) {
+	if w, ok := opt[resendingWrite](e.w); ok {
+		w.resent(ob, e)
+	}
+}
+
+func readsNoHistory(w write) bool {
+	h, ok := opt[historyFreeWrite](w)
+	return ok && h.readsNoHistory()
+}
+
+func answersReplaced(w write) bool {
+	r, ok := opt[replacedWrite](w)
+	return ok && r.answersReplaced()
+}
+
+func countsRuns(w write) bool {
+	r, ok := opt[runCountingWrite](w)
+	return ok && r.byRuns()
+}
+
+// latestOf is the log_id of the snapshot w is built from, 0 for a write
+// that is built from none.
+func latestOf(w write, st *sessionState) proto.LogID {
+	if s, ok := opt[snapshotWrite](w); ok {
+		return s.latest(st)
+	}
+	return 0
+}
+
 // verdict is what check found (docs/DESIGN.md §5.4).
 type verdict uint8
 
@@ -524,42 +639,6 @@ func (s *Session) SendCommand(c Command) (uint64, error) {
 	return s.enqueue(commandWrite{c})
 }
 
-// commandWrite is a command as an outbox write: a creating one, whose
-// result is {} (§4.1) and which an error ends.
-type commandWrite struct{ c Command }
-
-type commandParams struct {
-	RoomID  string      `json:"room_id,omitzero"`
-	Body    commandBody `json:"body"`
-	ReplyTo *msgRef     `json:"reply_to,omitzero"`
-}
-
-type commandBody struct {
-	Text     string   `json:"text"`
-	Mentions []string `json:"mentions,omitzero"`
-}
-
-func (commandWrite) method() string              { return proto.MethodCommand }
-func (w commandWrite) queue() string             { return w.c.RoomID }
-func (commandWrite) creates() bool               { return true }
-func (commandWrite) check(*sessionState) verdict { panic("a creating write is never checked") }
-func (w commandWrite) build(st *sessionState) any {
-	if st != nil {
-		panic("a creating write is built once, by enqueue")
-	}
-	cp := commandParams{RoomID: w.c.RoomID, Body: commandBody{Text: w.c.Text, Mentions: slices.Clone(w.c.Mentions)}}
-	if w.c.ReplyTo != "" {
-		cp.ReplyTo = &msgRef{w.c.ReplyTo} // bare, as a post's (§3.5.4)
-	}
-	return cp
-}
-
-// command is e's command; false for any other entry.
-func (e *entry) command() (Command, bool) {
-	w, ok := e.w.(commandWrite)
-	return w.c, ok
-}
-
 // enqueue adds a write other than a post to the outbox and returns its key
 // at once, as Send does. A creating write is built here, once, and not
 // queued when its frame would exceed proto.MaxFrameSize (P-m8); a write
@@ -695,7 +774,7 @@ func (s *Session) RetrySend(key uint64) {
 				q.maybe = q.ownMaybe
 			}
 			q.own, q.ownMaybe = nil, false
-			ob.ownText(q)
+			ob.resent(q)
 			other := q.user != ob.user && ob.user != ""
 			if other || q.intent() {
 				// §1.2: deduplication is per user_id; a new operation. A
@@ -801,13 +880,10 @@ func (ob *outbox) find(key uint64) *entry {
 }
 
 func (e *entry) view(held bool) OutboxEntry {
-	cmd, _ := e.command()
-	cmd.Mentions = slices.Clone(cmd.Mentions)
-	name, _ := e.name()
-	mw, _ := e.membership()
-	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, Command: cmd, Name: name, Room: mw.room, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, HeardSince: e.heard, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
-	e.roomsView(&v)
-	e.saveView(&v)
+	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, HeardSince: e.heard, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
+	if w, ok := opt[viewingWrite](e.w); ok {
+		w.view(&v)
+	}
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
 	if e.fail != nil {
 		f := *e.fail
@@ -911,12 +987,48 @@ func (l *loop) outboxStep() {
 	l.s.emitOutbox(l.emit)
 }
 
+// An outcome is what step found for a queue's head; writable applies it.
+type outcomeKind uint8
+
+const (
+	// proceed: inside the step only: this step found nothing, the next one
+	// looks at the entry.
+	outProceed outcomeKind = iota
+	// skip: the queue waits.
+	outSkip
+	// done: the entry is removed, after its holdsEnd (nothing sent,
+	// nothing reported but what the write says); the next entry is its
+	// queue's head.
+	outDone
+	// fail: the entry fails with cause, and with maybe set if maybe.
+	outFail
+	// endUnwritten: never written to a server without its capability: the
+	// entry ends as an error result (endWithout; tooOld says which words).
+	outEndUnwritten
+	// again: the entry was made an unconfirmed one (a stalled save's
+	// rewrite on a newer snapshot): the same queue is looked at again.
+	outAgain
+	// send: the entry is written now.
+	outSend
+)
+
+type outcome struct {
+	kind   outcomeKind
+	cause  FailCause
+	maybe  bool
+	tooOld bool
+}
+
+func failure(cause FailCause, maybe bool) outcome {
+	return outcome{kind: outFail, cause: cause, maybe: maybe}
+}
+
 // writable returns the entries to write now: each queue's head, when the
 // connection is live and the room is ready, and a stalled head that R
 // asked to write again. A write that sets state is checked first
 // (docs/DESIGN.md §5.4): one that already holds is done, one changed
-// meanwhile fails, and a queued one is built from the current state.
-// ob.mu held.
+// meanwhile fails, and a queued one is built from the current state. It
+// only applies what step finds for each head. ob.mu held.
 func (l *loop) writable(now time.Time) []*entry {
 	if l.state != Live {
 		return nil
@@ -931,186 +1043,210 @@ func (l *loop) writable(now time.Time) []*entry {
 			continue
 		}
 		seen[q] = true
-		switch e.state {
-		case Queued, Unconfirmed:
-			if e.retryAt.After(now) || !l.ready(q) || e.user != ob.user {
-				continue
+		switch o := l.step(e, now); o.kind {
+		case outSend:
+			todo = append(todo, e)
+		case outFail:
+			e.state, e.fail = Failed, &Failure{Cause: o.cause}
+			e.maybe = e.maybe || o.maybe
+			ob.dirty = true
+		case outDone, outEndUnwritten:
+			if o.kind == outDone {
+				ob.holdsEnd(e)
+			} else {
+				ob.endWithout(e, o.tooOld)
 			}
-			if l.lacks(e) {
-				if w, ok := e.save(); ok {
-					// B6: a save is never written to a connection without
-					// edit, and fails as an entry, written before or not;
-					// unless step 1 finds it done, which reads only the
-					// store (found by the code review); never on a room
-					// whose recovery failed, whose store is from before the
-					// drop (N143; found by the second code review).
-					if l.phase(q) != PhaseFailed && w.check(l.st) == holds {
-						ob.entries = slices.Delete(ob.entries, i, i+1)
-						ob.dirty = true
-						i--
-						seen[q] = false
-						continue
-					}
-					e.state, e.fail = Failed, &Failure{Cause: NoEdit}
-					e.maybe = e.maybe || e.ran()
-					ob.dirty = true
-					continue
-				}
-				// N146: never written to a connection without the
-				// capability (§4 names only the fallback: no commands; one
-				// default room, which no join or leave names).
-				if e.pending || !e.written.IsZero() {
-					// Written on an earlier connection with no answer: it
-					// may have run, so it fails as an entry that says so
-					// (N4), and the user decides. Also one whose first write
-					// is still pending on this connection: it may be
-					// answered, so it is not ended as never written.
-					e.state, e.fail, e.maybe = Failed, &Failure{Cause: e.noCapability()}, true
-					ob.dirty = true
-					continue
-				}
-				// Never written: it ends as an error result (slice
-				// M3.1b2, B8; M3.1d1); the entry behind it is the head now.
-				ob.endWithout(e, l.tooOld(e) && l.server.HasCapability(e.capability()))
-				ob.entries = slices.Delete(ob.entries, i, i+1)
-				ob.dirty = true
-				i--
-				seen[q] = false
-				continue
-			}
-			if !e.intent() {
-				break
-			}
-			if !e.readsNoHistory() && l.phase(q) == PhaseFailed {
-				// N143: a join or leave is no exception to hold: its check
-				// reads only the sidebar rows, no history (M3.1d1, B1); nor
-				// are the room writes' (M3.2a1, B4): a change's reads the
-				// room's record, an add or remove's nothing.
-				// Another write's check would read the state from before the
-				// drop. It waits, and holds its queue, until a recovery
-				// completes. An unconfirmed one that waits past the 60 s
-				// expires then, unless its check finds it done or changed
-				// (N4; found by the re-check of the fixes).
-				e.held = e.state == Unconfirmed
-				continue
-			}
-			if e.held && e.elapsed(now) > ResendWindow {
-				e.late = true
-			}
-			switch e.w.check(l.st) {
-			case holds:
-				// Step 1: done; nothing sent, nothing reported (V-P-6). The
-				// entry behind it is its queue's head now. A name write
-				// ends as a NameDone with no name and no error, which says
-				// nothing, so that the UI drops its note (slice M3.1b3); a
-				// join or leave as a result, with nothing sent (slice
-				// M3.1d1, B2).
-				if n, ok := e.name(); ok {
-					ob.names = append(ob.names, NameDone{Key: e.key, Name: n})
-				}
-				if m, ok := e.membership(); ok {
-					ob.memberships = append(ob.memberships, m.done(e.key, nil))
-				}
-				// A room change holds already only when none of its writes
-				// ran: never written, or each answered retry_after (N113);
-				// else it ran (found by the code and spec reviews, and the
-				// re-check of their fixes).
-				ob.roomsEnded(e, nil, nil, e.writes == e.notRun)
-				ob.entries = slices.Delete(ob.entries, i, i+1)
-				ob.dirty = true
-				i--
-				seen[q] = false
-				continue
-			case unavailable:
-				// B5: not sent, never built from the base.
-				e.state, e.fail = Failed, &Failure{Cause: Unavailable}
-				e.maybe = e.maybe || e.ran()
-				ob.dirty = true
-				continue
-			case changed:
-				// Step 2: not sent (again). Written before, it may have been
-				// applied before the change.
-				e.state, e.fail = Failed, &Failure{Cause: Changed}
-				if _, ok := e.save(); ok {
-					e.maybe = e.maybe || e.ran()
-				} else {
-					e.maybe = e.maybe || !e.written.IsZero()
-				}
-				ob.dirty = true
-				continue
-			}
-			if e.late {
-				// Step 3's 60 s rule (N4), which the sign-in left to the
-				// check: neither done nor changed, and too late to send again.
-				e.state, e.fail, e.maybe, e.late = Failed, &Failure{Cause: Expired}, true, false
-				ob.dirty = true
-				continue
-			}
-			if w, ok := e.save(); ok && e.built != nil && w.latest(l.st) > e.builtFrom {
-				// A save written and not confirmed, whose message has a
-				// newer snapshot than the one it was built from: its old
-				// params would undo that change (§4.4: a save replaces
-				// every client field), so N141's kept params do not hold
-				// for it. Built again, it is a new operation (§1.2): a new
-				// id. Applied before, its check above found it done (found
-				// by the code and spec reviews).
-				e.prevIDs = append(e.prevIDs, e.reqID)
-				e.reqID = proto.NewRequestID()
-				e.built = nil
-			}
-			if e.built == nil {
-				// N141: kept across a retry_after wait. Step 3: built from the current state under this id, once.
-				// Written again with the same id (unconfirmed, after a
-				// retry_after) it goes unchanged (§1.2); R gives it a new id
-				// and builds it again.
-				e.built = e.w.build(l.st)
-				if w, ok := e.save(); ok {
-					e.builtFrom = w.latest(l.st)
-				}
-				if _, err := proto.EncodeRequest(e.reqID, e.w.method(), e.built); err != nil {
-					// P-m8: too large to write; the user decides. Its params
-					// go, so that it is built and measured again before any
-					// write (found by the second code review).
-					e.state, e.fail, e.built = Failed, &Failure{Cause: TooLarge}, nil
-					ob.dirty = true
-					continue
-				}
-			}
-		case Sending:
-			// Never as another user than it was made as (§1.2): R that came
-			// just before an identity change does not count.
-			if !e.rewrite || e.user != ob.user {
-				continue
-			}
-			if l.lacks(e) {
-				// N146: R on a stalled command, join, leave, room write or
-				// save (B6), after a server frame dropped its capability
-				// (§3.1 replaces the last): not written again. It was
-				// written, so it may have run (N4). A save sets no pending
-				// call: its late answer ends it as any write's does.
-				_, isSave := e.save()
-				e.state, e.fail, e.maybe, e.pending = Failed, &Failure{Cause: e.noCapability()}, true, !isSave
-				e.sendEnded()
-				ob.dirty = true
-				continue
-			}
-			if w, ok := e.save(); ok && e.built != nil && w.latest(l.st) > e.builtFrom {
-				// R on a stalled save whose message has a newer snapshot
-				// than the one it was built from: its old params would undo
-				// that change (§4.4), so it is no rewrite. Taken as an
-				// unconfirmed write, it is checked, and built again under a
-				// new id, as one is above (found by the second code review).
-				e.state, e.rewrite, e.noReply, e.stalled, e.heard = Unconfirmed, false, false, false, false
-				i--
-				seen[q] = false
-				continue
-			}
-		default:
-			continue
+			ob.entries = slices.Delete(ob.entries, i, i+1)
+			ob.dirty = true
+			i-- // the entry behind it is its queue's head now
+			seen[q] = false
+		case outAgain:
+			i--
+			seen[q] = false
 		}
-		todo = append(todo, e)
 	}
 	return todo
+}
+
+// step is docs/DESIGN.md §5.4 for the head e of its queue, in named steps.
+// A step may change what only the step reads (held, late, built,
+// builtFrom), and what writing e needs: stepRebuild's new id (reqID,
+// prevIDs, §1.2), which the replies match on. The entry's failure and
+// removal are writable's; its state too, but for stepRewrite, which makes a
+// stalled save unconfirmed again (outAgain), and on the N146 failure sets
+// pending and reports the stalled send's end.
+func (l *loop) step(e *entry, now time.Time) outcome {
+	switch e.state {
+	case Queued, Unconfirmed:
+		for _, s := range queuedSteps {
+			if o := s(l, e, now); o.kind != outProceed {
+				return o
+			}
+		}
+	case Sending:
+		return l.stepRewrite(e)
+	}
+	return outcome{kind: outSkip}
+}
+
+// queuedSteps are the steps of a queued or unconfirmed head, in §5.4's
+// order.
+var queuedSteps = [...]func(*loop, *entry, time.Time) outcome{
+	(*loop).stepReady, (*loop).stepCapability, (*loop).stepSetsState, (*loop).stepHold,
+	(*loop).stepCheck, (*loop).stepExpire, (*loop).stepRebuild, (*loop).stepBuild,
+}
+
+// stepReady: no retry_after wait runs, the room is ready, and it is made
+// as the user signed in now.
+func (l *loop) stepReady(e *entry, now time.Time) outcome {
+	if e.retryAt.After(now) || !l.ready(e.queue()) || e.user != l.s.ob.user {
+		return outcome{kind: outSkip}
+	}
+	return outcome{}
+}
+
+// stepCapability (N146): never written to a connection without the
+// capability (§4 names only the fallback: no commands; one default room,
+// which no join or leave names).
+func (l *loop) stepCapability(e *entry, _ time.Time) outcome {
+	if !l.lacks(e) {
+		return outcome{}
+	}
+	if w, ok := opt[lossyWrite](e.w); ok {
+		return w.lost(l, e)
+	}
+	if e.pending || !e.written.IsZero() {
+		// Written on an earlier connection with no answer: it may have run,
+		// so it fails as an entry that says so (N4), and the user decides.
+		// Also one whose first write is still pending on this connection:
+		// it may be answered, so it is not ended as never written.
+		return failure(e.noCapability(), true)
+	}
+	// Never written: it ends as an error result (slice M3.1b2, B8;
+	// M3.1d1); the entry behind it is the head now.
+	return outcome{kind: outEndUnwritten, tooOld: l.tooOld(e) && l.server.HasCapability(e.capability())}
+}
+
+// stepSetsState: a post and a creating write are written as they are; only
+// a write that sets state goes through the steps below.
+func (l *loop) stepSetsState(e *entry, _ time.Time) outcome {
+	if !e.intent() {
+		return outcome{kind: outSend}
+	}
+	return outcome{}
+}
+
+// stepHold (N143): a join or leave is no exception to hold: its check
+// reads only the sidebar rows, no history (M3.1d1, B1); nor are the room
+// writes' (M3.2a1, B4): a change's reads the room's record, an add or
+// remove's nothing. Another write's check would read the state from before
+// the drop. It waits, and holds its queue, until a recovery completes. An
+// unconfirmed one that waits past the 60 s expires then, unless its check
+// finds it done or changed (N4; found by the re-check of the fixes).
+func (l *loop) stepHold(e *entry, _ time.Time) outcome {
+	if !readsNoHistory(e.w) && l.phase(e.queue()) == PhaseFailed {
+		e.held = e.state == Unconfirmed
+		return outcome{kind: outSkip}
+	}
+	return outcome{}
+}
+
+// stepCheck is steps 1 and 2 of §5.4. Step 1: done; nothing sent, nothing
+// reported (V-P-6) but what the write says (holdsEnd). The entry behind it
+// is its queue's head now.
+func (l *loop) stepCheck(e *entry, now time.Time) outcome {
+	if e.held && e.elapsed(now) > ResendWindow {
+		e.late = true
+	}
+	switch e.w.check(l.st) {
+	case holds:
+		return outcome{kind: outDone}
+	case unavailable:
+		// B5: not sent, never built from the base.
+		return failure(Unavailable, e.ran())
+	case changed:
+		// Step 2: not sent (again). Written before, it may have been
+		// applied before the change.
+		if countsRuns(e.w) {
+			return failure(Changed, e.ran())
+		}
+		return failure(Changed, !e.written.IsZero())
+	}
+	return outcome{}
+}
+
+// stepExpire is step 3's 60 s rule (N4), which the sign-in left to the
+// check: neither done nor changed, and too late to send again.
+func (l *loop) stepExpire(e *entry, _ time.Time) outcome {
+	if !e.late {
+		return outcome{}
+	}
+	e.late = false
+	return failure(Expired, true)
+}
+
+// stepRebuild: a save written and not confirmed, whose message has a newer
+// snapshot than the one it was built from: its old params would undo that
+// change (§4.4: a save replaces every client field), so N141's kept params
+// do not hold for it. Built again, it is a new operation (§1.2): a new id.
+// Applied before, its check above found it done (found by the code and spec
+// reviews).
+func (l *loop) stepRebuild(e *entry, _ time.Time) outcome {
+	if e.built != nil && latestOf(e.w, l.st) > e.builtFrom {
+		e.prevIDs = append(e.prevIDs, e.reqID)
+		e.reqID = proto.NewRequestID()
+		e.built = nil
+	}
+	return outcome{}
+}
+
+// stepBuild is step 3, once per id: N141: kept across a retry_after wait.
+// Built from the current state under this id. Written again with the same
+// id (unconfirmed, after a retry_after) it goes unchanged (§1.2); R gives
+// it a new id and builds it again.
+func (l *loop) stepBuild(e *entry, _ time.Time) outcome {
+	if e.built == nil {
+		e.built = e.w.build(l.st)
+		e.builtFrom = latestOf(e.w, l.st)
+		if _, err := proto.EncodeRequest(e.reqID, e.w.method(), e.built); err != nil {
+			// P-m8: too large to write; the user decides. Its params go, so
+			// that it is built and measured again before any write (found
+			// by the second code review).
+			e.built = nil
+			return failure(TooLarge, false)
+		}
+	}
+	return outcome{kind: outSend}
+}
+
+// stepRewrite is a stalled head R asked to write again (the §5.4 table's
+// sending row), unchecked.
+func (l *loop) stepRewrite(e *entry) outcome {
+	// Never as another user than it was made as (§1.2): R that came just
+	// before an identity change does not count.
+	if !e.rewrite || e.user != l.s.ob.user {
+		return outcome{kind: outSkip}
+	}
+	if l.lacks(e) {
+		// N146: R on a stalled command, join, leave, room write or save
+		// (B6), after a server frame dropped its capability (§3.1 replaces
+		// the last): not written again. It was written, so it may have run
+		// (N4). A save sets no pending call: its late answer ends it as any
+		// other write's does.
+		_, e.pending = e.w.(endingWrite)
+		e.sendEnded()
+		return failure(e.noCapability(), true)
+	}
+	if e.built != nil && latestOf(e.w, l.st) > e.builtFrom {
+		// R on a stalled save whose message has a newer snapshot than the
+		// one it was built from: its old params would undo that change
+		// (§4.4), so it is no rewrite. Taken as an unconfirmed write, it is
+		// checked, and built again under a new id, as one is above (found
+		// by the second code review).
+		e.state, e.rewrite, e.noReply, e.stalled, e.heard = Unconfirmed, false, false, false, false
+		return outcome{kind: outAgain}
+	}
+	return outcome{kind: outSend}
 }
 
 // ran reports an entry with a write that may have run: one not answered
@@ -1121,26 +1257,10 @@ func (e *entry) ran() bool { return e.writes > e.notRun }
 // N146): command for a command, rooms for a join, leave or room write,
 // edit for a save (B6); "" for any other entry.
 func (e *entry) capability() string {
-	if _, ok := e.command(); ok {
-		return "command"
-	}
-	if _, ok := e.membership(); ok {
-		return "rooms"
-	}
-	if e.w != nil && isRoomsWrite(e.w) {
-		return "rooms"
-	}
-	if _, ok := e.save(); ok {
-		return "edit"
+	if w, ok := opt[capableWrite](e.w); ok {
+		return w.capability()
 	}
 	return ""
-}
-
-// readsNoHistory reports a join, leave or room write: its check reads no
-// history, so a room's failed recovery does not hold it (N143).
-func (e *entry) readsNoHistory() bool {
-	_, ok := e.membership()
-	return ok || (e.w != nil && isRoomsWrite(e.w))
 }
 
 // lacks reports an entry whose capability the connection's server frame
@@ -1155,15 +1275,11 @@ func (l *loop) lacks(e *entry) bool {
 // made room_set merge, v7 gave room_join and room_leave a user_id). A
 // create is written whatever the version.
 func (l *loop) tooOld(e *entry) bool {
-	min := 0
-	switch w := e.w.(type) {
-	case roomSetWrite:
-		if !w.creates() {
-			min = 10
-		}
-	case memberWrite:
-		min = 7
+	w, ok := opt[versionedWrite](e.w)
+	if !ok {
+		return false
 	}
+	min := w.minApron()
 	return min > 0 && l.server != nil && l.server.Apron < min
 }
 
@@ -1172,28 +1288,31 @@ func (l *loop) tooOld(e *entry) bool {
 // NoRoomsCapability for a join, leave or room write, NoCommands for a
 // command.
 func (e *entry) noCapability() FailCause {
-	if e.capability() == "edit" {
+	switch e.capability() {
+	case "edit":
 		return NoEdit
-	}
-	if e.capability() == "rooms" {
+	case "rooms":
 		return NoRoomsCapability
 	}
 	return NoCommands
 }
 
-// ended reports e's command, join, leave or room write as done with err
-// (nil for a result). ob.mu held.
+// ended reports e's command, join, leave or room write as ended by err,
+// the client's own error for a connection without its capability
+// (endWithout): never nil, and never a result, which resultEnd reports.
+// ob.mu held.
 func (ob *outbox) ended(e *entry, err *proto.Error) {
-	if c, ok := e.command(); ok {
-		// N146's late error can come after the user changed: its line is
-		// then another user's (found by the re-check of
-		// fix/failed-post-resent).
-		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: err, OtherUser: e.user != ob.user})
+	if w, ok := e.w.(endingWrite); ok {
+		w.errorEnd(ob, e, err)
 	}
-	if m, ok := e.membership(); ok {
-		ob.memberships = append(ob.memberships, m.done(e.key, err))
+}
+
+// holdsEnd ends e, whose check found it done, as its write says. ob.mu
+// held.
+func (ob *outbox) holdsEnd(e *entry) {
+	if w, ok := opt[holdingWrite](e.w); ok {
+		w.holdsEnd(ob, e)
 	}
-	ob.roomsEnded(e, nil, err, false)
 }
 
 // endWithout ends e, never written, with the client's own error for a
@@ -1346,145 +1465,132 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		return false
 	}
 	e := ob.entries[i]
-	var pe *proto.Error
-	switch {
-	case err == nil && e.w != nil:
-		// Done, as a post below. Its result is the write's: the slice that
-		// adds the write reports what it needs.
-		if prev && e.state == Sending {
-			ob.forget = append(ob.forget, e.reqID)
-		}
-		if c, ok := e.command(); ok {
-			// §4.1: the result is {} or embeds with write URLs (M4); the
-			// body is not read.
-			ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c})
-		}
-		if name, ok := e.name(); ok {
-			// Slice M3.1b3, B3: its you is applied, and its words reach the
-			// UI.
-			d, apply := l.nameResult(e, name, res)
-			ob.names = append(ob.names, d)
-			*after = apply
-		}
-		if m, ok := e.membership(); ok {
-			// Slice M3.1d1, B2: the result is {} (§4.2.2); the room
-			// comes or goes by room_update.
-			ob.memberships = append(ob.memberships, m.done(e.key, nil))
-			if m.join {
-				// a room you joined always gets a row.
-				room := m.room
-				*after = func() { l.ownRoom(room) }
-			}
-		}
-		// Slice M3.2a1, B4: a room_set's result carries the room_id.
-		ob.roomsEnded(e, res, nil, false)
-		if w, ok := e.w.(roomSetWrite); ok && w.creates() {
-			if room := roomResultID(res); room != "" {
-				*after = func() { l.ownRoom(room) }
-			}
-		}
-		ob.entries = slices.Delete(ob.entries, i, i+1)
-	case err == nil:
-		// Posted, whatever state the entry was in meanwhile (failed by an
-		// identity change, say), also under an id R replaced: its
-		// broadcast is the message (§1), if it comes (N115).
-		var r struct {
-			MessageID string `json:"message_id"`
-		}
-		_ = proto.Unmarshal(res, &r) // best effort: a body of the wrong shape leaves the id empty
-		msgID, perr := proto.ParseLogID(r.MessageID)
-		if perr != nil {
-			r.MessageID = "" // §2.1: a message_id is a log_id
-		}
+	if err == nil {
 		if prev && e.state == Sending {
 			ob.forget = append(ob.forget, e.reqID) // its answer no longer matters
 		}
-		done := Confirmed{Key: e.key, Post: e.view(false).Post, MessageID: r.MessageID, Resent: e.writes > 1, User: e.user}
-		if perr == nil {
-			// Delivered: a snapshot only embedded in a reply is no row of
-			// the room (N25), so the post would show nowhere.
-			m, ok := l.st.store.Message(msgID)
-			done.Held = ok && m.Delivered
+		if e.w != nil {
+			*after = l.writeResult(e, res)
+		} else {
+			l.postResult(e, res)
 		}
-		ob.confirmed = append(ob.confirmed, done)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
-	case (!prev || isMembershipWrite(e.w) || isRoomsWrite(e.w)) && e.pending && e.state != Sending && errors.As(err, &pe):
+	} else if !l.replyError(i, e, prev, err) {
+		return true
+	}
+	e.sendEnded()
+	ob.dirty = true
+	return true
+}
+
+// writeResult ends write e with its result: done, as a post below. Its
+// result is the write's (endingWrite); the slice that adds the write
+// reports what it needs. It returns what to do once the lock is released.
+// ob.mu held.
+func (l *loop) writeResult(e *entry, res jsontext.Value) func() {
+	if w, ok := e.w.(endingWrite); ok {
+		return w.resultEnd(l, e, res)
+	}
+	return nil
+}
+
+// postResult ends post e with its result: posted, whatever state the entry
+// was in meanwhile (failed by an identity change, say), also under an id R
+// replaced: its broadcast is the message (§1), if it comes (N115). ob.mu
+// held.
+func (l *loop) postResult(e *entry, res jsontext.Value) {
+	ob := &l.s.ob
+	var r struct {
+		MessageID string `json:"message_id"`
+	}
+	_ = proto.Unmarshal(res, &r) // best effort: a body of the wrong shape leaves the id empty
+	msgID, perr := proto.ParseLogID(r.MessageID)
+	if perr != nil {
+		r.MessageID = "" // §2.1: a message_id is a log_id
+	}
+	done := Confirmed{Key: e.key, Post: e.view(false).Post, MessageID: r.MessageID, Resent: e.writes > 1, User: e.user}
+	if perr == nil {
+		// Delivered: a snapshot only embedded in a reply is no row of
+		// the room (N25), so the post would show nowhere.
+		m, ok := l.st.store.Message(msgID)
+		done.Held = ok && m.Delivered
+	}
+	ob.confirmed = append(ob.confirmed, done)
+}
+
+// replyError takes the error err to entry i, e, under the id R replaced if
+// prev. It reports false when the error changes nothing. ob.mu held.
+func (l *loop) replyError(i int, e *entry, prev bool, err error) bool {
+	ob := &l.s.ob
+	var pe *proto.Error
+	w, ending := e.w.(endingWrite)
+	switch {
+	case ending && (!prev || answersReplaced(e.w)) && e.pending && e.state != Sending && errors.As(err, &pe):
 		// N146: the late error of a write that failed as NoCommands or
 		// NoRoomsCapability on this connection, failed still or queued
 		// again by an R the loop has not stepped yet: the command, join,
-		// leave or room write is done, with its error (B6). A join, leave or room write
-		// also under an id R replaced: R gives it a new id (§5.4), and the
-		// pending call is the only one this connection can answer. R as another user
-		// clears pending (the call was the old user's), so that user's
-		// error does not end the new user's entry (found by the second
-		// code review and its re-check). A command gets a new id only for
-		// another user.
-		ob.ended(e, pe)
+		// leave or room write is done, with its error (B6). A join, leave
+		// or room write also under an id R replaced: R gives it a new id
+		// (§5.4), and the pending call is the only one this connection can
+		// answer. R as another user clears pending (the call was the old
+		// user's), so that user's error does not end the new user's entry
+		// (found by the second code review and its re-check). A command gets
+		// a new id only for another user.
+		w.errorEnd(ob, e, pe)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case prev, e.state != Sending:
 		// An error for an id R replaced, or for an entry the user or an
 		// identity change already dealt with.
-		return true
+		return false
 	case errors.Is(err, proto.ErrInvalidReply):
 		// Found by the code review: no call is left to answer it.
 		e.state, e.fail, e.maybe = Failed, &Failure{Cause: InvalidReply}, true
 	case !errors.As(err, &pe):
 		// Lost with the connection: the disconnect marks it.
-		return true
-	case e.user != ob.user && (pe.Code == proto.CodeRetryAfter || !endsOnError(e.w)):
-		// Written before an identity change; it waited for its answer. A
-		// refusal is its own failure, kept for when its user is back, so
-		// the refused post is not written again with its id (found by the
-		// code review of fix/failed-post-resent). Which user the server
-		// ran it as is open (N114): taken as its own user's. A retry_after
-		// is none (N113). A refusal other than retry_after of a write that
-		// ends on an error is not this case: it ends below, as for its own
-		// user, so it is not written again when its user is back (found by
-		// the re-check of fix/failed-post-resent).
-		if pe.Code != proto.CodeRetryAfter {
-			e.state, e.fail = Failed, refused(pe)
-		}
-		ob.otherUser(e, e.sameAccount)
+		return false
+	case e.user != ob.user && (pe.Code == proto.CodeRetryAfter || !ending):
+		l.refusedAfterIdentityChange(e, pe)
 	case pe.Code == proto.CodeRetryAfter:
-		// N113: taken as not executed; wait, then the same id and params.
-		over := e.retries.note(MaxRetryAfters)
-		e.notRun++
-		e.state, e.retryAt = Queued, time.Now().Add(clampedWait(pe))
-		if over {
-			// The third fails it; its delay is kept, and R waits it out
-			// (agreed for M2.3b1, after the spec review).
-			e.state, e.fail = Failed, &Failure{Cause: RateLimited, Err: pe}
-		}
-	case e.w != nil && isCommandWrite(e.w):
-		// Slice M3.1b2, B6: any other error ends a command; no failed
-		// entry, the UI shows the error on its echo.
-		c, _ := e.command()
-		ob.commands = append(ob.commands, CommandDone{Key: e.key, Command: c, Err: pe, OtherUser: e.user != ob.user})
-		ob.entries = slices.Delete(ob.entries, i, i+1)
-	case e.w != nil && isNameWrite(e.w):
-		// Slice M3.1b3, B3: any other error ends a name write; no failed
-		// entry, the UI says the error.
-		name, _ := e.name()
-		ob.names = append(ob.names, NameDone{Key: e.key, Name: name, Err: pe})
-		ob.entries = slices.Delete(ob.entries, i, i+1)
-	case e.w != nil && isMembershipWrite(e.w):
-		// Slice M3.1d1, B2: any other error ends a join or leave; no
-		// failed entry, the UI says the error.
-		m, _ := e.membership()
-		ob.memberships = append(ob.memberships, m.done(e.key, pe))
-		ob.entries = slices.Delete(ob.entries, i, i+1)
-	case e.w != nil && isRoomsWrite(e.w):
-		// Slice M3.2a1, B3, B4: any other error ends a room_set or an add
-		// or remove, as it does a join or leave; `unsupported` among them,
-		// and it is never sent again (N126).
-		ob.roomsEnded(e, nil, pe, false)
+		retryAfter(e, pe)
+	case ending:
+		// Any other error ends a command, name write, join or leave, or
+		// room write; no failed entry, the UI shows the error. `unsupported`
+		// among them, and it is never sent again (N126).
+		w.errorEnd(ob, e, pe)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	default:
 		e.state, e.fail = Failed, refused(pe)
 	}
-	e.sendEnded()
-	ob.dirty = true
 	return true
+}
+
+// refusedAfterIdentityChange: e was written before an identity change; it
+// waited for its answer. A refusal is its own failure, kept for when its
+// user is back, so the refused post is not written again with its id
+// (found by the code review of fix/failed-post-resent). Which user the
+// server ran it as is open (N114): taken as its own user's. A retry_after
+// is none (N113). A refusal other than retry_after of a write that ends on
+// an error is not this case: it ends as for its own user, so it is not
+// written again when its user is back (found by the re-check of
+// fix/failed-post-resent). ob.mu held.
+func (l *loop) refusedAfterIdentityChange(e *entry, pe *proto.Error) {
+	if pe.Code != proto.CodeRetryAfter {
+		e.state, e.fail = Failed, refused(pe)
+	}
+	l.s.ob.otherUser(e, e.sameAccount)
+}
+
+// retryAfter takes a retry_after answer pe to e as not executed (N113):
+// wait, then the same id and params.
+func retryAfter(e *entry, pe *proto.Error) {
+	over := e.retries.note(MaxRetryAfters)
+	e.notRun++
+	e.state, e.retryAt = Queued, time.Now().Add(clampedWait(pe))
+	if over {
+		// The third fails it; its delay is kept, and R waits it out
+		// (agreed for M2.3b1, after the spec review).
+		e.state, e.fail = Failed, &Failure{Cause: RateLimited, Err: pe}
+	}
 }
 
 // refused is the failure of a post the server answered with pe: too large,
@@ -1497,23 +1603,12 @@ func refused(pe *proto.Error) *Failure {
 }
 
 // endsOnError reports a write that any error answer ends, with no failed
-// entry: a command, a name write, a join or leave, a room write.
+// entry: a command, a name write, a join or leave, a room write (an
+// endingWrite). Kept only for a test,
+// TestN114_RefusedWriteInFlightEndsAcrossIdentityChange: no other code
+// calls it, and the replies assert endingWrite.
 func endsOnError(w write) bool {
-	return w != nil && (isCommandWrite(w) || isNameWrite(w) || isMembershipWrite(w) || isRoomsWrite(w))
-}
-
-func isCommandWrite(w write) bool {
-	_, ok := w.(commandWrite)
-	return ok
-}
-
-func isNameWrite(w write) bool {
-	_, ok := w.(nameWrite)
-	return ok
-}
-
-func isMembershipWrite(w write) bool {
-	_, ok := w.(membershipWrite)
+	_, ok := w.(endingWrite)
 	return ok
 }
 

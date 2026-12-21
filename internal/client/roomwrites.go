@@ -126,7 +126,7 @@ func (s *Session) member(room, user string, add bool) (uint64, error) {
 	if !proto.ValidOpaqueID(user) {
 		return 0, ErrBadUserID
 	}
-	return s.enqueueMeasured(memberWrite{room, user, add})
+	return s.enqueueMeasured(memberWrite{room: room, user: user, add: add})
 }
 
 // enqueueMeasured is enqueue for a write that sets state, not queued when
@@ -151,6 +151,7 @@ func cloneStr(p *string) *string {
 // roomSetWrite is room_set as an outbox write: a create (room "") is a
 // creating write; a change sets state.
 type roomSetWrite struct {
+	roomsWrite
 	room, parent string
 	private      bool
 	title, desc  *string
@@ -221,6 +222,7 @@ func (w roomSetWrite) check(st *sessionState) verdict {
 // that sets state, but never checked against the members held, which may
 // be a part of the list (N37; B3).
 type memberWrite struct {
+	roomsWrite
 	room, user string
 	add        bool
 }
@@ -243,13 +245,64 @@ func (memberWrite) check(*sessionState) verdict {
 	return sendIt
 }
 
-// isRoomsWrite reports one of the writes of this file.
-func isRoomsWrite(w write) bool {
-	switch w.(type) {
-	case roomSetWrite, memberWrite:
-		return true
+// roomsWrite is what a join, leave and the writes of this file share: the
+// rooms capability (N146), a check that reads no history (N143: a join or
+// leave's reads only the sidebar rows, M3.1d1, B1; a change's the room's
+// record, an add or remove's nothing, M3.2a1, B4), and a late N146 error
+// that reaches them also under an id R replaced: R gives them a new id
+// (§5.4), and the pending call is the only one this connection can answer.
+type roomsWrite struct{}
+
+func (roomsWrite) capability() string    { return "rooms" }
+func (roomsWrite) readsNoHistory() bool  { return true }
+func (roomsWrite) answersReplaced() bool { return true }
+
+// minApron: a room change is below version 10 an older server's misread
+// (room_set merge; a create is written whatever the version, N158, B9).
+func (w roomSetWrite) minApron() int {
+	if w.creates() {
+		return 0
 	}
-	return false
+	return 10
+}
+
+// minApron: version 7 gave room_join and room_leave a user_id (N158, B9).
+func (memberWrite) minApron() int { return 7 }
+
+// resultEnd (slice M3.2a1, B4): a room_set's result carries the room_id,
+// and a room you made always gets a row.
+func (w roomSetWrite) resultEnd(l *loop, e *entry, res jsontext.Value) func() {
+	l.s.ob.roomsEnded(e, res, nil, false)
+	if !w.creates() {
+		return nil
+	}
+	room := roomResultID(res)
+	if room == "" {
+		return nil
+	}
+	return func() { l.ownRoom(room) }
+}
+
+// errorEnd (slice M3.2a1, B3, B4): any error ends a room_set; `unsupported`
+// among them, and it is never sent again (N126).
+func (roomSetWrite) errorEnd(ob *outbox, e *entry, err *proto.Error) {
+	ob.roomsEnded(e, nil, err, false)
+}
+
+// holdsEnd: a room change holds already only when none of its writes ran:
+// never written, or each answered retry_after (N113); else it ran (found by
+// the code and spec reviews, and the re-check of their fixes).
+func (roomSetWrite) holdsEnd(ob *outbox, e *entry) {
+	ob.roomsEnded(e, nil, nil, e.writes == e.notRun)
+}
+
+func (memberWrite) resultEnd(l *loop, e *entry, res jsontext.Value) func() {
+	l.s.ob.roomsEnded(e, res, nil, false)
+	return nil
+}
+
+func (memberWrite) errorEnd(ob *outbox, e *entry, err *proto.Error) {
+	ob.roomsEnded(e, nil, err, false)
 }
 
 // roomResultID is the room_id of a room_set result: "" when it has none or
@@ -283,16 +336,12 @@ func (ob *outbox) roomsEnded(e *entry, res jsontext.Value, err *proto.Error, hol
 	return true
 }
 
-// roomsView fills the fields of an OutboxEntry for e's room write.
-func (e *entry) roomsView(v *OutboxEntry) {
-	switch w := e.w.(type) {
-	case roomSetWrite:
-		v.Room, v.Create, v.Private = w.room, w.room == "", w.private
-		if w.room == "" {
-			v.Room = w.parent
-		}
-		v.Fields = RoomFields{Title: cloneStr(w.title), Description: cloneStr(w.desc)}
-	case memberWrite:
-		v.Room, v.User = w.room, w.user
+func (w roomSetWrite) view(v *OutboxEntry) {
+	v.Room, v.Create, v.Private = w.room, w.room == "", w.private
+	if w.room == "" {
+		v.Room = w.parent
 	}
+	v.Fields = RoomFields{Title: cloneStr(w.title), Description: cloneStr(w.desc)}
 }
+
+func (w memberWrite) view(v *OutboxEntry) { v.Room, v.User = w.room, w.user }

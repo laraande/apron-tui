@@ -1636,34 +1636,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the diagram matches `go list`, and the test fails on an
   import a package's list does not hold.
 
-### The outbox's step in named steps, a write's end in its write
-
-- **Kind:** chore
-- **What:** from the 2026-12-20 repo health review
-  (docs/health/2026-12-20-m3.4.md, #1). `(*loop).writable`
-  (outbox.go, cognitive complexity 89) runs DESIGN §5.4 for each
-  queue's head, but writes each outcome out by hand, and each write
-  type is told apart by type tests (`e.command()`, `e.name()`,
-  `e.membership()`, `isCommandWrite`, `isNameWrite`,
-  `isMembershipWrite`, `isRoomsWrite`) in `writable`'s step 1 and in
-  `outboxReplyLocked`.
-- **Proposal:** a function from an entry to an outcome (skip, done, fail
-  with a cause, write, take again) in named steps in §5.4's order, and
-  one loop that applies the outcome. The `write` interface gets the
-  write's end: how its result and its error end it (`endsOnError`, the
-  `CommandDone`, `NameDone`, `MembershipDone`, `RoomSetDone` and
-  `MemberDone` it reports, what runs after), in place of the type
-  tests. Then the file split (the types and the Session methods, the
-  step, the replies, the identity changes), and `client/doc.go`'s Files
-  list and outbox bullet brought up to date (ten files missing).
-- **When:** its own refactor PR after M3.5a4 (the last slice that
-  changes how the save write is used) and before M3.6a, which adds the
-  `reactions` write (docs/PLAN.md, M3.6).
-- **Done when:** a new write is one type with no type test elsewhere;
-  the outbox unit and integration tests, the N4, N113, N141, N143 and
-  N146 tests and the save fixtures pass unchanged; the spec-architect
-  review (reconnects) has run.
-
 ### Tests the M2 code review found missing
 
 - **Kind:** chore
@@ -1968,6 +1940,26 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (status bar at narrow widths and in ASCII; help, switcher, mute,
   completion and Preferences boxes at narrow widths and in ASCII; the
   N116, completion and help tests); the item goes when the last one is.
+
+### The outbox's file split, and client/doc.go brought up to date
+
+- **Kind:** chore
+- **What:** the second half of the 2026-12-20 repo health review's #1
+  (docs/health/2026-12-20-m3.4.md). Its first half, the outbox's step in
+  named steps and a write's end in its write, was done in
+  `fix/outbox-steps` (docs/briefs/fix-outbox-steps.md, PR 1 of 2), which
+  left `outbox.go` whole but for `commandWrite`, now in `command.go`.
+- **Proposal:** split `internal/client/outbox.go` into files (the types
+  and the Session methods, the step, the replies, the identity changes),
+  and bring `client/doc.go`'s Files list (ten files missing, and
+  `command.go`) and its outbox bullet (it names four writes) up to date.
+  docs/PLAN.md M3.6's "Before a" line still points at the first half's
+  entry, now gone: the next PLAN commit (M3.6a's) drops or repoints it.
+- **When:** `fix/outbox-split`, by hand, after `fix/outbox-steps`
+  merges (the brief's Out of scope).
+- **Done when:** `outbox.go` holds no more than one of those parts, no
+  file moves but by `git diff -M`, doc.go's Files list matches the
+  package's files, and every test passes unchanged.
 
 ## When the phone can reach the Pi
 
