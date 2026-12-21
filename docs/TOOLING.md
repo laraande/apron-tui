@@ -125,6 +125,20 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   rerere.enabled=true rebase --onto <onto> <old_base>`, resolve, reset.
 - Size: S.
 
+### A brief's `hc` item the run can't meet stops brief-to-pr
+
+- What hurt: the run's checks run each scenario a brief's `hc` items
+  name, even one that can't pass or that Stop and ask lets the builder
+  leave out, so the run ends red after the build with no review done,
+  and a brief change and a second run follow.
+- Evidence: #316 (2026-12-15), an item the builder could leave out;
+  #544 (2026-12-21), whose C8 named two scenarios that already failed
+  on main (`m3.1c1.hc`, `m2.2h5.hc`). Hits: 2.
+- Fix sketch: fix-brief and slice-brief run each existing scenario a
+  brief names at its base before the brief is agreed, and leave out one
+  that fails there; the run's checks skip an item Stop and ask covers.
+- Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -251,12 +265,12 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   `check_brief.py --closed` during the run, the worktree's copy had no
   such option, the checks went red and no review ran; the reviews ran by
   hand after a rebase). Un-parks on a second hit.
-- **A brief's `hc` item the run can't meet stops brief-to-pr.**
-  `check_brief.py` asks for an `hc` item when the Code section names
-  `internal/render`, and the run's checks run the scenario it names,
-  even when the brief's Stop and ask lets the builder leave it out. Hit
-  once (#316, 2026-12-15: red at the checks, no review ran; a brief
-  change dropped the item). Un-parks on a second hit.
+- **`check_brief.py` finds a misplaced `(in part)` only after the
+  build.** The mark must come directly after the entry's quoted title;
+  one placed elsewhere passes `--draft` and `--staged`, and only
+  `--closed` in the run's checks refuses it. Hit once (#544,
+  2026-12-21: red at the checks, a second run). Parked: Now is full;
+  un-parks on a second hit.
 - **`check_brief.py` asks a test-only fix for an `hc` item.** Its rule
   fires on `internal/ui` anywhere in the Code section, also for a
   `_test.go` file whose fix changes nothing on screen. Hit once
