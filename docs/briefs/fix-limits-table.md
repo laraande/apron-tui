@@ -45,7 +45,7 @@ from the line starting `**Memory limits**` to the next heading or
 column. A Constant cell holds backticked `pkg.Name` (a top-level const
 or var) or `pkg.Type.Field` (a struct field), pkg being the base name
 of a directory under `internal/` or `cmd/`; a Test cell holds
-backticked `TestX`, each declared in a `_test.go` file. `(planned)` in
+backticked test names, each declared in a `_test.go` file. `(planned)` in
 both cells marks a limit of code that is not built yet. It wants at
 least three tables, and a row naming each reference in `knownLimits`.
 TestLimitsProblems, in the same file, pins the parser on seeded tables
