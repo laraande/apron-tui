@@ -764,6 +764,25 @@ lost data, a crash or a stall: the §9.10 list).
   line as without `rooms`, with words for a refused list the brief
   agrees, and a test each.
 
+### A page load after a closed session goes to that session
+
+- **Kind:** bug
+- **What goes wrong:** after `StateChanged{Closed}` the UI keeps the
+  session and the server's rooms stay in view. The loads of a page
+  still decide from the session alone, outside the session-state table
+  (`internal/ui/gate.go`): Enter on a gap or older row, "Enter to
+  retry" after a failed load, and the load ahead while scrolling
+  (`askPage`, `internal/ui/paging.go`) ask the ended session for a
+  page. No loop reads it: the row stays as it was, with nothing said.
+- **Where seen:** the code and spec reviews of fix/session-state-gate,
+  2026-12-20 (code review finding 2), by reading the code; not seen in
+  use. The brief's Out of scope files such gates here.
+- **Severity:** low: it needs a session that ends for good (`Closed`)
+  with its rooms in view, then a page asked.
+- **Fix:** fix lane: a page-load action in the table, refused after
+  Closed or a sign-out with words to be agreed, and in `TestGateWalk`;
+  a test for each of the cases above.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
