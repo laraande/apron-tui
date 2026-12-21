@@ -100,8 +100,13 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   met the autosquash's conflict, and the recorded resolution also had
   to be gofmt'd before `git add`, or rerere replays the unformatted
   file; fix-short-screen-compact-layout (2026-12-20), a BACKLOG.md
-  conflict, where the fix sketch's two commands worked first time.
-  Hits: 3.
+  conflict, where the fix sketch's two commands worked first time;
+  #519 (2026-12-20), README.md, signin.go and BACKLOG.md conflicts
+  plus a semantic one (main had removed a helper the branch called),
+  whose fix was an edit outside the conflicted hunks that rerere can't
+  record: rebase.py could not replay it at all, so the planner kept a
+  hand rebase, ran `go test` on each commit by hand and force-pushed
+  the claim on the user's go. Hits: 4.
 - Fix sketch: PROCESS.md (or rebase.py on a conflict) gives the exact
   two commands: `git rebase --autosquash <old_base>`, then `git -c
   rerere.enabled=true rebase --onto <onto> <old_base>`, resolve, reset.
