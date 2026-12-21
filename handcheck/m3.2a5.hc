@@ -20,12 +20,24 @@ check "/invite @Carol adds her to #ops by her name"
   see   "#ops"
   type  "/invite @Carol"
   key   enter
+  see   "add Carol (@"
+  # The question ignores keys for its first 500 ms: see-not waits a second.
+  see-not "adding Carol"
+  key   y
   see   "added Carol (@"
   see-not "no one here is called"
 
 check "/remove @carol, case apart, removes her"
   type  "/remove @carol"
+  # The @ popup is open on carol, a member now: Enter would put her user ID
+  # in the line. Esc closes it, so the line runs as typed.
+  see   "people"
+  key   esc
+  see-not "people"
   key   enter
+  see   "remove Carol (@"
+  see-not "removing Carol"
+  key   y
   see   "removed Carol (@"
 
 check "two users called Bob name their user_id"

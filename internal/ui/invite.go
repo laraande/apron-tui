@@ -114,11 +114,62 @@ func (m *Shell) memberCmd(text string, f []string, add bool) tea.Cmd {
 	if !add && id == s.youID {
 		return m.say("/leave leaves the room", stWarn) // a4 B8, a5 B6
 	}
+	// a5 B10: a person a name took is named with the ID it took. The
+	// person and the room are named as they are when the line runs.
+	byName := found.N == 1 && !strings.EqualFold(id, arg)
+	name := m.roomName(i, ref.id)
+	n := &memberNote{add: add, user: m.personWords(idx, id, byName), typed: m.cutWords(arg).String()}
+	if byName {
+		m.askMember(ref, id, name, n, text)
+		return nil
+	}
+	return m.queueMember(ref, id, name, n, text)
+}
+
+// askMember asks before an add or remove of a person a name found (fix
+// typed-id-name-question, F1): a valid ID can't be told from a name, so
+// the typed one may have found someone else named like it. y queues the
+// write to the user_id asked about, in the room asked about (F2); any
+// other key sends nothing and keeps the draft, once the question has
+// settled, so that a key typed before it showed answers nothing (F3).
+func (m *Shell) askMember(ref roomRef, id string, name sanitize.Safe, n *memberNote, text string) {
+	verb, prep := "add ", " to "
+	if !n.add {
+		verb, prep = "remove ", " from "
+	}
+	you := m.servers[ref.srv].youID
+	m.ask(&confirmState{
+		question: verb + n.user + prep + name.String() + "? y/N",
+		short:    verb + "@" + m.idWords(id) + "? y/N",
+		anyNo:    true,
+		settle:   true,
+		// F5: what changed while it asked, the first two as /leave
+		// orders them.
+		yes: func() tea.Cmd {
+			s := &m.servers[ref.srv]
+			switch {
+			case you != "" && s.youID != you:
+				return m.say("nothing sent: you are signed in as another account now", stPlain)
+			case m.refused(s, gaInvite):
+				return m.sayErr(s.name().String() + " is not signed in: nothing sent")
+			case !n.add && id == s.youID:
+				return m.say("/leave leaves the room", stWarn)
+			}
+			return m.queueMember(ref, id, name, n, text)
+		},
+		no: func() tea.Cmd { return m.say("nothing sent", stPlain) },
+	})
+}
+
+// queueMember puts the add or remove of user id in room ref into the
+// outbox: the line is saved, the draft clears, and the bar says it waits.
+func (m *Shell) queueMember(ref roomRef, id string, name sanitize.Safe, n *memberNote, text string) tea.Cmd {
+	s := &m.servers[ref.srv]
 	var key uint64
 	var err error
 	if m.writeMember != nil {
-		key, err = m.writeMember(i, ref.id, id, add)
-	} else if add {
+		key, err = m.writeMember(ref.srv, ref.id, id, n.add)
+	} else if n.add {
 		key, err = s.session.AddMember(ref.id, id)
 	} else {
 		key, err = s.session.RemoveMember(ref.id, id)
@@ -126,11 +177,7 @@ func (m *Shell) memberCmd(text string, f []string, add bool) tea.Cmd {
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error())
 	}
-	saved := m.accepted(text)
-	name := m.roomName(i, ref.id)
-	// a5 B10: a person a name took is named with the ID it took.
-	byName := found.N == 1 && !strings.EqualFold(id, arg)
-	n := &memberNote{add: add, user: m.personWords(idx, id, byName), typed: m.cutWords(arg).String()}
+	saved := m.leaveAccepted(ref, text)
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}

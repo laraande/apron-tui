@@ -6,10 +6,15 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/charmbracelet/x/exp/golden"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
@@ -662,6 +667,17 @@ func peopleShell(ps ...client.Person) (*Shell, *memberRec, *int) {
 	return m, rec, reads
 }
 
+// runYes runs line and answers y to the question a name match asks
+// (fix typed-id-name-question; TestInviteByNameAsks pins which lines
+// ask), once it has settled.
+func runYes(m *Shell, line string) {
+	joinLineRun(m, line)
+	if m.confirm != nil {
+		step(m, settleTime)
+		keys(m, "y")
+	}
+}
+
 // C1, C2, C3, C11, C12 (a5 B1, B5, B6): a person is found by user_id, then
 // by name (case ignored, a space in it), and the write goes to the user_id.
 func TestInviteByName(t *testing.T) {
@@ -686,7 +702,7 @@ func TestInviteByName(t *testing.T) {
 		{"/invite @nobody_1", "nobody_1", "adding nobody_1 to #ops", true},            // a valid ID is sent as typed
 	} {
 		m, rec, _ := peopleShell(people...)
-		joinLineRun(m, tc.line)
+		runYes(m, tc.line)
 		if tc.user == "" {
 			// "carol" matches no user_id and no name (the name Carol is
 			// u_17's): u_17 by name.
@@ -707,21 +723,21 @@ func TestInviteByName(t *testing.T) {
 	}
 	// C12: /remove of yourself by name.
 	m, rec, _ := peopleShell(people...)
-	joinLineRun(m, "/remove @Lars")
+	runYes(m, "/remove @Lars")
 	if noteText(m) != "/leave leaves the room" || m.notice.st != stWarn {
 		t.Errorf("bar %q", noteText(m))
 	}
 	inviteKept(t, m, rec, "/remove @Lars")
 	// C3: no one called it, a name with a space.
 	m, rec, _ = peopleShell(people...)
-	joinLineRun(m, "/invite @Dan Smith")
+	runYes(m, "/invite @Dan Smith")
 	if noteText(m) != "no one here is called @Dan Smith" || m.notice.st != stWarn {
 		t.Errorf("bar %q", noteText(m))
 	}
 	inviteKept(t, m, rec, "/invite @Dan Smith")
 	// No index: a4's path.
 	m, _, rec2 := inviteShell(Options{}, 100, 30)
-	joinLineRun(m, "/invite @carol")
+	runYes(m, "/invite @carol")
 	if want := []memberAsked{{"general", "carol", true}}; !slices.Equal(rec2.rec, want) {
 		t.Errorf("no index: writes %+v", rec2.rec)
 	}
@@ -801,7 +817,7 @@ func TestN86_InviteNamesToldApart(t *testing.T) {
 		{"/invite @Eve " + strings.Repeat("e", 60), "u_6", ""},
 	} {
 		m, rec, _ := peopleShell(people...)
-		joinLineRun(m, tc.line)
+		runYes(m, tc.line)
 		if len(rec.rec) != 1 || rec.rec[0].user != tc.user {
 			t.Fatalf("%q: writes %+v, bar %q", tc.line, rec.rec, noteText(m))
 		}
@@ -820,7 +836,7 @@ func TestN86_InviteNamesToldApart(t *testing.T) {
 	}
 	// The error and failed texts.
 	m, _, _ := peopleShell(people...)
-	joinLineRun(m, "/remove @u_1")
+	runYes(m, "/remove @u_1")
 	feed(m, outboxOf(memberEntry(701, false, "u_1", client.Queued)))
 	feed(m, memberEnd(701, false, "u_1", &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}), outboxOf())
 	if want := "could not remove Ann (@u_1) from #ops: Not an owner"; noteText(m) != want {
@@ -833,7 +849,7 @@ func TestN86_InviteNamesToldApart(t *testing.T) {
 func TestInviteRemoveFailedByName(t *testing.T) {
 	rate := client.Failure{Cause: client.RateLimited}
 	m, _, _ := peopleShell(client.Person{UserID: "u_17", Name: "Carol"})
-	joinLineRun(m, "/invite @carol")
+	runYes(m, "/invite @carol")
 	feed(m, outboxOf(memberEntry(701, true, "u_17", client.Queued)))
 	feed(m, outboxOf(failedWith(memberEntry(701, true, "u_17", client.Failed), rate, false)))
 	if want := "/invite @carol failed: rate limited three times in a row; it is in the input history"; noteText(m) != want {
@@ -847,7 +863,7 @@ func TestInviteRemoveFailedByName(t *testing.T) {
 	}
 	// A long argument is cut.
 	m, _, _ = peopleShell(client.Person{UserID: "u_17", Name: "Carol " + strings.Repeat("c", 50)})
-	joinLineRun(m, "/invite @Carol "+strings.Repeat("c", 50))
+	runYes(m, "/invite @Carol "+strings.Repeat("c", 50))
 	feed(m, outboxOf(memberEntry(701, true, "u_17", client.Queued)))
 	feed(m, outboxOf(failedWith(memberEntry(701, true, "u_17", client.Failed), rate, false)))
 	if got := noteText(m); !strings.Contains(got, m.glyphs().ell+" failed") || strings.Contains(got, strings.Repeat("c", 50)) {
@@ -903,7 +919,7 @@ func TestInviteByNameShowsID(t *testing.T) {
 	} {
 		m, rec, _ := peopleShell(people...)
 		ell := m.glyphs().ell
-		joinLineRun(m, tc.line)
+		runYes(m, tc.line)
 		if want := []memberAsked{{"ops", tc.id, true}}; !slices.Equal(rec.rec, want) {
 			t.Fatalf("%q: writes %+v, bar %q", tc.line, rec.rec, noteText(m))
 		}
@@ -916,7 +932,7 @@ func TestInviteByNameShowsID(t *testing.T) {
 			t.Errorf("%q: done %q, want %q", tc.line, noteText(m), want)
 		}
 		m, _, _ = peopleShell(people...)
-		joinLineRun(m, tc.line)
+		runYes(m, tc.line)
 		feed(m, outboxOf(memberEntry(701, true, tc.id, client.Queued)))
 		feed(m, memberEnd(701, true, tc.id, denied), outboxOf())
 		if want := "could not add " + tc.who + " to #ops: Not an owner"; noteText(m) != want {
@@ -924,7 +940,7 @@ func TestInviteByNameShowsID(t *testing.T) {
 		}
 		// Failed: the line as typed (it names no one else).
 		m, _, _ = peopleShell(people...)
-		joinLineRun(m, tc.line)
+		runYes(m, tc.line)
 		feed(m, outboxOf(memberEntry(701, true, tc.id, client.Queued)))
 		e := failedWith(memberEntry(701, true, tc.id, client.Failed), rate, false)
 		feed(m, outboxOf(e))
@@ -934,13 +950,13 @@ func TestInviteByNameShowsID(t *testing.T) {
 	}
 	// An ID Ident would change is marked, as in the matches text.
 	m, _, _ := peopleShell(people...)
-	joinLineRun(m, "/invite @hostile")
+	runYes(m, "/invite @hostile")
 	if want := "adding Hostile (@u_42 [≈]) to #ops" + m.glyphs().ell; noteText(m) != want {
 		t.Errorf("hostile: %q, want %q", noteText(m), want)
 	}
 	// The name is cut to 40 cells before the ID follows.
 	m, _, _ = peopleShell(people...)
-	joinLineRun(m, "/invite @"+strings.Repeat("W", 60))
+	runYes(m, "/invite @"+strings.Repeat("W", 60))
 	got := noteText(m)
 	if !strings.HasSuffix(got, " (@u_18) to #ops"+m.glyphs().ell) || strings.Contains(got, strings.Repeat("W", 41)) {
 		t.Errorf("long name: %q", got)
@@ -957,4 +973,392 @@ func TestN87_RemoveYourselfByNameNewID(t *testing.T) {
 		t.Errorf("bar %q", noteText(m))
 	}
 	inviteKept(t, m, rec, "/remove @Me")
+}
+
+// fix-typed-id-name-question, F1 to F3: a person found by a name that is
+// not their user_id is asked about before anything is sent: a valid ID
+// can't be told from a name, so `/invite @u_42` may have found someone
+// else named u_42. y sends to the user_id the question named; any other
+// key sends nothing and keeps the line, once the question has settled. One found by user_id, or whose
+// user_id is the argument in other case, and an ID no one held has, are
+// sent at once.
+func TestInviteByNameAsks(t *testing.T) {
+	people := []client.Person{
+		{UserID: "u_99", Name: "u_42"},
+		{UserID: "u_17", Name: "Dan"},
+		{UserID: "carol", Name: "Carol"},
+	}
+	for _, tc := range []struct {
+		line, question, short, waiting string
+		want                           memberAsked
+	}{
+		{"/invite @u_42", "add u_42 (@u_99) to #ops? y/N", "add @u_99? y/N", "adding u_42 (@u_99) to #ops", memberAsked{"ops", "u_99", true}},
+		{"/remove @u_42", "remove u_42 (@u_99) from #ops? y/N", "remove @u_99? y/N", "removing u_42 (@u_99) from #ops", memberAsked{"ops", "u_99", false}},
+		{"/invite @dan", "add Dan (@u_17) to #ops? y/N", "add @u_17? y/N", "adding Dan (@u_17) to #ops", memberAsked{"ops", "u_17", true}},
+	} {
+		m, rec, _ := peopleShell(people...)
+		joinLineRun(m, tc.line)
+		if m.confirm == nil || !m.asking() {
+			t.Errorf("%q: no question; writes %+v, bar %q", tc.line, rec.rec, noteText(m))
+			continue
+		}
+		if m.confirm.question != tc.question || m.confirm.short != tc.short {
+			t.Errorf("%q: question %q, short %q", tc.line, m.confirm.question, m.confirm.short)
+		}
+		inviteKept(t, m, rec, tc.line)
+		step(m, settleTime) // the question takes no earlier key
+		keys(m, "y")
+		if !slices.Equal(rec.rec, []memberAsked{tc.want}) || m.confirm != nil {
+			t.Errorf("%q, y: writes %+v, question %+v", tc.line, rec.rec, m.confirm)
+		}
+		if len(m.draft) != 0 || !slices.Equal(m.historyHere(), []string{tc.line}) {
+			t.Errorf("%q, y: draft %q, history %q", tc.line, string(m.draft), m.historyHere())
+		}
+		if want := tc.waiting + m.glyphs().ell; noteText(m) != want {
+			t.Errorf("%q, y: bar %q, want %q", tc.line, noteText(m), want)
+		}
+		for _, k := range []string{"n", "N", "esc", "ctrl+c", "enter", "x", "left"} {
+			m, rec, _ := peopleShell(people...)
+			joinLineRun(m, tc.line)
+			step(m, settleTime)
+			keys(m, k)
+			if m.confirm != nil || noteText(m) != "nothing sent" {
+				t.Errorf("%q, %s: question %+v, bar %q", tc.line, k, m.confirm, noteText(m))
+			}
+			inviteKept(t, m, rec, tc.line)
+		}
+	}
+	// No question: found by user_id, by one equal but for case, or not held.
+	for line, id := range map[string]string{"/invite @u_99": "u_99", "/remove @Carol": "carol", "/invite @u_50": "u_50"} {
+		m, rec, _ := peopleShell(people...)
+		joinLineRun(m, line)
+		if m.confirm != nil || len(rec.rec) != 1 || rec.rec[0].user != id {
+			t.Errorf("%q: question %+v, writes %+v", line, m.confirm, rec.rec)
+		}
+	}
+}
+
+// fix-typed-id-name-question, F1: the question comes in a private room and
+// in a thread too, names that room, and y writes to it.
+func TestInviteAsksPrivateRoomAndThread(t *testing.T) {
+	for _, tc := range []struct{ room, name string }{
+		{"dm", "🔒 ada, bob"},
+		{"o2", "#opsSUBpager rota"},
+	} {
+		for _, add := range []bool{true, false} {
+			line, question := "/invite @u_42", "add u_42 (@u_99) to "
+			if !add {
+				line, question = "/remove @u_42", "remove u_42 (@u_99) from "
+			}
+			m, rec, _ := peopleShell(client.Person{UserID: "u_99", Name: "u_42"})
+			m.cur = roomRef{0, tc.room}
+			m.swapDraft()
+			question += strings.Replace(tc.name, "SUB", m.glyphs().sub, 1) + "? y/N"
+			joinLineRun(m, line)
+			if !m.asking() || m.confirm.question != question {
+				t.Errorf("%s, %q: question %+v, want %q", tc.room, line, m.confirm, question)
+			}
+			inviteKept(t, m, rec, line)
+			step(m, settleTime)
+			keys(m, "y")
+			if want := []memberAsked{{tc.room, "u_99", add}}; !slices.Equal(rec.rec, want) {
+				t.Errorf("%s, %q: writes %+v, want %+v", tc.room, line, rec.rec, want)
+			}
+		}
+	}
+}
+
+// askedShell is peopleShell with line run and its question open and
+// settled: a person of u_42 held as u_99, and whatever ps adds.
+func askedShell(t *testing.T, line string, ps ...client.Person) (*Shell, *memberRec) {
+	t.Helper()
+	m, rec, _ := peopleShell(append([]client.Person{{UserID: "u_99", Name: "u_42"}}, ps...)...)
+	joinLineRun(m, line)
+	if !m.asking() {
+		t.Fatalf("%q: no question; writes %+v, bar %q", line, rec.rec, noteText(m))
+	}
+	step(m, settleTime)
+	return m, rec
+}
+
+// fix-typed-id-name-question, F1: the question's long form at 100 columns
+// and its short one at 44, the name and the ID at their widest; the short
+// one is whole at 44.
+func TestInviteQuestionGolden(t *testing.T) {
+	name := strings.Repeat("W", 60)
+	p := client.Person{UserID: strings.Repeat("i", 30) + "\u200b", Name: name}
+	for _, tc := range []struct {
+		name, line string
+		o          Options
+		w, h       int
+	}{
+		{"wide", "/invite @", Options{}, 100, 30},
+		{"narrow", "/invite @", Options{}, 44, 26},
+		{"removenarrow", "/remove @", Options{}, 44, 26},
+		{"ascii", "/remove @", Options{ASCII: true, NoColor: true}, 72, 24},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _, _ := peopleShell(p)
+			m.opts.ASCII, m.opts.NoColor = tc.o.ASCII, tc.o.NoColor
+			feed(m, tea.WindowSizeMsg{Width: tc.w, Height: tc.h})
+			m.now = func() time.Time { return time.Date(2026, 12, 8, 14, 30, 0, 0, time.UTC) }
+			m.lastInput = m.now()
+			joinLineRun(m, tc.line+name)
+			if !m.asking() {
+				t.Fatalf("no question: %q", noteText(m))
+			}
+			if tc.w == 44 && !strings.Contains(lastRow(m), m.confirm.short) {
+				t.Errorf("short not whole: %q in %q", m.confirm.short, lastRow(m))
+			}
+			checkGrid(t, m, tc.w, tc.h)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+}
+
+// fix-typed-id-name-question, F2: y after the view moved, and after the
+// room left the sidebar, writes to the room asked about, saves the line
+// there and clears its parked draft; the room in view keeps its input.
+func TestInviteAnswerAfterViewMoved(t *testing.T) {
+	other := roomRef{0, "general"}
+	for name, move := range map[string]func(m *Shell){
+		"moved": func(m *Shell) { m.goTo(other); m.swapDraft() },
+		"left":  func(m *Shell) { feed(m, roomsLeave(0, "ops")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, _, _ := peopleShell(client.Person{UserID: "u_99", Name: "u_42"})
+			m.drafts = map[roomRef]draftState{other: {text: []rune("half typed")}}
+			joinLineRun(m, "/invite @u_42")
+			var rooms []string
+			m.writeMember = func(_ int, room, _ string, _ bool) (uint64, error) {
+				rooms = append(rooms, room)
+				return 701, nil
+			}
+			step(m, settleTime)
+			move(m)
+			if m.cur == (roomRef{0, "ops"}) || !m.asking() {
+				t.Fatalf("view %v, question %+v", m.cur, m.confirm)
+			}
+			draft, history := string(m.draft), len(m.historyHere())
+			keys(m, "y")
+			if !slices.Equal(rooms, []string{"ops"}) {
+				t.Errorf("writes to %v", rooms)
+			}
+			if string(m.draft) != draft || len(m.historyHere()) != history {
+				t.Errorf("in view: draft %q, history %q", string(m.draft), m.historyHere())
+			}
+			if d, ok := m.drafts[roomRef{0, "ops"}]; ok {
+				t.Errorf("the line stays parked: %q", string(d.text))
+			}
+			k, ok := m.histKeyOf(other)
+			if !ok {
+				t.Fatal("no history key")
+			}
+			k.room = "ops"
+			if h := m.history.list(k); !slices.Equal(h, []string{"/invite @u_42"}) {
+				t.Errorf("history of ops %q", h)
+			}
+		})
+	}
+}
+
+// fix-typed-id-name-question, F3: a no after the view moved keeps the
+// parked draft; a \n that is no Return answers nothing; a paste while it
+// asks is left out.
+func TestInviteQuestionNoAndIgnored(t *testing.T) {
+	m, rec := askedShell(t, "/invite @u_42")
+	m.goTo(roomRef{0, "general"})
+	m.swapDraft()
+	keys(m, "n")
+	if d := m.drafts[roomRef{0, "ops"}]; string(d.text) != "/invite @u_42" || len(rec.rec) != 0 {
+		t.Errorf("parked %q, writes %v", string(d.text), rec.rec)
+	}
+
+	m, rec = askedShell(t, "/invite @u_42")
+	keys(m, "ctrl+j")
+	feed(m, tea.PasteMsg{Content: "y"})
+	if !m.asking() || string(m.draft) != "/invite @u_42" || len(rec.rec) != 0 {
+		t.Errorf("question %+v, draft %q, writes %v", m.confirm, string(m.draft), rec.rec)
+	}
+}
+
+// fix-typed-id-name-question, F3: for its first 500 ms the question takes
+// no answer but Ctrl+C's no; while you are idle it answers as ever.
+func TestInviteQuestionSettlesAndIdle(t *testing.T) {
+	m, rec, _ := peopleShell(client.Person{UserID: "u_99", Name: "u_42"})
+	joinLineRun(m, "/invite @u_42")
+	step(m, settleTime-time.Millisecond)
+	for _, k := range []string{"y", "Y", "enter", "n", "esc", "x", "backspace"} {
+		keys(m, k)
+		if !m.asking() || string(m.draft) != "/invite @u_42" || len(rec.rec) != 0 {
+			t.Fatalf("%s: question %+v, draft %q, writes %v", k, m.confirm, string(m.draft), rec.rec)
+		}
+	}
+	step(m, time.Millisecond)
+	keys(m, "y")
+	if len(rec.rec) != 1 {
+		t.Errorf("after it settled: writes %v", rec.rec)
+	}
+
+	m, rec, _ = peopleShell(client.Person{UserID: "u_99", Name: "u_42"})
+	joinLineRun(m, "/invite @u_42")
+	keys(m, "ctrl+c")
+	if m.asking() || noteText(m) != "nothing sent" || len(rec.rec) != 0 {
+		t.Errorf("early Ctrl+C: question %+v, bar %q", m.confirm, noteText(m))
+	}
+
+	for k, writes := range map[string]int{"y": 1, "x": 0} {
+		m, rec := askedShell(t, "/invite @u_42")
+		step(m, time.Hour)
+		if m.away() == "" {
+			t.Fatal("not idle")
+		}
+		keys(m, k)
+		if m.asking() || len(rec.rec) != writes {
+			t.Errorf("idle, %s: question %+v, writes %v", k, m.confirm, rec.rec)
+		}
+	}
+}
+
+// fix-typed-id-name-question, F2: y writes to the user_id the question
+// named, whatever the people index holds by then.
+func TestInviteAnswerAfterIndexChanged(t *testing.T) {
+	for name, people := range map[string][]client.Person{
+		"someone has the typed ID": {{UserID: "u_42", Name: "Real"}, {UserID: "u_99", Name: "u_42"}},
+		"the person is gone":       {},
+		"the person was renamed":   {{UserID: "u_99", Name: "Other"}},
+	} {
+		m, rec := askedShell(t, "/invite @u_42")
+		idx := client.NewPeopleIndex(people)
+		m.people = func(int) *client.PeopleIndex { return idx }
+		keys(m, "y")
+		if want := []memberAsked{{"ops", "u_99", true}}; !slices.Equal(rec.rec, want) {
+			t.Errorf("%s: writes %+v", name, rec.rec)
+		}
+		if want := "adding u_42 (@u_99) to #ops" + m.glyphs().ell; noteText(m) != want {
+			t.Errorf("%s: bar %q", name, noteText(m))
+		}
+	}
+}
+
+// fix-typed-id-name-question, F4: no question for a line that another
+// text answers.
+func TestInviteNoQuestion(t *testing.T) {
+	people := []client.Person{
+		{UserID: "u_1", Name: "Bob"}, {UserID: "u_2", Name: "Bob"},
+		{UserID: "lars", Name: "Me"}, {UserID: "carol", Name: "Carol"},
+	}
+	for line, want := range map[string]string{
+		"/invite @Bob":     "@Bob matches 2 people: use the user_id (u_1, u_2)",
+		"/invite @No One":  "no one here is called @No One",
+		"/remove @Me":      "/leave leaves the room",
+		"/remove @lars":    "/leave leaves the room",
+		"/invite @u_50 ":   "adding u_50 to #ops…",
+		"/invite @CAROL":   "adding Carol to #ops…",
+		"/remove @u_2":     "removing Bob (@u_2) from #ops…",
+		"/invite @nobody1": "adding nobody1 to #ops…",
+	} {
+		m, _, _ := peopleShell(people...)
+		joinLineRun(m, line)
+		if m.confirm != nil || noteText(m) != want {
+			t.Errorf("%q: question %+v, bar %q, want %q", line, m.confirm, noteText(m), want)
+		}
+	}
+}
+
+// fix-typed-id-name-question, F5: what changed while it asked sends
+// nothing and keeps the draft, the account before the sign-out; an ID of
+// yours learned meanwhile that is not the person's queues.
+func TestInviteAnswerRechecks(t *testing.T) {
+	state := func(st client.State) func(m *Shell) {
+		return func(m *Shell) { feed(m, serverMsg{0, client.StateChanged{State: st}}) }
+	}
+	as := func(id string) func(m *Shell) {
+		return func(m *Shell) { feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: id}}}) }
+	}
+	const account = "nothing sent: you are signed in as another account now"
+	const signedOut = "Example Chat is not signed in: nothing sent"
+	unknown := func(m *Shell) { m.servers[0].youID = "" }
+	for _, tc := range []struct {
+		name, line    string
+		before, after []func(m *Shell)
+		want          string
+	}{
+		{"signed out", "/invite @u_42", nil, []func(m *Shell){state(client.SignedOut)}, signedOut},
+		{"closed", "/invite @u_42", nil, []func(m *Shell){state(client.Closed)}, signedOut},
+		{"another account", "/invite @u_42", nil, []func(m *Shell){as("carol")}, account},
+		{"another account, then out", "/invite @u_42", nil, []func(m *Shell){as("carol"), state(client.SignedOut)}, account},
+		{"the person is you", "/remove @u_42", []func(m *Shell){unknown}, []func(m *Shell){as("u_99")}, "/leave leaves the room"},
+		{"you are someone else", "/remove @u_42", []func(m *Shell){unknown}, []func(m *Shell){as("lars")}, ""},
+	} {
+		m, rec, _ := peopleShell(client.Person{UserID: "u_99", Name: "u_42"})
+		for _, f := range tc.before {
+			f(m)
+		}
+		joinLineRun(m, tc.line)
+		if !m.asking() {
+			t.Fatalf("%s: no question, bar %q", tc.name, noteText(m))
+		}
+		step(m, settleTime)
+		for _, f := range tc.after {
+			f(m)
+		}
+		keys(m, "y")
+		if tc.want == "" {
+			if len(rec.rec) != 1 || rec.rec[0].user != "u_99" {
+				t.Errorf("%s: writes %v, bar %q", tc.name, rec.rec, noteText(m))
+			}
+			continue
+		}
+		if len(rec.rec) != 0 || string(m.draft) != tc.line && string(m.drafts[roomRef{0, "ops"}].text) != tc.line {
+			t.Errorf("%s: writes %v, draft %q", tc.name, rec.rec, string(m.draft))
+		}
+		if strings.TrimPrefix(noteText(m), "! ") != tc.want {
+			t.Errorf("%s: bar %q, want %q", tc.name, noteText(m), tc.want)
+		}
+	}
+}
+
+// fix-typed-id-name-question, F2: y offline queues the write; one that
+// then meets a server too old, or without rooms, ends with its text.
+func TestInviteAnswerOffline(t *testing.T) {
+	for reason, want := range map[string]string{
+		client.ErrNoRooms:   "could not add u_42 (@u_99) to #ops: Example Chat has no rooms",
+		client.ErrOldServer: "could not add u_42 (@u_99) to #ops: Example Chat is too old to add people to rooms",
+	} {
+		m, rec := askedShell(t, "/invite @u_42")
+		feed(m, serverMsg{0, client.StateChanged{State: client.Backoff, Delay: time.Second}})
+		keys(m, "y")
+		if len(rec.rec) != 1 {
+			t.Fatalf("writes %v, bar %q", rec.rec, noteText(m))
+		}
+		feed(m, outboxOf(memberEntry(701, true, "u_99", client.Queued)))
+		feed(m, memberEnd(701, true, "u_99", &proto.Error{Message: reason}), outboxOf())
+		if noteText(m) != want {
+			t.Errorf("bar %q, want %q", noteText(m), want)
+		}
+	}
+}
+
+// fix-typed-id-name-question, F1: hostile.All in the person's name, their
+// ID and the room's name is drawn safe in both forms, with a marker.
+func TestInviteQuestionHostile(t *testing.T) {
+	p := client.Person{UserID: "u_1" + hostile.All, Name: "x" + hostile.All}
+	for _, line := range []string{"/invite @", "/remove @"} {
+		m, _, _ := peopleShell(p)
+		feed(m, roomsPut(0, client.Room{ID: "ops", Title: "o" + hostile.All}))
+		joinLineRun(m, line+sanitize.Ident(p.Name).String())
+		if !m.asking() {
+			t.Fatalf("no question, bar %q", noteText(m))
+		}
+		for what, q := range map[string]string{"question": m.confirm.question, "short": m.confirm.short} {
+			hostile.Check(t, what, q, nil)
+			if !strings.Contains(q, "[≈]") {
+				t.Errorf("%s: no marker: %q", what, q)
+			}
+		}
+		if !strings.Contains(m.confirm.question, "\ufffd") {
+			t.Errorf("no replacement: %q", m.confirm.question)
+		}
+	}
 }
