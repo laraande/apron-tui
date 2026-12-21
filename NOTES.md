@@ -191,7 +191,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept`, `TestN92_MiddleTrimCount`, `TestN92_MiddleTrimBytes`, `TestN92_MiddleTrimKeepsViewPart`, `TestN92_MiddleTrimKeepsI1`, `TestN92_MiddleTrimSegmentCap`, `TestN92_MiddleTrimWaitsForLoad`, `TestN92_FailedRoomKeepsInterim`, `TestN92_MiddleTrimThroughSession`, `TestN92_MiddleTrimWaitsForPageLoad`, `TestN92_PaneStaysAfterMiddleTrim` | open, interim; target built (M2.4c): on a server with `history` a covered room loses its middle, the view kept; the interim rule stays for direct and failed rooms and a server without `history` |
 | N93 | Where a server error without a request is shown | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorLogged`, `TestN93_ErrorNotInNoticeSlot`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection`, `TestN93_StateReasonBeforeServerError`, `TestN93_SignedOutBeforeServerError` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
-| N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported`, `TestRetryQueueFullLeavesRowRetryable` | open, interim |
+| N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported`, `TestRetryQueueFullLeavesRowRetryable`, `TestRetryFailureRowAfterSessionEnds`, `TestN95_RetryAfterSessionEnds` | open, interim |
 | N96 | Where the read cursor starts without a server cursor (the saved one starts it, 2026-12-12) | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerAndMark`, `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`, `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`, `TestN96_SavedReadFailedRecovery`, `TestN96_SavedReadFailedThenRetryRingsNothing`, `TestN96_SavedReadNeverBelowThisProcessReads`, `TestN96_SavedReadNotForJoinOrReconnect`, `TestN96_SavedReadRestartAndAccountChange`, `TestN96_UISessionGetsSavedReads`, `TestReadLogSavedCursor`, `TestSavedReadsOfAnotherUserIDNotTaken`, `TestSessionSavesReads`, `TestSessionSavesReadAtEnd`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, `TestN96_DroppedRoomKeptAgainReadsAsFirstListed`, `TestN96_RelistedRoomReadsAsFirstListed`, and N127's tests | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and `m` |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
@@ -2975,9 +2975,15 @@ the end of the wait, recovers the room by itself. The row said
   waits for the status bar's reconnect states (M2.4). "retrying" shows
   only when the ask was queued: when the command queue is full, `Retry`
   answers false, the row keeps offering `R`, and the status bar says
-  "not retried: too busy; press R again".
+  "not retried: too busy; press R again". After the session ended
+  (`Closed`), `R` asks nothing: the row keeps offering `R` and the status
+  bar says `<server> is not signed in: nothing sent`, in the warning
+  style (fix-session-state-gate, F2; design §8.5). A signed-out server's
+  rows are out of view until it signs in again.
 - Tests: `TestN95_RetryNotStuck` (pane), `TestN95_RetryFailingAgainIsReported`
-  (client), `TestRetryQueueFullLeavesRowRetryable` (pane).
+  (client), `TestRetryQueueFullLeavesRowRetryable` (pane),
+  `TestRetryFailureRowAfterSessionEnds` (pane),
+  `TestN95_RetryAfterSessionEnds` (pane).
 
 ### N96. Where the read cursor starts without a saved or server cursor (design §4.5; §4.6)
 

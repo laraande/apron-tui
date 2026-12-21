@@ -577,17 +577,26 @@ func (m *Shell) outAttention() bool {
 // retryPost is R on a selected outbox row (docs/DESIGN.md §5.4): the
 // session retries the room's failed posts, or the head the row waits
 // behind, or writes a stalled one again with its id.
-func (m *Shell) retryPost(o *outRow) {
+func (m *Shell) retryPost(o *outRow) tea.Cmd {
 	if !o.retry {
-		return
+		return nil
 	}
 	i := m.cur.srv
+	// The session ended or signed out: nothing is retried, the row keeps
+	// offering R and the bar says why (the table's Retries, gate.go).
+	switch s := &m.servers[i]; m.gate(s, gaRetryPost) {
+	case vRefuse:
+		return m.notSignedIn(s)
+	case vQuiet:
+		return nil
+	}
 	switch {
 	case m.retrySend != nil:
 		m.retrySend(i, o.e.Key)
 	case m.servers[i].session != nil:
 		m.servers[i].session.RetrySend(o.e.Key)
 	}
+	return nil
 }
 
 // discardPost takes a post out of server i's outbox.

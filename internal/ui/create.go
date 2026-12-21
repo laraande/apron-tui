@@ -48,10 +48,6 @@ func createTitle(text, word string) string {
 	return strings.TrimSpace(strings.TrimPrefix(rest, "#"))
 }
 
-// createSignedOut reports server s unable to take a create now (B2): as a
-// join (joinSignedOut).
-func (m *Shell) createSignedOut(s *server) bool { return writeSignedOut(s, m.createRoom != nil) }
-
 func (m *Shell) createLine(text string, f []string) tea.Cmd { return m.createCmd(text, f, false) }
 
 func (m *Shell) createPrivateLine(text string, f []string) tea.Cmd {
@@ -75,7 +71,7 @@ func (m *Shell) createCmd(text string, f []string, private bool) tea.Cmd {
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if m.createSignedOut(s) {
+	if m.refused(s, gaCreate) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	// The follow starts at Enter (B4), as /join's: a refusal below leaves

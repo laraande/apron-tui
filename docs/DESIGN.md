@@ -506,7 +506,7 @@ server's notices (M2.2e mockup):
 | **Older** `··· earlier messages · scroll up to load ···`; loading: `··· loading earlier messages… ···`; failed, in the warning color: `··· could not load earlier messages: <why> · Enter to retry ···` (or `· try again in 12s`); held through the server's wait: `··· loading earlier messages in 12s (the server asked to wait) ···`; without `history`, or in a room whose last recovery failed until `R` brings it back: `··· earlier messages · not available ···` (an ask held from before the failure is sent once `R` brings the room back) (slice M2.4a2); at the memory limit (the store refuses older pages, D§4.6), dim: `··· earlier messages · memory limit reached ···`, also over a failed load, until the room comes into view anew or a trim brings it under the limit; a load in flight keeps its loading words (slice M2.4c) | Above the oldest segment, unless the start is reached; and at the top of a room on a server with `history` trimmed for memory (D§4.6). | Selectable. Scrolling to the top runs `LoadOlder`; so does `Enter`, which tries again after a failure; at the memory limit neither asks. `m` marks the room read (D§4.5). |
 | **Start** `··· start of the history the server keeps ···` | When the oldest segment reached the floor `F`. | - |
 | **Discarded** `··· earlier messages are no longer kept by the server ···` | Where a room was cleared for a moved floor (D§6.5), above the start row. | - |
-| **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`); in a room that is not tracked (`history` gone), without ` · R retry` (slice M2.4c) | Failed mode, at the position of `C`, or at the top. | Selectable. `R` runs `Recover` (D§6.5), in a tracked room only (when the session is too busy to take the ask, nothing runs: D§8.5); `m` marks the room read (D§4.5). |
+| **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`); in a room that is not tracked (`history` gone), without ` · R retry` (slice M2.4c) | Failed mode, at the position of `C`, or at the top. | Selectable. `R` runs `Recover` (D§6.5), in a tracked room only (when the session is too busy to take the ask, or after it ended (`Closed`), nothing runs: D§8.5); `m` marks the room read (D§4.5). |
 | **No history** `··· reconnected; messages sent meanwhile are not available ···` | A room that is not tracked, in any mode, on a server without `history`, or at a reconnect without `rooms`: after the newest message that the room showed at each reconnect, and in a room with segments no lower than the top of its tip (slice M2.4c). | - |
 | **No history, top** `··· this server keeps no history; earlier messages are not shown ···` | Direct mode on a server without `history`: at the top of the room (M2.2e mockup). | - |
 | **Memory limit** `··· memory limit reached; older messages are not kept ···` | At the top of a room on a server without `history` that was trimmed for memory (D§4.6, N92), in place of the row above. | - |
@@ -1287,9 +1287,13 @@ Rules:
   with a new `id`. `R` on any failed message row **retries the room's failed
   messages from the head of the queue, oldest first**, each waiting for the
   one before it. `R` on a row that waits behind its queue's head acts on
-  that head (V-UX-7: "R on either"). `x` discards one entry and lets the
-  queue move on. A post discarded with no reply yet may still be posted,
-  also after the one behind it: the user chose not to wait for it.
+  that head (V-UX-7: "R on either"). After the session ended (`Closed`),
+  `R` sends nothing: the row keeps offering it, and the status bar says
+  `<server> is not signed in: nothing sent` (D§8.5); a signed-out server's
+  rows are out of view until it signs in again. `x`
+  discards one entry and lets the queue move on. A post discarded with no
+  reply yet may still be posted, also after the one behind it: the user chose
+  not to wait for it.
 - **An answer that fits no shape of §1.1** fails the entry with `invalid
   reply` (found in the M2.3b1 code review): whether it was posted is
   unknown, and `R` sends it again with the same `id`.
@@ -2158,7 +2162,7 @@ The forward rule must never be applied to it.
 | Outcome | Action |
 |---|---|
 | `retry_after` | N65. A wait up to 5 s: the room stays `recovering` and buffering, gives its slot to the next room, and when the wait is over repeats the same request, with the same `id` (§1.2), ahead of the rooms that have not started. A longer wait: the buffer applies and the room is `failed` with `RetryIn` (live records show, `tail` says the server delayed the missed ones); frames and Retry do not recover it until the wait is over, then Recover runs again from `C`. A fourth `retry_after` in a row on one connection, without a completion between, fails the room; a failure after a reported delay is reported. |
-| Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c and I2d). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key (unless the session is too busy to take its ask, N95), or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
+| Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c and I2d). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key (unless the session is too busy to take its ask, or has ended: N95, D§8.5), or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
 | Disconnect during recovery | Discard the buffer. `C` is where the pages applied so far took it (I2d); the room is `pending`. The next connection starts again from `C + 1`. |
 | The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. A room has one `limit` for its recoveries and its page loads. Every room with a request pending at the close asks with half that request's `limit`, down to 10; the halved limit stays for the room until the process ends (a completed recovery, a reconnect, or leaving the room does not reset it), so the page cap reaches fewer records for it. A room whose request was already at 10 becomes `failed` with `a history page was too large for this client`, also when other requests were pending (the close does not say whose reply it was): reported at once, it buffers nothing and is not requested again on its own, across reconnects too, until the retry key (P-m8), which asks at 10. A request that timed out on the connection and has no reply yet is pending for this rule until its reply or the close (at most 64 are kept per connection, the oldest forgotten), as the probe's is; a recovery of the room that completes after a reply of its own, or a page of the same row that applies, clears it. |
 
@@ -3648,7 +3652,12 @@ other local rows. While one is selected, the status bar hint starts with
 `R retry`. When the session is too busy to take a history retry (its command
 queue is full), `R` runs nothing, the row keeps offering `R retry`, and
 the status bar says `not retried: too busy; press R again`, in the
-plain style, whatever the connection state (N95).
+plain style, live or between connections (not after the session ended,
+below) (N95). After the session ended
+(`Closed`), `R` (on this row and on an outbox row that offers `R`) asks
+nothing: the row keeps offering `R`, and the bar says `<server> is not
+signed in: nothing sent`, in the warning style (the table of D§8.7). A
+signed-out server's rows are out of view until it signs in again.
 
 ### 8.6 Selection mode
 
@@ -3681,7 +3690,7 @@ a middle trim keeps (D§4.6).
 | `o` | Links and embed URLs | Opens the view with every URL of the message in full (D§9.3). Enter on one copies it through OSC 52, and also starts a browser when one is local. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself (D§9.3). | - | - |
 | `v` | View | A plain overlay with the message as drawn, whole (a folded one too, D§8.5 "Long messages"), without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when two names among the reactors and authors match), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
 | `Enter` | Act on the row | Expand a terminal embed; fold or unfold a long message (a message or server notice over 30 drawn lines: D§8.5 "Long messages"; slice M3.4a2); load a gap (D§6.4 `LoadGap`) | - | - |
-| `R` / `x` / `e` | Retry / discard / edit and resend | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. `x` and `e` act on an unsent message (D§5.4: `e` puts its text back into the input); `e` on your own message edits it (the row above); elsewhere they do nothing. | - | - |
+| `R` / `x` / `e` | Retry / discard / edit and resend | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. After the session ended (`Closed`), `R` sends nothing and says why (D§8.5). `x` and `e` act on an unsent message (D§5.4: `e` puts its text back into the input); `e` on your own message edits it (the row above); elsewhere they do nothing. | - | - |
 | `m` | Mark read | On a selected gap, failure, or older row: marks the room read, `R` at its newest loaded message, its counts and N99's edited mentions cleared (D§4.5) | - | - |
 | `1`–`9` | Room by number | Local | - | - |
 | `Left`, `h` | The sidebar cursor (D§8.4); under 60 columns the switcher | Local | - | - |
@@ -3716,6 +3725,21 @@ a middle trim keeps (D§4.6).
 ### 8.7 Input and commands
 
 How commands are named, take arguments and answer: D§8.15.
+
+Which session states refuse a write, a request or a retry is one table in
+`internal/ui/gate.go`, which each write, request and retry listed here
+asks before it starts: a write (a message, a command, `/nick`, a room
+write, mark-read, the save of an edit) is queued while connecting or
+reconnecting and refused when ended, signed out or not connected; a
+request never queued (`/status`, `/mute`, the `s` and `m` menus, pause,
+the `/` command list, the rooms-not-joined listing) is sent only when
+live; a retry (`R`) asks in every state with a session except ended and
+signed out. The words of each refusal stay with its row below. Not in the
+table, each deciding for itself: `/join`'s lookup of a name (it asks for
+the listing outside Live by its own rules, in its row below), `Ctrl+T` and
+`/reconnect` (Backoff only), the sign-in (`Enter` on a signed-out row,
+`/add-server`) and the loads of a page (D§6.4; BACKLOG, "A page load after
+a closed session goes to that session").
 
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|

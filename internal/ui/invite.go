@@ -92,7 +92,7 @@ func (m *Shell) memberCmd(text string, f []string, add bool) tea.Cmd {
 	}
 	s := &m.servers[i]
 	srv := s.name().String()
-	if writeSignedOut(s, m.writeMember != nil) {
+	if m.refused(s, gaInvite) {
 		return m.sayErr(srv + " is not signed in: nothing sent")
 	}
 	if s.hasCommandKnown && s.apron < oldMemberWrite {

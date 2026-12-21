@@ -320,7 +320,7 @@ func (m *Shell) sendDraft() tea.Cmd {
 		return m.sayErr("no server to send to: nothing sent")
 	}
 	s := &m.servers[i]
-	if writeSignedOut(s, m.send != nil) {
+	if m.refused(s, gaMessage) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	if room == "" && (s.hasRooms || !s.hasStatusKnown) {
@@ -427,7 +427,7 @@ var localMaySend = []string{"/set", "/help", "/status", "/mute", "/unmute", "/jo
 // /rename, /topic, /invite and /remove run locally unless the server is
 // known to lack rooms and has commands, or may (leaveToServer; N116), and
 // /help runs locally unless the current server is known to have commands
-// and takes writes (B10, writeSignedOut; the user's answer, 2026-12-16:
+// and takes writes (B10, the table, gate.go; the user's answer, 2026-12-16:
 // signed out or closed, or capabilities not known yet, it is local too).
 func (m *Shell) localRow(name string, f []string) *row {
 	r := commandRow(name)
@@ -453,14 +453,14 @@ func (m *Shell) localRow(name string, f []string) *row {
 
 // helpToServer reports a current server that can take /help as a command:
 // its server frame is known to have command, and it takes writes
-// (not signed out or closed, writeSignedOut).
+// (the table's Writes, gate.go).
 func (m *Shell) helpToServer() bool {
 	i := m.cur.srv
 	if i < 0 || i >= len(m.servers) {
 		return false
 	}
 	s := &m.servers[i]
-	return s.hasCommandKnown && s.hasCommand && !writeSignedOut(s, m.sendCmd != nil)
+	return s.hasCommandKnown && s.hasCommand && !m.refused(s, gaHelp)
 }
 
 // noCommands reports a current server known to lack the command
@@ -490,7 +490,7 @@ func (m *Shell) serverCommand(line string) tea.Cmd {
 	if m.noCommands() {
 		return m.say(noCommandsText, stWarn)
 	}
-	if writeSignedOut(s, m.sendCmd != nil) {
+	if m.refused(s, gaCommand) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	text := sanitize.Outgoing(line)

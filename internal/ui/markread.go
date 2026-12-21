@@ -33,7 +33,7 @@ func (m *Shell) markCheck() string {
 	switch {
 	case m.roomOf(m.cur) == nil:
 		return "no room open"
-	case writeSignedOut(&m.servers[m.cur.srv], m.markHook != nil):
+	case m.refused(&m.servers[m.cur.srv], gaMarkRead):
 		return "not connected"
 	}
 	return ""

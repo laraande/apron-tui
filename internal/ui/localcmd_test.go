@@ -799,8 +799,8 @@ func soloShell() (*Shell, *outbox, *localRec) {
 // fix-signed-out-send-gates, F1: after StateChanged{SignedOut} or
 // {Closed} the UI keeps the ended session (the stubs stand in for it), so
 // /nick, a message, a // command and a server command (with words, /help
-// too) ask the same gate as /join (writeSignedOut): nothing sent, the
-// draft kept and not saved, and DESIGN §8.7's words. After SignedOut the
+// too) ask the same gate as /join (the table in gate.go): nothing sent,
+// the draft kept and not saved, and DESIGN §8.7's words. After SignedOut the
 // server's rooms leave the view, so that case is a lone server with no
 // room in view (serverAt takes it); after Closed the room stays in view.
 func TestSendGatesAfterSignOut(t *testing.T) {
