@@ -136,7 +136,7 @@ know, or surprised that nobody told them. If neither, leave it out.
 This file is public, like the repository: no server addresses, host
 names, session links or claude.ai links.
 
-Caught up through: 591fc514 (2026-12-20)
+Caught up through: 27c4ff8c (2026-12-21)
 -->
 
 ## Week of 2026-12-21
@@ -190,10 +190,10 @@ Caught up through: 591fc514 (2026-12-20)
 - **Fixed:** The Return that signs you in on the welcome screen counts as Return, so the `/set return lf` hint no longer shows by mistake afterwards. ([#485](https://github.com/laraande/apron-tui/pull/485))
 - **Fixed:** `Ctrl+C`, `Ctrl+D` or `Esc` at sign-in's "Replace it?" question cancels the sign-in instead of failing it. ([#486](https://github.com/laraande/apron-tui/pull/486))
 - **Fixed:** A failed post no longer resends on its own after the connection signs in as another account and back; it waits for `R`. ([#487](https://github.com/laraande/apron-tui/pull/487))
-- **Fixed:** A terminal escape sequence in a markdown message is drawn as one `␛`, as in plain text, also when spelled with character references like `&#27;`, so it can't hide a fake mention or link. ([#490](https://github.com/laraande/apron-tui/pull/490))
-- **Fixed:** A terminal escape sequence in a markdown message is drawn as one `␛`, as in plain text, so it can't hide a fake mention or link. ([#490](https://github.com/laraande/apron-tui/pull/490))
-- **Fixed:** After a server signs you out or its connection ends for good, a message, a command, `/nick` or `/read` typed for it says it was not sent and keeps your text, instead of vanishing into the ended session. ([#509](https://github.com/laraande/apron-tui/pull/509))
+- **Fixed:** A terminal escape sequence in a markdown message is drawn as one `␛`, as in plain text, also when spelled with character references like `&#27;`, so it can't hide a fake mention or link. ([#490](https://github.com/laraande/apron-tui/pull/490), [#508](https://github.com/laraande/apron-tui/pull/508))
+- **Fixed:** After a server signs you out or its connection ends for good, a message, a command, `/nick` or `/read` typed for it says it was not sent and keeps your text, instead of vanishing into the ended session; `/status` and the mute menus say so too. ([#509](https://github.com/laraande/apron-tui/pull/509), [#522](https://github.com/laraande/apron-tui/pull/522))
 - **Fixed:** A command with no room of its own (`/nick`, `/join`, `/leave`, a server command like `/help`) that the server never answers no longer sits unsent with nothing to press: after 30 s with the server still heard from, it is dropped, with a status-bar line saying so, and stays in the input history. ([#521](https://github.com/laraande/apron-tui/pull/521))
+- **Fixed:** `apron-tui tail <server> '#general'` on a server that refused the room list now says why it prints nothing: a title can't match then, only a room ID. ([#516](https://github.com/laraande/apron-tui/pull/516))
 
 ## Week of 2026-12-07
 
