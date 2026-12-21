@@ -3685,8 +3685,9 @@ answered with `retry_after`:
   request ID succeeds", which says nothing of the same `id`. Interim:
   `R` keeps the `id`. Observe on aprond: send a rejected post's `id`
   again.
-- Code and tests: M2.3b1, `internal/client/outbox.go`;
-  `TestN113_RetryAfterWaitsAndResendsSameID`,
+- Code and tests: M2.3b1, `internal/client/outboxreply.go`
+  (`retryAfter`) and `internal/client/outboxstep.go` (the wait's end:
+  `outboxStep`, `armOutbox`); `TestN113_RetryAfterWaitsAndResendsSameID`,
   `TestN113_RetryAfterClampedAndIdentity`, `TestN113_WaitEndReported`;
   the row: `internal/ui/outbox.go`, `TestN113_RateLimitedRow`.
 - Observed (M2.3b2 hand check, 2026-12-09): aprond (`3b08304`) with
@@ -3721,8 +3722,10 @@ change runs as.
   a guest's new identity, the same account's new `user_id`) sends
   nothing and says `nothing sent: you are signed in as another account
   now` (`TestLeaveQuestionKeepsItsAccount`).
-- Code and tests: `internal/client/outbox.go` (`outboxIdentity`,
-  `otherUser`), `internal/ui/outbox.go` (`outRowOf`, `outboxEvent`);
+- Code and tests: `internal/client/outboxidentity.go`
+  (`outboxIdentity`, `otherUser`), `internal/client/outboxreply.go`
+  (`refusedAfterIdentityChange`), `internal/ui/outbox.go` (`outRowOf`,
+  `outboxEvent`);
   `TestN114_SameAccountRenameFailsEntries`,
   `TestN114_OtherUserMayBePosted`,
   `TestN114_OtherUserWrittenMayHaveBeenSent`,
@@ -3775,7 +3778,7 @@ also says a client does not depend on the broadcast.
 - Observed: aprond (`3b08304`) answers the resend with the original
   `message_id` (`TestIntegrationOutbox`), 2026-12-08. Not observed yet:
   whether it broadcasts again. Observe both on aprond and the demo.
-- Code and tests: `internal/client/outbox.go` (`outboxReply`),
+- Code and tests: `internal/client/outboxreply.go` (`outboxReply`),
   `internal/ui/outbox.go` (`outboxEvent`, `outItems`);
   `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage`.
 
@@ -4530,9 +4533,9 @@ params built again ("changing the params makes a new operation").
 - Question (ours): after `retry_after`, is a write that sets state sent
   again unchanged under its `id`, or built again under a new one?
 - Interim: the same `id` and params, after the check of D§5.4 steps 1
-  and 2 (`internal/client/outbox.go`, `stepCheck`, then `stepBuild`, which
-  builds once per `id`): one that already holds
-  is done, one changed meanwhile fails.
+  and 2 (`internal/client/outboxstep.go`, `stepCheck`, then `stepBuild`,
+  which builds once per `id`): one that already holds is done, one
+  changed meanwhile fails.
 - Cost: a reaction set built before the wait can undo a change another
   device made to my set during it, when the check does not see that
   change (it looks at the one emoji).
@@ -4640,10 +4643,10 @@ could send the write again over another device's change.
 - Interim: it waits, and holds its room's queue (posts behind it too),
   until a later recovery of the room completes: at the next reconnect,
   or on the same connection after a room record, the room's Retry, or
-  the end of a long `retry_after` wait (`internal/client/outbox.go`,
-  `stepHold`). Unconfirmed and past its 60 s by then, it fails as
-  expired unless its check finds it done or changed (N4). Its row stays
-  as it was meanwhile.
+  the end of a long `retry_after` wait
+  (`internal/client/outboxstep.go`, `stepHold`). Unconfirmed and past
+  its 60 s by then, it fails as expired unless its check finds it done
+  or changed (N4). Its row stays as it was meanwhile.
 - Cost: a post behind it waits as long; nothing tells the user why. A
   room failed as too large recovers only by its Retry, also across
   reconnects; until then, `x` on the row is the way out.
@@ -4808,7 +4811,7 @@ Unsupported method` as the rejection (wire README, operations).
 - Cost: none against a server; the fixture's command step runs in a
   changed form (`TestRequestErrorsSends` drops its request and reply).
 - What would settle it: the fixture or the spec naming one.
-- Code and tests: `internal/client/outbox.go` (`stepCapability`,
+- Code and tests: `internal/client/outboxstep.go` (`stepCapability`,
   `stepRewrite`, and each write's `capability`),
   `internal/ui/input.go` (`serverCommand`);
   `TestN146_CommandNeverWrittenWithoutCapability`,
@@ -5181,7 +5184,7 @@ Ours, not a spec question.
   `/invite @carol failed: <server> is too old for that now; it may have
   been added already`. Test: `TestN158_InviteRemoveOldServer`
   (`internal/ui`).
-- Code and test: `internal/client/outbox.go` (`tooOld`, `lacks`);
+- Code and test: `internal/client/outboxstep.go` (`tooOld`, `lacks`);
   `TestN158_OldServerRoomWrites`, `TestN158_SentThenOldServer`.
 
 ### N159. A server frame without `status`, and the mutes (§3.1, §4.5.4)

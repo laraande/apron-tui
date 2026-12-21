@@ -243,7 +243,7 @@ type loop struct {
 	// peopleTimer is the wait before the next rebuild of the people index;
 	// nil when none runs (people.go).
 	peopleTimer *time.Timer
-	// obDue fires at the next outbox mark, obAt (outbox.go); nil when
+	// obDue fires at the next outbox mark, obAt (outboxstep.go); nil when
 	// none. obGen counts the armings, so that a stale due message is told
 	// apart.
 	obDue *time.Timer
