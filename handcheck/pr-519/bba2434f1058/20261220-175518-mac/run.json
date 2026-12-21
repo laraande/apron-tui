@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 519,
+  "head": "bba2434f105831354976a56f702d59958e550bb3",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "600d0da068855c9b50c40c074ef903505b4c351c",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-20T17:55:18-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.5a3.hc",
+      "sha256": "211d86636b03800cc95b28f6695c0c1b364773bd9c4d141f5428572727c12b6c",
+      "checks": [
+        {
+          "label": "d on your message asks Delete this message? y/N in the status bar",
+          "result": "pass"
+        },
+        {
+          "label": "n says not deleted and the message stays",
+          "result": "pass"
+        },
+        {
+          "label": "d then y turns your message into a tombstone, with no deleting… left",
+          "result": "pass"
+        },
+        {
+          "label": "d on the tombstone says already deleted",
+          "result": "pass"
+        },
+        {
+          "label": "d on bob's message says why and asks nothing",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=519",
+  "published_by": "laraande"
+}
