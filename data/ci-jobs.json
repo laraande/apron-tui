@@ -1592,5 +1592,35 @@
       "conclusion": "failure",
       "name": "ci-ok"
     }
+  ],
+  "50750824060-1": [
+    {
+      "conclusion": "success",
+      "name": "changes"
+    },
+    {
+      "conclusion": "failure",
+      "name": "docs"
+    },
+    {
+      "conclusion": "skipped",
+      "name": "lint"
+    },
+    {
+      "conclusion": "skipped",
+      "name": "vulncheck"
+    },
+    {
+      "conclusion": "skipped",
+      "name": "build (${{ matrix.goos }}/${{ matrix.goarch }})"
+    },
+    {
+      "conclusion": "skipped",
+      "name": "test (${{ matrix.os }})"
+    },
+    {
+      "conclusion": "failure",
+      "name": "ci-ok"
+    }
   ]
 }
