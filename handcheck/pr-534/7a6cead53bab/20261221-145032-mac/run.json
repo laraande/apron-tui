@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 534,
+  "head": "7a6cead53bab79d281700d113f932c9c0ec840ee",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "35f3faa77226cbb3afa62b9afab92c33a6f94425",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-21T14:50:32-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.6a2.hc",
+      "sha256": "f4fd89897a4ceb9b55a03fbdc69e158e90137662ab2bd9dcc9f84aaf79c6520c",
+      "checks": [
+        {
+          "label": "+ opens the picker above the input, titled with the author",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes the picker, and the selection stays",
+          "result": "pass"
+        },
+        {
+          "label": "+ then 1 adds 👍: the reactions row shows it when aprond's record arrives",
+          "result": "pass"
+        },
+        {
+          "label": "+ shows 👍 marked, and 1 again removes it",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=534",
+  "published_by": "laraande"
+}
