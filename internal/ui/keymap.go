@@ -284,6 +284,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.dropReply()
 	case actDelete:
 		return m.deleteKey(), true // your message (M3.5a3)
+	case actMove:
+		return m.moveKey(), true // any message (M3.5a4)
 	case actEditPost:
 		if o := m.selOut(); o != nil {
 			return m.editRow(o), true

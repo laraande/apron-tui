@@ -1535,7 +1535,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the slice or fix that next changes their file.
 - **Done when:** each helper listed has a property test that passes.
 
-### Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s` and `S`
+### Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s`, `S` and `M`
 
 - **Kind:** chore
 - **What:** `i` (back to the input from selection mode, docs/DESIGN.md
@@ -1550,7 +1550,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   6,"; `p` (the pause in the Preferences, M2.2h3): step `text6`,
   "Type these 2 keys: 7p"; `s` (your status on a server's heading,
   M2.2h5): step `text7`, "Type these 2 keys: 8s"; and `S` (the server
-  panel, M2.4e1): step `text8`, "Type these 2 keys: 9S". The new extras
+  panel, M2.4e1) and `M` (the move's picker, M3.5a4): step `text8`,
+  "Type these 3 keys: 9SM". The new extras
   `F2` and `F3` have their steps `f2` and `f3` too.
 - **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
   `apron-tui keys --record`, then make the step required and remove `i`
@@ -2056,7 +2057,8 @@ legacy-safe set (docs/DESIGN.md §8.3).
   M2.3 were checked by hand in Ghostty too; M2.4a1 and a2 were not.
 - **Proposal:** record Ghostty again with `apron-tui keys --record` (with
   the steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`,
-  `s` and `S`" above, so that item's Ghostty recording is this one),
+  `s`, `S` and `M`" above, so that item's Ghostty recording is this
+  one),
   then hand-check the whole UI in it
   (paging and scrolling, selection, Alt+Up and Alt+Down as
   `handcheck/m2.3e.hc` asks, popups, the sign-in flow, embeds), filing
@@ -2084,8 +2086,8 @@ legacy-safe set (docs/DESIGN.md §8.3).
   LXTerminal's (the timing of view builds, `login --guest` with stdin
   `/dev/null`) wait for M7 (PLAN, Next).
 - **Proposal:** record LXTerminal with `apron-tui keys --record` (with the
-  steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s`
-  and `S`" above), measure its widths with the script in TERMINALS.md,
+  steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s`,
+  `S` and `M`" above), measure its widths with the script in TERMINALS.md,
   then hand-check the whole UI in it and file what differs as Bugs.
 - **Why later:** the user deferred it on 2026-12-15, with no date.
 - **Done when:** an LXTerminal recording is replayed in CI and

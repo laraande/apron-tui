@@ -221,6 +221,9 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 	rooms := len(m.order) > 0
 	switch top {
 	case modeSwitch:
+		if m.picking() {
+			return []string{"Enter move" + g.sep + "Esc close"} // M3.5a4
+		}
 		return []string{"Enter go" + g.sep + "Esc close"}
 	case modeHistory:
 		// B9, as the switcher's (slice M2.3e).

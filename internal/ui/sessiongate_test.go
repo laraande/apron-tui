@@ -280,6 +280,9 @@ func TestGateStubHooks(t *testing.T) {
 		gaDeleteSave: func(m *Shell) {
 			m.deleteSave = func(int, store.Message) (uint64, error) { return 0, nil }
 		},
+		gaMoveSave: func(m *Shell) {
+			m.moveSave = func(int, store.Message, string) (uint64, error) { return 0, nil }
+		},
 		gaStatus: func(m *Shell) { m.setStatus = func(int, string) bool { return true } },
 		gaMute:   func(m *Shell) { m.setMute = func(int, string, client.Mute) bool { return true } },
 		gaPause:  func(m *Shell) { m.setMute = func(int, string, client.Mute) bool { return true } },

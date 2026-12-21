@@ -280,7 +280,7 @@ func (m *Shell) dropOtherUsers(i int, srv Server, o SignInOutcome) string {
 	// The commands' notes go with their entries: a name write left
 	// noted would keep nameWaits true (N142).
 	s.session, s.outbox, s.cmds = nil, nil, nil
-	s.saveBases, s.saveBodies = nil, nil // the new session's keys start again
+	s.saveBases, s.saveBodies, s.saveMoves, s.discarded = nil, nil, nil, nil // the new session's keys start again
 	// What the shell said of them, and N145's hold, go too: the new
 	// session's keys start from 1 again, and no old command's answer
 	// comes on it.
@@ -398,8 +398,8 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	var cmd tea.Cmd
 	if old != nil {
 		if err := srv.Session.Adopt(old); err != nil {
-			s.outbox, s.cmds = nil, nil          // the notes go with their entries (N142)
-			s.saveBases, s.saveBodies = nil, nil // and the saves' bases with theirs
+			s.outbox, s.cmds = nil, nil                                              // the notes go with their entries (N142)
+			s.saveBases, s.saveBodies, s.saveMoves, s.discarded = nil, nil, nil, nil // and the saves' bases with theirs
 			// What the shell said of them, and N145's hold, as dropOtherUsers.
 			s.saidDropped, s.roomlessHeld = nil, false
 			cmd = m.sayErr("the unsent messages of " + s.name().String() + " could not be kept")

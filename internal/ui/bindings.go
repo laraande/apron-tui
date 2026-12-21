@@ -108,6 +108,8 @@ const (
 	actCancelReply
 	// Delete your message (slice M3.5a3): d on a selected message.
 	actDelete
+	// Move a message (slice M3.5a4): M on a selected message.
+	actMove
 )
 
 // scope is where a key has its binding.
@@ -298,6 +300,9 @@ var bindings = []row{
 	// d on your own message asks first, then deletes it (slice M3.5a3,
 	// B8): listed in the help only for a server that lists edit.
 	{act: actDelete, name: "Delete", keys: []binding{always("d", inSelection)}, works: true, cap: "edit", capHelp: "Delete your message", capOnly: true},
+	// M opens the room switcher as a picker for the message's move (slice
+	// M3.5a4, B11): listed in the help only for a server that lists edit.
+	{act: actMove, name: "Move", keys: []binding{always("M", inSelection)}, works: true, cap: "edit", capHelp: "Move a message", capOnly: true},
 	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help", commandHelp: map[string]string{"/help": "This help, or server's"}},
 	// F2, as htop's setup next to F1's help; , where a comma is not
 	// typed, for the phone (the M2.2h1 mockup's decision 1A).

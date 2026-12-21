@@ -85,8 +85,15 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	s := &m.servers[i]
 	prev := s.outbox
 	s.outbox = ev.Entries
+	moved := m.movesDone(i, prev) // before their bases and names are pruned
+	for k := range s.discarded {
+		if !slices.ContainsFunc(s.outbox, func(e client.OutboxEntry) bool { return e.Key == k }) {
+			delete(s.discarded, k)
+		}
+	}
 	m.pruneSaveBases(i, prev)
 	cmds := m.commandsFailed(i, prev)
+	cmds = append(cmds, m.movedStart(moved))
 	for _, d := range ev.Commands {
 		cmds = append(cmds, m.commandDone(i, d))
 	}
@@ -415,6 +422,9 @@ func (m *Shell) failWords(e client.OutboxEntry) string {
 		if e.Save != nil && e.Save.Kind == client.SaveDelete {
 			w = "failed: this server doesn't allow deleting now" // M3.5a3, B6
 		}
+		if e.Save != nil && e.Save.Kind == client.SaveMove {
+			w = "failed: this server doesn't allow moving now" // M3.5a4, B7
+		}
 		if e.MayBePosted {
 			w += "; it may have " + m.did(e) + " already"
 		}
@@ -729,6 +739,9 @@ func (m *Shell) did(e client.OutboxEntry) string {
 		if e.Save.Kind == client.SaveDelete {
 			return "deleted" // M3.5a3, B6
 		}
+		if e.Save.Kind == client.SaveMove {
+			return "moved" // M3.5a4, B7
+		}
 		return "saved" // M3.5a2, B11
 	}
 	if isCommandEntry(e) {
@@ -760,6 +773,9 @@ func (m *Shell) do1(e client.OutboxEntry) string {
 	if e.Save != nil {
 		if e.Save.Kind == client.SaveDelete {
 			return "be deleted" // M3.5a3, B6
+		}
+		if e.Save.Kind == client.SaveMove {
+			return "be moved" // M3.5a4, B7
 		}
 		return "be saved" // M3.5a2, B11
 	}
@@ -794,6 +810,11 @@ func (m *Shell) pruneSaveBases(i int, prev []client.OutboxEntry) {
 			delete(s.saveBodies, k)
 		}
 	}
+	for k := range s.saveMoves {
+		if _, ok := s.saveBases[k]; !ok {
+			delete(s.saveMoves, k)
+		}
+	}
 }
 
 // dropOut takes an entry out of server i's outbox as the shell holds it,
@@ -804,6 +825,11 @@ func (m *Shell) dropOut(i int, key uint64) {
 	delete(s.cmds, key) // a command's note goes with it
 	delete(s.saveBases, key)
 	delete(s.saveBodies, key)
+	delete(s.saveMoves, key)
+	if s.discarded == nil {
+		s.discarded = map[uint64]bool{}
+	}
+	s.discarded[key] = true
 }
 
 // quit is Ctrl+C: with posts in any outbox it asks first (decision 4A), in

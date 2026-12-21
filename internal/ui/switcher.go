@@ -226,6 +226,9 @@ func (m *Shell) groupRooms(i int, q []rune, joined map[roomRef]bool) []match {
 // then not joined, B4) and the rows with the heading, the states and the
 // dim rows (B2, B5, B6, B7).
 func (m *Shell) switchList() (stops []match, items []swItem) {
+	if m.picking() {
+		return m.moveList() // M3.5a4, B3
+	}
 	m.switchMatched = 0
 	q := []rune(strings.ToLower(string(m.query)))
 	joined := m.switchJoined(q)
@@ -344,6 +347,7 @@ func (m *Shell) askNotJoinedAll() {
 // openSwitcher pushes the switcher with an empty query.
 func (m *Shell) openSwitcher() {
 	m.push(modeSwitch)
+	m.move = nil
 	m.query, m.switchKeyed, m.switchSeen = nil, false, false
 	m.askNotJoinedAll() // B1
 }
@@ -356,6 +360,7 @@ func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	case "esc", "ctrl+k":
 		// Esc rule 1; Ctrl+K closes the switcher too (§8.2).
 		m.pop()
+		m.move = nil
 		return nil
 	case "enter":
 		// The rows are worked out again here (B11), and Enter goes to the
@@ -370,7 +375,11 @@ func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 			return m.switchGone(ms, want, ok)
 		}
 		mt := ms[k]
+		picker := m.picking()
 		m.pop()
+		if picker {
+			return m.moveEnter(mt) // M3.5a4, B4
+		}
 		if mt.listed {
 			return m.switchJoin(mt)
 		}
@@ -472,6 +481,9 @@ func (m *Shell) switchHeight(n int) int {
 	if len(m.query) == 0 {
 		return n
 	}
+	if m.picking() {
+		return max(len(m.moveStops(m.move.from, nil)), n)
+	}
 	all := len(m.order)
 	for i := range m.servers {
 		note, rooms := m.groupState(i)
@@ -521,14 +533,24 @@ func popupGeom(w, h, n, extra int) switchGeom {
 	return g
 }
 
+// switchTitle is the switcher's title before the query: the picker of a
+// move's is `Move to ` (M3.5a4, B3).
+func (m *Shell) switchTitle() string {
+	if m.picking() {
+		return "Move to "
+	}
+	return "Go to "
+}
+
 // switchRows draws the switcher's content: the query, a rule, and the list
 // rows (the stops, the heading and the dim rows of switchList), scrolled so
 // that the ▶ is in view.
 func (m *Shell) switchRows(g switchGeom, stops []match, items []swItem) []line {
 	gl := m.glyphs()
 	w := g.inner
-	q := sanitize.Tail(string(m.query), w-len("Go to ")-1)
-	out := []line{line{glyph("Go to ", stBold), sp(q, stPlain)}.fit(w)}
+	title := m.switchTitle()
+	q := sanitize.Tail(string(m.query), w-len(title)-1)
+	out := []line{line{glyph(title, stBold), sp(q, stPlain)}.fit(w)}
 	if !g.noRule {
 		out = append(out, line{glyph(strings.Repeat(gl.hrule, w), stFaint)})
 	}
@@ -688,8 +710,9 @@ func (m *Shell) overlaySwitch(out []line, w, h int) *tea.Cursor {
 	if m.switchDrawnAny {
 		m.switchDrawn = stops[m.selIndex(stops)].key()
 	}
-	q := sanitize.Tail(string(m.query), g.inner-len("Go to ")-1)
-	return tea.NewCursor(g.col+len("Go to ")+q.Width(), g.row0)
+	title := m.switchTitle()
+	q := sanitize.Tail(string(m.query), g.inner-len(title)-1)
+	return tea.NewCursor(g.col+len(title)+q.Width(), g.row0)
 }
 
 // drawPopup draws blk in the switcher's box g, or over the whole screen
