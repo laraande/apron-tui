@@ -603,19 +603,29 @@ func TestSaveOverLimitDropsLongestIDRooms(t *testing.T) {
 	}
 }
 
-// A positions file over positionsLimit, which earlier builds wrote, reads
-// as Discarded, not as an error that stops every later run; the next save
-// replaces it.
+// A positions file one byte over positionsLimit, which earlier builds
+// wrote, reads as Discarded (WasOversized), not as an error that stops
+// every later run, and the next save replaces it; one of exactly the
+// limit loads.
 func TestLoadOversizedPositionsIsDiscarded(t *testing.T) {
 	path := positionsPath(t)
-	big := `{"version":1,"address":"` + addr + `","users":{"ada":{"rooms":{"` +
-		strings.Repeat("r", positionsLimit) + `":{"checkpoint":"1"}}}}}`
-	if err := WritePrivate(path, []byte(big)); err != nil {
+	// A file of n bytes, a valid one, padded by an unknown key.
+	file := func(n int) []byte {
+		head := `{"version":1,"address":"` + addr + `","users":{"ada":{"rooms":{"general":{"checkpoint":"1"}}}},"pad":"`
+		return []byte(head + strings.Repeat("x", n-len(head)-2) + `"}`)
+	}
+	if err := WritePrivate(path, file(positionsLimit)); err != nil {
+		t.Fatal(err)
+	}
+	if p, how, err := LoadPositions(path, addr); err != nil || how != Loaded || p.WasOversized() || p.Rooms("ada")["general"].Checkpoint != "1" {
+		t.Fatalf("exactly the limit: %v, %v", how, err)
+	}
+	if err := WritePrivate(path, file(positionsLimit+1)); err != nil {
 		t.Fatal(err)
 	}
 	p, how, err := LoadPositions(path, addr)
-	if err != nil || how != Discarded {
-		t.Fatalf("got %v, %v: want Discarded, nil", how, err)
+	if err != nil || how != Discarded || p == nil || !p.WasOversized() {
+		t.Fatalf("one past the limit: got %v, %v: want Discarded and oversized", how, err)
 	}
 	if len(p.Users()) != 0 {
 		t.Errorf("a discarded file carries users %v", p.Users())

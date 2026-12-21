@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -429,11 +430,13 @@ func TestPaneNotices(t *testing.T) {
 	if !strings.Contains(s, "~server (@mallory2)") {
 		t.Errorf("an author named ~server:\n%s", s)
 	}
-	for range maxNotices + 5 {
-		feed(m, privateNotice("x"))
+	// With the one above, maxNotices+1: the oldest goes.
+	for i := range maxNotices {
+		feed(m, privateNotice("x"+strconv.Itoa(i)))
 	}
-	if n := len(m.panes[m.cur].notices); n != maxNotices {
-		t.Errorf("%d notices kept", n)
+	ns := m.panes[m.cur].notices
+	if len(ns) != maxNotices || ns[0].m.Body.Text.V != "x0" || ns[maxNotices-1].m.Body.Text.V != "x"+strconv.Itoa(maxNotices-1) {
+		t.Errorf("%d notices kept, the oldest %+v", len(ns), ns[0].m.Body)
 	}
 }
 

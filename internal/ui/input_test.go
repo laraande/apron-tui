@@ -627,9 +627,14 @@ func TestInputLayoutCursorInCluster(t *testing.T) {
 // left out (found in the M2.3a code review).
 func TestPasteCutSaysSo(t *testing.T) {
 	m, _ := inputShell(Options{}, 100, 30)
-	feed(m, tea.PasteMsg{Content: strings.Repeat("a", maxDraft+10)})
-	if len(m.draft) != maxDraft || m.notice == nil || !strings.Contains(m.notice.text.String(), "left out") {
-		t.Errorf("draft %d runes, notice %+v", len(m.draft), m.notice)
+	feed(m, tea.PasteMsg{Content: strings.Repeat("a", maxDraft)})
+	if len(m.draft) != maxDraft || m.notice != nil {
+		t.Errorf("exactly the limit: draft %d runes, notice %+v", len(m.draft), m.notice)
+	}
+	m, _ = inputShell(Options{}, 100, 30)
+	feed(m, tea.PasteMsg{Content: strings.Repeat("a", maxDraft+1)})
+	if len(m.draft) != maxDraft || m.notice == nil || !strings.Contains(m.notice.text.String(), "the input holds at most 256 KiB: the rest was left out") {
+		t.Errorf("one past: draft %d runes, notice %+v", len(m.draft), m.notice)
 	}
 }
 

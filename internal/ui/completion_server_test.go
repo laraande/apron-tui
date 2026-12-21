@@ -312,6 +312,21 @@ func TestCompletionServerCapEdge(t *testing.T) {
 		t.Errorf("199: the edge:\n%s", scr)
 	}
 
+	// One past the cap: the 201st is left out.
+	m, _, _ = cmdShell(Options{}, 100, 30)
+	keys(m, "/")
+	cmds = nil
+	for i := range compServerMax + 1 {
+		cmds = append(cmds, sc("w"+strconv.Itoa(i), "", ""))
+	}
+	answer(m, 0, 1, cmds...)
+	if cl := &m.servers[0].cl; len(cl.rows) != compServerMax || !slices.Equal(cl.over, []string{"/w" + strconv.Itoa(compServerMax)}) {
+		t.Errorf("201: kept %d, left out %v", len(cl.rows), cl.over)
+	}
+	if scr := ansi.Strip(screen(m)); !strings.Contains(scr, "of "+strconv.Itoa(len(helpOrder)+compServerMax)+"+") {
+		t.Errorf("201 at /: the edge:\n%s", scr)
+	}
+
 	m, _, _ = cmdShell(Options{}, 100, 30)
 	keys(m, "/")
 	cmds = nil

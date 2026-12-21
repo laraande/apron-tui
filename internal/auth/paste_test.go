@@ -207,7 +207,7 @@ func TestPasteReaderReset(t *testing.T) {
 
 func TestPasteReaderLimit(t *testing.T) {
 	var p PasteReader
-	long := strings.Repeat("a", MaxPaste+10)
+	long := strings.Repeat("a", MaxPaste+1)
 	p.Feed([]byte(long))
 	if _, err := ParseRedirect(p.Text(), testRedirect); !errors.Is(err, ErrTooLong) {
 		t.Errorf("too long: %v", err)
