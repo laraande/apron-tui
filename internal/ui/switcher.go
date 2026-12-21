@@ -490,9 +490,10 @@ func (m *Shell) switchHeight(n int) int {
 // screen above the status bar.
 type switchGeom struct {
 	box               bool
-	left, top, bw, bh int // the box with its borders
-	inner, list       int // the content's width; rows of the list
-	col, row0         int // the content's first cell
+	left, top, bw, bh int  // the box with its borders
+	inner, list       int  // the content's width; rows of the list
+	noRule            bool // no rule under the query: it gave way to a row of the list
+	col, row0         int  // the content's first cell
 }
 
 func (m *Shell) switchGeom(w, h, n int) switchGeom { return popupGeom(w, h, n, 0) }
@@ -502,7 +503,14 @@ func (m *Shell) switchGeom(w, h, n int) switchGeom { return popupGeom(w, h, n, 0
 func popupGeom(w, h, n, extra int) switchGeom {
 	avail := h - 1 // above the status bar
 	if w < narrowWidth || avail < 2+2+1+2+extra {
-		return switchGeom{inner: w - 2, list: max(avail-2-extra, 0), col: 1}
+		g := switchGeom{inner: w - 2, list: max(avail-2-extra, 0), col: 1}
+		if g.list < 1 {
+			// With no room for a row of the list (the history's with a
+			// draft on a 4-row screen), the rule under the query gives way
+			// to one (fix-short-screen-compact-layout, F5).
+			g.list, g.noRule = max(avail-1-extra, 0), true
+		}
+		return g
 	}
 	bw := min(w-6, switchBoxMax)
 	list := min(switchRowsMax, avail-6-extra, max(n, 1))
@@ -520,7 +528,10 @@ func (m *Shell) switchRows(g switchGeom, stops []match, items []swItem) []line {
 	gl := m.glyphs()
 	w := g.inner
 	q := sanitize.Tail(string(m.query), w-len("Go to ")-1)
-	out := []line{line{glyph("Go to ", stBold), sp(q, stPlain)}.fit(w), {glyph(strings.Repeat(gl.hrule, w), stFaint)}}
+	out := []line{line{glyph("Go to ", stBold), sp(q, stPlain)}.fit(w)}
+	if !g.noRule {
+		out = append(out, line{glyph(strings.Repeat(gl.hrule, w), stFaint)})
+	}
 	sel := m.selIndex(stops)
 	at, n := 0, 0 // the item the ▶ is on; the stops passed
 	for k, it := range items {

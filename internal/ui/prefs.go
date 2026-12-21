@@ -125,7 +125,8 @@ func (m *Shell) prefsCheck(msg prefsCheckMsg) {
 
 // prefsKey handles a key while the Preferences are open, as helpKey does.
 func (m *Shell) prefsKey(msg tea.KeyPressMsg, k string) tea.Cmd {
-	body := max(m.prefsGeom(m.width, m.height).rows-3, 1)
+	body, _ := overlayList(m.prefsGeom(m.width, m.height).rows)
+	body = max(body, 1)
 	if a := lookup(k, modePrefs, false); a == actPrefsEdit || a == actPrefsReload || a == actPause {
 		cmd, _ := m.do(a, k, msg)
 		return cmd
@@ -168,16 +169,17 @@ func (m *Shell) prefsGeom(w, h int) helpGeom {
 
 func (m *Shell) prefsMaxScroll() int {
 	g := m.prefsGeom(m.width, m.height)
-	return max(len(m.prefsRows(g.inner))-(g.rows-3), 0)
+	body, _ := overlayList(g.rows)
+	return max(len(m.prefsRows(g.inner))-body, 0)
 }
 
 // overlayPrefs draws the Preferences over the shell's lines.
 func (m *Shell) overlayPrefs(out []line, w, h int) {
 	g := m.prefsGeom(w, h)
 	rows := m.prefsRows(g.inner)
-	body := g.rows - 3
+	body, blank := overlayList(g.rows)
 	maxTop := max(len(rows)-body, 0)
-	blk := overlayBody("Preferences", rows, min(m.prefsScroll, maxTop), body, g.inner, m.opts.ASCII)
+	blk := overlayBody("Preferences", rows, min(m.prefsScroll, maxTop), body, blank, g.inner, m.opts.ASCII)
 	blk = append(blk, m.prefsFooter(g.inner, maxTop > 0))
 	m.drawOverlay(out, w, g, blk)
 }

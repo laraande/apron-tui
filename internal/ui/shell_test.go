@@ -340,10 +340,22 @@ func TestShellGolden(t *testing.T) {
 		{"small29", Options{}, 29, 8, nil},
 		{"small30x7", Options{}, 30, 7, nil},
 		{"tiny", Options{}, 12, 3, nil},
+		// The compact layout of 4 to 7 rows (fix-short-screen-compact-layout).
+		// "room": a room with messages in view (mouseShell), "reply": the
+		// reply bar over it.
+		{"compact57x6", Options{}, 57, 6, []string{"room"}},
+		{"compact44x4", Options{}, 44, 4, []string{"room"}},
+		{"compact30x4", Options{}, 30, 4, []string{"room"}},
+		{"compact72x5", Options{}, 72, 5, []string{"room"}},
+		{"compact57x4reply", Options{}, 57, 4, []string{"room", "esc", "up", "r"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := shellWith(tc.o, tc.w, tc.h, servers, ev...)
-			keys(m, tc.keys...)
+			ks := tc.keys
+			if len(ks) > 0 && ks[0] == "room" {
+				m, ks = mouseShell(tc.o, tc.w, tc.h), ks[1:]
+			}
+			keys(m, ks...)
 			checkGrid(t, m, tc.w, tc.h)
 			golden.RequireEqual(t, screen(m))
 		})

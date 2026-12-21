@@ -99,7 +99,9 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   (2026-12-20), an internal/ui/signin.go conflict, where the first try
   met the autosquash's conflict, and the recorded resolution also had
   to be gofmt'd before `git add`, or rerere replays the unformatted
-  file. Hits: 2.
+  file; fix-short-screen-compact-layout (2026-12-20), a BACKLOG.md
+  conflict, where the fix sketch's two commands worked first time.
+  Hits: 3.
 - Fix sketch: PROCESS.md (or rebase.py on a conflict) gives the exact
   two commands: `git rebase --autosquash <old_base>`, then `git -c
   rerere.enabled=true rebase --onto <onto> <old_base>`, resolve, reset.
@@ -185,6 +187,11 @@ is restored.
   happens 31 s after an answer (fix-stalled-command-no-row, C11) can't
   be written: `see-not` looks a second later (hits: 1; checked by
   hand). Un-parks on a second scenario that needs a wait.
+- **A hand-check scenario that sets its pane's size.** Every scenario
+  runs at the run's `-size` (100x30), and a run at another size can't
+  be published, so the compact layout of 4 to 7 rows
+  (fix-short-screen-compact-layout, C8) was checked by hand (hits: 1).
+  Un-parks on a second screen change that only a small pane shows.
 - **A hand-check step that cuts the connection.** Reconnect states are
   checked behind an `ncat` proxy by hand; un-parks on a reconnect slice.
 - **A hand-check step that reaches a signed-out server's sign-in.** One

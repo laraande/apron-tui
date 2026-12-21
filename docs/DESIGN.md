@@ -2959,7 +2959,8 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
 | ≥ 90 columns | Full: sidebar 24 columns, pane, input, status bar. |
 | 60–89 | Narrow sidebar, 14 columns: names cut with `…`, counts kept. |
 | < 60 | No sidebar. A one-line room header shows `#room · server · 3 unread elsewhere (1)`, the mentions among them in parentheses; `3 unread` where that does not fit, the server's title giving way first. The switcher is the way to move. |
-| < 30 columns or < 8 rows | A single line: `apron-tui: terminal too small`. |
+| 4–7 rows | Compact: the pane, the input and the status bar. The room header and the rule above the input are dropped; the sidebar still follows the width rows above, its `│` running down to the reply bar or the input. While the draft has rows out of view, `↑ 2 more · ↓ 1 more` is at the status bar's right, in the warning color, in place of the key hint, in INSERT, SELECT and ROOMS (the badge and the state keep their place; where the count and the server title do not both fit, the title and the guest mark give way to it, never a reason or `Ctrl+T now`: the count shows beside those when it fits and gives way to them when it does not; a question's keys, a notice, the away hint, a warning, a menu's and the completion popup's keys (`/`, `#`, `@`, `:`) keep theirs). The input shows one row. Under 60 columns, with no header, nothing names the room or counts the unread elsewhere; the switcher does. A pane of one row (4 rows with the reply bar) draws no newer-messages row, so the selection keeps it. The help, Preferences, the server panel, the switcher and the history popup give up the blank row or the rule under their title when their list would have no row left; the help also drops its group headings when fewer than two list rows fit. The mute and status menus and the completion popup do not: at 4 rows the menu shows only its title and the popup stays closed (BACKLOG, "A menu or the completion popup at 4 rows shows no choice"). |
+| < 30 columns or < 4 rows | A single line: `apron-tui: terminal too small`. |
 
 - **Status bar**, by priority; what does not fit is dropped from the right:
   mode badge, connection state, server title, outbox count, typing line, key
@@ -2971,9 +2972,13 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   that have `status`; M2.2h5, decision 6A). A pause's, a mute's or a
   status's result shows in place of the state and the name for 10 s, or
   until the next key (M2.2h3). The key hint is dim,
-  on the right (M2.2b mockup). While the terminal is not attended (D§4.5)
-  the hint is `away · not marking read · any key` (or `idle`), in the
-  warning color, shorter where it does not fit (M2.2f mockup).
+  on the right (M2.2b mockup). In the compact layout (4–7 rows) the
+  count of the draft's rows out of view takes its place, and ranks
+  before the server title, after a reason and `Ctrl+T now` (the table
+  above). While the terminal is not
+  attended (D§4.5) the hint is `away · not marking read · any key` (or
+  `idle`), in the warning color, shorter where it does not fit (M2.2f
+  mockup).
   While a question asks (D§8.2 Confirm), it takes every item after the
   badge, until it is answered: the state, the title, the outbox count
   (the question says it once), the pause and `dnd`, and the reason. On
@@ -2981,8 +2986,11 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   the away hint.
 - **Lines:** a `│` between the sidebar and the pane and a `─` above the
   input, joined by `┴` (ASCII `|`, `-`, `+`). They cost one column and one
-  row, and work without color (M2.2b mockup).
+  row, and work without color (M2.2b mockup). The compact layout (4–7
+  rows) has no `─`.
 - **Input:** grows with its text to at most a third of the pane, then scrolls.
+  The count of its rows out of view is on the rule, in the compact layout
+  on the status bar (the 4–7 rows row above).
 - **Terminal embed box:** at most `min(12, pane height / 3)` rows. When the
   pane is narrower than 80 columns the right edge is cropped and marked `›`.
   The expanded view pans sideways.
@@ -3190,8 +3198,10 @@ A test walks the binding table and fails if an action has only extras.
   M2.3a). The draft is per room, in memory only (§4.6). Rows after the
   first are indented under the text, a wrap and a line break alike
   (decision 1A). The input grows to a third of the rows without the rule
-  and the status bar, then scrolls with the cursor, and the rule above
-  it says `↑ 5 more · ↓ 2 more` at its right (2A). `Left` and `Right`
+  and the status bar (one row at 4 to 7 rows), then scrolls with the
+  cursor, and the rule above it says `↑ 5 more · ↓ 2 more` at its
+  right (2A; at 4 to 7 rows, with no rule, the status bar says it,
+  §8.1). `Left` and `Right`
   move by grapheme cluster and over line breaks, `Up` and `Down` by the
   draft's lines (not the rows they wrap into), `Backspace` deletes a
   cluster, and `Ctrl+U` deletes the cursor's line with a line break next
@@ -3536,7 +3546,8 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   the row's end until it has recovered once, or its recovery failed (the
   failed mark comes with M2.2e and f) (D§4.5). The session says which rooms
   it tracks; the UI does not work it out. Under 60 columns there
-  is no sidebar: the header names the room and its server.
+  is no sidebar: the header names the room and its server (from 8 rows;
+  the compact layout has no header).
 - **Sidebar cursor** (the M2.2d4 mockup's agreed options). In selection
   mode, `Left` or `h` pushes the `ROOMS` mode with a cursor on the current
   room: `▶` (ASCII `*`) in place of its row's number, the row tinted where

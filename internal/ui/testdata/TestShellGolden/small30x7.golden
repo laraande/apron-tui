@@ -1,2 +1,8 @@
-apron-tui: terminal too small 
--- no cursor
+                              
+[1mhome.example:8443/ws is signe…[m
+       [2mEnter to sign in[m       
+                              
+                              
+[1m› [m                            
+[1;44;30m INSERT [m live[2m · [mExample Chat  
+-- cursor 2,5
