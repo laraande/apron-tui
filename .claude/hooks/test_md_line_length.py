@@ -206,14 +206,15 @@ class ScriptTest(unittest.TestCase):
 
     def test_a_history_entry_without_a_link_passes(self):
         # An entry written before its PR has a number has no URL yet.
-        self.write({"HISTORY.md": lines("- **New feature:** " + LONG, "- **Fixed:** " + LONG)})
+        kinds = ("New feature", "Changed", "Removed", "Improved", "Fixed")
+        self.write({"HISTORY.md": lines(*("- **%s:** %s" % (k, LONG) for k in kinds))})
         self.commit("entries")
         self.assertReports([])
 
     def test_other_history_lines_count(self):
         # Only entry lines are exempt: not prose, a plain or nested item,
-        # or a bold item that names no kind.
-        rows = [LONG, "- " + LONG, "  - **Fixed:** " + LONG, "- **bold** " + LONG]
+        # or a bold item that names none of the five kinds.
+        rows = [LONG, "- " + LONG, "  - **Fixed:** " + LONG, "- **bold** " + LONG, "- **Note:** " + LONG]
         self.write({"HISTORY.md": lines(*rows)})
         self.commit("prose")
         self.assertReports(["HISTORY.md:%d: %d columns" % (i, len(r)) for i, r in enumerate(rows, 1)])

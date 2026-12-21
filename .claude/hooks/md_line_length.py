@@ -20,9 +20,9 @@ format: docs/review/nits/ (one file per branch, written by its PR;
 nits.py reads each nit from one line), docs/review/patterns/ (nits.py
 reads each field from one line), docs/review/STANDARDS.md ("A rule is
 one line") and docs/chain/proposals.md (ledger rows and the sweep log).
-Nor are HISTORY.md's entries (`- **Fixed:** ...`), one line each by its
-rules: a new one may have no PR link, and so no URL, yet. The rest of
-HISTORY.md is checked.
+Nor are HISTORY.md's entries (`- **Fixed:** ...`, or another of its five
+kinds), one line each by its rules: a new one may have no PR link, and
+so no URL, yet. The rest of HISTORY.md is checked.
 
 Columns count wide runes as two and combining marks as none.
 
@@ -43,7 +43,8 @@ LIMIT = 80
 SKIPPED = ("protocol/", "docs/review/nits/", "docs/review/patterns/")
 ONE_LINE_ENTRIES = ("docs/review/STANDARDS.md", "docs/chain/proposals.md")
 HISTORY = "HISTORY.md"
-HISTORY_ENTRY = re.compile(r"^- \*\*[^*]+:\*\* ")
+# The five kinds HISTORY.md's rules give an entry.
+HISTORY_ENTRY = re.compile(r"^- \*\*(New feature|Changed|Removed|Improved|Fixed):\*\* ")
 
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 HEADING = re.compile(r"^ {0,3}#{1,6}(\s|$)")
