@@ -103,6 +103,11 @@ func TestPrefsReloadGolden(t *testing.T) {
 		o.Prefs.Recheck = func() PrefsChange { return ch }
 		return o
 	}
+	editFails := func(f func() PrefsReload, msg string) Options {
+		o := reloadable(f)
+		o.Prefs.Edit = func() (*exec.Cmd, bool, error) { return nil, false, errors.New(msg) }
+		return o
+	}
 	unknown := reloadable(same)
 	unknown.Prefs.Unknown = []string{"notfy", "theme"}
 	for _, tc := range []struct {
@@ -122,6 +127,7 @@ func TestPrefsReloadGolden(t *testing.T) {
 		{"unknown", unknown, 100, 26, []string{"f2"}, nil},
 		{"quickeditor", reloadable(same), 100, 26, []string{"f2", "e"}, func(m *Shell) { fakeExec(m, nil, 200*time.Millisecond) }},
 		{"phone", reloadable(same), 44, 26, []string{"f2"}, nil},
+		{"editpipe", editFails(same, "unsafe config: /home/u/.config/apron-tui/config.toml is not a regular file (a named pipe)"), 44, 26, []string{"f2", "e"}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := prefsShell(tc.o, tc.w, tc.h)

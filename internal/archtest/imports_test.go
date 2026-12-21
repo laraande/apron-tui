@@ -119,12 +119,13 @@ func TestImportRules(t *testing.T) {
 			}
 		}
 		// out writes only sanitize.Safe (docs/DESIGN.md §2: out ──> sanitize).
-		// config and persist are leaves too. auth uses persist's private
+		// config and persist import only safeopen, and safeopen is a leaf
+		// (docs/DESIGN.md §2, §9.6). auth uses persist's private
 		// file rules for the account store (docs/DESIGN.md §7.6, §9.6).
 		// notify writes only its own sequences (docs/DESIGN.md §2: notify ──> sanitize).
 		// out also writes render.Line values (Lines): render draws only sanitize.Safe text, its own SGR, and only render builds a Line (docs/DESIGN.md §2).
 		// render draws only sanitize.Safe text (docs/DESIGN.md §2: render ──> sanitize).
-		leafOf := map[string][]string{"out": {"sanitize", "render"}, "config": nil, "persist": nil, "auth": {"proto", "persist"}, "notify": {"sanitize"}, "render": {"sanitize"}}
+		leafOf := map[string][]string{"out": {"sanitize", "render"}, "config": {"safeopen"}, "persist": {"safeopen"}, "safeopen": nil, "auth": {"proto", "persist"}, "notify": {"sanitize"}, "render": {"sanitize"}}
 		if allowed, ok := leafOf[name]; ok {
 			for _, imp := range p.Imports {
 				if strings.HasPrefix(imp, module+"/") && !slices.Contains(allowed, short(imp)) {
@@ -133,7 +134,15 @@ func TestImportRules(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"proto", "sanitize", "out", "config", "auth", "persist", "debuglog", "client", "notify", "render"} {
+	// safeopen is imported by config and persist only (docs/DESIGN.md §2).
+	for _, p := range listPackages(t) {
+		for _, imp := range p.Imports {
+			if short(imp) == "safeopen" && strings.HasPrefix(imp, module+"/") && short(p.ImportPath) != "config" && short(p.ImportPath) != "persist" {
+				t.Errorf("%s imports %s; only config and persist may (§2)", p.ImportPath, imp)
+			}
+		}
+	}
+	for _, want := range []string{"proto", "sanitize", "out", "config", "auth", "persist", "safeopen", "debuglog", "client", "notify", "render"} {
 		if !found[want] {
 			t.Errorf("internal/%s not found; the package list is wrong", want)
 		}

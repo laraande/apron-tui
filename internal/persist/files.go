@@ -10,6 +10,8 @@ import (
 	"io/fs"
 	"os"
 	"syscall"
+
+	"github.com/laraande/apron-tui/internal/safeopen"
 )
 
 // ErrUnsafe wraps every refusal of a path: wrong owner, mode, type, or a
@@ -35,18 +37,11 @@ func EnsureDir(dir string) error {
 // by the current user, mode 0600 (docs/DESIGN.md §9.6). Its directory must
 // have passed EnsureDir.
 func OpenAppend(path string) (*os.File, error) {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE|syscall.O_NOFOLLOW, 0o600)
+	f, fi, err := safeopen.OpenAppend(path, 0o600)
 	if err != nil {
-		if errors.Is(err, syscall.ELOOP) {
-			return nil, fmt.Errorf("%w: %s is a symlink", ErrUnsafe, path)
-		}
-		return nil, err
+		return nil, unsafeOpen(err)
 	}
-	fi, err := f.Stat()
-	if err == nil {
-		err = checkPrivate(path, fi, false)
-	}
-	if err != nil {
+	if err := checkPrivate(path, fi, false); err != nil {
 		f.Close()
 		return nil, err
 	}
@@ -61,7 +56,7 @@ func checkPrivate(path string, fi fs.FileInfo, dir bool) error {
 	case dir && !fi.IsDir():
 		return fmt.Errorf("%w: %s is not a directory", ErrUnsafe, path)
 	case !dir && !fi.Mode().IsRegular():
-		return fmt.Errorf("%w: %s is not a regular file", ErrUnsafe, path)
+		return unsafeOpen(&safeopen.NotRegularError{Path: path, Mode: fi.Mode()})
 	}
 	if st, ok := fi.Sys().(*syscall.Stat_t); ok && int(st.Uid) != os.Getuid() {
 		return fmt.Errorf("%w: %s is owned by another user", ErrUnsafe, path)

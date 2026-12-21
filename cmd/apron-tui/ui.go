@@ -429,6 +429,13 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 			if err != nil && !errors.Is(err, fs.ErrExist) {
 				return nil, false, errors.New(errText(err))
 			}
+			// One that is there must be a file an editor can open: a
+			// named pipe would block it, with the UI suspended.
+			if err != nil {
+				if cerr := config.CheckRegular(filepath.Join(dir, config.ConfigFile)); cerr != nil {
+					return nil, false, errors.New(errText(cerr))
+				}
+			}
 			return editorCmd(editor, filepath.Join(dir, config.ConfigFile)), err == nil, nil
 		},
 		Editor: name}

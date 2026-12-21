@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/laraande/apron-tui/internal/safeopen"
 )
 
 // File names in the config directory.
@@ -319,57 +321,40 @@ func checkVersion(path string, b []byte) error {
 }
 
 // openFile opens path for reading and returns its descriptor and info.
-// It follows a symlink: the rule is for the target. A file the Stat sees
-// as not regular (a named pipe, a device, a socket) is refused unopened:
-// opening a device can have side effects, and opening a named pipe waits
-// for a writer. One swapped in after the Stat is opened, O_NONBLOCK
-// keeping a named pipe's open from waiting, but the descriptor check
-// refuses it before anything is read; only someone who can write the
-// config directory, which checkOwned limits to the user, can swap it.
-// For a regular file the flag is cleared before the file is read.
+// It follows a symlink: the rule is for the target. A file that is not
+// regular is refused unopened, and one swapped in after the check is
+// refused by the descriptor (safeopen.Open); only someone who can write
+// the config directory, which checkOwned limits to the user, can swap it.
 func openFile(path string) (*os.File, fs.FileInfo, error) {
-	fi, err := os.Stat(path)
-	if err != nil {
-		return nil, nil, err
-	}
-	if !fi.Mode().IsRegular() {
-		return nil, nil, errNotRegular(path)
-	}
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, nil, err
-	}
-	fi, err = f.Stat()
-	if err == nil && !fi.Mode().IsRegular() {
-		err = errNotRegular(path)
-	}
-	if err == nil {
-		err = clearNonblock(f)
-	}
-	if err != nil {
-		f.Close()
-		return nil, nil, err
-	}
-	return f, fi, nil
+	f, fi, err := safeopen.Open(path, true)
+	return f, fi, wrapOpen(err)
 }
 
-// clearNonblock puts f's descriptor back in blocking mode: O_NONBLOCK
-// from the open may stay set on it, so clear it and reads behave as before.
-func clearNonblock(f *os.File) error {
-	rc, err := f.SyscallConn()
-	if err != nil {
-		return err
+// wrapOpen gives safeopen's refusal of a file that is not regular
+// ErrUnsafe's prefix.
+func wrapOpen(err error) error {
+	var nr *safeopen.NotRegularError
+	if errors.As(err, &nr) {
+		return fmt.Errorf("%w: %w", ErrUnsafe, err)
 	}
-	var serr error
-	if err := rc.Control(func(fd uintptr) { serr = syscall.SetNonblock(int(fd), false) }); err != nil {
-		return err
-	}
-	return serr
+	return err
 }
 
-// errNotRegular is the refusal of a config file that is not a regular file.
-func errNotRegular(path string) error {
-	return fmt.Errorf("%w: %s is not a regular file", ErrUnsafe, path)
+// CheckRegular checks, without reading it, that path is not a file that
+// cannot be read as a config file: a named pipe, a device, a socket or a
+// directory (or a symlink to one) is refused with ErrUnsafe. Any other
+// open error, such as a missing file or one the user cannot read, is not
+// its to refuse: the editor opens the path and shows it.
+func CheckRegular(path string) error {
+	f, _, err := openFile(path)
+	if err != nil {
+		var nr *safeopen.NotRegularError
+		if errors.As(err, &nr) {
+			return err
+		}
+		return nil
+	}
+	return f.Close()
 }
 
 // decode checks and parses one TOML file, and returns what it held and
@@ -415,7 +400,7 @@ func decode(path string, v any, strict bool) ([]byte, bool, error) {
 const maxFile = 1 << 20
 
 // errTooLarge is readCapped's refusal of a file over maxFile.
-var errTooLarge = fmt.Errorf("larger than %d MiB", maxFile>>20)
+var errTooLarge = safeopen.ErrTooLarge
 
 // Change is what Recheck found of config.toml.
 type Change struct {
@@ -471,14 +456,7 @@ func readLimited(path string) ([]byte, error) {
 // readCapped reads f whole, or fails when it holds more than maxFile
 // bytes: a cut file would parse short and be written back short.
 func readCapped(path string, f io.Reader) ([]byte, error) {
-	b, err := io.ReadAll(io.LimitReader(f, maxFile+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(b) > maxFile {
-		return nil, fmt.Errorf("%s is %w", path, errTooLarge)
-	}
-	return b, nil
+	return safeopen.ReadCapped(f, path, maxFile)
 }
 
 // checkOwned applies the rule of docs/DESIGN.md §9.6 "The config directory".
@@ -492,7 +470,7 @@ func checkOwned(path string, dir bool) error {
 
 func checkInfo(path string, fi fs.FileInfo, dir bool) error {
 	if !dir && !fi.Mode().IsRegular() {
-		return errNotRegular(path)
+		return wrapOpen(&safeopen.NotRegularError{Path: path, Mode: fi.Mode()})
 	}
 	if dir && !fi.IsDir() {
 		return fmt.Errorf("%w: %s is not a directory", ErrUnsafe, path)

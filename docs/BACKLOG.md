@@ -635,28 +635,6 @@ lost data, a crash or a stall: the §9.10 list).
   reference is read anywhere later in the text; until then, as
   documented.
 
-### The Preferences editor key hangs on a config.toml made a named pipe
-
-- **Kind:** bug
-- **What goes wrong:** with the UI running, a config.toml replaced by a
-  named pipe (`mkfifo`) is still opened in the editor: the Edit hook
-  calls `config.Create`, which fails with `fs.ErrExist` for the pipe,
-  and lets that error through, so the editor is started on the pipe.
-  vi blocks opening it to read and the suspended UI stays frozen until
-  something writes to the pipe. Load, LoadSettings and Recheck refuse
-  such a file since fix-config-read-fifo-limit; the edit key does not.
-- **Where seen:** the code review of fix/config-read-fifo-limit
-  (2026-12-20), by reading the code (`cmd/apron-tui/ui.go`, the Edit
-  hook); not seen in use.
-- **Severity:** low: the user has to put a pipe in place of their own
-  config.toml while the UI runs, and the Preferences notice already
-  says the file is not a regular file; the editor can be killed from
-  another shell.
-- **Fix:** fix lane (`cmd/apron-tui`): in Edit, Stat the path and
-  return Recheck's "not a regular file" error instead of starting the
-  editor on a file that is neither regular nor missing; a symlink to a
-  missing file still opens. A test with a pipe config.toml.
-
 ### An edit's loaded text rewrites tabs and escape sequences it saves
 
 - **Kind:** bug
@@ -1907,31 +1885,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** every wait ends through its `end(cause)`, its B- and
   F-numbered tests pass unchanged, and the M2.3d hand check (the in-UI
   sign-in's follow) passes.
-
-### One bounded reader for the files the commands read
-
-- **Kind:** chore
-- **What:** `internal/config` (`config.go`) and `internal/persist`
-  (`private.go`, `files.go`) each cap a file's size and refuse a file
-  that is not regular their own way. Two Bugs entries came from the
-  gaps ("A named pipe as `servers.toml` or `config.toml` hangs the
-  commands that read it" and "`WriteServers` reads `servers.toml` with
-  no size limit"), fixed one at a time in #513; the open Bugs entry
-  "The Preferences editor key hangs on a config.toml made a named pipe"
-  is the next gap of the same kind.
-- **Proposal:** one capped-read core under both readers, which keep
-  their own policies: config follows a symlink to its target, while
-  `persist.OpenPrivate` refuses one and checks the owner and mode 0600
-  (docs/DESIGN.md §9.6). The core checks that the path is a regular
-  file before it opens it (opening a FIFO for reading blocks in the
-  open itself), or opens with `O_NONBLOCK`, then reads at most the
-  given size; archtest refuses `os.ReadFile` in `internal/config` and
-  `internal/persist`.
-- **Why later:** the step-back review of 2026-12-20 agreed one reader
-  instead of a fix per gap; #513 fixed the first two gaps first.
-- **Done when:** every config and state file read goes through it, the
-  archtest rule passes, and the Preferences editor entry is fixed by it
-  or closed with a test that shows it gone.
 
 ### One table of the size and count limits
 
