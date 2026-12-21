@@ -67,7 +67,9 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   line, and `md_line_length.py` lets a long line pass only when it
   holds a URL. So `mark-ready.sh` refuses the entry, and a fix PR had
   to be opened as a draft first to get its number.
-- Evidence: #509 (2026-12-20). Hits: 1.
+- Evidence: #509 (2026-12-20); #521 (2026-12-20), which put a
+  guessed PR number in the entry before `gh pr create` instead of a
+  draft first. Hits: 2.
 - Fix sketch: pr-ready step 4 opens the draft PR before the HISTORY
   commit when the branch has no PR yet, or `md_line_length.py`
   exempts HISTORY.md's `- **Kind:**` entry lines.
@@ -93,7 +95,11 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   an interactive autosquash onto main meets different conflicts than
   rebase.py, which folds first and then rebases the folded commits, so
   the recorded resolution was not replayed and the step ran twice.
-- Evidence: #508 (2026-12-20), a NOTES.md conflict. Hits: 1.
+- Evidence: #508 (2026-12-20), a NOTES.md conflict; #521
+  (2026-12-20), an internal/ui/signin.go conflict, where the first try
+  met the autosquash's conflict, and the recorded resolution also had
+  to be gofmt'd before `git add`, or rerere replays the unformatted
+  file. Hits: 2.
 - Fix sketch: PROCESS.md (or rebase.py on a conflict) gives the exact
   two commands: `git rebase --autosquash <old_base>`, then `git -c
   rerere.enabled=true rebase --onto <onto> <old_base>`, resolve, reset.
