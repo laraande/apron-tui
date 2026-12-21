@@ -48,7 +48,7 @@ output to agents and take back only result lines and findings.
   copies across them, docstrings aside). Never the records
   (HISTORY.md's past weeks among them):
   `docs/review/` nits and pattern files, merged briefs,
-  `docs/journal/`, `docs/reviews/`, `docs/health/`,
+  `docs/journal/`, `docs/reviews/`, the dated reviews in `docs/health/`,
   `docs/chain/` (the ledger and the archived chain design), merged
   mockups. Each fix is a fixup aimed as
   step 3 says (`git commit --fixup=<sha>`, folded in step 4); on a
@@ -247,9 +247,8 @@ What the run returned says where to start:
   the fixes that the run skipped (item 3's `make handcheck`, when a
   `.hc` file changed since `checks.head`). A stop whose cause
   is the workflow's own tooling goes to `docs/TOOLING.md` as any
-  tooling problem does (handoff, step 4); in one of the first three
-  M3 slice runs it also counts against the workflow's trial
-  (`docs/PLAN.md`, M2.5), and the slice PR's Reviews names it.
+  tooling problem does (handoff, step 4), and the slice PR's Reviews
+  names it.
 - **`status` `args`**: no agent ran; `reason` names the argument.
   Correct it and start again.
 

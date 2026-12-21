@@ -43,8 +43,11 @@ A tool may move to a module of its own and serve other projects, so:
 - it imports only the standard library, in its code and in its tests;
 - nothing outside `tools/` imports it, and it imports nothing from this
   module;
-- anything specific to apron-tui (the repository name, file paths) is a
-  flag or an input file, not a constant.
+- anything specific to apron-tui (the repository name, file paths) is
+  meant to be a flag or an input file, not a constant (an aim: the
+  breadcrumbs of `tools/handcheck` and `tools/pages-index` still
+  hard-code the name, docs/TOOLING.md "`apron-tui` hard-coded in
+  `tools/`").
 
 `internal/archtest` (`TestToolsStandalone`) enforces the first two rules;
 see also `docs/DESIGN.md` §2.

@@ -29,7 +29,7 @@ paths you checked exist, quoted.
 with AskUserQuestion; none: say so and show the list. A bare number is
 a line of a list shown earlier in this session; in a fresh session,
 build the list and confirm the title first. An entry the hold of
-step 3 keeps out of the list (low, not seen in use, before M3 ends)
+step 1 keeps out of the list (low, not seen in use, before M3 ends)
 goes on only once the user says to work it anyway: ask that first.
 Then step 2.
 
@@ -114,6 +114,5 @@ removes them from `docs/BACKLOG.md` (the Bugs intro).
 A group is chosen here, at the start, and only here. A bug found later,
 while writing the brief, in the run or in the reviews, is handled as
 pr-ready, step 3, says for a found bug: a one-line fix is its own
-commit; otherwise a Bugs entry in this PR's docs commit, a §9.10 row,
-or only its why in Reviews (a low bug no one can meet, or one past
-the one low entry a fix PR may file).
+commit; otherwise it is filed or not as that step says (a Bugs entry
+in this PR's docs commit, a §9.10 row, or only its why in Reviews).

@@ -9,8 +9,13 @@ their own, and this page points to them instead of restating them:
 - The skills under `.claude/skills/`: the steps, in order; and
   pr-ready's "Review table" and step 3: how deep each kind of PR is
   reviewed and what is done with the findings.
+- The agents under `.claude/agents/`: each agent's own rules and limits
+  (the `builder`'s among them).
 - CONTRIBUTING.md and MAINTAINING.md: claims, the two backlogs, who
   decides what.
+- The intro of `docs/BACKLOG.md`: where an entry goes, its Kind and its
+  fields, and which bugs are filed; the header of `docs/TOOLING.md`: the
+  same for tooling entries.
 - `docs/review/STANDARDS.md`: what code and reviews follow.
 
 History: until 2026-12-14 a workflow named slice-build ran these steps
@@ -106,10 +111,9 @@ and what each phase returned (`build`, `checks`, `checklist`,
 
 When the workflow itself can't run, the planner builds by hand with
 one `builder` agent (slice-brief, step 5), and `pr-ready` runs whole.
-Such a stop goes to `docs/TOOLING.md` as any tooling problem does; in
-one of the first three M3 slice runs it also counts against the
-workflow's trial (`docs/PLAN.md`, M2.5), and the slice PR's Reviews
-names it.
+Such a stop goes to `docs/TOOLING.md` as any tooling problem does, and
+the slice PR's Reviews names it. (The workflow's trial over the first
+three M3 slices passed: `docs/PLAN.md`, M2.5.)
 
 ### The builder agent and its limits
 
@@ -558,12 +562,12 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | Script | Used by |
 |---|---|
 | `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch"); `--dry-run yes`: the workflow's final check |
-| `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes") |
+| `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py` and `worktree.py` |
 | `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
-| `backlog_merge.py` | the BACKLOG merge driver and its `check` |
+| `backlog_merge.py` | the BACKLOG merge driver and its `check`; `install`: `make worktree` and `make merge-drivers` |
 | `maintain.py` | the `maintain` skill (`report`); `plan`: a slice's start (slice-brief, step 4), and the `tools-session` skill for a tooling milestone's row |
 | `nits.py`, `proposals.py` | the archives' checks in `make hooktest`; `nits.py find` |
-| `guide_dupes.py` | by hand: lists the sentences two or more guides repeat or reword, to find a rule's copies before a guide change (STANDARDS.md, Docs: a guide points to a rule's home) |
+| `guide_dupes.py` | pr-ready, step 0; by hand: lists the sentences two or more guides repeat or reword, to find a rule's copies before a guide change (STANDARDS.md, Docs: a guide points to a rule's home) |
 
 The workflow that builds a slice or a fix is not here: it is
 `.claude/workflows/brief-to-pr.js` ("The workflow"), with its tests
