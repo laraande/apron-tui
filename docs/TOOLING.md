@@ -83,7 +83,10 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   reviews, and the rebase conflicts on NOTES.md.
 - Evidence: #407 and #408 both took N154 (2026-12-18); #508's N170 was
   taken on main by #488 and #494 while it was built, renamed N173 at
-  the fold (2026-12-20). Hits: 2.
+  the fold (2026-12-20); #504's N173 was taken on main by #508 while it
+  was built, renamed N174 in a rebase by hand, as rebase.py stops on
+  the NOTES.md conflict, which then needed a force push of the claim
+  (2026-12-20). Hits: 3.
 - Fix sketch: a check of open PRs' and main's NOTES numbers when a
   brief or branch takes one, and again before the PR opens (mark-ready).
 - Size: S.
