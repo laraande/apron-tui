@@ -105,6 +105,9 @@ type Options struct {
 	// without keyboard enhancements, a \n from the keyboard sends, as
 	// Return does (input.go).
 	ReturnLF bool
+	// UpEditsLast is config.toml's up_edits_last (docs/DESIGN.md §8.14,
+	// slice M3.5a3, B9): Up in an empty input edits your newest message.
+	UpEditsLast bool
 	// Accounts signs in from inside the UI and connects the servers it
 	// asked about (signin.go, slice M2.3d2); nil: neither.
 	Accounts *Accounts

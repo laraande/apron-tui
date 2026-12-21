@@ -173,6 +173,36 @@ func TestPrefsReloadApplies(t *testing.T) {
 	}
 }
 
+// up_edits_last (slice M3.5a3, B9): r applies it without a restart, and
+// the Preferences show it, with where it comes from.
+func TestPrefsReloadUpEditsLast(t *testing.T) {
+	on := true
+	next := func() PrefsReload {
+		p, o := samplePrefs()
+		p.UpEditsLast = &on
+		o.UpEditsLast, o.Prefs = true, p
+		return PrefsReload{Opts: o}
+	}
+	m := prefsShell(reloadable(next), 100, 40)
+	if m.opts.UpEditsLast {
+		t.Fatal("on at the start")
+	}
+	if s := text(m); strings.Contains(s, "up_edits_last") {
+		t.Errorf("the closed overlay shows it:\n%s", s)
+	}
+	keys(m, "f2")
+	if s := text(m); !strings.Contains(s, "up_edits_last  false") && !strings.Contains(s, "up_edits_last false") {
+		t.Errorf("not shown as false:\n%s", s)
+	}
+	run(m, keys(m, "r"))
+	if !m.opts.UpEditsLast || !slices.Equal(m.prefsApplied, []string{"up_edits_last"}) {
+		t.Errorf("not applied: %v, marked %q", m.opts.UpEditsLast, m.prefsApplied)
+	}
+	if s := text(m); !strings.Contains(s, "Applied at") || !strings.Contains(s, "up_edits_last") {
+		t.Errorf("no mark:\n%s", s)
+	}
+}
+
 // A file that does not load keeps every setting as it was, says why and
 // that e edits it again, and leaves no marks.
 func TestPrefsReloadRefused(t *testing.T) {

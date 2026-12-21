@@ -237,3 +237,19 @@ func TestUIOptionsMouse(t *testing.T) {
 		}
 	}
 }
+
+// up_edits_last (slice M3.5a3, B9) as the UI's Options: unset and false
+// are off, true is on; the Preferences get the value as the file set it.
+func TestUIOptionsUpEditsLast(t *testing.T) {
+	env := uiEnv{getenv: func(string) string { return "" }}
+	dir := t.TempDir()
+	if o := uiOptions(env, dir, config.Config{}); o.UpEditsLast || o.Prefs.UpEditsLast != nil {
+		t.Errorf("unset: on %v", o.UpEditsLast)
+	}
+	for _, v := range []bool{true, false} {
+		o := uiOptions(env, dir, config.Config{UpEditsLast: &v})
+		if o.UpEditsLast != v || o.Prefs.UpEditsLast == nil || *o.Prefs.UpEditsLast != v {
+			t.Errorf("up_edits_last = %v: on %v", v, o.UpEditsLast)
+		}
+	}
+}

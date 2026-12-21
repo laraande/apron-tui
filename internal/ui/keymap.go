@@ -226,6 +226,11 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		if k == "esc" {
 			m.escape()
 		} else {
+			if k == "up" {
+				if cmd, ok := m.upEdit(); ok {
+					return cmd, true // up_edits_last (M3.5a3, B10)
+				}
+			}
 			m.enterSelect() // Up in an empty input (decision 1)
 		}
 	case actScrollUp, actScrollDown, actPageUp, actPageDown, actTop, actBottom:

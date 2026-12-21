@@ -3092,7 +3092,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Reply | `REPLY → alice` | `r` in selection, on a message of the room (not a tombstone) | `Esc` (cancels the reply, keeps the text, stays in the input; a second `Esc` is selection mode), Enter (sends) | A dim bar above the input: `↪ reply to alice: “first line…” (Esc cancels)` (`…` when the message has more) (`message unavailable` for a deleted target). The reply is the room's draft's: it stays when you switch rooms and back, and a line the client takes (a post, a command) ends it; one it refuses keeps it. Built in M3.4a1 (`docs/briefs/M3.4a1.md`). |
 | Edit | `EDIT` | `e` in selection, on your own message | `Esc` (cancels; the draft and its reply come back, the input in `INSERT`), Enter (saves, and they come back) | A dim bar above the input: `✎ editing your message (Esc cancels)` (ASCII: `editing your message (Esc cancels)`); the hint `Enter save · Esc cancel`. The message's text, as typed (markdown source), with no bidi control, goes into the input; the room's draft and its reply are set aside. The edit is the room's draft's: it stays when you switch rooms and back. Enter with the text unchanged leaves the mode and sends nothing; with no text it says `empty — press d to delete` and stays. A line that starts with `/` is text: no command runs and the `/` popup does not open; `@`, `#` and `:` completion work. The saved text is not added to the input history. Built in M3.5a2 (`docs/briefs/M3.5a2.md`). |
 | Thread title | `THREAD` | `t` in selection, `/thread` | `Esc`, Enter | A one-line prompt |
-| Selection | `SELECT` | `Esc` or `Up` in an empty input | `Esc`, `i` | The selected row has a `▶` marker |
+| Selection | `SELECT` | `Esc` or `Up` in an empty input (unless `up_edits_last`, D§8.3) | `Esc`, `i` | The selected row has a `▶` marker |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then selection mode in the new room); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile. A switch keeps the mode it came from, and the cursor counts as selection (slice M2.4h, `docs/briefs/M2.4h.md`) |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `INSERT` and its keys come before the binding table. Built: `/` with the commands that run in apron-tui (slice M3.1c1, `docs/briefs/M3.1c1.md`), `#` with the current server's rooms (slice M3.1c2, `docs/briefs/M3.1c2.md`) and `:` with the emoji names (slice M3.1c3, `docs/briefs/M3.1c3.md`); the server's commands are c4's, `@` f's |
 | Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy, `/leave` in a private room or a thread of one (D§8.7) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4) |
@@ -3124,10 +3124,10 @@ item of the status bar; only a question too wide for a narrow bar drops it
 
 A multiplexer may hold a lone `Esc` for its escape time (tmux: 500 ms by
 default) before it passes it on. That is why `Up` in an empty input also
-enters selection mode, and why the README names the setting. The reverse also
-happens: `Esc` then `k`, typed quickly, arrives as `Alt+k`. So in the input,
-an `Alt+<key>` **that has no binding** is handled as `Esc` followed by the
-key.
+enters selection mode (unless `up_edits_last`, D§8.3), and why the README
+names the setting. The reverse also happens: `Esc` then `k`, typed quickly,
+arrives as `Alt+k`. So in the input, an `Alt+<key>` **that has no binding** is
+handled as `Esc` followed by the key.
 
 - **`Ctrl+C` is always "quit"**, in every mode and with any overlay open. It
   asks first when the outbox is not empty (D§5.4). It never closes an
@@ -3140,7 +3140,8 @@ key.
 - Selection can land on every row, also pending rows, local notices, and gap
   rows. `Up` in an empty input selects the bottom row, which is a pending or
   notice row when one exists, so a row that needs attention is the first one
-  reached.
+  reached (with `up_edits_last` set, it edits your newest row instead
+  where it can, D§8.3).
 
 ### 8.3 Keys
 
@@ -3158,7 +3159,7 @@ A test walks the binding table and fails if an action has only extras.
 | Next / previous room | `Ctrl+N` / `Ctrl+P` | - |
 | Room by number | `1`–`9` in selection mode and in the sidebar cursor | `Alt+1`–`Alt+9` |
 | Member list | `Ctrl+U` when the input is empty (otherwise it deletes the line), `/members` | - |
-| Selection mode | `Esc`; `Up` in an empty input | - |
+| Selection mode | `Esc`; `Up` in an empty input (unless `up_edits_last`, D§8.3) | - |
 | Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
 | Sidebar cursor | `Left`/`h` in selection mode; in it `Up`/`Down`, `k`/`j`, `g`/`G`, `Enter`, `Right`/`l` (D§8.4) | - |
 | Retry | `R` in selection mode, on a selected failure row, retry notice, or unsent message (D§8.6, D§5.4) | - |
@@ -3213,7 +3214,15 @@ A test walks the binding table and fails if an action has only extras.
   Rooms with a draft have no mark in the sidebar (7A).
 - **`Up` in an empty input** (decision 1) enters selection mode on the newest
   message. `e` then edits it if it is mine. `up_edits_last = true` in the
-  config restores the Slack habit: `Up` opens my last message for editing.
+  config restores the Slack habit (built in M3.5a3, `docs/briefs/M3.5a3.md`;
+  default `false`, under "Typing" in the Preferences, applied by `r`):
+  `Up` acts on your newest row of the loaded view in the room or thread,
+  tombstones skipped. On an unsent post it edits and resends it, as `e`
+  on its row does; on a message it does what `e` does there. With no such
+  row, or when `e` would refuse it (a posted row the view lacks among
+  them), or while the input's hint is `↑ retry or discard` (the row it
+  points at is what `Up` selects), `Up` enters selection mode as before,
+  saying nothing. In the EDIT mode `Up` is as before.
 - **Input history** (slice M2.3e, its brief's decisions; no mockup). What
   Enter accepted in this run is saved, as typed: a post handed to the
   outbox (`//topic` as `//topic`), `/set return cr|lf`, `/read
@@ -3556,20 +3565,20 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   row would scroll to the newest message and read every unread message at
   once. With nothing unread it is on the bottom row, a pending or notice
   row when one exists; at a read message an edit made mention you, on
-  that message (N99, B3). `Up` in the room's empty input differs in one
-  case (B8): with unread messages and posts of yours unsent, it selects
-  the bottom row, the newest unsent post (V-UX-14), and keeps it there
-  when `R` becomes known. Before the room's `R` is known (the `…`
-  mark) the bottom row is selected, and once it is, the selection moves
-  to that row only if you have not moved it (B7). So too when `R` is
-  known but the pane does not hold the first unread message yet (its last
-  view, while a recovery or fill runs): a view that brings it moves the
-  selection there; with a lower bound, or with only an edited mention
-  unread (N99), the first view decides, and a message that comes later
-  does not move it. `Right` or `l` go back
-  to selection mode without switching, the selection where it was; `Esc`
-  or `i` go to the input without switching. Meanwhile the
-  selected message's `▶` is dim and untinted, so that one `▶` is bright.
+  that message (N99, B3). `Up` in the room's empty input (when
+  `up_edits_last` does not make it edit, D§8.3) differs in one case (B8):
+  with unread messages and posts of yours unsent, it selects the bottom
+  row, the newest unsent post (V-UX-14), and keeps it there when `R`
+  becomes known. Before the room's `R` is known (the `…` mark) the bottom
+  row is selected, and once it is, the selection moves to that row only if
+  you have not moved it (B7). So too when `R` is known but the pane does
+  not hold the first unread message yet (its last view, while a recovery
+  or fill runs): a view that brings it moves the selection there; with a
+  lower bound, or with only an edited mention unread (N99), the first view
+  decides, and a message that comes later does not move it. `Right` or `l`
+  go back to selection mode without switching, the selection where it was;
+  `Esc` or `i` go to the input without switching. Meanwhile the selected
+  message's `▶` is dim and untinted, so that one `▶` is bright.
   `Ctrl+N`/`Ctrl+P` switch as anywhere and the cursor follows; `Ctrl+K`
   opens the switcher over it, whose `Enter` also lands in selection mode.
   `Shift+Up`/`Shift+Down` and `PgUp`/`PgDn` scroll the pane as in
@@ -4510,9 +4519,10 @@ it (D§7.1).
   key notfy: ignored (a typo, or a newer apron-tui's).` (at most five);
   the file has no version (D§7.7), so they are never an error.
 - **Each setting** (decision 4A): `notify`, `notify_about`, the status
-  record, `away_after`, `idle_after`, `return_key` and `input_history_mib`
-  (Typing; slices M2.3a and M2.3e), `ascii`, `mouse` (Display; slice
-  M2.4g, `docs/briefs/M2.4g.md`), and colour, in sections.
+  record, `away_after`, `idle_after`, `return_key`, `input_history_mib`
+  and `up_edits_last` (Typing; slices M2.3a, M2.3e and M3.5a3, the last
+  `false` by default), `ascii`, `mouse` (Display; slice M2.4g,
+  `docs/briefs/M2.4g.md`), and colour, in sections.
   Name, value and source on one row (a name longer than its column,
   `input_history_mib`, followed by one space), the source at the right
   (`config.toml` in bold, `default`, `locale`, `NO_COLOR`, `/set, until
@@ -4545,8 +4555,8 @@ it (D§7.1).
   `r` and the editor's return are input, a new time starts from them),
   `return_key` (winning over `/set return`), `mouse` (when it changed,
   winning over `Ctrl+Y` and `/mouse`; one that did not keeps their
-  toggle), `input_history_mib` (a
-  lower limit drops the oldest entries at once, D§8.3), and `ascii`
+  toggle), `up_edits_last` (at once), `input_history_mib` (a lower limit
+  drops the oldest entries at once, D§8.3), and `ascii`
   (everything is drawn again). `servers.toml`, the locale and `NO_COLOR`
   need a restart; the overlay says so. The overlay stays open and marks
   each setting that changed with a green `✓` (`*` in ASCII), with `✓

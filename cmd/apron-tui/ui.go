@@ -346,7 +346,7 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 	ascii, noColor := displayFlags(env.getenv, cfg)
 	opts := ui.Options{ASCII: ascii, NoColor: noColor,
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnLF: cfg.ReturnKey == "lf",
-		MouseOff: cfg.Mouse != nil && !*cfg.Mouse}
+		MouseOff: cfg.Mouse != nil && !*cfg.Mouse, UpEditsLast: cfg.UpEditsLast != nil && *cfg.UpEditsLast}
 	// docs/DESIGN.md §8.11: the record in the terminal unless notify
 	// leaves it out, the bell when notify names it; OSC 9 and 777 come
 	// with M4, and say so once.
@@ -399,7 +399,7 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 		}
 	}
 	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(), Link: link,
-		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII, Mouse: cfg.Mouse,
+		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII, Mouse: cfg.Mouse, UpEditsLast: cfg.UpEditsLast,
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnKey: cfg.ReturnKey, Unknown: cfg.Unknown,
 		InputHistoryMiB: cfg.InputHistoryMiB,
 		Recheck: func() ui.PrefsChange {
