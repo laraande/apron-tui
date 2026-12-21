@@ -49,9 +49,12 @@ the lookup, so each is typed against the same index of people.
 ## Intended behavior
 
 - **F1** `/invite` and `/remove` whose person was found by name, with a
-  `user_id` that is not the argument (case ignored: today's `byName` in
-  `memberCmd`), ask in the status bar before anything is queued, in
-  public and private rooms and threads (the user, 2026-12-21). The
+  `user_id` that is not exactly the argument, ask in the status bar
+  before anything is queued, in public and private rooms and threads
+  (the user, 2026-12-21). An ID that differs only by case is another
+  one, so it is asked about too, and the waiting and done texts then
+  name it, as for any other name match (the user, 2026-12-21, after the
+  reviews: `byName` in `memberCmd` ignored case until then). The
   person and the room are named as in the waiting text, taken when the
   line ran:
 
@@ -83,11 +86,10 @@ the lookup, so each is typed against the same index of people.
   insecure-connection one; `/leave`'s does not): a key typed before it
   showed answers nothing and is dropped, `Ctrl+C` aside, which is a no
   at once.
-- **F4** No question, sent as today: a person found by `user_id`; one
-  found by name whose ID is the argument but for case; a valid ID that
-  no one held has or is named. The gates, `matches N people`, `no one
-  here is called` and `/leave leaves the room` come before the question,
-  as today.
+- **F4** No question, sent as today: a person found by `user_id`,
+  exactly as typed; a valid ID that no one held has or is named. The
+  gates, `matches N people`, `no one here is called` and `/leave leaves
+  the room` come before the question, as today.
 - **F5** At `y`, what changed while it asked, first match wins, as
   `/leave` orders the first two: another `user_id` of yours than the one
   known when it asked, `nothing sent: you are signed in as another
@@ -142,7 +144,7 @@ meanwhile: the question has the keys.
 | C2 | The question, long at 100 columns and short at 44, for a name and ID at their widest (40 and 20 cells, with ` [≈]`): the short one is whole at 44 | F1 | golden TestInviteQuestionGolden |
 | C3 | `y` after the view moved, and after the room left the sidebar, writes to the room asked about, saves the line there, clears that room's parked draft, and leaves the input of the room in view | F2 | test |
 | C4 | `y` after the index changed (someone has the typed ID; the person is gone) writes to the ID the question named | F2 | test |
-| C5 | No question for a person found by ID, by a name equal to their ID but for case, or for an ID no one has; two matches, no match and `/remove` of yourself by name answer as before, with no question | F4 | test |
+| C5 | No question for a person found by ID, or for an ID no one has; two matches, no match and `/remove` of yourself by name answer as before, with no question | F4 | test |
 | C6 | `y` after a sign-out, after `Closed`, after a sign-in as another account, and for a `/remove` of what turns out to be you: each text of F5, no write, the draft kept; another account and then a sign-out gives the account's text; your ID learned meanwhile, not the person's, queues the write | F5 | test |
 | C7 | A no after the view moved keeps the parked draft; a `\n` that is not Return answers nothing; a bracketed paste while it asks is left out | F3 | test |
 | C8 | `y` offline queues the write; one that then meets a server too old or without `rooms` ends with today's texts | F2 | test |
@@ -152,6 +154,7 @@ meanwhile: the question has the keys.
 | C12 | DESIGN §8.2 (Confirm), §8.7 and §8.15 say when it asks, and no longer that `/remove` asks nothing | F1; F4 | design §8.2; design §8.7; design §8.15 |
 | C13 | The README says when `/invite` and `/remove` ask, and what `y` and any other key do | F1; F3 | readme |
 | C14 | In the first 500 ms `y`, Enter and other keys answer nothing and change neither the draft nor the outbox, and `Ctrl+C` is a no; after it `y` queues; while idle, `y` queues and another key is a no | F2; F3 | test |
+| C15 | A person found by a name whose ID differs from the argument only by case is asked about, in `/invite` and `/remove`; `y` writes to the ID found, and the waiting and done texts name it | F1 | test |
 
 ## Out of scope
 
