@@ -91,8 +91,8 @@ and adds something the user can run or check.
 | **M3.2** | Room management: `/create`, `/create-private`, `/rename`, `/topic`, `/invite`, `/remove` (DESIGN §8.15) — sliced | `/create` a room and rename it | done |
 | **M3.3** | Mentions: `@` completion and `body.mentions` — sliced | Mention someone; their client counts it | done |
 | **M3.4** | Replies: `r`, the reply bar, long messages folded — sliced | Reply to a message | done |
-| **M3.5** | Edit and delete, moving a message — sliced | Edit and delete your message | in progress |
-| **M3.6** | Reactions: the `+` picker — sliced | React to a message | next |
+| **M3.5** | Edit and delete, moving a message — sliced | Edit and delete your message | done |
+| **M3.6** | Reactions: the `+` picker — sliced | React to a message | in progress |
 | **M3.7** | Threads: `t`, `/thread` — sliced | Start a thread and post in it | next |
 | **M3.8** | Read cursor sync through `activity` — sliced | Read on the web; the count clears here | next |
 | **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | next |
@@ -436,7 +436,7 @@ the workflow's tooling (#366), so the result holds however it counts.
 
 Agreed 2026-12-16 (the user), after the M2 review (done, #361), as
 one increment with rows a to o; on 2026-12-18 rows e to o became the
-increments M3.2 to M3.11 (the user; "Planned: M3.6 to M3.11"), so M3.1
+increments M3.2 to M3.11 (the user; "Planned: M3.7 to M3.11"), so M3.1
 holds a to d. Item numbers are those of "Design coverage", M3. Each slice
 is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
 row's scope is its own PR, merged before that slice starts. The
@@ -538,38 +538,7 @@ M3.5a's.
 | **a1** reply | First commit: refactor #4 (`(*paneData).build` in named steps, a reply target parsed once, cached by `log_id` beside the message). `r` in selection mode makes the room's draft a reply (DESIGN §8.2): badge `REPLY → alice`, a dim reply bar `↪ reply to alice: “first line” (Esc cancels)` above the input; Enter sends the post with a bare `reply_to` (spec 3.5.4), a `/command` carries `reply_to` as an argument (DESIGN §8.7); `Esc` drops the reply and keeps the text; `r` in the help; the pending row shows the quote; `e` on an unsent reply brings it back. Mockup first | item 12 (the reply golden) [UX-4] | done; brief `docs/briefs/M3.4a1.md`; closes item 12's reply golden [UX-4] | #482 |
 | **a2** folding | After a1. A message over 30 drawn lines folds to 10 with `… 42 more lines · Enter` (DESIGN §8.5); Enter in selection mode or a second tap folds and unfolds | item 12 (folding) [UX-N-e] | done; brief `docs/briefs/M3.4a2.md`; closes item 12's folding part [UX-N-e] | #488 |
 
-### Other work
-
-| PR | What landed |
-|---|---|
-| #1 | DESIGN revision 3 and the PR-based workflow |
-| #2 | NOTES.md Tracker |
-| #3 | CI (Linux, macOS), staticcheck, govulncheck, CodeQL, Go 1.27.4 |
-| #4 | Increment plan, testing standard, Pi 5 target |
-| #9 | CLAUDE.md: UI work in small slices |
-| #16 | `docs/BACKLOG.md` |
-| #17 | `README.md` user guide |
-| #26 | Conventional Commits |
-| #27 | An older build refuses newer files instead of deleting them (DESIGN §7.7) |
-| #30 | Connection state readable in the debug log |
-| #32 | One debug log per server, with a run id |
-| #36 | CLAUDE.md: commit layout, hand check, re-checks, worktrees, PR summary |
-| #37 | `docs/PLAN.md`: done history, design coverage, the M2.2 slices |
-| #38 | CI: pull requests tested on Linux amd64 and arm64, macOS after merge |
-| #39 | CI: a newer run on `main` cancels the older one |
-| #41 | Mockup previews on GitHub Pages; actionlint in CI |
-| #42 | The Pages site's index of the plan; `tools/` standard library only |
-| #43 | The project journal on the Pages site |
-| #44 | CI: macOS tests nightly instead of on each push to `main` |
-| #45 | The Pages site's list of every mockup, at `/mockups/` |
-| #46 | A link to the repository on the Pages site's journal, plan and mockups list |
-| #48 | Pages: a description edit no longer drops a waiting preview build |
-| #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
-| #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
-| #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
-| #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
-
-## Now: M3.5, edit and delete
+### M3.5: edit and delete
 
 Agreed 2026-12-20 (the user), at the increment's start: four slices,
 one PR each, in the table's order. a1 builds the save write in the
@@ -609,9 +578,71 @@ focused room's server lists `edit` (hidden before its server frame);
 | **a1** saves | The outbox's save write (DESIGN §5.4): edit, delete and move, an intent holding the fields it sets and its base `log_id`; step 1 holds, step 2 `changed meanwhile`; built from the latest snapshot, every client field but `ext`, embeds by `embed_id`, a bare `reply_to` (spec 4.4, 4.13); never `ext`; it fails as a post does (`Unavailable` and `NoEdit` are new causes). No UI | item 4 (an edit sends no `ext`; `ext:settings`: M3.8a) [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | done; brief `docs/briefs/M3.5a1.md`; closes item 4 (`ext`), item 5 (edit), item 19 (3 fixtures and `request-errors.json`'s editMessage) | #494 |
 | **a2** edit | After a1. `e` and the EDIT mode: the text loaded with no bidi control, Enter saves, Esc brings the draft back; refused while an embed is live (DESIGN §8.6); the `saving…` and failure rows (`changed meanwhile`, `e` editing again on the current text), the refusals' words; keys hidden in the help without a capability, `e` the first | item 1 (hidden by capability; `d`'s row a3's, `M`'s a4's) [UX-N-c]; item 9 (edit load); item 12 (the edit golden) | done; brief `docs/briefs/M3.5a2.md`; closes item 1's `e` row (hidden by capability) [UX-N-c], item 9 (edit load), item 12 (the edit golden) | #504 |
 | **a3** delete | After a2. `d` with its confirm `Delete this message? y/N`, hidden without `edit`; `up_edits_last` in `config.toml` and README | item 12 (`up_edits_last`) [decision 1]; item 1's `d` row | done; brief `docs/briefs/M3.5a3.md`; closes item 12 (`up_edits_last`) [decision 1], item 1's `d` row | #519 |
-| **a4** move | After a3. `M` in selection mode opens the switcher as a picker, `Move to…`; a save with the new `room_id`; hidden without `edit` | item 15 (moving a message); item 1's `M` row | in review; brief `docs/briefs/M3.5a4.md`; closes item 15 (moving a message), item 1's `M` row | #526 |
+| **a4** move | After a3. `M` in selection mode opens the switcher as a picker, `Move to…`; a save with the new `room_id`; hidden without `edit` | item 15 (moving a message); item 1's `M` row | done; brief `docs/briefs/M3.5a4.md`; closes item 15 (moving a message), item 1's `M` row | #526 |
 
-## Planned: M3.6 to M3.11
+### Other work
+
+| PR | What landed |
+|---|---|
+| #1 | DESIGN revision 3 and the PR-based workflow |
+| #2 | NOTES.md Tracker |
+| #3 | CI (Linux, macOS), staticcheck, govulncheck, CodeQL, Go 1.27.4 |
+| #4 | Increment plan, testing standard, Pi 5 target |
+| #9 | CLAUDE.md: UI work in small slices |
+| #16 | `docs/BACKLOG.md` |
+| #17 | `README.md` user guide |
+| #26 | Conventional Commits |
+| #27 | An older build refuses newer files instead of deleting them (DESIGN §7.7) |
+| #30 | Connection state readable in the debug log |
+| #32 | One debug log per server, with a run id |
+| #36 | CLAUDE.md: commit layout, hand check, re-checks, worktrees, PR summary |
+| #37 | `docs/PLAN.md`: done history, design coverage, the M2.2 slices |
+| #38 | CI: pull requests tested on Linux amd64 and arm64, macOS after merge |
+| #39 | CI: a newer run on `main` cancels the older one |
+| #41 | Mockup previews on GitHub Pages; actionlint in CI |
+| #42 | The Pages site's index of the plan; `tools/` standard library only |
+| #43 | The project journal on the Pages site |
+| #44 | CI: macOS tests nightly instead of on each push to `main` |
+| #45 | The Pages site's list of every mockup, at `/mockups/` |
+| #46 | A link to the repository on the Pages site's journal, plan and mockups list |
+| #48 | Pages: a description edit no longer drops a waiting preview build |
+| #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
+| #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
+| #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
+| #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
+
+## Now: M3.6, reactions
+
+Before a, in their own refactor PRs after M3.5a4: the outbox's step in
+named steps, a write's end in its write, and the outbox in four files,
+so `reactions` is one new write type: done (#532, #533).
+
+Agreed 2026-12-20 (the user), at the increment's start: two slices,
+one PR each, in the table's order. a1 builds the reaction write in the
+client, with no UI; a2 the `+` picker. One mockup, in a2's PR:
+`docs/mockups/m3.6-reactions.html` *(planned)*.
+Decisions agreed with the slice list (2026-12-20): `+` in selection
+mode on any message, your own too, not on a tombstone, notice, unsent
+post or state row (`can't react to a deleted message`, `this server
+doesn't allow reactions`); a popup above the input, drawn as the
+completion popup, with recent emojis on `1`–`5` (first 👍 ❤️ 😂 🎉 👀,
+a pick moves to the front; one list for the run, every server, not
+saved) and a `:` search, prefix matches then substring, at most 8,
+each emoji with its shortcode; shortcodes are gemoji's (MIT), an
+embedded data file; the message's own reactions match first, keys
+such as `:partyparrot:` as text, and no other key can be typed; your
+own marked `[👍]`, chosen again to remove; the picker closes on a
+choice; a dim `adding 👍…` or `removing 👍…` row (`(offline)` while
+queued), the reactions row changed only by the server's record; a
+failure as a save's; no skin tones (BACKLOG); a tap on the reactions
+row still opens the `v` view.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a1** reaction write | The outbox's reaction write (DESIGN §5.4): an intent of adds and removes, applied to my set when written (spec 4.7, the complete set); step 1 holds; my set cut at the emoji cap fails (N37); never written without `reactions`. No UI | item 5 (reaction) [P-M2]; item 19 (`reactions.json`) | in progress (m3/react-write) | |
+| **a2** `+` picker | After a1. The `+` picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; `:` searches, `:100` picks no recent; the adding and removing rows, the failures' words; `+` hidden in the help without `reactions`. Mockup first | item 7 (`:100`) [V-UX-10]; item 12 (the picker golden) [UX-16] | planned | #534 |
+
+## Planned: M3.7 to M3.11
 
 The rest of M3, agreed 2026-12-16 as rows e to o of M3.1 and made
 increments of their own on 2026-12-18 (the user): one feature each,
@@ -621,17 +652,6 @@ slice list is proposed at its start, and its table moves under
 to its letter (`**a**`). Until then a row is labeled with its full id
 (`**M3.5a**`), which `check_brief.py` reads and the Pages index leaves
 out. Item numbers are those of "Design coverage", M3.
-
-### M3.6: reactions
-
-Before a, in its own refactor PR after M3.5a4: the outbox's step in
-named steps, a write's end in its write (docs/BACKLOG.md, from the
-2026-12-20 repo health review, #1), so `reactions` is one new write
-type.
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **M3.6a** reactions | The `+` picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; `:` searches, `:100` picks no recent; a queued reaction applies to the current set. Mockup first | item 7 (`:100`) [V-UX-10]; item 5 (reaction) [P-M2]; item 12 (the picker golden) [UX-16]; item 19 (`reactions.json`) | planned | |
 
 ### M3.7: threads
 
@@ -848,7 +868,7 @@ places lists each part.
 
 Each done part is tagged with its PR, as in M2's list; the slice each
 open part goes to is in brackets (the slice lists of "Done", "Now" and
-"Planned: M3.6 to M3.11"):
+"Planned: M3.7 to M3.11"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
@@ -860,7 +880,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 4. Edit sends no `ext`; `ext:settings` ignored [P-m7]. (M3.5a1;
    `ext:settings`: M3.8a) `ext`: done #494.
 5. Queued edit and reaction against the current state; a lost edit result [P-M2,
-   V-P-6]. (M3.5a1 edit; M3.6a reaction) Edit: done #494.
+   V-P-6]. (M3.5a1 edit; M3.6a1 reaction) Edit: done #494.
 6. Completion with zero-width and look-alike IDs; look-alikes marked in the
    popup, the member list, and message text (also the M0 "both marked
    look-alikes" part) [V-S-3]. (M3.3a2 popup, a3 text; the member list: M4)
@@ -868,7 +888,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13]; `/keys`
    opens the help and the help lists the commands that run locally (rows
    with a `run`).
-   (M3.1b2 `/help`, `/keys`; M3.6a `:100`) `/help`, `/keys`: done #368.
+   (M3.1b2 `/help`, `/keys`; M3.6a2 `:100`) `/help`, `/keys`: done #368.
 8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.10a)
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
    (M3.1c2 completion; M3.5a2 edit load; M3.7a thread prefill) Completion: done
@@ -879,8 +899,8 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
     the thread mark from `T`: item 13. (M3.8a)
 12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13,
     decision 1, UX-N-e]. (M3.1c1 popup; M3.4a1 reply, a2 folding; M3.5a2 edit,
-    a3 `up_edits_last`; M3.6a picker; M3.7a thread title) Popup golden and keys:
-    done #372; reply: done #482; folding: done #488; edit: done #504.
+    a3 `up_edits_last`; M3.6a2 picker; M3.7a thread title) Popup golden and
+    keys: done #372; reply: done #482; folding: done #488; edit: done #504.
 13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in
     `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
     from `T` [P-m5]. (M3.1a) Done #362.
@@ -899,7 +919,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
     UX-N-f). (M3.11a)
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
-    `status.json`'s idle cases. (M3.1b2, d1; M3.2a1, M3.3a1, a3, M3.5a1, M3.6a,
+    `status.json`'s idle cases. (M3.1b2, d1; M3.2a1, M3.3a1, a3, M3.5a1, M3.6a1,
     M3.7a, M3.9a, M3.9b: each slice's row names its fixtures) `commands.json`
     and `request-errors.json`'s command: done #368; join and leave: done #384;
     `rooms.json` and createRoom: done #419; `membership.json`'s members: done
