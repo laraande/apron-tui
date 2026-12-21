@@ -27,8 +27,8 @@ The four rules:
 The tooling milestone is M2.5 in `docs/PLAN.md`. The pull requests of
 its rows a, b, c and e removed their entries, as a working PR does when
 nothing of its entry is left; row d's entry went in row e's PR, after
-its acceptance run passed, and the rule of its trial on the first three
-M3 slices moved to `docs/PLAN.md`.
+its acceptance run passed; its trial on the first three M3 slices
+passed (`docs/PLAN.md`, M2.5).
 
 The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
@@ -144,8 +144,6 @@ is restored.
   with the chain.
 - **pr-ready's own triage takes the workflow's labeling rules.** Rewrite
   with the new review depths; un-parks on a review finding mislabeled.
-- **rebase.py reads another branch's ref as the branch on origin.** Chain
-  script; un-parks on a wrong rebase in a real PR.
 - **The run audit keeps a scratch worktree the add never made.** Audit
   only; un-parks with the chain.
 - **A resumed slice-build run sends an expected-to-fail item to a fixer.**
@@ -252,12 +250,8 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   hit; un-parks at a milestone boundary review of the skills.
 - **Archive finished memories regularly.** No hit; un-parks when the
   memory index loads too much.
-- **A binary built in `cmd/apron-tui` is not ignored.** `.gitignore`
-  covers `/apron-tui` at the root only; a build session's
-  `go build` there was committed (17 MB, two commits) and removed in
-  pr-ready of #328 (hits: 1). Parked: Now is full; un-parks on a second
-  hit, with the binary that `go build` writes in a command's folder
-  ignored.
+- **rebase.py reads another branch's ref as the branch on origin.** No
+  hit; un-parks on a wrong rebase in a real PR.
 - **check_brief.py passes a backticked test that is not red.** A fix
   brief's Reproducing test named a passing test in backticks; the
   check said nothing, and `rebase.py` then refused the branch as

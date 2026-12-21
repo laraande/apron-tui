@@ -43,7 +43,10 @@ that matches:
 8. **CI:** files under `.github/`.
 9. **Docs:** other `.md` files.
 
-Other files (`go.mod`, `go.sum`, `LICENSE`, dotfiles) are not counted.
+Any other file is not counted: `go.mod`, `go.sum`, `LICENSE`, dotfiles,
+and the scripts and scenarios outside `.github/` and `docs/mockups/`
+(the Python, shell and JavaScript under `.claude/`, the `handcheck/*.hc`
+scenarios, `handcheck.conf`, the Makefile).
 
 **Also measured, on production Go files only:**
 
@@ -69,8 +72,16 @@ job. A change to the rules changes the tool in the same pull request.
 
 ## The format of a review
 
-The site draws a review from its markdown, so a review keeps this shape
-(`TestRealReviews` checks the files here):
+The site draws a review from its markdown, so a review keeps this
+shape. `TestRealReviews` (`tools/pages-index`) checks part of it on the
+files here: the name, the `# ` title and nothing but a list before
+the first `## `, only `## ` and `### ` headings after it and `### `
+only under `## Recommendations`, each table's separator and row
+widths, at least one recommendation, each a list of `**Field:**`
+items with a `**Decision:**` that starts with `open`, `accepted` or
+`ignored`, and the recommendations numbered 1 to n. It does not check
+what the list about the review holds, the `## Docs` section or the
+text after a decision word; a reviewer does.
 
 - `# <title>`, then a list about the review (`- **Commit:** …`);
 - `## ` sections of paragraphs, `- ` lists (an indented line continues an
@@ -112,9 +123,9 @@ little between runs; the numbers won't.
 The docs drift from the code, the tooling and the decisions, and each
 review looks for it once, the way a backlog refinement would. It reads
 the living docs (every tracked `.md` file except the records:
-docs/journal, docs/chain, docs/review/nits and patterns, docs/briefs,
-docs/reviews, the dated reviews here, docs/mockups) for three kinds of
-drift:
+HISTORY.md, docs/journal, docs/chain, docs/review/nits and patterns,
+docs/briefs, docs/reviews, the dated reviews here, docs/mockups) for
+three kinds of drift:
 
 1. **Stale entries:** each docs/BACKLOG.md entry and docs/PLAN.md row
    against the decisions made since (merged pull requests, NOTES.md,

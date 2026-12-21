@@ -73,7 +73,7 @@ Before it says `publishable:` and where the copy would go, it:
   part of it, left when a full name wrapped at a row's end or was cut
   short, unless that part is a generic domain on its own such as
   `local` or `home`; a name split right at its dot, with something between
-  `HOST` and `.domain`, is not caught yet (docs/BACKLOG.md), so list a
+  `HOST` and `.domain`, is not caught yet (docs/TOOLING.md), so list a
   private domain in `private-hosts` below; a name that is a plain word,
   such as `dev`, can be refused for the word itself: the reason says
   so, and renaming the machine gets past it), the home directory or a
