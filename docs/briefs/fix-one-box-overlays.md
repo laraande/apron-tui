@@ -6,12 +6,12 @@ Kind: fix
 ## Symptom
 
 A product chore, not a bug: it closes no docs/BACKLOG.md Bugs entry. It
-is one of the three refactors of the BACKLOG chore "Refactors at the
-start of three M3 slices", from the repo health review of 2026-12-20
-(docs/health/2026-12-20-m3.4.md, #4), due before M3.6a2's build
-(docs/PLAN.md, M3.6, "Before a2"). The fix removes that refactor's
-bullet from the entry; the entry stays for its other two (in part).
-Nothing a user sees changes.
+is one of the three refactors of the BACKLOG chore
+"Refactors at the start of three M3 slices" (in part), from the repo
+health review of 2026-12-20 (docs/health/2026-12-20-m3.4.md, #4), due
+before M3.6a2's build (docs/PLAN.md, M3.6, "Before a2"). The fix
+removes that refactor's bullet from the entry; the entry stays for its
+other two. Nothing a user sees changes.
 
 Four functions in `internal/ui` draw a framed box over the shell's
 lines, each with its own `over` closure, corners and geometry:
@@ -114,7 +114,7 @@ tighten it (go/types, to match the glyph set's type), never weaken it.
 | C5 | One draw step with a title, a footer and the rows; no branch in it names a caller; rows outside the lines are cut | F3 | test |
 | C6 | `overlayComplete` is split into layout, row line and frame | F4 | test |
 | C7 | `gocognit -over 30` (v1.2.0, as docs/health/README.md) on the files of F5 lists none of `overlayComplete`, the functions split from it, the draw step, or anything not listed at the brief commit | F4, F5 | by-hand |
-| C8 | `make handcheck HC=handcheck/help-filter.hc`, then the same for `crlf-enter-popups.hc` (the switcher and the input history), `m3.1b3.hc` (a room menu), `m2.2h5.hc` (the status menu), `m3.1c1.hc` (`/`), `m3.1c2.hc` (`#`) and `m3.3a2.hc` (`@`): each passes, its screens the same as at the brief commit | F1 | hc help-filter.hc; hc crlf-enter-popups.hc; hc m3.1b3.hc; hc m2.2h5.hc; hc m3.1c1.hc; hc m3.1c2.hc; hc m3.3a2.hc |
+| C8 | `make handcheck HC=handcheck/help-filter.hc`, then the same for `crlf-enter-popups.hc` (the switcher and the input history), `m3.1b3.hc` (a room menu), `m3.1c2.hc` (`#`, drawn as `/` is) and `m3.3a2.hc` (`@`): each passes, its screens the same as at the brief commit (`m3.1c1.hc` and `m2.2h5.hc` are out of date at the base, filed in docs/TOOLING.md) | F1 | hc help-filter.hc; hc crlf-enter-popups.hc; hc m3.1b3.hc; hc m3.1c2.hc; hc m3.3a2.hc |
 
 No new hand-check scenario: what the UI shows does not change.
 
