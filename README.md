@@ -141,16 +141,18 @@ and your replies; reactions come in the next versions. What it has:
   sending again in 45s`, `waiting for the message above`, `no reply yet`.
   If the server refuses it, the row turns red and says why
   (`failed: …`), and the text stays. `↑` in an empty input selects the
-  newest of them; on the selected row, `R` retries, `x` discards it,
-  and `e` puts its text back into the input to change and send again;
-  the status bar lists what the row offers. After the server's session
-  closed for good, `R` here and on a `history unavailable` row sends
-  nothing and the status bar says `<server> is not signed in: nothing
-  sent`. The status bar counts
-  them (`3 unsent · 1 failed`) and says `no reply` while one has waited for
-  the server for a few seconds. A message the server took but did not
-  send back shows as `sent · it shows here when the room reloads`.
-  `Ctrl+C` with unsent messages asks in the status bar
+  newest of them (with `up_edits_last` in [Settings](#settings), it
+  puts that one's text back into the input instead, unless one failed
+  or has no reply: the status bar then says `↑ retry or discard`); on
+  the selected row, `R` retries, `x` discards it, and `e` puts its text
+  back into the input to change and send again; the status bar lists
+  what the row offers. After the server's session closed for good, `R`
+  here and on a `history unavailable` row sends nothing and the status
+  bar says `<server> is not signed in: nothing sent`. The status bar
+  counts them (`3 unsent · 1 failed`) and says `no reply` while one has
+  waited for the server for a few seconds. A message the server took
+  but did not send back shows as `sent · it shows here when the room
+  reloads`. `Ctrl+C` with unsent messages asks in the status bar
   `quit and drop 2 unsent? y/N`; a second
   `Ctrl+C` quits too, and the unsent messages are lost.
 - **A line that starts with `/`** is a command (not while you edit a
@@ -695,8 +697,9 @@ and your replies; reactions come in the next versions. What it has:
   `EDIT` (editing your message: see Editing). `Esc` switches between
   them (while you reply, the first `Esc` cancels the reply: see
   Replies; while you edit, it cancels the edit: see Editing), and so
-  does `Up` in an empty input; `i` returns to the input. `Esc` never
-  deletes what you typed.
+  does `Up` in an empty input (unless `up_edits_last` in
+  [Settings](#settings) makes it edit your newest message); `i` returns
+  to the input. `Esc` never deletes what you typed.
 - **Replies:** in selection mode, `r` on a message makes what you type a
   reply to it: the badge says `REPLY → <name>`, and a dim bar above the
   input says `↪ reply to <name>: “first line…” (Esc cancels)`. `Enter`
@@ -722,6 +725,24 @@ and your replies; reactions come in the next versions. What it has:
   as unsent. `e` says why when it
   can't edit: `can't edit someone else's message`, `still streaming;
   edit when it ends`, `this server doesn't allow editing` and others.
+- **Deleting:** in selection mode, `d` on your own message asks `Delete
+  this message? y/N` in the status bar, where the server allows editing;
+  `y` deletes it, and any other key says `not deleted`. A dim
+  `deleting…` row is under the message until the server has made it a
+  deleted message; `x` on that row discards the delete before it is
+  written. A delete cannot be undone once the server has it. `d` says why
+  when it can't ask: `can't delete someone else's message`, `already
+  deleted`, `not sent — x discards it` (on a message that is not sent yet),
+  `still saving your edit`, `this server doesn't allow deleting` and
+  others. A failed delete's row says why, with `R retry · x discard`, or
+  `x discard` only where `R` can't help: the server no longer allows
+  deleting, the message is no longer loaded, or the delete was made as
+  another user than you are now. While such a delete waits in a room,
+  no failed or held (`waiting for the message above`) row of that room
+  offers `R`: it would send that delete again as you. Discard it first.
+  A delete whose message the room no longer shows has its row at the
+  room's bottom, with the message's text dim and `x discard` its only
+  key.
 - **Long messages:** a message or server notice over 30 lines, as drawn
   at the pane's width, is folded: it shows its first 10 lines and a dim
   row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`);
@@ -922,11 +943,12 @@ instead of line and other symbols. `config.toml` changes this and more:
 see [Settings](#settings). Both apply to the sign-in screen too (`login`,
 and signing in from the UI), which shows the server's welcome formatted.
 
-In tmux, a lone `Esc` arrives only after tmux's `escape-time`
-(`set -sg escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty
-input enters selection mode without the wait. The other way round, `Esc`
-then a key typed quickly can arrive as `Alt` and that key: in the input,
-apron-tui takes an `Alt` key it has no use for as `Esc`, then the key.
+In tmux, a lone `Esc` arrives only after tmux's `escape-time` (`set -sg
+escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty input
+enters selection mode without the wait, unless `up_edits_last` is set.
+The other way round, `Esc` then a key typed quickly can arrive as `Alt`
+and that key: in the input, apron-tui takes an `Alt` key it has no use
+for as `Esc`, then the key.
 
 In zellij, until you lock it, its default keys take `Ctrl+T`, `Ctrl+N`,
 `Ctrl+P`, `Ctrl+H`, `Alt+Up` and `Alt+Down` for zellij itself, so they
@@ -937,10 +959,11 @@ list; `Ctrl+R` for the input history; `Backspace` for `Ctrl+H`, except in
 a terminal that sends `^H` for Backspace. zellij also takes `Alt` with
 `h`, `j`, `k`, `l` and a few other letters, so `Esc` then one of them
 typed quickly can move zellij's focus instead (`Up` in an empty input
-enters selection mode without `Esc`), and in `apron-tui keys --record` it
-takes `Ctrl+B`. To pass every key but `Ctrl+G` to apron-tui, press
-`Ctrl+G` to lock zellij (again to unlock it); zellij's "Unlock first" key
-preset starts locked. apron-tui's own keys cannot be changed yet.
+enters selection mode without `Esc`, unless `up_edits_last` is set), and
+in `apron-tui keys --record` it takes `Ctrl+B`. To pass every key but
+`Ctrl+G` to apron-tui, press `Ctrl+G` to lock zellij (again to unlock it);
+zellij's "Unlock first" key preset starts locked. apron-tui's own keys
+cannot be changed yet.
 
 ## `apron-tui login`
 
@@ -1396,6 +1419,13 @@ idle_after = "15m"
   sent (`Ctrl+R` searches it), in MiB across all rooms: a whole number
   from 0 to 64. The default is `5`; `0` keeps none. It is in memory only
   and lost on quit; past the limit the oldest entries go.
+- `up_edits_last`: `false`, the default: `Up` in an empty input selects
+  as before (the newest row, or the first unread message in a room opened
+  at its unread line), and `e` edits a message of yours. `true`: `Up`
+  there edits your newest message in the room (or thread) instead, as `e`
+  does, or your newest unsent message; with none, where `e` would refuse,
+  or while the status bar says `↑ retry or discard`, it selects as before.
+  `r` in the Preferences applies a change.
 - `ascii`: `true` draws ASCII glyphs, `false` line and other symbols,
   whatever the locale. Unset, the locale decides: ASCII when it is not
   UTF-8.

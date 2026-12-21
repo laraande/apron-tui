@@ -184,7 +184,7 @@ func TestBindingRowsAsDesigned(t *testing.T) {
 		}
 	}
 	want := []string{"Send", "Newline", "Room switcher", "Next room", "Previous room", "Room by number", "Member list",
-		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Discard", "Edit and resend", "Help", "Preferences", "Edit config.toml", "Reload config.toml", "Pause notifications", "Mute a room", "Your status", "Server panel", "Reply", "Cancel the reply", "View", "Your name", "Join a room", "Make a room", "Make a private room", "Leave the room", "Rename the room", "Set the topic", "Add someone", "Remove someone", "Reconnect now", "Mouse capture on/off",
+		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Discard", "Edit and resend", "Delete", "Help", "Preferences", "Edit config.toml", "Reload config.toml", "Pause notifications", "Mute a room", "Your status", "Server panel", "Reply", "Cancel the reply", "View", "Your name", "Join a room", "Make a room", "Make a private room", "Leave the room", "Rename the room", "Set the topic", "Add someone", "Remove someone", "Reconnect now", "Mouse capture on/off",
 		"Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Input history", "Complete", "Delete backward", "Edit the input", "Return key", "Add a server", "Redraw", "Quit"}
 	if !slices.Equal(names, want) {
 		t.Errorf("rows:\n got %q\nwant %q", names, want)

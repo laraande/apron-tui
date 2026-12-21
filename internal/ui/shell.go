@@ -13,6 +13,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/notify"
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -105,6 +106,9 @@ type Options struct {
 	// without keyboard enhancements, a \n from the keyboard sends, as
 	// Return does (input.go).
 	ReturnLF bool
+	// UpEditsLast is config.toml's up_edits_last (docs/DESIGN.md §8.14,
+	// slice M3.5a3, B9): Up in an empty input edits your newest message.
+	UpEditsLast bool
 	// Accounts signs in from inside the UI and connects the servers it
 	// asked about (signin.go, slice M2.3d2); nil: neither.
 	Accounts *Accounts
@@ -289,11 +293,14 @@ type server struct {
 	// outbox is its outbox as the session last sent it (outbox.go, slice
 	// M2.3b2): the posts that wait, in the order sent.
 	outbox []client.OutboxEntry
-	// saveBases are the bases of the edits saved in this run, by outbox
+	// saveBases are the bases of the edits and deletes saved in this run, by outbox
 	// key (edit.go, M3.5a2 B11): `e edit again` on a failed one keeps it,
 	// so a change made meanwhile is still told. Kept while the key is in
 	// the outbox.
 	saveBases map[uint64]store.Message
+	// saveBodies are the deletes' bases decoded, by outbox key (delete.go,
+	// M3.5a3 B7): decoded once for the bottom row. Kept while the base is.
+	saveBodies map[uint64]*proto.Message
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -320,6 +327,9 @@ type Shell struct {
 	// editSave stands in for the session's EditMessage in tests.
 	edit     *editDraft
 	editSave func(i int, base store.Message, text string, mentions *[]string) (uint64, error)
+	// deleteSave stands in for the session's DeleteMessage in tests
+	// (delete.go, M3.5a3).
+	deleteSave func(i int, base store.Message) (uint64, error)
 	// unfolded are the messages unfolded in this run, by room and key
 	// (fold.go, M3.4a2 B5); foldBack the view before the last unfold.
 	unfolded    map[foldKey]bool

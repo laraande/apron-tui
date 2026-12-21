@@ -114,6 +114,8 @@ func (m *Shell) editRefusal(it *item) string {
 	case it.row.Msg.Deleted:
 		return "can't edit a deleted message"
 	case it.userID == "" || it.userID != m.youIn(m.cur):
+		// N175: your own messages only; the server's denied is the
+		// other path.
 		return "can't edit someone else's message"
 	}
 	s := m.current()
@@ -125,23 +127,55 @@ func (m *Shell) editRefusal(it *item) string {
 	case streams(it.m.Body):
 		return "still streaming; edit when it ends"
 	}
-	return ""
+	// M3.5a3 (B11): a delete of it that is pending, as `d` refuses one
+	// being edited (B1), or failed after a write with no usable answer
+	// (Expired, InvalidReply, OtherUser once written: MayBePosted). An
+	// edit behind a pending one could only fail; after one whose answer
+	// was lost, it could save over a tombstone the client never got
+	// (N171), until the delete is discarded.
+	why := ""
+	for _, e := range m.saveEntries(m.cur.srv, it.row.Msg.ID, client.SaveDelete) {
+		switch {
+		case e.State != client.Failed:
+			return "still deleting this message"
+		case e.MayBePosted:
+			why = "may be deleted already — x discards the delete first"
+		}
+	}
+	return why
 }
 
 // editBusy is `e` or `r` with an edit open (B1: each refusal has its
 // words): one edit at a time, ended by Enter or Esc.
 func (m *Shell) editBusy() tea.Cmd { return m.say("finish or Esc the edit first", stWarn) }
 
-// saveEntries are server i's outbox entries that are edits of message id,
-// in the order made.
-func (m *Shell) saveEntries(i int, id store.LogID) []client.OutboxEntry {
+// saveEntries are server i's outbox entries that are saves of message id
+// of one of the kinds, in the order made.
+func (m *Shell) saveEntries(i int, id store.LogID, kinds ...client.SaveKind) []client.OutboxEntry {
 	var out []client.OutboxEntry
 	for _, e := range m.servers[i].outbox {
-		if sv := e.Save; sv != nil && sv.Kind == client.SaveEdit && sv.Message == id {
+		if sv := e.Save; sv != nil && slices.Contains(kinds, sv.Kind) && sv.Message == id {
 			out = append(out, e)
 		}
 	}
 	return out
+}
+
+// editWhy is why `e` does not open the EDIT mode on item it (B1, B2), ""
+// when it may, and the message's failed edits it would act on: the
+// refusals of editRefusal, then a save that is pending. A pending save is
+// no failed one. Up with up_edits_last asks it too (M3.5a3, B10).
+func (m *Shell) editWhy(it *item) (why string, saves []client.OutboxEntry) {
+	if why := m.editRefusal(it); why != "" {
+		return why, nil
+	}
+	saves = m.saveEntries(m.cur.srv, it.row.Msg.ID, client.SaveEdit)
+	for _, e := range saves {
+		if e.State != client.Failed {
+			return "still saving your edit", nil
+		}
+	}
+	return "", saves
 }
 
 // editKey is `e` on a selected item that is no outbox row (B1, B2): it
@@ -155,21 +189,65 @@ func (m *Shell) editKey() tea.Cmd {
 	if m.edit != nil {
 		return m.editBusy()
 	}
-	if why := m.editRefusal(it); why != "" {
+	why, saves := m.editWhy(it)
+	if why != "" {
 		return m.say(why, stWarn)
 	}
-	saves := m.saveEntries(m.cur.srv, it.row.Msg.ID)
-	for _, e := range saves {
-		if e.State != client.Failed {
-			return m.say("still saving your edit", stWarn)
-		}
-	}
+	return m.openEdit(it, saves)
+}
+
+// openEdit opens the EDIT mode on the message of item it, which editWhy
+// allows: after a failed edit of it, as that row's `e edit again` (B2).
+func (m *Shell) openEdit(it *item, saves []client.OutboxEntry) tea.Cmd {
 	if n := len(saves); n > 0 {
-		// B2: a failed save of it acts as that row's `e edit again`.
 		return m.saveAgain(saves[n-1], it)
 	}
 	text, _ := bodyText(it.m.Body)
 	return m.startEdit(it, text, it.row.Msg)
+}
+
+// upEdit is Up in an empty input with up_edits_last (M3.5a3, B10): it acts
+// on your newest row of the loaded view, tombstones and saves skipped: an
+// unsent post is edited and resent as `e` on its row does, a message as
+// `e` does; a posted row the view lacks is one `e` offers nothing on. It
+// says whether it did: with no such row, one `e` would refuse, or a row
+// the input's `↑ retry or discard` hint points at, Up enters selection
+// mode as now, saying nothing.
+func (m *Shell) upEdit() (tea.Cmd, bool) {
+	if !m.opts.UpEditsLast || m.edit != nil || m.welcome || m.top() != modeInput {
+		return nil, false
+	}
+	if m.outAttention() {
+		// The input's hint says `↑ retry or discard`: Up selects the row
+		// that needs you, as the hint promises.
+		return nil, false
+	}
+	you := m.youIn(m.cur)
+	items := m.items()
+	for k := len(items) - 1; k >= 0; k-- {
+		it := &items[k]
+		if o := it.out; o != nil {
+			if o.sent {
+				return nil, false // posted, the view lacks it: `e` offers nothing
+			}
+			if o.e.Save != nil || isCommandEntry(o.e) {
+				continue
+			}
+			if !o.edit {
+				return nil, false // written, no answer: `e` is not offered
+			}
+			return m.editRow(o), true
+		}
+		if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 || it.row.Msg.Deleted || it.userID == "" || it.userID != you {
+			continue
+		}
+		why, saves := m.editWhy(it)
+		if why != "" {
+			return nil, false
+		}
+		return m.openEdit(it, saves), true
+	}
+	return nil, false
 }
 
 // cleanLoad is a text as the input takes it (B3): through Block and the
@@ -369,6 +447,9 @@ func (m *Shell) saveEdit() tea.Cmd {
 // saveRowOf is the row of a save, entry e of server i (B10, B11), as
 // outRowOf gives a post's: its words, style and the keys it offers.
 func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) outRow {
+	if e.Save.Kind == client.SaveDelete {
+		return m.deleteRowOf(i, e, now, o) // M3.5a3, B5-B7
+	}
 	g := m.glyphs()
 	s := &m.servers[i]
 	keys := func(k ...string) string {
@@ -409,6 +490,13 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 			o.words = m.failWords(e)
 			o.retry = true
 			switch {
+			case m.retryBlocked(i, e):
+				// R would send a delete made as another user again (B4).
+				o.retry, o.edit = false, !other
+				o.keys = keys("x discard", "e edit again")
+				if other {
+					o.keys = keys("x discard")
+				}
 			case other:
 				// Under the message, it is the other user's now: `e edit
 				// again` could only refuse (B1), so the row does not offer

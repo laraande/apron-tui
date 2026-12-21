@@ -57,6 +57,10 @@ type outRow struct {
 	// reply is what the post replies to (M3.4a1, B9), nil for none and
 	// for a command.
 	reply *replyDraft
+	// body is what the row draws as its text, when entryMessage's is not:
+	// a delete's at the room's bottom draws the message's own (M3.5a3,
+	// B7).
+	body *proto.Message
 }
 
 // sentNote is a post that was posted while its room lacked the message
@@ -335,10 +339,15 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 			// for the old user's retry_after does not apply to it.
 			r, other = "R send as @"+sanitize.Ident(s.youID).String(), true
 		}
-		o.keys = keys(r, "x discard", "e edit")
-		if waiting && !other {
+		switch {
+		case m.retryBlocked(i, e):
+			o.retry = false
+			o.keys = keys("x discard", "e edit")
+		case waiting && !other:
 			// N113: R waits out the third retry_after's delay.
 			o.keys = keys("x discard", "e edit", "R "+m.untilWords(e.RetryAt, now))
+		default:
+			o.keys = keys(r, "x discard", "e edit")
 		}
 	case waiting:
 		// N113: the row of DESIGN §5.4; R is not offered meanwhile.
@@ -348,6 +357,10 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 		// V-UX-7: R acts on the head of the queue.
 		o.words, o.retry, o.edit = "waiting for the message above", true, true
 		o.keys = keys("R retry the one above", "x discard", "e edit")
+		if m.retryBlocked(i, e) {
+			o.retry = false
+			o.keys = keys("x discard", "e edit")
+		}
 	case e.State == client.Queued:
 		o.words, o.edit = "queued", true
 		if s.state != client.Live && s.state != client.Listing {
@@ -399,6 +412,9 @@ func (m *Shell) failWords(e client.OutboxEntry) string {
 		// M3.5a2, B11: the server's frame lacks edit now; written on an
 		// earlier connection, it may have been saved.
 		w := "failed: this server doesn't allow editing now"
+		if e.Save != nil && e.Save.Kind == client.SaveDelete {
+			w = "failed: this server doesn't allow deleting now" // M3.5a3, B6
+		}
 		if e.MayBePosted {
 			w += "; it may have " + m.did(e) + " already"
 		}
@@ -460,7 +476,11 @@ func (p *paneData) outItems() []item {
 				key = itemKey{sv.Message, 0, 1 + int(o.e.Key)}
 			}
 		}
-		items = append(items, item{key: key, at: o.e.Written, out: o, m: entryMessage(o.e), reply: o.reply})
+		msg := entryMessage(o.e)
+		if o.body != nil && !o.under {
+			msg = *o.body
+		}
+		items = append(items, item{key: key, at: o.e.Written, out: o, m: msg, reply: o.reply})
 	}
 	return items
 }
@@ -706,6 +726,9 @@ func (m *Shell) logEnded(i int, e client.OutboxEntry, end string) {
 // add's `been added` and a remove's `been removed` (M3.2a4, B10).
 func (m *Shell) did(e client.OutboxEntry) string {
 	if e.Save != nil {
+		if e.Save.Kind == client.SaveDelete {
+			return "deleted" // M3.5a3, B6
+		}
 		return "saved" // M3.5a2, B11
 	}
 	if isCommandEntry(e) {
@@ -735,6 +758,9 @@ func (m *Shell) did(e client.OutboxEntry) string {
 
 func (m *Shell) do1(e client.OutboxEntry) string {
 	if e.Save != nil {
+		if e.Save.Kind == client.SaveDelete {
+			return "be deleted" // M3.5a3, B6
+		}
 		return "be saved" // M3.5a2, B11
 	}
 	if isCommandEntry(e) {
@@ -763,6 +789,11 @@ func (m *Shell) pruneSaveBases(i int, prev []client.OutboxEntry) {
 			delete(s.saveBases, k)
 		}
 	}
+	for k := range s.saveBodies {
+		if _, ok := s.saveBases[k]; !ok {
+			delete(s.saveBodies, k)
+		}
+	}
 }
 
 // dropOut takes an entry out of server i's outbox as the shell holds it,
@@ -772,6 +803,7 @@ func (m *Shell) dropOut(i int, key uint64) {
 	s.outbox = slices.DeleteFunc(slices.Clone(s.outbox), func(e client.OutboxEntry) bool { return e.Key == key })
 	delete(s.cmds, key) // a command's note goes with it
 	delete(s.saveBases, key)
+	delete(s.saveBodies, key)
 }
 
 // quit is Ctrl+C: with posts in any outbox it asks first (decision 4A), in

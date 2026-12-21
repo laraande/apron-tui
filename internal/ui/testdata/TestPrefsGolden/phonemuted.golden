@@ -44,18 +44,18 @@
      [2mkeeps of what you sent, in MiB across[m  
      [2mall rooms, in memory only: a whole[m     
      [2mnumber from 0 to 64. 0 keeps none.[m     
+   up_edits_last  false             [2mdefault[m 
+     [2mtrue: Up in an empty input edits your[m  
+     [2mnewest message in the room, or your[m    
+     [2mnewest unsent one; where e would[m       
+     [2mrefuse, or while the status bar says[m   
+     [2mretry or discard, it selects as[m        
+     [2mbefore. false: Up selects as before[m    
+     [2m(the newest row, or the first unread[m   
+     [2mmessage in a room opened at its unread[m 
+     [2mline), and e edits a message of yours.[m 
                                             
  [1mDisplay[m                                    
-   ascii          false              [2mlocale[m 
-     [2mtrue: ASCII glyphs; false: line[m        
-     [2mglyphs. Unset: from the locale (ASCII[m  
-     [2mwhen it is not UTF-8).[m                 
-   mouse          true              [2mdefault[m 
-     [2mtrue: taps and the wheel go to[m         
-     [2mapron-tui. false: the terminal's own[m   
-     [2mtext selection works. Ctrl+Y or /mouse[m 
-     [2mchanges it until apron-tui quits.[m      
-   colour         on                [2mdefault[m 
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [m[33mpaused until 18:00[m           
 -- no cursor
