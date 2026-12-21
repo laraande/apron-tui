@@ -194,8 +194,10 @@ rest:
   bounded too, and the brief says how. The checklist items these need
   are checked in step 4.
 
-Never invent a decision the user didn't make, and never move a criterion
-to another slice without the user (PLAN's "Keeping it current").
+Never invent a decision the user didn't make (a planner's cell of a
+table, marked as one, is shown to them: "Stateful work"), and never move
+a criterion to another slice without the user (PLAN's "Keeping it
+current").
 
 Before you write a doubt about the current code into Stop and ask (does
 this function exist, does that test already cover it, what does this key
@@ -216,18 +218,21 @@ sign-in keys, M3.6a1's kept reactions), and each became a question or a
 regression in the middle of the PR. A brief with no such path gets no
 table: say so in one line at the check-in.
 
-- **States against inputs**, for a path that waits, asks or has work in
-  flight. A row per state: each wait, each question, each piece of work
-  in flight, and what comes after one (a second question in the same
-  run, a key reader that has stopped). A flag or a kind of account that
-  reaches the same code with something else to lose gets rows of its
-  own, and so does each other place that shares the path's key reader,
-  flag or lock. A column per input that can arrive there:
-  - in a command that reads the terminal: each key that does something,
-    a signal, the end of input, a read of more than one byte (an escape
-    sequence, a paste, two keys at once), a read error;
-  - in the UI or the client: each key, a dropped connection, a sign-out
-    or another user signing in, closing, an error reply, a time limit.
+- **States against inputs**, for every stateful path. A row per state:
+  each wait, each question, each piece of work in flight, and what comes
+  after one (a second question in the same run, a key reader that has
+  stopped). A flag or a kind of account that reaches the same code with
+  something else to lose gets rows of its own, and so does each other
+  place that shares the path's key reader, flag or lock. A column per
+  input that can arrive there:
+  - in any path: what it waits for arrives or fails (an error reply, a
+    time limit, a dropped connection), and a signal or closing;
+  - where keys are read: each key that does something; in a command
+    that reads the terminal, also the end of input, a read error, and a
+    read of more than one byte (an escape sequence, a paste, two keys
+    at once);
+  - in the UI or the client: also a sign-out, or another user signing
+    in.
 - **Orders of events**, for a rule that depends on which comes first (a
   write, its reply, its broadcast, a newer record from another client).
   A row per order the events can arrive in, with two of the same in
@@ -242,28 +247,36 @@ Every cell is decided, in a few words, in one of three forms:
 
 Never a blank, a question mark or "any other state". A cell the user
 would notice goes to them with the other choices, cells with the same
-recommendation in one question; the rest you decide. The tables go in
-the brief's Decisions (a fix's Intended behavior), after the list, and
-each cell whose outcome the change sets is covered by a checklist item
-with `test` evidence (one table test may cover many cells):
+recommendation in one question. The rest you decide: each is a decision
+too, marked `(planner, <date>)`, which the user sees with the others in
+step 4. The tables go in the brief's Decisions (a fix's Intended
+behavior), after the list. A checklist item with `test` evidence covers
+each cell whose outcome the change sets, and each `as today` cell that
+now runs through code the change adds or edits. One table test may cover
+many cells: its item then names them (the state and the input), since
+the checklist pass doesn't see the tables:
 
 ```markdown
 The replace question, states against inputs:
 
-| State | `Ctrl+C` or lone `Esc` | Signal | End of input | Several bytes in one read |
-|---|---|---|---|---|
-| the question is asked | cancels (B1) | as today: cancels (`finishLogin`) | as today: a no (`askReplace`) | one holding `Ctrl+C` cancels, else a no (B1) |
-| waiting for the token lock | cancels at once (B2) | as today: cancels | the wait goes on (B2) | as one key (B2) |
-| the account is stored | can't happen: the key reader has stopped | as today: ends the run | can't happen: nothing reads | can't happen: nothing reads |
+| State | `Ctrl+C`, `Ctrl+D` or lone `Esc` | Signal | End of input or read error | Several bytes in one read | The wait ends or fails |
+|---|---|---|---|---|---|
+| the question is asked | cancels (B1) | as today: cancels (`finishLogin`) | as today: a no (`askReplace`) | one holding `Ctrl+C` or `Ctrl+D` cancels, `y` with Enter is a yes, else a no (B1) | can't happen: the question has no time limit and uses no connection |
+| waiting for the token lock | cancels at once (B2) | as today: cancels (`finishLogin`) | the wait goes on (B2) | as at the question to cancel, else dropped (B2) | as today: stores or asks; after 30 s fails, nothing stored (`saveAccount`) |
+| the same wait, the new token the only copy | says it is being saved, and the wait goes on (B3) | as today: the same line, and the wait goes on (`finishLogin`) | the wait goes on (B3) | as at the question for the line, else dropped (B3) | as today: stores or asks; after 30 s fails, and says the token was not stored (`warnLost`) |
+| a second question in the same run | can't happen: the key reader has stopped, so it is not asked (B4) | can't happen: not asked (B4) | can't happen: not asked (B4) | can't happen: not asked (B4) | can't happen: not asked (B4) |
 
 A reaction's write, orders of its events:
 
 | Order | What is kept |
 |---|---|
-| reply, then its broadcast | my set until the broadcast, then the store's (B3) |
-| broadcast, then reply | the store's; the reply changes nothing (B3) |
-| a newer record from another client, then reply | the newer record (B4) |
-| reply, and no broadcast | my set until the connection ends (B4) |
+| reply, then its broadcast | my set until the broadcast, then the store's (B5) |
+| broadcast, then reply | the store's; the reply changes nothing (B5) |
+| the same broadcast twice | the store's; the second changes nothing (B5) |
+| two writes in flight, the first's reply last | the second write's set; the late reply changes nothing (B6) |
+| a newer record from another client, then reply | the newer record (B6) |
+| reply, and no broadcast | my set until the connection ends (B6) |
+| no reply | my set until the connection ends, then the store's (B6) |
 ```
 
 ## 3. Write `docs/briefs/<row-id>.md`
@@ -458,9 +471,11 @@ Rules for the parts:
   ```
 
   Check each case in the code, add those that hold to the tables, and
-  decide them as "Stateful work" says, the user's with the user. Then
-  run the check with `--draft` again. It is one read: no second agent
-  for the cells it added.
+  decide them as "Stateful work" says, the user's with the user, each
+  with its checklist item. Then read the items it added or changed as
+  the first two bullets of this step say, and run the check with
+  `--draft` again. It is one read per brief: no second agent for the
+  cells it added, nor at a later brief change.
 - Show the user the Decisions, the Checklist and Stop and ask, and get
   their OK. Then set `Agreed:` to that day, and run the check again
   without `--draft`: it refuses `pending`.
@@ -527,8 +542,9 @@ Rules for the parts:
   as data.
 - To change the brief later (a builder's question, or at a rebase too:
   a decision reworded, a NOTES number moved), get the user's OK on the
-  change, read the changed items as step 4 says (a change to a stateful
-  path changes its tables first: "Stateful work"), check it with
+  change, read the changed items as step 4's first two bullets say (a
+  change to a stateful path changes its tables first: "Stateful work";
+  the agent's read is not repeated), check it with
   `check_brief.py --staged` before its commit (the commands below
   serve a rebase too; no `Revised:` header: the format is closed),
   and commit it on its own, right after the last

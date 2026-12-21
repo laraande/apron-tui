@@ -46,14 +46,13 @@ a fresh session runs `pr-ready`. The maintainer merges.
 
 The brief holds what the builder needs that the repository does not
 say, and its checklist says what done means. The planner settles every
-choice a user would notice with the user before any code. For a path
-that waits, asks or has work in flight, the brief holds tables of its
+choice a user would notice with the user before any code. For a stateful
+path (slice-brief, "Stateful work"), the brief holds tables of its
 states and event orders, and one Opus agent reads the draft for
-undecided cases. The planner checks the brief with `check_brief.py`,
-and commits it as the branch's first commit (after a PLAN row edit, if
-any). The steps and the format are in
-the `slice-brief` and `fix-brief` skills. A brief is kept after the
-merge and never edited then.
+undecided cases. The planner checks the brief with `check_brief.py`, and
+commits it as the branch's first commit (after a PLAN row edit, if any).
+The steps and the format are in the `slice-brief` and `fix-brief`
+skills. A brief is kept after the merge and never edited then.
 
 ### The workflow
 

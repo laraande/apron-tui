@@ -396,6 +396,13 @@ class StatefulWork(Base):
             for cell in row[1:]:
                 self.assertRegex(cell, r"\w", row)
                 self.assertNotRegex(cell.lower(), r"\?|\btbd\b|any other", row)
+        # Each outcome is in one of the three forms: a header row's cells
+        # and an order's name (the first cell) are not outcomes.
+        for row in rows:
+            if row[0] in ("State", "Order"):
+                continue
+            for cell in row[1:]:
+                self.assertRegex(cell, r"^as today: .*\(`\w+`\)$|^can't happen: \w|\(B\d+\)$", row)
         cells = " | ".join(c for r in rows for c in r)
         for form in ("as today: ", "can't happen: "):
             self.assertIn(form, cells)
