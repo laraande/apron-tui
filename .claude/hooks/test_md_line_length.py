@@ -204,6 +204,26 @@ class ScriptTest(unittest.TestCase):
         self.commit("skipped")
         self.assertReports([])
 
+    def test_a_history_entry_without_a_link_passes(self):
+        # An entry written before its PR has a number has no URL yet.
+        self.write({"HISTORY.md": lines("- **New feature:** " + LONG, "- **Fixed:** " + LONG)})
+        self.commit("entries")
+        self.assertReports([])
+
+    def test_other_history_lines_count(self):
+        # Only entry lines are exempt: not prose, a plain or nested item,
+        # or a bold item that names no kind.
+        rows = [LONG, "- " + LONG, "  - **Fixed:** " + LONG, "- **bold** " + LONG]
+        self.write({"HISTORY.md": lines(*rows)})
+        self.commit("prose")
+        self.assertReports(["HISTORY.md:%d: %d columns" % (i, len(r)) for i, r in enumerate(rows, 1)])
+
+    def test_an_entry_line_in_another_file_counts(self):
+        row = "- **Fixed:** " + LONG
+        self.write({"NOTES.md": lines(row), "docs/HISTORY.md": lines(row)})
+        self.commit("not the history")
+        self.assertReports(["NOTES.md:1: %d columns" % len(row), "docs/HISTORY.md:1: %d columns" % len(row)])
+
     def test_a_renamed_file_counts_only_its_edits(self):
         self.git("mv", "move.md", "moved.md")
         with open(os.path.join(self.root, "moved.md"), "a") as f:
