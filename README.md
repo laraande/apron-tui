@@ -1543,8 +1543,8 @@ architecture tests again without the test cache (`go test -count=1
 golangci-lint, govulncheck and the hook tests, and checks that the `.md`
 lines the branch adds since `origin/main` (committed, or edits to
 tracked files) fit in 80 columns; CI doesn't. Tables, code blocks,
-headings, lines with a URL and a few files are exempt
-(docs/review/STANDARDS.md, Docs). It needs an `origin/main` ref, read
+headings, lines with a URL, HISTORY.md's entries and a few files are
+exempt (docs/review/STANDARDS.md, Docs). It needs an `origin/main` ref, read
 without a fetch: `git fetch origin main` first. Only CI runs
 actionlint, `GOOS=darwin go vet`, the cross-builds and CodeQL.
 

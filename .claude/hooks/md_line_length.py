@@ -20,6 +20,9 @@ format: docs/review/nits/ (one file per branch, written by its PR;
 nits.py reads each nit from one line), docs/review/patterns/ (nits.py
 reads each field from one line), docs/review/STANDARDS.md ("A rule is
 one line") and docs/chain/proposals.md (ledger rows and the sweep log).
+Nor are HISTORY.md's entries (`- **Fixed:** ...`, or another of its five
+kinds), one line each by its rules: a new one may have no PR link, and
+so no URL, yet. The rest of HISTORY.md is checked.
 
 Columns count wide runes as two and combining marks as none.
 
@@ -39,6 +42,9 @@ import unicodedata
 LIMIT = 80
 SKIPPED = ("protocol/", "docs/review/nits/", "docs/review/patterns/")
 ONE_LINE_ENTRIES = ("docs/review/STANDARDS.md", "docs/chain/proposals.md")
+HISTORY = "HISTORY.md"
+# The five kinds HISTORY.md's rules give an entry.
+HISTORY_ENTRY = re.compile(r"^- \*\*(New feature|Changed|Removed|Improved|Fixed):\*\* ")
 
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 HEADING = re.compile(r"^ {0,3}#{1,6}(\s|$)")
@@ -61,9 +67,11 @@ def width(line):
     return n
 
 
-def long_lines(text, added):
+def long_lines(text, added, path=None):
     """The (line number, width) of each line of text in added over LIMIT and not skipped.
 
+    path is the file's, from the repository's top: in HISTORY.md, entry
+    lines are skipped too.
     Line numbers count from 1. The whole text is read so that a fence
     or front matter opened before the added lines is known.
     """
@@ -92,6 +100,8 @@ def long_lines(text, added):
         if i not in added:
             continue
         if line.lstrip().startswith("|") or HEADING.match(line) or URL.search(line):
+            continue
+        if path == HISTORY and HISTORY_ENTRY.match(line):
             continue
         w = width(line)
         if w > LIMIT:
@@ -156,7 +166,7 @@ def main(argv):
                 continue
             with open(new, encoding="utf-8", errors="replace", newline="") as f:
                 text = f.read()
-            report += ["%s:%d: %d columns" % (new, n, w) for n, w in long_lines(text, added)]
+            report += ["%s:%d: %d columns" % (new, n, w) for n, w in long_lines(text, added, new)]
     except subprocess.CalledProcessError as e:
         print("md_line_length.py: git %s failed (is %s a ref?): %s"
               % (" ".join(e.cmd[2:4]), base, e.stderr.decode(errors="replace").strip()), file=sys.stderr)

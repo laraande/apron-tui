@@ -52,7 +52,8 @@ code. Name the feature as users see it ("the room switcher", not
 [#257](https://github.com/laraande/apron-tui/pull/257)), or to its
 commit (`.../commit/<hash>`) when a commit has no PR number. If
 several PRs built one feature, give it one entry. Each entry is one
-line, however long: the links keep it out of the .md line-length check.
+line, however long: the .md line-length check skips entry lines, with
+or without a link.
 
 When an entry names an extension, or a change works only on servers
 with one, name it in the entry and link it to its definition in
