@@ -179,7 +179,22 @@ and your replies; reactions come in the next versions. What it has:
   When you are still in that room and the input is empty, the error also puts
   the command back in the input; otherwise it is in the input history
   (`Alt+Up`), unless you typed it before the sign-in finished. A
-  server with no commands says
+  command with no room in view has no row: the status bar says
+  `› /help` while it waits. With no answer 30 seconds after it was
+  sent, once the server has been heard from since it was sent, it is
+  dropped, as are
+  `/join`, `/leave`, `/create`, `/create-private`, `/rename`, `/topic`,
+  `/invite` and `/remove` (below), which have no row either: the bar
+  says `/join #ops: dropped, no reply in 30 s; the server may still do
+  it; it is in the input history`, and a command with no room gets
+  `(no room) › /help — dropped, no reply in 30 s` in the server log.
+  Being heard from says only that the connection was alive after the
+  command was sent: one that goes silent just after still drops it. If
+  nothing was heard since, it waits, and is sent again after the
+  reconnect when that comes within 60 seconds of sending; later it
+  fails (`/join #ops failed: …; it is in the input history`). A
+  dropped `/join` or
+  `/create` doesn't open its room. A server with no commands says
   `this server has no commands (// sends it as a message)` for a line
   it would send, and
   nothing is sent; the commands above that run in apron-tui still run
@@ -318,14 +333,19 @@ and your replies; reactions come in the next versions. What it has:
   are gemoji's; each alias is a row (`:+1:` and `:thumbsup:`).
 - **Your name, `/nick <name>`:** sets your name on the server in view.
   It waits in the outbox with no row of its own: the status bar says
-  `› /nick Ada` and counts it in `1 unsent` until the server answers,
-  and `Ctrl+C` asks about it as about a message. The server's answer
+  `› /nick Ada` and counts it in `1 unsent` until the server answers
+  (for at most 30 seconds after it is sent, below), and `Ctrl+C` asks
+  about it as about a message. The server's answer
   changes your name everywhere (`<server>: your name is Ada.`; an
   answer without your name says nothing), or its error
   says why not (`› /nick Ada — <message>`). When the outbox gives it up
   (for example rate limited three times in a row, no answer before the
   connection dropped, or a sign-in as another user), the bar says
-  `/nick Ada failed: <why>; it is in the input history`. Typing the
+  `/nick Ada failed: <why>; it is in the input history`. With no answer
+  30 seconds after it was sent, once the server has been heard from
+  since, it is dropped: the bar says `/nick Ada: dropped, no reply in 30 s;
+  the server may still do it; it is in the input history`, it no longer
+  counts, and a later `/nick` no longer waits behind it. Typing the
   name you already have sends nothing; while an earlier `/nick` still
   waits, it waits behind it, so the last name you typed wins. `/nick`
   alone says `/nick <name>`.

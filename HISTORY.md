@@ -188,6 +188,7 @@ Caught up through: 591fc514 (2026-12-20)
 - **Fixed:** A terminal escape sequence in a markdown message is drawn as one `␛`, as in plain text, also when spelled with character references like `&#27;`, so it can't hide a fake mention or link. ([#490](https://github.com/laraande/apron-tui/pull/490))
 - **Fixed:** A terminal escape sequence in a markdown message is drawn as one `␛`, as in plain text, so it can't hide a fake mention or link. ([#490](https://github.com/laraande/apron-tui/pull/490))
 - **Fixed:** After a server signs you out or its connection ends for good, a message, a command, `/nick` or `/read` typed for it says it was not sent and keeps your text, instead of vanishing into the ended session. ([#509](https://github.com/laraande/apron-tui/pull/509))
+- **Fixed:** A command with no room of its own (`/nick`, `/join`, `/leave`, a server command like `/help`) that the server never answers no longer sits unsent with nothing to press: after 30 s with the server still heard from, it is dropped, with a status-bar line saying so, and stays in the input history. ([#521](https://github.com/laraande/apron-tui/pull/521))
 
 ## Week of 2026-12-07
 

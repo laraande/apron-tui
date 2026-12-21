@@ -197,6 +197,9 @@ type Conn struct {
 // StopPongs makes the connection ignore WebSocket pings from now on.
 func (c *Conn) StopPongs() { c.noPong.Store(true) }
 
+// StartPongs makes the connection answer WebSocket pings again.
+func (c *Conn) StartPongs() { c.noPong.Store(false) }
+
 func (c *Conn) read() {
 	defer c.cancel() // the handler returns once the client is gone
 	defer close(c.in)

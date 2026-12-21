@@ -30,6 +30,9 @@ type outbox struct {
 	// states are what the session holds for a key, when not what the
 	// shell's last OutboxChanged said.
 	states map[uint64]client.EntryState
+	// gone are the keys the session holds no more (dropped or ended
+	// already): discard reports false for them.
+	gone map[uint64]bool
 }
 
 // inputShell is the rooms' shell (roomServers) at w×h with a fake clock,
@@ -58,6 +61,9 @@ func inputShell(o Options, w, h int) (*Shell, *outbox) {
 	}
 	m.discard = func(i int, key uint64) (client.OutboxEntry, bool) {
 		s.discards = append(s.discards, key)
+		if s.gone[key] {
+			return client.OutboxEntry{}, false
+		}
 		srv := &m.servers[i]
 		for _, e := range srv.outbox {
 			if e.Key == key {

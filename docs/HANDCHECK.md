@@ -573,7 +573,7 @@ A later step could show the latest results in the project journal
 - **Flaky checks**: a failed run's failed scenarios are run again once; a
   failure is published only if the retry fails too, and a pass after a
   retry records the first run's failed checks in `run.json`.
-- **Later, in docs/BACKLOG.md**: approved screen baselines.
+- **Later, in docs/TOOLING.md**: approved screen baselines.
 
 ## Open questions
 

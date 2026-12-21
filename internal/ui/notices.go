@@ -147,6 +147,11 @@ func (m *Shell) linkAnswer(i int, msg proto.Message) bool {
 		return false
 	}
 	s := &m.servers[i]
+	if msg.RoomID == "" && s.roomlessHeld {
+		// N145: a roomless command dropped at its stall may still be
+		// answered: the notice may be its, not the next command's.
+		return false
+	}
 	for _, e := range s.outbox {
 		if e.State != client.Sending || isNickEntry(e) || isCreateEntry(e) && e.Room == "" || entryRoom(e) != msg.RoomID {
 			// A name write has its own queue (client.nameQueue), and a

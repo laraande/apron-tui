@@ -237,7 +237,17 @@ type server struct {
 	// cmds are the commands in the outbox, by key, for their echoes
 	// (outbox.go).
 	cmds map[uint64]cmdNote
-	live bool // the connection is live
+	// saidDropped: the rowless entries said and dropped, failed or at
+	// their stall, that an event still lists (a session event in
+	// flight); they are said once.
+	saidDropped map[uint64]bool
+	// roomlessHeld: a roomless command was dropped at its stall, or failed
+	// after a write with no answer of the server's, and the server has
+	// answered no roomless command
+	// since; its late answer may still come, so no roomless notice is
+	// linked to a command (N145).
+	roomlessHeld bool
+	live         bool // the connection is live
 	// youID and youName are yours, from the latest sign-in: a room's
 	// people are told apart from you (N86).
 	youID, youName string

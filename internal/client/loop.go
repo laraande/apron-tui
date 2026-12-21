@@ -386,7 +386,7 @@ func (l *loop) logEnd(st, reason string) {
 
 func (l *loop) run() error {
 	l.setState(Connecting, "")
-	ws, err := dial(l.ctx, &l.s.cfg, l.heard)
+	ws, err := dial(l.ctx, &l.s.cfg, l.pong)
 	if err != nil {
 		if l.ctx.Err() != nil {
 			return l.ctx.Err()

@@ -1,11 +1,13 @@
 # Backlog
 
 Work that is agreed but not part of the milestones of `docs/PLAN.md`
-(M0–M5): small items that can be done any time, and items scheduled
-after M5. Each item says why it waits and what done means. When one is
-picked up, it becomes a PR like any other: tests, reviews, NOTES.md.
-Distribution through Homebrew core and apt is after M5; release binaries
-and a Homebrew tap come earlier, with the first release (below).
+(M0–M7): small items that can be done any time, and items scheduled
+after M7 (under "After M5", named before M6 and M7 were added). Each
+item says why it waits and what done means. When one is picked up, it
+becomes a PR like any other: tests, reviews, NOTES.md.
+Distribution through Homebrew core and apt comes after these items, as
+`docs/PLAN.md` says; release binaries and a Homebrew tap come earlier,
+with the first release (below).
 
 File an item under the section whose heading it fits: only bugs go
 under "Bugs", and an item tied to the first release, to the phone
@@ -161,25 +163,6 @@ lost data, a crash or a stall: the §9.10 list).
   `Unread` epoch (or send the epoch with `ReadEdited`); a test with the
   `Unread` at the new epoch before its view.
 
-### A written command or `/nick` with no row and no answer can't be ended
-
-- **Kind:** bug
-- **What goes wrong:** a command with no room (slice M3.1b2, B9) or a
-  `/nick` name write (M3.1b3, B1) that was written and gets no answer
-  stays Sending in the outbox. It has no row, so there is nothing to
-  press `R` or `x` on; the status bar shows `1 unsent · no reply`. A
-  stalled `/nick` also holds its queue, so every later `/nick` waits
-  behind it, until the connection drops (or `/reconnect`), or the user
-  quits with `quit and drop 2 unsent, 1 may still post?`.
-- **Where seen:** the code review of slice M3.1b3 (m3/local-commands),
-  2026-12-16; the command with no room has behaved so since M3.1b2.
-- **Severity:** low: it needs a server that never answers a written
-  request on a connection that stays up.
-- **Fix:** fix lane: end such an entry after `StalledAfter` as a
-  failure that `commandsFailed` reports (it is discarded, its line in
-  the input history), or let `R` and `x` reach an entry with no row,
-  for example from the status bar.
-
 ### A `#room_id` typed in full past the first 200 matches is not sent
 
 - **Kind:** bug
@@ -277,9 +260,10 @@ lost data, a crash or a stall: the §9.10 list).
 - **Where seen:** the second code review of the RoomList refactor
   (PR #380), 2026-12-17; pre-existing.
 - **Severity:** low: the history capability rarely comes and goes.
-- **Fix:** with the deferred questions on losing and regaining the
-  history capability (M2.4): reset `Ready` and `Failed` when a row goes
-  from direct to tracked, with a failing test first.
+- **Fix:** the fix lane: reset `Ready` and `Failed` when a row goes
+  from direct to tracked, with a failing test first. (The questions on
+  losing and regaining the history capability it once waited for were
+  settled in M2.4c: DESIGN §4.4's "No history" row and `store.Mode`.)
 
 ### A room not joined can show another member count once joined
 
@@ -292,9 +276,10 @@ lost data, a crash or a stall: the §9.10 list).
   switcher and another once joined.
 - **Where seen:** the M3.1d1 spec review, 2026-12-17. The brief's B4
   ("the length of `members`") allows the raw count.
-- **Severity:** low: only a server that sends such lists; d5 (the
-  switcher's group of rooms not joined) is the first to show the count.
-- **Fix:** in slice M3.1d5, or the fix lane: one counting helper for
+- **Severity:** low: only a server that sends such lists; the count
+  shows in the switcher's group of rooms not joined since M3.1d5 (#412),
+  which did not take the fix.
+- **Fix:** in the fix lane: one counting helper for
   both (distinct valid `user_id`s, still decoding no more than the
   ids), bounded as `TestNotJoinedCap` checks.
 
@@ -783,6 +768,26 @@ lost data, a crash or a stall: the §9.10 list).
   Closed or a sign-out with words to be agreed, and in `TestGateWalk`;
   a test for each of the cases above.
 
+### A late answer of a discarded command shows under the room's next one
+
+- **Kind:** bug
+- **What goes wrong:** a command with a room that stalls and is ended
+  with `x` (or `e`) can still run on the server, which then sends its
+  `~private` notice. If the room's next command is written by then,
+  the notice is linked to it (N145) and shows under its echo and log
+  entry. In #ops, `/kick @bob` stalls (`no reply yet`), `x` ends it,
+  and `/topic-x` is sent: the late `/kick` notice shows under
+  `/topic-x`. fix-stalled-command-no-row closed this only for a
+  command with no room (`roomlessHeld`).
+- **Where seen:** the second code review of fix-stalled-command-no-row
+  (fix/stalled-command-no-row), 2026-12-20; on `main` before it; not
+  seen in use.
+- **Severity:** low: it needs a server that answers after 30 s and a
+  next command in the same room before that answer.
+- **Fix:** fix lane: a hold per room, set on `x` or `e` of a written
+  command and cleared when the server answers that room's next
+  command, as `roomlessHeld` does with no room; a `TestN145_...` test.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -841,9 +846,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   catch corruption, so the binaries also get build provenance
   (`actions/attest-build-provenance`, pinned by SHA; checked with
   `gh attestation verify`); only the release job has `contents: write`;
-  the tap's formula pins each binary's sha256. It can land
-  late in M2 so it is tried before the release that matters.
-- **When:** after the name is chosen, once M2 is near done.
+  the tap's formula pins each binary's sha256. It lands early enough to
+  be tried before the release that matters.
+- **When:** after the name is chosen.
 - **Done when:** `v0.1.0` is tagged, the release has the four binaries
   and checksums, and the Pi and the Mac install it from the release and the
   tap, with README saying how.
@@ -943,12 +948,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   note listing the table, with every rule #486's brief
   (`docs/briefs/fix-login-replace-ctrl-c.md`, F1 to F9) and NOTES N54,
   N55 and N59 decided, for the user to check.
+- **First step:** the flow moves to a package of its own (the
+  2026-12-20 repo health review, docs/health/2026-12-20-m3.4.md, #5):
+  `pageSignIn` and its methods leave `cmd/apron-tui` (`signin.go`,
+  `login.go`, `schemes.go`, about 2,400 lines) for
+  `internal/signin` *(planned)*, moves only, so `cmd` keeps the flags
+  and the UI's adapter (`signin_ui.go`); the cmd tests that drive
+  `loginEnv` move with it, and the archtest rule that only `out` prints
+  server data covers the new package. Then the rewrite happens there, with the
+  paste-input loop of the 2026-12-10 review's #3 (the "First" of
+  "Browser settings for the sign-in from inside the UI") inside it.
+  DESIGN §2's `internal/auth` row follows the move, and CLAUDE.md's
+  Layout line with the user's agreement.
 - **Why later:** the user chose it on 2026-12-20, to land #486 first; it
   rewrites the sign-in's key handling (about 400 to 600 lines) on the
   path conformance checks.
-- **Done when:** the sign-in has one key reader, a table test covers
-  every step × event cell, #486's tests pass unchanged, and `make
-  conform` passes.
+- **Done when:** the flow is in `internal/signin` *(planned)*, the
+  sign-in has one key reader, a table test covers every step × event
+  cell, #486's tests pass unchanged, `make conform` passes in both
+  modes, and the M2.3d hand check (the in-UI sign-in) passes.
 
 ### End-to-end sign-in tests with a browser
 
@@ -966,18 +984,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   several look-alike "localhost" passkeys in 1Password.
 - **Done when:** the opt-in test covers a new account, a sign-in, and both
   N59 addition paths, and CI runs it (or the PR says why not yet).
-
-### N3's interim answer says R is kept
-
-- **Kind:** chore
-- **What:** N3's interim says "Keep the read cursor" on a restart on
-  another log, but N96, N101 and the code (`restartRead`) forget it,
-  and the read-state log says `restarted-log`. Found by the read-state
-  log's spec review.
-- **Proposal:** correct N3's text to the code's behavior (a NOTES answer
-  change, so with a spec review), or decide R should be kept.
-- **Why later:** a NOTES answer change, outside the log's PR.
-- **Done when:** N3 and the code agree, with a test pinning it.
 
 ### tmux as a tested terminal
 
@@ -1114,8 +1120,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Kind:** feature
 - **What:** the sidebar lists joined rooms only (DESIGN §8.4). The web
   client also lists, under "Other Rooms", the rooms you can see but have
-  not joined, each with its member count. From M3.x, apron-tui reaches
-  them only through `Ctrl+K` and `/join`.
+  not joined, each with its member count. apron-tui reaches them only
+  through `Ctrl+K` and `/join` (M3.1d).
 - **Proposal:** a collapsed "Other rooms" heading under each server's
   rooms. The sidebar cursor (M2.2d4) opens it with `Enter`; each room
   shows its member count (`member_count`, or the length of `members`,
@@ -1126,9 +1132,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the web client's "Rooms" and "Private" may come with it; that, and
   whether it belongs with "Room order in the sidebar" above, is decided
   on the item's mockup.
-- **Why later:** it needs the not-joined listing and joining that come
-  with the commands (M3.x); raised by the user on the M2.2d4 mockup
-  (2026-12-04).
+- **Why later:** raised by the user on the M2.2d4 mockup (2026-12-04);
+  the not-joined listing and joining it needed came with M3.1d (#384,
+  #399, #412), so it waits only to be picked, mockup first.
 - **Done when:** the heading, its rooms, and joining from it are in DESIGN
   §8.4 with goldens; a server without `rooms` shows no heading; the help
   lists its keys.
@@ -1183,8 +1189,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the palette are one box with a prefix (as `>` in some editors), is
   decided on a mockup.
 - **Why later:** it pays off once there are commands to run: the slash
-  commands and the actions on a selected message come in M3. The switcher
-  it builds on is M2.2c.
+  commands are in (M3.1b, M3.1c); the actions on a selected message come
+  with M3.5 to M3.10. The switcher it builds on is M2.2c.
 - **Done when:** the palette lists the commands that work in the current
   context with their bindings, runs one on `Enter`, has golden tests like
   the switcher's, and README and the help list its key.
@@ -1395,21 +1401,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Kind:** chore
 - **What:** from the 2026-12-10 repo health review (#5): four functions
   long because decisions piled up, not because the spec branches. Give
-  each named steps when it is next changed, in that PR:
+  each named steps at the occasion named beside it ("when it is next
+  changed" did not hold: `prefsRows` changed in #296 and #370, `table`
+  in #418, without the split):
   - `(*Shell).prefsRows` (prefs.go, cognitive complexity 103): the
     `setting` closure a method, and the file and change lines at the
     top one step; with "Change settings on the Preferences screen (the
-    user decides)" (above).
+    user decides)" (above), and not before.
   - `(*mdRenderer).table` (markdown.go, 57): collect the cells, the
-    narrow fallback, the grid; when `render` is next changed.
+    narrow fallback, the grid; in its own PR, any time: no planned
+    slice changes how tables render.
   - `(*Shell).roomEvent` (rooms.go, 63): done in M2.4d, the long cases
     (`RoomsListed`, `SignedIn`, `StateChanged`) a method each; since
     `(*Shell).event` became one switch (2026-12-15), they are its
     `rooms…` steps in rooms.go and `roomEvent` is gone.
   - `(*Store).applyDelivery` (room.go, 56): the members block moved to
     `applyMembers`; with M4's member list.
-- **Why later:** each is due with the change that next touches it, so
-  the refactor is reviewed with a reason to read the code.
+- **Why later:** `prefsRows` and `applyDelivery` are due with the
+  change that reshapes them, so the refactor is reviewed with a reason
+  to read the code; `table` is small enough to review on its own.
 - **Done when:** each of the four is split, its goldens or property
   tests unchanged; the item goes when the last one is.
 
@@ -1589,36 +1599,23 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Kind:** chore
 - **What:** what the outbox refactor (its own PR, before M3.1b) left to
   the first slices whose writes are not posts, found by its code and spec
-  reviews, 2026-12-16. Done for `command` in slice M3.1b2 (its row, its
-  filing by `Method`, its words, its result reaching the UI as
-  `OutboxChanged.Commands`) and for `me {name}` in slice M3.1b3 (no post
-  row, filed by `Method`, its result and its error reaching the UI as
-  `OutboxChanged.Names`, its words in the status bar); left for the other
-  writes:
-  - The UI draws every other outbox entry as a post: `postsAt` files it
-    by `Post.RoomID` (zero for another write, so the server's first
-    room), its row and `e` take `Post.Text` (empty), and `failWords` has
-    no words for `Changed`. Route by `OutboxEntry.Method`, as `command`
-    now is (DESIGN §5.4).
-  - A write's result is dropped: `outboxReply` removes the entry and
-    keeps nothing, for every write but `command`. `command`'s result can
-    carry `embeds` with write URLs (§4.1, M4's uploads: its body is not
-    read yet), `room_set` without `room_id` the new room (§4.2.4).
+  reviews, 2026-12-16. Done: `command` (M3.1b2) and `me {name}` (M3.1b3),
+  each filed by `Method` with its own row or words and its result
+  reaching the UI; join, leave and the room writes, routed by kind with
+  their results (M3.1d, M3.2; `ui/outbox.go`); the edit's save, its
+  `saving…` and failure rows, and `changed meanwhile` offering `e` and
+  `x` but no `R` (M3.5a2, #504). Left:
+  - The delete and move saves' rows and words (M3.5a3, a4).
+  - `command`'s result can carry `embeds` with write URLs (spec 4.1):
+    its body is not read yet (M4's uploads).
   - A write that sets state waiting on its room's failed recovery
     (N143, decided 2026-12-16: it waits) shows a plain waiting row;
     the row says why it waits.
-  - `R` on an entry failed as `changed meanwhile` checks it against the
-    same base and fails it again at once, while the UI offers `R` on
-    every failed row. DESIGN §5.4 names only `e` for it: decide what `R`
-    does there, or hide it.
-- **When:** the rest with the first slice whose write is not a post, a
-  command or `me {name}`; `R` on `changed meanwhile` and the N143 row with
-  the first slice whose write sets state in a room (e or h): `me {name}`
-  is never `changed meanwhile` and waits in no room's queue (M3.1b3, B4).
-- **Done when:** a non-post entry has no post row and its failure is a
-  local notice, its result reaches the slice that needs it, `R` on a
-  `changed meanwhile` row does what DESIGN §5.4 says, and a write waiting
-  on a failed recovery says so, each with a test.
+- **When:** each with the slice named beside it; the N143 row with the
+  next slice that changes the outbox rows.
+- **Done when:** the delete and move saves have their rows, `command`'s
+  result reaches the upload slice, and a write waiting on a failed
+  recovery says so, each with a test.
 
 ### Import rules per package
 
@@ -1638,30 +1635,33 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the diagram matches `go list`, and the test fails on an
   import a package's list does not hold.
 
-### Refactors at the start of three M3 slices
+### The outbox's step in named steps, a write's end in its write
 
 - **Kind:** chore
-- **What:** from the 2026-12-15 repo health review
-  (docs/health/2026-12-15-m2.md), three refactors, each the first
-  commit of the M3 slice that needs it (or in its brief). #1, the
-  binding table as the one list of commands, is done (M3.1b1); two are
-  left:
-  - **#3, the M3 slice with the typing line or idle status, whichever
-    is first:** `(*Shell).fitStatus` (statusbar.go, cognitive complexity
-    63) as a list of parts, each with its text, style, the least it may
-    be cut to and its place in the drop order, and one loop that drops
-    and cuts by that order (DESIGN §8.1's priority order).
-  - **#4, M3's replies slice:** `(*paneData).build` (pane.go, 52) in
-    named steps (items from the view's rows, owners of names, notices
-    and outbox rows merged in, the cache trim), and a reply target
-    parsed once and kept in the `log_id` cache instead of unmarshalled
-    on every build and draw.
-- **Why later:** each is due with the slice that next changes that
-  code, so it is reviewed with a reason to read it; the slice decides
-  the shape (the typing part, a reply's quote).
-- **Done when:** #3 and #4 are in, their goldens and tests unchanged
-  (status bar at narrow widths and in ASCII, pane); the item goes
-  when the last one is.
+- **What:** from the 2026-12-20 repo health review
+  (docs/health/2026-12-20-m3.4.md, #1). `(*loop).writable`
+  (outbox.go, cognitive complexity 89) runs DESIGN §5.4 for each
+  queue's head, but writes each outcome out by hand, and each write
+  type is told apart by type tests (`e.command()`, `e.name()`,
+  `e.membership()`, `isCommandWrite`, `isNameWrite`,
+  `isMembershipWrite`, `isRoomsWrite`) in `writable`'s step 1 and in
+  `outboxReplyLocked`.
+- **Proposal:** a function from an entry to an outcome (skip, done, fail
+  with a cause, write, take again) in named steps in §5.4's order, and
+  one loop that applies the outcome. The `write` interface gets the
+  write's end: how its result and its error end it (`endsOnError`, the
+  `CommandDone`, `NameDone`, `MembershipDone`, `RoomSetDone` and
+  `MemberDone` it reports, what runs after), in place of the type
+  tests. Then the file split (the types and the Session methods, the
+  step, the replies, the identity changes), and `client/doc.go`'s Files
+  list and outbox bullet brought up to date (ten files missing).
+- **When:** its own refactor PR after M3.5a4 (the last slice that
+  changes how the save write is used) and before M3.6a, which adds the
+  `reactions` write (docs/PLAN.md, M3.6).
+- **Done when:** a new write is one type with no type test elsewhere;
+  the outbox unit and integration tests, the N4, N113, N141, N143 and
+  N146 tests and the save fixtures pass unchanged; the spec-architect
+  review (reconnects) has run.
 
 ### Tests the M2 code review found missing
 
@@ -1694,8 +1694,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** no failure today; each pins a branch a later change
   could break without a test noticing.
 - **Done when:** each is in and passes; for `proto`, `Body`'s comment
-  or the encoder says what happens to such a member, with a NOTES entry
-  before M4's edit slice writes a body back.
+  says what happens to such a member: an edit writes a body back since
+  M3.5a1 (#494), and `readSnap` (`internal/client/saves.go`) builds no
+  save from a body that does not encode again.
 
 ### Small cleanups from the M2 code review
 
@@ -1863,15 +1864,52 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** an author whose ID looks like another user's shows the
   mark in the pane, the quote and the overlay, with a golden each.
 
+### One place that says what each session state allows
+
+- **Kind:** chore
+- **What:** each command and key in `internal/ui` checks for itself
+  whether the session is live, ended or signed out (about ten files:
+  `join.go`, `signin.go`, `mute.go`, `command.go`, ...). Each fix
+  finds the next one that forgot: #437, #486, #498 and #509 on
+  2026-12-19 and 2026-12-20, and the open Bugs entries "`R` after a
+  closed session retries into the ended session" and "A written
+  command or `/nick` with no row and no answer can't be ended".
+- **Proposal:** one table from the session's state (connecting, live,
+  reconnecting, ended, signed out) to what may start in it (sends,
+  commands, server requests, retries, prompts), read by every action
+  before it starts; a test walks every action through every state, so
+  a new command can't miss the gate.
+- **Second commit:** what a state ends, beside what it allows (the
+  2026-12-20 repo health review, docs/health/2026-12-20-m3.4.md, #2).
+  Six UI waits (the `/join` lines, the join follow, the create checks,
+  the command list's ask, the status asks and their notice, the in-UI
+  sign-in's follow) each end on their own list of states
+  (`createState`, `joinState`, `joinsState`, `onState`, `askingEnds`,
+  `askingNoticeEnds`, `followState`), and the account changes repeat
+  the lists. Each wait gets an `end(cause)` (the connection lost,
+  signed out, closed, another account), the waits are listed in one
+  place, and `(*Shell).event` calls one step per cause.
+- **Why later:** a refactor beside the M3 slices; the step-back
+  review of 2026-12-20 agreed it as a planned chore, before more
+  low-severity fixes of the same kind; the waits' half before M3.7a,
+  whose `/thread` adds a create check.
+- **Done when:** every action asks the table, the walk test passes,
+  and the two Bugs entries above are fixed by it or closed with a
+  test that shows them gone; every wait ends through its `end(cause)`,
+  its B- and F-numbered tests pass unchanged, and the M2.3d hand check
+  (the in-UI sign-in's follow) passes.
+
 ### One bounded reader for the files the commands read
 
 - **Kind:** chore
-- **What:** `internal/config` (`config.go`, its own `LimitReader`)
-  and `internal/persist` (`private.go`) each cap a file's size their
-  own way, and `WriteServers` reads `servers.toml` with a plain
-  `os.ReadFile`. Two open Bugs entries come from the gaps: "A named
-  pipe as `servers.toml` or `config.toml` hangs the commands that read
-  it" and "`WriteServers` reads `servers.toml` with no size limit".
+- **What:** `internal/config` (`config.go`) and `internal/persist`
+  (`private.go`, `files.go`) each cap a file's size and refuse a file
+  that is not regular their own way. Two Bugs entries came from the
+  gaps ("A named pipe as `servers.toml` or `config.toml` hangs the
+  commands that read it" and "`WriteServers` reads `servers.toml` with
+  no size limit"), fixed one at a time in #513; the open Bugs entry
+  "The Preferences editor key hangs on a config.toml made a named pipe"
+  is the next gap of the same kind.
 - **Proposal:** one capped-read core under both readers, which keep
   their own policies: config follows a symlink to its target, while
   `persist.OpenPrivate` refuses one and checks the owner and mode 0600
@@ -1880,10 +1918,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   open itself), or opens with `O_NONBLOCK`, then reads at most the
   given size; archtest refuses `os.ReadFile` in `internal/config` and
   `internal/persist`.
-- **Why later:** found as two separate bugs; the step-back review of
-  2026-12-20 agreed one reader instead of two fixes.
+- **Why later:** the step-back review of 2026-12-20 agreed one reader
+  instead of a fix per gap; #513 fixed the first two gaps first.
 - **Done when:** every config and state file read goes through it, the
-  archtest rule passes, and both Bugs entries are removed.
+  archtest rule passes, and the Preferences editor entry is fixed by it
+  or closed with a test that shows it gone.
 
 ### One table of the size and count limits
 
@@ -1921,10 +1960,52 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   documented difference (the escape cut at a line break,
   `TestMarkdownEscapeReferenceCutReadLater`, which the user rated low
   on 2026-12-20) is an exemption the test names, not a failure.
+- **First commit:** the escape pre-pass in a file of its own (the
+  2026-12-20 repo health review, docs/health/2026-12-20-m3.4.md, #6):
+  the second half of `render/markdown.go` (`hold`, `markEscapes`,
+  `scanEscapes`, the views and cursors, `controlView`, `expand` and
+  `restore`) moves to `render/escapes.go`, moves only, so the fuzz
+  test's reviewer finds the pass in one file.
 - **Why later:** agreed at the step-back review of 2026-12-20, so the
   next spelling is found by the fuzz test, not by a review.
-- **Done when:** the fuzz test runs in `go test` with its committed
-  seeds, and what it finds is fixed or filed.
+- **Done when:** the pass is in `render/escapes.go` with the markdown
+  goldens and `FuzzBody` unchanged, the fuzz test runs in `go test`
+  with its committed seeds, and what it finds is fixed or filed.
+
+### Refactors at the start of three M3 slices
+
+- **Kind:** chore
+- **What:** refactors from the repo health reviews, each the first
+  commit of the M3 slice that needs it (or in its brief). Of the
+  2026-12-15 review's (docs/health/2026-12-15-m2.md), #1 (M3.1b1) and
+  #4 (M3.4a1, #482) are done; left:
+  - **2026-12-15 #3, M3.9a (the typing line or idle status, whichever
+    is first):** `(*Shell).fitStatus` (statusbar.go, cognitive
+    complexity 63) as a list of parts, each with its text, style, the
+    least it may be cut to and its place in the drop order, and one loop
+    that drops and cuts by that order (DESIGN §8.1's priority order).
+  - **2026-12-20 #4, M3.6a (before the `+` picker):** one box for
+    overlays and popups (docs/health/2026-12-20-m3.4.md). `drawOverlay`
+    (help.go), `drawPopup` (switcher.go), the mute menu (mute.go) and
+    the completion popup (completion.go) each draw a framed box with
+    their own `over` closure, corners and geometry type; one `box`
+    (place and size) with one draw step that takes a title, a footer and
+    the rows, and `overlayComplete` (55) split into its layout, its row
+    line and the frame.
+  - **2026-12-20 #3, M3.7a (or the first slice before it that adds a
+    slash command):** the command row says what it falls back on. Which
+    local command goes to the server as a `command` when its capability
+    is missing (N116) is written twice beside the binding table:
+    `localMaySend` and `localRow`'s name lists (input.go). The row
+    (bindings.go) gets a field for its fallback (`rooms`, `status`, the
+    `/help` rule) and both derive from it.
+- **Why later:** each is due with the slice that next changes that
+  code, so it is reviewed with a reason to read it; the slice decides
+  the shape (the typing part, the picker, a new slash command).
+- **Done when:** the three are in, their goldens and tests unchanged
+  (status bar at narrow widths and in ASCII; help, switcher, mute,
+  completion and Preferences boxes at narrow widths and in ASCII; the
+  N116, completion and help tests); the item goes when the last one is.
 
 ## When the phone can reach the Pi
 
@@ -2151,7 +2232,7 @@ legacy-safe set (docs/DESIGN.md §8.3).
   `/avatar`, with one `upload` embed whose `title` is the base name (the
   spec 4.1 example); the path is never sent, as for `/upload`. The server
   sets `avatar` and sends `user` when the write finishes.
-- **Why later:** it needs `command` (M3.x) and `/upload` (M4.x).
+- **Why later:** it needs `/upload` (M4.x); `command` is in (#368).
 - **Done when:** `/avatar ~/me.png` changes the avatar in the web client;
   the file checks of `/upload` hold.
 
@@ -2225,8 +2306,8 @@ legacy-safe set (docs/DESIGN.md §8.3).
   (spec 4.4), and showing them would undo the author's delete. N7
   applies: not every later version is an edit (an upload finishing, a
   move), so the list shows the text changes only.
-- **Why later:** it needs edits (M3.x) and the view overlay (M2.4), and
-  it adds memory per message. Whether a protocol request for a message's
+- **Why later:** it needs M3.5's edits (the view overlay is in, #293),
+  and it adds memory per message. Whether a protocol request for a message's
   versions is worth asking upstream is a question for NOTES.md when the
   item is picked up.
 - **Done when:** `v` on an edited message lists the earlier texts the
