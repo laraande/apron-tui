@@ -76,6 +76,8 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.serverKey(msg, k)
 	case modeView:
 		return m.viewKey(msg, k)
+	case modeReact:
+		return m.reactKey(msg, k)
 	}
 	if m.top() == modeSelection {
 		switch {
@@ -286,6 +288,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.deleteKey(), true // your message (M3.5a3)
 	case actMove:
 		return m.moveKey(), true // any message (M3.5a4)
+	case actReact:
+		return m.reactOpen(), true // any message (M3.6a2)
 	case actEditPost:
 		if o := m.selOut(); o != nil {
 			return m.editRow(o), true

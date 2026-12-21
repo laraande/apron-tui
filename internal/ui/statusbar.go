@@ -248,6 +248,13 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		return []string{"Tab next server" + g.sep + "Esc close", "Esc close"}
 	case modeView:
 		return []string{"q close"} // slice M2.4f2, B9
+	case modeReact:
+		// M3.6a2, B1: no `: search` before M3.6a3.
+		digits := "1–5"
+		if m.opts.ASCII {
+			digits = "1-5"
+		}
+		return []string{digits + " pick" + g.sep + "Esc close", "Esc close"}
 	}
 	if top == modeInput && m.compShown() {
 		// The completion popup (slice M3.1c1, B13): the badge stays INSERT;
@@ -316,9 +323,23 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 		})
 	}
 	// M3.4a2, B8: `Enter unfold` or `Enter fold` on a message that folds,
-	// before `r reply`: the narrower forms drop it first.
+	// before `r reply`: the narrower forms drop it first, but after
+	// `+ react`.
 	fold := m.foldHint()
-	if !m.selReplyable() {
+	// M3.6a2, C15: `+ react` after `r reply`, on a message `+` opens the
+	// picker on, while the server lists reactions.
+	keys, react := "", m.selReactHint()
+	if m.selReplyable() {
+		keys = "r reply"
+	}
+	reply := keys
+	if react {
+		if keys != "" {
+			keys += g.sep
+		}
+		keys += "+ react"
+	}
+	if keys == "" {
 		if fold == "" {
 			return forms
 		}
@@ -332,13 +353,23 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	// each form; the shortest form follows once more without it, so that
 	// the narrowest bar drops it last.
 	var out []string
-	if fold != "" {
+	add := func(ks string) {
 		for _, f := range forms {
-			out = append(out, fold+g.sep+"r reply"+g.sep+f)
+			out = append(out, ks+g.sep+f)
 		}
 	}
-	for _, f := range forms {
-		out = append(out, "r reply"+g.sep+f)
+	// M3.6a2: a narrower bar drops `+ react` before the fold hint and
+	// `r reply`; it still comes before the movement hints.
+	without := react && reply != ""
+	if fold != "" {
+		add(fold + g.sep + keys)
+		if without {
+			add(fold + g.sep + reply)
+		}
+	}
+	add(keys)
+	if without {
+		add(reply)
 	}
 	return append(out, forms[len(forms)-1])
 }

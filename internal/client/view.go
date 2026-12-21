@@ -55,6 +55,8 @@ type ViewRow struct {
 	Reactions []store.Reaction
 	// NotKept counts the users whose sets were counted but not kept (N37).
 	NotKept int
+	// Mine is the user's set on the message (M3.6a2); filled by sendView.
+	Mine MySet
 	// Reply is the stored snapshot of the message that Msg.ReplyTo names;
 	// nil when it is not a reply, or the target is not held: the quote then
 	// says "message unavailable" (§3.5.4).
@@ -175,6 +177,11 @@ func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 	v := RoomView{RoomID: room, Mode: store.Loading, You: st.userID}
 	if !st.unlisted {
 		v = roomView(st.store, room, st.userID)
+		for i := range v.Rows {
+			if r := &v.Rows[i]; r.Kind == store.RowMessage && !r.Msg.Deleted && st.userID != "" {
+				r.Mine = st.mineView(r.Msg.ID)
+			}
+		}
 		v.Load = st.loadView(room, v.Rows)
 		v.OlderLimit = !st.store.CanLoadOlder(room)
 		v.Names = st.users.namesOf(v.Rows, st.userID)
@@ -291,6 +298,11 @@ func viewSum(seed maphash.Seed, v RoomView) uint64 {
 		flag(r.Loadable)
 		n(uint64(r.Count))
 		n(uint64(r.NotKept))
+		flag(r.Mine.Cut)
+		n(uint64(len(r.Mine.Emojis)))
+		for _, e := range r.Mine.Emojis {
+			str(e)
+		}
 		n(uint64(len(r.Reactions)))
 		for _, x := range r.Reactions {
 			str(x.Emoji)

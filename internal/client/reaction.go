@@ -125,8 +125,9 @@ func (st *sessionState) mySet(msg proto.LogID) setView {
 // (B7; N178), and returns that set and the list left, nil for none. It
 // runs as each reactions record is applied on the live, buffer-flush and
 // start-up paths (applyReactions), so each of those is looked at in turn;
-// and at a pick (mySet). The records a recovery or history page brings
-// (ApplyHistoryWith) are looked at only then, and only the newest of them:
+// and at a pick or a build of the room's view (mySet). The records a
+// recovery or history page brings (ApplyHistoryWith) are looked at only
+// then, and only the newest of them:
 // when a page brings my echoes and then another client's change of my set
 // equal to an older set in the list, the newer sets stay in the list, and
 // the pick undoes that change (N178, Cost). A record of my set since the
@@ -307,8 +308,8 @@ func (reactWrite) failView(f *Failure) {
 // replied puts the set e sent at the end of the list of my sets on the
 // message, as written and answered (B7; N178). A list made here has seen
 // the record e was built from: a record of my set that came since, before
-// the result, is looked at at the next record or pick (foldMine). ob.mu
-// held.
+// the result, is looked at at the next record, pick or build of the
+// room's view (foldMine). ob.mu held.
 func (w reactWrite) replied(l *loop, e *entry, _ jsontext.Value) {
 	p, ok := e.built.(reactParams)
 	st := l.st
@@ -329,4 +330,41 @@ func (w reactWrite) replied(l *loop, e *entry, _ jsontext.Value) {
 // view fills the React of an OutboxEntry.
 func (w reactWrite) view(v *OutboxEntry) {
 	v.React = &ReactInfo{Message: w.msg, Adds: slices.Clone(w.adds), Removes: slices.Clone(w.removes), Room: w.room}
+}
+
+// MySet is the user's set of emojis on a message as the session holds it
+// (mySet: the store's, or the set a reaction of mine sent that no record
+// has shown yet, B7; N178), for the UI's picker. It is a ViewRow's, built
+// with each RoomView.
+type MySet struct {
+	// Emojis are the emojis, in the form held; none for a message the user
+	// has not reacted to, or one the session holds no set on.
+	Emojis []string
+	// Cut: the set is not held whole (N37), so a reaction on the message
+	// would fail SetCut: the UI refuses it before it opens the picker (M3.6a2,
+	// B2). The zero value is a set held whole.
+	Cut bool
+}
+
+// WillBe is the set as it will be (M3.6a2, B4): the held set with the
+// reactions of entries that are for msg and not failed applied to it in
+// order, as the session applies each when it writes it (apply). Entries are
+// the server's outbox as the UI holds it; the UI never applies an intent
+// itself.
+func (m MySet) WillBe(msg proto.LogID, entries []OutboxEntry) []string {
+	cur := slices.Clone(m.Emojis)
+	for _, e := range entries {
+		r := e.React
+		if r == nil || r.Message != msg || e.State == Failed {
+			continue
+		}
+		cur = newReactWrite(msg, r.Room, r.Adds, r.Removes).apply(cur)
+	}
+	return cur
+}
+
+// mineView is the MySet of message msg, for a RoomView's row.
+func (st *sessionState) mineView(msg proto.LogID) MySet {
+	set := st.mySet(msg)
+	return MySet{Emojis: set.emojis, Cut: !set.complete}
 }

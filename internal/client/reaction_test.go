@@ -694,3 +694,72 @@ func TestReactionIntentNormalized(t *testing.T) {
 		t.Fatalf("built %q does not hold", got)
 	}
 }
+
+// C6 (M3.6a2, B4): my set as it will be is the held set with the pending
+// reactions of the message applied in order; a failed one, another
+// message's and a non-reaction are not applied.
+func TestMySetWillBe(t *testing.T) {
+	pend := func(msg proto.LogID, st EntryState, adds, removes []string) OutboxEntry {
+		return OutboxEntry{State: st, React: &ReactInfo{Message: msg, Adds: adds, Removes: removes}}
+	}
+	held := MySet{Emojis: []string{"👍", "❤️"}}
+	got := held.WillBe(102, []OutboxEntry{
+		pend(102, Queued, []string{"🎉"}, nil),
+		pend(102, Sending, nil, []string{"❤"}), // compared without U+FE0F
+		pend(102, Failed, []string{"🚀"}, nil),
+		pend(103, Queued, []string{"👀"}, nil),
+		{State: Queued},
+		pend(102, Queued, []string{"❤️"}, nil),
+	})
+	if want := []string{"👍", "🎉", "❤️"}; !slices.Equal(got, want) {
+		t.Errorf("will be %q, want %q", got, want)
+	}
+	if got := held.WillBe(102, nil); !slices.Equal(got, held.Emojis) {
+		t.Errorf("no entries: %q", got)
+	}
+	held.WillBe(102, []OutboxEntry{pend(102, Queued, []string{"🎉"}, nil)})
+	if len(held.Emojis) != 2 {
+		t.Errorf("held set changed: %q", held.Emojis)
+	}
+}
+
+// C6: a RoomView's rows carry my set: the store's, the set a result left
+// kept (N178), and cut when the store holds it cut.
+func TestRoomViewRowsCarryMySet(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, c := startReact(t)
+		h.s.Watch("general")
+		mine := func() MySet {
+			t.Helper()
+			var vs []RoomView
+			for range 3 {
+				time.Sleep(ViewEvery)
+				vs = append(vs, views(h)...)
+			}
+			if len(vs) == 0 {
+				t.Fatal("no view")
+			}
+			rows := msgRows(vs[len(vs)-1])
+			if len(rows) != 1 {
+				t.Fatalf("rows %+v", rows)
+			}
+			return rows[0].Mine
+		}
+		if got := mine(); len(got.Emojis) != 0 || got.Cut {
+			t.Errorf("before a reaction: %+v", got)
+		}
+		c.Notify("reactions", reacRec("103", "guest_1", "👍"))
+		if got := mine(); !slices.Equal(got.Emojis, []string{"👍"}) || got.Cut {
+			t.Errorf("a record of my set: %+v", got)
+		}
+		react(t, h, "general", []string{"🎉"}, nil)
+		f := takeReact(t, c)
+		c.Reply(f.ID, `{}`)
+		synctest.Wait()
+		if got := mine(); !slices.Equal(got.Emojis, []string{"👍", "🎉"}) {
+			t.Errorf("a result, no record yet (N178): %+v", got)
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}

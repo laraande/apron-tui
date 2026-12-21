@@ -49,6 +49,7 @@ const (
 	gaEditSave                   // Enter in the EDIT mode: the edit's save
 	gaDeleteSave                 // y at the delete's confirm (M3.5a3, B4)
 	gaMoveSave                   // Enter in the move's picker (M3.5a4, B4)
+	gaReactSend                  // a digit in the reaction picker (M3.6a2, B3)
 	gaStatus                     // /status and the s menu
 	gaMute                       // /mute, /unmute and the m menu
 	gaPause                      // pause
@@ -74,7 +75,7 @@ const (
 var gateClassOf = map[gateAct]gateClass{
 	gaMessage: gcWrite, gaCommand: gcWrite, gaNick: gcWrite, gaJoin: gcWrite,
 	gaCreate: gcWrite, gaLeave: gcWrite, gaRename: gcWrite, gaInvite: gcWrite,
-	gaMarkRead: gcWrite, gaHelp: gcWrite, gaEditSave: gcWrite, gaDeleteSave: gcWrite, gaMoveSave: gcWrite,
+	gaMarkRead: gcWrite, gaHelp: gcWrite, gaEditSave: gcWrite, gaDeleteSave: gcWrite, gaMoveSave: gcWrite, gaReactSend: gcWrite,
 	gaStatus: gcRequest, gaMute: gcRequest, gaPause: gcRequest,
 	gaCommandList: gcRequest, gaListRooms: gcRequest,
 	gaRetryPost: gcRetry, gaRetryRow: gcRetry,
@@ -161,6 +162,8 @@ func (m *Shell) gateStub(a gateAct) bool {
 		return m.deleteSave != nil
 	case gaMoveSave:
 		return m.moveSave != nil
+	case gaReactSend:
+		return m.reactSend != nil
 	case gaStatus:
 		return m.setStatus != nil
 	case gaMute, gaPause:

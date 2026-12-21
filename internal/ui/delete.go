@@ -93,14 +93,8 @@ func (m *Shell) deleteKey() tea.Cmd {
 // heldMessage is the room's current snapshot of message id; nil when the
 // view lacks it.
 func (m *Shell) heldMessage(ref roomRef, id store.LogID) *store.Message {
-	p := m.panes[ref]
-	if p == nil || p.view == nil {
-		return nil
-	}
-	for k := range p.view.Rows {
-		if r := &p.view.Rows[k]; r.Kind == store.RowMessage && r.Msg.ID == id {
-			return &r.Msg
-		}
+	if r := m.heldRow(ref, id); r != nil {
+		return &r.Msg
 	}
 	return nil
 }
@@ -182,11 +176,12 @@ func (m *Shell) deleteBody(i int, key uint64) *proto.Message {
 }
 
 // retryBlocked reports whether R on entry e of server i would also send
-// again a failed delete or move made as another user than you now. RetrySend
-// sends every failed entry of a queue again, as you (R on a held entry
-// acts on its queue's head), and a delete can't be taken back (B4's
-// re-check refuses the same at `y`): no failed or held row of that queue
-// offers R until the delete is discarded.
+// again a failed delete, move or reaction made as another user than you
+// now. RetrySend sends every failed entry of a queue again, as you (R on a
+// held entry acts on its queue's head), and a delete can't be taken back
+// (B4's re-check refuses the same at `y`); a reaction would go out as yours
+// (M3.6a2, B7). No failed or held row of that queue offers R until that
+// entry is discarded.
 func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
 	if e.State != client.Failed && !e.Held {
 		return false
@@ -194,7 +189,8 @@ func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
 	s := &m.servers[i]
 	q := entryRoom(e)
 	for _, d := range s.outbox {
-		if d.Save != nil && (d.Save.Kind == client.SaveDelete || d.Save.Kind == client.SaveMove) && d.State == client.Failed &&
+		never := d.React != nil || d.Save != nil && (d.Save.Kind == client.SaveDelete || d.Save.Kind == client.SaveMove)
+		if never && d.State == client.Failed &&
 			d.Failure != nil && d.Failure.Cause == client.OtherUser && d.Failure.MadeAs != s.youID &&
 			entryRoom(d) == q {
 			return true

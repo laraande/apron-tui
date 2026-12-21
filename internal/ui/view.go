@@ -103,6 +103,8 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 	case modeView:
 		m.overlayView(out, w, h)
 		cur = nil
+	case modeReact:
+		m.overlayReact(out, w, h)
 	}
 	if m.compShown() {
 		m.overlayComplete(out, w, h) // over the input, under a menu (M3.1c1)
@@ -129,6 +131,9 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	var out []line
 	pw, ph := m.paneSize()
 	pane := m.paneLines(pw, ph)
+	for range body - len(pane) - b2i(side == 0 && !m.compact()) {
+		pane = append(pane, line{}.fit(pw)) // the rows the reaction picker draws over
+	}
 	// The rule; on it, at the right, the input's rows out of view
 	// (slice M2.3a, decision 2A).
 	more := m.inputMore(w, h)

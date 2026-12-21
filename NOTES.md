@@ -275,6 +275,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N177 | An edit loads a message's text with its tabs and without what it can't hold (§4.4) | ours | M3 | `TestN177_EditLoadKeepsTabsDropsEscapes` | open, interim; decided by the user, 2026-12-21 (fix-edit-load-keeps-tabs): `e` loads `body.text` with only removals (escape sequences, controls, bidi controls, U+FEFF, prepended concatenation marks such as U+0600) and line ends made `\n` (`\r\n`, a lone `\r`, U+2028/2029), no `␛` or `◌`; a tab stays and is drawn to the next stop of 4 from its row's start; a tab typed or pasted stays a space; the bar warns `hidden characters removed` once when the load differs in more than line ends; found in the spec review of M3.5a2 |
 | N178 | Whether a reaction's broadcast comes before or after its result (§4.7) | upstream | M3 | `TestN178_ResultBeforeBroadcast`, `TestN178_ThreeQuickPicks`, `TestN178_RecordBeforeResult`, `TestN178_EchoOfLaterSet`, `TestN178_UnansweredNotMine`, `TestN178_ListYieldsToCutSet`, `TestN178_OtherClientAfterEchoes` | open, interim; the user, 2026-12-20 (M3.6a1, B7), the list 2026-12-21: per message, the sets my reactions wrote and got their result for that no record has shown yet; a record equal to one is its echo, equal to none another client's (the list cleared, the store's set wins); my set is the list's newest, else the store's; the list ends with the connection; not observed on apron-go/11 or the demo (the spec's example and `reactions.json` put the broadcast first) |
 | N179 | A reaction carries the whole set, and a client cannot read its own: one built from a set held stale undoes another client's change (§4.7) | upstream | M3 | — | open, interim; the user, 2026-12-21 (M3.6a1, spec review F1 c): built from my set as held, also below a gap row; BACKLOG Bugs, "A reaction to a message drawn below a gap row is built from a stale set"; not observed on apron-go/11 or the demo |
+| N180 | The reaction picker where the brief and the mockup are silent: on a pane too short for its box, the keys that still work in it, and a recent line wider than the box (D§8.6, UX-16) | ours | M3 | `TestN180_QuitAndRedrawWorkInReact`, `TestN180_ShortPaneNoBox`, `TestN180_NarrowRecentLine` | open, interim; decided by the user, 2026-12-21 (M3.6a2; found at its build and by its code review): Ctrl+C and Ctrl+L work in the REACT mode; on a pane under four rows no box is drawn, the keys work and the hint says them; where the recent line is wider than the box, its spaces go |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5932,6 +5933,34 @@ undoes that change for everyone.
   (finding F1 c), 2026-12-20; not observed on apron-go/11 or the demo.
 - Code and tests: `internal/client/reaction.go` (`reactWrite.build`);
   no test pins it yet (the fix lane writes it).
+
+### N180. The reaction picker on a short pane, and the keys that still work in it (D§8.6)
+
+The brief (M3.6a2, B5) says every key but `1`–`5` and Esc does nothing in
+the REACT mode, and the mockup draws the box at 44 and 72 columns, 19 rows.
+Three cases it does not settle.
+
+- Question (ours): (a) does Ctrl+C still quit and Ctrl+L still redraw in the
+  mode, as in the other overlays; (b) what does the picker draw where the
+  pane has under four rows (the box takes three, and the pane keeps at
+  least one, C16); (c) how is the recent line drawn where it is wider than
+  the box: it takes 29 cells, and 2 more for each marked emoji, and the
+  box has 28 inside at the least width, 30?
+- Decision (ours, the user, 2026-12-21): the interim answers of M3.6a2,
+  kept as built. (a) Yes: the quit and the redraw are the keys that work
+  anywhere, kept so that a picker never traps a user; the quit asks first
+  with posts unsent, as elsewhere. (b) No box is drawn and the pane keeps its
+  rows; the mode, its badge and its keys work, and the hint says them.
+  (c) Its spaces go, only as far as needed: one space between the emojis,
+  then none after the digits (`1👍 2❤️`), then none at all, which only five
+  marked ones at 30 or 31 columns need (`1[👍]2[❤️]`); every emoji a digit
+  picks is drawn.
+- Cost: on a pane under four rows (a terminal of 4 or 5 rows, or a few
+  more with a tall draft or a reply bar) the picker is invisible; the mode
+  and its hint show. A narrow line is harder to read.
+- Code and tests: `internal/ui/react.go` (`reactKey`, `reactRows`,
+  `reactLine`); `TestN180_QuitAndRedrawWorkInReact`,
+  `TestN180_ShortPaneNoBox`, `TestN180_NarrowRecentLine`.
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 

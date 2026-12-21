@@ -119,8 +119,8 @@ about each such server at the start, one at a time, every run; a no
 leaves the server `not connected` until the next run, or until you ask
 again with `/add-server` and its address.
 
-So far the UI lists your rooms, shows their messages, and sends yours
-and your replies; reactions come in the next versions. What it has:
+So far the UI lists your rooms, shows their messages, and sends yours,
+your replies and your reactions. What it has:
 
 - **Typing and sending:** type in the input at the bottom and `Enter`
   sends to the room in view. `Ctrl+J` (or `Shift+Enter` and `Alt+Enter`,
@@ -694,9 +694,10 @@ and your replies; reactions come in the next versions. What it has:
   for moving through messages once they are there), `ROOMS` (the sidebar
   cursor), `SWITCH` (the room switcher), and the overlays `HELP`,
   `PREFS`, `SERVER` (the server panel) and `VIEW` (a message as text).
-  `EDIT` (editing your message: see Editing). `Esc` switches between
-  them (while you reply, the first `Esc` cancels the reply: see
-  Replies; while you edit, it cancels the edit: see Editing), and so
+  `EDIT` (editing your message: see Editing) and `REACT` (the reaction
+  picker: see Reactions). `Esc` switches between them (while you reply,
+  the first `Esc` cancels the reply: see Replies; while you edit, it
+  cancels the edit: see Editing), and so
   does `Up` in an empty input (unless `up_edits_last` in
   [Settings](#settings) makes it edit your newest message); `i` returns
   to the input. `Esc` never deletes what you typed.
@@ -761,6 +762,28 @@ and your replies; reactions come in the next versions. What it has:
   with `R retry · x discard`, or `x discard` only where `R` can't help. A
   failed move made as another user than you are now takes `R` from its
   room's failed and held rows, as such a delete does: discard it first.
+- **Reactions:** in selection mode, `+` on a message opens the reaction
+  picker, a box above the input titled `react to <name>`, where the
+  server allows reactions. It shows five emojis, 👍 ❤️ 😂 🎉 👀 at first:
+  `1` to `5` adds that one to your reactions on the message, or removes
+  it when it is already there (marked `[👍]`), and closes the picker;
+  `Esc` closes it. Other keys and taps do nothing while it is open, but
+  `Ctrl+C` and `Ctrl+L`. The one you pick moves to the front of the five,
+  on every server, until you quit; the list is never saved. On a screen
+  too short for the box, the status bar's `REACT` says that the picker is
+  open, and its keys work. A dim `adding 👍…` or `removing 👍…` row is
+  under the message until the server has it, and only then does the
+  message's row of reactions change; `x` on that row discards the
+  reaction before it is written. A reaction counts as unsent. `+` says
+  why when it can't open the picker: `can't react to a deleted message`,
+  `not connected yet`, `this server doesn't allow reactions`, or `can't
+  react: this message has more reactions than the client keeps`. A
+  failed reaction's row says why, with `R retry · x discard`, or `x
+  discard` only where `R` can't help. One made as another user than you
+  are now takes `R` from its room's failed and held rows, as such a
+  delete does: discard it first. A reaction whose message the room no
+  longer shows has its row at the room's bottom, with `x discard` its
+  only key.
 - **Long messages:** a message or server notice over 30 lines, as drawn
   at the pane's width, is folded: it shows its first 10 lines and a dim
   row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`);

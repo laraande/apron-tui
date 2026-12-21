@@ -138,12 +138,13 @@ const (
 	modeHistory               // HISTORY: the input history's popup (history_popup.go)
 	modeServer                // SERVER: the server panel (serverpanel.go, slice M2.4e1)
 	modeView                  // VIEW: the view overlay (viewoverlay.go, slice M2.4f2)
+	modeReact                 // REACT: the reaction picker, over selection mode (react.go, slice M3.6a2)
 )
 
 func (m mode) badge() string {
 	// Confirm shows the badge of the mode below it (docs/DESIGN.md §8.2;
 	// statusbar.go).
-	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY", "SERVER", "VIEW"}[m]
+	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY", "SERVER", "VIEW", "REACT"}[m]
 }
 
 // serverMsg is an event of server i's session.
@@ -346,6 +347,12 @@ type Shell struct {
 	move      *moveState
 	moveSave  func(i int, base store.Message, room string) (uint64, error)
 	movedWait []movedNote
+	// react is the reaction picker's message while it is open, reactRecent the
+	// emojis of the picker's `1`–`5` (nil: the first five), and reactSend
+	// stands in for the session's React in tests (react.go, M3.6a2).
+	react       *reactState
+	reactRecent []string
+	reactSend   func(i int, msg store.LogID, room string, adds, removes []string) (uint64, error)
 	// unfolded are the messages unfolded in this run, by room and key
 	// (fold.go, M3.4a2 B5); foldBack the view before the last unfold.
 	unfolded    map[foldKey]bool
