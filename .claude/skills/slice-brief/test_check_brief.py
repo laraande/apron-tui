@@ -357,6 +357,66 @@ class LineLength(Base):
         self.assertProblem(text, "82 columns")
 
 
+class StatefulWork(Base):
+    """slice-brief's "Stateful work": its example tables pass the checker
+    where a brief holds them, with every cell decided, and both skills
+    have the draft read for undecided cases before the user agrees it."""
+
+    READ = "**The read for undecided cases**"
+
+    def skill(self, name):
+        with open(os.path.join(REPO, ".claude", "skills", name, "SKILL.md"), encoding="utf-8") as f:
+            return f.read()
+
+    def tables(self):
+        text = self.skill("slice-brief")
+        self.assertIn("\n### Stateful work\n", text)
+        text = text[text.index("\n### Stateful work\n"):]
+        start = text.index("```markdown\n") + len("```markdown\n")
+        return text[start: text.index("\n```\n", start) + 1]
+
+    def test_the_example_passes_in_a_slice_brief(self):
+        text = GOOD.replace("\n## Out of scope\n", "\n" + self.tables() + "\n## Out of scope\n")
+        self.assertNotEqual(text, GOOD)
+        self.assertEqual(self.problems(text), [])
+        _, b = check_brief.check(self.write(text), self.plan)
+        self.assertEqual(b["decisions"], ["B1"])
+
+    def test_the_example_passes_in_a_fix_brief(self):
+        text = FIX.replace("\n## Code\n", "\n" + self.tables() + "\n## Code\n")
+        self.assertNotEqual(text, FIX)
+        self.assertEqual(self.problems(text, FixBrief.NAME), [])
+        _, b = check_brief.check(self.write(text, FixBrief.NAME), self.plan)
+        self.assertEqual(b["behaviors"], ["F1", "F2"])
+
+    def test_every_cell_of_the_example_is_decided(self):
+        rows = [r for r in map(check_brief.cells, self.tables().splitlines()) if r and not check_brief.is_rule(r)]
+        self.assertGreater(len(rows), 4)
+        for row in rows:
+            for cell in row[1:]:
+                self.assertRegex(cell, r"\w", row)
+                self.assertNotRegex(cell.lower(), r"\?|\btbd\b|any other", row)
+        # Each outcome is in one of the three forms: a header row's cells
+        # and an order's name (the first cell) are not outcomes.
+        for row in rows:
+            if row[0] in ("State", "Order"):
+                continue
+            for cell in row[1:]:
+                self.assertRegex(cell, r"^as today: .*\(`\w+`\)$|^can't happen: \w|\(B\d+\)$", row)
+        cells = " | ".join(c for r in rows for c in r)
+        for form in ("as today: ", "can't happen: "):
+            self.assertIn(form, cells)
+
+    def test_the_draft_is_read_before_the_user_agrees_it(self):
+        for name in ("slice-brief", "fix-brief"):
+            text = self.skill(name)
+            draft, read, show = (text.find(s) for s in ("check_brief.py --draft", self.READ, "\n- Show the user the "))
+            self.assertTrue(0 < draft < read < show, (name, draft, read, show))
+
+    def test_fix_brief_asks_for_the_tables(self):
+        self.assertRegex(self.skill("fix-brief"), r'slice-brief,\s+"Stateful\s+work"')
+
+
 class PlanRows(unittest.TestCase):
     def test_now_table_letter_row(self):
         self.assertIn("UX-12", check_brief.plan_criteria(PLAN, "M2.9e"))

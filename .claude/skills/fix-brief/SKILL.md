@@ -81,6 +81,15 @@ recommend one, and ask. The thread-edit fix measured moved-in messages
 against the thread's newest one, and both reviews found a case where
 that was wrong: a question the brief could have asked.
 
+A fix in a path that waits, asks, reads keys, handles signals or has
+work in flight gets the tables of slice-brief, "Stateful work": its
+states against its inputs, and the orders its events can arrive in,
+every cell decided. They go in Intended behavior, after the F list. Draw
+them for the whole path the fix touches, not only the case in the
+Symptom: fix-login-replace-ctrl-c's brief decided the keys at one
+question, and the waits, the second question and the redial beside it
+became F5 to F9 in the middle of the PR.
+
 ## 4. Write `docs/briefs/fix-<slug>.md`
 
 The slug is the fix's branch name after `fix/`: `fix/state-close-write`
@@ -185,6 +194,9 @@ are):
 
 - `python3 -I -B .claude/skills/slice-brief/check_brief.py --draft docs/briefs/fix-<slug>.md`
   until it prints nothing.
+- **The read for undecided cases**, for a fix in a stateful path (step
+  3): as slice-brief, step 4, says, with its prompt, before the user
+  agrees the brief.
 - Show the user the Symptom, Intended behavior, Checklist and Stop and
   ask; on their OK set `Agreed:` and check again without `--draft`.
 - Branch and worktree as CLAUDE.md says (`fix/<slug>`, `make worktree
