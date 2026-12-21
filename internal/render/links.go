@@ -14,7 +14,7 @@ func link(text []span, dest string, a attr, o Options) []span {
 	if dest == "" {
 		return text
 	}
-	dest = o.restore(dest)
+	dest = o.restoreDest(dest)
 	l := sanitize.URL(dest)
 	switch linkForm(kept(text), l, dest) {
 	case linkURL:
@@ -34,7 +34,7 @@ const (
 )
 
 // linkForm is how link draws a link whose label is drawn as label, to the
-// URL dest (o.restore applied), l being sanitize.URL(dest): the URL alone
+// URL dest (o.restoreDest applied), l being sanitize.URL(dest): the URL alone
 // when the label is the URL, `<url>` alone when the label is empty.
 func linkForm(label string, l sanitize.Link, dest string) int {
 	p := strings.TrimRight(label, " ")
@@ -167,7 +167,7 @@ func (o Options) line(raw string, a attr) []span {
 	if !o.Placeholders {
 		return []span{{sanitize.Line(o.expand(raw)).String(), a}}
 	}
-	return shown(sanitize.LineShown(o.restore(raw), o.ASCII), a, false, 0)
+	return shown(sanitize.LineShownAs(o.restore(raw), o.ASCII, o.source), a, false, 0)
 }
 
 func urlAttr(l sanitize.Link, a attr) attr {
@@ -271,7 +271,7 @@ func (o Options) blockAfter(prev, raw string, a attr) ([]span, string) {
 		if s := sanitize.Block(prev + o.expand(raw)).String(); strings.HasPrefix(s, prev) {
 			sp = []span{{s[len(prev):], a}}
 		}
-	} else if ps := sanitize.BlockShown(prev+o.restore(raw), o.ASCII); len(ps) > 0 &&
+	} else if ps := sanitize.BlockShownAs(prev+o.restore(raw), o.ASCII, o.source); len(ps) > 0 &&
 		!ps[0].Hole && !ps[0].Removed && strings.HasPrefix(ps[0].Text.String(), prev) {
 		sp = shown(ps, a, true, len(prev))
 	}
@@ -313,7 +313,7 @@ func (o Options) block(raw string, a attr) []span {
 	if !o.Placeholders {
 		return []span{{sanitize.Block(o.expand(raw)).String(), a}}
 	}
-	return shown(sanitize.BlockShown(o.restore(raw), o.ASCII), a, true, 0)
+	return shown(sanitize.BlockShownAs(o.restore(raw), o.ASCII, o.source), a, true, 0)
 }
 
 // shown is the pieces of sanitize.BlockShown's kind in spans: each

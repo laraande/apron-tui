@@ -176,12 +176,47 @@ func TestOpenEscapeHidesNothingAfterIt(t *testing.T) {
 		{"```\na &#27;]0;t&#10;@bob b\n```", "▏ ```\n▏ a ␛&#10;@bob b\n▏ ```\n"},
 		{"https://e.example/\x1b]0;t&#10;@bob b", "▏ https://e.example/␛&#10;@bob b\n"},
 		{"a &#27;]0;t&#10;@bob b", "▏ a ␛\n▏ @bob b\n"},
+		// A fence's info line is drawn by sanitize.Line, which leaves no ␛.
+		{"```go \x1b]0;t\ncode\n```", "▏ ```go \n▏ code\n▏ ```\n"},
+		{"```go &#27;]0;t&#10;x\ncode\n```", "▏ ```go &#10;x\n▏ code\n▏ ```\n"},
 		// Closed ones, and one that takes the line end in, draw as before.
 		{"`x \x1b(B\nb`", "▏ `x ␛ b`\n"},
 		{"`x \x1b[1\nmb`", "▏ `x ␛b`\n"},
 	} {
 		if got := linesText(mdLines(tc.md, false)); got != tc.want {
 			t.Errorf("%q: drew %q, want %q", tc.md, got, tc.want)
+		}
+	}
+}
+
+// TestOpenEscapeInDestination: a destination that ends in an open sequence
+// is read by sanitize.URL with the sequence's own bytes, as main has it, so
+// one with an ESC is text and not openable, and one with a C1 introducer
+// opens the URL that is drawn, its bytes percent-encoded
+// (docs/DESIGN.md §9.1, §9.3).
+func TestOpenEscapeInDestination(t *testing.T) {
+	for _, tc := range []struct {
+		md, want, view string
+		open           bool
+	}{
+		{"[r]\n\n[r]: https://x.example/\x1b]0;t", "r <https://x.example/>", "r <https://x.example/⟨ESC⟩]0;t>", false},
+		{"[r]\n\n[r]: https://x.example/&#27;]0;t", "r <https://x.example/>", "r <https://x.example/⟨ESC⟩]0;t>", false},
+		{"[r]\n\n[r]: https://x.example/\x1b", "r <https://x.example/>", "r <https://x.example/⟨ESC⟩>", false},
+		{"[r](<https://x.example/&#27;&#10;>)", "r <https://x.example/ >", "r <https://x.example/⟨ESC⟩ >", false},
+		{"[r](https://x.example/&#27;[1&#x85;y)", "r <https://x.example/y>", "r <https://x.example/⟨ESC⟩[1⟨U+0085⟩y>", false},
+		{"![r](https://x.example/&#27;&#10;y)", "[image: r] <https://x.example/ y>", "[image: r] <https://x.example/⟨ESC⟩ y>", false},
+		{"[r]\n\n[r]: https://x.example/\u009dt", "r <https://x.example/%C2%9Dt>", "r <https://x.example/%C2%9Dt>", true},
+		{"[r](https://x.example/\u009b1é)", "r <https://x.example/%C2%9B1%C3%A9>", "r <https://x.example/%C2%9B1%C3%A9>", true},
+	} {
+		for _, ph := range []bool{false, true} {
+			want := tc.want
+			if ph {
+				want = tc.view
+			}
+			got := mdLines(tc.md, ph)
+			if linesText(got) != "▏ "+want+"\n" || hasAttr(got, attrURL) != tc.open {
+				t.Errorf("%q, placeholders %v: drew %q, openable %v; want %q, %v", tc.md, ph, linesText(got), hasAttr(got, attrURL), want, tc.open)
+			}
 		}
 	}
 }

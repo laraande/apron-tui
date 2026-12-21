@@ -101,16 +101,57 @@ type escMarks struct {
 	seqs []string
 }
 
+// closed is what is put back for the marker of sequence n where text is
+// drawn: the sequence itself, or, for one that is open where it ends (a
+// lone ESC, a control string with no terminator, a CSI or an nF escape with
+// no final byte), a whole one that sanitize draws as the same one ␛.
+// Markdown can draw what ended an open one in the source as something else:
+// a line end in code as a space, `&#10;` in code or a URL as written. Put
+// back open, the sequence would then take in the text after it (design
+// §9.1). The stand-in is an OSC that holds r and n, so no sequence of the
+// source is equal to it, and source finds the bytes it stands for.
+func (em *escMarks) closed(n int) string {
+	q := em.seqs[n]
+	// `~` goes on or ends every open sequence.
+	if sanitize.EscapeLen(q+"~", 0) == len(q) {
+		return q
+	}
+	return em.open() + strconv.Itoa(n) + closedEnd
+}
+
+// open and closedEnd are around the number in the stand-in of closed.
+func (em *escMarks) open() string { return "\x1b]" + string(em.r) }
+
+const closedEnd = "\x07"
+
+// source is the source's bytes of a sequence that restore put back: what
+// the view overlay shows for the stand-in of closed. Any other sequence is
+// itself.
+func (o Options) source(seq string) string {
+	if o.esc == nil {
+		return seq
+	}
+	num, ok := strings.CutPrefix(seq, o.esc.open())
+	if !ok {
+		return seq
+	}
+	n, err := strconv.Atoi(strings.TrimSuffix(num, closedEnd))
+	if err != nil || n < 0 || n >= len(o.esc.seqs) {
+		return seq
+	}
+	return o.esc.seqs[n]
+}
+
 // markEscapes readies markdown s for goldmark: each escape sequence of s
 // (escapeSpans: sanitize.EscapeRanges of controlView's view, mapped back to
 // s) becomes a marker of plain characters that markdown can neither start,
 // end nor split an element in (F1): a private-use rune that s holds
 // neither as itself nor as a character reference, the sequence's number,
 // and the rune again. Text drawn from the parse has the sequences put back
-// (Options.restore), so they are drawn as plain text draws them: one ␛,
-// nothing inside styled. s with its line ends normalized is at most
-// MaxMarkdownBytes (bodyText); s itself is at most twice that, with
-// Options.Placeholders, which keeps each \r\n.
+// (Options.restore, an open one as escMarks.closed has it), so they are
+// drawn as plain text draws them: one ␛, nothing inside styled. s with its
+// line ends normalized is at most MaxMarkdownBytes (bodyText); s itself is
+// at most twice that, with Options.Placeholders, which keeps each \r\n.
 // Even 16 KiB is too short to hold all 6400 private-use runes (3 bytes
 // each), so one is always free. It runs before hold, which picks its stand-ins
 // clear of the sequences' characters too. A marker is at most 10 bytes
@@ -483,8 +524,15 @@ func referenceAt(s string, i int) (string, int) {
 	return reference([]byte(s[i:min(len(s), i+40)]))
 }
 
-// expand puts the escape sequences back where markEscapes put markers.
+// expand puts the escape sequences back where markEscapes put markers, one
+// that is open where it ends as a whole one (escMarks.closed).
 func (o Options) expand(s string) string {
+	return o.putBack(s, o.esc.closed)
+}
+
+// putBack is s with each marker of markEscapes replaced by what seq gives
+// for its number.
+func (o Options) putBack(s string, seq func(n int) string) string {
 	if o.esc == nil || !strings.ContainsRune(s, o.esc.r) {
 		return s
 	}
@@ -508,7 +556,7 @@ func (o Options) expand(s string) string {
 			s = rest
 			continue
 		}
-		b.WriteString(o.esc.seqs[n])
+		b.WriteString(seq(n))
 		s = rest[j+len(mk):]
 	}
 	b.WriteString(s)
@@ -520,10 +568,21 @@ func (o Options) hasMark(s string) bool {
 	return o.esc != nil && strings.ContainsRune(s, o.esc.r)
 }
 
-// restore swaps the stand-ins of hold back for the \r and NUL they stand
+// restore is s, text to draw, with the escape sequences put back (expand)
+// and the stand-ins of hold swapped back for the \r and NUL they stand
 // for; with none, s is returned as it is.
-func (o Options) restore(s string) string {
-	s = o.expand(s)
+func (o Options) restore(s string) string { return o.unhold(o.expand(s)) }
+
+// restoreDest is restore for a link's or image's destination, which
+// sanitize.URL reads: each sequence has the source's own bytes, so that the
+// URL drawn and opened is the one written. What ended an open one still
+// does, as unescape reads a destination's references.
+func (o Options) restoreDest(s string) string {
+	return o.unhold(o.putBack(s, func(n int) string { return o.esc.seqs[n] }))
+}
+
+// unhold swaps the stand-ins of hold back.
+func (o Options) unhold(s string) string {
 	if o.held.cr != 0 {
 		s = strings.ReplaceAll(s, string(o.held.cr), "\r")
 	}

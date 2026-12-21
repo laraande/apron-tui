@@ -86,9 +86,6 @@ type mdRenderer struct {
 // markdown renders CommonMark text in o.Width cells; the first line starts
 // with first and every other line with rest.
 func markdown(src string, o Options, first, rest []span) []Line {
-	if !o.Placeholders { // which show a sequence's own bytes, and all after it
-		o.esc = o.esc.closed()
-	}
 	r := &mdRenderer{src: []byte(src), g: o.glyphs(), width: o.width(), o: o}
 	doc := md.Parser().Parse(text.NewReader(r.src))
 	lines := r.blocks(doc, first, rest, false, 0)
@@ -525,7 +522,7 @@ func (r *mdRenderer) edge(n ast.Node, last bool) (rune, bool) {
 			// alone when the label is the URL, `<url>` for an empty label.
 			// The label's own first character is its children's.
 			label := sanitize.Block(r.o.expand(r.label(n))).String()
-			dest := r.o.restore(unescape(n.Destination))
+			dest := r.o.restoreDest(unescape(n.Destination))
 			if last || linkForm(label, sanitize.URL(dest), dest) != linkLabel {
 				var b strings.Builder
 				for _, sp := range link([]span{{label, 0}}, unescape(n.Destination), 0, r.o) {
@@ -603,27 +600,6 @@ func codeText(n *ast.CodeSpan, src []byte) string {
 	return strings.ReplaceAll(b.String(), "\n", " ")
 }
 
-// closed is em with each sequence that is open where it ends (a lone ESC, a
-// control string with no terminator, a CSI or an nF escape with no final
-// byte) as a whole one, which sanitize draws as the same one ␛. Markdown
-// can draw what ended an open one in the source as something else: a line
-// end in code as a space, `&#10;` in code or a URL as written. Put back
-// open, the sequence would then take in the text after it (design §9.1).
-func (em *escMarks) closed() *escMarks {
-	if em == nil {
-		return nil
-	}
-	seqs := make([]string, len(em.seqs))
-	for i, q := range em.seqs {
-		// `~` goes on or ends every open sequence.
-		if sanitize.EscapeLen(q+"~", 0) != len(q) {
-			q = "\x1b[m"
-		}
-		seqs[i] = q
-	}
-	return &escMarks{r: em.r, seqs: seqs}
-}
-
 func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 	switch n := n.(type) {
 	case *ast.String:
@@ -673,7 +649,7 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		}
 		// goldmark keeps a destination's escapes and references; its HTML
 		// writer resolves them, so this does too (CommonMark 6.1, 6.2).
-		dest := r.o.restore(unescape(n.Destination))
+		dest := r.o.restoreDest(unescape(n.Destination))
 		return append(append(alt, span{" ", a}), r.o.bracketURL(sanitize.URL(dest), dest, a)...)
 	default:
 		if n.HasChildren() {
