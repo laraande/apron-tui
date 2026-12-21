@@ -35,6 +35,10 @@ func FuzzBody(f *testing.F) {
 		"&#x9d;title\n*@bob* &#x9d;\\&#7; end", "&#x9d;title\n*@bob* &#x9b;\\&#27;]0;x",
 		"&#x9d;title\nmore \\&#7; end &#x9d;\\&#7; *@bob*", "&#x9d;\\&#7;&#x9d;\\&#7;&#x9d;\\&#7;",
 		"&#x9d;\\&#10;&#x9d;\\&#10;\n\\&#7;",
+		"`a \x1b]0;t\n@bob b` c", "`a &#27;]0;t\n@bob b` c", "`a \u009dt\nb \u0090u\nc`",
+		"[`a \x1b]0;t\nb`](https://e.example/)", "`a \x1b]0;t\nu\x07 b`",
+		"`x \x1b\n$(rm)`", "`x &#27;(\n@bob y`", "`a \x1b]0;t \x1b\nb c`", "`a &#27;]0;t&#10;@bob b`",
+		"```\na &#27;]0;t&#10;@bob b\n```", "https://e.example/\x1b]0;t&#10;@bob b", "`a &#27;[1&#x85;@bob b`",
 	} {
 		f.Add(c, uint8(30))
 	}

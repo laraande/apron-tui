@@ -88,6 +88,9 @@ type mdRenderer struct {
 // markdown renders CommonMark text in o.Width cells; the first line starts
 // with first and every other line with rest.
 func markdown(src string, o Options, first, rest []span) []Line {
+	if !o.Placeholders { // which show a sequence's own bytes, and all after it
+		o.esc = o.esc.closed()
+	}
 	r := &mdRenderer{src: []byte(src), g: o.glyphs(), width: o.width(), o: o}
 	doc := md.Parser().Parse(text.NewReader(r.src))
 	lines := r.blocks(doc, first, rest, false, 0)
@@ -568,15 +571,7 @@ func (r *mdRenderer) label(n ast.Node) string {
 		case *ast.CodeSpan:
 			// The ticks and the code, as inline draws them (link() keeps
 			// both in the label it compares with the URL).
-			var code strings.Builder
-			for k := c.FirstChild(); k != nil; k = k.NextSibling() {
-				if t, ok := k.(*ast.Text); ok {
-					code.Write(t.Segment.Value(r.src))
-				} else if s, ok := k.(*ast.String); ok {
-					code.Write(s.Value)
-				}
-			}
-			b.WriteString("`" + strings.ReplaceAll(code.String(), "\n", " ") + "`")
+			b.WriteString("`" + codeText(c, r.src) + "`")
 			return ast.WalkSkipChildren, nil
 		case *ast.Text:
 			v := c.Segment.Value(r.src)
@@ -593,6 +588,41 @@ func (r *mdRenderer) label(n ast.Node) string {
 	return b.String()
 }
 
+// codeText is the text of the code span n, each line end in it a space
+// (CommonMark 6.1).
+func codeText(n *ast.CodeSpan, src []byte) string {
+	var b strings.Builder
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		if t, ok := c.(*ast.Text); ok {
+			b.Write(t.Segment.Value(src))
+		} else if s, ok := c.(*ast.String); ok {
+			b.Write(s.Value)
+		}
+	}
+	return strings.ReplaceAll(b.String(), "\n", " ")
+}
+
+// closed is em with each sequence that is open where it ends (a lone ESC, a
+// control string with no terminator, a CSI or an nF escape with no final
+// byte) as a whole one, which sanitize draws as the same one ␛. Markdown
+// can draw what ended an open one in the source as something else: a line
+// end in code as a space, `&#10;` in code or a URL as written. Put back
+// open, the sequence would then take in the text after it (design §9.1).
+func (em *escMarks) closed() *escMarks {
+	if em == nil {
+		return nil
+	}
+	seqs := make([]string, len(em.seqs))
+	for i, q := range em.seqs {
+		// `~` goes on or ends every open sequence.
+		if sanitize.EscapeLen(q+"~", 0) != len(q) {
+			q = "\x1b[m"
+		}
+		seqs[i] = q
+	}
+	return &escMarks{r: em.r, seqs: seqs}
+}
+
 func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 	switch n := n.(type) {
 	case *ast.String:
@@ -600,20 +630,10 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		sp, r.prev = r.o.blockAfter(r.prev, string(n.Value), a)
 		return sp
 	case *ast.CodeSpan:
-		var b strings.Builder
-		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
-			if t, ok := c.(*ast.Text); ok {
-				b.Write(t.Segment.Value(r.src))
-			} else if s, ok := c.(*ast.String); ok {
-				b.Write(s.Value)
-			}
-		}
 		r.prev = "" // our tick comes before and after the code
 		defer func() { r.prev = "" }()
 		tick := span{"`", a | attrMark | attrCode}
-		// CommonMark 6.1: a line ending inside a code span is a space.
-		code := strings.ReplaceAll(b.String(), "\n", " ")
-		return append(append([]span{tick}, r.o.block(code, a|attrCode)...), tick)
+		return append(append([]span{tick}, r.o.block(codeText(n, r.src), a|attrCode)...), tick)
 	case *ast.Emphasis:
 		if n.Level >= 2 {
 			return r.inlines(n, a|attrBold)
