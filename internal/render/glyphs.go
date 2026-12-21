@@ -22,10 +22,10 @@ type Options struct {
 	// quote and the embeds' labels do not show them.
 	Placeholders bool
 	// held is what stands in for a lone \r and a NUL in markdown with
-	// Placeholders (hold, markdown.go).
+	// Placeholders (hold, escapes.go).
 	held held
 	// esc is the escape sequences that stand as markers in markdown
-	// (markEscapes, markdown.go).
+	// (markEscapes, escapes.go).
 	esc *escMarks
 	// men is the mentions of the message drawn (Body sets it; View, the
 	// reply quote and Markdown draw none, B6).
