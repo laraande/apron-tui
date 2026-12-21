@@ -13,10 +13,10 @@ import (
 // width.
 const minContent = 4
 
-// tabStop is the distance between tab stops. A tab is expanded to spaces
+// TabStop is the distance between tab stops. A tab is expanded to spaces
 // here, from our own width table, since the terminal's tab stops would not
 // match the gutter.
-const tabStop = 4
+const TabStop = 4
 
 type wrapMode int
 
@@ -82,7 +82,7 @@ func expandTabs(runs []span) []span {
 		var b strings.Builder
 		sanitize.Clusters(r.text, func(c string, w int) bool {
 			if c == "\t" {
-				n := tabStop - col%tabStop
+				n := TabStop - col%TabStop
 				b.WriteString(strings.Repeat(" ", n))
 				col += n
 				return true

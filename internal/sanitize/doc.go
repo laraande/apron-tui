@@ -7,10 +7,14 @@
 //   - [Block]: multi-line text (message text, descriptions, welcome);
 //   - [BlockShown]: message text as [Block] makes it, with what Block
 //     removes shown as placeholders (the view overlay, §8.6);
-//   - [URL]: every URL that is shown, opened, or copied (§9.3).
+//   - [URL]: every URL that is shown, opened, or copied (§9.3);
+//   - [Load]: message text that the EDIT mode puts into the input (N177).
 //
-// They return [Safe], a type that only this package can construct, so an
-// unsanitized string does not compile into a draw call. [Outgoing] cleans text
+// Line, Ident and Block return [Safe], a type that only this package can
+// construct, so an unsanitized string does not compile into a draw call;
+// BlockShown returns a []Piece, and URL returns a
+// [Link]. Load returns a plain string, because its text goes into the
+// input, not to the screen: the input draws it through [Line]. [Outgoing] cleans text
 // that the user sends, and [Key] gives the collision key that look-alike names
 // and IDs are compared under (§9.2).
 //

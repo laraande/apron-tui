@@ -272,6 +272,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N174 | What a save sends as `body.mentions`: the new text's mentions, or the snapshot's kept (§4.4, §3.5.5, A.3) | upstream | M3 | `TestN174_EditMentionsFromNewText` | open, interim; the user, 2026-12-20 (M3.5a2, B8): the mentions of the new text by a post's rule (M3.3a1), the list replacing the snapshot's; found in the M3.5a2 spec review, 2026-12-20; decided by the user, 2026-12-20: the new text only, snapshot mentions without a token dropped; not yet seen on apron-go/11 or the demo |
 | N175 | Whose messages a client may save (edit, delete, move): the spec does not say (§4.4) | upstream | M3 | `TestN175_OwnMessagesOnly`, `TestN175_MoveLeftToServer` | open, interim; the user, 2026-12-20 (M3.5a3, B15): your own messages only (`can't edit someone else's message`, `can't delete someone else's message`), any other case left to the server's `denied`; M3.5a4, B2 (the user, 2026-12-20): `M` is tried on anyone's message, the server decides and its `denied` is the failure row; found in the M3.5a3 reviews, 2026-12-20; not yet seen on apron-go/11 or the demo |
 | N176 | A move the server answers with a result and does not do: the message stays in its room (§4.4) | upstream | M3 | `TestN176_KeptInRoomWarns`, `TestMoveDoneAfterLeaving` | open, interim; the user, 2026-12-20 (M3.5a4, B9, B10): the bar warns `not moved: the server kept the message in #design` when the message is still in the watched room's view 2 s after the answer (after you left the room it says `moved to`); read from aprond's code (`aprond/messages.go`, a shared-text editor's move under `ext:editors`), not observed; not yet seen on apron-go/11 or the demo |
+| N177 | An edit loads a message's text with its tabs and without what it can't hold (§4.4) | ours | M3 | `TestN177_EditLoadKeepsTabsDropsEscapes` | open, interim; decided by the user, 2026-12-21 (fix-edit-load-keeps-tabs): `e` loads `body.text` with only removals (escape sequences, controls, bidi controls, U+FEFF, prepended concatenation marks such as U+0600) and line ends made `\n` (`\r\n`, a lone `\r`, U+2028/2029), no `␛` or `◌`; a tab stays and is drawn to the next stop of 4 from its row's start; a tab typed or pasted stays a space; the bar warns `hidden characters removed` once when the load differs in more than line ends; found in the spec review of M3.5a2 |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5746,6 +5747,42 @@ else's message.
   shared-text editor keeps the message's room), not observed.
 - Code and tests: `internal/ui/move.go` (`movedSettle`);
   `TestN176_KeptInRoomWarns`, `TestMoveDoneAfterLeaving`.
+
+### N177. An edit loads a message's text with its tabs and without what it can't hold (§4.4)
+
+§4.4 has a save carry the whole `body.text`, so what `e` loads into the
+input is what a changed save writes for every reader. The spec has no
+say on how a client prepares the text.
+
+- Decision (ours, the user, 2026-12-21): the load only removes, but for
+  line ends: escape sequences whole, controls other than line breaks and
+  tabs, bidi controls (N1), U+FEFF, the prepended concatenation marks
+  (U+0600 to U+0605, U+06DD, U+070F, U+08E2 and their kind), marks past
+  the limit,
+  and a character that would join a cluster after it at a line's end,
+  with nothing put in their place (no `␛`, no `◌`); `\r\n`, a lone `\r`,
+  U+2028 and U+2029 are each one line break. A tab stays a tab and the
+  input draws it to the next stop of 4 columns, counted from the start
+  of the input's row (the message pane counts from its own runs, so on
+  a wrapped row the two may differ). A tab typed or pasted is still one
+  space (S-M11), and so is one in a save's text that `e` puts back into
+  the input as a draft (a save whose message the view lacks). When the
+  load differs from `body.text` in more than its line ends (the pane
+  draws `\r\n`, U+2028 and U+2029 as breaks, not a lone `\r`, but the
+  input shows all four, so nothing hidden is removed) the status bar
+  warns once, `hidden characters removed`, unless `too long to edit here`
+  or the warning that a discarded save may have been written says
+  something else.
+- Cost: a message with an escape sequence, or with a prepended
+  concatenation mark that other clients may draw, is saved without it
+  after a changed edit, for every reader; the warning says so at the
+  start, in words that call it hidden.
+- Code and tests: `sanitize.Load`, `internal/ui/edit.go` (`cleanLoad`,
+  `startEdit`), `internal/ui/input.go` (`inputLayout`, `dimRange`);
+  `TestN177_EditLoadKeepsTabsDropsEscapes`, `TestEditLoadAddsNoBaseMark`,
+  `TestInputDrawsTab`, `TestInputDrawAgreesWithLayout`,
+  `TestEditLoadOtherRoutes`, `TestEditLoadLineEndsNoNote`, `FuzzLoad`,
+  `FuzzInputLayoutLoaded`.
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 

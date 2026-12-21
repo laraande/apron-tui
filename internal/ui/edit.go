@@ -250,10 +250,24 @@ func (m *Shell) upEdit() (tea.Cmd, bool) {
 	return nil, false
 }
 
-// cleanLoad is a text as the input takes it (B3): through Block and the
-// input's cleaning, so that no bidi control or other removed character is
-// in the input.
-func cleanLoad(text string) []rune { return []rune(cleanTyped(sanitize.Block(text).String())) }
+// cleanLoad is a message's text as the EDIT mode puts it into the input
+// (B3; fix-edit-load-keeps-tabs F1): only removals, so that a save writes
+// nothing the user did not type. Tabs stay; the input draws them (F3).
+func cleanLoad(text string) []rune { return []rune(sanitize.Load(text)) }
+
+// cleanDraftText is a text as a draft takes it (S-M11): through Block and
+// the input's cleaning, for the text of a save, pending or failed, that
+// goes into the input as a draft and not as an edit (saveToDraft, B12): a
+// tab it holds becomes a space, as in any draft (F4).
+func cleanDraftText(text string) []rune {
+	return []rune(cleanTyped(sanitize.Block(text).String()))
+}
+
+// oneLineEnd turns each line end Load turns into \n (\r\n, a lone \r,
+// U+2028, U+2029) into \n, as Load does. The pane draws \r\n, U+2028 and
+// U+2029 as breaks; a lone \r it does not show (Block removes it), but the
+// input shows it as a break, so no hidden text is removed.
+var oneLineEnd = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\u2028", "\n", "\u2029", "\n")
 
 // startEdit opens the EDIT mode on the message of item it with text as the
 // source (B3) and base as the snapshot its save is judged against (B8); a
@@ -265,12 +279,18 @@ func (m *Shell) startEdit(it *item, text string, base store.Message) tea.Cmd {
 		return m.say("too long to edit here", stWarn)
 	}
 	cur, _ := bodyText(it.m.Body)
+	var note tea.Cmd
+	if string(back) != oneLineEnd.Replace(text) {
+		// F2: the load removed or changed something other than a line
+		// end (each of which the input shows as a break); say so once.
+		note = m.say("hidden characters removed", stWarn)
+	}
 	m.edit = &editDraft{base: base, loaded: string(cleanLoad(cur)), aside: draftState{m.draft, m.back, m.reply, nil}}
 	m.draft, m.back, m.inTop, m.reply = slices.Clone(back), 0, 0, nil
 	m.walk = histWalk{}
 	m.comp.closed = false
 	m.toInput()
-	return nil
+	return note
 }
 
 // saveAgain is `e edit again` on a save's row, or `e` on a message with a
@@ -352,7 +372,7 @@ func (m *Shell) itemOf(id store.LogID) *item {
 // the save leaves the outbox and its text goes into the input before the
 // draft, as editRow does an unsent post's.
 func (m *Shell) saveToDraft(e client.OutboxEntry) tea.Cmd {
-	back := cleanLoad(e.Save.Text)
+	back := cleanDraftText(e.Save.Text)
 	if len(back) > 0 && back[0] == '/' {
 		back = append([]rune{'/'}, back...) // message text: Enter posts it as one (as editRow does)
 	}
