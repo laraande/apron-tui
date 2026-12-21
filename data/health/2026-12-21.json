@@ -1,27 +1,27 @@
 {
  "date": "2026-12-21",
- "commit": "1c640d0b4ac10738a81b4faadd531b862cbf26d3",
+ "commit": "82bfcfe90de53b8a2dae3e97c7c50502ebaccb05",
  "lines": {
   "ci": 1478,
-  "docs": 50522,
+  "docs": 51027,
   "integration": 1024,
-  "production": 43945,
-  "testdata": 14106,
+  "production": 44405,
+  "testdata": 14226,
   "testinfra": 2687,
-  "tests": 97385,
+  "tests": 98614,
   "tooling": 18643,
-  "website": 18268
+  "website": 18543
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 18680,
-   "tests": 39758
+   "code": 19110,
+   "tests": 40925
   },
   {
    "path": "internal/client",
-   "code": 10432,
-   "tests": 28820
+   "code": 10462,
+   "tests": 28882
   },
   {
    "path": "cmd/apron-tui",
@@ -100,7 +100,7 @@
    "internal/ui/mouse.go:404,411"
   ],
   [
-   "internal/client/reaction.go:288,293",
+   "internal/client/reaction.go:289,294",
    "internal/client/saves.go:346,351"
   ],
   [
@@ -128,7 +128,7 @@
    "internal/render/links.go:312,317"
   ]
  ],
- "funcs": 2544,
+ "funcs": 2572,
  "avg_cyclo": 5.26,
  "hot": [
   {
@@ -147,7 +147,7 @@
    "score": 70,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:395"
+   "at": "internal/ui/statusbar.go:426"
   },
   {
    "score": 59,
@@ -198,22 +198,22 @@
    "at": "internal/ui/command.go:190"
   },
   {
-   "score": 55,
-   "pkg": "ui",
-   "func": "(*Shell).overlayComplete",
-   "at": "internal/ui/completion.go:764"
-  },
-  {
    "score": 51,
    "pkg": "ui",
    "func": "(*Shell).do",
-   "at": "internal/ui/keymap.go:135"
+   "at": "internal/ui/keymap.go:137"
   },
   {
    "score": 50,
    "pkg": "client",
    "func": "(*loop).liveRoomUpdate",
    "at": "internal/client/live.go:300"
+  },
+  {
+   "score": 49,
+   "pkg": "ui",
+   "func": "(*Shell).settle",
+   "at": "internal/ui/select.go:281"
   },
   {
    "score": 48,
@@ -232,12 +232,6 @@
    "pkg": "ui",
    "func": "(*Shell).layoutItems",
    "at": "internal/ui/pane.go:648"
-  },
-  {
-   "score": 47,
-   "pkg": "ui",
-   "func": "(*Shell).settle",
-   "at": "internal/ui/select.go:273"
   },
   {
    "score": 47,
