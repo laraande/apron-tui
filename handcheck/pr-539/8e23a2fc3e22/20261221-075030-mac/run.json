@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 539,
+  "head": "8e23a2fc3e224e8f15ae43b7f2b771ce27b02fbb",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "b6c247d6f10e00d3df428eb34344247171e2c01a",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-21T07:50:30-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/edit-load-tabs.hc",
+      "sha256": "a46dff089a3fa0eb67f54764ccd9af00786f87397074b212e05a497a24759bba",
+      "checks": [
+        {
+          "label": "e loads the tab: the input draws it as four columns, and says nothing",
+          "result": "pass"
+        },
+        {
+          "label": "a changed save shows the new text, no ␛ (the tab: tail, by hand)",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=539",
+  "published_by": "laraande"
+}
