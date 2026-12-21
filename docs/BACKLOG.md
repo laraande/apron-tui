@@ -1941,6 +1941,38 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   completion and Preferences boxes at narrow widths and in ASCII; the
   N116, completion and help tests); the item goes when the last one is.
 
+### An edit keeps the characters it did not change
+
+- **Kind:** enhancement
+- **What:** `e` loads a message's text through `sanitize.Load`, which
+  removes escape sequences, control and bidi characters and other
+  hidden characters, and a changed save sends the whole input (spec
+  4.4). So a save drops hidden characters the user never touched,
+  with the `hidden characters removed` note (N177, #539). The user
+  decided on 2026-12-21 that a client should not change a character
+  the user did not edit: a tab or hidden character another client
+  sent stays unless the user's edit removes it.
+- **Proposal:** rebuild the save from the original text. At load,
+  keep where each removed piece sat in the original. At save, compare
+  the loaded draft with the edited one, character by character, and
+  build the text to send from the original: unchanged stretches keep
+  their original bytes, hidden pieces included; changed stretches take
+  the user's text. A removed piece goes when the text on both sides of
+  it was deleted, and stays otherwise. Only the load and the save
+  change; the input still holds and draws only sanitized text, so
+  nothing unsafe reaches the screen. The note then goes, or says the
+  message holds hidden characters. First check what apron-web does on
+  an edit (its textarea likely keeps them): N177 is revisited, and the
+  answer follows the web client.
+- **Why later:** #539 fixed what a user sees (tabs, the stray `␛` and
+  `◌`); this keeps what they can't see, and has its own decision in
+  NOTES.md.
+- **Done when:** a changed save of a message with hidden characters
+  sends them back where the user didn't edit, and leaves out the ones
+  inside a deleted range; N177's answer and Tracker row are updated;
+  a property test (an edit of an unchanged stretch keeps its original
+  bytes) and a fuzz test of the rebuild pass.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
@@ -2227,28 +2259,30 @@ legacy-safe set (docs/DESIGN.md §8.3).
 - **Kind:** feature
 - **What:** a way to see what an edited message said before, from a
   message marked `(edited)`. (Asked on the M2.2d mockup, 2026-12-04.)
-- **Proposal:** keep the earlier versions a session sees, live or in a
-  history page, beside the record store: the store keeps only the latest
-  (the replay rule, docs/DESIGN.md §2.3), and its byte accounting
-  (DESIGN §4.6) would have to count them. Show them in the `v` view
-  overlay (M2.4) under the current text, oldest last, each with its time
-  from the record's `log_id`, sanitized like any message. Earlier
-  versions are records of their own in the log (spec 4.4), so history
-  returns them until the server compacts old history, which keeps only
-  the latest (spec 4.3.4); there is no request for one message's
-  versions, so the list holds only what was loaded, and says so. A
+- **Proposal:** fetch the versions when they are asked for, not kept
+  in the store. A message snapshot may carry `prev_log_id`, the
+  previous snapshot of the same message, and `history` with `after`
+  and `before` both set to it returns that one record (spec 4.3.1);
+  after a move, `prev_room_id` names the room to ask. Walk the chain
+  back from the current snapshot and show the texts in the `v` view
+  overlay (M2.4) under the current text, newest first, each with its
+  time from the record's `log_id`, sanitized like any message. The
+  walk stops, and the list says so, where a snapshot has no
+  `prev_log_id`, the server no longer has it (compaction keeps only
+  the latest, spec 4.3.4), or it is in a room you can't read. A
   deleted message shows none: its earlier versions may be redacted
   (spec 4.4), and showing them would undo the author's delete. N7
   applies: not every later version is an edit (an upload finishing, a
-  move), so the list shows the text changes only.
-- **Why later:** it needs M3.5's edits (the view overlay is in, #293),
-  and it adds memory per message. Whether a protocol request for a message's
-  versions is worth asking upstream is a question for NOTES.md when the
-  item is picked up.
-- **Done when:** `v` on an edited message lists the earlier texts the
-  session has, with their times; a deleted message lists none; the
-  versions count toward the store's byte budget and are evicted with it;
-  golden and hostile-data tests cover the list.
+  move), so the list shows the text changes only. (Asked again
+  2026-12-21, with the request to keep what an edit didn't touch: the
+  list shows what a save changed.)
+- **Why later:** it needs M3.5's edits (the view overlay is in, #293).
+  A server that sets no `prev_log_id` gets no list: a NOTES.md
+  question when the item is picked up.
+- **Done when:** `v` on an edited message lists its earlier texts
+  with their times, fetched on demand and not kept in the store; the
+  list says why it ends early; a deleted message lists none; golden,
+  fakeserver and hostile-data tests cover the list.
 
 ### Quieter `tail`: no `(updated)` line that repeats the last one
 
