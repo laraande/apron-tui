@@ -946,12 +946,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   note listing the table, with every rule #486's brief
   (`docs/briefs/fix-login-replace-ctrl-c.md`, F1 to F9) and NOTES N54,
   N55 and N59 decided, for the user to check.
+- **First step:** the flow moves to a package of its own (the
+  2026-12-20 repo health review, docs/health/2026-12-20-m3.4.md, #5):
+  `pageSignIn` and its methods leave `cmd/apron-tui` (`signin.go`,
+  `login.go`, `schemes.go`, about 2,400 lines) for
+  `internal/signin` *(planned)*, moves only, so `cmd` keeps the flags
+  and the UI's adapter (`signin_ui.go`); the cmd tests that drive
+  `loginEnv` move with it, and the archtest rule that only `out` prints
+  server data covers the new package. Then the rewrite happens there, with the
+  paste-input loop of the 2026-12-10 review's #3 (the "First" of
+  "Browser settings for the sign-in from inside the UI") inside it.
+  DESIGN §2's `internal/auth` row follows the move, and CLAUDE.md's
+  Layout line with the user's agreement.
 - **Why later:** the user chose it on 2026-12-20, to land #486 first; it
   rewrites the sign-in's key handling (about 400 to 600 lines) on the
   path conformance checks.
-- **Done when:** the sign-in has one key reader, a table test covers
-  every step × event cell, #486's tests pass unchanged, and `make
-  conform` passes.
+- **Done when:** the flow is in `internal/signin` *(planned)*, the
+  sign-in has one key reader, a table test covers every step × event
+  cell, #486's tests pass unchanged, `make conform` passes in both
+  modes, and the M2.3d hand check (the in-UI sign-in) passes.
 
 ### End-to-end sign-in tests with a browser
 
@@ -1641,30 +1654,33 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the diagram matches `go list`, and the test fails on an
   import a package's list does not hold.
 
-### Refactors at the start of three M3 slices
+### The outbox's step in named steps, a write's end in its write
 
 - **Kind:** chore
-- **What:** from the 2026-12-15 repo health review
-  (docs/health/2026-12-15-m2.md), three refactors, each the first
-  commit of the M3 slice that needs it (or in its brief). #1, the
-  binding table as the one list of commands, is done (M3.1b1); two are
-  left:
-  - **#3, the M3 slice with the typing line or idle status, whichever
-    is first:** `(*Shell).fitStatus` (statusbar.go, cognitive complexity
-    63) as a list of parts, each with its text, style, the least it may
-    be cut to and its place in the drop order, and one loop that drops
-    and cuts by that order (DESIGN §8.1's priority order).
-  - **#4, M3's replies slice:** `(*paneData).build` (pane.go, 52) in
-    named steps (items from the view's rows, owners of names, notices
-    and outbox rows merged in, the cache trim), and a reply target
-    parsed once and kept in the `log_id` cache instead of unmarshalled
-    on every build and draw.
-- **Why later:** each is due with the slice that next changes that
-  code, so it is reviewed with a reason to read it; the slice decides
-  the shape (the typing part, a reply's quote).
-- **Done when:** #3 and #4 are in, their goldens and tests unchanged
-  (status bar at narrow widths and in ASCII, pane); the item goes
-  when the last one is.
+- **What:** from the 2026-12-20 repo health review
+  (docs/health/2026-12-20-m3.4.md, #1). `(*loop).writable`
+  (outbox.go, cognitive complexity 89) runs DESIGN §5.4 for each
+  queue's head, but writes each outcome out by hand, and each write
+  type is told apart by type tests (`e.command()`, `e.name()`,
+  `e.membership()`, `isCommandWrite`, `isNameWrite`,
+  `isMembershipWrite`, `isRoomsWrite`) in `writable`'s step 1 and in
+  `outboxReplyLocked`.
+- **Proposal:** a function from an entry to an outcome (skip, done, fail
+  with a cause, write, take again) in named steps in §5.4's order, and
+  one loop that applies the outcome. The `write` interface gets the
+  write's end: how its result and its error end it (`endsOnError`, the
+  `CommandDone`, `NameDone`, `MembershipDone`, `RoomSetDone` and
+  `MemberDone` it reports, what runs after), in place of the type
+  tests. Then the file split (the types and the Session methods, the
+  step, the replies, the identity changes), and `client/doc.go`'s Files
+  list and outbox bullet brought up to date (ten files missing).
+- **When:** its own refactor PR after M3.5a4 (the last slice that
+  changes how the save write is used) and before M3.6a, which adds the
+  `reactions` write (docs/PLAN.md, M3.6).
+- **Done when:** a new write is one type with no type test elsewhere;
+  the outbox unit and integration tests, the N4, N113, N141, N143 and
+  N146 tests and the save fixtures pass unchanged; the spec-architect
+  review (reconnects) has run.
 
 ### Tests the M2 code review found missing
 
@@ -1881,12 +1897,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   commands, server requests, retries, prompts), read by every action
   before it starts; a test walks every action through every state, so
   a new command can't miss the gate.
+- **Second commit:** what a state ends, beside what it allows (the
+  2026-12-20 repo health review, docs/health/2026-12-20-m3.4.md, #2).
+  Six UI waits (the `/join` lines, the join follow, the create checks,
+  the command list's ask, the status asks and their notice, the in-UI
+  sign-in's follow) each end on their own list of states
+  (`createState`, `joinState`, `joinsState`, `onState`, `askingEnds`,
+  `askingNoticeEnds`, `followState`), and the account changes repeat
+  the lists. Each wait gets an `end(cause)` (the connection lost,
+  signed out, closed, another account), the waits are listed in one
+  place, and `(*Shell).event` calls one step per cause.
 - **Why later:** a refactor beside the M3 slices; the step-back
   review of 2026-12-20 agreed it as a planned chore, before more
-  low-severity fixes of the same kind.
+  low-severity fixes of the same kind; the waits' half before M3.7a,
+  whose `/thread` adds a create check.
 - **Done when:** every action asks the table, the walk test passes,
   and the two Bugs entries above are fixed by it or closed with a
-  test that shows them gone.
+  test that shows them gone; every wait ends through its `end(cause)`,
+  its B- and F-numbered tests pass unchanged, and the M2.3d hand check
+  (the in-UI sign-in's follow) passes.
 
 ### One bounded reader for the files the commands read
 
@@ -1946,10 +1975,52 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   documented difference (the escape cut at a line break,
   `TestMarkdownEscapeReferenceCutReadLater`, which the user rated low
   on 2026-12-20) is an exemption the test names, not a failure.
+- **First commit:** the escape pre-pass in a file of its own (the
+  2026-12-20 repo health review, docs/health/2026-12-20-m3.4.md, #6):
+  the second half of `render/markdown.go` (`hold`, `markEscapes`,
+  `scanEscapes`, the views and cursors, `controlView`, `expand` and
+  `restore`) moves to `render/escapes.go`, moves only, so the fuzz
+  test's reviewer finds the pass in one file.
 - **Why later:** agreed at the step-back review of 2026-12-20, so the
   next spelling is found by the fuzz test, not by a review.
-- **Done when:** the fuzz test runs in `go test` with its committed
-  seeds, and what it finds is fixed or filed.
+- **Done when:** the pass is in `render/escapes.go` with the markdown
+  goldens and `FuzzBody` unchanged, the fuzz test runs in `go test`
+  with its committed seeds, and what it finds is fixed or filed.
+
+### Refactors at the start of three M3 slices
+
+- **Kind:** chore
+- **What:** refactors from the repo health reviews, each the first
+  commit of the M3 slice that needs it (or in its brief). Of the
+  2026-12-15 review's (docs/health/2026-12-15-m2.md), #1 (M3.1b1) and
+  #4 (M3.4a1, #482) are done; left:
+  - **2026-12-15 #3, M3.9a (the typing line or idle status, whichever
+    is first):** `(*Shell).fitStatus` (statusbar.go, cognitive
+    complexity 63) as a list of parts, each with its text, style, the
+    least it may be cut to and its place in the drop order, and one loop
+    that drops and cuts by that order (DESIGN §8.1's priority order).
+  - **2026-12-20 #4, M3.6a (before the `+` picker):** one box for
+    overlays and popups (docs/health/2026-12-20-m3.4.md). `drawOverlay`
+    (help.go), `drawPopup` (switcher.go), the mute menu (mute.go) and
+    the completion popup (completion.go) each draw a framed box with
+    their own `over` closure, corners and geometry type; one `box`
+    (place and size) with one draw step that takes a title, a footer and
+    the rows, and `overlayComplete` (55) split into its layout, its row
+    line and the frame.
+  - **2026-12-20 #3, M3.7a (or the first slice before it that adds a
+    slash command):** the command row says what it falls back on. Which
+    local command goes to the server as a `command` when its capability
+    is missing (N116) is written twice beside the binding table:
+    `localMaySend` and `localRow`'s name lists (input.go). The row
+    (bindings.go) gets a field for its fallback (`rooms`, `status`, the
+    `/help` rule) and both derive from it.
+- **Why later:** each is due with the slice that next changes that
+  code, so it is reviewed with a reason to read it; the slice decides
+  the shape (the typing part, the picker, a new slash command).
+- **Done when:** the three are in, their goldens and tests unchanged
+  (status bar at narrow widths and in ASCII; help, switcher, mute,
+  completion and Preferences boxes at narrow widths and in ASCII; the
+  N116, completion and help tests); the item goes when the last one is.
 
 ## When the phone can reach the Pi
 

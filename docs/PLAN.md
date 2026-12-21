@@ -621,6 +621,11 @@ out. Item numbers are those of "Design coverage", M3.
 
 ### M3.6: reactions
 
+Before a, in its own refactor PR after M3.5a4: the outbox's step in
+named steps, a write's end in its write (docs/BACKLOG.md, from the
+2026-12-20 repo health review, #1), so `reactions` is one new write
+type.
+
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **M3.6a** reactions | The `+` picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; `:` searches, `:100` picks no recent; a queued reaction applies to the current set. Mockup first | item 7 (`:100`) [V-UX-10]; item 5 (reaction) [P-M2]; item 12 (the picker golden) [UX-16]; item 19 (`reactions.json`) | planned | |
