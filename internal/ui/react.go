@@ -868,7 +868,8 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 }
 
 // reactWhat is `adding 👍` or `removing 👍`: the intent's emoji as the
-// session holds it, drawn as text (sanitize.Line keeps its joiners).
+// session holds it, drawn as text (sanitize.Line keeps its joiners), a
+// long key cut as the picker cuts it.
 func (m *Shell) reactWhat(e client.OutboxEntry) string {
 	r := e.React
 	verb, emoji := "adding", ""
@@ -878,7 +879,7 @@ func (m *Shell) reactWhat(e client.OutboxEntry) string {
 	case len(r.Removes) > 0:
 		verb, emoji = "removing", r.Removes[0]
 	}
-	return verb + " " + sanitize.Line(emoji).String()
+	return verb + " " + cutCells(sanitize.Line(emoji), reactKeyCells, m.glyphs().ell).String()
 }
 
 // reactHeld reports whether the room's view holds the message of reaction e
