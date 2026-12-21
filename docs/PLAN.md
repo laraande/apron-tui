@@ -617,10 +617,15 @@ Before a, in their own refactor PRs after M3.5a4: the outbox's step in
 named steps, a write's end in its write, and the outbox in four files,
 so `reactions` is one new write type: done (#532, #533).
 
-Agreed 2026-12-20 (the user), at the increment's start: two slices,
-one PR each, in the table's order. a1 builds the reaction write in the
-client, with no UI; a2 the `+` picker. One mockup, in a2's PR:
-`docs/mockups/m3.6-reactions.html` *(planned)*.
+Before a2, in its own refactor PR (the user, 2026-12-21, at a2's
+brief): one box for overlays and popups (BACKLOG, the 2026-12-20
+health review's #4). a2 was split at its brief: the `:` search is a3.
+
+Agreed 2026-12-20 (the user), at the increment's start: two slices
+(three since a2's split, below), one PR each, in the table's order.
+a1 builds the reaction write in the client, with no UI; a2 the `+`
+picker, a3 its `:` search. One mockup, in a2's PR:
+`docs/mockups/m3.6-reactions.html`.
 Decisions agreed with the slice list (2026-12-20): `+` in selection
 mode on any message, your own too, not on a tombstone, notice, unsent
 post or state row (`can't react to a deleted message`, `this server
@@ -639,8 +644,9 @@ row still opens the `v` view.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** reaction write | The outbox's reaction write (DESIGN §5.4): an intent of adds and removes, applied to my set when written (spec 4.7, the complete set); step 1 holds; my set cut at the emoji cap, or counted and not kept, fails (N37); a tombstone fails `changed meanwhile` (N171); the set sent counts until its record arrives (N178); never written without `reactions`. No UI | item 5 (reaction) [P-M2]; item 19 (`reactions.json`) | in review; brief `docs/briefs/M3.6a1.md`; closes item 5 (reaction), item 19 (`reactions.json`) | #535 |
-| **a2** `+` picker | After a1. The `+` picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; `:` searches, `:100` picks no recent; the adding and removing rows, the failures' words; `+` hidden in the help without `reactions`. Mockup first; its first commit the one box for overlays and popups (BACKLOG, the 2026-12-20 health review's #4) | item 7 (`:100`) [V-UX-10]; item 12 (the picker golden) [UX-16] | planned | #534 |
+| **a1** reaction write | The outbox's reaction write (DESIGN §5.4): an intent of adds and removes, applied to my set when written (spec 4.7, the complete set); step 1 holds; my set cut at the emoji cap, or counted and not kept, fails (N37); a tombstone fails `changed meanwhile` (N171); the set sent counts until its record arrives (N178); never written without `reactions`. No UI | item 5 (reaction) [P-M2]; item 19 (`reactions.json`) | done; brief `docs/briefs/M3.6a1.md`; closes item 5 (reaction), item 19 (`reactions.json`) | #535 |
+| **a2** `+` picker | After a1 and the box refactor. `+` opens the picker (DESIGN §8.6): recent emojis on `1`–`5`, kept in memory for the run; your own marked; the adding and removing rows, the failures' words; `+` hidden in the help without `reactions`. Mockup first | item 12 (the picker golden) [UX-16] | in progress (m3/react-picker) | #534 |
+| **a3** `:` search | After a2. `:` in the picker searches gemoji's names (M3.1c3's table), prefix matches then substring, at most 8; the message's own reactions first, keys as text; digits after `:` search, so `:100` picks no recent; a `no match` row | item 7 (`:100`) [V-UX-10] | planned | - |
 
 ## Planned: M3.7 to M3.11
 
@@ -888,7 +894,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13]; `/keys`
    opens the help and the help lists the commands that run locally (rows
    with a `run`).
-   (M3.1b2 `/help`, `/keys`; M3.6a2 `:100`) `/help`, `/keys`: done #368.
+   (M3.1b2 `/help`, `/keys`; M3.6a3 `:100`) `/help`, `/keys`: done #368.
 8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.10a)
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
    (M3.1c2 completion; M3.5a2 edit load; M3.7a thread prefill) Completion: done
