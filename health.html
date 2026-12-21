@@ -157,7 +157,7 @@ td.miss{padding:5px 8px}
 <h2>Since 19 Dec</h2>
 <ul class="changes">
  <li><code>(*mentionCtx).scan</code> passed cognitive complexity 40 (now 59): <code>internal/render/mention.go:264</code>.</li>
- <li><code>scanEscapes</code> passed cognitive complexity 40 (now 46): <code>internal/render/markdown.go:985</code>. <a href="health/2026-12-20-m3.4.html#rec-6">Recommendation 6</a> covers it.</li>
+ <li><code>scanEscapes</code> passed cognitive complexity 40 (now 46): <code>internal/render/markdown.go:985</code>.</li>
  <li><code>(*loop).outboxReplyLocked</code> passed cognitive complexity 40 (now 42): <code>internal/client/outbox.go:1285</code>.</li>
  <li>A new clone group: <code>internal/render/markdown.go:572,578</code> and <code>internal/render/markdown.go:604,610</code>.</li>
  <li>A new clone group: <code>internal/render/links.go:166,171</code> and <code>internal/render/links.go:312,317</code>.</li>
@@ -197,7 +197,7 @@ td.miss{padding:5px 8px}
 <h2>Hot spots</h2>
 <table><thead><tr><th>Function</th><th>Where</th><th class="n">Complexity</th><th>Review</th></tr></thead><tbody>
 <tr><td><code>(*Shell).prefsRows</code></td><td><code>internal/ui/prefs.go:239</code></td><td class="n">106</td><td></td></tr>
-<tr><td><code>(*loop).writable</code></td><td><code>internal/client/outbox.go:869</code></td><td class="n">89</td><td><a href="health/2026-12-20-m3.4.html#rec-1">1, open</a></td></tr>
+<tr><td><code>(*loop).writable</code></td><td><code>internal/client/outbox.go:869</code></td><td class="n">89</td><td></td></tr>
 <tr><td><code>(*pageSignIn).wait</code></td><td><code>cmd/apron-tui/signin.go:723</code></td><td class="n">70</td><td></td></tr>
 <tr><td><code>(*Shell).fitStatus</code></td><td><code>internal/ui/statusbar.go:387</code></td><td class="n">63</td><td></td></tr>
 <tr><td><code>(*sidebar).capListing</code></td><td><code>internal/client/roomlist.go:203</code></td><td class="n">59</td><td></td></tr>
@@ -213,7 +213,7 @@ td.miss{padding:5px 8px}
 <tr><td><code>(*Session).syncUnread</code></td><td><code>internal/client/unread.go:779</code></td><td class="n">47</td><td></td></tr>
 <tr><td><code>(*Shell).layoutItems</code></td><td><code>internal/ui/pane.go:648</code></td><td class="n">47</td><td></td></tr>
 <tr><td><code>(*Shell).settle</code></td><td><code>internal/ui/select.go:273</code></td><td class="n">47</td><td></td></tr>
-<tr><td><code>scanEscapes</code></td><td><code>internal/render/markdown.go:985</code></td><td class="n">46</td><td><a href="health/2026-12-20-m3.4.html#rec-6">6, open</a></td></tr>
+<tr><td><code>scanEscapes</code></td><td><code>internal/render/markdown.go:985</code></td><td class="n">46</td><td></td></tr>
 <tr><td><code>(*Shell).do</code></td><td><code>internal/ui/keymap.go:135</code></td><td class="n">46</td><td></td></tr>
 <tr><td><code>(*Shell).switchList</code></td><td><code>internal/ui/switcher.go:228</code></td><td class="n">46</td><td></td></tr>
 <tr><td><code>(*Store).evictSteps</code></td><td><code>internal/store/limits.go:383</code></td><td class="n">44</td><td></td></tr>
@@ -224,7 +224,7 @@ td.miss{padding:5px 8px}
 <aside>
 <section>
  <h2>Reviews</h2>
- <ul><li><a href="health/2026-12-20-m3.4.html">2026-12-20, after M3.4</a> <span class="tag now">6 open</span></li><li><a href="health/2026-12-15-m2.html">2026-12-15, the M2 → M3 boundary</a></li><li><a href="health/2026-12-10-m2.4.html">2026-12-10, during M2.4</a></li><li><a href="health/2026-12-04-m2.2.html">2026-12-04, during M2.2</a> <span class="tag now">6 open</span></li></ul>
+ <ul><li><a href="health/2026-12-20-m3.4.html">2026-12-20, after M3.4</a></li><li><a href="health/2026-12-15-m2.html">2026-12-15, the M2 → M3 boundary</a></li><li><a href="health/2026-12-10-m2.4.html">2026-12-10, during M2.4</a></li><li><a href="health/2026-12-04-m2.2.html">2026-12-04, during M2.2</a> <span class="tag now">6 open</span></li></ul>
  <p style="margin-top:8px">A review is done at each move between milestones, or when asked: "run the repo health review".</p>
 </section>
 <section>
