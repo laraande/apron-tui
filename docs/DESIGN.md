@@ -1105,7 +1105,18 @@ decision 3, D-M3). A post is the first and the default; each other write
 joins with the slice that adds it, as a write that says its method, the
 queue it waits in (its room), whether it creates or sets state, the
 "already holds" and "changed meanwhile" check below, and how its params
-are built from the current state (`internal/client/outbox.go`). A
+are built from the current state (`internal/client/outbox.go`). A write
+also says what is particular to it, so that the outbox's step and its
+replies never tell the writes apart by their types (the `write` interface
+and the interfaces beside it in `internal/client/outbox.go`). Among them:
+how its result ends it and, for a write that an error answer ends (a save's
+error fails its entry instead), how that error ends it; how an "already
+holds" ends it; the event each reports, if any, and what runs once the lock
+is released; its capability and the lowest apron version it needs; whether
+its check reads history; whether a late error reaches it under an id `R`
+replaced (N146); a save's own steps (the missing capability, the rebuild on
+a newer snapshot, the writes that ran, what `R` changes for the others in
+its queue); and what it adds to what the UI sees of an entry. A
 creating write is built once, when it is made, and a frame too large is
 refused then, as for a post (P-m8). A write that sets state is checked
 before each write (but `R` on `no reply yet`, which writes the same frame

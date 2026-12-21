@@ -1,6 +1,7 @@
 package client
 
 import (
+	"encoding/json/jsontext"
 	"errors"
 
 	"github.com/laraande/apron-tui/internal/proto"
@@ -52,12 +53,13 @@ func (s *Session) membership(room string, join bool) (uint64, error) {
 	if !proto.ValidOpaqueID(room) {
 		return 0, ErrBadRoomID
 	}
-	return s.enqueue(membershipWrite{room, join})
+	return s.enqueue(membershipWrite{room: room, join: join})
 }
 
 // membershipWrite is room_join or room_leave as an outbox write that sets
 // state.
 type membershipWrite struct {
+	roomsWrite
 	room string
 	join bool
 }
@@ -123,13 +125,32 @@ func (st *sessionState) joinedRoom(room string) (joined, known bool) {
 	return joined, known
 }
 
-// membership is e's join or leave; false for any other entry.
-func (e *entry) membership() (membershipWrite, bool) {
-	w, ok := e.w.(membershipWrite)
-	return w, ok
-}
-
 // done is the end event of e's write, with err (nil for a result).
 func (w membershipWrite) done(key uint64, err *proto.Error) MembershipDone {
 	return MembershipDone{Key: key, Room: w.room, Join: w.join, Err: err}
 }
+
+// resultEnd (slice M3.1d1, B2): the result is {} (§4.2.2); the room comes
+// or goes by room_update.
+func (w membershipWrite) resultEnd(l *loop, e *entry, _ jsontext.Value) func() {
+	l.s.ob.memberships = append(l.s.ob.memberships, w.done(e.key, nil))
+	if !w.join {
+		return nil
+	}
+	// a room you joined always gets a row.
+	room := w.room
+	return func() { l.ownRoom(room) }
+}
+
+// errorEnd (slice M3.1d1, B2): any error ends a join or leave; no failed
+// entry, the UI says the error.
+func (w membershipWrite) errorEnd(ob *outbox, e *entry, err *proto.Error) {
+	ob.memberships = append(ob.memberships, w.done(e.key, err))
+}
+
+// holdsEnd: a result, with nothing sent (slice M3.1d1, B2).
+func (w membershipWrite) holdsEnd(ob *outbox, e *entry) {
+	ob.memberships = append(ob.memberships, w.done(e.key, nil))
+}
+
+func (w membershipWrite) view(v *OutboxEntry) { v.Room = w.room }

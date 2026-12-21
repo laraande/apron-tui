@@ -39,7 +39,7 @@ type NameDone struct {
 // caller has made it fit §3.3.1. A frame over proto.MaxFrameSize is not
 // queued (*proto.TooLargeError; P-m8).
 func (s *Session) SetName(name string) (uint64, error) {
-	return s.enqueue(nameWrite{name})
+	return s.enqueue(nameWrite{name: name})
 }
 
 // nameWrite is me {name} as an outbox write that sets state.
@@ -65,11 +65,27 @@ func (w nameWrite) check(st *sessionState) verdict {
 	return sendIt
 }
 
-// name is e's name write's name; false for any other entry.
-func (e *entry) name() (string, bool) {
-	w, ok := e.w.(nameWrite)
-	return w.name, ok
+// resultEnd (slice M3.1b3, B3): its you is applied, and its words reach
+// the UI.
+func (w nameWrite) resultEnd(l *loop, e *entry, res jsontext.Value) func() {
+	d, apply := l.nameResult(e, w.name, res)
+	l.s.ob.names = append(l.s.ob.names, d)
+	return apply
 }
+
+// errorEnd (slice M3.1b3, B3): any error ends a name write; no failed
+// entry, the UI says the error.
+func (w nameWrite) errorEnd(ob *outbox, e *entry, err *proto.Error) {
+	ob.names = append(ob.names, NameDone{Key: e.key, Name: w.name, Err: err})
+}
+
+// holdsEnd: a NameDone with no name and no error, which says nothing, so
+// that the UI drops its note (slice M3.1b3).
+func (w nameWrite) holdsEnd(ob *outbox, e *entry) {
+	ob.names = append(ob.names, NameDone{Key: e.key, Name: w.name})
+}
+
+func (w nameWrite) view(v *OutboxEntry) { v.Name = w.name }
 
 // nameResult applies the result of name write e of the loop: the you it
 // carries replaces the kept one, as a me result's does (statusReply), and
