@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 524,
+  "head": "1abb1b540776a3132f19f1f5b51733bb7950d35f",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "cbfa30c9c2b034834403f0b0af81f90be8fa7cff",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-20T17:39:14-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-short-screen-compact-layout.hc",
+      "sha256": "ecf5be579a7ddd1fc59fbe606980f425cdea28fd51cd3397f952c9cd6dcedd76",
+      "checks": [
+        {
+          "label": "at full height the sidebar and the rule are drawn as before",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=524",
+  "published_by": "laraande"
+}
