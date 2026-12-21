@@ -822,6 +822,33 @@ lost data, a crash or a stall: the §9.10 list).
   the fix lane, ask in `/remove` also when the popup chose a row that
   matched by name only.
 
+### `/invite` can still take a look-alike of the typed ID (the user decides)
+
+- **Kind:** bug
+- **What goes wrong:** `/invite` and `/remove` ask before they act on a
+  person found by name, but two swaps can still pass unseen. (1) An ID
+  that differs from the typed one only by case is not asked about: with
+  the user `alice` in none of the rooms the app holds and a member
+  `Alice` named `alice`, `/invite @alice` adds `Alice` at once, and the
+  bar says `adding alice to #ops…`. User IDs that differ by case are
+  different people to the server. (2) The question does not mark an ID
+  that only looks like the typed one: `add alice (@aIice) to #ops? y/N`
+  (a capital I) has no `[≈]`, and two long IDs that differ after 20
+  cells are cut to the same text.
+- **Where seen:** the code review of the fix that added the question
+  (docs/briefs/fix-typed-id-name-question.md), 2026-12-21; not seen in
+  use.
+- **Severity:** medium: needs someone in a shared room with an ID made
+  to look like another user's and that ID as their name; for a private
+  room it lets them in until `/remove`.
+- **Fix:** the user decides, since the brief's F1 and F4 chose both
+  texts: ask whenever the ID found is not exactly the argument, and mark
+  the ID in the question when `sanitize.Key` gives it and the argument
+  the same key, with a cut that shows where two long IDs differ. Then
+  through the fix lane, with a failing test for each. `idWords`, which
+  adds the mark, also draws `[≈]` with `--ascii`, where docs/DESIGN.md
+  §4.3 has `[~=]`: change it there too.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
