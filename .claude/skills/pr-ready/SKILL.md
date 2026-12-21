@@ -143,11 +143,13 @@ says, and only what step 4 names gets a round. A red still gets
 the round it needs: the hand check (item 5), an answer that changes
 something (item 8), a red `mark-ready.sh`, conform or coverage run
 (item 6), a `red` run whose cause is in the branch, or a failed CI
-check (step 5). The agent returns `head`,
+check (step 5). After the run there is one re-check at most, step
+4's last (item 4): what it finds goes to the user as one scope-down
+question, never into another round. The agent returns `head`,
 `nontest_changed`, each finding as fixed (with its commits), deferred
 or dropped (each with its why), and its questions; the main thread
-takes back only that, and starts the re-check (step 4) in another
-agent when `nontest_changed` is true. The fold (`rebase.py`,
+takes back only that, and starts that one re-check in another agent
+as item 4 says. The fold (`rebase.py`,
 `fix_lane.py move`), `mark-ready.sh`, the description and the PR stay
 in the main thread.
 
@@ -213,10 +215,16 @@ What the run returned says where to start:
      answer). A missing draft description is no gap: the run's
      reviews read the diff only, and step 5's last read covers the
      description.
-  4. The re-check the run did not do (step 4): when the entry of
-     `fixes` named `fix final check` has `nontest_changed` true (a fix
-     no review of the run looked at again), and for any fix round
-     since whose `nontest_changed` is true, under step 4's limit.
+  4. The one re-check after the run (step 4's last), in one agent, of
+     every non-test change no review of the run looked at: the entry
+     of `fixes` named `fix final check` when its `nontest_changed` is
+     true, and each fix round since (item 3's) whose
+     `nontest_changed` is true. Its findings go to the user as step 4
+     says (one scope-down question), and what the user has fixed gets
+     no re-check. When nothing needs it here, the first later
+     non-test change (item 5's round, an answer in item 8) gets it;
+     once it has run, a non-test change gets `mark-ready.sh` and a
+     line in Reviews only.
   5. The hand check the run could not do (step 1), which for a
      workflow-built branch comes after the reviews: a change with no
      `.hc` scenario is tried against a local aprond, and each id in
@@ -239,11 +247,12 @@ What the run returned says where to start:
      `gh pr edit` only), and the questions go to the user at once,
      each with its interim answer and where it is recorded
      (AskUserQuestion). An answer that changes something is a new
-     commit (with the re-check of item 4 if it changes non-test
-     code), then `mark-ready.sh` again and a line in Reviews. An
-     answer that changes the brief changes it in a commit of its own
-     at the branch's tip, checked with `check_brief.py --staged`,
-     before the commit that builds it: the branch is pushed, so
+     commit (with item 4's re-check only if it changes non-test code
+     and that re-check has not run yet), then `mark-ready.sh` again
+     and a line in Reviews. An answer that changes the brief changes
+     it in a commit of its own at the branch's tip, checked with
+     `check_brief.py --staged`, before the commit that builds it:
+     the branch is pushed, so
      slice-brief's replay of the later commits is not used, and a
      fix's test, already moved, changes with the code. When every
      question is answered, the push and the wait of step 5, then
@@ -467,11 +476,16 @@ they are what they are, and other guides point here:
   PR's, or a claim's), a fix to a pushed commit is a plain commit with
   a Conventional Commits subject instead: a `--fixup` of a pushed
   commit can't be folded and would reach `main` as `fixup! ...`.
-- In a product PR, a found bug, one the branch doesn't bring (already
-  on `main`; a bug the branch's diff causes is the branch's, whatever
-  its brief's scope), is deferred as the "Everything else" bullet
-  below says (a Bugs entry for a later fix session, a §9.10 row, or
-  under "Servers without `rooms`"), unless its fix is a one-line
+- In a product PR, a found bug in lines the branch didn't change is
+  deferred by default as the "Everything else" bullet below says (a
+  Bugs entry for a later fix session, a §9.10 row, or under "Servers
+  without `rooms`"), whether `main` can already reach it or only the
+  branch's new code does (a gap on `main` the new code exposes, as
+  the store gaps the reaction write met in #535). The user is asked
+  (fix here, or defer) only when the slice's or fix's main path meets
+  it: what its brief sets out to do fails, not an edge of it. A bug
+  in lines the branch changed is the branch's, whatever its brief's
+  scope. A deferred one is instead fixed when its fix is a one-line
   change: that one is a commit of its own (a fixup has no commit to
   aim at), with its failing test first, named in Reviews. Don't offer
   to fold it into this PR, and add no brief commit for it; if the user
@@ -535,14 +549,20 @@ they are what they are, and other guides point here:
   with its why in
   Reviews, or deferred as step 3 says (a BACKLOG entry). That round
   reruns the checks and gets a re-check only if it changes non-test
-  code; the re-check's findings are triaged the same way, and a fix
-  they lead to gets no review: there is no third review. A product PR
+  code. That re-check is the last (after a workflow run, the only
+  one: "After a workflow run", item 4): its findings are not
+  triaged into another round but go to the user as one scope-down
+  question (AskUserQuestion; each finding with fix, defer or drop,
+  and your pick by step 3's rules), and what the user has fixed gets
+  no review, only `mark-ready.sh` and a line in Reviews: there is no
+  third review. A product PR
   whose fixes changed only tests or docs gets neither.
 - Tooling, mockup and Go-bump PRs get no re-check and no second
   review: `mark-ready.sh` (below) runs `make check` on the fixes.
 - A change made after the reviews (any kind of PR) gets no review of
   its own: it reruns `make check` (`mark-ready.sh`), and in a product
-  PR the re-check above if it changes non-test code.
+  PR the re-check above if it changes non-test code and that last
+  re-check has not run yet.
 - HISTORY.md, for a product PR and for a README.md change to how a
   command, flag or file is used: read the rules in the comment at the
   top of HISTORY.md and decide from the branch's diff whether the

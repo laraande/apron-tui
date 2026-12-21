@@ -366,7 +366,13 @@ they are what they are.
   (security, a spec rule, a guide claim: pr-ready, step 4), a round
   whose findings touch only tests or docs runs on Sonnet, and the
   session that started a run hands off before pr-ready, whose tail
-  had run at 250k tokens and more.
+  had run at 250k tokens and more. On 2026-12-21 pr-ready of #535
+  still ran three more rounds after its run, each re-check's findings
+  leading to the next, on gaps already on `main` that the new code
+  only exposed. So after a run there is one re-check, whose findings
+  go to the user as one scope-down question, and a bug in lines the
+  branch didn't change is deferred unless the work's main path meets
+  it.
 - **A bug no one can meet is not filed.** On 2026-12-20, 30 of the
   32 open Bugs entries came from reviews, and in that day the reviews
   of fixes filed 7 new ones while 17 were fixed. A fix cost more than

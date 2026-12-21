@@ -125,25 +125,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   rerere.enabled=true rebase --onto <onto> <old_base>`, resolve, reset.
 - Size: S.
 
-### pr-ready loops on fix rounds after a run
-
-- What hurt: after the run's one fix round, pr-ready of #535 ran 3
-  more fix rounds and 2 re-checks (20M tokens of agents; 41M in all
-  against 26M for #526), then the user's scope-down reverted them. The
-  findings were store gaps already on `main` that the new write only
-  reaches: step 3 defers a bug the branch "doesn't bring" but keeps
-  one "the branch's diff causes", and these fit neither. "After a
-  workflow run", item 8, gives each answer that changes code a
-  re-check, with no limit, so each round's findings led to the next.
-- Evidence: #535 (2026-12-21). Hits: 1.
-- Fix sketch: step 3: a bug in lines the branch didn't change, that
-  `main` can already reach, is deferred (a Bugs entry) by default; the
-  user is asked only when the slice's main path meets it. Item 8 and
-  step 4: one re-check after a run; what it finds goes to the user as
-  one scope-down question (fix, defer or drop, per finding), not a
-  further round.
-- Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.
