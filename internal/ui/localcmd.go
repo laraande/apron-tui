@@ -411,7 +411,8 @@ func (m *Shell) queueLeave(i int, room string, name sanitize.Safe, text string) 
 	return m.say("leaving "+name.String()+m.glyphs().ell, stPlain)
 }
 
-// leaveAccepted ends a leave's line typed in ref (B3, B5): as accepted
+// leaveAccepted ends a leave's line typed in ref (B3, B5), and an add's
+// or remove's (queueMember; fix typed-id-name-question, F2): as accepted
 // does while the input holds ref's draft. When the view moved while the
 // question asked, the line goes to ref's history and ref's parked draft
 // (the line) clears; the input, another room's, is left as it is (found

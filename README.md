@@ -464,11 +464,25 @@ your replies and your reactions. What it has:
   past the first 50 000 people, may not be found by name yet. The bar
   names the person as messages do (`Carol`, or `Carol (@u_17)` when
   another person has the same name or the name starts with `~`, `@` or
-  `#`). A person found by a name that is not their user ID is always
-  followed by their ID (`/invite @Carol` says `adding Carol (@u_17) to
-  #ops…`, and `added Carol (@u_17) to #ops` after), so a user ID that a
-  name took is seen. The line waits in the outbox behind the room's
-  unsent messages (`/invite @u_17` says `adding Carol to #ops…`,
+  `#`). A person found by a name that is not their user ID is asked
+  about first, in the status bar, since a user ID you typed may be
+  someone else's name: `/invite @Carol` asks `add Carol (@u_17) to
+  #ops? y/N` (a narrow bar: `add @u_17? y/N`), `/remove` asks `remove
+  Carol (@u_17) from #ops? y/N`. User IDs that differ only by upper
+  and lower case are different people, so `/invite @carol` that finds a
+  Carol with the ID `CAROL` asks too. `y` sends it; any other key says
+  `nothing sent` and keeps the line, except that keys in the question's
+  first half second are ignored (`Ctrl+C` is not), and so is `Ctrl+J`
+  where it is not your Return key. Such a person is then always followed
+  by their ID (`adding Carol (@u_17) to #ops…`, and `added Carol
+  (@u_17) to #ops` after). While the `@` popup
+  is open in `/remove`, `Enter` first puts the chosen member's user ID
+  in the line, and the next `Enter` removes them without asking. An ID
+  you typed in full is removed on the first `Enter`; one that cannot be
+  typed safely or written as `@id` is not put in the line, and the bar
+  says why. `Esc` closes the popup, and the line runs as typed. The line
+  waits in the outbox behind
+  the room's unsent messages (`/invite @u_17` says `adding Carol to #ops…`,
   `/remove @u_17` says `removing Carol from #ops…`, counted in `1
   unsent`), and then the bar says `added Carol to #ops` or `removed
   Carol from #ops`.

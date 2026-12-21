@@ -447,27 +447,6 @@ lost data, a crash or a stall: the §9.10 list).
   brings an own room admit it with no relist; a test that a join and a
   watch past the flag send no `room_list` for a room the listing never named.
 
-### A typed user ID can be taken by someone named like it
-
-- **Kind:** bug
-- **What goes wrong:** `/invite @u_42` (or `/remove`), when the user
-  `u_42` is in none of the rooms the app holds, finds by name anyone
-  whose display name is `u_42` and adds or removes them instead: the
-  lookup tries names before sending a valid ID as typed, and a valid ID
-  can't be told from a name. Since M3.2a5 (brief B10) the bar shows the
-  real ID, `adding u_42 (@u_99) to #ops…`, so the swap is seen, but only
-  after the write is sent.
-- **Where seen:** the code, security and spec reviews of M3.2a5 (#457),
-  2026-12-19; not seen in use.
-- **Severity:** medium: needs someone in a shared room to take another
-  user's ID as their name; for a private room it lets them in until
-  `/remove`.
-- **Fix:** the user decides the form: a way to say "this is an ID" (a
-  prefix or a flag) that skips the name step, or a `[y/N]` question
-  before a write whose person was found by name with a different ID; a
-  test that a member named like a valid ID not in the index does not
-  take the write.
-
 ### `logout` names a token for a guest account that has none
 
 - **Kind:** bug
@@ -824,6 +803,27 @@ lost data, a crash or a stall: the §9.10 list).
 - **Fix:** through the fix lane: mark each set dropped as not known (a
   mark per user and message, with a bound and a watermark past it), so
   the reaction fails `SetCut`; then N37's Cost line and DESIGN §5.4.
+
+### The `/invite` question does not mark a look-alike of the typed ID
+
+- **Kind:** bug
+- **What goes wrong:** `/invite` and `/remove` ask before they act on a
+  person found by name, but the question does not mark an ID that only
+  looks like the typed one: `add alice (@aIice) to #ops? y/N` (a capital
+  I) has no `[≈]`, and two long IDs that differ after 20 cells are cut
+  to the same text. So a `y` may go to the wrong person.
+- **Where seen:** the code review of the fix that added the question
+  (docs/briefs/fix-typed-id-name-question.md), 2026-12-21; not seen in
+  use.
+- **Severity:** medium: needs someone in a shared room with an ID made
+  to look like another user's and that ID as their name, and a `y` to
+  the question; for a private room it lets them in until `/remove`.
+- **Fix:** decided by the user, 2026-12-21, as a fix of its own through
+  the fix lane, with a failing test for each part: mark the ID in the
+  question when it looks like the argument (`sanitize.Key` gives both
+  the same key), and cut long IDs so that where they differ shows.
+  `idWords`, which adds the mark, also draws `[≈]` with `--ascii`, where
+  docs/DESIGN.md §4.3 has `[~=]`: change it there too.
 
 ## Before the first release
 

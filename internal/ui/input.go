@@ -633,9 +633,10 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	if m.edit != nil && m.roomOf(m.draftAt) == nil {
 		// The room gone from the list (a sign-out, the server's list): the
 		// edit ends and the draft it set aside is parked as a reply is
-		// (M3.5a2, B5); only /leave drops them (leaveAccepted). Changes it
-		// held are not kept, and the status bar says so, as above (found
-		// by the second code review).
+		// (M3.5a2, B5); only /leave, /invite and /remove drop them, once
+		// queued from that room (leaveAccepted). Changes it held are not
+		// kept, and the status bar says so, as above (found by the second
+		// code review).
 		if strings.TrimRight(string(m.draft), "\n") != strings.TrimRight(m.edit.loaded, "\n") {
 			cmd = m.say("your edit in "+m.roomName(m.draftAt.srv, m.draftAt.id).String()+" ended, not saved", stWarn)
 		}
