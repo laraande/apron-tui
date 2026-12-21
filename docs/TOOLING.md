@@ -47,17 +47,23 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Briefs of stateful fixes leave cases undecided
+### Briefs of stateful work leave cases undecided
 
 - What hurt: 11 of 15 brief gaps were in stateful code (sign-in keys
   and signals, lock waits, redials, in-flight posts); each became a
   user question in the middle of the PR, and #486's 6 fix-round
-  regressions sat in the same cases. The simple fixes had none.
-- Evidence: #486 (8 gaps), #487 (3); analysis of 2026-12-20. Hits: 2.
-- Fix sketch: fix-brief asks, for a stateful path, a table of states
-  (waits, prompts, in-flight work) against inputs (key, signal, end of
-  input, a multi-byte read, error), each cell decided; an Opus read of
-  the draft brief looks only for undecided cells before it is agreed.
+  regressions sat in the same cases. The simple fixes had none. A
+  slice brief does the same with rules that depend on order.
+- Evidence: #486 (8 gaps), #487 (3); analysis of 2026-12-20; #535
+  (2026-12-21), whose B7 (the kept reaction set) left the orders of
+  a write, its reply and a newer record undecided and changed twice
+  in review. Hits: 3.
+- Fix sketch: fix-brief and slice-brief ask, for a stateful path, a
+  table of states (waits, prompts, in-flight work) against inputs
+  (key, signal, end of input, a multi-byte read, error), and for a
+  rule that depends on order, a table of the orders the events can
+  arrive in, each cell decided; an Opus read of the draft brief looks
+  only for undecided cells before it is agreed.
 - Size: M.
 
 ### A HISTORY.md entry without a PR number fails the line check
@@ -86,9 +92,13 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   the fold (2026-12-20); #504's N173 was taken on main by #508 while it
   was built, renamed N174 in a rebase by hand, as rebase.py stops on
   the NOTES.md conflict, which then needed a force push of the claim
-  (2026-12-20). Hits: 3.
+  (2026-12-20); #535's N177 was taken on main by #539 while it was in
+  pr-ready, renamed N178 in a rebase by hand that rebase.py refused,
+  and force-pushed (2026-12-21). Hits: 4.
 - Fix sketch: a check of open PRs' and main's NOTES numbers when a
-  brief or branch takes one, and again before the PR opens (mark-ready).
+  brief or branch takes one, and again before the PR opens
+  (mark-ready); or a branch writes a placeholder (`Nnew1`, ...) in the
+  entry, tests and comments, and takes the real number at the fold.
 - Size: S.
 
 ### PROCESS.md's rerere step records a resolution rebase.py can't use
@@ -114,19 +124,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   two commands: `git rebase --autosquash <old_base>`, then `git -c
   rerere.enabled=true rebase --onto <onto> <old_base>`, resolve, reset.
 - Size: S.
-
-### Hand-check windows are fixed one case at a time
-
-- What hurt: when a hand-check window opens, goes stale and closes was
-  patched case by case: 5 PRs in two days (#464, #466, #478, #502,
-  #507), and the user still found stale windows open.
-- Evidence: those PRs, 2026-12-19 and 2026-12-20; the step-back review
-  of 2026-12-20. Hits: 5.
-- Fix sketch: one design, written first in handcheck/README.md: which
-  run owns which window, the states a window goes through (running,
-  published, failed, PR merged or closed), and what closes it in each;
-  the runner and `maintain` follow it, with a test per state.
-- Size: M.
 
 ## Parked
 
@@ -169,6 +166,12 @@ is restored.
 
 ### The hand-check runner
 
+- **Hand-check windows are fixed one case at a time.** When a window
+  opens, goes stale and closes was patched in 5 PRs in two days (#464,
+  #466, #478, #502, #507; hits: 5). Parked 2026-12-21 to make room in
+  Now; un-parks on the next stale window, with one design in
+  handcheck/README.md (which run owns which window, its states, what
+  closes it in each) that the runner and `maintain` follow.
 - **An independent hand-check runner.** No hit;
   un-parks when a PR's report is lost or trusted wrongly.
 - **Use a PR's own runner whenever it changes the runner.** `RUNNER=pr`
@@ -217,6 +220,11 @@ is restored.
   wf_8c2cbee1-d96, #526; hits: 1). Parked: the scenario uses `type "M"`;
   un-parks on a second scenario that hits it, or the README's `key`
   row could say to `type` uppercase letters.
+- **Two hand-check scenarios are out of date on `main`.** `m3.1c1.hc`
+  and `m2.2h5.hc` no longer pass against the screens of the base of
+  fix/one-box-overlays (2026-12-21), so its brief's C8 left them out
+  (hits: 1). Parked: Now is full; un-parks when a PR changes the `/`
+  popup or the status menu, which then updates its scenario.
 
 ### Gate and hook parsing bugs
 
@@ -345,3 +353,23 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   session id; handoff and the session skills skip a worktree locked by
   a live session; stale locks reported; the hook warns on a malformed
   name of ours. Parked: Now is full; un-parks on a second hit.
+- **A brief's Stop and ask holds back bookkeeping.** Of the #535 run's
+  4 questions, 2 came only from its limits: two outbox files the brief
+  said stay unchanged, and "no NOTES entry other than N171 and N178",
+  which kept the builder from updating N37's Tests list (hits: 1).
+  Sketch: slice-brief lets the builder update the Tests list and
+  Tracker row of an entry it touches, and add a new entry with an
+  interim answer that pr-ready asks about once, in a batch; a file the
+  brief keeps unchanged becomes a line in the run's notes, not a
+  question. Parked: Now is full; un-parks on a second hit.
+- **A brief can name a path that is not on `main` yet.** #535's PLAN
+  row named #534's mockup before #534 merged, and the run went red at
+  its final check (hits: 1). Sketch: `check_brief.py` checks that each
+  repo path the brief and its PLAN row name exists at the base.
+  Parked: Now is full; un-parks on a second hit.
+- **brief-to-pr's token count leaves out cache reads.** Its
+  `totalTokens` said 1.1M for the #535 run, whose 12 agent transcripts
+  hold 25.8M; the session-usage notes and the cost comparisons copied
+  the run's figure (hits: 1). Sketch: the run reports the transcripts'
+  totals, or handoff measures them. Parked: Now is full; un-parks on
+  the next cost review that uses a run's figure.

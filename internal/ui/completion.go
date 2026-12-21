@@ -695,9 +695,10 @@ func (m *Shell) compChoose(start int, name string) {
 // borders, its left cell and the rule it stands on, the rows it lists
 // and the first of them; ok is false when it has no room.
 type compLayout struct {
-	x, bw, bottom int
-	list, first   int
-	colW          int
+	box             // x, bw: the box with its borders (y, bh: list and the two edges)
+	bottom      int // the rule it stands on
+	list, first int
+	colW        int
 }
 
 // compBox places the popup (B12): its bottom edge on the rule above the
@@ -741,6 +742,7 @@ func compBoxAt(rows []compRow, sel, col, w, side, rule, head, colMax int) (g com
 	}
 	g.x = max(minX, min(col, w-g.bw))
 	g.bottom = rule
+	g.y, g.bh = rule-g.list-1, g.list+2
 	g.first = max(0, min(sel, len(rows)-1)-g.list+1)
 	return g, true
 }
@@ -764,48 +766,7 @@ func compBoxWidth(w, side int) int {
 func (m *Shell) overlayComplete(out []line, w, h int) {
 	set := m.compSet()
 	rows := set.rows
-	gl := m.glyphs()
-	rule := len(out) - 2 - m.inputHeight() - m.replyBarHeight() // compRule, for the lines given
-	pw := sanitize.Line(gl.prompt).Width()
-	col, title := pw, " commands "
-	if wordKind(set.kind) {
-		// The box's left edge is at the screen column of the `#`, `@` or `:`
-		// (c2, B8; c3, B8; M3.3a2, B13).
-		_, _, cc := inputLayout(m.draft, set.start, w-pw)
-		col, title = pw+cc, " rooms "
-		switch set.kind {
-		case kindEmoji:
-			title = " emoji "
-		case kindPerson:
-			title = " people "
-		}
-	}
-	colMax := compColMax
-	if set.kind == kindEmoji {
-		colMax = compBoxMax - compRowPad // no help text (c3, B4)
-	}
-	if set.kind == kindPerson {
-		// M3.3a2, B8: a narrow box keeps `looks like @<other>` whole: the
-		// ID column gives way to the widest shown, down to compIDMin cells.
-		// The row's meta says it is a look-alike, never its text, which a
-		// name could imitate.
-		need := 0
-		for _, mt := range set.meta {
-			if mt.alike != "" {
-				need = max(need, sanitize.Line(lookLike+mt.alike).Width())
-			}
-		}
-		if need > 0 {
-			colMax = min(colMax, max(compBoxWidth(w, sidebarWidth(w))-compRowPad-need, compIDMin))
-		}
-	}
-	lay := rows
-	if set.asking {
-		// The `asking` row is the last line of the box, under the rows (c4,
-		// B4): the box is laid out with one more row, of no width.
-		lay = append(slices.Clone(rows), compRow{})
-	}
-	g, ok := compBoxAt(lay, m.comp.sel, col, w, sidebarWidth(w), rule, m.compHead(), colMax)
+	g, title, ok := m.compPlace(set, w, len(out))
 	if !ok {
 		return
 	}
@@ -821,86 +782,137 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 	}
 	g.first = max(0, min(g.first, len(rows)-lines))
 	inner := g.bw - 2
-	over := func(i int, mid line) {
-		if i >= 0 && i < len(out) {
-			out[i] = out[i].take(g.x).cat(mid).cat(out[i].drop(g.x + g.bw)).fit(w)
-		}
-	}
-	faint := func(s string) line { return line{glyph(s, stFaint)} }
-
-	head, tail := gl.tl+gl.hrule+title, " Esc close "+gl.hrule+gl.tr
-	fill := max(g.bw-sanitize.Line(head).Width()-sanitize.Line(tail).Width(), 0)
-	top := g.bottom - g.list - 1
-	over(top, faint(head+strings.Repeat(gl.hrule, fill)+tail))
-	edge := func(l line) line { return line{glyph(gl.vrule, stFaint)}.cat(l).cat(faint(gl.vrule)) }
-
+	body := make([]line, 0, g.list)
 	for i := range lines {
 		j := g.first + i
-		plain, name := stPlain, stBold
-		mark := "  "
-		if j == sel {
-			plain, name, mark = stChosen, stChosen, gl.sel
-		}
-		r := rows[j]
-		nm := sanitize.Line(r.shown())
-		var hint sanitize.Safe
-		if r.hint != "" {
-			hint = sanitize.Line(r.hint)
-		}
-		if r.labelWidth() > g.colW {
-			// A server command's hint gives way first (c4, B2); the name
-			// is cut at the column's edge. Fit pads, so only a cut.
-			if rest := g.colW - nm.Width() - 1; hint.Width() > 0 && rest > 0 {
-				hint = sanitize.Fit(hint, rest)
-			} else {
-				hint = sanitize.Safe{}
-				nm = sanitize.Fit(nm, min(g.colW, nm.Width()))
-			}
-		}
-		if (set.kind == kindRoom || set.kind == kindPerson) && set.meta[j].bad != compOK && j != sel || r.bad && j != sel {
-			name = stFaint // an ID or name that is not inserted (B5)
-		}
-		l := line{glyph(mark, plain), sp(nm, name)}
-		used := nm.Width()
-		if hint.Width() > 0 {
-			hs := stFaint
-			if j == sel {
-				hs = stChosen
-			}
-			l = append(l, glyph(" ", plain), sp(hint, hs))
-			used += 1 + hint.Width()
-		}
-		if pad := g.colW - used; pad > 0 {
-			l = append(l, glyph(strings.Repeat(" ", pad), plain))
-		}
-		desc := stFaint
-		if j == sel {
-			desc = stChosen
-		}
-		l = append(l, glyph("  ", plain), sp(sanitize.Line(r.desc), desc)).fit(inner)
-		if j == sel {
-			l[len(l)-1].st = restyle(l[len(l)-1].st)
-		}
-		over(top+1+i, edge(l))
+		body = append(body, m.compRowLine(set, j, j == sel, g.colW, inner))
 	}
 	if asking {
 		// B4: dim, never chosen, not counted in the edge. The server's
 		// name as the status bar shows it, cut to the box.
-		say := sanitize.Fit(sanitize.Line("  asking "+m.servers[m.currentIndex()].name().String()+gl.ell), inner)
-		over(top+1+lines, edge(line{sp(say, stFaint)}))
+		say := sanitize.Fit(sanitize.Line("  asking "+m.servers[m.currentIndex()].name().String()+m.glyphs().ell), inner)
+		body = append(body, line{sp(say, stFaint)})
 	}
+	m.drawBox(out, w, g.box, boxFrame{st: stFaint, title: title, right: " Esc close ", footer: m.compMore(set, g.first, lines)}, body)
+}
 
-	more := ""
-	if len(rows) > lines {
-		dash := "–"
-		if m.opts.ASCII {
-			dash = "-"
+// compPlace is the popup's layout for the set on a w-wide screen of n
+// lines: the box (compBoxAt) with the column of the `/`, `#`, `@` or `:`
+// it starts at, the name column's cap and the title, per kind.
+func (m *Shell) compPlace(set compSet, w, n int) (g compLayout, title string, ok bool) {
+	rows := set.rows
+	rule := n - 2 - m.inputHeight() - m.replyBarHeight() // compRule, for the lines given
+	pw := sanitize.Line(m.glyphs().prompt).Width()
+	col, title := pw, " commands "
+	if wordKind(set.kind) {
+		// The box's left edge is at the screen column of the `#`, `@` or `:`
+		// (c2, B8; c3, B8; M3.3a2, B13).
+		_, _, cc := inputLayout(m.draft, set.start, w-pw)
+		col, title = pw+cc, " rooms "
+		switch set.kind {
+		case kindEmoji:
+			title = " emoji "
+		case kindPerson:
+			title = " people "
 		}
-		plus := ""
-		if set.more {
-			plus = "+" // 200 rows kept, more matched (c2, B4)
-		}
-		more = " " + strconv.Itoa(g.first+1) + dash + strconv.Itoa(g.first+lines) + " of " + strconv.Itoa(len(rows)) + plus + " "
 	}
-	over(g.bottom, faint(gl.bl+strings.Repeat(gl.hrule, max(g.bw-3-sanitize.Line(more).Width(), 0))+more+gl.hrule+gl.br))
+	lay := rows
+	if set.asking {
+		// The `asking` row is the last line of the box, under the rows (c4,
+		// B4): the box is laid out with one more row, of no width.
+		lay = append(slices.Clone(rows), compRow{})
+	}
+	g, ok = compBoxAt(lay, m.comp.sel, col, w, sidebarWidth(w), rule, m.compHead(), compNameMax(set, w))
+	return g, title, ok
+}
+
+// compNameMax caps the name column of the set's popup on a w-wide screen.
+func compNameMax(set compSet, w int) int {
+	switch set.kind {
+	case kindEmoji:
+		return compBoxMax - compRowPad // no help text (c3, B4)
+	case kindPerson:
+		// M3.3a2, B8: a narrow box keeps `looks like @<other>` whole: the
+		// ID column gives way to the widest shown, down to compIDMin cells.
+		// The row's meta says it is a look-alike, never its text, which a
+		// name could imitate.
+		need := 0
+		for _, mt := range set.meta {
+			if mt.alike != "" {
+				need = max(need, sanitize.Line(lookLike+mt.alike).Width())
+			}
+		}
+		if need > 0 {
+			return min(compColMax, max(compBoxWidth(w, sidebarWidth(w))-compRowPad-need, compIDMin))
+		}
+	}
+	return compColMax
+}
+
+// compRowLine is row j of the set's list, inner cells wide: the ▶ when it
+// is the chosen one, the name, its hint, and the description after the
+// name column colW.
+func (m *Shell) compRowLine(set compSet, j int, chosen bool, colW, inner int) line {
+	plain, name, mark := stPlain, stBold, "  "
+	if chosen {
+		plain, name, mark = stChosen, stChosen, m.glyphs().sel
+	}
+	r := set.rows[j]
+	nm := sanitize.Line(r.shown())
+	var hint sanitize.Safe
+	if r.hint != "" {
+		hint = sanitize.Line(r.hint)
+	}
+	if r.labelWidth() > colW {
+		// A server command's hint gives way first (c4, B2); the name
+		// is cut at the column's edge. Fit pads, so only a cut.
+		if rest := colW - nm.Width() - 1; hint.Width() > 0 && rest > 0 {
+			hint = sanitize.Fit(hint, rest)
+		} else {
+			hint = sanitize.Safe{}
+			nm = sanitize.Fit(nm, min(colW, nm.Width()))
+		}
+	}
+	if (set.kind == kindRoom || set.kind == kindPerson) && set.meta[j].bad != compOK && !chosen || r.bad && !chosen {
+		name = stFaint // an ID or name that is not inserted (B5)
+	}
+	l := line{glyph(mark, plain), sp(nm, name)}
+	used := nm.Width()
+	if hint.Width() > 0 {
+		hs := stFaint
+		if chosen {
+			hs = stChosen
+		}
+		l = append(l, glyph(" ", plain), sp(hint, hs))
+		used += 1 + hint.Width()
+	}
+	if pad := colW - used; pad > 0 {
+		l = append(l, glyph(strings.Repeat(" ", pad), plain))
+	}
+	desc := stFaint
+	if chosen {
+		desc = stChosen
+	}
+	l = append(l, glyph("  ", plain), sp(sanitize.Line(r.desc), desc)).fit(inner)
+	if chosen {
+		l[len(l)-1].st = restyle(l[len(l)-1].st)
+	}
+	return l
+}
+
+// compMore is the popup's bottom edge text: the window of the list shown
+// out of all its rows, empty when they all fit.
+func (m *Shell) compMore(set compSet, first, lines int) string {
+	if len(set.rows) <= lines {
+		return ""
+	}
+	dash := "–"
+	if m.opts.ASCII {
+		dash = "-"
+	}
+	plus := ""
+	if set.more {
+		plus = "+" // 200 rows kept, more matched (c2, B4)
+	}
+	return " " + strconv.Itoa(first+1) + dash + strconv.Itoa(first+lines) + " of " + strconv.Itoa(len(set.rows)) + plus + " "
 }

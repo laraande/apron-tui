@@ -501,11 +501,11 @@ func (m *Shell) switchHeight(n int) int {
 // top, or under 60 columns (or with too few rows for a box) the whole
 // screen above the status bar.
 type switchGeom struct {
-	box               bool
-	left, top, bw, bh int  // the box with its borders
-	inner, list       int  // the content's width; rows of the list
-	noRule            bool // no rule under the query: it gave way to a row of the list
-	col, row0         int  // the content's first cell
+	framed      bool // a box, else the whole screen
+	box              // the box with its borders
+	inner, list int  // the content's width; rows of the list
+	noRule      bool // no rule under the query: it gave way to a row of the list
+	col, row0   int  // the content's first cell
 }
 
 func (m *Shell) switchGeom(w, h, n int) switchGeom { return popupGeom(w, h, n, 0) }
@@ -526,10 +526,10 @@ func popupGeom(w, h, n, extra int) switchGeom {
 	}
 	bw := min(w-6, switchBoxMax)
 	list := min(switchRowsMax, avail-6-extra, max(n, 1))
-	g := switchGeom{box: true, bw: bw, bh: list + 4 + extra, inner: bw - 4, list: list}
-	g.left = (w - bw) / 2
-	g.top = (avail - g.bh) / 3
-	g.col, g.row0 = g.left+2, g.top+1
+	g := switchGeom{framed: true, inner: bw - 4, list: list}
+	g.box = box{x: (w - bw) / 2, bw: bw, bh: list + 4 + extra}
+	g.y = (avail - g.bh) / 3
+	g.col, g.row0 = g.x+2, g.y+1
 	return g
 }
 
@@ -718,23 +718,9 @@ func (m *Shell) overlaySwitch(out []line, w, h int) *tea.Cursor {
 // drawPopup draws blk in the switcher's box g, or over the whole screen
 // above the status bar.
 func (m *Shell) drawPopup(out []line, w, h int, g switchGeom, blk []line) {
-	gl := m.glyphs()
-	if !g.box {
-		for i := range h - 1 {
-			var l line
-			if i < len(blk) {
-				l = blk[i]
-			}
-			out[i] = append(line{glyph(" ", stPlain)}, l...).fit(w)
-		}
-	} else {
-		over := func(i int, mid line) {
-			out[i] = out[i].take(g.left).cat(mid).cat(out[i].drop(g.left + g.bw)).fit(w)
-		}
-		over(g.top, line{glyph(gl.tl+strings.Repeat(gl.hrule, g.bw-2)+gl.tr, stPlain)})
-		for i, l := range blk {
-			over(g.top+1+i, line{glyph(gl.vrule+" ", stPlain)}.cat(l).cat(line{glyph(" "+gl.vrule, stPlain)}))
-		}
-		over(g.top+g.bh-1, line{glyph(gl.bl+strings.Repeat(gl.hrule, g.bw-2)+gl.br, stPlain)})
+	if !g.framed {
+		drawFull(out, w, h-1, blk)
+		return
 	}
+	m.drawBox(out, w, g.box, boxFrame{st: stPlain, pad: " "}, blk)
 }

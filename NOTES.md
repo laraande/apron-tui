@@ -5882,6 +5882,45 @@ undoes that change for everyone.
 - Question (upstream, clarification needed): could a reaction add or
   remove one emoji (the server applying it to the set it holds), or could
   a client read its own current set on a message?
+- Proposed change (draft for upstream, not sent; the user approved the
+  text 2026-12-21): an optional write precondition on `reactions`
+  (§4.7), and the same on `edit` (§4.4).
+  1. `base_log_id` on the request: the `log_id` of the set the client
+     built from (the last reactions record of mine it holds for the
+     message), or for `edit` of the snapshot edited. If the server's
+     current one differs, it refuses and changes nothing; with no
+     `base_log_id`, last write wins as today.
+  2. The result carries the new `log_id`: `reactions` answers
+     `{"log_id": ...}` instead of `{}`, `edit` `{"message_id",
+     "log_id"}`, so quick writes chain without waiting for the
+     broadcast.
+  3. A refusal carries the current state (my set for `reactions`, the
+     snapshot for `edit`) in the error's `data`, under a new error code
+     the spec picks; the client rebuilds from it and asks again.
+  4. Advertised in `server.capabilities` (the spec picks the form), so a
+     client sends `base_log_id` only to a server that checks it; one
+     that ignores the field would bring last-write-wins back silently.
+
+  On the 9 race and stale cases met building reactions (#535):
+
+  | # | Case | 1 alone | 1 + 2 + 3 |
+  |---|---|---|---|
+  | 1 | My other client changed my set; this one holds it stale | detected | fixed: rebuilt from the refusal |
+  | 2 | Two quick picks; a result arrives before its broadcast | 2nd pick refused | fixed: base from the 1st result |
+  | 3 | Another client's record lands between my write and its result | detected | fixed |
+  | 4 | Another client's change taken as my echo | gone (no echo matching) | gone |
+  | 5 | My echoes in a recovery page seen only at the next pick | gone | gone |
+  | 6 | My set dropped from the client's store, read as held | detected | fixed |
+  | 7 | A message below a gap row, built from a stale set | detected | fixed |
+  | 8 | My set not held at all (past the client's limits) | still can't build | fixed: built from the refusal |
+  | 9 | A reaction queued offline, sent after other changes | detected | fixed |
+
+  The base alone detects all 9; with the result and the refusal all 9
+  fix themselves. Not races, unchanged: a deleted message, a server
+  without `reactions`; a retry after a reconnect is already safe
+  through the request `id`. The client would lose its list of sets
+  sent, the "set cut" refusals and the stale-set bugs filed in
+  BACKLOG: the server holds the true set, the client only rebuilds it.
 - Interim (M3.6a1, the user, 2026-12-21): built from my set as held, as
   for a message the session does not hold (B6); a set the store knows it
   lacks fails `SetCut` (N37). The fix waits in the fix lane (BACKLOG
