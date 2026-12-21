@@ -1,22 +1,22 @@
 {
  "date": "2026-12-20",
- "commit": "21ad11c6632692ae334164116e7cc0a78e29e90b",
+ "commit": "93d4dbc93e5612ef40059f288345e3f5711be520",
  "lines": {
   "ci": 1477,
-  "docs": 48890,
+  "docs": 49188,
   "integration": 953,
-  "production": 43036,
-  "testdata": 13856,
+  "production": 43339,
+  "testdata": 14055,
   "testinfra": 2223,
-  "tests": 94545,
+  "tests": 95295,
   "tooling": 18643,
   "website": 18268
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 18295,
-   "tests": 38672
+   "code": 18598,
+   "tests": 39422
   },
   {
    "path": "internal/client",
@@ -123,8 +123,8 @@
    "internal/render/links.go:312,317"
   ]
  ],
- "funcs": 2445,
- "avg_cyclo": 5.37,
+ "funcs": 2457,
+ "avg_cyclo": 5.38,
  "hot": [
   {
    "score": 106,
@@ -148,7 +148,7 @@
    "score": 70,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:392"
+   "at": "internal/ui/statusbar.go:395"
   },
   {
    "score": 59,
@@ -241,16 +241,16 @@
    "at": "internal/ui/select.go:273"
   },
   {
+   "score": 47,
+   "pkg": "ui",
+   "func": "(*Shell).switchList",
+   "at": "internal/ui/switcher.go:228"
+  },
+  {
    "score": 46,
    "pkg": "render",
    "func": "scanEscapes",
    "at": "internal/render/markdown.go:985"
-  },
-  {
-   "score": 46,
-   "pkg": "ui",
-   "func": "(*Shell).switchList",
-   "at": "internal/ui/switcher.go:228"
   },
   {
    "score": 44,
