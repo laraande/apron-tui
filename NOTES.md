@@ -133,7 +133,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
 | N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount`, `TestN35_NotJoinedCount`, `TestSwitchNJRowCount` | open, interim; the rooms not joined (M3.1d1): the length of `members`, or `member_count` when larger; the switcher's count draws it (M3.1d5) |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
-| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`, `TestN37_ReactionEmojisPastLimitDropped`, `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`, `TestN37_ReactionEmojiKeySetLookupOneStep`, `TestN37_ReactionEmojisCutSetReplaces` | open, interim |
+| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`, `TestN37_ReactionEmojisPastLimitDropped`, `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`, `TestN37_ReactionEmojiKeySetLookupOneStep`, `TestN37_ReactionEmojisCutSetReplaces`, `TestN37_UserSet`, `TestN37_UserSetForgotten`, `TestN37_OlderRecordAfterNewer`, `TestN37_ReactionCutSetFails` | open, interim; M3.6a1 (B4): the store marks a set cut or counted as it applies the record, and a reaction on it fails `SetCut`; a set a trim or an eviction drops later reads as held (a known gap, DESIGN §9.10) |
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList`, `TestN39_LeftWinsInRoomUpdate`, `TestN39_LeftWinsInRoomUpdateRoomList` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
@@ -241,7 +241,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery`, `TestN143_RoomWritesSentOnFailedRecovery`, `TestN143_SaveWithoutEditNotDoneOnFailedRecovery` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why; a join or leave is written, not held (M3.1d1, decided by the user, 2026-12-17: its check reads only the sidebar); so are a room change, add and remove (M3.2a1, B4: a change reads only a joined room's record, an add or remove nothing) |
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
 | N145 | The link from a `~private` notice to the command it answers | upstream | M3 | `TestN145_PrivateNoticeWhileWritten`, `TestN145_RoomlessAnswerUnderItsLine`, `TestN145_RoomlessAnswerKeptOnFailure`, `TestN145_RoomlessAnswerWithNameWritten`, `TestN145_AnswerAfterTheRoomLeft`, `TestN145_NoLinkAfterStallDrop`, `TestN145_NoLinkToNextAfterStallDrop`, `TestN145_HoldKeptAfterFailure`, `TestN145_NoHoldAfterServerAnswer` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim, set in M3.1b4 (B5): linked while the command is written with no result and the rooms are the same (or both none), shown under its line in the server log; observed: aprond sends `/help`'s notice before its result, in the command's room, by reading its source, 2026-12-17; the live check is `handcheck/m3.1b4.hc`; linking while stalled and a roomless answer's 3 lines kept by the user, 2026-12-17 (N145's Cost) |
-| N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestInviteRemoveDone` (the no-rooms words of an add and a remove, M3.2a4), `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends`, `TestN146_JoinLeaveNeverWrittenWithoutRooms`, `TestN146_JoinWrittenThenRoomsGone`, `TestN146_StalledLeaveRetryAfterRoomsGone`, `TestN146_StalledLeaveSecondRetryKeepsPendingCall`, `TestN146_JoinLateErrorAfterSecondRetryBeforeStep`, `TestN146_CommandLateErrorUnderReplacedIDIgnored`, `TestN146_JoinLateErrorUnderReplacedIDIgnored`, `TestLeaveEnd`, `TestLeaveFailedWithoutRooms`, `TestN146_RoomWritesNeedRooms`, `TestN146_RoomSetWrittenThenRoomsGone`, `TestN146_CreateNoRooms`, `TestSaveNeedsEdit` | open, interim; a save without `edit` the same way, as `NoEdit` (M3.5a1, B6), unless step 1 finds it done; `room_set`, and `room_join` and `room_leave` with a `user_id`, the same way (M3.2a1, B5, the user, 2026-12-18: `this server has no rooms to join or leave` for a write queued before the frame, `NoRoomsCapability` for one written before; their words are a2 to a4's; a2's for a create: `could not create #x: <server> has no rooms`, and `/create #x failed: this server has no rooms now; it may have been created already`, M3.2a2, B5 and B7); `room_join` and `room_leave` without `rooms` the same way (M3.1d1, found by its code and spec reviews: `this server has no rooms to join or leave`, or a failed row as `NoRoomsCapability`); the UI shows that end of a `/leave` queued before the frame as `could not leave #ops: this server has no rooms to join or leave`, M3.1d2, 2026-12-18 (`TestLeaveEnd`), and a `NoRoomsCapability` failure as `/leave #ops failed: this server has no rooms now; it may have left already`, the text agreed by the user, 2026-12-18 (`TestLeaveFailedWithoutRooms`); clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
+| N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestInviteRemoveDone` (the no-rooms words of an add and a remove, M3.2a4), `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends`, `TestN146_JoinLeaveNeverWrittenWithoutRooms`, `TestN146_JoinWrittenThenRoomsGone`, `TestN146_StalledLeaveRetryAfterRoomsGone`, `TestN146_StalledLeaveSecondRetryKeepsPendingCall`, `TestN146_JoinLateErrorAfterSecondRetryBeforeStep`, `TestN146_CommandLateErrorUnderReplacedIDIgnored`, `TestN146_JoinLateErrorUnderReplacedIDIgnored`, `TestLeaveEnd`, `TestLeaveFailedWithoutRooms`, `TestN146_RoomWritesNeedRooms`, `TestN146_RoomSetWrittenThenRoomsGone`, `TestN146_CreateNoRooms`, `TestSaveNeedsEdit`, `TestReactionNeedsCapability` | open, interim; a save without `edit` the same way, as `NoEdit` (M3.5a1, B6), unless step 1 finds it done; a reaction without `reactions` the same way, as `NoReactions`, written before or not (M3.6a1, B8), unless step 1 finds it done; `room_set`, and `room_join` and `room_leave` with a `user_id`, the same way (M3.2a1, B5, the user, 2026-12-18: `this server has no rooms to join or leave` for a write queued before the frame, `NoRoomsCapability` for one written before; their words are a2 to a4's; a2's for a create: `could not create #x: <server> has no rooms`, and `/create #x failed: this server has no rooms now; it may have been created already`, M3.2a2, B5 and B7); `room_join` and `room_leave` without `rooms` the same way (M3.1d1, found by its code and spec reviews: `this server has no rooms to join or leave`, or a failed row as `NoRoomsCapability`); the UI shows that end of a `/leave` queued before the frame as `could not leave #ops: this server has no rooms to join or leave`, M3.1d2, 2026-12-18 (`TestLeaveEnd`), and a `NoRoomsCapability` failure as `/leave #ops failed: this server has no rooms now; it may have left already`, the text agreed by the user, 2026-12-18 (`TestLeaveFailedWithoutRooms`); clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
 | N147 | A.3's "not preceded by a letter or digit": ASCII or any Unicode letter | upstream | M3 | `TestN147_HashAfterNonASCIILetterOpens`, `TestN147_AtAfterNonASCIILetterIsMention`, `TestN147_AtPopupAfterNonASCIILetter` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 code and spec reviews, 2026-12-17; interim: ASCII letters and digits (brief M3.1c2, B1): `é#o` opens the `#` popup, `tag#ops` does not; the same for an `@` that is a mention, `é@bob` gives `bob`, M3.3a1, 2026-12-19 |
 | N148 | A legal `room_id` with no `#` form (§2.4 against A.3) | upstream | M3 | `TestN148_IDWithNoHashFormNotInserted`, `TestCompletionRoomsUnsafe`, `TestN148_UserIDWithNoAtFormNotMentioned`, `TestN148_RunSwallowsInnerAt`, `TestN148_UserIDWithNoAtFormNotInserted`, `TestCompletionPeopleTokenStart` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 spec review, 2026-12-17; interim: the user's B5 (M3.1c2, 2026-12-17): listed, marked `[≈]`, and never inserted, with its own notice; widened to `user_id`: one with a character outside A.3's set has no `@` form, can't be typed as a mention and is never sent, and in `@alice+@bob` (one A.3 run `alice+@bob`, no member) the inner `@bob` is no token, M3.3a1, 2026-12-19 (the user's OK); the `@` popup reads it so: it opens only at an `@` that starts a token (`@alice+@bo` opens nothing, `@bob@ho` completes `bob@host`), M3.3a2 |
 | N149 | A command list kept for one `user_id`, asked per connection (`ext:command_list`) | upstream | M3 | `TestN149_KeptForOneUserID` | open, interim (the user, 2026-12-17: M3.1c4, B7, B8); found in M3.1c4's brief; interim: a list is kept across a reconnect as the same `user_id`, shown until the new connection's first `/` asks again, replaced by the answer and kept on a failure; dropped on another `user_id` (a tokenless guest's every connection included), sign-out, and a server frame without `ext:command_list` or `command`; a frame with `ext:command_list` and without `command` breaks the extension's rule and is never asked; observed: aprond (`3b08304`) lists `help`, `avatar`, `embed-terminal [<title>]` and `embed-append [<markdown>]` to every user, `kick` only to a room's creator or a moderator, `emoji add` only to a connection offered `ext:emoji`, by reading its source, 2026-12-17; the live check is `handcheck/m3.1c4.hc` |
@@ -266,12 +266,15 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none; a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
 | N169 | A reply whose target was deleted while it was written: sent as is, or refused (§3.5.4: `reply_to.message_id` MUST refer to an existing message; is a tombstone one?) | upstream | M3 | `TestN169_ReplyToDeletedStillSends` | open, interim; the user, 2026-12-20 (M3.4a1, B14): the reply is sent as is, a refusal fails the row with the server's message (DESIGN §5.4) and `e` brings it back with its reply; not yet seen on apron-go/11 or the demo |
 | N170 | A folded message hides its embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown with `v`, the marker counts them; decided by the user, 2026-12-20: kept, the marker names nothing more |
-| N171 | An edit or a move of a message that is a tombstone: a save on one may bring it back (§4.13); the client refuses | ours | M3 | `TestN171_SaveOfDeletedFailsChanged`, `TestEditFailureRows`, `TestDeleteRefusals`, `TestDeleteRechecks`, `TestDeleteYes`, `TestDeleteBlocksEdit`, `TestMoveRefusals`, `TestMoveRechecks`, `TestMoveFailureRows` | open, interim; the user, 2026-12-20 (M3.5a1, B4): the save fails `changed meanwhile` and is not sent; a delete of a tombstone holds; M3.5a3: `d` on a tombstone, and `y` after one arrived, say `already deleted` and send nothing, and `e` waits out a pending delete (`still deleting this message`) and refuses after a failed one that may have been written (`may be deleted already — x discards the delete first`); M3.5a4: `M` on a tombstone, and Enter in the picker after one arrived, say `can't move a deleted message` and send nothing, and a move that failed `changed meanwhile` is `failed: deleted meanwhile` with `x discard` only |
+| N171 | An edit or a move of a message that is a tombstone: a save on one may bring it back (§4.13); the client refuses | ours | M3 | `TestN171_SaveOfDeletedFailsChanged`, `TestN171_ReactionOfDeletedFailsChanged`, `TestEditFailureRows`, `TestDeleteRefusals`, `TestDeleteRechecks`, `TestDeleteYes`, `TestDeleteBlocksEdit`, `TestMoveRefusals`, `TestMoveRechecks`, `TestMoveFailureRows` | open, interim; the user, 2026-12-20 (M3.5a1, B4): the save fails `changed meanwhile` and is not sent; a delete of a tombstone holds; M3.5a3: `d` on a tombstone, and `y` after one arrived, say `already deleted` and send nothing, and `e` waits out a pending delete (`still deleting this message`) and refuses after a failed one that may have been written (`may be deleted already — x discards the delete first`); M3.5a4: `M` on a tombstone, and Enter in the picker after one arrived, say `can't move a deleted message` and send nothing, and a move that failed `changed meanwhile` is `failed: deleted meanwhile` with `x discard` only; M3.6a1 (B5): a reaction to a tombstone fails `changed meanwhile`, not sent |
 | N172 | A top-level member of a snapshot that the client does not know, in a save: client field or not (§4.4, §4.13) | upstream | M3 | `TestN172_UnknownTopLevelKeyNotSent` | open, interim; the user, 2026-12-20 (M3.5a1, B8): not sent, as the wire README's exact save params require (PROTOCOL.md does not say); a save carries `message_id`, `room_id`, `body`, a bare `reply_to` and `deleted` only; not yet seen on apron-go/11 or the demo |
 | N173 | An escape spelled with control references in a code span, code block (kept as written by CommonMark), autolink or bare URL (kept by goldmark): drawn as written or taken out as one `␛` (§3.5.2, §5.4, A.3) | ours | M3 | `TestN173_ReferenceEscapeTakenOutInCode` | open, interim; the user, 2026-12-20 (fix-charref-escape-markdown, F3): taken out there too, except after a backslash; what the web client draws is not observed |
 | N174 | What a save sends as `body.mentions`: the new text's mentions, or the snapshot's kept (§4.4, §3.5.5, A.3) | upstream | M3 | `TestN174_EditMentionsFromNewText` | open, interim; the user, 2026-12-20 (M3.5a2, B8): the mentions of the new text by a post's rule (M3.3a1), the list replacing the snapshot's; found in the M3.5a2 spec review, 2026-12-20; decided by the user, 2026-12-20: the new text only, snapshot mentions without a token dropped; not yet seen on apron-go/11 or the demo |
 | N175 | Whose messages a client may save (edit, delete, move): the spec does not say (§4.4) | upstream | M3 | `TestN175_OwnMessagesOnly`, `TestN175_MoveLeftToServer` | open, interim; the user, 2026-12-20 (M3.5a3, B15): your own messages only (`can't edit someone else's message`, `can't delete someone else's message`), any other case left to the server's `denied`; M3.5a4, B2 (the user, 2026-12-20): `M` is tried on anyone's message, the server decides and its `denied` is the failure row; found in the M3.5a3 reviews, 2026-12-20; not yet seen on apron-go/11 or the demo |
 | N176 | A move the server answers with a result and does not do: the message stays in its room (§4.4) | upstream | M3 | `TestN176_KeptInRoomWarns`, `TestMoveDoneAfterLeaving` | open, interim; the user, 2026-12-20 (M3.5a4, B9, B10): the bar warns `not moved: the server kept the message in #design` when the message is still in the watched room's view 2 s after the answer (after you left the room it says `moved to`); read from aprond's code (`aprond/messages.go`, a shared-text editor's move under `ext:editors`), not observed; not yet seen on apron-go/11 or the demo |
+| N177 | An edit loads a message's text with its tabs and without what it can't hold (§4.4) | ours | M3 | `TestN177_EditLoadKeepsTabsDropsEscapes` | open, interim; decided by the user, 2026-12-21 (fix-edit-load-keeps-tabs): `e` loads `body.text` with only removals (escape sequences, controls, bidi controls, U+FEFF, prepended concatenation marks such as U+0600) and line ends made `\n` (`\r\n`, a lone `\r`, U+2028/2029), no `␛` or `◌`; a tab stays and is drawn to the next stop of 4 from its row's start; a tab typed or pasted stays a space; the bar warns `hidden characters removed` once when the load differs in more than line ends; found in the spec review of M3.5a2 |
+| N178 | Whether a reaction's broadcast comes before or after its result (§4.7) | upstream | M3 | `TestN178_ResultBeforeBroadcast`, `TestN178_ThreeQuickPicks`, `TestN178_RecordBeforeResult`, `TestN178_EchoOfLaterSet`, `TestN178_UnansweredNotMine`, `TestN178_ListYieldsToCutSet`, `TestN178_OtherClientAfterEchoes` | open, interim; the user, 2026-12-20 (M3.6a1, B7), the list 2026-12-21: per message, the sets my reactions wrote and got their result for that no record has shown yet; a record equal to one is its echo, equal to none another client's (the list cleared, the store's set wins); my set is the list's newest, else the store's; the list ends with the connection; not observed on apron-go/11 or the demo (the spec's example and `reactions.json` put the broadcast first) |
+| N179 | A reaction carries the whole set, and a client cannot read its own: one built from a set held stale undoes another client's change (§4.7) | upstream | M3 | — | open, interim; the user, 2026-12-21 (M3.6a1, spec review F1 c): built from my set as held, also below a gap row; BACKLOG Bugs, "A reaction to a message drawn below a gap row is built from a stale set"; not observed on apron-go/11 or the demo |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1254,8 +1257,24 @@ segment.
   on the server, and a "remove" of an emoji past the cap looks done.
   Decided 2026-12-16: such an intent, add or remove, fails and is not sent
   (docs/DESIGN.md §5.4: a cut set never counts as "already holds" in step 1,
-  so both reach the failure in step 3); M3 makes the store mark a cut set.
-- Interim: accept all five. The UI marks the reaction totals past the set
+  so both reach the failure in step 3). M3.6a1 (B4) built it: the store
+  marks a cut set (`UserSet`, not `Complete`), and a reaction on it fails
+  `SetCut`.
+- Reaction sets dropped later, by `Trim`, `Evict`, a trim of the middle,
+  `ResetRoom` or `ForgetUser` (M3.6a1): the store does not mark them
+  (the user, 2026-12-21). It marks only what it cuts as it applies a
+  record: a set cut at the emoji cap, a user counted past the set limit
+  (with the `log_id` counted: an older record, which backward paging
+  brings after newer ones, is ignored and does not clear the count), and,
+  past the count's cap, every user with no kept set on the message. A set
+  dropped later reads as held: with no set kept, my set is empty, as for
+  a message not held (M3.6a1, B6). A set cut or counted fails a reaction
+  `SetCut` (found by the M3.6a1 code reviews, 2026-12-21).
+  Cost: a reaction on a message whose set of mine was dropped later is
+  built from my set as held and can remove emojis of mine dropped from
+  memory (a BACKLOG bug, "A reaction set dropped later from the store
+  reads as held").
+- Interim: accept all six. The UI marks the reaction totals past the set
   cap and the member list as incomplete; a set cut at the emoji cap is not
   marked (decided 2026-12-16). The rest of I1 (messages, coverage) is
   unaffected; the limits are `store.Limits` fields, set in code.
@@ -1265,7 +1284,9 @@ segment.
   `TestN37_ReactionEmojisPastLimitDropped`,
   `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`,
   `TestN37_ReactionEmojiKeySetLookupOneStep`,
-  `TestN37_ReactionEmojisCutSetReplaces`.
+  `TestN37_ReactionEmojisCutSetReplaces`, `TestN37_UserSet`,
+  `TestN37_UserSetForgotten`, `TestN37_OlderRecordAfterNewer`,
+  `TestN37_ReactionCutSetFails`.
 
 ### N38. The byte budget is not a hard bound (docs/DESIGN.md §4.6, S-M9, V-S-6)
 
@@ -5610,9 +5631,14 @@ the tombstone.
   sent, so a save never brings a deleted message back. A delete of a
   tombstone holds (step 1): nothing is sent. A delete is never `changed
   meanwhile`.
+- Extended (M3.6a1, B5, the user, 2026-12-20): a reaction to a message
+  that is a tombstone when checked fails `changed meanwhile` and is not
+  sent (spec 4.7 hides a tombstone's reactions).
 - Cost: a user who wants the message back cannot, with this client.
-- Code and tests: `internal/client/saves.go` (`saveWrite.check`);
-  `TestN171_SaveOfDeletedFailsChanged`.
+- Code and tests: `internal/client/saves.go` (`saveWrite.check`),
+  `internal/client/reaction.go` (`reactWrite.check`);
+  `TestN171_SaveOfDeletedFailsChanged`,
+  `TestN171_ReactionOfDeletedFailsChanged`.
 
 ### N172. A top-level member of a snapshot this client does not know, in a save (§4.4, §4.13)
 
@@ -5746,6 +5772,127 @@ else's message.
   shared-text editor keeps the message's room), not observed.
 - Code and tests: `internal/ui/move.go` (`movedSettle`);
   `TestN176_KeptInRoomWarns`, `TestMoveDoneAfterLeaving`.
+
+### N177. An edit loads a message's text with its tabs and without what it can't hold (§4.4)
+
+§4.4 has a save carry the whole `body.text`, so what `e` loads into the
+input is what a changed save writes for every reader. The spec has no
+say on how a client prepares the text.
+
+- Decision (ours, the user, 2026-12-21): the load only removes, but for
+  line ends: escape sequences whole, controls other than line breaks and
+  tabs, bidi controls (N1), U+FEFF, the prepended concatenation marks
+  (U+0600 to U+0605, U+06DD, U+070F, U+08E2 and their kind), marks past
+  the limit,
+  and a character that would join a cluster after it at a line's end,
+  with nothing put in their place (no `␛`, no `◌`); `\r\n`, a lone `\r`,
+  U+2028 and U+2029 are each one line break. A tab stays a tab and the
+  input draws it to the next stop of 4 columns, counted from the start
+  of the input's row (the message pane counts from its own runs, so on
+  a wrapped row the two may differ). A tab typed or pasted is still one
+  space (S-M11), and so is one in a save's text that `e` puts back into
+  the input as a draft (a save whose message the view lacks). When the
+  load differs from `body.text` in more than its line ends (the pane
+  draws `\r\n`, U+2028 and U+2029 as breaks, not a lone `\r`, but the
+  input shows all four, so nothing hidden is removed) the status bar
+  warns once, `hidden characters removed`, unless `too long to edit here`
+  or the warning that a discarded save may have been written says
+  something else.
+- Cost: a message with an escape sequence, or with a prepended
+  concatenation mark that other clients may draw, is saved without it
+  after a changed edit, for every reader; the warning says so at the
+  start, in words that call it hidden.
+- Code and tests: `sanitize.Load`, `internal/ui/edit.go` (`cleanLoad`,
+  `startEdit`), `internal/ui/input.go` (`inputLayout`, `dimRange`);
+  `TestN177_EditLoadKeepsTabsDropsEscapes`, `TestEditLoadAddsNoBaseMark`,
+  `TestInputDrawsTab`, `TestInputDrawAgreesWithLayout`,
+  `TestEditLoadOtherRoutes`, `TestEditLoadLineEndsNoNote`, `FuzzLoad`,
+  `FuzzInputLayoutLoaded`.
+
+### N178. The order of a reaction's result and its broadcast (§4.7)
+
+§4.7 says a reactions request is answered with `{}` and that the set comes
+back as a reactions record to the room, but not whether the record comes
+before the result, and a server may log nothing for a request that
+changes nothing. A client that builds the next reaction from the store
+alone may build it from a set that does not hold the last one yet: 👍 and
+then 🎉, sent fast, could send `["🎉"]` and remove the 👍.
+
+- Question (upstream, clarification needed): is the record logged and
+  broadcast before the result, always, and is one logged for a request that
+  changes nothing?
+- Interim (M3.6a1, B7, the user, 2026-12-20; the list, 2026-12-21):
+  the session keeps, per message, a list of the sets my reactions wrote
+  and got their result for that no reactions record has shown yet,
+  oldest first. Each record of my set that comes live, from a recovery's
+  buffer or with the start-up page is looked at as it is applied, in
+  turn, so the list is empty once those echoes are in; the records a
+  recovery or history page brings (`ApplyHistoryWith`, in
+  `internal/client/recover.go` and `paging.go`) are looked at only at the
+  next pick, and only the newest of them. A record equal to a
+  set in the list (compared without U+FE0F) is that set's echo: it and
+  the sets before it leave the list (an echo the list missed, or one for
+  a request that changed nothing, goes with a later one). A record equal
+  to none came from another client of mine: the list is cleared, and the
+  store's set wins. For step 1 and for building the next
+  reaction, my set is the newest set in the list, else the store's; a set
+  written and not answered is not in it. A store set not known whole
+  (N37) clears the list. The list ends with the connection. A single kept
+  set could not do both: built from the record it was based on, three
+  quick picks removed the middle one when the first's broadcast landed
+  while the second was in flight; built from the record at the result,
+  another client's change before the result was overwritten.
+- Cost: a record from another client that comes while one of my sets
+  waits for its echo, and equals it or an older set still waiting, is
+  taken as that echo (the sets my echoes already showed have left the
+  list: the re-check's case, another client's remove after my echoes, is
+  read right). A set changed by another client while one of mine is in
+  flight is overwritten by mine, as the server orders them; on a server
+  that broadcasts before it answers, a record of another client between
+  my echo and my result is overwritten in my next set. A list lasts the
+  connection, one per message reacted to. A recovery page in the middle
+  of a connection that brings my echoes and then another client's change
+  of my set, before my next pick, can make that pick undo the other
+  client's change: only the page's newest record is looked at, and when
+  it equals an older set still in the list, the newer sets stay (deferred,
+  not filed: it needs a recovery and another device's change in the same
+  window).
+- Evidence: not observed on apron-go/11 or the demo. §4.7's example and
+  `protocol/tests/fixtures/wire/session/reactions.json` both put the
+  broadcast before the result.
+- Code and tests: `internal/client/reaction.go` (`sessionState.mySet`,
+  `sessionState.foldMine`, `loop.applyReactions`, `reactWrite.replied`),
+  `internal/client/live.go` (`endConnection`);
+  `TestN178_ResultBeforeBroadcast`, `TestN178_ThreeQuickPicks`,
+  `TestN178_RecordBeforeResult`, `TestN178_EchoOfLaterSet`,
+  `TestN178_UnansweredNotMine`, `TestN178_ListYieldsToCutSet`,
+  `TestN178_OtherClientAfterEchoes`.
+
+### N179. A reaction from a set the client holds stale (§4.7)
+
+§4.7's `reactions` request carries the user's complete new set, with no
+add or remove form, and the spec gives no way to read one's own set on a
+message. A client holds its set as the last reactions record it applied,
+which lies at its own `log_id`: when the room's coverage has a gap
+between that record and the tail (a message drawn below a gap row, a
+resume that did not reach it), another client of the user's may have
+changed the set inside the gap, and a reaction built from the set held
+undoes that change for everyone.
+
+- Question (upstream, clarification needed): could a reaction add or
+  remove one emoji (the server applying it to the set it holds), or could
+  a client read its own current set on a message?
+- Interim (M3.6a1, the user, 2026-12-21): built from my set as held, as
+  for a message the session does not hold (B6); a set the store knows it
+  lacks fails `SetCut` (N37). The fix waits in the fix lane (BACKLOG
+  Bugs, "A reaction to a message drawn below a gap row is built from a
+  stale set").
+- Cost: a reaction to a message whose set changed inside a gap undoes the
+  other client's change.
+- Evidence: found by reading the code in the M3.6a1 spec review
+  (finding F1 c), 2026-12-20; not observed on apron-go/11 or the demo.
+- Code and tests: `internal/client/reaction.go` (`reactWrite.build`);
+  no test pins it yet (the fix lane writes it).
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 

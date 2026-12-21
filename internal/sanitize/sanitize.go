@@ -30,6 +30,7 @@ const (
 	modeLine mode = iota
 	modeIdent
 	modeBlock
+	modeLoad // Block's removals only, for text that goes back into the input (Load)
 )
 
 // Line makes single-line server text safe: error messages, status values,
@@ -51,6 +52,17 @@ func Ident(s string) Safe { return Safe{clean(s, modeIdent, MaxIdentWidth)} }
 // leaves one ␛ where it removed an escape sequence, so that a reader can tell
 // that another client may show something different (S-M3). It does not cut.
 func Block(s string) Safe { return Safe{clean(s, modeBlock, 0)} }
+
+// Load is message text as the EDIT mode puts it into the input: Block's
+// removals and nothing added (no escape mark where a sequence was, no
+// dotted circle before a mark with no base), except that a lone \r
+// becomes \n. The removals are every escape
+// sequence, the controls other than \n and \t, the bidi controls, U+FEFF,
+// the prepended concatenation marks (U+0600 and its kind), marks past
+// MaxMarks, and a character that would join a cluster after it at a line's
+// end (trimEnd). \r\n, \r, U+2028 and U+2029 are each one \n; a tab stays.
+// Load of Load's result is itself.
+func Load(s string) string { return clean(s, modeLoad, 0) }
 
 // Name is how an author is shown: Ident(name), or Ident(userID) when the name
 // has nothing visible after sanitizing (design §4.3), or "?" when neither has.
@@ -125,8 +137,13 @@ func cleanTrace(s string, m mode, maxWidth int, t *trace) string {
 		r, n := utf8.DecodeRuneInString(s[i:])
 		i += n
 		switch {
+		case r == '\r' && m == modeLoad:
+			if strings.HasPrefix(s[i:], "\n") {
+				continue // \r\n is one line end
+			}
+			r = '\n'
 		case r == '\n' || r == '\t' || r == '\u2028' || r == '\u2029':
-			if m != modeBlock {
+			if m != modeBlock && m != modeLoad {
 				r = ' '
 			} else if r != '\t' {
 				r = '\n'
@@ -164,7 +181,7 @@ func cleanTrace(s string, m mode, maxWidth int, t *trace) string {
 		b.WriteRune(r)
 	}
 	out := trimLines(b.String(), m, t.step())
-	out = limitMarks(out, t.step())
+	out = limitMarks(out, m != modeLoad, t.step())
 	t.step()
 	if maxWidth > 0 {
 		out = cut(out, maxWidth)
@@ -177,7 +194,7 @@ func cleanTrace(s string, m mode, maxWidth int, t *trace) string {
 // drops.
 func trimLines(s string, m mode, t *trace) string {
 	if t == nil {
-		if m != modeBlock || !strings.Contains(s, "\n") {
+		if (m != modeBlock && m != modeLoad) || !strings.Contains(s, "\n") {
 			return trimEnd(s, m)
 		}
 		lines := strings.Split(s, "\n")
@@ -190,7 +207,7 @@ func trimLines(s string, m mode, t *trace) string {
 	b.Grow(len(s))
 	for p := 0; ; {
 		end := len(s)
-		if m == modeBlock {
+		if m == modeBlock || m == modeLoad {
 			if e := strings.IndexByte(s[p:], '\n'); e >= 0 {
 				end = p + e
 			}
@@ -242,18 +259,20 @@ func joinsForward(r rune) bool {
 	return n == 1
 }
 
-// limitMarks keeps at most MaxMarks combining marks on one base, and puts
-// U+25CC before an attaching code point (a mark, ZWJ, ZWNJ, a variation
-// selector, a tag character) that has no base of its own: at the start of the
-// string, after \n or \t, after the ␛ that Block leaves (so that marks cannot
-// disguise it, S-M3), or after a zero-width format character. So it
-// cannot attach to whatever the layout draws before it (step 6, S-L8).
+// limitMarks keeps at most MaxMarks combining marks on one base, and, with
+// base, puts U+25CC before an attaching code point (a mark, ZWJ, ZWNJ, a
+// variation selector, a tag character) that has no base of its own: at the
+// start of the string, after \n or \t, after the ␛ that Block leaves (so
+// that marks cannot disguise it, S-M3), or after a zero-width format
+// character (NeedsBase). So it cannot attach to whatever the layout draws
+// before it (step 6, S-L8). Load passes no base: its text goes back into
+// the input, which draws it through Line, and Line puts the U+25CC in then.
 //
 // It works on runs of attaching code points rather than on grapheme clusters
 // from the width table, because a terminal with newer Unicode tables than
 // the width table's attaches marks that it puts in clusters of their own.
 // With t it tells t each mark it drops.
-func limitMarks(s string, t *trace) string {
+func limitMarks(s string, base bool, t *trace) string {
 	if t == nil && !hasAttaching(s) {
 		return s
 	}
@@ -269,8 +288,10 @@ func limitMarks(s string, t *trace) string {
 			prev = r
 			continue
 		}
-		if prev == -1 || prev == '\n' || prev == '\t' || prev == escMarkRune || (isIgnorable(prev) && !attaches(prev)) {
-			b.WriteString(dottedBase)
+		if NeedsBase(prev, r) {
+			if base {
+				b.WriteString(dottedBase)
+			}
 			marks = 0
 		}
 		if unicode.Is(unicode.M, r) {
@@ -284,6 +305,15 @@ func limitMarks(s string, t *trace) string {
 	}
 	t.move(len(s), b.Len())
 	return b.String()
+}
+
+// NeedsBase reports whether Line puts U+25CC before r when prev is the rune
+// before it in the same string (-1 at its start): r attaches and has no base
+// of its own (limitMarks). A layout that measures text Line will draw counts
+// that cell.
+func NeedsBase(prev, r rune) bool {
+	return attaches(r) && (prev == -1 || prev == '\n' || prev == '\t' || prev == escMarkRune ||
+		(isIgnorable(prev) && !attaches(prev)))
 }
 
 func hasAttaching(s string) bool {

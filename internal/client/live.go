@@ -58,6 +58,7 @@ func (l *loop) beginBuffering() {
 // buffers go, and every tracked room is pending (docs/DESIGN.md §6.5
 // "Disconnect during recovery"). C is unchanged.
 func (l *loop) endConnection() {
+	l.st.reactSent = nil // N178: the list of my sets ends with the connection (B7)
 	tooBig := errors.Is(l.cause, websocket.ErrMessageTooBig)
 	// Every request pending at the close is a suspect, page loads too.
 	if tooBig {
@@ -102,7 +103,7 @@ func (l *loop) applyBuffer(r *recovery, upTo store.LogID) {
 			continue
 		}
 		if b.reactions {
-			l.store.ApplyReactions(b.raw)
+			l.applyReactions(b.raw)
 		} else {
 			l.applyMessage(b.raw)
 		}
@@ -209,7 +210,7 @@ func (l *loop) liveReactions(raw jsontext.Value) {
 		r.buf = append(r.buf, buffered{reactions: true, lg: lg, raw: raw})
 		r.noteLow(lg)
 	} else {
-		l.store.ApplyReactions(raw)
+		l.applyReactions(raw)
 	}
 	l.counted(h.RoomID, lg)
 	// N140: every live record past T is news, a reactions record too,

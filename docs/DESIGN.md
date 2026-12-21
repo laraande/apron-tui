@@ -1232,7 +1232,46 @@ Rules:
   room's failed recovery does not hold them (N143). The writes take room
   IDs, user IDs and field values, never a command's name;
   a reaction is "add 👍" or
-  "remove 👍" (§4.7: the request carries the complete set); an edit, a
+  "remove 👍" (§4.7: the request carries the complete set), built (slice
+  M3.6a1, brief docs/briefs/M3.6a1.md; `internal/client/reaction.go`): an
+  intent of adds and removes, `reactions {message_id, emojis}` with my set
+  as held when it is written, an add at its end in the form given, a remove
+  dropping the entry whatever its stored form, emojis compared without
+  U+FE0F. Step 1: every add is in my set and no remove is: done, nothing
+  sent, nothing reported. No step 2: it never fails `changed meanwhile`,
+  but for a tombstone (N171). My set not known whole fails `SetCut` (N37),
+  add or remove: cut, counted and not kept, or past that count's cap, as
+  its record was applied. A set a trim, an eviction, `ResetRoom` or
+  `ForgetUser` drops later reads as held, empty when none kept (N37, a
+  BACKLOG bug, "A reaction set dropped later from the store reads as
+  held"). A
+  message the session does not hold is reacted to all the same, from my
+  set as held (empty when none). The caller of `Session.React` names the
+  queue: the room of the message, or of my set's record; with none, the
+  queue of no room, shared with every write that names no room, written
+  at once when nothing is ahead of it there (BACKLOG, "The reaction's
+  queue from my set's record": the session looking the room up). It
+  is never written to a connection whose server frame lacks `reactions`
+  (`NoReactions`, `MayBePosted` when a write may have run: one answered
+  `retry_after` did not, N113), and it fails as a post does
+  (`Rejected`). The session keeps, per message, a list of the sets my
+  reactions wrote and got their result for that no reactions record has
+  shown yet, oldest first, until the connection ends. Each record of my
+  set that comes live, from a recovery's buffer or with the start-up page
+  is looked at as it is applied, so the list is empty once those echoes
+  are in; those a recovery or history page brings are looked at only at
+  the next pick, the newest of them (N178). One equal to a set in the
+  list (compared without U+FE0F) is
+  that set's echo, and it and the sets before it leave the list. A record
+  equal to none came from another client: the list is cleared, and the
+  store's set wins.
+  For step 1 and for the next reaction, my set is the newest set in the
+  list, else the store's. Spec 4.7 does not say whether the broadcast
+  comes before the result, and a server may log nothing for a request
+  that changes nothing (N178). An
+  unconfirmed one inside its 60 s is sent again with its id, built again
+  under a new id when a newer record of my set came since it was built; an
+  edit, a
   delete and a move hold the fields they set and the `log_id` of the
   snapshot they were based on, and are built (slice M3.5a1, brief
   docs/briefs/M3.5a1.md): each is one `message` with the message's
@@ -3261,7 +3300,10 @@ A test walks the binding table and fails if an action has only extras.
   to it (the whole draft when it has one line). No `Home`, `End`,
   `Ctrl+A`, `Ctrl+E` or `Ctrl+W` (screen's prefix is `Ctrl+A`). Typed and
   pasted text keeps `\n` and drops other control characters and the
-  bidirectional controls; a tab is a space (S-M11, §9.1). Enter sends the
+  bidirectional controls; a tab is a space (S-M11, §9.1), but a tab that
+  an edit loads (`e`) stays a tab, drawn as spaces to the next stop of 4
+  columns counted from the start of its row, the cursor stepping over it
+  as one character (N177). Enter sends the
   draft through the outbox (§5.4) with `format: "markdown"` and, until
   M3's completion, no `mentions`; line breaks at its end are dropped, and
   a draft of spaces and line breaks sends nothing. A line that starts
@@ -3754,7 +3796,7 @@ a middle trim keeps (D§4.6).
 | Key | Action | Protocol | Capability | Fallback |
 |---|---|---|---|---|
 | `r` | Reply | The next `message`, or `command`, carries a bare `reply_to: {message_id}` (§3.5.4, §4.1) | - | - |
-| `e` | Edit own message | `message` with `message_id`, `room_id`, and every client field of the latest snapshot **except `ext`**, `body.text` replaced; embeds go back with their `embed_id`; `reply_to` bare (§4.4, §4.8.2, §4.13). Built in M3.5a2 (`docs/briefs/M3.5a2.md`): the EDIT mode (D§8.2); `body.mentions` is worked out again from the new text by a post's rule (M3.3a1), an empty list removing them. Refused, in this order and changing nothing else, with `can't edit a deleted message`, `can't edit someone else's message`, `not connected yet` (before the server's first server frame), `this server doesn't allow editing`, `still streaming; edit when it ends` (a live `append` or `terminal` embed in the latest snapshot: an `append` embed until it is removed, a `terminal` one while it has its `url` or, waiting for its writer, has neither `url` nor kept `output`, spec 4.8.5 and 4.8.6; an `upload` does not count), and, with a delete of it pending, `still deleting this message`, or failed when it may have been written, `may be deleted already — x discards the delete first` (M3.5a3: an edit behind it could only fail, or save over its tombstone), with an edit of it pending, `still saving your edit` (a pending or failed move of it is no refusal: the edit waits behind it); `too long to edit here` when the text does not fit the input. A pending save is a dim row under the message, `saving…` (`saving… (offline)` while queued and the server is not live), the message keeping the server's text until its snapshot arrives; a failed one says `failed: changed meanwhile — e edit again · x discard` (`e` opens the edit on the message's current text), `failed: deleted meanwhile`, `failed: this server doesn't allow editing now`, `failed: the message is no longer loaded`, or the outbox's words with `R retry · x discard · e edit again` (a save made as another user offers `R send as @you · x discard`: the message is not yours to edit). `e edit again` is refused as `e` on the message is, before the failed save is discarded, and says so when the save may have been written. A save whose message the pane lacks is a row at the bottom, as an unsent post's, whose `x` discards it and `e` puts its text into the input. A save counts in `N unsent` and in the quit question. | `edit` | The help's `e` is two rows, "Edit unsent message" always and "Edit your message" only while the focused room's server lists `edit`; the key is refused with `this server doesn't allow editing` |
+| `e` | Edit own message | `message` with `message_id`, `room_id`, and every client field of the latest snapshot **except `ext`**, `body.text` replaced; embeds go back with their `embed_id`; `reply_to` bare (§4.4, §4.8.2, §4.13). Built in M3.5a2 (`docs/briefs/M3.5a2.md`): the EDIT mode (D§8.2); `body.mentions` is worked out again from the new text by a post's rule (M3.3a1), an empty list removing them. The text `e` loads is the message's `body.text` with only removals, but for line ends (N177): escape sequences whole, controls other than line breaks and tabs, bidirectional controls, U+FEFF, the prepended concatenation marks (U+0600 and its kind, which other clients may show), the marks past the limit, and a character that would join a cluster after it at a line's end go, with no `␛` or `◌` put in their place; `\r\n`, a lone `\r`, U+2028 and U+2029 are each one line break (`\r` the only one Block doesn't make one); a tab stays. When that differs from `body.text` in more than those line ends, the status bar warns once, `hidden characters removed`, as the EDIT mode opens (`too long to edit here` wins for a text too long, and `e edit again` on a save that may have been written says that instead). The same load serves `e edit again` and Up with `up_edits_last`. Refused, in this order and changing nothing else, with `can't edit a deleted message`, `can't edit someone else's message`, `not connected yet` (before the server's first server frame), `this server doesn't allow editing`, `still streaming; edit when it ends` (a live `append` or `terminal` embed in the latest snapshot: an `append` embed until it is removed, a `terminal` one while it has its `url` or, waiting for its writer, has neither `url` nor kept `output`, spec 4.8.5 and 4.8.6; an `upload` does not count), and, with a delete of it pending, `still deleting this message`, or failed when it may have been written, `may be deleted already — x discards the delete first` (M3.5a3: an edit behind it could only fail, or save over its tombstone), with an edit of it pending, `still saving your edit` (a pending or failed move of it is no refusal: the edit waits behind it); `too long to edit here` when the text does not fit the input. A pending save is a dim row under the message, `saving…` (`saving… (offline)` while queued and the server is not live), the message keeping the server's text until its snapshot arrives; a failed one says `failed: changed meanwhile — e edit again · x discard` (`e` opens the edit on the message's current text), `failed: deleted meanwhile`, `failed: this server doesn't allow editing now`, `failed: the message is no longer loaded`, or the outbox's words with `R retry · x discard · e edit again` (a save made as another user offers `R send as @you · x discard`: the message is not yours to edit). `e edit again` is refused as `e` on the message is, before the failed save is discarded, and says so when the save may have been written. A save whose message the pane lacks is a row at the bottom, as an unsent post's, whose `x` discards it and `e` puts its text into the input as a draft, not an edit, so a tab in it becomes a space as in any draft (N177). A save counts in `N unsent` and in the quit question. | `edit` | The help's `e` is two rows, "Edit unsent message" always and "Edit your message" only while the focused room's server lists `edit`; the key is refused with `this server doesn't allow editing` |
 | `d` | Delete own | Inline confirm `Delete this message? y/N`, then `message {message_id, room_id, reply_to?, deleted: true}` (§4.4). Built in M3.5a3 (`docs/briefs/M3.5a3.md`). Refused, in this order and changing nothing else: on an unsent post's row or a save's row `not sent — x discards it`, then `already deleted`, `can't delete someone else's message`, `not connected yet`, `this server doesn't allow deleting`, `finish or Esc the edit first` (the message the EDIT mode edits), `still saving your edit`, `still deleting this message`; nothing on any row that is no message (a notice, state, gap, older, failure, divider, sent or command row). A live `append` or `terminal` embed is no refusal, nor is an EDIT mode on another message. A message with a failed save of it asks too, and `y` discards that save first. The confirm is `Delete this message? y/N` in the status bar at every width (Confirm, D§8.2): any key but `y` says `not deleted`, and `y` acts on the message asked about, checking again first (`already deleted`, `nothing sent: you are signed in as another account now`, `this server doesn't allow deleting`, `<server> is not signed in: nothing deleted`). A pending delete is a dim row under the message, `deleting…` (`deleting… (offline)` while queued and the server is not live), with `x discard`, until the tombstone arrives; the selection stays on the message. A failed one says `failed: this server doesn't allow deleting now` (`; it may have deleted already` when it may have been written) or `failed: the message is no longer loaded`, with `x discard` only, or the outbox's words with `R retry · x discard` (`x discard` only for one made as another user than you now: `R` would delete that user's message as you; while such a delete is in a room's queue, no failed or held row of that queue offers `R`, which sends every failed entry of the queue again); never `e`, and never `changed meanwhile`. A delete whose message the pane lacks is a row at the bottom with the message's text dim and the same words, and `x discard` its only key: no `R`, no `e`. A written delete cannot be undone with this client (N171). | `edit` | The help's "Delete your message" is listed only while the focused room's server lists `edit` (hidden before its first server frame); the key is refused with `this server doesn't allow deleting` |
 | `M` | Move a message | `message {message_id, room_id: <destination>, body, reply_to?}`, built as an edit is from the latest snapshot, its text unchanged (§4.4: a save with a different `room_id` moves the message; the destination is a room of the same server that the caller can see). Built in M3.5a4 (`docs/briefs/M3.5a4.md`): `M` opens the room switcher as a picker, `Move to <query>`: the same box and widths, over the joined rooms and threads of the message's server but the message's own room, named as the switcher names them, no `not joined` listing; Enter moves the message to the room under the ▶, with no confirm, also from a private room to a public one; Esc and Ctrl+K close it saying nothing. Any message may be tried: the server decides who may move what, and its refusal (`denied`) is the failure row (N175). Refused, in this order and changing nothing else: on an unsent post's row or a save's row `not sent — x discards it`, then `can't move a deleted message`, `not connected yet`, `this server doesn't allow moving`, `finish or Esc the edit first`, `still saving your edit`, `still deleting this message`, `still moving this message`, `may be deleted already — x discards the delete first` and `no other room to move to`; nothing on any row that is no message. A failed save of the message does not refuse, except a failed delete that may have been written; Enter discards a failed move of it first, and a later `y` on `d` discards it as a failed edit or delete. Enter acts on the message `M` was pressed on, checking again first (`can't move a deleted message`, `nothing sent: you are signed in as another account now`, `this server doesn't allow moving`, `<server> is not signed in: nothing moved`). A pending move is a dim row under the message, `moving to #ops…` (`moving to #ops… (offline)` while queued and the server is not live; the destination as the picker named it), with `x discard`; the selection stays on the message. A failed one says `failed: deleted meanwhile`, `failed: this server doesn't allow moving now` (`; it may have moved already`), `failed: the message is no longer loaded`, each with `x discard` only, or the outbox's words with `R retry · x discard` (`x discard` only for one made as another user than you now, which also takes `R` from its queue's failed and held rows); never `e`. A move whose message the pane lacks is a row at the bottom with the message's text dim. When it is done you stay in the room: the message leaves its view, the ▶ goes to the nearest newer row (else older), and the bar says `moved to #ops`, dim, for 10 s or until the next key; if the server answered but the message is still in its room (N176) it warns `not moved: the server kept the message in #design`, judged from the room's view: a move done after you left the room says `moved to #ops`, the view it had being stale. | `edit` | The help's "Move a message" is listed only while the focused room's server lists `edit` (hidden before its first server frame); the key is refused with `this server doesn't allow moving` |
 | `+` | React | The picker; then `reactions {message_id, emojis}` with my complete new set (§4.7) | `reactions` | Hidden in help |
@@ -4916,10 +4958,13 @@ not compile into a draw call.
 | `sanitize.Line(s)` | Error messages, status values, file titles, notification text, labels | No line breaks: `\n`, `\t`, U+2028, U+2029 become one space |
 | `sanitize.Ident(s)` | **Identity fields:** names, titles, `user_id`, `room_id` | As `Line`, and also removes every default-ignorable code point and format character (step 5), and collapses each run of white space to one space, trimmed |
 | `sanitize.Block(s)` | Message text, descriptions, `welcome`, code blocks | `\n` and `\t`; U+2028/U+2029 become `\n` |
+| `sanitize.Load(s)` | Message text that `e` puts into the input (N177) | Block's removals and nothing added: no `␛`, no `◌`; `\n` and `\t` kept; `\r\n`, U+2028 and U+2029 become `\n`, and so does a lone `\r`, which Block removes. Returns a plain string, not `Safe`: it goes into the input, which draws it through `Line` |
 | `sanitize.URL(s)` | Every URL that is shown, opened, or copied | D§9.3 |
 | `sanitize.Outgoing(s)` | Text that the user sends | Removes only the bidirectional controls of step 4 |
 
-`Line`, `Ident`, and `Block` do, in this order:
+`Line`, `Ident`, and `Block` do, in this order (`Load` does too, but puts
+no `␛` (step 2) and no `◌` (step 6), keeps `\t`, and makes a lone `\r` a
+`\n`):
 
 1. Replace invalid UTF-8 with U+FFFD.
 2. Remove complete escape sequences: CSI, OSC, DCS, APC, PM, SOS, and
@@ -5000,7 +5045,7 @@ So each path that puts server text into an input sanitizes it first:
 
 | Path | Call |
 |---|---|
-| Edit: the server's copy of my message | `sanitize.Block` |
+| Edit: the server's copy of my message | `sanitize.Load` (N177: removals only, but a lone `\r` becomes `\n`; a tab stays) |
 | Thread title prefilled from another user's message | `sanitize.Ident` |
 | Completion inserts a `user_id`, `room_id`, or title | `sanitize.Ident`; an ID is inserted only when that leaves it unchanged (D§8.8) |
 | A failed command or send returned to the input | `sanitize.Block` |
@@ -5009,7 +5054,8 @@ So each path that puts server text into an input sanitizes it first:
 The store keeps raw data. Sanitizing happens at the draw boundary, because a
 save must send back the original fields (§4.4), and the emulator needs the
 original bytes. The one case in which sanitized text goes back to the server
-is an edit: the user edits and sends what they were shown.
+is an edit: it sends the message's text with only N177's removals
+(`sanitize.Load`), plus what the user typed.
 
 **Out of band, to the terminal** (D§8.11): the bell is one byte; the
 status record's message is fixed words and counts, never server text, so

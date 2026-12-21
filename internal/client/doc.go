@@ -63,7 +63,8 @@
 //     (me {name}), membership.go (the join and leave: room_join,
 //     room_leave), roomwrites.go (room_set: create and change; and the
 //     add and remove of someone: room_join, room_leave with a user_id),
-//     saves.go (an edit, a delete or a move of a message).
+//     saves.go (an edit, a delete or a move of a message), reaction.go (a
+//     reaction: the user's set on a message).
 //   - commandlist.go: the server's command list (ext:command_list).
 //   - people.go: the people index (Session.People).
 //   - saved.go: the saved positions, which the session owns.

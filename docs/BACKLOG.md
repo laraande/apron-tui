@@ -635,30 +635,6 @@ lost data, a crash or a stall: the §9.10 list).
   reference is read anywhere later in the text; until then, as
   documented.
 
-### An edit's loaded text rewrites tabs and escape sequences it saves
-
-- **Kind:** bug
-- **What goes wrong:** `e` loads the message's `body.text` through
-  `sanitize.Block` and the input's cleaning (M3.5a2, B3), and Enter
-  saves the input's text whole (§4.4). `Block` leaves one `␛` where it
-  removed an escape sequence and turns U+2028 and U+2029 into line
-  breaks; the input's cleaning turns each tab into a space. Fixing one
-  word in a message another client posted with a tab-indented code
-  block saves it without its tabs, and a message that held an escape
-  sequence is saved with a literal `␛` that every client then shows.
-  Enter with the text unchanged sends nothing, so only a changed edit
-  rewrites them.
-- **Where seen:** the spec review of M3.5a2 (2026-12-20, finding 5), by
-  reading `internal/ui/edit.go` (`cleanLoad`, `startEdit`).
-- **Severity:** medium: an edit changes characters the user did not
-  touch, for every reader; B3's words cover removed bidi controls, not
-  replaced tabs or an inserted marker.
-- **Fix:** the user decides the route first: strip escape sequences
-  without the marker and keep tabs in what is loaded (the input draws a
-  tab as it does a typed one), say in the status bar when the loaded
-  text differs from the snapshot's, or refuse such a message; then a
-  NOTES "ours" row with its `TestNxx_` pin, through the fix lane.
-
 ### `tail '#title'` stays silent after a refused re-listing
 
 - **Kind:** bug
@@ -806,6 +782,48 @@ lost data, a crash or a stall: the §9.10 list).
   server, cut a name to the display maximum, and past 32 MiB drop in the
   order of docs/DESIGN.md's limits table; then name the constants and
   tests in its two `(planned)` rows and reword the V-S-6 row.
+
+### A reaction to a message drawn below a gap row is built from a stale set
+
+- **Kind:** bug
+- **What goes wrong:** a reaction sends my complete set on the message
+  (spec 4.7), built from my set as the store holds it. A reactions
+  record lies at its own `log_id`, so the held set is my current one only
+  when the room's coverage runs without a gap from that record to the
+  tail. When I changed my set on another device inside a gap (a message
+  drawn below a gap row, or a resume that did not reach it), `+ 🎉`
+  sends the old set plus 🎉 and undoes the other device's change for
+  everyone. M3.6a1 fails `SetCut` for a set the store knows it lacks
+  (cut, counted past the set limit, past the count's cap, or dropped by a
+  trim or an eviction), not for one hidden by a gap. NOTES N179 holds the
+  spec question and the interim: built from the set as held.
+- **Where seen:** 2026-12-20, the spec review of M3.6a1 (finding F1 c),
+  by reading `internal/client/reaction.go` and `internal/store/coverage.go`.
+- **Severity:** medium: ordinary use with two devices, and it changes
+  the user's data on the server.
+- **Fix:** the user decides, then the fix lane: fail `SetCut` when the
+  coverage between my set's record (or the message) and the tail is not
+  closed, or keep N179's interim as B6 does for an unheld message;
+  either way N179's Tracker row and a DESIGN §5.4 line.
+
+### A reaction set dropped later from the store reads as held
+
+- **Kind:** bug
+- **What goes wrong:** the store marks a reaction set only when it cuts
+  or counts it as its record is applied. A set that `Trim`, `Evict`, a
+  trim of the middle, `ResetRoom` or `ForgetUser` drops later is not
+  marked, so my set on that message reads as held (empty when none is
+  kept), and a reaction sends it as my complete set. It can remove, on
+  the server, emojis of mine that were dropped from memory. NOTES N37
+  holds the interim.
+- **Where seen:** 2026-12-21, the reviews of M3.6a1. The user scoped
+  the slice down: tracking later drops needed stubs and coverage proofs,
+  and each attempt to bound them broke again.
+- **Severity:** low: it needs a message whose set was dropped from
+  memory and then a reaction on it.
+- **Fix:** through the fix lane: mark each set dropped as not known (a
+  mark per user and message, with a bound and a watermark past it), so
+  the reaction fails `SetCut`; then N37's Cost line and DESIGN §5.4.
 
 ## Before the first release
 
@@ -1918,7 +1936,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     complexity 63) as a list of parts, each with its text, style, the
     least it may be cut to and its place in the drop order, and one loop
     that drops and cuts by that order (DESIGN §8.1's priority order).
-  - **2026-12-20 #4, M3.6a (before the `+` picker):** one box for
+  - **2026-12-20 #4, M3.6a2 (before the `+` picker):** one box for
     overlays and popups (docs/health/2026-12-20-m3.4.md). `drawOverlay`
     (help.go), `drawPopup` (switcher.go), the mute menu (mute.go) and
     the completion popup (completion.go) each draw a framed box with
@@ -1940,6 +1958,61 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (status bar at narrow widths and in ASCII; help, switcher, mute,
   completion and Preferences boxes at narrow widths and in ASCII; the
   N116, completion and help tests); the item goes when the last one is.
+
+### An edit keeps the characters it did not change
+
+- **Kind:** enhancement
+- **What:** `e` loads a message's text through `sanitize.Load`, which
+  removes escape sequences, control and bidi characters and other
+  hidden characters, and a changed save sends the whole input (spec
+  4.4). So a save drops hidden characters the user never touched,
+  with the `hidden characters removed` note (N177, #539). The user
+  decided on 2026-12-21 that a client should not change a character
+  the user did not edit: a tab or hidden character another client
+  sent stays unless the user's edit removes it.
+- **Proposal:** rebuild the save from the original text. At load,
+  keep where each removed piece sat in the original. At save, compare
+  the loaded draft with the edited one, character by character, and
+  build the text to send from the original: unchanged stretches keep
+  their original bytes, hidden pieces included; changed stretches take
+  the user's text. A removed piece goes when the text on both sides of
+  it was deleted, and stays otherwise. Only the load and the save
+  change; the input still holds and draws only sanitized text, so
+  nothing unsafe reaches the screen. The note then goes, or says the
+  message holds hidden characters. First check what apron-web does on
+  an edit (its textarea likely keeps them): N177 is revisited, and the
+  answer follows the web client.
+- **Why later:** #539 fixed what a user sees (tabs, the stray `␛` and
+  `◌`); this keeps what they can't see, and has its own decision in
+  NOTES.md.
+- **Done when:** a changed save of a message with hidden characters
+  sends them back where the user didn't edit, and leaves out the ones
+  inside a deleted range; N177's answer and Tracker row are updated;
+  a property test (an edit of an unchanged stretch keeps its original
+  bytes) and a fuzz test of the rebuild pass.
+
+### The reaction's queue from my set's record
+
+- **Kind:** enhancement
+- **What:** M3.6a1's B6 puts a reaction in the queue of the room of its
+  message, or, when only my set's record is held, of that record's room.
+  `Session.React` takes the room from its caller, and the store's reader
+  (`store.UserSet`) gives the record's room, but the session does not
+  look it up itself: the store belongs to the session loop, and a write's
+  queue is read on any goroutine under the outbox's lock. A caller that
+  holds neither the message nor a room passes "" and the reaction waits
+  in the queue of no room, shared with every write that names no room,
+  and is written at once when nothing is ahead of it there. The check then
+  runs before any room's recovery, so a reaction queued offline is built
+  from my set as held before the recovery, not the current one (P-M2 not
+  met for that caller).
+- **Why later:** M3.6a2's picker always has the message's row, so it
+  names the room; only the fixture runner and a future caller with a bare
+  message_id are affected, and the runner looks the room up itself.
+- **Done when:** `React` fills in the room from the store when the caller
+  gives none (a request to the loop that fixes the queue before the entry
+  is added), with a test of a reaction to an unheld message whose set's
+  record is held, queued behind that room's unsent post.
 
 ## When the phone can reach the Pi
 
@@ -2227,28 +2300,30 @@ legacy-safe set (docs/DESIGN.md §8.3).
 - **Kind:** feature
 - **What:** a way to see what an edited message said before, from a
   message marked `(edited)`. (Asked on the M2.2d mockup, 2026-12-04.)
-- **Proposal:** keep the earlier versions a session sees, live or in a
-  history page, beside the record store: the store keeps only the latest
-  (the replay rule, docs/DESIGN.md §2.3), and its byte accounting
-  (DESIGN §4.6) would have to count them. Show them in the `v` view
-  overlay (M2.4) under the current text, oldest last, each with its time
-  from the record's `log_id`, sanitized like any message. Earlier
-  versions are records of their own in the log (spec 4.4), so history
-  returns them until the server compacts old history, which keeps only
-  the latest (spec 4.3.4); there is no request for one message's
-  versions, so the list holds only what was loaded, and says so. A
+- **Proposal:** fetch the versions when they are asked for, not kept
+  in the store. A message snapshot may carry `prev_log_id`, the
+  previous snapshot of the same message, and `history` with `after`
+  and `before` both set to it returns that one record (spec 4.3.1);
+  after a move, `prev_room_id` names the room to ask. Walk the chain
+  back from the current snapshot and show the texts in the `v` view
+  overlay (M2.4) under the current text, newest first, each with its
+  time from the record's `log_id`, sanitized like any message. The
+  walk stops, and the list says so, where a snapshot has no
+  `prev_log_id`, the server no longer has it (compaction keeps only
+  the latest, spec 4.3.4), or it is in a room you can't read. A
   deleted message shows none: its earlier versions may be redacted
   (spec 4.4), and showing them would undo the author's delete. N7
   applies: not every later version is an edit (an upload finishing, a
-  move), so the list shows the text changes only.
-- **Why later:** it needs M3.5's edits (the view overlay is in, #293),
-  and it adds memory per message. Whether a protocol request for a message's
-  versions is worth asking upstream is a question for NOTES.md when the
-  item is picked up.
-- **Done when:** `v` on an edited message lists the earlier texts the
-  session has, with their times; a deleted message lists none; the
-  versions count toward the store's byte budget and are evicted with it;
-  golden and hostile-data tests cover the list.
+  move), so the list shows the text changes only. (Asked again
+  2026-12-21, with the request to keep what an edit didn't touch: the
+  list shows what a save changed.)
+- **Why later:** it needs M3.5's edits (the view overlay is in, #293).
+  A server that sets no `prev_log_id` gets no list: a NOTES.md
+  question when the item is picked up.
+- **Done when:** `v` on an edited message lists its earlier texts
+  with their times, fetched on demand and not kept in the store; the
+  list says why it ends early; a deleted message lists none; golden,
+  fakeserver and hostile-data tests cover the list.
 
 ### Quieter `tail`: no `(updated)` line that repeats the last one
 

@@ -108,7 +108,8 @@ func TestEditBarASCII(t *testing.T) {
 }
 
 // C2 (B3; S-M11): the text loaded is the source, and has no bidi control or
-// escape; nothing says that characters were removed.
+// escape; the status bar says that characters were removed (F2 of
+// fix-edit-load-keeps-tabs).
 func TestEditLoadsSource(t *testing.T) {
 	md := rec{id: at(4, 14, 22), from: "ada", name: "Ada", markdown: true, text: "a **bold** word and `code`"}
 	m, _, _ := editShell(Options{}, 100, 30, md, bobRec)
@@ -124,7 +125,7 @@ func TestEditLoadsSource(t *testing.T) {
 			t.Errorf("draft %q holds %U", string(m.draft), r)
 		}
 	}
-	if !m.editing() || noteText(m) != "" {
+	if !m.editing() || noteText(m) != "hidden characters removed" {
 		t.Errorf("editing %v, note %q", m.editing(), noteText(m))
 	}
 }
@@ -702,7 +703,13 @@ func TestEditHostile(t *testing.T) {
 		if !strings.Contains(ansi.Strip(s), "MARK") {
 			t.Errorf("no marker on screen:\n%s", ansi.Strip(s))
 		}
-		plain := screen(func() *Shell { m, _, _ := editShell(Options{}, 100, 30); editOnAda(m); return m }())
+		// The note (F2) is drawn in the warning style: the baseline has it.
+		plain := screen(func() *Shell {
+			m, _, _ := editShell(Options{}, 100, 30)
+			editOnAda(m)
+			m.say("hidden characters removed", stWarn)
+			return m
+		}())
 		hostile.Check(t, "edit", s, hostile.Styles(plain))
 		checkGrid(t, m, 100, 30)
 	}

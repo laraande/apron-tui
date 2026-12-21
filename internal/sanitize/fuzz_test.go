@@ -157,6 +157,33 @@ func FuzzBlock(f *testing.F) {
 	})
 }
 
+// FuzzLoad: Load only removes (and turns line ends into \n): no ESC or
+// control but \n and \t, no bidi control, no ␛ or ◌ that the input did not
+// hold, and Load of its output is itself.
+func FuzzLoad(f *testing.F) {
+	seeds(f)
+	f.Add("a\tb\x1b[31mc\u202ed\u2028e\r\nf\rg")
+	f.Fuzz(func(t *testing.T, s string) {
+		out := Load(s)
+		if !utf8.ValidString(out) {
+			t.Fatalf("Load(%q) = %q: invalid UTF-8", s, out)
+		}
+		for _, r := range out {
+			if r != '\n' && r != '\t' && (isControl(r) || isBidi(r) || r == '\u2028' || r == '\u2029' || r == '\r') {
+				t.Fatalf("Load(%q) = %q holds %U", s, out, r)
+			}
+		}
+		for _, mark := range []string{escMark, dottedBase} {
+			if strings.Count(out, mark) > strings.Count(s, mark) {
+				t.Fatalf("Load(%q) = %q adds %q", s, out, mark)
+			}
+		}
+		if again := Load(out); again != out {
+			t.Fatalf("Load not idempotent: %q -> %q -> %q", s, out, again)
+		}
+	})
+}
+
 // FuzzURL: Text is safe; an openable URL is printable ASCII, http or https,
 // without userinfo; URL is stable on its own output.
 func FuzzURL(f *testing.F) {

@@ -1,0 +1,4 @@
+go test fuzz v1
+string("👨\u200d👩")
+byte('Q')
+byte(':')
