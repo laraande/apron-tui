@@ -1,14 +1,14 @@
 {
  "date": "2026-12-20",
- "commit": "69076ea56a3353c29718194ba04ab8da007ce798",
+ "commit": "65610ada1453f4c4263395763fd9bd83cced5719",
  "lines": {
   "ci": 1477,
-  "docs": 47758,
+  "docs": 47954,
   "integration": 953,
-  "production": 42400,
+  "production": 42414,
   "testdata": 13512,
   "testinfra": 2222,
-  "tests": 92346,
+  "tests": 92501,
   "tooling": 18643,
   "website": 18268
  },
@@ -25,8 +25,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4728,
-   "tests": 11857
+   "code": 4742,
+   "tests": 12012
   },
   {
    "path": "internal/render",
@@ -108,7 +108,7 @@
   ],
   [
    "cmd/apron-tui/logout.go:50,56",
-   "cmd/apron-tui/tail.go:81,88"
+   "cmd/apron-tui/tail.go:82,89"
   ],
   [
    "cmd/apron-tui/state.go:109,119",
@@ -123,7 +123,7 @@
    "internal/render/links.go:312,317"
   ]
  ],
- "funcs": 2418,
+ "funcs": 2419,
  "avg_cyclo": 5.34,
  "hot": [
   {
@@ -184,7 +184,7 @@
    "score": 56,
    "pkg": "main",
    "func": "tailWith",
-   "at": "cmd/apron-tui/tail.go:90"
+   "at": "cmd/apron-tui/tail.go:91"
   },
   {
    "score": 56,
@@ -278,7 +278,7 @@
   },
   {
    "file": "cmd/apron-tui/tail.go",
-   "lines": 1003
+   "lines": 1030
   },
   {
    "file": "internal/client/unread.go",
