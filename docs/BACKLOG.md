@@ -163,25 +163,6 @@ lost data, a crash or a stall: the §9.10 list).
   `Unread` epoch (or send the epoch with `ReadEdited`); a test with the
   `Unread` at the new epoch before its view.
 
-### A written command or `/nick` with no row and no answer can't be ended
-
-- **Kind:** bug
-- **What goes wrong:** a command with no room (slice M3.1b2, B9) or a
-  `/nick` name write (M3.1b3, B1) that was written and gets no answer
-  stays Sending in the outbox. It has no row, so there is nothing to
-  press `R` or `x` on; the status bar shows `1 unsent · no reply`. A
-  stalled `/nick` also holds its queue, so every later `/nick` waits
-  behind it, until the connection drops (or `/reconnect`), or the user
-  quits with `quit and drop 2 unsent, 1 may still post?`.
-- **Where seen:** the code review of slice M3.1b3 (m3/local-commands),
-  2026-12-16; the command with no room has behaved so since M3.1b2.
-- **Severity:** low: it needs a server that never answers a written
-  request on a connection that stays up.
-- **Fix:** fix lane: end such an entry after `StalledAfter` as a
-  failure that `commandsFailed` reports (it is discarded, its line in
-  the input history), or let `R` and `x` reach an entry with no row,
-  for example from the status bar.
-
 ### A `#room_id` typed in full past the first 200 matches is not sent
 
 - **Kind:** bug
@@ -789,6 +770,26 @@ lost data, a crash or a stall: the §9.10 list).
   `rooms`, say the reconnect line and the `--resume prints from now`
   line as without `rooms`, with words for a refused list the brief
   agrees, and a test each.
+
+### A late answer of a discarded command shows under the room's next one
+
+- **Kind:** bug
+- **What goes wrong:** a command with a room that stalls and is ended
+  with `x` (or `e`) can still run on the server, which then sends its
+  `~private` notice. If the room's next command is written by then,
+  the notice is linked to it (N145) and shows under its echo and log
+  entry. In #ops, `/kick @bob` stalls (`no reply yet`), `x` ends it,
+  and `/topic-x` is sent: the late `/kick` notice shows under
+  `/topic-x`. fix-stalled-command-no-row closed this only for a
+  command with no room (`roomlessHeld`).
+- **Where seen:** the second code review of fix-stalled-command-no-row
+  (fix/stalled-command-no-row), 2026-12-20; on `main` before it; not
+  seen in use.
+- **Severity:** low: it needs a server that answers after 30 s and a
+  next command in the same room before that answer.
+- **Fix:** fix lane: a hold per room, set on `x` or `e` of a written
+  command and cleared when the server answers that room's next
+  command, as `roomlessHeld` does with no room; a `TestN145_...` test.
 
 ## Before the first release
 

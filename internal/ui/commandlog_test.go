@@ -558,3 +558,52 @@ func FuzzCmdAnswer(f *testing.F) {
 		}
 	})
 }
+
+// A failed roomless command is said once: listed Failed again by an event
+// already on its way after the session dropped it, it is not logged or
+// said again, and it counts as unsent no more.
+func TestFailedRowlessSaidOnce(t *testing.T) {
+	m, s := outShell(Options{}, 100, 30)
+	c := client.Command{Text: "/x"}
+	e := client.OutboxEntry{Key: 401, Method: proto.MethodCommand, Command: c, State: client.Sending}
+	m.noteCommand(0, 401, c, true)
+	feed(m, outboxOf(written(e, m.clock())))
+	e.State, e.Failure = client.Failed, &client.Failure{Cause: client.Expired}
+	feed(m, outboxOf(e))
+	if len(cmdEntries(m)) != 1 || m.notice == nil {
+		t.Fatalf("log %q, bar %q", cmdEntries(m), noteText(m))
+	}
+	s.gone = map[uint64]bool{401: true}
+	m.notice = nil
+	feed(m, outboxOf(e))
+	if got := cmdEntries(m); len(got) != 1 || m.notice != nil {
+		t.Errorf("said again: log %q, bar %q", got, noteText(m))
+	}
+	if n, _, _, _ := m.unsent(); n != 0 {
+		t.Errorf("%d unsent", n)
+	}
+}
+
+// A failed roomless command the session ended itself meanwhile (its late
+// answer came after the event that lists it Failed was on its way) is not
+// said, and its note is kept: the done in the next event logs it with its
+// linked answer.
+func TestFailedRowlessAnsweredMeanwhile(t *testing.T) {
+	m, s := outShell(Options{}, 100, 30)
+	c := client.Command{Text: "/help"}
+	e := client.OutboxEntry{Key: 401, Method: proto.MethodCommand, Command: c, State: client.Sending}
+	m.noteCommand(0, 401, c, true)
+	feed(m, outboxOf(written(e, m.clock())), privateTo("", "the answer"))
+	s.gone = map[uint64]bool{401: true}
+	m.notice = nil
+	e.State, e.Failure, e.MayBePosted = client.Failed, &client.Failure{Cause: client.Expired}, true
+	feed(m, outboxOf(e))
+	if m.notice != nil || len(cmdEntries(m)) != 0 {
+		t.Errorf("said: log %q, bar %q", cmdEntries(m), noteText(m))
+	}
+	feed(m, doneMsg(client.CommandDone{Key: 401, Command: c}), outboxOf())
+	want := []string{"(no room) › /help", "  | the answer"}
+	if got := cmdEntries(m); !slices.Equal(got, want) {
+		t.Errorf("log %q, want %q", got, want)
+	}
+}
