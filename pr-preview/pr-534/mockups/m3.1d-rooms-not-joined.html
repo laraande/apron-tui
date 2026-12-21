@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: rooms not joined (M3.1d mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review of one UI slice (rooms not joined), for colleagues to give feedback on; same system as the M3.1c page
+   IDEA a terminal whose switcher lists the rooms you can join, and whose input takes /join and /leave, with a log that says what each key did
+   PICTURE terminal screens drawn by one small renderer
+   COLOUR aluminium ground, black ink, orange frame for the live terminal
+   TYPE Geist for the page, JetBrains Mono inside the terminals
+   LAYOUT controls across the top; the live terminal with its keys and the key log; then what is proposed; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;font-weight:700}
+.lede{max-width:75ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 0 0;align-items:center;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.keys button:focus-visible,.act:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start;margin-top:22px}
+@media(max-width:1100px){.livegrid{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.box p{font-size:14px;color:var(--mut);margin:0 0 6px}
+.box p b{color:var(--ink);font-weight:500}
+.log{font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;padding:0;list-style:none;min-height:4em;max-height:420px;overflow-y:auto;overflow-wrap:anywhere}
+.log li{border-bottom:1px solid var(--line);padding:3px 0}
+.log li.old{color:var(--mut)}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.keys button{font:13px "JetBrains Mono",ui-monospace,monospace;min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.keys button:active{background:var(--acc);color:#fff}
+.act{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.term{--tbg:#16181b;--tfg:#d7dade;--red:#ff6b6b;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px;border-radius:10px;border:2px solid transparent}
+.term.liveterm{outline:none}
+.term.liveterm:focus{border-color:var(--acc)}
+.term pre{margin:0;padding:0 14px;font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.term.phone pre{font-size:13px}
+.size{display:block;font:12px "JetBrains Mono",ui-monospace,monospace;color:color-mix(in srgb,var(--tfg) 40%,transparent);padding:0 14px 6px;user-select:none;-webkit-user-select:none}
+.ln{display:block;height:1.4em;overflow:hidden}
+.w2{display:inline-block;width:2ch;height:1.4em;line-height:1.4em;text-align:left;overflow:hidden;vertical-align:top}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+.b{font-weight:700}.f{opacity:.55}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bw{background:var(--grn);color:var(--tbg);font-weight:700}
+.rv{background:var(--tfg);color:var(--tbg)}
+.u{text-decoration:underline;font-weight:700}
+.pt{color:var(--acc);font-weight:700}
+.y{color:var(--yel)}.r{color:var(--red)}.g{color:var(--grn)}.c{color:var(--cyn)}
+.a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--grn);font-weight:700}.a4{color:var(--yel);font-weight:700}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+ul.plain{padding-left:20px;max-width:85ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:600px){.bar{gap:8px;position:static}.seg button{padding:0 9px}}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #534 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M3.1</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>Rooms not joined</h1>
+<p class="lede">Slice <b>d</b> of M3.1 (DESIGN §8.4, §8.7; spec 4.2.1 and 4.2.2), in two parts: <b>d1</b> joining and leaving, with <code>/join #room</code> and <code>/leave</code>, and a room that opens once its join lands; <b>d2</b> the rooms you have not joined, as a group in the switcher (<kbd>Ctrl+K</kbd>), each with its member count, where <kbd>Enter</kbd> joins and opens one. This one mockup covers both, so the look is agreed once.</p>
+<p class="lede"><b>Try it:</b> click the terminal, press <kbd>Ctrl+K</kbd> (or the button under it) and type <code>de</code>; pick a room under <code>not joined</code> with <kbd>Enter</kbd>. Type <code>/join #incidents</code>, <code>/join #Design</code>, <code>/join #nope</code> or <code>/leave</code> in the input. Switch to the private room (<kbd>Ctrl+N</kbd>) and <code>/leave</code> there. The controls in the bar change what the server answers. The log on the right says what each key did.</p>
+
+<div class="bar" role="group" aria-label="Settings">
+  <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×24</button></div></div>
+  <div class="ctl"><span>Example Chat lists rooms to join</span><div class="seg" data-k="list"><button data-v="ok">quickly</button><button data-v="slow">slowly</button><button data-v="err">with an error</button><button data-v="empty">none to join</button><button data-v="many">600 of them</button></div></div>
+  <div class="ctl"><span>A join</span><div class="seg" data-k="join"><button data-v="ok">succeeds</button><button data-v="denied">is refused</button></div></div>
+  <div class="ctl"><span>Example Chat is</span><div class="seg" data-k="conn"><button data-v="live">live</button><button data-v="off">not connected</button></div></div>
+  <div class="ctl"><span>Its capabilities</span><div class="seg" data-k="caps"><button data-v="rooms">rooms</button><button data-v="cmd">no rooms, command</button><button data-v="none">neither</button></div></div>
+  <div class="ctl"><button class="act" id="reset" type="button">Start again</button></div>
+</div>
+
+<div class="livegrid">
+  <div>
+    <div class="term liveterm" id="term" tabindex="0" aria-label="apron-tui; type into the input"><span class="size" id="sz"></span><pre id="scr"></pre></div>
+    <p class="hint" id="hint"></p>
+    <p class="hint"><label>Phone keyboard: <input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" style="font:16px 'JetBrains Mono',monospace;width:12em"></label></p>
+    <div class="keys" id="keys"></div>
+  </div>
+  <div class="side">
+    <div class="box"><h3>Look at</h3>
+      <p><b>The group</b> comes under the joined rooms, after a dim <code>not joined</code> heading the <code>▶</code> skips. Each row ends with its member count, then its server. <code>#books</code> has no count: its server sent none.</p>
+      <p><b>The second time</b> <kbd>Ctrl+K</kbd> opens, the last answer shows at once, and the new one replaces it; the <code>▶</code> stays on its room. Try it with "slowly".</p>
+      <p><b>While a join waits</b>, <kbd>Ctrl+N</kbd> moves you to another room: the join still happens, and the room does not open.</p>
+      <p><b>Home Lab</b> lists <code>#lab-notes</code> to join. Set Example Chat to "not connected": its rows go, and <code>/join</code> there is queued until it is back.</p></div>
+    <div class="box"><h3>What each key did</h3><ul class="log" id="glog" aria-live="polite"></ul></div>
+  </div>
+</div>
+
+<h2 class="sec">What is proposed</h2>
+<section class="dec"><h3>The group in the switcher (d2)</h3>
+<ul class="plain">
+<li><b>Asked each time the switcher opens</b>, from every live server that has <code>rooms</code>: <code>room_list {filter:"not_joined", members:true}</code>. The last answer shows at once and is replaced when the new one comes; the <code>▶</code> stays on the same room. Rooms you join elsewhere meanwhile leave the group.</li>
+<li><b>Under the joined rooms</b>, after a dim <code>not joined</code> heading, which is not a stop. Each server's rooms in the order it lists them (most active first). With text typed, the joined rooms that match come first, then the matching rooms of the group, each ranked as now. The box shows 10 rows and scrolls as one list.</li>
+<li><b>Each row</b>: <code>#ops   12 members   Example Chat</code>, the count dim, <code>1 member</code> for one, the count of a truncated list from its <code>member_count</code>. When the row is short of room, the word goes: <code>12</code>. No count when the server sent no members.</li>
+<li><b>States</b>, as a dim row in the group: <code>asking…</code> while the first answer is on its way; <code>not available: &lt;reason&gt;</code> on an error or <code>unsupported</code>. A server with none to join, without <code>rooms</code>, or not live adds nothing.</li>
+<li><b>At most 500 rooms per server</b> are kept; past them a dim <code>and 100 more</code> row, so matching stays bounded on the Pi.</li>
+<li><b>Threads you have not joined</b> (the spec's <code>parent_room_id</code> listing) come with slice j, threads. The sidebar's own heading for rooms not joined stays in docs/BACKLOG.md.</li>
+</ul></section>
+<section class="dec"><h3>Joining (d1, and Enter in d2)</h3>
+<ul class="plain">
+<li><b><kbd>Enter</kbd> on a room of the group</b> sends <code>room_join</code> through the outbox and closes the switcher; the status bar says <code>joining #design…</code>. When the server's <code>room_update</code> lists it as joined, it joins the sidebar and becomes current, in the mode the switcher was opened from.</li>
+<li><b>The wait ends</b> when the room is joined (it opens); on an error (<code>could not join #design: &lt;message&gt;</code>, a warning); when you move to another room (it still joins, and does not open); on sign-out; or when the connection ends before the answer. Not connected, the join is queued as a post is, and counts in <code>1 unsent</code>.</li>
+<li><b><code>/join #room</code></b> (or without the <code>#</code>) looks on the current server only: first a room ID, then a title with case ignored, among the joined rooms and the last answer of the switcher's listing. A joined room: it switches there and says <code>already in #ops</code>. Two titles: <code>#Design matches 2 rooms: use the room_id</code>, the draft kept. Not found: it goes as a <code>room_id</code>, and <code>not_found</code> says <code>no room #nope on Example Chat; Ctrl+K lists rooms to join</code>. It opens the room as <kbd>Enter</kbd> does. With nothing after it: <code>/join #room</code>, the draft kept.</li>
+</ul></section>
+<section class="dec"><h3>Leaving (d1)</h3>
+<ul class="plain">
+<li><b><code>/leave</code></b> leaves the current room or thread, and takes nothing after it (<code>/leave takes nothing after it</code>, the draft kept). It waits in the room's queue behind its unsent posts, so they go first. When the room is left, the first row becomes current.</li>
+<li><b>A private room asks first</b>, in the status bar: <code>leave 🔒 ada, bob? you can only come back if a member adds you [y/N]</code>. Anything but <kbd>y</kbd> sends nothing. A public room or a thread does not ask.</li>
+</ul></section>
+<section class="dec"><h3>Servers without <code>rooms</code></h3>
+<ul class="plain">
+<li>With <code>command</code>, <code>/join</code> and <code>/leave</code> go to the server as a command, as typed (DESIGN §8.7); without it, <code>Example Chat has no rooms</code>, the draft kept. The switcher lists the rooms learned from messages and no group. A command from a server's button never runs these (N116).</li>
+</ul></section>
+<section class="dec"><h3>Checked by hand, and what each part closes</h3>
+<ul class="plain">
+<li>Against a local aprond: join a room from the switcher and with <code>/join</code>, leave it with <code>/leave</code>; a second account sees each membership.</li>
+<li>d1 closes the join and leave part of item 19 (<code>membership.json</code> runs); d1 and d2 together close item 14. Read before joining (the web client now opens a room before its Join button) goes to docs/BACKLOG.md.</li>
+</ul></section>
+
+<p class="foot">A hand-written mockup for slice M3.1d, <code>docs/mockups/m3.1d-rooms-not-joined.html</code>. The screens are drawn by a script in this page; names, rooms and counts are made up, and the server's answers are timers. The switcher here is opened from the input only.</p>
+</div></div>
+
+<script>
+"use strict";
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const cw=ch=>{const c=ch.codePointAt(0);return c>=0x1F000?2:1};
+const wid=s=>[...s].reduce((a,ch)=>a+cw(ch),0);
+function cut(s,w){let o="",n=0;for(const ch of s){const c=cw(ch);if(n+c>w)break;o+=ch;n+=c}return o}
+function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;let p=t;if(wid(t)>room)p=cut(t,room-1)+"…";o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
+
+// ---- data -----------------------------------------------------------------
+const SRV=["Example Chat","Home Lab"],HOST=["chat.example","home.example"],TAG=["Example Chat","Home Lab"];
+function startJoined(){return[
+  {s:0,id:"dm1",priv:true,people:"ada, bob"},{s:0,id:"general",title:"general"},{s:0,id:"ops",title:"ops"},
+  {s:0,id:"pager",title:"pager rota",parent:"ops"},{s:0,id:"random",title:"random"},{s:1,id:"lab",title:"lab"}]}
+function notJoined(s){
+  if(s===1)return[{id:"lab-notes",title:"lab-notes",n:2}];
+  if(S.list==="empty")return[];
+  if(S.list==="many"){const a=[];for(let i=1;i<=600;i++)a.push({id:"room-"+String(i).padStart(3,"0"),title:"room-"+String(i).padStart(3,"0"),n:(i*7)%40+1});return a}
+  return[{id:"design",title:"design",n:14},{id:"incidents",title:"incidents",n:27},{id:"design-team",title:"Design",n:3},{id:"music",title:"music",n:1},{id:"books",title:"books",n:null}];
+}
+const MSGS={general:[["Bob","a2","09:15","the v0.4 build is out"],["Carol","a3","09:20","nice, thanks"]],
+  ops:[["Dave","a4","10:02","pager handover at 11"]],design:[["Eve","a1","08:40","new mockups for the sign-in page"],["Bob","a2","08:52","looks good to me"]],
+  incidents:[["Carol","a3","07:10","all clear since last night"]]};
+const CAP=500;
+
+// ---- state ----------------------------------------------------------------
+const S={size:"100",list:"ok",join:"ok",conn:"live",caps:"rooms"};
+let R;
+function reset(){R={joined:startJoined(),cur:{s:0,id:"general"},draft:"",mode:"insert",q:"",sel:null,top:0,
+  dir:[{st:"none",rooms:[],t:0},{st:"none",rooms:[],t:0}],wait:null,queue:[],ask:null,flash:null,flashT:0,log:[],loading:null,posts:{}}}
+reset();
+function dims(){const W=+S.size,H=W===100?30:24,sb=W===100?24:W===72?14:0;return{W,H,sb,pw:sb?W-sb-1:W}}
+function say(s){R.log.unshift(s);R.log=R.log.slice(0,40)}
+function flash(s,c="",keep){R.flash=[s,c];const t=++R.flashT;if(!keep)setTimeout(()=>{if(R.flashT===t){R.flash=null;draw()}},4500)}
+const live=s=>s===1||S.conn==="live";
+const hasRooms=s=>s===1||S.caps==="rooms";
+const nameOf=r=>r.priv?"🔒 "+r.people:"#"+r.title;
+const key=(s,id)=>s+"/"+id;
+function sortKey(r){return(r.priv?r.people:r.title).toLowerCase()}
+// sidebar order: servers in order, rooms by name, threads under their room
+function ordered(){const out=[];for(const s of[0,1]){const top=R.joined.filter(r=>r.s===s&&!r.parent).sort((a,b)=>sortKey(a).localeCompare(sortKey(b)));
+  for(const r of top){out.push(r);for(const t of R.joined.filter(t=>t.s===s&&t.parent===r.id).sort((a,b)=>sortKey(a).localeCompare(sortKey(b))))out.push(t)}}return out}
+const curRoom=()=>R.joined.find(r=>r.s===R.cur.s&&r.id===R.cur.id);
+function label(r){if(r.parent){const p=R.joined.find(x=>x.s===r.s&&x.id===r.parent);return(p?"#"+p.title:"#"+r.parent)+" › "+r.title}return nameOf(r)}
+
+// ---- the listing of rooms not joined (d2) ---------------------------------
+function askDir(){
+  for(const s of[0,1]){const d=R.dir[s];
+    if(!live(s)||!hasRooms(s)){d.st="none";d.rooms=[];continue}
+    const had=d.st==="have";if(!had)d.st="asking";const t=++d.t;
+    say(SRV[s]+": room_list {filter:not_joined, members:true}"+(had?" (the last answer shows meanwhile)":""));
+    const slow=s===0&&S.list==="slow";
+    setTimeout(()=>{if(d.t!==t)return;
+      if(s===0&&S.list==="err"){d.st="err";d.rooms=[];say(SRV[s]+": the listing failed: rate limited")}
+      else{const all=notJoined(s).filter(r=>!R.joined.some(j=>j.s===s&&j.id===r.id));d.more=Math.max(0,all.length-CAP);d.rooms=all.slice(0,CAP);d.st="have";
+        say(SRV[s]+": "+all.length+(all.length===1?" room":" rooms")+" to join"+(d.more?"; "+CAP+" kept, "+d.more+" more":""))}
+      if(R.mode==="switch")rebuild();draw()},slow?4000:s===0?600:900);
+  }
+}
+
+// ---- the switcher's rows ----------------------------------------------------
+function fz(name,q){if(!q)return{hit:new Set(),span:0};const cs=[...name.toLowerCase()],qs=[...q.toLowerCase()];let best=null;
+  for(let s=0;s<cs.length;s++){if(cs[s]!==qs[0])continue;const hit=new Set([s]);let j=1,e=s;for(let k=s+1;k<cs.length&&j<qs.length;k++)if(cs[k]===qs[j]){hit.add(k);j++;e=k}
+    if(j<qs.length)break;if(!best||e-s<best.span)best={hit,span:e-s}}return best}
+function rows(){
+  const q=R.q,out=[];
+  let j=ordered().filter(r=>!(r.s===R.cur.s&&r.id===R.cur.id)).concat(ordered().filter(r=>r.s===R.cur.s&&r.id===R.cur.id));
+  const jm=[];for(const r of j){const m=fz(label(r),q);if(m)jm.push({kind:"room",r,name:label(r),m,k:key(r.s,r.id)})}
+  if(q)jm.sort((a,b)=>a.m.span-b.m.span);
+  out.push(...jm);
+  const grp=[];
+  for(const s of[0,1]){const d=R.dir[s];
+    if(d.st==="asking")grp.push({kind:"state",text:"asking…",s});
+    else if(d.st==="err")grp.push({kind:"state",text:"not available: rate limited",s});
+    else if(d.st==="have"){const nm=[];for(const r of d.rooms){const m=fz("#"+r.title,q);if(m)nm.push({kind:"nj",r:{...r,s},name:"#"+r.title,m,k:key(s,r.id)})}
+      if(q)nm.sort((a,b)=>a.m.span-b.m.span);grp.push(...nm);if(d.more&&!q)grp.push({kind:"state",text:"and "+d.more+" more",s})}
+  }
+  if(grp.length){out.push({kind:"head"});out.push(...grp)}
+  return out;
+}
+const stop=x=>x.kind==="room"||x.kind==="nj";
+let RW=[];
+function rebuild(){const keep=R.sel;RW=rows();const ks=RW.filter(stop).map(x=>x.k);R.sel=ks.includes(keep)?keep:(ks[0]||null)}
+
+// ---- keys -----------------------------------------------------------------
+function openSwitcher(){R.mode="switch";R.q="";R.sel=null;R.top=0;askDir();rebuild();say("Ctrl+K: the switcher; the rooms to join are asked again");draw()}
+function closeSwitcher(){R.mode="insert";draw()}
+function switchTo(s,id,why){R.cur={s,id};if(R.wait&&!(R.wait.s===s&&R.wait.id===id)&&why!=="join"){if(!R.wait.moved){R.wait.moved=true;say("you moved to another room: the join of "+R.wait.name+" still goes on, and it will not open")}}}
+function moveSel(n){const st=RW.filter(stop);if(!st.length)return;let i=st.findIndex(x=>x.k===R.sel);i=Math.max(0,Math.min(st.length-1,i+n));R.sel=st[i].k;draw()}
+function choose(){const x=RW.find(x=>x.k===R.sel);if(!x)return;R.mode="insert";
+  if(x.kind==="room"){switchTo(x.r.s,x.r.id);say("Enter: goes to "+x.name);draw();return}
+  join(x.r.s,x.r.id,x.name,"Enter in the switcher")}
+function join(s,id,name,how){
+  if(!live(s)){R.queue.push({op:"join",s,id,name});R.wait={s,id,name,moved:false};flash("queued: join "+name,"y");say(how+": "+SRV[s]+" is not connected: room_join queued in the outbox, 1 unsent");draw();return}
+  R.wait={s,id,name,moved:false};flash("joining "+name+"…","",true);say(how+": room_join {room_id:\""+id+"\"} through the outbox");
+  const w=R.wait;draw();
+  setTimeout(()=>{if(R.wait!==w)return;
+    const known=s===1||notJoined(s).some(r=>r.id===id);
+    if(!known){R.wait=null;flash("no room "+name+" on "+SRV[s]+"; Ctrl+K lists rooms to join","y");say("error not_found: nothing joined");draw();return}
+    if(s===0&&S.join==="denied"){R.wait=null;flash("could not join "+name+": you may not join this room","y");say("error denied: the wait ends");draw();return}
+    const src=notJoined(s).find(r=>r.id===id);R.joined.push({s,id,title:src.title});
+    for(const d of R.dir)d.rooms=d.rooms.filter(r=>!(r.id===id));
+    say("room_update joined: "+name+" joins the sidebar and leaves the group");
+    if(!w.moved){switchTo(s,id,"join");R.loading=key(s,id);setTimeout(()=>{R.loading=null;draw()},700);flash("joined "+name,"g");say("it opens, in the mode the switcher came from (INSERT)")}
+    else{flash("joined "+name,"g");say("you had moved: it does not open")}
+    R.wait=null;draw()},1300);
+}
+function leave(r,how){const s=r.s,name=label(r);
+  if(!live(s)){R.queue.push({op:"leave",s,id:r.id,name});flash("queued: leave "+name,"y");say(how+": not connected: room_leave queued behind the room's unsent posts, 1 unsent");draw();return}
+  flash("leaving "+name+"…","",true);say(how+": room_leave {room_id:\""+r.id+"\"}, after the room's unsent posts");draw();
+  setTimeout(()=>{R.joined=R.joined.filter(x=>!(x.s===s&&(x.id===r.id)));
+    if(R.cur.s===s&&R.cur.id===r.id){const f=ordered()[0];R.cur={s:f.s,id:f.id};say("room_update left: "+name+" goes; the first row is current")}
+    flash("left "+name,"g");draw()},900)}
+function runLine(){
+  const d=R.draft.trim();if(!d)return;const s=R.cur.s;const cmd=/^\/(join|leave)(\s|$)/.exec(d);
+  if(cmd&&!hasRooms(s)){
+    if(S.caps==="cmd"){say("Enter: "+d+": "+SRV[s]+" has no rooms: goes to the server as a command, as typed");flash("› "+d,"");R.draft="";draw();return}
+    say("Enter: "+d+": refused, the draft kept");flash(SRV[s]+" has no rooms","y");draw();return}
+  if(cmd&&cmd[1]==="join"){
+    const arg=d.slice(5).trim();
+    if(!arg||/\s/.test(arg)){flash("/join #room","y");say("Enter: no room named: the draft kept");draw();return}
+    const n=arg.replace(/^#/,"");R.draft="";
+    const j=R.joined.find(r=>r.s===s&&r.id===n)||null;
+    if(j){switchTo(s,j.id);flash("already in "+label(j),"");say("Enter: "+d+": already joined: switches there");draw();return}
+    const dr=R.dir[s].rooms;const byId=dr.find(r=>r.id===n);
+    if(byId){join(s,byId.id,"#"+byId.title,"Enter: "+d);return}
+    const byT=R.joined.filter(r=>r.s===s&&(r.title||"").toLowerCase()===n.toLowerCase()).map(r=>({id:r.id,title:r.title,j:true})).concat(dr.filter(r=>r.title.toLowerCase()===n.toLowerCase()));
+    if(byT.length>1){R.draft=d;flash("#"+n+" matches "+byT.length+" rooms: use the room_id","y");say("Enter: "+d+": two titles match: nothing sent, the draft kept");draw();return}
+    if(byT.length===1){const t=byT[0];if(t.j){switchTo(s,t.id);flash("already in #"+t.title,"");draw();return}join(s,t.id,"#"+t.title,"Enter: "+d);return}
+    join(s,n,"#"+n,"Enter: "+d+" (not known here, so sent as a room_id)");return}
+  if(cmd&&cmd[1]==="leave"){
+    if(d!=="/leave"){flash("/leave takes nothing after it","y");say("Enter: "+d+": refused, the draft kept");draw();return}
+    const r=curRoom();R.draft="";
+    if(r.priv){R.ask=r;say("Enter: /leave in a private room: asks first");draw();return}
+    leave(r,"Enter: /leave");return}
+  if(d.startsWith("/")){say("Enter: "+d+": another command (not in this mockup)");R.draft="";draw();return}
+  const k=key(R.cur.s,R.cur.id);(R.posts[k]=R.posts[k]||[]).push(d);say("Enter: a message to "+label(curRoom()));R.draft="";draw();
+}
+function keyIn(k){
+  if(R.ask){const r=R.ask;R.ask=null;if(k==="y"){say("y: leaves");leave(r,"y")}else{say(k+": nothing sent");flash("nothing sent","")}draw();return}
+  if(R.mode==="switch"){
+    if(k==="Escape"||k==="ctrl+k"){say("Esc: closes the switcher");closeSwitcher();return}
+    if(k==="ArrowDown"||k==="ctrl+n"){moveSel(1);return}
+    if(k==="ArrowUp"||k==="ctrl+p"){moveSel(-1);return}
+    if(k==="Enter"){choose();return}
+    if(k==="Backspace"){R.q=[...R.q].slice(0,-1).join("");rebuild();draw();return}
+    if(k.length===1){R.q+=k;rebuild();draw()}return}
+  if(k==="ctrl+k"){openSwitcher();return}
+  if(k==="ctrl+n"||k==="ctrl+p"){const o=ordered();let i=o.findIndex(r=>r.s===R.cur.s&&r.id===R.cur.id);i=(i+(k==="ctrl+n"?1:-1)+o.length)%o.length;switchTo(o[i].s,o[i].id);say((k==="ctrl+n"?"Ctrl+N":"Ctrl+P")+": "+label(o[i]));draw();return}
+  if(k==="Enter"){runLine();return}
+  if(k==="Backspace"){R.draft=[...R.draft].slice(0,-1).join("");draw();return}
+  if(k==="Escape"){say("Esc: selection mode (not drawn here)");draw();return}
+  if(k.length===1){R.draft+=k;draw()}
+}
+
+// ---- drawing --------------------------------------------------------------
+function sideRows(sb){const out=[];let n=0;
+  for(const s of[0,1]){if(s)out.push([]);out.push([[SRV[s],"b"]]);out.push([[HOST[s]+(live(s)?"":" · not connected"),"f"]]);
+    for(const r of ordered().filter(r=>r.s===s)){n++;const num=n<=9?n+" ":"  ";const cur=r.s===R.cur.s&&r.id===R.cur.id;
+      const nm=r.parent?" ↳ "+r.title:nameOf(r);out.push(cur?[[num,"rv"],[cut(nm,sb-2),"rv"],[" ".repeat(Math.max(0,sb-2-wid(cut(nm,sb-2)))),"rv"]]:[[num,"f"],[nm,""]])}}
+  return out}
+function paneRows(pw,n){const out=[];const k=key(R.cur.s,R.cur.id);
+  if(R.loading===k){const o=[];for(let i=0;i<n;i++)o.push(i===n>>1?fit([[" ".repeat(Math.max(0,(pw-8)>>1))+"loading…","f"]],pw):[]);return o}
+  for(const[w,c,t,b]of(MSGS[R.cur.id]||[["Bob","a2","09:00","morning"]])){out.push([[" ",""],[w,c],["  "+t,"f"]]);out.push([[" ",""],["▏ ","f"],[b,""]]);out.push([])}
+  for(const p of R.posts[k]||[]){out.push([[" ",""],["You","a1"],["  now","f"]]);out.push([[" ",""],["▏ ","f"],[p,""]]);out.push([])}
+  while(out.length<n)out.unshift([]);return out.slice(-n).map(l=>fit(l,pw))}
+function rowLine(x,iw){
+  if(x.kind==="head")return fit([["not joined ","f"],["─".repeat(Math.max(0,iw-11)),"f"]],iw);
+  const TW=Math.max(...TAG.map(wid)),t0=TAG[x.s!==undefined?x.s:x.r.s],tag=" ".repeat(TW-wid(t0))+t0;
+  if(x.kind==="state")return fit([["  "+x.text,"f"],[" ".repeat(Math.max(0,iw-2-wid(x.text)-wid(tag))),""],[tag,"f"]],iw);
+  const on=x.k===R.sel,C=on?"rv":"";
+  const name=[...x.name].map((ch,i)=>[ch,(x.m.hit.has(i)?"u ":"")+C]);
+  let cnt="";if(x.kind==="nj"&&x.r.n!=null){cnt=x.r.n===1?"1 member":x.r.n+" members"}
+  const room=iw-2-wid(x.name)-wid(tag)-2;
+  if(cnt&&wid(cnt)>room)cnt=String(x.r.n);
+  if(cnt&&wid(cnt)>room)cnt="";
+  const fill=Math.max(1,iw-2-wid(x.name)-(cnt?wid(cnt)+2:0)-wid(tag));
+  const l=[[on?"▶ ":"  ",on?"pt "+C:C],...name,[" ".repeat(fill),C]];if(cnt)l.push([cnt,"f "+C],["  ",C]);l.push([tag,"f "+C]);
+  return fit(l,iw,C)}
+function switchBox(d){
+  const MAX=10;const full=d.W<60;const bw=full?d.W:Math.min(60,d.W-4);const iw=bw-4;const x0=full?0:(d.W-bw)>>1;
+  const iwr=full?d.W-2:iw;
+  // the window: keep the ▶ in view, the list scrolls as one
+  const idx=Math.max(0,RW.findIndex(x=>x.k===R.sel));const nRows=full?d.H-3:MAX;
+  if(idx<R.top)R.top=idx;if(idx>=R.top+nRows)R.top=idx-nRows+1;
+  if(R.top>0&&RW[R.top-1]&&RW[R.top-1].kind==="head"&&idx-R.top+1<nRows)R.top--;
+  const vis=RW.slice(R.top,R.top+nRows).map(x=>rowLine(x,iwr));
+  const q=[["Go to ","b"],[R.q,""],["▏","pt"]];
+  if(!RW.some(stop)&&!RW.length)vis.push(fit([["  no room matches","f"]],iwr));
+  const L=[];
+  if(full){L.push(fit([[" ",""],...q],d.W));L.push(fit([[" "+"─".repeat(d.W-2),"f"]],d.W));for(let i=0;i<nRows;i++)L.push(fit([[" ",""],...(vis[i]||[])],d.W));return{L,x:0,y:0,w:d.W}}
+  L.push([["┌"+"─".repeat(bw-2)+"┐","f"]]);L.push([["│ ","f"],...fit(q,iw),[" │","f"]]);L.push([["│ ","f"],["─".repeat(iw),"f"],[" │","f"]]);
+  for(let i=0;i<MAX;i++)L.push([["│ ","f"],...(vis[i]||fit([],iw)),[" │","f"]]);
+  const more=RW.length>MAX?" "+(R.top+1)+"–"+Math.min(RW.length,R.top+MAX)+" of "+RW.length+" ":"";
+  L.push([["└"+"─".repeat(bw-3-wid(more))+more+"─┘","f"]]);
+  return{L,x:x0,y:3,w:bw}}
+function splice(l,x,b,bw){const cells=[];for(const[t,c]of l)for(const ch of t)cells.push([ch,c,cw(ch)]);
+  const out=[];let col=0,i=0;while(i<cells.length&&col+cells[i][2]<=x){out.push([cells[i][0],cells[i][1]]);col+=cells[i][2];i++}
+  if(col<x)out.push([" ".repeat(x-col),""]);out.push(...b);const end=x+bw;col=0;let j=0;for(;j<cells.length&&col<end;j++)col+=cells[j][2];
+  if(col>end)out.push([" ".repeat(col-end),""]);for(;j<cells.length;j++)out.push([cells[j][0],cells[j][1]]);return out}
+function statusLine(W){
+  const sw=R.mode==="switch";const left=[[sw?" SWITCH ":" INSERT ",sw?"bw":"bi"],[" ",""]];
+  if(R.ask)left.push(["leave "+label(R.ask)+"? you can only come back if a member adds you [y/N]","y"]);
+  else left.push(R.flash?R.flash:[(live(R.cur.s)?"live":"not connected")+" · "+SRV[R.cur.s],""]);
+  if(R.queue.length&&!R.ask)left.push([" · "+R.queue.length+" unsent","y"]);
+  const keys=R.ask?"":sw?"Enter go · Esc close":"Esc select · Ctrl+K rooms";
+  const lw=left.reduce((a,[t])=>a+wid(t),0);const parts=lw+1+wid(keys)<=W?[[keys,"f"]]:[];const rw=parts.reduce((a,[t])=>a+wid(t),0);
+  return fit([...left,[" ".repeat(Math.max(0,W-lw-rw)),""],...parts],W)}
+function screen(){
+  const d=dims(),{W,H,sb,pw}=d;const L=[];const n=H-3-(sb?0:1);
+  if(!sb){const r=curRoom();L.push(fit([[r?label(r):"",""],[" · "+SRV[R.cur.s]+" · Ctrl+K rooms","f"]],W))}
+  const pane=paneRows(pw,n);const side=sb?sideRows(sb):[];
+  for(let j=0;j<n;j++){if(sb)L.push([...fit(side[j]||[],sb),["│","f"],...pane[j]]);else L.push(pane[j])}
+  L.push(sb?[["─".repeat(sb),"f"],["┴","f"],["─".repeat(W-sb-1),"f"]]:[["─".repeat(W),"f"]]);
+  L.push(fit([["› ",""],[R.draft,""],[R.mode==="insert"?"▏":"",R.mode==="insert"?"pt":""]],W));
+  L.push(statusLine(W));
+  if(R.mode==="switch"){const b=switchBox(d);b.L.forEach((row,j)=>{const y=b.y+j;if(y>=H-1)return;L[y]=splice(L[y],b.x,fit(row,b.w),b.w)})}
+  return L.map(l=>fit(l,W))}
+function html(L){return L.map(l=>l.map(([t,c])=>{const s=[...t].map(ch=>cw(ch)===2?'<span class="w2">'+ch+'</span>':esc(ch)).join("");return c?'<span class="'+c+'">'+s+"</span>":s}).join("")).map(l=>'<span class="ln">'+(l||" ")+"</span>").join("")}
+function draw(){
+  const d=dims();
+  $("scr").innerHTML=html(screen());
+  $("sz").textContent=d.W+"×"+d.H+(d.sb?"":" · phone");
+  $("term").classList.toggle("phone",!d.sb);
+  $("hint").textContent=R.ask?"y leaves; any other key sends nothing":R.mode==="switch"?"Type to filter · ↑↓ move · Enter goes, or joins a room under not joined · Esc closes":"Ctrl+K opens the switcher · type /join #room or /leave · Ctrl+N/Ctrl+P switch rooms";
+  $("glog").innerHTML=R.log.map((s,i)=>'<li class="'+(i?"old":"")+'">'+esc(s)+"</li>").join("")||'<li class="old">nothing yet</li>';
+  document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(S[g.dataset.k]===b.dataset.v))));
+}
+
+// ---- input ----------------------------------------------------------------
+const term=$("term");
+term.addEventListener("keydown",ev=>{
+  let k=ev.key;
+  if(ev.ctrlKey&&!ev.metaKey&&!ev.altKey){const m={n:"ctrl+n",p:"ctrl+p",k:"ctrl+k"}[k.toLowerCase()];if(!m)return;k=m}
+  else if(ev.metaKey||ev.ctrlKey||ev.altKey)return;
+  if(k.length>1&&!["Escape","Enter","Backspace","ArrowUp","ArrowDown","ctrl+n","ctrl+p","ctrl+k"].includes(k))return;
+  ev.preventDefault();keyIn(k)});
+term.addEventListener("click",()=>term.focus({preventScroll:true}));
+const typed=$("typed");
+typed.addEventListener("input",()=>{const v=typed.value;typed.value="";for(const ch of v)keyIn(ch)});
+typed.addEventListener("keydown",ev=>{if(["Enter","Backspace","Escape","ArrowUp","ArrowDown"].includes(ev.key)&&!typed.value){ev.preventDefault();keyIn(ev.key)}});
+const KEYS=[["Ctrl+K","ctrl+k"],["↑","ArrowUp"],["↓","ArrowDown"],["Ctrl+N","ctrl+n"],["Ctrl+P","ctrl+p"],["Enter","Enter"],["Esc","Escape"],["⌫","Backspace"],["y","y"],["/join #","/join #"],["/leave","/leave"]];
+$("keys").innerHTML=KEYS.map(([l,k])=>'<button type="button" data-key="'+esc(k)+'">'+esc(l)+"</button>").join("");
+$("keys").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const k=b.dataset.key;if(k.length>1&&k.startsWith("/")){for(const ch of k)keyIn(ch)}else keyIn(k)});
+document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const was=S.conn;S[g.dataset.k]=b.dataset.v;
+  if(g.dataset.k==="list"||g.dataset.k==="caps"){R.dir[0]={st:"none",rooms:[],t:R.dir[0].t+1};say("Example Chat's answers change; asked again at the next Ctrl+K")}
+  if(g.dataset.k==="conn"){if(S.conn==="off"){R.dir[0]={st:"none",rooms:[],t:R.dir[0].t+1};say("Example Chat is not connected: its rows leave the group")}
+    else if(was==="off"){say("Example Chat is live again: the outbox sends what waited");const q=R.queue;R.queue=[];for(const e of q){if(e.op==="join"){R.wait=null;join(e.s,e.id,e.name,"the queued join")}else{const r=R.joined.find(x=>x.s===e.s&&x.id===e.id);if(r)leave(r,"the queued leave")}}}}
+  if(R.mode==="switch"){askDir();rebuild()}draw()}));
+$("reset").addEventListener("click",()=>{reset();draw()});
+draw();
+})();
+</script>
+</body>
+</html>
