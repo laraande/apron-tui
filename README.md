@@ -743,6 +743,24 @@ and your replies; reactions come in the next versions. What it has:
   A delete whose message the room no longer shows has its row at the
   room's bottom, with the message's text dim and `x discard` its only
   key.
+- **Moving:** in selection mode, `M` on a message opens the room
+  switcher as a picker, `Move to`, where the server allows editing. It
+  lists the rooms and threads you are in on that server, but the
+  message's own room; typing filters, `Enter` moves the message there,
+  `Esc` closes it. Nothing asks first, also when it leaves a private room.
+  You may try any message: the server decides who may move what, and says
+  `denied` on the row. A dim `moving to #ops…` row is under the message
+  until it has moved; `x` on it discards the move before it is written.
+  You stay in the room: the message goes, and the bar says `moved to
+  #ops`, or `not moved: the server kept the message in #design` when the
+  server answered and left it there (seen only while you stay in the room:
+  once you leave, it says `moved to #ops`). `M` says why when it can't
+  open the picker: `can't move a deleted message`, `not sent — x discards
+  it`, `still moving this message`, `this server doesn't allow moving`,
+  `no other room to move to` and others. A failed move's row says why,
+  with `R retry · x discard`, or `x discard` only where `R` can't help. A
+  failed move made as another user than you are now takes `R` from its
+  room's failed and held rows, as such a delete does: discard it first.
 - **Long messages:** a message or server notice over 30 lines, as drawn
   at the pane's width, is folded: it shows its first 10 lines and a dim
   row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`);

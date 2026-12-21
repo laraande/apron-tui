@@ -32,7 +32,7 @@ func requiredKeys() map[string]bool {
 // assumedKeys always arrive by assumption, not yet by a recording: each
 // is a step of the script that is not required yet, with why. Remove an
 // entry once the terminals are recorded again with its step required
-// (docs/BACKLOG.md "Record the terminals again for i, h, l, ,, p, s and S").
+// (docs/BACKLOG.md "Record the terminals again for i, h, l, ,, p, s, S and M").
 var assumedKeys = map[string]string{
 	"i": "a plain ASCII letter, like j and k, which every recording delivers (the user's call, 2026-12-03)",
 	"h": "a plain ASCII letter, like j and k (the sidebar cursor, M2.2d4)",
@@ -41,6 +41,7 @@ var assumedKeys = map[string]string{
 	"p": "a plain ASCII letter, like j and k (the pause in the Preferences, M2.2h3)",
 	"s": "a plain ASCII letter, like j and k (your status on a server's heading, M2.2h5)",
 	"S": "a plain ASCII letter, like R, which every recording delivers (the server panel, M2.4e1)",
+	"M": "a plain ASCII letter, like R, which every recording delivers (the move's picker, M3.5a4)",
 }
 
 // TestBindingTable is the test of decision 9 (UX-3, docs/DESIGN.md §8.3):
@@ -184,7 +185,7 @@ func TestBindingRowsAsDesigned(t *testing.T) {
 		}
 	}
 	want := []string{"Send", "Newline", "Room switcher", "Next room", "Previous room", "Room by number", "Member list",
-		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Discard", "Edit and resend", "Delete", "Help", "Preferences", "Edit config.toml", "Reload config.toml", "Pause notifications", "Mute a room", "Your status", "Server panel", "Reply", "Cancel the reply", "View", "Your name", "Join a room", "Make a room", "Make a private room", "Leave the room", "Rename the room", "Set the topic", "Add someone", "Remove someone", "Reconnect now", "Mouse capture on/off",
+		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Discard", "Edit and resend", "Delete", "Move", "Help", "Preferences", "Edit config.toml", "Reload config.toml", "Pause notifications", "Mute a room", "Your status", "Server panel", "Reply", "Cancel the reply", "View", "Your name", "Join a room", "Make a room", "Make a private room", "Leave the room", "Rename the room", "Set the topic", "Add someone", "Remove someone", "Reconnect now", "Mouse capture on/off",
 		"Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Input history", "Complete", "Delete backward", "Edit the input", "Return key", "Add a server", "Redraw", "Quit"}
 	if !slices.Equal(names, want) {
 		t.Errorf("rows:\n got %q\nwant %q", names, want)

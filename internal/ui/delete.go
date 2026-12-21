@@ -129,8 +129,9 @@ func (m *Shell) deleteNow(ref roomRef, base store.Message, you string) tea.Cmd {
 		// connected: the gate table's row for a write (gate.go).
 		return m.sayErr(s.name().String() + " is not signed in: nothing deleted")
 	}
-	// B2: a failed save of the message goes first.
-	for _, e := range m.saveEntries(i, base.ID, client.SaveEdit, client.SaveDelete) {
+	// B2: a failed save of the message goes first; a failed move too
+	// (M3.5a4), or the delete would wait behind it.
+	for _, e := range m.saveEntries(i, base.ID, client.SaveEdit, client.SaveDelete, client.SaveMove) {
 		if e.State != client.Failed {
 			continue
 		}
@@ -181,7 +182,7 @@ func (m *Shell) deleteBody(i int, key uint64) *proto.Message {
 }
 
 // retryBlocked reports whether R on entry e of server i would also send
-// again a failed delete made as another user than you now. RetrySend
+// again a failed delete or move made as another user than you now. RetrySend
 // sends every failed entry of a queue again, as you (R on a held entry
 // acts on its queue's head), and a delete can't be taken back (B4's
 // re-check refuses the same at `y`): no failed or held row of that queue
@@ -193,7 +194,7 @@ func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
 	s := &m.servers[i]
 	q := entryRoom(e)
 	for _, d := range s.outbox {
-		if d.Save != nil && d.Save.Kind == client.SaveDelete && d.State == client.Failed &&
+		if d.Save != nil && (d.Save.Kind == client.SaveDelete || d.Save.Kind == client.SaveMove) && d.State == client.Failed &&
 			d.Failure != nil && d.Failure.Cause == client.OtherUser && d.Failure.MadeAs != s.youID &&
 			entryRoom(d) == q {
 			return true
@@ -204,7 +205,8 @@ func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
 
 // deleteRowOf is the row of a delete, entry e of server i (B5-B7), as
 // saveRowOf gives an edit's: its words, style and the keys it offers. It
-// never offers `e`: a delete has no text to edit.
+// never offers `e`: a delete has no text to edit. A move's row (M3.5a4,
+// B6-B8) is the same with its own words.
 func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) outRow {
 	g := m.glyphs()
 	s := &m.servers[i]
@@ -234,8 +236,14 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 		// would delete that user's message as you (retryBlocked), so x
 		// discard only.
 		other := m.retryBlocked(i, e)
+		move := e.Save.Kind == client.SaveMove
+		if move && cause == client.Changed {
+			// M3.5a4, B7: a move changes meanwhile only into a tombstone
+			// (N171).
+			o.words = "failed: deleted meanwhile"
+		}
 		switch {
-		case cause == client.NoEdit || cause == client.Unavailable || other:
+		case cause == client.NoEdit || cause == client.Unavailable || other || move && cause == client.Changed:
 			o.keys = keys("x discard")
 		default:
 			o.retry = true
@@ -253,6 +261,9 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 		o.keys = keys("R retry", "x discard")
 	default:
 		o.words = "deleting" + g.ell
+		if e.Save.Kind == client.SaveMove {
+			o.words = "moving to " + m.moveName(i, e) + g.ell // M3.5a4, B6
+		}
 		if e.State == client.Queued && s.state != client.Live && s.state != client.Listing {
 			o.words += " (offline)"
 		}

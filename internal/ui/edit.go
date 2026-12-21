@@ -447,8 +447,8 @@ func (m *Shell) saveEdit() tea.Cmd {
 // saveRowOf is the row of a save, entry e of server i (B10, B11), as
 // outRowOf gives a post's: its words, style and the keys it offers.
 func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) outRow {
-	if e.Save.Kind == client.SaveDelete {
-		return m.deleteRowOf(i, e, now, o) // M3.5a3, B5-B7
+	if e.Save.Kind == client.SaveDelete || e.Save.Kind == client.SaveMove {
+		return m.deleteRowOf(i, e, now, o) // M3.5a3, B5-B7; M3.5a4, B6-B8
 	}
 	g := m.glyphs()
 	s := &m.servers[i]
