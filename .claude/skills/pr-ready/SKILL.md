@@ -137,15 +137,17 @@ the 5 nits they used, and, in place of builder.md's "The end", to
 return only what is listed below. The run's fixer was the PR's one
 fix round of the reviews' findings: what a review finds after it (the
 run's `left`, a review run again or for the first time, the checklist
-pass read by hand, item 3, a re-check, item 4, the stale guide
-claims, step 0, item 2) is triaged straight into the PR as step 4
-says, and only what step 4 names gets a round. A red still gets
+pass read by hand, item 3, the stale guide claims, step 0, item
+2) is triaged straight into the PR as step 4 says, and only what
+step 4 names gets a round. A red still gets
 the round it needs: the hand check (item 5), an answer that changes
 something (item 8), a red `mark-ready.sh`, conform or coverage run
-(item 6), a `red` run whose cause is in the branch, or a failed CI
-check (step 5). After the run there is one re-check at most, step
+(item 6), a `red` run whose cause is in the branch, a failed CI
+check (step 5), or the fixes the user picks from the last re-check's
+question (item 4). After the run there is one re-check at most, step
 4's last (item 4): what it finds goes to the user as one scope-down
-question, never into another round. The agent returns `head`,
+question, not into triage, and the fixes the user picks get one
+round, with `mark-ready.sh` and no re-check. The agent returns `head`,
 `nontest_changed`, each finding as fixed (with its commits), deferred
 or dropped (each with its why), and its questions; the main thread
 takes back only that, and starts that one re-check in another agent
@@ -190,7 +192,9 @@ What the run returned says where to start:
      fix before each (`fixes`). One that differs read another
      checkout (step 2's last paragraph) and is run again. So is each
      name in `not_run`: a review as step 2 says, the re-check and the
-     second code review as step 4 says, and the checklist pass by
+     second code review as step 4 says (a re-check run again here is
+     the run's own, its findings triaged with `left` below; it does
+     not use up item 4's), and the checklist pass by
      reading each item `check_brief.py --json` prints against the
      branch yourself (its evidence found or missing, the by-hand
      items listed), and the hand check after the fixes by `make
@@ -222,7 +226,8 @@ What the run returned says where to start:
      `nontest_changed` is true. Its findings go to the user as step 4
      says (one scope-down question), and what the user has fixed gets
      no re-check. When nothing needs it here, the first later
-     non-test change (item 5's round, an answer in item 8) gets it;
+     non-test change (such as item 5's or item 6's round, an answer
+     in item 8, or a CI fix in step 5) gets it;
      once it has run, a non-test change gets `mark-ready.sh` and a
      line in Reviews only.
   5. The hand check the run could not do (step 1), which for a
@@ -449,8 +454,9 @@ gap, records, test, nit) and impact, not by the reviewer's label.
 This step is the rules' one home; docs/PROCESS.md, "Triage", says why
 they are what they are, and other guides point here:
 
-- Fix: a bug a user can meet that the branch brings (one it doesn't
-  bring: the next bullet; a "nit" that is really one of the kinds
+- Fix: a bug a user can meet in lines the branch changed (one in
+  lines it didn't change, even one only the branch's new code
+  reaches: the next bullet; a "nit" that is really one of the kinds
   in this list is fixed as one, such as a wait that never ends, or a
   silent no-op after a side effect); anything that
   reaches the wrong account, server or data; security; a spec rule;
@@ -481,14 +487,19 @@ they are what they are, and other guides point here:
   Bugs entry for a later fix session, a §9.10 row, or under "Servers
   without `rooms`"), whether `main` can already reach it or only the
   branch's new code does (a gap on `main` the new code exposes, as
-  the store gaps the reaction write met in #535). The user is asked
-  (fix here, or defer) only when the slice's or fix's main path meets
-  it: what its brief sets out to do fails, not an edge of it. A bug
-  in lines the branch changed is the branch's, whatever its brief's
-  scope. A deferred one is instead fixed when its fix is a one-line
-  change: that one is a commit of its own (a fixup has no commit to
-  aim at), with its failing test first, named in Reviews. Don't offer
-  to fold it into this PR, and add no brief commit for it; if the user
+  the store gaps the reaction write met in #535). Only when the
+  slice's or fix's main path meets it (what its brief sets out to do
+  fails, not an edge of it; a PR with no brief always defers) is the
+  user asked: fix here, or defer. Until they answer, it is deferred
+  with its entry, and the ask is a question as the questions bullet
+  below says (a workflow's fixer returns it in `questions`); a "fix
+  here" answer is fixed in this PR as the Fix bullet says, with no
+  brief commit. A bug in lines the branch changed is the branch's,
+  whatever its brief's scope. A deferred one is instead fixed when
+  its fix is a one-line change: that one is a commit of its own (a
+  fixup has no commit to aim at), with its failing test first, named
+  in Reviews. Apart from the main-path question, don't offer to fold
+  it into this PR, and add no brief commit for it; if the user
   asks for the fold anyway, say once what it costs (docs/PROCESS.md,
   "Triage"), and a fold they still want changes the brief as
   fix-brief says. A tooling PR's found bug: the tooling bullet below.
@@ -535,28 +546,28 @@ they are what they are, and other guides point here:
 
 ## 4. Re-check and fold
 
-- A product PR (the review table) in which a fix changed non-test
-  code: a re-check of the fixup commits only (general-purpose agent),
-  since fixes can add bugs, then a second code review of the final
-  diff (`main...HEAD`, as step 2.2, one pass). A PR gets one fix round
-  of its reviews' findings, and it came before these two: what they
-  find is triaged straight into the PR, with no further round for
-  what step 3's Fix list doesn't name. A finding a user can meet, or
-  any other kind that list fixes (security, the wrong account, server
-  or data, a spec rule, the user guide, a guide claim the branch made
-  false), is fixed (all of them in one round, as more fixups; plain
-  commits on a pushed branch, as in step 3); anything else is dropped
-  with its why in
-  Reviews, or deferred as step 3 says (a BACKLOG entry). That round
-  reruns the checks and gets a re-check only if it changes non-test
-  code. That re-check is the last (after a workflow run, the only
-  one: "After a workflow run", item 4): its findings are not
-  triaged into another round but go to the user as one scope-down
-  question (AskUserQuestion; each finding with fix, defer or drop,
-  and your pick by step 3's rules), and what the user has fixed gets
-  no review, only `mark-ready.sh` and a line in Reviews: there is no
-  third review. A product PR
-  whose fixes changed only tests or docs gets neither.
+- A product PR (the review table) in which a fix changed non-test code:
+  a re-check of the fixup commits only (general-purpose agent), since
+  fixes can add bugs, then a second code review of the final diff
+  (`main...HEAD`, as step 2.2, one pass). A PR gets one fix round of
+  its reviews' findings, and it came before these two: what they find
+  is triaged straight into the PR, with no further round for what step
+  3's Fix list doesn't name. A finding a user can meet in lines the
+  branch changed (one in lines it didn't change is deferred, or asked
+  about, as step 3 says), or any other kind that list fixes (security,
+  the wrong account, server or data, a spec rule, the user guide, a
+  guide claim the branch made false), is fixed (all of them in one
+  round, as more fixups; plain commits on a pushed branch, as in step
+  3); anything else is dropped with its why in Reviews, or deferred as
+  step 3 says (a BACKLOG entry). That round reruns the checks and gets
+  a re-check only if it changes non-test code. That re-check is the
+  last (after a workflow run, the only one: "After a workflow run",
+  item 4): its findings are not triaged into another round but go to
+  the user as one scope-down question (AskUserQuestion; each finding
+  with fix, defer or drop, and your pick by step 3's rules), and what
+  the user has fixed gets no review, only `mark-ready.sh` and a line
+  in Reviews: there is no third review. A product PR whose fixes
+  changed only tests or docs gets neither.
 - Tooling, mockup and Go-bump PRs get no re-check and no second
   review: `mark-ready.sh` (below) runs `make check` on the fixes.
 - A change made after the reviews (any kind of PR) gets no review of
@@ -644,7 +655,8 @@ they are what they are, and other guides point here:
   hook's record doesn't cover these two. A failure in either is fixed
   as in step 3 (a fixup, folded again; on a pushed branch, a plain
   commit) and gets a line in Reviews (and, in a product PR, the
-  re-check above if it changes non-test code); for a UI change whose
+  re-check above if it changes non-test code and that last re-check
+  has not run yet); for a UI change whose
   fix changed code,
   the hand check (step 1) runs again; then `mark-ready.sh` and the
   agent run again on the new HEAD. The hook refuses `gh pr create` and
@@ -783,7 +795,8 @@ they are what they are, and other guides point here:
   vulncheck, CodeQL; after a workflow run, in a fix round: "After a
   workflow run"): a new commit (a failing test first for a
   bug), `make check` again (in a product PR, a re-check of it if it
-  changes non-test code: step 4), the Reviews section updated, push, watch
+  changes non-test code and step 4's last re-check has not run yet),
+  the Reviews section updated, push, watch
   again; then say what failed and what was done. Never dismiss a CodeQL
   alert without asking: dismissing is visible on GitHub. `CONFLICTING`,
   `MERGED` or `CLOSED`: as for the merge watch, below.

@@ -361,18 +361,18 @@ they are what they are.
 - **One fix round per PR.** On 2026-12-20 a fix PR cost 23M to 70M
   tokens, most of it in fix rounds, code reviews and re-checks, and
   each round's fixes drew another re-check. So the round after the
-  reviews is the only one: what a later review finds is fixed only
-  if a user can meet it or it is a kind that is always fixed
-  (security, a spec rule, a guide claim: pr-ready, step 4), a round
-  whose findings touch only tests or docs runs on Sonnet, and the
-  session that started a run hands off before pr-ready, whose tail
-  had run at 250k tokens and more. On 2026-12-21 pr-ready of #535
-  still ran three more rounds after its run, each re-check's findings
-  leading to the next, on gaps already on `main` that the new code
-  only exposed. So after a run there is one re-check, whose findings
-  go to the user as one scope-down question, and a bug in lines the
-  branch didn't change is deferred unless the work's main path meets
-  it.
+  reviews is the only one: what a later review finds is fixed only if
+  a user can meet it in lines the branch changed or it is a kind that
+  is always fixed (security, a spec rule, a guide claim: pr-ready,
+  step 4), a round whose findings touch only tests or docs runs on
+  Sonnet, and the session that started a run hands off before
+  pr-ready, whose tail had run at 250k tokens and more. On 2026-12-21
+  pr-ready of #535 still ran three more rounds after its run, each
+  re-check's findings leading to the next, on gaps already on `main`
+  that the new code only exposed. So after a run there is one
+  re-check, whose findings go to the user as one scope-down question,
+  and a bug in lines the branch didn't change is deferred, the user
+  asked only when the work's main path meets it (pr-ready, step 3).
 - **A bug no one can meet is not filed.** On 2026-12-20, 30 of the
   32 open Bugs entries came from reviews, and in that day the reviews
   of fixes filed 7 new ones while 17 were fixed. A fix cost more than
