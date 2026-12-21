@@ -1232,7 +1232,46 @@ Rules:
   room's failed recovery does not hold them (N143). The writes take room
   IDs, user IDs and field values, never a command's name;
   a reaction is "add 👍" or
-  "remove 👍" (§4.7: the request carries the complete set); an edit, a
+  "remove 👍" (§4.7: the request carries the complete set), built (slice
+  M3.6a1, brief docs/briefs/M3.6a1.md; `internal/client/reaction.go`): an
+  intent of adds and removes, `reactions {message_id, emojis}` with my set
+  as held when it is written, an add at its end in the form given, a remove
+  dropping the entry whatever its stored form, emojis compared without
+  U+FE0F. Step 1: every add is in my set and no remove is: done, nothing
+  sent, nothing reported. No step 2: it never fails `changed meanwhile`,
+  but for a tombstone (N171). My set not known whole fails `SetCut` (N37),
+  add or remove: cut, counted and not kept, or past that count's cap, as
+  its record was applied. A set a trim, an eviction, `ResetRoom` or
+  `ForgetUser` drops later reads as held, empty when none kept (N37, a
+  BACKLOG bug, "A reaction set dropped later from the store reads as
+  held"). A
+  message the session does not hold is reacted to all the same, from my
+  set as held (empty when none). The caller of `Session.React` names the
+  queue: the room of the message, or of my set's record; with none, the
+  queue of no room, shared with every write that names no room, written
+  at once when nothing is ahead of it there (BACKLOG, "The reaction's
+  queue from my set's record": the session looking the room up). It
+  is never written to a connection whose server frame lacks `reactions`
+  (`NoReactions`, `MayBePosted` when a write may have run: one answered
+  `retry_after` did not, N113), and it fails as a post does
+  (`Rejected`). The session keeps, per message, a list of the sets my
+  reactions wrote and got their result for that no reactions record has
+  shown yet, oldest first, until the connection ends. Each record of my
+  set that comes live, from a recovery's buffer or with the start-up page
+  is looked at as it is applied, so the list is empty once those echoes
+  are in; those a recovery or history page brings are looked at only at
+  the next pick, the newest of them (N178). One equal to a set in the
+  list (compared without U+FE0F) is
+  that set's echo, and it and the sets before it leave the list. A record
+  equal to none came from another client: the list is cleared, and the
+  store's set wins.
+  For step 1 and for the next reaction, my set is the newest set in the
+  list, else the store's. Spec 4.7 does not say whether the broadcast
+  comes before the result, and a server may log nothing for a request
+  that changes nothing (N178). An
+  unconfirmed one inside its 60 s is sent again with its id, built again
+  under a new id when a newer record of my set came since it was built; an
+  edit, a
   delete and a move hold the fields they set and the `log_id` of the
   snapshot they were based on, and are built (slice M3.5a1, brief
   docs/briefs/M3.5a1.md): each is one `message` with the message's

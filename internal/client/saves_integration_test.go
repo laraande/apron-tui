@@ -217,3 +217,86 @@ func TestIntegrationSaves(t *testing.T) {
 	<-adaDone
 	<-cyDone
 }
+
+// reactions is the totals of message id in room's view, as users hold them:
+// emoji by the user_ids that hold it.
+func (x *svSession) reactions(room string, id store.LogID) map[string][]string {
+	out := map[string][]string{}
+	for _, r := range x.views[room].Rows {
+		if r.Kind == store.RowMessage && r.Msg.ID == id {
+			for _, re := range r.Reactions {
+				out[re.Emoji] = re.UserIDs
+			}
+		}
+	}
+	return out
+}
+
+// TestIntegrationReactions is the hand check of slice M3.6a1 (it draws
+// nothing), against aprond: a react, a change and a clear reach the server
+// and come back as reactions records with my set, and a reaction to an
+// unknown message ends rejected.
+func TestIntegrationReactions(t *testing.T) {
+	addr := startAprond(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+	ada, adaDone := newSvSession(t, ctx, addr, "Ada")
+	k, _ := ada.s.CreateRoom(NewRoom{RoomFields: RoomFields{Title: sp("Reactions")}})
+	ada.until("the room", func() bool { return len(ada.sets) > 0 })
+	lobby := ada.sets[0].Room
+	if ada.sets[0].Key != k || ada.sets[0].Err != nil || lobby == "" {
+		t.Fatalf("create ended %+v", ada.sets)
+	}
+	ada.s.Watch(lobby)
+	m := ada.post(lobby, "ship it?")
+	mine := func(want ...string) func() bool {
+		return func() bool {
+			got := ada.reactions(lobby, m.ID)
+			n := 0
+			for _, users := range got {
+				for _, u := range users {
+					if u == ada.you {
+						n++
+					}
+				}
+			}
+			if n != len(want) {
+				return false
+			}
+			for _, e := range want {
+				if len(got[e]) == 0 {
+					return false
+				}
+			}
+			return true
+		}
+	}
+	// A react, a change (remove 👍, add 👀) and a clear.
+	if _, err := ada.s.React(m.ID, lobby, []string{"👍"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	ada.until("my 👍", mine("👍"))
+	if _, err := ada.s.React(m.ID, lobby, []string{"👀"}, []string{"👍"}); err != nil {
+		t.Fatal(err)
+	}
+	ada.until("my 👀 instead", mine("👀"))
+	if _, err := ada.s.React(m.ID, lobby, nil, []string{"👀"}); err != nil {
+		t.Fatal(err)
+	}
+	ada.until("my set cleared", mine())
+	ada.noFailure()
+
+	// An unknown message: the server refuses it.
+	kx, err := ada.s.React(999999, "", []string{"👍"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := ada.failed(kx)
+	if e.Failure == nil || e.Failure.Cause != Rejected || e.Failure.Err == nil {
+		t.Fatalf("reaction to an unknown message: %+v", e)
+	}
+	t.Logf("aprond says: %s", e.Failure.Err.Message)
+
+	cancel()
+	<-adaDone
+}

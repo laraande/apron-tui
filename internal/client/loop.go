@@ -67,6 +67,10 @@ type sessionState struct {
 	// userID is the identity of the latest sign-in; before the first, the
 	// identity of the session Adopt took the outbox of, else "".
 	userID string
+	// reactSent is, by message, the list of the sets my reactions wrote
+	// and got their result for that no record of my set has shown yet,
+	// until the connection ends (reaction.go, B7; N178).
+	reactSent map[proto.LogID]*mine
 	// signedIn: a connection signed in once. After it, every end but
 	// SignedOut reconnects (docs/DESIGN.md §5.5).
 	signedIn bool
@@ -737,7 +741,7 @@ func (l *loop) timeout(id string) error {
 func (l *loop) reply(call *proto.Call) error {
 	l.dropTimer(call.ID)
 	res, err := call.Result()
-	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
+	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.peekReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
 	}
 	if l.lateReply(call.ID) {

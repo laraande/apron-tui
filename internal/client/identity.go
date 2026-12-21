@@ -360,7 +360,7 @@ func (l *loop) probeResult(res jsontext.Value, err error) {
 			l.applyMessage(raw)
 		}
 		for _, raw := range hr.Reactions.V {
-			l.store.ApplyReactions(raw)
+			l.applyReactions(raw)
 		}
 		for _, raw := range hr.Memberships.V {
 			l.store.ApplyMembership(raw)

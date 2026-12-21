@@ -16,8 +16,21 @@ import (
 type reactionState struct {
 	sets map[string]reacSet // user_id -> winning set
 	// over holds a hash of each user past Limits.ReactionSets: counted, not
-	// kept (docs/DESIGN.md §4.6, N37). At most overCap times the limit.
-	over map[uint64]struct{}
+	// kept (docs/DESIGN.md §4.6, N37), with the log_id of the set counted.
+	// At most overCap times the limit.
+	over map[uint64]LogID
+	// lost: some user's set is neither kept nor counted in over, over being
+	// at its cap; every user with no kept set is then not known (N37).
+	lost bool
+}
+
+// countedSince reports a record of uid at log lg older than the set
+// counted for uid past the limit (over): it says nothing new, and is
+// neither kept nor clears the count (N37; backward paging brings older
+// records after newer ones, found by the second code review).
+func (s *Store) countedSince(st *reactionState, uid string, lg LogID) bool {
+	m, ok := st.over[maphash.String(s.seed, uid)]
+	return ok && lg < m
 }
 
 type reacSet struct {
@@ -26,6 +39,7 @@ type reacSet struct {
 	emojis []string // emoji keys, deduplicated, in the order given
 	forms  []string // the form of each, as given
 	size   int64    // accounted bytes
+	cut    bool     // the set held more distinct emojis than Limits.ReactionEmojis: kept cut (N37)
 }
 
 // size is the accounted size of a reaction state without its sets.
@@ -119,9 +133,14 @@ func (s *Store) ApplyReactions(raw jsontext.Value) (changed bool) {
 		if ok && lg <= old.log {
 			continue
 		}
+		if !ok && s.countedSince(st, uid, lg) {
+			continue // N37: older than the set counted
+		}
 		if !ok && len(st.sets) >= s.lim.ReactionSets {
 			if len(e.Emojis) > 0 { // an empty set adds nothing to count
-				changed = s.countOver(st, uid) || changed // N37
+				changed = s.countOver(st, uid, lg) || changed // N37
+			} else {
+				changed = s.clearOver(st, uid) || changed // known empty now
 			}
 			continue
 		}
@@ -133,14 +152,11 @@ func (s *Store) ApplyReactions(raw jsontext.Value) (changed bool) {
 		for _, f := range forms {
 			size += 2 * int64(len(f)+3)
 		}
-		if !ok && len(st.over) > 0 {
+		if !ok {
 			// A user counted while the message was full is kept now.
-			if h := maphash.String(s.seed, uid); st.hasOver(h) {
-				delete(st.over, h)
-				s.bytes -= overCost
-			}
+			s.clearOver(st, uid)
 		}
-		st.sets[uid] = reacSet{log: lg, room: rec.RoomID, emojis: keys, forms: forms, size: size}
+		st.sets[uid] = reacSet{log: lg, room: rec.RoomID, emojis: keys, forms: forms, size: size, cut: cut}
 		s.bytes += size - old.size
 		changed = true
 	}
@@ -149,17 +165,37 @@ func (s *Store) ApplyReactions(raw jsontext.Value) (changed bool) {
 
 func (st *reactionState) hasOver(h uint64) bool { _, ok := st.over[h]; return ok }
 
-// countOver counts a user whose set a full message does not keep. It
-// reports whether the count grew.
-func (s *Store) countOver(st *reactionState, uid string) bool {
+// clearOver takes uid out of over, its set being known now (N37). It
+// reports whether the count of sets not kept changed.
+func (s *Store) clearOver(st *reactionState, uid string) bool {
+	if len(st.over) == 0 {
+		return false
+	}
 	h := maphash.String(s.seed, uid)
-	if _, ok := st.over[h]; ok || len(st.over) >= overCap*s.lim.ReactionSets {
+	if !st.hasOver(h) {
+		return false
+	}
+	delete(st.over, h)
+	s.bytes -= overCost
+	return true
+}
+
+// countOver counts a user whose set at log lg a full message does not
+// keep. It reports whether the count grew.
+func (s *Store) countOver(st *reactionState, uid string, lg LogID) bool {
+	h := maphash.String(s.seed, uid)
+	if m, ok := st.over[h]; ok {
+		st.over[h] = max(m, lg)
+		return false
+	}
+	if len(st.over) >= overCap*s.lim.ReactionSets {
+		st.lost = true // neither kept nor counted: not known (N37)
 		return false
 	}
 	if st.over == nil {
-		st.over = map[uint64]struct{}{}
+		st.over = map[uint64]LogID{}
 	}
-	st.over[h] = struct{}{}
+	st.over[h] = lg
 	s.bytes += overCost
 	return true
 }
@@ -172,6 +208,41 @@ func (s *Store) ReactionsNotKept(mid LogID) int {
 		return len(st.over)
 	}
 	return 0
+}
+
+// UserSet is one user's reaction set on a message as the store holds it
+// (§4.7), for a client that sets its own (docs/DESIGN.md §5.4).
+type UserSet struct {
+	// Emojis are the set's emojis, each in the form given, in order; a copy.
+	Emojis []string
+	// Kept: a record of the set is kept.
+	Kept bool
+	// Complete: Emojis is the user's whole set as the server holds it. A
+	// set is not when it was kept cut at Limits.ReactionEmojis, or counted
+	// but not kept past Limits.ReactionSets or past that count's cap, as the
+	// record was applied (N37). A user with no record held has an empty set,
+	// which is complete: a set Trim, Evict or a trim of the middle dropped
+	// later reads so too (N37, a known gap).
+	Complete bool
+	// Log is the log_id of the set's record; 0 when none is kept.
+	Log LogID
+	// Room is the room_id of that record.
+	Room string
+}
+
+// UserSet returns user's set on message mid, as held.
+func (s *Store) UserSet(mid LogID, user string) UserSet {
+	st := s.reax[mid]
+	if st == nil {
+		return UserSet{Complete: true}
+	}
+	if set, ok := st.sets[user]; ok {
+		return UserSet{Emojis: slices.Clone(set.forms), Kept: true, Complete: !set.cut, Log: set.log, Room: set.room}
+	}
+	if st.lost || st.hasOver(maphash.String(s.seed, user)) {
+		return UserSet{} // counted, not kept (N37)
+	}
+	return UserSet{Complete: true}
 }
 
 // Reaction is one emoji's total on a message.
@@ -224,3 +295,7 @@ func (s *Store) Reactions(mid LogID) []Reaction {
 	}
 	return out
 }
+
+// EmojiKey is the key two emojis are compared by: the emoji without U+FE0F,
+// entries that differ only in it being one entry (§4.7).
+func EmojiKey(e string) string { return emojiKey(e) }

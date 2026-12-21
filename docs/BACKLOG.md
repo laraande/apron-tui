@@ -783,6 +783,48 @@ lost data, a crash or a stall: the §9.10 list).
   order of docs/DESIGN.md's limits table; then name the constants and
   tests in its two `(planned)` rows and reword the V-S-6 row.
 
+### A reaction to a message drawn below a gap row is built from a stale set
+
+- **Kind:** bug
+- **What goes wrong:** a reaction sends my complete set on the message
+  (spec 4.7), built from my set as the store holds it. A reactions
+  record lies at its own `log_id`, so the held set is my current one only
+  when the room's coverage runs without a gap from that record to the
+  tail. When I changed my set on another device inside a gap (a message
+  drawn below a gap row, or a resume that did not reach it), `+ 🎉`
+  sends the old set plus 🎉 and undoes the other device's change for
+  everyone. M3.6a1 fails `SetCut` for a set the store knows it lacks
+  (cut, counted past the set limit, past the count's cap, or dropped by a
+  trim or an eviction), not for one hidden by a gap. NOTES N179 holds the
+  spec question and the interim: built from the set as held.
+- **Where seen:** 2026-12-20, the spec review of M3.6a1 (finding F1 c),
+  by reading `internal/client/reaction.go` and `internal/store/coverage.go`.
+- **Severity:** medium: ordinary use with two devices, and it changes
+  the user's data on the server.
+- **Fix:** the user decides, then the fix lane: fail `SetCut` when the
+  coverage between my set's record (or the message) and the tail is not
+  closed, or keep N179's interim as B6 does for an unheld message;
+  either way N179's Tracker row and a DESIGN §5.4 line.
+
+### A reaction set dropped later from the store reads as held
+
+- **Kind:** bug
+- **What goes wrong:** the store marks a reaction set only when it cuts
+  or counts it as its record is applied. A set that `Trim`, `Evict`, a
+  trim of the middle, `ResetRoom` or `ForgetUser` drops later is not
+  marked, so my set on that message reads as held (empty when none is
+  kept), and a reaction sends it as my complete set. It can remove, on
+  the server, emojis of mine that were dropped from memory. NOTES N37
+  holds the interim.
+- **Where seen:** 2026-12-21, the reviews of M3.6a1. The user scoped
+  the slice down: tracking later drops needed stubs and coverage proofs,
+  and each attempt to bound them broke again.
+- **Severity:** low: it needs a message whose set was dropped from
+  memory and then a reaction on it.
+- **Fix:** through the fix lane: mark each set dropped as not known (a
+  mark per user and message, with a bound and a watermark past it), so
+  the reaction fails `SetCut`; then N37's Cost line and DESIGN §5.4.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1894,7 +1936,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     complexity 63) as a list of parts, each with its text, style, the
     least it may be cut to and its place in the drop order, and one loop
     that drops and cuts by that order (DESIGN §8.1's priority order).
-  - **2026-12-20 #4, M3.6a (before the `+` picker):** one box for
+  - **2026-12-20 #4, M3.6a2 (before the `+` picker):** one box for
     overlays and popups (docs/health/2026-12-20-m3.4.md). `drawOverlay`
     (help.go), `drawPopup` (switcher.go), the mute menu (mute.go) and
     the completion popup (completion.go) each draw a framed box with
@@ -1948,6 +1990,29 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   inside a deleted range; N177's answer and Tracker row are updated;
   a property test (an edit of an unchanged stretch keeps its original
   bytes) and a fuzz test of the rebuild pass.
+
+### The reaction's queue from my set's record
+
+- **Kind:** enhancement
+- **What:** M3.6a1's B6 puts a reaction in the queue of the room of its
+  message, or, when only my set's record is held, of that record's room.
+  `Session.React` takes the room from its caller, and the store's reader
+  (`store.UserSet`) gives the record's room, but the session does not
+  look it up itself: the store belongs to the session loop, and a write's
+  queue is read on any goroutine under the outbox's lock. A caller that
+  holds neither the message nor a room passes "" and the reaction waits
+  in the queue of no room, shared with every write that names no room,
+  and is written at once when nothing is ahead of it there. The check then
+  runs before any room's recovery, so a reaction queued offline is built
+  from my set as held before the recovery, not the current one (P-M2 not
+  met for that caller).
+- **Why later:** M3.6a2's picker always has the message's row, so it
+  names the room; only the fixture runner and a future caller with a bare
+  message_id are affected, and the runner looks the room up itself.
+- **Done when:** `React` fills in the room from the store when the caller
+  gives none (a request to the loop that fixes the queue before the entry
+  is added), with a test of a reaction to an unheld message whose set's
+  record is held, queued behind that room's unsent post.
 
 ## When the phone can reach the Pi
 
