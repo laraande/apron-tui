@@ -220,6 +220,11 @@ is restored.
   wf_8c2cbee1-d96, #526; hits: 1). Parked: the scenario uses `type "M"`;
   un-parks on a second scenario that hits it, or the README's `key`
   row could say to `type` uppercase letters.
+- **Two hand-check scenarios are out of date on `main`.** `m3.1c1.hc`
+  and `m2.2h5.hc` no longer pass against the screens of the base of
+  fix/one-box-overlays (2026-12-21), so its brief's C8 left them out
+  (hits: 1). Parked: Now is full; un-parks when a PR changes the `/`
+  popup or the status menu, which then updates its scenario.
 
 ### Gate and hook parsing bugs
 

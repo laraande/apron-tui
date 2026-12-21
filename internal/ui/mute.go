@@ -534,6 +534,56 @@ func (m *Shell) muteTimer() tea.Cmd {
 // across the screen.
 func (m *Shell) overlayMenu(out []line, w, h int) {
 	mn := m.menu
+	rows, first := m.menuRows()
+	b, iw := m.menuBox(w, h, rows)
+	for i, r := range rows {
+		r = r.fit(iw)
+		if i-first == mn.sel && i >= first && i < first+len(mn.items) {
+			for j := range r {
+				r[j].st = stChosen
+			}
+		}
+		rows[i] = r
+	}
+	body := min(max(h-1, 0), len(out)) // above the status bar
+	m.drawBox(out[:body], w, b, boxFrame{st: stPlain, pad: " "}, rows)
+}
+
+// menuBox is where the open menu's box goes on a w × h screen, its rows
+// given, and the rows' width inside it.
+func (m *Shell) menuBox(w, h int, rows []line) (box, int) {
+	side := sidebarWidth(w)
+	maxW := w
+	if w >= narrowWidth {
+		// The status menu's hints are longer (the M2.2h5 mockup: 60).
+		maxW = min(w-side-3, 52)
+		if m.menu.marks {
+			maxW = min(w-side-3, 60)
+		}
+	}
+	iw := 0
+	for _, r := range rows {
+		iw = max(iw, r.width())
+	}
+	iw = min(iw, maxW-4)
+	body := h - 1 // above the status bar
+	b := box{bw: iw + 4, bh: len(rows) + 2}
+	b.x = max((w-b.bw)/2, 0)
+	b.y = max((body-b.bh)/2, 0)
+	if !m.menu.pause && side > 0 && m.inRooms() {
+		b.x = side + 2
+		b.y = min(max(m.cursorRow()-1, 0), max(body-b.bh, 0))
+	}
+	if w < narrowWidth {
+		b.y = max(body-b.bh, 0)
+	}
+	return b, iw
+}
+
+// menuRows is the open menu's rows, from its title to its keys, and the
+// index of the first item among them.
+func (m *Shell) menuRows() ([]line, int) {
+	mn := m.menu
 	g := m.glyphs()
 	var rows []line
 	rows = append(rows, mn.title)
@@ -568,49 +618,7 @@ func (m *Shell) overlayMenu(out []line, w, h int) {
 		how = "1 or Enter"
 	}
 	rows = append(rows, line{}, line{glyph(how+g.sep+"Esc", stFaint)})
-	side := sidebarWidth(w)
-	maxW := w
-	if w >= narrowWidth {
-		// The status menu's hints are longer (the M2.2h5 mockup: 60).
-		maxW = min(w-side-3, 52)
-		if mn.marks {
-			maxW = min(w-side-3, 60)
-		}
-	}
-	iw := 0
-	for _, r := range rows {
-		iw = max(iw, r.width())
-	}
-	iw = min(iw, maxW-4)
-	body := h - 1 // above the status bar
-	bh := len(rows) + 2
-	bw := iw + 4
-	x := max((w-bw)/2, 0)
-	y := max((body-bh)/2, 0)
-	if !mn.pause && side > 0 && m.inRooms() {
-		x = side + 2
-		y = min(max(m.cursorRow()-1, 0), max(body-bh, 0))
-	}
-	if w < narrowWidth {
-		y = max(body-bh, 0)
-	}
-	over := func(row int, mid line) {
-		if row < 0 || row >= len(out) || row >= body {
-			return
-		}
-		out[row] = out[row].take(x).cat(mid).cat(out[row].drop(x + bw)).fit(w)
-	}
-	over(y, line{glyph(g.tl+strings.Repeat(g.hrule, bw-2)+g.tr, stPlain)})
-	for i, r := range rows {
-		r = r.fit(iw)
-		if i-first == mn.sel && i >= first && i < first+len(mn.items) {
-			for j := range r {
-				r[j].st = stChosen
-			}
-		}
-		over(y+1+i, line{glyph(g.vrule+" ", stPlain)}.cat(r).cat(line{glyph(" "+g.vrule, stPlain)}))
-	}
-	over(y+bh-1, line{glyph(g.bl+strings.Repeat(g.hrule, bw-2)+g.br, stPlain)})
+	return rows, first
 }
 
 // cursorRow is the screen row of the sidebar cursor's room.
