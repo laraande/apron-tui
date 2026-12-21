@@ -485,10 +485,10 @@ checklist pass, the reviews and their fixes:
   Spec column (its `spec_paths`), so `true` matters most for
   reconnects, history and snapshots in other code. The tool reads the
   script from the session's own checkout, by its name.
-- When the run returns, go on at once with pr-ready, "After a workflow
-  run", in this session (or the next, after a handoff at about 150k
-  tokens): it says what each result means and does the fold,
-  `mark-ready.sh`, the description and the PR.
+- When the run returns `built`, save its result and hand off at once, as
+  pr-ready, "After a workflow run", says: the next session goes on
+  with that section, which says what each result means and does the
+  fold, `mark-ready.sh`, the description and the PR.
 - **A question never ends the run** (docs/PROCESS.md, "The workflow",
   rule 1). The planner puts the run's questions to the user once the
   PR is up as a draft (pr-ready, "After a workflow run"). An answer
@@ -496,7 +496,8 @@ checklist pass, the reviews and their fixes:
   a commit at the tip, as that section says, not the replay above.
 - **The agents that write code are `builder` agents**
   (`.claude/agents/builder.md`, model `sonnet` for the build; the
-  workflow gives the fixer of the reviews' findings `opus`): the
+  workflow gives the fixer of the reviews' findings `opus`, or
+  `sonnet` when no finding would change code): the
   protected-path hook acts on that agent type only. A builder's rules
   (its limits, the data rule, an existing test that pins behavior the
   brief changes) are in its definition; the script's prompts restate

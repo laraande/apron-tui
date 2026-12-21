@@ -28,10 +28,10 @@ as a chain of agents. Its design is archived, as it stood that day, in
 The **planner** is an interactive session with the user: it writes
 the brief, starts the workflow that builds and reviews the branch, and
 answers for the branch; the session that runs `pr-ready` is the
-branch's planner from then on. For a slice or a fix that is the same
-session: it goes on with `pr-ready` when the workflow returns. A
-tooling session hands off, and a fresh session runs `pr-ready`. The
-maintainer merges.
+branch's planner from then on. For a slice or a fix, the session
+that started the workflow hands off when it returns `built`, and a
+fresh session runs `pr-ready`; a tooling session hands off too, and
+a fresh session runs `pr-ready`. The maintainer merges.
 
 | Step | A slice | A fix in `internal/` or `cmd/` | Tooling or docs |
 |---|---|---|---|
@@ -40,7 +40,7 @@ maintainer merges.
 | Brief | `docs/briefs/<row-id>.md` | `docs/briefs/fix-<slug>.md`, with its red test | none: the entry holds what was decided |
 | Claim | the brief commit pushed without `-u`, as a draft PR | the worktree and the brief; nothing is pushed | the branch pushed at the start, then a draft PR |
 | Built by | the `brief-to-pr` workflow | the same workflow | the session itself |
-| Then | `pr-ready`, "After a workflow run", in the same session (or the next, after a handoff at about 150k tokens) | the same | `handoff`; a docs-only branch runs `pr-ready` first |
+| Then | `handoff` as soon as the run returns `built`, then `pr-ready`, "After a workflow run", in the next session | the same | `handoff`; a docs-only branch runs `pr-ready` first |
 
 ### The brief
 
@@ -57,9 +57,10 @@ merge and never edited then.
 A slice or a fix goes from its brief to an open PR in one run: the
 planner starts the `brief-to-pr` workflow
 (`.claude/workflows/brief-to-pr.js`, with the Workflow tool:
-slice-brief, step 5), and when it returns the same session does what
-is left (pr-ready, "After a workflow run"), handing off to the next
-one if its context passes about 150k tokens. Three rules:
+slice-brief, step 5). When it returns `built`, that session saves
+the result and hands off, and the next session does what is left
+(pr-ready, "After a workflow run"), handing off again if its context
+passes about 150k tokens. Three rules:
 
 1. **A run never ends for a question.** The agents do what does not
    depend on the answer. For what does, a part the brief's Stop and
@@ -83,20 +84,20 @@ What a run does, in order:
 |---|---|---|
 | Build | one `builder` (`sonnet`); a fix's is asked for a test per F that fails without its fix, and for the DESIGN, NOTES, README and BACKLOG changes it makes | it built something; its questions are kept |
 | Checks | one agent (`sonnet`): `make check`, on a Mac `GOOS=linux go vet ./...`, `make conform`, for a fix `check_brief.py --closed` (the BACKLOG entries its Symptom names are gone), the coverage, and `make handcheck` when the branch changes a `.hc` scenario or the checklist's `hc` item names one | every command exited 0; red gets one fix round by a `builder`, and red again ends the run |
-| Review | at once: the checklist pass (`sonnet`, read-only), the code review, the security review (`security-reviewer`), and the spec review (`spec-architect`) for a slice, or for a fix when the planner's `spec` says pr-ready's review table calls for it or a path the checks list as changed is in its Spec column | nothing: findings go to the fixer; a review that did not return is named in the result |
-| Fix | one `builder` (`opus`), only when something was found: triage and fixes as pr-ready, step 3, says | its fixes, deferred findings and questions are kept |
-| Re-check | only when a fix changed non-test code: a re-check of the fixes, a second code review, each with one fix round | there is no third review |
+| Review | at once: the checklist pass (`sonnet`, read-only), the code review, the security review (`security-reviewer`), and the spec review (`spec-architect`) for a slice, or for a fix when the planner's `spec` says pr-ready's review table calls for it or a path the checks list as changed is in its Spec column; each review says whether a finding would change code (not only tests or docs) | nothing: findings go to the fixer; a review that did not return is named in the result |
+| Fix | one `builder`, only when something was found: triage and fixes as pr-ready, step 3, says; `opus`, or `sonnet` when no finding would change code (a missing checklist item counts as code) | its fixes, deferred findings and questions are kept |
+| Re-check | only when a fix changed non-test code: a re-check of the fixes, a second code review; no fix round: what they find goes back in `left`, for the planner to triage into the PR (one fix round per PR, pr-ready step 4) | there is no third review |
 | Final check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `rebase.py --dry-run yes` onto the branch's own base (the fold and `go test` on each commit, moving no branch; a slice's adds `--pushed-brief yes`, which fetches origin), then `make check` | both passed; red gets one fix round by a `builder`, and red again ends the run; an agent that did not return is named in the result |
 | Hand check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make handcheck` again when a `.hc` scenario changed since the checks ran | it passed, or no scenario changed; red ends the run; an agent that did not return is named in the result |
 
-A run starts at most 17 agents; 5, or 6 with a spec review, when the
+A run starts at most 15 agents; 5, or 6 with a spec review, when the
 checks are green and nothing is found. It never pushes, rebases,
 amends or opens a PR: a
 workflow script starts agents and reads what they return, and runs no
 command itself, so in the parked chain every script's output came back
 through an agent that retyped it. The fold and rebase (`rebase.py`),
 `mark-ready.sh`, the description, the push and the PR are the
-planner's, in the session that started the run.
+planner's, in the session after the run's handoff.
 
 The run returns one object: `status` (`built`; `red`, the checks or
 the final check after their fix round, or the hand check after the
@@ -105,8 +106,8 @@ agent that did not return or a builder that could build nothing;
 `args`), the `stage` and `reason` of a stop,
 `spec_paths` (a fix's changed paths that called for the spec review),
 and what each phase returned (`build`, `checks`, `checklist`,
-`by_hand`, `reviews`, `not_run`, `fixes`, `final_check`, `handcheck`,
-`questions`). pr-ready,
+`by_hand`, `reviews`, `not_run`, `fixes`, `left`, `final_check`,
+`handcheck`, `questions`). pr-ready,
 "After a workflow run", says what the planner does with each.
 
 When the workflow itself can't run, the planner builds by hand with
@@ -173,10 +174,11 @@ hand check, the checks (`make check`, conformance, coverage), the
 reviews its kind of PR calls for, the fixes, the fold and rebase, the
 description, and the watch on CI and the merge. For a slice or a fix
 the workflow has done the checks, the reviews and the fixes in its
-agents, and the skill's "After a workflow run" starts from its result
-(a fix after the run goes to an agent too, and before each fix round
-and before the fold the session hands off if its main context is past
-about 150k tokens);
+agents, and the skill's "After a workflow run" starts from its result,
+in a fresh session after the handoff that follows the run (a fix
+after the run goes to an agent too, and before each fix round and
+before the fold the session hands off again if its main context is
+past about 150k tokens);
 a tooling or docs branch runs the skill from the top. How deep the
 reviews go, by kind of PR, is in its "Review table".
 
@@ -356,6 +358,15 @@ they are what they are.
   each fold added a brief commit and one to three review rounds, and
   pushed the main thread's context past 180k. Its own Bugs entry and
   fix session cost less, unless the fix is one line.
+- **One fix round per PR.** On 2026-12-20 a fix PR cost 23M to 70M
+  tokens, most of it in fix rounds, code reviews and re-checks, and
+  each round's fixes drew another re-check. So the round after the
+  reviews is the only one: what a later review finds is fixed only
+  if a user can meet it or it is a kind that is always fixed
+  (security, a spec rule, a guide claim: pr-ready, step 4), a round
+  whose findings touch only tests or docs runs on Sonnet, and the
+  session that started a run hands off before pr-ready, whose tail
+  had run at 250k tokens and more.
 - **A bug no one can meet is not filed.** On 2026-12-20, 30 of the
   32 open Bugs entries came from reviews, and in that day the reviews
   of fixes filed 7 new ones while 17 were fixed. A fix cost more than

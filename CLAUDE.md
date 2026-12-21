@@ -104,8 +104,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
   the `brief-to-pr` workflow the planner starts: one Sonnet builder agent
   in the branch's worktree, then the checks, the reviews and their fixes
   in agents. A question never ends a run (docs/PROCESS.md, "The
-  workflow", rule 1). When the run returns, the same session goes on
-  with `pr-ready`. The slice-build chain was parked on
+  workflow", rule 1). When the run returns, the session hands off and
+  `pr-ready` goes on in a fresh session. The slice-build chain was parked on
   2026-12-14 and its machinery removed; its design is archived in
   docs/chain/.
 - Reviews depend on the kind of PR, on the full branch diff against
