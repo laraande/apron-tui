@@ -204,8 +204,8 @@ are):
 - **Build** as slice-brief's step 5 says: the planner starts the
   `brief-to-pr` workflow with `kind` `fix`, the fix's worktree, the
   brief's path, the base and `spec` (no `pr`), and when it returns
-  goes on with pr-ready, "After a workflow run", in the same session
-  (or the next, after a handoff at about 150k tokens).
+  saves its result and hands off (a `built` run), so pr-ready, "After a workflow
+  run", goes on in the next session.
   A question never ends the run (docs/PROCESS.md, "The workflow",
   rule 1). The builder's rules (`.claude/agents/builder.md`) hold here
   too, and so does the hook that holds the protected paths for every
