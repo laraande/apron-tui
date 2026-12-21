@@ -320,7 +320,7 @@ func TestCompletionPeopleMatch(t *testing.T) {
 // C8 (B6): at most 200 rows; past them the edge says `+`.
 func TestCompletionPeopleCap(t *testing.T) {
 	var ps []client.Person
-	for i := range 250 {
+	for i := range compPeople + 1 { // one past the cap
 		ps = append(ps, client.Person{UserID: "m" + strconv.Itoa(1000+i)})
 	}
 	m, _ := atShell(Options{}, 100, 30, generalIndex(ps...))
@@ -332,7 +332,7 @@ func TestCompletionPeopleCap(t *testing.T) {
 	if scr := plainScreen(m); !strings.Contains(scr, "1–8 of 200+") {
 		t.Errorf("edge:\n%s", scr)
 	}
-	atWordAt(m, "@m1249", -1)
+	atWordAt(m, "@m"+strconv.Itoa(1000+compPeople), -1)
 	if s := m.compSet(); len(s.rows) != 1 || s.more {
 		t.Errorf("one row: %d, more %v", len(s.rows), s.more)
 	}

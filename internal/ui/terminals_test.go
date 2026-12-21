@@ -160,11 +160,24 @@ func TestParseRecordingErrors(t *testing.T) {
 		"unknown step":     ok + "step ctrl+q: \"\\x11\"\n",
 		"duplicate step":   ok + "step enter: \"\\r\"\nstep enter: \"\\n\"\n",
 		"bad enhancements": ok + "enhancements: 99\n",
-		"too large":        ok + "# " + strings.Repeat("x", maxRecording) + "\n",
 	} {
 		if _, err := ParseRecording([]byte(in)); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+	// Comment lines up to exactly maxRecording bytes parse; one byte more
+	// is refused by the size check.
+	line := "# " + strings.Repeat("x", 61) + "\n"
+	full := ok + strings.Repeat(line, (maxRecording-len(ok))/len(line))
+	full += "#" + strings.Repeat("x", maxRecording-len(full)-2) + "\n"
+	if len(full) != maxRecording {
+		t.Fatalf("built %d bytes, want %d", len(full), maxRecording)
+	}
+	if _, err := ParseRecording([]byte(full)); err != nil {
+		t.Errorf("exactly the limit: %v", err)
+	}
+	if _, err := ParseRecording([]byte(full + "#")); err == nil || err.Error() != "recording too large" {
+		t.Errorf("one past the limit: %v", err)
 	}
 	if _, err := ParseRecording([]byte(ok + "# a comment\n\n")); err != nil {
 		t.Errorf("minimal recording: %v", err)

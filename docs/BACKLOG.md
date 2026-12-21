@@ -788,6 +788,25 @@ lost data, a crash or a stall: the §9.10 list).
   it`; then the code, `TestEditUnchangedAndEmpty`'s check and
   DESIGN's Edit mode row, through the fix lane.
 
+### Kept users have no byte cap
+
+- **Kind:** bug
+- **What goes wrong:** the client keeps up to 50 000 user objects per
+  server (`client.MaxUsers`) and stores each name whole, so the memory
+  they take has no byte limit. A server that sends 50 000 users with very
+  long names can make the process grow far past what DESIGN's limits
+  table plans: 32 MiB for all kept users of one server and 64 KiB for one
+  kept user. Records have their byte budget (128 MiB, `store.Limits`);
+  kept users do not.
+- **Where seen:** 2026-12-20, while writing the limits table for
+  fix/limits-table, by reading `internal/client/users.go`.
+- **Severity:** low: only a hostile or broken server can make the names
+  large, and the count cap still bounds the number of users.
+- **Fix:** through the fix lane: count the bytes of the kept users per
+  server, cut a name to the display maximum, and past 32 MiB drop in the
+  order of docs/DESIGN.md's limits table; then name the constants and
+  tests in its two `(planned)` rows and reword the V-S-6 row.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1377,9 +1396,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 ### Memory limits: settings, and seeing them work
 
 - **Kind:** feature
-- **What:** docs/DESIGN.md §4.6 says all memory limits are configurable,
-  but only the built-in defaults exist (`store.DefaultLimits`); no
-  setting changes them. And the only way to see the limits act is
+- **What:** the store's memory limits are the `store.Limits` struct, set
+  in code (`store.DefaultLimits`; docs/DESIGN.md §4.6): no setting
+  changes them, and `input_history_mib` is the one limit with a config
+  key. And the only way to see the limits act is
   `tail --debug`: its debug.log has an `evicted` line when records are
   trimmed and a `memory budget` line when the store stays over its
   budget. The UI shows neither. (Asked during the M2.2d hand checks,
@@ -1857,27 +1877,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** every wait ends through its `end(cause)`, its B- and
   F-numbered tests pass unchanged, and the M2.3d hand check (the in-UI
   sign-in's follow) passes.
-
-### One table of the size and count limits
-
-- **Kind:** chore
-- **What:** the limits (rooms joined, rooms learned without a listing,
-  muted rooms, `#` popup matches, the draft's 256 KiB, the recovery
-  buffer, config file sizes) are each chosen and enforced in their own
-  place. The fixes of 2026-12-19 and 2026-12-20 (#444, #453, #461,
-  #468) and several open Bugs entries are each "past this limit,
-  something else goes wrong".
-- **Proposal:** the limits named in one table (constants or config
-  defaults; DESIGN's configurable limits stay configurable), each with
-  what happens when it is reached (refuse, drop oldest, say so), and a
-  test per limit that goes one past it. Each limit stays in the
-  package that enforces it, under docs/DESIGN.md §2's import rules;
-  the table is DESIGN's "Memory limits", and a test checks that each
-  row names a constant that exists.
-- **Why later:** a refactor beside the M3 slices; agreed at the
-  step-back review of 2026-12-20.
-- **Done when:** every limit is in the table with its behavior and its
-  one-past test, and DESIGN's limits table names it.
 
 ### Markdown hides nothing that plain text shows
 

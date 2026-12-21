@@ -1258,7 +1258,7 @@ segment.
 - Interim: accept all five. The UI marks the reaction totals past the set
   cap and the member list as incomplete; a set cut at the emoji cap is not
   marked (decided 2026-12-16). The rest of I1 (messages, coverage) is
-  unaffected, and the limits are configurable.
+  unaffected; the limits are `store.Limits` fields, set in code.
 - Tests: `TestN37_ReactionSetsPastLimitCountedNotKept`,
   `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`,
   `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`,

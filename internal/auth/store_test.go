@@ -1282,3 +1282,30 @@ func TestStoredSignedKeepsUnknownKeys(t *testing.T) {
 		t.Errorf("saved %v", m)
 	}
 }
+
+// An account file one byte past accountLimit is refused, by path and size,
+// and never read cut; one of exactly the limit still loads.
+func TestAccountFilePastLimit(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1"})
+	p := accountPath(sd)
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pad := func(n int) []byte {
+		return append(bytes.TrimRight(b, "\n"), bytes.Repeat([]byte(" "), n-len(bytes.TrimRight(b, "\n")))...)
+	}
+	if err := persist.WritePrivate(p, pad(accountLimit)); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := s.Load(addr); err != nil || !ok {
+		t.Fatalf("exactly the limit: %v, %v", ok, err)
+	}
+	if err := persist.WritePrivate(p, pad(accountLimit+1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Load(addr); err == nil || !errors.Is(err, persist.ErrTooLarge) || !strings.Contains(err.Error(), p+" is larger than 64 KiB") {
+		t.Errorf("one past the limit: %v", err)
+	}
+}

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -858,5 +859,24 @@ func TestN86_GoneRoomRowNamedByItsPane(t *testing.T) {
 	rows := ownRows(sc)
 	if len(rows) != 1 || !strings.HasPrefix(rows[0], "Lars (@lars)  sending") {
 		t.Errorf("want one row named Lars (@lars), got %q\n%s", rows, sc)
+	}
+}
+
+// A room keeps maxSent sent rows: one past it, the oldest goes and the
+// newest stays (docs/DESIGN.md §4.6).
+func TestSentRowsBounded(t *testing.T) {
+	m, _ := outShell(Options{}, 100, 30)
+	conf := func(n int) serverMsg {
+		return serverMsg{0, client.OutboxChanged{Confirmed: []client.Confirmed{{Key: uint64(n), Post: client.Post{RoomID: "general", Text: fmt.Sprintf("post %d", n)}, MessageID: strconv.FormatInt(at(4, 14, 29)+int64(n), 10)}}}}
+	}
+	for n := 1; n <= maxSent+1; n++ {
+		feed(m, conf(n))
+	}
+	sent := m.panes[m.cur].sent
+	if len(sent) == 0 {
+		t.Fatalf("no sent rows; want %d", maxSent)
+	}
+	if len(sent) != maxSent || sent[0].text != "post 2" || sent[maxSent-1].text != fmt.Sprintf("post %d", maxSent+1) {
+		t.Errorf("%d sent rows, first %q; want %d, the oldest dropped", len(sent), sent[0].text, maxSent)
 	}
 }

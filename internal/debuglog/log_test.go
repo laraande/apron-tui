@@ -131,6 +131,13 @@ func TestRotate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Close()
+	if l.max != MaxSize {
+		t.Errorf("max %d, want MaxSize %d", l.max, MaxSize)
+	}
+	rotatesOnePast(t, l, MaxSize)
+	if err := os.Remove(l.Path() + ".1"); err != nil {
+		t.Fatal(err)
+	}
 	l.max = 300
 	l.now = func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) }
 	for range 10 {
@@ -151,6 +158,45 @@ func TestRotate(t *testing.T) {
 	fi, _ := os.Stat(l.Path())
 	if fi.Mode().Perm() != 0o600 {
 		t.Errorf("rotated file mode %v", fi.Mode())
+	}
+}
+
+// rotatesOnePast checks that l, at its real limit max, keeps a file of
+// exactly max bytes and rotates at the line that would take it one past:
+// the file is grown (sparse) to one line below max, and l told its size
+// as a write does every checkEvery lines.
+func rotatesOnePast(t *testing.T, l *Log, max int64) {
+	t.Helper()
+	l.now = func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) }
+	size := func(p string) int64 {
+		fi, err := os.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fi.Size()
+	}
+	before := size(l.Path())
+	l.Frame("send", []byte(`{"method":"ping"}`))
+	n := size(l.Path()) - before
+	if err := os.Truncate(l.Path(), max-n); err != nil {
+		t.Fatal(err)
+	}
+	l.mu.Lock()
+	l.follow()
+	l.mu.Unlock()
+	l.Frame("send", []byte(`{"method":"ping"}`))
+	if got := size(l.Path()); got != max {
+		t.Fatalf("at the limit: %d bytes, want %d", got, max)
+	}
+	if _, err := os.Stat(l.Path() + ".1"); err == nil {
+		t.Fatal("rotated at the limit")
+	}
+	l.Frame("send", []byte(`{"method":"ping"}`))
+	if got := size(l.Path() + ".1"); got != max {
+		t.Errorf("the old file holds %d bytes, want %d", got, max)
+	}
+	if got := size(l.Path()); got > n+1024 {
+		t.Errorf("the new file holds %d bytes after one line", got)
 	}
 }
 
@@ -419,6 +465,10 @@ func TestOpenServerFileReadsLog(t *testing.T) {
 	}
 	if l.max != ReadsMaxSize {
 		t.Errorf("max %d, want %d", l.max, ReadsMaxSize)
+	}
+	rotatesOnePast(t, l, ReadsMaxSize)
+	if err := os.Remove(l.Path() + ".1"); err != nil {
+		t.Fatal(err)
 	}
 	l.max = 400
 	for range 20 {
