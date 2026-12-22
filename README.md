@@ -85,9 +85,9 @@ single letters act on the selected one.
 ## Status
 
 Early, and moving fast: everyday chat works, but expect rough edges and
-changes. Starting a thread, file uploads, live terminal embeds and custom key
-bindings are not there yet. [HISTORY.md](HISTORY.md) has what's new each week,
-and [docs/PLAN.md](docs/PLAN.md) what comes next.
+changes. File uploads, live terminal embeds and custom key bindings are not
+there yet. [HISTORY.md](HISTORY.md) has what's new each week, and
+[docs/PLAN.md](docs/PLAN.md) what comes next.
 
 ## Documentation
 

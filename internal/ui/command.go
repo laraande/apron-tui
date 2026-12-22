@@ -37,7 +37,7 @@ type cmdNote struct {
 	create  bool        // a create's (slice M3.2a2)
 	change  *roomChange // a /rename or /topic (slice M3.2a3)
 	member  *memberNote // an /invite or /remove (slice M3.2a4)
-	private bool        // a /create-private's
+	private bool        // asked for as private: a /create-private's, or a /thread's (M3.7a1)
 	quiet   bool        // a join whose room opened before its answer: no `joined` (M3.1d4, B10)
 	noLine  bool        // a join the switcher's Enter queued: no line was typed (M3.1d5, B14)
 	// room is how the log names its room, taken when the command was
@@ -45,6 +45,7 @@ type cmdNote struct {
 	// written (B5, B6, B8).
 	room   sanitize.Safe
 	answer cmdAnswer
+	thread bool // a /thread's (M3.7a1)
 }
 
 // echoNote is a command that ended, as its room shows it: in memory only,
@@ -268,10 +269,16 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 			}
 			m.joinFailed(i, e.Key) // M3.1d4, B9
 		case isCreateEntry(e):
-			// M3.2a2, B5: the title as typed; no log entry.
-			line = "/create " + m.leaveName(i, e.Room, note)
-			if e.Private {
+			// M3.2a2, B5: the title as typed; no log entry. A create with
+			// a parent is a /thread's (M3.7a1, B6).
+			switch {
+			case e.Room != "" && e.Fields.Title != nil:
+				// Cut as /rename's (changeLine), so the bar shows the words.
+				line = "/thread " + m.cutWords(*e.Fields.Title).String()
+			case e.Private:
 				line = "/create-private " + m.leaveName(i, e.Room, note)
+			default:
+				line = "/create " + m.leaveName(i, e.Room, note)
 			}
 			m.joinFailed(i, e.Key)
 		case isChangeEntry(e):

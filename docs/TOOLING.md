@@ -84,7 +84,9 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
   pays for one more commit and rebase.
 - Evidence: #549 (2026-12-21): #548 added an entry below the reactions
   one, and the rebase kept that entry twice; `rebase.py` stopped on it as
-  `changed`, and the history commit was taken out and made again. Hits: 1.
+  `changed`, and the history commit was taken out and made again.
+  #556 (2026-12-21): the same, after #558 changed the reactions entry.
+  Hits: 2.
 - Fix sketch (the user agreed to the direction, 2026-12-21): a PR
   proposes its entry in its description and leaves the file alone; a
   nightly job, in place of the Monday catch-up, collects the entries,

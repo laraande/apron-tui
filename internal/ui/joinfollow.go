@@ -23,9 +23,11 @@ type joinFollow struct {
 	room string
 	key  uint64
 	// create: the follow of a /create or /create-private (slice M3.2a2,
-	// B4); its room is known at the create's result, not before.
+	// B4), or of a /thread (slice M3.7a1, B9); its room is known at the
+	// create's result, not before.
 	create bool
-	// name: a create's `#x` as typed, for its `created #x` (B5).
+	// name: a create's name as the texts show it, for its `created #x`
+	// (B5): `#x` as typed, or a thread's full name.
 	name    string
 	keyed   bool
 	seen    bool

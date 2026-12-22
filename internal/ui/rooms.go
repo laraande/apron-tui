@@ -482,7 +482,7 @@ func (m *Shell) step(d int) {
 }
 
 // fullName is a room's name outside the sidebar: a thread with its room,
-// #room › thread.
+// #room › thread, cut as threadUnder says.
 func (m *Shell) fullName(row sideRow) sanitize.Safe {
 	return m.nameOf(row.ref.srv, m.roomOf(row.ref), row.thread)
 }
@@ -500,7 +500,22 @@ func (m *Shell) nameOf(i int, r *room, thread bool) sanitize.Safe {
 		// the parent gone, the room's own name is drawn.
 		return r.label(g, false)
 	}
-	return sanitize.Ident(p.label(g, false).String() + g.sub + r.label(g, true).String())
+	return threadUnder(g, p.label(g, false), r.label(g, true))
+}
+
+// minParentW is the least threadUnder cuts the room's part to, in cells.
+const minParentW = 24
+
+// threadUnder is a thread's full name: its room's label parent and its own
+// label thread, joined. Where both pass sanitize.MaxIdentWidth cells the
+// room's part is cut first, to minParentW cells at the least, so the
+// thread still shows; only then the end (docs/briefs/M3.7a1.md, B5). A
+// room's label of very many bytes in few cells can still push the thread
+// out: Ident's byte bound cuts the end (a known gap: docs/DESIGN.md §9.10).
+func threadUnder(g glyphs, parent, thread sanitize.Safe) sanitize.Safe {
+	room := sanitize.MaxIdentWidth - sanitize.StringWidth(g.sub) - thread.Width()
+	parent = cutCells(parent, max(room, minParentW), g.ell)
+	return sanitize.Ident(parent.String() + g.sub + thread.String())
 }
 
 // rowOfRef is the order's row of ref, and whether it is there.

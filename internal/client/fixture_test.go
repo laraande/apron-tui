@@ -38,6 +38,13 @@ import (
 //     skipped, and the client must send no history request for that room
 //     on that connection (a resume from another C would be a bug).
 //
+// The runner loads a thread as the interactive client does (slice M3.7a1):
+// loadRoom watches it with StartNewest and is fulfilled at the room's
+// RoomRecovered; loadOlder is LoadOlder, fulfilled once the page is applied.
+// The start mode is the whole session's and stays StartNewest from the first
+// loadRoom on: only the top-level rooms started before it have the profile's
+// StartFromFloor.
+//
 // Every client request must be taken by a step: one left at a disconnect
 // or at the end fails the variant (a later request step may take one sent
 // before an expect). The state is the client's: you
@@ -52,18 +59,16 @@ import (
 // A fixture that is skipped without being listed fails the test, so that
 // coverage cannot drop silently; one that is listed but runs fails too.
 var fixtureSkips = map[string]string{
-	"auth-barrier.json":                                      "docs/DESIGN.md §6.8 row 1: auth, the listing, and the resumes are not sent back to back",
-	"room-list-delta.json":                                   "docs/DESIGN.md §6.8 rows 1 and 2: always a full listing, after the auth result",
-	"reconnect-history.json":                                 "docs/DESIGN.md §6.8 row 1; its identity, listing, and checkpoint assertions are TestReconnectHistoryOurOrder",
-	"history-boundaries.json":                                "docs/DESIGN.md §6.8 row 3: overtaken and floor past C load the newest page",
-	"history-recovery-failure.json":                          "docs/DESIGN.md §6.8 row 4: after a failure, resume from the unchanged C",
-	"live-checkpoint.json/thread-live-records-move-its-load": "threads: loadRoom arrives with M3",
-	"thread-recovery.json":                                   "threads: loadRoom arrives with M3",
-	"core-session.json":                                      "typing (M3.x) and notices state; without rooms, the visible set from messages",
-	"request-errors.json":                                    "docs/DESIGN.md §6.8 row 6: a failed entry holds its queue, and its command goes to a server without command (N146); TestRequestErrorsSends runs the rest, the edit included",
-	"sign-in.json":                                           "users state and the token resume: M2.4 and M3",
-	"status-seen.json":                                       "status, seen, and users state: M4",
-	"status.json":                                            "status and mute: M4",
+	"auth-barrier.json":             "docs/DESIGN.md §6.8 row 1: auth, the listing, and the resumes are not sent back to back",
+	"room-list-delta.json":          "docs/DESIGN.md §6.8 rows 1 and 2: always a full listing, after the auth result",
+	"reconnect-history.json":        "docs/DESIGN.md §6.8 row 1; its identity, listing, and checkpoint assertions are TestReconnectHistoryOurOrder",
+	"history-boundaries.json":       "docs/DESIGN.md §6.8 row 3: overtaken and floor past C load the newest page",
+	"history-recovery-failure.json": "docs/DESIGN.md §6.8 row 4: after a failure, resume from the unchanged C",
+	"core-session.json":             "typing (M3.x) and notices state; without rooms, the visible set from messages",
+	"request-errors.json":           "docs/DESIGN.md §6.8 row 6: a failed entry holds its queue, and its command goes to a server without command (N146); TestRequestErrorsSends runs the rest, the edit included",
+	"sign-in.json":                  "users state and the token resume: M2.4 and M3",
+	"status-seen.json":              "status, seen, and users state: M4",
+	"status.json":                   "status and mute: M4",
 }
 
 // fixtureIgnored are the state keys a fixture's expectations leave out here,
@@ -126,7 +131,7 @@ type fixtureVariant struct {
 // supportedSteps and supportedState are what the runner can drive and
 // check in this increment.
 var (
-	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true, "editMessage": true, "moveMessage": true, "deleteMessage": true, "react": true}
+	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true, "editMessage": true, "moveMessage": true, "deleteMessage": true, "react": true, "loadRoom": true, "loadOlder": true}
 	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true, "users": true, "senders": true}
 )
 
@@ -255,12 +260,23 @@ type fxRun struct {
 	// indexChecks counts the checks of the people index against the
 	// expected members (checkIndex).
 	indexChecks int
+	// loading is the label of each room's loadRoom that waits, older the
+	// label and the coverage before it of each loadOlder that waits.
+	loading map[string]string
+	older   map[string]olderLoad
+}
+
+// olderLoad is a loadOlder that waits: lo is where the room's oldest
+// segment started when it was asked.
+type olderLoad struct {
+	as string
+	lo proto.LogID
 }
 
 func runVariant(t *testing.T, v fixtureVariant, expected map[string]jsontext.Value, rpc bool) *fxRun {
 	srv := fakeserver.StartMem(t)
 	h := start(t, srv, func(c *Config) { c.Start, c.Rebuild = StartFromFloor, StartFromFloor })
-	r := &fxRun{t: t, h: h, file: v.file, rpc: rpc, steps: v.Steps, done: make([]bool, len(v.Steps)), ids: map[string]string{}, skipped: map[string]bool{}, caps: []string{}, ops: map[string]string{}, opKeys: map[uint64]string{}, seen: map[uint64]bool{}}
+	r := &fxRun{t: t, h: h, file: v.file, rpc: rpc, steps: v.Steps, done: make([]bool, len(v.Steps)), ids: map[string]string{}, skipped: map[string]bool{}, caps: []string{}, ops: map[string]string{}, opKeys: map[uint64]string{}, seen: map[uint64]bool{}, loading: map[string]string{}, older: map[string]olderLoad{}}
 	for i := range v.Steps {
 		if r.done[i] {
 			continue
@@ -352,6 +368,10 @@ func (r *fxRun) step(i int) {
 			r.save(op, arg)
 		case "react":
 			r.react(arg)
+		case "loadRoom":
+			r.loadRoom(arg)
+		case "loadOlder":
+			r.loadOlder(arg)
 		case "expect":
 			synctest.Wait()
 			r.drain()
@@ -556,6 +576,59 @@ func (r *fxRun) react(arg jsontext.Value) {
 		r.t.Fatalf("react %s: %v", p.As, err)
 	}
 	r.ops[p.As], r.opKeys[k] = "pending", p.As
+}
+
+// loadTarget is the label and room of a loadRoom or loadOlder, after the
+// events so far are read: an earlier RoomRecovered ends no new load.
+func (r *fxRun) loadTarget(arg jsontext.Value) (as, room string) {
+	r.t.Helper()
+	var p struct {
+		As   string `json:"as"`
+		Room string `json:"room"`
+	}
+	unmarshalT(r.t, arg, &p)
+	synctest.Wait()
+	r.drain()
+	return p.As, p.Room
+}
+
+// loadRoom runs a loadRoom operation: the thread is watched, as the pane
+// does, and loads its newest page first. The start mode is set on the
+// loop, the only reader of it, before the watch.
+func (r *fxRun) loadRoom(arg jsontext.Value) {
+	r.t.Helper()
+	as, room := r.loadTarget(arg)
+	done := make(chan struct{})
+	r.h.s.cmds <- func(*loop) {
+		defer close(done)
+		r.h.s.cfg.Start = StartNewest
+	}
+	<-done
+	r.ops[as], r.loading[room] = "pending", as
+	r.h.s.Watch(room)
+}
+
+// loadOlder runs a loadOlder operation: one page older than the room's
+// oldest segment.
+func (r *fxRun) loadOlder(arg jsontext.Value) {
+	r.t.Helper()
+	as, room := r.loadTarget(arg)
+	lo := r.oldest(room)
+	if lo == 0 {
+		r.t.Fatalf("loadOlder %s: %s has no segment", as, room)
+	}
+	r.ops[as], r.older[room] = "pending", olderLoad{as, lo}
+	r.h.s.LoadOlder(room, 0)
+}
+
+// oldest is where room's oldest segment starts; 0 with none.
+func (r *fxRun) oldest(room string) (lo proto.LogID) {
+	inspect(r.h, func(st *store.Store) {
+		if segs := st.Segments(room); len(segs) > 0 {
+			lo = proto.LogID(segs[0].Lo)
+		}
+	})
+	return lo
 }
 
 // listRooms runs a listRooms operation without parent_room_id: the ask for
@@ -774,8 +847,19 @@ func (r *fxRun) drain() {
 				if e.Change == ChangeNotice {
 					r.notice(e.Raw)
 				}
+			case RoomRecovered:
+				if as, ok := r.loading[e.RoomID]; ok {
+					r.ops[as] = "fulfilled"
+					delete(r.loading, e.RoomID)
+				}
 			}
 		default:
+			for room, o := range r.older {
+				if lo := r.oldest(room); lo != 0 && lo < o.lo {
+					r.ops[o.as] = "fulfilled"
+					delete(r.older, room)
+				}
+			}
 			return
 		}
 	}

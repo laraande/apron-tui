@@ -172,7 +172,7 @@ func TestCompletionServerHidden(t *testing.T) {
 
 // C2 (B1): the hidden names follow the bindings and localRow: a first
 // word of a binding's command that localRow always runs here is hidden;
-// one it may send on (localMaySend) is listed, and goes to a server that
+// one it may send on (maySend) is listed, and goes to a server that
 // has commands and lacks status. A new local command is hidden with no
 // change to hiddenCommand (found by the code and spec reviews).
 func TestCompletionServerHiddenFollowsLocalRow(t *testing.T) {
@@ -189,22 +189,17 @@ func TestCompletionServerHiddenFollowsLocalRow(t *testing.T) {
 		}
 		for _, c := range bindings[i].commands {
 			w, _, _ := strings.Cut(c, " ")
-			mays := slices.Contains(localMaySend, w)
+			mays := maySend(w)
 			mk := m
-			if w == "/leave" || w == "/join" || w == "/create" || w == "/create-private" || w == "/rename" || w == "/topic" || w == "/invite" || w == "/remove" {
+			if fallbackOf(w) == fallRooms {
 				mk = norooms
 			}
 			if sends := mk.localRow(w, []string{w, "x"}) == nil; sends != mays {
-				t.Errorf("%s: localRow sends %v, in localMaySend %v", w, sends, mays)
+				t.Errorf("%s: localRow sends %v, maySend %v", w, sends, mays)
 			}
 			if hidden := hiddenCommand(w[1:] + " x"); hidden == mays {
 				t.Errorf("%s x: hidden %v", w, hidden)
 			}
-		}
-	}
-	for _, w := range localMaySend {
-		if commandRow(w) == nil {
-			t.Errorf("%s in localMaySend has no local row", w)
 		}
 	}
 	for _, w := range []string{"upload", "notify on"} {

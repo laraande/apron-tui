@@ -1792,16 +1792,14 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 ### Private threads
 
 - **Kind:** feature
-- **What:** making a thread private, or a private room's thread: spec
-  4.2.4 has a thread made without `private` take its parent's value,
-  and `room_set` with `private: true` and a `parent_room_id` asks for a
-  private one (aprond allows it, and adding someone to it needs them in
-  the private parent first).
-- **When:** slice M3.7a (threads, `/thread`), which decides what
-  `/thread` makes; `/create-private` (M3.2a2) makes top-level rooms
-  only (DESIGN §8.15, "Target").
-- **Done when:** M3.7a's brief settles whether a private thread can be
-  made and with which command, and the private-room check (N124)
+- **What:** making a private thread in a public room: spec 4.2.4's
+  `room_set` with `private: true` and a `parent_room_id` (aprond allows
+  it). `/thread` makes one only where the room or thread in view, or any
+  room above it that you have joined, is private (M3.7a1, decided
+  2026-12-21).
+- **Why later:** no command for it until someone asks: DESIGN §8.15
+  would make it a word of its own, such as `/thread-private`.
+- **Done when:** a command makes one, and the private-room check (N124)
   covers it.
 
 ### Say in the app that a server lists more rooms than apron-tui keeps
@@ -1846,26 +1844,19 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   its own before that slice. Of the
   2026-12-15 review's (docs/health/2026-12-15-m2.md), #1 (M3.1b1) and
   #4 (M3.4a1, #482) are done, and so is the 2026-12-20 review's #4, one
-  box for overlays and popups (fix/one-box-overlays); left:
+  box for overlays and popups (fix/one-box-overlays), and its #3, the
+  command row's fallback (M3.7a1); left:
   - **2026-12-15 #3, M3.9a (the typing line or idle status, whichever
     is first):** `(*Shell).fitStatus` (statusbar.go, cognitive
     complexity 63) as a list of parts, each with its text, style, the
     least it may be cut to and its place in the drop order, and one loop
     that drops and cuts by that order (DESIGN §8.1's priority order).
-  - **2026-12-20 #3, M3.7a (or the first slice before it that adds a
-    slash command):** the command row says what it falls back on. Which
-    local command goes to the server as a `command` when its capability
-    is missing (N116) is written twice beside the binding table:
-    `localMaySend` and `localRow`'s name lists (input.go). The row
-    (bindings.go) gets a field for its fallback (`rooms`, `status`, the
-    `/help` rule) and both derive from it.
 - **Why later:** each is due with the slice that next changes that
   code, so it is reviewed with a reason to read it; the slice decides
-  the shape (the typing part, the picker, a new slash command).
-- **Done when:** the three are in, their goldens and tests unchanged
-  (status bar at narrow widths and in ASCII; help, switcher, mute,
-  completion and Preferences boxes at narrow widths and in ASCII; the
-  N116, completion and help tests); the item goes when the last one is.
+  the shape (the typing part).
+- **Done when:** `fitStatus` is that list and loop, with the status
+  bar's goldens and tests (narrow widths, ASCII) unchanged; the item
+  goes with it.
 
 ### An edit keeps the characters it did not change
 

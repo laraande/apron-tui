@@ -17,9 +17,9 @@
 [2m│[m  [1m/join[m            [2mJoin a room by its nam…[m[2m│[m
 [2m│[m  [1m/create[m          [2mMake a room: /create <…[m[2m│[m
 [2m│[m  [1m/create-private[m  [2mMake a private room: /…[m[2m│[m
-[2m│[m  [1m/leave[m           [2mLeave this room or thr…[m[2m│[m
-[2m│[m[7m▶ [m[7m/rename[m[7m        [m[7m  [m[7mRename this room or th…[m[2m│[m
-[2m└───────────────────────────── 4–11 of 21 ─┘[m
+[2m│[m  [1m/thread[m          [2mStart a thread in this…[m[2m│[m
+[2m│[m[7m▶ [m[7m/leave[m[7m         [m[7m  [m[7mLeave this room or thr…[m[2m│[m
+[2m└───────────────────────────── 4–11 of 22 ─┘[m
 [1m› [m/                                         
 [1;44;30m INSERT [m live[2m · [mExample Chat                
 -- cursor 3,22

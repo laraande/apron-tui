@@ -29,6 +29,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Joining a room: `/join`](#joining-a-room-join)
   - [Making a room: `/create`,
     `/create-private`](#making-a-room-create-create-private)
+  - [Starting a thread: `/thread`](#starting-a-thread-thread)
   - [Name and topic: `/rename`, `/topic`](#name-and-topic-rename-topic)
   - [People: `/invite`, `/remove`](#people-invite-remove)
   - [Leaving a room: `/leave`](#leaving-a-room-leave)
@@ -356,9 +357,34 @@ An error shows as `could not create #vault: <why>`; a server that cannot make
 rooms says `<server> cannot create rooms: nothing created`, one that has no
 private rooms `<server> has no private rooms: nothing created`. If the server
 makes a `/create-private` room public, the room is not opened, and the bar
-warns `#vault was created public on <server>; not opened (/leave leaves it)`.
-On a server without rooms the line goes to the server as a command, or the bar
-says `<server> has no rooms`. `//create` sends a message.
+warns `#vault was created public on <server>; not opened: open it and /leave`
+(`/leave` leaves the room in view). On a server without rooms the line goes to
+the server as a command, or the bar says `<server> has no rooms`. `//create`
+sends a message.
+
+### Starting a thread: `/thread`
+
+`/thread Deploy` makes a thread titled `Deploy` under the room in view and
+opens it, nested under its room in the sidebar. From a thread, the new thread
+goes under that thread's room, beside it; if you have not joined that room,
+the new thread is listed as a room of its own, and the bar shows the room's ID
+for its name. A leading `#` stays (`/thread #412 fails`).
+
+A thread is private when the room or thread in view is, or any room above it
+that you have joined. With no title, or one that shows nothing in a thread's
+name (only `🔒` or `🔕`, or only invisible characters), it says `/thread
+<title>`, with no room in view `no room to start a thread in`, and nothing is
+sent.
+
+It waits in the outbox behind the room's unsent messages, and the bar says
+`creating #general › Deploy…`, counted in `1 unsent`; it opens and reports
+errors as `/create` does (`could not create #general › Deploy: <why>`; a
+server that cannot make threads says `<server> cannot create threads: nothing
+created`, or `<server> cannot create a private thread here: nothing created`).
+If the server makes a private thread public, it is not opened, and the bar
+warns as for `/create-private`. On a server without rooms the line goes to the
+server as a command, or the bar says `<server> has no rooms`. `//thread` sends
+a message.
 
 ### Name and topic: `/rename`, `/topic`
 
@@ -840,7 +866,7 @@ are unsent), `/nick` ([Your name](#your-name-nick)), `/status`, `/mute` and
 `/unmute` ([Notifications and status](#notifications-and-status); on a server
 whose server frame lists no `status` but that takes commands, these three go
 to the server as commands instead), `/join`, `/leave`, `/create`,
-`/create-private`, `/rename`, `/topic`, `/invite` and `/remove`
+`/create-private`, `/thread`, `/rename`, `/topic`, `/invite` and `/remove`
 ([Rooms](#rooms)), and `/set return lf` (and `/set return cr`), for a terminal
 where Return makes a new line instead of sending (some phone keyboards send
 `Ctrl+J`'s byte for Return; the status bar then says `Return made a new line?
@@ -864,8 +890,8 @@ bar says `› /help` while it waits.
 
 With no answer 30 seconds after it was sent, once the server has been heard
 from since it was sent, it is dropped, as are `/join`, `/leave`, `/create`,
-`/create-private`, `/rename`, `/topic`, `/invite` and `/remove`, which have no
-row either: the bar says `/join #ops: dropped, no reply in 30 s; the server
+`/create-private`, `/thread`, `/rename`, `/topic`, `/invite` and `/remove`,
+which have no row either: the bar says `/join #ops: dropped, no reply in 30 s; the server
 may still do it; it is in the input history`, and a command with no room gets
 `(no room) › /help — dropped, no reply in 30 s` in the server log. Being heard
 from says only that the connection was alive after the command was sent: one
@@ -954,8 +980,8 @@ line as typed).
 A server command whose first word is one apron-tui always runs itself
 (`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`, `/nick`),
 `/upload`, `/notify` or `/set return` is not listed; `/help`, `/status`,
-`/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/leave`,
-`/rename`, `/topic`, `/invite` and `/remove` show once, as apron-tui's; other
+`/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/thread`,
+`/leave`, `/rename`, `/topic`, `/invite` and `/remove` show once, as apron-tui's; other
 forms, such as `/set` and `/help topics`, are listed. A name with characters
 that cannot be typed safely is marked `[≈]` (`[~=]` with `--ascii`) and
 `Enter` on it inserts nothing.

@@ -455,7 +455,7 @@ func failedWith(e client.OutboxEntry, f client.Failure, maybe bool) client.Outbo
 // sent; a row with private: true opens, and so does a /create's private
 // room.
 func TestN124_PublicRoomNotOpened(t *testing.T) {
-	want := "#vault was created public on Example Chat; not opened (/leave leaves it)"
+	want := "#vault was created public on Example Chat; not opened: open it and /leave"
 	for _, order := range [][]tea.Msg{
 		{roomsPut(0, vaultRoom), createEnd(501, "vault", nil), outboxOf()},
 		{createEnd(501, "vault", nil), outboxOf(), roomsPut(0, vaultRoom)},
@@ -493,7 +493,7 @@ func TestN124_PublicRoomNotOpened(t *testing.T) {
 
 // C7 (B6): the check runs after an edit or a move ended the follow.
 func TestN124_CheckAfterFollowEnds(t *testing.T) {
-	want := "#vault was created public on Example Chat; not opened (/leave leaves it)"
+	want := "#vault was created public on Example Chat; not opened: open it and /leave"
 	for name, end := range map[string]func(m *Shell){
 		"edit": func(m *Shell) { keys(m, "x", "backspace") },
 		"move": func(m *Shell) { m.goTo(roomRef{0, "ops"}) },
@@ -688,7 +688,7 @@ func TestN124_CheckKeepsOtherServersFollow(t *testing.T) {
 	if m.jf != other {
 		t.Errorf("server 1's follow ended: %+v", m.jf)
 	}
-	if want := "#vault was created public on Example Chat; not opened (/leave leaves it)"; noteText(m) != want {
+	if want := "#vault was created public on Example Chat; not opened: open it and /leave"; noteText(m) != want {
 		t.Errorf("bar %q", noteText(m))
 	}
 }

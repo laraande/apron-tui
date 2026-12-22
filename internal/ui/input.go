@@ -413,41 +413,44 @@ func (m *Shell) command(text string) tea.Cmd {
 // `/` popup does not list it either (slice M3.1c4, B1).
 func keptBack(name string) bool { return name == "/upload" || name == "/notify" }
 
-// localMaySend are the commands with a local row whose lines localRow may
-// send to the server: /set but /set return, /help, /status, /mute,
-// /unmute, /join, /create, /create-private, /leave, /rename, /topic, /invite and /remove. The `/` popup lists a server's command of such a first word
-// (slice M3.1c4, B1); TestCompletionServerHiddenFollowsLocalRow ties the
-// two.
-var localMaySend = []string{"/set", "/help", "/status", "/mute", "/unmute", "/join", "/create", "/create-private", "/leave", "/rename", "/topic", "/invite", "/remove"}
-
 // localRow is the row whose run takes the line that starts with name, or
-// nil when the line goes to the server: only /set return is local among
-// the /set lines (B12), /status, /mute and /unmute run locally unless the
-// server is known to lack status and has commands, or may
-// (statusToServer; M3.1b3, B10), /leave, /join, /create, /create-private,
-// /rename, /topic, /invite and /remove run locally unless the server is
-// known to lack rooms and has commands, or may (leaveToServer; N116), and
+// nil when the line goes to the server, by the command's fallback in the
+// binding table: only /set return is local among the /set lines (B12); a
+// command that falls back on status runs locally unless the server is
+// known to lack status and has commands, or may (statusToServer; M3.1b3,
+// B10); one that falls back on rooms runs locally unless the server is
+// known to lack rooms and has commands, or may (leaveToServer; N116); and
 // /help runs locally unless the current server is known to have commands
 // and takes writes (B10, the table, gate.go; the user's answer, 2026-12-16:
 // signed out or closed, or capabilities not known yet, it is local too).
 func (m *Shell) localRow(name string, f []string) *row {
 	r := commandRow(name)
-	switch {
-	case r == nil:
-	case name == "/set" && (len(f) < 2 || f[1] != "return"):
+	if r == nil {
 		return nil
-	case (name == "/status" || name == "/mute" || name == "/unmute") && m.statusToServer():
+	}
+	switch r.fallback[name] {
+	case fallSet:
+		if len(f) < 2 || f[1] != "return" {
+			return nil
+		}
+	case fallStatus:
 		// B10: a server known to lack status takes them as any command.
-		return nil
-	case (name == "/leave" || name == "/join" || name == "/create" || name == "/create-private" || name == "/rename" || name == "/topic" || name == "/invite" || name == "/remove") && m.leaveToServer():
+		if m.statusToServer() {
+			return nil
+		}
+	case fallRooms:
 		// M3.1d2, B2; M3.1d3, B3: a server known to lack rooms takes it as
 		// any command.
-		return nil
-	case name == "/help" && (m.helpToServer() || len(f) > 1 && !m.noCommands()):
+		if m.leaveToServer() {
+			return nil
+		}
+	case fallHelp:
 		// B10: a bare /help is local unless the server can take it now;
 		// with words it goes the way of any command (its wording for
 		// each state), unless the server is known to have no commands.
-		return nil
+		if m.helpToServer() || len(f) > 1 && !m.noCommands() {
+			return nil
+		}
 	}
 	return r
 }
