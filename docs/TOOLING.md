@@ -47,20 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### protect-paths.py misses Bash writes before a builder's first edit
-
-- What hurt: the hook learns a builder's worktree from its first Edit or
-  Write. Until then its Bash writes to protected paths there go unseen,
-  and so do all those of a workflow fixer that only uses Bash (the
-  hook's header).
-- Evidence: run wf_a5d283b7-1f4; run wf_8774372c-877 (2026-12-20: the
-  checks' fixer wrote the Makefile and conformance.yml). Each was caught
-  only by the planner's read of the changed paths. Hits: 2.
-- Fix sketch: after a builder's Bash call, the hook also notes each
-  worktree of the repository whose absolute path is in the command, but
-  never one on `main`, and reads it as it reads an edited one.
-- Size: S.
-
 ### check_brief.py passes a backticked test that is not red
 
 - What hurt: `rebase.py` takes every backticked test in a fix brief's

@@ -646,9 +646,10 @@ checklist pass, the reviews and their fixes:
   on every `builder` agent: docs/PROCESS.md, "Hooks"): it refuses the
   builder's edit of one, and reports one changed another way after the
   builder's next call and when it stops, in each worktree the builder
-  has edited a file in. It does not see a write made only through
-  Bash in a worktree the builder never edited in, so when the run
-  returns the planner reads the branch's changed paths once:
+  has edited a file in or named by its absolute path in a Bash
+  command. It does not see a write made through Bash in a worktree
+  the builder reached another way (a relative path, a script), so when
+  the run returns the planner reads the branch's changed paths once:
   `git -C <worktree> diff --no-renames --name-only <base>...HEAD`
   (`<base>` the branch's merge-base with origin/main; a renamed file
   is listed under both names) and `git -C <worktree> status --short`.
