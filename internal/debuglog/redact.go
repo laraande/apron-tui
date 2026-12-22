@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 const redacted = "[redacted]"
@@ -25,10 +26,117 @@ var secretKeys = map[string]bool{
 	"state":         true,
 }
 
-// secretParam matches a credential in a query or fragment inside a string:
-// token=... in an invite link (A.4), code= and state= in a sign-in redirect
-// (§4.12.2), token= and state= in an email link (§4.11.2).
-var secretParam = regexp.MustCompile(`(?i)\b((?:token|code|state|code_verifier)=)[^&#\s"]*`)
+// secretParam matches a secret's name inside a string and what stands
+// between it and the value: token=... in an invite link (A.4), code= and
+// state= in a sign-in redirect (§4.12.2), token= and state= in an email link
+// (§4.11.2), and the same names in an error message that quotes a request. A
+// name may end a longer one (access_token), or be in camel case. The
+// separator is = (the first group; also ==, ===, !=, := and =>, and
+// percent-encoded any number of times), after the name or its closing quote,
+// or, as in JSON, the closing quote and a colon. The second group is the
+// quote that opens the value, with the backslashes before it.
+var secretParam = regexp.MustCompile(`(?i)(?:token|code_?verifier|code|state|credential|write_?url)` +
+	`(?:(?:\\*["'])?\s*([!:]?=+>?|%(?:25)*3D)|\\*["']\s*:)\s*(\\*["'])?`)
+
+const (
+	whiteSpace = " \t\n\f\r"
+	// The bytes that end a value not in quotes, after = and after a colon.
+	paramEnds  = "&#\"" + whiteSpace
+	memberEnds = ",}]" + whiteSpace
+	// The bytes that can follow a value's closing quote.
+	quoteEnds = "&#,}]" + whiteSpace
+	// The bytes that can follow the double quote that ends both a value not
+	// in quotes and the text around it ("/?token=...").
+	textEnds = ",}]):;.&#" + whiteSpace
+	// The bytes that a plain value not in quotes is made of.
+	bareBytes = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" +
+		"-._~%+/=:@!$*;,?)]}"
+	// The bytes that open a quoted or structured value.
+	openers = "\"'`\\{[(<"
+)
+
+// redactString returns s with the value after each secretParam replaced by
+// "[redacted]", in one pass: the search for the next name, which each value
+// needs too, starts where the last one ended.
+func redactString(s string) string {
+	var out strings.Builder
+	value := 0 // the length of the secret that s starts with
+	m := secretParam.FindStringSubmatchIndex(s)
+	for m != nil {
+		quote, param := "", m[2] >= 0
+		if m[4] >= 0 {
+			quote = s[m[4]:m[5]]
+		}
+		out.WriteString(s[value:m[1]])
+		out.WriteString(redacted)
+		s = s[m[1]:]
+		value = valueLen(s, quote, param)
+		m = secretParam.FindStringSubmatchIndex(s)
+		if m != nil && m[0] < value {
+			return out.String() // a name inside the value: not plain
+		}
+	}
+	out.WriteString(s[value:])
+	return out.String()
+}
+
+// valueLen returns the length of the secret value that s starts with; quote
+// is what opened it, or "", and param says that it follows an = and not a
+// colon. A value that is not plainly quoted or plainly bare is all of s:
+//
+//   - plainly quoted: one quote, without backslashes, opened it, and the same
+//     quote closes it (a backslash escapes the next byte) in front of
+//     quoteEnds or the end of s;
+//   - plainly bare: only bareBytes up to a byte of paramEnds or memberEnds,
+//     and nothing after it goes on with the secret (plainAfter).
+func valueLen(s, quote string, param bool) int {
+	switch {
+	case quote == "":
+		ends := memberEnds
+		if param {
+			ends = paramEnds
+		}
+		n := strings.IndexAny(s, ends)
+		if n < 0 {
+			n = len(s)
+		}
+		if strings.TrimLeft(s[:n], bareBytes) == "" && plainAfter(s[n:]) {
+			return n
+		}
+	case len(quote) == 1:
+		ends := quoteEnds
+		if quote == "'" && param {
+			ends = paramEnds // , } and ] may be part of a query's value
+		}
+		for i := 0; i < len(s); i++ {
+			switch s[i] {
+			case '\\':
+				i++
+			case quote[0]:
+				if i+1 == len(s) || strings.IndexByte(ends, s[i+1]) >= 0 {
+					return i
+				}
+				return len(s)
+			}
+		}
+	}
+	return len(s)
+}
+
+// plainAfter says whether s, which follows a value not in quotes, does not
+// go on with the secret, as in b"...", &{...} or r#"..."#. A ( after white
+// space opens a remark: token=... (request a1).
+func plainAfter(s string) bool {
+	if after, ok := strings.CutPrefix(s, `"`); ok {
+		return after == "" || strings.IndexByte(textEnds, after[0]) >= 0
+	}
+	next := strings.TrimLeft(s, "&#"+whiteSpace)
+	if next == "" || strings.IndexByte(openers, next[0]) < 0 {
+		return true
+	}
+	run := s[:len(s)-len(next)]
+	return next[0] == '(' && strings.TrimRight(run, whiteSpace) != run
+}
 
 // Redact returns frame as one line of JSON with every secret of
 // docs/DESIGN.md §9.6 removed:
@@ -40,8 +148,17 @@ var secretParam = regexp.MustCompile(`(?i)\b((?:token|code|state|code_verifier)=
 //     a secret);
 //   - every url and avatar keeps only its origin (hosted embed, og, and
 //     avatar URLs are capabilities, §4.8.2, §4.8.7);
-//   - token=, code=, state=, and code_verifier= in any string are
-//     redacted;
+//   - in any string value, what follows the name token, code, state,
+//     code_verifier, credential, or write_url (in any case or camel case,
+//     also ending a longer name) and an = (also ==, !=, := or =>, or
+//     percent-encoded: %3D, %253D), or its closing quote and a colon, as in
+//     quoted JSON, is redacted: up to its end when the value is plainly
+//     quoted or plainly bare (valueLen), else the rest of the string. A
+//     secret in another form is not found, such as in percent-encoded or
+//     HTML-escaped text, with a quote or = written as \u0022 or \u003d,
+//     after a colon when the name has no quotes (token: "..."), after
+//     Bearer, alone, in a bare value after a byte that ends it (&sig=... in
+//     a write_url=), or in a member's name;
 //   - the value of every ext object becomes its key names and sizes.
 //
 // The result is not yet ASCII-escaped. A frame that is not one JSON value
@@ -106,7 +223,7 @@ func copyValue(dec *jsontext.Decoder, enc *jsontext.Encoder, parent string) erro
 		if err != nil {
 			return err
 		}
-		return enc.WriteToken(jsontext.String(secretParam.ReplaceAllString(tok.String(), "${1}"+redacted)))
+		return enc.WriteToken(jsontext.String(redactString(tok.String())))
 	case 0:
 		_, err := dec.ReadToken() // reports the syntax error
 		if err == nil {

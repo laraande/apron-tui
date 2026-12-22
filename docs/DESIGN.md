@@ -5595,9 +5595,27 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   - **every** `url` and `avatar` key, at any depth, keeps only its origin
     (hosted embed, `og` media, and avatar URLs are unguessable capabilities,
     §4.8.2, §4.8.7);
-  - in every string value, `token=…`, `code=…`, `state=…`, and
-    `code_verifier=…` are redacted (an Apron link, A.4; a sign-in redirect,
-    §4.12.2; an email link, §4.11.2);
+  - in every string value, the value after the name `token`, `code`,
+    `state`, `code_verifier`, `credential`, or `write_url` is redacted (an
+    Apron link, A.4; a sign-in redirect, §4.12.2; an email link, §4.11.2; an
+    error message that quotes a request). The name counts in any case and
+    in camel case (`codeVerifier`), also as the end of a longer one
+    (`access_token`), when it is followed by `=` (or `==`, `===`, `!=`,
+    `:=`, `=>`), by a percent-encoded `=` (`%3D`, `%253D`), or by its
+    closing quote and a colon, as in quoted JSON; white space may stand
+    around the separator. One rule says how much goes: a value that is
+    plainly quoted (`"…"`, `'…'`) goes up to its closing quote; one that is
+    plainly bare (letters, digits and the punctuation of a URL) goes, after
+    `=`, up to `&`, `#`, `"` or white space, and after a colon up to `,`,
+    `}`, `]` or white space; any other takes the rest of the string with
+    it: cut short, JSON quoted twice, an object, `Some("…")`, `&{…}`,
+    another name inside the value. This takes more than is secret on
+    purpose (`exit_code=1` in a message). A secret in another form is not
+    found, such as percent-encoded JSON, HTML-escaped text, a quote or `=`
+    written as `\u0022`, `\u0027` or `\u003d`, a value after a colon when
+    the name has no quotes (`token: "…"`), `Bearer …`, a token alone, the
+    part of a bare value after one of those ends (`&sig=…` in a
+    `write_url=`), or a secret in a member's name;
   - the value of every `ext` object is replaced by its key names and sizes;
   - the line is written with all non-ASCII characters escaped, so that
     `cat debug.log` cannot inject C1 or bidirectional controls;
@@ -5607,10 +5625,14 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
     size by at most its last line, and one frame's line can be larger
     than the 16 MiB read limit (its non-ASCII text escaped);
   - every line carries local time with its offset;
-  - the redaction is by key, so the client's own diagnostics never use a
-    secret key (`state`, `token`, `code`, `code_verifier`, `credential`,
-    `write_url`), nor `url`, `avatar` or `ext`, which are rewritten, for a
-    value it means to show: the connection state is `conn_state`;
+  - both rules, by key and by name inside text, hold for the client's own
+    diagnostics too. By key: they never use a secret key (`state`, `token`,
+    `code`, `code_verifier`, `credential`, `write_url`), nor `url`, `avatar`
+    or `ext`, which are rewritten, for a value they mean to show: the
+    connection state is `conn_state`. By name: in the text of a message or
+    error, such a value does not stand after a name that ends in one of
+    these and an `=` (`close_code=1012` is logged as
+    `close_code=[redacted]`);
   - each end of a connection writes a `connection ended` line: the state
     (`conn_state`),
     the reason, the socket error or the WebSocket close code and reason,

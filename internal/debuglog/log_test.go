@@ -111,6 +111,37 @@ func TestFrameRedaction(t *testing.T) {
 	}
 }
 
+// A server that answers a bad auth with an error quoting the request puts
+// the token inside a string, in a frame and in the diagnostics that carry
+// the error's message.
+func TestLogHidesQuotedSecrets(t *testing.T) {
+	for _, msg := range []string{
+		`bad params {"scheme":"token","token":"SECRET-1"} (request a1)`,
+		`bad query access_token=SECRET-2 (request a1)`,
+		`bad query token%3DSECRET-3 (request a1)`,
+		`bad header code="SECRET 4" (request a1)`,
+	} {
+		l, err := Open(filepath.Join(t.TempDir(), "state"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		quoted, err := jsontext.AppendQuote(nil, msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.Frame("recv", []byte(`{"id":"a1","error":{"code":-32602,"message":`+string(quoted)+`}}`))
+		l.Logger().Debug("auth failed", "error", msg)
+		log := readLog(t, l.Path())
+		l.Close()
+		checkClean(t, log)
+		for _, want := range []string{"[redacted]", "(request a1)"} {
+			if got := strings.Count(log, want); got != 2 {
+				t.Errorf("%d of the 2 lines hold %q:\n%s", got, want, log)
+			}
+		}
+	}
+}
+
 func TestRedactKeepsShape(t *testing.T) {
 	in := `{"b":1,"a":[1,2.50,{"k":null,"t":true}],"s":"x"}`
 	got, err := Redact([]byte(in))
