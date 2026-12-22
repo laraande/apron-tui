@@ -1943,6 +1943,27 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   before; tests cover both, and the marks where my set holds the plain
   form.
 
+### Open the thread a message already has
+
+- **Kind:** feature
+- **What:** `t` on a message that a thread was already started from makes
+  another thread; nothing opens the first one.
+- **Why later:** nothing links a thread to its message until slice M3.7a4
+  (NOTES N12), so this comes after it.
+- **Done when:** `t` on such a message opens its thread, or offers it,
+  with a test.
+
+### Add a private room's members to its new threads
+
+- **Kind:** feature
+- **What:** a thread made in a private room by `/thread` or `t` has only
+  you in it; the web client adds the room's members to it.
+- **Why later:** adding people is a request per member (spec 4.2.2), with
+  its own failures to show; not asked for yet (M3.7a2, decided
+  2026-12-21).
+- **Done when:** the new private thread has the parent's members, and a
+  member that could not be added is said.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the

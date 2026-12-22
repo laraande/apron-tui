@@ -110,6 +110,8 @@ const (
 	actDelete
 	// Move a message (slice M3.5a4): M on a selected message.
 	actMove
+	// A thread from a message (slice M3.7a2): t on a selected message.
+	actThreadFrom
 	// React to a message (slice M3.6a2): + on a selected message.
 	actReact
 	// /thread (slice M3.7a1).
@@ -350,6 +352,9 @@ var bindings = []row{
 	// M opens the room switcher as a picker for the message's move (slice
 	// M3.5a4, B11): listed in the help only for a server that lists edit.
 	{act: actMove, name: "Move", keys: []binding{always("M", inSelection)}, works: true, cap: "edit", capHelp: "Move a message", capOnly: true},
+	// t starts a thread from the message (slice M3.7a2, B16): listed in the
+	// help only for a server that lists rooms.
+	{act: actThreadFrom, name: "Thread from a message", keys: []binding{always("t", inSelection)}, works: true, cap: "rooms", capHelp: "Start a thread from the message", capOnly: true},
 	// + opens the reaction picker (slice M3.6a2, B2): listed in the help only
 	// for a server that lists reactions.
 	{act: actReact, name: "React", keys: []binding{always("+", inSelection)}, works: true, cap: "reactions", capHelp: "React to the message", capOnly: true},

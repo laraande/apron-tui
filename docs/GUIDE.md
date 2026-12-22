@@ -30,6 +30,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Making a room: `/create`,
     `/create-private`](#making-a-room-create-create-private)
   - [Starting a thread: `/thread`](#starting-a-thread-thread)
+  - [A thread from a message: `t`](#a-thread-from-a-message-t)
   - [Name and topic: `/rename`, `/topic`](#name-and-topic-rename-topic)
   - [People: `/invite`, `/remove`](#people-invite-remove)
   - [Leaving a room: `/leave`](#leaving-a-room-leave)
@@ -161,13 +162,16 @@ reason, `server error: <message>`, until the next connection starts.
 messages once they are there), `ROOMS` (the sidebar cursor), `SWITCH` (the
 room switcher), and the overlays `HELP`, `PREFS`, `SERVER` (the server panel)
 and `VIEW` (a message as text). `EDIT` (editing your message: see
-[Editing](#editing)) and `REACT` (the reaction picker: see
-[Reactions](#reactions)). `Esc` switches between them (while you reply, the
-first `Esc` cancels the reply: see [Replies](#replies); while you edit, it
-cancels the edit: see [Editing](#editing)), and so does `Up` in an empty input
-(unless `up_edits_last` in [Settings](CONFIGURATION.md#settings) makes it edit
-your newest message); `i` returns to the input. `Esc` never deletes what you
-typed.
+[Editing](#editing)), `REACT` (the reaction picker: see
+[Reactions](#reactions)) and `THREAD` (typing a new thread's title: see [A
+thread from a message](#a-thread-from-a-message-t)). `Esc` switches between
+them (while you reply, the first `Esc` cancels the reply: see
+[Replies](#replies); while you edit, it cancels the edit: see
+[Editing](#editing); while you type a thread's title, it cancels the title),
+and so does `Up` in an empty input (unless `up_edits_last` in
+[Settings](CONFIGURATION.md#settings) makes it edit your newest message); `i`
+returns to the input. `Esc` never deletes what you typed, except the edit or
+the thread's title it cancels.
 
 ### Help
 
@@ -385,6 +389,28 @@ If the server makes a private thread public, it is not opened, and the bar
 warns as for `/create-private`. On a server without rooms the line goes to the
 server as a command, or the bar says `<server> has no rooms`. `//thread` sends
 a message.
+
+### A thread from a message: `t`
+
+In selection mode, `t` on a message, yours or another's, puts a thread title
+in the input, filled from the message's first line (without its markdown
+marks, cut at a word within 64 columns; empty for a message with no text). The
+badge says `THREAD` and a dim bar says `↳ new thread in #general (Esc
+cancels)`. `Enter` makes the thread as `/thread <title>` does, `Esc` cancels,
+and either way what you had typed, and its reply, come back. The title stays
+with its room when you switch away.
+
+The title is one line of plain text: `/leave` there is a title, not a command,
+but typing `:` still opens the emoji list, where `Enter` chooses. A paste or a
+line recalled from the input history has its line breaks made spaces (with no
+question about a code block), and a recalled `/thread Deploy` comes in as
+`Deploy`. `Shift+Enter` and `Alt+Enter` do nothing, and `Ctrl+J` does nothing
+or, where the terminal can't tell it from `Enter`, makes the thread.
+
+The new thread does not link to the message yet. A private room's thread has
+only you in it, as with `/thread`. `t` says why when it can't: `can't start a
+thread from a deleted message`, `not sent yet: no thread can start from it`
+and others.
 
 ### Name and topic: `/rename`, `/topic`
 
@@ -663,13 +689,15 @@ about the room (a gap, earlier messages, a failure).
 
 Type in the input at the bottom and `Enter` sends to the room in view.
 `Ctrl+J` (or `Shift+Enter` and `Alt+Enter`, where the terminal sends them)
-starts a new line; the input grows with its text up to a third of the screen,
-and then the rule above it says how many lines are out of view (`↑ 5 more`);
-on a screen of 4 to 7 rows, which has no rule, the input shows one line, and
-the status bar says how many are out of view at its right, where the key hint
-goes ([Layouts by width](#layouts-by-width) says what keeps its place there).
-`←`/`→` move in the text, `↑`/`↓` move between its lines, `Backspace` (or
-`Ctrl+H`) deletes, and `Ctrl+U` deletes the line the cursor is on.
+starts a new line (not in a thread's title: see [A thread from a
+message](#a-thread-from-a-message-t)); the input grows with its text up to a
+third of the screen, and then the rule above it says how many lines are out of
+view (`↑ 5 more`); on a screen of 4 to 7 rows, which has no rule, the input
+shows one line, and the status bar says how many are out of view at its right,
+where the key hint goes ([Layouts by width](#layouts-by-width) says what keeps
+its place there). `←`/`→` move in the text, `↑`/`↓` move between its lines,
+`Backspace` (or `Ctrl+H`) deletes, and `Ctrl+U` deletes the line the cursor is
+on.
 
 Each room keeps its own draft while apron-tui runs.
 
@@ -703,11 +731,13 @@ y/N`; a second `Ctrl+C` quits too, and the unsent messages are lost.
 ### Pasting
 
 A paste goes into the input and is never sent by itself: look it over and
-press `Enter`. A paste of more than 20 lines asks in the status bar `paste 21
-lines as a code block? y/N`: `y` puts it in between two ` ``` ` lines, so it
-shows line for line, in a fixed-width font (messages are Markdown, which would
-turn `#` into headings, `*` into emphasis and drop indentation; tabs become
-spaces either way); `n`, `Esc` or `Enter` put it in as it is.
+press `Enter`. A paste of more than 20 lines asks (except in a thread's title:
+see [A thread from a message](#a-thread-from-a-message-t)) in the status bar
+`paste 21 lines as a code block? y/N`: `y` puts it in between two ` ``` `
+lines, so it shows line for line, in a fixed-width font (messages are
+Markdown, which would turn `#` into headings, `*` into emphasis and drop
+indentation; tabs become spaces either way); `n`, `Esc` or `Enter` put it in
+as it is.
 
 Most terminals mark a paste (bracketed paste); where one does not, for example
 a multiplexer whose outer terminal does not, apron-tui finds the paste by the
@@ -883,10 +913,11 @@ discards it, `e` puts it back in the input. When the server has run it, the
 row becomes a dim line `› /help`; the server's answer comes as a notice under
 it, and an error from the server goes on that line (`› /nosuch — Unknown
 command /nosuch; try /help` from aprond). When you are still in that room and
-the input is empty, the error also puts the command back in the input;
-otherwise it is in the input history (`Alt+Up`), unless you typed it before
-the sign-in finished. A command with no room in view has no row: the status
-bar says `› /help` while it waits.
+the input is empty, the error also puts the command back in the input (while
+you type a thread's title, it looks at the text set aside instead, and puts
+the command there); otherwise it is in the input history (`Alt+Up`), unless
+you typed it before the sign-in finished. A command with no room in view has
+no row: the status bar says `› /help` while it waits.
 
 With no answer 30 seconds after it was sent, once the server has been heard
 from since it was sent, it is dropped, as are `/join`, `/leave`, `/create`,

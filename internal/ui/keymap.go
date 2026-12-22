@@ -288,6 +288,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.deleteKey(), true // your message (M3.5a3)
 	case actMove:
 		return m.moveKey(), true // any message (M3.5a4)
+	case actThreadFrom:
+		return m.threadKey(), true // any message (M3.7a2)
 	case actReact:
 		return m.reactOpen(), true // any message (M3.6a2)
 	case actEditPost:
@@ -327,12 +329,14 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 //     (agreed on the M2.2c mockup); the input history's popup, the draft
 //     as it was (M2.3e); the server panel (M2.4e1); confirm, as its no
 //     (slice M2.3c); the view overlay (M2.4f2);
-//  2. otherwise cancel a reply or edit and restore the draft (M3);
+//  2. otherwise cancel a reply, an edit or a thread's title and restore
+//     the draft (M3);
 //  3. otherwise, from the input, enter selection mode;
 //  4. in selection mode, return to the input; in the sidebar cursor
 //     too, without switching (agreed on the M2.2d4 mockup).
 //
-// Esc never discards typed text.
+// Esc never discards typed text, but for the text of the edit or the
+// thread's title it cancels (rule 2).
 func (m *Shell) escape() {
 	switch m.top() {
 	case modeHelp:

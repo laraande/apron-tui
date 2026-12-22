@@ -118,7 +118,11 @@ func cleanTyped(s string) string {
 // shorter slice of the old one, so the layout cache can tell drafts apart
 // by their first rune's address and their length (inputKey).
 func (m *Shell) insert(s string) tea.Cmd {
-	add := []rune(cleanTyped(s))
+	s = cleanTyped(s)
+	if m.titling() {
+		s = oneTitleLine(s) // M3.7a2, B5
+	}
+	add := []rune(s)
 	room := max(maxDraft-len(m.draft), 0)
 	cut := len(add) > room
 	add = add[:min(len(add), room)]
@@ -260,6 +264,14 @@ func (m *Shell) keyEnter() tea.Cmd {
 // return_key = "lf" it sends. One right after a \r is the same key press,
 // and key drops it before it gets here.
 func (m *Shell) keyNewline(k string) tea.Cmd {
+	if m.titling() {
+		// M3.7a2, B5: a title is one line. A \n that may be Return creates
+		// the thread, as it runs a command line.
+		if k == "ctrl+j" && !m.enhanced {
+			return m.sendDraft()
+		}
+		return nil
+	}
 	if k == "ctrl+j" && !m.enhanced {
 		if m.returnLF() {
 			return m.sendDraft()
@@ -291,6 +303,9 @@ func isCommand(text string) bool {
 func (m *Shell) sendDraft() tea.Cmd {
 	if m.editing() {
 		return m.saveEdit() // M3.5a2: Enter saves the edit; a / line is text (B9)
+	}
+	if m.titling() {
+		return m.createFromTitle() // M3.7a2, B8: a / line is a title (B6)
 	}
 	text := strings.TrimRight(string(m.draft), "\n")
 	if strings.TrimSpace(text) == "" {
@@ -588,6 +603,7 @@ func (m *Shell) setReturn(v string) tea.Cmd {
 // was typed in, and the new room's comes back. It says whether it did,
 // and gives the notice's command when a joined draft was cut.
 func (m *Shell) swapDraft() (bool, tea.Cmd) {
+	m.nameTitleRoom()
 	if m.cur == m.draftAt {
 		return false, nil
 	}
@@ -612,7 +628,10 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 			// message's. Changes it held are not kept, and the status
 			// bar says so (the re-check's interim, docs/BACKLOG.md).
 			delete(m.drafts, m.cur)
-			if strings.TrimRight(string(d.text), "\n") != strings.TrimRight(d.edit.loaded, "\n") {
+			switch {
+			case d.edit.thread: // M3.7a2, B11: also the prefill unchanged
+				cmd = m.say(titleUnused(m.roomName(m.cur.srv, m.cur.id)), stWarn)
+			case strings.TrimRight(string(d.text), "\n") != strings.TrimRight(d.edit.loaded, "\n"):
 				cmd = m.say("your edit in "+m.roomName(m.cur.srv, m.cur.id).String()+" ended, not saved", stWarn)
 			}
 			d = d.edit.aside
@@ -640,7 +659,10 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		// queued from that room (leaveAccepted). Changes it held are not
 		// kept, and the status bar says so, as above (found by the second
 		// code review).
-		if strings.TrimRight(string(m.draft), "\n") != strings.TrimRight(m.edit.loaded, "\n") {
+		switch {
+		case m.edit.thread:
+			cmd = m.say(titleUnused(m.edit.room), stWarn) // M3.7a2, B11
+		case strings.TrimRight(string(m.draft), "\n") != strings.TrimRight(m.edit.loaded, "\n"):
 			cmd = m.say("your edit in "+m.roomName(m.draftAt.srv, m.draftAt.id).String()+" ended, not saved", stWarn)
 		}
 		m.endEdit()
@@ -657,7 +679,16 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	d := m.drafts[m.cur]
 	delete(m.drafts, m.cur)
 	m.draft, m.back, m.inTop, m.draftAt, m.reply, m.edit = d.text, d.back, 0, m.cur, d.reply, d.edit
+	m.nameTitleRoom() // the room may have been renamed while the title was parked
 	return true, cmd
+}
+
+// nameTitleRoom keeps the name the room of an open thread's title has now,
+// for the words when it goes (M3.7a2, B11).
+func (m *Shell) nameTitleRoom() {
+	if e := m.edit; e != nil && e.thread && m.roomOf(m.draftAt) != nil {
+		e.room = m.roomName(m.draftAt.srv, m.draftAt.id)
+	}
 }
 
 // inputRow is one row of the input: the text of a line of the draft, or

@@ -165,9 +165,12 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 		out = append(out, append(line{glyph(strings.Repeat(g.hrule, rest+1), stFaint)}, tail...).fit(w))
 	}
 	if bar > 0 {
-		if m.editing() {
+		switch {
+		case m.editing():
 			out = append(out, m.editBar(w)) // M3.5a2, B4
-		} else {
+		case m.titling():
+			out = append(out, m.threadBar(w)) // M3.7a2, B4
+		default:
 			out = append(out, m.replyBar(w)) // M3.4a1, B6
 		}
 	}

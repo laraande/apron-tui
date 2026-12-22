@@ -201,8 +201,25 @@ func replyLine(r Reply, o Options) Line {
 
 // firstLine is the first line of the target that has text, rendered without
 // a prefix as the target's own row would draw it, and whether the target has
-// more. Only the first replySourceLimit bytes are rendered.
+// more.
 func firstLine(r Reply, o Options) (Line, bool) {
+	lines, more := targetLines(r, o)
+	g := o.glyphs()
+	for i, l := range lines {
+		if hasText(l, g) {
+			for _, rest := range lines[i+1:] {
+				more = more || hasText(rest, g)
+			}
+			return l, more
+		}
+	}
+	return Line{}, more
+}
+
+// targetLines are the target's lines, rendered without a prefix as the
+// target's own row would draw them, and whether its text was cut. Only the
+// first replySourceLimit bytes are rendered.
+func targetLines(r Reply, o Options) ([]Line, bool) {
 	whole := normalizeEOL(r.Text)
 	src := whole
 	more := false
@@ -216,17 +233,50 @@ func firstLine(r Reply, o Options) (Line, bool) {
 	// The target's row decides markdown by the whole text's length.
 	isMarkdown := parseAsMarkdown(whole, r.Markdown)
 	wide := Options{Width: replyRenderedWidth, ASCII: o.ASCII, NoColor: o.NoColor}
-	lines := bodyText(src, isMarkdown, wide, nil)
-	g := o.glyphs()
-	for i, l := range lines {
-		if hasText(l, g) {
-			for _, rest := range lines[i+1:] {
-				more = more || hasText(rest, g)
-			}
-			return l, more
+	return bodyText(src, isMarkdown, wide, nil), more
+}
+
+// TitleLine is the first line of r's target that has text, as the quote line
+// draws it but without the marks the renderer adds for markdown (#,
+// bullets, quote bars, backticks, fences with their language; a mark that
+// separates, such as a table's, becomes a space) and without an ellipsis
+// for more text, through sanitize.IdentWhole: a line of only marks is
+// skipped. Nor does it hold the warning after a suspicious link, or the ␛
+// and ◌ that sanitizing adds (N177's rule for text that goes back into the
+// input), but a message that writes ␛ or ◌ itself keeps each of that
+// character. It is what a thread's title starts as (slice M3.7a2, B2), ""
+// for a target with no text; a plain string, not Safe, as sanitize.Load's
+// is: the input draws it. Only o.ASCII and o.NoColor matter.
+func TitleLine(r Reply, o Options) string {
+	if r.Unavailable {
+		return ""
+	}
+	var added []string // each with its replacement, ""
+	for _, c := range []string{"␛", "◌"} {
+		if !strings.Contains(r.Text, c) {
+			added = append(added, c, "")
 		}
 	}
-	return Line{}, more
+	drop := strings.NewReplacer(added...)
+	lines, _ := targetLines(r, o)
+	for _, l := range lines {
+		t := ""
+		for _, s := range l.spans {
+			switch {
+			case s.attr&attrWarn != 0:
+				t = strings.TrimSuffix(t, " ") // the space warning puts before it
+			case s.attr&attrMark == 0:
+				t += s.text
+			case strings.HasPrefix(s.text, " "):
+				t += " "
+			}
+		}
+		// Again after IdentWhole, which puts a ◌ before a mark at the start.
+		if t = drop.Replace(sanitize.IdentWhole(drop.Replace(t)).String()); t != "" {
+			return t
+		}
+	}
+	return ""
 }
 
 // ReplyFirstLine is the first line of r's target that has text, as the

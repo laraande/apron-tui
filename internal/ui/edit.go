@@ -37,12 +37,30 @@ type editDraft struct {
 	loaded string
 	// aside is the room's draft and its reply, which come back (B5).
 	aside draftState
+	// thread: the draft is no edit but the title of a thread that starts
+	// from a message (`t`, thread.go; slice M3.7a2), which sets the draft
+	// aside the same way. base and loaded are zero, so no message is "the
+	// one being edited" (B12). room is the name the room had last, for the
+	// words when it goes (B11).
+	thread bool
+	room   sanitize.Safe
+	// closed: Esc, or a key that closes it, had closed the completion popup
+	// of the draft set aside for a title (B6). It is as the draft was at
+	// `t`, also when the title was parked in another room meanwhile.
+	closed bool
+}
+
+// asideOpen reports a current room whose draft is set aside, for an edit or
+// for a thread's title.
+func (m *Shell) asideOpen() bool {
+	return m.edit != nil && !m.welcome && m.draftAt == m.cur && m.roomOf(m.cur) != nil
 }
 
 // editing reports a current room whose draft is an edit.
-func (m *Shell) editing() bool {
-	return m.edit != nil && !m.welcome && m.draftAt == m.cur && m.roomOf(m.cur) != nil
-}
+func (m *Shell) editing() bool { return m.asideOpen() && !m.edit.thread }
+
+// titling reports a current room whose draft is a thread's title.
+func (m *Shell) titling() bool { return m.asideOpen() && m.edit.thread }
 
 // editBarLead is the bar's mark, by the glyph set.
 func (m *Shell) editBarLead() string {
@@ -56,8 +74,13 @@ func (m *Shell) editBarLead() string {
 // `✎ editing your message (Esc cancels)`, the tail whole, the rest cut at
 // the width with the reply bar's rule.
 func (m *Shell) editBar(w int) line {
+	return m.asideBar(w, m.editBarLead()+"editing your message")
+}
+
+// asideBar draws the bar of what set the draft aside: text, then
+// ` (Esc cancels)`.
+func (m *Shell) asideBar(w int, text string) line {
 	tail := sanitize.StringWidth(replyTail)
-	text := m.editBarLead() + "editing your message"
 	if sanitize.StringWidth(text) > max(w-tail, 0) {
 		text = cutCells(sanitize.Line(text), max(w-tail, 0), m.glyphs().ell).String()
 	}
@@ -145,9 +168,15 @@ func (m *Shell) editRefusal(it *item) string {
 	return why
 }
 
-// editBusy is `e` or `r` with an edit open (B1: each refusal has its
-// words): one edit at a time, ended by Enter or Esc.
-func (m *Shell) editBusy() tea.Cmd { return m.say("finish or Esc the edit first", stWarn) }
+// editBusy is `e`, `r` or `t` with an edit or a thread's title open (B1:
+// each refusal has its words): one at a time, ended by Enter or Esc.
+func (m *Shell) editBusy() tea.Cmd {
+	what := "edit"
+	if m.edit.thread {
+		what = "thread title" // M3.7a2, B13
+	}
+	return m.say("finish or Esc the "+what+" first", stWarn)
+}
 
 // saveEntries are server i's outbox entries that are saves of message id
 // of one of the kinds, in the order made.
@@ -398,11 +427,15 @@ func (m *Shell) saveToDraft(e client.OutboxEntry) tea.Cmd {
 	return nil
 }
 
-// cancelEdit is Esc in the EDIT mode (B6): the draft and its reply come
-// back. It says whether there was an edit.
+// cancelEdit is Esc in the EDIT mode (B6), or with a thread's title open
+// (M3.7a2, B9): the draft and its reply come back. It says whether there
+// was either.
 func (m *Shell) cancelEdit() bool {
-	if !m.editing() {
+	if !m.asideOpen() {
 		return false
+	}
+	if m.edit.thread {
+		m.userMoved() // M3.7a2, B18: also when nothing changes in the input
 	}
 	m.endEdit()
 	return true
@@ -411,11 +444,22 @@ func (m *Shell) cancelEdit() bool {
 // endEdit puts the room's draft and its reply back, the input in INSERT
 // (B5).
 func (m *Shell) endEdit() {
-	a := m.edit.aside
+	a, thread, closed := m.edit.aside, m.edit.thread, m.edit.closed
 	m.draft, m.back, m.reply, m.edit = a.text, a.back, a.reply, nil
 	m.inTop = 0
 	m.walk = histWalk{}
 	m.comp.closed = false
+	if thread {
+		// M3.7a2, B6: the draft that comes back was not typed, so no popup
+		// opens on it. A `/` line's stays closed if it was closed at `t`
+		// (M3.1c1, B7); else it waits for typing or Tab, until another draft
+		// is put in the input (compUntyped).
+		m.compUntyped()
+		if s := m.commandSet(); s.ok {
+			m.comp = completion{kind: s.kind, start: s.start, prefix: s.prefix, draft: m.comp.draft, closed: closed, waiting: true}
+			m.compPut(s, s.typedRow())
+		}
+	}
 }
 
 // saveEdit is Enter in the EDIT mode (B7, B8, B9): the text is the

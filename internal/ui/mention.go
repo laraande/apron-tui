@@ -128,7 +128,7 @@ type mentionKey struct {
 // or the published index changed.
 func (m *Shell) mentionSpans(d []rune) []runSpan {
 	c := &m.mentions
-	if len(d) == 0 || m.welcome {
+	if len(d) == 0 || m.welcome || m.titling() { // M3.7a2, B6: a title has no mentions
 		return nil
 	}
 	ref := m.cur

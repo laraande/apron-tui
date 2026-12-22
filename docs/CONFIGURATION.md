@@ -35,10 +35,11 @@ idle_after = "15m"
   in use; after that, the room on screen is no longer marked read. The
   default is `"5m"`.
 - `return_key`: what Return does. `"cr"`, the default: Return sends and
-  `Ctrl+J` makes a new line. `"lf"` is for a terminal that sends `Ctrl+J`'s
-  byte for Return, as some phone keyboards do: there `Ctrl+J` sends too.
-  When Return makes a new line instead of sending, the status bar says so,
-  and `/set return lf` changes it until apron-tui quits.
+  `Ctrl+J` makes a new line (not in a thread's title: [A thread from a
+  message](GUIDE.md#a-thread-from-a-message-t)). `"lf"` is for a terminal
+  that sends `Ctrl+J`'s byte for Return, as some phone keyboards do: there
+  `Ctrl+J` sends too. When Return makes a new line instead of sending, the
+  status bar says so, and `/set return lf` changes it until apron-tui quits.
 - `input_history_mib`: how much the input history keeps of what you
   sent (`Ctrl+R` searches it), in MiB across all rooms: a whole number
   from 0 to 64. The default is `5`; `0` keeps none. It is in memory only

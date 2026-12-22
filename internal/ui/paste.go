@@ -68,6 +68,9 @@ const settleTime = 500 * time.Millisecond
 // first.
 func (m *Shell) paste(s string) tea.Cmd {
 	text := cleanTyped(s)
+	if m.titling() {
+		return m.insert(text) // M3.7a2, B5: one line, so no code block to ask about
+	}
 	body := strings.TrimRight(text, "\n")
 	if lines := strings.Count(body, "\n") + 1; body != "" && lines > pasteAsk {
 		m.ask(&confirmState{
@@ -199,6 +202,10 @@ func (m *Shell) answer(yes bool) tea.Cmd {
 // the draft cannot hold it all, the end of the text is left out, never the
 // closing fence.
 func (m *Shell) insertBlock(body string) tea.Cmd {
+	if m.titling() {
+		// M3.7a2, B5: asked before the title came into view: no fence.
+		return m.insert(body)
+	}
 	fence := codeFence(body)
 	p := m.pos()
 	before, after := "", ""
