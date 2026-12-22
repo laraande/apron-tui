@@ -69,8 +69,9 @@ by hand once, with rerere on, is replayed):
 A conflict rerere can't resolve stops it at once. rerere replays only a
 resolution recorded at the same conflict, so the JSON's by_hand holds the
 commands that meet this script's conflicts (steps 1 and 2 apart: one
-autosquash onto --onto meets others): the planner runs them, resolves, and
-runs this script again (docs/PROCESS.md, "Rebasing a branch"). A dry run
+autosquash onto --onto can meet others): the planner runs them, resolves, and
+runs this script again (docs/PROCESS.md, "Rebasing a branch", also for what
+rerere can't record, such as a file one side deleted). A dry run
 leaves by_hand out: the workflow's agents run it, and never rebase.
 
 Only when all of that passes is the branch moved (`git reset --keep`, the
@@ -93,8 +94,10 @@ fix: each test's verdict, or "moved" once the fold moved it), with
 and push (null unless the run moved the branch and origin holds some
 of its commits), and on a conflict its step and files and, unless
 --dry-run yes, by_hand (rebase: the two commands, in order; continue:
-after each stop; set_back: puts the branch back). On a fail, the failing
-commit's go test output tail. Undo an applied rebase with `git reset
+after each stop; forget: with a file added, at a stop, drops its recorded
+resolution; abort: ends a rebase stopped partway; set_back: puts the branch
+back, after both rebases or an abort). On a fail, the failing commit's go
+test output tail. Undo an applied rebase with `git reset
 --keep <old_head>`.
 
 Exit 0 ok, 1 conflict, changed, fail or not_red, 2 a usage error or a command that
@@ -187,12 +190,19 @@ def rebase(scratch, step, args, resolved):
 def by_hand(wt, old_base, onto, head):
     """The commands that meet, in the worktree, the conflicts do() meets in
     its scratch worktree: rerere then holds their resolutions for the next
-    run. The same options as rebase()'s, so --continue records too."""
+    run. The same options as rebase()'s, so --continue records too, except
+    for a commit the resolution leaves empty, which it drops unrecorded: so
+    `git rerere` first. The worktree in full: `git -C .`, pasted in another
+    folder, would rebase and reset that checkout."""
+    wt = os.path.abspath(wt)
+
     def cmd(*args):
         return shlex.join(["git", "-C", wt] + list(args))
     return {"rebase": [cmd(*RERERE, "rebase", "--autosquash", old_base),
                        cmd(*RERERE, "rebase", "--onto", onto, old_base)],
-            "continue": cmd(*RERERE, "rebase", "--continue"),
+            "continue": cmd(*RERERE, "rerere") + " && " + cmd(*RERERE, "rebase", "--continue"),
+            "forget": cmd(*RERERE, "rerere", "forget"),
+            "abort": cmd("rebase", "--abort"),
             "set_back": cmd("reset", "--keep", head)}
 
 

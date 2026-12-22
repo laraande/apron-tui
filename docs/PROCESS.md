@@ -240,7 +240,8 @@ through the fix lane. What differs from a slice:
   pushed (a draft PR's claim, or the PR), `main` is merged in only
   when it conflicts (CONTRIBUTING.md, "Pull requests and CI").
   `rebase.py` refuses a pushed branch, except a slice's claim (below).
-- **The planner rebases with `rebase.py`**, never by hand:
+- **The planner rebases with `rebase.py`**, never by hand, except to
+  record how a conflict is resolved (below):
 
   ```sh
   mkdir -p -m 700 ~/.local/state/apron-tui/chain &&
@@ -304,17 +305,28 @@ through the fix lane. What differs from a slice:
   is refused, and is replayed onto the brief commits instead.
 - **A conflict** is resolved by hand once, by the planner, with the
   commands `rebase.py` prints as `by_hand` when it stops on one (not on
-  a dry run). Run the two `rebase` commands in order: the fold onto the
-  old base, then the folded commits onto main. A single autosquash onto
-  main meets different conflicts, and `rebase.py` can't replay what it
-  records. At each stop, resolve the file, run `gofmt -w` on a Go file
-  (rerere replays the file as it was added), `git add` it, and run
-  `continue`. After both, run `set_back`. The next `rebase.py` replays
-  the resolutions and reports the files as changed (`rerere`,
-  `changed`), for the planner to check and accept. rerere records only
-  the conflicted lines: when main's change also needs an edit elsewhere
-  (a helper it removed that the branch still calls), the next run stops
-  with `fail`, and the planner asks the user how to go on.
+  a dry run):
+  - Run the two `rebase` commands in order: the fold onto the old base,
+    then the folded commits onto main. A single autosquash onto main
+    can meet different conflicts, whose resolutions `rebase.py` can't
+    replay.
+  - At each stop, resolve the file, run `gofmt -w` on a Go file (rerere
+    replays the file as it was added), `git add` it, and run
+    `continue`. After both, run `set_back`.
+  - To give up at a stop, run `abort`, then `set_back`.
+  - The next `rebase.py` replays the resolutions and lists the files as
+    `rerere`. It stops for the planner to check and accept a file whose
+    changes differ (`changed`). A resolution that keeps both sides'
+    lines does not differ, and the branch moves: read the files in
+    `rerere` after an `ok` too.
+  - A wrong resolution (not gofmt'd, or a red `go test`) is replayed
+    in the `by_hand` rebases too. Run them again and, at its stop, run
+    `forget` with the file's path added, then resolve it again.
+  - rerere can't record an edit to a file that did not conflict (a call
+    elsewhere to a helper main removed), nor some conflicts, such as a
+    file one side deleted. The next run then stops with `conflict`
+    again, or with `fail` when a test catches the missing edit, and
+    otherwise says nothing. The planner asks the user how to go on.
 - **`docs/BACKLOG.md` merges by entry** (`.gitattributes`,
   `.claude/scripts/backlog_merge.py`; `make worktree` sets the driver up,
   `make merge-drivers` in any other checkout). The driver applies each

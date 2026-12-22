@@ -237,9 +237,68 @@ class RebaseTest(unittest.TestCase):
         self.assertEqual((code, got["verdict"]), (1, "conflict"), err)
         self.assertNotIn("by_hand", got)
 
+    def by_hand_sh(self, cmd):
+        return subprocess.run(cmd, shell=True, capture_output=True, text=True)
+
+    def test_the_by_hand_commands_record_a_resolution_that_empties_the_commit(self):
+        # git drops the emptied commit at --continue, which records nothing.
+        self.write("README", "one\nTWO\nthree\n")
+        self.commit("docs: two")
+        self.on_main("README", "one\n2\nthree\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (1, "conflict"), err)
+        self.assertEqual(self.resolve_by_hand(got["by_hand"], [("README", "one\n2\nthree\n")]), [])
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["rerere"]), (1, "changed", ["README"]), err)
+
+    def test_the_by_hand_forget_command_replaces_a_wrong_resolution(self):
+        self.write("README", "one\nTWO\nthree\n")
+        self.commit("docs: two")
+        self.on_main("README", "one\n2\nthree\n")
+        _, got, _ = self.run_it()
+        by_hand = got["by_hand"]
+        self.resolve_by_hand(by_hand, [("README", "one\nWRONG\nthree\n")])
+        self.assertEqual(self.by_hand_sh(by_hand["rebase"][0]).returncode, 0)
+        self.assertNotEqual(self.by_hand_sh(by_hand["rebase"][1]).returncode, 0)
+        r = self.by_hand_sh(by_hand["forget"] + " README")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.write("README", "one\nRIGHT\nthree\n")
+        sh(self.wt, "git", "add", "README")
+        r = self.by_hand_sh(by_hand["continue"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.by_hand_sh(by_hand["set_back"]).returncode, 0)
+        code, got, err = self.run_it("--accept-changed", "yes")
+        self.assertEqual((code, got["verdict"], got["rerere"]), (0, "ok", ["README"]), err)
+        with open(os.path.join(self.wt, "README")) as f:
+            self.assertEqual(f.read(), "one\nRIGHT\nthree\n")
+
+    def test_the_by_hand_abort_command_then_set_back_gives_up_partway(self):
+        self.write("README", "one\nTWO\nthree\n")
+        a = self.commit("docs: two")
+        self.write("README", "one\nTWO!\nthree\n")
+        self.commit("", fixup=a)
+        old = self.rev("HEAD")
+        self.on_main("README", "one\n2\nthree\n")
+        _, got, _ = self.run_it()
+        self.assertEqual(self.by_hand_sh(got["by_hand"]["rebase"][0]).returncode, 0)
+        self.assertNotEqual(self.by_hand_sh(got["by_hand"]["rebase"][1]).returncode, 0)
+        for name in ("abort", "set_back"):
+            r = self.by_hand_sh(got["by_hand"][name])
+            self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertEqual(sh(self.wt, "git", "branch", "--show-current").strip(), "m2/x")
+        self.assertClean()
+
+    def test_the_by_hand_commands_name_a_relative_worktree_in_full(self):
+        # Pasted in another folder, `git -C .` would rebase that checkout.
+        got = rebase.by_hand(".", "1" * 40, "2" * 40, "3" * 40)
+        for cmd in got["rebase"] + [got[k] for k in ("continue", "forget", "abort", "set_back")]:
+            self.assertIn("git -C %s " % shlex.quote(os.getcwd()), cmd)
+            self.assertNotIn("git -C . ", cmd)
+
     def test_the_by_hand_commands_quote_the_worktree(self):
         got = rebase.by_hand("/a b/wt", "1" * 40, "2" * 40, "3" * 40)
-        for cmd in got["rebase"] + [got["continue"], got["set_back"]]:
+        for cmd in got["rebase"] + [got[k] for k in ("continue", "forget", "abort", "set_back")]:
             self.assertEqual(shlex.split(cmd)[:3], ["git", "-C", "/a b/wt"])
 
     def test_a_commit_red_after_the_rebase_stops(self):
