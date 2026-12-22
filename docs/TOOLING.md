@@ -295,3 +295,7 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   the run's figure (hits: 1). Sketch: the run reports the transcripts'
   totals, or handoff measures them. Parked: Now is full; un-parks on
   the next cost review that uses a run's figure.
+- **`make conform` can lose its ports twice in a row.** In the
+  fix-debug-quoted-secret run another bind took a port in the first try
+  and in the one retry, so the run went red; a rerun passed (hits: 1).
+  Parked: a rerun is enough; un-parks on a second hit.

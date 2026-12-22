@@ -141,7 +141,7 @@ passkey from that attempt, which you can delete.
 | `--register` | Make a new account with a passkey, or add a passkey to the stored account. |
 | `--replace` | Replace a stored account of another user without asking. |
 | `--name <name>` | The display name to ask for when a new account is made (passkey or guest). |
-| `--debug` | Log every frame to the server's `debug.log` (login prints where), with tokens, codes, and the sign-in state redacted. |
+| `--debug` | Log every frame to the server's `debug.log` (login prints where), with tokens, codes, and the sign-in state redacted. A token, code or other secret can remain when the server sends it in an unusual form or under another name: read the log before you share it. |
 | `--insecure` | As for `tail`. |
 
 Exit status: 0 when the account is stored; 1 when the sign-in is cancelled or
@@ -216,7 +216,7 @@ and a file written by a newer apron-tui is never written over.
 | `--name <name>` | The display name to ask for. |
 | `--json` | One JSON object per change, for scripts. |
 | `--resume[=name]` | Start each room where the last `--resume` run stopped, and save where this one is as it goes. See below. |
-| `--debug` | Log every frame to the server's `debug.log` (tail prints where), with tokens redacted, and how each connection ended (close code, error, time since the last frame). Message text is included. |
+| `--debug` | Log every frame to the server's `debug.log` (tail prints where), with tokens redacted, and how each connection ended (close code, error, time since the last frame). Message text is included. A token, code or other secret can remain when the server sends it in an unusual form or under another name: read the log before you share it. |
 | `--insecure` | For development: connect `ws://` to a server not on this machine without asking (see [Server addresses](#server-addresses)). Nothing is encrypted: the token and every message cross the network in clear text. It never turns off certificate checks for `wss://`. |
 
 When the connection drops, `tail` reconnects by itself and says so on stderr

@@ -787,29 +787,28 @@ lost data, a crash or a stall: the §9.10 list).
   give a URL that runs into an escape the same treatment, in every
   format, the pane and the v view.
 
-### `--debug` logs a secret that a server quotes inside a string
+### `--debug` keeps a secret under a longer member name
 
 - **Kind:** bug
-- **What goes wrong:** inside a string value, `Redact`
-  (`internal/debuglog/redact.go`) finds a secret only after `token=`,
-  `code=`, `state=` or `code_verifier=` at a word boundary. JSON quoted
-  in a string (`bad params {"token":"..."}`), `access_token=...`,
-  `token%3D...` and `code="..."` are written to `debug.log` in clear.
-  So a server that answers a bad `auth` with an error whose message
-  quotes the request puts the token there. The comment of `Handler`
-  (`internal/debuglog/log.go`) says a diagnostic that quotes a server
-  value cannot leak a secret, which is not true of these forms.
-- **Where seen:** the code review of fix-m2-review-tests (2026-12-22);
-  each form confirmed by a call of `Redact` with a made-up secret. Not
-  seen in use.
+- **What goes wrong:** `copyMember` (`internal/debuglog/redact.go`)
+  redacts a frame's own member only when its name is exactly one of
+  `secretKeys`. A server that answers with
+  `{"error":{"data":{"access_token":"..."}}}` leaves the token in
+  `debug.log`, as do `accessToken`, `Token` and `codeVerifier`. The same
+  JSON quoted inside a string is redacted since fix-debug-quoted-secret,
+  whose brief left member names out of scope.
+- **Where seen:** the code review of fix-debug-quoted-secret
+  (2026-12-22), by reading the code. Not seen in use: the spec names no
+  such member.
 - **Severity:** medium: a token that still works can be left in a log,
   against the rule that `--debug` logs redact tokens (CLAUDE.md,
-  "Security rules"); it needs `--debug` and a server that quotes the
-  secret, and the file is private (mode 0600).
-- **Fix:** fix lane: widen what `Redact` finds inside a string to these
-  forms, add each to `redactCases` and to `redactLeak`
-  (`internal/debuglog/redactcheck_test.go`), and make `Handler`'s
-  comment and docs/DESIGN.md §9.6 say what is covered.
+  "Security rules"); it needs `--debug` and a server that sends the
+  secret under a name of its own, and the file is private (mode 0600).
+- **Fix:** fix lane: match a member's name by the rule used inside
+  strings (any case, camel case, the end of a longer name), without
+  losing the client's own `conn_state` and `close_code` or an error's
+  numeric `code`; then docs/DESIGN.md §9.6 and `leakNames`
+  (`internal/debuglog/redactcheck_test.go`).
 
 ## Before the first release
 
