@@ -70,6 +70,7 @@ func TestN179_ReactionAboveGap(t *testing.T) {
 		c.Notify("reactions", reacRec("103", "guest_1", "👍"))
 		synctest.Wait()
 		c.Close()
+		synctest.Wait() // the client knows: the reaction is not tried on c
 		k := react(t, h, "general", []string{"🎉"}, nil)
 		h.outbox() // past the Backoff
 		n := srv.Accept()
@@ -262,6 +263,7 @@ func TestN179_BehindHoldsQueue(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, srv, c := gapReact(t, "👍")
 		c.Close()
+		synctest.Wait() // the client knows: the reaction is not tried on c
 		k := react(t, h, "general", []string{"🎉"}, nil)
 		p := send(t, h, "general", "after")
 		n := gapDrop(t, h, srv, c)
