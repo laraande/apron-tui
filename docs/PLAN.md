@@ -93,8 +93,8 @@ and adds something the user can run or check.
 | **M3.4** | Replies: `r`, the reply bar, long messages folded — sliced | Reply to a message | done |
 | **M3.5** | Edit and delete, moving a message — sliced | Edit and delete your message | done |
 | **M3.6** | Reactions: the `+` picker — sliced | React to a message | done |
-| **M3.7** | Threads: `t`, `/thread` — sliced | Start a thread and post in it | in progress |
-| **M3.8** | Read cursor sync through `activity` — sliced | Read on the web; the count clears here | next |
+| **M3.7** | Threads: `t`, `/thread` — sliced | Start a thread and post in it | done |
+| **M3.8** | Read cursor sync through `activity` — sliced | Read on the web; the count clears here | in progress |
 | **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | next |
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log`, `/server` — sliced | Copy a message link | next |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
@@ -436,7 +436,7 @@ the workflow's tooling (#366), so the result holds however it counts.
 
 Agreed 2026-12-16 (the user), after the M2 review (done, #361), as
 one increment with rows a to o; on 2026-12-18 rows e to o became the
-increments M3.2 to M3.11 (the user; "Planned: M3.8 to M3.11"), so M3.1
+increments M3.2 to M3.11 (the user; "Planned: M3.9 to M3.11"), so M3.1
 holds a to d. Item numbers are those of "Design coverage", M3. Each slice
 is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
 row's scope is its own PR, merged before that slice starts. The
@@ -570,12 +570,12 @@ current room; no confirm; `moved to #ops`. The help's `e` splits:
 focused room's server lists `edit` (hidden before its server frame);
 `d` and `M` the same.
 **Changes:** 2026-12-20 (the user, at a1's brief): item 4's
-`ext:settings` half moved to M3.8a, where the client first reads
+`ext:settings` half moved to M3.8a (now a2), where the client first reads
 `server.ext.settings`.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** saves | The outbox's save write (DESIGN §5.4): edit, delete and move, an intent holding the fields it sets and its base `log_id`; step 1 holds, step 2 `changed meanwhile`; built from the latest snapshot, every client field but `ext`, embeds by `embed_id`, a bare `reply_to` (spec 4.4, 4.13); never `ext`; it fails as a post does (`Unavailable` and `NoEdit` are new causes). No UI | item 4 (an edit sends no `ext`; `ext:settings`: M3.8a) [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | done; brief `docs/briefs/M3.5a1.md`; closes item 4 (`ext`), item 5 (edit), item 19 (3 fixtures and `request-errors.json`'s editMessage) | #494 |
+| **a1** saves | The outbox's save write (DESIGN §5.4): edit, delete and move, an intent holding the fields it sets and its base `log_id`; step 1 holds, step 2 `changed meanwhile`; built from the latest snapshot, every client field but `ext`, embeds by `embed_id`, a bare `reply_to` (spec 4.4, 4.13); never `ext`; it fails as a post does (`Unavailable` and `NoEdit` are new causes). No UI | item 4 (an edit sends no `ext`; `ext:settings`: M3.8a2) [P-m7]; item 5 (edit) [P-M2, V-P-6]; item 19 (`message-saves.json`, `ext-merge.json`, `ext-without-capability.json`, `request-errors.json`'s editMessage) | done; brief `docs/briefs/M3.5a1.md`; closes item 4 (`ext`), item 5 (edit), item 19 (3 fixtures and `request-errors.json`'s editMessage) | #494 |
 | **a2** edit | After a1. `e` and the EDIT mode: the text loaded with no bidi control, Enter saves, Esc brings the draft back; refused while an embed is live (DESIGN §8.6); the `saving…` and failure rows (`changed meanwhile`, `e` editing again on the current text), the refusals' words; keys hidden in the help without a capability, `e` the first | item 1 (hidden by capability; `d`'s row a3's, `M`'s a4's) [UX-N-c]; item 9 (edit load); item 12 (the edit golden) | done; brief `docs/briefs/M3.5a2.md`; closes item 1's `e` row (hidden by capability) [UX-N-c], item 9 (edit load), item 12 (the edit golden) | #504 |
 | **a3** delete | After a2. `d` with its confirm `Delete this message? y/N`, hidden without `edit`; `up_edits_last` in `config.toml` and README | item 12 (`up_edits_last`) [decision 1]; item 1's `d` row | done; brief `docs/briefs/M3.5a3.md`; closes item 12 (`up_edits_last`) [decision 1], item 1's `d` row | #519 |
 | **a4** move | After a3. `M` in selection mode opens the switcher as a picker, `Move to…`; a save with the new `room_id`; hidden without `edit` | item 15 (moving a message); item 1's `M` row | done; brief `docs/briefs/M3.5a4.md`; closes item 15 (moving a message), item 1's `M` row | #526 |
@@ -617,6 +617,37 @@ row still opens the `v` view.
 | **a2** `+` picker | After a1 and the box refactor. `+` opens the picker (DESIGN §8.6), drawn with the one box: recent emojis on `1`–`5`, kept in memory for the run; your own marked; the adding and removing rows, the failures' words; `+` hidden in the help and the selection hint without `reactions`. The `:` search is a3. Mockup `docs/mockups/m3.6-reactions.html` | item 12 (the picker golden) [UX-16] | done; brief `docs/briefs/M3.6a2.md`; closes item 12's picker golden [UX-16] | #534 |
 | **a3** `:` search | After a2. `:` in the picker searches gemoji's names (M3.1c3's table), prefix matches then substring, at most 8; an emoji whose whole name was typed first, then the message's own reactions, keys as text, odd ones in quotes (a bare `:` lists them); digits after `:` search, so `:100` picks no recent; a `no match` row; a short pane shows fewer rows, then refuses `:` | item 7 (`:100`) [V-UX-10] | done; brief `docs/briefs/M3.6a3.md`; closes item 7 (`:100`) [V-UX-10] | #549 |
 
+### M3.7: threads
+
+Agreed 2026-12-21 (the user), at the increment's start: M3.7a split
+into slices, one PR each, in the table's order. a1 is `/thread`, a2 the
+`t` key, a4 the thread's link to its message (added at a2's brief,
+2026-12-21), a3 the switcher's threads not joined. No mockup.
+Decisions agreed with the slice list (2026-12-21): with a thread in
+view, a new one goes in the same parent room, never a thread of a
+thread; it is private when the room or thread in view is private, or
+any room above it that you have joined, asked for and checked as
+`/create-private` does (N124), and a private
+thread in a public room has no command yet (BACKLOG, "Private
+threads"); `/thread` with no title gives its synopsis, and a leading
+`#` stays; `t` puts the title in the input, as `e` does, badge
+`THREAD`, a dim bar `↳ new thread in #general (Esc cancels)`,
+prefilled with the message's first line as drawn, cut at a whole word
+within 64 columns; `t` works on anyone's message but not a deleted
+one; nothing is posted in the thread, and in a2 nothing links it to the
+message (N12): the web client opens it with the input replying to the
+message, so that the first post is the link, which a4 does too; the
+switcher lists only the threads of the room in view (of its parent,
+with a thread in view), first under `not joined`; `/join <name>` finds
+a thread not joined by its ID only.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a1** `/thread` | First commit: a command's row says what it falls back on (BACKLOG, "Refactors at the start of three M3 slices", 2026-12-20 #3). `/thread <title>` makes a thread and opens it (DESIGN §8.7), from a thread beside it, private where the room or thread in view, or any room above it that you have joined, is, with N124's check; the session fixtures' `loadRoom` and `loadOlder`; by hand, M3.1a's `◦` (M3.1a B7) | item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | done; brief `docs/briefs/M3.7a1.md`; closes item 19's two thread fixtures | #556 |
+| **a2** `t` | After a1. `t` on a message of the room (not a tombstone) opens a one-line thread title in the input (DESIGN §8.2, §8.6): badge `THREAD`, a dim bar, the title prefilled from the message's first line with no bidi control, the draft and its reply set aside; Enter makes the thread as `/thread` does, Esc cancels; `t` in the help only with `rooms`; nothing links the thread to the message (N12) | item 12 (the thread title golden) [UX-4]; item 9 (thread prefill) [S-M11] | done; brief `docs/briefs/M3.7a2.md`; closes item 12's thread title golden [UX-4] and item 9's thread prefill [S-M11] | #562 |
+| **a4** thread's link | After a2. A thread made by `t` opens with the input replying to the message it started from (`reply_to` across rooms, spec 3.5.4), as the web client's does, so its first post is the link; the link waits in the thread when it does not open by itself, and stays through apron-tui's own commands; none in a thread that came back public when asked for as private; a tap on the quote of a message in another room says which room (going there: docs/BACKLOG.md); N12's interim answer changes | none of its own | done; brief `docs/briefs/M3.7a4.md` | #566 |
+| **a3** switcher's threads | After a4. `Ctrl+K` lists the threads not joined of the room in view, from a thread the topmost room's (`room_list {parent_room_id, filter:"not_joined", members:true}`, DESIGN §8.4), first under `not joined`, above every server's rooms, with their member counts and state rows of their own, and Enter joins one; `/join` does not look among them; moved from M3.1d, 2026-12-17 | item 14 (a room's threads) | done; brief `docs/briefs/M3.7a3.md`; closes item 14's room's threads | #568 |
+
 ### Other work
 
 | PR | What landed |
@@ -648,38 +679,35 @@ row still opens the `v` view.
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 | #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
 
-## Now: M3.7, threads
+## Now: M3.8, read cursor sync
 
-Agreed 2026-12-21 (the user), at the increment's start: M3.7a split
-into slices, one PR each, in the table's order. a1 is `/thread`, a2 the
-`t` key, a4 the thread's link to its message (added at a2's brief,
-2026-12-21), a3 the switcher's threads not joined. No mockup.
-Decisions agreed with the slice list (2026-12-21): with a thread in
-view, a new one goes in the same parent room, never a thread of a
-thread; it is private when the room or thread in view is private, or
-any room above it that you have joined, asked for and checked as
-`/create-private` does (N124), and a private
-thread in a public room has no command yet (BACKLOG, "Private
-threads"); `/thread` with no title gives its synopsis, and a leading
-`#` stays; `t` puts the title in the input, as `e` does, badge
-`THREAD`, a dim bar `↳ new thread in #general (Esc cancels)`,
-prefilled with the message's first line as drawn, cut at a whole word
-within 64 columns; `t` works on anyone's message but not a deleted
-one; nothing is posted in the thread, and in a2 nothing links it to the
-message (N12): the web client opens it with the input replying to the
-message, so that the first post is the link, which a4 does too; the
-switcher lists only the threads of the room in view (of its parent,
-with a thread in view), first under `not joined`; `/join <name>` finds
-a thread not joined by its ID only.
+Agreed 2026-12-22 (the user), at the increment's start: M3.8a split into
+two slices, one PR each, in the table's order. a1 takes the cursor the
+server sends, a2 sends yours. No mockup, and no setting: aprond sends
+your cursor to every member of the room, which the spec allows, and the
+guide says so (a2).
+Decisions agreed with the slice list (2026-12-22). a1: counting starts
+at the later of the saved cursor and the server's; in the room in view
+the count clears and the divider stays; a mention that an edit added to
+a message already read (N99) stays until it is drawn here; the `◦` of a
+thread not opened clears when your cursor reaches its newest change.
+a2: only what you read here is sent (a view, `/read`, `/read all`, `m`),
+never a position the client assumed; the first at once, then at most one
+per room per second; what was read offline goes after the reconnect, and
+what a quit left unsent at the next start, only where the server reports
+an older cursor; `/read all` cannot sync a thread not opened; in a room
+whose history failed to load, `/read` and `m` are sent, but no read by
+drawing until it recovers (N122); the return from the editor sends
+nothing (N107, whose idle half is M3.9a's); `/read` stays local (N116).
+Both: `reads.log` has a line for each cursor received, sent and not
+sent, with the reason; other users' cursors are not logged there.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** `/thread` | First commit: a command's row says what it falls back on (BACKLOG, "Refactors at the start of three M3 slices", 2026-12-20 #3). `/thread <title>` makes a thread and opens it (DESIGN §8.7), from a thread beside it, private where the room or thread in view, or any room above it that you have joined, is, with N124's check; the session fixtures' `loadRoom` and `loadOlder`; by hand, M3.1a's `◦` (M3.1a B7) | item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | done; brief `docs/briefs/M3.7a1.md`; closes item 19's two thread fixtures | #556 |
-| **a2** `t` | After a1. `t` on a message of the room (not a tombstone) opens a one-line thread title in the input (DESIGN §8.2, §8.6): badge `THREAD`, a dim bar, the title prefilled from the message's first line with no bidi control, the draft and its reply set aside; Enter makes the thread as `/thread` does, Esc cancels; `t` in the help only with `rooms`; nothing links the thread to the message (N12) | item 12 (the thread title golden) [UX-4]; item 9 (thread prefill) [S-M11] | done; brief `docs/briefs/M3.7a2.md`; closes item 12's thread title golden [UX-4] and item 9's thread prefill [S-M11] | #562 |
-| **a4** thread's link | After a2. A thread made by `t` opens with the input replying to the message it started from (`reply_to` across rooms, spec 3.5.4), as the web client's does, so its first post is the link; the link waits in the thread when it does not open by itself, and stays through apron-tui's own commands; none in a thread that came back public when asked for as private; a tap on the quote of a message in another room says which room (going there: docs/BACKLOG.md); N12's interim answer changes | none of its own | done; brief `docs/briefs/M3.7a4.md` | #566 |
-| **a3** switcher's threads | After a4. `Ctrl+K` lists the threads not joined of the room in view, from a thread the topmost room's (`room_list {parent_room_id, filter:"not_joined", members:true}`, DESIGN §8.4), first under `not joined`, above every server's rooms, with their member counts and state rows of their own, and Enter joins one; `/join` does not look among them; moved from M3.1d, 2026-12-17 | item 14 (a room's threads) | in review; brief `docs/briefs/M3.7a3.md`; closes item 14's room's threads | #568 |
+| **a1** cursor received | Your own `read_message_id` from an `activity` notification moves `R` forward and is saved (DESIGN §4.5, spec 4.6), before or after the room's first recovery, in rooms and threads, and clears a thread's `◦`; other users' ignored; counts survive a reconnect and a restart; `reads.log` lines | item 11 (the cursor received) [P-n6 (cursors), N14] | in progress (`m3/read-sync`) | |
+| **a2** cursor sent | After a1. `activity {room_id, read_message_id}` for what you read, with `activity` and unless `server.ext.settings.read_cursors` is false, which is read only with `ext:settings` (moved from M3.5a1); at most one per room per second; again after a reconnect or a restart when the server is behind; N122 and N107 decided; the guide's privacy note; `reads.log` lines | item 11 (the cursor sent); item 4 (`ext:settings` ignored without it) [P-m7] | planned | |
 
-## Planned: M3.8 to M3.11
+## Planned: M3.9 to M3.11
 
 The rest of M3, agreed 2026-12-16 as rows e to o of M3.1 and made
 increments of their own on 2026-12-18 (the user): one feature each,
@@ -689,12 +717,6 @@ slice list is proposed at its start, and its table moves under
 to its letter (`**a**`). Until then a row is labeled with its full id
 (`**M3.5a**`), which `check_brief.py` reads and the Pages index leaves
 out. Item numbers are those of "Design coverage", M3.
-
-### M3.8: read cursor sync
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **M3.8a** read cursor sync | `read_message_id` through `activity` (DESIGN §4.5), sent whenever the server allows it, with no setting; counts survive a reconnect and a restart; other users' cursors ignored; N122 and N107 decided again; `server.ext.settings` read only with `ext:settings` (moved from M3.5a1). No mockup | item 11 [P-n6 (cursors), N14]; item 4 (`ext:settings` ignored without it) [P-m7] | planned | |
 
 ### M3.9: presence: idle and typing
 
@@ -900,7 +922,7 @@ places lists each part.
 
 Each done part is tagged with its PR, as in M2's list; the slice each
 open part goes to is in brackets (the slice lists of "Done", "Now" and
-"Planned: M3.8 to M3.11"):
+"Planned: M3.9 to M3.11"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
@@ -910,7 +932,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
    (M3.3a1) Done #465.
 3. `@mallory` shown as `@mallory` [S-M1]. (M3.3a3) Done #480.
 4. Edit sends no `ext`; `ext:settings` ignored [P-m7]. (M3.5a1;
-   `ext:settings`: M3.8a) `ext`: done #494.
+   `ext:settings`: M3.8a2) `ext`: done #494.
 5. Queued edit and reaction against the current state; a lost edit result [P-M2,
    V-P-6]. (M3.5a1 edit; M3.6a1 reaction) Edit: done #494; reaction: done
    #535.
@@ -931,7 +953,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
     S-L9]. (M3.10a)
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
-    the thread mark from `T`: item 13. (M3.8a)
+    the thread mark from `T`: item 13. (M3.8a1, a2)
 12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13,
     decision 1, UX-N-e]. (M3.1c1 popup; M3.4a1 reply, a2 folding; M3.5a2 edit,
     a3 `up_edits_last`; M3.6a2 picker; M3.7a2 thread title) Popup golden and
