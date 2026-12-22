@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // What the front page (journal.html.tmpl) shows of a day, the plan and
@@ -52,6 +53,10 @@ func (d *Day) Summary() string {
 		return fmt.Sprintf("%d merged", len(d.Merged))
 	case len(d.Opened) > 0:
 		return fmt.Sprintf("%d opened", len(d.Opened))
+	case len(d.Notes) == 1:
+		return d.Notes[0].Title
+	case len(d.Notes) > 1:
+		return fmt.Sprintf("%d notes", len(d.Notes))
 	}
 	return "no pull requests"
 }
@@ -89,6 +94,9 @@ func (i *Increment) PRCount() int {
 	return len(seen)
 }
 
+// shortMax is how many characters of a scope the front page shows.
+const shortMax = 60
+
 // upcomingMax is how many increments the front page lists as next.
 const upcomingMax = 4
 
@@ -101,11 +109,30 @@ func (p *Plan) Upcoming() []*Increment {
 // Text is the increment's scope without PLAN.md's " — sliced" mark.
 func (i *Increment) Text() string { return strings.TrimSuffix(i.Scope, " — sliced") }
 
-// Short is the start of the increment's scope, before " — " or ": ".
+// Short is the start of the increment's scope, before " — " or ": ", and
+// no longer than shortMax: a longer one is cut between words, outside code
+// spans.
 func (i *Increment) Short() string {
 	s, _, _ := strings.Cut(i.Scope, " — ")
 	s, _, _ = strings.Cut(s, ": ")
-	return s
+	if utf8.RuneCountInString(s) <= shortMax {
+		return s
+	}
+	runes := []rune(s)[:shortMax]
+	cut, code := 0, false
+	for i, r := range runes {
+		switch {
+		case r == '`':
+			code = !code
+		case r == ' ' && !code:
+			cut = i
+		}
+	}
+	if cut == 0 { // one long word or code span
+		plain := []rune(strings.ReplaceAll(s, "`", ""))
+		return string(plain[:min(len(plain), shortMax)]) + "…"
+	}
+	return strings.TrimRight(string(runes[:cut]), ",;") + "…"
 }
 
 // OpenSlices are the increment's slices not done yet.

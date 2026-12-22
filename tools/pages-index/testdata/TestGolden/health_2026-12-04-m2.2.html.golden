@@ -28,7 +28,6 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0
 .tag.warn{border-color:light-dark(#9a3412,#fdba74);color:light-dark(#9a3412,#fdba74)}
 .wrap>h2{font-size:19px;margin:24px 0 6px}
 .key{font-size:14px;color:var(--mut);margin:-16px 0 24px}
-.key span{border:1px dashed var(--mut);border-radius:6px;padding:0 6px}
 .mock{font-size:14px;font-weight:500}
 .links{display:block;font-size:14px}
 .slices{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}

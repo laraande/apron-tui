@@ -17,13 +17,13 @@ main>h2{font-size:19px;margin:0 0 6px}
 h2 small{font-size:15px;font-weight:400;color:var(--mut);margin-left:6px}
 .steps{list-style:none;padding:0;font-size:15px}
 aside .steps{padding:0}
-.steps li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--line)}
+.steps>li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--line)}
 .steps .st{color:var(--mut);white-space:nowrap}
 .steps .st.now{color:light-dark(#b23c00,#ff7a3d);font-weight:600}
 .open{list-style:none;padding:0;font-size:15px}
 aside .open{padding:0;margin-top:10px}
 .next h2{margin-top:16px}
-.next li{justify-content:flex-start}
+.next .steps>li{justify-content:flex-start}
 .next .id{min-width:3em;flex:none}
 .today{border:2px solid var(--acc);border-radius:12px;background:var(--card);padding:14px 16px 4px;margin-bottom:26px}
 .today h2{font-size:19px;margin:0 0 6px}
@@ -55,7 +55,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .narrow .what{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .narrow .when{min-width:3.4em}
 .narrow .steps{margin:8px 0}
-.narrow .steps li{justify-content:flex-start;padding:7px 0}
+.narrow .steps>li{justify-content:flex-start;padding:7px 0}
 .narrow .steps .id{min-width:2em}
 .narrow .steps .st{margin-left:auto}
 .sl a{margin-left:6px}

@@ -26,7 +26,7 @@ Paragraphs. `code` and **bold** are drawn; other markdown shows as
 written.
 
 ## Decisions
-- Each item here is also listed under the day's Decisions.
+- Each item here is listed under the day's Decisions, not in the note.
 
 ## Next
 - Any other "## " heading starts a section.

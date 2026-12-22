@@ -62,6 +62,19 @@ func TestDayGroups(t *testing.T) {
 	}
 }
 
+// An earlier day with notes alone says so while it is closed.
+func TestSummaryNotes(t *testing.T) {
+	for want, d := range map[string]*Day{
+		"Project start": {Notes: []*Note{{Title: "Project start"}}},
+		"2 notes":       {Notes: []*Note{{Title: "a"}, {Title: "b"}}},
+		"1 opened":      {Notes: []*Note{{Title: "a"}}, Opened: []DayPR{{Num: 1}}},
+	} {
+		if got := d.Summary(); got != want {
+			t.Errorf("summary %q, want %q", got, want)
+		}
+	}
+}
+
 // Failed runs of every workflow count; a run whose job was only cancelled
 // is no failure. An earlier day's line says so while it is closed.
 func TestDayFailures(t *testing.T) {
@@ -147,6 +160,30 @@ func TestUpcoming(t *testing.T) {
 	}
 	if got := len((&Plan{Increments: append(p.Increments, p.Increments[2:]...)}).Upcoming()); got != upcomingMax {
 		t.Errorf("%d listed, want %d", got, upcomingMax)
+	}
+}
+
+// A long scope is cut between words, never inside a code span; the real
+// plan's names all fit the front page's card.
+func TestShort(t *testing.T) {
+	for _, c := range []struct{ scope, want string }{
+		{"Threads: `t`, `/thread` — sliced", "Threads"},
+		{"`pipe`; `send`; `login --qr`; the server panel's row for the server's section", "`pipe`; `send`; `login --qr`; the server panel's row for…"},
+		{"a name of many words that ends in a long code span `one two three four`", "a name of many words that ends in a long code span…"},
+		{strings.Repeat("é", 80), strings.Repeat("é", shortMax) + "…"},
+		{"`" + strings.Repeat("x", 80) + "`", strings.Repeat("x", shortMax) + "…"},
+	} {
+		if got := (&Increment{Scope: c.scope}).Short(); got != c.want {
+			t.Errorf("%q: %q, want %q", c.scope, got, c.want)
+		}
+	}
+}
+
+// The rows of a slice list are its own items alone: the list in a slice's
+// details keeps its bullets and its sentences in one piece.
+func TestStepsStyleNotNested(t *testing.T) {
+	if page := front(t, Page{}); strings.Contains(page, ".steps li") || !strings.Contains(page, ".steps>li{") {
+		t.Error("the .steps style reaches the lists inside its items")
 	}
 }
 
