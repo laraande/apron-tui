@@ -7,6 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -273,6 +276,62 @@ func TestTryLockAfterRemove(t *testing.T) {
 	defer l.Unlock()
 	if same, _ := isPath(l.f, path); !same {
 		t.Error("TryLock holds a file that is not at the path")
+	}
+}
+
+// A logout removes the lock file, or another takes its place, while
+// TryLock is between opening and locking it: the lock TryLock returns is
+// still a lock on the path. Only a holder of the lock changes the file, so
+// one that does not hold means TryLock kept a lock on a file that is gone.
+// Whether a change falls between an open and its lock is up to chance: the
+// many calls make it likely, and nothing here can tell that it happened.
+func TestTryLockRace(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(path, spare string) error
+	}{
+		{"removed", func(path, _ string) error { return os.Remove(path) }},
+		{"replaced", func(path, spare string) error {
+			if err := os.WriteFile(spare, nil, 0o600); err != nil {
+				return err
+			}
+			return os.Rename(spare, path)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "x.lock")
+			var wg sync.WaitGroup
+			var changes atomic.Int64
+			for i := range 4 {
+				spare := path + "." + strconv.Itoa(i)
+				wg.Go(func() {
+					for range 5000 {
+						l, ok, err := TryLock(path)
+						if err != nil {
+							t.Error(err)
+							return
+						}
+						if !ok {
+							continue
+						}
+						holds := l.Holds(path)
+						if holds {
+							err = tc.change(path, spare)
+						}
+						l.Unlock()
+						if !holds || err != nil {
+							t.Errorf("Holds = %v, change: %v", holds, err)
+							return
+						}
+						changes.Add(1)
+					}
+				})
+			}
+			wg.Wait()
+			if changes.Load() == 0 {
+				t.Error("no call took the lock, so the file never changed")
+			}
+		})
 	}
 }
 
