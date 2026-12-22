@@ -169,6 +169,7 @@ func (l *loop) statusReply(id string, res jsontext.Value, err error) bool {
 		return false
 	}
 	delete(l.statusReqs, id)
+	l.statusAnswered = max(l.statusAnswered, r.n)
 	out := StatusResult{Asked: r.asked}
 	emit := l.emit
 	if r.late {

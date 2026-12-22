@@ -16,6 +16,7 @@ import (
 	"github.com/charmbracelet/x/exp/golden"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // edited is the Options a reload of samplePrefs's file makes once it
@@ -470,6 +471,33 @@ func TestN107_EditorReturnIsInputButReadsNothing(t *testing.T) {
 	keys(m, "esc")
 	if !m.inView() {
 		t.Error("the room is not in view after the key that closes them")
+	}
+}
+
+// N107, M3.8a2 B15: the return from the editor sends no read cursor: the
+// message that came meanwhile is read only after the key that closes the
+// Preferences over it.
+func TestN107_EditorReturnSendsNoCursor(t *testing.T) {
+	_, o := samplePrefs()
+	m := prefsShell(reloadable(func() PrefsReload { return PrefsReload{Opts: o, Same: true} }), 100, 26)
+	m.chosen = true
+	var reads []store.LogID
+	m.readHook = func(_ int, _ string, id store.LogID, _ uint64) { reads = append(reads, id) }
+	recs := sixRecs()
+	feed(m, serverMsg{0, viewOf(recs[:5]...)}, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[4].id)}})
+	fakeExec(m, nil, time.Minute)
+	keys(m, "f2")
+	cmd := keys(m, "e")
+	// It comes while the editor has the terminal.
+	feed(m, serverMsg{0, viewOf(recs...)}, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[4].id), Count: 1}})
+	reads = nil
+	run(m, cmd)
+	if len(reads) != 0 {
+		t.Errorf("read on the return: %v", reads)
+	}
+	keys(m, "esc")
+	if !slices.Equal(reads, []store.LogID{store.LogID(recs[5].id)}) {
+		t.Errorf("read after closing: %v", reads)
 	}
 }
 

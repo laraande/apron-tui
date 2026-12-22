@@ -101,6 +101,7 @@ func (st *sessionState) serverRead(room string, id store.LogID) {
 		// Saved also when below R: the divider and the next start count
 		// from it, as from any saved cursor below R (B7).
 		st.saveRead(room, id)
+		st.serverHas(room, id) // M3.8a2 B6, B7
 	}
 	if !repeat {
 		st.note("cursor-received", "room", room, "id", id, "from", from, "to", to, "outcome", outcome)

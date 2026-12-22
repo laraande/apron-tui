@@ -8,6 +8,8 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -261,4 +263,153 @@ func TestIntegrationReadCursor(t *testing.T) {
 	for _, f := range other.got {
 		t.Logf("aprond sent %s", f)
 	}
+}
+
+// cursorFrom is the read_message_id of each activity frame the peer got
+// from user.
+func (p *wsPeer) cursorFrom(user string) []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var out []string
+	for _, f := range p.got {
+		var a struct {
+			Params struct {
+				From struct {
+					UserID string `json:"user_id"`
+				} `json:"from"`
+				ReadMessageID string `json:"read_message_id"`
+			} `json:"params"`
+		}
+		if json.Unmarshal([]byte(f), &a) == nil && a.Params.From.UserID == user && a.Params.ReadMessageID != "" {
+			out = append(out, a.Params.ReadMessageID)
+		}
+	}
+	return out
+}
+
+// received waits until the peer got id as user's cursor.
+func (p *wsPeer) received(user, id, what string) {
+	p.t.Helper()
+	for !slices.Contains(p.cursorFrom(user), id) {
+		select {
+		case <-p.ctx.Done():
+			p.t.Fatalf("timed out: %s: got %v, want %s", what, p.cursorFrom(user), id)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+}
+
+// TestIntegrationReadCursorSent is the check of slice M3.8a2 against
+// aprond: a second connection of the account receives a live read, one
+// made offline after the reconnect, and one unsent at a quit from the next
+// session with the same saved positions.
+func TestIntegrationReadCursorSent(t *testing.T) {
+	tokenFile := filepath.Join(t.TempDir(), "token")
+	direct, _ := startAprondWith(t, "--admin-token-file="+tokenFile)
+	addr, proxy := startProxy(t, direct)
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+
+	raw, err := os.ReadFile(tokenFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.TrimSpace(string(raw))
+	other := dialPeer(t, ctx, direct)
+	var me struct {
+		You struct {
+			UserID string `json:"user_id"`
+		} `json:"you"`
+	}
+	if err := json.Unmarshal(other.call("a", "auth", `{"scheme":"token","token":"`+token+`"}`), &me); err != nil || me.You.UserID == "" {
+		t.Fatalf("auth: %v", err)
+	}
+	var rooms struct {
+		Joined []struct {
+			RoomID string `json:"room_id"`
+		} `json:"joined"`
+	}
+	if err := json.Unmarshal(other.call("l", "room_list", `{}`), &rooms); err != nil || len(rooms.Joined) == 0 {
+		t.Fatalf("no joined room: %v", err)
+	}
+	room := rooms.Joined[0].RoomID
+	// The peer's replies and frames are not read after this: drain them.
+	poster := dialPeer(t, ctx, direct)
+	poster.call("a", "auth", `{"scheme":"guest","name":"Poster"}`)
+	n := 0
+	post := func() (string, store.LogID) {
+		t.Helper()
+		n++
+		var r struct {
+			MessageID string `json:"message_id"`
+		}
+		id := strconv.Itoa(n)
+		if err := json.Unmarshal(poster.call("m"+id, "message", `{"room_id":"`+room+`","body":{"text":"m`+id+`"}}`), &r); err != nil || r.MessageID == "" {
+			t.Fatalf("post: %v", err)
+		}
+		v, err := strconv.ParseInt(r.MessageID, 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.MessageID, store.LogID(v)
+	}
+
+	saved := &memSaved{}
+	start := func() (*readerSession, context.CancelFunc, <-chan error) {
+		t.Helper()
+		s, err := New(Config{Address: addr, Agent: "apron-tui/test", Saved: saved,
+			Credentials: auth.Ephemeral(addr, auth.Account{Scheme: "token", Token: token})})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rctx, stop := context.WithCancel(ctx)
+		done := make(chan error, 1)
+		go func() { done <- s.Run(rctx) }()
+		t.Cleanup(stop)
+		return &readerSession{t: t, ctx: ctx, s: s, last: map[string]Unread{}}, stop, done
+	}
+	x, stop, done := start()
+	x.until(room, "the first recovery", func(Unread) bool { return true })
+	read := func(id store.LogID) {
+		x.s.Read(me.You.UserID, room, id, x.last[room].Epoch)
+	}
+
+	s1, v1 := post()
+	x.until(room, "one unread", func(u Unread) bool { return u.Count == 1 })
+	read(v1)
+	other.received(me.You.UserID, s1, "a live read")
+
+	s2, v2 := post()
+	x.until(room, "one unread", func(u Unread) bool { return u.Count == 1 && u.R == v1 })
+	proxy.cut()
+	for backoff := false; !backoff; {
+		select {
+		case e := <-x.s.Events():
+			sc, ok := e.(StateChanged)
+			backoff = ok && sc.State == Backoff
+		case <-ctx.Done():
+			t.Fatal("the connection was not lost")
+		}
+	}
+	read(v2)
+	other.received(me.You.UserID, s2, "a read made offline")
+
+	s3, v3 := post()
+	s4, v4 := post()
+	x.until(room, "two unread", func(u Unread) bool { return u.Count == 2 })
+	read(v3)
+	other.received(me.You.UserID, s3, "the read before the quit")
+	read(v4) // waits for its second
+	x.until(room, "read", func(u Unread) bool { return u.R == v4 })
+	stop()
+	for range x.s.Events() {
+	}
+	<-done
+	if got := other.cursorFrom(me.You.UserID); slices.Contains(got, s4) {
+		t.Fatalf("sent before the quit: %v", got)
+	}
+
+	y, _, _ := start()
+	y.until(room, "the next session", func(Unread) bool { return true })
+	other.received(me.You.UserID, s4, "the read unsent at a quit")
 }

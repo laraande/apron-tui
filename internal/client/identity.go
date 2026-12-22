@@ -151,6 +151,7 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	// the change is told: the UI reads its room current then.
 	if same {
 		l.st.copySaved(prev, you.UserID)
+		l.st.cursorNewID() // M3.8a2 B11
 	}
 	if !same {
 		l.st.side.newAccount()

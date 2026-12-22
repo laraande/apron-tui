@@ -203,7 +203,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
 | N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
-| N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing` | open, interim; decide with M3's `status {idle}` and `read_message_id` |
+| N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor` | open, interim; the cursor half answered (M3.8a2, B15: the return sends none); the idle half is M3.9a's |
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI), `TestN110_AnotherAccountReplyNotEchoed` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
@@ -212,13 +212,13 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow`, `TestN141_IntentResentUnchangedAfterWait` | open, interim; a write that sets state goes again after the wait with the same `id` and params, checked first (N141); clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_OtherUserWrittenMayHaveBeenSent`, `TestLeaveQuestionKeepsItsAccount`, `TestN114_RefusedInFlightStaysFailedAcrossIdentityRoundTrip`, `TestN114_RefusedWriteInFlightEndsAcrossIdentityChange`, `TestN114_CommandErrorOtherUserFlag` | open, interim; found in the M2.3b1 spec review, 2026-12-08; a post refused after the change is taken as refused for the user it was written as, failed again with that refusal when that user is back (fix/failed-post-resent, 2026-12-20); M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>`; the `/leave` question's `y` under another `user_id` sends nothing: `nothing sent: you are signed in as another account now`, M3.1d2, 2026-12-18, the text agreed by the user, 2026-12-18 |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
-| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame`, `TestStatusLinesWithoutStatus`, `TestN116_StartOfLocalNameCompletes`, `TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`, `TestN116_JoinIsLocal`, `TestN116_CreateIsLocal`, `TestN116_RenameTopicLocal`, `TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull`, `TestN116_ThreadIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16; `/nick`, and `/status`, `/mute`, `/unmute` unless the frame lacks `status` and the server has commands, run in the client as the requests they match (§4.1's own case, no departure), M3.1b3, 2026-12-16 (`TestStatusLinesWithoutStatus`); a line that is a strict start of a local command's name (`/set`, `/re`) completes on Enter and sends nothing, the server's command of that name reached by `Esc`, then Enter, or with more words, M3.1c1, 2026-12-17 (`TestN116_StartOfLocalNameCompletes`); the same for a strict start of a listed server command's name (`/emb` puts `/embed-terminal `; the name in full sends it), M3.1c4, 2026-12-17 (`TestN116_StartOfServerNameCompletes`); `/leave` local as `room_leave` where the frame has `rooms` or is not known yet (§4.1's own case), and `/leave` with words after it refused, never sent (a departure: a server's `/leave <words>` cannot be reached while the frame has `rooms`), M3.1d2, 2026-12-18 (`TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`); `/join <name>` local as `room_join` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.1d3, 2026-12-18 (`TestN116_JoinIsLocal`); `/create <title>` and `/create-private <title>` local as `room_set` creating a room where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a2, 2026-12-18 (`TestN116_CreateIsLocal`); `/rename <title>` and `/topic [text]` local as `room_set` changing the room in view where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a3, 2026-12-19 (`TestN116_RenameTopicLocal`); `/invite @user` and `/remove @user` local as `room_join` and `room_leave` with a `user_id` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), and `/invite` in full then Enter runs the local command where the server lists a longer name that starts with it (aprond's `/invite-device`), M3.2a4, 2026-12-19 (`TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull`); observed: aprond's `/kick @carol` with `body.mentions` removes her, M3.3a1, 2026-12-19 (`handcheck/m3.3a1.hc`) |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame`, `TestStatusLinesWithoutStatus`, `TestN116_StartOfLocalNameCompletes`, `TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`, `TestN116_JoinIsLocal`, `TestN116_CreateIsLocal`, `TestN116_RenameTopicLocal`, `TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull`, `TestN116_ThreadIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16; `/nick`, and `/status`, `/mute`, `/unmute` unless the frame lacks `status` and the server has commands, run in the client as the requests they match (§4.1's own case, no departure), M3.1b3, 2026-12-16 (`TestStatusLinesWithoutStatus`); a line that is a strict start of a local command's name (`/set`, `/re`) completes on Enter and sends nothing, the server's command of that name reached by `Esc`, then Enter, or with more words, M3.1c1, 2026-12-17 (`TestN116_StartOfLocalNameCompletes`); the same for a strict start of a listed server command's name (`/emb` puts `/embed-terminal `; the name in full sends it), M3.1c4, 2026-12-17 (`TestN116_StartOfServerNameCompletes`); `/leave` local as `room_leave` where the frame has `rooms` or is not known yet (§4.1's own case), and `/leave` with words after it refused, never sent (a departure: a server's `/leave <words>` cannot be reached while the frame has `rooms`), M3.1d2, 2026-12-18 (`TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`); `/join <name>` local as `room_join` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.1d3, 2026-12-18 (`TestN116_JoinIsLocal`); `/create <title>` and `/create-private <title>` local as `room_set` creating a room where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a2, 2026-12-18 (`TestN116_CreateIsLocal`); `/rename <title>` and `/topic [text]` local as `room_set` changing the room in view where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a3, 2026-12-19 (`TestN116_RenameTopicLocal`); `/invite @user` and `/remove @user` local as `room_join` and `room_leave` with a `user_id` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), and `/invite` in full then Enter runs the local command where the server lists a longer name that starts with it (aprond's `/invite-device`), M3.2a4, 2026-12-19 (`TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull`); observed: aprond's `/kick @carol` with `body.mentions` removes her, M3.3a1, 2026-12-19 (`handcheck/m3.3a1.hc`); `/read` sends `activity` since M3.8a2 and stays a local command (decided by the user, 2026-12-22, B15) |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
 | N120 | When the read cursor is held back at rows not loaded | ours | M2 | `TestN120_HeldBehindGap`, `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`, `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`, `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`, `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`, `TestN120_HeldHint`, `TestN120_HeldBehindUntrackedFailure`, `TestN120_HeldBehindOlderRowAtLimit`, `TestN120_MiddleTrimGapHolds`, `TestN120_HeldHintWaitsForReconnected`, `TestServerCursorPassesGap` | open, interim; found in the M2.4b brief, 2026-12-11; revisit after feedback; M2.4c: the failure row of a room whose history went, the older row at the memory limit and a middle trim's gap hold R as the rule says; M3.8a1: the server's cursor passes the rows that hold a read by drawing |
 | N121 | A gap or failure row after the room's newest message | ours | M2 | `TestN121_RowAfterNewestNotHeld`, `TestN121_OlderRowAboveOnlyMessageHeld` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
-| N122 | A failed room marked read past its tip C | ours | M2 | `TestN122_FailedMarkedPastCNotHeld` | open, interim; found in the M2.4b spec review, 2026-12-12; (a) decided by the user, 2026-12-12, a known limit; decide again before M3.x sends `read_message_id` |
+| N122 | A failed room marked read past its tip C | ours | M2 | `TestN122_FailedMarkedPastCNotHeld`, `TestN122_FailedReadSentOnRecovery` | closed; decided by the user again, 2026-12-22 (M3.8a2, B5): `/read` and `m` are sent at once, a read by viewing waits for the recovery |
 | N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N124 | A room asked for as private that comes back without `private: true` | upstream | M3 | `TestN124_PublicRoomNotOpened`, `TestN124_CheckAfterFollowEnds`, `TestN124_CheckEnds`, `TestN124_CheckKeepsOtherServersFollow`, `TestN124_PublicThreadNotOpened` | open, interim; found in the plan PR's spec review, 2026-12-11; interim answer: not opened, warned about, not left, M3.2a2, 2026-12-18; unchecked: a result with no valid `room_id` and a lost reply (the sidebar's lock the only sign; kept, the user), found in a2's spec review |
 | N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | (at the links slice) | open; found in the plan PR's spec review, 2026-12-11 |
@@ -280,6 +280,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N182 | A read cursor for a room the user has not joined (§3.4, §4.2.1, §4.6) | upstream | M3 | `TestN182_ServerCursorOfRoomNotJoinedIgnored` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B10): ignored on a server with `rooms`; aprond sends yours for those rooms too (read from its code, not observed) |
 | N183 | A read cursor with no `from` (§4.6) | upstream | M3 | `TestN183_ServerCursorWithoutFromIgnored` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B6): ignored; observed: aprond sends `from` (N14) |
 | N184 | A read cursor that names no message the room holds, past its newest one included (§4.6) | upstream | M3 | `TestN184_ServerCursorOfUnknownMessageTaken` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B9): taken and saved as it is; aprond refuses one that names no message of the room (read from its code, not observed) |
+| N185 | A read cursor of a user whose chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN185_InvisibleSendsNoCursor` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.8a2, B4): none is sent; `ext:settings` makes it the server's part, open is a server without it; aprond (`b9ca7aa`) relays a cursor to the whole room without looking at the status, and lists `ext:settings` only with a private-room limit: with one, it departs from the extension (read from its code, not observed) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3560,8 +3561,11 @@ the user away the whole time.
   pane, so a room is read only after the key that closes them (N97).
   Nothing is sent to the server today. M3 decides whether `idle` is sent
   before handing the terminal over.
+- The cursor half, answered 2026-12-22 (M3.8a2, brief B15): the return
+  sends no `read_message_id`. The idle half is M3.9a's.
 - Code: `internal/ui/reload.go` (`prefsEdited`).
-- Tests: `TestN107_EditorReturnIsInputButReadsNothing`.
+- Tests: `TestN107_EditorReturnIsInputButReadsNothing`,
+  `TestN107_EditorReturnSendsNoCursor`.
 
 ### N108. Does a save that adds an `upload` embed get `write_url`? (§4.8.2, §4.8.3, §4.4)
 
@@ -3889,7 +3893,11 @@ return cr|lf` or `/add-server` can never be reached from this client.
   request, so the bullet's "matches a request" applies to it by
   extension): from then it is the bullet's case of a command that
   matches what the client sends, as `/nick` is `me`, and its
-  departure ends; decide again then, with N122. `/keys` (the help) and
+  departure ends; decide again then, with N122. Decided by the user,
+  2026-12-22 (M3.8a2, brief B15): `/read` and `/read all` stay local
+  commands, never sent as a `command`; they send `activity`
+  `read_message_id` themselves, which is the case the bullet allows.
+  `/keys` (the help) and
   `/quit` (what `Ctrl+C` does) are local too, never sent as a `command`
   (M3.1b2, 2026-12-16), and `/help` is local where the server has no
   `command`, has no session (signed out) or has sent no `server` frame
@@ -4127,30 +4135,6 @@ ours: the spec leaves reading to the client.
   older row is always above it.
 - Code and tests: `internal/ui/unread.go` (`heldBack`);
   `TestN121_RowAfterNewestNotHeld`, `TestN121_OlderRowAboveOnlyMessageHeld`.
-
-### N122. A failed room marked read past its tip C (§4.3.5, §4.6)
-
-In failed mode C does not move while live records apply. `/read` or `m`
-on a failed room's failure row sets `R` to the newest message, above C,
-so the failure row lies above `R` and N120's rule no longer holds that
-room. If the connection then drops and comes back without a recovery
-(a room failed for size, N13, stays failed), messages sent meanwhile
-are never delivered and leave no row; the next live message drawn moves
-`R` across them. The same happens when a trim drops a failed room's
-messages above C after `R` passed C. Before M3.x the effect is local
-(no `read_message_id` is sent); after it, it would mark unseen messages
-read on the server.
-
-- Question (ours): (a) accept it and state the limit; (b) hold a failed
-  room again once it reconnects or is trimmed after the mark (a
-  session-side flag, or the failure row re-keyed to the new `R`); (c)
-  another rule.
-- Interim, decided by the user (2026-12-12, brief M2.4b's B13): (a), a
-  known limit, no code change: the view's rows cannot tell a live
-  message after an outage from one before it. Decide again before M3.x
-  sends `read_message_id`.
-- Code and tests: `internal/ui/unread.go` (`heldBack`, unchanged);
-  `TestN122_FailedMarkedPastCNotHeld`.
 
 ### N123. The older row holding a room with nothing missing (§4.6)
 
@@ -5403,7 +5387,61 @@ Open, interim. Not seen on a real server; found by reading.
   `TestRoomListFullListingSupersedesRelists` (the relists in flight are
   forgotten when `rooms` goes, and a late reply is dropped).
 
+### N185. A read cursor of an `invisible` user (§4.5.1, §4.6)
+
+- Facts: §4.5.1 lets a user appear offline to others with `invisible`.
+  §4.6 says servers MAY keep a user's read cursor and relay
+  `read_message_id` to the room, and names no status that stops it. A
+  cursor relayed to the room's members shows them that the user is there.
+  protocol/extensions/ext_settings.md says that, whatever the setting,
+  the server MUST NOT send the `read_message_id` of a user whose chosen
+  status is `invisible` to other users: with `ext:settings` it is the
+  server's part.
+- Question: does that hold for a server that does not list
+  `ext:settings` too, where §4.6 leaves the delivery to server policy?
+- Interim; the user's choice, 2026-12-22 (M3.8a2, brief B4): while the
+  chosen status is `invisible`, or it is asked for and not answered, none
+  is sent, `/read` included; it goes when the status changes. An unknown
+  status is not `invisible`. The choice was made before the extension's
+  rule was noted here; it also covers a server that does not follow it.
+- Read from aprond's code (`b9ca7aa`), not observed: it relays a cursor to
+  the whole room without looking at the status. It lists `ext:settings`
+  only with a private-room limit set; with one, this departs from the
+  extension, and without one it is the question above.
+- Code and tests: `invisible` in `internal/client/cursorsend.go`;
+  `TestN185_InvisibleSendsNoCursor`, `TestCursorInvisible`.
+
 ## Closed
+
+### N122. A failed room marked read past its tip C (§4.3.5, §4.6) — closed
+
+In failed mode C does not move while live records apply. `/read` or `m`
+on a failed room's failure row sets `R` to the newest message, above C,
+so the failure row lies above `R` and N120's rule no longer holds that
+room. If the connection then drops and comes back without a recovery
+(a room failed for size, N13, stays failed), messages sent meanwhile
+are never delivered and leave no row; the next live message drawn moves
+`R` across them. The same happens when a trim drops a failed room's
+messages above C after `R` passed C. Before M3.x the effect is local
+(no `read_message_id` is sent); after it, it would mark unseen messages
+read on the server.
+
+- Question (ours): (a) accept it and state the limit; (b) hold a failed
+  room again once it reconnects or is trimmed after the mark (a
+  session-side flag, or the failure row re-keyed to the new `R`); (c)
+  another rule.
+- Interim, decided by the user (2026-12-12, brief M2.4b's B13): (a), a
+  known limit, no code change: the view's rows cannot tell a live
+  message after an outage from one before it. Decide again before M3.x
+  sends `read_message_id`.
+- Closed, decided by the user again, 2026-12-22 (M3.8a2, brief B5):
+  `/read` and `m` are sent at once, a read by viewing is held and sent
+  once the room has recovered, and after a restart the saved cursor goes
+  once the room has loaded. It can cover messages of an outage that were
+  never drawn; this device counts them as read already.
+- Code and tests: `internal/ui/unread.go` (`heldBack`, unchanged),
+  `internal/client/cursorsend.go`; `TestN122_FailedMarkedPastCNotHeld`,
+  `TestN122_FailedReadSentOnRecovery`.
 
 ### N162. A thread joined while its parent is not joined (§4.2.2, §3.4, §4.2.1)
 

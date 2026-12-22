@@ -9,7 +9,7 @@ import (
 
 // Read cursors and unread counts (docs/DESIGN.md §4.5; slice M2.2f1). The
 // session keeps each room's read cursor R in memory, and takes yours from
-// the server (cursor.go; sending it is slice M3.8a2); the session saves it
+// the server (cursor.go) and sends it (cursorsend.go); the session saves it
 // (saved.go), and a tracked room's R starts at the later of the cursor the
 // last run saved (Config.Saved, N96) and the server's.
 // The UI says when a room is read (Read); the session counts what the
@@ -196,10 +196,13 @@ const maxMarks = 16
 // message the session holds for it, never back, and its counts and the
 // edited mentions of N99 clear, whether or not the room is in view or
 // the terminal attended. A room still recovering is marked up to what it
-// holds now; one holding no message, or whose R the session does not
-// hold yet, is left as it is. It never blocks; the session applies it at
-// its next turn and answers with Marked. False when it dropped the ask
-// (no room, or maxMarks asks already wait): that ask is never answered.
+// holds now; one whose R the session does not hold yet is left as it is,
+// but for a thread not opened, whose "changed" mark goes (markThreads).
+// The mark is saved, and the server is told of the newest message held,
+// also where nothing was unread (markHeld). It never blocks; the session
+// applies it at its next turn and answers with Marked. False when it
+// dropped the ask (no room, or maxMarks asks already wait): that ask is
+// never answered.
 func (s *Session) MarkRead(a MarkAsk) bool {
 	if a.Room == "" && !a.All {
 		return false
@@ -266,15 +269,19 @@ func (st *sessionState) markRead(room string) (to store.LogID, cleared, ok bool)
 	if rs == nil {
 		return 0, false, false
 	}
-	to = max(rs.r, st.store.Newest(room))
+	newest := st.store.Newest(room)
+	to = max(rs.r, newest)
 	cleared = rs.count > 0 || len(rs.edited) > 0
+	// M3.8a2 B8: the newest message held is sent, also with nothing
+	// unread, never R itself, which may name no message; markHeld says
+	// what is saved.
+	st.markHeld(room, newest) // B8 of slice M2.4b
 	if to == rs.r && !cleared {
 		return 0, false, false
 	}
 	st.note("r-read", "room", room, "from", rs.r, "to", to, "why", "mark", "count", rs.count, "edited", len(rs.edited))
 	rs.userRead(to)
 	clear(rs.edited)
-	st.saveRead(room, to) // B8 of slice M2.4b
 	return to, cleared, true
 }
 
@@ -450,6 +457,7 @@ func (st *sessionState) forgetRead(room, why string) {
 	}
 	delete(st.reads, room)
 	delete(st.cursors, room) // M3.8a1 B13: the server's goes with R
+	st.forgetSend(room)      // M3.8a2 B11
 }
 
 // restartRead forgets the R of a room that restarted on another log (N3).
@@ -654,6 +662,8 @@ func (st *sessionState) resetReads() {
 	clear(st.joined)
 	clear(st.listedRooms)
 	clear(st.cursors) // M3.8a1 B13: the previous account's
+	clear(st.send.rooms)
+	clear(st.send.pending) // M3.8a2 B11
 	// st.restarted stays: the log is the server's, not the account's, and
 	// the new account's cursor for a restarted room was saved against the
 	// old log (N96, F5). Every room's epoch changes (epoch.go).
@@ -868,6 +878,11 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 	for room := range st.cursors {
 		if _, ok := st.store.Room(room); !ok {
 			delete(st.cursors, room) // M3.8a1 B13: bounded by the rooms held
+		}
+	}
+	for room := range st.send.rooms {
+		if _, ok := st.store.Room(room); !ok {
+			st.forgetSend(room) // M3.8a2 B11: bounded by the rooms held
 		}
 	}
 	for room, rs := range st.reads {
