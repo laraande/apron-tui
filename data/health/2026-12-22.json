@@ -1,32 +1,32 @@
 {
  "date": "2026-12-22",
- "commit": "e25f4a3e0733d4134fe110399bec576a2a7b92f0",
+ "commit": "d2a6afae2515a3b503a4ac6d53b69cd4c736e49c",
  "lines": {
   "ci": 1480,
-  "docs": 54307,
-  "integration": 1288,
-  "production": 46050,
-  "testdata": 15387,
-  "testinfra": 2687,
-  "tests": 107388,
-  "tooling": 19110,
+  "docs": 54900,
+  "integration": 1422,
+  "production": 46579,
+  "testdata": 15389,
+  "testinfra": 2708,
+  "tests": 109422,
+  "tooling": 19241,
   "website": 18747
  },
  "packages": [
   {
    "path": "internal/ui",
    "code": 20362,
-   "tests": 46779
+   "tests": 46802
   },
   {
    "path": "internal/client",
-   "code": 10694,
-   "tests": 30701
+   "code": 11119,
+   "tests": 32397
   },
   {
    "path": "cmd/apron-tui",
    "code": 4747,
-   "tests": 12226
+   "tests": 12261
   },
   {
    "path": "internal/render",
@@ -35,8 +35,8 @@
   },
   {
    "path": "internal/store",
-   "code": 2158,
-   "tests": 4010
+   "code": 2167,
+   "tests": 4021
   },
   {
    "path": "internal/auth",
@@ -50,8 +50,8 @@
   },
   {
    "path": "internal/proto",
-   "code": 817,
-   "tests": 1696
+   "code": 835,
+   "tests": 1742
   },
   {
    "path": "internal/persist",
@@ -70,8 +70,8 @@
   },
   {
    "path": "internal/debuglog",
-   "code": 404,
-   "tests": 627
+   "code": 481,
+   "tests": 850
   },
   {
    "path": "internal/out",
@@ -124,8 +124,8 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 2681,
- "avg_cyclo": 5.23,
+ "funcs": 2711,
+ "avg_cyclo": 5.24,
  "hot": [
   {
    "score": 106,
@@ -144,6 +144,12 @@
    "pkg": "main",
    "func": "(*pageSignIn).wait",
    "at": "cmd/apron-tui/signin.go:723"
+  },
+  {
+   "score": 69,
+   "pkg": "client",
+   "func": "(*Session).sendCursors",
+   "at": "internal/client/cursorsend.go:381"
   },
   {
    "score": 63,
@@ -200,6 +206,12 @@
    "at": "internal/store/room.go:187"
   },
   {
+   "score": 53,
+   "pkg": "client",
+   "func": "(*Session).syncUnread",
+   "at": "internal/client/unread.go:815"
+  },
+  {
    "score": 51,
    "pkg": "ui",
    "func": "(*Shell).do",
@@ -210,12 +222,6 @@
    "pkg": "client",
    "func": "(*loop).liveRoomUpdate",
    "at": "internal/client/live.go:300"
-  },
-  {
-   "score": 50,
-   "pkg": "client",
-   "func": "(*Session).syncUnread",
-   "at": "internal/client/unread.go:805"
   },
   {
    "score": 49,
@@ -273,7 +279,7 @@
   },
   {
    "file": "internal/client/unread.go",
-   "lines": 1000
+   "lines": 1015
   },
   {
    "file": "internal/client/outbox.go",
