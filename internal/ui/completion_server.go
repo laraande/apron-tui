@@ -23,14 +23,15 @@ const (
 	compTextRaw   = 4096 // the bytes of a hint or description sanitize looks at
 )
 
-// cmdAsk is where a server's command list stands on the current
-// connection (B3, B6).
+// cmdAsk is where a server's command list stands since the server last
+// went Live, on a new connection or after a relist, or since the list was
+// dropped, if later (B3, B6, B8).
 type cmdAsk uint8
 
 const (
-	askIdle    cmdAsk = iota // not asked on this connection
+	askIdle    cmdAsk = iota // may be asked: not asked since the last Live, or the list was dropped since (B8)
 	askWaiting               // asked, no answer yet
-	askDone                  // answered, or failed (B6): not asked again on this connection
+	askDone                  // answered, or failed (B6): not asked again until the next Live or a drop (B8)
 )
 
 // cmdList is what a server keeps of its command list. rows are the built
@@ -62,18 +63,16 @@ func (c *cmdList) asking() bool { return c.ask == askWaiting && !c.have }
 // drop forgets the list and any answer still to come (B8).
 func (c *cmdList) drop() { *c = cmdList{} }
 
-// onState follows the connection's state (B6, B7): off Live, the wait
-// ends without an event and the next connection asks again; the kept
-// list stays. SignedOut drops it (B8: sign-out).
-func (c *cmdList) onState(st client.State) {
-	if st == client.SignedOut {
-		c.drop()
-		return
-	}
-	if st != client.Live {
-		c.ask = askIdle
-	}
-}
+// idle ends the wait for an answer off Live (B6, B7), on a connection that
+// ended or a relist: after the next Live it may be asked for again; the
+// kept list stays.
+func (c *cmdList) idle() { c.ask = askIdle }
+
+// idleCommandList and dropCommandList end server i's wait for its command
+// list, the second forgetting the list too.
+func (m *Shell) idleCommandList(i int) { m.servers[i].cl.idle() }
+
+func (m *Shell) dropCommandList(i int) { m.servers[i].cl.drop() }
 
 // signedIn follows a sign-in as id after previous (B7, B8): another
 // user_id than the list was given for, or than the connection before's,
@@ -95,14 +94,14 @@ func (c *cmdList) serverFrame(caps bool) {
 }
 
 // askable reports whether server s may be asked now (B3): live, signed
-// in, its latest server frame lists both capabilities, and not asked on
-// this connection.
+// in, its latest server frame lists both capabilities, and no ask since
+// the last Live or drop.
 func (s *server) askable() bool {
 	return s.cl.ask == askIdle && gateOf(s, true, gaCommandList) == vAllow && s.acct.known && s.hasCmdList
 }
 
-// askCommands asks the current room's server for its commands, at the
-// first `/` word typed on a connection or opened with Tab (B3).
+// askCommands asks the current room's server for its commands, when a `/`
+// word is typed or opened with Tab (B3), if it may be asked now (askable).
 func (m *Shell) askCommands() {
 	if len(m.servers) == 0 {
 		return

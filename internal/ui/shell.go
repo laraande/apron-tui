@@ -277,7 +277,7 @@ type server struct {
 	// be set from here (mute.go, slice M2.2h3); hasStatusKnown: a server
 	// frame came. askingFor are the rooms ("" for the pause) whose
 	// request waits for its result, or for the session to end for good
-	// (askingEnds).
+	// (endAsking).
 	hasStatus, hasStatusKnown bool
 	askingFor                 map[string]bool
 
@@ -285,7 +285,7 @@ type server struct {
 	// holds it, from the you that came back; statusKnown: the server sent
 	// one. statusList is the latest server frame's status, the optional
 	// values it takes; askingStatus: a request waits for its result, or
-	// for the session to end for good (askingEnds).
+	// for the session to end for good (endAsking).
 	status       string
 	statusKnown  bool
 	statusList   []string

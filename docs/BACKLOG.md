@@ -1901,27 +1901,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** an author whose ID looks like another user's shows the
   mark in the pane, the quote and the overlay, with a golden each.
 
-### One place that says what each session state ends
-
-- **Kind:** chore
-- **What:** six UI waits (the `/join` lines, the join follow, the
-  create checks, the command list's ask, the status asks and their
-  notice, the in-UI sign-in's follow) each end on their own list of
-  states (`createState`, `joinState`, `joinsState`, `onState`,
-  `askingEnds`, `askingNoticeEnds`, `followState`), and the account
-  changes repeat the lists (the 2026-12-20 repo health review,
-  docs/health/2026-12-20-m3.4.md, #2). What each state allows is one
-  table since fix-session-state-gate (`internal/ui/gate.go`).
-- **Proposal:** each wait gets an `end(cause)` (the connection lost,
-  signed out, closed, another account), the waits are listed in one
-  place, and `(*Shell).event` calls one step per cause.
-- **Why later:** a refactor beside the M3 slices; the waits' half of
-  the 2026-12-20 step-back review's chore, before M3.7a, whose
-  `/thread` adds a create check.
-- **Done when:** every wait ends through its `end(cause)`, its B- and
-  F-numbered tests pass unchanged, and the M2.3d hand check (the in-UI
-  sign-in's follow) passes.
-
 ### Refactors at the start of three M3 slices
 
 - **Kind:** chore
