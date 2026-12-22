@@ -143,7 +143,7 @@ Caught up through: 27c4ff8c (2026-12-21)
 ## Week of 2026-12-21
 
 - **New feature:** You can react to a message: `+` on a selected message opens a small picker with five recent emojis on `1` to `5`, or type `:` and a name, such as `:100`, to search for others. Choosing one you already gave takes it back; needs a server that allows reactions. ([#534](https://github.com/laraande/apron-tui/pull/534), [#549](https://github.com/laraande/apron-tui/pull/549))
-- **Changed:** `/invite` and `/remove` ask `y/N`, showing the user ID, when they find someone by name, so nobody named like the ID you typed is added or removed by mistake. ([#548](https://github.com/laraande/apron-tui/pull/548))
+- **Changed:** `/invite` and `/remove` ask `y/N`, showing the user ID, when they find someone by name, so nobody named like the ID you typed is added or removed by mistake. An ID that only looks like yours (`aIice` for `alice`) is marked `[≈]`, and a long one is cut to show where it differs. ([#548](https://github.com/laraande/apron-tui/pull/548))
 - **Fixed:** Editing a message with `e` no longer rewrites what you didn't touch: tabs are kept (a tab-indented code block stays indented with tabs), and hidden control characters are removed without leaving a `␛` or `◌` in the saved text, with a `hidden characters removed` note when there were any. ([#539](https://github.com/laraande/apron-tui/pull/539))
 - **Fixed:** In markdown, an unfinished escape sequence can no longer hide the text after it or disguise a look-alike web address there, whose host now shows as punycode. ([#551](https://github.com/laraande/apron-tui/pull/551))
 
