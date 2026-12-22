@@ -805,7 +805,8 @@ Per room, `R` is my read cursor, a `message_id`:
 - **A room made current without a key** (the first row at start, the last
   run's room, or the first row after the current room went) is not in view
   until a key, a click, or a FocusIn (the M2.2f mockup's decision 4B):
-  nobody chose it.
+  nobody chose it. Nor is the current room after a sign-in inside the UI
+  returns, signed in or not (slice M3.9a, docs/briefs/M3.9a.md, B12).
 - **Attended** (UX-6, V-UX-6). The client cannot see the user. It uses the two
   signals that a terminal can give, and both must hold:
   1. **Focus.** No FocusOut event since the last input or FocusIn. Focus
@@ -813,7 +814,10 @@ Per room, `R` is my read cursor, a `message_id`:
      terminal that never sent a focus event counts as focused.
   2. **Recent input.** A key, mouse, or paste event, or a FocusIn, within the
      last 5 minutes (`idle_after = "5m"` in config.toml). This is the idle
-     timer of D§8.9, with the same setting.
+     timer of D§8.9, with the same setting. The server is told only when that
+     time passes: losing focus alone is not reported, except on a connection
+     that signs in while focus is out, which is told at once (D§8.9; slice
+     M3.9a, docs/briefs/M3.9a.md, B1 and B3).
 
   The status bar says so (D§8.1): `away · not marking read · any key` once
   focus has been out for `away_after` (`"10s"`), `idle · ...` after
@@ -1152,7 +1156,9 @@ Three additions to the state:
      different one is an identity change (D§5.7);
    - drop kept statuses and mutes (§4.5.4); apply the `user` and `status`
      frames that follow;
-   - if nobody attends the terminal, send `status {idle: secs}` now (§4.5.3).
+   - with `status`, if nobody attends the terminal (focus out, or
+     `idle_after` passed), send `status {idle: secs}` now, before the listing
+     (§4.5.3; slice M3.9a, docs/briefs/M3.9a.md, B3).
 6. **List.** With `rooms`: `room_list {filter:"joined", members:true}`. The
    result is a full listing: rooms kept from an earlier connection that are not
    in `joined` are removed, with their buffers. Then recovery starts (D§6).
@@ -1283,6 +1289,12 @@ told). They are never queued or retried: mutes and
 statuses come back with each sign-in (§4.5.4), a timed mute sent late
 would end at another time, and idle belongs to one connection (§4.5.3).
 They do not count in `2 unsent`, and quitting does not ask about them.
+The idle report differs in two ways (slice M3.9a, docs/briefs/M3.9a.md;
+D§8.9). It does not wait for the server to be live: it goes once signed
+in, before the listing and while rooms are listed or recover (B3, B9).
+And refused with `retry_after`, the state it then has is sent after the
+wait (B6), since a lost `idle: false` would leave others seeing you idle
+while you type; with the same params it keeps its request `id` (§1.2).
 
 Each entry records the `user_id` it was made under, its request `id`, and when
 its frame was **written** to a socket, if ever.
@@ -2443,7 +2455,7 @@ fixture that depends on one of these is skipped in the test, with this reason
 
 | Profile | apron-tui | Why | Fixtures affected |
 |---|---|---|---|
-| `auth`, the listing, and the resumes are sent back to back | Waits for the `auth` result, then lists, then recovers | A simple `denied` path; one identity check before any listing (D§5.7) | `auth-barrier`, `reconnect-history`, `room-list-delta` |
+| `auth`, the listing, and the resumes are sent back to back | Waits for the `auth` result, then lists, then recovers | A simple `denied` path; one identity check before any listing (D§5.7) | `auth-barrier`, `reconnect-history`, `room-list-delta`, `sign-in` |
 | The listing uses `latest_log_id` on a token resume | Always a full listing | A server may ignore the filter | `room-list-delta` |
 | Overtaken, or a floor past `C`: rebuild by paging forward from `F` | Clear, then load the newest page; older pages on demand | No page cap could hold otherwise; §4.3.5 allows either start without a checkpoint (N20) | `history-boundaries` (case `overtaken-checkpoint` of `history.json` is checked for the clear and the new floor, not for `rebuild_from`) |
 | After a failure, the next room record frame rebuilds | Resumes from `C`, which includes the pages applied before the failure (I2d, N67) | `C` is still a true checkpoint (I1), so nothing needs to be fetched twice | `history-recovery-failure` |
@@ -2473,18 +2485,24 @@ in `TestReconnectHistoryOurOrder`, and `core-session` waits for typing
 and the notices state); the saves,
 `react`, room operations, `command`, `loadRoom` and `loadOlder` (slice
 M3.7a1, docs/briefs/M3.7a1.md), and the
-`users` and `members` state (M3); `status` (its idle cases in M3, with the idle report), `mute`, and `seen` (M4). A
+`users` and `members` state (M3); `status` (its idle cases run since slice
+M3.9a, docs/briefs/M3.9a.md), `mute`, and `seen` (M4). A
 fixture that needs nothing missing but is skipped, or one that is skipped
 without a reason, fails the test.
 
-Five of the 21 session fixtures are skipped for these reasons (`auth-barrier`,
-`reconnect-history`, `room-list-delta`, `history-boundaries`,
-`history-recovery-failure`). So that a skip drops no coverage, the assertions
-of each that do not depend on the deviation are ported to `fakeserver`
-scripts (V-P-10). In particular `reconnect-history` is the shared test of a
-new guest identity after a reconnect with a full listing (P-M4, P-M5): its
-identity, listing, and checkpoint assertions run as a fakeserver scenario in
-M2, with our frame order.
+Seven of the 21 session fixtures are skipped for a deviation in the table
+above (`auth-barrier`, `reconnect-history`, `room-list-delta`,
+`history-boundaries`, `history-recovery-failure`, `request-errors`,
+`sign-in`). So that a skip drops no coverage, the assertions of each that do
+not depend on the deviation are ported to `fakeserver` scripts (V-P-10). In
+particular `reconnect-history` is the shared test of a new guest identity
+after a reconnect with a full listing (P-M4, P-M5): its identity, listing, and
+checkpoint assertions run as a fakeserver scenario in M2, with our frame
+order. `request-errors` runs its sends and its edit as
+`TestRequestErrorsSends`. `sign-in` runs in our order as `TestSignInOurOrder`,
+without the `status`, `avatar` and `roles` of a user: M4, which keeps them for
+the member list, adds them to that test (dropped at each sign-in, §4.5.4; a
+complete `you` replaces them, §3.3).
 
 ---
 
@@ -4324,7 +4342,7 @@ Mentions (§3.5.5, A.3; decision 8):
 | Send typing | `activity {room_id, typing: 8}` when a draft starts, again every 6 s while it changes; `typing: 0` on send, clear, or room switch (§4.6). Not sent for a draft that starts with a single `/`. | `activity` | Nothing sent |
 | Show typing | Incoming `activity` with `typing > 0`, **not from me** (another connection of mine echoes it): show for that many seconds, at most 30 (D§9.8), or until a message from that user arrives; `0` stops (§4.6). Only for the room in view. `alice, bob and 2 others are typing…` | `activity` | Not shown |
 | Read cursor | D§4.5 | `activity`, and not `read_cursors: false` | Local only |
-| Idle | After 5 minutes without input (configurable): `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5). A new connection starts attended, so the report is sent again after a reconnect. `tail` and `pipe` send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
+| Idle | Built in slice M3.9a (docs/briefs/M3.9a.md). After `idle_after` (5 minutes) without input: `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5); losing focus alone is not reported. A new connection starts attended: one that signs in while nobody attends (focus out, or idle) is told right after the sign-in, before the listing. One request at a time per server, the latest state; refused with `retry_after` it is sent after the wait (five refusals in a row stop it until the state changes), and another error or no answer in 30 s is not asked again. An editor or a sign-in that holds the terminal sends no new idle report, and its return is input. `tail` (M4) and `pipe` (M5) send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
 | Member list | The room's `description` above the list (spec 4.2; M4); members from `members` plus memberships (§4.2.2); status from kept user objects: `online`, `idle`, `dnd`, `offline`, unknown values as written, `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4); `member_count` when truncated | `rooms`; status needs `status` | Senders seen in the room; no status |
 
 ### 8.10 Embeds
@@ -6295,12 +6313,13 @@ Recovery is built and proven headless first, then the shell on top.
   `edit`, a message moves to another room the user can see: a save with the
   new `room_id` that resends `body` and `reply_to` from the latest snapshot
   and sends no `ext` (spec 4.4) [P-m7].
-- With `status`, the UI reports idle (spec 4.5.3, D§8.9, N107):
-  `status {idle: <seconds since the last input>}` once nobody attends, and
-  `idle: false` at the next input. A new connection starts attended; one
-  that opens while nobody attends sends the idle report at once. A report
-  is never queued or retried, and an error changes nothing. Without
-  `status`, nothing is sent.
+- With `status`, the UI reports idle (spec 4.5.3, D§8.9, N107; built in
+  slice M3.9a, docs/briefs/M3.9a.md): `status {idle: <seconds since the last
+  input>}` once `idle_after` passes without input, not on a loss of focus
+  alone, and `idle: false` at the next input. A new connection starts
+  attended; one that opens while nobody attends sends the idle report at
+  once. A report refused with `retry_after` is followed by the state after
+  the wait; another error changes nothing. Without `status`, nothing is sent.
 - A key copies a link to the room or to a message in its `https` form
   (spec A.4). Its `server` is the address without its query, which may
   carry a secret (D§8.13; interim, N125), and it never holds a `token`. `/log`

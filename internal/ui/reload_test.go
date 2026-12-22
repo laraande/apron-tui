@@ -190,7 +190,7 @@ func TestPrefsReloadUpEditsLast(t *testing.T) {
 		o.UpEditsLast, o.Prefs = true, p
 		return PrefsReload{Opts: o}
 	}
-	m := prefsShell(reloadable(next), 100, 40)
+	m := prefsShell(reloadable(next), 100, 42)
 	if m.opts.UpEditsLast {
 		t.Fatal("on at the start")
 	}

@@ -667,8 +667,18 @@ your rooms. The status bar says `away · not marking read · any key` (or `idle
 · ...`); any key, a tap or the wheel, or coming back to the window, ends it,
 also where a tap or the wheel does nothing else.
 
+After `idle_after` without a key or the mouse, apron-tui also tells the server
+that you are idle, so others may see you idle and the server may notify your
+other devices; what ends it on screen ends it there too. You are reported idle
+also while your status is invisible, but not while the editor of the
+Preferences or a sign-in inside apron-tui is open. A connection made while the
+terminal is out of focus is reported idle at once. There is no setting to turn
+it off.
+
 A room that became current without a key (at start, or when the room you were
-in went away) is not marked read until you press one or use the mouse.
+in went away) is not marked read until you press one or use the mouse. The
+same goes for the current room when you come back from a sign-in inside
+apron-tui, also one that failed or that you cancelled.
 
 ### Earlier messages and gaps
 
@@ -1180,11 +1190,19 @@ but Rex) get nothing; the marks in the sidebar stay. This is on by default.
 
 If you turn it on (`notify = ["status", "bell"]` in `config.toml`), apron-tui
 rings the terminal's bell for the same messages, unless that room is on screen
-while you use the terminal (while you are away or idle, it rings for the room
-on screen too). What arrived while you were disconnected, and the messages of
-a room you are added to, ring once. It rings at most once a room in 10
-seconds, and once a second overall. Pausing notifications, `dnd`, and mutes
-silence it as they do the record.
+while you use the terminal. It rings for the room on screen too:
+
+- while you are away or idle;
+- while the help, the Preferences, the server panel, the room switcher, the
+  input history or a message viewed as text (`v`) is open;
+- when that room became current without a key, or you came back from a sign-in
+  inside apron-tui (also one that failed or that you cancelled), until you
+  press a key, use the mouse or come back to the window.
+
+What arrived while you were disconnected, and the messages of a room you are
+added to, ring once. It rings at most once a room in 10 seconds, and once a
+second overall. Pausing notifications, `dnd`, and mutes silence it as they do
+the record.
 
 ### Pausing and muting
 

@@ -718,15 +718,15 @@ Decisions agreed with the slice list (2026-12-22), for a: only
 `idle_after` without input reports idle, not the loss of focus alone,
 but a new connection that starts with nobody attending is reported at
 once (spec 4.5.3); reported while your status is `invisible` too;
-nothing is sent while the editor of the Preferences is open, and its
-return counts as input, and so for a sign-in from inside the UI; a
-report refused with `retry_after` is sent
-after the wait, as things are then; nothing new on screen, and no
-setting: the guide says it.
+no new idle report is sent while the editor of the Preferences is open
+(one owed from before still goes), and its return counts as input, and
+so for a sign-in from inside the UI; a report refused with `retry_after`
+is sent after the wait, as things are then; nothing new on screen, and
+no setting: the guide says it.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a** idle status | First commit: refactor #3 (`fitStatus` as a list of parts; BACKLOG, "Refactors at the start of three M3 slices"). With `status`: `status {idle: <seconds since the last input>}` after `idle_after` without input, `idle: false` at the next; at once on a new connection that starts unattended; after a `retry_after`, the state as it is then; the return from the editor counts as input, sends `idle: false` only where the server was told idle, and reads nothing (N107), as does the return from a sign-in inside the UI; also while `invisible`; the guide says that others see it. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | in progress (m3/idle-status) | |
+| **a** idle status | First commit: refactor #3 (`fitStatus` as a list of parts). With `status`: `status {idle: <seconds since the last input>}` after `idle_after` without input (losing focus alone is not reported), `idle: false` at the next; at once on a new connection that starts unattended; after a `retry_after`, the state as it is then, and after another error or no answer only the next change; no new report while an editor or a sign-in holds the terminal, whose return counts as input, sends `idle: false` only where the server was told idle, and reads nothing (N107); also while `invisible`; `tail` sends none yet; the guide says that others see it. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | in review; brief `docs/briefs/M3.9a.md`; closes item 16 [N107], item 19 (`status.json`'s idle cases) | #578 |
 | **b** typing | After a. Typing sent and shown, never your own echo; shown as a status bar part, the first dropped when narrow; always sent, no setting. Mockup first | item 1 (the typing rows of DESIGN §8.9); [P-n6] (typing echo); item 19 (`core-session.json`'s typing) | planned | |
 
 ## Planned: M3.10 to M3.11

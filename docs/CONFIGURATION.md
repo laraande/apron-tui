@@ -32,8 +32,8 @@ idle_after = "15m"
 - `away_after`: how long after the terminal loses focus the status bar
   says `away`. The default is `"10s"`.
 - `idle_after`: how long without a key or the mouse the terminal stays
-  in use; after that, the room on screen is no longer marked read. The
-  default is `"5m"`.
+  in use; after that, the room on screen is no longer marked read, and
+  others may see you idle. The default is `"5m"`.
 - `return_key`: what Return does. `"cr"`, the default: Return sends and
   `Ctrl+J` makes a new line (not in a thread's title: [A thread from a
   message](GUIDE.md#a-thread-from-a-message-t)). `"lf"` is for a terminal

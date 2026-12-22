@@ -281,6 +281,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N183 | A read cursor with no `from` (§4.6) | upstream | M3 | `TestN183_ServerCursorWithoutFromIgnored` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B6): ignored; observed: aprond sends `from` (N14) |
 | N184 | A read cursor that names no message the room holds, past its newest one included (§4.6) | upstream | M3 | `TestN184_ServerCursorOfUnknownMessageTaken` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B9): taken and saved as it is; aprond refuses one that names no message of the room (read from its code, not observed) |
 | N185 | A read cursor of a user whose chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN185_InvisibleSendsNoCursor` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.8a2, B4): none is sent; `ext:settings` makes it the server's part, open is a server without it; aprond (`b9ca7aa`) relays a cursor to the whole room without looking at the status, and lists `ext:settings` only with a private-room limit: with one, it departs from the extension (read from its code, not observed) |
+| N186 | What a connection that starts unattended reports as `idle` (§4.5.3) | upstream | M3 | `TestN186_FocusOutAtSignInCountsFromLastInput` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9a, B3): the seconds since the last input, also where only focus is out; not observed on a real server |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5410,6 +5411,27 @@ Open, interim. Not seen on a real server; found by reading.
   extension, and without one it is the question above.
 - Code and tests: `invisible` in `internal/client/cursorsend.go`;
   `TestN185_InvisibleSendsNoCursor`, `TestCursorInvisible`.
+
+### N186. What a connection that starts unattended reports as `idle` (§4.5.3)
+
+- Facts: §4.5.3 says `idle` is "the number of seconds since attention
+  stopped". A client that waits before it reports "SHOULD send the seconds
+  since the last input"; clients "do not wait on a connection that starts
+  unattended", and for that one no other number is named. Servers may push
+  for mentions since the time that `idle` reports (§4.9.3).
+- Question: where the terminal lost focus after the last input, does such
+  a connection report the seconds since the last input, or since the focus
+  left?
+- Interim; the user's choice, 2026-12-22 (M3.9a, brief B3): since the last
+  input, as for every other report.
+- The consequence: last key 250 s ago, focus lost 10 s ago, a reconnect now
+  reports 250. A server may then push a mention of the 240 s between, which
+  was on screen and marked read.
+- Smaller, the same section: §4.5.1 speaks of "a server without `idle`",
+  and nothing says how a client learns that, or what such a server answers.
+  Here a report it refuses is not asked again (brief B7).
+- Code and test: `idleStep` in `internal/client/idle.go`;
+  `TestN186_FocusOutAtSignInCountsFromLastInput`.
 
 ## Closed
 
