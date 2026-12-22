@@ -423,8 +423,9 @@ type Shell struct {
 	// people stands in for the session's People, the index /invite and
 	// /remove look a person up in (slice M3.2a5).
 	people func(i int) *client.PeopleIndex
-	// createChecks are the /create-private rooms that wait for their row
-	// to be checked for private: true (create.go, B6).
+	// createChecks are the /create-private rooms, and the /thread ones
+	// asked for as private, that wait for their row to be checked for
+	// private: true (create.go, B6).
 	createChecks []pubCheck
 	// createdSay is the `created #x` of a create's follow that ended after
 	// its result (endFollow), said at the end of the same update (B5).

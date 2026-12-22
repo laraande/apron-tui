@@ -542,7 +542,7 @@ func TestCommandKeptBackUntilM4(t *testing.T) {
 // (/leave became local in slice M3.1d2: leave_test.go; /join in slice
 // M3.1d3: join_test.go).
 func TestCommandLaterNamesGoToServer(t *testing.T) {
-	for _, w := range []string{"/thread x", "/members", "/log", "/server title x"} {
+	for _, w := range []string{"/members", "/log", "/server title x"} {
 		m, s := outShell(Options{}, 100, 30)
 		m.draft = []rune(w)
 		keys(m, "enter")
@@ -586,7 +586,7 @@ func TestHelpListsLocalCommands(t *testing.T) {
 			t.Errorf("%s is not listed: %q", w, cmds)
 		}
 	}
-	for _, w := range []string{"/nick", "/mute", "/unmute", "/status", "/join", "/create", "/create-private", "/leave", "/rename", "/topic", "/invite", "/remove"} {
+	for _, w := range []string{"/nick", "/mute", "/unmute", "/status", "/join", "/create", "/create-private", "/thread", "/leave", "/rename", "/topic", "/invite", "/remove"} {
 		if !slices.Contains(cmds, w) {
 			t.Errorf("%s is not listed (M3.1b3, B12; M3.1d2, B9): %q", w, cmds)
 		}

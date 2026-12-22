@@ -112,6 +112,8 @@ const (
 	actMove
 	// React to a message (slice M3.6a2): + on a selected message.
 	actReact
+	// /thread (slice M3.7a1).
+	actThread
 )
 
 // scope is where a key has its binding.
@@ -263,6 +265,7 @@ func init() {
 		actJoin:          (*Shell).joinLine,
 		actCreate:        (*Shell).createLine,
 		actCreatePrivate: (*Shell).createPrivateLine,
+		actThread:        (*Shell).threadLine,
 		actLeave:         (*Shell).leaveLine,
 		actRename:        (*Shell).renameLine,
 		actTopic:         (*Shell).topicLine,
@@ -383,6 +386,8 @@ var bindings = []row{
 	// Make a room (slice M3.2a2, B11): local with rooms, N116.
 	{act: actCreate, name: "Make a room", commands: []string{"/create"}, works: true, help: "Make a room: /create <title>", fallback: falls(fallRooms, "/create")},
 	{act: actCreatePrivate, name: "Make a private room", commands: []string{"/create-private"}, works: true, help: "Make a private room: /create-private <title>", fallback: falls(fallRooms, "/create-private")},
+	// Start a thread of the room in view (slice M3.7a1, B11).
+	{act: actThread, name: "Start a thread", commands: []string{"/thread"}, works: true, help: "Start a thread in this room: /thread <title>", fallback: falls(fallRooms, "/thread")},
 	// Leave the room in view (slice M3.1d2, B1): a private room asks first.
 	{act: actLeave, name: "Leave the room", commands: []string{"/leave"}, works: true, help: "Leave this room or thread: /leave", fallback: falls(fallRooms, "/leave")},
 	// Rename the room, set its topic (slice M3.2a3, B14): local with

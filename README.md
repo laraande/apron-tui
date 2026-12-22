@@ -165,7 +165,8 @@ your replies and your reactions. What it has:
   `/mute` and `/unmute` (below; on a server whose server frame lists no
   `status` but that takes commands, these three go to the server as
   commands instead), `/join`, `/leave`, `/create`, `/create-private`,
-  `/rename`, `/topic`, `/invite` and `/remove` (below), and `/set return lf`
+  `/thread`, `/rename`, `/topic`, `/invite` and `/remove` (below), and
+  `/set return lf`
   (and `/set return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
@@ -189,8 +190,8 @@ your replies and your reactions. What it has:
   `› /help` while it waits. With no answer 30 seconds after it was
   sent, once the server has been heard from since it was sent, it is
   dropped, as are
-  `/join`, `/leave`, `/create`, `/create-private`, `/rename`, `/topic`,
-  `/invite` and `/remove` (below), which have no row either: the bar
+  `/join`, `/leave`, `/create`, `/create-private`, `/thread`, `/rename`,
+  `/topic`, `/invite` and `/remove` (below), which have no row either: the bar
   says `/join #ops: dropped, no reply in 30 s; the server may still do
   it; it is in the input history`, and a command with no room gets
   `(no room) › /help — dropped, no reply in 30 s` in the server log.
@@ -253,8 +254,8 @@ your replies and your reactions. What it has:
   (`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`,
   `/nick`), `/upload`, `/notify` or `/set return` is not listed;
   `/help`, `/status`, `/mute`, `/unmute`, `/join`, `/create`,
-  `/create-private`, `/leave`, `/rename`, `/topic`, `/invite` and
-  `/remove` show once, as apron-tui's;
+  `/create-private`, `/thread`, `/leave`, `/rename`, `/topic`,
+  `/invite` and `/remove` show once, as apron-tui's;
   other forms, such as `/set` and `/help topics`, are listed. A
   name with characters that cannot be typed safely is marked `[≈]`
   (`[~=]` with `--ascii`) and `Enter` on it inserts nothing. `Enter` on
@@ -426,9 +427,30 @@ your replies and your reactions. What it has:
   created`, one that has no private rooms `<server> has no private
   rooms: nothing created`. If the server makes a `/create-private` room
   public, the room is not opened, and the bar warns `#vault was created
-  public on <server>; not opened (/leave leaves it)`. On a server without
-  rooms the line goes to the server as a command, or the bar says
-  `<server> has no rooms`. `//create` sends a message.
+  public on <server>; not opened: open it and /leave`
+  (`/leave` leaves the room in view). On a server without rooms the line
+  goes to the server as a command, or the bar says `<server> has no
+  rooms`. `//create` sends a message.
+- **Starting a thread, `/thread`:** `/thread Deploy` makes a thread
+  titled `Deploy` under the room in view and opens it, nested under its
+  room in the sidebar. From a thread, the new thread goes under that
+  thread's room, beside it; if you have not joined that room, the new
+  thread is listed as a room of its own, and the bar shows the room's ID
+  for its name. A leading `#` stays (`/thread #412 fails`).
+  A thread is private when the room or thread in view is, or any room
+  above it that you have joined. With no title, or one that shows
+  nothing in a thread's name (only `🔒` or `🔕`, or only invisible
+  characters), it says `/thread <title>`, with no room in view `no room
+  to start a thread in`, and nothing is sent. It waits in the outbox
+  behind the room's unsent messages, and the bar says `creating #general ›
+  Deploy…`, counted in `1 unsent`; it opens and reports errors as
+  `/create` does (`could not create #general › Deploy: <why>`; a server
+  that cannot make threads says `<server> cannot create threads: nothing
+  created`, or `<server> cannot create a private thread here: nothing
+  created`). If the server makes a private thread public, it is not
+  opened, and the bar warns as for `/create-private`. On a server
+  without rooms the line goes to the server as a command, or the bar
+  says `<server> has no rooms`. `//thread` sends a message.
 - **Renaming a room and setting its topic, `/rename` and `/topic`:**
   `/rename vault` (or `/rename #vault`) sets the title of the room or
   thread in view, and `/topic pager rota` its topic (the room's

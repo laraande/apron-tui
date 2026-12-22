@@ -18,7 +18,7 @@ func TestCommandTableRuns(t *testing.T) {
 		{"/reconnect", actReconnect}, {"/add-server", actAddServer},
 		{"/keys", actHelp}, {"/help", actHelp}, {"/quit", actQuit},
 		{"/nick", actNick}, {"/status", actStatus}, {"/mute", actMute}, {"/unmute", actMute},
-		{"/join", actJoin}, {"/leave", actLeave},
+		{"/join", actJoin}, {"/leave", actLeave}, {"/thread", actThread},
 	} {
 		r := commandRow(c.word)
 		if r == nil || r.act != c.act || r.run == nil {
@@ -40,7 +40,7 @@ func TestCommandTableRuns(t *testing.T) {
 			seen[w] = r.act
 		}
 	}
-	for _, w := range []string{"/motd", "/thread", "/members", "/log", "/server", "/readx", "/"} {
+	for _, w := range []string{"/motd", "/members", "/log", "/server", "/readx", "/"} {
 		if commandRow(w) != nil {
 			t.Errorf("%s has a row that runs", w)
 		}
@@ -133,7 +133,7 @@ func TestCommandFallbackWalk(t *testing.T) {
 	want := map[string]fallback{
 		"/add-server": fallNone, "/keys": fallNone, "/mouse": fallNone, "/nick": fallNone,
 		"/quit": fallNone, "/read": fallNone, "/reconnect": fallNone,
-		"/create": fallRooms, "/create-private": fallRooms, "/invite": fallRooms,
+		"/create": fallRooms, "/create-private": fallRooms, "/invite": fallRooms, "/thread": fallRooms,
 		"/join": fallRooms, "/leave": fallRooms, "/remove": fallRooms,
 		"/rename": fallRooms, "/topic": fallRooms,
 		"/mute": fallStatus, "/status": fallStatus, "/unmute": fallStatus,
