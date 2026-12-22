@@ -276,6 +276,22 @@ class RedTest(Repo):
         self.assertIn("RED TestTypo: did not run", r.stdout)
         self.assertIn("RED TestA: fails", r.stdout)
 
+    def red_in(self, body):
+        self.write("pkg/a_test.go", 'package pkg\n\nimport "testing"\n\n' + body)
+        self.commit("brief")
+        return fix_lane.red_in(self.wt, ["TestA"])
+
+    def test_a_test_that_hangs_is_red(self):
+        # Go prints no `--- FAIL` line for a test its timeout stops.
+        self.addCleanup(setattr, fix_lane, "RED_TIMEOUT", fix_lane.RED_TIMEOUT)
+        fix_lane.RED_TIMEOUT = "1s"
+        v, bad, tail = self.red_in('func TestA(t *testing.T) { t.Run("sub", func(t *testing.T) { select {} }) }\n')
+        self.assertEqual((v, bad), ({"TestA": "fail"}, None), tail)
+
+    def test_output_that_is_not_utf8(self):
+        v, bad, _ = self.red_in('func TestA(t *testing.T) { t.Fatal("\\xff\\xfe") }\n')
+        self.assertEqual((v, bad), ({"TestA": "fail"}, None))
+
     def test_a_moved_test_passes_only_on_a_resume(self):
         pin = self.brief_with_red_test()
         self.fix()
@@ -314,6 +330,12 @@ class VerdictsTest(unittest.TestCase):
         self.assertEqual(fix_lane.verdicts(built, ["TestA"], {"TestA": ["example.com/x/other"]}), {"TestA": "none"})
         self.assertEqual(fix_lane.verdicts(built, ["TestA"], {"TestA": ["example.com/x/pk"]}), {"TestA": "none"})
         self.assertEqual(fix_lane.verdicts(built, ["TestA"]), {"TestA": "none"})
+        # Stopped by the timeout: the tests still running, not one that
+        # finished before, nor one whose name only starts the same.
+        hung = ("=== RUN   TestP\n--- PASS: TestP (0.00s)\n=== RUN   TestA\npanic: test timed out after 1s\n"
+                "\trunning tests:\n\t\tTestA (1s)\n\t\tTestB/sub_1 (1s)\n\ngoroutine 1 [running]:\n\t\tTestQ (1s)\n")
+        self.assertEqual(fix_lane.verdicts(hung, ["TestA", "TestB", "TestP", "Test", "TestQ"]),
+                         {"TestA": "fail", "TestB": "fail", "TestP": "pass", "Test": "none", "TestQ": "none"})
 
 
 class CliTest(unittest.TestCase):

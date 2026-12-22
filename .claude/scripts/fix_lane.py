@@ -46,6 +46,9 @@ import time
 REV = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/~^-]*$")
 TEST = re.compile(r"^Test[A-Z0-9_]\w*$")
 ZERO = "0" * 40
+# go test's own limit for one package's tests, builds not counted: a
+# reproducing test may be red because it hangs.
+RED_TIMEOUT = "120s"
 
 
 class UsageError(Exception):
@@ -173,13 +176,16 @@ def git(wt, *args, extra_env=None, check=True):
 def verdicts(output, tests, pkgs=None):
     """Each test's result in `go test -v` output: fail, build, pass or none.
     A build failure counts only in a package that holds the test (pkgs:
-    test -> import paths)."""
+    test -> import paths). A test still running when go test's timeout
+    ended its package fails: Go lists it, without a `--- FAIL` line."""
     pkgs = pkgs or {}
+    hung = "".join(re.findall(r"(?m)^panic: test timed out after .*\n\s+running tests:\n((?:\t\t.*\n)*)", output))
     out = {}
     for t in tests:
         built = any(re.search(r"(?m)^FAIL\s+%s\s+\[(?:build|setup) failed\]" % re.escape(p), output)
                     for p in pkgs.get(t, []))
-        if re.search(r"(?m)^\s*--- FAIL: %s(?:\s|$)" % re.escape(t), output):
+        if (re.search(r"(?m)^\s*--- FAIL: %s(?:\s|$)" % re.escape(t), output)
+                or re.search(r"(?m)^\t\t%s[/ ]" % re.escape(t), hung)):
             out[t] = "fail"
         elif re.search(r"(?m)^\s*--- PASS: %s(?:\s|$)" % re.escape(t), output):
             out[t] = "pass"
@@ -257,12 +263,13 @@ def red_in(checkout, tests):
     """Runs the reproducing tests in a checkout at its HEAD (also rebase.py's,
     at a rebased brief commit, and check_brief.py --staged's, at the commit
     about to be made). Returns (verdicts, the tests not red or None
-    when all are, the output's tail): red is each failing, or its package
-    not building."""
+    when all are, the output's tail): red is each failing (one that hangs
+    past RED_TIMEOUT too), or its package not building."""
     submodules(checkout)
     pkgs = packages(checkout, tests)
-    r = subprocess.run(["go", "test", "-count=1", "-v", "-run", "^(%s)$" % "|".join(tests), "./..."],
-                       cwd=checkout, capture_output=True, text=True, env=env())
+    # A test may print any bytes.
+    r = subprocess.run(["go", "test", "-count=1", "-v", "-timeout", RED_TIMEOUT, "-run", "^(%s)$" % "|".join(tests), "./..."],
+                       cwd=checkout, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env())
     output = r.stdout + r.stderr
     v = verdicts(output, tests, pkgs)
     bad = [t for t in tests if v[t] not in ("fail", "build")]
