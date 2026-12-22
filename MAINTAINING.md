@@ -154,6 +154,10 @@ The maintainer merges; nobody merges their own PR.
   green PRs can still break `main` together without a conflict (a new
   check and a file it refuses); the CI run on `main` after each merge
   catches that, and a red `main` is fixed before anything else merges.
+- **HISTORY.md's standing PR** (a `docs/history-nightly-<date>` branch)
+  is a nightly job's: each night adds the entries of what merged since.
+  Merge it whenever its entries read right; the next night with an entry
+  to add opens a new one. The job's rules are at the top of HISTORY.md.
 - **After a merge**, the session that did the work ends with its
   handoff, and GitHub deletes the branch.
 

@@ -86,8 +86,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
   `chore/<topic>` (tooling), `docs/<topic>` (docs only).
 - Commit layout, checked before opening a PR: one commit per feature or
   fix, each with its code, tests and docs, and each passing `go test ./...`
-  on its own. The NOTES.md Tracker may be one `docs(notes)` commit at the end,
-  and the HISTORY.md entry one `docs(history)` commit after it.
+  on its own. The NOTES.md Tracker may be one `docs(notes)` commit at the end.
+  Only the nightly job adds HISTORY.md entries: a PR proposes its own in its
+  description.
   Fixes from the reviews are folded into their commits before the PR
   opens, or before the branch is pushed (a tooling or docs branch
   pushed as its claim counts as opened); fixes after that are new

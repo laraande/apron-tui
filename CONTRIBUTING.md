@@ -301,7 +301,9 @@ Open the PR from your branch; the maintainer merges it. Nobody merges
 their own. The description opens with a plain **Why** and **What this
 PR does**, written for a reader without the project's history (no
 internal labels there; they go in the detail below); the full layout
-is in the `pr-ready` skill, step 5.
+is in the `pr-ready` skill, step 5. Don't add an entry to `HISTORY.md`:
+propose it in the description (the `pr-ready` skill, step 4), and a
+nightly job adds it after the merge.
 
 What CI runs depends on what the PR changes:
 
