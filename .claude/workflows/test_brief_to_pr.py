@@ -214,10 +214,30 @@ class BriefToPr(unittest.TestCase):
             self.assertIn("`skipped", p)
         self.assertEqual(out["result"]["build"]["undone"], ["C8", "C11"])
 
+    def test_an_undone_entry_with_more_than_its_id_still_counts(self):
+        build = dict(BUILD, undone=["`C8`", "C11 (hc x.hc): do this"])
+        p = self.call(self.run_script(FIX_ARGS, clean(build=build)), "checks")["prompt"]
+        self.assertIn("left C8, C11 undone", p)
+        self.assertNotIn("do this", p)
+
+    def test_the_checks_fixers_undone_list_replaces_the_builds(self):
+        # It can leave out an item the build forgot to list, or build one.
+        for listed, want in (["C9"], "left C9 undone"), ([], None):
+            out = self.run_script(FIX_ARGS, clean(
+                build=dict(BUILD, undone=["C8"]), checks=[{"__seq": 1}, RED, GREEN],
+                **{"fix checks": dict(FIXED, undone=listed)}))
+            self.assertIn("The build's list: C8", self.call(out, "fix checks")["prompt"])
+            first, second = [c["prompt"] for c in out["calls"] if c["label"] == "checks"]
+            self.assertIn("left C8 undone", first)
+            if want:
+                self.assertIn(want, second)
+            else:
+                self.assertNotIn("undone", second)
+
     def test_checks_skip_nothing_when_no_item_is_undone(self):
         # A build resumed from before the field has none; an entry that is not
         # an item id is not put in the prompt.
-        for build in (BUILD, dict(BUILD, undone=[]), dict(BUILD, undone=["all of them", "C8; x", 8])):
+        for build in (BUILD, dict(BUILD, undone=[]), dict(BUILD, undone=["all of them", 8])):
             p = self.call(self.run_script(FIX_ARGS, clean(build=build)), "checks")["prompt"]
             self.assertNotIn("undone", p)
             self.assertNotIn("skipped", p)
