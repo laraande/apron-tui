@@ -24,7 +24,9 @@ How work is built and merged: `docs/PROCESS.md`.
   - Code that implements an interim answer cites it in a comment (`// N24: ...`).
   - Pin each interim answer with a test named `TestNxx_<behavior>` and put the
     test name in the Tracker row when it's written.
-  - New ambiguity → new entry (next free number, never renumber) + Tracker row.
+  - New ambiguity → new entry (the number `python3 -I -B
+    .claude/scripts/notes_numbers.py next` prints; never renumber one that is
+    on main) + Tracker row.
   - Every increment PR: update the Tracker (tests, `observed:` evidence from
     apron-go/11 and the demo for *observe* rows, new rows) and list the changes
     in the PR description.

@@ -175,7 +175,9 @@ are):
   have; each is the Source of some item.
 - **Checklist**: an item with Source `Reproducing test` and `test`
   evidence (fails at the brief commit, passes at HEAD); when a
-  reproducing test pins a spec question (`TestNxx_...`), an item with
+  reproducing test pins a spec question (`TestNxx_...`; a new
+  question's number: `python3 -I -B .claude/scripts/notes_numbers.py
+  next`), an item with
   `notes Nxx` evidence (the NOTES entry and its Tracker row name the
   test, in the PR's `docs(notes)` commit), and the Code section says
   so; no `plan` item (no

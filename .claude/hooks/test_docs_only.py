@@ -478,6 +478,8 @@ class MarkReadyTest(unittest.TestCase):
         files[".claude/hooks/mark-ready.sh"] = read(MARK_READY)
         files[".claude/hooks/md_line_length.py"] = read(os.path.join(HERE, "md_line_length.py"))
         files[".claude/hooks/commit_trailers.py"] = read(os.path.join(HERE, "commit_trailers.py"))
+        for name in ("notes_numbers.py", "printsafe.py"):
+            files[".claude/scripts/" + name] = read(os.path.join(HERE, "..", "scripts", name))
         self.repo = Repo(root, {})
         self.repo.git("switch", "-q", "main")
         self.repo.write(files)
@@ -642,6 +644,19 @@ class MarkReadyTest(unittest.TestCase):
         self.assertIn("is origin/main a ref?", r.stderr)
         self.assertEqual(calls, [])
         self.assertIsNone(marked)
+
+    def test_a_notes_number_on_two_entries_marks_nothing_on_either_path(self):
+        text = "### N1. One\n\n### N1. Another\n"
+        for files in ({"NOTES.md": text}, {"NOTES.md": text, "main.go": "package x\n"}):
+            with self.subTest(files=sorted(files)):
+                self.repo.git("reset", "-q", "--hard", "origin/main")
+                self.repo.write(files)
+                self.repo.commit("notes")
+                r, calls, marked = self.mark()
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("N1 is on two entries", r.stderr)
+                self.assertEqual(calls, [])
+                self.assertIsNone(marked)
 
     def test_a_long_added_md_line_marks_nothing_on_either_path(self):
         long = "word " * 20 + "\n"

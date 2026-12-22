@@ -53,7 +53,11 @@ A question never ends your work (`docs/PROCESS.md`, "The workflow").
 Do everything that does not depend on the answer. For what does: if
 the brief's Stop and ask names it, leave that part undone; otherwise
 take the simplest interim answer, record it (a NOTES.md entry and
-Tracker row, or a `docs/BACKLOG.md` entry) and go on from it. List
+Tracker row, or a `docs/BACKLOG.md` entry) and go on from it. A new
+entry's number is the one `python3 -I -B
+.claude/scripts/notes_numbers.py next`, run in the worktree, prints
+(main, the open PRs and the other worktrees may hold numbers this
+branch doesn't show); write the entry at once. List
 each question at the end, with its interim answer or "left undone" and
 where it is recorded. An existing test outside the
 slice that pins behavior one of the brief's decisions changes is not a

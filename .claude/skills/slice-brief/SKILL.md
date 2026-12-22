@@ -367,7 +367,9 @@ Rules for the parts:
     `test <TestName>` (a Go test that pins it), `golden <Test/case>`,
     `hc <file>` (a `check` in that `handcheck/*.hc` scenario; the file
     is required), `notes <Nxx>`
-    (a NOTES.md entry or Tracker row), `plan` (the docs/PLAN.md row),
+    (a NOTES.md entry or Tracker row; a new entry's number: `python3
+    -I -B .claude/scripts/notes_numbers.py next`), `plan` (the
+    docs/PLAN.md row),
     `readme` (README.md, for a command, flag or file), `design` (a
     DESIGN.md change), `by-hand <what>` (a PR checkbox, which the diff
     can only show listed, for what no test or scenario can drive, and for
