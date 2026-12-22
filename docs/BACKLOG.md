@@ -825,23 +825,6 @@ lost data, a crash or a stall: the §9.10 list).
   `idWords`, which adds the mark, also draws `[≈]` with `--ascii`, where
   docs/DESIGN.md §4.3 has `[~=]`: change it there too.
 
-### A carriage return reference does not end an open escape
-
-- **Kind:** bug
-- **What goes wrong:** in markdown, a control string with no terminator
-  runs past a carriage return written as a reference, so the text after
-  it is hidden: `a &#27;]0;t&#13;@bob b` draws only `a ␛`. With a raw
-  carriage return, or `&#10;`, the string ends there and `@bob b` shows.
-- **Where seen:** the code review of fix-markdown-hides-nothing
-  (2026-12-21), by a probe. Not seen in use. FuzzMarkdownHidesNothing
-  misses it, as its comment says.
-- **Severity:** low: it takes such references typed on purpose; nothing
-  unsafe is drawn.
-- **Fix:** fix lane: end the string at a carriage return read from a
-  reference in the escape pass (`internal/render/escapes.go`), but not at
-  a raw one that the view overlay keeps, and the same in the test's
-  `rawForm`.
-
 ### A URL that cannot be opened can show a look-alike host as written
 
 - **Kind:** bug
