@@ -1656,13 +1656,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     `DiscardSend` of a
     post being sent (outbox.go); a page load whose segment goes during
     its short `retry_after` wait (`loadWait`, paging.go);
-  - `persist`: `TryLock`'s retry when the lock file is removed or
-    replaced between open and lock, the logout race it exists for
-    (private.go);
-  - `debuglog`: `FuzzRedact` checks only that the output is one line of
-    JSON; it should check that every token, code, code_verifier,
-    credential, write_url and state value comes out `[redacted]`, with
-    nested arrays and escaped forms among the seeds;
   - `render`: the STANDARDS wrap property test for `Reactions`
     (parts.go); `FuzzBody` never sets `Edited`, a label, `Notice` or
     `Deleted`, so `addEdited`, the label lines and the tombstone are
@@ -1670,9 +1663,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - `proto`: `FuzzMessageRoundTrip` decodes strictly, so the promise
     that `Body`'s unknown members are written back unchanged is never
     tried on leniently decoded bytes, and it fails there (a lone
-    surrogate in an unknown member does not marshal);
-  - `cmd`: `logout`'s lock race (a sign-in takes the lock after the
-    busy check) and its `servers.toml` failure after the token went.
+    surrogate in an unknown member does not marshal).
 - **Why later:** no failure today; each pins a branch a later change
   could break without a test noticing.
 - **Done when:** each is in and passes; for `proto`, `Body`'s comment
