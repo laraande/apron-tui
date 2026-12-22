@@ -47,20 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A brief's `hc` item the run can't meet stops brief-to-pr
-
-- What hurt: the run's checks run each scenario a brief's `hc` items
-  name, even one that can't pass or that Stop and ask lets the builder
-  leave out, so the run ends red after the build with no review done,
-  and a brief change and a second run follow.
-- Evidence: #316 (2026-12-15), an item the builder could leave out;
-  #544 (2026-12-21), whose C8 named two scenarios that already failed
-  on main (`m3.1c1.hc`, `m2.2h5.hc`). Hits: 2.
-- Fix sketch: fix-brief and slice-brief run each existing scenario a
-  brief names at its base before the brief is agreed, and leave out one
-  that fails there; the run's checks skip an item Stop and ask covers.
-- Size: S.
-
 ### A slice claim that holds a merge ends its run red
 
 - What hurt: the final check of `brief-to-pr` runs `rebase.py --dry-run

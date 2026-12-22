@@ -4,7 +4,7 @@ export const meta = {
   whenToUse: 'Started by the planner session from slice-brief or fix-brief, step 5, once the brief is agreed and committed. Pass args as an object: {kind: "slice" or "fix", worktree (absolute), brief (absolute, in that worktree), base (the 40-character merge-base with origin/main), pr (a slice: its draft PR number), spec (a fix: true when the review table calls for the spec review; the run adds it when the changed paths are in that table\'s Spec column)}. When it returns, the session saves the result to pr-ready-run.json and hands off: pr-ready, "After a workflow run", goes on in a fresh session.',
   phases: [
     { title: 'Build', detail: 'one builder agent, from the brief; a question gets an interim answer and is listed' },
-    { title: 'Checks', detail: 'make check, linux vet, conform, a fix\'s closed BACKLOG entries, cover, make handcheck for a .hc change or a scenario the checklist names; red: one fix round' },
+    { title: 'Checks', detail: 'make check, linux vet, conform, a fix\'s closed BACKLOG entries, cover, make handcheck for a .hc change or a scenario the checklist names (not one only an undone item names); red: one fix round' },
     { title: 'Review', detail: 'the checklist pass, the code and security reviews, the spec review where the table calls for it' },
     { title: 'Fix', detail: 'one fixer triages and fixes (pr-ready, step 3), on sonnet when no finding is code; deferred findings and questions go on' },
     { title: 'Re-check', detail: 'only when a fix changed non-test code: a re-check of the fixes, a second code review; what they find is left to the planner\'s triage, with no second fix round' },
@@ -78,8 +78,8 @@ const STRINGS = { type: 'array', items: { type: 'string' } }
 const BUILD = { type: 'object', properties: {
   built: { type: 'boolean' }, summary: { type: 'string' },
   items: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, evidence: { type: 'string' } }, required: ['id', 'evidence'] } },
-  tests_changed: STRINGS, stale_claims: STRINGS, questions: QUESTIONS,
-}, required: ['built', 'summary', 'items', 'tests_changed', 'stale_claims', 'questions'] }
+  undone: STRINGS, tests_changed: STRINGS, stale_claims: STRINGS, questions: QUESTIONS,
+}, required: ['built', 'summary', 'items', 'undone', 'tests_changed', 'stale_claims', 'questions'] }
 const CHECKS = { type: 'object', properties: {
   head: { type: 'string' }, green: { type: 'boolean' }, changed: STRINGS,
   steps: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, pass: { type: 'boolean' }, output: { type: 'string' } }, required: ['name', 'pass', 'output'] } },
@@ -99,6 +99,10 @@ const FIXES = { type: 'object', properties: {
   nits_fixed: { type: 'integer' }, nits_dropped: { type: 'integer' },
   questions: QUESTIONS, summary: { type: 'string' },
 }, required: ['head', 'nontest_changed', 'fixed', 'deferred', 'dropped', 'nits_fixed', 'nits_dropped', 'questions', 'summary'] }
+// The fix round of red checks can leave an item undone, or build one: its
+// list replaces the build's for the second checks run.
+const CHECK_FIXES = { ...FIXES, properties: { ...FIXES.properties, undone: STRINGS }, required: [...FIXES.required, 'undone'] }
+const UNDONE = 'the id alone (`C8`) of each checklist item whose `hc` scenario cannot pass because what it checks is left undone, as the brief\'s Stop and ask allows (empty when none; not an item whose scenario still passes)'
 const FINAL = { type: 'object', properties: {
   head: { type: 'string' }, green: { type: 'boolean' },
   steps: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, pass: { type: 'boolean' }, output: { type: 'string' } }, required: ['name', 'pass', 'output'] } },
@@ -135,7 +139,7 @@ function buildPrompt() {
     // Of 138 findings in nine fix PRs' reviews (#476, #481, #486, #487,
     // #489, #490 among them), 42 were test gaps and 38 records.
     FIX ? 'Each intended behavior (F1, F2, ...) that changes what the code does has a test that fails without its fix; check it as CLAUDE.md, "Testing standard", says (a scratch worktree at an earlier commit, never by breaking the fix in this worktree). A test of an unchanged case the fix newly reaches may pass before it (docs/review/STANDARDS.md, Tests). Each claim in docs/DESIGN.md, README.md and the user guide (docs/GUIDE.md, docs/COMMANDS.md, docs/CONFIGURATION.md) that the fix makes false, or that it now needs, changes in the fix\'s commit, and NOTES.md where fix-brief says. Each docs/BACKLOG.md entry the brief\'s Symptom names by its whole title in double quotes is removed, or updated when `(in part)` follows it; nothing else in BACKLOG is removed. An entry quoted there that the fix does not close is a question, never a removal.' : '',
-    'Return `built` false only when nothing could be built at all (the brief cannot be built without a protected path, the worktree is broken), with why in `summary`. Otherwise `items` holds each checklist item with its evidence, and `stale_claims` each guide claim the change made false that you could not fix.',
+    'Return `built` false only when nothing could be built at all (the brief cannot be built without a protected path, the worktree is broken), with why in `summary`. Otherwise `items` holds each checklist item with its evidence, `undone` ' + UNDONE + ', and `stale_claims` each guide claim the change made false that you could not fix.',
     LIMITS, TRAILER, DATA,
   ].filter(Boolean).join('\n\n')
 }
@@ -145,23 +149,37 @@ function buildPrompt() {
 // check_brief.py --closed fails while an entry its Symptom names is there.
 const CLOSED = FIX ? ' `python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --closed ' + A.brief + '` (it fails while docs/BACKLOG.md still lists an entry the brief\'s Symptom names);' : ''
 
-function checksPrompt() {
+// A brief's Stop and ask can let the builder leave an `hc` item out. The run
+// of #316 played that item's scenario anyway and ended red with no review
+// done. Only item ids reach the prompt, the one an entry starts with; a
+// build without the field has none.
+function undoneItems(result) {
+  return (Array.isArray(result.undone) ? result.undone : []).map(e => {
+    const id = /^`?(C[0-9]+)\b/.exec(String(e))
+    if (!id) log('undone: an entry with no item id is ignored')
+    return id && id[1]
+  }).filter(Boolean)
+}
+
+function checksPrompt(undone) {
   return [
     'Run the checks of one branch and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
     'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`;' + CLOSED + ' `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git -C ' + WT + ' diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step. After the last hand-check run, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server).',
+    undone.length ? 'The builder left ' + undone.join(', ') + ' undone. Read the brief\'s Stop and ask: a scenario of these items is not run when what it checks is what Stop and ask lets the builder leave out, no other `hc` item names it and the diff does not name it. Return one step for each such scenario, named `skipped: handcheck/<file>`, with `pass` true and the item and the Stop and ask line in `output`. Every other scenario runs as above.' : '',
     'Run every command in the foreground, one after the other: no `run_in_background`, no `&`, the longest Bash timeout (10 minutes). A command the harness moves to the background on its own (a call that runs past about 3 minutes) is waited for until it exits, never run again, and nothing runs beside it. Nothing of yours is still running when you return, and you return once: the planner runs `mark-ready.sh` in this worktree after you.',
     'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for `make conform`, each mode\'s result line; for the coverage run, every line `go test -cover` printed, verbatim and in its order; for `make handcheck`, the pass count and any failing check with its screen. `green` is true only when every step passed. `changed` is each path `git -C ' + WT + ' -c core.quotePath=false diff --no-renames --name-only ' + A.base + '...HEAD` prints, as printed (without --no-renames a file moved out of a package would list only its new path).',
     DATA,
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
 }
 
 function redSteps(checks) {
   return JSON.stringify(checks.steps.filter(s => !s.pass), null, 1)
 }
 
-function fixChecksPrompt(checks) {
+function fixChecksPrompt(checks, undone) {
   return [
     'The checks of this branch are red after its build. Find the cause and fix it. ' + WHERE,
+    'Return in `undone`, as it stands after your fix, ' + UNDONE + '. The build\'s list: ' + (undone.join(', ') || 'none') + '.',
     'Each fix is a fixup (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds): ' + FIXUP_TARGET + '. A bug fix starts with a failing test.' + FIX_LANE + ' Run the red command again before you end.',
     NO_STOP, LIMITS, TRAILER, DATA,
     'The red steps:\n' + redSteps(checks),
@@ -343,13 +361,15 @@ if (!build.built) return end('stopped', 'build', build.summary)
 
 phase('Checks')
 const CHECK_OPTS = { label: 'checks', model: 'sonnet', schema: CHECKS }
-let checks = await agent(checksPrompt(), CHECK_OPTS)
+let undone = undoneItems(build)
+let checks = await agent(checksPrompt(undone), CHECK_OPTS)
 if (checks && !checks.green) {
   log('checks red: one fix round')
-  const f = await agent(fixChecksPrompt(checks), { label: 'fix checks', agentType: 'builder', schema: FIXES })
+  const f = await agent(fixChecksPrompt(checks, undone), { label: 'fix checks', agentType: 'builder', schema: CHECK_FIXES })
   if (!f) { out.checks = checks; return end('stopped', 'checks', 'the checks are red and their fixer did not return') }
   out.fixes.push({ name: 'fix checks', ...f }); ask(f)
-  checks = await agent(checksPrompt(), CHECK_OPTS)
+  if (Array.isArray(f.undone)) undone = undoneItems(f)
+  checks = await agent(checksPrompt(undone), CHECK_OPTS)
 }
 out.checks = checks
 if (!checks) return end('stopped', 'checks', 'the checks agent did not return')

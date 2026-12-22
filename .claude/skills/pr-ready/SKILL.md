@@ -235,7 +235,12 @@ What the run returned says where to start:
      workflow-built branch comes after the reviews: a change with no
      `.hc` scenario is tried against a local aprond, and each id in
      `by_hand` is done now if the session can do it; what still needs
-     the user's eyes becomes a `- [ ]` box in the description.
+     the user's eyes becomes a `- [ ]` box in the description. A
+     `skipped: handcheck/<file>` step in the run's `checks` is a
+     scenario nothing played: play it (`make handcheck
+     HC=handcheck/<file>`) once its item is built, here or after an
+     answer (item 8); while the item stays undone, name the scenario
+     under Deferred with the item's question.
   6. Step 4 from "Fold and rebase": `rebase.py`, a fix's `fix_lane.py
      move`, `mark-ready.sh`, then the agent for `make conform` and the
      coverage. The run's checks are not the record: `mark-ready.sh`

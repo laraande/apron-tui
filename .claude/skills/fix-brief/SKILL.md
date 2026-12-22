@@ -199,6 +199,10 @@ are):
 - **The read for undecided cases**, for a fix in a stateful path (step
   3): as slice-brief, step 4, says, with its prompt, before the user
   agrees the brief.
+- Play each existing scenario an `hc` item names, as slice-brief, step 4,
+  says ("Play each existing scenario an `hc` item names"), in the fix's
+  worktree (made as below, if it isn't there yet). The red test changes
+  no product code, so the worktree still builds the base's.
 - Show the user the Symptom, Intended behavior, Checklist and Stop and
   ask; on their OK set `Agreed:` and check again without `--draft`.
 - Branch and worktree as CLAUDE.md says (`fix/<slug>`, `make worktree

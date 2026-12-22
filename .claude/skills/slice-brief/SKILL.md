@@ -480,6 +480,21 @@ Rules for the parts:
   the first two bullets of this step say, and run the check with
   `--draft` again. It is one read per brief: no second agent for the
   cells it added, nor at a later brief change.
+- **Play each existing scenario an `hc` item names**, in the branch's
+  worktree while its product code is still the base's:
+  `make handcheck HC=handcheck/<file>`, one at a time (inside rex), then
+  `make handcheck-close`. The run's checks play the same files, and one
+  that already fails at the base turns the run red with no review done
+  (#544 named two such). A failing one stays only when the build makes
+  it pass (it updates the scenario, or the failing check is the bug
+  being fixed), and its item says so. Leave any other out: name another
+  scenario that shows the same thing, or a new one the build adds, else
+  make it a `by-hand` item (a brief whose Code names `internal/ui` or
+  `internal/render` keeps at least one `hc` item: `check_brief.py`
+  refuses it otherwise). Tell the user which scenario fails and on which
+  check, and run the check with `--draft` again. A file the build is to
+  add has nothing to play yet. A scenario the user's changes (next)
+  add is played too, before the commit.
 - Show the user the Decisions, the Checklist and Stop and ask, and get
   their OK. Then set `Agreed:` to that day, and run the check again
   without `--draft`: it refuses `pending`.
@@ -561,7 +576,11 @@ Rules for the parts:
   branch=$(git branch --show-current)
   last=$(git log -1 --format=%H <base>..HEAD -- docs/briefs/<row-id>.md)
   git switch --detach "$last"
-  # edit docs/briefs/<row-id>.md, then:
+  # edit docs/briefs/<row-id>.md; play each existing scenario the change
+  # adds to an hc item (step 4; a detached HEAD has no window of its own):
+  make handcheck HC=handcheck/<file> HCFLAGS='-window hc-<slug>'
+  make handcheck-close WINDOW=hc-<slug>
+  # then:
   git add docs/briefs/<row-id>.md
   python3 -I -B .claude/skills/slice-brief/check_brief.py --staged docs/briefs/<row-id>.md
   git commit -m "docs: brief for <row-id>, <what changed>"

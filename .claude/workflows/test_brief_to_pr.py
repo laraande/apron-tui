@@ -194,6 +194,55 @@ class BriefToPr(unittest.TestCase):
         self.assertIn("HC=handcheck/", prompt)
         self.assertIn("check_brief.py --json", prompt)
 
+    def test_checks_skip_the_scenario_of_an_item_left_undone(self):
+        # The run of #316 ended red on an `hc` item the brief's Stop and ask
+        # let the builder leave out: the checks played its scenario anyway.
+        self.assertIn("`undone`", self.call(self.run_script(FIX_ARGS, clean()), "build")["prompt"])
+        undone = dict(BUILD, undone=["C8", "C11"])
+        # Both checks runs, before and after the fix round, skip it.
+        out = self.run_script(FIX_ARGS, clean(build=undone, checks=[{"__seq": 1}, RED, GREEN],
+                                              **{"fix checks": FIXED}))
+        prompts = [c["prompt"] for c in out["calls"] if c["label"] == "checks"]
+        self.assertEqual(len(prompts), 2)
+        for p in prompts:
+            self.assertIn("left C8, C11 undone", p)
+            # Only what Stop and ask names, and never a scenario that another
+            # item names or the branch changes.
+            self.assertIn("Stop and ask", p)
+            self.assertIn("no other `hc` item names", p)
+            self.assertIn("the diff does not name", p)
+            self.assertIn("`skipped", p)
+        self.assertEqual(out["result"]["build"]["undone"], ["C8", "C11"])
+
+    def test_an_undone_entry_with_more_than_its_id_still_counts(self):
+        build = dict(BUILD, undone=["`C8`", "C11 (hc x.hc): do this"])
+        p = self.call(self.run_script(FIX_ARGS, clean(build=build)), "checks")["prompt"]
+        self.assertIn("left C8, C11 undone", p)
+        self.assertNotIn("do this", p)
+
+    def test_the_checks_fixers_undone_list_replaces_the_builds(self):
+        # It can leave out an item the build forgot to list, or build one.
+        for listed, want in (["C9"], "left C9 undone"), ([], None):
+            out = self.run_script(FIX_ARGS, clean(
+                build=dict(BUILD, undone=["C8"]), checks=[{"__seq": 1}, RED, GREEN],
+                **{"fix checks": dict(FIXED, undone=listed)}))
+            self.assertIn("The build's list: C8", self.call(out, "fix checks")["prompt"])
+            first, second = [c["prompt"] for c in out["calls"] if c["label"] == "checks"]
+            self.assertIn("left C8 undone", first)
+            if want:
+                self.assertIn(want, second)
+            else:
+                self.assertNotIn("undone", second)
+
+    def test_checks_skip_nothing_when_no_item_is_undone(self):
+        # A build resumed from before the field has none; an entry that is not
+        # an item id is not put in the prompt.
+        for build in (BUILD, dict(BUILD, undone=[]), dict(BUILD, undone=["all of them", 8])):
+            p = self.call(self.run_script(FIX_ARGS, clean(build=build)), "checks")["prompt"]
+            self.assertNotIn("undone", p)
+            self.assertNotIn("skipped", p)
+            self.assertNotIn("all of them", p)
+
     def test_fix_checks_fail_while_the_closed_entry_is_listed(self):
         # The fixed BACKLOG entry still listed came up in 6 of 9 fix PRs'
         # reviews (#476, #481, #486, #487, #489, #490): a fix's checks run
