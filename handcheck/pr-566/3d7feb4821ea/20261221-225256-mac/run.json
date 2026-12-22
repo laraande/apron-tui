@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 566,
+  "head": "3d7feb4821eacaf8eb0ff3cc902dc78b30fd506e",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "30117e09a64a5dd7b363ec37df5d7d5cf2211b31",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-21T22:52:56-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.7a2.hc",
+      "sha256": "e7f77bd522bd9f0f9c896a3e976670f408197eebd4e348d18a68088341e84f14",
+      "checks": [
+        {
+          "label": "t on bob's message: the badge says THREAD, the bar names the room, and the title is the message's first line",
+          "result": "pass"
+        },
+        {
+          "label": "Esc cancels and the draft comes back",
+          "result": "pass"
+        },
+        {
+          "label": "t and Enter makes the thread and opens it, nested under its room",
+          "result": "pass"
+        },
+        {
+          "label": "t on a deleted message says so",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.7a4.hc",
+      "sha256": "34578eb1a32a483f9062a4e9fe97f6e36c5e7801286099153dc5a4a3769cb370",
+      "checks": [
+        {
+          "label": "t on bob's message and Enter: the thread opens with REPLY → Bob and the bar",
+          "result": "pass"
+        },
+        {
+          "label": "/topic in the new thread leaves the bar, and the post after it quotes bob's message",
+          "result": "pass"
+        },
+        {
+          "label": "the next post has no quote",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 2,
+    "paths": 1
+  },
+  "again": "make handcheck PR=566",
+  "published_by": "laraande"
+}
