@@ -591,18 +591,19 @@ they are what they are, and other guides point here:
 - Fold and rebase with `.claude/scripts/rebase.py` (docs/PROCESS.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
   checks each file's changes and runs `go test` on every commit, and
-  moves the branch only when all of that passes. On a conflict or a
-  `changed` file, look at it, and ask the user when the resolution isn't
-  plain. It refuses a branch already pushed (a draft PR's, or a tooling
-  or docs branch pushed as its claim), except a slice claimed as a
-  draft PR, pushed without `-u`, whose origin holds only the claim
-  (PLAN, BACKLOG and brief edits): that one takes `--pushed-brief
-  yes` and its printed push, run without asking when the rebase is
-  clean and on the user's go otherwise (docs/PROCESS.md, "Rebasing a
-  branch", says what clean means). Any other pushed branch: fold only
-  its unpushed commits (`git rebase --autosquash @{u}`), and merge
-  main in only if it conflicts (CONTRIBUTING.md; after a merge that
-  touched
+  moves the branch only when all of that passes. Resolve a conflict with
+  the commands it prints as `by_hand` (the same section, its item on a
+  conflict), and look at each `changed` file; ask the user when a
+  resolution isn't plain. It refuses a branch already pushed (a draft
+  PR's, or a tooling or docs branch pushed as its claim), except a
+  slice claimed as a draft PR, pushed without `-u`, whose origin holds
+  only the claim (PLAN, BACKLOG and brief edits): that one takes
+  `--pushed-brief yes` and its printed push, run without asking when
+  the rebase is clean and on the user's go otherwise (docs/PROCESS.md,
+  "Rebasing a branch", says what clean means). Any other pushed
+  branch: fold only its unpushed commits (`git rebase --autosquash
+  @{u}`), and merge main in only if it conflicts (CONTRIBUTING.md;
+  after a merge that touched
   `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
   check` passes); `git log --format=%s origin/main..HEAD`
   then shows no `fixup!` or `amend!` subject. The checks agent of step

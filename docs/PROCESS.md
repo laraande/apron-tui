@@ -302,11 +302,19 @@ through the fix lane. What differs from a slice:
   no brief. So a brief corrected after the fix, in a commit of its
   own, is not it; such a correction that changes the reproducing test
   is refused, and is replayed onto the brief commits instead.
-- **A conflict** is resolved by hand once, with rerere on
-  (`git -c rerere.enabled=true rebase ...` in the worktree), and the
-  branch set back. The next `rebase.py` replays the resolution and
-  reports the file as changed (`rerere`, `changed`), for the planner
-  to check and accept.
+- **A conflict** is resolved by hand once, by the planner, with the
+  commands `rebase.py` prints as `by_hand` when it stops on one (not on
+  a dry run). Run the two `rebase` commands in order: the fold onto the
+  old base, then the folded commits onto main. A single autosquash onto
+  main meets different conflicts, and `rebase.py` can't replay what it
+  records. At each stop, resolve the file, run `gofmt -w` on a Go file
+  (rerere replays the file as it was added), `git add` it, and run
+  `continue`. After both, run `set_back`. The next `rebase.py` replays
+  the resolutions and reports the files as changed (`rerere`,
+  `changed`), for the planner to check and accept. rerere records only
+  the conflicted lines: when main's change also needs an edit elsewhere
+  (a helper it removed that the branch still calls), the next run stops
+  with `fail`, and the planner asks the user how to go on.
 - **`docs/BACKLOG.md` merges by entry** (`.gitattributes`,
   `.claude/scripts/backlog_merge.py`; `make worktree` sets the driver up,
   `make merge-drivers` in any other checkout). The driver applies each

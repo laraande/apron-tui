@@ -47,30 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### PROCESS.md's rerere step records a resolution rebase.py can't use
-
-- What hurt: docs/PROCESS.md says to resolve a conflict once with
-  `git -c rerere.enabled=true rebase ...` and let rebase.py replay it;
-  an interactive autosquash onto main meets different conflicts than
-  rebase.py, which folds first and then rebases the folded commits, so
-  the recorded resolution was not replayed and the step ran twice.
-- Evidence: #508 (2026-12-20), a NOTES.md conflict; #521
-  (2026-12-20), an internal/ui/signin.go conflict, where the first try
-  met the autosquash's conflict, and the recorded resolution also had
-  to be gofmt'd before `git add`, or rerere replays the unformatted
-  file; fix-short-screen-compact-layout (2026-12-20), a BACKLOG.md
-  conflict, where the fix sketch's two commands worked first time;
-  #519 (2026-12-20), README.md, signin.go and BACKLOG.md conflicts
-  plus a semantic one (main had removed a helper the branch called),
-  whose fix was an edit outside the conflicted hunks that rerere can't
-  record: rebase.py could not replay it at all, so the planner kept a
-  hand rebase, ran `go test` on each commit by hand and force-pushed
-  the claim on the user's go. Hits: 4.
-- Fix sketch: PROCESS.md (or rebase.py on a conflict) gives the exact
-  two commands: `git rebase --autosquash <old_base>`, then `git -c
-  rerere.enabled=true rebase --onto <onto> <old_base>`, resolve, reset.
-- Size: S.
-
 ### A brief's `hc` item the run can't meet stops brief-to-pr
 
 - What hurt: the run's checks run each scenario a brief's `hc` items

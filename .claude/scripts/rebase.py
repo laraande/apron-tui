@@ -66,9 +66,15 @@ by hand once, with rerere on, is replayed):
    (the tests it names, or a `*_test.go` or `testdata/` file) is
    refused: replay that change onto the brief commits.
 
-A conflict rerere can't resolve stops it at once. Only when all of that
-passes is the branch moved (`git reset --keep`, the worktree being
-clean), unless --dry-run yes.
+A conflict rerere can't resolve stops it at once. rerere replays only a
+resolution recorded at the same conflict, so the JSON's by_hand holds the
+commands that meet this script's conflicts (steps 1 and 2 apart: one
+autosquash onto --onto meets others): the planner runs them, resolves, and
+runs this script again (docs/PROCESS.md, "Rebasing a branch"). A dry run
+leaves by_hand out: the workflow's agents run it, and never rebase.
+
+Only when all of that passes is the branch moved (`git reset --keep`, the
+worktree being clean), unless --dry-run yes.
 
 The review mark (refs/chain/reviewed/<branch>, a ref only the archived
 slice-build workflow wrote: docs/chain/CHAIN-2026-12-14.md,
@@ -85,8 +91,11 @@ differs), mark (carried, none, or kept: why), brief_commit and red (a
 fix: each test's verdict, or "moved" once the fold moved it), with
 --pushed-brief yes remote_head (null when origin has no such branch)
 and push (null unless the run moved the branch and origin holds some
-of its commits), and on a conflict its step and files. On a fail, the failing commit's go test output tail. Undo an
-applied rebase with `git reset --keep <old_head>`.
+of its commits), and on a conflict its step and files and, unless
+--dry-run yes, by_hand (rebase: the two commands, in order; continue:
+after each stop; set_back: puts the branch back). On a fail, the failing
+commit's go test output tail. Undo an applied rebase with `git reset
+--keep <old_head>`.
 
 Exit 0 ok, 1 conflict, changed, fail or not_red, 2 a usage error or a command that
 could not run. Standard library only.
@@ -173,6 +182,18 @@ def rebase(scratch, step, args, resolved):
             raise fix_lane.Refused("git rebase stopped with nothing to commit: %s" % (r.stderr.strip() or r.stdout.strip()))
         r = run_git(scratch, *RERERE, "rebase", "--skip" if empty else "--continue")
     raise fix_lane.Refused("git rebase: does not end")
+
+
+def by_hand(wt, old_base, onto, head):
+    """The commands that meet, in the worktree, the conflicts do() meets in
+    its scratch worktree: rerere then holds their resolutions for the next
+    run. The same options as rebase()'s, so --continue records too."""
+    def cmd(*args):
+        return shlex.join(["git", "-C", wt] + list(args))
+    return {"rebase": [cmd(*RERERE, "rebase", "--autosquash", old_base),
+                       cmd(*RERERE, "rebase", "--onto", onto, old_base)],
+            "continue": cmd(*RERERE, "rebase", "--continue"),
+            "set_back": cmd("reset", "--keep", head)}
 
 
 def changes(wt, a, b):
@@ -360,6 +381,8 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
             rebase(scratch, "rebase", ["--onto", onto, old_base], resolved)
         except Conflict as c:
             out.update(verdict="conflict", step=c.step, files=c.files, rerere=sorted(resolved))
+            if not dry_run:
+                out["by_hand"] = by_hand(wt, old_base, onto, head)
             return out
         new = git(scratch, "rev-parse", "HEAD").strip()
         out["new_head"] = new
