@@ -3,7 +3,3 @@
 # `make merge-drivers`, which `make worktree` runs, sets the driver up).
 # Without it set up, git merges the file as any other.
 docs/BACKLOG.md merge=backlog
-# HISTORY.md keeps both sides' lines: two PRs adding entries to the same
-# week is the usual case, and its rules say to keep both (git's built-in
-# union merge, no setup needed).
-HISTORY.md merge=union

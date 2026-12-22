@@ -21,8 +21,8 @@ nits.py reads each nit from one line), docs/review/patterns/ (nits.py
 reads each field from one line), docs/review/STANDARDS.md ("A rule is
 one line") and docs/chain/proposals.md (ledger rows and the sweep log).
 Nor are HISTORY.md's entries (`- **Fixed:** ...`, or another of its five
-kinds), one line each by its rules: a new one may have no PR link, and
-so no URL, yet. The rest of HISTORY.md is checked.
+kinds), one line each by its rules, with or without a link. The rest of
+HISTORY.md is checked.
 
 Columns count wide runes as two and combining marks as none.
 
