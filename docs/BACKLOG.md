@@ -1833,28 +1833,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** an author whose ID looks like another user's shows the
   mark in the pane, the quote and the overlay, with a golden each.
 
-### Refactors at the start of three M3 slices
-
-- **Kind:** chore
-- **What:** refactors from the repo health reviews, each the first
-  commit of the M3 slice that needs it (or in its brief), or a PR of
-  its own before that slice. Of the
-  2026-12-15 review's (docs/health/2026-12-15-m2.md), #1 (M3.1b1) and
-  #4 (M3.4a1, #482) are done, and so is the 2026-12-20 review's #4, one
-  box for overlays and popups (fix/one-box-overlays), and its #3, the
-  command row's fallback (M3.7a1); left:
-  - **2026-12-15 #3, M3.9a (the typing line or idle status, whichever
-    is first):** `(*Shell).fitStatus` (statusbar.go, cognitive
-    complexity 63) as a list of parts, each with its text, style, the
-    least it may be cut to and its place in the drop order, and one loop
-    that drops and cuts by that order (DESIGN §8.1's priority order).
-- **Why later:** each is due with the slice that next changes that
-  code, so it is reviewed with a reason to read it; the slice decides
-  the shape (the typing part).
-- **Done when:** `fitStatus` is that list and loop, with the status
-  bar's goldens and tests (narrow widths, ASCII) unchanged; the item
-  goes with it.
-
 ### An edit keeps the characters it did not change
 
 - **Kind:** enhancement

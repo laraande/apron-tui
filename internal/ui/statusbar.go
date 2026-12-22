@@ -409,26 +409,103 @@ func (m *Shell) roomsHints(g glyphs, note bool) []string {
 	})
 }
 
-// fitStatus fits the badge, the left's parts and a hint into width w:
-// the held hint, or a notice that has one, takes its short form where the
-// long one is wider than the room the pause leaves, and a notice or the
-// held hint is cut to that room; the longest hint that fits is drawn, and where none fits while
-// the hint is a warning or the mode is selection, the held hint takes its
-// short form and the hints are tried again; then the items are dropped from the right until
-// they fit. The pause follows them where it fits, and the reason comes
-// last, cut to the room left; the tail after it (`Ctrl+T now`, slice
-// M2.4d) is dropped before the reason is cut. The reason of
-// `reconnected` (slice M2.4d) goes in parentheses after the state, cut
-// to the room the items and the pause leave, or left out. The hint is
-// drawn only where these reasons and the tail fit whole beside it. A
-// notice without a room (slice M2.4e2, B6) is cut first and dropped first,
-// before the reason, the tail and the pause: it gets the room they and
-// the hint leave, and the hint is drawn only where it leaves the notice
-// minReason cells (or the notice whole); ok reports whether the notice,
-// if any, was drawn.
+// barKind is what a part of the status bar is, for the rules that are its
+// own.
+type barKind int
+
+const (
+	partItem   barKind = iota // the state, the name, the guest mark; or a notice or the held hint
+	partWhy                   // the reason of `reconnected`, in parentheses after the state
+	partPaused                // the outbox's count, dnd and the pause
+	partReason                // why the server is not connected
+	partTail                  // `Ctrl+T now`
+	partNote                  // the notice without a room
+)
+
+// barSlot is where a part is drawn, left to right.
+type barSlot int
+
+const (
+	slotItems barSlot = iota
+	slotNote          // a notice without a room, after the items
+	slotPaused
+	slotReason
+	slotTail
+	slotNoteEnd // a notice without a room, after the reason and the tail
+	slotCount
+)
+
+// barPart is a part of the left of the status bar.
+type barPart struct {
+	kind  barKind
+	slot  barSlot
+	text  sanitize.Safe
+	line  line // partPaused's segments
+	st    style
+	lead  int // the cells it takes beside its own: its separator or parentheses
+	width int
+	least int // the narrowest it is cut to; width for one that is never cut
+}
+
+// barParts are the parts of left with items in place of its own, in the
+// order they are kept (§8.1): a part later in the list is given up before
+// one earlier. The pause's cells are held for it before the items take
+// theirs, so it is not dropped before them.
+func barParts(left statusParts, items []sanitize.Safe, sepW int) []barPart {
+	var parts []barPart
+	add := func(p barPart) {
+		if p.width > 0 {
+			parts = append(parts, p)
+		}
+	}
+	whole := func(kind barKind, slot barSlot, text sanitize.Safe, st style, lead int) barPart {
+		return barPart{kind: kind, slot: slot, text: text, st: st, lead: lead, width: text.Width(), least: text.Width()}
+	}
+	cut := func(kind barKind, slot barSlot, text sanitize.Safe, st style, lead int) barPart {
+		p := whole(kind, slot, text, st, lead)
+		p.least = min(minReason, p.width)
+		return p
+	}
+	for i, it := range items {
+		lead := sepW
+		if i == 0 {
+			lead = 1
+		}
+		// Kept also when empty (a cut to nothing): it takes its cell.
+		parts = append(parts, whole(partItem, slotItems, it, left.itemSt, lead))
+	}
+	add(cut(partWhy, slotItems, left.stateWhy, left.itemSt, len(" ()")))
+	if len(left.paused) > 0 {
+		w := left.paused.width()
+		parts = append(parts, barPart{kind: partPaused, slot: slotPaused, line: left.paused, lead: sepW, width: w, least: w})
+	}
+	add(cut(partReason, slotReason, left.reason, stPlain, sepW))
+	add(whole(partTail, slotTail, left.tail, stFaint, sepW))
+	noteAt := slotNote
+	if left.noteEnd {
+		noteAt = slotNoteEnd
+	}
+	add(cut(partNote, noteAt, left.note, stNoticeText, sepW))
+	return parts
+}
+
+// fitStatus fits the badge, the left's parts (barParts) and a hint into
+// width w. The held hint, or a notice that has one, takes its short form
+// where the long one is wider than the room the pause leaves, and a
+// notice or the held hint is cut to that room. The longest hint that
+// leaves every part whole (a notice without a room: its least) is drawn;
+// where none does while the hint is a warning or the mode is selection,
+// the held hint takes its short form and the hints are tried again. Then
+// the parts are placed in the order they are kept: items are dropped from
+// the right until they fit, the reason of `reconnected` (slice M2.4d) and
+// the reason are cut to the room left or left out, `Ctrl+T now` is dropped
+// before the reason is cut, and a notice without a room (slice M2.4e2,
+// B6) is cut first and dropped first: it is drawn only where nothing
+// before it was dropped or cut, but the reason of `reconnected`. ok reports
+// whether the notice, if any, was drawn.
 func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []string, hintSt style) (l line, ok bool) {
 	g := m.glyphs()
-	items := left.items
+	items := slices.Clone(left.items)
 	sepW := sanitize.Line(g.sep).Width()
 	pausedW := 0
 	if len(left.paused) > 0 {
@@ -446,37 +523,28 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 			items[0] = sanitize.Fit(items[0], max(room, 0))
 		}
 	}
+	parts := barParts(left, items, sepW)
 	var hint string
-	need := func(n int, withHint bool) int {
-		t := badge.text.Width() + pausedW
-		for i, it := range items[:n] {
-			t += it.Width()
-			if i == 0 {
-				t++
+	withHint := false
+	fitHint := func() {
+		need := badge.text.Width()
+		for _, p := range parts {
+			if p.kind == partNote {
+				need += p.lead + p.least
 			} else {
-				t += sepW
+				need += p.lead + p.width
 			}
 		}
-		if withHint {
-			t += 2 + sanitize.Line(hint).Width()
-		}
-		return t
-	}
-	noteMin := 0
-	if left.note.Width() > 0 {
-		noteMin = sepW + min(minReason, left.note.Width())
-	}
-	n, withHint := len(items), false
-	fitHint := func() {
 		for _, h := range hints {
 			hint = h
-			if need(n, true)+parenWidth(left.stateWhy)+reasonWidth(left.reason, sepW)+reasonWidth(left.tail, sepW)+noteMin <= w {
+			if need+2+sanitize.Line(h).Width() <= w {
 				withHint = true
 				break
 			}
 		}
 	}
 	fitHint()
+	maxItems := len(items)
 	if more := m.moreOnStatus(top, note0(left)); !withHint && more != "" && len(hints) == 1 && hints[0] == more &&
 		left.reason.Width() == 0 && left.tail.Width() == 0 && left.stateWhy.Width() == 0 {
 		// The draft's count (compact layout) is worth more than the
@@ -485,10 +553,11 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		// now`, which go with the name: with one of them the count is
 		// the key hint, and gives way.
 		hint = more
-		for k := len(items) - 1; k >= 1; k-- {
-			if need(k, true) <= w {
-				n, withHint = k, true
-				break
+		need := badge.text.Width() + pausedW + 2 + sanitize.Line(hint).Width()
+		for k, p := range parts[:len(items)] {
+			need += p.lead + p.width
+			if k >= 1 && need-p.lead-p.width <= w {
+				maxItems, withHint = k, true
 			}
 		}
 	}
@@ -497,76 +566,87 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		// held hint's long form: the short one leaves it room (K1 of PR
 		// #206's code review).
 		items[0] = heldShortHint(g)
+		parts = barParts(left, items, sepW)
 		fitHint()
 	}
-	for n > 0 && need(n, false) > w {
-		n--
-	}
-	if why := left.stateWhy; why.Width() > 0 && n == len(items) {
-		// B5: the reason after `reconnected 14:02`, cut to the room the
-		// items and the pause leave, or left out: never the title. One
-		// narrower than minReason is drawn when it fits whole.
-		if room := w - need(n, false) - len(" ()"); room >= min(minReason, why.Width()) {
-			items = slices.Clone(items)
-			items[0] = sanitize.Line(items[0].String() + " (" + sanitize.Fit(why, min(room, why.Width())).String() + ")")
+
+	var slots [slotCount]line
+	used := badge.text.Width() + pausedW
+	whole := true        // nothing the notice goes before was dropped or cut
+	itemsGone := false   // an item was dropped: what follows the items goes too
+	reasonShort := false // the reason was cut or left out: the tail goes
+	ok = left.note.Width() == 0
+	for i, p := range parts {
+		switch p.kind {
+		case partItem:
+			if itemsGone || i >= maxItems || used+p.lead+p.width > w {
+				itemsGone, whole = true, false
+				continue
+			}
+		case partPaused:
+			used -= pausedW // held for it until now
+		case partWhy, partReason:
+			if itemsGone {
+				continue
+			}
+		case partTail:
+			if itemsGone || reasonShort {
+				whole = false
+				continue
+			}
+		case partNote:
+			if !whole {
+				continue
+			}
+			if withHint {
+				used += 2 + sanitize.Line(hint).Width()
+			}
+		}
+		room := w - used - p.lead
+		if room < p.least {
+			// The reason of `reconnected` never costs the notice.
+			whole = whole && p.kind == partWhy
+			reasonShort = reasonShort || p.kind == partReason
+			continue
+		}
+		text := p.text
+		if p.kind == partWhy || p.kind == partReason || p.kind == partNote {
+			text = sanitize.Fit(text, min(room, p.width))
+			if p.kind == partReason && room < p.width {
+				whole, reasonShort = false, true
+			}
+		}
+		switch p.kind {
+		case partItem:
+			sep := glyph(g.sep, stFaint)
+			if i == 0 {
+				sep = glyph(" ", stPlain)
+			}
+			slots[p.slot] = append(slots[p.slot], sep, sp(text, p.st))
+			used += p.lead + p.width
+		case partWhy:
+			// B5: the reason after `reconnected 14:02`, in the state's own
+			// segment: never the title.
+			state := &slots[slotItems][1]
+			was := state.text.Width()
+			state.text = sanitize.Line(state.text.String() + " (" + text.String() + ")")
+			used += state.text.Width() - was
+		case partPaused:
+			sep := glyph(g.sep, stFaint)
+			if len(slots[slotItems]) == 0 {
+				sep = glyph(" ", stPlain)
+			}
+			slots[p.slot] = append(line{sep}, p.line...)
+			used += p.lead + p.width
+		default:
+			slots[p.slot] = line{glyph(g.sep, stFaint), sp(text, p.st)}
+			used += p.lead + text.Width()
+			ok = ok || p.kind == partNote
 		}
 	}
 	l = line{badge}
-	for i, it := range items[:n] {
-		if i == 0 {
-			l = append(l, glyph(" ", stPlain))
-		} else {
-			l = append(l, glyph(g.sep, stFaint))
-		}
-		l = append(l, sp(it, left.itemSt))
-	}
-	afterItems := len(l)
-	whole := n == len(items) // nothing the notice goes before was dropped or cut
-	if len(left.paused) > 0 {
-		if l.width()+pausedW <= w {
-			sep := glyph(g.sep, stFaint)
-			if len(l) == 1 {
-				sep = glyph(" ", stPlain)
-			}
-			l = append(append(l, sep), left.paused...)
-		} else {
-			whole = false
-		}
-	}
-	// The reason comes last, cut to the room left: it can be long (a path),
-	// and must not push the state and the name out. `Ctrl+T now` after
-	// it goes first, before the reason is cut (B3).
-	if n == len(items) {
-		tail := left.tail
-		if l.width()+reasonWidth(left.reason, sepW)+reasonWidth(tail, sepW) > w {
-			tail = sanitize.Safe{}
-			whole = whole && left.tail.Width() == 0
-		}
-		if room := w - l.width() - sepW; left.reason.Width() > 0 && room >= min(minReason, left.reason.Width()) {
-			l = append(l, glyph(g.sep, stFaint), sp(sanitize.Fit(left.reason, min(room, left.reason.Width())), stPlain))
-			whole = whole && room >= left.reason.Width()
-		} else if left.reason.Width() > 0 {
-			whole = false
-		}
-		if tail.Width() > 0 {
-			l = append(l, glyph(g.sep, stFaint), sp(tail, stFaint))
-		}
-	}
-	ok = left.note.Width() == 0
-	if !ok && whole {
-		room := w - l.width() - sepW
-		if withHint {
-			room -= 2 + sanitize.Line(hint).Width()
-		}
-		if room >= min(minReason, left.note.Width()) {
-			note := line{glyph(g.sep, stFaint), sp(sanitize.Fit(left.note, min(room, left.note.Width())), stNoticeText)}
-			if left.noteEnd {
-				l = append(l, note...)
-			} else {
-				l = append(l[:afterItems:afterItems], append(note, l[afterItems:]...)...)
-			}
-			ok = true
-		}
+	for _, s := range slots {
+		l = append(l, s...)
 	}
 	if withHint {
 		gap := w - l.width() - sanitize.Line(hint).Width()
@@ -657,24 +737,6 @@ func (m *Shell) askStatus(w int, badge seg) line {
 // minReason is the fewest cells worth showing of a reason cut to fit the
 // status bar; a narrower reason is drawn when it fits whole.
 const minReason = 12
-
-// parenWidth is the width a reason in parentheses adds after the state,
-// ` (` and `)` included.
-func parenWidth(r sanitize.Safe) int {
-	if r.Width() == 0 {
-		return 0
-	}
-	return 3 + r.Width()
-}
-
-// reasonWidth is the width the reason adds to the status bar, separator
-// included.
-func reasonWidth(r sanitize.Safe, sepW int) int {
-	if r.Width() == 0 {
-		return 0
-	}
-	return sepW + r.Width()
-}
 
 // stateText is a server's connection state in words; the reason for "not
 // connected" is the status bar's last item.
