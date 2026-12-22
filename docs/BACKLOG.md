@@ -529,31 +529,6 @@ lost data, a crash or a stall: the §9.10 list).
   held is ready when it differs from the queue's room; a fakeserver
   test with B's recovery held back.
 
-### `TestInterruptRouterIgnore` can hang the `cmd/apron-tui` tests
-
-- **Kind:** bug
-- **What goes wrong:** after the end, the test sends two SIGINTs while
-  the editor's ignore is on and calls `undo()` at once
-  (`cmd/apron-tui/signals_test.go`, lines 159 to 166). An unbuffered
-  send returns when `route` has received the signal, before it reads
-  `quiet`, so `route` can see the undo, take the second SIGINT as a
-  kill and return. The send after the undo (line 174) then blocks
-  forever, and the package fails on the 10-minute test timeout with
-  no message of its own.
-- **Where seen:** CI of PR #505, `test (ubuntu-24.04-arm)` under
-  `-race`, 2026-12-20: `TestInterruptRouterIgnore (9m14s)`, the test
-  blocked in `chan send` at `signals_test.go:174`. The branch changed
-  no Go code.
-- **Severity:** low: the app is right (a real SIGINT racing an undo
-  may go either way); a PR's CI goes red with a failure that is not
-  its own.
-- **Fix:** fix lane: make the test wait until `route` has handled the
-  second SIGINT before the undo (a hook in `route`, or a third signal
-  whose handling is seen), and give its later sends a timeout so a
-  stuck `route` fails the test at once; with the race reproduced
-  first (a `runtime.Gosched` or a hook between the receive and the
-  read of `quiet`).
-
 ### A mention typed inside a reference-spelled escape rings unseen
 
 - **Kind:** bug
