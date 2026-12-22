@@ -40,7 +40,7 @@ const (
 	gaCommand                    // a server command
 	gaNick                       // /nick
 	gaJoin                       // /join's queue, the switcher's join
-	gaCreate                     // /create, /create-private
+	gaCreate                     // /create, /create-private, /thread
 	gaLeave                      // /leave
 	gaRename                     // /rename, /topic
 	gaInvite                     // /invite, /remove

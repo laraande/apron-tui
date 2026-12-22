@@ -177,7 +177,7 @@ func hiddenCommand(name string) bool {
 		return name == "set return" || strings.HasPrefix(name, "set return ")
 	case keptBack(first):
 		return true
-	case slices.Contains(localMaySend, first):
+	case maySend(first):
 		return false
 	}
 	return commandRow(first) != nil

@@ -18,7 +18,7 @@ func TestCommandTableRuns(t *testing.T) {
 		{"/reconnect", actReconnect}, {"/add-server", actAddServer},
 		{"/keys", actHelp}, {"/help", actHelp}, {"/quit", actQuit},
 		{"/nick", actNick}, {"/status", actStatus}, {"/mute", actMute}, {"/unmute", actMute},
-		{"/join", actJoin}, {"/leave", actLeave},
+		{"/join", actJoin}, {"/leave", actLeave}, {"/thread", actThread},
 	} {
 		r := commandRow(c.word)
 		if r == nil || r.act != c.act || r.run == nil {
@@ -40,7 +40,7 @@ func TestCommandTableRuns(t *testing.T) {
 			seen[w] = r.act
 		}
 	}
-	for _, w := range []string{"/motd", "/thread", "/members", "/log", "/server", "/readx", "/"} {
+	for _, w := range []string{"/motd", "/members", "/log", "/server", "/readx", "/"} {
 		if commandRow(w) != nil {
 			t.Errorf("%s has a row that runs", w)
 		}
@@ -123,5 +123,45 @@ func TestCommandLineBreakRefused(t *testing.T) {
 	keys(m, "enter")
 	if m.notice == nil || m.notice.text.String() != "/quit takes one line" || len(s.cmds) != 0 || string(m.draft) != "/quit\nx" {
 		t.Errorf("/quit: notice %+v, draft %q", m.notice, string(m.draft))
+	}
+}
+
+// Each command of a row with a run says its fallback (M3.7a1, B10): the
+// table's words, and no other. That localRow and the `/` popup follow it is
+// TestCompletionServerHiddenFollowsLocalRow's.
+func TestCommandFallbackWalk(t *testing.T) {
+	want := map[string]fallback{
+		"/add-server": fallNone, "/keys": fallNone, "/mouse": fallNone, "/nick": fallNone,
+		"/quit": fallNone, "/read": fallNone, "/reconnect": fallNone,
+		"/create": fallRooms, "/create-private": fallRooms, "/invite": fallRooms, "/thread": fallRooms,
+		"/join": fallRooms, "/leave": fallRooms, "/remove": fallRooms,
+		"/rename": fallRooms, "/topic": fallRooms,
+		"/mute": fallStatus, "/status": fallStatus, "/unmute": fallStatus,
+		"/help": fallHelp, "/set": fallSet,
+	}
+	seen := map[string]bool{}
+	for _, r := range bindings {
+		if r.run == nil {
+			if r.fallback != nil {
+				t.Errorf("%s: a fallback with no run", r.name)
+			}
+			continue
+		}
+		words := map[string]bool{}
+		for _, c := range r.commands {
+			w, _, _ := strings.Cut(c, " ")
+			words[w], seen[w] = true, true
+			if got := r.fallback[w]; got == 0 || got != want[w] {
+				t.Errorf("%s: fallback %d, want %d", w, got, want[w])
+			}
+		}
+		for w := range r.fallback {
+			if !words[w] {
+				t.Errorf("%s: a fallback for %s, no command of the row", r.name, w)
+			}
+		}
+	}
+	if len(seen) != len(want) {
+		t.Errorf("%d commands with a run, %d in the table", len(seen), len(want))
 	}
 }

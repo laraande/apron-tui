@@ -31,13 +31,14 @@ func isMemberEntry(e client.OutboxEntry) bool {
 	return (e.Method == proto.MethodRoomJoin || e.Method == proto.MethodRoomLeave) && e.User != ""
 }
 
-// pubCheck is the private-room check of a /create-private (B6; N124): once
+// pubCheck is the private-room check of a /create-private, or of a /thread
+// asked for as private (M3.7a1, B8) (B6; N124): once
 // the create's result came, the room's row must have private: true.
 type pubCheck struct {
 	srv  int
 	room string
 	key  uint64
-	name sanitize.Safe // `#x` as typed
+	name sanitize.Safe // as the texts show it: `#x` as typed, or a thread's full name
 }
 
 // createTitle is the title /create and /create-private take (B1): the rest
@@ -74,10 +75,18 @@ func (m *Shell) createCmd(text string, f []string, private bool) tea.Cmd {
 	if m.refused(s, gaCreate) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
+	n := client.NewRoom{Private: private, RoomFields: client.RoomFields{Title: &title}}
+	return m.queueCreate(i, n, cmdNote{room: typedName(title), create: true, private: private}, text)
+}
+
+// queueCreate puts the create n of server i into the outbox, for /create,
+// /create-private and /thread: note is its note, whose room is the name its
+// texts say, and text the line.
+func (m *Shell) queueCreate(i int, n client.NewRoom, note cmdNote, text string) tea.Cmd {
+	s := &m.servers[i]
 	// The follow starts at Enter (B4), as /join's: a refusal below leaves
 	// it to joinSettle, which drops it, and the one before ends.
-	f2 := m.startJoinFollow(i)
-	n := client.NewRoom{Private: private, RoomFields: client.RoomFields{Title: &title}}
+	f := m.startJoinFollow(i)
 	var key uint64
 	var err error
 	if m.createRoom != nil {
@@ -88,16 +97,14 @@ func (m *Shell) createCmd(text string, f []string, private bool) tea.Cmd {
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error())
 	}
-	w := joinWait{ref: m.cur, text: text}
-	saved := m.joinAccepted(w)
-	name := typedName(title)
-	f2.create, f2.key, f2.keyed, f2.name = true, key, true, name.String()
+	note.unsaved = !m.joinAccepted(joinWait{ref: m.cur, text: text})
+	f.create, f.key, f.keyed, f.name = true, key, true, note.room.String()
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
-	s.cmds[key] = cmdNote{unsaved: !saved, room: name, create: true, private: private}
-	cmd := m.say("creating "+name.String()+m.glyphs().ell, stPlain)
-	f2.bar = m.notice
+	s.cmds[key] = note
+	cmd := m.say("creating "+note.room.String()+m.glyphs().ell, stPlain)
+	f.bar = m.notice
 	return cmd
 }
 
@@ -117,7 +124,7 @@ func (m *Shell) roomSetDone(i int, d client.RoomSetDone) tea.Cmd {
 		if mine {
 			m.jf = nil
 		}
-		return m.say(m.createErrText(i, name, note.private, d.Err), stWarn)
+		return m.say(m.createErrText(i, name, note, d.Err), stWarn)
 	}
 	if d.Room != "" && note.private {
 		m.createChecks = append(m.createChecks, pubCheck{i, d.Room, d.Key, note.room})
@@ -141,14 +148,19 @@ func (m *Shell) roomSetDone(i int, d client.RoomSetDone) tea.Cmd {
 }
 
 // createErrText is the words of a create that ended in error err (B5, B7
-// to B9).
-func (m *Shell) createErrText(i int, name string, private bool, err *proto.Error) string {
+// to B9; a /thread's unsupported texts, M3.7a1, B7).
+func (m *Shell) createErrText(i int, name string, note cmdNote, err *proto.Error) string {
 	srv := m.servers[i].name().String()
 	switch {
 	case err.Code == 0 && err.Message == client.ErrNoRooms:
 		// B7: the client's own error; a server's always has a code.
 		return "could not create " + name + ": " + srv + " has no rooms"
-	case err.Code == proto.CodeUnsupported && private:
+	case err.Code == proto.CodeUnsupported && note.thread && note.private:
+		// The server does have private rooms, so not /create-private's.
+		return srv + " cannot create a private thread here: nothing created"
+	case err.Code == proto.CodeUnsupported && note.thread:
+		return srv + " cannot create threads: nothing created"
+	case err.Code == proto.CodeUnsupported && note.private:
 		return srv + " has no private rooms: nothing created"
 	case err.Code == proto.CodeUnsupported:
 		return srv + " cannot create rooms: nothing created"
@@ -158,7 +170,8 @@ func (m *Shell) createErrText(i int, name string, private bool, err *proto.Error
 
 // checkCreated runs the private-room checks whose row is there (B6): a
 // room without private: true is not opened and is warned about, whether or
-// not the follow still lasts. A room with it is left to the follow.
+// not the follow still lasts. A room with it is left to the follow. The
+// warning says to open the room first: /leave acts on the room in view.
 func (m *Shell) checkCreated() tea.Cmd {
 	var cmds []tea.Cmd
 	for k := 0; k < len(m.createChecks); {
@@ -176,7 +189,7 @@ func (m *Shell) checkCreated() tea.Cmd {
 			m.jf = nil // not opened
 			f.endBar(m)
 		}
-		cmds = append(cmds, m.say(c.name.String()+" was created public on "+m.servers[c.srv].name().String()+"; not opened (/leave leaves it)", stWarn))
+		cmds = append(cmds, m.say(c.name.String()+" was created public on "+m.servers[c.srv].name().String()+"; not opened: open it and /leave", stWarn))
 	}
 	return tea.Batch(cmds...)
 }
