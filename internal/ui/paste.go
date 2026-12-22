@@ -29,7 +29,10 @@ type confirmState struct {
 	// 21 lines as a code block? y/N"; short is the same question for a
 	// narrow status bar: "paste as a code block? y/N".
 	question, short string
-	yes, no         func() tea.Cmd
+	// narrow is short cut to w cells, for a bar where short is not whole;
+	// nil: such a bar cuts short at its end.
+	narrow  func(w int) string
+	yes, no func() tea.Cmd
 	// quit: Ctrl+C's question; a second Ctrl+C quits.
 	quit bool
 	// anyNo: any key but y answers no, Esc and Ctrl+C too (slice M3.1d2,

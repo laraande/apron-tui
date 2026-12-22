@@ -804,27 +804,6 @@ lost data, a crash or a stall: the §9.10 list).
   mark per user and message, with a bound and a watermark past it), so
   the reaction fails `SetCut`; then N37's Cost line and DESIGN §5.4.
 
-### The `/invite` question does not mark a look-alike of the typed ID
-
-- **Kind:** bug
-- **What goes wrong:** `/invite` and `/remove` ask before they act on a
-  person found by name, but the question does not mark an ID that only
-  looks like the typed one: `add alice (@aIice) to #ops? y/N` (a capital
-  I) has no `[≈]`, and two long IDs that differ after 20 cells are cut
-  to the same text. So a `y` may go to the wrong person.
-- **Where seen:** the code review of the fix that added the question
-  (docs/briefs/fix-typed-id-name-question.md), 2026-12-21; not seen in
-  use.
-- **Severity:** medium: needs someone in a shared room with an ID made
-  to look like another user's and that ID as their name, and a `y` to
-  the question; for a private room it lets them in until `/remove`.
-- **Fix:** decided by the user, 2026-12-21, as a fix of its own through
-  the fix lane, with a failing test for each part: mark the ID in the
-  question when it looks like the argument (`sanitize.Key` gives both
-  the same key), and cut long IDs so that where they differ shows.
-  `idWords`, which adds the mark, also draws `[≈]` with `--ascii`, where
-  docs/DESIGN.md §4.3 has `[~=]`: change it there too.
-
 ### A URL that cannot be opened can show a look-alike host as written
 
 - **Kind:** bug

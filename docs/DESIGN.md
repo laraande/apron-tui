@@ -372,7 +372,9 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   the marker `[≈]` (ASCII `[~=]`), and the member list and the completion
   popup add `looks like @alice`. A `user_id` that changes under
   `sanitize.Ident` (it holds invisible or removed characters) is marked the
-  same way, and is never inserted by completion (D§8.8).
+  same way, and is never inserted by completion (D§8.8). The `/invite` and
+  `/remove` texts also compare the ID of a person found by name with the
+  argument typed (D§8.15, Arguments).
 - A name with nothing visible after sanitizing is shown as the `user_id`.
 - The **people index** (slice M3.2a5): the members of the rooms the client holds
   on a server, joined or not, as `store.Members` lists them (the listed members,
@@ -3192,7 +3194,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Selection | `SELECT` | `Esc` or `Up` in an empty input (unless `up_edits_last`, D§8.3) | `Esc`, `i` | The selected row has a `▶` marker |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then selection mode in the new room); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile. A switch keeps the mode it came from, and the cursor counts as selection (slice M2.4h, `docs/briefs/M2.4h.md`) |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `INSERT` and its keys come before the binding table. Built: `/` with the commands that run in apron-tui (slice M3.1c1, `docs/briefs/M3.1c1.md`), `#` with the current server's rooms (slice M3.1c2, `docs/briefs/M3.1c2.md`) and `:` with the emoji names (slice M3.1c3, `docs/briefs/M3.1c3.md`); the server's commands are c4's, `@` f's |
-| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy, `/leave` in a private room or a thread of one (D§8.7), `/invite` and `/remove` of a person found by a name that is not their `user_id` (D§8.15) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4; so do the delete's and the `/invite` and `/remove` question, which also drops keys for its first 500 ms, `Ctrl+C` aside, as the insecure-connection question does) |
+| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy, `/leave` in a private room or a thread of one (D§8.7), `/invite` and `/remove` of a person found by a name that is not their `user_id` (D§8.15) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. A short question still too wide is cut at its end, but the `/invite` and `/remove` one cuts its ID instead (D§8.15). Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4; so do the delete's and the `/invite` and `/remove` question, which also drops keys for its first 500 ms, `Ctrl+C` aside, as the insecure-connection question does) |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
@@ -4856,21 +4858,67 @@ and the outbox checks it when its turn comes (D§8.7).
   Two or more matches say `@Bob matches 2 people: use the user_id (u_17, u_42)`,
   a warning, the draft kept and the line not saved: the count is every match,
   the IDs the first three sorted by `user_id`, then `, …`, each through
-  `sanitize.Ident` and cut to 20 cells, with ` [≈]` after one that
-  `sanitize.Ident` would change. One match is sent to its exact `user_id`, also
-  when `sanitize.Ident` would change it. No match and a valid ID (spec 2.4):
-  sent as typed, and the server answers. No match and no valid ID: the command
-  says so, the draft kept. The texts name a person found by ID or by name as the
-  pane names an author (D§4.3): the kept name, or `Name (@user_id)` when another
-  person of the index has the same collision key or the name starts with `~`,
-  `@` or `#`; the ID as typed when the index holds no name for it. A person
-  found by name, whose `user_id` is not exactly the argument, is named
+  `sanitize.Ident` and cut to 20 cells, with ` [≈]` (ASCII ` [~=]`) after one
+  that `sanitize.Ident` would change. One match is sent to its exact `user_id`,
+  also when `sanitize.Ident` would change it. No match and a valid ID (spec
+  2.4): sent as typed, and the server answers. No match and no valid ID: the
+  command says so, the draft kept. The texts name a person found by ID or by
+  name as the pane names an author (D§4.3): the kept name, or `Name (@user_id)`
+  when another person of the index has the same collision key or the name starts
+  with `~`, `@` or `#`; the ID as typed when the index holds no name for it. A
+  person found by name, whose `user_id` is not exactly the argument, is named
   `Name (@user_id)` in the waiting, done and error texts (the failed line stays
   as typed, B7), whatever that says: `/invite @u_42` that finds someone named
   u_42 with the ID `u_99` says `adding u_42 (@u_99) to #ops…`, so that an ID a
   name took is seen (B10). The name is cleaned and cut as above, then the ID
-  follows, cut and marked as the matches' IDs are; found by ID, the texts are
-  unchanged. Such a person is also asked about before anything is sent
+  follows, marked and cut as below; found by ID, the texts are unchanged.
+  The ID of a person found by name is shown through `sanitize.Ident` in at most
+  20 cells and compared with the argument as typed (one leading `@` dropped).
+  - Both are compared as `sanitize.Ident` shows them, cluster by cluster. A
+    difference is one of case (of ASCII letters alone), a look-alike or a plain
+    one, as one ID ending before the other is. In a look-alike `sanitize.Key`
+    gives both sides the same key, as many clusters on either side as that
+    takes: `rn` looks like `m`, and the one character `ﬃ` like `ffi`. A blank
+    (white space or U+2800, whose key alone is empty) that only one ID has is
+    a look-alike too.
+  - It carries the mark ` [≈]` (ASCII ` [~=]`), once, when any of these holds:
+    - The whole IDs have the same `sanitize.Key` and differ by more than the
+      case of ASCII letters: `/invite @alice` that finds the ID `aIice` (a
+      capital I) says so. Case alone is no look-alike here, so `/invite @Carol`
+      that finds `carol` has no mark (the user, 2026-12-21), while the Kelvin
+      sign against `K` has one.
+    - The whole keys differ, and a look-alike and at least 5 cells of the ID
+      come before the first plain difference: `aIice-on-call-rotation-2` for
+      `alice-on-call-rotation-1`. With fewer cells there is no mark, so that an
+      unrelated ID that only begins with a look-alike has none: `0193af…` of
+      someone named Olivia (the user, 2026-12-21).
+    - The whole keys differ, but no difference is a plain one, and one is a
+      look-alike, at any length: `ab` for `a b`.
+    - `sanitize.Ident` would change it.
+    - It holds an ellipsis of its own, `…` or, with `--ascii`, also `...`,
+      since it then reads as a cut one.
+    - `sanitize.Ident` cuts it at 64 cells (`sanitize.IdentCut`), since what
+      comes after them is neither compared nor shown.
+  - One wider than 20 cells is cut as the matches' IDs are, unless that would
+    hide its difference from the argument: the first plain one, or, when the
+    whole keys are the same or no difference is plain, the first of any kind.
+    Then it is the first 5 cells, `…`, and in the cells left a part that
+    starts 4 cells before the difference, with `…` at its end when more
+    follows; when all from there to the end fits, as much of the ID's end as
+    fits. Both ellipses count among the 20 cells (`...`, three cells each,
+    with `--ascii`), and a cluster that doesn't fit is left out, never the
+    first that differs: `3f2a9c10-7b1e-4c55-9d02-aa10ffee1235` typed with a 4
+    at its end shows `3f2a9…2-aa10ffee1235`, and the ID ending in `rotation-2`
+    above `aIice…all-rotation-2 [≈]`. One that `sanitize.Ident` shows the same
+    as the argument is cut as the matches' IDs are. The `…` of
+    `sanitize.Ident`'s own cut counts as the ID's last cluster and is drawn as
+    the others are (`...` with `--ascii`).
+  - The short question on a narrow bar gives the ID fewer cells (Questions,
+    below), by the same rules. Where they are too few for them, the cells
+    before the difference go first, then those of the ID's start, as many as it
+    takes for the difference's first cluster to show.
+
+  Such a person is also asked about before anything is sent
   (Questions, below): a valid ID can't be told from a name, so the typed one
   may have found someone else.
 - A command that takes nothing says `<command> takes nothing after it`
@@ -4929,8 +4977,12 @@ The `/invite` and `/remove` question:
 - It asks `add u_42 (@u_99) to #ops? y/N` (`remove u_42 (@u_99) from #ops?
   y/N`), the person and the room named as in the waiting text, as they were
   when the line ran; where that does not fit, `add @u_99? y/N` (`remove
-  @u_99? y/N`), the ID cut to 20 cells, with ` [≈]` after one that
-  `sanitize.Ident` changes: at most 37 cells.
+  @u_99? y/N`), the ID marked and cut as in Arguments: at most 37 cells, 38
+  with `--ascii`. On a bar where that does not fit even without the badge, the
+  ID is cut to the cells left, so that its mark and `? y/N` show whole at every
+  width the app draws (from 30 columns). The bar's width when it is drawn
+  counts, so a resize while it asks cuts the ID anew; the long form and the
+  other texts do not change with the width.
 - For its first 500 ms keys are dropped, `Ctrl+C` aside, which is a no at
   once. Then `y` or `Y` queues; any other key says `nothing sent`, the draft
   kept and the line not saved, but a `\n` that is not Return (`Ctrl+J`)

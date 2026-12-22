@@ -590,7 +590,9 @@ func (m *Shell) heldHint(top mode) bool {
 // badge. A notice meanwhile (a paste left out), or else the away hint
 // (the M2.2f mockup's decision 3A, in every mode), takes the keys' place
 // and is worth more than them: the short question is tried with it
-// before it goes.
+// before it goes. A short form that is not whole even without the badge is
+// cut at its end, but one that can be made narrower (confirmState.narrow)
+// is made to fit.
 func (m *Shell) askStatus(w int, badge seg) line {
 	g := m.glyphs()
 	c := m.confirm
@@ -634,7 +636,11 @@ func (m *Shell) askStatus(w int, badge seg) line {
 			return append(l, glyph(strings.Repeat(" ", gap), stPlain), *t.right).fit(w)
 		}
 	}
-	return line{glyph(" ", stPlain), glyph(short, stAsk)}.fit(w)
+	pad := glyph(" ", stPlain)
+	if room := w - pad.text.Width(); c.narrow != nil && sanitize.StringWidth(short) > room {
+		short = c.narrow(room)
+	}
+	return line{pad, glyph(short, stAsk)}.fit(w)
 }
 
 // minReason is the fewest cells worth showing of a reason cut to fit the
