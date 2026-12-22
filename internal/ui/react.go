@@ -46,6 +46,11 @@ const (
 	reactNameCells = 8
 	// reactNoRoom refuses a search on a pane under 5 rows (B9).
 	reactNoRoom = "no room to search here"
+	// reactBehind refuses a reaction built from a set that may be behind
+	// (N179), on the row and in the status bar; there reactBehindShort
+	// stands in where it does not fit whole.
+	reactBehind      = "can't react: later history isn't loaded"
+	reactBehindShort = "can't react: history not loaded"
 )
 
 // reactMatch is one row of the search.
@@ -119,13 +124,13 @@ func (m *Shell) selReactable() *item {
 // selection hint (C15): only where reactOpen would refuse nothing.
 func (m *Shell) selReactHint() bool {
 	it := m.selReactable()
-	return it != nil && reactRefusal(m.current(), it.row.Msg.Deleted, it.row.Mine.Cut) == ""
+	return it != nil && reactRefusal(m.current(), it.row.Msg.Deleted, it.row.Mine) == ""
 }
 
 // reactRefusal is why a reaction to a message of server s is refused (B2,
-// B3), "" when it may: the first match wins. deleted and cut are what the
+// B3), "" when it may: the first match wins. deleted and mine are what the
 // room's view says of the message.
-func reactRefusal(s *server, deleted, cut bool) string {
+func reactRefusal(s *server, deleted bool, mine client.MySet) string {
 	switch {
 	case deleted:
 		return "can't react to a deleted message"
@@ -133,11 +138,23 @@ func reactRefusal(s *server, deleted, cut bool) string {
 		return "not connected yet"
 	case !s.has("reactions"):
 		return "this server doesn't allow reactions"
-	case cut:
+	case mine.Cut:
 		// N37: a set the session holds cut would fail SetCut.
 		return "can't react: this message has more reactions than the client keeps"
+	case mine.Behind:
+		return reactBehind // N179: it would fail SetBehind
 	}
 	return ""
+}
+
+// sayRefusal says why a reaction is refused (reactRefusal) in the status
+// bar.
+func (m *Shell) sayRefusal(why string) tea.Cmd {
+	cmd := m.say(why, stWarn)
+	if why == reactBehind {
+		m.notice.short = sanitize.Line(reactBehindShort)
+	}
+	return cmd
 }
 
 // reactOpen is `+` on the selected item (B2): it opens the picker, or says
@@ -147,8 +164,8 @@ func (m *Shell) reactOpen() tea.Cmd {
 	if it == nil {
 		return nil
 	}
-	if why := reactRefusal(m.current(), it.row.Msg.Deleted, it.row.Mine.Cut); why != "" {
-		return m.say(why, stWarn)
+	if why := reactRefusal(m.current(), it.row.Msg.Deleted, it.row.Mine); why != "" {
+		return m.sayRefusal(why)
 	}
 	st := &reactState{ref: m.cur, id: it.row.Msg.ID, room: it.row.Msg.RoomID, you: m.youIn(m.cur)}
 	if it.m.From != nil {
@@ -521,13 +538,13 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 	}
 	s := &m.servers[i]
 	var held client.MySet
-	var deleted, cut bool
+	var deleted bool
 	if r := m.heldRow(st.ref, id); r != nil {
-		held, deleted, cut = r.Mine, r.Msg.Deleted, r.Mine.Cut
+		held, deleted = r.Mine, r.Msg.Deleted
 	}
-	switch why := reactRefusal(s, deleted, cut); {
+	switch why := reactRefusal(s, deleted, held); {
 	case why != "":
-		return m.say(why, stWarn)
+		return m.sayRefusal(why)
 	case st.you != "" && m.youIn(st.ref) != st.you:
 		return m.say("nothing sent: you are signed in as another account now", stPlain)
 	case m.refused(s, gaReactSend):

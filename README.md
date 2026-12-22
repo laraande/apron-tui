@@ -828,13 +828,22 @@ your replies and your reactions. What it has:
   message's row of reactions change; `x` on that row discards the reaction
   before it is written. A reaction counts as unsent. `+` says why when it
   can't open the picker: `can't react to a deleted message`, `not connected
-  yet`, `this server doesn't allow reactions`, or `can't react: this message
-  has more reactions than the client keeps`. A failed reaction's row says
-  why, with `R retry · x discard`, or `x discard` only where `R` can't help.
-  One made as another user than you are now takes `R` from its room's failed
-  and held rows, as such a delete does: discard it first. A reaction whose
-  message the room no longer shows has its row at the room's bottom, with `x
-  discard` its only key.
+  yet`, `this server doesn't allow reactions`, `can't react: this message
+  has more reactions than the client keeps`, or `can't react: later history
+  isn't loaded` (`can't react: history not loaded` on a narrow screen): your
+  reactions on the message may have changed in history that is not loaded,
+  as for an old message above a gap row, and sending would undo the change.
+  Loading the history (the gap or earlier messages row) lifts it, except
+  that the earlier messages row loads nothing at the memory limit (below),
+  and that a message moved here from another room can stay refused with
+  all of this room loaded, for good if the other room's later history can't
+  be loaded. A failed reaction's row says why, with `R retry · x discard`,
+  or `x discard` only where `R` can't help. Until you discard it, or `R`
+  sends it, what you sent after it in the room shows `waiting for the
+  message above` and is not sent. One made as another user than you are now
+  takes `R` from its room's failed and held rows, as such a delete does:
+  discard it first. A reaction whose message the room no longer shows has
+  its row at the room's bottom, with `x discard` its only key.
 - **Long messages:** a message or server notice over 30 lines, as drawn
   at the pane's width, is folded: it shows its first 10 lines and a dim
   row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`);

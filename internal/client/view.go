@@ -299,6 +299,7 @@ func viewSum(seed maphash.Seed, v RoomView) uint64 {
 		n(uint64(r.Count))
 		n(uint64(r.NotKept))
 		flag(r.Mine.Cut)
+		flag(r.Mine.Behind)
 		n(uint64(len(r.Mine.Emojis)))
 		for _, e := range r.Mine.Emojis {
 			str(e)

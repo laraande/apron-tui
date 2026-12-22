@@ -185,10 +185,15 @@ const (
 	// have been applied when written on an earlier connection
 	// (MayBePosted).
 	NoReactions
+	// SetBehind: a reaction whose set on the message may be behind: a
+	// newer record of it may lie in history that is not loaded, and built
+	// from the set held it would undo that change (N179). It may have been
+	// applied when written before (MayBePosted).
+	SetBehind
 )
 
 func (c FailCause) String() string {
-	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms", "unavailable", "no edit", "set cut", "no reactions"}[c]
+	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms", "unavailable", "no edit", "set cut", "no reactions", "set behind"}[c]
 }
 
 // Failure is why an entry failed.
@@ -548,6 +553,9 @@ const (
 	// does not encode again;
 	// the entry fails with Unavailable (slice M3.5a1, B5).
 	unavailable
+	// behind: a reaction whose set may be behind (N179); the entry fails
+	// with SetBehind.
+	behind
 )
 
 type entry struct {

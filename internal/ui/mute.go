@@ -33,8 +33,11 @@ const morning = 9
 // server's name (the M2.2h3 mockup).
 type barNotice struct {
 	text sanitize.Safe
-	st   style
-	at   time.Time
+	// short, when not empty, is drawn in text's place where text does not
+	// fit whole.
+	short sanitize.Safe
+	st    style
+	at    time.Time
 	// asks are the requests an "asking…" notice is for (room "" for a
 	// pause): a result without the status clears it, and only it;
 	// asksStatus the servers whose status request it is for (slice

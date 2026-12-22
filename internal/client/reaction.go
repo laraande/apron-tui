@@ -121,6 +121,16 @@ func (st *sessionState) mySet(msg proto.LogID) setView {
 	return setView{emojis: slices.Clone(m.sets[len(m.sets)-1]), complete: true, log: cur.Log, room: cur.Room}
 }
 
+// behind reports that my set on msg, as mySet just gave it, may be behind
+// (store.SetBehind; room is the room of a message the store does not hold,
+// "" for none). One of the list is my current set, and is not.
+func (st *sessionState) behind(msg proto.LogID, room string) bool {
+	if m := st.reactSent[msg]; m != nil && len(m.sets) > 0 {
+		return false // N178
+	}
+	return st.store.SetBehind(msg, st.userID, room)
+}
+
 // foldMine looks at the store's record of my set on msg against the list
 // (B7; N178), and returns that set and the list left, nil for none. It
 // runs as each reactions record is applied on the live, buffer-flush and
@@ -244,8 +254,8 @@ func (w reactWrite) holdsIn(cur []string) bool {
 func (w reactWrite) build(st *sessionState) any {
 	var cur []string
 	if st != nil {
-		// N179: my set as held, also on a message drawn below a gap row,
-		// where it may be stale (spec 4.7 gives no way to read it).
+		// N179: my set as held. check refuses one that may be stale where
+		// history can be loaded (spec 4.7 gives no way to read it).
 		cur = st.mySet(w.msg).emojis
 	}
 	return reactParams{MessageID: w.msg.String(), Emojis: w.apply(cur)}
@@ -253,7 +263,8 @@ func (w reactWrite) build(st *sessionState) any {
 
 // check is step 1 (B2); a deleted message fails changed (B5, N171); a set
 // the session holds cut is unavailable, which the UI sees as SetCut (B4,
-// N37; failView). There is no step 2 (B3).
+// N37; failView); one that may be behind is not sent either, nor taken as
+// done (N179). There is no step 2 (B3).
 func (w reactWrite) check(st *sessionState) verdict {
 	if m, ok := st.store.Message(w.msg); ok && m.Deleted {
 		return changed
@@ -262,6 +273,8 @@ func (w reactWrite) check(st *sessionState) verdict {
 	switch {
 	case !set.complete:
 		return unavailable
+	case st.behind(w.msg, w.room):
+		return behind
 	case w.holdsIn(set.emojis):
 		return holds
 	}
@@ -344,6 +357,9 @@ type MySet struct {
 	// would fail SetCut: the UI refuses it before it opens the picker (M3.6a2,
 	// B2). The zero value is a set held whole.
 	Cut bool
+	// Behind: a newer record of the set may lie in history that is not
+	// loaded (N179), so a reaction on the message would fail SetBehind.
+	Behind bool
 }
 
 // WillBe is the set as it will be (M3.6a2, B4): the held set with the
@@ -366,5 +382,5 @@ func (m MySet) WillBe(msg proto.LogID, entries []OutboxEntry) []string {
 // mineView is the MySet of message msg, for a RoomView's row.
 func (st *sessionState) mineView(msg proto.LogID) MySet {
 	set := st.mySet(msg)
-	return MySet{Emojis: set.emojis, Cut: !set.complete}
+	return MySet{Emojis: set.emojis, Cut: !set.complete, Behind: st.behind(msg, "")}
 }

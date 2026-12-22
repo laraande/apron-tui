@@ -1271,6 +1271,8 @@ func TestOutboxFailedStaysFailedAcrossUserRoundTrip(t *testing.T) {
 		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: Unavailable}, false, false, false, SetCut},
 		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: NoCommands}, true, true, false, NoReactions},
 		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: NoReactions}, true, true, false, 0},
+		// A set that may be behind (N179), written before.
+		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: SetBehind}, true, true, false, 0},
 	}
 	shownOf := func(sh shape) FailCause {
 		if sh.shown != 0 {

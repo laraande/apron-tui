@@ -45,6 +45,17 @@ func mineOf(id int64, cut bool, emojis ...string) func(*client.RoomView) {
 	}
 }
 
+// behindOf is mineOf for a set that may be behind (N179).
+func behindOf(id int64) func(*client.RoomView) {
+	return func(v *client.RoomView) {
+		for i := range v.Rows {
+			if v.Rows[i].Msg.ID == proto.LogID(id) {
+				v.Rows[i].Mine = client.MySet{Behind: true}
+			}
+		}
+	}
+}
+
 // reactShell is outShell on a server that lists reactions, with the
 // session's React recorded in place of the real one. mod changes the view.
 func reactShell(o Options, w, h int, mod func(*client.RoomView), recs ...rec) (*Shell, *outbox, *reactLog) {
@@ -245,6 +256,13 @@ func TestReactRefusals(t *testing.T) {
 		{"no reactions", nil, nil, func(m *Shell) { m.servers[0].caps = []string{"rooms"} }, "this server doesn't allow reactions"},
 		{"cut", nil, mineOf(bobRec.id, true), nil, "can't react: this message has more reactions than the client keeps"},
 		{"no reactions and cut", nil, mineOf(bobRec.id, true), func(m *Shell) { m.servers[0].caps = []string{"rooms"} }, "this server doesn't allow reactions"},
+		{"behind", nil, behindOf(bobRec.id), nil, "can't react: later history isn't loaded"},
+		{"cut and behind", nil, func(v *client.RoomView) {
+			behindOf(bobRec.id)(v)
+			for i := range v.Rows {
+				v.Rows[i].Mine.Cut = v.Rows[i].Mine.Behind
+			}
+		}, nil, "can't react: this message has more reactions than the client keeps"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, l := reactShell(Options{}, 100, 24, tc.mod, tc.recs...)
@@ -318,6 +336,12 @@ func TestReactRechecks(t *testing.T) {
 			mineOf(bobRec.id, true)(&v)
 			feed(m, serverMsg{0, v})
 		}, "can't react: this message has more reactions than the client keeps"},
+		{"behind meanwhile", func(m *Shell) {
+			v := viewOf(adaRec, bobRec)
+			v.RoomID = m.cur.id
+			behindOf(bobRec.id)(&v)
+			feed(m, serverMsg{0, v})
+		}, "can't react: later history isn't loaded"},
 		{"another account", func(m *Shell) { m.panes[m.cur].view.You = "carol" }, "nothing sent: you are signed in as another account now"},
 		{"signed out", func(m *Shell) { m.reactSend = nil; m.servers[0].session = nil }, "Example Chat is not signed in: nothing sent"},
 	} {
@@ -514,6 +538,9 @@ func TestReactFailureRows(t *testing.T) {
 		{"expired", withMaybe(failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.Expired)), "may not have been sent: no answer before the connection dropped", "R retry · x discard"},
 		{"invalid reply", withMaybe(failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.InvalidReply)), "may not have been sent: the server's answer was not understood", "R retry · x discard"},
 		{"other user", other, "failed: signed in as another user", "x discard"},
+		{"behind", failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.SetBehind), "can't react: later history isn't loaded", "R retry · x discard"},
+		{"behind maybe added", withMaybe(failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.SetBehind)), "can't react: later history isn't loaded; it may have been added already", "R retry · x discard"},
+		{"behind maybe removed", withMaybe(failed(reactEntry(1, client.Failed, nil, []string{"👍"}), client.SetBehind)), "can't react: later history isn't loaded; it may have been removed already", "R retry · x discard"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, _ := reactShell(Options{}, 120, 30, nil)
@@ -1219,4 +1246,45 @@ func TestN180_NarrowRecentLine(t *testing.T) {
 			checkGrid(t, m, w, 24)
 		}
 	}
+}
+
+// F4 (N179): `+` on a message whose set may be behind says why and opens
+// nothing: the long text where it fits, the short one whole where it does
+// not, and no `+ react` in the hint.
+func TestN179_ReactRefusedBehind(t *testing.T) {
+	for _, tc := range []struct {
+		w    int
+		want string
+	}{
+		{100, "can't react: later history isn't loaded"},
+		{44, "can't react: history not loaded"},
+	} {
+		m, _, l := reactShell(Options{}, tc.w, 19, behindOf(bobRec.id))
+		keys(m, "up")
+		if st := lastRow(m); strings.Contains(st, "+ react") {
+			t.Errorf("width %d: hint %q", tc.w, st)
+		}
+		keys(m, "+")
+		if st := lastRow(m); !strings.Contains(st, tc.want) {
+			t.Errorf("width %d: status %q, want %q", tc.w, st, tc.want)
+		}
+		if m.react != nil || len(l.calls) != 0 {
+			t.Errorf("width %d: stack %s, calls %d", tc.w, badges(m), len(l.calls))
+		}
+		checkGrid(t, m, tc.w, 19)
+		if tc.w == 44 {
+			golden.RequireEqual(t, screen(m))
+		}
+	}
+}
+
+// F5 (N179): the failed row at 44 columns wraps whole.
+func TestN179_ReactFailedBehindGolden(t *testing.T) {
+	m, _, _ := reactShell(Options{}, 44, 19, behindOf(bobRec.id))
+	e := failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.SetBehind)
+	e.MayBePosted = true
+	feed(m, outboxOf(e))
+	keys(m, "up")
+	checkGrid(t, m, 44, 19)
+	golden.RequireEqual(t, screen(m))
 }

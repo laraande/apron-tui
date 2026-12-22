@@ -3,6 +3,7 @@ package client
 import (
 	"errors"
 	"fmt"
+	"hash/maphash"
 	"slices"
 	"strings"
 	"testing"
@@ -758,6 +759,51 @@ func TestRoomViewRowsCarryMySet(t *testing.T) {
 		synctest.Wait()
 		if got := mine(); !slices.Equal(got.Emojis, []string{"👍", "🎉"}) {
 			t.Errorf("a result, no record yet (N178): %+v", got)
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}
+
+// N179: the row says that my set may be behind, and no longer once the
+// history up to the tip is loaded; a view where only that changed is a new
+// one (viewSum).
+func TestN179_RoomViewRowSaysBehind(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, c := oldEdited(t)
+		h.s.Watch("general")
+		mine := func() MySet {
+			t.Helper()
+			var vs []RoomView
+			for range 3 {
+				time.Sleep(ViewEvery)
+				vs = append(vs, views(h)...)
+			}
+			if len(vs) == 0 {
+				t.Fatal("no view")
+			}
+			rows := msgRows(vs[len(vs)-1])
+			if len(rows) != 1 {
+				t.Fatalf("rows %+v", rows)
+			}
+			return rows[0].Mine
+		}
+		if got := mine(); !got.Behind {
+			t.Errorf("below the tip: %+v", got)
+		}
+		h.s.LoadOlder("general", 90)
+		hr := c.Take("history", `{"room_id":"general"}`)
+		c.Reply(hr.ID, page("1", "89", false, "100", "1"))
+		wantSegs(t, h, "general", "[1 100]")
+		if got := mine(); got.Behind {
+			t.Errorf("loaded: %+v", got)
+		}
+		seed := maphash.MakeSeed()
+		v := RoomView{Rows: []ViewRow{{}}}
+		sum := viewSum(seed, v)
+		v.Rows[0].Mine.Behind = true
+		if viewSum(seed, v) == sum {
+			t.Error("viewSum does not tell a set that may be behind")
 		}
 		h.cancel()
 		h.runEnded()

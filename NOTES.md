@@ -133,7 +133,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
 | N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount`, `TestN35_NotJoinedCount`, `TestSwitchNJRowCount` | open, interim; the rooms not joined (M3.1d1): the length of `members`, or `member_count` when larger; the switcher's count draws it (M3.1d5) |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
-| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`, `TestN37_ReactionEmojisPastLimitDropped`, `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`, `TestN37_ReactionEmojiKeySetLookupOneStep`, `TestN37_ReactionEmojisCutSetReplaces`, `TestN37_UserSet`, `TestN37_UserSetForgotten`, `TestN37_OlderRecordAfterNewer`, `TestN37_ReactionCutSetFails` | open, interim; M3.6a1 (B4): the store marks a set cut or counted as it applies the record, and a reaction on it fails `SetCut`; a set a trim or an eviction drops later reads as held (a known gap, DESIGN §9.10) |
+| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`, `TestN37_ReactionEmojisPastLimitDropped`, `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`, `TestN37_ReactionEmojiKeySetLookupOneStep`, `TestN37_ReactionEmojisCutSetReplaces`, `TestN37_UserSet`, `TestN37_UserSetForgotten`, `TestN37_OlderRecordAfterNewer`, `TestN37_ReactionCutSetFails` | open, interim; M3.6a1 (B4): the store marks a set cut or counted as it applies the record, and a reaction on it fails `SetCut`; a set a trim or an eviction drops later reads as held (a known gap, DESIGN §9.10), and a reaction on it is refused where history can be loaded and the set may be behind (N179) |
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList`, `TestN39_LeftWinsInRoomUpdate`, `TestN39_LeftWinsInRoomUpdateRoomList` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
@@ -274,7 +274,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N176 | A move the server answers with a result and does not do: the message stays in its room (§4.4) | upstream | M3 | `TestN176_KeptInRoomWarns`, `TestMoveDoneAfterLeaving` | open, interim; the user, 2026-12-20 (M3.5a4, B9, B10): the bar warns `not moved: the server kept the message in #design` when the message is still in the watched room's view 2 s after the answer (after you left the room it says `moved to`); read from aprond's code (`aprond/messages.go`, a shared-text editor's move under `ext:editors`), not observed; not yet seen on apron-go/11 or the demo |
 | N177 | An edit loads a message's text with its tabs and without what it can't hold (§4.4) | ours | M3 | `TestN177_EditLoadKeepsTabsDropsEscapes` | open, interim; decided by the user, 2026-12-21 (fix-edit-load-keeps-tabs): `e` loads `body.text` with only removals (escape sequences, controls, bidi controls, U+FEFF, prepended concatenation marks such as U+0600) and line ends made `\n` (`\r\n`, a lone `\r`, U+2028/2029), no `␛` or `◌`; a tab stays and is drawn to the next stop of 4 from its row's start; a tab typed or pasted stays a space; the bar warns `hidden characters removed` once when the load differs in more than line ends; found in the spec review of M3.5a2 |
 | N178 | Whether a reaction's broadcast comes before or after its result (§4.7) | upstream | M3 | `TestN178_ResultBeforeBroadcast`, `TestN178_ThreeQuickPicks`, `TestN178_RecordBeforeResult`, `TestN178_EchoOfLaterSet`, `TestN178_UnansweredNotMine`, `TestN178_ListYieldsToCutSet`, `TestN178_OtherClientAfterEchoes` | open, interim; the user, 2026-12-20 (M3.6a1, B7), the list 2026-12-21: per message, the sets my reactions wrote and got their result for that no record has shown yet; a record equal to one is its echo, equal to none another client's (the list cleared, the store's set wins); my set is the list's newest, else the store's; the list ends with the connection; not observed on apron-go/11 or the demo (the spec's example and `reactions.json` put the broadcast first) |
-| N179 | A reaction carries the whole set, and a client cannot read its own: one built from a set held stale undoes another client's change (§4.7) | upstream | M3 | — | open, interim; the user, 2026-12-21 (M3.6a1, spec review F1 c): built from my set as held, also below a gap row; BACKLOG Bugs, "A reaction to a message drawn below a gap row is built from a stale set"; not observed on apron-go/11 or the demo |
+| N179 | A reaction carries the whole set, and a client cannot read its own: one built from a set held stale undoes another client's change (§4.7) | upstream | M3 | `TestN179_ReactionOnOldEditedMessage`, `TestN179_ReactionAboveGap`, `TestN179_SetBehind` (and those in the entry) | open, interim; the user, 2026-12-21: refused where history can be loaded and my set may be behind; else built from the set as held; not observed on apron-go/11 or the demo |
 | N180 | The reaction picker where the brief and the mockup are silent: on a pane too short for its box, the keys that still work in it, and a recent line wider than the box (D§8.6, UX-16) | ours | M3 | `TestN180_QuitAndRedrawWorkInReact`, `TestN180_ShortPaneNoBox`, `TestN180_NarrowRecentLine`, `TestN180_SearchRows`, `TestN180_SearchShrinks`, `TestN180_NewerJoinsQuoted` | open, interim; decided by the user, 2026-12-21 (M3.6a2; found at its build and by its code review): Ctrl+C and Ctrl+L work in the REACT mode; on a pane under four rows no box is drawn, the keys work and the hint says them; where the recent line is wider than the box, its spaces go; with the `:` search (M3.6a3) a short pane gives up the list, then the recent line, then refuses `:`, and a joined emoji or flag newer than the emoji table is listed in quotes |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
@@ -1274,7 +1274,10 @@ segment.
   Cost: a reaction on a message whose set of mine was dropped later is
   built from my set as held and can remove emojis of mine dropped from
   memory (a BACKLOG bug, "A reaction set dropped later from the store
-  reads as held").
+  reads as held"). Where history can be loaded, N179 refuses it while the
+  set may be behind, as after a trim. What is left: a server without
+  `history`, a room not tracked or with no segment (`ResetRoom`), and a set
+  dropped with its range still loaded (`ForgetUser`).
 - Interim: accept all six. The UI marks the reaction totals past the set
   cap and the member list as incomplete; a set cut at the emoji cap is not
   marked (decided 2026-12-16). The rest of I1 (messages, coverage) is
@@ -5922,17 +5925,52 @@ undoes that change for everyone.
   through the request `id`. The client would lose its list of sets
   sent, the "set cut" refusals and the stale-set bugs filed in
   BACKLOG: the server holds the true set, the client only rebuilds it.
-- Interim (M3.6a1, the user, 2026-12-21): built from my set as held, as
-  for a message the session does not hold (B6); a set the store knows it
-  lacks fails `SetCut` (N37). The fix waits in the fix lane (BACKLOG
-  Bugs, "A reaction to a message drawn below a gap row is built from a
-  stale set").
-- Cost: a reaction to a message whose set changed inside a gap undoes the
-  other client's change.
+- Interim (the user, 2026-12-21, fix-reaction-gap-stale-set): a reaction
+  whose set may be behind is refused and says why: where history can be
+  loaded (the server lists `history`, the room is tracked and has a
+  segment), my set is behind when its position (the greatest of the
+  `message_id`, the `log_id` of my set's record in this room and the
+  room's floor) lies below the tip segment, or my record lies in another
+  room and is not empty. A set one of my reactions wrote and got its
+  result for (N178) is current. Elsewhere it is built from the set as
+  held, as before (M3.6a1); a set the store knows it lacks fails
+  `SetCut` (N37).
+- Cost: without `history`, or in a room not tracked or with no segment, a
+  reaction can still undo another client's change. A set below the floor
+  is not behind for that, since nothing can load it. A message moved away
+  and back may carry a change made in the other room that no record here
+  shows. A message moved to a room still recovering is judged by the
+  segments that room has then. A refusal may be for a set that is current.
+  Loading the history lifts it, except at the memory limit, where nothing
+  older loads, and for a moved message.
+- Decided (the user, 2026-12-21), each kept as built:
+  - A message moved with my set held, not empty, from its old room is
+    refused whatever its new room has loaded, until the old room's later
+    history shows my set empty or a new record of my set arrives. That can
+    be for good: the old room was left, or the new room's floor passed the
+    move's record of my set. Decided: keep refusing.
+  - A message whose `message_id`, or my record's `log_id`, is one below the
+    tip segment's start is refused, though a change of my set can only lie
+    above it, in the segment. Decided: leave it refused.
+  - A reaction that fails `SetBehind` holds what was sent after it in the
+    room, as any failed entry does (D§5.4, "Order"), until `x`, or `R`
+    once the history is loaded. Decided: yes, the queue rule stays.
 - Evidence: found by reading the code in the M3.6a1 spec review
-  (finding F1 c), 2026-12-20; not observed on apron-go/11 or the demo.
-- Code and tests: `internal/client/reaction.go` (`reactWrite.build`);
-  no test pins it yet (the fix lane writes it).
+  (finding F1 c), 2026-12-20, and for one device (an old message drawn for
+  its edit) for the fix's brief, 2026-12-21; not observed on apron-go/11 or
+  the demo. The refusal can't be shown by the hand check against a local
+  aprond: any move to such a message loads its history first.
+- Code and tests: `internal/store/reactions.go` (`SetBehind`),
+  `internal/client/reaction.go` (`behind`, `check`, `MySet.Behind`),
+  `internal/ui/react.go` (`reactRefusal`);
+  `TestN179_ReactionOnOldEditedMessage`, `TestN179_ReactionAboveGap`,
+  `TestN179_SetBehind`, `TestN179_SetBehindAfterTrim`,
+  `TestN179_ReactionBehindFails`, `TestN179_ReactionWrittenThenBehind`,
+  `TestN179_LiveRecordLiftsBehind`, `TestN179_ListedSetNotBehind`,
+  `TestN179_HeldSetSentWithoutHistory`, `TestN179_UnheldMessageBehind`,
+  `TestN179_BehindHoldsQueue`, `TestN179_RoomViewRowSaysBehind`,
+  `TestN179_ReactRefusedBehind`,
+  `TestN179_ReactFailedBehindGolden`.
 
 ### N180. The reaction picker on a short pane, and the keys that still work in it (D§8.6)
 

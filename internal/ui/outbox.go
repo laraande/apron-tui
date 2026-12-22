@@ -446,6 +446,13 @@ func (m *Shell) failWords(e client.OutboxEntry) string {
 	case client.SetCut:
 		// M3.6a2, B7.
 		return "can't react: this message has more reactions than the client keeps"
+	case client.SetBehind:
+		// N179: written before, it may have been applied.
+		w := reactBehind
+		if e.MayBePosted {
+			w += "; it may have " + m.did(e) + " already"
+		}
+		return w
 	case client.NoReactions:
 		// M3.6a2, B7: written on an earlier connection, it may have been
 		// applied.
