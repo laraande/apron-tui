@@ -1,22 +1,22 @@
 {
  "date": "2026-12-21",
- "commit": "30117e09a64a5dd7b363ec37df5d7d5cf2211b31",
+ "commit": "491c03fa0403882f82362a6924779f3cc86a875b",
  "lines": {
   "ci": 1480,
-  "docs": 53236,
+  "docs": 53448,
   "integration": 1024,
-  "production": 45616,
-  "testdata": 15133,
+  "production": 45688,
+  "testdata": 15245,
   "testinfra": 2687,
-  "tests": 104087,
+  "tests": 104827,
   "tooling": 19002,
   "website": 18747
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 20154,
-   "tests": 45253
+   "code": 20226,
+   "tests": 45993
   },
   {
    "path": "internal/client",
@@ -100,8 +100,8 @@
    "internal/render/links.go:341,346"
   ],
   [
-   "internal/ui/input.go:564,571",
-   "internal/ui/mouse.go:404,411"
+   "internal/ui/input.go:569,576",
+   "internal/ui/mouse.go:409,416"
   ],
   [
    "internal/client/reaction.go:302,307",
@@ -124,7 +124,7 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 2654,
+ "funcs": 2659,
  "avg_cyclo": 5.24,
  "hot": [
   {
@@ -179,7 +179,7 @@
    "score": 57,
    "pkg": "ui",
    "func": "(*Shell).commandsFailed",
-   "at": "internal/ui/command.go:200"
+   "at": "internal/ui/command.go:202"
   },
   {
    "score": 56,
@@ -269,7 +269,7 @@
   },
   {
    "file": "internal/ui/input.go",
-   "lines": 1015
+   "lines": 1020
   },
   {
    "file": "internal/client/outbox.go",
