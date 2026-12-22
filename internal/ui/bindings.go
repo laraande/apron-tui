@@ -189,6 +189,48 @@ type row struct {
 	// commands gets it (localRow). It is set in init, since the
 	// steps read the table.
 	run func(m *Shell, text string, f []string) tea.Cmd
+	// fallback says, for each command of a row with a run, by its first
+	// word, what it falls back on where the server lacks what it needs
+	// (N116; localRow). A command with no entry fails the walk test
+	// (TestCommandFallbackWalk).
+	fallback map[string]fallback
+}
+
+// fallback is when a local command's line goes to the server instead.
+type fallback uint8
+
+const (
+	fallNone   fallback = iota + 1 // never: it always runs here
+	fallRooms                      // the server is known to lack rooms (leaveToServer)
+	fallStatus                     // the server is known to lack status (statusToServer)
+	fallHelp                       // /help's rule: the server has commands
+	fallSet                        // /set's rule: all but /set return
+)
+
+// falls is the fallback f of each of the commands words.
+func falls(f fallback, words ...string) map[string]fallback {
+	m := make(map[string]fallback, len(words))
+	for _, w := range words {
+		m[w] = f
+	}
+	return m
+}
+
+// fallbackOf is what the local command word falls back on; 0 for a word
+// with no local row.
+func fallbackOf(word string) fallback {
+	if r := commandRow(word); r != nil {
+		return r.fallback[word]
+	}
+	return 0
+}
+
+// maySend reports a local command whose line localRow may send to the
+// server. The `/` popup lists a server's command of such a first word
+// (slice M3.1c4, B1).
+func maySend(word string) bool {
+	f := fallbackOf(word)
+	return f != 0 && f != fallNone
 }
 
 // commandRow is the row whose run takes a line that starts with word;
@@ -308,7 +350,7 @@ var bindings = []row{
 	// + opens the reaction picker (slice M3.6a2, B2): listed in the help only
 	// for a server that lists reactions.
 	{act: actReact, name: "React", keys: []binding{always("+", inSelection)}, works: true, cap: "reactions", capHelp: "React to the message", capOnly: true},
-	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help", commandHelp: map[string]string{"/help": "This help, or server's"}},
+	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help", commandHelp: map[string]string{"/help": "This help, or server's"}, fallback: map[string]fallback{"/keys": fallNone, "/help": fallHelp}},
 	// F2, as htop's setup next to F1's help; , where a comma is not
 	// typed, for the phone (the M2.2h1 mockup's decision 1A).
 	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, works: true},
@@ -317,10 +359,10 @@ var bindings = []row{
 	// The server's mutes (§4.5.3; slice M2.2h3, the mockup's decisions 1A
 	// and 6A). /mute and /unmute run the same request (slice M3.1b3).
 	{act: actPause, name: "Pause notifications", keys: []binding{always("p", inPrefs)}, works: true, help: "Pause notifications, or resume"},
-	{act: actMute, name: "Mute a room", keys: []binding{always("m", inRooms)}, commands: []string{"/mute", "/unmute"}, works: true, help: "Mute or unmute this room"},
+	{act: actMute, name: "Mute a room", keys: []binding{always("m", inRooms)}, commands: []string{"/mute", "/unmute"}, works: true, help: "Mute or unmute this room", fallback: falls(fallStatus, "/mute", "/unmute")},
 	// Your status, on the server's heading (§4.5.1; slice M2.2h5, the
 	// mockup's decision 2A). /status runs the same request (slice M3.1b3).
-	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading"},
+	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading", fallback: falls(fallStatus, "/status")},
 	// The server panel (slice M2.4e1, B1, B2): S where a capital letter
 	// is not typed, F3 anywhere as F2 opens the Preferences; Tab and
 	// Shift+Tab in it. /log and /server come with the commands (M3).
@@ -335,26 +377,26 @@ var bindings = []row{
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},
 	// Your name (slice M3.1b3, B1): the outbox's first write that sets
 	// state.
-	{act: actNick, name: "Your name", commands: []string{"/nick"}, works: true, help: "Set your name: /nick <name>"},
+	{act: actNick, name: "Your name", commands: []string{"/nick"}, works: true, help: "Set your name: /nick <name>", fallback: falls(fallNone, "/nick")},
 	// Join a room by its name or ID (slice M3.1d3, B1).
-	{act: actJoin, name: "Join a room", commands: []string{"/join"}, works: true, help: "Join a room by its name: /join <name>"},
+	{act: actJoin, name: "Join a room", commands: []string{"/join"}, works: true, help: "Join a room by its name: /join <name>", fallback: falls(fallRooms, "/join")},
 	// Make a room (slice M3.2a2, B11): local with rooms, N116.
-	{act: actCreate, name: "Make a room", commands: []string{"/create"}, works: true, help: "Make a room: /create <title>"},
-	{act: actCreatePrivate, name: "Make a private room", commands: []string{"/create-private"}, works: true, help: "Make a private room: /create-private <title>"},
+	{act: actCreate, name: "Make a room", commands: []string{"/create"}, works: true, help: "Make a room: /create <title>", fallback: falls(fallRooms, "/create")},
+	{act: actCreatePrivate, name: "Make a private room", commands: []string{"/create-private"}, works: true, help: "Make a private room: /create-private <title>", fallback: falls(fallRooms, "/create-private")},
 	// Leave the room in view (slice M3.1d2, B1): a private room asks first.
-	{act: actLeave, name: "Leave the room", commands: []string{"/leave"}, works: true, help: "Leave this room or thread: /leave"},
+	{act: actLeave, name: "Leave the room", commands: []string{"/leave"}, works: true, help: "Leave this room or thread: /leave", fallback: falls(fallRooms, "/leave")},
 	// Rename the room, set its topic (slice M3.2a3, B14): local with
 	// rooms, N116.
-	{act: actRename, name: "Rename the room", commands: []string{"/rename"}, works: true, help: "Rename this room or thread: /rename <title>"},
-	{act: actTopic, name: "Set the topic", commands: []string{"/topic"}, works: true, help: "Set or clear this room's topic: /topic [text]"},
+	{act: actRename, name: "Rename the room", commands: []string{"/rename"}, works: true, help: "Rename this room or thread: /rename <title>", fallback: falls(fallRooms, "/rename")},
+	{act: actTopic, name: "Set the topic", commands: []string{"/topic"}, works: true, help: "Set or clear this room's topic: /topic [text]", fallback: falls(fallRooms, "/topic")},
 	// Add or remove someone by user_id (slice M3.2a4, B11): local with
 	// rooms, N116.
-	{act: actInvite, name: "Add someone", commands: []string{"/invite"}, works: true, help: "Add someone to this room: /invite @user"},
-	{act: actRemove, name: "Remove someone", commands: []string{"/remove"}, works: true, help: "Remove someone from this room: /remove @user (a server's own /kick may do the same)"},
-	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
+	{act: actInvite, name: "Add someone", commands: []string{"/invite"}, works: true, help: "Add someone to this room: /invite @user", fallback: falls(fallRooms, "/invite")},
+	{act: actRemove, name: "Remove someone", commands: []string{"/remove"}, works: true, help: "Remove someone from this room: /remove @user (a server's own /kick may do the same)", fallback: falls(fallRooms, "/remove")},
+	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true, fallback: falls(fallNone, "/reconnect")},
 	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
 	// session; nothing in the view overlay, the server panel or a question.
-	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, works: true},
+	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, works: true, fallback: falls(fallNone, "/mouse")},
 	// Enter loads a selected gap or older row, and tries again after a
 	// failure (slice M2.4a2 B4); on a selected message or server notice
 	// over 30 drawn lines it folds or unfolds it (slice M3.4a2 B4); on
@@ -363,7 +405,7 @@ var bindings = []row{
 	// m acts on a selected gap, older or failure row only, and /read and
 	// /read all run locally (slice M2.4b, B4, B7); m in the sidebar
 	// cursor mutes.
-	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}, works: true},
+	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}, works: true, fallback: falls(fallNone, "/read")},
 	// The input history (slice M2.3e): Ctrl+R its popup; Alt+Up and
 	// Alt+Down step through it in the input.
 	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput), extra("alt+up", inInput), extra("alt+down", inInput)}, works: true},
@@ -382,10 +424,10 @@ var bindings = []row{
 	{act: actLineUp, name: "Edit the input", keys: []binding{always("up", inInput)}, works: true, help: "Line above, in a draft"},
 	{act: actLineDown, name: "Edit the input", keys: []binding{always("down", inInput)}, works: true, help: "Line below, in a draft"},
 	{act: actDeleteLine, name: "Edit the input", keys: []binding{always("ctrl+u", inInput)}, works: true, help: "Delete the line"},
-	{act: actSetReturn, name: "Return key", commands: []string{"/set return"}, works: true, help: "What Return does: cr, or lf where it sends \\n"},
-	{act: actAddServer, name: "Add a server", commands: []string{"/add-server"}, works: true, help: "Sign in to the server at <address>"},
+	{act: actSetReturn, name: "Return key", commands: []string{"/set return"}, works: true, help: "What Return does: cr, or lf where it sends \\n", fallback: falls(fallSet, "/set")},
+	{act: actAddServer, name: "Add a server", commands: []string{"/add-server"}, works: true, help: "Sign in to the server at <address>", fallback: falls(fallNone, "/add-server")},
 	{act: actRedraw, name: "Redraw", keys: []binding{always("ctrl+l", anywhere)}, works: true, help: "Redraw the screen"},
-	{act: actQuit, name: "Quit", keys: []binding{always("ctrl+c", anywhere)}, commands: []string{"/quit"}, works: true},
+	{act: actQuit, name: "Quit", keys: []binding{always("ctrl+c", anywhere)}, commands: []string{"/quit"}, works: true, fallback: falls(fallNone, "/quit")},
 }
 
 // lookupAnywhere is the action of key where it works anywhere; 0 for none.

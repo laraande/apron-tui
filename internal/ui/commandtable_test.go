@@ -125,3 +125,43 @@ func TestCommandLineBreakRefused(t *testing.T) {
 		t.Errorf("/quit: notice %+v, draft %q", m.notice, string(m.draft))
 	}
 }
+
+// Each command of a row with a run says its fallback (M3.7a1, B10): the
+// table's words, and no other. That localRow and the `/` popup follow it is
+// TestCompletionServerHiddenFollowsLocalRow's.
+func TestCommandFallbackWalk(t *testing.T) {
+	want := map[string]fallback{
+		"/add-server": fallNone, "/keys": fallNone, "/mouse": fallNone, "/nick": fallNone,
+		"/quit": fallNone, "/read": fallNone, "/reconnect": fallNone,
+		"/create": fallRooms, "/create-private": fallRooms, "/invite": fallRooms,
+		"/join": fallRooms, "/leave": fallRooms, "/remove": fallRooms,
+		"/rename": fallRooms, "/topic": fallRooms,
+		"/mute": fallStatus, "/status": fallStatus, "/unmute": fallStatus,
+		"/help": fallHelp, "/set": fallSet,
+	}
+	seen := map[string]bool{}
+	for _, r := range bindings {
+		if r.run == nil {
+			if r.fallback != nil {
+				t.Errorf("%s: a fallback with no run", r.name)
+			}
+			continue
+		}
+		words := map[string]bool{}
+		for _, c := range r.commands {
+			w, _, _ := strings.Cut(c, " ")
+			words[w], seen[w] = true, true
+			if got := r.fallback[w]; got == 0 || got != want[w] {
+				t.Errorf("%s: fallback %d, want %d", w, got, want[w])
+			}
+		}
+		for w := range r.fallback {
+			if !words[w] {
+				t.Errorf("%s: a fallback for %s, no command of the row", r.name, w)
+			}
+		}
+	}
+	if len(seen) != len(want) {
+		t.Errorf("%d commands with a run, %d in the table", len(seen), len(want))
+	}
+}
