@@ -80,6 +80,7 @@ type statusParts struct {
 	itemSt style           // the items' style: a notice's own, the held hint's (B9)
 	cut    bool            // items[0] is a notice or the held hint, cut to the room left
 	held   bool            // the held hint is in items[0] (N120, B9)
+	short  sanitize.Safe   // a notice's shorter form (barNotice)
 	reason sanitize.Safe   // why the server is not connected (N79, B8)
 	tail   sanitize.Safe   // after the reason: `Ctrl+T now` (B1)
 	// stateWhy is drawn in parentheses after the state: the reason of
@@ -142,6 +143,7 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 		// In place of the state and the server's name (the M2.2h3
 		// mockup); the reason waits.
 		left.items, left.reason, left.tail, left.stateWhy, left.itemSt, left.cut = []sanitize.Safe{n.text}, sanitize.Safe{}, sanitize.Safe{}, sanitize.Safe{}, n.st, true
+		left.short = n.short
 	} else if m.heldHint(top) {
 		// N120, B9 (slice M2.4b): why the room is not read, in the
 		// notice's place, while heldHint says so; a notice takes it.
@@ -402,9 +404,9 @@ func (m *Shell) roomsHints(g glyphs, note bool) []string {
 }
 
 // fitStatus fits the badge, the left's parts and a hint into width w:
-// the held hint takes its short form where the long one is wider than the
-// room the pause leaves, and a notice or the held hint is cut to that
-// room; the longest hint that fits is drawn, and where none fits while
+// the held hint, or a notice that has one, takes its short form where the
+// long one is wider than the room the pause leaves, and a notice or the
+// held hint is cut to that room; the longest hint that fits is drawn, and where none fits while
 // the hint is a warning or the mode is selection, the held hint takes its
 // short form and the hints are tried again; then the items are dropped from the right until
 // they fit. The pause follows them where it fits, and the reason comes
@@ -430,6 +432,9 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		room := w - badge.text.Width() - 1 - pausedW
 		if left.held && items[0].Width() > room {
 			items[0] = heldShortHint(g)
+		}
+		if left.short.Width() > 0 && items[0].Width() > room {
+			items[0] = left.short
 		}
 		if items[0].Width() > room {
 			items[0] = sanitize.Fit(items[0], max(room, 0))

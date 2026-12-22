@@ -1,0 +1,20 @@
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m      
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+[2m──────────────────[m[1m Today [m[2m───────────────────[m
+[1;32mAda[m  [2m14:21[m                                  
+[2m▏ [mdeploy is done; anyone seeing errors?     
+                                            
+[1;31mBob[m  [2m14:26[m                                  
+[2m▏ [mall quiet on #ops                         
+[2m▏ [msecond line                               
+  [1;31mcan't react: later history isn't loaded;[m  
+  [1;31mit may have been added already[m            
+[2m────────────────────────────────────────────[m
+[2m› [m                                          
+[1;43;30m SELECT [m live[2m · [m1 unsent[2m · [m[1;31m1 failed[m         
+-- no cursor

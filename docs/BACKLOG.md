@@ -743,29 +743,6 @@ lost data, a crash or a stall: the §9.10 list).
   order of docs/DESIGN.md's limits table; then name the constants and
   tests in its two `(planned)` rows and reword the V-S-6 row.
 
-### A reaction to a message drawn below a gap row is built from a stale set
-
-- **Kind:** bug
-- **What goes wrong:** a reaction sends my complete set on the message
-  (spec 4.7), built from my set as the store holds it. A reactions
-  record lies at its own `log_id`, so the held set is my current one only
-  when the room's coverage runs without a gap from that record to the
-  tail. When I changed my set on another device inside a gap (a message
-  drawn below a gap row, or a resume that did not reach it), `+ 🎉`
-  sends the old set plus 🎉 and undoes the other device's change for
-  everyone. M3.6a1 fails `SetCut` for a set the store knows it lacks
-  (cut, counted past the set limit, past the count's cap, or dropped by a
-  trim or an eviction), not for one hidden by a gap. NOTES N179 holds the
-  spec question and the interim: built from the set as held.
-- **Where seen:** 2026-12-20, the spec review of M3.6a1 (finding F1 c),
-  by reading `internal/client/reaction.go` and `internal/store/coverage.go`.
-- **Severity:** medium: ordinary use with two devices, and it changes
-  the user's data on the server.
-- **Fix:** the user decides, then the fix lane: fail `SetCut` when the
-  coverage between my set's record (or the message) and the tail is not
-  closed, or keep N179's interim as B6 does for an unheld message;
-  either way N179's Tracker row and a DESIGN §5.4 line.
-
 ### A reaction set dropped later from the store reads as held
 
 - **Kind:** bug

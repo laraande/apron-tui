@@ -245,6 +245,46 @@ func (s *Store) UserSet(mid LogID, user string) UserSet {
 	return UserSet{Complete: true}
 }
 
+// SetBehind reports that user's set on message mid may be behind: a newer
+// record of it may lie in history that is not loaded, so a set built from
+// the one held could undo it (§4.7; N179). named is the room the caller
+// takes a message the store does not hold to be in, "" for none, which is
+// then the room of the set's record. It judges only where history can be
+// loaded: the server has history, and the room is tracked and has a
+// segment. Lookups only, as every row of a view asks.
+func (s *Store) SetBehind(mid LogID, user, named string) bool {
+	if !s.cfg.History {
+		return false // N179: nothing can be loaded, so the set as held
+	}
+	var set reacSet
+	var kept bool
+	if st := s.reax[mid]; st != nil {
+		set, kept = st.sets[user]
+	}
+	room := named
+	if m := s.msgs[mid]; m != nil {
+		room = m.RoomID
+	} else if named == "" && kept {
+		room = set.room
+	}
+	r := s.rooms[room]
+	if r == nil || !r.mode.tracked || len(r.cov) == 0 {
+		return false // N179, as above
+	}
+	// Every change of my set since p would be in [p, tip], which the tip
+	// segment holds whole when it starts at or below p.
+	p := max(mid, r.floor)
+	if kept && set.room == room {
+		p = max(p, set.log)
+	} else if kept && len(set.emojis) > 0 {
+		// The message moved: the server logs a set that is not empty again
+		// in the new room (§4.4), so with no record there it may have been
+		// emptied before the move.
+		return true
+	}
+	return p < r.cov[len(r.cov)-1].Lo
+}
+
 // Reaction is one emoji's total on a message.
 type Reaction struct {
 	Emoji   string   // as first shown; compare with U+FE0F removed (§4.7)

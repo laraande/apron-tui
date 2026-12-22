@@ -244,6 +244,9 @@ func (l *loop) stepCheck(e *entry, now time.Time) outcome {
 	case unavailable:
 		// B5: not sent, never built from the base.
 		return failure(Unavailable, e.ran())
+	case behind:
+		// N179: not sent.
+		return failure(SetBehind, e.ran())
 	case changed:
 		// Step 2: not sent (again). Written before, it may have been
 		// applied before the change.
