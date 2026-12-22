@@ -347,6 +347,10 @@ func validate(s step) error {
 		if len(a) != 2 && (len(a) != 4 || a[2] != "to") {
 			return fmt.Errorf("read USER ROOM [to TEXT]")
 		}
+	case "cursor":
+		if (len(a) != 3 || a[2] != "none") && (len(a) != 4 || a[2] != "at") {
+			return fmt.Errorf("cursor USER ROOM at TEXT, or cursor USER ROOM none")
+		}
 	case "start", "quit", "pause":
 		if len(a) != 0 {
 			return fmt.Errorf("takes no arguments")
