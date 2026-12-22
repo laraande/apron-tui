@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 558,
+  "head": "6743f2f2c2cf1be9873e6b44c31b9d844eaf36a1",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "091c654b1bd78318fca05410122f5eb4f784bab6",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-21T19:33:24-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-reaction-gap-stale-set.hc",
+      "sha256": "f5a9352674b535843c1da031e9a54f0bb90050bce0b40f42d6bb3a500245fbb7",
+      "checks": [
+        {
+          "label": "setup: you load m001, edit it, and start again",
+          "result": "pass"
+        },
+        {
+          "label": "after loading to the top, + on the old edited message opens the picker",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=558",
+  "published_by": "laraande"
+}

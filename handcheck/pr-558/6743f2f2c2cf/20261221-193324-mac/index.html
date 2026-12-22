@@ -1,0 +1,2099 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-i1AT7cJE9Lek1TNMsy3GS+wZp+ctdaE6KEyw0zRkv5Q='; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>handcheck: handcheck/fix-reaction-gap-stale-set.hc</title>
+<style>
+:root{--vt-palette-0:#000;--vt-palette-1:#c91b00;--vt-palette-2:#00c200;--vt-palette-3:#c7c400;--vt-palette-4:#2a5bd7;--vt-palette-5:#c930c7;--vt-palette-6:#00c5c7;--vt-palette-7:#c7c7c7;--vt-palette-8:#686868;--vt-palette-9:#ff6e67;--vt-palette-10:#5ffa68;--vt-palette-11:#fffc67;--vt-palette-12:#6871ff;--vt-palette-13:#ff77ff;--vt-palette-14:#60fdff;--vt-palette-15:#fff}
+body{font:15px/1.45 system-ui,sans-serif;margin:24px;color:#222;max-width:1500px}
+h1{font-size:20px}h2{font-size:17px;margin-top:28px}
+.pass{color:#1a7f37}.fail{color:#cf222e}.notrun{color:#777}
+.step{margin:10px 0 4px;font-family:ui-monospace,monospace;font-size:13px}
+.err{white-space:pre-wrap;color:#cf222e;font-family:ui-monospace,monospace;font-size:13px}
+pre.screen{background:#1e1e1e;color:#ddd;padding:8px 10px;border-radius:6px;overflow-x:auto;font:13px/1.25 ui-monospace,Menlo,monospace;margin:4px 0 12px;max-width:1100px}
+details pre{background:#f6f8fa;padding:8px;overflow-x:auto;font-size:12px}
+.meta{color:#555;font-size:13px}
+.crumbs{font-size:14px;color:#555;margin:0 0 14px}.crumbs .sep{margin:0 8px}.crumbs [aria-current]{color:#222;font-weight:600}
+.pub{background:#fff8f2;border:1px solid #f3c9a8;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+label.jump{text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px;cursor:pointer;font-family:system-ui,sans-serif;font-size:13px;color:#222}
+.rec{position:relative;margin:12px 0 24px}
+.rec>input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.rec .g{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+@media(max-width:1000px){.rec .g{grid-template-columns:1fr}}
+.fr{display:none}
+.frnav,.play{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+.frnav label,.frnav .off,.play button{font:13px ui-monospace,monospace;min-height:34px;min-width:44px;padding:0 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#222;display:inline-flex;align-items:center;cursor:pointer;user-select:none}
+.frnav .off{opacity:.4;cursor:default}
+.play .pp{min-width:104px;border-color:#ff4f00}.play .pp[aria-pressed=true]{background:#ff4f00;color:#fff}
+.play .sp{display:inline-flex}.play .sp button{border-radius:0}.play .sp button:first-child{border-radius:8px 0 0 8px}.play .sp button:last-child{border-radius:0 8px 8px 0}.play .sp button+button{border-left:0}
+.play .sp button[aria-pressed=true]{background:#222;color:#fff}
+.frhead{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-size:14px}
+.num{font:13px ui-monospace,monospace;color:#555}
+.frhead code{font-weight:bold}
+.frcheck{font-size:13px;color:#555;margin:0 0 6px}
+.jm,.fm{font-size:12px;font-weight:bold;color:#fff;background:#ff4f00;border-radius:99px;padding:1px 8px}.fm{background:#cf222e}
+.gap{font-size:13px;color:#555;border-left:3px solid #ccc;padding:2px 8px;margin:0 0 6px}
+.screens{display:flex;flex-wrap:wrap;gap:10px;cursor:pointer;border:2px solid transparent;border-radius:10px;padding:2px;overflow-x:auto}
+.fr.judged .screens{border-color:#ff4f00}.fr.failed .screens{border-color:#cf222e}
+.rec:has(>input:focus-visible) .screens{outline:2px dashed #ff4f00;outline-offset:3px}
+.scr{background:#1e1e1e;color:#ddd;border-radius:7px;padding:6px 10px 8px;border:1px solid transparent}
+.scr.act{border-color:#777}
+.scr pre{margin:0;font:12px/1.25 ui-monospace,Menlo,monospace;white-space:pre}
+.scr .pl{display:block;font:11px ui-monospace,monospace;color:#8b8f96;margin-bottom:3px}
+.side{border:1px solid #ccc;border-radius:10px;max-height:600px;overflow-y:auto}
+.side .h{font-size:14px;font-weight:500;padding:8px 12px;border-bottom:1px solid #ccc;position:sticky;top:0;background:#fff}
+ol.steps{list-style:none;margin:0;padding:4px 0}
+ol.steps li.ck{font-size:13px;font-weight:500;padding:8px 12px 2px}
+ol.steps li.cap{font-size:12px;color:#555;padding:2px 12px 2px 22px}
+ol.steps label{display:block;padding:3px 12px 3px 20px;font:12px ui-monospace,monospace;cursor:pointer}
+ol.steps label:hover{background:#f3f3f3}
+ol.steps .m{color:#ff4f00}ol.steps .x{color:#cf222e}
+.sub{color:#777;font-family:system-ui,sans-serif;font-size:11px}
+</style><style>#f1:checked~.g .f1{display:block}#f1:checked~.g .s0{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f2:checked~.g .f2{display:block}#f2:checked~.g .s1{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f3:checked~.g .f3{display:block}#f3:checked~.g .s2{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f4:checked~.g .f4{display:block}#f4:checked~.g .s3{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f5:checked~.g .f5{display:block}#f5:checked~.g .s4{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f6:checked~.g .f6{display:block}#f6:checked~.g .s5{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f7:checked~.g .f7{display:block}#f7:checked~.g .s6{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f8:checked~.g .f8{display:block}#f8:checked~.g .s7{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f9:checked~.g .f9{display:block}#f9:checked~.g .s8{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f10:checked~.g .f10{display:block}#f10:checked~.g .s9{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f11:checked~.g .f11{display:block}#f11:checked~.g .s10{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f12:checked~.g .f12{display:block}#f12:checked~.g .s11{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f13:checked~.g .f13{display:block}#f13:checked~.g .s12{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f14:checked~.g .f14{display:block}#f14:checked~.g .s13{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f15:checked~.g .f15{display:block}#f15:checked~.g .s14{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f16:checked~.g .f16{display:block}#f16:checked~.g .s15{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f17:checked~.g .f17{display:block}#f17:checked~.g .s16{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f18:checked~.g .f18{display:block}#f18:checked~.g .s17{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f19:checked~.g .f19{display:block}#f19:checked~.g .s18{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f20:checked~.g .f20{display:block}#f20:checked~.g .s19{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f21:checked~.g .f21{display:block}#f21:checked~.g .s20{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f22:checked~.g .f22{display:block}#f22:checked~.g .s21{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f23:checked~.g .f23{display:block}#f23:checked~.g .s22{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f24:checked~.g .f24{display:block}#f24:checked~.g .s23{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}</style></head><body>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">apron-tui</a><span class="sep" aria-hidden="true">›</span><a href="../../../">Hand checks</a><span class="sep" aria-hidden="true">›</span><a href="../../">#558</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">run at 6743f2f2c2cf</span></nav>
+<h1>handcheck/fix-reaction-gap-stale-set.hc</h1>
+<div class="pub">Published hand check of <b>pull request #558</b> at <code>6743f2f2c2cf</code> · runner <b>mac</b> (<code>tools/handcheck</code> at <code>091c654b1bd7</code>, on main) · aprond <code>3b08304</code><br>
+<span id="handcheck-published-by">Published by <b>@laraande</b> · </span>Redacted: 1 sign-in code or token, 1 path<br>
+<a href="run.json">run.json</a> · <a href="log.txt">server log (log.txt)</a> · <a href="../../">all runs of #558</a><br>
+Again: <code>make handcheck PR=558</code> <span class="meta">(it builds the pull request's head, which may have moved since 6743f2f2c2cf)</span></div>
+<p class="meta">Started 2026-12-21 19:33:24 PST · client from pull request 558 at 6743f2f2c2cf · server 3b08304<br>
+2 passed, 0 failed, 0 not run. Each check shows its steps and the screen each step was judged on.</p>
+<h2>Recording</h2>
+<p class="meta">24 frames over 2.4 s. Click a frame or a step, then ← → step through it; ▶ plays it. ◆ marks a frame a check was judged on.</p>
+<section class="rec" aria-label="the run's recording">
+<input type="radio" name="frames" id="f1" checked aria-label="frame 1: start">
+<input type="radio" name="frames" id="f2" aria-label="frame 2: see m230">
+<input type="radio" name="frames" id="f3" aria-label="frame 3: key esc">
+<input type="radio" name="frames" id="f4" aria-label="frame 4: see SELECT">
+<input type="radio" name="frames" id="f5" aria-label="frame 5: key g">
+<input type="radio" name="frames" id="f6" aria-label="frame 6: see &#34;start of the history the server keeps&#34; above m001">
+<input type="radio" name="frames" id="f7" aria-label="frame 7: type e">
+<input type="radio" name="frames" id="f8" aria-label="frame 8: see EDIT">
+<input type="radio" name="frames" id="f9" aria-label="frame 9: type &#34; edited&#34;">
+<input type="radio" name="frames" id="f10" aria-label="frame 10: key enter">
+<input type="radio" name="frames" id="f11" aria-label="frame 11: key esc">
+<input type="radio" name="frames" id="f12" aria-label="frame 12: key g">
+<input type="radio" name="frames" id="f13" aria-label="frame 13: see &#34;m001 edited&#34;">
+<input type="radio" name="frames" id="f14" aria-label="frame 14: quit">
+<input type="radio" name="frames" id="f15" aria-label="frame 15: start">
+<input type="radio" name="frames" id="f16" aria-label="frame 16: see m230">
+<input type="radio" name="frames" id="f17" aria-label="frame 17: key esc">
+<input type="radio" name="frames" id="f18" aria-label="frame 18: see SELECT">
+<input type="radio" name="frames" id="f19" aria-label="frame 19: key g">
+<input type="radio" name="frames" id="f20" aria-label="frame 20: see &#34;start of the history the server keeps&#34; above &#34;m001 edited&#34;">
+<input type="radio" name="frames" id="f21" aria-label="frame 21: type &#43;">
+<input type="radio" name="frames" id="f22" aria-label="frame 22: see &#34;react to&#34;">
+<input type="radio" name="frames" id="f23" aria-label="frame 23: see &#34;1 👍&#34;">
+<input type="radio" name="frames" id="f24" aria-label="frame 24: key esc">
+<div class="g"><div class="view">
+<div class="fr f1">
+<div class="frnav"><span class="off">⏮ first</span><span class="off">‹ prev</span><label for="f2">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 1 of 24</span><span class="num">&#43;0.4 s</span><span><code>start</code> <span class="num">fix-reaction-gap-stale-set.hc:244</span></span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f1" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                            <span style="opacity: 0.5">Esc select · Ctrl+K rooms · Ctrl+Y select text</span>
+</pre></div></label>
+</div>
+<div class="fr f2 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f1">‹ prev</label><label for="f3">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 2 of 24</span><span class="num">&#43;0.4 s</span><span><code>see m230</code> <span class="num">fix-reaction-gap-stale-set.hc:245</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f2" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                            <span style="opacity: 0.5">Esc select · Ctrl+K rooms · Ctrl+Y select text</span>
+</pre></div></label>
+</div>
+<div class="fr f3">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f2">‹ prev</label><label for="f4">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 3 of 24</span><span class="num">&#43;0.4 s</span><span><code>key esc</code> <span class="num">fix-reaction-gap-stale-set.hc:246</span></span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f3" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m230                                                                    </span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f4 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f3">‹ prev</label><label for="f5">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 4 of 24</span><span class="num">&#43;0.5 s</span><span><code>see SELECT</code> <span class="num">fix-reaction-gap-stale-set.hc:247</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f4" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m230                                                                    </span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f5">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f4">‹ prev</label><label for="f6">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 5 of 24</span><span class="num">&#43;0.5 s</span><span><code>key g</code> <span class="num">fix-reaction-gap-stale-set.hc:248</span></span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f5" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">                  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">··· loading earlier messages… ···</span><span style="background-color: rgb(42, 45, 51)">                     </span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> 
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="color: var(--vt-palette-1);font-weight: bold">user_1</span>  <span style="opacity: 0.5">19:33</span>
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m031
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m032
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m033
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m034
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m035
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m036
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m037
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m038
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m039
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m040
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m041
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m042
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m043
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m044
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m045
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m046
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m047
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m048
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m049
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m050
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m051
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m052
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m053
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check            <span style="opacity: 0.5">j/k move · g/G ends · Space/b page · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f6 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f5">‹ prev</label><label for="f7">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 6 of 24</span><span class="num">&#43;0.5 s</span><span><code>see &#34;start of the history the server keeps&#34; above m001</code> <span class="num">fix-reaction-gap-stale-set.hc:249</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f6" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>               <span style="opacity: 0.5">··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> 
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+                        <span style="opacity: 0.5">│</span> <span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001                                                                    </span>
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m002
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m003
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m004
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m005
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m006
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m007
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m008
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m009
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m010
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m011
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m012
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m013
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m014
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m015
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m016
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m017
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m018
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m019
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m020
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m021
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m022
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m023
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f7">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f6">‹ prev</label><label for="f8">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 7 of 24</span><span class="num">&#43;1.1 s</span><span><code>type e</code> <span class="num">fix-reaction-gap-stale-set.hc:251</span></span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f7" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-style: italic;opacity: 0.5">✎ editing your message (Esc cancels)</span>
+<span style="font-weight: bold">› </span>m001
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> EDIT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                     <span style="opacity: 0.5">Enter save · Esc cancel</span>
+</pre></div></label>
+</div>
+<div class="fr f8 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f7">‹ prev</label><label for="f9">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 8 of 24</span><span class="num">&#43;1.1 s</span><span><code>see EDIT</code> <span class="num">fix-reaction-gap-stale-set.hc:252</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f8" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-style: italic;opacity: 0.5">✎ editing your message (Esc cancels)</span>
+<span style="font-weight: bold">› </span>m001
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> EDIT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                     <span style="opacity: 0.5">Enter save · Esc cancel</span>
+</pre></div></label>
+</div>
+<div class="fr f9">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f8">‹ prev</label><label for="f10">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 9 of 24</span><span class="num">&#43;1.2 s</span><span><code>type &#34; edited&#34;</code> <span class="num">fix-reaction-gap-stale-set.hc:253</span></span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f9" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-style: italic;opacity: 0.5">✎ editing your message (Esc cancels)</span>
+<span style="font-weight: bold">› </span>m001 edited
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> EDIT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                     <span style="opacity: 0.5">Enter save · Esc cancel</span>
+</pre></div></label>
+</div>
+<div class="fr f10">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f9">‹ prev</label><label for="f11">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 10 of 24</span><span class="num">&#43;1.2 s</span><span><code>key enter</code> <span class="num">fix-reaction-gap-stale-set.hc:254</span></span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f10" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                            <span style="opacity: 0.5">Esc select · Ctrl+K rooms · Ctrl+Y select text</span>
+</pre></div></label>
+</div>
+<div class="fr f11">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f10">‹ prev</label><label for="f12">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 11 of 24</span><span class="num">&#43;1.3 s</span><span><code>key esc</code> <span class="num">fix-reaction-gap-stale-set.hc:255</span></span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f11" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m230                                                                    </span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f12">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f11">‹ prev</label><label for="f13">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 12 of 24</span><span class="num">&#43;1.3 s</span><span><code>key g</code> <span class="num">fix-reaction-gap-stale-set.hc:256</span></span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f12" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m002
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m003
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m004
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m005
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m006
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m007
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m008
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m009
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m010
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m011
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m012
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m013
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m014
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m015
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m016
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m017
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m018
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m019
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m020
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m021
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m022
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m023
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m024
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m025
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m026
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f13 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f12">‹ prev</label><label for="f14">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 13 of 24</span><span class="num">&#43;1.3 s</span><span><code>see &#34;m001 edited&#34;</code> <span class="num">fix-reaction-gap-stale-set.hc:257</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f13" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m002
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m003
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m004
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m005
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m006
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m007
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m008
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m009
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m010
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m011
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m012
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m013
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m014
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m015
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m016
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m017
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m018
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m019
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m020
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m021
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m022
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m023
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m024
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m025
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m026
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f14">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f13">‹ prev</label><label for="f15">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 14 of 24</span><span class="num">&#43;1.4 s</span><span><code>quit</code> <span class="num">fix-reaction-gap-stale-set.hc:258</span></span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f14" class="screens"><div class="scr"><span class="pl">pane 1</span><pre>
+</pre></div></label>
+</div>
+<div class="fr f15">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f14">‹ prev</label><label for="f16">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 15 of 24</span><span class="num">&#43;1.6 s</span><span><code>start</code> <span class="num">fix-reaction-gap-stale-set.hc:259</span></span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f15" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│ ▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │ ▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ ▏ </span>m207
+                        <span style="opacity: 0.5">│ ▏ </span>m208
+                        <span style="opacity: 0.5">│ ▏ </span>m209
+                        <span style="opacity: 0.5">│ ▏ </span>m210
+                        <span style="opacity: 0.5">│ ▏ </span>m211
+                        <span style="opacity: 0.5">│ ▏ </span>m212
+                        <span style="opacity: 0.5">│ ▏ </span>m213
+                        <span style="opacity: 0.5">│ ▏ </span>m214
+                        <span style="opacity: 0.5">│ ▏ </span>m215
+                        <span style="opacity: 0.5">│ ▏ </span>m216
+                        <span style="opacity: 0.5">│ ▏ </span>m217
+                        <span style="opacity: 0.5">│ ▏ </span>m218
+                        <span style="opacity: 0.5">│ ▏ </span>m219
+                        <span style="opacity: 0.5">│ ▏ </span>m220
+                        <span style="opacity: 0.5">│ ▏ </span>m221
+                        <span style="opacity: 0.5">│ ▏ </span>m222
+                        <span style="opacity: 0.5">│ ▏ </span>m223
+                        <span style="opacity: 0.5">│ ▏ </span>m224
+                        <span style="opacity: 0.5">│ ▏ </span>m225
+                        <span style="opacity: 0.5">│ ▏ </span>m226
+                        <span style="opacity: 0.5">│ ▏ </span>m227
+                        <span style="opacity: 0.5">│ ▏ </span>m228
+                        <span style="opacity: 0.5">│ ▏ </span>m229
+                        <span style="opacity: 0.5">│ ▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                            <span style="opacity: 0.5">Esc select · Ctrl+K rooms · Ctrl+Y select text</span>
+</pre></div></label>
+</div>
+<div class="fr f16 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f15">‹ prev</label><label for="f17">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 16 of 24</span><span class="num">&#43;1.6 s</span><span><code>see m230</code> <span class="num">fix-reaction-gap-stale-set.hc:260</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">setup: you load m001, edit it, and start again</div>
+
+
+<label for="f16" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│ ▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │ ▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ ▏ </span>m207
+                        <span style="opacity: 0.5">│ ▏ </span>m208
+                        <span style="opacity: 0.5">│ ▏ </span>m209
+                        <span style="opacity: 0.5">│ ▏ </span>m210
+                        <span style="opacity: 0.5">│ ▏ </span>m211
+                        <span style="opacity: 0.5">│ ▏ </span>m212
+                        <span style="opacity: 0.5">│ ▏ </span>m213
+                        <span style="opacity: 0.5">│ ▏ </span>m214
+                        <span style="opacity: 0.5">│ ▏ </span>m215
+                        <span style="opacity: 0.5">│ ▏ </span>m216
+                        <span style="opacity: 0.5">│ ▏ </span>m217
+                        <span style="opacity: 0.5">│ ▏ </span>m218
+                        <span style="opacity: 0.5">│ ▏ </span>m219
+                        <span style="opacity: 0.5">│ ▏ </span>m220
+                        <span style="opacity: 0.5">│ ▏ </span>m221
+                        <span style="opacity: 0.5">│ ▏ </span>m222
+                        <span style="opacity: 0.5">│ ▏ </span>m223
+                        <span style="opacity: 0.5">│ ▏ </span>m224
+                        <span style="opacity: 0.5">│ ▏ </span>m225
+                        <span style="opacity: 0.5">│ ▏ </span>m226
+                        <span style="opacity: 0.5">│ ▏ </span>m227
+                        <span style="opacity: 0.5">│ ▏ </span>m228
+                        <span style="opacity: 0.5">│ ▏ </span>m229
+                        <span style="opacity: 0.5">│ ▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                            <span style="opacity: 0.5">Esc select · Ctrl+K rooms · Ctrl+Y select text</span>
+</pre></div></label>
+</div>
+<div class="fr f17">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f16">‹ prev</label><label for="f18">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 17 of 24</span><span class="num">&#43;1.6 s</span><span><code>key esc</code> <span class="num">fix-reaction-gap-stale-set.hc:263</span></span></div>
+<div class="frcheck">after loading to the top, &#43; on the old edited message opens the picker</div>
+
+
+<label for="f17" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│ ▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │ ▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ ▏ </span>m207
+                        <span style="opacity: 0.5">│ ▏ </span>m208
+                        <span style="opacity: 0.5">│ ▏ </span>m209
+                        <span style="opacity: 0.5">│ ▏ </span>m210
+                        <span style="opacity: 0.5">│ ▏ </span>m211
+                        <span style="opacity: 0.5">│ ▏ </span>m212
+                        <span style="opacity: 0.5">│ ▏ </span>m213
+                        <span style="opacity: 0.5">│ ▏ </span>m214
+                        <span style="opacity: 0.5">│ ▏ </span>m215
+                        <span style="opacity: 0.5">│ ▏ </span>m216
+                        <span style="opacity: 0.5">│ ▏ </span>m217
+                        <span style="opacity: 0.5">│ ▏ </span>m218
+                        <span style="opacity: 0.5">│ ▏ </span>m219
+                        <span style="opacity: 0.5">│ ▏ </span>m220
+                        <span style="opacity: 0.5">│ ▏ </span>m221
+                        <span style="opacity: 0.5">│ ▏ </span>m222
+                        <span style="opacity: 0.5">│ ▏ </span>m223
+                        <span style="opacity: 0.5">│ ▏ </span>m224
+                        <span style="opacity: 0.5">│ ▏ </span>m225
+                        <span style="opacity: 0.5">│ ▏ </span>m226
+                        <span style="opacity: 0.5">│ ▏ </span>m227
+                        <span style="opacity: 0.5">│ ▏ </span>m228
+                        <span style="opacity: 0.5">│ ▏ </span>m229
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m230                                                                    </span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f18 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f17">‹ prev</label><label for="f19">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 18 of 24</span><span class="num">&#43;1.6 s</span><span><code>see SELECT</code> <span class="num">fix-reaction-gap-stale-set.hc:264</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">after loading to the top, &#43; on the old edited message opens the picker</div>
+
+
+<label for="f18" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│ ▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │ ▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ ▏ </span>m207
+                        <span style="opacity: 0.5">│ ▏ </span>m208
+                        <span style="opacity: 0.5">│ ▏ </span>m209
+                        <span style="opacity: 0.5">│ ▏ </span>m210
+                        <span style="opacity: 0.5">│ ▏ </span>m211
+                        <span style="opacity: 0.5">│ ▏ </span>m212
+                        <span style="opacity: 0.5">│ ▏ </span>m213
+                        <span style="opacity: 0.5">│ ▏ </span>m214
+                        <span style="opacity: 0.5">│ ▏ </span>m215
+                        <span style="opacity: 0.5">│ ▏ </span>m216
+                        <span style="opacity: 0.5">│ ▏ </span>m217
+                        <span style="opacity: 0.5">│ ▏ </span>m218
+                        <span style="opacity: 0.5">│ ▏ </span>m219
+                        <span style="opacity: 0.5">│ ▏ </span>m220
+                        <span style="opacity: 0.5">│ ▏ </span>m221
+                        <span style="opacity: 0.5">│ ▏ </span>m222
+                        <span style="opacity: 0.5">│ ▏ </span>m223
+                        <span style="opacity: 0.5">│ ▏ </span>m224
+                        <span style="opacity: 0.5">│ ▏ </span>m225
+                        <span style="opacity: 0.5">│ ▏ </span>m226
+                        <span style="opacity: 0.5">│ ▏ </span>m227
+                        <span style="opacity: 0.5">│ ▏ </span>m228
+                        <span style="opacity: 0.5">│ ▏ </span>m229
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m230                                                                    </span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f19">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f18">‹ prev</label><label for="f20">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 19 of 24</span><span class="num">&#43;1.7 s</span><span><code>key g</code> <span class="num">fix-reaction-gap-stale-set.hc:265</span></span></div>
+<div class="frcheck">after loading to the top, &#43; on the old edited message opens the picker</div>
+
+
+<label for="f19" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">                  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">··· loading earlier messages… ···</span><span style="background-color: rgb(42, 45, 51)">                     </span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ </span><span style="color: var(--vt-palette-1);font-weight: bold">user_1</span>  <span style="opacity: 0.5">19:33</span>
+                        <span style="opacity: 0.5">│ ▏ </span>m001 edited <span style="opacity: 0.5">(edited)</span>
+                        <span style="opacity: 0.5">│ ▏ </span>m032
+                        <span style="opacity: 0.5">│ ▏ </span>m033
+                        <span style="opacity: 0.5">│ ▏ </span>m034
+                        <span style="opacity: 0.5">│ ▏ </span>m035
+                        <span style="opacity: 0.5">│ ▏ </span>m036
+                        <span style="opacity: 0.5">│ ▏ </span>m037
+                        <span style="opacity: 0.5">│ ▏ </span>m038
+                        <span style="opacity: 0.5">│ ▏ </span>m039
+                        <span style="opacity: 0.5">│ ▏ </span>m040
+                        <span style="opacity: 0.5">│ ▏ </span>m041
+                        <span style="opacity: 0.5">│ ▏ </span>m042
+                        <span style="opacity: 0.5">│ ▏ </span>m043
+                        <span style="opacity: 0.5">│ ▏ </span>m044
+                        <span style="opacity: 0.5">│ ▏ </span>m045
+                        <span style="opacity: 0.5">│ ▏ </span>m046
+                        <span style="opacity: 0.5">│ ▏ </span>m047
+                        <span style="opacity: 0.5">│ ▏ </span>m048
+                        <span style="opacity: 0.5">│ ▏ </span>m049
+                        <span style="opacity: 0.5">│ ▏ </span>m050
+                        <span style="opacity: 0.5">│ ▏ </span>m051
+                        <span style="opacity: 0.5">│ ▏ </span>m052
+                        <span style="opacity: 0.5">│ ▏ </span>m053
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check            <span style="opacity: 0.5">j/k move · g/G ends · Space/b page · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f20 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f19">‹ prev</label><label for="f21">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 20 of 24</span><span class="num">&#43;1.7 s</span><span><code>see &#34;start of the history the server keeps&#34; above &#34;m001 edited&#34;</code> <span class="num">fix-reaction-gap-stale-set.hc:266</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">after loading to the top, &#43; on the old edited message opens the picker</div>
+
+
+<label for="f20" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ </span><span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+                        <span style="opacity: 0.5">│ ▏ </span>m002
+                        <span style="opacity: 0.5">│ ▏ </span>m003
+                        <span style="opacity: 0.5">│ ▏ </span>m004
+                        <span style="opacity: 0.5">│ ▏ </span>m005
+                        <span style="opacity: 0.5">│ ▏ </span>m006
+                        <span style="opacity: 0.5">│ ▏ </span>m007
+                        <span style="opacity: 0.5">│ ▏ </span>m008
+                        <span style="opacity: 0.5">│ ▏ </span>m009
+                        <span style="opacity: 0.5">│ ▏ </span>m010
+                        <span style="opacity: 0.5">│ ▏ </span>m011
+                        <span style="opacity: 0.5">│ ▏ </span>m012
+                        <span style="opacity: 0.5">│ ▏ </span>m013
+                        <span style="opacity: 0.5">│ ▏ </span>m014
+                        <span style="opacity: 0.5">│ ▏ </span>m015
+                        <span style="opacity: 0.5">│ ▏ </span>m016
+                        <span style="opacity: 0.5">│ ▏ </span>m017
+                        <span style="opacity: 0.5">│ ▏ </span>m018
+                        <span style="opacity: 0.5">│ ▏ </span>m019
+                        <span style="opacity: 0.5">│ ▏ </span>m020
+                        <span style="opacity: 0.5">│ ▏ </span>m021
+                        <span style="opacity: 0.5">│ ▏ </span>m022
+                        <span style="opacity: 0.5">│ ▏ </span>m023
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+<div class="fr f21">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f20">‹ prev</label><label for="f22">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 21 of 24</span><span class="num">&#43;2.3 s</span><span><code>type &#43;</code> <span class="num">fix-reaction-gap-stale-set.hc:268</span></span></div>
+<div class="frcheck">after loading to the top, &#43; on the old edited message opens the picker</div>
+
+
+<label for="f21" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ </span><span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+                        <span style="opacity: 0.5">│ ▏ </span>m002
+                        <span style="opacity: 0.5">│ ▏ </span>m003
+                        <span style="opacity: 0.5">│ ▏ </span>m004
+                        <span style="opacity: 0.5">│ ▏ </span>m005
+                        <span style="opacity: 0.5">│ ▏ </span>m006
+                        <span style="opacity: 0.5">│ ▏ </span>m007
+                        <span style="opacity: 0.5">│ ▏ </span>m008
+                        <span style="opacity: 0.5">│ ▏ </span>m009
+                        <span style="opacity: 0.5">│ ▏ </span>m010
+                        <span style="opacity: 0.5">│ ▏ </span>m011
+                        <span style="opacity: 0.5">│ ▏ </span>m012
+                        <span style="opacity: 0.5">│ ▏ </span>m013
+                        <span style="opacity: 0.5">│ ▏ </span>m014
+                        <span style="opacity: 0.5">│ ▏ </span>m015
+                        <span style="opacity: 0.5">│ ▏ </span>m016
+                        <span style="opacity: 0.5">│ ▏ </span>m017
+                        <span style="opacity: 0.5">│ ▏ </span>m018
+                        <span style="opacity: 0.5">│ ▏ </span>m019
+                        <span style="opacity: 0.5">│ ┌─ react to user_1 ────────────────────────────────────────── Esc close ─┐</span>
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">│</span> <span style="font-weight: bold">1 </span>👍  <span style="font-weight: bold">2 </span>❤️  <span style="font-weight: bold">3 </span>😂  <span style="font-weight: bold">4 </span>🎉  <span style="font-weight: bold">5 </span>👀                                           <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│ │ : search                                                               │</span>
+                        <span style="opacity: 0.5">│ └────────────────────────────────────────────────────────────────────────┘</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> REACT </span> live<span style="opacity: 0.5"> · </span>Hand check                                            <span style="opacity: 0.5">1–5 pick · : search · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f22 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f21">‹ prev</label><label for="f23">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 22 of 24</span><span class="num">&#43;2.3 s</span><span><code>see &#34;react to&#34;</code> <span class="num">fix-reaction-gap-stale-set.hc:269</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">after loading to the top, &#43; on the old edited message opens the picker</div>
+
+
+<label for="f22" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ </span><span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+                        <span style="opacity: 0.5">│ ▏ </span>m002
+                        <span style="opacity: 0.5">│ ▏ </span>m003
+                        <span style="opacity: 0.5">│ ▏ </span>m004
+                        <span style="opacity: 0.5">│ ▏ </span>m005
+                        <span style="opacity: 0.5">│ ▏ </span>m006
+                        <span style="opacity: 0.5">│ ▏ </span>m007
+                        <span style="opacity: 0.5">│ ▏ </span>m008
+                        <span style="opacity: 0.5">│ ▏ </span>m009
+                        <span style="opacity: 0.5">│ ▏ </span>m010
+                        <span style="opacity: 0.5">│ ▏ </span>m011
+                        <span style="opacity: 0.5">│ ▏ </span>m012
+                        <span style="opacity: 0.5">│ ▏ </span>m013
+                        <span style="opacity: 0.5">│ ▏ </span>m014
+                        <span style="opacity: 0.5">│ ▏ </span>m015
+                        <span style="opacity: 0.5">│ ▏ </span>m016
+                        <span style="opacity: 0.5">│ ▏ </span>m017
+                        <span style="opacity: 0.5">│ ▏ </span>m018
+                        <span style="opacity: 0.5">│ ▏ </span>m019
+                        <span style="opacity: 0.5">│ ┌─ react to user_1 ────────────────────────────────────────── Esc close ─┐</span>
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">│</span> <span style="font-weight: bold">1 </span>👍  <span style="font-weight: bold">2 </span>❤️  <span style="font-weight: bold">3 </span>😂  <span style="font-weight: bold">4 </span>🎉  <span style="font-weight: bold">5 </span>👀                                           <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│ │ : search                                                               │</span>
+                        <span style="opacity: 0.5">│ └────────────────────────────────────────────────────────────────────────┘</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> REACT </span> live<span style="opacity: 0.5"> · </span>Hand check                                            <span style="opacity: 0.5">1–5 pick · : search · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f23 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f22">‹ prev</label><label for="f24">next ›</label><label for="f24">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 23 of 24</span><span class="num">&#43;2.4 s</span><span><code>see &#34;1 👍&#34;</code> <span class="num">fix-reaction-gap-stale-set.hc:270</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">after loading to the top, &#43; on the old edited message opens the picker</div>
+
+
+<label for="f23" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ </span><span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+                        <span style="opacity: 0.5">│ ▏ </span>m002
+                        <span style="opacity: 0.5">│ ▏ </span>m003
+                        <span style="opacity: 0.5">│ ▏ </span>m004
+                        <span style="opacity: 0.5">│ ▏ </span>m005
+                        <span style="opacity: 0.5">│ ▏ </span>m006
+                        <span style="opacity: 0.5">│ ▏ </span>m007
+                        <span style="opacity: 0.5">│ ▏ </span>m008
+                        <span style="opacity: 0.5">│ ▏ </span>m009
+                        <span style="opacity: 0.5">│ ▏ </span>m010
+                        <span style="opacity: 0.5">│ ▏ </span>m011
+                        <span style="opacity: 0.5">│ ▏ </span>m012
+                        <span style="opacity: 0.5">│ ▏ </span>m013
+                        <span style="opacity: 0.5">│ ▏ </span>m014
+                        <span style="opacity: 0.5">│ ▏ </span>m015
+                        <span style="opacity: 0.5">│ ▏ </span>m016
+                        <span style="opacity: 0.5">│ ▏ </span>m017
+                        <span style="opacity: 0.5">│ ▏ </span>m018
+                        <span style="opacity: 0.5">│ ▏ </span>m019
+                        <span style="opacity: 0.5">│ ┌─ react to user_1 ────────────────────────────────────────── Esc close ─┐</span>
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">│</span> <span style="font-weight: bold">1 </span>👍  <span style="font-weight: bold">2 </span>❤️  <span style="font-weight: bold">3 </span>😂  <span style="font-weight: bold">4 </span>🎉  <span style="font-weight: bold">5 </span>👀                                           <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│ │ : search                                                               │</span>
+                        <span style="opacity: 0.5">│ └────────────────────────────────────────────────────────────────────────┘</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> REACT </span> live<span style="opacity: 0.5"> · </span>Hand check                                            <span style="opacity: 0.5">1–5 pick · : search · Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f24">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f23">‹ prev</label><span class="off">next ›</span><span class="off">last ⏭</span></div>
+<div class="frhead"><span class="num">frame 24 of 24</span><span class="num">&#43;2.4 s</span><span><code>key esc</code> <span class="num">fix-reaction-gap-stale-set.hc:271</span></span></div>
+<div class="frcheck">after loading to the top, &#43; on the old edited message opens the picker</div>
+
+
+<label for="f24" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ </span><span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+                        <span style="opacity: 0.5">│ ▏ </span>m002
+                        <span style="opacity: 0.5">│ ▏ </span>m003
+                        <span style="opacity: 0.5">│ ▏ </span>m004
+                        <span style="opacity: 0.5">│ ▏ </span>m005
+                        <span style="opacity: 0.5">│ ▏ </span>m006
+                        <span style="opacity: 0.5">│ ▏ </span>m007
+                        <span style="opacity: 0.5">│ ▏ </span>m008
+                        <span style="opacity: 0.5">│ ▏ </span>m009
+                        <span style="opacity: 0.5">│ ▏ </span>m010
+                        <span style="opacity: 0.5">│ ▏ </span>m011
+                        <span style="opacity: 0.5">│ ▏ </span>m012
+                        <span style="opacity: 0.5">│ ▏ </span>m013
+                        <span style="opacity: 0.5">│ ▏ </span>m014
+                        <span style="opacity: 0.5">│ ▏ </span>m015
+                        <span style="opacity: 0.5">│ ▏ </span>m016
+                        <span style="opacity: 0.5">│ ▏ </span>m017
+                        <span style="opacity: 0.5">│ ▏ </span>m018
+                        <span style="opacity: 0.5">│ ▏ </span>m019
+                        <span style="opacity: 0.5">│ ▏ </span>m020
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m021
+                        <span style="opacity: 0.5">│ ▏ </span>m022
+                        <span style="opacity: 0.5">│ ▏ </span>m023
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre></div></label>
+</div>
+</div>
+<div class="side"><div class="h">Steps</div><ol class="steps">
+<li class="ck"><span class="pass">✓</span> setup: you load m001, edit it, and start again</li>
+<li><label for="f1" class="s0">start <span class="sub">:244</span></label></li>
+<li><label for="f2" class="s1">see m230 <span class="m">◆</span> <span class="sub">:245</span></label></li>
+<li><label for="f3" class="s2">key esc <span class="sub">:246</span></label></li>
+<li><label for="f4" class="s3">see SELECT <span class="m">◆</span> <span class="sub">:247</span></label></li>
+<li><label for="f5" class="s4">key g <span class="sub">:248</span></label></li>
+<li><label for="f6" class="s5">see &#34;start of the history the server keeps&#34; above m001 <span class="m">◆</span> <span class="sub">:249</span></label></li>
+<li><label for="f7" class="s6">type e <span class="sub">:251</span></label></li>
+<li><label for="f8" class="s7">see EDIT <span class="m">◆</span> <span class="sub">:252</span></label></li>
+<li><label for="f9" class="s8">type &#34; edited&#34; <span class="sub">:253</span></label></li>
+<li><label for="f10" class="s9">key enter <span class="sub">:254</span></label></li>
+<li><label for="f11" class="s10">key esc <span class="sub">:255</span></label></li>
+<li><label for="f12" class="s11">key g <span class="sub">:256</span></label></li>
+<li><label for="f13" class="s12">see &#34;m001 edited&#34; <span class="m">◆</span> <span class="sub">:257</span></label></li>
+<li><label for="f14" class="s13">quit <span class="sub">:258</span></label></li>
+<li><label for="f15" class="s14">start <span class="sub">:259</span></label></li>
+<li><label for="f16" class="s15">see m230 <span class="m">◆</span> <span class="sub">:260</span></label></li>
+<li class="ck"><span class="pass">✓</span> after loading to the top, &#43; on the old edited message opens the picker</li>
+<li><label for="f17" class="s16">key esc <span class="sub">:263</span></label></li>
+<li><label for="f18" class="s17">see SELECT <span class="m">◆</span> <span class="sub">:264</span></label></li>
+<li><label for="f19" class="s18">key g <span class="sub">:265</span></label></li>
+<li><label for="f20" class="s19">see &#34;start of the history the server keeps&#34; above &#34;m001 edited&#34; <span class="m">◆</span> <span class="sub">:266</span></label></li>
+<li><label for="f21" class="s20">type &#43; <span class="sub">:268</span></label></li>
+<li><label for="f22" class="s21">see &#34;react to&#34; <span class="m">◆</span> <span class="sub">:269</span></label></li>
+<li><label for="f23" class="s22">see &#34;1 👍&#34; <span class="m">◆</span> <span class="sub">:270</span></label></li>
+<li><label for="f24" class="s23">key esc <span class="sub">:271</span></label></li>
+</ol></div></div>
+</section>
+<h2 class="pass">✓ setup</h2>
+<div class="step">me email me@hc.test <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:11)</span></div>
+
+
+<div class="step">room archive by me say m001 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:12)</span></div>
+
+
+<div class="step">post me archive m002 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:13)</span></div>
+
+
+<div class="step">post me archive m003 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:14)</span></div>
+
+
+<div class="step">post me archive m004 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:15)</span></div>
+
+
+<div class="step">post me archive m005 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:16)</span></div>
+
+
+<div class="step">post me archive m006 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:17)</span></div>
+
+
+<div class="step">post me archive m007 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:18)</span></div>
+
+
+<div class="step">post me archive m008 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:19)</span></div>
+
+
+<div class="step">post me archive m009 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:20)</span></div>
+
+
+<div class="step">post me archive m010 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:21)</span></div>
+
+
+<div class="step">post me archive m011 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:22)</span></div>
+
+
+<div class="step">post me archive m012 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:23)</span></div>
+
+
+<div class="step">post me archive m013 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:24)</span></div>
+
+
+<div class="step">post me archive m014 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:25)</span></div>
+
+
+<div class="step">post me archive m015 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:26)</span></div>
+
+
+<div class="step">post me archive m016 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:27)</span></div>
+
+
+<div class="step">post me archive m017 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:28)</span></div>
+
+
+<div class="step">post me archive m018 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:29)</span></div>
+
+
+<div class="step">post me archive m019 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:30)</span></div>
+
+
+<div class="step">post me archive m020 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:31)</span></div>
+
+
+<div class="step">post me archive m021 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:32)</span></div>
+
+
+<div class="step">post me archive m022 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:33)</span></div>
+
+
+<div class="step">post me archive m023 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:34)</span></div>
+
+
+<div class="step">post me archive m024 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:35)</span></div>
+
+
+<div class="step">post me archive m025 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:36)</span></div>
+
+
+<div class="step">post me archive m026 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:37)</span></div>
+
+
+<div class="step">post me archive m027 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:38)</span></div>
+
+
+<div class="step">post me archive m028 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:39)</span></div>
+
+
+<div class="step">post me archive m029 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:40)</span></div>
+
+
+<div class="step">post me archive m030 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:41)</span></div>
+
+
+<div class="step">post me archive m031 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:42)</span></div>
+
+
+<div class="step">post me archive m032 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:43)</span></div>
+
+
+<div class="step">post me archive m033 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:44)</span></div>
+
+
+<div class="step">post me archive m034 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:45)</span></div>
+
+
+<div class="step">post me archive m035 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:46)</span></div>
+
+
+<div class="step">post me archive m036 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:47)</span></div>
+
+
+<div class="step">post me archive m037 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:48)</span></div>
+
+
+<div class="step">post me archive m038 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:49)</span></div>
+
+
+<div class="step">post me archive m039 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:50)</span></div>
+
+
+<div class="step">post me archive m040 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:51)</span></div>
+
+
+<div class="step">post me archive m041 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:52)</span></div>
+
+
+<div class="step">post me archive m042 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:53)</span></div>
+
+
+<div class="step">post me archive m043 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:54)</span></div>
+
+
+<div class="step">post me archive m044 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:55)</span></div>
+
+
+<div class="step">post me archive m045 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:56)</span></div>
+
+
+<div class="step">post me archive m046 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:57)</span></div>
+
+
+<div class="step">post me archive m047 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:58)</span></div>
+
+
+<div class="step">post me archive m048 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:59)</span></div>
+
+
+<div class="step">post me archive m049 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:60)</span></div>
+
+
+<div class="step">post me archive m050 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:61)</span></div>
+
+
+<div class="step">post me archive m051 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:62)</span></div>
+
+
+<div class="step">post me archive m052 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:63)</span></div>
+
+
+<div class="step">post me archive m053 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:64)</span></div>
+
+
+<div class="step">post me archive m054 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:65)</span></div>
+
+
+<div class="step">post me archive m055 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:66)</span></div>
+
+
+<div class="step">post me archive m056 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:67)</span></div>
+
+
+<div class="step">post me archive m057 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:68)</span></div>
+
+
+<div class="step">post me archive m058 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:69)</span></div>
+
+
+<div class="step">post me archive m059 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:70)</span></div>
+
+
+<div class="step">post me archive m060 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:71)</span></div>
+
+
+<div class="step">post me archive m061 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:72)</span></div>
+
+
+<div class="step">post me archive m062 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:73)</span></div>
+
+
+<div class="step">post me archive m063 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:74)</span></div>
+
+
+<div class="step">post me archive m064 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:75)</span></div>
+
+
+<div class="step">post me archive m065 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:76)</span></div>
+
+
+<div class="step">post me archive m066 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:77)</span></div>
+
+
+<div class="step">post me archive m067 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:78)</span></div>
+
+
+<div class="step">post me archive m068 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:79)</span></div>
+
+
+<div class="step">post me archive m069 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:80)</span></div>
+
+
+<div class="step">post me archive m070 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:81)</span></div>
+
+
+<div class="step">post me archive m071 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:82)</span></div>
+
+
+<div class="step">post me archive m072 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:83)</span></div>
+
+
+<div class="step">post me archive m073 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:84)</span></div>
+
+
+<div class="step">post me archive m074 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:85)</span></div>
+
+
+<div class="step">post me archive m075 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:86)</span></div>
+
+
+<div class="step">post me archive m076 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:87)</span></div>
+
+
+<div class="step">post me archive m077 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:88)</span></div>
+
+
+<div class="step">post me archive m078 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:89)</span></div>
+
+
+<div class="step">post me archive m079 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:90)</span></div>
+
+
+<div class="step">post me archive m080 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:91)</span></div>
+
+
+<div class="step">post me archive m081 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:92)</span></div>
+
+
+<div class="step">post me archive m082 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:93)</span></div>
+
+
+<div class="step">post me archive m083 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:94)</span></div>
+
+
+<div class="step">post me archive m084 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:95)</span></div>
+
+
+<div class="step">post me archive m085 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:96)</span></div>
+
+
+<div class="step">post me archive m086 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:97)</span></div>
+
+
+<div class="step">post me archive m087 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:98)</span></div>
+
+
+<div class="step">post me archive m088 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:99)</span></div>
+
+
+<div class="step">post me archive m089 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:100)</span></div>
+
+
+<div class="step">post me archive m090 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:101)</span></div>
+
+
+<div class="step">post me archive m091 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:102)</span></div>
+
+
+<div class="step">post me archive m092 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:103)</span></div>
+
+
+<div class="step">post me archive m093 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:104)</span></div>
+
+
+<div class="step">post me archive m094 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:105)</span></div>
+
+
+<div class="step">post me archive m095 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:106)</span></div>
+
+
+<div class="step">post me archive m096 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:107)</span></div>
+
+
+<div class="step">post me archive m097 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:108)</span></div>
+
+
+<div class="step">post me archive m098 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:109)</span></div>
+
+
+<div class="step">post me archive m099 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:110)</span></div>
+
+
+<div class="step">post me archive m100 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:111)</span></div>
+
+
+<div class="step">post me archive m101 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:112)</span></div>
+
+
+<div class="step">post me archive m102 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:113)</span></div>
+
+
+<div class="step">post me archive m103 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:114)</span></div>
+
+
+<div class="step">post me archive m104 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:115)</span></div>
+
+
+<div class="step">post me archive m105 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:116)</span></div>
+
+
+<div class="step">post me archive m106 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:117)</span></div>
+
+
+<div class="step">post me archive m107 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:118)</span></div>
+
+
+<div class="step">post me archive m108 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:119)</span></div>
+
+
+<div class="step">post me archive m109 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:120)</span></div>
+
+
+<div class="step">post me archive m110 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:121)</span></div>
+
+
+<div class="step">post me archive m111 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:122)</span></div>
+
+
+<div class="step">post me archive m112 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:123)</span></div>
+
+
+<div class="step">post me archive m113 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:124)</span></div>
+
+
+<div class="step">post me archive m114 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:125)</span></div>
+
+
+<div class="step">post me archive m115 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:126)</span></div>
+
+
+<div class="step">post me archive m116 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:127)</span></div>
+
+
+<div class="step">post me archive m117 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:128)</span></div>
+
+
+<div class="step">post me archive m118 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:129)</span></div>
+
+
+<div class="step">post me archive m119 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:130)</span></div>
+
+
+<div class="step">post me archive m120 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:131)</span></div>
+
+
+<div class="step">post me archive m121 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:132)</span></div>
+
+
+<div class="step">post me archive m122 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:133)</span></div>
+
+
+<div class="step">post me archive m123 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:134)</span></div>
+
+
+<div class="step">post me archive m124 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:135)</span></div>
+
+
+<div class="step">post me archive m125 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:136)</span></div>
+
+
+<div class="step">post me archive m126 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:137)</span></div>
+
+
+<div class="step">post me archive m127 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:138)</span></div>
+
+
+<div class="step">post me archive m128 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:139)</span></div>
+
+
+<div class="step">post me archive m129 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:140)</span></div>
+
+
+<div class="step">post me archive m130 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:141)</span></div>
+
+
+<div class="step">post me archive m131 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:142)</span></div>
+
+
+<div class="step">post me archive m132 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:143)</span></div>
+
+
+<div class="step">post me archive m133 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:144)</span></div>
+
+
+<div class="step">post me archive m134 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:145)</span></div>
+
+
+<div class="step">post me archive m135 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:146)</span></div>
+
+
+<div class="step">post me archive m136 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:147)</span></div>
+
+
+<div class="step">post me archive m137 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:148)</span></div>
+
+
+<div class="step">post me archive m138 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:149)</span></div>
+
+
+<div class="step">post me archive m139 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:150)</span></div>
+
+
+<div class="step">post me archive m140 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:151)</span></div>
+
+
+<div class="step">post me archive m141 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:152)</span></div>
+
+
+<div class="step">post me archive m142 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:153)</span></div>
+
+
+<div class="step">post me archive m143 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:154)</span></div>
+
+
+<div class="step">post me archive m144 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:155)</span></div>
+
+
+<div class="step">post me archive m145 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:156)</span></div>
+
+
+<div class="step">post me archive m146 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:157)</span></div>
+
+
+<div class="step">post me archive m147 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:158)</span></div>
+
+
+<div class="step">post me archive m148 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:159)</span></div>
+
+
+<div class="step">post me archive m149 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:160)</span></div>
+
+
+<div class="step">post me archive m150 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:161)</span></div>
+
+
+<div class="step">post me archive m151 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:162)</span></div>
+
+
+<div class="step">post me archive m152 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:163)</span></div>
+
+
+<div class="step">post me archive m153 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:164)</span></div>
+
+
+<div class="step">post me archive m154 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:165)</span></div>
+
+
+<div class="step">post me archive m155 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:166)</span></div>
+
+
+<div class="step">post me archive m156 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:167)</span></div>
+
+
+<div class="step">post me archive m157 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:168)</span></div>
+
+
+<div class="step">post me archive m158 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:169)</span></div>
+
+
+<div class="step">post me archive m159 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:170)</span></div>
+
+
+<div class="step">post me archive m160 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:171)</span></div>
+
+
+<div class="step">post me archive m161 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:172)</span></div>
+
+
+<div class="step">post me archive m162 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:173)</span></div>
+
+
+<div class="step">post me archive m163 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:174)</span></div>
+
+
+<div class="step">post me archive m164 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:175)</span></div>
+
+
+<div class="step">post me archive m165 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:176)</span></div>
+
+
+<div class="step">post me archive m166 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:177)</span></div>
+
+
+<div class="step">post me archive m167 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:178)</span></div>
+
+
+<div class="step">post me archive m168 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:179)</span></div>
+
+
+<div class="step">post me archive m169 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:180)</span></div>
+
+
+<div class="step">post me archive m170 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:181)</span></div>
+
+
+<div class="step">post me archive m171 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:182)</span></div>
+
+
+<div class="step">post me archive m172 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:183)</span></div>
+
+
+<div class="step">post me archive m173 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:184)</span></div>
+
+
+<div class="step">post me archive m174 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:185)</span></div>
+
+
+<div class="step">post me archive m175 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:186)</span></div>
+
+
+<div class="step">post me archive m176 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:187)</span></div>
+
+
+<div class="step">post me archive m177 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:188)</span></div>
+
+
+<div class="step">post me archive m178 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:189)</span></div>
+
+
+<div class="step">post me archive m179 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:190)</span></div>
+
+
+<div class="step">post me archive m180 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:191)</span></div>
+
+
+<div class="step">post me archive m181 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:192)</span></div>
+
+
+<div class="step">post me archive m182 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:193)</span></div>
+
+
+<div class="step">post me archive m183 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:194)</span></div>
+
+
+<div class="step">post me archive m184 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:195)</span></div>
+
+
+<div class="step">post me archive m185 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:196)</span></div>
+
+
+<div class="step">post me archive m186 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:197)</span></div>
+
+
+<div class="step">post me archive m187 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:198)</span></div>
+
+
+<div class="step">post me archive m188 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:199)</span></div>
+
+
+<div class="step">post me archive m189 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:200)</span></div>
+
+
+<div class="step">post me archive m190 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:201)</span></div>
+
+
+<div class="step">post me archive m191 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:202)</span></div>
+
+
+<div class="step">post me archive m192 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:203)</span></div>
+
+
+<div class="step">post me archive m193 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:204)</span></div>
+
+
+<div class="step">post me archive m194 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:205)</span></div>
+
+
+<div class="step">post me archive m195 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:206)</span></div>
+
+
+<div class="step">post me archive m196 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:207)</span></div>
+
+
+<div class="step">post me archive m197 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:208)</span></div>
+
+
+<div class="step">post me archive m198 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:209)</span></div>
+
+
+<div class="step">post me archive m199 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:210)</span></div>
+
+
+<div class="step">post me archive m200 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:211)</span></div>
+
+
+<div class="step">post me archive m201 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:212)</span></div>
+
+
+<div class="step">post me archive m202 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:213)</span></div>
+
+
+<div class="step">post me archive m203 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:214)</span></div>
+
+
+<div class="step">post me archive m204 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:215)</span></div>
+
+
+<div class="step">post me archive m205 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:216)</span></div>
+
+
+<div class="step">post me archive m206 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:217)</span></div>
+
+
+<div class="step">post me archive m207 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:218)</span></div>
+
+
+<div class="step">post me archive m208 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:219)</span></div>
+
+
+<div class="step">post me archive m209 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:220)</span></div>
+
+
+<div class="step">post me archive m210 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:221)</span></div>
+
+
+<div class="step">post me archive m211 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:222)</span></div>
+
+
+<div class="step">post me archive m212 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:223)</span></div>
+
+
+<div class="step">post me archive m213 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:224)</span></div>
+
+
+<div class="step">post me archive m214 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:225)</span></div>
+
+
+<div class="step">post me archive m215 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:226)</span></div>
+
+
+<div class="step">post me archive m216 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:227)</span></div>
+
+
+<div class="step">post me archive m217 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:228)</span></div>
+
+
+<div class="step">post me archive m218 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:229)</span></div>
+
+
+<div class="step">post me archive m219 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:230)</span></div>
+
+
+<div class="step">post me archive m220 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:231)</span></div>
+
+
+<div class="step">post me archive m221 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:232)</span></div>
+
+
+<div class="step">post me archive m222 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:233)</span></div>
+
+
+<div class="step">post me archive m223 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:234)</span></div>
+
+
+<div class="step">post me archive m224 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:235)</span></div>
+
+
+<div class="step">post me archive m225 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:236)</span></div>
+
+
+<div class="step">post me archive m226 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:237)</span></div>
+
+
+<div class="step">post me archive m227 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:238)</span></div>
+
+
+<div class="step">post me archive m228 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:239)</span></div>
+
+
+<div class="step">post me archive m229 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:240)</span></div>
+
+
+<div class="step">post me archive m230 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:241)</span></div>
+
+
+<h2 class="pass">✓ setup: you load m001, edit it, and start again <label for="f1" class="jump">in the recording</label></h2>
+<div class="step">start <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:244)</span></div>
+
+
+<div class="step">see m230 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:245)</span> <label for="f2" class="jump">frame 2</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                            <span style="opacity: 0.5">Esc select · Ctrl+K rooms · Ctrl+Y select text</span>
+</pre>
+<div class="step">key esc <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:246)</span></div>
+
+
+<div class="step">see SELECT <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:247)</span> <label for="f4" class="jump">frame 4</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m230                                                                    </span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre>
+<div class="step">key g <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:248)</span></div>
+
+
+<div class="step">see &#34;start of the history the server keeps&#34; above m001 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:249)</span> <label for="f6" class="jump">frame 6</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>               <span style="opacity: 0.5">··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> 
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+                        <span style="opacity: 0.5">│</span> <span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001                                                                    </span>
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m002
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m003
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m004
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m005
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m006
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m007
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m008
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m009
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m010
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m011
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m012
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m013
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m014
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m015
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m016
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m017
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m018
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m019
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m020
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m021
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m022
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m023
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre>
+<div class="step">key g <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:250)</span></div>
+
+
+<div class="step">type e <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:251)</span></div>
+
+
+<div class="step">see EDIT <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:252)</span> <label for="f8" class="jump">frame 8</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m205
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="opacity: 0.5">▏ </span>m206
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m207
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m208
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m209
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m210
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m211
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m212
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m213
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m214
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m215
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m216
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m217
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m218
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m219
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m220
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m221
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m222
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m223
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m224
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m225
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m226
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m227
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m228
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m229
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-style: italic;opacity: 0.5">✎ editing your message (Esc cancels)</span>
+<span style="font-weight: bold">› </span>m001
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> EDIT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                     <span style="opacity: 0.5">Enter save · Esc cancel</span>
+</pre>
+<div class="step">type &#34; edited&#34; <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:253)</span></div>
+
+
+<div class="step">key enter <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:254)</span></div>
+
+
+<div class="step">key esc <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:255)</span></div>
+
+
+<div class="step">key g <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:256)</span></div>
+
+
+<div class="step">see &#34;m001 edited&#34; <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:257)</span> <label for="f13" class="jump">frame 13</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span> <span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span> <span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m002
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m003
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m004
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m005
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m006
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m007
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m008
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m009
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m010
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m011
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m012
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m013
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m014
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m015
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m016
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m017
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m018
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m019
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m020
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m021
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m022
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m023
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m024
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m025
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">▏ </span>m026
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre>
+<div class="step">quit <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:258)</span></div>
+
+
+<div class="step">start <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:259)</span></div>
+
+
+<div class="step">see m230 <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:260)</span> <label for="f16" class="jump">frame 16</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│ ▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │ ▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ ▏ </span>m207
+                        <span style="opacity: 0.5">│ ▏ </span>m208
+                        <span style="opacity: 0.5">│ ▏ </span>m209
+                        <span style="opacity: 0.5">│ ▏ </span>m210
+                        <span style="opacity: 0.5">│ ▏ </span>m211
+                        <span style="opacity: 0.5">│ ▏ </span>m212
+                        <span style="opacity: 0.5">│ ▏ </span>m213
+                        <span style="opacity: 0.5">│ ▏ </span>m214
+                        <span style="opacity: 0.5">│ ▏ </span>m215
+                        <span style="opacity: 0.5">│ ▏ </span>m216
+                        <span style="opacity: 0.5">│ ▏ </span>m217
+                        <span style="opacity: 0.5">│ ▏ </span>m218
+                        <span style="opacity: 0.5">│ ▏ </span>m219
+                        <span style="opacity: 0.5">│ ▏ </span>m220
+                        <span style="opacity: 0.5">│ ▏ </span>m221
+                        <span style="opacity: 0.5">│ ▏ </span>m222
+                        <span style="opacity: 0.5">│ ▏ </span>m223
+                        <span style="opacity: 0.5">│ ▏ </span>m224
+                        <span style="opacity: 0.5">│ ▏ </span>m225
+                        <span style="opacity: 0.5">│ ▏ </span>m226
+                        <span style="opacity: 0.5">│ ▏ </span>m227
+                        <span style="opacity: 0.5">│ ▏ </span>m228
+                        <span style="opacity: 0.5">│ ▏ </span>m229
+                        <span style="opacity: 0.5">│ ▏ </span>m230
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                            <span style="opacity: 0.5">Esc select · Ctrl+K rooms · Ctrl+Y select text</span>
+</pre>
+<h2 class="pass">✓ after loading to the top, &#43; on the old edited message opens the picker <label for="f17" class="jump">in the recording</label></h2>
+<div class="step">key esc <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:263)</span></div>
+
+
+<div class="step">see SELECT <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:264)</span> <label for="f18" class="jump">frame 18</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│ ▏ </span>m204
+<span style="opacity: 0.5">127.0.0.1:54766         │ ▏ </span>m205
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ▏ </span>m206
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ ▏ </span>m207
+                        <span style="opacity: 0.5">│ ▏ </span>m208
+                        <span style="opacity: 0.5">│ ▏ </span>m209
+                        <span style="opacity: 0.5">│ ▏ </span>m210
+                        <span style="opacity: 0.5">│ ▏ </span>m211
+                        <span style="opacity: 0.5">│ ▏ </span>m212
+                        <span style="opacity: 0.5">│ ▏ </span>m213
+                        <span style="opacity: 0.5">│ ▏ </span>m214
+                        <span style="opacity: 0.5">│ ▏ </span>m215
+                        <span style="opacity: 0.5">│ ▏ </span>m216
+                        <span style="opacity: 0.5">│ ▏ </span>m217
+                        <span style="opacity: 0.5">│ ▏ </span>m218
+                        <span style="opacity: 0.5">│ ▏ </span>m219
+                        <span style="opacity: 0.5">│ ▏ </span>m220
+                        <span style="opacity: 0.5">│ ▏ </span>m221
+                        <span style="opacity: 0.5">│ ▏ </span>m222
+                        <span style="opacity: 0.5">│ ▏ </span>m223
+                        <span style="opacity: 0.5">│ ▏ </span>m224
+                        <span style="opacity: 0.5">│ ▏ </span>m225
+                        <span style="opacity: 0.5">│ ▏ </span>m226
+                        <span style="opacity: 0.5">│ ▏ </span>m227
+                        <span style="opacity: 0.5">│ ▏ </span>m228
+                        <span style="opacity: 0.5">│ ▏ </span>m229
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m230                                                                    </span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre>
+<div class="step">key g <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:265)</span></div>
+
+
+<div class="step">see &#34;start of the history the server keeps&#34; above &#34;m001 edited&#34; <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:266)</span> <label for="f20" class="jump">frame 20</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ </span><span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+                        <span style="opacity: 0.5">│ ▏ </span>m002
+                        <span style="opacity: 0.5">│ ▏ </span>m003
+                        <span style="opacity: 0.5">│ ▏ </span>m004
+                        <span style="opacity: 0.5">│ ▏ </span>m005
+                        <span style="opacity: 0.5">│ ▏ </span>m006
+                        <span style="opacity: 0.5">│ ▏ </span>m007
+                        <span style="opacity: 0.5">│ ▏ </span>m008
+                        <span style="opacity: 0.5">│ ▏ </span>m009
+                        <span style="opacity: 0.5">│ ▏ </span>m010
+                        <span style="opacity: 0.5">│ ▏ </span>m011
+                        <span style="opacity: 0.5">│ ▏ </span>m012
+                        <span style="opacity: 0.5">│ ▏ </span>m013
+                        <span style="opacity: 0.5">│ ▏ </span>m014
+                        <span style="opacity: 0.5">│ ▏ </span>m015
+                        <span style="opacity: 0.5">│ ▏ </span>m016
+                        <span style="opacity: 0.5">│ ▏ </span>m017
+                        <span style="opacity: 0.5">│ ▏ </span>m018
+                        <span style="opacity: 0.5">│ ▏ </span>m019
+                        <span style="opacity: 0.5">│ ▏ </span>m020
+                        <span style="opacity: 0.5">│ ▏ </span>m021
+                        <span style="opacity: 0.5">│ ▏ </span>m022
+                        <span style="opacity: 0.5">│ ▏ </span>m023
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-3);font-weight: bold"> SELECT </span> live<span style="opacity: 0.5"> · </span>Hand check                  <span style="opacity: 0.5">r reply · + react · j/k move · ← rooms · ? help · i back</span>
+</pre>
+<div class="step">key g <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:267)</span></div>
+
+
+<div class="step">type &#43; <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:268)</span></div>
+
+
+<div class="step">see &#34;react to&#34; <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:269)</span> <label for="f22" class="jump">frame 22</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ </span><span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+                        <span style="opacity: 0.5">│ ▏ </span>m002
+                        <span style="opacity: 0.5">│ ▏ </span>m003
+                        <span style="opacity: 0.5">│ ▏ </span>m004
+                        <span style="opacity: 0.5">│ ▏ </span>m005
+                        <span style="opacity: 0.5">│ ▏ </span>m006
+                        <span style="opacity: 0.5">│ ▏ </span>m007
+                        <span style="opacity: 0.5">│ ▏ </span>m008
+                        <span style="opacity: 0.5">│ ▏ </span>m009
+                        <span style="opacity: 0.5">│ ▏ </span>m010
+                        <span style="opacity: 0.5">│ ▏ </span>m011
+                        <span style="opacity: 0.5">│ ▏ </span>m012
+                        <span style="opacity: 0.5">│ ▏ </span>m013
+                        <span style="opacity: 0.5">│ ▏ </span>m014
+                        <span style="opacity: 0.5">│ ▏ </span>m015
+                        <span style="opacity: 0.5">│ ▏ </span>m016
+                        <span style="opacity: 0.5">│ ▏ </span>m017
+                        <span style="opacity: 0.5">│ ▏ </span>m018
+                        <span style="opacity: 0.5">│ ▏ </span>m019
+                        <span style="opacity: 0.5">│ ┌─ react to user_1 ────────────────────────────────────────── Esc close ─┐</span>
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">│</span> <span style="font-weight: bold">1 </span>👍  <span style="font-weight: bold">2 </span>❤️  <span style="font-weight: bold">3 </span>😂  <span style="font-weight: bold">4 </span>🎉  <span style="font-weight: bold">5 </span>👀                                           <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│ │ : search                                                               │</span>
+                        <span style="opacity: 0.5">│ └────────────────────────────────────────────────────────────────────────┘</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> REACT </span> live<span style="opacity: 0.5"> · </span>Hand check                                            <span style="opacity: 0.5">1–5 pick · : search · Esc close</span>
+</pre>
+<div class="step">see &#34;1 👍&#34; <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:270)</span> <label for="f23" class="jump">frame 23</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">127.0.0.1:54766         │</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #archive             </span> <span style="opacity: 0.5">│ ─────────────────────────────────</span><span style="font-weight: bold"> Today </span><span style="opacity: 0.5">──────────────────────────────────</span>
+<span style="opacity: 0.5">2 </span>#General              <span style="opacity: 0.5">│ </span><span style="color: var(--vt-palette-1);background-color: rgb(42, 45, 51);font-weight: bold">user_1</span><span style="background-color: rgb(42, 45, 51)">  </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">19:33</span><span style="background-color: rgb(42, 45, 51)">                                                             </span>
+                        <span style="opacity: 0.5">│ </span><span style="background-color: rgb(42, 45, 51);font-weight: bold">▶ </span><span style="background-color: rgb(42, 45, 51)">m001 edited </span><span style="background-color: rgb(42, 45, 51);opacity: 0.5">(edited)</span><span style="background-color: rgb(42, 45, 51)">                                                    </span>
+                        <span style="opacity: 0.5">│ ▏ </span>m002
+                        <span style="opacity: 0.5">│ ▏ </span>m003
+                        <span style="opacity: 0.5">│ ▏ </span>m004
+                        <span style="opacity: 0.5">│ ▏ </span>m005
+                        <span style="opacity: 0.5">│ ▏ </span>m006
+                        <span style="opacity: 0.5">│ ▏ </span>m007
+                        <span style="opacity: 0.5">│ ▏ </span>m008
+                        <span style="opacity: 0.5">│ ▏ </span>m009
+                        <span style="opacity: 0.5">│ ▏ </span>m010
+                        <span style="opacity: 0.5">│ ▏ </span>m011
+                        <span style="opacity: 0.5">│ ▏ </span>m012
+                        <span style="opacity: 0.5">│ ▏ </span>m013
+                        <span style="opacity: 0.5">│ ▏ </span>m014
+                        <span style="opacity: 0.5">│ ▏ </span>m015
+                        <span style="opacity: 0.5">│ ▏ </span>m016
+                        <span style="opacity: 0.5">│ ▏ </span>m017
+                        <span style="opacity: 0.5">│ ▏ </span>m018
+                        <span style="opacity: 0.5">│ ▏ </span>m019
+                        <span style="opacity: 0.5">│ ┌─ react to user_1 ────────────────────────────────────────── Esc close ─┐</span>
+                        <span style="opacity: 0.5">│</span> <span style="opacity: 0.5">│</span> <span style="font-weight: bold">1 </span>👍  <span style="font-weight: bold">2 </span>❤️  <span style="font-weight: bold">3 </span>😂  <span style="font-weight: bold">4 </span>🎉  <span style="font-weight: bold">5 </span>👀                                           <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│ │ : search                                                               │</span>
+                        <span style="opacity: 0.5">│ └────────────────────────────────────────────────────────────────────────┘</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> REACT </span> live<span style="opacity: 0.5"> · </span>Hand check                                            <span style="opacity: 0.5">1–5 pick · : search · Esc close</span>
+</pre>
+<div class="step">key esc <span class="meta">(handcheck/fix-reaction-gap-stale-set.hc:271)</span></div>
+
+
+
+
+<script>(()=>{for(const rec of document.querySelectorAll(".rec")){
+const rs=[...rec.querySelectorAll(":scope>input[type=radio]")];if(rs.length<2)continue;
+const bar=document.createElement("div");bar.className="play";
+const pp=document.createElement("button");pp.type="button";pp.className="pp";
+const sp=document.createElement("span");sp.className="sp";sp.setAttribute("role","group");sp.setAttribute("aria-label","speed");
+for(const[l,f]of[["0.5×",2],["1×",1],["2×",.5]]){const b=document.createElement("button");b.type="button";b.textContent=l;b.dataset.f=f;b.setAttribute("aria-pressed",f===1);sp.append(b)}
+bar.append(pp,sp);rec.insertBefore(bar,rec.querySelector(".g"));
+let timer=null,ms=1000;
+const cur=()=>rs.findIndex(r=>r.checked);
+const go=i=>{rs[i].checked=true};
+const show=()=>{pp.textContent=timer?"⏸ pause":"▶ play";pp.setAttribute("aria-pressed",!!timer)};
+const stop=()=>{clearInterval(timer);timer=null;show()};
+const tick=()=>{const i=cur();if(i>=rs.length-1)stop();else go(i+1)};
+const start=()=>{if(cur()>=rs.length-1)go(0);timer=setInterval(tick,ms);show()};
+pp.addEventListener("click",()=>timer?stop():start());
+sp.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;ms=1000*b.dataset.f;for(const x of sp.children)x.setAttribute("aria-pressed",x===b);if(timer){clearInterval(timer);timer=setInterval(tick,ms)}});
+document.addEventListener("click",e=>{const l=e.target.closest("label[for]");const r=l&&document.getElementById(l.htmlFor);if(!r||!rs.includes(r))return;stop();setTimeout(()=>r.focus({preventScroll:true}))});
+rs.forEach(r=>r.addEventListener("keydown",e=>{
+if(e.key==="Home"||e.key==="End"){stop();const t=rs[e.key==="Home"?0:rs.length-1];t.checked=true;t.focus();e.preventDefault()}
+else if(e.key===" "){pp.click();e.preventDefault()}
+else if(e.key.startsWith("Arrow")&&timer)stop()}));
+show()}})();</script>
+</body></html>
