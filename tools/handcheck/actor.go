@@ -319,21 +319,34 @@ func (a *actor) post(room, text string, mentions ...string) error {
 // message's: the room's latest_log_id may be another record's, such as a
 // leave, which the server refuses. activity is a notification, so a
 // refusal is not seen here: the check after the step is what shows that
-// the read arrived. The call after it, on the same connection, returns
-// once the server has taken it.
+// the read arrived.
 func (a *actor) readRoom(room string, upTo *string) error {
 	id, err := a.messageID(room, upTo)
 	if err != nil {
 		return err
 	}
-	b, err := json.Marshal(map[string]any{"method": "activity", "params": map[string]any{"room_id": room, "read_message_id": id}})
+	return a.activity(room, "read_message_id", id)
+}
+
+// typing tells the server the user is typing in a room for a number of
+// seconds, or with 0 that they stopped (spec 4.6): once, so nothing
+// refreshes it. As with readRoom, a refusal is not seen here.
+func (a *actor) typing(room string, seconds int) error {
+	return a.activity(room, "typing", seconds)
+}
+
+// activity sends an activity notification with one field for a room, then
+// makes a call on the same connection, which returns once the server has
+// taken the notification.
+func (a *actor) activity(room, field string, value any) error {
+	b, err := json.Marshal(map[string]any{"method": "activity", "params": map[string]any{"room_id": room, field: value}})
 	if err != nil {
 		return err
 	}
 	if err := a.ws.Write(b); err != nil {
 		return fmt.Errorf("%s: activity: %w", a.name, err)
 	}
-	_, err = a.call("history", map[string]any{"room_id": room, "limit": 100})
+	_, err = a.call("history", map[string]any{"room_id": room, "limit": 1})
 	return err
 }
 

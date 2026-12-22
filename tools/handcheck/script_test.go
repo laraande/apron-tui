@@ -116,6 +116,12 @@ func TestParseFileErrors(t *testing.T) {
 		{"cursor me ops\n", "cursor USER ROOM"},
 		{"cursor me ops at\n", "cursor USER ROOM"},
 		{"cursor me ops none x\n", "cursor USER ROOM"},
+		{"typing bob\n", "typing USER ROOM [SECONDS]"},
+		{"typing bob ops 8 9\n", "typing USER ROOM [SECONDS]"},
+		{"typing bob ops soon\n", "not a whole number of seconds"},
+		{"typing bob ops -1\n", "not a whole number of seconds"},
+		{"typing bob ops 1.5\n", "not a whole number of seconds"},
+		{"typing bob ops \"\"\n", "not a whole number of seconds"},
 		{"start now\n", "takes no arguments"},
 		{"see \"a\" on 9\n", "a pane is 1 to 4"},
 		{"key\n", "key KEY"},
@@ -185,6 +191,9 @@ see "a" in reverse on 3
 row "#ops" has "●"
 servers-entry "https://x.example/ws?key=s"
 servers-entry ""
+typing bob ops
+typing bob ops 0
+typing me ops 30
 pause
 `)
 	if _, err := parseFile(p, ""); err != nil {
