@@ -69,7 +69,11 @@ draws that as plain text. Markdown must show the mention exactly when
 that does. It leaves out two accepted differences: a control string cut
 at a line break (the entry's exemption), and link titles, link
 reference definitions and a table row's extra cells, which markdown
-itself never draws.
+itself never draws. A third, accepted by the user on 2026-12-21: a link
+that opens though its URL holds a control character (`net/url` takes a
+C1 in the path, any after `#`) is drawn percent-encoded, so text inside
+the escape shows. The test leaves out that case only, and only the
+"shows what plain text hides" half of it.
 
 ## Intended behavior
 
@@ -88,8 +92,10 @@ itself never draws.
 - **F5** In markdown, a control string with no terminator ends at a
   carriage return written as a reference (`&#13;`, `&#x0d;`), as it does
   at `&#10;`: in text, a code span, a code block, a bare URL, a link's
-  label and a destination, in the pane and the `v` view. A reference
-  that a backslash escapes ends no string, as for `&#10;` (N173). A
+  label and a destination, in the pane and the `v` view. One that a
+  backslash escapes does what `\&#10;` does (N173): it ends an open
+  string it sits in, and is no line end for the cut rule. In a
+  destination, `&#10;` ends the string as `&#13;` does. A
   string with a terminator still takes such a reference in, and a raw
   carriage return is read as before, in the pane and the view. The
   scan stays linear.
