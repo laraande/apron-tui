@@ -70,10 +70,11 @@ that does. It leaves out two accepted differences: a control string cut
 at a line break (the entry's exemption), and link titles, link
 reference definitions and a table row's extra cells, which markdown
 itself never draws. A third, accepted by the user on 2026-12-21: a link
-that opens though its URL holds a control character (`net/url` takes a
-C1 in the path, any after `#`) is drawn percent-encoded, so text inside
-the escape shows. The test leaves out that case only, and only the
-"shows what plain text hides" half of it.
+that opens, or is marked `[suspicious link]`, though its URL holds a
+control character (`net/url` takes a C1 in the path, any after `#`) is
+drawn percent-encoded, so text inside the escape shows. The test leaves
+out that case only, and only the "shows what plain text hides" half of
+it.
 
 ## Intended behavior
 
