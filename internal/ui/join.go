@@ -281,8 +281,10 @@ func (m *Shell) joinGatesAgain(i int, noRooms, signedOut bool) (cmd tea.Cmd, end
 
 // endForLive ends the lines of server i that wait for Live because the
 // session is another account's now (F4, B13): nothing is queued, a valid
-// room_id included.
+// room_id included. The switcher's failed ask for threads goes too (slice
+// M3.7a3, B6).
 func (m *Shell) endForLive(i int) tea.Cmd {
+	m.forgetUnsent(i)
 	s := &m.servers[i]
 	var cmds []tea.Cmd
 	for _, w := range s.takeForLive() {
@@ -404,11 +406,13 @@ func (m *Shell) dropJoins(i int, signedOut bool) tea.Cmd {
 }
 
 // forgetJoins ends the lines of server i that wait for a listing, and
-// forgets the listing kept, with no text: no other answer comes for them
+// forgets the listings kept, the threads' too, with no text: no other answer comes for them
 // (B5, B3 step 4).
 func (m *Shell) forgetJoins(i int) {
 	s := &m.servers[i]
 	s.joins, s.nj, s.njHad = nil, client.NotJoined{}, false
+	s.threads = client.RoomThreads{}
+	m.forgetUnsent(i)
 }
 
 // signOutJoins is forgetJoins for a session that signed out or is Closed

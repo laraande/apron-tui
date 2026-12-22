@@ -33,8 +33,9 @@ type match struct {
 	clusters []string
 	hit      []bool
 	score    int
-	// listed: a room not joined (slice M3.1d5): room is its record, name
-	// as the sidebar would draw it, and row.ref its server and room ID.
+	// listed: a room not joined (slice M3.1d5), or a thread not joined
+	// (M3.7a3): room is its record, name as the sidebar would draw it (a
+	// thread's with its room), and row.ref its server and room ID.
 	listed bool
 	room   client.NotJoinedRoom
 	name   sanitize.Safe
@@ -66,6 +67,9 @@ type swItem struct {
 	mt   match // itStop
 	srv  int   // itNote: the server it is about, -1 for none
 	text string
+	// noCut: the server's tag is left out when the text would be cut with
+	// it (M3.7a3, B6: the threads' failure row).
+	noCut bool
 }
 
 // shortest finds the query q in clusters cs, its letters in order, case
@@ -199,16 +203,63 @@ func (m *Shell) groupState(i int) (note string, rooms bool) {
 	return "", true
 }
 
+// threadState is what the threads of the switcher's room add to it (slice
+// M3.7a3, B6), as groupState says for a server's rooms: a note instead of
+// threads, or "" to show them; failed says that the note is a failure.
+func (m *Shell) threadState() (note string, failed, threads bool) {
+	ref := m.switchThreads
+	if ref.id == "" || !m.listsNotJoined(ref.srv) {
+		return "", false, false
+	}
+	const no = "threads not available: "
+	if m.threadsUnsent {
+		return no + "the request could not be sent", true, false
+	}
+	kept := m.servers[ref.srv].threads
+	ev := kept.List
+	if kept.Parent != ref.id || ev.Lost != client.NotLost {
+		return "", false, false
+	}
+	if ev.NotSent == client.AlreadyAsked {
+		ev.NotSent = client.Sent // the wait as it is
+	}
+	if why := m.listingFailure(ev); why != "" {
+		return no + why, true, false
+	}
+	if ev.Waiting && !kept.Answered {
+		return "asking for threads" + m.glyphs().ell, false, false
+	}
+	return "", false, true
+}
+
+// offeredThreadNames names the threads not joined of room parent of server
+// i as joined ones are (slice M3.7a3, B4): with the room when the sidebar
+// has it, else by their own name alone. The room's title is cleaned once,
+// for them all.
+func (m *Shell) offeredThreadNames(i int, parent string) func(client.NotJoinedRoom) sanitize.Safe {
+	name := m.threadNames(i, parent)
+	return func(r client.NotJoinedRoom) sanitize.Safe {
+		return name(newRoom(client.Room{ID: r.ID, Title: r.Title, Private: r.Private, Parent: parent}))
+	}
+}
+
 // groupRooms is one server's listed rooms that match q, as rows (B3, B4,
-// B6): at most client.MaxNotJoined are matched.
-func (m *Shell) groupRooms(i int, q []rune, joined map[roomRef]bool) []match {
+// B6): at most client.MaxNotJoined are matched. skip holds the sidebar's
+// rows, and the threads listed above (M3.7a3, B10).
+func (m *Shell) groupRooms(i int, q []rune, skip map[roomRef]bool) []match {
+	return m.offered(i, m.servers[i].nj.Rooms, q, skip, m.listedName)
+}
+
+// offered is the rooms of list, of server i, that are not in skip and match
+// q, as rows, named by name.
+func (m *Shell) offered(i int, list []client.NotJoinedRoom, q []rune, skip map[roomRef]bool, name func(client.NotJoinedRoom) sanitize.Safe) []match {
 	var out []match
-	for _, r := range m.servers[i].nj.Rooms[:min(len(m.servers[i].nj.Rooms), client.MaxNotJoined)] {
-		if joined[roomRef{i, r.ID}] {
+	for _, r := range list[:min(len(list), client.MaxNotJoined)] {
+		if skip[roomRef{i, r.ID}] {
 			continue // joined already (B3)
 		}
 		m.switchMatched++
-		mt := match{row: sideRow{ref: roomRef{i, r.ID}}, listed: true, room: r, name: m.listedName(r)}
+		mt := match{row: sideRow{ref: roomRef{i, r.ID}}, listed: true, room: r, name: name(r)}
 		if len(q) > 0 {
 			cs, at := clustersOf(mt.name)
 			hit, span, first := shortest(cs, at, q)
@@ -241,17 +292,38 @@ func (m *Shell) switchList() (stops []match, items []swItem) {
 	var blocks []block
 	var listed []match
 	var inSidebar map[roomRef]bool // the sidebar's rows, built once per list
+	sidebarRows := func() map[roomRef]bool {
+		if inSidebar == nil {
+			inSidebar = make(map[roomRef]bool, len(m.order))
+			for _, row := range m.order {
+				inSidebar[row.ref] = true
+			}
+		}
+		return inSidebar
+	}
+	// The threads of the room in view come first (slice M3.7a3, B3).
+	th := block{srv: m.switchThreads.srv}
+	note, failed, shown := m.threadState()
+	th.note = note
+	if shown {
+		i, parent := m.switchThreads.srv, m.switchThreads.id
+		kept := m.servers[i].threads.List
+		skip := sidebarRows()
+		th.rooms = m.offered(i, kept.Rooms, q, skip, m.offeredThreadNames(i, parent))
+		// B10: one listed among the rooms too shows once, here.
+		for _, r := range kept.Rooms[:min(len(kept.Rooms), client.MaxNotJoined)] {
+			skip[roomRef{i, r.ID}] = true
+		}
+		if len(q) == 0 {
+			th.more = kept.More
+		}
+		listed = append(listed, th.rooms...)
+	}
 	for i := range m.servers {
 		note, rooms := m.groupState(i)
 		b := block{srv: i, note: note}
 		if rooms {
-			if inSidebar == nil {
-				inSidebar = make(map[roomRef]bool, len(m.order))
-				for _, row := range m.order {
-					inSidebar[row.ref] = true
-				}
-			}
-			b.rooms = m.groupRooms(i, q, inSidebar)
+			b.rooms = m.groupRooms(i, q, sidebarRows())
 			if len(q) == 0 {
 				b.more = m.servers[i].nj.More
 			}
@@ -271,7 +343,7 @@ func (m *Shell) switchList() (stops []match, items []swItem) {
 		items = append(items, swItem{kind: itStop, mt: mt})
 	}
 	if len(stops) == 0 {
-		any := false
+		any := shown && len(m.servers[m.switchThreads.srv].threads.List.Rooms) > 0 // B13 (M3.7a3)
 		for i := range m.servers {
 			if _, rooms := m.groupState(i); rooms && len(m.servers[i].nj.Rooms) > 0 {
 				any = true
@@ -284,10 +356,24 @@ func (m *Shell) switchList() (stops []match, items []swItem) {
 			items = append(items, swItem{kind: itNoMatch})
 		}
 	}
-	if len(blocks) > 0 { // any row of the group: a room, a state, `and N more` (B2)
+	hasThreads := len(th.rooms) > 0 || th.more > 0 || th.note != ""
+	if len(blocks) > 0 || hasThreads { // any row of the group: a room, a state, `and N more` (B2)
 		items = append(items, swItem{kind: itHead})
 	}
 	if len(q) == 0 {
+		for _, mt := range th.rooms {
+			items = append(items, swItem{kind: itStop, mt: mt})
+		}
+		if th.more > 0 {
+			word := " more threads"
+			if th.more == 1 {
+				word = " more thread"
+			}
+			items = append(items, swItem{kind: itNote, srv: th.srv, text: "and " + strconv.Itoa(th.more) + word})
+		}
+		if th.note != "" {
+			items = append(items, swItem{kind: itNote, srv: th.srv, text: th.note, noCut: failed})
+		}
 		for _, b := range blocks {
 			for _, mt := range b.rooms {
 				items = append(items, swItem{kind: itStop, mt: mt})
@@ -302,6 +388,9 @@ func (m *Shell) switchList() (stops []match, items []swItem) {
 	} else {
 		for _, mt := range listed {
 			items = append(items, swItem{kind: itStop, mt: mt})
+		}
+		if th.note != "" {
+			items = append(items, swItem{kind: itNote, srv: th.srv, text: th.note, noCut: failed})
 		}
 		for _, b := range blocks {
 			if b.note != "" {
@@ -344,12 +433,66 @@ func (m *Shell) askNotJoinedAll() {
 	}
 }
 
+// asksThreads asks server i's session for the threads of parent; false
+// when its queue is full.
+func (m *Shell) asksThreads(i int, parent string) bool {
+	switch s := &m.servers[i]; {
+	case m.askThreads != nil:
+		return m.askThreads(i, parent)
+	case s.session != nil:
+		return s.session.AskThreads(parent)
+	}
+	return true // no session to ask
+}
+
+// askThreadsOfView fixes the room whose threads the switcher lists, the
+// one /thread would use (slice M3.7a3, B1, B2, B7), and asks its server
+// for them when it lists rooms not joined.
+func (m *Shell) askThreadsOfView() {
+	m.switchThreads, m.threadsUnsent = roomRef{}, false
+	r := m.roomOf(m.cur)
+	if r == nil {
+		return
+	}
+	i := m.cur.srv
+	parent, _ := m.threadParent(i, r)
+	m.switchThreads = roomRef{i, parent}
+	if parent != "" && m.listsNotJoined(i) {
+		m.threadsUnsent = !m.asksThreads(i, parent)
+	}
+}
+
+// threadsEvent keeps the last snapshot of server i's threads not joined
+// (slice M3.7a3). One that says only that an ask found the server not live
+// or without rooms changes nothing (B8). One with no room says that the
+// session forgot them: a failed ask goes too.
+func (m *Shell) threadsEvent(i int, ev client.RoomThreads) {
+	switch ev.List.NotSent {
+	case client.NotLive, client.NoRooms:
+		return
+	}
+	m.servers[i].threads = ev
+	if ev.Parent == "" {
+		m.forgetUnsent(i)
+	}
+}
+
+// forgetUnsent drops the open switcher's note that server i's queue was
+// full (B6), where its threads are forgotten. The session kept nothing of
+// that ask, so it may send no RoomThreads for it.
+func (m *Shell) forgetUnsent(i int) {
+	if m.switchThreads.srv == i {
+		m.threadsUnsent = false
+	}
+}
+
 // openSwitcher pushes the switcher with an empty query.
 func (m *Shell) openSwitcher() {
 	m.push(modeSwitch)
 	m.move = nil
 	m.query, m.switchKeyed, m.switchSeen = nil, false, false
 	m.askNotJoinedAll() // B1
+	m.askThreadsOfView()
 }
 
 // switchKey handles a key while the switcher is open. Ctrl+C, Ctrl+L,
@@ -476,7 +619,8 @@ func (m *Shell) switchJoin(mt match) tea.Cmd {
 // switchHeight is the rows the box is sized for: the list with nothing
 // typed, so that the box keeps its height while the user types (n rows
 // are drawn now). Typed, it counts the rows of the listings as they are,
-// with no match worked out (B6).
+// with no match worked out (B6), and their heading; not `and N more`,
+// which comes past client.MaxNotJoined, far above the box's rows.
 func (m *Shell) switchHeight(n int) int {
 	if len(m.query) == 0 {
 		return n
@@ -484,17 +628,26 @@ func (m *Shell) switchHeight(n int) int {
 	if m.picking() {
 		return max(len(m.moveStops(m.move.from, nil)), n)
 	}
-	all := len(m.order)
+	group := 0 // the rows under the heading
+	switch note, _, threads := m.threadState(); {
+	case note != "":
+		group++
+	case threads:
+		group += min(len(m.servers[m.switchThreads.srv].threads.List.Rooms), client.MaxNotJoined)
+	}
 	for i := range m.servers {
 		note, rooms := m.groupState(i)
 		switch {
 		case note != "":
-			all++
+			group++
 		case rooms:
-			all += min(len(m.servers[i].nj.Rooms), client.MaxNotJoined)
+			group += min(len(m.servers[i].nj.Rooms), client.MaxNotJoined)
 		}
 	}
-	return max(all, n)
+	if group > 0 {
+		group++ // the heading
+	}
+	return max(len(m.order)+group, n)
 }
 
 // switchGeom is where the switcher goes on a w × h screen: a box near the
@@ -599,7 +752,11 @@ func (m *Shell) switchItem(it swItem, w int, chosen bool) line {
 	if it.srv >= 0 && len(m.servers) > 1 {
 		tag = line{glyph("  ", stFaint), sp(m.servers[it.srv].nameIn(min(w/3, 20)), stFaint)}
 	}
-	return line{glyph("  "+it.text, stFaint)}.fit(w - tag.width()).cat(tag)
+	text := line{glyph("  "+it.text, stFaint)}
+	if it.noCut && text.width() > w-tag.width() {
+		tag = nil
+	}
+	return text.fit(w - tag.width()).cat(tag)
 }
 
 // switchRow draws one room of the list: the ▶ on the chosen one, the

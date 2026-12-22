@@ -268,8 +268,10 @@ type loop struct {
 	// reply, by id (commandlist.go).
 	cmdListReqs map[string]*commandListReq
 	// njReq is the id of the not_joined room_list request that waits for
-	// its reply; "" when none (notjoined.go).
-	njReq string
+	// its reply; "" when none (notjoined.go). threadsReq is that of a
+	// room's threads.
+	njReq      string
+	threadsReq string
 
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery

@@ -50,7 +50,8 @@
 //     as RoomList when they change: listings, room_update, rooms learned
 //     from messages, the ready and failed marks, a thread's changed mark.
 //   - notjoined.go: the rooms not joined, kept as the NotJoined snapshot
-//     beside RoomList (its state lives in the sidebar of roomlist.go).
+//     beside RoomList (its state lives in the sidebar of roomlist.go), and
+//     one room's threads not joined, kept as the RoomThreads snapshot.
 //   - relist.go: the relist of one joined room the store dropped past the
 //     room limit. rowless.go: the joined rooms with no row.
 //   - outbox.go: the outbox's types, the write interface and its optional
@@ -165,7 +166,7 @@
 //     survives a reconnect, and Adopt moves it from a session that has
 //     ended to a new one.
 //   - A queue of functions the loop runs, 16 deep, for one-off asks.
-//     SetMute, SetStatus, Retry, AskCommands and AskNotJoined answer false
-//     when it is full; LoadOlder, LoadNewer and LoadGap drop the ask
+//     SetMute, SetStatus, Retry, AskCommands, AskNotJoined and AskThreads
+//     answer false when it is full; LoadOlder, LoadNewer and LoadGap drop the ask
 //     without a word.
 package client

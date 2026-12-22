@@ -258,6 +258,17 @@ when `/join` finds no room of the name in the sidebar or the last
 listing (slice M3.1d3, §8.7), and keeps the last snapshot of each
 server.
 
+`RoomThreads` (slice M3.7a3, brief docs/briefs/M3.7a3.md) is the threads
+not joined of one room, a second listing of the same kind beside
+`NotJoined`: the answer to `AskThreads(parent)`, one
+`room_list {parent_room_id, filter:"not_joined", members:true}` with its
+own request and the same wait, hooks and limit. It says its room and
+whether an answer for it is kept. Only records whose `parent_room_id` is
+that room count. One room's threads are kept per server: an ask about
+another room drops them and the ask that waits. The UI asks when the
+switcher opens, for the room `/thread` would use; no `/join` line waits
+for it.
+
 `tail` and `pipe` use the same `client.Session` without `ui`.
 
 ---
@@ -888,7 +899,7 @@ inside a segment (N37).
 | Earlier `user_id`s linked to one kept user (N87) | 64 | A further one is not linked: it keeps the name it has, without the account's later renames. | `client.maxOldIDs` | `TestKeptUsersOldIDPastBoundLeavesEarlierAccount` |
 | A token read by `--token-stdin` | 16 KiB | Refused: `the token is too long`. | `apron-tui.maxToken` | `TestReadTokenAtLimit`, `TestTailTokenFlagErrors` |
 | The draft | 256 Ki runes (so up to 1 MiB of UTF-8) | Typed or pasted text past it is cut, and the status bar says `the input holds at most 256 KiB: the rest was left out`. A completion that would pass it inserts nothing and says nothing. Loading a message to edit is refused (`too long to edit here`), and so is putting a failed post or a saved edit back (`no room in the input for it: x discards it`). A recalled history entry is cut, with no message (D§8.7). | `ui.maxDraft` | `TestPasteCutSaysSo` |
-| Rooms not joined, listed for `/join` | 500 | `NotJoined.More` counts the rest; only the kept records are read in full. | `client.MaxNotJoined` | `TestNotJoinedCap` |
+| Rooms not joined, listed for `/join` and the switcher; a room's threads not joined, listed for the switcher (M3.7a3, docs/briefs/M3.7a3.md) | 500 each | `NotJoined.More` counts the rest; only the kept records are read in full. | `client.MaxNotJoined` | `TestNotJoinedCap`, `TestNotJoinedThreadsParse`, `TestSwitchThreadsBound` |
 | Timed-out room requests of one connection | 64 | The oldest is forgotten (N13, D§6.5). | `client.MaxLate` | `TestN13_TimedOutRequestsBounded` |
 | One-room relists waiting for a free slot | 64 rooms (four in flight) | A further ask is dropped and logged at debug level (`one-room relist dropped: too many wait`); one room asked twice is one request (D§5.3 "A relist of one room"). | `client.relistQueueMax`, `client.relistSlots` | `TestRoomListRelistSlotsAndQueue` |
 | Rooms waiting on one pending relist | 64 | The thread is applied alone, forced, as a failed parent step does. | `client.relistWaiterMax` | `TestRoomListRelistWaitersAreBounded` |
@@ -2171,8 +2182,11 @@ it"):
   process, including `pending` after a disconnect. (The fixture profile allows
   this: a client "MAY start that load by itself".)
 - A thread of a joined room that I did not join arrives through
-  `room_update.updated` (§4.2.3). Its record installs at once. It is listed in
-  the switcher under its parent, marked "not joined". It is not in the sidebar.
+  `room_update.updated` (§4.2.3). Its record installs at once. It is not in
+  the sidebar. The switcher does not list it from there: it asks
+  `room_list {parent_room_id, filter:"not_joined"}` for the room in view
+  and lists that answer under `not joined` (slice M3.7a3,
+  docs/briefs/M3.7a3.md, D§8.4).
 
 **Leaving** (`room_update.left`, §4.2.3; P-m9): stop the room's recovery, drop
 its buffer and requests, remove it from the sidebar, and forget its messages,
@@ -3630,7 +3644,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Muted `🔕` (ASCII `[m]`) before the name, after a lock, and the row dim; a thread muted with its room dim only (M2.2h3) | `status` notifications `{room_id?, mute}` (§4.5.3); a room mute covers its threads | `status` | No mutes |
 | Signed-out server | D§7.1 | - | - |
 | Number `1`–`9` next to the first nine rows of the sidebar, threads included, across servers | Local | - | - |
-| `Ctrl+K` fuzzy switcher | Joined rooms and known unjoined threads from the store; plus `room_list {filter:"not_joined"}` and, for the current room, `{parent_room_id, filter:"not_joined"}`, asked when the switcher opens. Enter on a room that is not joined sends `room_join` (§4.2.2). The rooms not joined of every live server with `rooms` are a group under the joined rooms after a dim `not joined` heading, each with its member count when the server sends one, asked on each open (M3.1d5, `docs/briefs/M3.1d5.md`); a join it queued that fails in the outbox says `join #ops failed: <words>`, naming no typed line (B14); threads not joined come with M3.7a3. | `rooms` | Joined or known rooms only |
+| `Ctrl+K` fuzzy switcher | Joined rooms from the store; plus `room_list {filter:"not_joined"}` and, for the current room, `{parent_room_id, filter:"not_joined"}`, asked when the switcher opens. Enter on a room that is not joined sends `room_join` (§4.2.2). The rooms not joined of every live server with `rooms` are a group under the joined rooms after a dim `not joined` heading, each with its member count when the server sends one, asked on each open (M3.1d5, `docs/briefs/M3.1d5.md`); a join it queued that fails in the outbox says `join #ops failed: <words>`, naming no typed line (B14); the threads not joined of the room in view (of the topmost room from a thread), asked of that room's server on each open, come first under the heading, named `#room › thread`, and `Enter` joins one the same way (M3.7a3, `docs/briefs/M3.7a3.md`). | `rooms` | The sidebar's rooms only |
 
 - **Order** (agreed on the M2.2c mockup, 2026-12-04). Servers in the order of
   `servers.toml`. Each server's rooms alphabetically, by the name shown
@@ -3756,11 +3770,12 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   cursor, or by `Left` under 60 columns, selection mode in the new room
   (slice M2.4h). `Ctrl+K` in the help closes the help and opens
   the switcher; the other room keys do nothing there. M2.2c lists joined
-  rooms only; unjoined threads, `room_list {filter:"not_joined"}` and
-  joining on Enter (table above) come with the commands (M3.x).
+  rooms only; the rooms not joined and joining on Enter came with M3.1d5,
+  a room's threads not joined with M3.7a3 (table above).
 - With more than one server, the switcher shows a server tag, and two rooms
-  with one name show `#general · chat.example`. `/join #x` resolves only
-  within the current server.
+  with one name show `#general · chat.example`. The row `threads not
+  available: <why>` leaves the tag out when it would be cut with it
+  (M3.7a3, B6). `/join #x` resolves only within the current server.
 - Joining happens only on Enter, never because of a link (A.4, §5.4).
 
 ### 8.5 Message pane
@@ -5676,7 +5691,7 @@ listed cost worse updates its Worst case, and its review reports it.
 | The server panel builds and fits every row of its page on each draw: the description (no cap) and every capability name. | `panelRows`, `internal/ui` | A 16 MiB description rebuilds about 8M rows per key while the panel is open; about 2M capability names are sanitized, sorted and wrapped per key: many seconds per key on the Pi. | Cache the fitted description rows and the capabilities' text by frame and width, or build only the visible rows; a test of the work per draw (rows built, names sanitized), not time. | M2.4e3 spec review (P1), 2026-12-13 |
 | One message can keep 1 000 reaction sets (`Limits.ReactionSets`) of 256 distinct emojis each (N37); `Reactions()` builds and sorts the totals on each view build. | `internal/store/reactions.go` | Up to 256 000 totals per view build of that message, from about 2–3 MB of records; and, on each message row, your own set (at most 256 emojis) copied and hashed once more per view build (M3.6a2). While the reaction picker's `:` search is open on it, each change of the query (a key, a Backspace, a paste) also reads every total and cleans whole, up to four times, each key gemoji's table lacks (`showsText`, the text to match, `oddKey`), on the UI goroutine (`reactSearch`, `internal/ui/react.go`, M3.6a3): typing stalls until the picker closes. Each draw while searching calls `emojiMarked` for up to 8 rows, and each call strips U+FE0F from the row's raw key and from every key of your set (up to 256). | A cap on distinct emojis per message (§4.7 lets servers limit them too), or totals cached until the message's sets change; a test of the work in counted steps. | Reviews of fix-reactions-many-emojis-stall, 2026-12-16 |
 | A server command's name in the `/` popup has no length cap (the hint and description are cut at 200 characters); each draw sanitizes the name of every kept row (up to 200), not only the 8 shown. `Enter` on such a name inserts nothing and closes the popup with no word (BACKLOG "A completion past the draft's limit closes the popup with no word"). | `internal/ui` completion | Each key sanitizes up to a whole 256 KiB frame. | The user decides the rule first: a name over a limit (200 characters, say) is not listed, or is a `[≈]` row that inserts nothing; or the name column's text is built once per answer, as the hint is. A long-name case in `TestCompletionServerCap`, and a line in N149. | M3.1c4 spec review, 2026-12-17 |
-| A listed room's title (rooms not joined) has no length cap; the switcher builds every listed room's name (`listedName`: sanitize and lower-case of the whole title) and, with a query, its clusters, on each key and each draw. | `groupRooms`, `internal/ui` | A listing whose titles fill a frame up to the read limit (16 MiB, N13) is sanitized whole on every key while the switcher is open: seconds per key on the Pi. | Cap the title kept per listed room, or build the names once per answer; a test of the work in bytes (C10 bounds rooms, not bytes). | M3.1d5 spec review, 2026-12-18 |
+| A listed room's title (rooms not joined, and a room's threads not joined, M3.7a3, docs/briefs/M3.7a3.md) has no length cap; the switcher builds every listed name (`listedName`, `offeredThreadNames`: sanitize and lower-case of the whole title) and, with a query, its clusters, on each key and each draw. | `offered`, `internal/ui` | A listing whose titles fill a frame up to the read limit (16 MiB, N13) is sanitized whole on every key while the switcher is open: seconds per key on the Pi. Two listings are kept per server, the rooms' and one room's threads (M3.7a3): up to 32 MiB per server on each key, about twice the time; the title of the threads' room is cleaned once more for them all, not once per thread. | Cap the title kept per listed room, or build the names once per answer; a test of the work in bytes (C10 bounds rooms, not bytes). | M3.1d5 spec review, 2026-12-18 |
 | A room's description has no length cap; `client.Room.Description` keeps it whole and decoded for every joined and listed room, beside the store's record, and `roomOf` decodes it again each time it runs (B4's and B12's texts read only a 160-byte prefix, B5). | `roomOf`, `internal/client`; `room.desc`, `internal/ui`; `droppedPred`, `internal/client` | About twice the bytes of the descriptions held (each up to the read limit, 16 MiB, N13), and their decode at each `roomOf`: a constant factor, no unbounded growth. With `droppedMore` (an account past the room limit and 64), `droppedPred` decodes the whole record of a held room that is not joined and not listed, for the room and its parent, at each live message (`why`) and at each turn's `sendScope`, past the decode cache `sendScope` keeps (found by fix/joined-rooms-cap's second code review): read the parent from a cached decode. | Keep only a `changePrefix` prefix and a length or hash for `/topic`'s "already" check, or read the description from the store's record when `/topic` runs; a test of the bytes kept. | M3.2a3 spec review, 2026-12-19 |
 | Past the room limit (`Limits.Rooms`, 5 000), each new room drops one room by sorting every room that is not joined, tracked or in view by last use; joined rooms with no row (§4.6) are droppable too, and each pass first counts every room (the rows that cannot go and the rooms with no row). | `evictRooms` and `lru`, `internal/store/limits.go`, run by the loop after each frame | Messages each from a new room id, or `room_update` frames each joining a new room id past the limit, sort about 5 000 room ids per frame after a full count of them: 100 000 such frames take minutes on the Pi, while the relay fills and the session waits; it ends when the frames stop. | Drop the least recently used room without a full sort (a heap or a list ordered by use); a test of the work per frame in counted steps. | Second code review of fix-ui-rooms-learned-cap, 2026-12-19 |
 | Every `status` notification with `mute` that is kept sets `mutesChanged`, even one that changes nothing (a repeat mute of a muted room, an unmute of a room not muted, a toggle of the pause); while any room is muted, the next turn then walks every store room and reads each one's parent from its record. | `statusNotice` and `sendBare`, `internal/client/bell.go` | A stream of about 40-byte notifications costs one walk of up to 5 000 rooms (`Limits.Rooms`) each: on the Pi, a turn's CPU per notification while the stream lasts; it ends when the notifications stop. | Set `mutesChanged` only when the mutes change, or walk only the rooms whose mute changed and their threads; a test of the work per notification in counted steps. | Code and spec reviews of fix-client-status-timers-growth, 2026-12-19 (the BACKLOG entry this fix closed named it) |
@@ -5967,9 +5982,10 @@ Recovery is built and proven headless first, then the shell on top.
   above 100 before the recovery completed.
 - **[P-B2]** fakeserver, no recovery running: (1) a move snapshot into a
   thread that is not joined makes the message leave its room at once; (2) a
-  `room_update.updated` for a new thread is in the switcher at once; (3) a
-  `~server` notice for a room that is not joined is shown; (4) after 20 000
-  such records no buffer holds anything.
+  `room_update.updated` for a new thread installs at once, and the thread is
+  in the switcher the next time it opens in that room (its own ask, M3.7a3,
+  docs/briefs/M3.7a3.md); (3) a `~server` notice for a room that is not
+  joined is shown; (4) after 20 000 such records no buffer holds anything.
 - Every row of D§6.6 has a fakeserver scenario. The session fixtures run,
   minus the deviations of D§6.8 [P-m1]. The identity, listing, and checkpoint
   assertions of `reconnect-history` run as a fakeserver scenario with our
@@ -6134,7 +6150,7 @@ Recovery is built and proven headless first, then the shell on top.
   {filter:"not_joined"}`, and with `parent_room_id` for a room's
   threads), and Enter joins one (`room_join`). The list may be partial,
   so `/join #id` still reaches a room missing from it. Without `rooms`,
-  joined and known rooms only (D§8.4, spec 4.2.1).
+  the sidebar's rooms only (D§8.4, spec 4.2.1).
 - With `rooms`, room management (spec 4.2.2, 4.2.4): `room_set` creates a
   top-level or private room, and renames or describes one, sending only the
   changed field (`""` clears). A room asked for as private is used only when

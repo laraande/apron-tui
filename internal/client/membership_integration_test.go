@@ -25,11 +25,16 @@ func TestIntegrationJoinLeave(t *testing.T) {
 	defer cancel()
 
 	// Another guest makes a room with room_set (§4.2.4), and stays in it.
-	ws, _, err := websocket.Dial(ctx, addr, nil)
-	if err != nil {
-		t.Fatal(err)
+	dial := func() *websocket.Conn {
+		t.Helper()
+		ws, _, err := websocket.Dial(ctx, addr, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = ws.CloseNow() })
+		return ws
 	}
-	defer ws.CloseNow()
+	ws := dial()
 	call := func(id, method, params string) json.RawMessage {
 		t.Helper()
 		if err := ws.Write(ctx, websocket.MessageText, []byte(`{"method":"`+method+`","id":"`+id+`","params":`+params+`}`)); err != nil {
@@ -62,6 +67,33 @@ func TestIntegrationJoinLeave(t *testing.T) {
 		t.Fatalf("room_set: %v, %+v", err, made)
 	}
 
+	// A thread of it, which the joiner is not in.
+	var thread struct {
+		RoomID string `json:"room_id"`
+	}
+	if err := json.Unmarshal(call("t", "room_set", `{"parent_room_id":"`+made.RoomID+`","title":"Thread of d1"}`), &thread); err != nil || thread.RoomID == "" {
+		t.Fatalf("room_set of a thread: %v, %+v", err, thread)
+	}
+
+	// What aprond itself lists for the parent to a guest in neither: the
+	// thread, and no top-level room (N151).
+	maker := ws
+	ws = dial()
+	call("g", "auth", `{"scheme":"guest","name":"Looker"}`)
+	var listed struct {
+		NotJoined []struct {
+			RoomID string `json:"room_id"`
+			Parent string `json:"parent_room_id"`
+		} `json:"not_joined"`
+	}
+	if err := json.Unmarshal(call("l", "room_list", `{"parent_room_id":"`+made.RoomID+`","filter":"not_joined","members":true}`), &listed); err != nil {
+		t.Fatal(err)
+	}
+	if l := listed.NotJoined; len(l) != 1 || l[0].RoomID != thread.RoomID || l[0].Parent != made.RoomID {
+		t.Fatalf("aprond lists %+v", l)
+	}
+	ws = maker
+
 	s, err := New(Config{Address: addr, Name: "Joiner", Agent: "apron-tui/test"})
 	if err != nil {
 		t.Fatal(err)
@@ -70,6 +102,7 @@ func TestIntegrationJoinLeave(t *testing.T) {
 	go func() { done <- s.Run(ctx) }()
 	var rows []RoomRow
 	var snap NotJoined
+	var threads RoomThreads
 	var ends []MembershipDone
 	live := false
 	// until reads events until ok.
@@ -83,6 +116,8 @@ func TestIntegrationJoinLeave(t *testing.T) {
 					rows = e.Rooms
 				case NotJoined:
 					snap = e
+				case RoomThreads:
+					threads = e
 				case OutboxChanged:
 					ends = append(ends, e.Memberships...)
 				case StateChanged:
@@ -115,6 +150,14 @@ func TestIntegrationJoinLeave(t *testing.T) {
 	until("the snapshot", func() bool { _, ok := inSnap(); return ok && !snap.Waiting })
 	if r, _ := inSnap(); r.Title != "Lobby of d1" || r.Members < 1 {
 		t.Fatalf("snapshot room %+v", r)
+	}
+
+	// The threads of the room not joined, and no top-level room (N151;
+	// slice M3.7a3).
+	s.AskThreads(made.RoomID)
+	until("the threads", func() bool { return threads.Answered && !threads.List.Waiting })
+	if l := threads.List.Rooms; len(l) != 1 || l[0].ID != thread.RoomID || l[0].Title != "Thread of d1" {
+		t.Fatalf("threads %+v", l)
 	}
 
 	if _, err := s.JoinRoom(made.RoomID); err != nil {

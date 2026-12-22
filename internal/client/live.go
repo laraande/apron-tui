@@ -363,7 +363,7 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	}
 	// B5: a room without a row is joined, so not one the server
 	// still offers.
-	l.st.side.nj.joined(noRow...)
+	l.st.side.offerGone(noRow...)
 	for _, id := range left {
 		// docs/DESIGN.md §6.4 "Leaving": stop the recovery, drop the
 		// buffer, and forget its messages, segments, and C; a later join

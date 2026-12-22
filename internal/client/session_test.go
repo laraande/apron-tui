@@ -37,6 +37,7 @@ type harness struct {
 	roomSets    []RoomSetDone
 	members     []MemberDone
 	notJoined   []NotJoined
+	roomThreads []RoomThreads
 	youUpd      []YouUpdated
 	// changed are the threads the RoomLists read so far marked changed
 	// (threadpos_test.go).
@@ -86,6 +87,9 @@ func (h *harness) note(e Event) {
 	}
 	if n, ok := e.(NotJoined); ok {
 		h.notJoined = append(h.notJoined, n)
+	}
+	if n, ok := e.(RoomThreads); ok {
+		h.roomThreads = append(h.roomThreads, n)
 	}
 	if y, ok := e.(YouUpdated); ok {
 		h.youUpd = append(h.youUpd, y)

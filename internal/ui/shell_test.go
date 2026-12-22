@@ -304,6 +304,9 @@ func checkGrid(t *testing.T, m *Shell, w, h int) {
 
 func shellWith(o Options, w, h int, servers []Server, ev ...tea.Msg) *Shell {
 	m := NewShell(servers, o)
+	// The sessions here are zero values, whose queue takes nothing: the
+	// switcher's ask of a room's threads (slice M3.7a3) is taken instead.
+	m.askThreads = func(int, string) bool { return true }
 	feed(m, tea.WindowSizeMsg{Width: w, Height: h})
 	feed(m, ev...)
 	return m
