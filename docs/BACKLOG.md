@@ -1792,16 +1792,13 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 ### Private threads
 
 - **Kind:** feature
-- **What:** making a thread private, or a private room's thread: spec
-  4.2.4 has a thread made without `private` take its parent's value,
-  and `room_set` with `private: true` and a `parent_room_id` asks for a
-  private one (aprond allows it, and adding someone to it needs them in
-  the private parent first).
-- **When:** slice M3.7a (threads, `/thread`), which decides what
-  `/thread` makes; `/create-private` (M3.2a2) makes top-level rooms
-  only (DESIGN §8.15, "Target").
-- **Done when:** M3.7a's brief settles whether a private thread can be
-  made and with which command, and the private-room check (N124)
+- **What:** making a private thread in a public room: spec 4.2.4's
+  `room_set` with `private: true` and a `parent_room_id` (aprond allows
+  it). `/thread` makes one only where the room or thread in view is
+  private (M3.7a1, decided 2026-12-21).
+- **Why later:** no command for it until someone asks: DESIGN §8.15
+  would make it a word of its own, such as `/thread-private`.
+- **Done when:** a command makes one, and the private-room check (N124)
   covers it.
 
 ### Say in the app that a server lists more rooms than apron-tui keeps
