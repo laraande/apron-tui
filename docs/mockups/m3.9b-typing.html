@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a walkthrough of typing in the status bar, the open decisions switchable and each with a pick; same system as the M3.6 page
+/* VOICE work: a walkthrough of typing in the status bar, the decisions switchable, the agreed ones marked; same system as the M3.6 page
    LAYOUT the step; the two terminals (the second with a width slider); the options; Back and Next; then every decision */
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -70,7 +70,7 @@ a{color:inherit;text-decoration-color:var(--acc)}
 <body>
 <div class="band"><div class="wrap">
 <h1>Who is typing, in the status bar</h1>
-<p class="lede">M3.9b does two things: it tells the others in a room that you are typing, and it shows you when they are. You never see your own. Step through it below; the three open decisions that change the screen can be switched under the terminals, and the slider changes the width.</p>
+<p class="lede">M3.9b does two things: it tells the others in a room that you are typing, and it shows you when they are. You never see your own. Step through it below; the three decisions that change the screen most can be switched under the terminals, and the slider changes the width.</p>
 <p class="lede"><b>Already agreed (2026-12-22):</b> typing is a part of the status bar and the first dropped when it is narrow; it is always sent, with no setting; your own is never shown, also not from another of your devices.</p>
 
 <div class="stepbar">
@@ -88,36 +88,36 @@ a{color:inherit;text-decoration-color:var(--acc)}
 <div class="opts" id="opts"></div>
 
 <section class="sum">
-<h2>Decisions to make</h2>
-<p class="lede">Each has my pick first. 1, 3 and 4 are the switches above.</p>
+<h2>Agreed: the nine decisions</h2>
+<p class="lede">Agreed 2026-12-22: the pick in each, <b>A</b> where there are letters. The others stay to compare; 1, 3 and 4 are the switches above.</p>
 <ol class="dec">
 <li><b>The words for three or more.</b>
-<p class="rec">Pick: <b>A</b>, <code>4 people are typing…</code>. One and two are named: <code>Ada is typing…</code>, <code>Ada and Bob are typing…</code>.</p>
+<p class="rec">Agreed: <b>A</b>, <code>4 people are typing…</code>. One and two are named: <code>Ada is typing…</code>, <code>Ada and Bob are typing…</code>.</p>
 <p class="alt">B: <code>Ada, Bob and 2 others are typing…</code>, what DESIGN 8.9 says now; 33 cells, so it seldom fits. C: <code>Several people are typing…</code>, the web client's words on a wide window (on a phone it counts, as A does).</p></li>
 <li><b>Long names.</b>
-<p class="rec">Pick: a name is cut to 16 cells, <code>Bartholomew-Jam… is typing…</code> (step 6). Names are in the order they started typing.</p>
+<p class="rec">Agreed: a name is cut to 16 cells, <code>Bartholomew-Jam… is typing…</code> (step 6). Names are in the order they started typing.</p>
 <p class="alt">Or: whole, up to the 64 cells other names get; one long name then takes the bar.</p></li>
 <li><b>When it does not fit.</b>
-<p class="rec">Pick: <b>A</b>, shorter words before it is dropped: <code>Ada typing…</code> for one, <code>2 typing…</code> for more, then <code>typing…</code>, then nothing. On a phone that is what makes it visible at all: the full words don't fit beside <code>live · Example Chat</code>.</p>
+<p class="rec">Agreed: <b>A</b>, shorter words before it is dropped: <code>Ada typing…</code> for one, <code>2 typing…</code> for more, then <code>typing…</code>, then nothing. On a phone that is what makes it visible at all: the full words don't fit beside <code>live · Example Chat</code>.</p>
 <p class="alt">B: the full words or nothing.</p></li>
 <li><b>Typing or the key hint.</b>
-<p class="rec">Pick: <b>A</b>, the hint stays as it is and typing takes the room left. It is the first dropped, as agreed, and the hint doesn't jump each time someone starts or stops.</p>
+<p class="rec">Agreed: <b>A</b>, the hint stays as it is and typing takes the room left. It is the first dropped, as agreed, and the hint doesn't jump each time someone starts or stops.</p>
 <p class="alt">B: typing goes before the hint, the order DESIGN 8.1 lists now; the hint shortens or goes while someone types. Best seen in step 3 at 72 columns, and in step 8.</p></li>
 <li><b>Where it sits, and its look.</b>
-<p class="rec">Pick: last on the left, after the server's name, the unsent count and the pause, so nothing moves when it comes and goes. Dim, with no color for the names and no animation (each frame would be redrawn over a slow link).</p></li>
+<p class="rec">Agreed: last on the left, after the server's name, the unsent count and the pause, so nothing moves when it comes and goes. Dim, with no color for the names and no animation (each frame would be redrawn over a slow link).</p></li>
 <li><b>Threads.</b>
-<p class="rec">Pick: only the room or thread in view, each on its own: in <code>#ops</code> you don't see typing in its threads, and in a thread you don't see the room's (step 9). What you type in a thread is sent for the thread. The web client does the same.</p>
+<p class="rec">Agreed: only the room or thread in view, each on its own: in <code>#ops</code> you don't see typing in its threads, and in a thread you don't see the room's (step 9). What you type in a thread is sent for the thread. The web client does the same.</p>
 <p class="alt">Or: the room also says <code>Ada is typing in a thread…</code>. The sidebar gets no typing mark either way.</p></li>
 <li><b>While your status is invisible.</b>
-<p class="rec">Pick: not sent, as your read cursor (N185): it would name you, live, to people who see you as offline. The idle report is different: the server keeps showing you as offline whatever it says. If you turn invisible in the middle of a draft, a stop is sent. You still see others typing.</p>
+<p class="rec">Agreed: not sent, as your read cursor (N185): it would name you, live, to people who see you as offline. The idle report is different: the server keeps showing you as offline whatever it says. If you turn invisible in the middle of a draft, a stop is sent. You still see others typing.</p>
 <p class="alt">Or: sent, as the web client does; the spec doesn't say.</p></li>
 <li><b>What counts as typing.</b>
-<p class="rec">Pick: a new message or a reply, a paste too, also one that starts with <code>//</code>. Not a command (a single <code>/</code>), a saved draft you come back to until you change it, an edit of an old message, a new thread's title, or a search. An edit brings no new message, which is what ends the sign for the others.</p>
+<p class="rec">Agreed: a new message or a reply, a paste too, also one that starts with <code>//</code>. Not a command (a single <code>/</code>), a saved draft you come back to until you change it, an edit of an old message, a new thread's title, or a search. An edit brings no new message, which is what ends the sign for the others.</p>
 <p class="alt">Or: edits count too, with a stop when you save or cancel.</p></li>
 <li><b>Under a question or a notice.</b>
-<p class="rec">Pick: a question (<code>y/N</code>) has the bar to itself, as now. Beside a notice, typing shows only where the notice leaves room.</p></li>
+<p class="rec">Agreed: a question (<code>y/N</code>) has the bar to itself, as now. Beside a notice, typing shows only where the notice leaves room.</p></li>
 </ol>
-<h2>Not up for a decision</h2>
+<h2>Settled before this page</h2>
 <ul class="plain">
 <li>Sent when a draft starts, for 8 seconds, again every 6 seconds while it changes; a stop when you send, clear it or change rooms (DESIGN 8.9).</li>
 <li>Shown for as long as the sender said, at most 30 seconds; it ends at once when they stop or their message arrives, and all of it ends on a disconnect.</li>
@@ -227,7 +227,7 @@ function draw(){
   document.querySelectorAll("#opts button").forEach(b=>b.setAttribute("aria-pressed",String(pick[b.dataset.k]===b.dataset.v)));
 }
 $("dots").innerHTML=STEPS.map((_,i)=>'<button type="button" data-i="'+i+'" aria-label="Step '+(i+1)+'">'+(i+1)+"</button>").join("");
-$("opts").innerHTML=OPTS.map(([k,t,vs])=>"<fieldset><legend>"+esc(t)+"</legend>"+vs.map(([v,l],i)=>'<button type="button" data-k="'+k+'" data-v="'+v+'">'+v+" · "+esc(l)+(i?"":" (my pick)")+"</button>").join("")+"</fieldset>").join("");
+$("opts").innerHTML=OPTS.map(([k,t,vs])=>"<fieldset><legend>"+esc(t)+"</legend>"+vs.map(([v,l],i)=>'<button type="button" data-k="'+k+'" data-v="'+v+'">'+v+" · "+esc(l)+(i?"":" (agreed)")+"</button>").join("")+"</fieldset>").join("");
 const go=i=>{cur=Math.min(STEPS.length-1,Math.max(0,i));draw()};
 $("back").addEventListener("click",()=>go(cur-1));
 $("next").addEventListener("click",()=>go(cur+1));
