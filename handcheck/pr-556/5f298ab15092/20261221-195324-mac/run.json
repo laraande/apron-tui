@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 556,
+  "head": "5f298ab15092a1d0c5b2866ee06076b0bb660e02",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "fe551df8a8ae3ef7cc93b94e9868292d2bd7934c",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-21T19:53:24-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.7a1.hc",
+      "sha256": "1795b90e81908466956a60aabd647018184e492723a5c5f503a414ca3cfb9c12",
+      "checks": [
+        {
+          "label": "/thread alone gives its synopsis and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "/thread Deploy in #General makes the thread and opens it, nested",
+          "result": "pass"
+        },
+        {
+          "label": "/thread Second from the thread is nested under #General too",
+          "result": "pass"
+        },
+        {
+          "label": "In a room of /create-private the thread opens with its lock",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=556",
+  "published_by": "laraande"
+}
