@@ -787,6 +787,30 @@ lost data, a crash or a stall: the §9.10 list).
   give a URL that runs into an escape the same treatment, in every
   format, the pane and the v view.
 
+### `--debug` logs a secret that a server quotes inside a string
+
+- **Kind:** bug
+- **What goes wrong:** inside a string value, `Redact`
+  (`internal/debuglog/redact.go`) finds a secret only after `token=`,
+  `code=`, `state=` or `code_verifier=` at a word boundary. JSON quoted
+  in a string (`bad params {"token":"..."}`), `access_token=...`,
+  `token%3D...` and `code="..."` are written to `debug.log` in clear.
+  So a server that answers a bad `auth` with an error whose message
+  quotes the request puts the token there. The comment of `Handler`
+  (`internal/debuglog/log.go`) says a diagnostic that quotes a server
+  value cannot leak a secret, which is not true of these forms.
+- **Where seen:** the code review of fix-m2-review-tests (2026-12-22);
+  each form confirmed by a call of `Redact` with a made-up secret. Not
+  seen in use.
+- **Severity:** medium: a token that still works can be left in a log,
+  against the rule that `--debug` logs redact tokens (CLAUDE.md,
+  "Security rules"); it needs `--debug` and a server that quotes the
+  secret, and the file is private (mode 0600).
+- **Fix:** fix lane: widen what `Redact` finds inside a string to these
+  forms, add each to `redactCases` and to `redactLeak`
+  (`internal/debuglog/redactcheck_test.go`), and make `Handler`'s
+  comment and docs/DESIGN.md §9.6 say what is covered.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
