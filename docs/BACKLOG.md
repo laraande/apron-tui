@@ -2013,10 +2013,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Kind:** feature
 - **What:** the reaction picker (`+`, M3.6a2) offers each emoji in its
   default yellow form only: a hand or a person can't be sent in a skin
-  tone, and nothing keeps the tone you prefer. A reaction that another
-  client sent with a tone is drawn as it came, and counts as its own
-  emoji beside the plain one (spec 4.7 compares emojis without U+FE0F
-  only).
+  tone, unless the message already has that reaction (the `:` search
+  lists it, M3.6a3), and nothing keeps the tone you prefer. A reaction
+  that another client sent with a tone is drawn as it came, and counts
+  as its own emoji beside the plain one (spec 4.7 compares emojis
+  without U+FE0F only).
 - **Proposal:** a preferred tone in Preferences, none at first, that the
   picker puts on the emojis that take one; gemoji's table marks them
   (`skin_tones` in `internal/ui/gemoji/emoji.json`). First check what

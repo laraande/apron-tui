@@ -95,7 +95,7 @@ func noteIs(t *testing.T, m *Shell, want string) {
 }
 
 // C1, C9 (B1, B5): `+` opens the picker: the badge, the title with the
-// author, the recent line, the hint with no search.
+// author, the recent line, the hint with `: search` (M3.6a3, B10).
 func TestReactOpens(t *testing.T) {
 	for _, w := range []int{100, 44} {
 		m, _, l := reactShell(Options{}, w, 24, nil)
@@ -110,7 +110,7 @@ func TestReactOpens(t *testing.T) {
 				t.Errorf("width %d: no %q:\n%s", w, want, s)
 			}
 		}
-		if st := lastRow(m); !strings.Contains(st, " REACT ") || w >= 60 && !strings.Contains(st, "1–5 pick · Esc close") || strings.Contains(st, "search") {
+		if st := lastRow(m); !strings.Contains(st, " REACT ") || w >= 60 && !strings.Contains(st, "1–5 pick · : search · Esc close") {
 			t.Errorf("width %d: status %q", w, st)
 		}
 		if len(l.calls) != 0 {
@@ -351,13 +351,13 @@ func TestReactSendError(t *testing.T) {
 	}
 }
 
-// C9 (B5): in the REACT mode every key but 1–5 and Esc does nothing, and a
-// tap does nothing.
+// C9 (B5): on the recent line every key but 1–5, `:` (M3.6a3) and Esc does
+// nothing, and a tap does nothing.
 func TestReactKeys(t *testing.T) {
 	m, _, l := reactShell(Options{}, 100, 24, nil)
 	keys(m, "up", "+")
 	before := screen(m)
-	for _, k := range []string{"?", ":", "a", "j", "k", "up", "down", "enter", "tab", "6", "0", "+", "r", "e", "x", "d", "M", "g", "G", "space", "backspace", "left", "right", "ctrl+k", "f1", "f2", "f3", "shift+up", "pgup"} {
+	for _, k := range []string{"?", "a", "j", "k", "up", "down", "enter", "tab", "6", "0", "+", "r", "e", "x", "d", "M", "g", "G", "space", "backspace", "left", "right", "ctrl+k", "f1", "f2", "f3", "shift+up", "pgup"} {
 		keys(m, k)
 		if m.top() != modeReact || len(l.calls) != 0 || m.react == nil {
 			t.Fatalf("key %q: mode %s, calls %d", k, badges(m), len(l.calls))
@@ -454,6 +454,40 @@ func TestReactPendingRows(t *testing.T) {
 			}
 			if strings.Contains(plainScreen(m), "adding") || strings.Contains(plainScreen(m), "removing") {
 				t.Errorf("the row stayed:\n%s", plainScreen(m))
+			}
+		})
+	}
+}
+
+// A key as long as a server may send, which the `:` search can pick, is
+// cut in the row of its reaction, pending and failed: not wrapped over the
+// pane (found by the code review of M3.6a3).
+func TestReactLongKeyRow(t *testing.T) {
+	long := strings.Repeat("a", 500)
+	stalled := reactEntry(1, client.Sending, []string{long}, nil)
+	stalled.NoReply, stalled.Stalled = true, true
+	gone := failed(reactEntry(1, client.Failed, nil, []string{long}), client.Rejected)
+	gone.Failure.Err = &proto.Error{Code: proto.CodeDenied, Message: "no"}
+	gone.React.Message = 1 // no message of the view: at the room's bottom
+	for _, tc := range []struct {
+		name string
+		e    client.OutboxEntry
+		want string // what the row still says after the key
+	}{
+		{"adding", reactEntry(1, client.Sending, []string{long}, nil), ""},
+		{"removing", reactEntry(1, client.Queued, nil, []string{long}), ""},
+		{"stalled", stalled, "no reply yet"},
+		{"failed at the bottom", gone, "failed: no (denied)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _, _ := reactShell(Options{}, 100, 30, nil)
+			feed(m, outboxOf(tc.e))
+			s := plainScreen(m)
+			if n := strings.Count(s, "a"); !strings.Contains(s, strings.Repeat("a", 40)) || n > 150 {
+				t.Errorf("%d a's:\n%s", n, s)
+			}
+			if !strings.Contains(strings.Join(strings.Fields(s), " "), tc.want) {
+				t.Errorf("no %q:\n%s", tc.want, s)
 			}
 		})
 	}

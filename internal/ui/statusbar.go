@@ -249,12 +249,7 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 	case modeView:
 		return []string{"q close"} // slice M2.4f2, B9
 	case modeReact:
-		// M3.6a2, B1: no `: search` before M3.6a3.
-		digits := "1–5"
-		if m.opts.ASCII {
-			digits = "1-5"
-		}
-		return []string{digits + " pick" + g.sep + "Esc close", "Esc close"}
+		return m.reactHints(g)
 	}
 	if top == modeInput && m.compShown() {
 		// The completion popup (slice M3.1c1, B13): the badge stays INSERT;

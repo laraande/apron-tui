@@ -104,7 +104,7 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 		m.overlayView(out, w, h)
 		cur = nil
 	case modeReact:
-		m.overlayReact(out, w, h)
+		cur = m.overlayReact(out, w, h)
 	}
 	if m.compShown() {
 		m.overlayComplete(out, w, h) // over the input, under a menu (M3.1c1)

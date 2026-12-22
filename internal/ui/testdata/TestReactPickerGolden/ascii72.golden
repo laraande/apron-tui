@@ -3,18 +3,18 @@
 [2m1 [m[p] ada, b… [2m|[m                                                         
 [2m2 [m#design-re… [2m|[m                                                         
 [7m3 [m[7m#general[m[7m   [m [2m|[m                                                         
-[2m4 [m#ops        [2m|[m                                                         
-[2m5 [m[2m -> [mdeploy… [2m|[m [2m------------------------[m[1m Today [m[2m-------------------------[m
-[2m6 [m[2m -> [mpager … [2m|[m [1mAda[m  [2m14:21[m                                              
-[2m7 [m#random[2m ...[m [2m|[m [2m: [mdeploy is done; anyone seeing errors?                 
-              [2m|[m                                                         
-[1mHome Lab[m      [2m|[m [1mBob[m  [2m14:26[m                                              
-[2mhome.example[m  [2m|[m [1;7m* [mall quiet on #ops                                     
-[2m8 [m#rm-1a07d4  [2m|[m [1;7m* [msecond line                                           
-[2m9 [m#rm-4f2a91  [2m|[m [2m+- react to Bob --------------------------- Esc close -+[m
-[2m  [m#rm-8c11e0  [2m|[m [2m|[m [1m1 [m[👍]  [1m2 [m❤   [1m3 [m😂  [1m4 [m[🎉]  [1m5 [m👀                     [2m|[m
+[2m4 [m#ops        [2m|[m [2m------------------------[m[1m Today [m[2m-------------------------[m
+[2m5 [m[2m -> [mdeploy… [2m|[m [1mAda[m  [2m14:21[m                                              
+[2m6 [m[2m -> [mpager … [2m|[m [2m: [mdeploy is done; anyone seeing errors?                 
+[2m7 [m#random[2m ...[m [2m|[m                                                         
+              [2m|[m [1mBob[m  [2m14:26[m                                              
+[1mHome Lab[m      [2m|[m [1;7m* [mall quiet on #ops                                     
+[2mhome.example[m  [2m|[m [1;7m* [msecond line                                           
+[2m8 [m#rm-1a07d4  [2m|[m [2m+- react to Bob --------------------------- Esc close -+[m
+[2m9 [m#rm-4f2a91  [2m|[m [2m|[m [1m1 [m[👍]  [1m2 [m❤   [1m3 [m😂  [1m4 [m[🎉]  [1m5 [m👀                     [2m|[m
+[2m  [m#rm-8c11e0  [2m|[m [2m|[m[2m : search[m                                             [2m|[m
 [2mv 2 more[m      [2m|[m [2m+------------------------------------------------------+[m
 [2m--------------+---------------------------------------------------------[m
 [2m> [m                                                                      
-[1;7m REACT [m live[2m - [mExample Chat                         [2m1-5 pick - Esc close[m
+[1;7m REACT [m live[2m - [mExample Chat              [2m1-5 pick - : search - Esc close[m
 -- no cursor

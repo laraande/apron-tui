@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // The `:` emoji of the completion popup (docs/DESIGN.md §8.8; slice
@@ -25,25 +27,30 @@ type gemojiName struct {
 
 var (
 	gemojiOnce  sync.Once
-	gemojiNames []gemojiName // by name, byte order
-	gemojiReads atomic.Int32 // how often the table was read: at most once
+	gemojiNames []gemojiName    // by name, byte order
+	gemojiTones map[string]bool // emojiTones
+	gemojiReads atomic.Int32    // how often the table was read: at most once
 )
 
 // gemojiTable is the only reader of the table (B1): it reads each
-// entry's `aliases` and `emoji` once, at the first `:` word, and keeps
-// the names in byte order. Another form of the table (a trimmed file)
-// replaces it by changing this function and the data folder alone.
+// entry's `aliases`, `emoji` and `skin_tones` once, at the first `:` word
+// or the first `:` search in the reaction picker (react.go), and keeps the
+// names in byte order. Another form of the table (a trimmed file) replaces
+// it by changing this function and the data folder alone.
 func gemojiTable() []gemojiName {
 	gemojiOnce.Do(func() {
 		gemojiReads.Add(1)
 		var entries []struct {
 			Emoji   string   `json:"emoji"`
 			Aliases []string `json:"aliases"`
+			Tones   bool     `json:"skin_tones"`
 		}
 		if json.Unmarshal(gemojiJSON, &entries) != nil {
 			return // embedded and pinned by a test: not reached
 		}
+		gemojiTones = make(map[string]bool, len(entries))
 		for _, e := range entries {
+			gemojiTones[store.EmojiKey(e.Emoji)] = e.Tones
 			for _, a := range e.Aliases {
 				gemojiNames = append(gemojiNames, gemojiName{a, e.Emoji})
 			}
@@ -51,6 +58,13 @@ func gemojiTable() []gemojiName {
 		slices.SortStableFunc(gemojiNames, func(a, b gemojiName) int { return strings.Compare(a.name, b.name) })
 	})
 	return gemojiNames
+}
+
+// emojiTones is the table's emojis, each without U+FE0F (store.EmojiKey),
+// and whether it takes a skin tone.
+func emojiTones() map[string]bool {
+	gemojiTable()
+	return gemojiTones
 }
 
 // emojiChar reports whether r may follow the `:` of an emoji word (B2).
