@@ -713,7 +713,8 @@ line); other users' cursors are not logged there.
 
 Agreed 2026-12-22 (the user), at the increment's start: two slices, one
 PR each, in the table's order: a tells the server when you are idle, b
-sends and shows typing. a has no mockup, b starts with one.
+sends and shows typing. a has no mockup, b starts with one. b was split
+on 2026-12-22, once its mockup was agreed: b1 shows, b2 sends.
 Decisions agreed with the slice list (2026-12-22), for a: only
 `idle_after` without input reports idle, not the loss of focus alone,
 but a new connection that starts with nobody attending is reported at
@@ -726,8 +727,9 @@ no setting: the guide says it.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a** idle status | First commit: refactor #3 (`fitStatus` as a list of parts). With `status`: `status {idle: <seconds since the last input>}` after `idle_after` without input (losing focus alone is not reported), `idle: false` at the next; at once on a new connection that starts unattended; after a `retry_after`, the state as it is then, and after another error or no answer only the next change; no new report while an editor or a sign-in holds the terminal, whose return counts as input, sends `idle: false` only where the server was told idle, and reads nothing (N107); also while `invisible`; `tail` sends none yet; the guide says that others see it. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | in review; brief `docs/briefs/M3.9a.md`; closes item 16 [N107], item 19 (`status.json`'s idle cases) | #578 |
-| **b** typing | After a. Typing sent and shown, never your own echo; shown as a status bar part, the first dropped when narrow; always sent, no setting. Mockup first | item 1 (the typing rows of DESIGN §8.9); [P-n6] (typing echo); item 19 (`core-session.json`'s typing) | planned | |
+| **a** idle status | First commit: refactor #3 (`fitStatus` as a list of parts). With `status`: `status {idle: <seconds since the last input>}` after `idle_after` without input (losing focus alone is not reported), `idle: false` at the next; at once on a new connection that starts unattended; after a `retry_after`, the state as it is then, and after another error or no answer only the next change; no new report while an editor or a sign-in holds the terminal, whose return counts as input, sends `idle: false` only where the server was told idle, and reads nothing (N107); also while `invisible`; `tail` sends none yet; the guide says that others see it. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | done; brief `docs/briefs/M3.9a.md`; closes item 16 [N107], item 19 (`status.json`'s idle cases) | #578 |
+| **b1** who is typing | After a, and after the hand-check runner has a step that makes a user type (its own PR). `activity`'s `typing` from others in the room or thread in view, never your own echo, as the last part of the status bar and the first dropped when narrow, as the agreed mockup draws it; a name another user has too is shown as the ID | item 1 (the "Show typing" row of DESIGN §8.9); [P-n6] (typing echo); [UX-N-d]; item 19 (`core-session.json`'s typing) | in progress (m3/typing) | #581 |
+| **b2** your own typing | After b1. Typing sent for a new message or a reply, while the draft changes; not for a command, an edit, a thread's title or a search, nor while your status is `invisible`; always sent, no setting (the mockup's 7 and 8) | item 1 (the "Send typing" row of DESIGN §8.9) | planned | |
 
 ## Planned: M3.10 to M3.11
 
@@ -941,8 +943,8 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
-   b3; M3.5a2, a3, a4; M3.9b) The `/...`, `//` and fallback rows of D§8.7: done
-   #368; the local rows: done #370; `e`: done #504.
+   b3; M3.5a2, a3, a4; M3.9b1, b2) The `/...`, `//` and fallback rows of D§8.7:
+   done #368; the local rows: done #370; `e`: done #504.
 2. Mentions in `body.mentions`, look-alikes not [decision 8, UX-24, P-n4].
    (M3.3a1) Done #465.
 3. `@mallory` shown as `@mallory` [S-M1]. (M3.3a3) Done #480.
@@ -995,7 +997,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
     UX-N-f). (M3.11a)
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
     `status.json`'s idle cases. (M3.1b2, d1; M3.2a1, M3.3a1, a3, M3.5a1, M3.6a1,
-    M3.7a1, M3.9a, M3.9b: each slice's row names its fixtures) `commands.json`
+    M3.7a1, M3.9a, M3.9b1: each slice's row names its fixtures) `commands.json`
     and `request-errors.json`'s command: done #368; join and leave: done #384;
     `rooms.json` and createRoom: done #419; `membership.json`'s members: done
     #465; `users.json`: done #480; `message-saves.json`, `ext-merge.json`,
