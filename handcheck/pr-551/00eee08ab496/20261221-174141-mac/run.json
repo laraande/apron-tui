@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 551,
+  "head": "00eee08ab4961e2f6cf5b35bddb465e8e27ff681",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "8ecc6dd2ed15b4401107f1ea8abc153bcf885faf",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-21T17:41:41-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-markdown-hides-nothing.hc",
+      "sha256": "5db697b238d4b276d76990d37049303e841164d1981d3dda40a394e44528a5cd",
+      "checks": [
+        {
+          "label": "a code span of two lines, the first ending in an open string: the second line shows",
+          "result": "pass"
+        },
+        {
+          "label": "in the v view: the string as placeholders, then the second line, its é a letter",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=551",
+  "published_by": "laraande"
+}
