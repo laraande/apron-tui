@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 549,
+  "head": "a8d036df22882fa507afaf0658f897bf9f1b329c",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "e55c83484b18bf68650c0ff1dce5c71cd32a0330",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-21T16:53:26-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.6a2.hc",
+      "sha256": "26a3958ad8cafdd083a4308ffc3024a508093cc42f503e3f6943e9fbd96b4940",
+      "checks": [
+        {
+          "label": "+ opens the picker above the input, titled with the author",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes the picker, and the selection stays",
+          "result": "pass"
+        },
+        {
+          "label": "+ then 1 adds 👍: the reactions row shows it when aprond's record arrives",
+          "result": "pass"
+        },
+        {
+          "label": "+ shows 👍 marked, and 1 again removes it",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.6a3.hc",
+      "sha256": "49ff9fe6d532c401d5f4652d4a9b8bf07c7f26c9537108044d203490fc2370b3",
+      "checks": [
+        {
+          "label": "+ then :100 searches: 💯 is listed, and the hint is the search's",
+          "result": "pass"
+        },
+        {
+          "label": "Enter adds 💯: the reactions row shows it when aprond's record arrives",
+          "result": "pass"
+        },
+        {
+          "label": "+ shows 💯 first on the recent line, marked",
+          "result": "pass"
+        },
+        {
+          "label": "a search with no match says so, and Esc closes",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 2,
+    "paths": 1
+  },
+  "again": "make handcheck PR=549",
+  "published_by": "laraande"
+}
