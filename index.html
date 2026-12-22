@@ -196,7 +196,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <div class="wrap">
 <header class="top"><h1>apron-tui</h1><a class="repo" href="https://github.com/laraande/apron-tui">GitHub</a></header>
 <nav class="reports" aria-label="Reports">
-<a href="plan.html"><span>Plan</span><b>19 of 28</b><small>increments done</small></a>
+<a href="plan.html"><span>Plan</span><b>20 of 28</b><small>increments done</small></a>
 <a href="handcheck/"><span>Hand checks</span><b>Browse</b><small>every published run</small></a>
 <a href="health.html"><span>Repo health</span><b>21</b><small>functions over complexity 40</small></a>
 <a href="roi.html"><span>Tooling ROI</span><b>10.5M</b><small>cost units per product PR, 14–20 Dec</small></a>
@@ -206,30 +206,28 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <div class="cols">
 <aside>
 <section>
- <h2>Now: M3.7 <small>Threads</small></h2>
- <ul class="steps"><li><span><b>a3</b> switcher&#39;s threads</span><span class="st now">in review</span></li><li><span class="st">3 of 4 slices done</span></li></ul>
- <ul class="open"><li><a href="https://github.com/laraande/apron-tui/pull/570">#570</a> feat(client): take the read cursor the server sends (M3.8a1)
- <span class="links"><a href="pr-preview/pr-570/">preview</a></span></li></ul>
- <div class="next"><h2>Next</h2><ul class="steps"><li><span class="id">M3.8</span> <span>Read cursor sync through <code>activity</code></span></li><li><span class="id">M3.9</span> <span>Presence</span></li><li><span class="id">M3.10</span> <span>Copy and links</span></li><li><span class="id">M3.11</span> <span>The window title&#39;s unread count</span></li></ul></div>
+ <h2>Now: M3.8 <small>Read cursor sync through <code>activity</code></small></h2>
+ <ul class="steps"><li><span><b>a1</b> cursor received</span><span class="st now">in review</span></li><li><span><b>a2</b> cursor sent</span><span class="st later">planned</span></li></ul>
+ <div class="next"><h2>Next</h2><ul class="steps"><li><span class="id">M3.9</span> <span>Presence</span></li><li><span class="id">M3.10</span> <span>Copy and links</span></li><li><span class="id">M3.11</span> <span>The window title&#39;s unread count</span></li><li><span class="id">M4.x</span> <span>One PR each</span></li></ul></div>
 </section>
 </aside>
 <main>
 <section class="today">
  <h2>Today <small><a class="self" href="journal/2026-12.html#2026-12-22">Tuesday 22 December</a></small></h2>
- <p class="sum"><b>5</b> merged: 1 planned, 1 fix, 3 other</p>
- <div class="bar" aria-hidden="true"><i class="plan" style="flex-grow:1"></i><i class="fix" style="flex-grow:1"></i><i class="rest" style="flex-grow:3"></i></div>
- <details class="g" open><summary><span>In the plan</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/568">#568</a> <span class="id">M3.7a3</span> the switcher lists a room&#39;s threads to join</li></ul></div></details>
+ <p class="sum"><b>6</b> merged: 2 planned, 1 fix, 3 other</p>
+ <div class="bar" aria-hidden="true"><i class="plan" style="flex-grow:2"></i><i class="fix" style="flex-grow:1"></i><i class="rest" style="flex-grow:3"></i></div>
+ <details class="g" open><summary><span>In the plan</span><span class="n">2</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/568">#568</a> <span class="id">M3.7a3</span> the switcher lists a room&#39;s threads to join</li><li><a href="https://github.com/laraande/apron-tui/pull/570">#570</a> <span class="id">M3.8a1</span> take the read cursor the server sends</li></ul></div></details>
  <details class="g"><summary><span>Fixes</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/569">#569</a> check the fold of a claim that holds a merge</li></ul></div></details>
  <details class="g"><summary><span>Tooling, docs and the rest</span><span class="n">3</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/571">#571</a> let one nightly job add the entries</li><li><a href="https://github.com/laraande/apron-tui/pull/572">#572</a> entries through 2026-12-22</li><li><a href="https://github.com/laraande/apron-tui/pull/573">#573</a> cover log redaction, the lock retry and logout&#39;s failures</li></ul></div></details>
- <details class="g"><summary><span>Opened, not merged that day</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/570">#570</a> take the read cursor the server sends (M3.8a1)</li></ul></div></details>
- <details class="g"><summary><span>What reviews found</span><span class="n">2 PRs</span></summary><div>
+ <details class="g"><summary><span>What reviews found</span><span class="n">3 PRs</span></summary><div>
   <p><a href="https://github.com/laraande/apron-tui/pull/568">#568</a></p><ul><li><b>Code review</b> (7 findings, all fixed; part of one dropped).</li><li><b>Security review:</b> no findings.</li><li><b>Spec review</b> (4 findings): asking with no room now sends nothing; the</li><li><b>Checklist against the brief:</b> 14 of 22 items found at once; eight were</li><li><b>Re-check of those fixes</b> (1 finding), and <b>second code review</b> (7</li><li><b>Last re-check</b>, of the two fixes above: no findings.</li><li><b>After the reviews:</b> the HISTORY.md entry, which had only the full</li></ul>
+  <p><a href="https://github.com/laraande/apron-tui/pull/570">#570</a></p><ul><li><b>Code review</b> (10 findings, all fixed; one fix later taken out).</li><li><b>Security review:</b> no findings.</li><li><b>Spec review</b> (4 findings).</li><li><b>Re-check of the fixes</b> (3 findings, all in docs): two were about the</li><li><b>Second code review</b> (10 findings).</li><li><b>Last re-check</b>, of the changes after those reviews: no bugs, two low</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/573">#573</a></p><ul><li><b>Code review</b> (12 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (1 finding): the new logout test was missing from N10 in</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n"><span class="bad">1 failed</span></span></summary><div>
-  <p><strong>CI</strong> 18 runs: 15 passed, <span class="bad">1 failed</span> (ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51125820413">main</a>), 1 cancelled, 1 running · median 5 min</p>
-  <p><strong>CodeQL</strong> 17 runs: 17 passed · median 2 min</p>
+  <p><strong>CI</strong> 19 runs: 16 passed, <span class="bad">1 failed</span> (ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51125820413">main</a>), 1 cancelled, 1 running · median 5 min</p>
+  <p><strong>CodeQL</strong> 18 runs: 17 passed, 1 running · median 2 min</p>
   <p><strong>Conformance</strong> 4 runs: 4 passed · median 1 min</p></div></details>
- <p class="more">Open to merge: median 55 min, longest 8 h 37 min (<a href="https://github.com/laraande/apron-tui/pull/568">#568</a>)</p>
+ <p class="more">Open to merge: median 56 min, longest 8 h 37 min (<a href="https://github.com/laraande/apron-tui/pull/568">#568</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-22">This day in the archive</a></p>
 </section>
 <h2>Earlier</h2>
