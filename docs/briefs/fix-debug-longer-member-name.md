@@ -57,8 +57,10 @@ The builder may tighten them, never weaken them.
 - **F1** A member's value becomes `"[redacted]"`, whatever its kind, when
   its name is `token`, `code`, `state`, `code_verifier`, `codeVerifier`,
   `credential`, `write_url` or `writeUrl`, or ends in one, in any case, at
-  any depth. These are the names of the rule inside strings, from one list
-  in the code, so that the two cannot drift apart.
+  any depth. The names of two words are also found with a hyphen:
+  `code-verifier`, `write-url`. These are the names of the rule inside
+  strings, from one list in the code, so that the two cannot drift apart;
+  the hyphen forms are found there too.
 - **F2** A number under exactly `code`, directly inside an object under
   exactly `error`, is kept, as today. `Code`, `auth_code` and a `code`
   under `last_error` are not that and are redacted.
@@ -95,7 +97,7 @@ The builder may tighten them, never weaken them.
 | # | Item | Source | Evidence |
 |---|---|---|---|
 | C1 | `TestLogHidesLongerMemberNames` and `TestRedactLeakFindsLeaks` fail at the brief commit and pass at HEAD, not weakened | Reproducing test | test |
-| C2 | Each name of F1 is redacted as a member, alone, ending a longer name, in another case, in camel case and written with an escape; string, number, object and array values all go | F1 | test |
+| C2 | Each name of F1 is redacted as a member, alone, ending a longer name, in another case, in camel case, with a hyphen (`code-verifier`, `write-url`; inside a string too) and written with an escape; string, number, object and array values all go | F1 | test |
 | C3 | The names of the member rule and of the rule inside strings come from one list in the code | F1 | design |
 | C4 | A numeric `code` directly in `error` is kept; `Code`, `auth_code` and a `code` under `last_error` are redacted | F2 | test |
 | C5 | `conn_state` and `close_code` are kept on the client's own line, and redacted in a frame and inside a diagnostic's value | F3 | test |
@@ -111,8 +113,7 @@ No `hc` item: nothing the UI shows changes.
 - `url`, `avatar` and `ext` under a longer name or in another case
   (`image_url`, `Url`): those rules stay exact.
 - Names that end in something else: `access_tokens`, `token_value`,
-  `password`, `code-verifier` with a hyphen (inside strings it is not
-  found either).
+  `password`.
 - A secret in a member's name, and logs already written.
 
 ## Stop and ask
