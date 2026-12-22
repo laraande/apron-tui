@@ -47,6 +47,20 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
+### A PLAN row can name a path its commit does not have
+
+- What hurt: `TestDocPathsExist` fails on a commit whose PLAN row names a
+  file that is not there yet, so the final check of `brief-to-pr`, which
+  tests each commit alone, goes red after the reviews. The one fix round
+  can't clear it: the commit is already pushed as the claim.
+- Evidence: #535's row named #534's mockup before #534 merged; #566's
+  PLAN commit named its own brief, which the next commit adds, the order
+  slice-brief, step 4, asks for (2026-12-21). Hits: 2.
+- Fix sketch: slice-brief commits the brief before the PLAN edit, or
+  keeps the brief's path out of that edit; `check_brief.py --staged`
+  checks that each repo path the PLAN row names exists in the commit.
+- Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -272,11 +286,6 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   interim answer that pr-ready asks about once, in a batch; a file the
   brief keeps unchanged becomes a line in the run's notes, not a
   question. Parked: Now is full; un-parks on a second hit.
-- **A brief can name a path that is not on `main` yet.** #535's PLAN
-  row named #534's mockup before #534 merged, and the run went red at
-  its final check (hits: 1). Sketch: `check_brief.py` checks that each
-  repo path the brief and its PLAN row name exists at the base.
-  Parked: Now is full; un-parks on a second hit.
 - **brief-to-pr's token count leaves out cache reads.** Its
   `totalTokens` said 1.1M for the #535 run, whose 12 agent transcripts
   hold 25.8M; the session-usage notes and the cost comparisons copied
