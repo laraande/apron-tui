@@ -47,18 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### check_brief.py passes a backticked test that is not red
-
-- What hurt: `rebase.py` takes every backticked test in a fix brief's
-  Reproducing test section as one that must fail. A passing test named
-  there gets through `check_brief.py`, and the branch is refused as
-  `not_red` only in pr-ready, after the build and the reviews.
-- Evidence: pr-ready of #387, and of #415 (the brief named a passing
-  companion test; a brief commit fixed it). Hits: 2.
-- Fix sketch: `check_brief.py` warns that every backticked name in that
-  section must fail.
-- Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

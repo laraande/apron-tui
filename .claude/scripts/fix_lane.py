@@ -255,7 +255,8 @@ HOW = {"fail": "fails", "build": "its package does not build", "pass": "PASSES",
 
 def red_in(checkout, tests):
     """Runs the reproducing tests in a checkout at its HEAD (also rebase.py's,
-    at a rebased brief commit). Returns (verdicts, the tests not red or None
+    at a rebased brief commit, and check_brief.py --staged's, at the commit
+    about to be made). Returns (verdicts, the tests not red or None
     when all are, the output's tail): red is each failing, or its package
     not building."""
     submodules(checkout)

@@ -215,10 +215,12 @@ through the fix lane. What differs from a slice:
   the brief, in the brief's commit, which holds the brief and
   `*_test.go` and `testdata/` files and nothing else. So the bug is
   proved before anything is built. The planner sees each named test
-  fail before the commit (fix-brief, step 2). The builder's first
-  commit is the fix that makes the test pass. The builder never makes
-  a fixup of the brief commit and never weakens the test: a change to
-  the test is a fixup of the fix commit.
+  fail before the commit (fix-brief, step 2), and `check_brief.py
+  --staged` runs them on what is staged and refuses one that is not
+  red (step 5). The builder's first commit is the fix that makes the
+  test pass. The builder never makes a fixup of the brief commit and
+  never weakens the test: a change to the test is a fixup of the fix
+  commit.
 - **The branch stays unpushed** until `pr-ready` opens its PR. Its
   claim is its worktree and its brief.
 - **The test moves before the PR opens.** In pr-ready, step 4,
@@ -605,7 +607,7 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 |---|---|
 | `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch"); `--dry-run yes`: the workflow's final check |
 | `fold.py` | `rehearse`: the workflow's final check and pr-ready, step 4, for a slice's claim `rebase.py` refuses; its helpers: `rebase.py` |
-| `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py` and `worktree.py` |
+| `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py`, `worktree.py` and `check_brief.py --staged` |
 | `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
 | `backlog_merge.py` | the BACKLOG merge driver and its `check`; `install`: `make worktree` and `make merge-drivers` |
 | `maintain.py` | the `maintain` skill (`report`); `plan`: a slice's start (slice-brief, step 4), and the `tools-session` skill for a tooling milestone's row |

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -900,6 +901,118 @@ class Staged(unittest.TestCase):
                                    os.path.join(self.repo, "docs/briefs/M9.9a.md")])
         self.assertEqual(rc, 1)
         self.assertIn("would also change docs/PLAN.md", err.getvalue())
+
+
+class StagedRed(unittest.TestCase):
+    """--staged runs the tests a new fix brief names: each must fail at the
+    brief's commit. #387 and #415 named a passing test in backticks, and
+    rebase.py refused the branch only after the build and the reviews."""
+
+    NAME = "docs/briefs/fix-state-close-write.md"
+    BOTH = FIX.replace("`TestUIReportsLostStateOnExit` (`cmd", "`TestUIReportsLostStateOnExit` and `TestOther`\n(`cmd")
+    RED = 'package x\n\nimport "testing"\n\nfunc TestUIReportsLostStateOnExit(t *testing.T) { t.Fatal("red") }\n'
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = os.path.join(self.tmp.name, "a repo")
+        os.makedirs(self.repo)
+        self.git("init", "-q")
+        self.write("go.mod", "module example.com/x\n\ngo 1.21\n")
+        self.write("docs/PLAN.md", "x\n")
+        self.git("add", ".")
+        self.commit("main")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def git(self, *a):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        return subprocess.run(("git", "-C", self.repo) + a, check=True, capture_output=True, text=True, env=env).stdout
+
+    def commit(self, msg):
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", msg)
+
+    def write(self, rel, text):
+        p = os.path.join(self.repo, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write(text)
+
+    def main(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = check_brief.main(["check_brief.py", "--staged", os.path.join(self.repo, self.NAME)])
+        # The scratch checkout is gone, whatever the result.
+        self.assertEqual(self.git("worktree", "list", "--porcelain").count("worktree "), 1)
+        return rc, err.getvalue()
+
+    def staged(self, brief, test):
+        self.write(self.NAME, brief)
+        self.write("x_test.go", test)
+        self.git("add", self.NAME, "x_test.go")
+        return self.main()
+
+    def test_red(self):
+        self.assertEqual(self.staged(FIX, self.RED), (0, ""))
+
+    def test_a_named_test_that_passes(self):
+        rc, err = self.staged(self.BOTH, self.RED + "\nfunc TestOther(t *testing.T) {}\n")
+        self.assertEqual(rc, 1)
+        self.assertIn("`TestOther` PASSES", err)
+        self.assertNotIn("`TestUIReportsLostStateOnExit`", err)
+        self.assertIn("without backticks", err)
+
+    def test_a_named_test_that_is_skipped(self):
+        rc, err = self.staged(self.BOTH, self.RED + '\nfunc TestOther(t *testing.T) { t.Skip("x") }\n')
+        self.assertEqual(rc, 1)
+        self.assertIn("`TestOther` is SKIPPED", err)
+
+    def test_a_named_test_that_does_not_exist(self):
+        rc, err = self.staged(self.BOTH, self.RED)
+        self.assertEqual(rc, 1)
+        self.assertIn("`TestOther` did not run", err)
+
+    def test_a_package_that_does_not_build_is_red(self):
+        # A test of an API the fix adds.
+        self.assertEqual(self.staged(FIX, self.RED.replace('t.Fatal("red")', "missing()")), (0, ""))
+
+    def test_the_commit_is_read_not_the_working_tree(self):
+        # The red test is written but not staged: the commit would lack it.
+        self.write(self.NAME, FIX)
+        self.write("x_test.go", self.RED)
+        self.git("add", self.NAME)
+        rc, err = self.main()
+        self.assertEqual(rc, 1)
+        self.assertIn("`TestUIReportsLostStateOnExit` did not run (is its file staged?)", err)
+
+    def test_a_later_brief_change_is_not_run(self):
+        # Once the brief is in HEAD the fix may be too, and the test passes.
+        self.write(self.NAME, FIX)
+        self.write("x_test.go", self.RED.replace('t.Fatal("red")', ""))
+        self.git("add", ".")
+        self.commit("brief and fix")
+        self.write(self.NAME, FIX.replace("`tail`'s position file", "`tail`'s file"))
+        self.git("add", self.NAME)
+        self.assertEqual(self.main(), (0, ""))
+
+    def test_not_run_while_the_brief_has_a_problem(self):
+        rc, err = self.staged(self.BOTH.replace("Kind: fix\n", ""), self.RED)
+        self.assertEqual(rc, 1)
+        self.assertIn("Kind", err)
+        self.assertNotIn("did not run", err)
+
+    def test_no_go_is_a_problem_line(self):
+        self.write(self.NAME, FIX)
+        self.write("x_test.go", self.RED)
+        self.git("add", self.NAME, "x_test.go")
+        bin_dir = os.path.join(self.tmp.name, "bin")
+        os.makedirs(bin_dir)
+        os.symlink(shutil.which("git"), os.path.join(bin_dir, "git"))
+        path = os.environ["PATH"]
+        self.addCleanup(os.environ.__setitem__, "PATH", path)
+        os.environ["PATH"] = bin_dir
+        rc, err = self.main()
+        self.assertEqual(rc, 1)
+        self.assertIn("--staged: cannot run the reproducing tests", err)
 
 
 if __name__ == "__main__":
