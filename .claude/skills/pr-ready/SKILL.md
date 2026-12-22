@@ -46,7 +46,7 @@ output to agents and take back only result lines and findings.
   workflow's prompts (`.claude/workflows/`), and scripts' usage text
   and docstrings (`.claude/scripts/guide_dupes.py` lists a rule's
   copies across them, docstrings aside). Never the records
-  (HISTORY.md among them):
+  (HISTORY.md's entries among them, not the rules at its top):
   `docs/review/` nits and pattern files, merged briefs,
   `docs/journal/`, `docs/reviews/`, the dated reviews in `docs/health/`,
   `docs/chain/` (the ledger and the archived chain design), merged
@@ -590,13 +590,15 @@ they are what they are, and other guides point here:
   to how a command, flag or file is used: read the rules in the comment
   at the top of HISTORY.md and decide from the branch's diff whether the
   change goes in. Don't edit the file: the nightly job adds the entry
-  after the merge. The PR description proposes it, on a line of its own
-  after the one on whether the app changes: `HISTORY.md:`, then the
+  after the merge. The PR description proposes it, in a paragraph of its
+  own after the line on whether the app changes: `HISTORY.md:`, then the
   entry as those rules word it, starting with its kind
-  (`HISTORY.md: **Fixed:** ...`), without a link. Write it for this PR's
-  change alone, even when the week has an entry for the same feature:
-  the job joins them. When nothing goes in, the line is `HISTORY.md: no
-  entry` and why (tests only, a bug that never reached main).
+  (`HISTORY.md: **Fixed:** ...`), on one unwrapped line, without a link.
+  A PR with two separate changes proposes two, a paragraph each. Write
+  it for this PR's change alone, even when the week has an entry for the
+  same feature: the job joins them. When nothing goes in, the line is
+  `HISTORY.md: no entry` and why (tests only, a bug that never reached
+  main).
 - Fold and rebase with `.claude/scripts/rebase.py` (docs/PROCESS.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
   checks each file's changes and runs `go test` on every commit, and
@@ -702,7 +704,7 @@ they are what they are, and other guides point here:
   - one line on whether the app changes (and what you'll notice), or
     "Nothing changes in the app"; then, for a PR step 4's HISTORY.md
     item covers (a product PR, a README or user guide change to how
-    something is used), its `HISTORY.md:` line;
+    something is used), its `HISTORY.md:` line or lines;
   - **How it was tested**: first a one-line plain summary ("All checks
     pass"), then the detail: each conform mode's result line
     (`13 pass, 0 fail, …`), the coverage lines as the agent returned
@@ -737,7 +739,8 @@ they are what they are, and other guides point here:
     are none.
 - Each item above is a `## ` heading, named as written (`## Why`,
   `## What this PR does`, ..., `## Deferred`), except the line on
-  whether the app changes, a plain line after What this PR does.
+  whether the app changes and the `HISTORY.md:` lines, plain paragraphs
+  after What this PR does, with a blank line between them.
   `/maintain` reads `## Deferred`.
 - No session URLs, no claude.ai artifact links, no § in prose.
 - Write the description to a file in the scratchpad, never in the

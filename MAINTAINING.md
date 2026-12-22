@@ -157,7 +157,9 @@ The maintainer merges; nobody merges their own PR.
 - **HISTORY.md's standing PR** (a `docs/history-nightly-<date>` branch)
   is a nightly job's: each night adds the entries of what merged since.
   Merge it whenever its entries read right; the next night with an entry
-  to add opens a new one. The job's rules are at the top of HISTORY.md.
+  to add opens a new one. Correct or drop an entry on its branch rather
+  than closing the PR: after a close, the job proposes the same entries
+  again. The job's rules are at the top of HISTORY.md.
 - **After a merge**, the session that did the work ends with its
   handoff, and GitHub deletes the branch.
 

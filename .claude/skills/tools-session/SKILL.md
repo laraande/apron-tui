@@ -85,7 +85,10 @@ items are fixed or hidden. Then go to step 2.
    (`gh pr list --state all --head <fix|chore|docs>/<slug> --json state`,
    the name without `origin/`) is closed
    or merged: a dropped claim's branch stays until a person deletes
-   it. What to read:
+   it. HISTORY.md's standing PR and its branch
+   (`docs/history-nightly-<date>`, a nightly job's) hide nothing: they
+   are open most of the time, and nobody is working on an item there.
+   What to read:
    - each worktree but the main checkout (`git worktree list`):
      `git -C <wt> diff --name-only origin/main...HEAD` and
      `git -C <wt> status --porcelain`;

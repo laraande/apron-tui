@@ -97,7 +97,8 @@ commit, `--fill` alone titles the PR with the branch name.
 `tools-session` does both, and hides an entry when an open PR touches
 its files, or when a worktree, a local branch or a branch on origin
 carries its slug (`fix/<slug>`, `chore/<slug>`, `docs/<slug>`, `../apron-tui-<slug>`),
-unless that branch's PR is closed or merged.
+unless that branch's PR is closed or merged. HISTORY.md's standing PR
+(`docs/history-nightly-<date>`, a nightly job's) hides nothing.
 A local worktree is only seen on the machine it's on; a pushed branch
 or a draft PR is seen everywhere. At the end of a session, `handoff`
 pushes the new commits to it.
