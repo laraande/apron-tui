@@ -8,9 +8,9 @@ GitHub does not record: decisions made in conversation, hand checks, what
 comes next.
 
 Anyone on the project can add a note, through a pull request like any
-other change. Its day's entry on the site shows it, and the day's
-month page (`journal/2026-12.html`) keeps it once the day leaves the
-front page.
+other change. Its day's entry on the site has it (folded, under its
+title), and the day's month page (`journal/2026-12.html`) keeps it once
+the day leaves the front page.
 
 ## A note
 
@@ -26,7 +26,7 @@ Paragraphs. `code` and **bold** are drawn; other markdown shows as
 written.
 
 ## Decisions
-- Each item here is also listed in the day's Decisions row.
+- Each item here is also listed under the day's Decisions.
 
 ## Next
 - Any other "## " heading starts a section.

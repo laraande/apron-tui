@@ -1,6 +1,7 @@
 // Command pages-index writes the front pages of the GitHub Pages site
-// (published by .github/workflows/pages.yml): index.html, the project
-// journal, today first and then the days before it, built from GitHub's
+// (published by .github/workflows/pages.yml): index.html, links to
+// the site's reports and then the project journal, today first and then the
+// days before it, a line each that opens, built from GitHub's
 // pull requests and workflow runs and the notes in docs/journal, with a
 // page per month in journal/ that has each of its days in full; and
 // plan.html, every increment of docs/PLAN.md with its status, pull

@@ -256,7 +256,7 @@ func TestRoiPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(idx), `<a href="roi.html">Tooling ROI →</a>`) {
+	if !strings.Contains(string(idx), `<a href="roi.html"><span>Tooling ROI</span><b>9.4M</b><small>cost units per product PR, 30 Nov–6 Dec</small></a>`) {
 		t.Error("the journal does not link the page")
 	}
 	// A preview has no page of its own and no link.

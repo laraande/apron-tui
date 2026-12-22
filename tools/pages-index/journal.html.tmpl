@@ -5,108 +5,101 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{if .Preview}}Preview of #{{.Preview}}: {{end}}apron-tui journal</title>
 {{template "style"}}
+{{template "frontstyle"}}
 </head>
 <body>
 {{- if .Preview}}
 <div class="banner">Preview of <a href="{{.PRURL .Preview}}">pull request #{{.Preview}}</a>: the journal with its notes, its plan and mockups. <a href="../../">The site from main</a></div>
 {{- end}}
 <div class="wrap">
+{{- if .Preview}}
 {{template "crumbs" .Crumbs}}
-<header class="top"><h1>apron-tui</h1><a class="repo" href="https://github.com/{{.Repo}}">{{.Repo}} on GitHub</a></header>
-<p class="lede">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. What happened each day, from GitHub and from the notes in <code>docs/journal</code>; days run midnight to midnight in the {{.Zone}} time zone.</p>
-<p class="key">PRs in a <span>dashed box</span> were not in the plan: fixes, follow-ups and other work found along the way.</p>
-<div class="cols">
-<main>
-{{- with .Journal}}
-{{- with .Today}}
-<article class="day today">
- <h2><span class="tag">Today</span> {{if .Quiet}}{{.Date.Format "Monday 2 January 2006"}}{{else}}<a class="self" href="{{.Href}}">{{.Date.Format "Monday 2 January 2006"}}</a>{{end}}</h2>
- {{- with $.Journal.Now}}
- <p class="now">Now: {{.ID}}{{range .Slices}} · {{.Letter}} {{.Status}}{{end}}</p>
- {{- end}}
- {{- if .Quiet}}
- <p class="quiet">Nothing yet today.</p>
- {{- else}}{{template "day" .}}{{end}}
- {{- range .Notes}}{{template "note" .}}{{end}}
-</article>
 {{- end}}
-{{- range .Recent}}
-<article class="day">
- <h2><a class="self" href="{{.Href}}">{{.Date.Format "Monday 2 January"}}</a></h2>{{template "day" .}}
- {{- if .Notes}}
- <details><summary>{{len .Notes}} note{{if gt (len .Notes) 1}}s{{end}}: {{range $i, $n := .Notes}}{{if $i}}, {{end}}{{$n.Title}}{{end}}</summary>
- {{- range .Notes}}{{template "note" .}}{{end}}
- </details>
- {{- end}}
-</article>
-{{- end}}
-{{- range .Months}}
-<section class="month">
- <h2><a href="journal/{{.File}}.html">{{.Name}}</a></h2>
- <ul>{{range .Days}}<li>{{template "line" .}}</li>{{end}}</ul>
-</section>
-{{- end}}
-{{- end}}
-</main>
-<aside>
-{{- if .Plan}}
-<section>
- <h2>The plan</h2>
- {{- range .Plan.Increments}}
- <div class="plan-row"><span class="id">{{.ID}}</span><span class="tag {{class .Status}}">{{.Status}}</span>{{if and (eq (class .Status) "now") .Slices}} <span class="plan-slices">{{range .Slices}} <span class="st-{{class .Status}}"><b>{{.Letter}}</b> {{.Status}}</span>{{end}}</span>{{end}}</div>
- {{- end}}
- <p style="margin-top:8px"><a href="plan.html">The whole plan →</a></p>
-</section>
-{{- end}}
-{{- with .Journal}}{{with .Archive}}
-<section>
- <h2>By month</h2>
- <p>Every day in full, a page a month:</p>
- <ul class="archive">{{range .}}<li><a href="journal/{{.File}}.html">{{.Name}}</a> · {{len .Days}} day{{if ne (len .Days) 1}}s{{end}}</li>{{end}}</ul>
-</section>
-{{- end}}{{end}}
-{{- if not .Preview}}
-<section>
- <h2>Open previews</h2>
- {{- if .Previews}}
- <ul>{{range .Previews}}<li>{{template "preview" .}}</li>{{end}}</ul>
- {{- else}}
- <p>No pull request has a preview now.</p>
- {{- end}}
-</section>
-{{- end}}
-{{- with .Health}}
-<section>
- <h2>Repo health</h2>
- {{- with .Latest}}
- <p>{{thousands (index .Lines "production")}} production lines · {{len .Clones}} clone group{{if ne (len .Clones) 1}}s{{end}} · {{len .Hot}} function{{if ne (len .Hot) 1}}s{{end}} over complexity 40{{if $.Health.Open}} · {{$.Health.Open}} open recommendation{{if ne $.Health.Open 1}}s{{end}}{{end}}</p>
- {{- else}}
- <p>{{with .Open}}{{.}} open recommendation{{if ne . 1}}s{{end}}; {{end}}the numbers start with main's next publish.</p>
- {{- end}}
- <p style="margin-top:8px"><a href="health.html">Repo health →</a></p>
-</section>
-{{- end}}
-{{- with .Roi}}
-<section>
- <h2>Tooling ROI</h2>
- <p>What each product pull request costs, and how much goes to the tooling, week by week.</p>
- <p style="margin-top:8px"><a href="roi.html">Tooling ROI →</a></p>
-</section>
+<header class="top"><h1>apron-tui</h1><a class="repo" href="https://github.com/{{.Repo}}">GitHub</a></header>
+<nav class="reports" aria-label="Reports">
+{{- with .Plan}}
+<a href="plan.html"><span>Plan</span><b>{{.Done}} of {{len .Increments}}</b><small>increments done</small></a>
 {{- end}}
 {{- if .HandChecks}}
-<section>
- <h2>Hand checks</h2>
- <p><a href="handcheck/">All published hand checks →</a></p>
-</section>
+<a href="handcheck/"><span>Hand checks</span><b>Browse</b><small>every published run</small></a>
+{{- end}}
+{{- with .Health}}
+<a href="health.html"><span>Repo health</span>
+ {{- with .Latest}}<b>{{len .Hot}}</b><small>function{{if ne (len .Hot) 1}}s{{end}} over complexity 40</small>
+ {{- else}}<b>{{.Open}}</b><small>open recommendation{{if ne .Open 1}}s{{end}}</small>{{end}}</a>
+{{- end}}
+{{- with .Roi}}
+<a href="roi.html"><span>Tooling ROI</span>{{with .Cost}}<b>{{.Value}}</b><small>cost units per product PR, {{.Week}}</small>{{end}}</a>
 {{- end}}
 {{- if or .Mockups .Proposed}}
+<a href="mockups/"><span>Mockups</span><b>{{len .Mockups}}</b><small>{{with .Proposed}}and {{len .}} proposed change{{if ne (len .) 1}}s{{end}}{{else}}design page{{if ne (len .Mockups) 1}}s{{end}}{{end}}</small></a>
+{{- end}}
+{{- with .Journal}}{{with .Archive}}{{with index . 0}}
+<a href="journal/{{.File}}.html"><span>Archive</span><b>{{len .Days}} day{{if ne (len .Days) 1}}s{{end}}</b><small>{{.Name}}, in full</small></a>
+{{- end}}{{end}}{{end}}
+</nav>
+<div class="cols">
+<aside>
+{{- $now := .Current}}
+{{- if or $now .Previews .Plan}}
 <section>
- <h2>Mockups</h2>
- <p><a href="mockups/">{{with .Mockups}}{{if eq (len .) 1}}The mockup{{else}}All {{len .}} mockups{{end}}{{else}}The mockups{{end}}{{with .Proposed}}, {{len .}} proposed {{if eq (len .) 1}}change{{else}}changes{{end}}{{end}} →</a></p>
+ {{- with $now}}
+ <h2>Now: {{.ID}} <small>{{inline .Short}}</small></h2>
+ {{- if .Slices}}
+ <ul class="steps">
+ {{- range .OpenSlices}}<li><span><b>{{.Letter}}</b> {{inline .Name}}</span><span class="st {{class .Status}}">{{.Status}}</span></li>{{end}}
+ {{- with .SlicesDone}}<li><span class="st">{{.}} of {{len $now.Slices}} slices done</span></li>{{end}}</ul>
+ {{- end}}
+ {{- else}}
+ <h2>Now</h2>
+ <p>No increment in progress.</p>
+ {{- end}}
+ {{- with .Previews}}
+ <ul class="open">{{range .}}<li>{{template "preview" .}}</li>{{end}}</ul>
+ {{- end}}
+ {{- with .Plan}}{{with .Upcoming}}
+ <div class="next"><h2>Next</h2><ul class="steps">{{range .}}<li><span class="id">{{.ID}}</span> <span>{{inline .Short}}</span></li>{{end}}</ul></div>
+ {{- end}}{{end}}
 </section>
 {{- end}}
 </aside>
+<main>
+{{- with .Journal}}
+{{- with .Today}}
+<section class="today">
+ <h2>Today <small>{{if .Quiet}}{{.Date.Format "Monday 2 January"}}{{else}}<a class="self" href="{{.Href}}">{{.Date.Format "Monday 2 January"}}</a>{{end}}</small></h2>
+ {{- if .Quiet}}
+ <p class="quiet">Nothing yet today.</p>
+ {{- else}}
+ {{- with .Groups}}
+ <p class="sum"><b>{{len $.Journal.Today.Merged}}</b> merged:{{range $i, $g := .}}{{if $i}},{{end}} {{len .PRs}} {{if eq .Class "plan"}}planned{{else if eq .Class "rest"}}other{{else if eq (len .PRs) 1}}fix{{else}}fixes{{end}}{{end}}</p>
+ <div class="bar" aria-hidden="true">{{range .}}<i class="{{.Class}}" style="flex-grow:{{len .PRs}}"></i>{{end}}</div>
+ {{- end}}
+ {{- range .Groups}}
+ <details class="g"{{if eq .Class "plan"}} open{{end}}><summary><span>{{.Name}}</span><span class="n">{{len .PRs}}</span></summary><div>{{template "prlist" .PRs}}</div></details>
+ {{- end}}{{template "dayrest" .}}{{end}}
+</section>
+{{- end}}
+{{- if or .Recent .Months}}
+<h2>Earlier</h2>
+{{- end}}
+{{- range .Recent}}
+<details class="d"><summary><span class="when">{{.Date.Format "Mon 2 Jan"}}</span><span class="what">{{.Summary}}{{with .Failures}} · <span class="bad">{{.}} failed</span>{{end}}</span></summary><div>
+ {{- range .Groups}}
+ <details class="g"><summary><span>{{.Name}}</span><span class="n">{{len .PRs}}</span></summary><div>{{template "prlist" .PRs}}</div></details>
+ {{- end}}{{template "dayrest" .}}
+</div></details>
+{{- end}}
+{{- range .Months}}
+<details class="d"><summary><span class="when">{{.Name}}</span><span class="what">{{len .Days}} {{if $.Journal.Recent}}older {{end}}day{{if ne (len .Days) 1}}s{{end}}</span></summary><div>
+ <ul class="old">{{range .Days}}<li>{{template "line" .}}</li>{{end}}</ul>
+ <p class="more"><a href="journal/{{.File}}.html">{{.Name}} in full</a></p>
+</div></details>
+{{- end}}
+{{- end}}
+</main>
 </div>
+<footer class="about">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. Built from GitHub and the notes in <code>docs/journal</code>; days run midnight to midnight in the {{.Zone}} time zone.</footer>
 </div>
 </body>
 </html>

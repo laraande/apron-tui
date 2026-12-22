@@ -3,7 +3,7 @@
    IDEA the journal: today first, then the days before it; the plan one glance away, and on its own page as one list, milestone by milestone
    COLOUR aluminium ground, black ink, orange for today and "now", as on the mockup pages; dashed for work not in the plan
    TYPE system UI sans for the page, mono for ids and code
-   LAYOUT the journal or the plan in the main column, the plan's summary, the months and open previews in a side column; one column on a phone; the mockups as one list; a page a month with its days in full, linked from the front page */
+   LAYOUT the journal or the plan in the main column, what is in progress and open previews in a side column; one column on a phone; the mockups as one list; a page a month with its days in full, linked from the front page, which adds its own rules (front.tmpl): the reports' links first, a day's parts folded */
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20);--ok:light-dark(#1d7a3a,#6cc88a)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
@@ -55,10 +55,7 @@ summary{cursor:pointer;color:var(--mut)}
 .crumbs .sep{margin:0 8px}
 .crumbs [aria-current]{color:var(--ink);font-weight:600}
 .day{border-top:2px solid var(--ink);padding:12px 0 18px}
-.day.today{border:2px solid var(--acc);border-radius:12px;padding:16px 18px;background:var(--card);margin-bottom:24px}
 .day h2{font-size:19px;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
-.day h2 .tag{background:var(--acc);border-color:var(--acc);color:#fff}
-.now{margin:8px 0 4px;font-weight:500}
 .day dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0}
 .day dt{color:var(--mut);font-size:14px;padding-top:2px}
 .day dd{margin:0}
@@ -74,20 +71,11 @@ summary{cursor:pointer;color:var(--mut)}
 .note h4{font-size:14px;margin:10px 0 2px}
 .note p,.note ul{margin:4px 0 0}
 .note small{color:var(--mut)}
-.month h2{font-size:17px;margin:18px 0 6px}
-.month ul{list-style:none;margin:0;padding:0;font-size:14px}
-.month li{padding:3px 0;border-bottom:1px solid var(--line)}
 .months{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 18px;font-size:14px}
 .months a[rel=prev]{margin-left:auto}
 .day h2 a.self{color:inherit;text-decoration:none}
 .day h2 a.self:hover{text-decoration:underline}
 .day:target{background:var(--card);box-shadow:-12px 0 0 var(--card),12px 0 0 var(--card)}
-.archive li{padding:2px 0}
-.plan-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
-.plan-slices{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--mut)}
-.plan-slices b{color:var(--ink);font-weight:600}
-.plan-slices .st-done{color:var(--ok)}
-.plan-slices .st-now{color:light-dark(#b23c00,var(--acc))}
 .tag.off{border-style:dashed}
 main>h2,.mocks>section>h2{font-size:19px;margin:26px 0 8px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}

@@ -173,12 +173,15 @@ func round(x float64, decimals int) float64 {
 	return math.Round(x*p) / p
 }
 
+// roiCostName is the measure the front page shows too (Roi.Cost).
+const roiCostName = "Cost units per product PR"
+
 var roiMeasures = []roiMeasure{
 	{"Product PRs merged per day", "≥ 6", func(w *RoiWeek) (float64, string, bool) {
 		v := round(float64(w.sum.PRs.Product)/float64(w.Days), 1)
 		return v, fmt.Sprintf("%.1f", v), true
 	}, func(v float64) bool { return v < 6 }},
-	{"Cost units per product PR", "≤ 12M", func(w *RoiWeek) (float64, string, bool) {
+	{roiCostName, "≤ 12M", func(w *RoiWeek) (float64, string, bool) {
 		if w.sum.PRs.Product == 0 {
 			return 0, "—", false
 		}

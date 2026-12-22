@@ -71,7 +71,7 @@ func readJSON(file string, v any) error {
 	return nil
 }
 
-// Journal is the front page: today in full, the days before it.
+// Journal is the front page: today, the days before it.
 type Journal struct {
 	Today  *Day
 	Recent []*Day   // the last days with activity before today, newest first
@@ -156,6 +156,7 @@ type DayPR struct {
 	What      string // the title without its type(scope): prefix
 	Inc       string // the plan's increment or slice, if planned
 	Unplanned bool
+	Fix       bool // the title's type is fix
 }
 
 type PRReviews struct {
@@ -208,6 +209,7 @@ func buildJournal(now time.Time, loc *time.Location, plan *Plan, d Data) *Journa
 		m := prType.FindStringSubmatch(p.Title)
 		if m != nil {
 			dp.What = p.Title[len(m[0]):]
+			dp.Fix = m[1] == "fix"
 		}
 		if pr, ok := inPlan[p.Number]; ok && !pr.Unplanned {
 			dp.Inc, dp.Unplanned = pr.Inc, false
@@ -227,7 +229,7 @@ func buildJournal(now time.Time, loc *time.Location, plan *Plan, d Data) *Journa
 		if !dp.Unplanned {
 			md.Planned++
 		}
-		if m != nil && m[1] == "fix" {
+		if dp.Fix {
 			md.Fixes = append(md.Fixes, dp)
 		}
 		if r := reviewLines(p.Body); len(r) > 0 {
