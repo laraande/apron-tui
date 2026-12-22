@@ -185,6 +185,10 @@ func TestStepsStyleNotNested(t *testing.T) {
 	if page := front(t, Page{}); strings.Contains(page, ".steps li") || !strings.Contains(page, ".steps>li{") {
 		t.Error("the .steps style reaches the lists inside its items")
 	}
+	// A state keeps its width: squeezed, its text ran past a phone's edge.
+	if page := front(t, Page{}); !strings.Contains(page, ".steps .st{flex:none;") {
+		t.Error("a slice's state can be squeezed")
+	}
 }
 
 // Everything a day has is on the front page: folded, not dropped.

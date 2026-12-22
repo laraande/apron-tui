@@ -18,7 +18,8 @@ h2 small{font-size:15px;font-weight:400;color:var(--mut);margin-left:6px}
 .steps{list-style:none;padding:0;font-size:15px}
 aside .steps{padding:0}
 .steps>li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--line)}
-.steps .st{color:var(--mut);white-space:nowrap}
+.steps>li>span{min-width:0}
+.steps .st{flex:none;color:var(--mut);white-space:nowrap}
 .steps .st.now{color:light-dark(#b23c00,#ff7a3d);font-weight:600}
 .open{list-style:none;padding:0;font-size:15px}
 aside .open{padding:0;margin-top:10px}
