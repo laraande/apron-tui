@@ -444,6 +444,17 @@ Rules for the parts:
     counts or iterations, not time); a decision that "every X is
     shown" or "every X is kept" has a property or fuzz item over the
     whole path the screen uses, not only the unit.
+- **Play each existing scenario an `hc` item names**, before the user
+  agrees the brief, in the branch's worktree while its product code is
+  still the base's: `make handcheck HC=handcheck/<file>`, one at a time
+  (inside rex), then `make handcheck-close`. The run's checks play the
+  same files, and one that already fails at the base turns the run red
+  with no review done (#544 named two such). Leave a failing one out:
+  name another scenario that shows the same thing, or a new one the
+  build adds, else make it a `by-hand` item; and tell the user which
+  scenario fails and on which check. A file the build is to add has
+  nothing to play yet. A brief change (below) plays the ones it adds
+  to the checklist, before its commit.
 - `python3 -I -B .claude/skills/slice-brief/check_brief.py --draft docs/briefs/<row-id>.md`
   until it prints nothing. It checks the format and the coverage of the
   row's criteria and the decisions, and that no line is over 80 columns

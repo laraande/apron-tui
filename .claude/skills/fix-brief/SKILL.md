@@ -196,6 +196,10 @@ are):
 
 - `python3 -I -B .claude/skills/slice-brief/check_brief.py --draft docs/briefs/fix-<slug>.md`
   until it prints nothing.
+- Play each existing scenario an `hc` item names, and leave out one
+  that fails, as slice-brief, step 4, says ("Play each existing
+  scenario an `hc` item names"). The red test changes no product code,
+  so the fix's worktree still builds the base's.
 - **The read for undecided cases**, for a fix in a stateful path (step
   3): as slice-brief, step 4, says, with its prompt, before the user
   agrees the brief.
