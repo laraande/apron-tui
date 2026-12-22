@@ -3123,9 +3123,10 @@ hide what arrives while the program starts.
   messages` where the last run read to. Since fix-closed-app-unread the
   session counts from it too (above), so the room shows its mark. Once
   its newest message is drawn in view, the saved `R` moves there.
-- Evidence for the revisit: the read-state log (`reads.log`, README
-  "Files") records each `R` set and why, what a direct room counts, each
-  divider placed and each cursor saved, across runs.
+- Evidence for the revisit: the read-state log (`reads.log`,
+  docs/CONFIGURATION.md "Files") records each `R` set and why, what a
+  direct room counts, each divider placed and each cursor saved, across
+  runs.
 - Fixed (fix-thread-edit-unread; seen 2026-12-10 and 2026-12-11): a later
   snapshot of a message from before the start (an edit, a move, a server
   update) counted as unread in a direct room at `R` 0, since unread is

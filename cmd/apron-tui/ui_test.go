@@ -517,7 +517,7 @@ func TestUILostStateLineIsSanitized(t *testing.T) {
 // Each server with an account gets its read-state log, always on:
 // reads.log in its log directory, mode 0600, starting with the server and
 // the version, and the UI's Server and the session's Config share it
-// (README, "Files").
+// (docs/CONFIGURATION.md, "Files").
 func TestUIOpensReadLog(t *testing.T) {
 	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
 	var r uiRun

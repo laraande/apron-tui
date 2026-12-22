@@ -1,5 +1,5 @@
-# Short names for the commands in README.md and CLAUDE.md. Each recipe can be
-# run by hand, without make.
+# Short names for the commands in README.md, CONTRIBUTING.md and CLAUDE.md.
+# Each recipe can be run by hand, without make.
 
 # golangci-lint is pinned in lint/go.mod (Dependabot bumps it); it reads
 # .golangci.yml and runs staticcheck among its linters.
@@ -10,7 +10,7 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/render internal/out internal/debuglog internal/notify internal/safeopen protocol go.mod go.sum
 
-# A bare make builds ./apron-tui, as README's Build section does; make help
+# A bare make builds ./apron-tui, as README's "Try it" does; make help
 # lists the targets.
 .DEFAULT_GOAL := build
 

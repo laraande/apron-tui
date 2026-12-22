@@ -6,7 +6,7 @@
 # this file, and r applies it.
 #
 # Each setting, explained:
-# https://github.com/laraande/apron-tui#settings
+# https://github.com/laraande/apron-tui/blob/main/docs/CONFIGURATION.md#settings
 #
 # apron-tui 1.2.3 created this file and never changes it. A
 # later build may know more settings; F2 in it lists them all.

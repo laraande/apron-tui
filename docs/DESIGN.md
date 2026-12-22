@@ -2398,9 +2398,10 @@ servers open (N79).
   a pointer to `F2`, never `--force` (`--print` is in docs/BACKLOG.md).
   The M2.2h6 mockup's decisions: 2A a comment block per setting, in the
   Preferences' sections; 3A `# ascii = true` with the locale's rule; 6A
-  comments wrapped at 64 columns; 7A a header with a link to README.md's
-  Settings; 8A the build named in a comment. A `config.toml` that is a
-  symlink to a missing file: `config init: ~/.config/apron-tui/config.toml
+  comments wrapped at 64 columns; 7A a header with a link to
+  docs/CONFIGURATION.md's Settings; 8A the build named in a comment. A
+  `config.toml` that is a symlink to a missing file:
+  `config init: ~/.config/apron-tui/config.toml
   is a link to ~/dotfiles/apron.toml, which is missing; nothing written.
   Create the file there, or remove the link.` The template's keys are all
   top-level; when the first table setting comes (`[server."…"]
@@ -3237,7 +3238,7 @@ item of the status bar; only a question too wide for a narrow bar drops it
 
 A multiplexer may hold a lone `Esc` for its escape time (tmux: 500 ms by
 default) before it passes it on. That is why `Up` in an empty input also
-enters selection mode (unless `up_edits_last`, D§8.3), and why the README
+enters selection mode (unless `up_edits_last`, D§8.3), and why docs/GUIDE.md
 names the setting. The reverse also happens: `Esc` then `k`, typed quickly,
 arrives as `Alt+k`. So in the input, an `Alt+<key>` **that has no binding** is
 handled as `Esc` followed by the key.
@@ -3482,7 +3483,7 @@ A test walks the binding table and fails if an action has only extras.
   and there is nothing to say (found in slice M2.3a, which was to build
   the notice).
 - Bindings are to be changeable in the config (BACKLOG "Key profiles").
-  The README notes that zellij's default keys take `Ctrl+T`, `Ctrl+N`,
+  docs/GUIDE.md notes that zellij's default keys take `Ctrl+T`, `Ctrl+N`,
   `Ctrl+P`, `Ctrl+H`, `Alt+Up` and `Alt+Down` (apron-tui binds no
   `Ctrl+O`); each of these actions also has a slash command, the switcher,
   or another key, and zellij's locked mode passes them all.
@@ -4217,7 +4218,7 @@ Mentions (§3.5.5, A.3; decision 8):
 | Rate | At most one per room in 10 s; further ones are counted into the next (`3 mentions in #ops`). At most one bell per second overall (S-L7). |
 | Output | `notify` in config.toml: `"status"`, the default (M2.2f4); `"bell"`, the terminal's bell (M2.2f2); `notify = []` for neither. OSC 9 and OSC 777 by config (`notify = ["status", "osc9", "osc777"]`), from M4; until then the UI says once that they do not work yet. Their text is fixed words plus a sanitized, truncated room title and sender name, with `;`, `<`, and `&` removed. |
 | Status record | With `"status"`, while something that would ring under `notify_about` is unread (in a muted room only mentions; nothing while `dnd` or a global mute is on), the UI keeps one Program Status Protocol (OSC 7501, Rex's, revision 0.4) record in the terminal, so the terminal can show it on the tab and in its panels while another tab is in front (the M2.2f4 mockup's agreed options). **Only if the terminal answers:** the UI asks once at start (`OSC 7501 ; ?`), followed by a primary device attributes query (`CSI c`), which every terminal answers; that answer first, or none within 2 s, means no record in that run (tmux does not answer: passthrough waits for `notify_passthrough`, M4). Bubble Tea reads the reply and writes the record (`tea.View.ProgramStatus`); any reply means yes, whatever states it lists (a terminal that does not take `done` ignores the report). **The record:** `state=done`, `id=unread` (a clear of it leaves other programs' records), `app=apron-tui`, and a message of counts in fixed words, each message counted once (a mention, else a reply to me, else a message of a private room, else one of a joined room when `joined` is chosen): `2 mentions · 1 reply · 1 private message`. No room title or other server text. Whether a message is a reply is decided when it is counted, from what the store holds then (N100). A read message that an edit made mention me counts as a mention only (N99). From a sign-in until the connection is Live, the dnd and mutes last told to the UI stay, as the server's mutes come after the `auth` result with no end marker (N102). It stays while the UI is in front, and goes when nothing counts. **When:** only when the message changes, at most once a second, the last always; fewer at once. A clear of `id=unread` right after the terminal answers (what a killed run left), and on every exit (a quit, a signal, an error): a `done` record outlives the program. |
-| In a multiplexer | tmux swallows OSC 9 and 777 unless they are wrapped. `notify_passthrough = "tmux"` wraps them; the README names the tmux setting. Whether rex passes them is a hand check in M4. `/notify test` shows what arrives. |
+| In a multiplexer | tmux swallows OSC 9 and 777 unless they are wrapped. `notify_passthrough = "tmux"` wraps them; docs/GUIDE.md is to name the tmux setting. Whether rex passes them is a hand check in M4. `/notify test` shows what arrives. |
 | Status bar | D§8.1 |
 
 ### 8.12 `tail`, `pipe`, and `send`
@@ -5041,7 +5042,8 @@ command's one question is answered by `--yes`. A server address is an
 argument. Server data goes to stdout and stderr only through
 `internal/out` (D§2); messages for the user go to stderr. The exit status
 is 0 for success, 1 for an error, 2 for a mistake in the command line. A
-command that is added or changed updates README.md in the same PR.
+command that is added or changed updates docs/COMMANDS.md (a UI
+command or key, docs/GUIDE.md) in the same PR.
 
 **Exceptions.** What came before this section keeps working as users
 learned it:
@@ -6471,7 +6473,7 @@ journeys, and key-conflict section.
 | V-UX-12 | `live` over a dead link; `R` on a `sending` row | fixed | D§5.1, D§5.4 | `no reply for 8s`; `R` writes the same frame again. M2. |
 | V-UX-13 | Digits after `:` in the reaction picker | fixed | D§8.6 | M3. |
 | V-UX-14 | `Ctrl+C` and `Ctrl+K` with an overlay open; selection on pending rows (UX-10) | fixed | D§8.2 | `Ctrl+C` is always quit (the exceptions: D§8.2); `Ctrl+K` closes the switcher; `Up` reaches the bottom row first. M2. |
-| V-UX-15 | zellij takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P`, `Ctrl+H`, `Alt+Up`, `Alt+Down` | partly | D§8.3 | Each action has another path; the README notes them and zellij's locked mode (2026-12-15). Bindings in the config wait for BACKLOG "Key profiles". |
+| V-UX-15 | zellij takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P`, `Ctrl+H`, `Alt+Up`, `Alt+Down` | partly | D§8.3 | Each action has another path; docs/GUIDE.md notes them and zellij's locked mode (2026-12-15). Bindings in the config wait for BACKLOG "Key profiles". |
 | V-UX-16 | Hand checks: OSC 52 on the phone and `--qr`; capitalization of `r`/`R`; wheel for a swipe; focus events | fixed | D§12 M1, M2; D§7.3; D§8.6 | Listed in the hand checks, with what each result changes. **Declined for now:** printing the sign-in URL inside a box. It does not help a long-press select a wrapped URL, and OSC 52 or `--qr` is the real path. |
 | V-UX-17 | A room recovered with the 5-page cap, then opened | fixed | D§6.4 | It keeps its gap; no top-up. |
 | V-UX-D1–D3 | Recommendations on D1–D3 | decided by the owner | D§13 | Built in as decided. |

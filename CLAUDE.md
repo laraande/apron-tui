@@ -136,8 +136,10 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - Sign-in conformance: `make conform` (needs uv) before every PR; it runs
   the tests only if the branch changes the sign-in paths. What it checks,
   the expected result, and what to do on a failure: `docs/CONFORMANCE.md`.
-- A PR that adds or changes a command, flag, or file location updates
-  `README.md` (the user guide) in the same PR.
+- A PR that adds or changes a command, flag, key, setting or file
+  location updates its page in the same PR: `docs/GUIDE.md`,
+  `docs/COMMANDS.md` or `docs/CONFIGURATION.md`. `README.md` is the
+  front page: keep it short.
 - Go: `go.mod` requires the current stable release (now `go 1.27.5`). When a
   new Go patch or minor release ships, bump it in its own PR (`go mod edit
   -go=<ver>`); CI's setup-go reads the version from `go.mod`.
@@ -146,7 +148,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   on a Mac), golangci-lint (staticcheck among its linters), govulncheck, and cross-builds for
   linux/darwin × amd64/arm64.
   CodeQL (`codeql.yml`) runs on PRs (not docs-only ones), on pushes to main and weekly. Actions are pinned by commit SHA
-  with a `# vX.Y.Z` comment; Dependabot proposes the bumps (README, Development).
+  with a `# vX.Y.Z` comment; Dependabot proposes the bumps (MAINTAINING.md).
 - The user merges PRs. Don't merge them yourself.
 - Start new work from an up-to-date `origin/main`, in its own worktree
   (`make worktree BRANCH=<type>/<slug>`; CONTRIBUTING.md).

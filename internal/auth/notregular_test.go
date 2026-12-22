@@ -82,7 +82,7 @@ func TestAccountFileNamedPipe(t *testing.T) {
 		}
 	})
 
-	// The save writes a regular 0600 file in the pipe's place (README:
+	// The save writes a regular 0600 file in the pipe's place (docs/COMMANDS.md:
 	// --replace writes over a named pipe), and it loads.
 	fi, err := os.Lstat(path)
 	if err != nil {
