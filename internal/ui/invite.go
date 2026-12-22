@@ -119,9 +119,15 @@ func (m *Shell) memberCmd(text string, f []string, add bool) tea.Cmd {
 	// An ID that differs from the argument only by case is another one.
 	byName := found.N == 1 && id != arg
 	name := m.roomName(i, ref.id)
-	n := &memberNote{add: add, user: m.personWords(idx, id, byName), typed: m.cutWords(arg).String()}
+	var shown foundID
+	shownID := ""
 	if byName {
-		m.askMember(ref, id, name, n, text)
+		shown = m.foundIDOf(id, arg)
+		shownID = shown.words(memberIDCut)
+	}
+	n := &memberNote{add: add, user: m.personWords(idx, id, shownID), typed: m.cutWords(arg).String()}
+	if byName {
+		m.askMember(ref, id, shown, name, n, text)
 		return nil
 	}
 	return m.queueMember(ref, id, name, n, text)
@@ -133,17 +139,24 @@ func (m *Shell) memberCmd(text string, f []string, add bool) tea.Cmd {
 // write to the user_id asked about, in the room asked about (F2); any
 // other key sends nothing and keeps the draft, once the question has
 // settled, so that a key typed before it showed answers nothing (F3).
-func (m *Shell) askMember(ref roomRef, id string, name sanitize.Safe, n *memberNote, text string) {
+// shown is id as the texts show it; on a bar too narrow for the short form
+// it is cut to the room left, so that its mark and y/N show (fix
+// invite-look-alike-id, F8).
+func (m *Shell) askMember(ref roomRef, id string, shown foundID, name sanitize.Safe, n *memberNote, text string) {
 	verb, prep := "add ", " to "
 	if !n.add {
 		verb, prep = "remove ", " from "
 	}
 	you := m.servers[ref.srv].youID
+	short := func(room int) string { return verb + "@" + shown.words(room) + "? y/N" }
 	m.ask(&confirmState{
 		question: verb + n.user + prep + name.String() + "? y/N",
-		short:    verb + "@" + m.idWords(id) + "? y/N",
-		anyNo:    true,
-		settle:   true,
+		short:    short(memberIDCut),
+		narrow: func(w int) string {
+			return short(w - sanitize.StringWidth(verb+"@"+shown.mark+"? y/N"))
+		},
+		anyNo:  true,
+		settle: true,
 		// F5: what changed while it asked, the first two as /leave
 		// orders them.
 		yes: func() tea.Cmd {
@@ -266,29 +279,259 @@ func (m *Shell) matchesText(arg string, f client.Found) string {
 	return "@" + m.cutWords(arg).String() + " matches " + strconv.Itoa(f.N) + " people: use the user_id (" + strings.Join(ids, ", ") + ")"
 }
 
-// idWords is a user_id as the texts show it (a5 B4, B10): through
+// idWords is a user_id as the matches text shows it (a5 B4): through
 // sanitize.Ident, cut to memberIDCut cells, with [≈] after one that Ident
 // would change.
 func (m *Shell) idWords(id string) string {
 	t := cutCells(sanitize.Ident(id), memberIDCut, m.glyphs().ell).String()
 	if !sanitize.IdentUnchanged(id) {
-		t += " [≈]"
+		t += m.idMark()
 	}
 	return t
+}
+
+// foundID is the user_id of a person found by name, compared with the typed
+// argument (fix invite-look-alike-id; design §8.15, Arguments), so that it
+// can be cut to any room.
+type foundID struct {
+	t    sanitize.Safe // the ID through sanitize.Ident
+	cs   []string      // t's clusters, the … of Ident's own cut drawn as ell
+	ws   []int         // their widths
+	diff int           // the cluster a cut must show; len(cs): t's end; -1: none
+	mark string        // idMark, or ""
+	ell  string
+}
+
+// foundIDOf compares the user_id of a person found by name with typed. Where
+// the two look alike as a whole (one sanitize.Key), the difference to show
+// is the first, and the ID is marked when they are more apart than the case
+// of ASCII letters. Else it is the first plain one (walkIDs), and the ID is
+// marked when a look-alike and at least alikeCells cells come before it; or,
+// with no plain one, the first of any kind, and a look-alike marks the ID at
+// any length. It is also marked when sanitize.Ident would change or cut it,
+// and when it holds an ellipsis of its own, which reads as a cut.
+func (m *Shell) foundIDOf(id, typed string) foundID {
+	f := foundID{t: sanitize.Ident(id), ell: m.glyphs().ell}
+	f.cs, f.ws = idClusters(f.t)
+	other, _ := idClusters(sanitize.Ident(typed))
+	w := walkIDs(f.cs, other)
+	var alike bool
+	if sanitize.Key(id) == sanitize.Key(typed) {
+		f.diff, alike = w.first, !equalASCIIFold(id, typed)
+	} else if w.plain < 0 {
+		f.diff, alike = w.first, w.alike
+	} else {
+		cells := 0
+		for _, cw := range f.ws[:w.plain] {
+			cells += cw
+		}
+		f.diff, alike = w.plain, w.alike && cells >= alikeCells
+	}
+	identCut := sanitize.IdentCut(id)
+	if identCut && len(f.cs) > 0 {
+		f.cs[len(f.cs)-1], f.ws[len(f.ws)-1] = f.ell, sanitize.StringWidth(f.ell)
+	}
+	ownEll := strings.Contains(id, "…") || m.opts.ASCII && strings.Contains(id, f.ell)
+	if alike || identCut || ownEll || !sanitize.IdentUnchanged(id) {
+		f.mark = m.idMark()
+	}
+	return f
+}
+
+// alikeCells is how many cells of an ID come before its plain difference
+// from the typed one, at the least, for a look-alike among them to mark it:
+// an unrelated ID that only begins with one (0193af… of someone named
+// Olivia) has no mark (the user, 2026-12-21).
+const alikeCells = 5
+
+// words is the ID as the texts show it, cut to at most room cells and never
+// more than memberIDCut, with its mark after them.
+func (f foundID) words(room int) string {
+	return f.cut(min(room, memberIDCut)).String() + f.mark
+}
+
+// idClusters is t's grapheme clusters and their widths.
+func idClusters(t sanitize.Safe) (cs []string, ws []int) {
+	sanitize.Clusters(t.String(), func(c string, w int) bool {
+		cs, ws = append(cs, c), append(ws, w)
+		return true
+	})
+	return cs, ws
+}
+
+// idWalk is where two IDs differ, as clusters of the first (walkIDs).
+type idWalk struct {
+	first int  // the first difference of any kind; -1: none
+	plain int  // the first plain one; -1: none
+	other int  // plain's cluster in the second ID
+	alike bool // a look-alike came before plain
+}
+
+// walkIDs walks the clusters of two IDs together up to their first plain
+// difference: one that is neither of the case of ASCII letters alone nor a
+// look-alike (alikeStep). One ID ending before the other is a plain
+// difference there, unless only blanks are left. Each cluster is looked at a
+// bounded number of times, and sanitize.Ident bounds how many there are.
+func walkIDs(a, b []string) idWalk {
+	w := idWalk{first: -1, plain: -1}
+	i, j := 0, 0
+	for i < len(a) || j < len(b) {
+		same := i < len(a) && j < len(b) && a[i] == b[j]
+		if !same && w.first < 0 {
+			w.first = i
+		}
+		if same || i < len(a) && j < len(b) && equalASCIIFold(a[i], b[j]) {
+			i, j = i+1, j+1
+			continue
+		}
+		n, k := alikeStep(a[i:], b[j:])
+		if n+k == 0 {
+			w.plain, w.other = i, j
+			return w
+		}
+		w.alike = true
+		i, j = i+n, j+k
+	}
+	return w
+}
+
+// alikeStep is how many clusters at the start of a look like how many at
+// the start of b, the fewest: rn looks like m, and the one character ﬃ like
+// ffi. A blank that only one of them starts with is a step of its own (1, 0
+// or 0, 1). 0, 0 when neither.
+//
+// The side whose key is the shorter takes one cluster more, as long as it is
+// the start of the other's, so a step takes as many clusters as the key of
+// the longest look-alike asks for, with no limit to keep in step with
+// sanitize.Key. A key is that of its clusters one after the other.
+func alikeStep(a, b []string) (n, k int) {
+	if len(a) > 0 && clusterKey(a[0]) == "" {
+		n = 1
+	}
+	if len(b) > 0 && clusterKey(b[0]) == "" {
+		k = 1
+	}
+	if n+k > 0 {
+		return n, k
+	}
+	x, y := "", "" // the keys of a[:n] and b[:k]
+	for n == 0 || k == 0 || x != y {
+		switch {
+		case n < len(a) && len(x) <= len(y) && strings.HasPrefix(y, x):
+			x += clusterKey(a[n])
+			n++
+		case k < len(b) && strings.HasPrefix(x, y):
+			y += clusterKey(b[k])
+			k++
+		default:
+			return 0, 0
+		}
+	}
+	return n, k
+}
+
+// clusterKey is the sanitize.Key of cluster c without the spaces a few
+// characters have inside theirs; empty for a blank (a space, U+2800).
+func clusterKey(c string) string { return strings.ReplaceAll(sanitize.Key(c), " ", "") }
+
+// idMark is the look-alike mark after a user_id: compMark's, with the
+// space before it.
+func (m *Shell) idMark() string { return " " + strings.TrimSuffix(m.compMark(), " ") }
+
+// equalASCIIFold reports whether a and b differ at most by the case of
+// ASCII letters. strings.EqualFold also folds pairs that can draw
+// differently or alike by accident (K and the Kelvin sign).
+func equalASCIIFold(a, b string) bool {
+	lower := func(c byte) byte {
+		if 'A' <= c && c <= 'Z' {
+			return c + 'a' - 'A'
+		}
+		return c
+	}
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range len(a) {
+		if lower(a[i]) != lower(b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// diffHead and diffLead are the cells foundID.cut shows of an ID's start,
+// and before the difference, where there is room.
+const (
+	diffHead = 5
+	diffLead = 4
+)
+
+// cut cuts the ID to room cells as cutCells does, unless that would hide its
+// difference from the typed one. Then it is the first diffHead cells, ell,
+// and in the cells left the part that starts diffLead cells before the
+// difference, with ell at its end when more follows; when all from there to
+// the end fits, as much of the ID's end as fits. In a room too small for
+// that, the cells before the difference go first and then those of the
+// start, as many as it takes for the difference's first cluster to show.
+func (f foundID) cut(room int) sanitize.Safe {
+	usual := cutCells(f.t, room, f.ell)
+	ellWidth := sanitize.StringWidth(f.ell)
+	if f.t.Width() <= room || f.diff < 0 || f.diff < f.fit(0, room-ellWidth) {
+		return usual
+	}
+	cs, ws, d := f.cs, f.ws, f.diff
+	lead := 0
+	for w := 0; lead < d && w+ws[d-lead-1] <= diffLead; lead++ {
+		w += ws[d-lead-1]
+	}
+	for head := f.fit(0, diffHead); head >= 0; {
+		left := room - ellWidth
+		for _, w := range ws[:head] {
+			left -= w
+		}
+		start := strings.Join(cs[:head], "") + f.ell
+		from := d - lead
+		if from+f.fit(from, left) == len(cs) {
+			i := len(cs)
+			for w := 0; i > 0 && w+ws[i-1] <= left; i-- {
+				w += ws[i-1]
+			}
+			return sanitize.Line(start + strings.Join(cs[i:], ""))
+		}
+		if to := from + f.fit(from, left-ellWidth); to > d {
+			return sanitize.Line(start + strings.Join(cs[from:to], "") + f.ell)
+		}
+		if lead > 0 {
+			lead--
+		} else {
+			head--
+		}
+	}
+	return usual // no room for the difference: never in a bar the app draws
+}
+
+// fit is how many clusters from i on fit in room cells.
+func (f foundID) fit(i, room int) int {
+	k := 0
+	for w := 0; i+k < len(f.cs) && w+f.ws[i+k] <= room; k++ {
+		w += f.ws[i+k]
+	}
+	return k
 }
 
 // personWords is how the texts name the person with user_id id (a5 B3):
 // as the pane names an author (N86, authorName): the kept name, with the
 // user_id when another person of the index has its collision key or it
 // starts with ~, @ or #; the ID itself when the index holds no name for
-// it. Cut to changeCut cells. With byName (a5 B10: found by a name that
-// is not exactly the user_id) the name is followed by (@user_id) whatever
-// the rest says, the name cleaned and cut as above.
-func (m *Shell) personWords(idx *client.PeopleIndex, id string, byName bool) string {
+// it. Cut to changeCut cells. With shownID, the ID as the texts show a
+// person found by a name that is not exactly the user_id (a5 B10), the
+// name is followed by (@shownID) whatever the rest says, the name cleaned
+// and cut as above.
+func (m *Shell) personWords(idx *client.PeopleIndex, id, shownID string) string {
 	if p, ok := idx.ByID(id); ok && p.Name != "" {
-		if byName {
+		if shownID != "" {
 			name := cutCells(sanitize.Name(p.Name, p.UserID), changeCut, m.glyphs().ell).String()
-			return name + " (@" + m.idWords(p.UserID) + ")"
+			return name + " (@" + shownID + ")"
 		}
 		u := &proto.User{UserID: p.UserID, Name: proto.Some(p.Name)}
 		return cutCells(authorName(u, idx.Twin(p)), changeCut, m.glyphs().ell).String()

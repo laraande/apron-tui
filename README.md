@@ -475,33 +475,53 @@ your replies and your reactions. What it has:
   first half second are ignored (`Ctrl+C` is not), and so is `Ctrl+J`
   where it is not your Return key. Such a person is then always followed
   by their ID (`adding Carol (@u_17) to #ops…`, and `added Carol
-  (@u_17) to #ops` after). While the `@` popup
-  is open in `/remove`, `Enter` first puts the chosen member's user ID
-  in the line, and the next `Enter` removes them without asking. An ID
-  you typed in full is removed on the first `Enter`; one that cannot be
-  typed safely or written as `@id` is not put in the line, and the bar
-  says why. `Esc` closes the popup, and the line runs as typed. The line
-  waits in the outbox behind
-  the room's unsent messages (`/invite @u_17` says `adding Carol to #ops…`,
+  (@u_17) to #ops` after). A `[≈]` after that ID (`[~=]` with `--ascii`)
+  means that it is easy to take for what you typed:
+  - It looks the same but is not: `/invite @alice` that finds someone
+    named alice with the ID `aIice` (a capital I) asks `add alice (@aIice
+    [≈]) to #ops? y/N`. An ID that looks the same for its first 5 cells
+    or more, with such a look-alike among them, and differs after that is
+    marked too. A blank more or less counts as a look-alike; a difference
+    of upper and lower case alone, in the letters A to Z, does not.
+  - It holds characters that are not shown.
+  - It holds a `…` of its own (with `--ascii` also a `...`), so it reads
+    like a shortened ID.
+  - It is longer than 64 cells: what comes after them is not compared.
+
+  An ID longer than 20 cells is cut at its end; when that would hide where
+  it differs from what you typed, the bar shows its start and the part
+  around that place instead, as in `@3f2a9…2-aa10ffee1235`, with the end
+  cut too when more follows, as in `@3f2a9…c55-8d02-aa10…`. That place is
+  the first difference that is more than a look-alike or upper and lower
+  case; where the whole IDs look alike, it is the first of any kind. A
+  long ID may differ in more places than the one shown. On a narrow
+  terminal the question cuts the ID shorter, so that the mark and `y/N`
+  always show.
+
+  While the `@` popup is open in `/remove`, `Enter` first puts the
+  chosen member's user ID in the line, and the next `Enter` removes them
+  without asking. An ID you typed in full is removed on the first
+  `Enter`; one that cannot be typed safely or written as `@id` is not
+  put in the line, and the bar says why. `Esc` closes the popup, and the
+  line runs as typed. The line waits in the outbox behind the room's
+  unsent messages (`/invite @u_17` says `adding Carol to #ops…`,
   `/remove @u_17` says `removing Carol from #ops…`, counted in `1
   unsent`), and then the bar says `added Carol to #ops` or `removed
-  Carol from #ops`.
-  An error shows as `could not add Carol to #ops: <why>`; a server
-  that cannot do it says `<server> cannot add people to rooms: nothing
-  changed`, and one older than protocol 7, or one that names no
-  protocol version, `<server> is too old to add people to rooms:
-  nothing sent` (a line typed before the server said its version
-  waits, and then says `could not add Carol to #ops: <server> is too
-  old to add people to rooms`). `/invite` and `/remove` with no
-  argument say `/invite @user` (`/remove @user`); a name no one has
-  that is no valid ID (one with a space, say) says `no one here is
-  called @Bob Smith`; `/remove` of yourself, by ID or name, says
-  `/leave leaves the room` once the server has said who you are
-  (before that the line waits and is sent). The client
-  does not check the room's members: the server answers. On a server
-  without rooms the line goes to the server as a command (a server's
-  own `/kick` may do the same), or the bar says `<server> has no
-  rooms`. `//invite` and `//remove` send messages.
+  Carol from #ops`. An error shows as `could not add Carol to #ops:
+  <why>`; a server that cannot do it says `<server> cannot add people to
+  rooms: nothing changed`, and one older than protocol 7, or one that
+  names no protocol version, `<server> is too old to add people to
+  rooms: nothing sent` (a line typed before the server said its version
+  waits, and then says `could not add Carol to #ops: <server> is too old
+  to add people to rooms`). `/invite` and `/remove` with no argument say
+  `/invite @user` (`/remove @user`); a name no one has that is no valid
+  ID (one with a space, say) says `no one here is called @Bob Smith`;
+  `/remove` of yourself, by ID or name, says `/leave leaves the room`
+  once the server has said who you are (before that the line waits and
+  is sent). The client does not check the room's members: the server
+  answers. On a server without rooms the line goes to the server as a
+  command (a server's own `/kick` may do the same), or the bar says
+  `<server> has no rooms`. `//invite` and `//remove` send messages.
 - **Leaving a room, `/leave`:** leaves the room or thread in view on
   its server (a thread leaves only itself). It waits in the outbox
   behind the room's unsent messages: the status bar says

@@ -1403,3 +1403,665 @@ func TestInviteQuestionHostile(t *testing.T) {
 		}
 	}
 }
+
+// fix-invite-look-alike-id, F1, F3: the question marks an ID that looks
+// like the one typed, in both its forms and in the waiting text after y,
+// [~=] in ASCII mode; an ID that differs only by the case of ASCII letters
+// is not marked, nor one that looks nothing like it.
+func TestInviteQuestionMarksLookAlike(t *testing.T) {
+	for _, o := range []Options{{}, {ASCII: true}} {
+		mark := " [≈]"
+		if o.ASCII {
+			mark = " [~=]"
+		}
+		for _, tc := range []struct{ typed, id, mark string }{
+			{"alice", "aIice", mark},      // a capital I
+			{"alice", "\u0430lice", mark}, // a Cyrillic а
+			{"ali", "a\u200bli", mark},    // an invisible character
+			{"Kim", "\u212aim", mark},     // the Kelvin sign: a case pair, not ASCII
+			{"Carol", "carol", ""},        // case alone (the user, 2026-12-21)
+			{"u_42", "u_99", ""},
+		} {
+			for _, add := range []bool{true, false} {
+				word, verb, prep, doing := "/invite @", "add ", " to ", "adding "
+				if !add {
+					word, verb, prep, doing = "/remove @", "remove ", " from ", "removing "
+				}
+				m, rec, _ := peopleShell(client.Person{UserID: tc.id, Name: tc.typed})
+				m.opts.ASCII = o.ASCII
+				joinLineRun(m, word+tc.typed)
+				if !m.asking() {
+					t.Errorf("%s%s: no question; writes %+v, bar %q", word, tc.typed, rec.rec, noteText(m))
+					continue
+				}
+				id := "@" + sanitize.Ident(tc.id).String() + tc.mark
+				who := tc.typed + " (" + id + ")"
+				if want := verb + who + prep + "#ops? y/N"; m.confirm.question != want {
+					t.Errorf("ascii %v: question %q, want %q", o.ASCII, m.confirm.question, want)
+				}
+				if want := verb + id + "? y/N"; m.confirm.short != want {
+					t.Errorf("ascii %v: short %q, want %q", o.ASCII, m.confirm.short, want)
+				}
+				step(m, settleTime)
+				keys(m, "y")
+				if want := []memberAsked{{"ops", tc.id, add}}; !slices.Equal(rec.rec, want) {
+					t.Errorf("writes %+v, want %+v", rec.rec, want)
+				}
+				if want := doing + who + prep + "#ops" + m.glyphs().ell; noteText(m) != want {
+					t.Errorf("ascii %v: waiting %q, want %q", o.ASCII, noteText(m), want)
+				}
+			}
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F2: an ID that differs from the one typed only
+// where the cut to 20 cells hides it is cut so that the first difference
+// shows; one that differs before the cut is cut as ever.
+func TestInviteQuestionShowsDifference(t *testing.T) {
+	const uuid = "3f2a9c10-7b1e-4c55-9d02-aa10ffee123"
+	as := strings.Repeat("a", 25)
+	for _, tc := range []struct{ name, typed, id, shown, ascii string }{
+		{"at the end", uuid + "4", uuid + "5", "3f2a9…2-aa10ffee1235", "3f2a9...aa10ffee1235"},
+		{"in the middle", as + "x" + as, as + "y" + as, "aaaaa…aaaayaaaaaaaa…", "aaaaa...aaaayaaaa..."},
+		{"the found one ends first", as + "bcd", as + "b", "aaaaa…aaaaaaaaaaaaab", "aaaaa...aaaaaaaaaaab"},
+		{"the found one goes on", as, as + "bcd", "aaaaa…aaaaaaaaaaabcd", "aaaaa...aaaaaaaaabcd"},
+		{"before the cut", "b" + as, "c" + as, "c" + as[:18] + "…", "c" + as[:16] + "..."},
+		// sanitize.Ident ends an ID wider than 64 cells in its own ….
+		{"at the 64th cell", (as + as + as)[:63] + "b", as + as + as, "aaaaa…aaaaaaaaaaaaa… [≈]", "aaaaa...aaaaaaaaa... [~=]"}, // F7
+	} {
+		for _, ascii := range []bool{false, true} {
+			want := tc.shown
+			if ascii {
+				want = tc.ascii
+			}
+			m, rec, _ := peopleShell(client.Person{UserID: tc.id, Name: tc.typed})
+			m.opts.ASCII = ascii
+			joinLineRun(m, "/invite @"+tc.typed)
+			if !m.asking() {
+				t.Errorf("%s: no question; writes %+v, bar %q", tc.name, rec.rec, noteText(m))
+				continue
+			}
+			if short := "add @" + want + "? y/N"; m.confirm.short != short {
+				t.Errorf("%s, ascii %v: short %q, want %q", tc.name, ascii, m.confirm.short, short)
+			}
+			if long := " (@" + want + ") to #ops? y/N"; !strings.HasSuffix(m.confirm.question, long) {
+				t.Errorf("%s, ascii %v: question %q, want the end %q", tc.name, ascii, m.confirm.question, long)
+			}
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F4: the error and done texts after y name the
+// ID as the question did, for a look-alike and for a long ID that differs
+// after the cut.
+func TestInviteEndNamesAsAsked(t *testing.T) {
+	const uuid = "3f2a9c10-7b1e-4c55-9d02-aa10ffee123"
+	for _, tc := range []struct{ typed, id, shown string }{
+		{"alice", "aIice", "aIice [≈]"},
+		{uuid + "4", uuid + "5", "3f2a9…2-aa10ffee1235"},
+	} {
+		who := tc.typed
+		if len(who) > changeCut {
+			who = who[:changeCut-1] + "…"
+		}
+		who += " (@" + tc.shown + ")"
+		for _, add := range []bool{true, false} {
+			word, done, could := "/invite @", "added "+who+" to #ops", "could not add "+who+" to #ops"
+			if !add {
+				word, done, could = "/remove @", "removed "+who+" from #ops", "could not remove "+who+" from #ops"
+			}
+			for _, fail := range []bool{false, true} {
+				m, rec, _ := peopleShell(client.Person{UserID: tc.id, Name: tc.typed})
+				runYes(m, word+tc.typed)
+				if len(rec.rec) != 1 {
+					t.Fatalf("writes %+v, bar %q", rec.rec, noteText(m))
+				}
+				feed(m, outboxOf(memberEntry(701, add, tc.id, client.Queued)))
+				var err *proto.Error
+				want := done
+				if fail {
+					err = &proto.Error{Message: client.ErrNoRooms}
+					want = could + ": Example Chat has no rooms"
+				}
+				feed(m, memberEnd(701, add, tc.id, err), outboxOf())
+				if got := strings.TrimPrefix(noteText(m), "! "); got != want {
+					t.Errorf("%s: bar %q, want %q", word, got, want)
+				}
+			}
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F1, F2: the new cut and the mark together; a
+// difference of case alone past the cut has the cut and no mark; an ID
+// that sanitize.Ident shows the same as the typed one is cut as ever, with
+// one mark.
+func TestInviteQuestionCutAndMark(t *testing.T) {
+	a := strings.Repeat("a", 25)
+	for _, tc := range []struct{ name, typed, id, shown string }{
+		{"both", a + "l", a + "I", "aaaaa…aaaaaaaaaaaaaI [≈]"},
+		{"case past the cut", a + "b", a + "B", "aaaaa…aaaaaaaaaaaaaB"},
+		{"shown the same", a, a + "\u200b", "aaaaaaaaaaaaaaaaaaa… [≈]"},
+	} {
+		m, rec, _ := peopleShell(client.Person{UserID: tc.id, Name: tc.typed})
+		joinLineRun(m, "/invite @"+tc.typed)
+		if !m.asking() {
+			t.Errorf("%s: no question; writes %+v, bar %q", tc.name, rec.rec, noteText(m))
+			continue
+		}
+		if want := "add @" + tc.shown + "? y/N"; m.confirm.short != want {
+			t.Errorf("%s: short %q, want %q", tc.name, m.confirm.short, want)
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F2, F5, F8: over any typed and found ID, the cut
+// is never wider than its room, down to the 11 cells a bar of 30 columns
+// leaves /remove's ID with --ascii, sanitize.Ident leaves it unchanged, and
+// it shows, in place, the first cluster of the difference F5 names.
+func FuzzInviteIDCut(f *testing.F) {
+	const least = minWidth - 19 // ` remove @` and ` [~=]? y/N`
+	a := strings.Repeat("a", 25)
+	wide := strings.Repeat("漢", 15)
+	joined := strings.Repeat("e\u0301", 30)
+	long := strings.Repeat("x", 80)
+	for _, s := range [][2]string{
+		{a + "x" + a, a + "y" + a},
+		{a, a + "bcd"},
+		{a + "bcd", a + "b"},
+		{wide + "a", wide + "b"},
+		{wide + "字" + wide, wide + "宇" + wide},
+		{wide, "a" + wide},
+		{joined + "a", joined + "b"},
+		{a + "🇺🇸🇺🇸", a + "🇺🇸🇬🇧"},
+		{long + "1", long + "2"},
+		{long[:63] + "a", long[:63] + "bbbbb"},
+		{"b" + a, "c" + a},
+		{a + " b", a + " c"},
+		{"alice", "aIice"},
+		{"", "\u0301" + a},
+		{"alice-on-call-rotation-1", "aIice-on-call-rotation-2"},
+		{"mia-" + a + "1x", "rnia-" + a + "2x"},
+		{"rnia-" + a + "1x", "mia-" + a + "2x"},
+		{"Bob-" + a + "1", "bob-" + a + "2"},
+		{"l" + long + "1", "I" + long + "2"},
+		{a + "b c", a + "bc"},
+		{"office-on-call-rotation-1", "o\ufb03ce-on-call-rotation-2"},
+		{"ho\u2121-on-call-rotation-1", "hotel-on-call-rotation-2"},
+		{"alice" + a + "1", "\u2800alice" + a + "2"},
+		{a + "\u2800b", a + " \u2800b"},
+		{"Olivia", "0193af52-7b1e-7c55-9d02-aa10ffee1234"},
+		{"\u0635\u0644\u0649" + a, "\ufdfa" + a},
+	} {
+		for _, room := range []uint8{0, 5, memberIDCut - least} {
+			f.Add(s[0], s[1], false, room)
+			f.Add(s[0], s[1], true, room)
+		}
+	}
+	f.Fuzz(func(t *testing.T, typed, id string, ascii bool, more uint8) {
+		room := least + int(more)%(memberIDCut-least+1)
+		m := &Shell{}
+		m.opts.ASCII = ascii
+		ell := m.glyphs().ell
+		found := m.foundIDOf(id, typed)
+		out := found.cut(room).String()
+		if w := sanitize.StringWidth(out); w > room {
+			t.Fatalf("%d cells in %d: %q", w, room, out)
+		}
+		if got := sanitize.Ident(out).String(); got != out {
+			t.Fatalf("Ident changes %q to %q", out, got)
+		}
+		full, other := sanitize.Ident(id), sanitize.Ident(typed)
+		cs, _ := idClusters(full)
+		os, _ := idClusters(other)
+
+		// The key of clusters, blanks aside, the whole of them at once.
+		key := func(cs []string) string {
+			return strings.ReplaceAll(sanitize.Key(strings.Join(cs, "")), " ", "")
+		}
+		// The difference to show: the first when the whole keys are equal or
+		// there is no plain one, else the first plain one.
+		d := 0
+		for d < len(cs) && d < len(os) && cs[d] == os[d] {
+			d++
+		}
+		if sanitize.Key(id) != sanitize.Key(typed) {
+			w := walkIDs(cs, os)
+			if w.first != d {
+				t.Fatalf("first difference %d, want %d", w.first, d)
+			}
+			if w.plain >= 0 {
+				if w.plain < d {
+					t.Fatalf("plain difference %d before the first %d", w.plain, d)
+				}
+				// What comes before it looks the same, and nothing there does.
+				if x, y := key(cs[:w.plain]), key(os[:w.other]); x != y {
+					t.Fatalf("plain difference %d of %q against %q after %q and %q", w.plain, full, other, x, y)
+				}
+				for i := w.plain + 1; i <= min(w.plain+4, len(cs)); i++ {
+					for j := w.other + 1; j <= min(w.other+4, len(os)); j++ {
+						if key(cs[w.plain:i]) == key(os[w.other:j]) {
+							t.Fatalf("stopped at a look-alike: %q and %q", cs[w.plain:i], os[w.other:j])
+						}
+					}
+				}
+				alike := !equalASCIIFold(strings.Join(cs[:w.plain], ""), strings.Join(os[:w.other], ""))
+				if w.alike != alike {
+					t.Fatalf("look-alike %v before %d of %q against %q, want %v", w.alike, w.plain, full, other, alike)
+				}
+				before := sanitize.StringWidth(strings.Join(cs[:w.plain], ""))
+				if alike && before >= 5 && found.mark == "" {
+					t.Fatalf("no mark: a look-alike and %d cells before %d of %q against %q", before, w.plain, full, other)
+				}
+				d = w.plain
+			} else if key(cs) != key(os) {
+				t.Fatalf("no plain difference: %q against %q", full, other)
+			} else if w.alike && found.mark == "" {
+				t.Fatalf("no mark: %q looks like %q", full, other)
+			}
+		}
+		if sanitize.IdentCut(id) && len(cs) > 0 {
+			cs[len(cs)-1] = ell // Ident's own …, drawn as the cut's
+		}
+		usual := cutCells(full, room, ell).String()
+		if full.Width() <= room || full.String() == other.String() {
+			if out != usual {
+				t.Fatalf("%q, want the usual cut %q", out, usual)
+			}
+			return
+		}
+		if out == usual && d < len(cs) && strings.HasPrefix(out, strings.Join(cs[:d+1], "")) {
+			return
+		}
+		// Else a start of at most diffHead cells, ell, and a later part.
+		for h, w := 0, 0; h <= len(cs) && w <= diffHead; h++ {
+			rest, ok := strings.CutPrefix(out, strings.Join(cs[:h], "")+ell)
+			for i := h; ok && i <= d && i < len(cs); i++ {
+				for j := i + 1; j <= len(cs); j++ {
+					part := strings.Join(cs[i:j], "")
+					if j < len(cs) {
+						part += ell
+					}
+					if rest == part && (d < j || j == len(cs)) {
+						return
+					}
+				}
+			}
+			if h < len(cs) {
+				w += sanitize.ClusterWidth(cs[h])
+			}
+		}
+		t.Fatalf("%q does not show cluster %d of %q against %q", out, d, full, other)
+	})
+}
+
+// askedID runs /invite or /remove of typed, which finds id by name, and
+// returns the shell with its question open.
+func askedID(t *testing.T, word, typed, id string, ascii bool) *Shell {
+	t.Helper()
+	m, rec, _ := peopleShell(client.Person{UserID: id, Name: typed})
+	m.opts.ASCII = ascii
+	joinLineRun(m, word+typed)
+	if !m.asking() {
+		t.Fatalf("%s%s: no question; writes %+v, bar %q", word, typed, rec.rec, noteText(m))
+	}
+	return m
+}
+
+// fix-invite-look-alike-id, F5: a look-alike early in an ID does not hide
+// the plain difference after it, and marks it; a case difference does not
+// mark it. Where the whole IDs look alike, the first difference shows. The
+// long form, the waiting and the done text name the ID as the short one.
+func TestInviteQuestionLaterDifference(t *testing.T) {
+	const rest = "-on-call-rotation-"
+	a := strings.Repeat("a", 25)
+	for _, tc := range []struct{ name, typed, id, shown string }{
+		{"one letter", "alice" + rest + "1", "aIice" + rest + "2", "aIice…all-rotation-2 [≈]"},
+		{"rn for m", "mia" + rest + "1", "rnia" + rest + "2", "rnia-…all-rotation-2 [≈]"},
+		{"m for rn", "rnia" + rest + "1", "mia" + rest + "2", "mia-o…all-rotation-2 [≈]"},
+		{"look-alike after the cut", a + "l" + a + "1", a + "I" + a + "2", "aaaaa…aaaaaaaaaaaaa2 [≈]"},
+		{"case", "alice" + rest + "1", "Alice" + rest + "2", "Alice…all-rotation-2"},
+		{"the found one ends", "alice" + rest + "12", "aIice" + rest + "1", "aIice…all-rotation-1 [≈]"},
+		{"a blank less", a + "b c", a + "bc", "aaaaa…aaaaaaaaaaaabc [≈]"},
+		{"a blank less, then a plain one", a + "b c" + a + "1", a + "bc" + a + "2", "aaaaa…aaaaaaaaaaaaa2 [≈]"},
+		{"plain in the usual cut", "alice-1" + a, "aIice-2" + a, "aIice-2aaaaaaaaaaaa… [≈]"},
+		{"short", "alice1", "aIice2", "aIice2 [≈]"},
+		{"the look-alike after the plain one", "alice1l", "alice2I", "alice2I"},
+		{"equal keys", a + "l" + a + "l", a + "I" + a + "I", "aaaaa…aaaaIaaaaaaaa… [≈]"},
+		{"equal keys, case alone", a + "b" + a + "b", a + "B" + a + "B", "aaaaa…aaaaBaaaaaaaa…"},
+	} {
+		for _, add := range []bool{true, false} {
+			word, verb, prep, doing, done := "/invite @", "add ", " to ", "adding ", "added "
+			if !add {
+				word, verb, prep, doing, done = "/remove @", "remove ", " from ", "removing ", "removed "
+			}
+			m := askedID(t, word, tc.typed, tc.id, false)
+			if want := verb + "@" + tc.shown + "? y/N"; m.confirm.short != want {
+				t.Errorf("%s: short %q, want %q", tc.name, m.confirm.short, want)
+			}
+			end := " (@" + tc.shown + ")" + prep + "#ops"
+			if !strings.HasSuffix(m.confirm.question, end+"? y/N") {
+				t.Errorf("%s: question %q, want the end %q", tc.name, m.confirm.question, end)
+			}
+			step(m, settleTime)
+			keys(m, "y")
+			if got := noteText(m); !strings.HasPrefix(got, doing) || !strings.HasSuffix(got, end+"…") {
+				t.Errorf("%s: waiting %q, want the end %q", tc.name, got, end)
+			}
+			feed(m, outboxOf(memberEntry(701, add, tc.id, client.Queued)))
+			feed(m, memberEnd(701, add, tc.id, nil), outboxOf())
+			if got := noteText(m); !strings.HasPrefix(got, done) || !strings.HasSuffix(got, end) {
+				t.Errorf("%s: done %q, want the end %q", tc.name, got, end)
+			}
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F5: one character that looks like three letters
+// or more, and a blank that only one of the IDs has, are look-alikes, so
+// they do not hide the plain difference after them.
+func TestInviteQuestionLigatureAndBlank(t *testing.T) {
+	const rest = "-on-call-rotation-"
+	for _, tc := range []struct{ name, typed, id, shown string }{
+		{"ﬃ", "office" + rest + "1", "o\ufb03ce" + rest + "2", "o\ufb03ce-…all-rotation-2 [≈]"},
+		{"three letters for ﬃ", "o\ufb03ce" + rest + "1", "office" + rest + "2", "offic…all-rotation-2 [≈]"},
+		{"ﬄ", "baffle" + rest + "1", "ba\ufb04e" + rest + "2", "ba\ufb04e-…all-rotation-2 [≈]"},
+		{"℡", "hotel" + rest + "1", "ho\u2121" + rest + "2", ""},
+		{"㎜", "comma" + rest + "1", "co\u339ca" + rest + "2", ""},
+		{"rnrn for ㎜", "co\u339ca" + rest + "1", "cornrna" + rest + "2", "cornr…all-rotation-2 [≈]"},
+		{"six for one", "abrad\u2215s2" + rest + "1", "ab\u33af" + rest + "2", ""},
+		{"a blank in front", "alice" + rest + "1", "\u2800alice" + rest + "2", "\u2800alic…all-rotation-2 [≈]"},
+		{"a blank inside, a later one plain", "alice" + rest + "1", "al\u2800ice" + rest + "2", "al\u2800ic…all-rotation-2 [≈]"},
+		{"a blank for a space", "al ice" + rest + "1", "al\u2800ice" + rest + "2", "al\u2800ic…all-rotation-2 [≈]"},
+		{"only a blank in front", "alice", "\u2800alice", "\u2800alice [≈]"},
+		{"only a blank inside", "alice", "al\u2800ice", "al\u2800ice [≈]"},
+		{"only a blank at the end", "alice", "alice\u2800", "alice\u2800 [≈]"},
+		{"only a blank less, short", "a b", "ab", "ab [≈]"},
+		{"more after a blank", "alice", "alice 2", "alice 2 [≈]"},
+	} {
+		m := askedID(t, "/invite @", tc.typed, tc.id, false)
+		short := m.confirm.short
+		if tc.shown == "" { // a wide character: only the end is given
+			if !strings.HasSuffix(short, "all-rotation-2 [≈]? y/N") {
+				t.Errorf("%s: short %q, want its later difference and the mark", tc.name, short)
+			}
+			continue
+		}
+		if want := "add @" + tc.shown + "? y/N"; short != want {
+			t.Errorf("%s: short %q, want %q", tc.name, short, want)
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F5: a look-alike marks an ID with a plain
+// difference only when at least 5 cells come before that one; IDs that look
+// the same as a whole are marked at any length.
+func TestInviteQuestionMarkNeedsFiveCells(t *testing.T) {
+	a := strings.Repeat("a", 25)
+	for _, tc := range []struct {
+		name, typed, id string
+		marked          bool
+	}{
+		{"after 4, short", "alic1", "aIic2", false},
+		{"after 5, short", "alice1", "aIice2", true},
+		{"after 4, long", "alic1" + a, "aIic2" + a, false},
+		{"after 5, long", "alice1" + a, "aIice2" + a, true},
+		{"after 4 cells of wide characters", "漢la漢", "漢Ia字", false},
+		{"after 5 cells of wide characters", "漢漢l漢", "漢漢I字", true},
+		{"the found one ends after 4", "alice", "aIic", false},
+		{"the found one ends after 5", "alice1", "aIice", true},
+		{"unrelated, o and 0", "Olivia", "0193af52-7b1e-7c55-9d02-aa10ffee1234", false},
+		{"unrelated, i and 1", "iris", "1007", false},
+		{"the same as a whole", "l", "I", true},
+		{"the same as a whole but for a blank", "a b", "ab", true},
+	} {
+		m := askedID(t, "/invite @", tc.typed, tc.id, false)
+		for what, q := range map[string]string{"question": m.confirm.question, "short": m.confirm.short} {
+			if got := strings.Contains(q, "[≈]"); got != tc.marked {
+				t.Errorf("%s: %s %q marked %v, want %v", tc.name, what, q, got, tc.marked)
+			}
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F5: the walk works on what sanitize.Ident
+// leaves of an ID, so a found ID of 1 MB costs it no more than a short one.
+func TestInviteHugeID(t *testing.T) {
+	for _, c := range []string{"\ufb03", "\ufdfa", "\u2800", "I", "e\u0301"} {
+		id := strings.Repeat(c, 1<<20/len(c))
+		m := askedID(t, "/invite @", "alice", id, false)
+		if !strings.HasSuffix(m.confirm.short, " [≈]? y/N") || strings.Count(m.confirm.short, "[≈]") != 1 {
+			t.Errorf("%q: short %q, want one mark", c, m.confirm.short)
+		}
+		if f := m.foundIDOf(id, "alice"); len(f.cs) > sanitize.MaxIdentWidth {
+			t.Errorf("%q: %d clusters walked, want at most %d", c, len(f.cs), sanitize.MaxIdentWidth)
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F6, F7: an ID with an ellipsis of its own, and
+// one sanitize.Ident cuts at 64 cells, are marked, once.
+func TestInviteQuestionMarksEllipsisAndLong(t *testing.T) {
+	const uuid = "3f2a9c10-7b1e-4c55-9d02-aa10ffee1234"
+	a := strings.Repeat("a", 64)
+	for _, tc := range []struct {
+		name, typed, id string
+		plain, ascii    int // the marks
+	}{
+		{"its own …", uuid, "3f2a9…2-aa10ffee1234", 1, 1},
+		{"its own ..., short", uuid, "3f2...1234", 0, 1},
+		{"its own …, long", uuid, uuid + "…" + uuid[:8], 1, 1},
+		{"its own ..., long", uuid, uuid + "..." + uuid[:8], 0, 1},
+		{"two dots", uuid, "3f2..1234", 0, 0},
+		{"a look-alike too", "al…", "aI…", 1, 1},
+		{"64 cells", a[:63] + "b", a, 0, 0},
+		{"goes on past 64 cells", a, a + "x", 1, 1},
+		{"past 64 cells, differs earlier", "b" + a[:60], "c" + a, 1, 1},
+		{"past 64 cells, a look-alike and its own …", "l" + a[:60], "I…" + a, 1, 1},
+	} {
+		for _, ascii := range []bool{false, true} {
+			want, mark := tc.plain, "[≈]"
+			if ascii {
+				want, mark = tc.ascii, "[~=]"
+			}
+			m := askedID(t, "/invite @", tc.typed, tc.id, ascii)
+			for what, q := range map[string]string{"question": m.confirm.question, "short": m.confirm.short} {
+				if got := strings.Count(q, mark); got != want {
+					t.Errorf("%s, ascii %v: %d marks in the %s %q, want %d", tc.name, ascii, got, what, q, want)
+				}
+			}
+		}
+	}
+	// F4: the matches text gets no mark for either.
+	for _, ascii := range []bool{false, true} {
+		m, _, _ := peopleShell(client.Person{UserID: "a…b...c", Name: "Bob"}, client.Person{UserID: a + "x", Name: "Bob"})
+		m.opts.ASCII = ascii
+		joinLineRun(m, "/invite @Bob")
+		if got := noteText(m); !strings.Contains(got, "matches 2 people") || strings.Contains(got, "[") {
+			t.Errorf("ascii %v: bar %q", ascii, got)
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F8: at 30 columns the short form is whole but
+// for its ID, which gives way so that its difference, the mark and y/N
+// show; a resize while the question is open draws it anew.
+func TestInviteNarrowGolden(t *testing.T) {
+	const typed, id = "alice-on-call-rotation-1-west", "aIice-on-call-rotation-2-west"
+	for _, tc := range []struct {
+		name, word string
+		ascii      bool
+		want       string
+	}{
+		{"invite", "/invite @", false, " add @aIice…ion-2-we… [≈]? y/N"},
+		{"remove", "/remove @", false, " remove @aIice…ion-2… [≈]? y/N"},
+		{"asciiinvite", "/invite @", true, " add @aIice...n-2... [~=]? y/N"},
+		{"asciiremove", "/remove @", true, " remove @aIic...2... [~=]? y/N"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := askedID(t, tc.word, typed, id, tc.ascii)
+			m.opts.NoColor = tc.ascii
+			m.now = func() time.Time { return time.Date(2026, 12, 8, 14, 30, 0, 0, time.UTC) }
+			m.lastInput = m.now()
+			feed(m, tea.WindowSizeMsg{Width: 30, Height: 26})
+			narrow := lastRow(m)
+			if strings.TrimRight(narrow, " ") != tc.want {
+				t.Errorf("30 columns: %q, want %q", narrow, tc.want)
+			}
+			checkGrid(t, m, 30, 26)
+			golden.RequireEqual(t, screen(m))
+			feed(m, tea.WindowSizeMsg{Width: 100, Height: 26})
+			if !strings.Contains(lastRow(m), m.confirm.question) {
+				t.Errorf("100 columns: %q, want %q", lastRow(m), m.confirm.question)
+			}
+			feed(m, tea.WindowSizeMsg{Width: 30, Height: 26})
+			if lastRow(m) != narrow {
+				t.Errorf("30 columns again: %q, want %q", lastRow(m), narrow)
+			}
+		})
+	}
+}
+
+// fix-invite-look-alike-id, F8: at every width the app draws, the short
+// form ends in y/N, is as F1 to F7 give it where that fits, and shows the
+// first plain difference; hostile IDs are drawn safe.
+func TestInviteNarrowWidths(t *testing.T) {
+	a := strings.Repeat("a", 30)
+	for _, tc := range []struct{ typed, id, diff string }{
+		{"alice-on-call-rotation-1", "aIice-on-call-rotation-2", "2"},
+		{strings.Repeat("漢", 20) + "字漢漢漢漢", strings.Repeat("漢", 20) + "宇漢漢漢漢", "宇"},
+		{"l" + a + "c" + hostile.All, "I" + a + "b" + hostile.All, "b"},
+		{"carol", "u_17", "u_17"},
+	} {
+		for _, word := range []string{"/invite @", "/remove @"} {
+			for _, ascii := range []bool{false, true} {
+				m, _, _ := peopleShell(client.Person{UserID: tc.id, Name: tc.typed})
+				m.opts.ASCII = ascii
+				joinLineRun(m, word+sanitize.Ident(tc.typed).String())
+				if !m.asking() {
+					t.Fatalf("no question, bar %q", noteText(m))
+				}
+				for w := minWidth; w <= 50; w++ {
+					feed(m, tea.WindowSizeMsg{Width: w, Height: 26})
+					row := strings.TrimRight(lastRow(m), " ")
+					hostile.Check(t, "bar", row, nil)
+					_, id, _ := strings.Cut(row, "@")
+					if !strings.HasSuffix(row, m.confirm.short[strings.LastIndex(m.confirm.short, "?"):]) || !strings.Contains(id, tc.diff) {
+						t.Errorf("%d columns: %q", w, row)
+					}
+					if m.confirm.narrow(w-1) != m.confirm.short && sanitize.StringWidth(m.confirm.short) < w {
+						t.Errorf("%d columns: %q cut with room for it", w, row)
+					}
+					if mark := strings.TrimSpace(m.idMark()); strings.Contains(m.confirm.short, mark) != strings.Contains(row, mark) {
+						t.Errorf("%d columns: the mark of %q in %q", w, m.confirm.short, row)
+					}
+				}
+			}
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F1 to F3: at 44 columns the short form is
+// whole with the ID at its widest, cut and marked; at 100 the long form.
+func TestInviteLookAlikeGolden(t *testing.T) {
+	typed := strings.Repeat("W", 25) + "l" + strings.Repeat("W", 20)
+	p := client.Person{UserID: strings.Repeat("W", 25) + "I" + strings.Repeat("W", 20), Name: typed}
+	for _, tc := range []struct {
+		name, line string
+		ascii      bool
+		w, h       int
+	}{
+		{"wide", "/invite @", false, 100, 30},
+		{"narrow", "/invite @", false, 44, 26},
+		{"removenarrow", "/remove @", false, 44, 26},
+		{"asciinarrow", "/invite @", true, 44, 26},
+		{"asciiremovenarrow", "/remove @", true, 44, 26},
+		{"asciiwide", "/remove @", true, 100, 30},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _, _ := peopleShell(p)
+			m.opts.ASCII, m.opts.NoColor = tc.ascii, tc.ascii
+			feed(m, tea.WindowSizeMsg{Width: tc.w, Height: tc.h})
+			m.now = func() time.Time { return time.Date(2026, 12, 8, 14, 30, 0, 0, time.UTC) }
+			m.lastInput = m.now()
+			joinLineRun(m, tc.line+typed)
+			if !m.asking() {
+				t.Fatalf("no question: %q", noteText(m))
+			}
+			want := m.confirm.short
+			if tc.w == 100 {
+				want = m.confirm.question
+			}
+			if !strings.Contains(lastRow(m), want) {
+				t.Errorf("not whole: %q in %q", want, lastRow(m))
+			}
+			checkGrid(t, m, tc.w, tc.h)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+}
+
+// fix-invite-look-alike-id, F3, F4: the IDs of the matches text are cut as
+// ever, and their mark is [~=] in ASCII mode.
+func TestInviteMatchesMarkASCII(t *testing.T) {
+	for _, tc := range []struct {
+		ascii     bool
+		ell, mark string
+	}{
+		{false, "…", "[≈]"},
+		{true, "...", "[~=]"},
+	} {
+		m, _, _ := peopleShell(
+			client.Person{UserID: "a_" + strings.Repeat("z", 30), Name: "Bob"},
+			client.Person{UserID: "b\u200bc", Name: "Bob"})
+		m.opts.ASCII = tc.ascii
+		joinLineRun(m, "/invite @Bob")
+		want := "@Bob matches 2 people: use the user_id (a_" + strings.Repeat("z", 18-len([]rune(tc.ell))) + tc.ell + ", bc " + tc.mark + ")"
+		if got := strings.TrimPrefix(noteText(m), "! "); got != want {
+			t.Errorf("bar %q, want %q", got, want)
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F4: a person found by ID, and an ID no one
+// has, are named without a mark and without the new cut, also when long.
+func TestInviteByIDNotMarked(t *testing.T) {
+	id := strings.Repeat("a", 30) + "I"
+	for _, tc := range []struct{ name, line, want string }{
+		{"by ID", "/invite @" + id, "adding Carol to #ops…"},
+		{"no one", "/invite @" + id + "x", "adding " + id + "x to #ops…"},
+	} {
+		m, rec, _ := peopleShell(client.Person{UserID: id, Name: "Carol"})
+		joinLineRun(m, tc.line)
+		if m.confirm != nil || len(rec.rec) != 1 || noteText(m) != tc.want {
+			t.Errorf("%s: question %+v, writes %+v, bar %q, want %q", tc.name, m.confirm, rec.rec, noteText(m), tc.want)
+		}
+	}
+}
+
+// fix-invite-look-alike-id, F1, F2: hostile.All in the typed name and in
+// the found ID, which differs from it only past the cut, is drawn safe in
+// both forms and in the waiting text.
+func TestInviteQuestionHostileLongID(t *testing.T) {
+	a := strings.Repeat("a", 30)
+	for _, id := range []string{a + "b" + hostile.All, a + hostile.All} {
+		p := client.Person{UserID: id, Name: a + "c" + hostile.All}
+		for _, line := range []string{"/invite @", "/remove @"} {
+			m, rec, _ := peopleShell(p)
+			joinLineRun(m, line+sanitize.Ident(p.Name).String())
+			if !m.asking() {
+				t.Fatalf("no question; writes %+v, bar %q", rec.rec, noteText(m))
+			}
+			for what, q := range map[string]string{"question": m.confirm.question, "short": m.confirm.short} {
+				hostile.Check(t, what, q, nil)
+				if !strings.Contains(q, "aaaaa…aaaa") {
+					t.Errorf("%s: not the new cut: %q", what, q)
+				}
+			}
+			step(m, settleTime)
+			keys(m, "y")
+			hostile.Check(t, "waiting", noteText(m), nil)
+		}
+	}
+}
