@@ -195,14 +195,19 @@ the sidebar cursor there, and a second tap signs in to a signed-out server
 the empty input signs in to the first signed-out server).
 
 A tap on a message or an unsent message selects it, and a second tap acts as
-`Enter`. A tap on a gap row or the earlier-messages row selects it and asks
-for its messages, and a second tap asks again, as `Enter` does, while the row
-can load (not the earlier-messages row at the memory limit, nor once a row
-says `not available`). A tap on a failure row (`history unavailable`) selects
-it, for `R` where it offers `R retry`. A tap on a message's reactions shows
-who reacted (the `v` view), a tap on a reply's `↪` quote goes to the quoted
-message, and a tap on `↓ N newer messages` goes to the newest. A tap on the
-input goes back to it.
+`Enter`. A tap on a gap row or the earlier-messages row selects it and asks for
+its messages, and a second tap asks again, as `Enter` does, while the row can
+load (not the earlier-messages row at the memory limit, nor once a row says
+`not available`). A tap on a failure row (`history unavailable`) selects it, for
+`R` where it offers `R retry`. A tap on a message's reactions shows who reacted
+(the `v` view), and a tap on `↓ N newer messages` goes to the newest. A tap on
+the input goes back to it.
+
+A tap on a reply's `↪` quote goes to the quoted message. One in another room you
+have joined is not opened: the bar says `quoted message is in <room>`. It says
+`quoted message not loaded` for one not loaded, one deleted in another room, and
+one in a room you have not joined. A tap on the quote of your own unsent message
+is a tap on that message.
 
 A tap never opens a link. apron-tui takes the mouse, so the terminal's own
 text selection does not work while it does. `Ctrl+Y` (or `/mouse` in the
@@ -407,10 +412,23 @@ question about a code block), and a recalled `/thread Deploy` comes in as
 `Deploy`. `Shift+Enter` and `Alt+Enter` do nothing, and `Ctrl+J` does nothing
 or, where the terminal can't tell it from `Enter`, makes the thread.
 
-The new thread does not link to the message yet. A private room's thread has
-only you in it, as with `/thread`. `t` says why when it can't: `can't start a
-thread from a deleted message`, `not sent yet: no thread can start from it`
-and others.
+The new thread opens replying to the message: the badge says `REPLY → <name>`
+and the bar above the input shows its first line, so your first post quotes it,
+which is the thread's link to it. Nothing is posted by itself. `Esc` drops the
+link and keeps your text, `r` on another message replaces it, and a post or a
+`/command` the server runs carries it and ends it. A command apron-tui runs
+itself (`/topic`, `/invite` and the others) leaves it there; `/leave` ends it
+with the thread. A thread that did not open by itself (you typed or switched
+rooms first) has the link when you open it, until you quit. There is no link if
+the message was deleted before `Enter`, or if you had opened the thread yourself
+and had text, a reply, an edit or a title in it before the server confirmed it.
+A private room's thread gets the link only once the server shows it as private,
+and none if the connection is lost before that. If the server refuses a post
+with the link, `e` on the failed row brings the text and the link back.
+
+A private room's thread has only you in it, as with `/thread`. `t` says why when
+it can't: `can't start a thread from a deleted message`,
+`not sent yet: no thread can start from it` and others.
 
 ### Name and topic: `/rename`, `/topic`
 
@@ -751,11 +769,11 @@ name, such as `/se`): the line break then chooses a row and sends nothing.
 In selection mode, `r` on a message makes what you type a reply to it: the
 badge says `REPLY → <name>`, and a dim bar above the input says `↪ reply to
 <name>: “first line…” (Esc cancels)`. `Enter` sends it, with the quoted line
-under it; a `/command` the server runs carries the reply too, and one
-apron-tui runs itself ends it. `Esc` cancels the reply and keeps the text; a
-second `Esc` enters selection mode. The reply stays with the room's draft when
-you switch rooms and back. `r` on a deleted message says `can't reply to a
-deleted message`.
+under it; a `/command` the server runs carries the reply too, and one apron-tui
+runs itself ends it (but not [a new thread's link](#a-thread-from-a-message-t)).
+`Esc` cancels the reply and keeps the text; a second `Esc` enters selection
+mode. The reply stays with the room's draft when you switch rooms and back. `r`
+on a deleted message says `can't reply to a deleted message`.
 
 ### Editing
 

@@ -46,6 +46,8 @@ type cmdNote struct {
 	room   sanitize.Safe
 	answer cmdAnswer
 	thread bool // a /thread's (M3.7a1)
+	// link: the reply a thread made by `t` opens with (M3.7a4, B2).
+	link *replyDraft
 }
 
 // echoNote is a command that ended, as its room shows it: in memory only,

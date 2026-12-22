@@ -96,21 +96,22 @@ func (m *Shell) threadLine(text string, f []string) tea.Cmd {
 	if !ok || r == nil {
 		return m.say("no room to start a thread in", stWarn)
 	}
-	cmd, _ := m.queueThread(i, r, title, text)
+	cmd, _ := m.queueThread(i, r, title, text, nil) // a typed line has no link (M3.7a4, B1)
 	return cmd
 }
 
 // queueThread is /thread after its title check, for /thread and for Enter in
 // a thread's title (M3.7a2, B8): a thread titled title from room r of
-// server i, line its history entry. It says whether it was queued.
-func (m *Shell) queueThread(i int, r *room, title, line string) (tea.Cmd, bool) {
+// server i, line its history entry, link the reply the thread opens with
+// (M3.7a4; nil for none). It says whether it was queued.
+func (m *Shell) queueThread(i int, r *room, title, line string, link *replyDraft) (tea.Cmd, bool) {
 	s := &m.servers[i]
 	if m.refused(s, gaCreate) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent"), false
 	}
 	parent, private := m.threadParent(i, r)
 	n := client.NewRoom{Parent: parent, Private: private, RoomFields: client.RoomFields{Title: &title}}
-	note := cmdNote{room: m.threadName(i, parent, title), create: true, private: private, thread: true}
+	note := cmdNote{room: m.threadName(i, parent, title), create: true, private: private, thread: true, link: link}
 	return m.queueCreate(i, n, note, line)
 }
 
@@ -120,8 +121,9 @@ func (m *Shell) queueThread(i int, r *room, title, line string) (tea.Cmd, bool) 
 // mode sets them (edit.go). Enter makes the thread through /thread's code,
 // Esc cancels.
 //
-// N12: nothing in the protocol links a thread to a message, and nothing
-// links them here yet (slice M3.7a4 will).
+// N12: nothing in the protocol links a thread to a message; as the web
+// client's, the new thread opens with its input replying to it, so that its
+// first post is the link (slice M3.7a4, docs/briefs/M3.7a4.md).
 
 // titleWidth is the widest prefilled title (B2), in cells.
 const titleWidth = 64
@@ -166,9 +168,11 @@ func (m *Shell) threadKey() tea.Cmd {
 // the draft does, also when the draft and the title are both empty (B18).
 func (m *Shell) openTitle(it *item) {
 	title := m.threadPrefill(it)
+	link := newReplyDraft(it)
+	link.link = true
 	m.userMoved()
 	m.moved = true
-	m.edit = &editDraft{thread: true, room: m.roomName(m.cur.srv, m.cur.id), closed: m.comp.closed, aside: draftState{m.draft, m.back, m.reply, nil}}
+	m.edit = &editDraft{thread: true, room: m.roomName(m.cur.srv, m.cur.id), closed: m.comp.closed, link: link, aside: draftState{m.draft, m.back, m.reply, nil}}
 	m.draft, m.back, m.inTop, m.reply = title, 0, 0, nil
 	m.walk = histWalk{}
 	m.toInput()
@@ -264,7 +268,7 @@ func (m *Shell) createFromTitle() tea.Cmd {
 	// would clear a set-aside draft that reads like it, which comes back
 	// (B9).
 	aside := m.edit.aside
-	cmd, queued := m.queueThread(i, m.roomOf(m.cur), title, "/thread "+title)
+	cmd, queued := m.queueThread(i, m.roomOf(m.cur), title, "/thread "+title, m.threadLink())
 	if !queued {
 		return cmd
 	}
@@ -274,6 +278,23 @@ func (m *Shell) createFromTitle() tea.Cmd {
 	}
 	m.endEdit()
 	return cmd
+}
+
+// threadLink is the link Enter gives the create (M3.7a4, B6): the message
+// as the room in view holds it now, none when it is deleted there, and the
+// copy taken at `t` when the view holds it no more.
+func (m *Shell) threadLink() *replyDraft {
+	r := m.edit.link
+	pm, ok := m.replyPane().viewTarget(r.id)
+	switch {
+	case !ok:
+		return r
+	case pm.deleted:
+		return nil
+	}
+	r = copyTarget(r.id, pm.log, false, &pm.m)
+	r.link = true
+	return r
 }
 
 // threadBar draws the title prompt's bar at width w (B4): `↳ new thread in

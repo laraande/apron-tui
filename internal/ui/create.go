@@ -39,6 +39,7 @@ type pubCheck struct {
 	room string
 	key  uint64
 	name sanitize.Safe // as the texts show it: `#x` as typed, or a thread's full name
+	link *replyDraft   // a `t` thread's link, parked once the row is private (M3.7a4, B5)
 }
 
 // createTitle is the title /create and /create-private take (B1): the rest
@@ -128,8 +129,12 @@ func (m *Shell) roomSetDone(i int, d client.RoomSetDone) tea.Cmd {
 		}
 		return m.say(m.createErrText(i, name, note, d.Err), stWarn)
 	}
-	if d.Room != "" && note.private {
-		m.createChecks = append(m.createChecks, pubCheck{i, d.Room, d.Key, note.room})
+	switch {
+	case d.Room == "":
+	case note.private:
+		m.createChecks = append(m.createChecks, pubCheck{i, d.Room, d.Key, note.room, note.link})
+	default:
+		m.parkLink(roomRef{i, d.Room}, note.link) // M3.7a4, B2: whether or not it opens
 	}
 	if mine && d.Room != "" {
 		f.room, f.replied = d.Room, true
@@ -185,6 +190,7 @@ func (m *Shell) checkCreated() tea.Cmd {
 		}
 		m.createChecks = slices.Delete(m.createChecks, k, k+1)
 		if r.private {
+			m.parkLink(roomRef{c.srv, c.room}, c.link) // M3.7a4, B5
 			continue
 		}
 		if f := m.jf; f != nil && f.create && f.keyed && f.srv == c.srv && f.key == c.key {

@@ -320,8 +320,9 @@ func (m *Shell) sendDraft() tea.Cmd {
 		cmd := m.command(text)
 		if len(m.draft) == 0 {
 			// A local command ran: the line the client took ends the
-			// reply (M3.4a1, B4). A refused one keeps its text.
-			m.reply = nil
+			// reply (M3.4a1, B4), but not a thread's link (M3.7a4, B4).
+			// A refused one keeps its text.
+			m.reply = keptByCommand(m.reply)
 		}
 		return cmd
 	}
@@ -367,6 +368,7 @@ func (m *Shell) sendDraft() tea.Cmd {
 	}
 	m.noteReply(i, key, m.reply)
 	m.accepted(typed)
+	m.reply = nil // a post carries its reply, a thread's link too
 	return nil
 }
 
@@ -383,7 +385,9 @@ func (m *Shell) accepted(typed string) bool {
 		m.pv.moved, m.pv.late = true, false
 	}
 	m.draft, m.back, m.inTop = nil, 0, 0
-	m.reply = nil // a line the client took ends the reply (M3.4a1, B4)
+	// A line the client took ends the reply (M3.4a1, B4), but not a thread's
+	// link (M3.7a4, B4): a post's and a server command's callers end that.
+	m.reply = keptByCommand(m.reply)
 	return saved
 }
 
@@ -530,6 +534,7 @@ func (m *Shell) serverCommand(line string) tea.Cmd {
 	}
 	m.noteReply(i, key, m.reply)
 	saved := m.accepted(line) // B2: saved when queued, also if it fails later
+	m.reply = nil             // the command carries its reply, a thread's link too
 	m.noteCommand(i, key, c, saved)
 	if room == "" {
 		// B9: no row and no echo; the bar says it waits.
