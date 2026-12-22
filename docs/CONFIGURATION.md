@@ -1,6 +1,6 @@
 # Configuration
 
-The settings in `config.toml`, and every file apron-tui reads or writes.
+The settings in `config.toml`, and where apron-tui keeps its files.
 
 ## Settings
 

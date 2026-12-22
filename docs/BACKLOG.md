@@ -996,12 +996,13 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   compatibility"),
   replayed in CI; a hand check of OSC 52 copy (`set-clipboard`), focus
   events (`focus-events`), extended keys (`extended-keys`), mouse, and
-  notifications; README setup lines for those options; possibly detect
+  notifications; setup lines for those options in docs/GUIDE.md;
+  possibly detect
   `$TMUX` to wrap notifications without the setting.
 - **Why later:** agreed 2026-12-03: rex comes first; tmux stays designed
   for but untested until then.
-- **Done when:** the recording is in CI, TERMINALS.md lists tmux, and the
-  README names the tmux options.
+- **Done when:** the recording is in CI, TERMINALS.md lists tmux, and
+  docs/GUIDE.md names the tmux options.
 
 ### Gutter style as a setting
 
@@ -1012,7 +1013,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   checked so that it stays different from the block quote mark `│` (S-M3).
 - **Why later:** the user chose the thin bar for M2.2a and wants to revisit
   it as configuration once the pane is in use (2026-12-03).
-- **Done when:** the option is in `config.toml`, README, and a golden test.
+- **Done when:** the option is in `config.toml`,
+  docs/CONFIGURATION.md, and a golden test.
 
 ### A blank row between the messages of a group
 
@@ -1047,7 +1049,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   one group; a test checks that `itemRows` matches the rows `layoutItems`
   adds for each item, inside a group too (and with the compact setting
   on and off, if chosen); DESIGN §8.1 says so; and the setting, if
-  chosen, is in `config.toml`, README, the Preferences overlay and the
+  chosen, is in `config.toml`, docs/CONFIGURATION.md, the
+  Preferences overlay and the
   starter `config.toml` (DESIGN §8.14).
 
 ### Markdown over 8 KiB, formatted
@@ -1112,7 +1115,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   mockup review (2026-12-04), to refine with feedback and with later
   protocol, server, or extension support.
 - **Done when:** the agreed order is in DESIGN §8.4 with a golden test;
-  any local state follows DESIGN §7.7; README says how to change it.
+  any local state follows DESIGN §7.7; docs/GUIDE.md says how to
+  change it.
 
 ### Rooms you have not joined, in the sidebar
 
@@ -1164,7 +1168,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   holds it.
 - **Done when:** each profile is a binding table that passes the binding
   table test (every action has a binding that always arrives) and the
-  recording-script check; README lists the profiles; a profile is chosen
+  recording-script check; docs/GUIDE.md lists the profiles; a
+  profile is chosen
   in `config.toml`. With bindings in the config comes the `^H` notice of
   DESIGN §8.3: `Ctrl+H` bound to something else, and `^H` arrives for
   Backspace, says so once (moved here from slice M2.3a, 2026-12-08).
@@ -1192,7 +1197,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   with M3.5 to M3.10. The switcher it builds on is M2.2c.
 - **Done when:** the palette lists the commands that work in the current
   context with their bindings, runs one on `Enter`, has golden tests like
-  the switcher's, and README and the help list its key.
+  the switcher's, and docs/GUIDE.md and the help list its key.
 
 ### Open a link in the browser of the device you are looking from
 
@@ -1232,7 +1237,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   a `javascript:` or `file:` link, a `[suspicious link]`, a destination
   such as `--flag`, and an Apron link start nothing; with `BROWSER` unset,
   §9.3 is unchanged (the copy, and a local browser when there is one);
-  with both, only `BROWSER` runs; README, DESIGN §9.3 (Opening) and the
+  with both, only `BROWSER` runs; docs/GUIDE.md, DESIGN §9.3
+  (Opening) and the
   §8.6 `o` row say so; by hand in rex on the Pi, `o` and `Enter` open the
   page on the Mac, also one with `$(…)` in its query (`rex-open` is not
   ours).
@@ -1289,7 +1295,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** the user chose it as an optional extra to the server
   panel (2026-12-04); the panel is merged (#254, with its top section in
   #269), so it is unblocked and waits to be picked.
-- **Done when:** README lists the command; golden tests for one, several,
+- **Done when:** docs/COMMANDS.md lists the command; golden tests
+  for one, several,
   and no servers, and an address with a query printed without it.
 
 ### Start on the defaults when `config.toml` does not load
@@ -1304,7 +1311,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the error at start is clear. Decide with a mockup of how the start
   says it.
 - **Done when:** a test starts on a broken file and checks the defaults,
-  the overlay and its error; README says what happens.
+  the overlay and its error; docs/GUIDE.md says what happens.
 
 ### Browser settings for the sign-in from inside the UI
 
@@ -1326,7 +1333,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   about 25. Its own commit, before the settings; sign-in paths, so the
   conformance run, and `FuzzPasteReader` for the reader.
 - **Done when:** both settings are read and passed to the UI's
-  sign-in, with tests; README lists them.
+  sign-in, with tests; docs/CONFIGURATION.md lists them.
 
 ### A schema for `config.toml`, for editors
 
@@ -1392,7 +1399,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** the defaults are sized for the Pi and nobody has hit
   them; the UI log and the server panel it would use are in place
   (#254), so nothing blocks it.
-- **Done when:** README lists the settings and their bounds; config tests
+- **Done when:** docs/CONFIGURATION.md lists the settings and their
+  bounds; config tests
   for each setting, a value out of bounds, and a missing table (the
   defaults); a test that an eviction reaches the UI log.
 
@@ -2313,7 +2321,8 @@ legacy-safe set (docs/DESIGN.md §8.3).
   opt-out with a notice; whether a random install id in the state
   folder is sent, to count people and not only launches; the backend
   behind the Collector, hosted or self-hosted, and its cost.
-- **Done when:** decided with the user; if built, README says what is
+- **Done when:** decided with the user; if built,
+  docs/CONFIGURATION.md says what is
   sent and how to turn it off, a test shows nothing is sent when it is
   off, a test checks each metric's attribute keys and values against
   the allow-list, and a test shows quitting with an unreachable
@@ -2375,7 +2384,8 @@ legacy-safe set (docs/DESIGN.md §8.3).
   panic in `Update` and in a `client` goroutine is reported; a server
   sending bad frames in a loop is reported once; a leak test seeds a
   server address, hostname, home path, message text, room and user ids
-  and credentials and finds none in a report; and README says what is
+  and credentials and finds none in a report; and
+  docs/CONFIGURATION.md says what is
   sent and how to turn it off.
 
 ## Servers without `rooms`

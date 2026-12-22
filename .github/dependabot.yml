@@ -1,7 +1,8 @@
 # Dependabot: weekly version updates, and a security update as soon as an
 # advisory is published (Settings → Code security: Dependabot alerts and
 # security updates are on). Its pull requests run CI like any other and are
-# merged by hand (MAINTAINING.md).
+# merged by hand (MAINTAINING.md, "Dependency updates and vulnerability
+# scans").
 #
 # Version updates come grouped, one pull request per entry below; security
 # updates are not grouped, so a fix is never held back by its group.

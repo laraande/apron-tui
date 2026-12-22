@@ -11,7 +11,7 @@ Each also answers `--help`.
 | [`apron-tui logout`](#apron-tui-logout) | Removes the stored account and local state of a server. |
 | [`apron-tui check`](#apron-tui-check) | Shows a server's protocol version and capabilities, without signing in. |
 | [`apron-tui keys`](#apron-tui-keys) | Shows what your terminal sends for keys, pastes and the mouse. |
-| [`apron-tui config`](#apron-tui-config) | Creates a `config.toml` that lists every setting, commented out. |
+| [`apron-tui config init`](#apron-tui-config) | Creates a `config.toml` that lists every setting, commented out. |
 
 ## Server addresses
 

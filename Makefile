@@ -1,5 +1,5 @@
-# Short names for the commands in README.md and CLAUDE.md. Each recipe can be
-# run by hand, without make.
+# Short names for the commands in README.md, CONTRIBUTING.md and CLAUDE.md.
+# Each recipe can be run by hand, without make.
 
 # golangci-lint is pinned in lint/go.mod (Dependabot bumps it); it reads
 # .golangci.yml and runs staticcheck among its linters.

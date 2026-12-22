@@ -22,7 +22,8 @@ binary for Linux and macOS.
   messages while it runs, and fetches what you missed from servers that keep
   history.
 - **Careful with what servers send.** Escape sequences and hidden control
-  characters never reach your terminal, and links never open by themselves.
+  characters never reach your terminal, and links in messages never open by
+  themselves.
 - **Scriptable.** `apron-tui tail --json` prints a server's messages as they
   arrive.
 
@@ -56,8 +57,8 @@ Guests can only read there. To post, make an account with a passkey:
 `login` prints a link to open in any browser, and
 [says what to do next](docs/COMMANDS.md#with-a-passkey).
 
-**Your own server:** run `./apron-tui` and type its address, such as
-`chat.example/ws`. To host one, see
+**Your own server:** run `./apron-tui login chat.example/ws` with its address,
+or type `/add-server chat.example/ws` in the app. To host one, see
 [apron-server-go](https://github.com/apron-chat/apron-server-go).
 
 **Raspberry Pi (64-bit):** `make pi` builds `./apron-tui-linux-arm64`.

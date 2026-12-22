@@ -214,7 +214,8 @@ class BriefToPr(unittest.TestCase):
         # Only the entries quoted in the Symptom go; another is a question.
         self.assertIn("nothing else in BACKLOG is removed", fix)
         self.assertIn("is a question, never a removal", fix)
-        for doc in ("docs/DESIGN.md", "NOTES.md", "README.md", "docs/BACKLOG.md"):
+        for doc in ("docs/DESIGN.md", "NOTES.md", "README.md", "docs/GUIDE.md", "docs/COMMANDS.md",
+                    "docs/CONFIGURATION.md", "docs/BACKLOG.md"):
             self.assertIn(doc, fix)
         sl = plain(self.call(self.run_script(SLICE_ARGS, clean(**{"spec review": NONE})), "build")["prompt"])
         self.assertNotIn("Each intended behavior", sl)

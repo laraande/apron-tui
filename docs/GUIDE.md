@@ -72,12 +72,12 @@ The other commands (`login`, `tail`, `check`, ...) are in
 
 ### Opening apron-tui
 
- no command, apron-tui opens the full-screen UI. It connects to every server
-in `servers.toml` that has a stored account (from `login` or `tail --save`),
-and lists each server in the sidebar; a server without an account shows
-`signed out`. A server it cannot connect shows `not connected`, with why in
-the status bar, such as an account file from a newer apron-tui. With no server
-at all, it opens a welcome screen that explains addresses.
+With no command, apron-tui opens the full-screen UI. It connects to every
+server in `servers.toml` that has a stored account (from `login` or `tail
+--save`), and lists each server in the sidebar; a server without an account
+shows `signed out`. A server it cannot connect shows `not connected`, with why
+in the status bar, such as an account file from a newer apron-tui. With no
+server at all, it opens a welcome screen that explains addresses.
 
 ### Signing in
 
@@ -137,8 +137,8 @@ not both fit, the count takes the name's place, never the place of the reason
 or `Ctrl+T now` shown while the server is not connected: the count shows
 beside those when it fits and gives way to them when it does not.
 
-Under 60 columns nothing there names the room: the switcher (`←`) does. Below
-30 columns or 4 rows, only `apron-tui: terminal too small`.
+In that compact layout under 60 columns nothing names the room: the switcher
+(`←`) does. Below 30 columns or 4 rows, only `apron-tui: terminal too small`.
 
 ### The status bar
 
@@ -278,8 +278,8 @@ also opens the room in selection mode.
 
 Apron-tui starts in the room you were in when it last quit, and loads that
 room first. If you have left that room, it starts in the first room of the
-sidebar. A second apron-tui on the same server works, but saves neither, and
-says so.
+sidebar. A second apron-tui on the same server works, but saves neither the
+room nor what you have read, and says so.
 
 ### Joining a room: `/join`
 

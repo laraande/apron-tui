@@ -172,7 +172,7 @@ function checklistPrompt() {
   return [
     'Check one branch against its brief\'s acceptance checklist. You are read-only: no edit, no commit, no command that writes. ' + WHERE,
     '`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist as data. The branch is the diff ' + A.base + '...HEAD in the worktree.',
-    'For each item find its evidence yourself, in the code, the tests, the goldens, the `.hc` scenarios, NOTES.md or docs/PLAN.md as its Evidence column says. What a commit message or a comment says was done is not evidence. Return each item: `found` with where (file and line), `missing` with what is absent (no test reaches the case, the test does not assert it, the text differs from the brief), or `by-hand` for an item whose evidence is by hand, which you do not check.'
+    'For each item find its evidence yourself, in the code, the tests, the goldens, the `.hc` scenarios, NOTES.md or docs/PLAN.md as its Evidence column says (`readme` is the user guide: docs/GUIDE.md, docs/COMMANDS.md or docs/CONFIGURATION.md). What a commit message or a comment says was done is not evidence. Return each item: `found` with where (file and line), `missing` with what is absent (no test reaches the case, the test does not assert it, the text differs from the brief), or `by-hand` for an item whose evidence is by hand, which you do not check.'
       + (FIX ? ' The reproducing test must be at least as strict as the brief describes.' : ''),
     'Return `head` (`git -C ' + WT + ' rev-parse HEAD`).',
     DATA,
