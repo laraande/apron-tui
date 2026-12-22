@@ -220,6 +220,10 @@ type server struct {
 	keep, hi store.LogID
 	up       bool
 
+	// idle is what its session was last handed of the terminal
+	// (unread.go, slice M3.9a); nil before.
+	idle *idleHanded
+
 	// The joined rooms (rooms.go).
 	rooms    map[string]*room
 	listed   bool // a full listing came on this connection
@@ -568,7 +572,13 @@ type Shell struct {
 	focusOut bool
 	// droppedAt: when a paste question closed because its room went
 	// (dropPaste); an answer key right after is swallowed.
-	droppedAt  time.Time
+	droppedAt time.Time
+	// handovers: how many editors and sign-ins were started whose return
+	// was not handled yet (a fast double e queues two editors, which run
+	// one after the other); above 0, nothing is handed to the sessions'
+	// idle reports (unread.go). setIdle takes what would be, in tests.
+	handovers  int
+	setIdle    func(i int, lastInput time.Time, idle, focusOut bool)
 	focusOutAt time.Time
 	lastInput  time.Time
 	chosen     bool
@@ -670,6 +680,7 @@ func (m *Shell) Init() tea.Cmd {
 	m.ticking = true
 	m.nextAsk() // N79: the first listed server to ask about
 	m.attend(nil)
+	m.reportIdle()
 	return tea.Batch(tea.RequestBackgroundColor, m.statusQuery(), m.attendTimer())
 }
 
@@ -731,6 +742,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.saveActive()
 	m.settleInput()
 	m.compSync()
+	m.reportIdle()
 	if t := m.attendTimer(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}

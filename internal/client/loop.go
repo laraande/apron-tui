@@ -198,6 +198,11 @@ type loop struct {
 	acquire sync.WaitGroup
 	listID  string
 	listed  bool
+	// idle is the connection's idle report (idle.go), idleDue the timer of
+	// its wait, which ends at idleAt.
+	idle    idleReport
+	idleDue *time.Timer
+	idleAt  time.Time
 	// updateIgnored: a room_update was ignored on this connection (N161).
 	updateIgnored bool
 	// rl is this connection's one-room relists (relist.go). relisted: the
@@ -477,6 +482,7 @@ func (l *loop) run() error {
 			l.outboxStep()
 			l.relistPump()
 			l.peopleStep()
+			l.idleStep()
 		case f := <-l.s.cmds:
 			f(l)
 			l.evict()
@@ -486,8 +492,11 @@ func (l *loop) run() error {
 			l.outboxStep()
 			l.relistPump()
 			l.peopleStep()
+			l.idleStep()
 		case <-l.s.obPoke:
 			l.outboxStep()
+		case <-l.s.idlePoke:
+			l.idleStep()
 		case <-l.s.watchPoke:
 			l.openWatched()
 			l.relistPump()
@@ -547,6 +556,7 @@ func (l *loop) handle(m any) error {
 	case outboxDueMsg:
 		l.outboxDue(m) // outboxStep follows
 	case cursorDueMsg: // cursorStep follows
+	case idleDueMsg: // idleStep follows
 	case peopleDueMsg:
 		l.peopleTimer = nil
 	case viewDueMsg:
@@ -653,6 +663,7 @@ func (l *loop) applyServer(srv proto.Server) error {
 			l.st.dropMutes()
 		}
 		l.noMutes()
+		l.idleNoStatus()
 		if l.st.statusKnown {
 			l.st.setStatus("", false, l.emit)
 		}
@@ -738,6 +749,9 @@ func (l *loop) stopTimers() {
 	if l.cursorDue != nil {
 		l.cursorDue.Stop()
 	}
+	if l.idleDue != nil {
+		l.idleDue.Stop()
+	}
 	l.stopRelists()
 	if l.peopleTimer != nil {
 		l.peopleTimer.Stop()
@@ -746,7 +760,7 @@ func (l *loop) stopTimers() {
 
 func (l *loop) timeout(id string) error {
 	l.dropTimer(id)
-	if l.muteTimeout(id) || l.statusTimeout(id) || l.commandListTimeout(id) || l.notJoinedTimeout(id) {
+	if l.idleTimeout(id) || l.muteTimeout(id) || l.statusTimeout(id) || l.commandListTimeout(id) || l.notJoinedTimeout(id) {
 		return nil
 	}
 	switch id {
@@ -771,7 +785,7 @@ func (l *loop) timeout(id string) error {
 func (l *loop) reply(call *proto.Call) error {
 	l.dropTimer(call.ID)
 	res, err := call.Result()
-	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.peekReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
+	if l.idleReply(call.ID, err) || l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.peekReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
 	}
 	if l.lateReply(call.ID) {

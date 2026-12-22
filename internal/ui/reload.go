@@ -111,6 +111,7 @@ func (m *Shell) editPrefs() tea.Cmd {
 			this()
 		}
 	}
+	m.handOver()
 	return run(c, func(err error) tea.Msg {
 		undo()
 		return prefsEditedMsg{err, start}
@@ -125,7 +126,7 @@ func (m *Shell) prefsEdited(msg prefsEditedMsg) tea.Cmd {
 	// Preferences still cover the pane until a key closes them. (An
 	// editor in a window of its own, code -w, may have kept the user
 	// elsewhere; Bubble Tea reports no focus while the editor runs.)
-	m.lastInput = m.clock()
+	m.resumed()
 	m.prefsApplied = nil
 	if msg.err != nil {
 		name := "Your editor"

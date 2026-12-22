@@ -28,8 +28,9 @@
    idle_after     15m           [1mconfig.toml[m 
      [2mWithout a key or the mouse for this[m    
      [2mlong, the room on screen is no longer[m  
-     [2mmarked read. A time such as "5m", at[m   
-     [2mmost "24h".[m                            
+     [2mmarked read, and others may see you[m    
+     [2midle. A time such as "5m", at most[m     
+     [2m"24h".[m                                 
                                             
  [1mTyping[m                                     
    return_key     cr                [2mdefault[m 
@@ -55,7 +56,6 @@
      [2mmessage in a room opened at its unread[m 
      [2mline), and e edits a message of yours.[m 
                                             
- [1mDisplay[m                                    
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [m[33mpaused until 18:00[m           
 -- no cursor

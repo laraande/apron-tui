@@ -355,6 +355,14 @@ func TestAttendTimer(t *testing.T) {
 	if m.tickAt.IsZero() == false && !m.tickAt.After(now) {
 		t.Errorf("a stale tick stays: %v", m.tickAt)
 	}
+	// M3.9a: with focus out it also wakes at idle_after since the last
+	// input, once away_after has passed.
+	blurred := now
+	now = now.Add(defaultAwayAfter)
+	feed(m, attendTick{at: m.tickAt})
+	if want := blurred.Add(defaultIdleAfter); !m.tickAt.Equal(want) {
+		t.Errorf("after away: tick at %v, want %v", m.tickAt, want)
+	}
 }
 
 // The status bar's words while not attended fit a phone: shorter forms

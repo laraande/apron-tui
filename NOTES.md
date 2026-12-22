@@ -203,7 +203,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
 | N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
-| N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor` | open, interim; the cursor half answered (M3.8a2, B15: the return sends none); the idle half is M3.9a's |
+| N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle` | closed; decided by the user, 2026-12-22 (M3.8a2, B15; M3.9a, B5): the return reads nothing and sends no cursor; no new idle report while the terminal is handed over |
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI), `TestN110_AnotherAccountReplyNotEchoed` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
@@ -281,6 +281,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N183 | A read cursor with no `from` (§4.6) | upstream | M3 | `TestN183_ServerCursorWithoutFromIgnored` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B6): ignored; observed: aprond sends `from` (N14) |
 | N184 | A read cursor that names no message the room holds, past its newest one included (§4.6) | upstream | M3 | `TestN184_ServerCursorOfUnknownMessageTaken` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B9): taken and saved as it is; aprond refuses one that names no message of the room (read from its code, not observed) |
 | N185 | A read cursor of a user whose chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN185_InvisibleSendsNoCursor` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.8a2, B4): none is sent; `ext:settings` makes it the server's part, open is a server without it; aprond (`b9ca7aa`) relays a cursor to the whole room without looking at the status, and lists `ext:settings` only with a private-room limit: with one, it departs from the extension (read from its code, not observed) |
+| N186 | What a connection that starts unattended reports as `idle` (§4.5.3) | upstream | M3 | `TestN186_FocusOutAtSignInCountsFromLastInput` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9a, B3): the seconds since the last input, also where only focus is out; not observed on a real server |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3544,29 +3545,6 @@ message sent with no caption is left with no text and no embed.
   the Pi). To observe: what the demo does with an emptied message.
 - Design §8.7, §8.12.
 - Tests: none yet (M4).
-### N107. Whether coming back from the editor counts as attention (§4.5.3, §4.6)
-
-The Preferences' `e` (M2.2h2) gives the terminal to an editor. Bubble
-Tea's loop waits while it runs: no key, no focus report and no timer
-reaches the UI, so the attended rule (DESIGN §4.5) cannot follow the
-user meanwhile. An editor in a window of its own (`code -w`) may keep
-the user away the whole time.
-
-- Question (ours): does the editor's return count as input, and what
-  does the client report to the server while the terminal is handed
-  over, once M3 sends `status {idle}` (§4.5.3) and `activity`
-  `read_message_id` (§4.6)?
-- Interim (M2.2h2): the return is input (the terminal is not idle on
-  return), but nothing is read by it: the Preferences still cover the
-  pane, so a room is read only after the key that closes them (N97).
-  Nothing is sent to the server today. M3 decides whether `idle` is sent
-  before handing the terminal over.
-- The cursor half, answered 2026-12-22 (M3.8a2, brief B15): the return
-  sends no `read_message_id`. The idle half is M3.9a's.
-- Code: `internal/ui/reload.go` (`prefsEdited`).
-- Tests: `TestN107_EditorReturnIsInputButReadsNothing`,
-  `TestN107_EditorReturnSendsNoCursor`.
-
 ### N108. Does a save that adds an `upload` embed get `write_url`? (§4.8.2, §4.8.3, §4.4)
 
 §4.8.2: an embed without `embed_id` in a save is new. §4.8.3: "The result
@@ -5411,7 +5389,55 @@ Open, interim. Not seen on a real server; found by reading.
 - Code and tests: `invisible` in `internal/client/cursorsend.go`;
   `TestN185_InvisibleSendsNoCursor`, `TestCursorInvisible`.
 
+### N186. What a connection that starts unattended reports as `idle` (§4.5.3)
+
+- Facts: §4.5.3 says `idle` is "the number of seconds since attention
+  stopped". A client that waits before it reports "SHOULD send the seconds
+  since the last input"; clients "do not wait on a connection that starts
+  unattended", and for that one no other number is named. Servers may push
+  for mentions since the time that `idle` reports (§4.9.3).
+- Question: where the terminal lost focus after the last input, does such
+  a connection report the seconds since the last input, or since the focus
+  left?
+- Interim; the user's choice, 2026-12-22 (M3.9a, brief B3): since the last
+  input, as for every other report.
+- The consequence: last key 250 s ago, focus lost 10 s ago, a reconnect now
+  reports 250. A server may then push a mention of the 240 s between, which
+  was on screen and marked read.
+- Smaller, the same section: §4.5.1 speaks of "a server without `idle`",
+  and nothing says how a client learns that, or what such a server answers.
+  Here a report it refuses is not asked again (brief B7).
+- Code and test: `idleStep` in `internal/client/idle.go`;
+  `TestN186_FocusOutAtSignInCountsFromLastInput`.
+
 ## Closed
+
+### N107. Whether coming back from the editor counts as attention — closed
+
+The Preferences' `e` (M2.2h2) gives the terminal to an editor, and a
+sign-in inside the UI (M2.3) to the sign-in. Bubble Tea's loop waits while
+they run: no key, no focus report and no timer reaches the UI, so the
+attended rule (DESIGN §4.5) cannot follow the user meanwhile. An editor in
+a window of its own (`code -w`) may keep the user away the whole time.
+
+- Question (ours, §4.5.3, §4.6): does the return count as input, and what
+  does the client report to the server while the terminal is handed over,
+  with `status {idle}` (§4.5.3) and `activity` `read_message_id` (§4.6)?
+- Nothing is read by the return: the Preferences still cover the pane, so a
+  room is read only after the key that closes them (N97), and after a
+  sign-in only after the next key.
+- Closed, the cursor half, decided by the user, 2026-12-22 (M3.8a2, brief
+  B15): the return sends no `read_message_id`.
+- Closed, the idle half, decided by the user, 2026-12-22 (M3.9a, briefs B5
+  and B12): no new idle report goes while the terminal is handed over, also
+  by a tick, a server's event or a reconnect; a report owed from before
+  still goes. The return is input: it sends `idle: false` where the server
+  was told idle, and nothing elsewhere.
+- Code: `internal/ui/reload.go` (`prefsEdited`), `internal/ui/signin.go`
+  (`signedIn`), `internal/ui/unread.go` (`reportIdle`, `resumed`).
+- Tests: `TestN107_EditorReturnIsInputButReadsNothing`,
+  `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle`,
+  `TestSignInReturnIsInput`.
 
 ### N122. A failed room marked read past its tip C (§4.3.5, §4.6) — closed
 

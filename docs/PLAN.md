@@ -94,8 +94,8 @@ and adds something the user can run or check.
 | **M3.5** | Edit and delete, moving a message — sliced | Edit and delete your message | done |
 | **M3.6** | Reactions: the `+` picker — sliced | React to a message | done |
 | **M3.7** | Threads: `t`, `/thread` — sliced | Start a thread and post in it | done |
-| **M3.8** | Read cursor sync through `activity` — sliced | Read on the web; the count clears here | in progress |
-| **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | next |
+| **M3.8** | Read cursor sync through `activity` — sliced | Read on the web; the count clears here | done |
+| **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | in progress |
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log`, `/server` — sliced | Copy a message link | next |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
 | **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
@@ -436,7 +436,7 @@ the workflow's tooling (#366), so the result holds however it counts.
 
 Agreed 2026-12-16 (the user), after the M2 review (done, #361), as
 one increment with rows a to o; on 2026-12-18 rows e to o became the
-increments M3.2 to M3.11 (the user; "Planned: M3.9 to M3.11"), so M3.1
+increments M3.2 to M3.11 (the user; "Planned: M3.10 to M3.11"), so M3.1
 holds a to d. Item numbers are those of "Design coverage", M3. Each slice
 is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
 row's scope is its own PR, merged before that slice starts. The
@@ -648,6 +648,36 @@ a thread not joined by its ID only.
 | **a4** thread's link | After a2. A thread made by `t` opens with the input replying to the message it started from (`reply_to` across rooms, spec 3.5.4), as the web client's does, so its first post is the link; the link waits in the thread when it does not open by itself, and stays through apron-tui's own commands; none in a thread that came back public when asked for as private; a tap on the quote of a message in another room says which room (going there: docs/BACKLOG.md); N12's interim answer changes | none of its own | done; brief `docs/briefs/M3.7a4.md` | #566 |
 | **a3** switcher's threads | After a4. `Ctrl+K` lists the threads not joined of the room in view, from a thread the topmost room's (`room_list {parent_room_id, filter:"not_joined", members:true}`, DESIGN §8.4), first under `not joined`, above every server's rooms, with their member counts and state rows of their own, and Enter joins one; `/join` does not look among them; moved from M3.1d, 2026-12-17 | item 14 (a room's threads) | done; brief `docs/briefs/M3.7a3.md`; closes item 14's room's threads | #568 |
 
+### M3.8: read cursor sync
+
+Agreed 2026-12-22 (the user), at the increment's start: M3.8a split into
+two slices, one PR each, in the table's order. a1 takes the cursor the
+server sends, a2 sends yours. No mockup, and no setting: aprond sends
+your cursor to every member of the room, which the spec allows, and the
+guide says so (a2).
+Decisions agreed with the slice list (2026-12-22). a1: counting starts
+at the later of the saved cursor and the server's; in the room in view
+the count clears and the divider stays; a mention that an edit added to
+a message already read (N99) stays until it is drawn here; the `◦` of a
+thread not opened clears when your cursor reaches its newest change.
+a2: only what you read here is sent (a view, `/read`, `/read all`, `m`), never
+a position the client assumed; the first at once, then at most one per room
+per second; what was read offline goes after the reconnect, and what a quit
+left unsent at the next start, only where the server reports an older cursor;
+`/read all` syncs a thread not opened only up to a message held here, and not
+at all with none; in a room whose history failed to load, `/read` and `m` are
+sent, but no read by drawing until it recovers (N122); the return from the
+editor sends nothing (N107, whose idle half is M3.9a's); `/read` stays local
+(N116).
+Both: `reads.log` has a line for each cursor received, sent, and held
+back or dropped, with the reason (DESIGN §4.5 lists the few without a
+line); other users' cursors are not logged there.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a1** cursor received | Your own `read_message_id` from an `activity` notification moves `R` forward and is saved (DESIGN §4.5, spec 4.6); counting starts at the later of the saved cursor and the server's, in rooms and threads: a cursor that comes before the room's first recovery ends starts the count, a later one only moves `R` forward and is saved, also past the newest message; a live message rings all the same; in the room in view the count clears and the divider stays; a mention an edit added to a read message stays until drawn here; a thread's `◦` clears when the cursor reaches its newest change; other users' ignored, and one under an earlier user_id of the account; counts survive a reconnect and a restart; `reads.log` lines | item 11 (the cursor received) [P-n6 (cursors), N14] | done; brief `docs/briefs/M3.8a1.md`; closes item 11 (the cursor received) [P-n6 (cursors), N14] | #570 |
+| **a2** cursor sent | After a1. `activity {room_id, read_message_id}` for what you read here (a view, `/read`, `/read all`, `m`), on a live connection, with `activity` and unless `server.ext.settings.read_cursors` is false, which is read only with `ext:settings` (moved from M3.5a1), and not while `invisible` (N185); the first at once, then at most one per room per second, 20 per second in all; a failed room's reads by viewing held (N122); again after a reconnect or a restart only where the server is behind; a quit does not wait; `/read` stays local and the editor's return sends nothing (N116, N107); the guide's privacy note; `reads.log` lines | item 11 (the cursor sent); item 4 (`ext:settings` ignored without it) [P-m7] | done; brief `docs/briefs/M3.8a2.md`; closes item 11 (the cursor sent) [P-n6 (cursors), N14], item 4 (`ext:settings`) [P-m7] | #574 |
+
 ### Other work
 
 | PR | What landed |
@@ -679,37 +709,27 @@ a thread not joined by its ID only.
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 | #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
 
-## Now: M3.8, read cursor sync
+## Now: M3.9, presence: idle and typing
 
-Agreed 2026-12-22 (the user), at the increment's start: M3.8a split into
-two slices, one PR each, in the table's order. a1 takes the cursor the
-server sends, a2 sends yours. No mockup, and no setting: aprond sends
-your cursor to every member of the room, which the spec allows, and the
-guide says so (a2).
-Decisions agreed with the slice list (2026-12-22). a1: counting starts
-at the later of the saved cursor and the server's; in the room in view
-the count clears and the divider stays; a mention that an edit added to
-a message already read (N99) stays until it is drawn here; the `◦` of a
-thread not opened clears when your cursor reaches its newest change.
-a2: only what you read here is sent (a view, `/read`, `/read all`, `m`), never
-a position the client assumed; the first at once, then at most one per room
-per second; what was read offline goes after the reconnect, and what a quit
-left unsent at the next start, only where the server reports an older cursor;
-`/read all` syncs a thread not opened only up to a message held here, and not
-at all with none; in a room whose history failed to load, `/read` and `m` are
-sent, but no read by drawing until it recovers (N122); the return from the
-editor sends nothing (N107, whose idle half is M3.9a's); `/read` stays local
-(N116).
-Both: `reads.log` has a line for each cursor received, sent, and held
-back or dropped, with the reason (DESIGN §4.5 lists the few without a
-line); other users' cursors are not logged there.
+Agreed 2026-12-22 (the user), at the increment's start: two slices, one
+PR each, in the table's order: a tells the server when you are idle, b
+sends and shows typing. a has no mockup, b starts with one.
+Decisions agreed with the slice list (2026-12-22), for a: only
+`idle_after` without input reports idle, not the loss of focus alone,
+but a new connection that starts with nobody attending is reported at
+once (spec 4.5.3); reported while your status is `invisible` too;
+no new idle report is sent while the editor of the Preferences is open
+(one owed from before still goes), and its return counts as input, and
+so for a sign-in from inside the UI; a report refused with `retry_after`
+is sent after the wait, as things are then; nothing new on screen, and
+no setting: the guide says it.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** cursor received | Your own `read_message_id` from an `activity` notification moves `R` forward and is saved (DESIGN §4.5, spec 4.6); counting starts at the later of the saved cursor and the server's, in rooms and threads: a cursor that comes before the room's first recovery ends starts the count, a later one only moves `R` forward and is saved, also past the newest message; a live message rings all the same; in the room in view the count clears and the divider stays; a mention an edit added to a read message stays until drawn here; a thread's `◦` clears when the cursor reaches its newest change; other users' ignored, and one under an earlier user_id of the account; counts survive a reconnect and a restart; `reads.log` lines | item 11 (the cursor received) [P-n6 (cursors), N14] | done; brief `docs/briefs/M3.8a1.md`; closes item 11 (the cursor received) [P-n6 (cursors), N14] | #570 |
-| **a2** cursor sent | After a1. `activity {room_id, read_message_id}` for what you read here (a view, `/read`, `/read all`, `m`), on a live connection, with `activity` and unless `server.ext.settings.read_cursors` is false, which is read only with `ext:settings` (moved from M3.5a1), and not while `invisible` (N185); the first at once, then at most one per room per second, 20 per second in all; a failed room's reads by viewing held (N122); again after a reconnect or a restart only where the server is behind; a quit does not wait; `/read` stays local and the editor's return sends nothing (N116, N107); the guide's privacy note; `reads.log` lines | item 11 (the cursor sent); item 4 (`ext:settings` ignored without it) [P-m7] | in review; brief `docs/briefs/M3.8a2.md`; closes item 11 (the cursor sent) [P-n6 (cursors), N14], item 4 (`ext:settings`) [P-m7] | #574 |
+| **a** idle status | First commit: refactor #3 (`fitStatus` as a list of parts). With `status`: `status {idle: <seconds since the last input>}` after `idle_after` without input (losing focus alone is not reported), `idle: false` at the next; at once on a new connection that starts unattended; after a `retry_after`, the state as it is then, and after another error or no answer only the next change; no new report while an editor or a sign-in holds the terminal, whose return counts as input, sends `idle: false` only where the server was told idle, and reads nothing (N107); also while `invisible`; `tail` sends none yet; the guide says that others see it. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | in review; brief `docs/briefs/M3.9a.md`; closes item 16 [N107], item 19 (`status.json`'s idle cases) | #578 |
+| **b** typing | After a. Typing sent and shown, never your own echo; shown as a status bar part, the first dropped when narrow; always sent, no setting. Mockup first | item 1 (the typing rows of DESIGN §8.9); [P-n6] (typing echo); item 19 (`core-session.json`'s typing) | planned | |
 
-## Planned: M3.9 to M3.11
+## Planned: M3.10 to M3.11
 
 The rest of M3, agreed 2026-12-16 as rows e to o of M3.1 and made
 increments of their own on 2026-12-18 (the user): one feature each,
@@ -719,13 +739,6 @@ slice list is proposed at its start, and its table moves under
 to its letter (`**a**`). Until then a row is labeled with its full id
 (`**M3.5a**`), which `check_brief.py` reads and the Pages index leaves
 out. Item numbers are those of "Design coverage", M3.
-
-### M3.9: presence: idle and typing
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **M3.9a** idle status | With `status`: `status {idle}` after `idle_after` without input, `idle: false` at the next; coming back from the editor sends `idle: false` and reads nothing (N107). First commit: refactor #3 (`fitStatus` as a list of parts) unless M3.9b came first. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | planned | |
-| **M3.9b** typing | Typing sent and shown, never your own echo; shown as a status bar part, the first dropped when narrow; always sent, no setting. Mockup first | item 1 (the typing rows of DESIGN §8.9); [P-n6] (typing echo); item 19 (`core-session.json`'s typing) | planned | |
 
 ### M3.10: copy and links
 
@@ -924,7 +937,7 @@ places lists each part.
 
 Each done part is tagged with its PR, as in M2's list; the slice each
 open part goes to is in brackets (the slice lists of "Done", "Now" and
-"Planned: M3.9 to M3.11"):
+"Planned: M3.10 to M3.11"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,

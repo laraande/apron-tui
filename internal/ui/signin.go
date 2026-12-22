@@ -168,6 +168,7 @@ func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.C
 	if run == nil {
 		run = tea.Exec
 	}
+	m.handOver()
 	return run(c, func(err error) tea.Msg {
 		return signInDone{i: i, addr: addr, insecure: insecure, add: add, out: c.Outcome(), err: err}
 	})
@@ -177,6 +178,10 @@ func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.C
 // when it signed in.
 func (m *Shell) signedIn(d signInDone) tea.Cmd {
 	m.signing = false
+	// B12: the return is input, but reads no room: that waits for the
+	// next key, as for a room made current on its own (decision 4B).
+	m.resumed()
+	m.chosen = false
 	o := d.out
 	if d.err != nil && o.User == nil && !o.Cancelled && o.Reason == "" {
 		o.Reason = d.err.Error()

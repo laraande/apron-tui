@@ -66,9 +66,9 @@ var fixtureSkips = map[string]string{
 	"history-recovery-failure.json": "docs/DESIGN.md §6.8 row 4: after a failure, resume from the unchanged C",
 	"core-session.json":             "typing (M3.x) and notices state; without rooms, the visible set from messages",
 	"request-errors.json":           "docs/DESIGN.md §6.8 row 6: a failed entry holds its queue, and its command goes to a server without command (N146); TestRequestErrorsSends runs the rest, the edit included",
-	"sign-in.json":                  "users state and the token resume: M2.4 and M3",
+	"sign-in.json":                  "docs/DESIGN.md §6.8 row 1: the listing goes after the auth result, and the fixture expects it behind auth; TestSignInOurOrder runs the rest, but for what M4 keeps of a user",
 	"status-seen.json":              "status, seen, and users state: M4",
-	"status.json":                   "status and mute: M4",
+	"status.json/mute":              "mute operations: M4",
 }
 
 // fixtureIgnored are the state keys a fixture's expectations leave out here,
@@ -131,8 +131,8 @@ type fixtureVariant struct {
 // supportedSteps and supportedState are what the runner can drive and
 // check in this increment.
 var (
-	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true, "editMessage": true, "moveMessage": true, "deleteMessage": true, "react": true, "loadRoom": true, "loadOlder": true}
-	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true, "users": true, "senders": true}
+	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true, "editMessage": true, "moveMessage": true, "deleteMessage": true, "react": true, "loadRoom": true, "loadOlder": true, "idle": true}
+	supportedState = map[string]bool{"mutes": true, "you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true, "users": true, "senders": true}
 )
 
 func TestSessionFixtures(t *testing.T) {
@@ -260,6 +260,9 @@ type fxRun struct {
 	// indexChecks counts the checks of the people index against the
 	// expected members (checkIndex).
 	indexChecks int
+	// idleAt is when the latest idle step ran, and idleSecs its seconds.
+	idleAt   time.Time
+	idleSecs int
 	// loading is the label of each room's loadRoom that waits, older the
 	// label and the coverage before it of each loadOlder that waits.
 	loading map[string]string
@@ -326,7 +329,7 @@ func (r *fxRun) untaken(where string) {
 			r.t.Fatalf("%s: the resume of %s was skipped, but the client sent %s", where, room, f.Raw)
 		}
 	}
-	for _, method := range []string{"auth", "room_list", "history", "message", "command"} {
+	for _, method := range []string{"auth", "room_list", "history", "message", "command", "status"} {
 		if f, ok := r.c.TryTake(method, ""); ok {
 			r.t.Fatalf("%s: no step took %s", where, f.Raw)
 		}
@@ -342,6 +345,8 @@ func (r *fxRun) step(i int) {
 			r.receive(arg)
 		case "request":
 			r.request(i, arg)
+		case "idle":
+			r.idle(arg)
 		case "reply":
 			r.reply(arg)
 		case "disconnect":
@@ -380,6 +385,39 @@ func (r *fxRun) step(i int) {
 			r.check(m, "step "+string(rune('0'+i/10))+string(rune('0'+i%10)))
 		}
 	}
+}
+
+// idle runs an idle step: attention stopped that many seconds ago, or with
+// false somebody attends again (wire README, `idle`).
+func (r *fxRun) idle(arg jsontext.Value) {
+	r.t.Helper()
+	r.idleAt = time.Now()
+	if string(arg) == "false" {
+		r.h.s.SetIdle(r.idleAt, false, false)
+		return
+	}
+	unmarshalT(r.t, arg, &r.idleSecs)
+	r.h.s.SetIdle(r.idleAt.Add(-time.Duration(r.idleSecs)*time.Second), true, false)
+}
+
+// idleRequest takes an idle report whose number is that of the match, up to
+// the whole seconds since the idle step more (wire README, `match.params`).
+func (r *fxRun) idleRequest(c *fakeserver.Conn, as string, want jsontext.Value) {
+	r.t.Helper()
+	var n int
+	unmarshalT(r.t, want, &n)
+	synctest.Wait()
+	f, ok := c.TryTake("status", "")
+	if !ok {
+		r.t.Fatalf("%s: no status request", as)
+	}
+	var got map[string]int
+	unmarshalT(r.t, f.Params, &got)
+	since := int(time.Since(r.idleAt) / time.Second)
+	if len(got) != 1 || got["idle"] < n || got["idle"] > n+since {
+		r.t.Fatalf("%s: %s, want idle %d to %d", as, f.Params, n, n+since)
+	}
+	r.ids[as] = f.ID
 }
 
 // post runs a send operation: the post goes to the outbox, pending until
@@ -751,6 +789,10 @@ func (r *fxRun) request(i int, arg jsontext.Value) {
 	unmarshalT(r.t, arg, &q)
 	params, _ := json.Marshal(q.Match.Params)
 	c := r.conn()
+	if q.Match.Method == "status" && len(q.Match.Params["idle"]) > 0 && q.Match.Params["idle"].Kind() == '0' {
+		r.idleRequest(c, q.As, q.Match.Params["idle"])
+		return
+	}
 	for {
 		synctest.Wait()
 		if f, ok := c.TryTake(q.Match.Method, string(params)); ok {
@@ -978,6 +1020,7 @@ var fixtureUserFields = map[string]bool{"user_id": true, "name": true}
 // state.
 var fixtureIgnoredFields = map[string]string{
 	"avatar": "not kept: kept with the screen that shows it (M4; docs/DESIGN.md §4.3)",
+	"status": "not kept for another user: kept with the member list (M4; docs/DESIGN.md §6.8); yours at a sign-in is TestYourStatusAtSignIn's",
 	"roles":  "not kept: kept with the screen that shows it (M4; docs/DESIGN.md §4.3)",
 	"ext":    "not kept: the client keeps no user's ext (spec 4.13: clients do not have to parse ext)",
 }
@@ -1073,6 +1116,26 @@ func (r *fxRun) state() map[string]any {
 		}
 	})
 	st["users"], st["senders"] = users, senders
+	muted := map[string]any{}
+	done := make(chan struct{})
+	r.h.s.cmds <- func(l *loop) {
+		defer close(done)
+		set := func(key string, until time.Time) {
+			muted[key] = any(true)
+			if !until.IsZero() {
+				muted[key] = "timed"
+			}
+		}
+		m := r.h.s.st.mutes
+		if m.everything != nil {
+			set("", *m.everything)
+		}
+		for room, until := range m.rooms {
+			set(room, until)
+		}
+	}
+	<-done
+	st["mutes"] = muted
 	// A `user` notification's `you` changes your kept name; the sign-in's
 	// object is the state until then (wire README, `you`).
 	if you, ok := r.you.(map[string]any); ok {
@@ -1184,6 +1247,57 @@ func TestReconnectHistoryOurOrder(t *testing.T) {
 				t.Errorf("sign-in %+v", si)
 			}
 		})
+	}
+}
+
+// V-P-10: sign-in is skipped for docs/DESIGN.md §6.8 row 1. The rest of it
+// runs here in our frame order: what a sign-in causes comes after the auth
+// result (§3.2.2) and is taken, and the mutes kept are dropped at the next
+// sign-in (§4.5.4). Left out are the expect before the auth result (we list
+// only after it), the rooms, members and users before the listing result
+// (a user known by a status alone is not kept), and the fields of
+// fixtureIgnoredFields: a user's status, avatar and roles come with the
+// screen that shows them (M4).
+func TestSignInOurOrder(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "protocol", "tests", "fixtures", "wire", "session", "sign-in.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx fixture
+	if err := json.Unmarshal(b, &fx); err != nil {
+		t.Fatal(err)
+	}
+	v := fx.Variants[0]
+	var steps []map[string]jsontext.Value
+	before, unlisted, listed := 0, 0, false
+	for _, st := range v.Steps {
+		if rep, ok := st["reply"]; ok && strings.Contains(string(rep), `"to":"rooms"`) {
+			listed = true
+		}
+		if e, ok := st["expect"]; ok {
+			var m map[string]jsontext.Value
+			unmarshalT(t, e, &m)
+			if string(m["you"]) == "null" {
+				before++
+				continue
+			}
+			if !listed {
+				unlisted++
+				delete(m, "rooms")
+				delete(m, "members")
+				delete(m, "users")
+			}
+			e, _ = json.Marshal(m)
+			st = map[string]jsontext.Value{"expect": e}
+		}
+		steps = append(steps, st)
+	}
+	if before != 1 || unlisted != 1 {
+		t.Fatalf("%d expects before the auth result and %d before the listing, want 1 and 1: the fixture changed", before, unlisted)
+	}
+	v.Steps = steps
+	for _, rpc := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) { runVariant(t, v, fx.Expected, rpc) })
 	}
 }
 
