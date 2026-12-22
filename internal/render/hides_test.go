@@ -590,8 +590,9 @@ func suspicious(after []span) bool {
 // `v` view draws whole (the same test pins the cut; no seed is that long).
 // One more only for text that markdown shows: the URL of a link that opens,
 // or is marked [suspicious link], though it holds a control character
-// (drawnEncoded; the user's decision, 2026-12-21). Text that is drawn as written, having too many table cells,
-// is left out.
+// (drawnEncoded; the user's decision, 2026-12-21). A mention whose @ a URL's
+// user part writes as %40 is drawn, so it counts as shown. Text that is
+// drawn as written, having too many table cells, is left out.
 func FuzzMarkdownHidesNothing(f *testing.F) {
 	for _, s := range []string{
 		"x &#27;]0;&#7; y", "x \x1b]0;\x07 y", "&#x9d;title\nmore \\&#7; end &#x9d;\\&#7; *a*",
@@ -609,7 +610,7 @@ func FuzzMarkdownHidesNothing(f *testing.F) {
 		"[a &#27;_t&#13;b](https://e.example/)", "[a](https://e.example/&#x9d;t&#13;b)", "[r]\n\n[r]: https://x.example/&#27;]0;t&#xD;b",
 		// Controls in the URL of a link that opens or is suspicious (drawnEncoded), and a &#10;
 		// in a destination that is only text.
-		"[](http://000000000#&#X90;00000\x1b0)", "[](http://000000@00#&#X90;00000\x1b0)", "[0](https://0000000#00&#X90;0&#10;)", "[0](https://000000000/&#X90;00000\r)",
+		"[](http://000000000#&#X90;00000\x1b0)", "[](http://000000@00#&#X90;00000\x1b0)", "[](http://000@0/&#X90;#&#10;)", "[0](https://0000000#00&#X90;0&#10;)", "[0](https://000000000/&#X90;00000\r)",
 		"[x](https://e.example/&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d)",
 		"a &#27;]0;t&#13;&#10;b", "a &#27;]0;t\\&#13;b", "a &#27;]0;t&#13;b&#7; c", "a &#x9d;t\\&#13;b\\&#7; c", "a &#27;]0;t&#13;b\r&#27;^u&#13;c",
 	} {
@@ -636,6 +637,9 @@ func FuzzMarkdownHidesNothing(f *testing.F) {
 		}
 		// The ID alone too: a URL's host is drawn without the @ before it.
 		for _, p := range []string{probe, probeID} {
+			if p == probe && strings.Contains(md, "%40"+probeID) {
+				continue // the mention in a URL's user part, all there
+			}
 			if strings.Contains(plain, p) && !strings.Contains(md, p) && strings.Contains(open, p) {
 				t.Errorf("markdown hides what plain text shows: %q\nmarkdown %q\nplain    %q", s, md, plain)
 				break
