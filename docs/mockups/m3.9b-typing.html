@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: who is typing, in the status bar (M3.9b mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a walkthrough of typing in the status bar, the open decisions switchable and each with a pick; same system as the M3.6 page
+   LAYOUT the step; the two terminals (the second with a width slider); the options; Back and Next; then every decision */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;font-weight:700}
+.lede{max-width:72ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.stepbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:28px 0 14px}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.dots button[aria-current=step]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.nav{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.nav:disabled{opacity:.4;cursor:default}
+.nav:focus-visible,.dots button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ask{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:18px}
+.ask .k{font-size:13px;color:var(--mut);margin:0 0 2px;text-transform:uppercase;letter-spacing:.05em}
+.ask p{margin:0;font-size:18px}
+.typed{margin:0 0 12px;font:14px "JetBrains Mono",ui-monospace,monospace;color:var(--mut);min-height:1.5em}
+.typed b{color:var(--ink);background:color-mix(in srgb,var(--acc) 18%,transparent);padding:1px 5px;border-radius:4px}
+.pair{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,72fr);gap:20px;align-items:start}
+@media(max-width:980px){.pair{grid-template-columns:1fr}}
+.col h3{margin:0 0 6px;font-size:15px;font-weight:500;color:var(--mut)}
+.term{--tbg:#16181b;--tfg:#d7dade;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;--red:#e06c75;--sel:#323336;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0;border-radius:10px}
+.term pre{margin:0;padding:0 12px;font:13px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.ln{display:block;height:1.4em;overflow:hidden}
+.note{margin:14px 0 0;font-size:15px;color:var(--mut);max-width:80ch}
+.note b{color:var(--ink);font-weight:500}
+.b{font-weight:700}.f{opacity:.55}.it{font-style:italic}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--yel);color:var(--tbg);font-weight:700}
+.sl{background:var(--sel)}
+.pt{color:var(--acc);font-weight:700}
+.wa{color:var(--yel)}
+.cR{color:var(--red);font-weight:700}.cG{color:var(--grn);font-weight:700}.cC{color:var(--cyn);font-weight:700}.cM{color:var(--mag);font-weight:700}.cY{color:var(--yel);font-weight:700}
+.sum{margin-top:44px;border-top:2px solid var(--ink);padding-top:16px}
+ul.plain{padding-left:20px;max-width:82ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+@media(max-width:980px){.opts{grid-template-columns:1fr}}
+.opts fieldset{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0;padding:10px 14px 14px}
+.opts legend{font-size:14px;font-weight:500;padding:0 4px}
+.opts button{display:block;width:100%;text-align:left;font:inherit;font-size:14px;min-height:40px;padding:6px 10px;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+.opts button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.opts button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.col h3 label{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.col input[type=range]{flex:1 1 140px;accent-color:var(--acc)}
+ol.dec{padding-left:24px;max-width:82ch}
+ol.dec li{margin:14px 0}
+ol.dec p{margin:2px 0}
+.rec{color:var(--ink)}.alt{color:var(--mut);font-size:15px}
+a{color:inherit;text-decoration-color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Who is typing, in the status bar</h1>
+<p class="lede">M3.9b does two things: it tells the others in a room that you are typing, and it shows you when they are. You never see your own. Step through it below; the three open decisions that change the screen can be switched under the terminals, and the slider changes the width.</p>
+<p class="lede"><b>Already agreed (2026-12-22):</b> typing is a part of the status bar and the first dropped when it is narrow; it is always sent, with no setting; your own is never shown, also not from another of your devices.</p>
+
+<div class="stepbar">
+  <button class="nav" id="back" type="button">← Back</button>
+  <div class="dots" id="dots" role="group" aria-label="Steps"></div>
+  <button class="nav" id="next" type="button">Next →</button>
+</div>
+<div class="ask"><p class="k" id="stepk"></p><p id="stepq"></p></div>
+<p class="typed" id="sent"></p>
+<div class="pair">
+  <div class="col"><h3>Phone, 44 columns</h3><div class="term"><pre id="sP"></pre></div></div>
+  <div class="col"><h3><label for="wd"><span id="wl"></span><input id="wd" type="range" min="40" max="120" value="72"></label></h3><div class="term"><pre id="sW"></pre></div></div>
+</div>
+<p class="note" id="note"></p>
+<div class="opts" id="opts"></div>
+
+<section class="sum">
+<h2>Decisions to make</h2>
+<p class="lede">Each has my pick first. 1, 3 and 4 are the switches above.</p>
+<ol class="dec">
+<li><b>The words for three or more.</b>
+<p class="rec">Pick: <b>A</b>, <code>4 people are typing…</code>. One and two are named: <code>Ada is typing…</code>, <code>Ada and Bob are typing…</code>.</p>
+<p class="alt">B: <code>Ada, Bob and 2 others are typing…</code>, what DESIGN 8.9 says now; 33 cells, so it seldom fits. C: <code>Several people are typing…</code>, the web client's words on a wide window (on a phone it counts, as A does).</p></li>
+<li><b>Long names.</b>
+<p class="rec">Pick: a name is cut to 16 cells, <code>Bartholomew-Jam… is typing…</code> (step 6). Names are in the order they started typing.</p>
+<p class="alt">Or: whole, up to the 64 cells other names get; one long name then takes the bar.</p></li>
+<li><b>When it does not fit.</b>
+<p class="rec">Pick: <b>A</b>, shorter words before it is dropped: <code>Ada typing…</code> for one, <code>2 typing…</code> for more, then <code>typing…</code>, then nothing. On a phone that is what makes it visible at all: the full words don't fit beside <code>live · Example Chat</code>.</p>
+<p class="alt">B: the full words or nothing.</p></li>
+<li><b>Typing or the key hint.</b>
+<p class="rec">Pick: <b>A</b>, the hint stays as it is and typing takes the room left. It is the first dropped, as agreed, and the hint doesn't jump each time someone starts or stops.</p>
+<p class="alt">B: typing goes before the hint, the order DESIGN 8.1 lists now; the hint shortens or goes while someone types. Best seen in step 3 at 72 columns, and in step 8.</p></li>
+<li><b>Where it sits, and its look.</b>
+<p class="rec">Pick: last on the left, after the server's name, the unsent count and the pause, so nothing moves when it comes and goes. Dim, with no color for the names and no animation (each frame would be redrawn over a slow link).</p></li>
+<li><b>Threads.</b>
+<p class="rec">Pick: only the room or thread in view, each on its own: in <code>#ops</code> you don't see typing in its threads, and in a thread you don't see the room's (step 9). What you type in a thread is sent for the thread. The web client does the same.</p>
+<p class="alt">Or: the room also says <code>Ada is typing in a thread…</code>. The sidebar gets no typing mark either way.</p></li>
+<li><b>While your status is invisible.</b>
+<p class="rec">Pick: not sent, as your read cursor (N185): it would name you, live, to people who see you as offline. The idle report is different: the server keeps showing you as offline whatever it says. If you turn invisible in the middle of a draft, a stop is sent. You still see others typing.</p>
+<p class="alt">Or: sent, as the web client does; the spec doesn't say.</p></li>
+<li><b>What counts as typing.</b>
+<p class="rec">Pick: a new message or a reply, a paste too, also one that starts with <code>//</code>. Not a command (a single <code>/</code>), a saved draft you come back to until you change it, an edit of an old message, a new thread's title, or a search. An edit brings no new message, which is what ends the sign for the others.</p>
+<p class="alt">Or: edits count too, with a stop when you save or cancel.</p></li>
+<li><b>Under a question or a notice.</b>
+<p class="rec">Pick: a question (<code>y/N</code>) has the bar to itself, as now. Beside a notice, typing shows only where the notice leaves room.</p></li>
+</ol>
+<h2>Not up for a decision</h2>
+<ul class="plain">
+<li>Sent when a draft starts, for 8 seconds, again every 6 seconds while it changes; a stop when you send, clear it or change rooms (DESIGN 8.9).</li>
+<li>Shown for as long as the sender said, at most 30 seconds; it ends at once when they stop or their message arrives, and all of it ends on a disconnect.</li>
+<li>On a server without <code>activity</code> nothing is sent or shown. At most 50 people are kept for a room.</li>
+</ul>
+</section>
+<p class="foot">A hand-written mockup for slice M3.9b, <code>docs/mockups/m3.9b-typing.html</code>. The plan is in <a href="https://github.com/laraande/apron-tui/blob/main/docs/PLAN.md" target="_blank" rel="noopener">docs/PLAN.md</a>, "Now: M3.9". The screens are drawn by a script in this page; names and rooms are made up.</p>
+</div></div>
+
+<script>
+"use strict";
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const wid=s=>[...s].length;            // every character here is one cell
+const cut=(s,w)=>wid(s)<=w?s:[...s].slice(0,Math.max(0,w-1)).join("")+"…";
+function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;const p=cut(t,room);o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
+const H=15,COL={Dave:"cC",Bob:"cR",Ada:"cG",Lars:"cM"};
+const pick={many:"A",narrow:"A",hint:"A"};
+const OPTS=[
+ ["many","1 · Three or more",[["A","4 people are typing…"],["B","Ada, Bob and 2 others are typing…"],["C","Several people are typing…"]]],
+ ["narrow","3 · When it does not fit",[["A","Shorter words, then nothing"],["B","The full words or nothing"]]],
+ ["hint","4 · Typing or the key hint",[["A","The hint stays; typing takes what is left"],["B","Typing first; the hint shortens or goes"]]]];
+
+// the typing part's forms, longest first
+function forms(who){
+  if(!who||!who.length)return[];
+  const n=who.map(x=>cut(x,16)),k=n.length;
+  const full=k===1?n[0]+" is typing…":k===2?n[0]+" and "+n[1]+" are typing…":
+    pick.many==="A"?k+" people are typing…":pick.many==="C"?"Several people are typing…":
+    n[0]+", "+n[1]+" and "+(k-2)+(k===3?" other":" others")+" are typing…";
+  return pick.narrow==="B"?[full]:[full,k===1?n[0]+" typing…":k+" typing…","typing…"];
+}
+function bar(W,o){
+  const mode=o.mode||"INSERT",badge=[" "+mode+" ",mode==="SELECT"?"bs":"bi"];
+  if(o.question){
+    const keys="y yes · n no",q=o.question,used=wid(badge[0])+1+wid(q);
+    const l=[badge,[" ",""],[q,"b wa"]];
+    if(used+2+wid(keys)<=W)l.push([" ".repeat(W-used-wid(keys)),""],[keys,"f"]);
+    return fit(l,W)}
+  const l=[badge];let used=wid(badge[0]),whole=true;
+  const quiet=o.quiet||[],qw=quiet.reduce((a,[t])=>a+3+wid(t),0);
+  const title=" · Example Chat";
+  // what is held for the count and the pause is never given to the state and the name
+  if(used+5+qw<=W){l.push([" live",""]);used+=5}else whole=false;
+  if(whole&&used+wid(title)+qw<=W){l.push([" · ","f"],["Example Chat",""]);used+=wid(title)}else whole=false;
+  for(const[t,c]of quiet){const lead=l.length===1?" ":" · ";l.push([lead,"f"],[t,c]);used+=wid(lead)+wid(t)}
+  const hintFor=u=>(o.hints||HI).find(h=>u+2+wid(h)<=W)||"";
+  const typeFor=room=>!whole?"":forms(o.who).find(f=>3+wid(f)<=room)||"";
+  let hint,ty;
+  if(pick.hint==="A"){hint=hintFor(used);ty=typeFor(W-used-(hint?2+wid(hint):0))}
+  else{ty=typeFor(W-used);hint=hintFor(used+(ty?3+wid(ty):0))}
+  if(ty){l.push([" · ","f"],[ty,"f"]);used+=3+wid(ty)}
+  if(hint)l.push([" ".repeat(W-used-wid(hint)),""],[hint,"f"]);
+  return fit(l,W)}
+function screen(W,o){
+  const SB=W>=90?24:W>=60?14:0,PW=SB?W-SB-3:W,L=[],n=H-(SB?2:3);
+  const P=[];
+  for(const[who,t,text,on]of o.msgs||MSGS){
+    P.push([[who,"b "+(COL[who]||"")+(on?" sl":"")],["  "+t,"f"+(on?" sl":"")]]);
+    P.push([[on?"▶ ":"▏ ",on?"b sl":"f"],[text,on?"sl":""]]);P.push([])}
+  P.pop();while(P.length<n)P.unshift([]);
+  const rows=P.slice(-n).map(l=>fit(l,PW,/ sl$/.test((l[0]||["",""])[1])?"sl":""));
+  if(!SB)L.push(fit([[o.thread?"#ops › Friday’s deploy":"#ops",""],[" · Example Chat · Ctrl+K rooms","f"]],W));
+  const side=["Example Chat","chat.example","","1 #general","2 #ops","  └ Friday’s deploy"],at=o.thread?5:4;
+  for(let i=0;i<n;i++){
+    if(!SB){L.push(rows[i]);continue}
+    const cur=i===at;
+    L.push([...fit([[side[i]||"",cur?"sl":i===1?"f":i===0?"b":""]],SB,cur?"sl":""),[" │ ","f"],...rows[i]])}
+  L.push([[SB?"─".repeat(SB)+"─┴"+"─".repeat(W-SB-2):"─".repeat(W),"f"]]);
+  L.push(fit([["› ","f"],[o.input||"",""],o.mode||o.question?["",""]:["▏","pt"]],W));
+  L.push(bar(W,o));
+  return L}
+const html=L=>L.map(l=>'<span class="ln">'+(l.map(([t,c])=>c?'<span class="'+c+'">'+esc(t)+"</span>":esc(t)).join("")||" ")+"</span>").join("");
+
+const HI=["Esc select · Ctrl+K rooms · Ctrl+Y select text","Esc select · Ctrl+K rooms"];
+const HS=["r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i back","r reply · + react · j/k move · ← rooms · ? help · i back","r reply · + react · ? help · i back","r reply · ? help · i back","? help · i back"];
+const MSGS=[["Dave","10:02","pager handover at 11"],["Bob","10:05","ship it? the checks are green"],["Lars","10:06","give me five minutes"]];
+const MORE=[...MSGS,["Ada","10:08","go ahead, I’m watching the graphs"]];
+const THR=[["Bob","10:05","ship it? the checks are green"],["Dave","10:07","rollback plan is in the doc"]];
+const FOUR=["Ada","Bob","Carol","Dave"];
+const STEPS=[
+ {k:"Nobody types",q:"#ops, at rest.",o:{},n:"The bar as it is today."},
+ {k:"One person",q:"Ada starts a message.",o:{who:["Ada"]},n:"Last on the left, dim. On the phone the full words don't fit, so it is <code>Ada typing…</code> (decision 3)."},
+ {k:"Two people",q:"Bob starts too.",o:{who:["Ada","Bob"]},n:"At 72 columns the key hint and both names don't fit together: with 4A the hint stays and typing is <code>2 typing…</code>; with 4B the names show and the hint goes. Widen it to see both."},
+ {k:"Three or more",q:"Carol and Dave join in.",o:{who:FOUR},n:"Switch decision 1 and move the slider: A fits soonest."},
+ {k:"A message ends it",q:"Ada’s message arrives.",o:{who:["Bob","Carol","Dave"],msgs:MORE},n:"Ada is taken off at once; the others stay until they stop, send, or their time runs out."},
+ {k:"A long name",q:"Bartholomew-James Featherstonehaugh types.",o:{who:["Bartholomew-James Featherstonehaugh"]},n:"Cut to 16 cells (decision 2). On the phone not even that fits, and <code>typing…</code> is left."},
+ {k:"A fuller bar",q:"You have an unsent message, and notifications are paused.",o:{who:["Ada","Bob"],quiet:[["1 unsent",""],["paused until 15:30","wa"]]},n:"Typing comes after both and never pushes either out. On the phone they already take the place of the state and the server's name; typing is dropped before those."},
+ {k:"Selection mode",q:"You press Esc while Ada types.",o:{who:["Ada"],mode:"SELECT",hints:HS,msgs:[MSGS[0],[...MSGS[1],1],MSGS[2]]},n:"The hints are long here. With 4A, typing shows only in what they leave, so it is often dropped in this mode; with 4B it shows and the hint shortens."},
+ {k:"In a thread",q:"You open the thread “Friday’s deploy”. Ada types in #ops, Dave in the thread.",o:{thread:1,who:["Dave"],msgs:THR},n:"Only Dave: Ada's typing is the room's, and shows when you go back there (decision 6)."},
+ {k:"You type",q:"You write a message in #ops.",s:'activity {room_id: "ops", typing: 8}, again every 6 s while the draft changes',o:{input:"on it, two min"},n:"Nothing about you on your own screen. The others see <code>Lars is typing…</code>. A pause of more than 8 seconds lets it run out."},
+ {k:"You type a command",q:"You write /topic …",s:"nothing",o:{input:"/topic Deploys and pagers"},n:"A command is nobody's business until it runs (decision 8)."},
+ {k:"You type while invisible",q:"Your status is Invisible, and you write a message.",s:"nothing",o:{input:"on it, two min",who:["Ada"]},n:"To the others you are offline, and you stay so until the message itself is sent (decision 7). You still see Ada."},
+ {k:"Under a question",q:"You press Ctrl+C with a draft while Ada types.",o:{who:["Ada"],input:"on it, two min",question:"Quit? The draft is lost. y/N"},n:"The question has the bar to itself; typing is back once it is answered (decision 9). The question's words here are only an example."}];
+
+let cur=0;
+function draw(){
+  const s=STEPS[cur],W=+$("wd").value;
+  $("stepk").textContent="Step "+(cur+1)+" · "+s.k;$("stepq").textContent=s.q;
+  $("sent").innerHTML=s.s?"sent to the server: <b>"+esc(s.s)+"</b>":"";
+  $("wl").textContent=(W===72?"Mac, ":"")+W+" columns";
+  $("sP").innerHTML=html(screen(44,s.o));$("sW").innerHTML=html(screen(W,s.o));
+  $("note").innerHTML=s.n;
+  $("back").disabled=cur===0;$("next").disabled=cur===STEPS.length-1;
+  document.querySelectorAll("#dots button").forEach((b,i)=>{if(i===cur)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current")});
+  document.querySelectorAll("#opts button").forEach(b=>b.setAttribute("aria-pressed",String(pick[b.dataset.k]===b.dataset.v)));
+}
+$("dots").innerHTML=STEPS.map((_,i)=>'<button type="button" data-i="'+i+'" aria-label="Step '+(i+1)+'">'+(i+1)+"</button>").join("");
+$("opts").innerHTML=OPTS.map(([k,t,vs])=>"<fieldset><legend>"+esc(t)+"</legend>"+vs.map(([v,l],i)=>'<button type="button" data-k="'+k+'" data-v="'+v+'">'+v+" · "+esc(l)+(i?"":" (my pick)")+"</button>").join("")+"</fieldset>").join("");
+const go=i=>{cur=Math.min(STEPS.length-1,Math.max(0,i));draw()};
+$("back").addEventListener("click",()=>go(cur-1));
+$("next").addEventListener("click",()=>go(cur+1));
+$("dots").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)go(+b.dataset.i)});
+$("opts").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b){pick[b.dataset.k]=b.dataset.v;draw()}});
+$("wd").addEventListener("input",draw);
+document.addEventListener("keydown",ev=>{if(ev.target.closest("input,textarea"))return;if(ev.key==="ArrowRight")go(cur+1);if(ev.key==="ArrowLeft")go(cur-1)});
+draw();
+})();
+</script>
+</body>
+</html>
