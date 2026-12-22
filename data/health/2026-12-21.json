@@ -1,22 +1,22 @@
 {
  "date": "2026-12-21",
- "commit": "82bfcfe90de53b8a2dae3e97c7c50502ebaccb05",
+ "commit": "8ecc6dd2ed15b4401107f1ea8abc153bcf885faf",
  "lines": {
   "ci": 1478,
-  "docs": 51027,
+  "docs": 51499,
   "integration": 1024,
-  "production": 44405,
-  "testdata": 14226,
+  "production": 44809,
+  "testdata": 14661,
   "testinfra": 2687,
-  "tests": 98614,
+  "tests": 100078,
   "tooling": 18643,
   "website": 18543
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 19110,
-   "tests": 40925
+   "code": 19514,
+   "tests": 42389
   },
   {
    "path": "internal/client",
@@ -128,8 +128,8 @@
    "internal/render/links.go:312,317"
   ]
  ],
- "funcs": 2572,
- "avg_cyclo": 5.26,
+ "funcs": 2593,
+ "avg_cyclo": 5.27,
  "hot": [
   {
    "score": 106,
@@ -147,7 +147,7 @@
    "score": 70,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:426"
+   "at": "internal/ui/statusbar.go:421"
   },
   {
    "score": 59,
@@ -277,7 +277,7 @@
   },
   {
    "file": "internal/ui/input.go",
-   "lines": 980
+   "lines": 981
   },
   {
    "file": "internal/client/outbox.go",
