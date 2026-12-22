@@ -47,6 +47,32 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
+### protect-paths.py misses Bash writes before a builder's first edit
+
+- What hurt: the hook learns a builder's worktree from its first Edit or
+  Write. Until then its Bash writes to protected paths there go unseen,
+  and so do all those of a workflow fixer that only uses Bash (the
+  hook's header).
+- Evidence: run wf_a5d283b7-1f4; run wf_8774372c-877 (2026-12-20: the
+  checks' fixer wrote the Makefile and conformance.yml). Each was caught
+  only by the planner's read of the changed paths. Hits: 2.
+- Fix sketch: after a builder's Bash call, the hook also notes each
+  worktree of the repository whose absolute path is in the command, but
+  never one on `main`, and reads it as it reads an edited one.
+- Size: S.
+
+### check_brief.py passes a backticked test that is not red
+
+- What hurt: `rebase.py` takes every backticked test in a fix brief's
+  Reproducing test section as one that must fail. A passing test named
+  there gets through `check_brief.py`, and the branch is refused as
+  `not_red` only in pr-ready, after the build and the reviews.
+- Evidence: pr-ready of #387, and of #415 (the brief named a passing
+  companion test; a brief commit fixed it). Hits: 2.
+- Fix sketch: `check_brief.py` warns that every backticked name in that
+  section must fail.
+- Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -190,11 +216,6 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   2026-12-15: PLAN said #316 before the PR existed). Sketch: a draft PR
   of the brief alone, the red test kept local until pr-ready. Un-parks
   on a second hit or a fix that two sessions take.
-- **protect-paths.py misses Bash writes before a builder's first edit**,
-  so every workflow fixer agent's (the hook's header). Two hits (run
-  wf_a5d283b7-1f4; run wf_8774372c-877, 2026-12-20: the checks' fixer
-  wrote the Makefile and conformance.yml), each caught by the planner's
-  read; un-parks when Now has room.
 - **A merge queue, in an organization.** Needs a GitHub organization;
   un-parks on a red `main` that two PRs broke together.
 - **Trim the per-call context floor (the user decides).** Waits for the
@@ -215,13 +236,6 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   memory index loads too much.
 - **rebase.py reads another branch's ref as the branch on origin.** No
   hit; un-parks on a wrong rebase in a real PR.
-- **check_brief.py passes a backticked test that is not red.** A fix
-  brief's Reproducing test named a passing test in backticks; the
-  check said nothing, and `rebase.py` then refused the branch as
-  `not_red` in pr-ready of #387, and again in pr-ready of #415 (the
-  brief named a passing companion test; a brief commit fixed it;
-  hits: 2). Parked: Now is full; un-parks when Now has room, with
-  check_brief warning that every backticked name there must fail.
 - **A hand-check `post` step can't send markdown.** It posts plain
   text, so a scenario that checks rendered markdown sees the asterisks;
   run wf_073e4024-075 (#418) failed its first hand check on it, and
