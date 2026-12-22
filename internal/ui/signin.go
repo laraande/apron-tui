@@ -629,8 +629,16 @@ func (m *Shell) followListed(i int, ev client.RoomsListed) {
 
 // followState ends the wait when the connection goes live without a
 // room list (see followListed).
-func (m *Shell) followState(i int, ev client.StateChanged) {
-	if m.followsServer(i) && ev.State == client.Live && !m.servers[i].listed {
+func (m *Shell) followState(i int) {
+	if m.followsServer(i) && !m.servers[i].listed {
+		m.following = false
+	}
+}
+
+// endFollowAdded ends the wait for the first room of server i when its
+// session ends for good, the move due or not.
+func (m *Shell) endFollowAdded(i int) {
+	if m.follow == i {
 		m.following = false
 	}
 }
@@ -702,10 +710,11 @@ func (m *Shell) followAdded() {
 	if !m.following {
 		return
 	}
-	if s := m.servers[m.follow]; s.session == nil || s.signedOut || s.state == client.Closed {
-		// Not connected, or its session ended before the move: a later
-		// sign-in from its row does not take the view (B8 is for this
-		// /add-server's session only).
+	if s := m.servers[m.follow]; s.session == nil {
+		// Not connected: a later sign-in from its row does not take the
+		// view (B8 is for this /add-server's session only). A session that
+		// ended signed out or Closed ended the wait already
+		// (endFollowAdded, by sessionWaits).
 		m.following = false
 		return
 	}

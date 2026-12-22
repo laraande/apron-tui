@@ -37,7 +37,8 @@ type joinWait struct {
 	noLine bool
 	// forLive: the line was typed while the connection was up but not
 	// live, so it asked nothing and waits for Live (fix-join-leave-signed-out,
-	// F1, spec 4.2.1); notJoinedEvent leaves it to joinsState.
+	// F1, spec 4.2.1); notJoinedEvent leaves it to joinsState at Live and
+	// to the /join lines' ends in sessionWaits.
 	forLive bool
 }
 
@@ -231,38 +232,35 @@ func (s *server) takeForLive() []joinWait {
 	return waits
 }
 
-// joinsState acts on the lines of server i that wait for Live when it
-// enters st (fix-join-leave-signed-out, F2, F3): Live looks them up again
-// in order, a state that ends the connection ends them as an ask lost to
-// it does. SignedOut and Closed are dropJoins's.
-func (m *Shell) joinsState(i int, st client.State) tea.Cmd {
+// joinsState looks the lines of server i that wait for Live up again, in
+// order, when it is (fix-join-leave-signed-out, F2).
+func (m *Shell) joinsState(i int) tea.Cmd {
 	s := &m.servers[i]
-	switch st {
-	case client.Live:
-		var cmds []tea.Cmd
-		for _, w := range s.takeForLive() {
-			w.forLive = false
-			if cmd, ended := m.joinGatesAgain(i, false, false); ended {
-				cmds = append(cmds, cmd)
-				continue
-			}
-			if cmd, found := m.joinFind(i, w, s.nj); found {
-				cmds = append(cmds, cmd)
-				continue
-			}
-			cmds = append(cmds, m.joinAsk(i, w))
+	var cmds []tea.Cmd
+	for _, w := range s.takeForLive() {
+		w.forLive = false
+		if cmd, ended := m.joinGatesAgain(i, false, false); ended {
+			cmds = append(cmds, cmd)
+			continue
 		}
-		return tea.Batch(cmds...)
-	case client.Idle, client.Connecting, client.Backoff:
-		// F3: as an ask lost to the connection ends (joinEnded), gates
-		// first.
-		var cmds []tea.Cmd
-		for _, w := range s.takeForLive() {
-			cmds = append(cmds, m.joinEnded(i, w, client.NotJoined{Lost: client.LostConnection}))
+		if cmd, found := m.joinFind(i, w, s.nj); found {
+			cmds = append(cmds, cmd)
+			continue
 		}
-		return tea.Batch(cmds...)
+		cmds = append(cmds, m.joinAsk(i, w))
 	}
-	return nil
+	return tea.Batch(cmds...)
+}
+
+// loseForLive ends the lines of server i that wait for Live as an ask
+// lost to the connection ends (joinEnded), gates first
+// (fix-join-leave-signed-out, F3).
+func (m *Shell) loseForLive(i int) tea.Cmd {
+	var cmds []tea.Cmd
+	for _, w := range m.servers[i].takeForLive() {
+		cmds = append(cmds, m.joinEnded(i, w, client.NotJoined{Lost: client.LostConnection}))
+	}
+	return tea.Batch(cmds...)
 }
 
 // joinGatesAgain are the gates of B3 checked again after a line's wait
@@ -284,14 +282,18 @@ func (m *Shell) joinGatesAgain(i int, noRooms, signedOut bool) (cmd tea.Cmd, end
 // endForLive ends the lines of server i that wait for Live because the
 // session is another account's now (F4, B13): nothing is queued, a valid
 // room_id included.
-func (m *Shell) endForLive(i int, reason string) tea.Cmd {
+func (m *Shell) endForLive(i int) tea.Cmd {
 	s := &m.servers[i]
 	var cmds []tea.Cmd
 	for _, w := range s.takeForLive() {
-		cmds = append(cmds, m.say("could not look up "+typedName(w.name).String()+" on "+s.name().String()+": "+reason, stWarn))
+		cmds = append(cmds, m.say("could not look up "+typedName(w.name).String()+" on "+s.name().String()+": "+accountChanged, stWarn))
 	}
 	return tea.Batch(cmds...)
 }
+
+// accountChanged is why a listing could not be had once the session is
+// another account's (B13).
+const accountChanged = "you are signed in as another account now"
 
 // joinNoLookup ends w when the listing could not be had (B5): a name that
 // is a valid room_id is queued as typed, any other warns with the reason.
@@ -318,7 +320,7 @@ func (m *Shell) listingFailure(ev client.NotJoined) string {
 		return "the answer was not understood"
 	case ev.Lost != client.NotLost:
 		if ev.Lost == client.LostAccount {
-			return "you are signed in as another account now" // B13
+			return accountChanged // B13
 		}
 		return "the connection ended before it answered"
 	}
@@ -391,17 +393,31 @@ func (m *Shell) joinEnded(i int, w joinWait, ev client.NotJoined) tea.Cmd {
 	return m.say("no room "+typedName(w.name).String()+" on "+s.name().String()+"; Ctrl+K lists rooms to join", stWarn)
 }
 
-// dropJoins ends the lines of server i that wait for a listing, and
-// forgets the listing kept, when its session ends signed out or is
-// replaced: no other answer comes for them (B5, B3 step 4). A sign-out or
-// a Closed session (B12) says step 4's text for them.
+// dropJoins ends server i's waits when its session is replaced
+// (causeReplaced). With signedOut it ends them all as a sign-out does,
+// which no caller asks for now: event calls endWaits itself.
 func (m *Shell) dropJoins(i int, signedOut bool) tea.Cmd {
+	if signedOut {
+		return m.endWaits(i, causeSignedOut)
+	}
+	return m.endWaits(i, causeReplaced)
+}
+
+// forgetJoins ends the lines of server i that wait for a listing, and
+// forgets the listing kept, with no text: no other answer comes for them
+// (B5, B3 step 4).
+func (m *Shell) forgetJoins(i int) {
+	s := &m.servers[i]
+	s.joins, s.nj, s.njHad = nil, client.NotJoined{}, false
+}
+
+// signOutJoins is forgetJoins for a session that signed out or is Closed
+// (B12), saying step 4's text when a line waited.
+func (m *Shell) signOutJoins(i int) tea.Cmd {
 	s := &m.servers[i]
 	n := len(s.joins)
-	s.joins, s.nj, s.njHad = nil, client.NotJoined{}, false
-	m.dropCreateChecks(i) // M3.2a2, B6
-	m.endJoinFollow(i)    // B9: a sign-out, a closed or replaced session
-	if n == 0 || !signedOut {
+	m.forgetJoins(i)
+	if n == 0 {
 		return nil
 	}
 	return m.sayErr(s.name().String() + " is not signed in: nothing sent")

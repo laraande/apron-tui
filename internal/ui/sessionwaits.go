@@ -1,0 +1,150 @@
+package ui
+
+import (
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/client"
+)
+
+// Six waits of the UI that a change of a server's session ends
+// (docs/briefs/fix-session-state-ends.md), in one list: each says what
+// every cause does to it. What each state allows is gate.go's table.
+// What is none of the causes is not listed, also where it ends one of the
+// six. Among the steps of (*Shell).event that do:
+//   - at Live, the waiting /join lines' lookup and the ends of the two
+//     follows (joinsState, joinState, followState);
+//   - in AwaitServer, SigningIn and Listing, a relist's too, the command
+//     list's ask;
+//   - a server frame without rooms (the join follow) or without the command
+//     capabilities (the command list);
+//   - at SignedIn, a command list kept for another user_id, also when no
+//     previous user is named (cmdList.signedIn);
+//   - a room list with no room, the sign-in follow (followListed);
+//   - the answers: NotJoined (the /join lines), OutboxChanged (the join
+//     follow), CommandList, StatusResult and MuteResult (their asks);
+//   - at Live and at NotJoined, a waiting /join line whose room is joined
+//     by then: while its follow lasts it moves the view there (joinFind,
+//     goTo), and a move to another room ends both follows (userMoved).
+//
+// Nor listed is what the user does, or what Update does after each event
+// (the follows' opens, the create checks' run). The retrying mark of a failure
+// row is no wait of the list: rowsState (states.go) clears it.
+
+// endCause is a change of a server's session that ends waits.
+type endCause int
+
+const (
+	causeLost           endCause = iota // Idle, Connecting or Backoff
+	causeSignedOut                      // SignedOut
+	causeClosed                         // Closed
+	causeAnotherAccount                 // signed in, or told, as another user_id
+	causeRenamed                        // N70: the same account under another user_id
+	causeReplaced                       // a new session takes the old one's place
+	endCauses                           // how many there are
+)
+
+func (c endCause) String() string {
+	return [endCauses]string{"connection lost", "signed out", "closed", "another account", "renamed", "replaced"}[c]
+}
+
+// waitEnd ends one wait of server i for one cause.
+type waitEnd func(m *Shell, i int) tea.Cmd
+
+// keptWait is the end of a cause that leaves a wait alone.
+func keptWait(*Shell, int) tea.Cmd { return nil }
+
+// noText is the end that says nothing and returns no command.
+func noText(end func(*Shell, int)) waitEnd {
+	return func(m *Shell, i int) tea.Cmd {
+		end(m, i)
+		return nil
+	}
+}
+
+type sessionWait struct {
+	name string
+	end  [endCauses]waitEnd
+}
+
+// sessionWaits lists the waits, in the order their ends run, which keeps
+// the status bar's text: the /join lines' is the last said. A function,
+// as the ends call what they like with no initialization cycle. A rule
+// number is of the brief named beside it.
+func sessionWaits() []sessionWait {
+	drop, idle := noText((*Shell).dropCommandList), noText((*Shell).idleCommandList)
+	follow, checks := noText((*Shell).endJoinFollow), noText((*Shell).dropCreateChecks)
+	asks, added := noText((*Shell).endAsking), noText((*Shell).endFollowAdded)
+	return []sessionWait{
+		{"command list", [endCauses]waitEnd{
+			causeLost:           idle,
+			causeSignedOut:      drop, // M3.1c4, B8: sign-out
+			causeClosed:         idle,
+			causeAnotherAccount: drop,
+			causeRenamed:        drop, // M3.1c4, B8
+			causeReplaced:       keptWait,
+		}},
+		{"status and mute asks", [endCauses]waitEnd{
+			causeLost:           keptWait, // its requests are answered Lost or NotLive
+			causeSignedOut:      asks,
+			causeClosed:         asks,
+			causeAnotherAccount: keptWait,
+			causeRenamed:        keptWait,
+			causeReplaced:       keptWait,
+		}},
+		{"sign-in follow", [endCauses]waitEnd{
+			causeLost:           keptWait,
+			causeSignedOut:      added,
+			causeClosed:         added,
+			causeAnotherAccount: keptWait,
+			causeRenamed:        keptWait,
+			causeReplaced:       keptWait, // /add-server starts it, then connects
+		}},
+		{"join follow", [endCauses]waitEnd{
+			causeLost:           noText((*Shell).loseJoinFollow), // M3.1d4, B8
+			causeSignedOut:      follow,                          // M3.1d4, B9
+			causeClosed:         follow,
+			causeAnotherAccount: follow, // M3.1d4, B9: another user_id
+			causeRenamed:        follow, // M3.1d4, B9
+			causeReplaced:       follow,
+		}},
+		{"create checks", [endCauses]waitEnd{ // M3.2a2, B6
+			causeLost:           checks,
+			causeSignedOut:      checks,
+			causeClosed:         checks,
+			causeAnotherAccount: checks,
+			causeRenamed:        checks,
+			causeReplaced:       checks,
+		}},
+		{"/join lines", [endCauses]waitEnd{
+			causeLost:           (*Shell).loseForLive,
+			causeSignedOut:      (*Shell).signOutJoins,
+			causeClosed:         (*Shell).signOutJoins, // M3.1d3, B12
+			causeAnotherAccount: (*Shell).endForLive,   // fix-join-leave-signed-out, F4
+			causeRenamed:        keptWait,              // fix-join-leave-signed-out, F4: an N70 rename keeps the wait
+			causeReplaced:       noText((*Shell).forgetJoins),
+		}},
+	}
+}
+
+// endWaits ends server i's waits for cause c, in the list's order.
+func (m *Shell) endWaits(i int, c endCause) tea.Cmd {
+	var cmds []tea.Cmd
+	for _, w := range sessionWaits() {
+		cmds = append(cmds, w.end[c](m, i))
+	}
+	return tea.Batch(cmds...)
+}
+
+// stateCause is the cause by which state st ends waits; false for a state
+// that ends none.
+func stateCause(st client.State) (endCause, bool) {
+	switch st {
+	case client.Idle, client.Connecting, client.Backoff:
+		return causeLost, true
+	case client.SignedOut:
+		return causeSignedOut, true
+	case client.Closed:
+		return causeClosed, true
+	}
+	return 0, false
+}

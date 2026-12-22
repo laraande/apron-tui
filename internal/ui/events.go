@@ -27,6 +27,9 @@ import (
 //     quiet state;
 //  7. the in-UI sign-in's follow-up (follow…, signin.go).
 //
+// A StateChanged, SignedIn or IdentityChanged that ends the server's
+// waits does so in one step (endWaits, sessionwaits.go).
+//
 // StatusResult, MuteResult, Marked, OutboxChanged and NotJoined each end
 // in one step that returns a command (NotJoined keeps the last listing of
 // the rooms not joined and ends the /join lines that wait for it, join.go).
@@ -53,16 +56,16 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.noticesState(i, ev)
 		m.rowsState(i, ev)
 		m.connState(i, ev)
-		s.cl.onState(ev.State)
-		s.askingEnds(ev.State)
-		m.askingNoticeEnds(i, ev.State)
-		m.followState(i, ev)
-		m.joinState(i, ev)
-		m.createState(i, ev)
-		if ev.State == client.SignedOut || ev.State == client.Closed {
-			return m.dropJoins(i, true) // B12 for Closed
+		switch cause, ends := stateCause(ev.State); {
+		case ends:
+			out = m.endWaits(i, cause)
+		case ev.State == client.Live:
+			m.followState(i)
+			m.joinState(i)
+			out = m.joinsState(i)
+		default: // AwaitServer, SigningIn, Listing: a relist too
+			s.cl.idle() // B6, B7: the next Live asks again
 		}
-		out = m.joinsState(i, ev.State)
 	case client.ServerChanged:
 		m.logServer(i, ev)
 		s.roomsFrame(ev)
@@ -75,9 +78,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.SignedIn:
 		m.logSignedIn(i, ev)
 		if ev.AnotherAccount() {
-			m.endJoinFollow(i)                                                // B9
-			m.dropCreateChecks(i)                                             // M3.2a2, B6
-			out = m.endForLive(i, "you are signed in as another account now") // F4
+			out = m.endWaits(i, causeAnotherAccount)
 		}
 		m.roomsSignedIn(i, ev)
 		m.sideRooms(i, roomless, true)
@@ -88,17 +89,16 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		s.acct = account{scheme: ev.Scheme, id: ev.You.UserID, tokenless: ev.NewIdentity && !ev.TokenIssued, known: true}
 	case client.IdentityChanged:
 		m.logIdentity(i, ev.You.UserID, ev.Previous)
-		m.endJoinFollow(i)    // B9: another user_id
-		m.dropCreateChecks(i) // M3.2a2, B6
-		if !ev.SameAccount {
-			// F4: a §3.3.3 user notification as another account; an N70
-			// rename keeps the wait.
-			out = m.endForLive(i, "you are signed in as another account now")
+		// A §3.3.3 user notification as another account, or an N70
+		// rename.
+		cause := causeAnotherAccount
+		if ev.SameAccount {
+			cause = causeRenamed
 		}
+		out = m.endWaits(i, cause)
 		m.roomsIdentity(i, ev)
 		m.sideRooms(i, roomless, true)
 		m.paneIdentity(i, ev)
-		s.cl.drop()               // c4, B8
 		s.acct.id = ev.You.UserID // B4: the scheme stays
 	case client.YouUpdated:
 		s.you(ev.You)
@@ -207,30 +207,23 @@ func (m *Shell) sideRooms(i int, roomless, changed bool) {
 	}
 }
 
-// askingEnds drops the asking marks of a status and of the mutes when
+// endAsking drops the asking marks of a status and of the mutes when
 // the session ends for good. A request queued as the session signs out
 // gets no result: Run returns and never reads its queue again
 // (docs/briefs/fix-status-asked-at-signout.md). The marks live on the
 // server, which outlives the session, so they would stay until a
 // restart. Closed comes only before the first sign-in, when the gates
-// send nothing, so clearing there is only defensive. A Backoff keeps
-// them: its requests are answered Lost or NotLive.
-func (s *server) askingEnds(st client.State) {
-	if st == client.SignedOut || st == client.Closed {
-		s.askingStatus = false
-		clear(s.askingFor)
-	}
-}
-
-// askingNoticeEnds drops the status bar's asking notice when it names
-// server i and its session ends for good, with the marks (askingEnds):
+// send nothing, so ending there is only defensive. A Backoff keeps them:
+// its requests are answered Lost or NotLive.
+//
+// The status bar's asking notice goes with them when it names server i:
 // no result comes to end it, and the bar shows the sign-out's or the
 // failure's state instead (docs/DESIGN.md §8.14). As a result without
 // the status does, it goes when it names server i at all.
-func (m *Shell) askingNoticeEnds(i int, st client.State) {
-	if st != client.SignedOut && st != client.Closed {
-		return
-	}
+func (m *Shell) endAsking(i int) {
+	s := &m.servers[i]
+	s.askingStatus = false
+	clear(s.askingFor)
 	n := m.notice
 	if n == nil {
 		return

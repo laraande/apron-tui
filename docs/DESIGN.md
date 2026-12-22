@@ -3862,6 +3862,17 @@ and `/reconnect` (Backoff only), the sign-in (`Enter` on a signed-out row,
 `/add-server`) and the loads of a page (D§6.4; BACKLOG, "A page load after a
 closed session goes to that session").
 
+How a lost, ended or replaced session, or a change of its account, ends six
+waits of the UI is one list in `internal/ui/sessionwaits.go`: for each wait
+(the `/join` lines, the follow of a `/join` or a create, the create checks,
+the command list, the status and mute asks, the sign-in's follow) it says
+what each cause does, `kept` included. Other events end some of the six too,
+in steps of their own, such as a server frame without `rooms` (the join's
+follow) or a first room list with no room (the sign-in's); that file's header
+names them. What else such a change ends is not in the list: a sign-out or
+another account also drops the server's panes (`pane.go`), and `states.go`
+clears the `retrying` mark of a failure row.
+
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
 | `Enter` sends | `message {room_id, body:{text, format:"markdown", mentions?}, reply_to?}` (§3.5.1). Through the outbox (D§5.4). Confirmed by the result's `message_id`; shown when the broadcast arrives. Signed out, or a session that ended (`Closed`): `<server> is not signed in: nothing sent`, the draft kept and not saved; offline or before the first sign-in it is queued. | - | - |

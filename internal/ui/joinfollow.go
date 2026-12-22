@@ -121,30 +121,34 @@ func (m *Shell) editEndsJoinFollow(msg tea.Msg, was []rune, before *joinFollow) 
 	}
 }
 
-// joinState ends an answered follow when the connection ends with the
-// room not a row then (B8): the row's state at the disconnect counts, not
-// at the answer. A row there keeps the follow, as its open waits only for
-// an overlay (B5), until the reconnect is live: a room list then without
-// the row ends it. A relist on a connection that stays up (Listing, then
+// loseJoinFollow ends an answered follow of server i when the connection
+// ends with the room not a row then (B8): the row's state at the
+// disconnect counts, not at the answer. A row there keeps the follow, as
+// its open waits only for an overlay (B5), until the reconnect is live
+// (joinState). A relist on a connection that stays up (Listing, then
 // Live) is no end (found by the second code review).
-func (m *Shell) joinState(i int, ev client.StateChanged) {
+func (m *Shell) loseJoinFollow(i int) {
 	f := m.jf
 	if f == nil || f.srv != i || !f.replied {
 		return
 	}
-	row := m.index(roomRef{i, f.room}) >= 0
-	switch ev.State {
-	case client.Idle, client.Connecting, client.Backoff, client.SignedOut, client.Closed:
-		if !row {
-			m.endFollow()
-		}
-		f.dropped = true
-	case client.Live:
-		if f.dropped && !row {
-			m.endFollow()
-		}
-		f.dropped = false
+	if m.index(roomRef{i, f.room}) < 0 {
+		m.endFollow()
 	}
+	f.dropped = true
+}
+
+// joinState ends a follow the lost connection kept when server i is live
+// again with a room list that lacks its row (B8).
+func (m *Shell) joinState(i int) {
+	f := m.jf
+	if f == nil || f.srv != i || !f.replied {
+		return
+	}
+	if f.dropped && m.index(roomRef{i, f.room}) < 0 {
+		m.endFollow()
+	}
+	f.dropped = false
 }
 
 // joinOutbox ends the follow when its entry was discarded (B9): in server

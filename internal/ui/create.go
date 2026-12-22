@@ -182,16 +182,8 @@ func (m *Shell) checkCreated() tea.Cmd {
 }
 
 // dropCreateChecks ends server i's checks with no text (B6): the
-// connection, the session or the account ended before the row came.
+// connection, the session or the account ended before the row came, as
+// an answered follow ends.
 func (m *Shell) dropCreateChecks(i int) {
 	m.createChecks = slices.DeleteFunc(m.createChecks, func(c pubCheck) bool { return c.srv == i })
-}
-
-// createState ends server i's checks, with no text, when the connection
-// ends with the row not there (B6): as joinState ends an answered follow.
-func (m *Shell) createState(i int, ev client.StateChanged) {
-	switch ev.State {
-	case client.Idle, client.Connecting, client.Backoff, client.SignedOut, client.Closed:
-		m.dropCreateChecks(i)
-	}
 }
