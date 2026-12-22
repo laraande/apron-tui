@@ -356,7 +356,7 @@ func TestTodayLink(t *testing.T) {
 			t.Fatal(err)
 		}
 		h := string(out)
-		h = h[strings.Index(h, `<span class="tag">Today</span>`):]
+		h = h[strings.Index(h, `<h2>Today <small>`):]
 		h = h[:strings.Index(h, "</h2>")]
 		if got := strings.Contains(h, `href="journal/`+j.Today.Date.Format("2006-01")+`.html#`); got != c.link {
 			t.Errorf("%s: today's heading %q, link %v want %v", c.now, h, got, c.link)

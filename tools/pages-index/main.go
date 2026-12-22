@@ -1,6 +1,7 @@
 // Command pages-index writes the front pages of the GitHub Pages site
-// (published by .github/workflows/pages.yml): index.html, the project
-// journal, today first and then the days before it, built from GitHub's
+// (published by .github/workflows/pages.yml): index.html, links to
+// the site's reports and then the project journal, today first and then the
+// days before it, a line each that opens, built from GitHub's
 // pull requests and workflow runs and the notes in docs/journal, with a
 // page per month in journal/ that has each of its days in full; and
 // plan.html, every increment of docs/PLAN.md with its status, pull
@@ -13,7 +14,7 @@
 // the maintainer's machine and `make roi` adds to the site's data/roi
 // (no data, no page); and on main, a link to the hand checks
 // that tools/handcheck publishes under handcheck/, when there are some.
-// Every page has a breadcrumb trail, and the site's copy of each mockup gets
+// Every page but the site's front page has a breadcrumb trail, and the site's copy of each mockup gets
 // one as a bar after <body> (the files in docs/mockups are left as they
 // are). It is repo tooling, not part of apron-tui.
 //

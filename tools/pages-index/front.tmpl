@@ -1,0 +1,105 @@
+{{/* The styles of the pages that fold (the front page and the plan), after
+     the site's, and the front page's parts. */}}
+{{- define "foldstyle"}}<style>
+.wrap{max-width:1120px;padding:20px max(4vw,16px) 48px}
+.top{flex-wrap:nowrap;margin-bottom:14px}
+.top h1{font-size:28px}
+.reports{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:22px}
+.reports a{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;display:flex;flex-direction:column}
+.reports a:hover{border-color:var(--acc)}
+.reports span{font-size:15px;font-weight:600}
+.reports b{font-size:21px;line-height:1.3;font-variant-numeric:tabular-nums}
+.reports small{font-size:13px;line-height:1.3;color:var(--mut)}
+.cols{grid-template-columns:minmax(0,1fr) 300px;gap:32px}
+.cols>main{grid-column:1;grid-row:1}
+.cols>aside{grid-column:2;grid-row:1}
+main>h2{font-size:19px;margin:0 0 6px}
+h2 small{font-size:15px;font-weight:400;color:var(--mut);margin-left:6px}
+.steps{list-style:none;padding:0;font-size:15px}
+aside .steps{padding:0}
+.steps>li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--line)}
+.steps>li>span{min-width:0}
+.steps .st{flex:none;color:var(--mut);white-space:nowrap}
+.steps .st.now{color:light-dark(#b23c00,#ff7a3d);font-weight:600}
+.open{list-style:none;padding:0;font-size:15px}
+aside .open{padding:0;margin-top:10px}
+.next h2{margin-top:16px}
+.next .steps>li{justify-content:flex-start}
+.next .id{min-width:3em;flex:none}
+.today{border:2px solid var(--acc);border-radius:12px;background:var(--card);padding:14px 16px 4px;margin-bottom:26px}
+.today h2{font-size:19px;margin:0 0 6px}
+.sum{margin:0 0 8px}
+.sum b{font-size:21px}
+.bar{display:flex;gap:2px;height:8px;margin-bottom:8px}
+.bar i{border-radius:2px}
+.bar .plan{background:var(--acc)}.bar .fix{background:var(--mut)}.bar .rest{background:var(--line)}
+.d,.g{margin:0;border-top:1px solid var(--line);font-size:15px}
+.d>summary,.g>summary{color:inherit;list-style:none;display:flex;align-items:center;gap:10px;min-height:44px}
+.d>summary::-webkit-details-marker,.g>summary::-webkit-details-marker{display:none}
+.d>summary::after,.g>summary::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none;margin:0 4px 0 2px}
+.d[open]>summary::after,.g[open]>summary::after{transform:rotate(45deg)}
+summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.g>summary>span:first-child{flex:1}
+.g>summary .n,.d>summary .n{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums}
+.g>div{padding-bottom:12px}
+.g p{margin:4px 0}
+.g div>ul{margin:0;padding-left:18px}
+.g .list{list-style:none;padding:0;display:grid;gap:7px}
+.list li{padding-left:3.2em;text-indent:-3.2em}
+.list a{display:inline-block;min-width:3.2em;text-indent:0;color:var(--mut);font-variant-numeric:tabular-nums}
+.d>div{padding:0 0 10px 14px}
+.when{font-weight:600;min-width:6.2em;flex:none}
+.what{flex:1;color:var(--mut)}
+.narrow{max-width:820px}
+.narrow .bar{margin-bottom:18px}
+.narrow main>h2{margin:26px 0 6px}
+.narrow .what{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.narrow .when{min-width:3.4em}
+.narrow .steps{margin:8px 0}
+.narrow .steps>li{justify-content:flex-start;padding:7px 0}
+.narrow .steps .id{min-width:2em}
+.narrow .steps .st{margin-left:auto}
+.sl a{margin-left:6px}
+.sl ul{margin:4px 0;padding-left:18px}
+.scope{margin:4px 0 8px;color:var(--mut);font-size:15px}
+.old{list-style:none;padding:0;margin:0;font-size:14px}
+.old li{padding:6px 0;border-top:1px solid var(--line)}
+.more{font-size:14px;margin:8px 0}
+.about{font-size:14px;margin:28px 0 0;max-width:70ch}
+@media(max-width:900px){.cols{display:block}.next{display:none}}
+@media(max-width:560px){
+.reports{grid-template-columns:repeat(3,minmax(0,1fr))}
+.reports b,.reports small{display:none}
+.reports a{padding:6px;min-height:46px;align-items:center;justify-content:center;text-align:center}
+.reports span{font-size:14px}
+.d>summary{gap:6px}.when{min-width:5.4em}.what{font-size:14px}
+}
+</style>{{end}}
+{{- /* A list of pull requests: []DayPR. */}}
+{{- define "prlist"}}<ul class="list">{{range .}}<li><a href="{{prurl .Num}}">#{{.Num}}</a>{{if .Inc}} <span class="id">{{.Inc}}</span>{{end}} {{.What}}</li>{{end}}</ul>{{end}}
+{{- /* The rest of a day after its merged pull requests, in groups that open. */}}
+{{- define "dayrest"}}
+ {{- if .Decisions}}
+ <details class="g"><summary><span>Decisions</span><span class="n">{{len .Decisions}}</span></summary><div><ul>{{range .Decisions}}<li>{{inline .Text}}</li>{{end}}</ul></div></details>
+ {{- end}}
+ {{- if .Opened}}
+ <details class="g"><summary><span>Opened, not merged that day</span><span class="n">{{len .Opened}}</span></summary><div>{{template "prlist" .Opened}}</div></details>
+ {{- end}}
+ {{- if .Reviews}}
+ <details class="g"><summary><span>What reviews found</span><span class="n">{{len .Reviews}} PR{{if ne (len .Reviews) 1}}s{{end}}</span></summary><div>{{range .Reviews}}
+  <p><a href="{{prurl .Num}}">#{{.Num}}</a></p><ul>{{range .Lines}}<li>{{inline .}}</li>{{end}}</ul>{{end}}</div></details>
+ {{- end}}
+ {{- if .CI}}
+ <details class="g"><summary><span>Checks</span><span class="n">{{with .Failures}}<span class="bad">{{.}} failed</span>{{else}}none failed{{end}}</span></summary><div>
+  {{- range .CI}}
+  <p><strong>{{.Name}}</strong> {{template "runs" .}}</p>
+  {{- end}}</div></details>
+ {{- end}}
+ {{- if .Notes}}
+ <details class="g"><summary><span>Note{{if ne (len .Notes) 1}}s{{end}}: {{range $i, $n := .Notes}}{{if $i}}, {{end}}{{$n.Title}}{{end}}</span></summary><div>{{range .Notes}}{{template "note" .}}{{end}}</div></details>
+ {{- end}}
+ {{- if .Merged}}
+ <p class="more">Open to merge: median {{dur .MergeMed}}, longest {{dur .MergeMax}} (<a href="{{prurl .MaxNum}}">#{{.MaxNum}}</a>)</p>
+ {{- end}}
+ <p class="more"><a href="{{.Href}}">This day in the archive</a></p>
+{{- end}}

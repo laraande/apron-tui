@@ -6,17 +6,19 @@ are not part of apron-tui.
 - `pages-index`: the front pages of the GitHub Pages site (run by
   `.github/workflows/pages.yml`): the project journal, from GitHub's pull
   requests and workflow runs and the notes in `docs/journal` (the front
-  page has the last week in full, and a page a month under `journal/`
-  keeps every day in full); the plan,
-  from `docs/PLAN.md`; the list of every mockup in `docs/mockups`; and
+  page links the site's reports first, then has today, a line for each
+  of the last days that opens, and a line a month for the older ones; a
+  page a month under `journal/` keeps every day in full); the plan,
+  from `docs/PLAN.md` (what is in progress, next and done, a line an
+  increment that opens); the list of every mockup in `docs/mockups`; and
   on `main`, the repo's health page (`health.html`, from the numbers
   `repo-health` measures each day, kept on the site under
   `data/health/`) with a page for each review in `docs/health`, and
   the tooling ROI page (`roi.html`, from the days' numbers `roi`
   measures, kept on the site under `data/roi/`).
-  Each page has a breadcrumb trail, and the site's copy of each mockup
-  gets one as a bar after `<body>`; the files in `docs/mockups` are left
-  as they are.
+  Each page but the site's own front page (a preview's has one) has a
+  breadcrumb trail, and the site's copy of each mockup gets one as a bar
+  after `<body>`; the files in `docs/mockups` are left as they are.
 
 - `handcheck`: plays a hand-check scenario (`handcheck/README.md`): it
   builds the client and a pinned server, starts the server empty, sets up

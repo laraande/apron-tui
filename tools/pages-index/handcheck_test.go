@@ -46,7 +46,7 @@ func TestJournalLinksHandChecks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := strings.Contains(string(out), `<a href="handcheck/">All published hand checks →</a>`); got != has {
+		if got := strings.Contains(string(out), `<a href="handcheck/"><span>Hand checks</span>`); got != has {
 			t.Errorf("HandChecks %v: link %v", has, got)
 		}
 	}
