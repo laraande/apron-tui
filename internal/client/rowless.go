@@ -121,7 +121,7 @@ func (l *loop) adopt(id string) bool {
 	l.store.SetRowless(id, false)
 	was := l.st.wasDropped(id) // a dropped room is no join
 	l.st.side.undrop(id)
-	l.st.side.nj.joined(id) // B5
+	l.st.side.offerGone(id) // B5
 	l.st.noteListed(id)
 	l.st.markRecord(id) // N96
 	if l.st.readsListed && !l.isThread(id) && !was {

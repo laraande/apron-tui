@@ -267,6 +267,17 @@ count when the server sends one: `Enter` on one joins it and opens it, unless
 you type or move to another room first (a join the server never takes says
 `join #ops failed: <why>`). `Esc` or `Ctrl+K` closes it.
 
+The threads you have not joined of the room you are in (from a thread, of
+its room) are listed first under `not joined`, as `#General › Deploy`, or as
+`#Deploy` when you are not in the room; `Enter` joins one and opens it in the
+same way. Until the server answers, the list says `asking for threads…`, or
+shows the last answer for that room if apron-tui still has it. When the server
+gives no list, it says `threads not available: <why>`. Past 500, `and N more
+threads` shows while nothing is typed. The list may leave threads out: a
+server may name only the most recently active ones, and private threads are
+listed only if the server shows them to you. Threads of other rooms are not
+listed.
+
 ### The sidebar cursor
 
 In selection mode, `←` (or `h`) puts a `▶` in the sidebar, on the current
@@ -333,7 +344,9 @@ it up, `/join #ops failed: <why>; it is in the input history`. A name with no
 spaces that no room has is joined as a room ID, as typed, and the server says
 whether it has one (`could not join #opps: <why>`); the list of rooms you have
 not joined may be cut short without saying so, so a room it lacks, a thread
-you have not joined among them, is joined by its ID.
+you have not joined among them, is joined by its ID. `/join` does not look
+for a thread by its title: join one from the switcher (`Ctrl+K`, in its
+room), or by its ID.
 
 If you signed in as another account while it waited for the list, nothing is
 queued, a valid ID included, and the bar says `could not look up #ops on

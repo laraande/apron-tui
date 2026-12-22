@@ -22,6 +22,7 @@ import (
 //   - a room list with no room, the sign-in follow (followListed);
 //   - the answers: NotJoined (the /join lines), OutboxChanged (the join
 //     follow), CommandList, StatusResult and MuteResult (their asks);
+//     RoomThreads ends none;
 //   - at Live and at NotJoined, a waiting /join line whose room is joined
 //     by then: while its follow lasts it moves the view there (joinFind,
 //     goTo), and a move to another room ends both follows (userMoved).

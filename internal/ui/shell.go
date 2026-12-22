@@ -231,6 +231,9 @@ type server struct {
 	// njHad: an answer came on this session, so a new ask's wait shows
 	// the last one (slice M3.1d5, B5).
 	njHad bool
+	// threads is the last snapshot of the threads not joined of the room
+	// this server was last asked about (slice M3.7a3, B8).
+	threads client.RoomThreads
 	// hasCommand: the latest server frame has the command capability;
 	// hasCommandKnown: this run had a server frame (slice M3.1b2, B7, B8).
 	hasCommand, hasCommandKnown bool
@@ -431,8 +434,10 @@ type Shell struct {
 	// its result (endFollow), said at the end of the same update (B5).
 	createdSay   string
 	askNotJoined func(i int) bool
-	discard      func(i int, key uint64) (client.OutboxEntry, bool)
-	retrySend    func(i int, key uint64)
+	// askThreads stands in for the session's AskThreads (slice M3.7a3).
+	askThreads func(i int, parent string) bool
+	discard    func(i int, key uint64) (client.OutboxEntry, bool)
+	retrySend  func(i int, key uint64)
 	// outTicking: an outTickMsg is on its way (outbox.go).
 	outTicking bool
 	// loadPage asks for a page in place of the sessions, in tests;
@@ -480,7 +485,13 @@ type Shell struct {
 	// bound (slice M3.1d5, B1, B6, B8). switchDrawn is the room the last
 	// frame drew the ▶ on (switchDrawnAny: one was), when switchSeen: a
 	// frame since the user's last key; Enter goes there (B8, B11).
-	switchAt       switchKey
+	switchAt switchKey
+	// switchThreads is the room whose threads the open switcher lists, by
+	// server and room ID, fixed when it opened ("" for none; slice M3.7a3,
+	// B7), and threadsUnsent that its ask found the session's queue full
+	// (B6).
+	switchThreads  roomRef
+	threadsUnsent  bool
 	switchKeyed    bool
 	switchMatched  int
 	switchDrawn    switchKey

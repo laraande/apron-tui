@@ -33,6 +33,8 @@ import (
 // StatusResult, MuteResult, Marked, OutboxChanged and NotJoined each end
 // in one step that returns a command (NotJoined keeps the last listing of
 // the rooms not joined and ends the /join lines that wait for it, join.go).
+// RoomThreads is only kept, for the switcher (switcher.go); no /join line
+// waits for it.
 // An event without a case (CheckpointMoved, UserRemoved, RoomRestarted)
 // changes nothing on screen: a restarted room's saved cursor is its
 // session's to forget (D-M1), and its view and Unread follow.
@@ -71,6 +73,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		s.roomsFrame(ev)
 		if !s.hasRooms {
 			m.endJoinFollow(i) // B9: a frame without rooms
+			m.forgetUnsent(i)  // slice M3.7a3, B6
 		}
 		s.heardOn()
 		m.rowsServer(i, ev)
@@ -177,6 +180,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		return m.outboxEvent(i, ev)
 	case client.NotJoined:
 		return m.notJoinedEvent(i, ev)
+	case client.RoomThreads:
+		m.threadsEvent(i, ev)
 	case client.PeopleIndexed:
 		// M3.3a2, B12: nothing to keep here; the compSync and the draw
 		// that follow every message read the new index, so an open `@`

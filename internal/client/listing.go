@@ -70,7 +70,7 @@ func (l *loop) applyList(res jsontext.Value) error {
 	}
 	// a room the listing leaves without a row is joined, so not one
 	// the server still offers; the rooms dropped before are named again.
-	l.st.side.nj.joined(noRow...)
+	l.st.side.offerGone(noRow...)
 	// the dropped rooms are named again, and a dropped one this
 	// listing keeps reads as first listed, not as joined while running.
 	wasDropped := l.st.droppedPred(true)
