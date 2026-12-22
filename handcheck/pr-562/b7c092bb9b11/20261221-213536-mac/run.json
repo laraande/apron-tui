@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 562,
+  "head": "b7c092bb9b11b9e0a9a8441d31ce599557c4dc00",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "8942e65fbc007e52992cf5a51312184af7e92ae0",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-21T21:35:36-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.7a2.hc",
+      "sha256": "321c7040327b5d79bfda5043b426127ffa0784ad9f85b1d8852006e1662408f9",
+      "checks": [
+        {
+          "label": "t on bob's message: the badge says THREAD, the bar names the room, and the title is the message's first line",
+          "result": "pass"
+        },
+        {
+          "label": "Esc cancels and the draft comes back",
+          "result": "pass"
+        },
+        {
+          "label": "t and Enter makes the thread and opens it, nested under its room",
+          "result": "pass"
+        },
+        {
+          "label": "t on a deleted message says so",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=562",
+  "published_by": "laraande"
+}
