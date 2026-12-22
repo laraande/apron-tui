@@ -2348,7 +2348,8 @@ skipped with the increment that unskips them: `send` (M2.3b1: the runner
 drives it, with the `operations` state; `reconnect-history`'s post runs
 in `TestReconnectHistoryOurOrder`, and `core-session` waits for typing
 and the notices state); the saves,
-`react`, room operations, `command`, `loadRoom` and threads, and the
+`react`, room operations, `command`, `loadRoom` and `loadOlder` (slice
+M3.7a1, docs/briefs/M3.7a1.md), and the
 `users` and `members` state (M3); `status` (its idle cases in M3, with the idle report), `mute`, and `seen` (M4). A
 fixture that needs nothing missing but is skipped, or one that is skipped
 without a reason, fails the test.

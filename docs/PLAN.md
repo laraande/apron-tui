@@ -491,7 +491,7 @@ writes never depend on it. The mockup's decisions hold for a2 to a5.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** client writes | `internal/client`, no UI: `room_set` creating a room (top-level, private, or a thread for M3.7a) and changing a room's title or description, sending only the fields given (`""` clears), and `room_join` and `room_leave` with a `user_id`, to add or remove someone, as outbox writes with their end events: a change checks the room's record and sends nothing when it holds, an add or remove is never checked against the members held (spec 4.2.2, 4.2.4; DESIGN §5.4). The session fixture `rooms.json` runs, and `request-errors.json`'s createRoom. Mockup `docs/mockups/m3.2-room-management.html` (agreed 2026-12-18), for a1 to a4 | item 19 (`rooms.json`, `request-errors.json`'s createRoom) | done; brief `docs/briefs/M3.2a1.md`; closes item 19 (`rooms.json`, createRoom) | #419 |
+| **a1** client writes | `internal/client`, no UI: `room_set` creating a room (top-level, private, or a thread for M3.7a1) and changing a room's title or description, sending only the fields given (`""` clears), and `room_join` and `room_leave` with a `user_id`, to add or remove someone, as outbox writes with their end events: a change checks the room's record and sends nothing when it holds, an add or remove is never checked against the members held (spec 4.2.2, 4.2.4; DESIGN §5.4). The session fixture `rooms.json` runs, and `request-errors.json`'s createRoom. Mockup `docs/mockups/m3.2-room-management.html` (agreed 2026-12-18), for a1 to a4 | item 19 (`rooms.json`, `request-errors.json`'s createRoom) | done; brief `docs/briefs/M3.2a1.md`; closes item 19 (`rooms.json`, createRoom) | #419 |
 | **a2** `/create` | After a1. `/create <title>` and `/create-private <title>` on the server in view (DESIGN §8.15), local with `rooms` and sent as a `command` without it (N116); one leading `#` dropped; the new room opens through d4's follow; the private-room check (N124); `unsupported` shown, not retried | item 15 (creating a room, the private-room check; N124) | done; brief `docs/briefs/M3.2a2.md`; closes item 15 (creating a room, the private-room check; N124) | #433 |
 | **a3** `/rename`, `/topic` | After a2. `/rename <title>` and `/topic [text]` on the room or thread in view, sending only the changed field; the value it has already sends nothing; `/topic` with no text clears and says what it held (DESIGN §8.15); local with `rooms`, a `command` without (N116) | item 15 (renaming and describing a room) | done; brief `docs/briefs/M3.2a3.md`; closes item 15 (renaming and describing a room) | #440 |
 | **a4** `/invite`, `/remove` | After a3. `/invite @user` and `/remove @user` by `user_id` (one leading `@` dropped, a valid ID sent as typed) as `room_join` and `room_leave` with `user_id`; no question before `/remove`; `/remove` of yourself points at `/leave`; `unsupported` in words of its own, not retried (N126); local with `rooms`, a `command` without (N116); the lookup by name is a5's (split agreed 2026-12-19) | item 15 (adding and removing people; N126) | done; brief `docs/briefs/M3.2a4.md`; closes item 15 (adding and removing people by user_id; N126) | #451 |
@@ -655,8 +655,9 @@ into three slices, one PR each, in the table's order. a1 is `/thread`,
 a2 the `t` key, a3 the switcher's threads not joined. No mockup.
 Decisions agreed with the slice list (2026-12-21): with a thread in
 view, a new one goes in the same parent room, never a thread of a
-thread; it is private when the room or thread in view is private,
-asked for and checked as `/create-private` does (N124), and a private
+thread; it is private when the room or thread in view is private, or
+any room above it that you have joined, asked for and checked as
+`/create-private` does (N124), and a private
 thread in a public room has no command yet (BACKLOG, "Private
 threads"); `/thread` with no title gives its synopsis, and a leading
 `#` stays; `t` puts the title in the input, as `e` does, badge
@@ -671,7 +672,7 @@ a thread not joined by its ID only.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** `/thread` | First commit: a command's row says what it falls back on (BACKLOG, "Refactors at the start of three M3 slices", 2026-12-20 #3). `/thread <title>` makes a thread and opens it (DESIGN §8.7), private in a private room, with N124's check; the session fixtures' `loadRoom` and `loadOlder`; by hand, M3.1a's `◦` (M3.1a B7) | item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | in progress (m3/threads) | |
+| **a1** `/thread` | First commit: a command's row says what it falls back on (BACKLOG, "Refactors at the start of three M3 slices", 2026-12-20 #3). `/thread <title>` makes a thread and opens it (DESIGN §8.7), from a thread beside it, private where the room or thread in view, or any room above it that you have joined, is, with N124's check; the session fixtures' `loadRoom` and `loadOlder`; by hand, M3.1a's `◦` (M3.1a B7) | item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | in review; brief `docs/briefs/M3.7a1.md`; closes item 19's two thread fixtures | #556 |
 | **a2** `t` | After a1. `t` on a message opens the thread title in the input (DESIGN §8.2, §8.6), prefilled from the message with no bidi control; N12 | item 12 (the thread title golden) [UX-4]; item 9 (thread prefill) [S-M11] | planned | |
 | **a3** switcher's threads | After a2. `Ctrl+K` lists the threads not joined of the room in view (`room_list {parent_room_id, filter:"not_joined"}`, DESIGN §8.4), and Enter joins one; moved from M3.1d, 2026-12-17 | item 14 (a room's threads) | planned | |
 
