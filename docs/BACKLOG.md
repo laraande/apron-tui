@@ -1356,7 +1356,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** the user's call (2026-12-06, the M2.2h6 review): F2
   already lists every setting the running build knows.
 - **Done when:** `--print` writes the template and touches no file, with
-  a test; README's `apron-tui config` section has it.
+  a test; docs/COMMANDS.md's `apron-tui config` section has it.
 
 ### Change settings on the Preferences screen (the user decides)
 

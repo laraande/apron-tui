@@ -370,7 +370,9 @@ Rules for the parts:
     (a NOTES.md entry or Tracker row; a new entry's number: `python3
     -I -B .claude/scripts/notes_numbers.py next`), `plan` (the
     docs/PLAN.md row),
-    `readme` (README.md, for a command, flag or file), `design` (a
+    `readme` (the user guide, for a command, flag, key, setting or
+    file: docs/GUIDE.md, docs/COMMANDS.md or docs/CONFIGURATION.md;
+    README.md only when its short text is no longer true), `design` (a
     DESIGN.md change), `by-hand <what>` (a PR checkbox, which the diff
     can only show listed, for what no test or scenario can drive, and for
     what only the PR description can show; check each against what the

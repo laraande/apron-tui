@@ -87,7 +87,7 @@ diff for private data and wrong security claims only (step 2.5).
 |---|---|---|---|---|---|
 | Product: increment or slice | yes (step 1) | `high` | yes | yes | when a fix changed non-test code: a re-check of the fixes and a second code review of the final diff (step 4) |
 | Product: other code (`internal/`, `cmd/`, tests only, `handcheck/*.hc` only, any `go.mod`/`go.sum` change other than the `go` line, a `protocol` submodule update) | `internal/` or `cmd/`: yes (step 1); `.hc` only: `make handcheck`; otherwise no | `high` | yes | if it touches reconnects, history or snapshots, or `proto`, `client`, `store`, `auth`, `persist`, `sanitize`; always for a `protocol` update | as for an increment or slice |
-| Tooling (`.claude/**`, `tools/`, `.github/`, Makefile, the `handcheck/` runner and `handcheck.conf`, and the process docs that are not docs-only: `CLAUDE.md` except its Go version line, CONTRIBUTING.md, MAINTAINING.md, `docs/PROCESS.md`; README.md, the user guide, changed alone is no tooling but takes this row's depth) | try the change once (run the hook, follow the changed steps; for `handcheck.conf`, `make handcheck` on the existing scenarios) and say what ran; a `.github/workflows` change also needs actionlint or a CI run, which `make check` skips | `high`; `medium` when only `*.md` files change | no pass of its own; a tooling change to CLAUDE.md's Security rules, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.github/`, or anything that handles tokens, runs a PR's code or publishes gets its code review with the Security rules and a check for private data added | no | `make check` (`mark-ready.sh`, step 4); no re-check, no second review |
+| Tooling (`.claude/**`, `tools/`, `.github/`, Makefile, the `handcheck/` runner and `handcheck.conf`, and the process docs that are not docs-only: `CLAUDE.md` except its Go version line, CONTRIBUTING.md, MAINTAINING.md, `docs/PROCESS.md`; README.md, the front page, changed alone is no tooling but takes this row's depth) | try the change once (run the hook, follow the changed steps; for `handcheck.conf`, `make handcheck` on the existing scenarios) and say what ran; a `.github/workflows` change also needs actionlint or a CI run, which `make check` skips | `high`; `medium` when only `*.md` files change | no pass of its own; a tooling change to CLAUDE.md's Security rules, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.github/`, or anything that handles tokens, runs a PR's code or publishes gets its code review with the Security rules and a check for private data added | no | `make check` (`mark-ready.sh`, step 4); no re-check, no second review |
 | Docs and records (docs-only: `.github/scripts/docs-only.sh` prints `true`, such as backlog entries, plan status; the checks take the fast path below) | no | no | no; the private-data pass (step 2.5) | no | the docs checks (the fast path below) |
 | Docs that change a NOTES.md answer (docs-only otherwise) | no | no | no; the private-data pass (step 2.5) | yes | the docs checks (the fast path below) |
 | Standalone mockup (`docs/mockups/*.html`) | the browser check (step 5, on a draft PR) | `medium` | no; the private-data pass (step 2.5): its HTML goes to Pages | no | `mark-ready.sh`; the browser check again if a fix changes the script |
@@ -576,8 +576,9 @@ they are what they are, and other guides point here:
   its own: it reruns `make check` (`mark-ready.sh`), and in a product
   PR the re-check above if it changes non-test code and that last
   re-check has not run yet.
-- HISTORY.md, for a product PR and for a README.md change to how a
-  command, flag or file is used: read the rules in the comment at the
+- HISTORY.md, for a product PR and for a change in README.md or the
+  user guide (docs/GUIDE.md, docs/COMMANDS.md, docs/CONFIGURATION.md)
+  to how a command, flag or file is used: read the rules in the comment at the
   top of HISTORY.md and decide from the branch's diff whether the
   change goes in. If it does, add or update its entry in the current
   week (Monday, Pacific time; start the week's section if there is
@@ -689,7 +690,8 @@ they are what they are, and other guides point here:
     under Deferred;
   - one line on whether the app changes (and what you'll notice), or
     "Nothing changes in the app"; when step 4 decided on a HISTORY.md
-    entry (a product PR, a README.md change to how something is used),
+    entry (a product PR, a README or user guide change to how something is
+    used),
     it ends with that result;
   - **How it was tested**: first a one-line plain summary ("All checks
     pass"), then the detail: each conform mode's result line

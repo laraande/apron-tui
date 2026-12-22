@@ -891,14 +891,14 @@ bar says `› /help` while it waits.
 With no answer 30 seconds after it was sent, once the server has been heard
 from since it was sent, it is dropped, as are `/join`, `/leave`, `/create`,
 `/create-private`, `/thread`, `/rename`, `/topic`, `/invite` and `/remove`,
-which have no row either: the bar says `/join #ops: dropped, no reply in 30 s; the server
-may still do it; it is in the input history`, and a command with no room gets
-`(no room) › /help — dropped, no reply in 30 s` in the server log. Being heard
-from says only that the connection was alive after the command was sent: one
-that goes silent just after still drops it. If nothing was heard since, it
-waits, and is sent again after the reconnect when that comes within 60 seconds
-of sending; later it fails (`/join #ops failed: …; it is in the input
-history`). A dropped `/join` or `/create` doesn't open its room.
+which have no row either: the bar says `/join #ops: dropped, no reply in 30 s;
+the server may still do it; it is in the input history`, and a command with no
+room gets `(no room) › /help — dropped, no reply in 30 s` in the server log.
+Being heard from says only that the connection was alive after the command was
+sent: one that goes silent just after still drops it. If nothing was heard
+since, it waits, and is sent again after the reconnect when that comes within
+60 seconds of sending; later it fails (`/join #ops failed: …; it is in the
+input history`). A dropped `/join` or `/create` doesn't open its room.
 
 A server with no commands says `this server has no commands (// sends it as a
 message)` for a line it would send, and nothing is sent; the commands above
@@ -981,10 +981,10 @@ A server command whose first word is one apron-tui always runs itself
 (`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`, `/nick`),
 `/upload`, `/notify` or `/set return` is not listed; `/help`, `/status`,
 `/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/thread`,
-`/leave`, `/rename`, `/topic`, `/invite` and `/remove` show once, as apron-tui's; other
-forms, such as `/set` and `/help topics`, are listed. A name with characters
-that cannot be typed safely is marked `[≈]` (`[~=]` with `--ascii`) and
-`Enter` on it inserts nothing.
+`/leave`, `/rename`, `/topic`, `/invite` and `/remove` show once, as
+apron-tui's; other forms, such as `/set` and `/help topics`, are listed. A
+name with characters that cannot be typed safely is marked `[≈]` (`[~=]` with
+`--ascii`) and `Enter` on it inserts nothing.
 
 `Enter` on the start of a listed name (`/emb`) puts the whole name in the
 draft and sends nothing; the name in full sends it, unless it also starts one

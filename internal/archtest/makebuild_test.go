@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// buildCmd is the command README.md's Build section gives for the binary.
+// buildCmd is the command README.md's "Try it" gives for the binary.
 const buildCmd = "go build -o apron-tui ./cmd/apron-tui"
 
 // makeEnv is the environment without the variables a parent make passes on
@@ -54,7 +54,7 @@ func makeDryRun(t *testing.T, args ...string) string {
 }
 
 // A bare make, the first thing someone who checked the repo out tries,
-// builds ./apron-tui as README's Build section does.
+// builds ./apron-tui as README's "Try it" does.
 func TestBareMakeBuildsBinary(t *testing.T) {
 	if got := makeDryRun(t); strings.TrimSpace(got) != buildCmd {
 		t.Errorf("make with no target would run %q; want %q", got, buildCmd)
