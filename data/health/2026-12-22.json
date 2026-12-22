@@ -1,32 +1,32 @@
 {
  "date": "2026-12-22",
- "commit": "9c71138d1a9dd9de3859b0109a313c5338f6f690",
+ "commit": "e25f4a3e0733d4134fe110399bec576a2a7b92f0",
  "lines": {
   "ci": 1480,
-  "docs": 53710,
-  "integration": 1059,
-  "production": 45945,
-  "testdata": 15366,
+  "docs": 54307,
+  "integration": 1288,
+  "production": 46050,
+  "testdata": 15387,
   "testinfra": 2687,
-  "tests": 105933,
-  "tooling": 19002,
+  "tests": 107388,
+  "tooling": 19110,
   "website": 18747
  },
  "packages": [
   {
    "path": "internal/ui",
    "code": 20362,
-   "tests": 46675
+   "tests": 46779
   },
   {
    "path": "internal/client",
-   "code": 10597,
-   "tests": 29688
+   "code": 10694,
+   "tests": 30701
   },
   {
    "path": "cmd/apron-tui",
    "code": 4747,
-   "tests": 12127
+   "tests": 12226
   },
   {
    "path": "internal/render",
@@ -50,13 +50,13 @@
   },
   {
    "path": "internal/proto",
-   "code": 809,
+   "code": 817,
    "tests": 1696
   },
   {
    "path": "internal/persist",
    "code": 699,
-   "tests": 1403
+   "tests": 1455
   },
   {
    "path": "cmd/apron-conform-adapter",
@@ -71,7 +71,7 @@
   {
    "path": "internal/debuglog",
    "code": 404,
-   "tests": 440
+   "tests": 627
   },
   {
    "path": "internal/out",
@@ -124,7 +124,7 @@
    "cmd/apron-tui/state.go:160,169"
   ]
  ],
- "funcs": 2677,
+ "funcs": 2681,
  "avg_cyclo": 5.23,
  "hot": [
   {
@@ -212,6 +212,12 @@
    "at": "internal/client/live.go:300"
   },
   {
+   "score": 50,
+   "pkg": "client",
+   "func": "(*Session).syncUnread",
+   "at": "internal/client/unread.go:805"
+  },
+  {
    "score": 49,
    "pkg": "ui",
    "func": "(*Shell).settle",
@@ -222,12 +228,6 @@
    "pkg": "ui",
    "func": "(*Shell).panelRows",
    "at": "internal/ui/serverpanel.go:298"
-  },
-  {
-   "score": 47,
-   "pkg": "client",
-   "func": "(*Session).syncUnread",
-   "at": "internal/client/unread.go:779"
   },
   {
    "score": 47,
@@ -272,12 +272,12 @@
    "lines": 1020
   },
   {
-   "file": "internal/client/outbox.go",
-   "lines": 987
+   "file": "internal/client/unread.go",
+   "lines": 1000
   },
   {
-   "file": "internal/client/unread.go",
-   "lines": 968
+   "file": "internal/client/outbox.go",
+   "lines": 987
   }
  ]
 }
