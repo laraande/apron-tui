@@ -47,21 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A slice claim that holds a merge ends its run red
-
-- What hurt: the final check of `brief-to-pr` runs `rebase.py --dry-run
-  yes`, which refuses a claim whose pushed commits hold a merge of main
-  or a mockup. The run then spends a fix round on a refusal no fix can
-  clear and returns `red`, and the fold and the tests on each commit
-  are left unchecked.
-- Evidence: #534 (2026-12-21), a claim with its mockup and a merge of
-  main; `make check` was green, and `fold.py rehearse` from the last
-  merge passed by hand. Hits: 1.
-- Fix sketch: when `rebase.py` refuses for that reason, the final check
-  runs `fold.py rehearse` from the branch's last merge instead, and no
-  fix round starts on a refusal.
-- Size: S.
-
 ### HISTORY.md is edited in each PR, so PRs conflict there
 
 - What hurt: each product PR adds its entry to the same week's section,

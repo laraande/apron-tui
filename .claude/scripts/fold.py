@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The fold's rehearsal, and its check of what origin holds, as the
 archived slice-build workflow ran them (docs/chain/CHAIN-2026-12-14.md,
-"Inside the workflow"). rebase.py imports its helpers.
+"Inside the workflow"). rebase.py imports its helpers, and the brief-to-pr
+workflow's final check runs rehearse, from the branch's last merge, on a
+slice's claim rebase.py refuses (docs/PROCESS.md, "The workflow").
 
 Usage:
   fold.py rehearse --worktree DIR --base REV --scratch DIR --report FILE

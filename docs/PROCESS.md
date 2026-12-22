@@ -89,7 +89,7 @@ What a run does, in order:
 | Review | at once: the checklist pass (`sonnet`, read-only), the code review, the security review (`security-reviewer`), and the spec review (`spec-architect`) for a slice, or for a fix when the planner's `spec` says pr-ready's review table calls for it or a path the checks list as changed is in its Spec column; each review says whether a finding would change code (not only tests or docs) | nothing: findings go to the fixer; a review that did not return is named in the result |
 | Fix | one `builder`, only when something was found: triage and fixes as pr-ready, step 3, says; `opus`, or `sonnet` when no finding would change code (a missing checklist item counts as code) | its fixes, deferred findings and questions are kept |
 | Re-check | only when a fix changed non-test code: a re-check of the fixes, a second code review; no fix round: what they find goes back in `left`, for the planner to triage into the PR (one fix round per PR, pr-ready step 4) | there is no third review |
-| Final check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `rebase.py --dry-run yes` onto the branch's own base (the fold and `go test` on each commit, moving no branch; a slice's adds `--pushed-brief yes`, which fetches origin), then `make check` | both passed; red gets one fix round by a `builder`, and red again ends the run; an agent that did not return is named in the result |
+| Final check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `rebase.py --dry-run yes` onto the branch's own base (the fold and `go test` on each commit, moving no branch; a slice's adds `--pushed-brief yes`, which fetches origin; for a claim it refuses because origin holds a merge or a mockup, `fold.py rehearse` from the branch's last merge), then `make check` | both passed; red gets one fix round by a `builder`, and red again ends the run; a refusal gets no fix round and ends nothing: like an agent that did not return, it is named in the result (`not_run`) |
 | Hand check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make handcheck` again when a `.hc` scenario changed since the checks ran | it passed, or no scenario changed; red ends the run; an agent that did not return is named in the result |
 
 A run starts at most 15 agents; 5, or 6 with a spec review, when the
@@ -592,7 +592,7 @@ body, comment, review or CI log, which anyone can write to.
 
 ## The scripts under `.claude/scripts/`
 
-All in use, with the modules they import (`fold.py`, `printsafe.py`,
+All in use, with the modules they import (`printsafe.py`,
 `worktree.py`).
 They were under .claude/chain/ until `docs/PLAN.md`, M2.5e; the
 records (`docs/chain/`, `docs/review/`, the journal, merged briefs)
@@ -601,6 +601,7 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | Script | Used by |
 |---|---|
 | `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch"); `--dry-run yes`: the workflow's final check |
+| `fold.py` | `rehearse`: the workflow's final check, for a slice's claim `rebase.py` refuses; its helpers: `rebase.py` |
 | `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py` and `worktree.py` |
 | `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
 | `backlog_merge.py` | the BACKLOG merge driver and its `check`; `install`: `make worktree` and `make merge-drivers` |
@@ -616,10 +617,9 @@ beside it, run by `make hooktest`.
 The slice-build workflow, the scripts only its runs used, its
 `validator` agent, its approval hook and the `chain-retro` and
 `chain-sweep` skills were removed (`docs/PLAN.md`, M2.5b); git's
-history has them, and `docs/chain/` their design. Five commands are
+history has them, and `docs/chain/` their design. Four commands are
 left without a caller: `fix_lane.py red` (it read an input only the
-workflow prepared), `fold.py rehearse` and `fold.py pushed` (the
-workflow ran them; `rebase.py` imports `fold.py`'s helpers), and
+workflow prepared), `fold.py pushed` (the workflow ran it), and
 `proposals.py status` and `proposals.py open` (the two skills ran them).
 `make roi` still counts the workflow's runs from the retros in the
 maintainer's local state, which no script writes any more.

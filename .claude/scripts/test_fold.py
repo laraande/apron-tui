@@ -114,6 +114,34 @@ class FoldTest(Repo):
         self.assertNotIn("helper", json.dumps(got))  # go test's output stays in the report
         self.assertUntouched(head)
 
+    def test_a_claim_that_merged_main_folds_from_the_merge(self):
+        # The workflow's final check on a claim rebase.py refuses (#534): a
+        # mockup, a merge of main, then the built commits and a fixup. The
+        # base is the last merge on the branch's own line, not one main made.
+        self.write("docs/mockups/x.html", "<p>\n")
+        self.commit("docs(mockups): x")
+        sh(self.wt, "git", "switch", "-q", "main")
+        sh(self.wt, "git", "switch", "-q", "-c", "other")
+        self.write("pkg/c.go", "package pkg\n")
+        self.commit("feat: other")
+        sh(self.wt, "git", "switch", "-q", "main")
+        sh(self.wt, "git", "merge", "-q", "--no-ff", "--no-edit", "other")
+        start = self.rev("HEAD")  # the run's base: the merge-base with main
+        sh(self.wt, "git", "switch", "-q", "m2/x")
+        sh(self.wt, "git", "merge", "-q", "--no-edit", "main")
+        merge = self.rev("HEAD")
+        self.write("pkg/b.go", "package pkg\n\nfunc Three() int { return 3 }\n")
+        b = self.commit("feat: three")
+        self.write("pkg/b.go", "package pkg\n\nfunc Three() int { return 1 + 2 }\n")
+        self.commit("", fixup=b)
+        head = self.rev("HEAD")
+        self.base = sh(self.wt, "git", "rev-list", "--merges", "--first-parent", "-n", "1", start + "..HEAD").strip()
+        self.assertEqual(self.base, merge)
+        code, got, err = self.rehearse("--deadline", "3600")
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        self.assertEqual([(c["was"], c["go_test"]) for c in got["commits"]], [(b[:12], "pass")])
+        self.assertUntouched(head)
+
     def test_a_conflict_is_reported_and_aborted(self):
         a = self.commit("feat: two")
         self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 22 }\n")

@@ -202,7 +202,8 @@ What the run returned says where to start:
      handcheck` (step 1) when a `.hc` file changed since
      `checks.head`. The run's `handcheck`, when there is one, is that
      hand check, run on its `head`: the last fix's. A `final check`
-     in `not_run` needs nothing here: item 6's `rebase.py` and
+     in `not_run` (its agent did not return, or the fold was refused:
+     `final_check` says why) needs nothing here: item 6's fold and
      `mark-ready.sh` cover it.
      Findings are triaged and fixed as step 3 says.
      A code review whose findings say the skill came back with no
