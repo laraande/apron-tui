@@ -5591,7 +5591,9 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   - by key, at any depth: `token`, `code`, `code_verifier`, `credential`,
     `write_url`, and `state` become `"[redacted]"`. One exception: a number
     under `code` directly inside an `error` object is kept, because the code
-    of an error (§1.1) is not a secret and the log is useless without it;
+    of an error (§1.1) is not a secret and the log is useless without it.
+    The key is matched exactly: a member named `access_token` or `Token` is
+    not redacted (docs/BACKLOG.md, "Bugs");
   - **every** `url` and `avatar` key, at any depth, keeps only its origin
     (hosted embed, `og` media, and avatar URLs are unguessable capabilities,
     §4.8.2, §4.8.7);
