@@ -164,6 +164,143 @@ class RebaseTest(unittest.TestCase):
             self.assertEqual(f.read(), "one\nTWO (2)\nthree\n")
         self.assertClean()
 
+    def resolve_by_hand(self, by_hand, resolutions):
+        """Runs the by_hand commands as a planner does: at each stop, write
+        the next resolution ((file, text)), add it, continue. Returns the
+        resolutions left over."""
+        left = list(resolutions)
+        for cmd in by_hand["rebase"]:
+            r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+            while r.returncode != 0:
+                self.assertTrue(left, r.stdout + r.stderr)
+                name, text = left.pop(0)
+                self.assertIn(name, sh(self.wt, "git", "diff", "--name-only", "--diff-filter=U").split())
+                self.write(name, text)
+                sh(self.wt, "git", "add", name)
+                r = subprocess.run(by_hand["continue"], shell=True, capture_output=True, text=True)
+        subprocess.run(by_hand["set_back"], shell=True, check=True, capture_output=True)
+        return left
+
+    def test_the_by_hand_commands_record_what_the_next_run_replays(self):
+        # #508, #521: with a fixup on the conflicting lines, an autosquash
+        # onto main meets other conflicts than the fold and then the rebase.
+        self.write("README", "one\nTWO\nthree\n")
+        a = self.commit("docs: two")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        self.write("README", "one\nTWO!\nthree\n")
+        self.commit("", fixup=a)
+        old = self.rev("HEAD")
+        self.on_main("README", "one\n2\nthree\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["step"], got["files"]), (1, "conflict", "rebase", ["README"]), err)
+        self.assertEqual(self.resolve_by_hand(got["by_hand"], [("README", "one\nTWO! (2)\nthree\n")]), [])
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertClean()
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["rerere"], got["changed"]), (1, "changed", ["README"], ["README"]), err)
+        code, got, err = self.run_it("--accept-changed", "yes")
+        self.assertEqual((code, got["verdict"], got["applied"]), (0, "ok", True), err)
+        self.assertNotIn("by_hand", got)
+        with open(os.path.join(self.wt, "README")) as f:
+            self.assertEqual(f.read(), "one\nTWO! (2)\nthree\n")
+        self.assertClean()
+
+    def test_the_by_hand_commands_cover_a_conflict_in_each_step(self):
+        self.write("pkg/a_test.go", "package pkg\n")
+        a = self.commit("feat(pkg): tests")
+        self.write("pkg/a_test.go", "package pkg\n\n// later\n")
+        self.commit("test(pkg): later")
+        self.write("pkg/a_test.go", "package pkg\n\n// fixup\n")
+        self.commit("", fixup=a)
+        self.write("README", "one\nTWO\nthree\n")
+        self.commit("docs: two")
+        old = self.rev("HEAD")
+        self.on_main("README", "one\n2\nthree\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["step"]), (1, "conflict", "fold"), err)
+        self.assertEqual(self.resolve_by_hand(got["by_hand"], [
+            ("pkg/a_test.go", "package pkg\n\n// fixup\n"),
+            ("pkg/a_test.go", "package pkg\n\n// later\n// fixup\n"),
+            ("README", "one\nTWO (2)\nthree\n")]), [])
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertClean()
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["rerere"]), (1, "changed", ["README", "pkg/a_test.go"]), err)
+        self.assertClean()
+
+    def test_a_dry_run_conflict_gives_no_by_hand_commands(self):
+        # The workflow's agents run --dry-run yes, and an agent never rebases.
+        self.branch_with_a_fixup()
+        self.on_main("pkg/a.go", "package pkg\n\nfunc Two() int { return 5 }\n")
+        code, got, err = self.run_it("--dry-run", "yes")
+        self.assertEqual((code, got["verdict"]), (1, "conflict"), err)
+        self.assertNotIn("by_hand", got)
+
+    def by_hand_sh(self, cmd):
+        return subprocess.run(cmd, shell=True, capture_output=True, text=True)
+
+    def test_the_by_hand_commands_record_a_resolution_that_empties_the_commit(self):
+        # git drops the emptied commit at --continue, which records nothing.
+        self.write("README", "one\nTWO\nthree\n")
+        self.commit("docs: two")
+        self.on_main("README", "one\n2\nthree\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (1, "conflict"), err)
+        self.assertEqual(self.resolve_by_hand(got["by_hand"], [("README", "one\n2\nthree\n")]), [])
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["rerere"]), (1, "changed", ["README"]), err)
+
+    def test_the_by_hand_forget_command_replaces_a_wrong_resolution(self):
+        self.write("README", "one\nTWO\nthree\n")
+        self.commit("docs: two")
+        self.on_main("README", "one\n2\nthree\n")
+        _, got, _ = self.run_it()
+        by_hand = got["by_hand"]
+        self.resolve_by_hand(by_hand, [("README", "one\nWRONG\nthree\n")])
+        self.assertEqual(self.by_hand_sh(by_hand["rebase"][0]).returncode, 0)
+        self.assertNotEqual(self.by_hand_sh(by_hand["rebase"][1]).returncode, 0)
+        r = self.by_hand_sh(by_hand["forget"] + " README")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.write("README", "one\nRIGHT\nthree\n")
+        sh(self.wt, "git", "add", "README")
+        r = self.by_hand_sh(by_hand["continue"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.by_hand_sh(by_hand["set_back"]).returncode, 0)
+        code, got, err = self.run_it("--accept-changed", "yes")
+        self.assertEqual((code, got["verdict"], got["rerere"]), (0, "ok", ["README"]), err)
+        with open(os.path.join(self.wt, "README")) as f:
+            self.assertEqual(f.read(), "one\nRIGHT\nthree\n")
+
+    def test_the_by_hand_abort_command_then_set_back_gives_up_partway(self):
+        self.write("README", "one\nTWO\nthree\n")
+        a = self.commit("docs: two")
+        self.write("README", "one\nTWO!\nthree\n")
+        self.commit("", fixup=a)
+        old = self.rev("HEAD")
+        self.on_main("README", "one\n2\nthree\n")
+        _, got, _ = self.run_it()
+        self.assertEqual(self.by_hand_sh(got["by_hand"]["rebase"][0]).returncode, 0)
+        self.assertNotEqual(self.by_hand_sh(got["by_hand"]["rebase"][1]).returncode, 0)
+        for name in ("abort", "set_back"):
+            r = self.by_hand_sh(got["by_hand"][name])
+            self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertEqual(sh(self.wt, "git", "branch", "--show-current").strip(), "m2/x")
+        self.assertClean()
+
+    def test_the_by_hand_commands_name_a_relative_worktree_in_full(self):
+        # Pasted in another folder, `git -C .` would rebase that checkout.
+        got = rebase.by_hand(".", "1" * 40, "2" * 40, "3" * 40)
+        for cmd in got["rebase"] + [got[k] for k in ("continue", "forget", "abort", "set_back")]:
+            self.assertIn("git -C %s " % shlex.quote(os.getcwd()), cmd)
+            self.assertNotIn("git -C . ", cmd)
+
+    def test_the_by_hand_commands_quote_the_worktree(self):
+        got = rebase.by_hand("/a b/wt", "1" * 40, "2" * 40, "3" * 40)
+        for cmd in got["rebase"] + [got[k] for k in ("continue", "forget", "abort", "set_back")]:
+            self.assertEqual(shlex.split(cmd)[:3], ["git", "-C", "/a b/wt"])
+
     def test_a_commit_red_after_the_rebase_stops(self):
         # No textual conflict, but main renamed what the branch calls.
         self.write("pkg/c.go", "package pkg\n\nfunc Four() int { return Two() + 2 }\n")
