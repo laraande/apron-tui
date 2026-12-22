@@ -102,7 +102,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 |---|---|---|---|---|---|
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved`, `TestN1_ViewShowsPlaceholders` | open, interim; the view overlay's placeholders done for the message's text (M2.4f2) |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
-| N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset`, `TestN3_ReadOfOldLogDroppedAfterRestart`, `TestN3_QueuedReadsOfTwoEpochsNotMerged`, `TestN3_MarkOfOldLogDropped`, `TestN3_EpochChangesOnlyAtRestartAndAccountChange`, `TestN3_EpochKeptAcrossReconnectAndSameAccountChange`, `TestN3_GuestReconnectIsAnotherAccount`, `TestN3_EpochOfTrackedRoomAndJoin`, `TestN3_EpochsUniqueAcrossSessions`, `TestN3_ViewSumIncludesEpoch`, `TestN3_SaveTakenDropsOldEpoch`, `TestN3_MarkOfRoomWithoutReadStateNotDropped`, `TestN3_MarkUserChecked`, `TestN3_DroppedMarkKeepsThreadMark`, `TestReadAtDirectEpochAppliesWhenSettled`, `TestReadWaitsForTheViewOfTheUnreadsEpoch`, `TestReadKeepsEpochBeforeTheNextUnread`, `TestMarkDroppedSaysMarkAgain`, `TestMarkKeyDroppedSaysMarkAgain`, `TestMarkDroppedEarlierAskSaysNothing`, `TestMarkWithoutViewSendsTheUnreadsEpoch` | open, interim |
+| N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset`, `TestN3_ReadOfOldLogDroppedAfterRestart`, `TestN3_QueuedReadsOfTwoEpochsNotMerged`, `TestN3_MarkOfOldLogDropped`, `TestN3_EpochChangesOnlyAtRestartAndAccountChange`, `TestN3_EpochKeptAcrossReconnectAndSameAccountChange`, `TestN3_GuestReconnectIsAnotherAccount`, `TestN3_EpochOfTrackedRoomAndJoin`, `TestN3_EpochsUniqueAcrossSessions`, `TestN3_ViewSumIncludesEpoch`, `TestN3_SaveTakenDropsOldEpoch`, `TestN3_MarkOfRoomWithoutReadStateNotDropped`, `TestN3_MarkUserChecked`, `TestN3_DroppedMarkKeepsThreadMark`, `TestReadAtDirectEpochAppliesWhenSettled`, `TestReadWaitsForTheViewOfTheUnreadsEpoch`, `TestReadKeepsEpochBeforeTheNextUnread`, `TestMarkDroppedSaysMarkAgain`, `TestMarkKeyDroppedSaysMarkAgain`, `TestMarkDroppedEarlierAskSaysNothing`, `TestMarkWithoutViewSendsTheUnreadsEpoch`, `TestServerCursorStates`, `TestServerCursorJoinedRestart` | open, interim; M3.8a1: the server's read cursor is dropped with the old log, and until `R` starts again |
 | N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent`, `TestN4_UnconfirmedIntentChecked`, `TestN4_StalledRowlessResentAfterDrop` | open, interim; a rowless entry stalled with the server heard since its write is dropped at 30 s instead of kept for a same-id resend (fix-stalled-command-no-row, 2026-12-20); a write that sets state is checked before the 60 s rule, so one already done is done however late, and one changed meanwhile after a write may have been applied (refactor/outbox-writes, 2026-12-16); a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R` (except on an `OtherUser` failure over one of its own, which takes its own failure's mark: a refused post loses it, fix/failed-post-resent, 2026-12-20), the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | `TestN6_PartialListingAddsRooms`, `TestN6_ProbeRoomsReachRoomList`, `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN6_RoomlessDraftMovesToFirstRoom`, `TestN6_ParkedAndRoomlessDraftsJoined`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN6_OversizedProbeHalvesThenGivesUp`, `TestN6_HalvedProbePageApplies`, `TestN6_OtherCloseKeepsProbeLimit`, `TestN6_GivenUpProbeNotSentWhenHistoryReturns`, `TestN6_TimedOutProbeOversizedHalves`, `TestN6_ProbeHalvingAndGiveUpLogged`, `TestN6_IdentityChangeKeepsProbeLimit`, `TestN6_DroppedProbeNotHalved`, `TestN6_HalvedProbeKeepsLimitAfterSuccess`, `TestN6_TimedOutProbeSmallReplyNotHalved`, `TestN6_TimedOutThenDroppedProbeNotHalved`, `TestN6_ProbePastRoomLimit`, `TestTailerFindsRoomWithoutRowAndWatchesIt` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it); a page with more records than its `limit` is not refused (no count check, the user's choice 2026-12-18) |
@@ -166,7 +166,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
 | N69 | A failed room's evicted messages print again in `tail` | ours | M2 | `TestN69_FailedRoomEvictsAboveC` | open, interim |
-| N70 | `old` in the user's own `user` notification | upstream | M2 | `TestN70_SameAccountCopiesPositions`, `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID`, `TestN70_SameAccountKeepsInputHistory`, `TestN70_SameAccountCopiesSavedReads`, `TestN70_StateCopiesEntryToNewUserID`, `TestN70_FormerUserIDReadsApply` | observed: apron-go/11 source sends its own connections `you` without `old`, 2026-12-02 (read, not run); open |
+| N70 | `old` in the user's own `user` notification | upstream | M2 | `TestN70_SameAccountCopiesPositions`, `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID`, `TestN70_SameAccountKeepsInputHistory`, `TestN70_SameAccountCopiesSavedReads`, `TestN70_StateCopiesEntryToNewUserID`, `TestN70_FormerUserIDReadsApply`, `TestN70_ServerCursorOfFormerUserID` | observed: apron-go/11 source sends its own connections `you` without `old`, 2026-12-02 (read, not run); open; M3.8a1: a server cursor under an earlier user_id is not yours; decided by the user, 2026-12-22 |
 | N71 | The removal of the user's own account | ours | M2 | `TestN71_AccountRemovedSignsOut`, `TestN71_OnlyEmptyNewRemoves`, `TestN71_TailAccountRemoved`, `TestTailerAccountRemovedHint` | open, interim |
 | N72 | Does the bound of a `history` page without `room_id` bound each room? | upstream | M2 | `TestN6_ProbeFindsRooms` | open, interim |
 | N73 | A reply in flight across a `server` frame or an identity change | upstream | M2 | `TestN73_HistoryAppearsDuringListing`, `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks` | open, interim |
@@ -192,10 +192,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N93 | Where a server error without a request is shown | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorLogged`, `TestN93_ErrorNotInNoticeSlot`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection`, `TestN93_StateReasonBeforeServerError`, `TestN93_SignedOutBeforeServerError` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported`, `TestRetryQueueFullLeavesRowRetryable`, `TestRetryFailureRowAfterSessionEnds`, `TestN95_RetryAfterSessionEnds` | open, interim |
-| N96 | Where the read cursor starts without a server cursor (the saved one starts it, 2026-12-12) | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerAndMark`, `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`, `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`, `TestN96_SavedReadFailedRecovery`, `TestN96_SavedReadFailedThenRetryRingsNothing`, `TestN96_SavedReadNeverBelowThisProcessReads`, `TestN96_SavedReadNotForJoinOrReconnect`, `TestN96_SavedReadRestartAndAccountChange`, `TestN96_UISessionGetsSavedReads`, `TestReadLogSavedCursor`, `TestSavedReadsOfAnotherUserIDNotTaken`, `TestSessionSavesReads`, `TestSessionSavesReadAtEnd`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, `TestN96_DroppedRoomKeptAgainReadsAsFirstListed`, `TestN96_RelistedRoomReadsAsFirstListed`, and N127's tests | open, interim; as the web client; revisit after feedback |
+| N96 | Where the read cursor starts without a server cursor (the saved one starts it, 2026-12-12) | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerAndMark`, `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`, `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`, `TestN96_SavedReadFailedRecovery`, `TestN96_SavedReadFailedThenRetryRingsNothing`, `TestN96_SavedReadNeverBelowThisProcessReads`, `TestN96_SavedReadNotForJoinOrReconnect`, `TestN96_SavedReadRestartAndAccountChange`, `TestN96_UISessionGetsSavedReads`, `TestReadLogSavedCursor`, `TestSavedReadsOfAnotherUserIDNotTaken`, `TestSessionSavesReads`, `TestSessionSavesReadAtEnd`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, `TestN96_DroppedRoomKeptAgainReadsAsFirstListed`, `TestN96_RelistedRoomReadsAsFirstListed`, and N127's tests, `TestServerCursorStartsCount`, `TestServerCursorStates`, `TestServerCursorEndsJoin`, `TestServerCursorRingsAfterFailedRecovery` | open, interim; as the web client; revisit after feedback; M3.8a1: the server's cursor, when one came, starts the count too, the later of the two |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and `m` |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
-| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_SwitchInInputPlacesEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h), and one opened from the input places it in view once a view brings it (fix-ctrl-k-reads-at-once); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`) |
+| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_SwitchInInputPlacesEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive`, `TestServerCursorEditedMention` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h), and one opened from the input places it in view once a view brings it (fix-ctrl-k-reads-at-once); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`); M3.8a1: the server's cursor leaves edited mentions until drawn |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered`, `TestSavedReadsKeptAcrossReconnect`, `TestSessionSavesMarkedRooms`, `TestSessionSavesNothingForNewGuest`, `TestStateSecondProcessKeepsReadsInMemory`, `TestN101_NoWriteKeepsThisRunsReads`, `TestSessionReadOfAnotherAccountNotSaved` | open, interim; the session saves it since D-M1, 2026-12-16; revisit with M3 |
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`, `TestStatusMuteLimitAtSignIn` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
@@ -216,7 +216,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
-| N120 | When the read cursor is held back at rows not loaded | ours | M2 | `TestN120_HeldBehindGap`, `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`, `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`, `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`, `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`, `TestN120_HeldHint`, `TestN120_HeldBehindUntrackedFailure`, `TestN120_HeldBehindOlderRowAtLimit`, `TestN120_MiddleTrimGapHolds`, `TestN120_HeldHintWaitsForReconnected` | open, interim; found in the M2.4b brief, 2026-12-11; revisit after feedback; M2.4c: the failure row of a room whose history went, the older row at the memory limit and a middle trim's gap hold R as the rule says |
+| N120 | When the read cursor is held back at rows not loaded | ours | M2 | `TestN120_HeldBehindGap`, `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`, `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`, `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`, `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`, `TestN120_HeldHint`, `TestN120_HeldBehindUntrackedFailure`, `TestN120_HeldBehindOlderRowAtLimit`, `TestN120_MiddleTrimGapHolds`, `TestN120_HeldHintWaitsForReconnected`, `TestServerCursorPassesGap` | open, interim; found in the M2.4b brief, 2026-12-11; revisit after feedback; M2.4c: the failure row of a room whose history went, the older row at the memory limit and a middle trim's gap hold R as the rule says; M3.8a1: the server's cursor passes the rows that hold a read by drawing |
 | N121 | A gap or failure row after the room's newest message | ours | M2 | `TestN121_RowAfterNewestNotHeld`, `TestN121_OlderRowAboveOnlyMessageHeld` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N122 | A failed room marked read past its tip C | ours | M2 | `TestN122_FailedMarkedPastCNotHeld` | open, interim; found in the M2.4b spec review, 2026-12-12; (a) decided by the user, 2026-12-12, a known limit; decide again before M3.x sends `read_message_id` |
 | N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
@@ -235,7 +235,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N137 | A kept name older than a later message's recorded `from` | upstream | M2 | `TestN137_KeptNameStaysAfterLeaving` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (a) decided by the user, 2026-12-14 |
 | N138 | A reactor with no kept user object shows as its `user_id` | ours | M2 | `TestN138_ViewReactorNotKeptShowsUserID` | open, interim; found in the M2.4f2 spec review, 2026-12-14; the brief's B5 |
 | N139 | Length of room and user ids in the positions files | upstream | M2 | `TestN139_PositionsFileStaysWithinLimit`, `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`, `TestSaveOverLimitDropsLongestActiveRoomsLast`, `TestSnapshotLeftOutIsForgotten` | open, interim; found in the fix-positions-file-over-limit spec review, 2026-12-16 |
-| N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads) |
+| N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts`, `TestServerCursorThreads` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads); M3.8a1: the server's cursor at or above the newest change clears the mark |
 | N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait`, `TestSaveStaleParamsRebuilt` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice; a save is built again under a new `id` when the message has a newer snapshot (M3.5a1) |
 | N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped`, `TestN142_RoomSetExactNeverChanged`, `TestN142_RenameAlreadyHeld`, `TestN142_RenameQueuedWhenNotListed`, `TestN142_EditMentionsNormalizedNotChanged`, `TestN142_NickAfterStallDrop` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile`; `room_set`'s change: M3.2a1 (B2), the same; the UI's "already" at typing: M3.2a3 (B6), `TestN142_RenameAlreadyHeld`; the input checks only while live and listed, the user, 2026-12-19; a save's edit: exact, never `changed meanwhile` when the snapshot has its own text (M3.5a1) |
 | N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery`, `TestN143_RoomWritesSentOnFailedRecovery`, `TestN143_SaveWithoutEditNotDoneOnFailedRecovery` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why; a join or leave is written, not held (M3.1d1, decided by the user, 2026-12-17: its check reads only the sidebar); so are a room change, add and remove (M3.2a1, B4: a change reads only a joined room's record, an add or remove nothing) |
@@ -276,6 +276,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N178 | Whether a reaction's broadcast comes before or after its result (§4.7) | upstream | M3 | `TestN178_ResultBeforeBroadcast`, `TestN178_ThreeQuickPicks`, `TestN178_RecordBeforeResult`, `TestN178_EchoOfLaterSet`, `TestN178_UnansweredNotMine`, `TestN178_ListYieldsToCutSet`, `TestN178_OtherClientAfterEchoes` | open, interim; the user, 2026-12-20 (M3.6a1, B7), the list 2026-12-21: per message, the sets my reactions wrote and got their result for that no record has shown yet; a record equal to one is its echo, equal to none another client's (the list cleared, the store's set wins); my set is the list's newest, else the store's; the list ends with the connection; not observed on apron-go/11 or the demo (the spec's example and `reactions.json` put the broadcast first) |
 | N179 | A reaction carries the whole set, and a client cannot read its own: one built from a set held stale undoes another client's change (§4.7) | upstream | M3 | `TestN179_ReactionOnOldEditedMessage`, `TestN179_ReactionAboveGap`, `TestN179_SetBehind` (and those in the entry) | open, interim; the user, 2026-12-21: refused where history can be loaded and my set may be behind; else built from the set as held; not observed on apron-go/11 or the demo |
 | N180 | The reaction picker where the brief and the mockup are silent: on a pane too short for its box, the keys that still work in it, and a recent line wider than the box (D§8.6, UX-16) | ours | M3 | `TestN180_QuitAndRedrawWorkInReact`, `TestN180_ShortPaneNoBox`, `TestN180_NarrowRecentLine`, `TestN180_SearchRows`, `TestN180_SearchShrinks`, `TestN180_NewerJoinsQuoted` | open, interim; decided by the user, 2026-12-21 (M3.6a2; found at its build and by its code review): Ctrl+C and Ctrl+L work in the REACT mode; on a pane under four rows no box is drawn, the keys work and the hint says them; where the recent line is wider than the box, its spaces go; with the `:` search (M3.6a3) a short pane gives up the list, then the recent line, then refuses `:`, and a joined emoji or flag newer than the emoji table is listed in quotes |
+| N181 | `activity` from a server that does not list it (§4, §4.6) | upstream | M3 | `TestN181_ActivityWithoutCapabilityIgnored` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.8a1, B10): ignored, as a `room_update` without `rooms` (N161); not seen on a real server |
+| N182 | A read cursor for a room the user has not joined (§3.4, §4.2.1, §4.6) | upstream | M3 | `TestN182_ServerCursorOfRoomNotJoinedIgnored` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B10): ignored on a server with `rooms`; aprond sends yours for those rooms too (read from its code, not observed) |
+| N183 | A read cursor with no `from` (§4.6) | upstream | M3 | `TestN183_ServerCursorWithoutFromIgnored` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B6): ignored; observed: aprond sends `from` (N14) |
+| N184 | A read cursor that names no message the room holds, past its newest one included (§4.6) | upstream | M3 | `TestN184_ServerCursorOfUnknownMessageTaken` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B9): taken and saved as it is; aprond refuses one that names no message of the room (read from its code, not observed) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -374,6 +378,10 @@ another server took over the address. §4.3.5 does not cover it.
   moved since. `tail` prints `the server's history for this room
   restarted; printing from now` (the user's choice, 2026-12-02) and starts
   the room at its head (N63).
+- Slice M3.8a1: the read cursor the server sent (§4.6) goes with the old
+  log, and one that comes before `R` has started again is dropped, since
+  it may be the old log's (`TestServerCursorStates`,
+  `TestServerCursorJoinedRestart`).
 - Known limit: the reset keeps the room record's `log_id`, so after a real
   log change a room record with a lower `log_id` (title, topic) is refused
   until the new log passes the old one. From the M0 store; revisit if N3
@@ -2255,6 +2263,13 @@ was shown; another account was shown nothing.
   user_id of the same account, also after a reconnect, and drops one of
   another account (found by the spec review). Test:
   `TestN70_FormerUserIDReadsApply`.
+- Slice M3.8a1 (brief B6; decided by the user, 2026-12-22, after the spec
+  review): a read cursor the server sends (§4.6) is yours only under the
+  current user_id; one under an earlier user_id of the account changes
+  nothing. Activity is not logged, so after the change a server sends
+  yours under the new user_id, and §3.3.3 does not say that the old one
+  is never given to another user, whose cursor would then move your `R`.
+  Test: `TestN70_ServerCursorOfFormerUserID`.
 - M2.3e (2026-12-09): the same account under a new `user_id` keeps its
   input history too, merged per room with the new one's (Design §8.3).
   Test: `TestN70_SameAccountKeepsInputHistory`.
@@ -3038,9 +3053,9 @@ the end of the wait, recovers the room by itself. The row said
 
 ### N96. Where the read cursor starts without a saved or server cursor (design §4.5; §4.6)
 
-Until M3.x reads and sends the server's read cursor (`activity`, §4.6),
-apron-tui keeps `R` itself, in memory. At each start no room has one from
-the server; the cursor the last run saved starts a tracked room's (below).
+Without a read cursor from the server (`activity`, §4.6; taken since slice
+M3.8a1, design §4.5), apron-tui keeps `R` itself, in memory; the cursor the
+last run saved starts a tracked room's (below).
 Design §4.5 says what moves a missing `R` (the first attended view of the
 newest message), not what counts as unread before that. Counting the whole
 history would mark every room unread at each start; counting nothing would
@@ -3088,16 +3103,17 @@ hide what arrives while the program starts.
   lower of the `R` above and the saved one (`Config.Saved`, the session's
   saved state for the signed-in user_id), raised to your newest message
   after it at or below the `R` above (N128). Messages that came while
-  apron-tui was closed count as unread, as a lower bound when the room
-  does not hold all of them; settling rings nothing (a first recovery
-  rings nothing; nor does the retry of a failed first recovery). The start
-  is never below what a Read or a mark moved the room's `R` to in this
-  process (an instance that saves nothing keeps the file's cursor for the
-  whole run). A room whose log restarted (N3) in this process never takes
-  a saved cursor again, an account change included; an account change
-  takes the new user_id's for the other rooms.
+  apron-tui was closed count as unread, as a lower bound when the room does
+  not hold all of them; settling rings nothing (a first recovery rings
+  nothing; nor does the retry of a failed first recovery). The start is never
+  below what a Read, a mark or the server's read cursor (slice M3.8a1) moved
+  the room's `R` to in this process (an instance that saves nothing keeps the
+  file's cursor for the whole run). A room whose log restarted (N3) in this
+  process never takes a saved cursor again, an account change included; an
+  account change takes the new user_id's for the other rooms.
   The earlier interim, "counting waits for M3's read cursor sync", is
-  dropped; M3 still reads the server's cursor (§4.6). A room that no
+  dropped. Since slice M3.8a1 the server's cursor starts the count too, the
+  later of the two (design §4.5). A room that no
   record has named when its first
   change is counted (a thread whose moved snapshots come in its parent's
   history, §4.3.1 and §4.4, with no listing or `updated` before; N127)
@@ -3299,6 +3315,8 @@ mention of me is not counted, and is not shown as a mention.
 - M2.4b: marking a room read on purpose (`/read`, `/read all`, `m` on a
   gap, older or failure row; design §4.5) clears its edited mentions
   without the message being drawn (`TestMarkReadRoom`).
+- M3.8a1: a read cursor the server sends (§4.6) does not clear them: it
+  does not say that you saw the edit (`TestServerCursorEditedMention`).
 
 ### N100. What a history load rings for (design §8.11; §4.9.2)
 
@@ -4083,6 +4101,10 @@ client.
   `TestN120_HeldBehindOlderRowAtLimit`, `TestN120_MiddleTrimGapHolds`).
   Slice M2.4d: the hint waits for the `reconnected` minute to end
   (`TestN120_HeldHintWaitsForReconnected`).
+- Slice M3.8a1: a read cursor the server sends (§4.6) is not held: it
+  moves `R` past these rows, since you read those messages elsewhere, and
+  the hint goes when nothing holds `R` any more
+  (`TestServerCursorPassesGap`, `internal/ui`).
 
 ### N121. A gap or failure row after the room's newest message (§4.6)
 
@@ -4556,6 +4578,10 @@ a mark read does to the mark. Decided with the M3.1a brief, 2026-12-16.
   record carries one element, its acting user (§4.7), so your own
   reaction is skipped like your own message (decided by the user,
   2026-12-16).
+- Slice M3.8a1: the server's read cursor (§4.6) at or above the newest
+  known position clears the mark too and moves `T` there; below it, as
+  with a reaction after the last message you read, the mark stays
+  (`TestServerCursorThreads`).
 - Cost: after the first run of this build, or for a thread joined while
   the client was closed, news from before the session first saw the thread
   is not marked.
@@ -6058,6 +6084,95 @@ Three cases it does not settle.
   still be picked, and is sent as it is. Code: `oneEmoji` in
   `internal/ui/react.go`; test `TestN180_NewerJoinsQuoted`.
 
+### N181. `activity` from a server that does not list it (§4, §4.6)
+
+Open, interim. Not seen on a real server; found by reading.
+
+- Facts: §4 says `server.capabilities` lists the optional features of the
+  server, and gives "no typing or read indicators" as the fallback without
+  `activity`. §4.6 defines the notification in that capability's section.
+  Nothing says what a client does with one from a server that does not
+  list it.
+- Question: is it applied, or ignored?
+- Interim; the user's choice, 2026-12-22 (M3.8a1, brief B10): ignored, as
+  a `room_update` from a server without `rooms` (N161).
+- What would settle it: the spec saying whether a notification of a
+  capability can come from a server that does not list it. Clarification
+  needed from upstream (the user raises it).
+- Related: N161, N14.
+- Code and test: `activity` in `internal/client/cursor.go`;
+  `TestN181_ActivityWithoutCapabilityIgnored`.
+
+### N182. A read cursor for a room the user has not joined (§3.4, §4.2.1, §4.6)
+
+- Facts: §4.6 says a server sends the kept `read_message_id` to the
+  connections of the user "after those connections list the room", and a
+  listing names rooms not joined too (`not_joined`, §4.2.1). §3.4 says a
+  connection receives the deliveries of the rooms its user joined. So a
+  cursor for a room not joined may come, and nothing says what it is for.
+- Question: does a client keep it, for when the user joins the room, or
+  ignore it?
+- Interim; the user's choice, 2026-12-22 (M3.8a1, brief B10): ignored on a
+  server with `rooms`; without it every room held counts (§3.4). A room
+  joined while apron-tui runs starts at a cursor that comes after the
+  join, else at 0 (all of it unread, N96), even if one came before it.
+- Read from aprond's code (`aprond/rooms.go`, apron-server-go `b9ca7aa`),
+  not observed: it takes and sends the user's own cursor for a visible
+  room not joined ("still syncs across their own connections").
+- Related: N14, N96.
+- Code and test: `activity` in `internal/client/cursor.go`;
+  `TestN182_ServerCursorOfRoomNotJoinedIgnored`.
+
+### N183. A read cursor with no `from` (§4.6)
+
+- Facts: §4's frame patterns give an activity as "`from` and changes to
+  the transient state of the user", and the broadcast in §4.6's example
+  has `from`. Nothing says whose the cursor is when it is missing: a
+  server that sends cursors only to "the user's own connections" (§4.6)
+  could leave it out.
+- Question: is a cursor without `from` the user's own?
+- Interim; the user's choice, 2026-12-22 (M3.8a1, brief B6): it is
+  ignored, and so is one whose `from` has no `user_id`. Taking another
+  user's as yours would mark messages read that you have not seen;
+  ignoring yours only leaves them unread.
+- Observed: aprond sends `from` (N14).
+- Related: N14, N70.
+- Code and test: `activity` in `internal/client/cursor.go`;
+  `TestN183_ServerCursorWithoutFromIgnored`.
+
+### N184. A read cursor that names no message the room holds (§4.6)
+
+- Facts: §4.6 says the user read the room "up to and including this
+  message", that clients only move the cursor forward, and that servers
+  MAY ignore one that moves back. A client often does not hold the message
+  (a page not loaded, a message moved away, §4.4), and a cursor may come
+  before the message it names. Nothing says what a client does with an id
+  past the newest message it knows, nor that a server checks the id.
+- Question: is such a cursor taken as it is, held until the message comes,
+  or cut to the newest message known?
+- Interim; the user's choice, 2026-12-22 (M3.8a1, brief B9): it is taken
+  and saved as it is, one past the newest message included. A later
+  message at or below it is read; a missed one rings nothing, and a live
+  one rings as always.
+- The consequence: from a broken server, or one that does not check what
+  your other client sent, every later message up to that id counts as
+  read on this device, though live ones still ring (heard with `bell` in
+  `notify`; the default status record counts only unread messages, so it
+  shows nothing for them). After a restart too: what came while apron-tui
+  was closed counts as read by the saved cursor; a message that comes live
+  then counts as unread until the server sends the cursor again, as one
+  that keeps it does after the listing.
+- An old log's cursor that comes after the listing that shows the restart
+  of a thread not opened (N3) can't be told from the new log's, and is
+  kept too, with the same consequence.
+- Read from aprond's code (`aprond/rooms.go`, apron-server-go `b9ca7aa`),
+  not observed: it refuses a cursor that names no message of the room
+  (`invalid_params`).
+- Related: N3, N14, N96, N140.
+- Code and test: `serverRead` in `internal/client/cursor.go`, `settle` in
+  `internal/client/unread.go`;
+  `TestN184_ServerCursorOfUnknownMessageTaken`.
+
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
 
 Asked whether any string is acceptable as `client_id`, and whether the sign-in
@@ -6085,6 +6200,13 @@ connections of the user after those connections list the room".
   cursor. Ignore the cursors of other users (the client shows no read
   receipts; ext_settings `read_receipts`). To be confirmed against apron-go/11
   in M3. Design §4.5.
+- Observed (slice M3.8a1, `TestIntegrationReadCursor`, aprond of a local
+  apron-server-go checkout, 2026-12-22): `{"method":"activity","params":
+  {"from":{"user_id":"admin","name":"Admin"},"read_message_id":
+  "1797956295949","room_id":"general"}}`: relayed live to the account's
+  other connection, and sent after the listing of a reconnect and of a new
+  session. It is the form above. aprond relays it to every member of the
+  room, which §4.6 allows.
 
 ### N16. `iss` in the redirect (§4.12.1, §4.12.3) — closed
 

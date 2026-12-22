@@ -83,9 +83,10 @@ type Config struct {
 	// tracked room's R starts there, not at its newest message, when the
 	// cursor is lower, so what came while apron-tui was closed counts as
 	// unread and rings nothing; N96, changed 2026-12-12), saves R as it
-	// moves by a Read or a mark, and copies the entry for the same account
-	// under a new user_id (§5.7 step 1). nil saves nothing (tail and the
-	// other commands).
+	// moves by a Read or a mark, and the read cursor the server sends, also
+	// one below R (§4.5), and copies the entry for the same account under a
+	// new user_id (§5.7 step 1). nil saves nothing (tail and the other
+	// commands).
 	Saved Saved
 	// Checkpoints: emit CheckpointMoved when a tracked room's C moves, so
 	// the caller can save it (docs/DESIGN.md §6.2): tail's file. It only

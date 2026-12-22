@@ -386,6 +386,8 @@ func (r *runner) do(s step) error {
 		return r.doRoom(s.args)
 	case "post":
 		return r.doPost(s.args)
+	case "read":
+		return r.doRead(s.args)
 	case "pause":
 		fmt.Fprint(r.out, "  paused — look at the panes, then press Enter ")
 		_, _ = r.in.ReadString('\n') // Enter, or end of input
@@ -706,6 +708,24 @@ func (r *runner) doPost(a []string) error {
 		}
 	}
 	return act.post(id, a[2], mentions...)
+}
+
+// doRead has a user read a room, up to its newest message or the newest
+// one that says a[3]: `read me` is the client's account reading in
+// another client.
+func (r *runner) doRead(a []string) error {
+	act, err := r.actor(a[0])
+	if err != nil {
+		return err
+	}
+	id, ok := r.rooms[a[1]]
+	if !ok {
+		return fmt.Errorf("no room %s (add a room line first)", a[1])
+	}
+	if len(a) == 4 {
+		return act.readRoom(id, &a[3])
+	}
+	return act.readRoom(id, nil)
 }
 
 // userID is the user id of me (an email account) or of a user.

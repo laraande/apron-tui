@@ -343,6 +343,10 @@ func validate(s step) error {
 		if len(a) != 3 && (len(a) < 5 || a[3] != "mention") {
 			return fmt.Errorf("post USER ROOM TEXT [mention NAME...]")
 		}
+	case "read":
+		if len(a) != 2 && (len(a) != 4 || a[2] != "to") {
+			return fmt.Errorf("read USER ROOM [to TEXT]")
+		}
 	case "start", "quit", "pause":
 		if len(a) != 0 {
 			return fmt.Errorf("takes no arguments")

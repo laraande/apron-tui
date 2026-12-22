@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"time"
 )
 
@@ -271,6 +272,49 @@ func (a *actor) post(room, text string, mentions ...string) error {
 	}
 	_, err := a.call("message", map[string]any{"room_id": room, "body": body})
 	return err
+}
+
+// readRoom tells the server the user read a room up to its newest message
+// (spec 4.6), or to the newest one whose text is upTo. The id is a
+// message's: the room's latest_log_id may be another record's, such as a
+// leave, which the server refuses. activity is a notification, so a
+// refusal is not seen here: the check after the step is what shows that
+// the read arrived. The call after it, on the same connection, returns
+// once the server has taken it.
+func (a *actor) readRoom(room string, upTo *string) error {
+	last := map[string]any{"room_id": room, "limit": 100}
+	res, err := a.call("history", last)
+	if err != nil {
+		return err
+	}
+	var h struct {
+		Messages []struct {
+			MessageID string `json:"message_id"`
+			Body      struct {
+				Text string `json:"text"`
+			} `json:"body"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(res, &h); err != nil {
+		return err
+	}
+	for _, m := range slices.Backward(h.Messages) {
+		if upTo == nil || m.Body.Text == *upTo {
+			b, err := json.Marshal(map[string]any{"method": "activity", "params": map[string]any{"room_id": room, "read_message_id": m.MessageID}})
+			if err != nil {
+				return err
+			}
+			if err := a.ws.Write(b); err != nil {
+				return fmt.Errorf("%s: activity: %w", a.name, err)
+			}
+			_, err = a.call("history", last)
+			return err
+		}
+	}
+	if upTo != nil {
+		return fmt.Errorf("%s: no message %q among the room's last 100", a.name, *upTo)
+	}
+	return fmt.Errorf("%s: the room has no message to read", a.name)
 }
 
 func (a *actor) close() { a.ws.Close() }

@@ -1,0 +1,21 @@
+[1mExample Chat[m            [2m│[m [2m▏ [mmessage a                                                               
+[2mchat.example[m            [2m│[m                                                                           
+[7m1 [m[7m#general[m[7m             [m [2m│[m [1;33mcarol[m  [2m08:01[m                                                              
+[2m2 [m#ops                  [2m│[m [2m▏ [mmessage b                                                               
+                        [2m│[m                                                                           
+[1mhome.example:8443/ws[m    [2m│[m [31m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[m[1;31m new messages[m
+[2msigned out[m              [2m│[m [1;31mbob[m  [2m08:02[m                                                                
+                        [2m│[m [2m▏ [mmessage c                                                               
+                        [2m│[m                                                                           
+                        [2m│[m [1;33mcarol[m  [2m08:03[m                                                              
+                        [2m│[m [2m▏ [mmessage d                                                               
+                        [2m│[m                                                                           
+                        [2m│[m [1;31mbob[m  [2m08:04[m                                                                
+                        [2m│[m [2m▏ [mmessage e                                                               
+                        [2m│[m                                                                           
+                        [2m│[m [1;33mcarol[m  [2m08:05[m                                                              
+                        [2m│[m [2m▏ [mmessage f                                                               
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [mx                                                                                                 
+[1;44;30m INSERT [m live[2m · [mExample Chat                          [2mEsc select · Ctrl+K rooms · Ctrl+Y select text[m
+-- cursor 3,18

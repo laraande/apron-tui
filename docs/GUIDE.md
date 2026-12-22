@@ -595,24 +595,39 @@ apron-tui keeps its own read marks and saves where you read to in each room:
 messages that came while apron-tui was closed count as unread, in rooms with
 history (a thread counts them once you open it), except those before a message
 of yours posted from another client, which count as read. A room it has no
-saved mark for counts what it holds at start as read. Past 4 MiB, the rooms
-with the longest ids lose their saved read position and checkpoint.
+saved mark for, and no position from the server, counts what it holds at
+start as read. Past 4 MiB, the rooms with the longest ids lose their saved
+read position and checkpoint.
+
+What you read on another client, such as the web client, is read here too,
+when the server keeps read positions: the count and the mark clear, and a
+room you are reading keeps its `new messages` rule where it is. That counts
+also while apron-tui was closed or offline. On a new device, the messages
+after the server's position are unread in a room whose position comes before
+its messages have loaded; one that comes later only marks more as read. A
+joined thread you have not opened shows neither a count nor a mark for them
+there: it counts them once you open it. A message that was edited to mention
+you stays unread until you see it here. A thread's `◦` clears when its newest
+change is a message you read elsewhere; an edit, a reaction, or a join or leave
+after that message keeps it. apron-tui does not send what you read here to the
+server yet.
 
 Messages that arrive while it runs are unread. On a server with rooms, an edit
 of an older message, or older messages moved into a thread, does not make a
 room unread (on one without, an edit of an older message counts). After a
 restart a room opens with the `new messages` rule where you left off, and
 shows the mark for what came since. A room you are added to while it runs is
-unread in full.
+unread in full, or from the server's position when it has one for you.
 
 A joined thread you have not opened shows a faint `◦` (ASCII `~`) at the end
 of its row, its name not bold, once something new has come in it since you
 last saw it (any new record in it: a message from someone else, a reaction, a
 join or leave, an edit, or messages moved into it), also while apron-tui was
-closed. Your own messages and reactions don't set it. Opening the thread, or
-marking it read, clears it. It shows only when the row has no other mark, in
-the switcher too, rings no bell, and is not counted in `unread elsewhere`. It
-needs a server with history and rooms.
+closed. Your own messages and reactions don't set it. Opening the thread,
+marking it read, or reading its newest message on another client (above)
+clears it. It shows only when the row has no other mark, in the switcher too,
+rings no bell, and is not counted in `unread elsewhere`. It needs a server
+with history and rooms.
 
 When someone edits a message you have read so that it mentions you, the room
 shows the mention again and opens at that message, which stays unread until it

@@ -136,6 +136,8 @@ type sessionState struct {
 	joined  map[string]bool
 	// The saved positions (saved.go).
 	savedState
+	// cursors are the read cursors the server sent, by room (cursor.go).
+	cursors map[string]*serverCursor
 	// threadNewest is the newest position known of each joined thread
 	// that the session may mark "changed" (threadpos.go, M3.1a B3);
 	// threadSent the threads marked, as RoomList sends them (Changed).
@@ -581,6 +583,8 @@ func (l *loop) notification(f proto.Frame) error {
 		}
 	case proto.MethodStatus:
 		l.statusNotice(f.Params)
+	case proto.MethodActivity:
+		l.activity(f) // §4.6
 	case proto.MethodRoomUpdate:
 		if l.store == nil {
 			return nil
