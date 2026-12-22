@@ -7,7 +7,8 @@ import (
 )
 
 // What the front page (journal.html.tmpl) shows of a day, the plan and
-// the reports, short enough for a phone.
+// the reports, and the plan page (plan.html.tmpl) of the plan, short
+// enough for a phone.
 
 // Group is a day's merged pull requests of one kind. Class is its part of
 // today's bar.
@@ -56,14 +57,36 @@ func (d *Day) Summary() string {
 }
 
 // Done counts the plan's done increments.
-func (p *Plan) Done() int {
-	n := 0
+func (p *Plan) Done() int { return len(p.In("done")) }
+
+// In is the plan's increments whose status is of class: "now" and "later"
+// in the plan's order, "done" newest first.
+func (p *Plan) In(class string) []*Increment {
+	var out []*Increment
 	for _, inc := range p.Increments {
-		if statusClass(inc.Status) == "done" {
-			n++
+		if statusClass(inc.Status) == class {
+			out = append(out, inc)
 		}
 	}
-	return n
+	if class == "done" {
+		slices.Reverse(out)
+	}
+	return out
+}
+
+// PRCount counts the increment's pull requests: its slices' and its Done
+// rows', each once.
+func (i *Increment) PRCount() int {
+	seen := map[int]bool{}
+	for _, p := range i.PRs {
+		seen[p.Num] = true
+	}
+	for _, s := range i.Slices {
+		for _, n := range s.PRs {
+			seen[n] = true
+		}
+	}
+	return len(seen)
 }
 
 // upcomingMax is how many increments the front page lists as next.
@@ -71,14 +94,12 @@ const upcomingMax = 4
 
 // Upcoming is the plan's first increments not started yet.
 func (p *Plan) Upcoming() []*Increment {
-	var out []*Increment
-	for _, inc := range p.Increments {
-		if statusClass(inc.Status) == "later" && len(out) < upcomingMax {
-			out = append(out, inc)
-		}
-	}
-	return out
+	out := p.In("later")
+	return out[:min(len(out), upcomingMax)]
 }
+
+// Text is the increment's scope without PLAN.md's " — sliced" mark.
+func (i *Increment) Text() string { return strings.TrimSuffix(i.Scope, " — sliced") }
 
 // Short is the start of the increment's scope, before " — " or ": ".
 func (i *Increment) Short() string {

@@ -9,15 +9,16 @@ are not part of apron-tui.
   page links the site's reports first, then has today and the last week,
   folded to a line a day or a part, and a page a month under `journal/`
   keeps every day in full); the plan,
-  from `docs/PLAN.md`; the list of every mockup in `docs/mockups`; and
+  from `docs/PLAN.md` (what is in progress, next and done, a line an
+  increment that opens); the list of every mockup in `docs/mockups`; and
   on `main`, the repo's health page (`health.html`, from the numbers
   `repo-health` measures each day, kept on the site under
   `data/health/`) with a page for each review in `docs/health`, and
   the tooling ROI page (`roi.html`, from the days' numbers `roi`
   measures, kept on the site under `data/roi/`).
-  Each page has a breadcrumb trail, and the site's copy of each mockup
-  gets one as a bar after `<body>`; the files in `docs/mockups` are left
-  as they are.
+  Each page but the front page has a breadcrumb trail, and the site's
+  copy of each mockup gets one as a bar after `<body>`; the files in
+  `docs/mockups` are left as they are.
 
 - `handcheck`: plays a hand-check scenario (`handcheck/README.md`): it
   builds the client and a pinned server, starts the server empty, sets up

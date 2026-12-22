@@ -14,7 +14,7 @@
 // the maintainer's machine and `make roi` adds to the site's data/roi
 // (no data, no page); and on main, a link to the hand checks
 // that tools/handcheck publishes under handcheck/, when there are some.
-// Every page has a breadcrumb trail, and the site's copy of each mockup gets
+// Every page but the site's front page has a breadcrumb trail, and the site's copy of each mockup gets
 // one as a bar after <body> (the files in docs/mockups are left as they
 // are). It is repo tooling, not part of apron-tui.
 //

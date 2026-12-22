@@ -813,7 +813,7 @@ func TestOnlyProposed(t *testing.T) {
 // An open preview links its pull request, the mockup pages it proposes
 // (an edit of a merged one flagged, a removal named without a link), and
 // its preview: not supporting files, nor the guesses of a preview without
-// a list of changes. Both pages with the side column draw them.
+// a list of changes. The front page draws them.
 func TestPreviewLinks(t *testing.T) {
 	pv := []Preview{{Num: 47, Path: "pr-preview/pr-47/"}, {Num: 48, Path: "pr-preview/pr-48/"}}
 	linkProposed(pv, []Proposed{
@@ -831,27 +831,25 @@ func TestPreviewLinks(t *testing.T) {
 	if pv[1].Mockups != nil {
 		t.Errorf("#48: %v", pv[1].Mockups)
 	}
-	for _, page := range []string{"journal", "plan"} {
-		out, err := render(page, Page{Repo: "a/b", Plan: &Plan{}, Journal: &Journal{}, Previews: pv})
-		if err != nil {
-			t.Fatal(err)
+	out, err := render("journal", Page{Repo: "a/b", Plan: &Plan{}, Journal: &Journal{}, Previews: pv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<a href="https://github.com/a/b/pull/47">#47</a>`,
+		`<a class="mock" href="pr-preview/pr-47/mockups/m2.2b-shell.html">m2.2b-shell</a> · `,
+		`<a class="mock" href="pr-preview/pr-47/mockups/m2.2-overview.html">m2.2-overview</a> <span class="tag warn">edits</span> · `,
+		`<span class="tag warn">removes</span> m2.1-old · `,
+		`<a href="pr-preview/pr-47/">preview</a>`,
+		`<a href="pr-preview/pr-48/">preview</a>`,
+	} {
+		if !bytes.Contains(out, []byte(want)) {
+			t.Errorf("no %s in\n%s", want, out)
 		}
-		for _, want := range []string{
-			`<a href="https://github.com/a/b/pull/47">#47</a>`,
-			`<a class="mock" href="pr-preview/pr-47/mockups/m2.2b-shell.html">m2.2b-shell</a> · `,
-			`<a class="mock" href="pr-preview/pr-47/mockups/m2.2-overview.html">m2.2-overview</a> <span class="tag warn">edits</span> · `,
-			`<span class="tag warn">removes</span> m2.1-old · `,
-			`<a href="pr-preview/pr-47/">preview</a>`,
-			`<a href="pr-preview/pr-48/">preview</a>`,
-		} {
-			if !bytes.Contains(out, []byte(want)) {
-				t.Errorf("%s: no %s in\n%s", page, want, out)
-			}
-		}
-		for _, not := range []string{"mockups/m2.1-old.html", "assets/a.css", "m2.2c-guess"} {
-			if bytes.Contains(out, []byte(not)) {
-				t.Errorf("%s: %s is listed", page, not)
-			}
+	}
+	for _, not := range []string{"mockups/m2.1-old.html", "assets/a.css", "m2.2c-guess"} {
+		if bytes.Contains(out, []byte(not)) {
+			t.Errorf("%s is listed", not)
 		}
 	}
 }
