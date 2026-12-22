@@ -89,7 +89,7 @@ What a run does, in order:
 | Review | at once: the checklist pass (`sonnet`, read-only), the code review, the security review (`security-reviewer`), and the spec review (`spec-architect`) for a slice, or for a fix when the planner's `spec` says pr-ready's review table calls for it or a path the checks list as changed is in its Spec column; each review says whether a finding would change code (not only tests or docs) | nothing: findings go to the fixer; a review that did not return is named in the result |
 | Fix | one `builder`, only when something was found: triage and fixes as pr-ready, step 3, says; `opus`, or `sonnet` when no finding would change code (a missing checklist item counts as code) | its fixes, deferred findings and questions are kept |
 | Re-check | only when a fix changed non-test code: a re-check of the fixes, a second code review; no fix round: what they find goes back in `left`, for the planner to triage into the PR (one fix round per PR, pr-ready step 4) | there is no third review |
-| Final check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `rebase.py --dry-run yes` onto the branch's own base (the fold and `go test` on each commit, moving no branch; a slice's adds `--pushed-brief yes`, which fetches origin; for a claim it refuses because origin holds a merge or a mockup, `fold.py rehearse` from the branch's last merge), then `make check` | both passed; red gets one fix round by a `builder`, and red again ends the run; a refusal gets no fix round and ends nothing: like an agent that did not return, it is named in the result (`not_run`) |
+| Final check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `rebase.py --dry-run yes` onto the branch's own base (the fold and `go test` on each commit, moving no branch; a slice's adds `--pushed-brief yes`, which fetches origin; for a claim it refuses because origin holds a merge or a mockup, `fold.py rehearse` from origin's head of the branch), then `make check` | both passed; red gets one fix round by a `builder`, and red again ends the run; a refusal, or `fold.py` out of time, gets no fix round and ends nothing: like an agent that did not return, it is named in the result (`not_run`) |
 | Hand check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make handcheck` again when a `.hc` scenario changed since the checks ran | it passed, or no scenario changed; red ends the run; an agent that did not return is named in the result |
 
 A run starts at most 15 agents; 5, or 6 with a spec review, when the
@@ -236,7 +236,8 @@ through the fix lane. What differs from a slice:
   before a build only when the builder can't go on against its base
   (a check red on the base that main has fixed). An agent never
   rebases or amends; the workflow's final check runs `rebase.py
-  --dry-run yes`, which moves no branch ("The workflow"). Once a branch is
+  --dry-run yes`, or `fold.py rehearse` for a claim it refuses, and
+  neither moves a branch ("The workflow"). Once a branch is
   pushed (a draft PR's claim, or the PR), `main` is merged in only
   when it conflicts (CONTRIBUTING.md, "Pull requests and CI").
   `rebase.py` refuses a pushed branch, except a slice's claim (below).
@@ -601,7 +602,7 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | Script | Used by |
 |---|---|
 | `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch"); `--dry-run yes`: the workflow's final check |
-| `fold.py` | `rehearse`: the workflow's final check, for a slice's claim `rebase.py` refuses; its helpers: `rebase.py` |
+| `fold.py` | `rehearse`: the workflow's final check and pr-ready, step 4, for a slice's claim `rebase.py` refuses; its helpers: `rebase.py` |
 | `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py` and `worktree.py` |
 | `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
 | `backlog_merge.py` | the BACKLOG merge driver and its `check`; `install`: `make worktree` and `make merge-drivers` |

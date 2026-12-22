@@ -117,8 +117,9 @@ which the planner starts from slice-brief or fix-brief, step 5. The
 run does this skill's step 1 for a `.hc` scenario, steps 2 and 3,
 step 4's re-check and second code review (what they find it leaves
 unfixed, in `left`), and after the last fix a final check (`make
-check`, and `rebase.py --dry-run yes` for the fold and `go test` on
-each commit), in agents. It pushes nothing, rebases nothing and opens
+check`, and `rebase.py --dry-run yes`, or `fold.py rehearse` for a
+claim it refuses, for the fold and `go test` on each commit), in
+agents. It pushes nothing, rebases nothing and opens
 no PR. When it returns `built`, the session that started it hands
 off at once, whatever its context (below), and a fresh session does
 the rest,
@@ -202,9 +203,11 @@ What the run returned says where to start:
      handcheck` (step 1) when a `.hc` file changed since
      `checks.head`. The run's `handcheck`, when there is one, is that
      hand check, run on its `head`: the last fix's. A `final check`
-     in `not_run` (its agent did not return, or the fold was refused:
-     `final_check` says why) needs nothing here: item 6's fold and
-     `mark-ready.sh` cover it.
+     in `not_run` (its agent did not return, or the fold was refused
+     or ran out of time: `final_check` says why) is covered by item
+     6's fold and `mark-ready.sh`; only when the refusal was a dirty
+     tree, first see what `git status` lists: a file a fixer forgot to
+     commit is committed, anything else goes to the user.
      Findings are triaged and fixed as step 3 says.
      A code review whose findings say the skill came back with no
      report twice is a tooling hit for `docs/TOOLING.md`, under its
@@ -609,7 +612,10 @@ they are what they are, and other guides point here:
   the rebase is clean and on the user's go otherwise (docs/PROCESS.md,
   "Rebasing a branch", says what clean means). Any other pushed
   branch: fold only its unpushed commits (`git rebase --autosquash
-  @{u}`), and merge main in only if it conflicts (CONTRIBUTING.md;
+  origin/<branch>` after a `git fetch origin`; a slice's claim has no
+  `@{u}`), for a slice once `fold.py rehearse` from the same base (its
+  usage text; `--deadline 3600`), which tests each commit, gives
+  verdict `ok`, and merge main in only if it conflicts (CONTRIBUTING.md;
   after a merge that touched
   `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
   check` passes); `git log --format=%s origin/main..HEAD`
@@ -649,7 +655,7 @@ they are what they are, and other guides point here:
   before the push, with an `amend!` commit that needs no editor (`git
   commit --allow-empty -m 'amend! <subject>' -m '<new message>'`),
   folded by `rebase.py` on an unpushed branch, or by `git rebase
-  --autosquash @{u}` on a pushed one (as "Fold and rebase" says); a
+  --autosquash origin/<branch>` on a pushed one (as "Fold and rebase" says); a
   commit already pushed: ask the user. A red `make check` ends with
   the path of its kept log, then the failed tests' lines or a line
   saying it found none: quote the path and those lines when you report

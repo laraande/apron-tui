@@ -264,10 +264,11 @@ function recheckPrompt(since) {
 //
 // rebase.py refuses a claim whose pushed commits hold a merge of main or a
 // mockup (the run of #534 ended red on it, its fold unchecked): there
-// fold.py rehearse folds and tests what comes after the last merge. Its
+// fold.py rehearse folds and tests what origin does not hold yet, which is
+// all pr-ready may fold there. Its
 // --deadline is its longest: rebase.py has none, and its default would end
 // a long branch's go tests as a timeout.
-const CLAIM_FOLD = FIX ? '' : 'When rebase.py exits 2 and says that origin\'s branch `holds a merge` or `holds a built commit`, and only then, run the fold another way, before `make check`: `<base>` is the commit `git -C ' + WT + ' rev-list --merges --first-parent -n 1 ' + A.base + '..HEAD` prints, or ' + A.base + ' when it prints none; then `S=$(mktemp -d ~/.local/state/apron-tui/chain/fold-XXXXXX) && python3 -I -B ' + WT + '/.claude/scripts/fold.py rehearse --worktree ' + WT + ' --base <base> --scratch "$S/wt" --report "$S/fold.json" --deadline 3600`. Its step takes the place of rebase.py\'s, whose refusal goes in its `output`; for a red one, `$S/fold.json` holds the failing commit\'s subject and `go_test` lines, or the conflict.'
+const CLAIM_FOLD = FIX ? '' : 'When rebase.py exits 2 and says that origin\'s branch `holds a merge` or `holds a built commit`, and only then, run the fold another way, before `make check`: `S=$(mktemp -d ~/.local/state/apron-tui/chain/fold-XXXXXX) && python3 -I -B ' + WT + '/.claude/scripts/fold.py rehearse --worktree ' + WT + ' --base "refs/remotes/origin/$(git -C ' + WT + ' branch --show-current)" --scratch "$S/wt" --report "$S/fold.json" --deadline 3600` (rebase.py has just fetched that ref). Its step takes the place of rebase.py\'s; its `output` starts with this command, and gives rebase.py\'s refusal; for a red one, `$S/fold.json` holds the failing commit\'s subject and `go_test` lines, the conflict, or why the fold is wrong (`fold`).'
 
 function finalCheckPrompt() {
   const flags = FIX ? '--no-fetch yes' : '--pushed-brief yes'
@@ -276,13 +277,14 @@ function finalCheckPrompt() {
     'In this order, each to its end whatever the one before did: first the fold and `go test` on each commit, in a scratch worktree, moving no branch: `mkdir -p -m 700 ~/.local/state/apron-tui/chain && S=$(mktemp -d ~/.local/state/apron-tui/chain/rebase-XXXXXX) && python3 -I -B ' + WT + '/.claude/scripts/rebase.py --worktree ' + WT + ' --scratch "$S/wt" --onto ' + A.base + ' --dry-run yes ' + flags + '`; then `make check` in the worktree.',
     CLAIM_FOLD,
     'Run every command in the foreground, one after the other: no `run_in_background`, no `&`, the longest Bash timeout (10 minutes). A command the harness moves to the background on its own is waited for until it exits, never run again, and nothing runs beside it. Nothing of yours is still running when you return.',
-    'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for rebase.py, its `verdict`, and for a red one the commit that failed with its subject and `go_test` lines, the conflict\'s files, or the refusal. `refused` is true only for a rebase.py or fold.py that exited 2 with no `verdict`: it would not run on this branch, which says nothing about the commits. `green` is true only when both passed.',
+    'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for rebase.py, its `verdict`, and for a red one the commit that failed with its subject and `go_test` lines, the conflict\'s files, or the refusal. `refused` is true only for a rebase.py or fold.py that exited 2 with no `verdict` (it would not run on this branch), or a fold.py whose `verdict` is `timeout`: neither shows a fault in the commits. `green` is true only when both passed.',
     DATA,
   ].filter(Boolean).join('\n\n')
 }
 
-// The final check's red steps a fixer can clear: a refusal is about the
-// branch's place on origin or the worktree, and no commit changes that.
+// The final check's red steps a fixer is given. A refusal (or fold.py's
+// timeout) left the fold unchecked: pr-ready does it again, with a planner
+// there to act on what it says.
 function clearable(final) {
   return final.steps.filter(s => !s.pass && !s.refused)
 }
@@ -294,7 +296,7 @@ function onlyRefused(final) {
 function fixFinalPrompt(final) {
   return [
     'The final checks of this branch, run after its review fixes, are red. Find the cause and fix it. ' + WHERE,
-    'Each fix is a fixup (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds): ' + FIXUP_TARGET + '. A commit that fails `go test` on its own (rebase.py\'s `fail`) needs a fixup of that commit that makes it pass without conflicting with a later commit at the fold; when the part it lacks sits in a later commit\'s lines, so that only moving lines between commits would do, leave it and say so in `summary`: the planner rearranges the commits in pr-ready. A rebase.py or fold.py refusal (it exits 2 with no `verdict`: a dirty tree, an upstream, a stale fetch, a branch to merge main into) is not the branch\'s to fix: take none of the steps it names (no merge, no fetch, no upstream or branch change), leave it and say so in `summary`.' + FIX_LANE + ' Run the red command again before you end.',
+    'Each fix is a fixup (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds): ' + FIXUP_TARGET + '. A commit that fails `go test` on its own (the `fail` of rebase.py or fold.py) needs a fixup of that commit that makes it pass without conflicting with a later commit at the fold; when the part it lacks sits in a later commit\'s lines, so that only moving lines between commits would do, leave it and say so in `summary`: the planner rearranges the commits in pr-ready. A rebase.py or fold.py refusal (it exits 2 with no `verdict`: a dirty tree, an upstream, a stale fetch, a branch to merge main into) is not the branch\'s to fix: take none of the steps it names (no merge, no fetch, no upstream or branch change), leave it and say so in `summary`.' + FIX_LANE + ' Run the red command again before you end (fold.py\'s is in its step\'s output; give it a new `$S`).',
     NO_STOP, LIMITS, TRAILER, DATA,
     'The red steps:\n' + redSteps({ steps: clearable(final) }),
   ].join('\n\n')

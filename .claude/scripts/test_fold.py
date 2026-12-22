@@ -114,10 +114,10 @@ class FoldTest(Repo):
         self.assertNotIn("helper", json.dumps(got))  # go test's output stays in the report
         self.assertUntouched(head)
 
-    def test_a_claim_that_merged_main_folds_from_the_merge(self):
+    def test_a_claim_that_merged_main_folds_from_origins_head(self):
         # The workflow's final check on a claim rebase.py refuses (#534): a
-        # mockup, a merge of main, then the built commits and a fixup. The
-        # base is the last merge on the branch's own line, not one main made.
+        # mockup and a merge of main on origin, then the built commits and
+        # a fixup. The base is origin's head of the branch.
         self.write("docs/mockups/x.html", "<p>\n")
         self.commit("docs(mockups): x")
         sh(self.wt, "git", "switch", "-q", "main")
@@ -126,20 +126,34 @@ class FoldTest(Repo):
         self.commit("feat: other")
         sh(self.wt, "git", "switch", "-q", "main")
         sh(self.wt, "git", "merge", "-q", "--no-ff", "--no-edit", "other")
-        start = self.rev("HEAD")  # the run's base: the merge-base with main
         sh(self.wt, "git", "switch", "-q", "m2/x")
         sh(self.wt, "git", "merge", "-q", "--no-edit", "main")
-        merge = self.rev("HEAD")
+        self.base = "refs/remotes/origin/m2/x"
+        sh(self.wt, "git", "update-ref", self.base, "HEAD")
         self.write("pkg/b.go", "package pkg\n\nfunc Three() int { return 3 }\n")
         b = self.commit("feat: three")
         self.write("pkg/b.go", "package pkg\n\nfunc Three() int { return 1 + 2 }\n")
         self.commit("", fixup=b)
         head = self.rev("HEAD")
-        self.base = sh(self.wt, "git", "rev-list", "--merges", "--first-parent", "-n", "1", start + "..HEAD").strip()
-        self.assertEqual(self.base, merge)
         code, got, err = self.rehearse("--deadline", "3600")
         self.assertEqual((code, got["verdict"]), (0, "ok"), err)
         self.assertEqual([(c["was"], c["go_test"]) for c in got["commits"]], [(b[:12], "pass")])
+        self.assertUntouched(head)
+
+    def test_a_fixup_of_a_commit_before_the_base_is_a_fail(self):
+        # Code review of #569: a fixup of a commit origin holds folds
+        # nowhere, and its exit 2 passed for a refusal, which ends no run.
+        self.write("docs/mockups/x.html", "<p>\n")
+        mockup = self.base = self.commit("docs(mockups): x")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat: b")
+        self.write("docs/mockups/x.html", "<p>x\n")
+        self.commit("", fixup=mockup)
+        head = self.rev("HEAD")
+        code, got, err = self.rehearse()
+        self.assertEqual((code, got["verdict"], got["commits"]), (1, "fail", []), err)
+        with open(got["report"], encoding="utf-8") as f:
+            self.assertIn("2 commits after the fold, 1 expected", json.load(f)["fold"])
         self.assertUntouched(head)
 
     def test_a_conflict_is_reported_and_aborted(self):

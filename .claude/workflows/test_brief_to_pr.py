@@ -656,16 +656,17 @@ class BriefToPr(unittest.TestCase):
         self.assertIn("--onto " + SLICE_ARGS["base"] + " --dry-run yes --pushed-brief yes", p)
         self.assertNotIn("--no-fetch", p)
 
-    def test_a_slice_claim_rebase_refuses_is_folded_from_its_last_merge(self):
+    def test_a_slice_claim_rebase_refuses_is_folded_from_origins_head(self):
         # The run of #534 ended red: origin held the claim's mockup and a
         # merge of main, which rebase.py refuses, so nothing checked the fold.
         fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
         out = self.run_script(SLICE_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
                                                    "spec review": NONE, "hand check": HC_GREEN}))
         p = self.call(out, "final check")["prompt"]
-        wt, base = SLICE_ARGS["worktree"], SLICE_ARGS["base"]
-        self.assertIn("rev-list --merges --first-parent -n 1 " + base + "..HEAD", p)
-        self.assertIn("fold.py rehearse --worktree " + wt + " --base <base>", p)
+        wt = SLICE_ARGS["worktree"]
+        self.assertIn("fold.py rehearse --worktree " + wt + ' --base "refs/remotes/origin/$(git -C ' + wt
+                      + ' branch --show-current)"', p)
+        self.assertIn("whose `verdict` is `timeout`", p)  # no commit clears a deadline
         # The refusals it names are rebase.py's own words.
         with open(os.path.join(ROOT, ".claude", "scripts", "rebase.py"), encoding="utf-8") as f:
             script = f.read()
