@@ -596,8 +596,9 @@ messages that came while apron-tui was closed count as unread, in rooms with
 history (a thread counts them once you open it), except those before a message
 of yours posted from another client, which count as read. A room it has no
 saved mark for, and no position from the server, counts what it holds at
-start as read. Past 4 MiB, the rooms with the longest ids lose their saved
-read position and checkpoint.
+start as read. Past 4 MiB, what is saved for user ids other than the one
+signed in goes first; then, if that is not enough, your rooms with the longest
+ids lose their saved read position and checkpoint.
 
 What you read on another client, such as the web client, is read here too,
 when the server keeps read positions: the count and the mark clear, and a

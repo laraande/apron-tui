@@ -106,9 +106,14 @@ func (s *uiState) ActiveRoom(user string) string {
 }
 
 // Reads implements client.Saved. A value that is not a log_id is no cursor.
+//
+// The session asks for them at each sign-in and change of identity, as
+// the signed-in user_id and before it saves anything under it: that user
+// is the live one, whose positions a full file keeps longest (N139).
 func (s *uiState) Reads(user string) map[string]store.LogID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.pos.SetLive(user)
 	out := map[string]store.LogID{}
 	for room, p := range s.pos.Rooms(user) {
 		if r, err := proto.ParseLogID(p.Read); err == nil && r > 0 && proto.ValidOpaqueID(room) {
@@ -174,7 +179,13 @@ func (s *uiState) SetCheckpoint(user, room string, c store.LogID) {
 func (s *uiState) CopyUser(from, to string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if from == "" || to == "" || from == to || len(s.pos.Rooms(to)) > 0 || s.pos.ActiveRoom(to) != "" {
+	if from == "" || to == "" || from == to {
+		return
+	}
+	// N139: to is the live user from now on. Said before the copy is
+	// written: a write can come before the session's Reads(to).
+	s.pos.SetLive(to)
+	if len(s.pos.Rooms(to)) > 0 || s.pos.ActiveRoom(to) != "" {
 		return
 	}
 	rooms := s.pos.Rooms(from)

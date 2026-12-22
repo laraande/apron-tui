@@ -297,6 +297,14 @@ func (t *tailer) resumeWaiting(waiting []string) {
 	t.e.Printf("tail: %s past the room limit %s; name one with '#room' to print it", sanitize.Line(plural(n, "room")), sanitize.Line(verb))
 }
 
+// setLive names the signed-in user in the positions: past the file's
+// size limit, the other users' positions go first (N139).
+func (t *tailer) setLive() {
+	if r := t.res; r != nil && r.pos != nil {
+		r.pos.SetLive(t.user)
+	}
+}
+
 // accountRemoved forgets every saved position of the removed account
 // (N71): it can never resume.
 func (t *tailer) accountRemoved() {

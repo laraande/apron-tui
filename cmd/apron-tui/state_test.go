@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -10,8 +12,11 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/store"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
 const stateAddr = "wss://chat.example/ws"
@@ -490,5 +495,112 @@ func TestStateOversizedNewerFile(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(path); string(b) != big {
 		t.Error("the newer file was changed")
+	}
+}
+
+// N139, N70: the UI's session names the signed-in user_id as live, at a
+// sign-in and at a change of identity: a state.json save past the limit
+// keeps that user's rooms over another user's copy of them. With no live
+// user, or the previous one, each case drops some of the signed-in user's.
+func TestStateKeepsSignedInUserRooms(t *testing.T) {
+	for _, c := range []struct{ name, change, live string }{
+		{"sign-in", "", "ada"},
+		{"N70 change", `{"you":{"user_id":"ada2"},"old":{"user_id":"ada"}}`, "ada2"},
+		// Nothing is copied: only Reads names bob, who has an entry.
+		{"another account", `{"you":{"user_id":"bob"}}`, "bob"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd := stateDirFor(t)
+			store := auth.NewStore(sd)
+			acc := auth.Account{Scheme: "token", Token: "tok", UserID: "ada"}
+			if err := saveAccount(t.Context(), store, srv.URL, acc, func(string, error, string) bool { return false }); err != nil {
+				t.Fatal(err)
+			}
+			st, note := openState(sd, srv.URL)
+			if st == nil || note != "" {
+				t.Fatalf("%v, %q", st, note)
+			}
+			// 30 ids of 70 to 99 KiB, about 2.5 MiB for each user that
+			// holds them: ada, old and, in his case, bob.
+			var ids []string
+			for i := range 30 {
+				id := fmt.Sprintf("%02d", i) + strings.Repeat("r", (70+i)<<10)
+				ids = append(ids, id)
+				st.pos.SetRead("ada", id, "9")
+				st.pos.SetRead("old", id, "8")
+				if c.live == "bob" {
+					st.pos.SetRead("bob", id, "9")
+				}
+			}
+			env := uiEnv{newSession: client.New}
+			s := uiServer(env, sd, store, srv.URL, false, nil, func() (*uiState, string) { return st, "" })
+			if s.Session == nil {
+				t.Fatal(s.Problem)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			done := make(chan struct{})
+			go func() { defer close(done); _ = s.Session.Run(ctx) }()
+			go func() {
+				for range s.Session.Events() {
+				}
+			}()
+			conn := srv.Accept()
+			conn.SendServer(`{"apron":11,"auth":["token"],"capabilities":["rooms"]}`)
+			a := conn.Expect("auth")
+			conn.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+			rl := conn.Expect("room_list")
+			conn.Reply(rl.ID, `{"joined":[]}`)
+			if c.change != "" {
+				conn.Notify("user", c.change)
+				rl = conn.Expect("room_list")
+				conn.Reply(rl.ID, `{"joined":[]}`)
+			}
+			cancel()
+			<-done
+			st.SetRead(c.live, "dm", 5) // a change to write on Close
+			mustClose(t, st)
+			p, how, err := persist.LoadPositions(persist.StateFile(persist.ServerDir(sd, srv.URL)), srv.URL)
+			if err != nil || how != persist.Loaded {
+				t.Fatalf("%v, %v", how, err)
+			}
+			got := p.Rooms(c.live)
+			for i, id := range ids {
+				if got[id].Read != "9" {
+					t.Errorf("%s lost room %d (kept %d; old kept %d)", c.live, i, len(got), len(p.Rooms("old")))
+					break
+				}
+			}
+		})
+	}
+}
+
+// N139, N70: CopyUser names the new user_id as live itself: the copy it
+// makes may be written before the session asks for that user's Reads.
+func TestStateCopyUserNamesNewUserLive(t *testing.T) {
+	st, note := openState(stateDirFor(t), stateAddr)
+	if st == nil || note != "" {
+		t.Fatalf("%v, %q", st, note)
+	}
+	defer mustClose(t, st)
+	st.Reads("ada")
+	// 30 ids of 70 to 99 KiB: about 2.5 MiB, 5 MiB once copied. Set on
+	// pos, so that no timer writes before the copy.
+	for i := range 30 {
+		st.pos.SetRead("ada", fmt.Sprintf("%02d", i)+strings.Repeat("r", (70+i)<<10), "9")
+	}
+	st.mu.Lock()
+	st.last = st.now() // the next write waits saveEvery
+	st.mu.Unlock()
+	st.CopyUser("ada", "ada2")
+	stopTimer(st)
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if _, _, err := st.pos.Snapshot(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(st.pos.Rooms("ada2")); n != 30 {
+		t.Errorf("ada2 kept %d of 30 rooms", n)
 	}
 }

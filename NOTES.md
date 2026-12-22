@@ -166,7 +166,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
 | N69 | A failed room's evicted messages print again in `tail` | ours | M2 | `TestN69_FailedRoomEvictsAboveC` | open, interim |
-| N70 | `old` in the user's own `user` notification | upstream | M2 | `TestN70_SameAccountCopiesPositions`, `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID`, `TestN70_SameAccountKeepsInputHistory`, `TestN70_SameAccountCopiesSavedReads`, `TestN70_StateCopiesEntryToNewUserID`, `TestN70_FormerUserIDReadsApply`, `TestN70_ServerCursorOfFormerUserID` | observed: apron-go/11 source sends its own connections `you` without `old`, 2026-12-02 (read, not run); open; M3.8a1: a server cursor under an earlier user_id is not yours; decided by the user, 2026-12-22 |
+| N70 | `old` in the user's own `user` notification | upstream | M2 | `TestN70_SameAccountCopiesPositions`, `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID`, `TestN70_SameAccountKeepsInputHistory`, `TestN70_SameAccountCopiesSavedReads`, `TestN70_StateCopiesEntryToNewUserID`, `TestN70_FormerUserIDReadsApply`, `TestN70_ServerCursorOfFormerUserID`, `TestN70_TailNewUserIDIsLive` | observed: apron-go/11 source sends its own connections `you` without `old`, 2026-12-02 (read, not run); open; M3.8a1: a server cursor under an earlier user_id is not yours; decided by the user, 2026-12-22 |
 | N71 | The removal of the user's own account | ours | M2 | `TestN71_AccountRemovedSignsOut`, `TestN71_OnlyEmptyNewRemoves`, `TestN71_TailAccountRemoved`, `TestTailerAccountRemovedHint` | open, interim |
 | N72 | Does the bound of a `history` page without `room_id` bound each room? | upstream | M2 | `TestN6_ProbeFindsRooms` | open, interim |
 | N73 | A reply in flight across a `server` frame or an identity change | upstream | M2 | `TestN73_HistoryAppearsDuringListing`, `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks` | open, interim |
@@ -2250,7 +2250,8 @@ was shown; another account was shown nothing.
   never less), else from where this process is, since every record up to
   that `C` was printed (I3). The same as a reconnect with a new identity.
 - Tests: `TestN70_SameAccountCopiesPositions`,
-  `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID`.
+  `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID`,
+  `TestN70_TailNewUserIDIsLive` (the new id's positions stay longest, N139).
 - D-M1 of the M2 design review (2026-12-16): in the UI the session copies
   the saved entry (read cursors, checkpoints, `active_room`) before it
   tells the change, so the new user_id's rooms settle from it (N132
@@ -3370,7 +3371,8 @@ user_id, and drops `C0` for rooms not listed; it does not say how long a
 - Interim (M2.2f3): `read` is keyed by room_id alone, threads included (as the
   §6.2 example). It stays through leaving the room (§6.4 "Leaving") and is never
   pruned, so the file grows with the rooms you visit, up to the 4 MiB limit,
-  past which the rooms with the longest ids lose theirs (N139). It only moves
+  past which other user_ids' entries go first, then the signed-in user's
+  rooms with the longest ids lose theirs (N139). It only moves
   forward: a saved `read` above the room's ids (a log with lower ids, the newest
   message deleted) places no divider and waits until the room passes it. A room
   whose log started over (N3, `RoomRestarted`) forgets it (found by the code

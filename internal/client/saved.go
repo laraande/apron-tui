@@ -24,6 +24,10 @@ import (
 // not block. The session calls it from its own goroutine.
 type Saved interface {
 	// Reads is each room's saved read cursor for user, by room_id; a copy.
+	// The session calls it at each sign-in and change of identity, only
+	// with the signed-in user_id, before it saves anything under it but
+	// CopyUser's copy: the UI's state takes that user as the live one
+	// (N139).
 	Reads(user string) map[string]store.LogID
 	// SetRead saves a room's read cursor; 0 forgets it.
 	SetRead(user, room string, r store.LogID)

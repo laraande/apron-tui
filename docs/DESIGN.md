@@ -1019,7 +1019,7 @@ inside a segment (N37).
 |---|---|---|---|---|
 | A config file (`config.toml`, `servers.toml`) | 1 MiB | Refused as `<path> is larger than 1 MiB`, never read cut. | `config.maxFile` | `TestLoadSettingsSizeLimit` |
 | An account file (`account.json`) | 64 KiB | Refused as `<path> is larger than 64 KiB`; a save that would pass it writes only the known keys. | `auth.accountLimit` | `TestAccountFilePastLimit`, `TestSaveDropsUnknownKeysOverLimit` |
-| The positions file | 4 MiB | Read as discarded, unless a newer apron-tui wrote it (D§9.6). The UI then starts with no saved positions and says nothing; `tail` says `tail: <path> is larger than 4 MiB; it will be replaced` (or `; it is ignored`, when it saves no positions). A save that would pass it leaves rooms out, longest room id first (D§7.7). | `persist.positionsLimit` | `TestLoadOversizedPositionsIsDiscarded`, `TestSaveOverLimitDropsLongestIDRooms` |
+| The positions file | 4 MiB | Read as discarded, unless a newer apron-tui wrote it (D§9.6). The UI then starts with no saved positions and says nothing; `tail` says `tail: <path> is larger than 4 MiB; it will be replaced` (or `; it is ignored`, when it saves no positions). A save that would pass it leaves rooms out, other users' first, longest room id first (D§7.7). | `persist.positionsLimit` | `TestLoadOversizedPositionsIsDiscarded`, `TestSaveOverLimitDropsLongestIDRooms` |
 | `debug.log` | 10 MiB | Rotated; one old file is kept. | `debuglog.MaxSize` | `TestRotate` |
 | `reads.log` | 1 MiB | Rotated; one old file is kept. | `debuglog.ReadsMaxSize` | `TestOpenServerFileReadsLog` |
 
@@ -3156,30 +3156,31 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
   unknown setting is ignored, so a setting added later never stops an
   older build. The starter file (D§7.1) names the build that wrote it in
   a comment only, which nothing reads (the M2.2h6 mockup's decision 8A).
-- **`state.json` and `tail-<name>.json`** (D§6.2): they hold positions only,
-  and losing one costs output from now in `tail` (what was sent between
-  runs is not printed) and unread marks in the UI (the room counts what
-  it holds at start as read, N96), never a wrong resume. Unknown keys, at the
-  top, in a user's entry and in a room's, are ignored and written back
-  unchanged; a room or user entry this build forgets takes its unknown
-  keys with it, and a save that they would take past the file's size
-  limit (4 MiB) drops them all. A save that would still pass the limit,
-  because room ids have no length bound, leaves out room entries, longest
-  room id first, then `active_room` values, until it fits. User entries
-  holding nothing are removed first, and so is each one these passes
-  empty, as on every other path, with its bytes counted, so empty user
-  entries never fill the file; a user that still holds a position is
-  never left out. A huge user id's entry goes only once its rooms have,
-  after every room with a longer id, the live user's included (N139). A
-  save that still cannot fit is an error that keeps the old file. The
-  4 MiB limit is part of the file format: a later build that raises it
-  must bump the version, as an older build reads a larger file as
-  oversized and replaces it.
-  An invalid file, and a file over the limit (found by reading its
-  `version` alone, as a stream), is discarded and written again, carrying
-  nothing. A newer file, of any size, is never guessed at: the older build
-  runs as if there were none, with persistence off, and says so. It does
-  not write the file.
+- **`state.json` and `tail-<name>.json`** (D§6.2): they hold positions only, and
+  losing one costs output from now in `tail` (what was sent between runs is not
+  printed) and unread marks in the UI (the room counts what it holds at start as
+  read, N96), never a wrong resume. Unknown keys, at the top, in a user's entry
+  and in a room's, are ignored and written back unchanged; a room or user entry
+  this build forgets takes its unknown keys with it, and a save that they would
+  take past the file's size limit (4 MiB) drops them all. A save that would
+  still pass the limit, because room ids have no length bound, leaves out first
+  the entries of every user but the live one (the `user_id` of the latest
+  sign-in in the process; in `tail` also for the save a change of identity
+  makes, while in the UI a write between a change to another account and the
+  session's `Reads` still counts the previous user as the live one), then the
+  live user's: each time room entries, longest room id first, then `active_room`
+  values, until it fits (N139). User entries holding nothing are removed first,
+  and so is each one these passes empty, as on every other path, with its bytes
+  counted, so empty user entries never fill the file; a user that still holds a
+  position is never left out. A huge user id's entry goes only once its rooms
+  have, and a dead user's goes before any of the live user's rooms. A save that
+  still cannot fit is an error that keeps the old file. The 4 MiB limit is part
+  of the file format: a later build that raises it must bump the version, as an
+  older build reads a larger file as oversized and replaces it. An invalid file,
+  and a file over the limit (found by reading its `version` alone, as a stream),
+  is discarded and written again, carrying nothing. A newer file, of any size,
+  is never guessed at: the older build runs as if there were none, with
+  persistence off, and says so. It does not write the file.
 - **The folder of a server** is `servers/<key>`, made from the normalized
   address (D§6.2, D§7.6). A change to normalization or to the key that
   would move an existing folder hides the accounts people have: it needs a
@@ -4431,8 +4432,9 @@ something can be stored, N53), otherwise how to store a token.
   its head (N63), and nothing is saved. Across a restart no change is
   skipped; the few that printed after the last save (at most 2 s, or the
   rest of a page) print again (I3). The exception is the file's size
-  limit (D§7.7): a save that would pass 4 MiB leaves out the rooms with
-  the longest ids, and tail warns once with their count; those rooms,
+  limit (D§7.7): a save that would pass 4 MiB leaves out other users'
+  positions first, then the signed-in user's rooms with the longest ids,
+  and tail warns once with the count of the latter; those rooms,
   and every room of a file found over the limit, print from now on the
   next run, skipping what was sent in between. `name` (default
   `default`) is `[A-Za-z0-9_-]{1,32}` and picks the file

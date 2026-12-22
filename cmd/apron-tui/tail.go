@@ -369,6 +369,7 @@ func (t *tailer) event(ev client.Event) {
 		t.server(ev)
 	case client.SignedIn:
 		t.user = ev.You.UserID
+		t.setLive() // N139: before the save below
 		if ev.AnotherAccount() {
 			t.flush() // docs/DESIGN.md §6.2: on a change of identity
 		}
@@ -430,10 +431,13 @@ func (t *tailer) event(ev client.Event) {
 // identity reports a user notification that changed who this connection
 // is (docs/DESIGN.md §5.7). The previous user's positions are saved first
 // (§6.2); with the same account, the client copies them to the new user_id
-// next (N70).
+// next, unless that has positions of its own (N70). That save has the new
+// user as the live one already: past the file's limit it must not drop what
+// the new user saved in an earlier run (N139).
 func (t *tailer) identity(ev client.IdentityChanged) {
-	t.flush()
 	t.user = ev.You.UserID
+	t.setLive()
+	t.flush()
 	if t.res != nil {
 		// Where the rooms start was said for this run: they go on from
 		// where they are.
