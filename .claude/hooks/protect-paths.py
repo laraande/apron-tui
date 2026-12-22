@@ -19,8 +19,8 @@ protected paths by design.
     an edit the checkout is the one the edited file is in, and the hook
     notes it for this builder (below). After Bash the hook first notes
     each worktree the command names, then reads each checkout noted for
-    this builder.
-  - SubagentStop (builder): the same read of each noted checkout; with a
+    this builder, and the cwd's.
+  - SubagentStop (builder): the same read of those checkouts; with a
     protected path changed, the builder may not stop (exit 2) until it is
     undone. Once per stop: with `stop_hook_active` it passes, so a
     builder that can't undo the change still ends, and says so.
@@ -29,20 +29,22 @@ Which checkout a builder works in: the hook input's cwd is the planner
 session's folder (often the main checkout), not the worktree the builder
 was given, and the builder reaches the worktree by absolute paths and
 `git -C`. So each edit's checkout, and each of the repository's worktrees
-whose absolute path is in a Bash command (but none on `main`: the
-planner's checkout, or a person's), is noted in a file named by the
+whose absolute path is in a Bash command, is noted in a file named by the
 input's `agent_id` under `<git common dir>/protect-paths/` (shared by a
-repository's worktrees; never removed, a line or two each), and the Bash
-and stop reads go to the noted checkouts. A worktree the builder only
-read from is noted too, so the message says to leave a change that is not
-the builder's own. With none noted (none edited in or named yet, or no
-`agent_id`) they read the cwd's checkout, unless it is on `main`:
-no builder works there, and what is uncommitted there is someone else's.
+repository's worktrees; never removed, a line for each checkout). The
+Bash and stop reads go to the noted checkouts, the worktrees this command
+names (noted or not: there may be no usable `agent_id`) and the cwd's
+checkout, but never to one that is on `main` by then: no builder works
+there, and what is uncommitted there is someone else's. One git can't
+read is passed over, and the others are still read. A worktree the
+builder only read from is noted too, so the message says to leave a
+change that is not the builder's own.
 
 What it doesn't see: a Bash write in a checkout that is not the cwd's,
 that this builder has edited no file in and that no command of its has
-named by the absolute path git lists (a relative path, a link to it, a
-path a script holds), and a call made by an agent the builder starts (the
+named by the absolute path git lists, written out (missed: a relative
+path, `~` or `$HOME`, a backslash before a space, a link to it, a path a
+script holds); and a call made by an agent the builder starts (the
 builder's definition takes the Agent tool away). It guards against a
 builder's mistake, not an attacker; the reviews read the whole diff, and
 the planner reads the branch's changed paths when the run returns
@@ -192,10 +194,15 @@ def note(top, agent_id):
         pass
 
 
+def on_main(top):
+    return git(top, "branch", "--show-current").strip() == "main"
+
+
 def named_worktrees(command, cwd):
-    """The worktrees of the cwd's repository, but none on main, whose
-    absolute path is in a Bash command. A path counts only when no longer
-    name goes on from it (wt is not named by wt-2), and one inside another
+    """The worktrees of the cwd's repository whose absolute path is in a
+    Bash command, but none on main. A path counts only when it is no part
+    of a longer name on either side (wt is not named by wt-2 or wt@old,
+    nor by /backup<wt>; -C<wt> does name it), and one inside another
     worktree names the inner one."""
     if not isinstance(command, str):
         return []
@@ -203,29 +210,38 @@ def named_worktrees(command, cwd):
         listed = git(cwd, "worktree", "list", "--porcelain", "-z")
     except GitFailed:
         return []
-    on_main = {}
+    main_at = {}
     for entry in listed.split("\0\0"):
         lines = entry.split("\0")
         if lines[0].startswith("worktree "):
-            on_main[lines[0][len("worktree "):]] = "branch refs/heads/main" in lines
-    if not on_main:
+            main_at[lines[0][len("worktree "):]] = "branch refs/heads/main" in lines
+    if not main_at:
         return []
     # Longest first, so that the inner of two nested worktrees matches.
-    paths = "|".join(re.escape(p) for p in sorted(on_main, key=len, reverse=True))
-    found = re.findall("(?:%s)(?![\\w.-])" % paths, command)
-    return [t for t in dict.fromkeys(found) if not on_main[t] and os.path.isdir(t)]
+    paths = "|".join(re.escape(p) for p in sorted(main_at, key=len, reverse=True))
+    found = re.findall(r"(?:(?<![\w.@+~%%-])|(?<=-C))(?:%s)(?![\w.@+~%%-])" % paths, command)
+    return [t for t in dict.fromkeys(found) if not main_at[t] and os.path.isdir(t)]
 
 
-def tops_to_read(cwd, agent_id):
+def tops_to_read(cwd, agent_id, named=()):
     """The checkouts a Bash call or a stop is judged by: those noted for
-    this builder, else the cwd's unless it is on main."""
-    tops = noted(cwd, agent_id)
-    if tops:
-        return tops
-    top, sub = checkout(cwd)
-    if top is None or sub or git(top, "branch", "--show-current").strip() == "main":
-        return []
-    return [top]
+    this builder, those the command names and the cwd's, but none that is
+    on main or that git can't read."""
+    tops = noted(cwd, agent_id) + list(named)
+    try:
+        top, sub = checkout(cwd)
+        if top is not None and not sub:
+            tops.append(top)
+    except GitFailed:
+        pass
+    out = []
+    for t in dict.fromkeys(tops):
+        try:
+            if not on_main(t):
+                out.append(t)
+        except GitFailed:
+            pass
+    return out
 
 
 def edited_file(inp):
@@ -251,13 +267,20 @@ def pre_edit(inp, cwd):
 
 
 def state(tops, then):
-    """Refuse, naming them, when a branch of these checkouts changes a protected path."""
+    """Refuse, naming each one, when a branch of these checkouts changes a
+    protected path. A checkout git can't read hides no other."""
+    found = []
     for top in tops:
-        hits = sorted(p for p in changed(top) if is_protected(p))
+        try:
+            hits = sorted(p for p in changed(top) if is_protected(p))
+        except GitFailed:
+            continue
         if hits:
-            block("the branch in %s changes %s (%s); %s. %s" % (
+            found.append("the branch in %s changes %s (%s)" % (
                 shown(top), "a protected path" if len(hits) == 1 else "protected paths",
-                ", ".join(shown(p) for p in hits[:10]) + (", ..." if len(hits) > 10 else ""), WHY, then))
+                ", ".join(shown(p) for p in hits[:10]) + (", ..." if len(hits) > 10 else "")))
+    if found:
+        block("%s; %s. %s" % ("; ".join(found), WHY, then))
 
 
 def main(data):
@@ -281,10 +304,10 @@ def main(data):
             for t in tops:
                 note(t, agent_id)
         else:
-            if tool == "Bash":
-                for t in named_worktrees(inp.get("command"), cwd):
-                    note(t, agent_id)
-            tops = tops_to_read(cwd, agent_id)
+            named = named_worktrees(inp.get("command"), cwd) if tool == "Bash" else []
+            for t in named:
+                note(t, agent_id)
+            tops = tops_to_read(cwd, agent_id, named)
         state(tops, "Undo the change (%s) before going on." % how)
     elif event == "SubagentStop" and not data.get("stop_hook_active"):
         state(tops_to_read(cwd, agent_id), "Undo the change (%s), or end by saying you could not." % how)

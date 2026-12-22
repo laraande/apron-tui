@@ -213,12 +213,73 @@ class ProtectPathsTest(unittest.TestCase):
         code, err = self.bash("diff %s/Makefile %s/Makefile" % (wt, other))
         self.assertEqual(code, 2)
         self.assertIn(other, err)
+        self.assertNotIn(wt + " ", err)
+
+    def test_every_changed_checkout_is_reported_in_one_message(self):
+        wt = self.worktree()
+        other = wt + "2"
+        git(self.repo, "worktree", "add", "-q", "-b", "m3/other", other, "main")
+        put(other, "Makefile", "a tooling branch's own\n")
+        self.assertEqual(self.bash("cat %s/Makefile" % other)[0], 2)
+        put(wt, "docs/PROCESS.md", "changed\n")
+        for code, err in (self.bash("cd %s && true" % wt), self.run_hook("SubagentStop", agent_id="a1")):
+            self.assertEqual(code, 2)
+            self.assertIn(other + " changes a protected path (Makefile)", err)
+            self.assertIn(wt + " changes a protected path (docs/PROCESS.md)", err)
+
+    def test_naming_a_worktree_keeps_the_read_of_the_cwds_checkout(self):
+        wt = self.worktree()
+        git(self.repo, "switch", "-q", "m3/slice")
+        put(self.repo, "Makefile", "changed\n")
+        for code, err in (self.bash("ls %s" % wt), self.run_hook("SubagentStop", agent_id="a1")):
+            self.assertEqual(code, 2)
+            self.assertIn(self.repo, err)
+
+    def test_a_worktree_git_cannot_read_hides_no_other(self):
+        wt = self.worktree()
+        broken = wt + "-broken"
+        git(self.repo, "worktree", "add", "-q", "-b", "m3/broken", broken, "main")
+        self.assertEqual(self.bash("ls %s" % broken)[0], 0)
+        os.remove(os.path.join(broken, ".git"))
+        put(wt, "Makefile", "changed\n")
+        self.assertEqual(self.bash("ls %s" % wt)[0], 2)
+        self.assertEqual(self.run_hook("SubagentStop", agent_id="a1")[0], 2)
+
+    def test_a_noted_checkout_later_on_main_is_not_read(self):
+        self.worktree()
+        git(self.repo, "switch", "-q", "m3/slice")
+        self.assertEqual(self.bash("cat %s/Makefile" % self.repo)[0], 0)
+        git(self.repo, "switch", "-q", "main")
+        put(self.repo, "Makefile", "the maintainer's own edit\n")
+        self.assertEqual(self.bash("true")[0], 0)
+        self.assertEqual(self.run_hook("SubagentStop", agent_id="a1")[0], 0)
+
+    def test_a_named_worktree_is_read_when_it_cannot_be_noted(self):
+        wt = self.worktree()
+        put(wt, "Makefile", "changed\n")
+        self.assertEqual(self.bash("ls %s" % wt, agent_id=None)[0], 2)
+        put(self.repo, ".git/protect-paths", "a file, not a folder\n")
+        self.assertEqual(self.bash("ls %s" % wt)[0], 2)
+
+    def test_a_worktree_with_a_space_in_its_path_is_named(self):
+        wt = self.worktree() + " two"
+        git(self.repo, "worktree", "add", "-q", "-b", "m3/space", wt, "main")
+        put(wt, "Makefile", "changed\n")
+        code, err = self.bash('cd "%s" && true' % wt)
+        self.assertEqual(code, 2)
+        self.assertIn(wt, err)
 
     def test_a_path_that_only_starts_like_a_worktrees_names_none(self):
         wt = self.worktree()
         put(wt, "Makefile", "changed\n")
-        for tail in ("2", "-more", "_x", ".bak/Makefile"):
+        for tail in ("2", "-more", "_x", ".bak/Makefile", "@old/x", "+x", "~"):
             self.assertEqual(self.bash("ls " + wt + tail)[0], 0, tail)
+
+    def test_a_path_that_only_ends_like_a_worktrees_names_none(self):
+        wt = self.worktree()
+        put(wt, "Makefile", "changed\n")
+        for head in ("/backup", "~", "/a-", "/a."):
+            self.assertEqual(self.bash("ls " + head + wt + "/x")[0], 0, head)
 
     def test_a_longer_named_worktree_is_not_taken_for_the_shorter(self):
         wt = self.worktree()
@@ -228,9 +289,10 @@ class ProtectPathsTest(unittest.TestCase):
         self.assertEqual(self.bash("cd %s && true" % longer)[0], 0)
 
     def test_a_worktree_inside_another_is_the_one_named(self):
-        inner = os.path.join(self.repo, ".wt", "in")
+        outer = self.worktree()
+        inner = os.path.join(outer, ".wt", "in")
         git(self.repo, "worktree", "add", "-q", "-b", "m3/in", inner, "main")
-        put(self.repo, "Makefile", "someone else's\n")  # the outer one, on m3/slice
+        put(outer, "Makefile", "someone else's\n")
         with open(os.path.join(self.repo, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
             f.write(".wt/\n")
         self.assertEqual(self.bash("cd %s && true" % inner)[0], 0)
