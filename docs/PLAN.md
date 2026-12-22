@@ -704,7 +704,7 @@ sent, with the reason; other users' cursors are not logged there.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** cursor received | Your own `read_message_id` from an `activity` notification moves `R` forward and is saved (DESIGN §4.5, spec 4.6), before or after the room's first recovery, in rooms and threads, and clears a thread's `◦`; other users' ignored; counts survive a reconnect and a restart; `reads.log` lines | item 11 (the cursor received) [P-n6 (cursors), N14] | in progress (`m3/read-sync`) | |
+| **a1** cursor received | Your own `read_message_id` from an `activity` notification moves `R` forward and is saved (DESIGN §4.5, spec 4.6); counting starts at the later of the saved cursor and the server's, in rooms and threads: a cursor that comes before the room's first recovery ends starts the count, a later one only moves `R` forward and is saved, also past the newest message; a live message rings all the same; in the room in view the count clears and the divider stays; a mention an edit added to a read message stays until drawn here; a thread's `◦` clears when the cursor reaches its newest change; other users' ignored, and one under an earlier user_id of the account; counts survive a reconnect and a restart; `reads.log` lines | item 11 (the cursor received) [P-n6 (cursors), N14] | in review; brief `docs/briefs/M3.8a1.md`; closes item 11 (the cursor received) [P-n6 (cursors), N14] | #570 |
 | **a2** cursor sent | After a1. `activity {room_id, read_message_id}` for what you read, with `activity` and unless `server.ext.settings.read_cursors` is false, which is read only with `ext:settings` (moved from M3.5a1); at most one per room per second; again after a reconnect or a restart when the server is behind; N122 and N107 decided; the guide's privacy note; `reads.log` lines | item 11 (the cursor sent); item 4 (`ext:settings` ignored without it) [P-m7] | planned | |
 
 ## Planned: M3.9 to M3.11
@@ -953,7 +953,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
     S-L9]. (M3.10a)
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
-    the thread mark from `T`: item 13. (M3.8a1, a2)
+    the thread mark from `T`: item 13. (M3.8a1, a2) Received: done #570.
 12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13,
     decision 1, UX-N-e]. (M3.1c1 popup; M3.4a1 reply, a2 folding; M3.5a2 edit,
     a3 `up_edits_last`; M3.6a2 picker; M3.7a2 thread title) Popup golden and

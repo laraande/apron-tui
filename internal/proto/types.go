@@ -17,6 +17,8 @@ const (
 	MethodPing    = "ping"
 	MethodPong    = "pong"
 	MethodStatus  = "status" // §4.5.3: mutes
+	// MethodActivity is the typing and read markers notification (§4.6).
+	MethodActivity = "activity"
 	// MethodCommand is §4.1's request (capability command).
 	MethodCommand = "command"
 )
@@ -124,6 +126,17 @@ type UserNotice struct {
 	You *User `json:"you,omitzero"`
 	New *User `json:"new,omitzero"`
 	Old *User `json:"old,omitzero"`
+}
+
+// Activity is the params of an activity notification from the server
+// (§4.6). Its typing member is not read (slice M3.9b), and of from only
+// the user_id, so that no other member's shape drops the cursor.
+type Activity struct {
+	RoomID string `json:"room_id,omitzero"`
+	From   *struct {
+		UserID string `json:"user_id,omitzero"`
+	} `json:"from,omitzero"`
+	ReadMessageID string `json:"read_message_id,omitzero"`
 }
 
 // Me is the params of a me request (§3.3.2). An empty value clears a field.

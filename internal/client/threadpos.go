@@ -44,6 +44,10 @@ func (st *sessionState) noteThreadPos(room string, lg store.LogID) {
 func (st *sessionState) headThreadPos(room string, lg store.LogID, greatest bool) {
 	if t := st.savedCP(room); greatest && lg > 0 && lg < t && st.parent(room) != "" && !st.opened[room] && st.tracks[room] == nil {
 		st.forgetCheckpoint(room)
+		// M3.8a1 B14: the old log's cursor goes, also as serverRead saved
+		// it: it would outrank the new log's ids.
+		delete(st.cursors, room)
+		st.forgetSaved(room)
 	}
 	st.noteThreadPos(room, lg)
 }
@@ -101,6 +105,9 @@ func (st *sessionState) syncThreads(emit func(Event)) {
 				// (I3), and it has no mark.
 			case t == 0:
 				st.saveCheckpoint(room, newest) // B4 (N140)
+			case newest > t && st.cursorTop(room) >= newest:
+				// M3.8a1 B4: you read it elsewhere.
+				st.saveCheckpoint(room, newest)
 			case newest > t:
 				now[room] = true
 			}

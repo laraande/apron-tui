@@ -12,11 +12,11 @@ import (
 // The saved positions (docs/DESIGN.md §6.2; the M2 design review's
 // decision 1, D-M1): the session is their one owner. It reads each room's
 // saved read cursor where the room's R starts (savedStart, N96), saves R
-// as it moves by a Read or a mark, forgets it when the room's log starts
-// over (N3), and copies the entry for the same account under a new
-// user_id (docs/DESIGN.md §5.7 step 1, N70). The UI saves only its room
-// current (active_room), and gets each room's saved cursor, for its
-// divider, in the Unread event (Unread.Saved).
+// as it moves by a Read or a mark, and the server's cursor (cursor.go),
+// forgets it when the room's log starts over (N3), and copies the entry
+// for the same account under a new user_id (docs/DESIGN.md §5.7 step 1,
+// N70). The UI saves only its room current (active_room), and gets each
+// room's saved cursor, for its divider, in the Unread event (Unread.Saved).
 
 // Saved is a server's saved positions by user_id (state.json,
 // docs/DESIGN.md §6.2), which the session owns. The caller does the

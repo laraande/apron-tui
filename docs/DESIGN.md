@@ -579,6 +579,47 @@ Per room, `R` is my read cursor, a `message_id`:
   `server.ext.settings.read_cursors: false`, it does not (ext_settings).
   `read_message_id` of **other** users is ignored: the client shows no read
   receipts.
+- **The server's cursor** (slice M3.8a1, `docs/briefs/M3.8a1.md`; the
+  cursor is taken, sending yours is slice M3.8a2). It is your
+  `read_message_id` in an `activity` notification whose `from.user_id`
+  is the current user_id; one under an earlier user_id of the account is
+  not yours (N70).
+  - *Where `R` starts.* Counting starts at the later of the saved cursor
+    and the server's, raised by a newer message of yours that the room
+    holds (N128), also above every message known here (N184: a later
+    message at or below it is then read; a missed one rings nothing, a
+    live one rings as always, D§8.11, heard with `bell` in `notify`,
+    while the default status record counts only unread messages and
+    shows nothing for it); with neither, as below. A direct
+    room starts at the later of its watermark and the server's. A room
+    joined while apron-tui runs starts at the server's when one came
+    after the join, else at 0; it rings once only for what is above its
+    start.
+  - *After the start.* A cursor above `R` moves it, also past gap, older
+    and failure rows (you read those messages elsewhere), and is saved;
+    one at or below `R` is saved when above the saved cursor, and counts
+    again when a direct room becomes tracked. `R` never moves back for
+    it. In the room in view the counts clear and the divider stays. A
+    mention that an edit added at or below `R` (N99) stays until drawn.
+  - *Threads.* The `◦` of a joined thread not opened clears when the
+    cursor is at or above the thread's newest known change, and its `T`
+    moves there and is saved; with an edit or a reaction above the
+    cursor it stays.
+  - *Kept and forgotten.* The last cursor of each room the store holds is
+    kept in memory, across a reconnect. It is forgotten when the room is
+    left or not listed, evicted, dropped or of another account, and when its
+    log starts over (a thread not opened: when a listing shows it). Only a
+    log that starts over forgets the saved cursor too. A tracked room whose
+    log started over drops cursors until `R` has started again. A direct
+    top-level room's restart is not noticed.
+  - *Ignored.* `activity` from a server that does not list it (N181); one
+    for a room not held, or not joined on a server with `rooms` (N182);
+    one with no `room_id`, no `from` (N183), or a `read_message_id` that
+    is no valid ID; other users' cursors, and `typing` (slice M3.9b).
+    Paging back for the count (D§6.4 step 7) is not shortened by a cursor.
+  - *Log.* `reads.log` has a `cursor-received` line for each cursor
+    that differs from the last one of its room, and for a dropped one
+    that comes again and is applied.
 - **What moves `R`.** While the room is in view and the terminal is
   **attended**, `R` advances to the room's newest message once any row of
   it is drawn in the viewport, as the web client does (N97; the M2.2f
@@ -605,7 +646,8 @@ Per room, `R` is my read cursor, a `message_id`:
   whose `R` is 0 (one joined while apron-tui runs, below) is never held:
   there is no message at `R`, and drawing its newest message reads it,
   as the web client does. The session then sends
-  `activity {room_id, read_message_id}`, at most once a second.
+  `activity {room_id, read_message_id}`, at most once a second (slice
+  M3.8a2).
 - **The log epoch (N3).** A Read or a mark is made from message ids the UI
   has drawn, and the session applies it at its next turn, so it must be
   told apart from one made from a log or an account that has gone. Each
@@ -671,11 +713,11 @@ Per room, `R` is my read cursor, a `message_id`:
   until every page was loaded.
 - When no `R` is known for a room (a new account, and a server that keeps no
   cursors), there is nothing to hold back: the first attended view of the
-  room's newest message sets `R`. Until M3.x reads the server's cursor, no
-  room has an `R` from the server at start (N96): a tracked room's `R`
-  starts at the cursor the last run saved when that is below its newest
-  message (below), and otherwise what it holds after its first recovery
-  of the process counts as read, so `R` starts at its newest message; a
+  room's newest message sets `R`. Without the server's cursor (above),
+  a tracked room's `R` starts at the cursor the last run saved when that
+  is below its newest message (below, N96), and otherwise what it holds
+  after its first recovery of the process counts as read, so `R` starts
+  at its newest message; a
   direct room starts at its watermark (fix-thread-edit-unread): the
   newest position known when the session first sees it (its
   `latest_log_id`, or the newest message held when that is greater), fixed
@@ -684,7 +726,8 @@ Per room, `R` is my read cursor, a `message_id`:
   record has named yet (moved snapshots in its parent's history) takes
   its mark at its first counted change, the newest message held; its
   record, when it comes, takes the mark again from `latest_log_id`. On a
-  server without `rooms` no record names a room: there it starts at 0. A top-level room you join while apron-tui runs (a
+  server without `rooms` no record names a room: there it starts at 0.
+  A top-level room you join while apron-tui runs (a
   membership change, or a later listing that names a room the account's
   listings and joins have not named, as after a reconnect) starts at `R`
   0: all it holds counts as unread. The session saves `R` (state.json's
@@ -887,6 +930,7 @@ inside a segment (N37).
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. | `ui.maxNotices`, `ui.logMax` | `TestPaneNotices`, `TestServerLogRing` |
 | Typing entries per room | 50 | Further ones ignored. | (planned) | (planned) |
 | Muted rooms (`status` mutes of one connection) | the room limit above; 1 MiB of room ids together | A mute of a room not yet muted is not kept past either, and one line is logged (`muted rooms reached the limit; later rooms' mutes are not kept`) until the mutes are dropped (§4.5.4, N159). A change to a muted room and every unmute still apply. A `room_id` that is not a valid room id (§2.4) is ignored. | `client.maxMuteIDBytes`, `store.Limits.Rooms` | `TestStatusMutedRoomIDBytesCapped`, `TestStatusMutedRoomsCapped` |
+| Read cursors the server sent, kept (D§4.5, slice M3.8a1) | one per room the store holds (the room limit above) | A cursor for a room the store does not hold is ignored; a room's goes when the store drops it. | `store.Limits.Rooms` | `TestServerCursorsBounded` |
 | Moved messages remembered by `Trim` (D§4.4) | 10 000 | Oldest forgotten. | `store.Limits.Moved` | `TestMovedRememberedBounded` |
 | Recovery buffer per room | 10 000 records | D§6.3 | `client.BufferMax` | `TestVP4_OverflowRestartsAboveDropped` |
 | `append` text shown per embed | 256 KiB | The start is cut and marked `[truncated]` (D§8.10). | (planned) | (planned) |
@@ -1807,20 +1851,21 @@ D§7.7.
   `CopyUser`; the client imports no `persist`). The UI owns only
   `active_room`. The UI learns a room's saved `read`, which places its
   divider, from the room's `Unread` event.
-- **When it advances:** the session saves `R` as it moves by a Read or a
-  mark, and as the UI draws a room's newest message while `R` is there
-  already; it never lowers a saved `read`. A room whose log started over
-  (N3) forgets its `read`. The UI saves `active_room` once the user moves.
-  Since M3.1a the session also saves a tracked room's `checkpoint` each
-  time `C` moves (a thread's `T`: below and D§6.4 "Threads"), never once
-  its context is done (I3). After a capped recovery `C` is past the gap
-  it left (D§6.4 step 5), so the saved `C` is no gap-free position and is
-  never used as one: only as a thread's `T`, and in the reset check
-  (below). It forgets
-  the `checkpoint` when the room is left, when a full listing no longer
-  names it (a room left while apron-tui was closed too), or when its log
-  started over (N3); the `read` stays. In the UI `C0` is never a resume
-  point (below). A guest that is new on every connection saves nothing
+- **When it advances:** the session saves `R` as it moves by a Read or a mark,
+  and as the UI draws a room's newest message while `R` is there already, and
+  the server's read cursor as it comes, also one below `R` (D§4.5, slice
+  M3.8a1); it never lowers a saved `read`. A room whose log started over (N3)
+  forgets its `read`. The UI saves `active_room` once the user moves. Since
+  M3.1a the session also saves a tracked room's `checkpoint` each time `C`
+  moves (a thread's `T`: below and D§6.4 "Threads"), never once its context is
+  done (I3). After a capped recovery `C` is past the gap it left (D§6.4 step
+  5), so the saved `C` is no gap-free position and is never used as one: only
+  as a thread's `T`, and in the reset check (below). It forgets the
+  `checkpoint` when the room is left, when a full listing no longer names it
+  (a room left while apron-tui was closed too), or when its log started over
+  (N3). The `read` stays when the room is left or not listed, and goes when
+  the log started over, for a thread not opened too. In the UI `C0` is never a
+  resume point (below). A guest that is new on every connection saves nothing
   (as `tail`, N68). What `read` is kept for, and its limits: N101.
 - **When it is written:** the command's store marks the file dirty at each
   change and writes it at most every 2 s, and on exit, after the sessions
@@ -2157,18 +2202,20 @@ it"):
   opened) takes its newest known position when first seen as its `T`, and
   saves it: only what comes after marks it (B4, N140). The mark goes, and
   `T` moves to the thread's newest known position and is saved, when a
-  mark read covers it (`m`, `/read`, `/read all`; B5, N140). An opened
-  thread is tracked, so it has no mark, and its `T` is its `C`, saved as
-  its records come (never from a head its recovery has not reached, I3; a
-  mark read leaves it to them).
+  mark read covers it (`m`, `/read`, `/read all`; B5, N140), or when the
+  server's read cursor is at or above that position (D§4.5, slice
+  M3.8a1). An opened thread is tracked, so it has no mark, and its `T` is
+  its `C`, saved as its records come (never from a head its recovery has
+  not reached, I3; a mark read leaves it to them).
   Your own message, when nothing unseen lies before it, moves `T` to it,
   so the listing that later carries it as `latest_log_id` marks nothing;
   after news it marks nothing new, but a mark read moves `T` past it.
   A thread whose log started over (N3) takes its first position again:
   when a listing's or a join's `latest_log_id` (the log's greatest, §4.2.1)
   is below the saved `T`, whatever the process saw before; an `updated`
-  record's (§4.2.3: from its last record change) keeps `T`. An opened
-  thread's restart is found by its recovery.
+  record's (§4.2.3: from its last record change) keeps `T`. Its saved
+  `read` is forgotten too (D§4.5, slice M3.8a1). An opened thread's
+  restart is found by its recovery.
 - Opening a thread runs `Recover`: in the UI, the pane watching a joined
   thread opens it. Its checkpoint is `T`, persisted like `C`. Its H is the
   greater of the frame's `latest_log_id` and the newest record that came
@@ -5510,7 +5557,10 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   `account-change`; `failed` when its recovery failed), moved by a read
   (`r-read`; with `why` `mark` when marked read on purpose, slice M2.4b),
   or forgotten (`left`, `not-listed`, `restarted-log`, `account-change`),
-  each room whose history was discarded (`room-cleared`:
+  each read cursor the server sent for you (`cursor-received`, its outcome
+  `moved`, `already-there`, `held` or `dropped`; a repeat that changes
+  nothing has no line; `r-set` has the server's in `server`), each room
+  whose history was discarded (`room-cleared`:
   `floor-past-checkpoint` or `overtaken`; `R` stays), each message a
   direct room counts (`edit` when its snapshot is a later one than its
   creation, `moved` when it was moved in), each count again at another
