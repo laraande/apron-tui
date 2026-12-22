@@ -487,9 +487,9 @@ func TestCarriageReturnReferenceEndsOpenEscape(t *testing.T) {
 			}
 		}
 	}
-	// A URL that opens is drawn as written, percent-encoded, so text inside an
-	// escape in it shows where plain text hides it: the difference
-	// FuzzMarkdownHidesNothing accepts.
+	// A URL that opens, or is marked suspicious, is drawn as written,
+	// percent-encoded, so text inside an escape in it shows where plain text
+	// hides it: the difference FuzzMarkdownHidesNothing accepts.
 	for md, want := range map[string]string{
 		"[](http://e.example/#&#X90;0@bob\x1b0)":    "▏ <http://e.example/#%C2%900@bob%1B0>\n",
 		"[0](https://e.example/#0&#X90;0@bob&#10;)": "▏ 0 <https://e.example/#0%C2%900@bob%0A>\n",
@@ -497,6 +497,14 @@ func TestCarriageReturnReferenceEndsOpenEscape(t *testing.T) {
 	} {
 		if got := mdLines(md, false); linesText(got) != want || !hasAttr(got, attrURL) {
 			t.Errorf("%q: drew %q, openable %v, want %q, openable", md, linesText(got), hasAttr(got, attrURL), want)
+		}
+	}
+	for md, want := range map[string]string{
+		"[](http://a@e.example/#&#X90;0@bob\x1b0)": "▏ <http://a@e.example/#%C2%900@bob%1B0> [suspicious link]\n",
+		"[0](https://a@e.example/&#X90;0@bob\r)":   "▏ 0 <https://a@e.example/%C2%900@bob> [suspicious link]\n",
+	} {
+		if got := mdLines(md, false); linesText(got) != want || hasAttr(got, attrURL) {
+			t.Errorf("%q: drew %q, openable %v, want %q, not openable", md, linesText(got), hasAttr(got, attrURL), want)
 		}
 	}
 	// In a string, a backslash is a byte of it and escapes nothing, so the
@@ -536,16 +544,18 @@ func TestMarkdownOwnHiddenText(t *testing.T) {
 // encodedControl is a C0 control, DEL or a C1 control percent-encoded.
 var encodedControl = regexp.MustCompile(`%(?:[01][0-9A-F]|7F|C2%[89][0-9A-F])`)
 
-// opensEncoded reports whether markdown s draws the probe's ID only in URLs
-// that open and hold a percent-encoded control character: net/url takes a C1
-// control in a path and any control after a #, and such a URL is drawn whole,
-// as what opens, the text inside an escape too (docs/DESIGN.md §9.1).
-func opensEncoded(s string) bool {
+// drawnEncoded reports whether markdown s draws the probe's ID only in URLs
+// that hold a percent-encoded control character and open or are marked
+// [suspicious link]: net/url takes a C1 control in a path and any control
+// after a #, and sanitize.URL draws such a URL whole, the text inside an
+// escape too (docs/DESIGN.md §9.1).
+func drawnEncoded(s string) bool {
 	in := false
 	for _, l := range Body(Message{Text: s, Markdown: true}, Options{Width: 60000}) {
 		var rest strings.Builder
-		for _, sp := range l.spans {
-			if sp.attr&attrURL != 0 && strings.Contains(sp.text, probeID) && encodedControl.MatchString(sp.text) {
+		for i, sp := range l.spans {
+			if (sp.attr&attrURL != 0 || suspicious(l.spans[i+1:])) &&
+				strings.Contains(sp.text, probeID) && encodedControl.MatchString(sp.text) {
 				in = true
 				rest.WriteByte(' ')
 				continue
@@ -559,6 +569,15 @@ func opensEncoded(s string) bool {
 	return in
 }
 
+// suspicious reports whether after, the spans after a URL's, start with our
+// warning, behind the URL's closing bracket if it has one (bracketURL).
+func suspicious(after []span) bool {
+	if len(after) > 0 && after[0].text == ">" && after[0].attr&attrMark != 0 {
+		after = after[1:]
+	}
+	return len(after) > 1 && after[0].text == " " && after[1].attr&attrWarn != 0 && after[1].text == "[suspicious link]"
+}
+
 // FuzzMarkdownHidesNothing: markdown hides nothing that plain text shows,
 // and shows nothing that plain text hides
 // (docs/briefs/fix-markdown-hides-nothing.md, F4). The mention probe goes
@@ -569,9 +588,9 @@ func opensEncoded(s string) bool {
 // which stays undrawn with each sequence a plain ␛; and a code fence's info
 // line past 512 cells (sanitize.MaxLineWidth), which the pane cuts and the
 // `v` view draws whole (the same test pins the cut; no seed is that long).
-// One more only for text that markdown shows: the URL of a link that opens
-// though it holds a control character (opensEncoded; the user's decision,
-// 2026-12-21). Text that is drawn as written, having too many table cells,
+// One more only for text that markdown shows: the URL of a link that opens,
+// or is marked [suspicious link], though it holds a control character
+// (drawnEncoded; the user's decision, 2026-12-21). Text that is drawn as written, having too many table cells,
 // is left out.
 func FuzzMarkdownHidesNothing(f *testing.F) {
 	for _, s := range []string{
@@ -588,9 +607,9 @@ func FuzzMarkdownHidesNothing(f *testing.F) {
 		// A carriage return written as a reference ends an open string (F5).
 		"a &#27;]0;t&#13;b", "`a &#x9d;t&#x0d;b`", "```\na &#27;Pt&#0013;b\n```", "https://e.example/\x1b]0;t&#13;b",
 		"[a &#27;_t&#13;b](https://e.example/)", "[a](https://e.example/&#x9d;t&#13;b)", "[r]\n\n[r]: https://x.example/&#27;]0;t&#xD;b",
-		// Controls in the URL of a link that opens (opensEncoded), and a &#10;
+		// Controls in the URL of a link that opens or is suspicious (drawnEncoded), and a &#10;
 		// in a destination that is only text.
-		"[](http://000000000#&#X90;00000\x1b0)", "[0](https://0000000#00&#X90;0&#10;)", "[0](https://000000000/&#X90;00000\r)",
+		"[](http://000000000#&#X90;00000\x1b0)", "[](http://000000@00#&#X90;00000\x1b0)", "[0](https://0000000#00&#X90;0&#10;)", "[0](https://000000000/&#X90;00000\r)",
 		"[x](https://e.example/&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d)",
 		"a &#27;]0;t&#13;&#10;b", "a &#27;]0;t\\&#13;b", "a &#27;]0;t&#13;b&#7; c", "a &#x9d;t\\&#13;b\\&#7; c", "a &#27;]0;t&#13;b\r&#27;^u&#13;c",
 	} {
@@ -612,7 +631,7 @@ func FuzzMarkdownHidesNothing(f *testing.F) {
 			return
 		}
 		plain, md, open := screen(raw, false), screen(s, true), screen(shown, true)
-		if strings.Contains(md, probeID) && !strings.Contains(plain, probeID) && !opensEncoded(s) {
+		if strings.Contains(md, probeID) && !strings.Contains(plain, probeID) && !drawnEncoded(s) {
 			t.Errorf("markdown shows what plain text hides: %q\nmarkdown %q\nplain    %q", s, md, plain)
 		}
 		// The ID alone too: a URL's host is drawn without the @ before it.
