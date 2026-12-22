@@ -44,6 +44,11 @@ class NumbersTest(unittest.TestCase):
         self.assertEqual(m.duplicates("### N2. a\n### N2. b\n"), {2})
         self.assertEqual(m.duplicates("| N3 | a |\n| N3 | b |\n"), {3})
 
+    def test_a_number_past_four_digits_is_not_read(self):
+        # A pull request's NOTES.md is anyone's text; int() raises past 4300 digits.
+        long = "9" * 5000
+        self.assertEqual(m.numbers("### N%s. x\n| N%s | x |\n### N12345. x\n### N7. x\n" % (long, long)), {7})
+
 
 class RepoTest(unittest.TestCase):
     def setUp(self):
@@ -166,6 +171,14 @@ class RepoTest(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout), (0, "N3\n"))
         self.assertIn("git fetch failed", r.stderr)
 
+    def test_next_exits_2_without_any_origin_main(self):
+        self.branch()
+        self.git("remote", "set-url", "origin", os.path.join(self.tmp, "nowhere"))
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        r = self.run_script("next")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertNotIn("Traceback", r.stderr)
+
     # check
 
     def test_check_passes_a_free_number(self):
@@ -220,6 +233,67 @@ class RepoTest(unittest.TestCase):
         r = self.run_script("check")
         self.assertEqual(r.returncode, 1)
         self.assertIn("N2 is on two entries", r.stderr)
+
+    def test_check_names_a_number_main_has_twice_and_passes(self):
+        # Not this branch's: refusing it would stop every branch.
+        self.main_moves(notes(1, 2) + "### N2. Another question (ours)\n")
+        self.git("fetch", "-q", "origin")
+        self.branch()
+        r = self.run_script("check")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("N2 is on two entries or two Tracker rows on main already", r.stderr)
+
+    def test_check_does_not_clash_with_the_pr_it_is_built_on(self):
+        self.open_pr(7, "fix/other", notes(1, 2, 3))
+        self.git("fetch", "-q", "origin", "refs/pull/7/head")
+        self.git("checkout", "-q", "-b", "fix/mine", "FETCH_HEAD")
+        self.commit(notes(1, 2, 3, 4))
+        r = self.run_script("check")
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_check_passes_over_a_pr_without_common_history(self):
+        author = os.path.join(self.tmp, "author")
+        self.open_pr(7, "fix/other", notes(1, 2, 3))
+        self.git("checkout", "-q", "--orphan", "pages", cwd=author)
+        sha = self.commit(notes(1, 2, 3) + "Pages.\n", author)
+        self.git("push", "-q", "-f", "origin", "HEAD:refs/pull/7/head", cwd=author)
+        self.prs[0]["headRefOid"] = sha
+        self.set_prs()
+        self.branch(notes(1, 2, 3))
+        r = self.run_script("check")
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_a_pr_with_an_unknown_submodule_commit_is_still_read(self):
+        # git fetch follows a changed submodule, and fails on a commit its upstream lacks.
+        self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="protocol.file.allow", GIT_CONFIG_VALUE_0="always")
+        sub = os.path.join(self.tmp, "sub.git")
+        self.git("clone", "-q", "--bare", self.origin, sub, cwd=self.tmp)
+        self.git("submodule", "add", "-q", sub, "protocol")
+        self.git("commit", "-q", "-m", "submodule")
+        self.git("push", "-q", "origin", "main")
+        self.open_pr(7, "fix/other", notes(1, 2, 3))
+        author = os.path.join(self.tmp, "author")
+        self.git("update-index", "--cacheinfo", "160000,%s,protocol" % ("1" * 40), cwd=author)
+        self.git("commit", "-q", "-m", "bump", cwd=author)
+        self.git("push", "-q", "origin", "HEAD:refs/pull/7/head", cwd=author)
+        self.prs[0]["headRefOid"] = self.git("rev-parse", "HEAD", cwd=author)
+        self.set_prs()
+        self.branch(notes(1, 2, 4))
+        for args, out in (("check", ""), ("next", "N5\n")):
+            r = self.run_script(args)
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, out, ""), args)
+
+    def test_check_exits_2_on_an_answer_it_cannot_use(self):
+        self.branch(notes(1, 2, 3))
+        pr = {"number": 7, "headRefName": "x", "headRefOid": "0" * 40, "isDraft": False}
+        for answer, why in (("not json", "can't be read"), ('[{"number": 7}]', "can't be read"),
+                            (json.dumps([pr] * m.OPEN_LIMIT), "200 or more open pull requests")):
+            with open(self.gh_out, "w") as f:
+                f.write(answer)
+            r = self.run_script("check")
+            self.assertEqual(r.returncode, 2, why)
+            self.assertIn(why, r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
 
     def test_check_asks_nothing_for_a_branch_that_adds_no_number(self):
         self.branch(notes(1, 2) + "More text.\n")

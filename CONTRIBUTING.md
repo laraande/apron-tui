@@ -365,9 +365,10 @@ For review:
 1. **Spec question numbers.** `NOTES.md` numbers its entries in order
    (N1, N2, …), so two open branches can take the same one.
    `python3 -I -B .claude/scripts/notes_numbers.py next` prints a number
-   that main, the open pull requests and your worktrees don't hold, and
-   `mark-ready.sh` refuses a branch whose number was taken meanwhile. A
-   branch on another machine without a pull request is not seen.
+   that main, the open pull requests and your clone's worktrees don't
+   hold, and `mark-ready.sh` refuses a branch whose number was taken
+   meanwhile. A branch with neither an open pull request nor a worktree
+   of your clone is not seen.
 2. **Two plan edits at once.** `docs/PLAN.md` stays one file. Two slice
    PRs editing it together is rare; a conflict there is resolved by
    hand.

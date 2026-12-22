@@ -102,8 +102,9 @@ CONTRIBUTING.md and README.md, are not docs-only), the checks are
 `go test -count=1 ./internal/archtest` (uncached: a cached pass can
 miss a new file), the commands on the lines after `true` (what CI's
 `docs` job runs), `python3 -I -B
-.claude/hooks/md_line_length.py origin/main` and `python3 -I -B
-.claude/hooks/commit_trailers.py origin/main` (neither in CI), as
+.claude/hooks/md_line_length.py origin/main`, `python3 -I -B
+.claude/hooks/commit_trailers.py origin/main` and `python3 -I -B
+.claude/scripts/notes_numbers.py check` (none of the three in CI), as
 `mark-ready.sh` runs them; skip `make check` and the coverage (`make
 conform` finds no sign-in change and runs nothing). A docs PR that
 touches a `full` file gets the full checks.
@@ -629,11 +630,14 @@ they are what they are, and other guides point here:
   `Claude-Session` trailer, a claude.ai session link or a
   `Co-Authored-By` line naming Claude, which the user's instructions
   forbid), and the check that no NOTES.md number the branch adds is
-  taken on main or in a ready PR (`notes_numbers.py check`), and
-  records the commit. A number it refuses is renamed in the branch's
-  own entry, Tracker row, tests and comments, to the one
-  `notes_numbers.py next` prints; a clash it names with a draft PR
-  needs nothing here. A commit `commit_trailers.py` names is reworded
+  taken on main or in a ready PR, or stands on two entries
+  (`notes_numbers.py check`), and
+  records the commit. A number it refuses is renamed, to the one
+  `notes_numbers.py next` prints, wherever the branch added it (entry,
+  Tracker row, tests, comments, docs; in a brief, a brief change:
+  docs/PROCESS.md, "Rebasing a branch"); a clash it names with a draft
+  PR needs nothing yet (step 5 checks again before `gh pr ready`). A
+  commit `commit_trailers.py` names is reworded
   before the push, with an `amend!` commit that needs no editor (`git
   commit --allow-empty -m 'amend! <subject>' -m '<new message>'`),
   folded by `rebase.py` on an unpushed branch, or by `git rebase
@@ -746,7 +750,10 @@ they are what they are, and other guides point here:
   HEAD: GitHub can show the old head for a few seconds after the
   push, and the gate checks the head GitHub shows (`until [ "$(gh pr
   view <n> --json headRefOid -q .headRefOid)" = "$(git rev-parse
-  HEAD)" ]; do sleep 5; done`). For a mockup
+  HEAD)" ]; do sleep 5; done`); then run `python3 -I -B
+  .claude/scripts/notes_numbers.py check` again: a draft may have
+  waited since `mark-ready.sh` while another PR took its number (a
+  refusal is a rename, as step 4 says). For a mockup
   or Pages PR, add the direct preview links with `gh pr edit`.
 - Standalone mockup: open it with `gh pr create --draft`, since its Pages
   preview exists only once the PR does. Add the preview links, then do

@@ -585,7 +585,7 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
 | `backlog_merge.py` | the BACKLOG merge driver and its `check`; `install`: `make worktree` and `make merge-drivers` |
 | `maintain.py` | the `maintain` skill (`report`); `plan`: a slice's start (slice-brief, step 4), and the `tools-session` skill for a tooling milestone's row |
-| `notes_numbers.py` | `check`: `mark-ready.sh`; `next`: whoever adds a NOTES.md entry (the builder; pr-ready, step 3) |
+| `notes_numbers.py` | `check`: `mark-ready.sh`, and pr-ready, step 5, before `gh pr ready`; `next`: whoever adds a NOTES.md entry (e.g. the builder; pr-ready, step 3) or names a new one in a brief |
 | `nits.py`, `proposals.py` | the archives' checks in `make hooktest`; `nits.py find` |
 | `guide_dupes.py` | pr-ready, step 0; by hand: lists the sentences two or more guides repeat or reword, to find a rule's copies before a guide change (STANDARDS.md, Docs: a guide points to a rule's home) |
 
