@@ -167,10 +167,10 @@ func TestCreateUnwritable(t *testing.T) {
 	}
 }
 
-// README.md's Settings section, which the template links to (decision
+// docs/CONFIGURATION.md's Settings section, which the template links to (decision
 // 7A), is there under the anchor of SettingsURL and names every key.
-func TestReadmeSettings(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+func TestSettingsDoc(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "docs", "CONFIGURATION.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,11 +178,11 @@ func TestReadmeSettings(t *testing.T) {
 	re := regexp.MustCompile(`(?ms)^## Settings\n(.*?)(?:^## |\z)`)
 	m := re.FindSubmatch(b)
 	if anchor != "settings" || m == nil {
-		t.Fatalf("README.md has no \"## Settings\" section for #%s", anchor)
+		t.Fatalf("docs/CONFIGURATION.md has no \"## Settings\" section for #%s", anchor)
 	}
 	for _, s := range Settings {
 		if !bytes.Contains(m[1], []byte("`"+s.Key+"`")) {
-			t.Errorf("README.md's Settings section does not name `%s`", s.Key)
+			t.Errorf("docs/CONFIGURATION.md's Settings section does not name `%s`", s.Key)
 		}
 	}
 }

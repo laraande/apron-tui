@@ -28,7 +28,7 @@ const FileName = "debug.log"
 // ReadsFileName is the read-state log's name, next to the debug log, and
 // ReadsMaxSize its rotation size: always on, it records why each room's
 // read cursor and "new messages" divider are where they are, with ids and
-// reasons only (README, "Files"; docs/DESIGN.md §9.6).
+// reasons only (docs/CONFIGURATION.md, "Files"; docs/DESIGN.md §9.6).
 const (
 	ReadsFileName = "reads.log"
 	ReadsMaxSize  = 1 << 20

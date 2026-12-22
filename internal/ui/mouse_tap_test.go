@@ -282,7 +282,7 @@ func TestMouseTapGap(t *testing.T) {
 // B2, B8: a tap on a gap or older row that cannot load selects it and
 // asks for nothing, on the first tap and the second (Enter): a gap in an
 // untracked room, the older row at the memory limit, and the rows of a
-// room whose last recovery failed. The README says a tap loads only
+// room whose last recovery failed. docs/GUIDE.md says a tap loads only
 // while the row can load.
 func TestMouseTapCannotLoad(t *testing.T) {
 	failed := stateView(true, func(st *store.Store) {

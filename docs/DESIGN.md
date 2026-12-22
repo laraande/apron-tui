@@ -2397,9 +2397,10 @@ servers open (N79).
   a pointer to `F2`, never `--force` (`--print` is in docs/BACKLOG.md).
   The M2.2h6 mockup's decisions: 2A a comment block per setting, in the
   Preferences' sections; 3A `# ascii = true` with the locale's rule; 6A
-  comments wrapped at 64 columns; 7A a header with a link to README.md's
-  Settings; 8A the build named in a comment. A `config.toml` that is a
-  symlink to a missing file: `config init: ~/.config/apron-tui/config.toml
+  comments wrapped at 64 columns; 7A a header with a link to
+  docs/CONFIGURATION.md's Settings; 8A the build named in a comment. A
+  `config.toml` that is a symlink to a missing file:
+  `config init: ~/.config/apron-tui/config.toml
   is a link to ~/dotfiles/apron.toml, which is missing; nothing written.
   Create the file there, or remove the link.` The template's keys are all
   top-level; when the first table setting comes (`[server."…"]
@@ -3236,7 +3237,7 @@ item of the status bar; only a question too wide for a narrow bar drops it
 
 A multiplexer may hold a lone `Esc` for its escape time (tmux: 500 ms by
 default) before it passes it on. That is why `Up` in an empty input also
-enters selection mode (unless `up_edits_last`, D§8.3), and why the README
+enters selection mode (unless `up_edits_last`, D§8.3), and why docs/GUIDE.md
 names the setting. The reverse also happens: `Esc` then `k`, typed quickly,
 arrives as `Alt+k`. So in the input, an `Alt+<key>` **that has no binding** is
 handled as `Esc` followed by the key.
@@ -3481,7 +3482,7 @@ A test walks the binding table and fails if an action has only extras.
   and there is nothing to say (found in slice M2.3a, which was to build
   the notice).
 - Bindings are to be changeable in the config (BACKLOG "Key profiles").
-  The README notes that zellij's default keys take `Ctrl+T`, `Ctrl+N`,
+  docs/GUIDE.md notes that zellij's default keys take `Ctrl+T`, `Ctrl+N`,
   `Ctrl+P`, `Ctrl+H`, `Alt+Up` and `Alt+Down` (apron-tui binds no
   `Ctrl+O`); each of these actions also has a slash command, the switcher,
   or another key, and zellij's locked mode passes them all.
@@ -5036,7 +5037,8 @@ command's one question is answered by `--yes`. A server address is an
 argument. Server data goes to stdout and stderr only through
 `internal/out` (D§2); messages for the user go to stderr. The exit status
 is 0 for success, 1 for an error, 2 for a mistake in the command line. A
-command that is added or changed updates README.md in the same PR.
+command that is added or changed updates docs/COMMANDS.md (a UI
+command or key, docs/GUIDE.md) in the same PR.
 
 **Exceptions.** What came before this section keeps working as users
 learned it:

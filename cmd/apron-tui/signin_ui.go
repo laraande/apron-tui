@@ -33,7 +33,7 @@ type uiAccounts struct {
 	reads map[string]*debuglog.Log
 }
 
-// readLog is addr's read-state log (reads.log, README "Files"), opened
+// readLog is addr's read-state log (reads.log, docs/CONFIGURATION.md "Files"), opened
 // once in a run. It is always on; when it cannot be opened the UI runs
 // without it, as it does without a debug log.
 func (a *uiAccounts) readLog(sd, addr string) *debuglog.Log {

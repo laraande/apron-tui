@@ -1,6 +1,6 @@
 # golangci-lint (https://golangci-lint.run): `make lint`, run by `make check`
 # and CI's lint job. The version is pinned in lint/go.mod, which Dependabot
-# bumps (README, Development). Each linter that is on is named here; a
+# bumps (MAINTAINING.md). Each linter that is on is named here; a
 # finding is fixed, or turned off below with the reason.
 version: "2"
 

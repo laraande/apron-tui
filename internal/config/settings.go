@@ -50,10 +50,10 @@ var Settings = []Setting{
 		"true: taps and the wheel go to apron-tui. false: the terminal's own text selection works. Ctrl+Y or /mouse changes it until apron-tui quits."},
 }
 
-// SettingsURL is where each setting is explained: README.md's Settings
-// section (the M2.2h6 mockup's decision 7A). A test checks that the
+// SettingsURL is where each setting is explained: docs/CONFIGURATION.md's
+// Settings section (the M2.2h6 mockup's decision 7A). A test checks that the
 // section names every key.
-const SettingsURL = "https://github.com/laraande/apron-tui#settings"
+const SettingsURL = "https://github.com/laraande/apron-tui/blob/main/docs/CONFIGURATION.md#settings"
 
 // templateWidth is the width the starter file's comments are wrapped at
 // (the M2.2h6 mockup's decision 6A), so that lines stay whole in a

@@ -1,0 +1,1224 @@
+# Using apron-tui
+
+How the chat UI works, in detail. To try it first, start with the
+[README](../README.md). In the app, `?` (or `F1`) lists the keys that work
+now, and you can filter the list.
+
+The other commands (`login`, `tail`, `check`, ...) are in
+[COMMANDS.md](COMMANDS.md); `config.toml` and the files on disk are in
+[CONFIGURATION.md](CONFIGURATION.md).
+
+- [Connecting](#connecting)
+  - [Opening apron-tui](#opening-apron-tui)
+  - [Signing in](#signing-in)
+  - [Adding a server](#adding-a-server)
+  - [Insecure servers](#insecure-servers)
+- [The screen](#the-screen)
+  - [Layouts by width](#layouts-by-width)
+  - [The status bar](#the-status-bar)
+  - [Modes](#modes)
+  - [Help](#help)
+  - [Mouse](#mouse)
+  - [Notices without a room](#notices-without-a-room)
+  - [Other keys](#other-keys)
+- [Rooms](#rooms)
+  - [The room list](#the-room-list)
+  - [Moving between rooms](#moving-between-rooms)
+  - [The sidebar cursor](#the-sidebar-cursor)
+  - [Where you were](#where-you-were)
+  - [Joining a room: `/join`](#joining-a-room-join)
+  - [Making a room: `/create`,
+    `/create-private`](#making-a-room-create-create-private)
+  - [Name and topic: `/rename`, `/topic`](#name-and-topic-rename-topic)
+  - [People: `/invite`, `/remove`](#people-invite-remove)
+  - [Leaving a room: `/leave`](#leaving-a-room-leave)
+- [Reading](#reading)
+  - [Unread messages](#unread-messages)
+  - [Away and idle](#away-and-idle)
+  - [Earlier messages and gaps](#earlier-messages-and-gaps)
+  - [Long messages](#long-messages)
+  - [Viewing a message as text](#viewing-a-message-as-text)
+- [Writing](#writing)
+  - [Typing and sending](#typing-and-sending)
+  - [Unsent messages](#unsent-messages)
+  - [Pasting](#pasting)
+  - [Replies](#replies)
+  - [Editing](#editing)
+  - [Deleting](#deleting)
+  - [Moving a message](#moving-a-message)
+  - [Reactions](#reactions)
+- [Commands and completion](#commands-and-completion)
+  - [Commands](#commands)
+  - [Your name: `/nick`](#your-name-nick)
+  - [Completing a command: `/`](#completing-a-command-)
+  - [Completing a room: `#`](#completing-a-room-)
+  - [Completing a person: `@`](#completing-a-person-)
+  - [Completing an emoji: `:`](#completing-an-emoji-)
+- [Notifications and status](#notifications-and-status)
+  - [Unread in Rex's panels](#unread-in-rexs-panels)
+  - [The bell](#the-bell)
+  - [Pausing and muting](#pausing-and-muting)
+  - [Your status: `/status`](#your-status-status)
+- [Panels](#panels)
+  - [Preferences: `F2`](#preferences-f2)
+  - [Server panel: `F3`](#server-panel-f3)
+- [Terminals and multiplexers](#terminals-and-multiplexers)
+  - [Color and ASCII](#color-and-ascii)
+  - [tmux](#tmux)
+  - [zellij](#zellij)
+
+## Connecting
+
+### Opening apron-tui
+
+ no command, apron-tui opens the full-screen UI. It connects to every server
+in `servers.toml` that has a stored account (from `login` or `tail --save`),
+and lists each server in the sidebar; a server without an account shows
+`signed out`. A server it cannot connect shows `not connected`, with why in
+the status bar, such as an account file from a newer apron-tui. With no server
+at all, it opens a welcome screen that explains addresses.
+
+### Signing in
+
+Type an address on the welcome screen and press `Enter`, or press `Enter` on a
+signed-out server: on its name in the sidebar (`←` from the messages, then
+`↑`/`↓` to it), or in the empty input when there is no room yet. The UI steps
+aside and the sign-in runs on the plain terminal, as [`apron-tui
+login`](COMMANDS.md#apron-tui-login) does, under the line `Signing in to
+<address> · Ctrl+C cancels`. When it ends, the UI comes back at once: the
+status bar says who signed in, and the server connects; or it says why not (on
+the welcome screen, under the address, which is kept for you to fix), or
+`sign-in cancelled`. `Ctrl+C`, `Ctrl+D` or `Esc` cancel the sign-in only,
+never the UI; your drafts and unsent messages stay as they were, and a failed
+message of that server stays failed until you sign in and press `R` on it. A
+notice worth keeping, such as a token that is the only way back into the
+account, is also left in the messages. The sign-in does not use
+`$APRON_TOKEN`.
+
+### Adding a server
+
+Type `/add-server <address>` in the input and press `Enter`, such as
+`/add-server chat.example` (a host name becomes `wss://chat.example/`, as on
+the welcome screen). It runs the same sign-in; on success the server goes last
+in the sidebar and connects, the view moves to its first room when its room
+list arrives (unless you have moved first, typed or sent something in the room
+you are in, or that list has no room; with help or another overlay open, once
+you close it), and the line leaves the input. A failure, a cancel or a no says
+why in the status bar, and the line stays in the input for you to fix. An
+address already listed is that server's: a signed-out server, or one shown as
+`not connected: <reason>` (such as an account file of a newer version), signs
+in again; one you said no to as insecure is asked about again; and any other
+says `<server> is already listed` and shows its first room, a titled server
+named by its title and host (`Home Lab (home.example) is already listed`). The
+line is never sent to a server, also once commands come.
+
+### Insecure servers
+
+Before it signs in to, or connects, a `ws://` address of another machine, the
+UI asks in the status bar: `insecure connection to ws://192.168.1.10:8080/:
+connect? y/N`. It asks about each such server at the start, one at a time,
+every run; a no leaves the server `not connected` until the next run, or until
+you ask again with `/add-server` and its address.
+
+## The screen
+
+### Layouts by width
+
+From 90 columns a sidebar of 24 columns; from 60 a narrow one of 14; below 60
+no sidebar and a one-line header instead; from 8 rows the room header and a
+rule above the input; at 4 to 7 rows (a phone in landscape with the keyboard
+up) a compact layout of the pane, a one-line input and the status bar, with
+the count of a long draft's rows out of view (`↑ 2 more`) at the status bar's
+right, where the key hint goes (a question, a notice, the away hint, a
+warning, a menu, the completion list of `/`, `#`, `@` and `:`, and the
+overlays keep their own keys there). Where the count and the server's name do
+not both fit, the count takes the name's place, never the place of the reason
+or `Ctrl+T now` shown while the server is not connected: the count shows
+beside those when it fits and gives way to them when it does not.
+
+Under 60 columns nothing there names the room: the switcher (`←`) does. Below
+30 columns or 4 rows, only `apron-tui: terminal too small`.
+
+### The status bar
+
+The last row has the mode badge, the connection state of the server (`live`,
+`reconnecting`, `signed out`, ...), its name, and a key hint. What does not
+fit on a narrow screen is dropped from the right.
+
+While the connection is down it says when the next try is and why,
+`reconnecting in 12s · Example Chat · connection refused · Ctrl+T now`; once
+the wait is over (at once for a planned restart) it reads `connecting` while
+it tries again. A signed out or disconnected server says why too, except one
+you have no account for yet. For a minute after a connection that was live
+comes back, it says `reconnected 14:02 (1012 service restart)`, with why it
+dropped. An error the server sends that answers nothing you asked is its
+reason, `server error: <message>`, until the next connection starts.
+
+### Modes
+
+`INSERT` (typing in the input), `SELECT` (selection mode, for moving through
+messages once they are there), `ROOMS` (the sidebar cursor), `SWITCH` (the
+room switcher), and the overlays `HELP`, `PREFS`, `SERVER` (the server panel)
+and `VIEW` (a message as text). `EDIT` (editing your message: see
+[Editing](#editing)) and `REACT` (the reaction picker: see
+[Reactions](#reactions)). `Esc` switches between them (while you reply, the
+first `Esc` cancels the reply: see [Replies](#replies); while you edit, it
+cancels the edit: see [Editing](#editing)), and so does `Up` in an empty input
+(unless `up_edits_last` in [Settings](CONFIGURATION.md#settings) makes it edit
+your newest message); `i` returns to the input. `Esc` never deletes what you
+typed.
+
+### Help
+
+`?` in selection mode (or `F1`, where the terminal sends it) lists the keys
+that work now, grouped by where they work. `/` and a word filters the list;
+`Esc` clears the filter, and `Esc` or `q` closes the help. Keys that some
+terminals do not send are dimmed. A note under "Anywhere" names the keys there
+that need `Esc` first when a menu, the switcher, the input history or another
+overlay is open. The list grows as apron-tui does: a key shows in it once it
+works. In selection mode the status bar says `? help`.
+
+### Mouse
+
+The wheel, or a swipe on the phone, scrolls the messages: each step up or down
+is `k` or `j` in selection mode, wherever the pointer is on the main screen;
+from the input the first step selects the newest message, as `Shift+Up` does.
+
+A tap on a room in the sidebar switches to it; a tap on a server's name puts
+the sidebar cursor there, and a second tap signs in to a signed-out server
+(with no room listed on any server, a tap on its name does nothing: `Enter` in
+the empty input signs in to the first signed-out server).
+
+A tap on a message or an unsent message selects it, and a second tap acts as
+`Enter`. A tap on a gap row or the earlier-messages row selects it and asks
+for its messages, and a second tap asks again, as `Enter` does, while the row
+can load (not the earlier-messages row at the memory limit, nor once a row
+says `not available`). A tap on a failure row (`history unavailable`) selects
+it, for `R` where it offers `R retry`. A tap on a message's reactions shows
+who reacted (the `v` view), a tap on a reply's `↪` quote goes to the quoted
+message, and a tap on `↓ N newer messages` goes to the newest. A tap on the
+input goes back to it.
+
+A tap never opens a link. apron-tui takes the mouse, so the terminal's own
+text selection does not work while it does. `Ctrl+Y` (or `/mouse` in the
+input) gives the mouse back to the terminal, to select and copy text, until
+you press it again or quit; the status bar says `mouse off · Ctrl+Y turns it
+back on`, then `mouse on`, and its hint ends with `Ctrl+Y select text`, or
+`mouse off · Ctrl+Y` while it is off (where the bar is wide enough). The view
+(`v`) and the server panel give the mouse to the terminal while they are open,
+and `Ctrl+Y` does nothing there or while a yes/no question is open.
+
+Taps and the wheel do nothing on the welcome screen, on a terminal too small,
+under a yes/no question, the help, Preferences, the room switcher, the history
+list or a menu; on a room still loading, or with no room, taps on the messages
+and the wheel do nothing, while taps on the sidebar and the input work. `mouse
+= false` in [Settings](CONFIGURATION.md#settings) starts with it off.
+
+### Notices without a room
+
+Notices without a room (such as a server's welcome or announcement) go to the
+server log, never into a room (one that answers a command goes under that
+command's line). The current server's latest one shows in the status bar for a
+minute, `~server: <text>`, with `F3 log` (or `S log`) as the hint; opening
+that server's panel clears it, and one that comes while that panel is open
+stays out of the status bar. A welcome shows there only on the first
+connection in a run that the server answers; later ones replace it in the log.
+
+### Other keys
+
+`Ctrl+C` quits (except while the Preferences' editor runs: there it goes to
+the editor; and under `/leave`'s question about a private room: there it
+answers no), `Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
+
+`/reconnect` in the input does what `Ctrl+T` does; when no server is waiting
+to reconnect it says so and keeps the line.
+
+## Rooms
+
+### The room list
+
+The sidebar lists each server's joined rooms, alphabetically, with threads
+indented under their room (`↳`) and `🔒` on private rooms. The first nine rows
+are numbered. A room shows `…` until apron-tui has caught it up. The current
+room is highlighted; under 60 columns the header names it. On a server without
+room listings, rooms appear as their messages arrive, named by their id.
+
+### Moving between rooms
+
+`Ctrl+N` and `Ctrl+P` go to the next and previous room; `1`–`9` in selection
+mode (or `Alt+1`–`Alt+9`, where the terminal sends it) go to that row.
+`Ctrl+K` opens the switcher: type part of a room's name, move with `↑`/`↓` (or
+`Ctrl+P`/`Ctrl+N`), and `Enter` goes there. With nothing typed it starts on
+the room you were in before, so `Ctrl+K` `Enter` flips between two rooms.
+
+On each connected server with rooms, the rooms you have not joined are listed
+under the joined ones after a dim `not joined` heading, with their member
+count when the server sends one: `Enter` on one joins it and opens it, unless
+you type or move to another room first (a join the server never takes says
+`join #ops failed: <why>`). `Esc` or `Ctrl+K` closes it.
+
+### The sidebar cursor
+
+In selection mode, `←` (or `h`) puts a `▶` in the sidebar, on the current
+room. `↑`/`↓` (or `k`/`j`) move it without switching, so the rooms you pass
+are not opened or marked read; `g`/`G` go to the first and last room. `Enter`
+(or a number) opens that room in selection mode, on the first message you have
+not read (with nothing unread, on the bottom row, which can be a post of yours
+not sent yet), so `j`/`k` go on moving through messages; `→` (or `l`) goes
+back to the messages without switching; `Esc` (or `i`) goes back to typing.
+`Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` scroll the messages as in selection
+mode, the `▶` staying on its room.
+
+When rooms are cut off, the sidebar says how many: `↑ 3 more`, `↓ 5 more`.
+Under 60 columns, with no sidebar, `←` opens the switcher, and its `Enter`
+also opens the room in selection mode.
+
+### Where you were
+
+Apron-tui starts in the room you were in when it last quit, and loads that
+room first. If you have left that room, it starts in the first room of the
+sidebar. A second apron-tui on the same server works, but saves neither, and
+says so.
+
+### Joining a room: `/join`
+
+`/join ops` (or `/join #ops`, or a room's ID) joins a room of the current
+server by its name, case ignored.
+
+It looks among the rooms you are in first: for one of them it moves the view
+there and says `already in #ops` (when the room came only after `looking for`,
+below, and you typed or moved since, the view stays). Then it looks in the
+last list of rooms you have not joined; when the name is in neither, it asks
+the server for that list once, with `looking for #ops…` in the status bar
+while it waits (the line stays in the input).
+
+Once the connection is up but not yet live (connected and waiting for the
+server, signing in or syncing), the line waits with `looking for #ops…` and
+looks once it is live. Before that, a dropped connection or a sign-in as
+another account ends it as it ends a wait for the list (below), a sign-out or
+a closed session says `<server> is not signed in: nothing sent`, and a server
+that drops rooms meanwhile says `<server> has no rooms` and sends nothing.
+While the connection is still dialing or waiting to reconnect, the list can't
+be asked for: a name neither has is joined as a room ID, as typed, if it has
+no spaces, and otherwise says `could not look up #my room on <server>: not
+connected`.
+
+Two rooms of one name say `#general matches 2 rooms: use the room_id` and send
+nothing. A found room waits in the outbox as a `/leave` does: the bar says
+`joining #ops…` and counts it in `1 unsent`. The room appears in the sidebar
+when the server says so, and opens, with no text; under an overlay (help, the
+switcher, the sidebar cursor, Preferences, …), a menu or a question it opens
+once that closes.
+
+If you type or move to another room before it opens, it doesn't: if you did so
+before the server answered, the bar says `joined #ops` for 10 seconds or until
+the next key; after that, it says nothing, as when the connection ends after
+the server answered, unless the room was in the sidebar at that moment and is
+still there after the reconnect: then it opens. Scrolling, selection mode,
+help, and the switcher or sidebar cursor closed without moving to another room
+don't count as moving.
+
+An error always shows: `could not join #ops: <why>`, or, when the outbox gives
+it up, `/join #ops failed: <why>; it is in the input history`. A name with no
+spaces that no room has is joined as a room ID, as typed, and the server says
+whether it has one (`could not join #opps: <why>`); the list of rooms you have
+not joined may be cut short without saying so, so a room it lacks, a thread
+you have not joined among them, is joined by its ID.
+
+If you signed in as another account while it waited for the list, nothing is
+queued, a valid ID included, and the bar says `could not look up #ops on
+<server>: you are signed in as another account now`. A name with spaces that
+no room has says `no room #no such on <server>; Ctrl+K lists rooms to join`;
+when the list could not be had, `could not look up #no such on <server>:
+<why>`, with no hint. `/join` alone says `/join takes a room name`. A server
+whose session ended before any sign-in says `<server> is not signed in:
+nothing sent`.
+
+On a server without rooms the whole line goes to the server as a command, or,
+if the server takes no commands either, the bar says `<server> has no rooms`;
+a server that drops rooms while the list is asked for says `<server> has no
+rooms` too, and sends nothing. `//join` sends a message.
+
+### Making a room: `/create`, `/create-private`
+
+`/create vault` (or `/create #vault`) makes a room titled `vault` on the
+current server, and `/create-private vault` a private one; both make a
+top-level room, also when a thread is in view. The title is the rest of the
+line; a leading `#` is dropped. A title with nothing in it says `/create
+<title>` (`/create-private <title>` for that one), and nothing is sent.
+
+It waits in the outbox as a `/join` does: the bar says `creating #vault…` and
+counts it in `1 unsent`. The new room opens when the server says it exists and
+it is in the sidebar, with no text, under the same rules as `/join` (typing or
+moving to another room first stops it; the bar then says `created #vault`).
+
+An error shows as `could not create #vault: <why>`; a server that cannot make
+rooms says `<server> cannot create rooms: nothing created`, one that has no
+private rooms `<server> has no private rooms: nothing created`. If the server
+makes a `/create-private` room public, the room is not opened, and the bar
+warns `#vault was created public on <server>; not opened (/leave leaves it)`.
+On a server without rooms the line goes to the server as a command, or the bar
+says `<server> has no rooms`. `//create` sends a message.
+
+### Name and topic: `/rename`, `/topic`
+
+`/rename vault` (or `/rename #vault`) sets the title of the room or thread in
+view, and `/topic pager rota` its topic (the room's description); `/topic`
+with no text clears the topic. Only that field is sent. `/rename` with no
+title says `/rename <title>` and sends nothing; it never clears a title.
+
+The change waits in the outbox behind the room's unsent messages, as a
+`/leave` does (`renaming #ops…`, `setting the topic of #ops…`, `clearing the
+topic of #ops…`, counted in `1 unsent`), and then the bar says `renamed #ops
+to #incidents`, `set the topic of #ops to pager rota` or `cleared the topic of
+#ops (was: pager rota)`. A name or topic the room has already says `#ops
+already has that name; nothing sent` (`already has that topic`, `already has
+no topic`), unless an earlier change of the same field is still waiting, or
+the server is not connected or has not listed its rooms yet: then the line is
+queued, and the client checks again when its turn comes.
+
+An error shows as `could not rename #ops: <why>`; a server that cannot do it
+says `<server> cannot rename rooms: nothing changed` (`cannot change topics`),
+and one older than protocol 10, or one that names no protocol version,
+`<server> is too old to rename rooms: nothing sent` (`to change topics`). On a
+server without rooms the line goes to the server as a command, or the bar says
+`<server> has no rooms`. `//rename` and `//topic` send messages.
+
+### People: `/invite`, `/remove`
+
+`/invite @Carol` adds the person to the room or thread in view, and `/remove
+@Carol` removes them (one leading `@` is dropped).
+
+The person is found by user ID first, then by the name the client shows for
+them, case ignored, among the members of the rooms it holds on that server, so
+`@Bob Smith` finds a person called Bob Smith. When the name fits two or more
+people, the bar says `@Bob matches 2 people: use the user_id (u_17, u_42)` and
+nothing is sent; when it fits no one, a valid user ID is sent as typed. A
+person who joined within the last second, or past the first 50 000 people, may
+not be found by name yet. The bar names the person as messages do (`Carol`, or
+`Carol (@u_17)` when another person has the same name or the name starts with
+`~`, `@` or `#`).
+
+A person found by a name that is not their user ID is asked about first, in
+the status bar, since a user ID you typed may be someone else's name: `/invite
+@Carol` asks `add Carol (@u_17) to #ops? y/N` (a narrow bar: `add @u_17?
+y/N`), `/remove` asks `remove Carol (@u_17) from #ops? y/N`. User IDs that
+differ only by upper and lower case are different people, so `/invite @carol`
+that finds a Carol with the ID `CAROL` asks too. `y` sends it; any other key
+says `nothing sent` and keeps the line, except that keys in the question's
+first half second are ignored (`Ctrl+C` is not), and so is `Ctrl+J` where it
+is not your Return key.
+
+Such a person is then always followed by their ID (`adding Carol (@u_17) to
+#ops…`, and `added Carol (@u_17) to #ops` after). A `[≈]` after that ID
+(`[~=]` with `--ascii`) means that it is easy to take for what you typed:
+
+- It looks the same but is not: `/invite @alice` that finds someone named
+  alice with the ID `aIice` (a capital I) asks `add alice (@aIice [≈]) to
+  #ops? y/N`. An ID that looks the same for its first 5 cells or more, with
+  such a look-alike among them, and differs after that is marked too. A blank
+  more or less counts as a look-alike; a difference of upper and lower case
+  alone, in the letters A to Z, does not.
+- It holds characters that are not shown.
+- It holds a `…` of its own (with `--ascii` also a `...`), so it reads like a
+  shortened ID.
+- It is longer than 64 cells: what comes after them is not compared.
+
+An ID longer than 20 cells is cut at its end; when that would hide where it
+differs from what you typed, the bar shows its start and the part around that
+place instead, as in `@3f2a9…2-aa10ffee1235`, with the end cut too when more
+follows, as in `@3f2a9…c55-8d02-aa10…`. That place is the first difference
+that is more than a look-alike or upper and lower case; where the whole IDs
+look alike, it is the first of any kind. A long ID may differ in more places
+than the one shown. On a narrow terminal the question cuts the ID shorter, so
+that the mark and `y/N` always show.
+
+While the `@` popup is open in `/remove`, `Enter` first puts the chosen
+member's user ID in the line, and the next `Enter` removes them without
+asking. An ID you typed in full is removed on the first `Enter`; one that
+cannot be typed safely or written as `@id` is not put in the line, and the bar
+says why. `Esc` closes the popup, and the line runs as typed. The line waits
+in the outbox behind the room's unsent messages (`/invite @u_17` says `adding
+Carol to #ops…`, `/remove @u_17` says `removing Carol from #ops…`, counted in
+`1 unsent`), and then the bar says `added Carol to #ops` or `removed Carol
+from #ops`.
+
+An error shows as `could not add Carol to #ops: <why>`; a server that cannot
+do it says `<server> cannot add people to rooms: nothing changed`, and one
+older than protocol 7, or one that names no protocol version, `<server> is too
+old to add people to rooms: nothing sent` (a line typed before the server said
+its version waits, and then says `could not add Carol to #ops: <server> is too
+old to add people to rooms`).
+
+`/invite` and `/remove` with no argument say `/invite @user` (`/remove
+@user`); a name no one has that is no valid ID (one with a space, say) says
+`no one here is called @Bob Smith`; `/remove` of yourself, by ID or name, says
+`/leave leaves the room` once the server has said who you are (before that the
+line waits and is sent). The client does not check the room's members: the
+server answers. On a server without rooms the line goes to the server as a
+command (a server's own `/kick` may do the same), or the bar says `<server>
+has no rooms`. `//invite` and `//remove` send messages.
+
+### Leaving a room: `/leave`
+
+`/leave` leaves the room or thread in view on its server (a thread leaves only
+itself). It waits in the outbox behind the room's unsent messages: the status
+bar says `leaving #ops…` and counts it in `1 unsent`.
+
+A private room, or a thread of one, asks first in the status bar: `leave 🔒
+ada, bob? you can only come back if a member adds you y/N`; `y` leaves, any
+other key sends nothing. If you signed in as another account while it asked,
+`y` sends nothing too and the bar says `nothing sent: you are signed in as
+another account now`. If the session signed out or closed while it asked, `y`
+sends nothing and the bar says `<server> is not signed in: nothing sent`.
+
+The room goes from the sidebar when the server says so, and the bar says `left
+#ops` (or `could not leave #ops: <why>`) for 10 seconds or until the next key.
+Anything after `/leave` says `/leave takes nothing after it`.
+
+On a server without rooms the whole line goes to the server as a command, or,
+if the server takes no commands either, the bar says `<server> has no rooms`.
+Before apron-tui has heard from the server (offline, connecting) the leave
+waits in the outbox; if the server then has no rooms, the bar says `could not
+leave #ops: this server has no rooms to join or leave`. `//leave` sends a
+message.
+
+## Reading
+
+### Unread messages
+
+A room with messages you have not read shows `●` (ASCII `o`) at the end of its
+sidebar row and its name in bold; mentions of you show as a count instead,
+`(2)`, or `(2+)` when there may be more than apron-tui has seen. `…` means the
+room is still catching up. Without a sidebar, the header says `3 unread
+elsewhere` (from 8 rows: the compact layout of 4 to 7 rows has no header).
+
+An unread room opens with a red `new messages` rule in the upper part of the
+pane, above the first message you have not read; a room you had open earlier
+gets it when its new messages arrive, unless you move through the messages or
+send a post first. When apron-tui may have missed messages there (for example
+after a reconnect whose recovery failed), or when all it counts is an older
+message edited to mention you, it waits only for the room's first messages to
+arrive: if none of the unread ones are among them, the room opens at the
+bottom.
+
+A room counts as read once its newest message has been on screen while you
+were using the terminal, unless messages you have not read are not loaded (a
+row of messages not loaded lies between where you read to and the newest):
+then it stays unread, and the status bar says `unread messages above are not
+loaded · /read marks this room read` until you load them or mark it read.
+
+apron-tui keeps its own read marks and saves where you read to in each room:
+messages that came while apron-tui was closed count as unread, in rooms with
+history (a thread counts them once you open it), except those before a message
+of yours posted from another client, which count as read. A room it has no
+saved mark for counts what it holds at start as read. Past 4 MiB, the rooms
+with the longest ids lose their saved read position and checkpoint.
+
+Messages that arrive while it runs are unread. On a server with rooms, an edit
+of an older message, or older messages moved into a thread, does not make a
+room unread (on one without, an edit of an older message counts). After a
+restart a room opens with the `new messages` rule where you left off, and
+shows the mark for what came since. A room you are added to while it runs is
+unread in full.
+
+A joined thread you have not opened shows a faint `◦` (ASCII `~`) at the end
+of its row, its name not bold, once something new has come in it since you
+last saw it (any new record in it: a message from someone else, a reaction, a
+join or leave, an edit, or messages moved into it), also while apron-tui was
+closed. Your own messages and reactions don't set it. Opening the thread, or
+marking it read, clears it. It shows only when the row has no other mark, in
+the switcher too, rings no bell, and is not counted in `unread elsewhere`. It
+needs a server with history and rooms.
+
+When someone edits a message you have read so that it mentions you, the room
+shows the mention again and opens at that message, which stays unread until it
+has been on screen.
+
+To mark rooms read yourself, type `/read` for the room in view, or `/read all`
+for every room of its server (threads, muted and direct rooms too); the status
+bar says `marked read`, `marked read: 3 rooms on <server>`, or `nothing
+unread`. If the room's history started over just as you marked it, the account
+changed just as you marked one room or all, or apron-tui connected again as a
+new session (you signed in again, or the connection had ended for good) just
+as you marked a room, nothing is marked and it says `not marked: the room
+changed; mark it again` (for `/read all`: `not marked: the rooms changed; mark
+them again`); a room whose history started over and is not yet loaded again
+says `nothing unread`. If the session is too busy to take the ask, it says
+`not marked: too busy; mark it again` (for `/read all`: `not marked: too busy;
+mark them again`), and the line is in the input history for Up; an earlier
+mark still waiting then says its own answer in its place when it comes.
+
+In selection mode, `m` on a row of messages not loaded (a `not loaded: …` row
+between two parts of a room, the `earlier messages` row at its top, or a
+`history unavailable` row) marks the room read too, so that it does not stay
+unread until every page is loaded, and answers as `/read` does. Either works
+while you are away from the terminal, and is remembered across restarts. They
+are never sent to the server.
+
+### Away and idle
+
+After the terminal loses focus, or after 5 minutes without a key or the mouse,
+nothing is marked read, so a phone app left in the background does not read
+your rooms. The status bar says `away · not marking read · any key` (or `idle
+· ...`); any key, a tap or the wheel, or coming back to the window, ends it,
+also where a tap or the wheel does nothing else.
+
+A room that became current without a key (at start, or when the room you were
+in went away) is not marked read until you press one or use the mouse.
+
+### Earlier messages and gaps
+
+At the top of a room, `··· earlier messages · scroll up to load ···`: moving
+the selection onto it (`k`, `g`) loads a page of older messages, and `Enter`
+on it does too. After a long time away, apron-tui loads only the newest pages
+of a room, and a row `··· not loaded: 14:02 – 16:40 · messages above may be
+out of date · Enter to load ···` marks what it skipped: moving onto it, or
+`Enter`, loads a page of it, under the row when you came from below, over it
+when you came from above (at the memory limit, described below, over it from
+either side).
+
+Both rows say while a page loads, and when it could not load, why; `Enter`
+tries again (or the row says `try again in 12s` while the server asks to
+wait). Once the server stops keeping history, both rows say `not available`
+and load nothing, a `history unavailable` row no longer offers `R retry`, and
+after a reconnect each room says `reconnected; messages sent meanwhile are not
+available`.
+
+When a room holds as many messages as apron-tui keeps, or apron-tui trimmed it
+while you read it to stay within its memory budget, its top row says `earlier
+messages · memory limit reached` and loads nothing while that lasts (`not
+available` instead, once its history is unavailable); a `not loaded: …` row
+still loads, from above.
+
+Left scrolled far back in a busy room on a server that keeps history,
+apron-tui keeps what you are reading and the newest messages, and drops those
+between as a `not loaded: …` row that loads again when you scroll down to it;
+otherwise (for example, no history on the server, or a room whose history
+failed) the older messages go, and the view moves to the oldest message kept.
+
+### Long messages
+
+A message or server notice over 30 lines, as drawn at the pane's width, is
+folded: it shows its first 10 lines and a dim row `… 42 more lines · Enter`
+(ASCII `... 42 more lines - Enter`); embed labels and `(edited)` past those
+lines show once it is unfolded. In selection mode, `Enter` on it, or a second
+tap on its header, text or marker row, unfolds it (a tap on its reply quote or
+reactions row keeps its own action), and the status bar says `Enter unfold` or
+`Enter fold`.
+
+Unfolding keeps its header where it is; folding again puts the view back if
+you haven't moved since, and otherwise keeps the header where it is, or puts
+it at the top if it had scrolled off. It stays unfolded until you fold it or
+quit apron-tui, and `v` shows it whole either way.
+
+### Viewing a message as text
+
+`v` on a selected message, notice or deleted message shows it alone and whole
+(a folded message too), as the pane draws it but with no gutter or frame, from
+the first column, so that your terminal's own selection copies the text and
+nothing else. The first line is the author with the day and time (`Bob  Today
+14:02`).
+
+Characters that apron-tui removes from a message's text to keep your terminal
+safe show as placeholders in reverse video, `⟨U+202E⟩` and `⟨ESC⟩` (ASCII
+`<U+202E>`), so a message that hides something can be told; names, the reply
+quote and the file and embed labels show without them.
+
+Under the message is who reacted, `🎉 bob, sam · 👀 carol`. It follows edits,
+deletes, reactions and renames while open, and keeps the last copy if the
+message is dropped meanwhile. `j`/`k`, `Space`/`b`, `g` and `G` scroll it;
+`Esc`, `q` or `v` closes it. `v` does nothing on an unsent message or on a row
+about the room (a gap, earlier messages, a failure).
+
+## Writing
+
+### Typing and sending
+
+Type in the input at the bottom and `Enter` sends to the room in view.
+`Ctrl+J` (or `Shift+Enter` and `Alt+Enter`, where the terminal sends them)
+starts a new line; the input grows with its text up to a third of the screen,
+and then the rule above it says how many lines are out of view (`↑ 5 more`);
+on a screen of 4 to 7 rows, which has no rule, the input shows one line, and
+the status bar says how many are out of view at its right, where the key hint
+goes ([Layouts by width](#layouts-by-width) says what keeps its place there).
+`←`/`→` move in the text, `↑`/`↓` move between its lines, `Backspace` (or
+`Ctrl+H`) deletes, and `Ctrl+U` deletes the line the cursor is on.
+
+Each room keeps its own draft while apron-tui runs.
+
+### Unsent messages
+
+Until the server has your message, it is a dim row at the bottom of its room,
+with what it waits for where a message has its time: `sending…`, `queued
+(offline)` while the connection is down (it is sent when apron-tui is
+connected again), `rate limited — sending again in 45s`, `waiting for the
+message above`, `no reply yet`. If the server refuses it, the row turns red
+and says why (`failed: …`), and the text stays.
+
+`↑` in an empty input selects the newest of them (with `up_edits_last` in
+[Settings](CONFIGURATION.md#settings), it puts that one's text back into the
+input instead, unless one failed or has no reply: the status bar then says `↑
+retry or discard`); on the selected row, `R` retries, `x` discards it, and `e`
+puts its text back into the input to change and send again; the status bar
+lists what the row offers.
+
+After the server's session closed for good, `R` here and on a `history
+unavailable` row sends nothing and the status bar says `<server> is not signed
+in: nothing sent`.
+
+The status bar counts them (`3 unsent · 1 failed`) and says `no reply` while
+one has waited for the server for a few seconds. A message the server took but
+did not send back shows as `sent · it shows here when the room reloads`.
+
+`Ctrl+C` with unsent messages asks in the status bar `quit and drop 2 unsent?
+y/N`; a second `Ctrl+C` quits too, and the unsent messages are lost.
+
+### Pasting
+
+A paste goes into the input and is never sent by itself: look it over and
+press `Enter`. A paste of more than 20 lines asks in the status bar `paste 21
+lines as a code block? y/N`: `y` puts it in between two ` ``` ` lines, so it
+shows line for line, in a fixed-width font (messages are Markdown, which would
+turn `#` into headings, `*` into emphasis and drop indentation; tabs become
+spaces either way); `n`, `Esc` or `Enter` put it in as it is.
+
+Most terminals mark a paste (bracketed paste); where one does not, for example
+a multiplexer whose outer terminal does not, apron-tui finds the paste by the
+line breaks that arrive together with more text. One case it cannot tell from
+typing: there, a paste of a single line that ends in a line break is sent, as
+in a shell, unless it opened the command list (a strict start of a command's
+name, such as `/se`): the line break then chooses a row and sends nothing.
+
+### Replies
+
+In selection mode, `r` on a message makes what you type a reply to it: the
+badge says `REPLY → <name>`, and a dim bar above the input says `↪ reply to
+<name>: “first line…” (Esc cancels)`. `Enter` sends it, with the quoted line
+under it; a `/command` the server runs carries the reply too, and one
+apron-tui runs itself ends it. `Esc` cancels the reply and keeps the text; a
+second `Esc` enters selection mode. The reply stays with the room's draft when
+you switch rooms and back. `r` on a deleted message says `can't reply to a
+deleted message`.
+
+### Editing
+
+In selection mode, `e` on your own message puts its text into the input to
+change it, where the server allows editing: the badge says `EDIT` and a dim
+bar above the input says `✎ editing your message (Esc cancels)`.
+
+What you had typed, and its reply, are set aside and come back after `Enter`
+or `Esc`; the edit stays with the room's draft when you switch rooms and back.
+`Enter` saves the new text (unchanged, it saves nothing; empty, it says `empty
+— press d to delete`), and `Esc` cancels. While you edit, a line that starts
+with `/` is text, not a command.
+
+Until the server has the new text, a dim `saving…` row is under the message,
+which keeps its old text; if the message changed meanwhile, the row says
+`failed: changed meanwhile — e edit again · x discard`. On a selected save row
+`x` discards it, and `e` edits again where the row offers `e edit again`. A
+save counts as unsent.
+
+`e` says why when it can't edit: `can't edit someone else's message`, `still
+streaming; edit when it ends`, `this server doesn't allow editing` and others.
+
+### Deleting
+
+In selection mode, `d` on your own message asks `Delete this message? y/N` in
+the status bar, where the server allows editing; `y` deletes it, and any other
+key says `not deleted`. A dim `deleting…` row is under the message until the
+server has made it a deleted message; `x` on that row discards the delete
+before it is written. A delete cannot be undone once the server has it.
+
+`d` says why when it can't ask: `can't delete someone else's message`,
+`already deleted`, `not sent — x discards it` (on a message that is not sent
+yet), `still saving your edit`, `this server doesn't allow deleting` and
+others.
+
+A failed delete's row says why, with `R retry · x discard`, or `x discard`
+only where `R` can't help: the server no longer allows deleting, the message
+is no longer loaded, or the delete was made as another user than you are now.
+While such a delete waits in a room, no failed or held (`waiting for the
+message above`) row of that room offers `R`: it would send that delete again
+as you. Discard it first. A delete whose message the room no longer shows has
+its row at the room's bottom, with the message's text dim and `x discard` its
+only key.
+
+### Moving a message
+
+In selection mode, `M` on a message opens the room switcher as a picker, `Move
+to`, where the server allows editing. It lists the rooms and threads you are
+in on that server, but the message's own room; typing filters, `Enter` moves
+the message there, `Esc` closes it. Nothing asks first, also when it leaves a
+private room.
+
+You may try any message: the server decides who may move what, and says
+`denied` on the row. A dim `moving to #ops…` row is under the message until it
+has moved; `x` on it discards the move before it is written. You stay in the
+room: the message goes, and the bar says `moved to #ops`, or `not moved: the
+server kept the message in #design` when the server answered and left it there
+(seen only while you stay in the room: once you leave, it says `moved to
+#ops`).
+
+`M` says why when it can't open the picker: `can't move a deleted message`,
+`not sent — x discards it`, `still moving this message`, `this server doesn't
+allow moving`, `no other room to move to` and others. A failed move's row says
+why, with `R retry · x discard`, or `x discard` only where `R` can't help. A
+failed move made as another user than you are now takes `R` from its room's
+failed and held rows, as such a delete does: discard it first.
+
+### Reactions
+
+In selection mode, `+` on a message opens the reaction picker, a box above the
+input titled `react to <name>`, where the server allows reactions. It shows
+five emojis, 👍 ❤️ 😂 🎉 👀 at first: `1` to `5` adds that one to your reactions
+on the message, or removes it when it is already there (marked `[👍]`), and
+closes the picker; `Esc` closes it.
+
+Type `:` to search for an emoji by its shortcode, such as `:100` for 💯; one
+with a skin tone is listed only when the message has it. The search lists at
+most 8 matches: the emoji with exactly that name, then the message's own
+reactions (a custom one such as `:partyparrot:` too, so you can join in), then
+other emojis. A reaction that is some other text is in quotes, so that `"💯
+:100:"` can't pass for 💯. A bare `:` lists the message's own reactions alone,
+or says `type an emoji's name` when it has none.
+
+While you search, `↑`/`↓` (also `Shift+Tab`/`Tab` and `Ctrl+P`/`Ctrl+N`) move
+the `▶`, and `Enter` picks (so does `Ctrl+J`, in a terminal that can't tell
+the two apart). `Backspace` or `Ctrl+H` deletes, and on a bare `:` goes back
+to `1` to `5`. Any other character you type, digits too, joins the search, as
+does the first line of a paste; a paste that starts with `:` also opens it.
+You can only pick what it lists, not send other text as a reaction. `Ctrl+C`
+and `Ctrl+L` work as anywhere; other keys, and taps, do nothing while the
+picker is open.
+
+The emoji you pick moves to the front of the five, on every server, until you
+quit; one without a shortcode does not, and the list is never saved.
+
+A short screen shows fewer matches, then drops the line of five; on a shorter
+one `:` says `no room to search here`. On one too short for any box the status
+bar's `REACT` says that the picker is open, and `1` to `5` and `Esc` still
+work. If the screen shrinks too far while you search, the box goes but the
+search stays: digits still join it, `Enter` picks nothing until there is room
+again, and `Backspace` past the `:` brings `1` to `5` back.
+
+A dim `adding 👍…` or `removing 👍…` row is under the message until the server
+has it, and only then does the message's row of reactions change; `x` on that
+row discards the reaction before it is written. A reaction counts as unsent.
+
+`+` says why when it can't open the picker: `can't react to a deleted
+message`, `not connected yet`, `this server doesn't allow reactions`, `can't
+react: this message has more reactions than the client keeps`, or `can't
+react: later history isn't loaded` (`can't react: history not loaded` on a
+narrow screen): your reactions on the message may have changed in history that
+is not loaded, as for an old message above a gap row, and sending would undo
+the change. Loading the history (the gap or earlier messages row) lifts it,
+except that the earlier messages row loads nothing at the [memory
+limit](#earlier-messages-and-gaps), and that a message moved here from another
+room can stay refused with all of this room loaded, for good if the other
+room's later history can't be loaded.
+
+A failed reaction's row says why, with `R retry · x discard`, or `x discard`
+only where `R` can't help. Until you discard it, or `R` sends it, what you
+sent after it in the room shows `waiting for the message above` and is not
+sent. One made as another user than you are now takes `R` from its room's
+failed and held rows, as such a delete does: discard it first. A reaction
+whose message the room no longer shows has its row at the room's bottom, with
+`x discard` its only key.
+
+## Commands and completion
+
+### Commands
+
+A line that starts with `/` is a command (not while you edit a message: see
+[Editing](#editing)). The commands that run in apron-tui are `/add-server
+<address>` ([Adding a server](#adding-a-server)), `/read` and `/read all`
+([Unread messages](#unread-messages)), `/reconnect` (as `Ctrl+T`: [Other
+keys](#other-keys)), `/mouse` (as `Ctrl+Y`: [Mouse](#mouse)), `/keys` (the
+help, as `?` or `F1`), `/quit` (as `Ctrl+C`, with its question when messages
+are unsent), `/nick` ([Your name](#your-name-nick)), `/status`, `/mute` and
+`/unmute` ([Notifications and status](#notifications-and-status); on a server
+whose server frame lists no `status` but that takes commands, these three go
+to the server as commands instead), `/join`, `/leave`, `/create`,
+`/create-private`, `/rename`, `/topic`, `/invite` and `/remove`
+([Rooms](#rooms)), and `/set return lf` (and `/set return cr`), for a terminal
+where Return makes a new line instead of sending (some phone keyboards send
+`Ctrl+J`'s byte for Return; the status bar then says `Return made a new line?
+/set return lf`). It lasts until apron-tui quits; `return_key` in
+[Settings](CONFIGURATION.md#settings) keeps it.
+
+Any other line that starts with `/` goes to the server as a command, with its
+line breaks, in the room in view: `/help`, say, which asks the server for its
+commands (and adds a line that names `/keys`).
+
+A command waits in the room's queue behind what you sent before it, with a row
+like a message's: `R` retries it (as for a [message](#unsent-messages)), `x`
+discards it, `e` puts it back in the input. When the server has run it, the
+row becomes a dim line `› /help`; the server's answer comes as a notice under
+it, and an error from the server goes on that line (`› /nosuch — Unknown
+command /nosuch; try /help` from aprond). When you are still in that room and
+the input is empty, the error also puts the command back in the input;
+otherwise it is in the input history (`Alt+Up`), unless you typed it before
+the sign-in finished. A command with no room in view has no row: the status
+bar says `› /help` while it waits.
+
+With no answer 30 seconds after it was sent, once the server has been heard
+from since it was sent, it is dropped, as are `/join`, `/leave`, `/create`,
+`/create-private`, `/rename`, `/topic`, `/invite` and `/remove`, which have no
+row either: the bar says `/join #ops: dropped, no reply in 30 s; the server
+may still do it; it is in the input history`, and a command with no room gets
+`(no room) › /help — dropped, no reply in 30 s` in the server log. Being heard
+from says only that the connection was alive after the command was sent: one
+that goes silent just after still drops it. If nothing was heard since, it
+waits, and is sent again after the reconnect when that comes within 60 seconds
+of sending; later it fails (`/join #ops failed: …; it is in the input
+history`). A dropped `/join` or `/create` doesn't open its room.
+
+A server with no commands says `this server has no commands (// sends it as a
+message)` for a line it would send, and nothing is sent; the commands above
+that run in apron-tui still run there (`/status`, `/mute` and `/unmute` say
+the server has no status or no mutes when its server frame lists no `status`
+either).
+
+Start a line with `//` to send a message that starts with `/`.
+
+After a sign-out or a closed session, a message, a command and `/nick` send
+nothing and keep the line: the bar says `<server> is not signed in: nothing
+sent` (`/read` says `not connected`), and a bare `/help` opens the local help.
+`/upload` and `/notify` come in a later version.
+
+### Your name: `/nick`
+
+`/nick <name>` sets your name on the server in view. It waits in the outbox
+with no row of its own: the status bar says `› /nick Ada` and counts it in `1
+unsent` until the server answers (for at most 30 seconds after it is sent,
+below), and `Ctrl+C` asks about it as about a message.
+
+The server's answer changes your name everywhere (`<server>: your name is
+Ada.`; an answer without your name says nothing), or its error says why not
+(`› /nick Ada — <message>`).
+
+When the outbox gives it up (for example rate limited three times in a row, no
+answer before the connection dropped, or a sign-in as another user), the bar
+says `/nick Ada failed: <why>; it is in the input history`. With no answer 30
+seconds after it was sent, once the server has been heard from since, it is
+dropped: the bar says `/nick Ada: dropped, no reply in 30 s; the server may
+still do it; it is in the input history`, it no longer counts, and a later
+`/nick` no longer waits behind it.
+
+Typing the name you already have sends nothing; while an earlier `/nick` still
+waits, it waits behind it, so the last name you typed wins. `/nick` alone says
+`/nick <name>`.
+
+### Completing a command: `/`
+
+Typing `/` as the first character of the draft opens a small list right above
+the input of apron-tui's own commands, each with its help text (some of them
+go to the server instead when it takes them, as above); typing narrows it to
+the names that start with what you typed (`/re` lists `/reconnect`, `/read`
+and `/read all`), and a space keeps it open only while the text still starts a
+listed name (`/set ` lists `/set return`; `/nick ` closes it).
+
+`↑`/`↓`, `Ctrl+P`/`Ctrl+N` and `Tab`/`Shift+Tab` move the `▶` and wrap at the
+ends (`Ctrl+N` and `Ctrl+P` switch no room while the list is open), `Enter`
+puts the chosen name in the draft, followed by a space, and sends nothing, and
+`Esc` closes it and keeps your text. After a choice the list stays closed, so
+the next `Enter` sends what you chose (`/read`, not `/read all`). With the
+whole name typed (`/quit`), `Enter` sends the line as it does with no list.
+Once closed with `Esc`, it stays closed while you go on typing that word;
+`Tab` opens it again on a word it completes, and does nothing elsewhere.
+
+No list opens for `//`, a draft with a line break, a paste (which closes an
+open one), or when no name starts with what you typed: `Enter` then sends the
+line as before. A paste the terminal does not mark (see [Pasting](#pasting))
+arrives as typed keys, so it can open the list, and a line break at its end
+then chooses a row instead of sending.
+
+`←`, `→`, `Ctrl+U`, `Ctrl+J`, `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` close it
+and do what they do in the input; where the terminal cannot tell `Ctrl+J` from
+a Return that sends `\n`, `Ctrl+J` is `Enter` while the list is open;
+`Ctrl+K`, `F1`, `F2` and `F3` close it and open their overlay; `Ctrl+L`,
+`Ctrl+T` and `Ctrl+Y` leave it open; `Alt` with a key it has no use for is
+`Esc`, then the key. Taps and the mouse wheel do nothing while it is open.
+
+When the server offers its commands (the `ext:command_list` extension), they
+are listed after apron-tui's own, each as `/name hint` with its description:
+the server is asked at the first `/` you type or open with `Tab` on each
+connection, and again at the next `/` after the list is dropped (below),
+except when it is dropped because the server stopped offering its commands:
+then nothing is asked until the server offers them again, and a dim `asking
+<server>…` row shows under the list until it answers, unless a list kept from
+an earlier connection is shown (shown alone, as for `/emb`, `Enter` sends the
+line as typed).
+
+A server command whose first word is one apron-tui always runs itself
+(`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`, `/nick`),
+`/upload`, `/notify` or `/set return` is not listed; `/help`, `/status`,
+`/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/leave`,
+`/rename`, `/topic`, `/invite` and `/remove` show once, as apron-tui's; other
+forms, such as `/set` and `/help topics`, are listed. A name with characters
+that cannot be typed safely is marked `[≈]` (`[~=]` with `--ascii`) and
+`Enter` on it inserts nothing.
+
+`Enter` on the start of a listed name (`/emb`) puts the whole name in the
+draft and sends nothing; the name in full sends it, unless it also starts one
+of apron-tui's own names: `/set` puts `/set return ` in the draft, and `Esc`,
+then `Enter` sends the server's `/set`.
+
+The list is kept across a reconnect with the same user id, and asked again at
+the first `/`; it is dropped when the user id changes (also for the same
+account, and on each connection of a guest without a token), on sign-out, and
+when the server stops offering its commands. If the server does not answer
+within 30 s, or answers badly, the server's log (`F3`) has a line, and until
+the next connection only apron-tui's commands are listed, or the list kept
+from an earlier connection.
+
+### Completing a room: `#`
+
+Typing `#` at the start of a word (the start of the draft, or after anything
+but an ASCII letter or digit, or another `#`: `(#ops` and `see #ops` open it,
+`tag#ops` does not; a paste never opens it) opens the same kind of list,
+titled `rooms`, above the input at the `#`: the joined rooms and threads of
+the server in view, in the sidebar's order, each as `#room_id` and its name.
+
+A room matches when its ID or its name starts with what you typed after the
+`#`, ignoring case (`#des` finds `design-reviews`); `#` alone lists them all,
+and a server with many rooms lists the first 200 (`1–8 of 200+`).
+
+The keys are those of the command list: `Enter` puts `#room_id` and a space in
+place of the text from the `#` to the cursor (the text after the cursor stays)
+and sends nothing, `Esc` closes it for that word, `Tab` opens it again, and a
+`#room_id` typed in full, as the server writes it, sends with `Enter` (the `▶`
+starts on that room, when it is among the rooms listed; typed in another case,
+`Enter` puts the server's form).
+
+Moving the cursor onto a `#` word, recalling a message from the input history,
+or moving to another room whose draft ends in one does not open the list;
+typing in the word or `Tab` does.
+
+A room whose ID cannot be typed safely, or cannot be written as `#id`, is
+marked `[≈]` (`[~=]` with `--ascii`); `Enter` on it, also with its ID typed in
+full, inserts nothing, sends nothing, and the status bar says why.
+
+An ID may hold a `:` (`#ops-:eu`): while the word lists a room, it is the `#`
+word, so `#ops-:e` lists that room. A `:` inside a `#` word lists emoji only
+when no room matches the `#` word, and emoji show from two characters (as
+elsewhere), unless the list was already shown on that word. The two are one
+word: `Esc` closes both, and the list follows when rooms join or leave.
+
+### Completing a person: `@`
+
+Typing `@` at the start of a word (the start of the draft, or after anything
+but an ASCII letter or digit: `(@bo` and `é@bo` open it, `foo@bo`, `@&ops` and
+an `@` inside a URL do not; a paste never opens it) opens a list titled
+`people`, above the input at the `@`: the members of the room in view, except
+you, each as `@user_id` and, dim, their name (left out when it is the ID, case
+ignored, or shows nothing). In a public thread its parent's members are listed
+too.
+
+A person matches when their ID or their name starts with what you typed after
+the `@`, ignoring case (`@bo` finds `bob`, `bobby` and, by her name, `u_42`
+"Bo Peep", but `@pe` does not find her); the ID typed in full comes first,
+then IDs that start with it, then names, and at most 200 are listed.
+
+The list opens in a message, in a line sent to the server as a command (`/kick
+@bo`) and in `/remove`, not in `/invite` or in a command apron-tui runs itself
+(`/topic`, `/nick`, ...). `Enter` puts `@user_id` and a space in place of the
+word and sends nothing; the token is then drawn in cyan as a mention, and a
+`@user_id` typed in full, your own too, sends with `Enter`. The keys, `Esc`,
+`Tab`, a paste, a cursor move and a recalled draft are those of the `#` list.
+
+An ID that looks like another person's (`alice` and `aIice`) is marked `[≈]`
+(`[~=]` with `--ascii`) and says `looks like @…`; each inserts its own ID. One
+that cannot be typed safely or written as `@id` is marked too, and `Enter` on
+it inserts nothing and says why in the status bar.
+
+### Completing an emoji: `:`
+
+Typing `:` at the start of the draft or after anything but an ASCII letter or
+digit (`(:ta` and `::ta` open it, `10:30` and `https:` do not) and then two
+characters of `a-z`, `0-9`, `_`, `+` or `-` opens a list titled `emoji`, above
+the input at the `:`, of the emoji whose names match (`:ta` lists `:tada:` and
+`:taco:`); `Tab` opens it after one character.
+
+Each row is the emoji and its `:name:`: the name equal to what you typed
+first, then the names that start with it, then those that contain it, each in
+byte order (`+`, `-`, digits and `_` before letters: `flag_*` before `flags`),
+all of them (`1–8 of 40`). Once open it stays open down to one character, and
+closes at a bare `:`. `Enter` puts the emoji and a space in place of the text
+from the `:` to the cursor and sends nothing, also when you typed the whole
+name (`:tada` and `Enter` give `🎉 `); the other keys are those of the `#`
+list. Typing the whole `:tada:` yourself stays text. The names are gemoji's;
+each alias is a row (`:+1:` and `:thumbsup:`).
+
+## Notifications and status
+
+### Unread in Rex's panels
+
+In a terminal that keeps program status records (Rex), while a mention, a
+reply to you, or a message in a private room is unread (as the web client's
+"Notify me about"; `notify_about` changes it), apron-tui keeps one record in
+the terminal saying how many, such as `2 mentions · 1 reply`, so Rex shows it
+on the tab and in its watch panel while you are in another tab. It holds only
+counts, never a room name or message text, and goes once you have read them,
+and when apron-tui exits.
+
+Pausing notifications, or `dnd`, here or in another client (such as the web
+client) takes it away, and a muted room counts only mentions. Terminals that
+do not answer apron-tui's question at start (tmux, and so far every terminal
+but Rex) get nothing; the marks in the sidebar stay. This is on by default.
+
+### The bell
+
+If you turn it on (`notify = ["status", "bell"]` in `config.toml`), apron-tui
+rings the terminal's bell for the same messages, unless that room is on screen
+while you use the terminal (while you are away or idle, it rings for the room
+on screen too). What arrived while you were disconnected, and the messages of
+a room you are added to, ring once. It rings at most once a room in 10
+seconds, and once a second overall. Pausing notifications, `dnd`, and mutes
+silence it as they do the record.
+
+### Pausing and muting
+
+These are the server's settings, not `config.toml`'s, so they follow you to
+the web client and your other devices. `p` in the Preferences pauses
+notifications on every connected server that supports it, for 1 hour, 8 hours,
+until 9:00, or until you resume (`Resume all` while one is paused); a server
+that connects later is not paused. While a pause is on, the status bar says
+`paused until 15:30` (or `paused (1 of 2)` when only some servers are).
+
+In the sidebar cursor (`Left` in selection mode, 60 columns or wider), `m`
+mutes the room under the cursor for 1, 2 or 8 hours or until you unmute it, or
+unmutes it; a muted room shows `🔕` (ASCII `[m]`) and is dim, and only mentions
+ring there. Muting a room mutes its threads; `m` on such a thread offers to
+unmute the room.
+
+Nothing changes on the screen until the server confirms it, and if it refuses
+(too many requests, too many muted rooms) the status bar says so and that
+nothing changed. apron-tui keeps at most 5 000 muted rooms per server (and 1
+MiB of their ids): past that, a room the server mutes, even with `m`, stays
+unmuted on the screen and still rings, with no word in the status bar.
+
+`/mute` and `/unmute` in the input do the same for the room or thread in view,
+which is how it works under 60 columns, where there is no sidebar: `/mute`
+mutes it until you unmute, `/mute 90` for 90 seconds, `/mute 30m` for 30
+minutes, `/mute 2h` or `/mute 1h30m`. In a thread muted with its room,
+`/unmute` unmutes the room. A server whose server frame lists no `status` gets
+them as commands if it takes commands; if it takes none either, they say
+`<server> has no mutes.`
+
+### Your status: `/status`
+
+Online, Do not disturb, Invisible or None. It is kept by each server with your
+account, others see it, and it can differ from one server to the next, so you
+set it on the server's heading in the sidebar: in the sidebar cursor, `k` from
+a server's first room goes onto its heading, and `s` there offers what that
+server takes, each with what others see (Do not disturb: they see `dnd`, and
+nothing rings for you; Invisible: they see you offline, and notifications ring
+as usual; None: no status).
+
+The heading shows it after the host (nothing for Online), and the status bar
+says `dnd` while Do not disturb is on. Nothing changes on the screen until the
+server answers; a server that keeps another value is shown as it is, and the
+status bar says so.
+
+`/status online`, `/status dnd`, `/status invisible` or `/status none` in the
+input does the same for the server in view, which is how it works under 60
+columns, where there is no sidebar; a value the server does not take says so
+and sends nothing. As for `/mute`, a server whose server frame lists no
+`status` gets it as a command if it takes commands, and otherwise it says
+`<server> has no status.`
+
+## Panels
+
+### Preferences: `F2`
+
+`F2` (or `,` in selection mode and the sidebar cursor) shows every setting of
+`config.toml` with the value in effect, where it comes from (`config.toml`,
+`default`, the locale, `NO_COLOR`, or `/set`, `Ctrl+Y` or `/mouse` until
+quit), what it does and the values it takes; whether the record in Rex's
+panels is on; and, for each server, what it holds: your status, notifications
+paused, muted rooms.
+
+In it, `e` opens `config.toml` in your editor (`$VISUAL`, else `$EDITOR`, else
+`vi`) and applies it when the editor exits (a `Ctrl+C` there goes to the
+editor, and apron-tui stays); when there is no `config.toml`, it first creates
+one with every setting commented out (as [`apron-tui config
+init`](COMMANDS.md#apron-tui-config) does); a `config.toml` that is not a
+regular file (a named pipe, a device, a socket, a directory, or a link to one)
+starts no editor, and the notice says why; `r` reads the file again and
+applies it, after you edit it somewhere else. The settings that changed are
+marked with ✓.
+
+A file that does not load changes nothing, and it says why. An editor that
+exits with an error (`:cq` in vim) applies nothing.
+
+For an editor that opens a window, use its wait flag: `VISUAL="code -w"`. Keys
+it does not know are named, in case of a typo. When the file has changed since
+it was read, it says so. `servers.toml`, the locale and `NO_COLOR` still need
+a restart. `Esc` or `q` closes it.
+
+### Server panel: `F3`
+
+`F3` (or `S` in selection mode and the sidebar cursor; not over the help, the
+Preferences, the switcher, the input history, a y/N question or a menu) shows
+one server: its address (without the query), title, description when the
+server sends one with text to show (its markdown drawn as in a message; an
+HTML tag shows as its text), protocol and state, and since when it is live,
+the account you are signed in with (`token · @you`, `guest · @you`, or `guest
+· @you · new each connection` for a guest the server gave no token; `signed
+out`, or `not yet` until you are signed in; never a token), the server's
+capabilities, and the server's state directory (`servers/<key>/`: its account
+and saved state; its logs are in `logs/<key>/`); then its log, newest last,
+each line with its local time: connecting, the server's answer, whom you are
+signed in as, the room list, live, and after a reconnect how long it took; why
+a connection ended, in the same words as `--debug`'s `debug.log` (`the server
+closed the connection (1012 service restart …)` for a restart, `connection
+lost (reset)` for a drop) and when the next try comes; a sign-out or
+disconnect and why; a change of account, and a guest's new identity on a new
+connection; the capabilities the server added or removed; warnings; a room
+whose history could not be recovered; the server's notices without a room; its
+errors, `server error: <message>`; and each command sent to the server once it
+ends, with its room and how it ended (`#general › /kick @bob — Only moderators
+can kick`), and under it the first 3 lines of the server's private answer that
+came while it waited (the answer still shows in its room).
+
+The log keeps a server's last 500 lines while apron-tui runs, in memory only.
+It opens on the server of the sidebar cursor's row, else the current room's,
+else the first server. `Tab` and `Shift+Tab` go to the next or previous
+server; `j`/`k`, `Space`/`b`, `g` and `G` scroll it; `Esc` or `q` closes it.
+
+## Terminals and multiplexers
+
+### Color and ASCII
+
+`NO_COLOR` (any value) draws without color: the mode badge is in reverse
+video. A locale that is not UTF-8 (`LANG=C`, or none set) draws ASCII instead
+of line and other symbols. `config.toml` changes this and more: see
+[Settings](CONFIGURATION.md#settings). Both apply to the sign-in screen too
+(`login`, and signing in from the UI), which shows the server's welcome
+formatted.
+
+### tmux
+
+In tmux, a lone `Esc` arrives only after tmux's `escape-time` (`set -sg
+escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty input enters
+selection mode without the wait, unless `up_edits_last` is set. The other way
+round, `Esc` then a key typed quickly can arrive as `Alt` and that key: in the
+input, apron-tui takes an `Alt` key it has no use for as `Esc`, then the key.
+
+### zellij
+
+In zellij, until you lock it, its default keys take `Ctrl+T`, `Ctrl+N`,
+`Ctrl+P`, `Ctrl+H`, `Alt+Up` and `Alt+Down` for zellij itself, so they don't
+reach apron-tui. Each has another way: `/reconnect` in the input for `Ctrl+T`;
+`Ctrl+K`, `1`–`9` in selection mode or the sidebar cursor to change rooms;
+`↑`/`↓` in the switcher, the history list and the command list; `Ctrl+R` for
+the input history; `Backspace` for `Ctrl+H`, except in a terminal that sends
+`^H` for Backspace. zellij also takes `Alt` with `h`, `j`, `k`, `l` and a few
+other letters, so `Esc` then one of them typed quickly can move zellij's focus
+instead (`Up` in an empty input enters selection mode without `Esc`, unless
+`up_edits_last` is set), and in `apron-tui keys --record` it takes `Ctrl+B`.
+To pass every key but `Ctrl+G` to apron-tui, press `Ctrl+G` to lock zellij
+(again to unlock it); zellij's "Unlock first" key preset starts locked.
+apron-tui's own keys cannot be changed yet.
