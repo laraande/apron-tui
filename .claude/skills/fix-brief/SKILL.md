@@ -168,7 +168,8 @@ are):
 - **Reproducing test** names each test as `` `TestX` `` (backticks):
   exactly those must fail at the brief commit (`check_brief.py
   --staged` runs them before it, step 5, and `rebase.py` runs them
-  there when it rebases the branch).
+  there when it rebases the branch), under a plain `go test`: one that
+  is red only with a build tag or `-race` is refused.
   Every backticked `TestX` there must be red: name a passing test you
   mention for context without backticks, or in another section. A name
   in a code block is not read.
@@ -246,4 +247,6 @@ are):
   with the `onto` and `brief_commit` of `rebase.py`'s JSON. HEAD's tree
   does not change.
 - A brief change follows slice-brief's procedure; its commit may
-  change the test too.
+  change the test too. `check_brief.py --staged` runs the tests only
+  for the branch's first brief commit: after a change to the brief's
+  named tests or to a test, see each fail yourself before the commit.

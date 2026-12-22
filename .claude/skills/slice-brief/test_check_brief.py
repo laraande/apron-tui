@@ -982,7 +982,25 @@ class StagedRed(unittest.TestCase):
         self.git("add", self.NAME)
         rc, err = self.main()
         self.assertEqual(rc, 1)
-        self.assertIn("`TestUIReportsLostStateOnExit` did not run (is its file staged?)", err)
+        self.assertIn("`TestUIReportsLostStateOnExit` did not run (is its file staged?", err)
+
+    def test_go_tests_own_error_is_shown(self):
+        # The package exits before any test: only go's output says why.
+        rc, err = self.staged(FIX, self.RED.replace('import "testing"', 'import (\n\t"os"\n\t"testing"\n)')
+                              + '\nfunc TestMain(m *testing.M) { println("no config"); os.Exit(3) }\n')
+        self.assertEqual(rc, 1)
+        self.assertIn("`TestUIReportsLostStateOnExit` did not run", err)
+        self.assertIn("no config", err)
+
+    def test_a_staged_brief_that_names_no_test(self):
+        # Only the working copy, which check() reads, names it.
+        self.write(self.NAME, FIX.replace("`TestUIReportsLostStateOnExit`", "TestUIReportsLostStateOnExit"))
+        self.write("x_test.go", self.RED)
+        self.git("add", self.NAME, "x_test.go")
+        self.write(self.NAME, FIX)
+        rc, err = self.main()
+        self.assertEqual(rc, 1)
+        self.assertIn("names no test", err)
 
     def test_a_later_brief_change_is_not_run(self):
         # Once the brief is in HEAD the fix may be too, and the test passes.
@@ -1006,13 +1024,16 @@ class StagedRed(unittest.TestCase):
         self.git("add", self.NAME, "x_test.go")
         bin_dir = os.path.join(self.tmp.name, "bin")
         os.makedirs(bin_dir)
-        os.symlink(shutil.which("git"), os.path.join(bin_dir, "git"))
+        # What `git submodule`, a shell script, needs: all but go.
+        for tool in ("git", "sh", "basename", "sed", "uname"):
+            os.symlink(shutil.which(tool), os.path.join(bin_dir, tool))
         path = os.environ["PATH"]
         self.addCleanup(os.environ.__setitem__, "PATH", path)
         os.environ["PATH"] = bin_dir
         rc, err = self.main()
         self.assertEqual(rc, 1)
         self.assertIn("--staged: cannot run the reproducing tests", err)
+        self.assertIn("'go'", err)
 
 
 if __name__ == "__main__":

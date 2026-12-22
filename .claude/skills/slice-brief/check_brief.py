@@ -39,8 +39,10 @@ yet), it runs each `TestX` its Reproducing test section names, on the
 tree the commit would hold, in a scratch worktree, and refuses one that
 passes, is skipped or doesn't run: rebase.py refuses the same branch
 (`not_red`), but only after the build and the reviews (#387, #415). A
-package that doesn't build counts as red, as there. A later change to
-the brief is not run: the fix may be in HEAD by then.
+package that doesn't build counts as red, as there, and so does a test
+that hangs. The tests run under a plain `go test`: one that is red only
+with a build tag or -race is refused. A later change to the brief is
+not run: the fix may be in HEAD by then.
 
 --closed checks a built fix branch instead, and nothing else: each
 docs/BACKLOG.md entry the brief's Symptom names, by its whole `### `
@@ -540,16 +542,19 @@ def red_problems(path):
         scratch = os.path.join(tmp, "tree")
         try:
             fix_lane.git(root, "worktree", "add", "-q", "--detach", scratch, commit)
-            verdicts, bad, _ = fix_lane.red_in(scratch, tests)
+            verdicts, bad, tail = fix_lane.red_in(scratch, tests)
         finally:
             fix_lane.git(root, "worktree", "remove", "--force", scratch, check=False)
             shutil.rmtree(tmp, ignore_errors=True)
     except (fix_lane.Refused, OSError, ValueError) as e:
         return ["--staged: cannot run the reproducing tests: %s" % e]
-    return ["--staged: `%s` %s%s, and every backticked test in the Reproducing test section must fail at "
-            "the brief's commit: fix the test, or name one that is there for context without backticks"
-            % (t, fix_lane.HOW[verdicts[t]], " (is its file staged?)" if verdicts[t] == "none" else "")
-            for t in bad or []]
+    problems = ["--staged: `%s` %s%s, and every backticked test in the Reproducing test section must fail at "
+                "the brief's commit: fix the test, or name one that is there for context without backticks"
+                % (t, fix_lane.HOW[verdicts[t]], " (is its file staged? does it need a build tag?)" if verdicts[t] == "none" else "")
+                for t in bad or []]
+    if any(verdicts[t] == "none" for t in bad or []):
+        problems.append("--staged: the end of go test's output:\n" + tail)
+    return problems
 
 
 PLAN_PATH = "docs/PLAN.md"

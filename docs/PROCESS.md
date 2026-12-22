@@ -217,7 +217,9 @@ through the fix lane. What differs from a slice:
   proved before anything is built. The planner sees each named test
   fail before the commit (fix-brief, step 2), and `check_brief.py
   --staged` runs them on what is staged and refuses one that is not
-  red (step 5). The builder's first commit is the fix that makes the
+  red (step 5); a later change to the brief or its tests it does not
+  run, so there the planner's look is the only one before `rebase.py`.
+  The builder's first commit is the fix that makes the
   test pass. The builder never makes a fixup of the brief commit and
   never weakens the test: a change to the test is a fixup of the fix
   commit.
