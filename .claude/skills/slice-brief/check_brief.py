@@ -34,6 +34,15 @@ locally, no fetch) to the working tree against the same 80 columns:
 once the brief is built, a long line turns the run's checks red, which
 stopped one run before its reviews (M3.1b1, #366). Without an
 origin/main ref it refuses: it cannot tell which lines the branch adds.
+Last, when nothing else is wrong and a fix brief is new (not in HEAD
+yet), it runs each `TestX` its Reproducing test section names, on the
+tree the commit would hold, in a scratch worktree, and refuses one that
+passes, is skipped or doesn't run: rebase.py refuses the same branch
+(`not_red`), but only after the build and the reviews (#387, #415). A
+package that doesn't build counts as red, as there, and so does a test
+that hangs. The tests run under a plain `go test`: one that is red only
+with a build tag or -race is refused. A later change to the brief is
+not run: the fix may be in HEAD by then.
 
 --closed checks a built fix branch instead, and nothing else: each
 docs/BACKLOG.md entry the brief's Symptom names, by its whole `### `
@@ -58,8 +67,10 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROW_ID = re.compile(r"^M([0-9]+\.[0-9]+)([a-z])([0-9]?)$")
 SECTIONS = ["Scope", "Decisions", "Out of scope", "Code", "Checklist", "Stop and ask"]
@@ -88,8 +99,8 @@ DECISION = re.compile(r"^- \*\*(B[0-9]+)\*\* ")
 ANY_DECISION = re.compile(r"\bB[0-9]+\b")
 
 
-def _load_hook(name, file):
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "hooks", file)
+def _load(folder, name, file):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", folder, file)
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -100,12 +111,12 @@ def _load_hook(name, file):
 # any case, as a file or folder the brief names in backticks (`go.mod`,
 # `.claude/settings.json`, `internal/x/CLAUDE.md`, `tools`). A mention in
 # prose is not a file to change, and passes.
-is_protected = _load_hook("push_gate", "push-gate.py").is_protected
+is_protected = _load("hooks", "push_gate", "push-gate.py").is_protected
 
 # make check's line-length rule for added .md lines, applied to every
 # line of the brief, not only the changed ones: a new brief is all added
 # lines, and a revised one is held to the same width.
-md_line_length = _load_hook("md_line_length", "md_line_length.py")
+md_line_length = _load("hooks", "md_line_length", "md_line_length.py")
 
 # A best-effort scan for the common leaks, not a guarantee: a host written
 # without a scheme, or a token in an unknown format, passes. The author and
@@ -503,6 +514,49 @@ def staged_problems(path):
     return problems + plan_line_problems(root, env)
 
 
+def red_problems(path):
+    """--staged: the tests a new fix brief names that are not red at the
+    commit about to be made, as problem lines. Nothing for a slice brief,
+    or a brief HEAD already has. The staged tree is committed to no
+    branch and checked out in a scratch worktree, so that an unstaged
+    test or fix changes nothing, and fix_lane.py's red_in runs the tests,
+    as it does for rebase.py."""
+    path = os.path.realpath(path)
+    if kind_of(os.path.basename(path)) != "fix":
+        return []
+    # Loaded here: only this check needs it.
+    fix_lane = _load("scripts", "fix_lane", "fix_lane.py")
+    try:
+        root = os.path.realpath(fix_lane.git(os.path.dirname(path), "rev-parse", "--show-toplevel").strip())
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        new = fix_lane.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=A").split("\0")
+        if rel not in new:
+            return []
+        tests = parse(fix_lane.git(root, "show", ":" + rel))["tests"]
+        if not tests:
+            return ["--staged: the staged brief's Reproducing test section names no test as `TestX`"]
+        tree = fix_lane.git(root, "write-tree").strip()
+        commit = fix_lane.git(root, "-c", "user.name=check_brief", "-c", "user.email=check_brief@example.com",
+                              "commit-tree", tree, "-p", "HEAD", "-m", "check_brief.py --staged").strip()
+        tmp = tempfile.mkdtemp(prefix="check-brief-")
+        scratch = os.path.join(tmp, "tree")
+        try:
+            fix_lane.git(root, "worktree", "add", "-q", "--detach", scratch, commit)
+            verdicts, bad, tail = fix_lane.red_in(scratch, tests)
+        finally:
+            fix_lane.git(root, "worktree", "remove", "--force", scratch, check=False)
+            shutil.rmtree(tmp, ignore_errors=True)
+    except (fix_lane.Refused, OSError, ValueError) as e:
+        return ["--staged: cannot run the reproducing tests: %s" % e]
+    problems = ["--staged: `%s` %s%s, and every backticked test in the Reproducing test section must fail at "
+                "the brief's commit: fix the test, or name one that is there for context without backticks"
+                % (t, fix_lane.HOW[verdicts[t]], " (is its file staged? does it need a build tag?)" if verdicts[t] == "none" else "")
+                for t in bad or []]
+    if any(verdicts[t] == "none" for t in bad or []):
+        problems.append("--staged: the end of go test's output:\n" + tail)
+    return problems
+
+
 PLAN_PATH = "docs/PLAN.md"
 
 
@@ -633,6 +687,8 @@ def main(argv):
     problems, b = check(path, plan, draft)
     if staged:
         problems += staged_problems(path)
+        if not problems:
+            problems = red_problems(path)
     if problems:
         for p in problems:
             print("%s: %s" % (path, p), file=sys.stderr)
