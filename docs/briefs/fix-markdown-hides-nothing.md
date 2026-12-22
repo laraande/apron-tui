@@ -31,6 +31,14 @@ Text and mentions are hidden, nothing unsafe is drawn. Not seen in use.
 After the bug was patched for a trial, 48 million runs of the fuzz test
 found nothing else.
 
+Added 2026-12-21, on the user's word, after the reviews: the bug they
+found and first deferred, "A carriage return reference does not end an
+open escape". `a &#27;]0;t&#13;@bob b` draws only `a ␛`; with a raw
+carriage return, or `&#10;`, the string ends there and `@bob b` shows.
+`viewCursor.newline` (`internal/render/escapes.go`) ends a string at a
+\n only. A raw \r is a \n before that scan (`normalizeEOL`); one read
+from a reference is not. Severity: low, as above.
+
 ## Reproducing test
 
 `TestCodeSpanLineBreakAfterOpenEscape`
@@ -77,6 +85,14 @@ itself never draws.
   `internal/render/escapes.go`, moved from `markdown.go` with no other
   change.
 - **F4** The fuzz test runs in `go test` with its seeds.
+- **F5** In markdown, a control string with no terminator ends at a
+  carriage return written as a reference (`&#13;`, `&#x0d;`), as it does
+  at `&#10;`: in text, a code span, a code block, a bare URL, a link's
+  label and a destination, in the pane and the `v` view. A reference
+  that a backslash escapes ends no string, as for `&#10;` (N173). A
+  string with a terminator still takes such a reference in, and a raw
+  carriage return is read as before, in the pane and the view. The
+  scan stays linear.
 
 ## Code
 
@@ -89,6 +105,13 @@ itself never draws.
   `scanEscapes`, `isEscaped`, `unreadView`, `viewCursor`,
   `controlView`, `backslashEscape`, `referenceAt`, `expand`, `hasMark`
   and `restore`, with their comments and methods.
+- `internal/render/escapes.go` (F5): where `scanEscapes` ends a string
+  at a line end. `rawForm` in `internal/render/hides_test.go` reads the
+  same, so the fuzz test sees the case and its comment no longer names
+  it.
+- `docs/BACKLOG.md` (F5): the entry "A carriage return reference does
+  not end an open escape" goes; `docs/DESIGN.md` §9.1 no longer names
+  it as an exception.
 - Commits: the fix first, then the move as its own
   `refactor(render)` commit, moves only, then the docs.
 - `docs/BACKLOG.md`: the chore's entry goes.
@@ -111,6 +134,8 @@ itself never draws.
 | C8 | Typed in the client: a code span of two lines, the first ending in `&#27;]0;t`, shows the second line's text after the ␛ | F1 | hc fix-markdown-hides-nothing.hc |
 | C9 | Hostile data: FuzzBody gains the reproducing test's inputs as seeds, and its checks hold | F1 | test FuzzBody |
 | C10 | DESIGN §9.1 and §9.3 say what Code lists | F1 | design |
+| C11 | `TestCarriageReturnReferenceEndsOpenEscape` fails without the F5 change and passes with it: each place F5 names, both spellings, `&#13;&#10;`, an escaped reference, a string with a terminator after the reference, and a raw carriage return in the pane and the view | F5 | test TestCarriageReturnReferenceEndsOpenEscape |
+| C12 | FuzzMarkdownHidesNothing sees the case: it has seeds that fail without the F5 change, and its comment and `rawForm` no longer except it | F5 | test FuzzMarkdownHidesNothing |
 
 ## Out of scope
 
