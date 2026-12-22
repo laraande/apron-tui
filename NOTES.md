@@ -203,7 +203,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
 | N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
-| N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor` | open, interim; the cursor half answered (M3.8a2, B15: the return sends none); the idle half is M3.9a's |
+| N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle` | closed; decided by the user, 2026-12-22 (M3.8a2, B15; M3.9a, B5): the return reads nothing and sends no cursor; no new idle report while the terminal is handed over |
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI), `TestN110_AnotherAccountReplyNotEchoed` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
@@ -3545,29 +3545,6 @@ message sent with no caption is left with no text and no embed.
   the Pi). To observe: what the demo does with an emptied message.
 - Design §8.7, §8.12.
 - Tests: none yet (M4).
-### N107. Whether coming back from the editor counts as attention (§4.5.3, §4.6)
-
-The Preferences' `e` (M2.2h2) gives the terminal to an editor. Bubble
-Tea's loop waits while it runs: no key, no focus report and no timer
-reaches the UI, so the attended rule (DESIGN §4.5) cannot follow the
-user meanwhile. An editor in a window of its own (`code -w`) may keep
-the user away the whole time.
-
-- Question (ours): does the editor's return count as input, and what
-  does the client report to the server while the terminal is handed
-  over, once M3 sends `status {idle}` (§4.5.3) and `activity`
-  `read_message_id` (§4.6)?
-- Interim (M2.2h2): the return is input (the terminal is not idle on
-  return), but nothing is read by it: the Preferences still cover the
-  pane, so a room is read only after the key that closes them (N97).
-  Nothing is sent to the server today. M3 decides whether `idle` is sent
-  before handing the terminal over.
-- The cursor half, answered 2026-12-22 (M3.8a2, brief B15): the return
-  sends no `read_message_id`. The idle half is M3.9a's.
-- Code: `internal/ui/reload.go` (`prefsEdited`).
-- Tests: `TestN107_EditorReturnIsInputButReadsNothing`,
-  `TestN107_EditorReturnSendsNoCursor`.
-
 ### N108. Does a save that adds an `upload` embed get `write_url`? (§4.8.2, §4.8.3, §4.4)
 
 §4.8.2: an embed without `embed_id` in a save is new. §4.8.3: "The result
@@ -5434,6 +5411,33 @@ Open, interim. Not seen on a real server; found by reading.
   `TestN186_FocusOutAtSignInCountsFromLastInput`.
 
 ## Closed
+
+### N107. Whether coming back from the editor counts as attention — closed
+
+The Preferences' `e` (M2.2h2) gives the terminal to an editor, and a
+sign-in inside the UI (M2.3) to the sign-in. Bubble Tea's loop waits while
+they run: no key, no focus report and no timer reaches the UI, so the
+attended rule (DESIGN §4.5) cannot follow the user meanwhile. An editor in
+a window of its own (`code -w`) may keep the user away the whole time.
+
+- Question (ours, §4.5.3, §4.6): does the return count as input, and what
+  does the client report to the server while the terminal is handed over,
+  with `status {idle}` (§4.5.3) and `activity` `read_message_id` (§4.6)?
+- Nothing is read by the return: the Preferences still cover the pane, so a
+  room is read only after the key that closes them (N97), and after a
+  sign-in only after the next key.
+- Closed, the cursor half, decided by the user, 2026-12-22 (M3.8a2, brief
+  B15): the return sends no `read_message_id`.
+- Closed, the idle half, decided by the user, 2026-12-22 (M3.9a, briefs B5
+  and B12): no new idle report goes while the terminal is handed over, also
+  by a tick, a server's event or a reconnect; a report owed from before
+  still goes. The return is input: it sends `idle: false` where the server
+  was told idle, and nothing elsewhere.
+- Code: `internal/ui/reload.go` (`prefsEdited`), `internal/ui/signin.go`
+  (`signedIn`), `internal/ui/unread.go` (`reportIdle`, `resumed`).
+- Tests: `TestN107_EditorReturnIsInputButReadsNothing`,
+  `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle`,
+  `TestSignInReturnIsInput`.
 
 ### N122. A failed room marked read past its tip C (§4.3.5, §4.6) — closed
 
