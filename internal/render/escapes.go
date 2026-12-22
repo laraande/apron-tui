@@ -106,7 +106,8 @@ type escMarks struct {
 // lone ESC, a control string with no terminator, a CSI or an nF escape with
 // no final byte), a whole one that sanitize draws as the same one ␛.
 // Markdown can draw what ended an open one in the source as something else:
-// a line end in code as a space, `&#10;` in code or a URL as written. Put
+// a line end in code as a space, `&#10;` in code or a URL as written; and
+// the \r of a `&#13;` ends a string here (F5), but none in sanitize. Put
 // back open, the sequence would then take in the text after it (design
 // §9.1). The stand-in is an OSC that holds r and n, so no sequence of the
 // source is equal to it, and source finds the bytes it stands for.
@@ -116,22 +117,32 @@ func (em *escMarks) closed(n int) string {
 	if sanitize.EscapeLen(q+"~", 0) == len(q) {
 		return q
 	}
-	return em.open() + strconv.Itoa(n) + closedEnd
+	return "\x1b]" + string(em.r) + strconv.Itoa(n) + closedEnd
 }
 
-// open and closedEnd are around the number in the stand-in of closed.
-func (em *escMarks) open() string { return "\x1b]" + string(em.r) }
-
+// closedEnd ends the stand-ins of closed and ended.
 const closedEnd = "\x07"
 
-// source is the source's bytes of a sequence that restore put back: what
-// the view overlay shows for the stand-in of closed. Any other sequence is
-// itself.
+// ended is sequence n, or, for a control string with no terminator, the
+// string with r, n and a terminator after its own bytes: closed for a
+// destination that sanitize.URL gives only as text (restoreDest). Those
+// bytes stay, so it is no more a URL that opens than it was without them.
+func (em *escMarks) ended(n int) string {
+	q := em.seqs[n]
+	if sanitize.StringIntro(q, 0) == 0 || sanitize.EscapeLen(q+"~", 0) == len(q) {
+		return q
+	}
+	return q + string(em.r) + strconv.Itoa(n) + closedEnd
+}
+
+// source is the source's bytes of a sequence that restore or restoreDest
+// put back: what the view overlay shows for the stand-in of closed or
+// ended, the only ones that hold r. Any other sequence is itself.
 func (o Options) source(seq string) string {
 	if o.esc == nil {
 		return seq
 	}
-	num, ok := strings.CutPrefix(seq, o.esc.open())
+	_, num, ok := strings.Cut(seq, string(o.esc.r))
 	if !ok {
 		return seq
 	}
@@ -211,7 +222,11 @@ type escSpan struct {
 // escapeSpans is the escape sequences of markdown s (F1), in one pass:
 // each starts where markdown sees a raw ESC or C1 introducer, or a numeric
 // reference to one that no backslash escapes, and ends where
-// sanitize.EscapeLen ends it in controlView's view of s.
+// sanitize.EscapeLen ends it in controlView's view of s, where a \r read
+// from a reference (`&#13;`) is a line end as a \n is: a control string with
+// no terminator ends at the first of either. A raw \r is none: it is a \n
+// here already in the pane (normalizeEOL), and Options.Placeholders shows a
+// lone one as part of the string. "\n" below is any such line end.
 // N173: control references are read wherever markdown sees them, in a
 // code span, a code block, an autolink or a bare URL too, where goldmark
 // would keep them as written; but a backslash outside every sequence keeps
@@ -236,8 +251,10 @@ type escSpan struct {
 // terminator further on that a later sequence reads leaves it standing,
 // which shows the cut string's later lines where the raw form hides them,
 // as an escaped reference on a later line with no sequence after it does
-// (design §9.1). With no control reference read, these are
-// sanitize.EscapeRanges of s.
+// (design §9.1). A `\&#13;` or `\&#10;` follows the same rules: inside a
+// string its backslash is the string's, so a string with no terminator ends
+// there, but unread it is no line end to cut a string at. With no control
+// reference read, these are sanitize.EscapeRanges of s.
 func escapeSpans(s string) []escSpan {
 	out, _ := scanEscapes(s)
 	return out
@@ -267,7 +284,7 @@ func scanEscapes(s string) ([]escSpan, int) {
 	var (
 		out  []escSpan
 		cuts []escCut // in order of offset, so the last one's ref comes first
-		all  = newViewCursor(view)
+		all  = newViewCursor(view, s, offs)
 		un   *unreadView // made when first needed
 	)
 	v := 0 // the view's byte at s[i]: offs is in order, so it only moves on
@@ -368,7 +385,7 @@ type unreadView struct {
 
 func newUnreadView(s string) *unreadView {
 	view, offs, _ := controlView(s, false)
-	u := &unreadView{offs: offs, lastTerm: -1, nl: newViewCursor(view)}
+	u := &unreadView{offs: offs, lastTerm: -1, nl: newViewCursor(view, s, offs)}
 	for j := len(view) - 1; j >= 0; j-- {
 		if sanitize.TermLen(view, j) >= 0 {
 			u.lastTerm = u.src(j)
@@ -389,7 +406,7 @@ func (u *unreadView) src(j int) int {
 // endsAtNewline reports whether a control string whose body starts at
 // source offset b ends in the view before source offset t, the start of
 // its terminator with every reference read: with no terminator from b on
-// (sanitize.StringLen), at a \n before t.
+// (sanitize.StringLen), at a line end (viewCursor.newline) before t.
 func (u *unreadView) endsAtNewline(b, t int) bool {
 	if u.lastTerm >= b {
 		return false
@@ -402,23 +419,26 @@ func (u *unreadView) endsAtNewline(b, t int) bool {
 	return j < len(u.nl.s) && u.src(j) < t
 }
 
-// viewCursor finds the next control string terminator and the next \n in
-// a view at or after an index. Each remembers its last answer, so queries
-// at indexes that only grow read the view once in all.
+// viewCursor finds the next control string terminator and the next line end
+// in a view (controlView) at or after an index. Each remembers its last
+// answer, so queries at indexes that only grow read the view once in all.
 type viewCursor struct {
 	s              string
+	src            string // the view's source, and the view's offsets in it, nil when the view is src
+	offs           []int
 	termFrom, term int // s[termFrom:term] holds no terminator; s[term] is one, or term is len(s); term < 0 before the first query
-	nlFrom, nl     int // the same for \n
+	nlFrom, nl     int // the same for a line end
 	work           int // the bytes read
 }
 
-func newViewCursor(s string) viewCursor {
-	return viewCursor{s: s, term: -1, nl: -1}
+func newViewCursor(view, src string, offs []int) viewCursor {
+	return viewCursor{s: view, src: src, offs: offs, term: -1, nl: -1}
 }
 
 // stringEnd is where a control string whose body starts at the view's
-// byte b ends (sanitize.StringLen), and the index of its terminator, or -1
-// when it ends at a \n or the end of the view.
+// byte b ends (sanitize.StringLen, but for the line ends of newline), and
+// the index of its terminator, or -1 when it ends at a line end or the end
+// of the view.
 func (c *viewCursor) stringEnd(b int) (end, t int) {
 	if c.term < 0 || b < c.termFrom || b > c.term {
 		c.termFrom, c.term = b, b
@@ -433,13 +453,15 @@ func (c *viewCursor) stringEnd(b int) (end, t int) {
 	return c.newline(b), -1
 }
 
-// newline is the index of the first \n at or after the view's byte i, or
-// len of the view.
+// newline is the index of the first line end at or after the view's byte i,
+// or len of the view: a \n, or a \r read from a reference (F5), whose source
+// byte is the reference's `&`. A raw \r is no line end (escapeSpans).
 func (c *viewCursor) newline(i int) int {
 	if c.nl < 0 || i < c.nlFrom || i > c.nl {
-		c.nlFrom, c.nl = i, len(c.s)
-		if k := strings.IndexByte(c.s[i:], '\n'); k >= 0 {
-			c.nl = i + k
+		c.nlFrom, c.nl = i, i
+		for c.nl < len(c.s) && c.s[c.nl] != '\n' &&
+			(c.s[c.nl] != '\r' || c.offs == nil || c.src[c.offs[c.nl]] != '&') {
+			c.nl++
 		}
 		c.work += c.nl - i + 1
 	}
@@ -527,12 +549,12 @@ func referenceAt(s string, i int) (string, int) {
 // expand puts the escape sequences back where markEscapes put markers, one
 // that is open where it ends as a whole one (escMarks.closed).
 func (o Options) expand(s string) string {
-	return o.putBack(s, o.esc.closed)
+	return o.putBack(s, func(n int, _ string) string { return o.esc.closed(n) })
 }
 
 // putBack is s with each marker of markEscapes replaced by what seq gives
-// for its number.
-func (o Options) putBack(s string, seq func(n int) string) string {
+// for its number and the text after it.
+func (o Options) putBack(s string, seq func(n int, after string) string) string {
 	if o.esc == nil || !strings.ContainsRune(s, o.esc.r) {
 		return s
 	}
@@ -556,8 +578,8 @@ func (o Options) putBack(s string, seq func(n int) string) string {
 			s = rest
 			continue
 		}
-		b.WriteString(seq(n))
 		s = rest[j+len(mk):]
+		b.WriteString(seq(n, s))
 	}
 	b.WriteString(s)
 	return b.String()
@@ -576,9 +598,31 @@ func (o Options) restore(s string) string { return o.unhold(o.expand(s)) }
 // restoreDest is restore for a link's or image's destination, which
 // sanitize.URL reads: each sequence has the source's own bytes, so that the
 // URL drawn and opened is the one written. What ended an open one still
-// does, as unescape reads a destination's references.
+// does, as unescape reads a destination's references, but for the \r of a
+// `&#13;` (F5), which ends no string in sanitize: where the URL is only
+// text, a string before one is put back with an end of its own (ended). A
+// raw \r is never in s: it is a \n in the pane, and a stand-in of hold with
+// Options.Placeholders.
 func (o Options) restoreDest(s string) string {
-	return o.unhold(o.putBack(s, func(n int) string { return o.esc.seqs[n] }))
+	atCR := false
+	dest := o.unhold(o.putBack(s, func(n int, after string) string {
+		atCR = atCR || strings.HasPrefix(after, "\r")
+		return o.esc.seqs[n]
+	}))
+	if !atCR {
+		return dest
+	}
+	// net/url takes a control character in a fragment, so one can open: it
+	// is drawn percent-encoded, nothing removed from it.
+	if l := sanitize.URL(dest); l.CanOpen() || l.Suspicious() {
+		return dest
+	}
+	return o.unhold(o.putBack(s, func(n int, after string) string {
+		if strings.HasPrefix(after, "\r") {
+			return o.esc.ended(n)
+		}
+		return o.esc.seqs[n]
+	}))
 }
 
 // unhold swaps the stand-ins of hold back.

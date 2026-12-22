@@ -50,6 +50,9 @@ func controlRef(s string, i int) (string, int) {
 //   - cut reports the accepted difference: a control string that ends at an
 //     escaped reference past a line end, which markdown cuts at the line end
 //     (TestMarkdownEscapeReferenceCutReadLater).
+//
+// s has its line ends normalized (normalizeEOL), so a \r in the view is one
+// read from a reference: it ends a string with no terminator, as a \n does.
 func rawForm(s string) (raw, shown string, cut bool) {
 	var rb, sb strings.Builder
 	for i := 0; i < len(s); {
@@ -95,11 +98,16 @@ func rawForm(s string) (raw, shown string, cut bool) {
 		}
 		if k := sanitize.StringIntro(view, 0); k > 0 {
 			// A terminator may be empty: the start of another sequence.
+			open := true
 			for t := k; t <= n && t < len(view); t++ {
 				if sanitize.TermLen(view, t) >= 0 {
-					cut = cut || escaped[t] && strings.Contains(view[k:t], "\n")
+					cut = cut || escaped[t] && strings.ContainsAny(view[k:t], "\r\n")
+					open = false
 					break
 				}
+			}
+			if j := strings.IndexByte(view[k:n], '\r'); open && j >= 0 {
+				n = k + j
 			}
 		}
 		rb.WriteString(view[:n])
@@ -350,6 +358,144 @@ func TestMentionAfterLinkLabelOverTwoLines(t *testing.T) {
 	}
 }
 
+// TestCarriageReturnReferenceEndsOpenEscape: in markdown a control string
+// with no terminator ends at a carriage return written as a reference, as
+// it does at `&#10;`, and what follows is drawn: in every place, for every
+// introducer and spelling, in the pane and the `v` view
+// (docs/briefs/fix-markdown-hides-nothing.md, F5).
+func TestCarriageReturnReferenceEndsOpenEscape(t *testing.T) {
+	const evil, safe = "https://ex\u0430mple.com/", "https://xn--exmple-4nf.com/"
+	check := func(in, pane, view string, attrs ...attr) {
+		t.Helper()
+		for _, ph := range []bool{false, true} {
+			want := pane
+			if ph {
+				want = view
+			}
+			got := Body(Message{Text: in, Markdown: true, Mentions: plain("bob")}, Options{Width: 200, Placeholders: ph})
+			if linesText(got) != want {
+				t.Errorf("%q, placeholders %v: drew %q, want %q", in, ph, linesText(got), want)
+			}
+			for _, a := range attrs {
+				// The view styles no mention.
+				if !hasAttr(got, a) && !(ph && a == attrMention) {
+					t.Errorf("%q, placeholders %v: no span with attribute %b", in, ph, a)
+				}
+			}
+		}
+	}
+	// Each spelling (R) in each place. Text draws the \r as it draws one
+	// with no escape before it: not at all; code and a bare URL as written.
+	for _, ref := range []string{"&#13;", "&#x0d;", "&#xD;", "&#X0D;", "&#0013;", "&#x000d;"} {
+		for _, tc := range []struct {
+			in, pane, view string
+			attrs          []attr
+		}{
+			{"a &#27;]0;tR@bob b", "▏ a ␛@bob b\n", "▏ a ⟨ESC⟩]0;t⟨U+000D⟩@bob b\n", []attr{attrMention}},
+			{"a \x1b]0;tR@bob b", "▏ a ␛@bob b\n", "▏ a ⟨ESC⟩]0;t⟨U+000D⟩@bob b\n", []attr{attrMention}},
+			{"`a &#27;]0;tR@bob b`", "▏ `a ␛R@bob b`\n", "▏ `a ⟨ESC⟩]0;tR@bob b`\n", nil},
+			{"```\na &#27;]0;tR@bob b\n```", "▏ ```\n▏ a ␛R@bob b\n▏ ```\n", "▏ ```\n▏ a ⟨ESC⟩]0;tR@bob b\n▏ ```\n", nil},
+			{"    a &#27;]0;tR@bob b", "▏     a ␛R@bob b\n", "▏     a ⟨ESC⟩]0;tR@bob b\n", nil},
+			{"```go &#27;]0;tRx\nc\n```", "▏ ```go Rx\n▏ c\n▏ ```\n", "▏ ```go ⟨ESC⟩]0;tRx\n▏ c\n▏ ```\n", nil},
+			{"https://e.example/&#27;]0;tR" + evil + " b", "▏ https://e.example/␛R" + safe + " b\n", "▏ https://e.example/⟨ESC⟩]0;tR" + safe + " b\n", []attr{attrURL}},
+			{"<https://e.example/&#27;]0;tR" + evil + "> b", "▏ <https://e.example/␛R" + safe + "> b\n", "▏ <https://e.example/⟨ESC⟩]0;tR" + safe + "> b\n", nil},
+			{"a &#27;]0;tR" + evil + " b", "▏ a ␛" + safe + " b\n", "▏ a ⟨ESC⟩]0;t⟨U+000D⟩" + safe + " b\n", []attr{attrURL}},
+			{"[x &#27;]0;tRy](https://e.example/)", "▏ x ␛y <https://e.example/>\n", "▏ x ⟨ESC⟩]0;t⟨U+000D⟩y <https://e.example/>\n", []attr{attrURL}},
+			{"[x](https://e.example/&#27;]0;tRy)", "▏ x <https://e.example/y>\n", "▏ x <https://e.example/⟨ESC⟩]0;t⟨U+000D⟩y>\n", nil},
+			{"[x](<https://e.example/&#x9d;tRy z>)", "▏ x <https://e.example/y z>\n", "▏ x <https://e.example/⟨U+009D⟩t⟨U+000D⟩y z>\n", nil},
+			{"[r]\n\n[r]: https://e.example/&#27;]0;tRy", "▏ r <https://e.example/y>\n", "▏ r <https://e.example/⟨ESC⟩]0;t⟨U+000D⟩y>\n", nil},
+			{"![x](https://e.example/&#27;]0;tRy)", "▏ [image: x] <https://e.example/y>\n", "▏ [image: x] <https://e.example/⟨ESC⟩]0;t⟨U+000D⟩y>\n", nil},
+			{"![x &#27;]0;tRy](https://e.example/)", "▏ [image: x ␛y] <https://e.example/>\n", "▏ [image: x ⟨ESC⟩]0;t⟨U+000D⟩y] <https://e.example/>\n", nil},
+			{"| a |\n|---|\n| &#27;]0;tR@bob |", "▏ a\n▏ ─────\n▏ ␛@bob\n", "", []attr{attrMention}},
+		} {
+			fill := strings.NewReplacer("R", ref).Replace
+			view := fill(tc.view)
+			if tc.view == "" {
+				view = linesText(Body(Message{Text: fill(tc.in), Markdown: true}, Options{Width: 200, Placeholders: true}))
+			}
+			check(fill(tc.in), fill(tc.pane), view, tc.attrs...)
+		}
+	}
+	// Each introducer, as ESC x and as a C1 character, raw and as a
+	// reference; a CSI takes a \r in, as before.
+	for _, in := range []struct{ raw, ref, view string }{
+		{"\x1b]", "&#27;]", "⟨ESC⟩]"}, {"\x1bP", "&#27;P", "⟨ESC⟩P"}, {"\x1bX", "&#27;X", "⟨ESC⟩X"},
+		{"\x1b^", "&#27;^", "⟨ESC⟩^"}, {"\x1b_", "&#27;_", "⟨ESC⟩_"},
+		{"\u009d", "&#x9d;", "⟨U+009D⟩"}, {"\u0090", "&#x90;", "⟨U+0090⟩"}, {"\u0098", "&#x98;", "⟨U+0098⟩"},
+		{"\u009e", "&#x9e;", "⟨U+009E⟩"}, {"\u009f", "&#x9f;", "⟨U+009F⟩"},
+	} {
+		for _, intro := range []string{in.raw, in.ref} {
+			check("a "+intro+"t&#13;@bob", "▏ a ␛@bob\n", "▏ a "+in.view+"t⟨U+000D⟩@bob\n", attrMention)
+			check("[x](https://e.example/"+intro+"t&#13;y)", "▏ x <https://e.example/y>\n", "▏ x <https://e.example/"+in.view+"t⟨U+000D⟩y>\n")
+		}
+	}
+	for _, tc := range []struct{ in, pane, view string }{
+		{"a &#27;[1&#13;mb", "▏ a ␛b\n", "▏ a ⟨ESC⟩[1⟨U+000D⟩mb\n"},
+		// &#13;&#10; is one line end; raw \n after it too.
+		{"a &#27;]0;t&#13;&#10;b", "▏ a ␛\n▏ b\n", "▏ a ⟨ESC⟩]0;t\n▏ b\n"},
+		{"`a &#27;]0;t&#13;&#10;b`", "▏ `a ␛&#13;&#10;b`\n", "▏ `a ⟨ESC⟩]0;t&#13;&#10;b`\n"},
+		{"`a &#27;]0;t&#13;\nb`", "▏ `a ␛&#13; b`\n", "▏ `a ⟨ESC⟩]0;t&#13; b`\n"},
+		// Two open strings, each ending at its own; two in a destination.
+		{"a &#27;]0;t&#13;b &#x9d;u&#13;c", "▏ a ␛b ␛c\n", "▏ a ⟨ESC⟩]0;t⟨U+000D⟩b ⟨U+009D⟩u⟨U+000D⟩c\n"},
+		{"[x](https://e.example/&#27;Pt&#13;y&#x9d;u&#13;z)", "▏ x <https://e.example/yz>\n", "▏ x <https://e.example/⟨ESC⟩Pt⟨U+000D⟩y⟨U+009D⟩u⟨U+000D⟩z>\n"},
+		// A string with a terminator after the reference takes it in.
+		{"a &#27;]0;t&#13;b&#7; c", "▏ a ␛ c\n", "▏ a ⟨ESC⟩]0;t⟨U+000D⟩b⟨U+0007⟩ c\n"},
+		{"`a &#27;]0;t&#13;b&#27;\\ c`", "▏ `a ␛ c`\n", "▏ `a ⟨ESC⟩]0;t⟨U+000D⟩b⟨ESC⟩\\ c`\n"},
+		{"[x](https://e.example/&#27;]0;t&#13;b&#7;y)", "▏ x <https://e.example/y>\n", "▏ x <https://e.example/⟨ESC⟩]0;t⟨U+000D⟩b⟨U+0007⟩y>\n"},
+		// net/url takes a control character after a #, so such a URL opens as
+		// written, percent-encoded; with a bad escape it is text.
+		{"[x](https://e.example/#&#x9d;t&#13;y)", "▏ x <https://e.example/#%C2%9Dt%0Dy>\n", "▏ x <https://e.example/#%C2%9Dt%0Dy>\n"},
+		{"[x](https://e.example/#&#27;]0;t&#13;y)", "▏ x <https://e.example/#%1B%5D0;t%0Dy>\n", "▏ x <https://e.example/#%1B%5D0;t%0Dy>\n"},
+		{"[x](https://e.example/#&#x9d;%zz&#13;y)", "▏ x <https://e.example/#y>\n", "▏ x <https://e.example/#⟨U+009D⟩%zz⟨U+000D⟩y>\n"},
+		// The backslash rule (N173), as with &#10;: a terminator that a
+		// backslash escapes, past the \r, stays as written and ends no string,
+		{"a &#x9d;t&#13;b\\&#7; c", "▏ a ␛b&#7; c\n", "▏ a ⟨U+009D⟩t⟨U+000D⟩b&#7; c\n"},
+		{"[x](https://e.example/&#x9d;t&#13;b\\&#7;c&#x9d;\\&#7;d)", "▏ x <https://e.example/b&#7;cd>\n", "▏ x <https://e.example/⟨U+009D⟩t⟨U+000D⟩b&#7;c⟨U+009D⟩\\⟨U+0007⟩d>\n"},
+		// but not past a \r that is escaped itself, which is no line end there.
+		{"a &#x9d;t\\&#13;b\\&#7; c", "▏ a ␛ c\n", "▏ a ⟨U+009D⟩t\\⟨U+000D⟩b\\⟨U+0007⟩ c\n"},
+		// A later sequence that reads the terminator undoes the cut.
+		{"a &#x9d;t&#13;b&#13;&#x9d;u\\&#7; c", "▏ a ␛ c\n", "▏ a ⟨U+009D⟩t⟨U+000D⟩b⟨U+000D⟩⟨U+009D⟩u\\⟨U+0007⟩ c\n"},
+		// Outside a string an escaped \r is as written.
+		{"a \\&#13;b", "▏ a &#13;b\n", "▏ a &#13;b\n"},
+		{"a \\&#27;]0;t&#13;b", "▏ a &#27;]0;tb\n", "▏ a &#27;]0;t⟨U+000D⟩b\n"},
+		// No escape before it: as ever.
+		{"a&#13;b `c&#13;d`", "▏ ab `c&#13;d`\n", "▏ a⟨U+000D⟩b `c&#13;d`\n"},
+		{"[x](https://e.example/&#13;y)", "▏ x <https://e.example/y>\n", "▏ x <https://e.example/⟨U+000D⟩y>\n"},
+		// A raw \r is a line end in the pane; the view keeps a lone one
+		// inside the sequence, also with one read from a reference after it.
+		{"a \x1b]0;t\r@bob b", "▏ a ␛\n▏ @bob b\n", "▏ a ⟨ESC⟩]0;t⟨U+000D⟩@bob b\n"},
+		{"a &#27;]0;t\r@bob b", "▏ a ␛\n▏ @bob b\n", "▏ a ⟨ESC⟩]0;t⟨U+000D⟩@bob b\n"},
+		{"a &#27;]0;t\r\nb", "▏ a ␛\n▏ b\n", "▏ a ⟨ESC⟩]0;t⟨U+000D⟩\n▏ b\n"},
+		{"`a &#27;]0;t\r&#13;b`", "▏ `a ␛ &#13;b`\n", "▏ `a ⟨ESC⟩]0;t⟨U+000D⟩&#13;b`\n"},
+	} {
+		check(tc.in, tc.pane, tc.view)
+	}
+	// A destination with a \r opens only where it is drawn as written.
+	for md, open := range map[string]bool{
+		"[x](https://e.example/#&#x9d;t&#13;y)": true, "[x](https://e.example/#&#x9d;%zz&#13;y)": false,
+		"[x](https://e.example/&#x9d;t&#13;y)": false, "[x](https://e.example/&#x9d;t&#13;y#&#x9d;t&#13;y)": false,
+	} {
+		for _, ph := range []bool{false, true} {
+			if got := mdLines(md, ph); hasAttr(got, attrURL) != open {
+				t.Errorf("%q, placeholders %v: openable %v, want %v", md, ph, !open, open)
+			}
+		}
+	}
+	// In a string, a backslash is a byte of it and escapes nothing, so the
+	// \r after it ends the string where a \n read there does.
+	for _, md := range []string{"a &#27;]0;t\\R@bob b", "a &#x9d;t\\Rb\\&#7; c", "a &#x9d;tRb\\&#7; c &#x9d;\\&#7; d"} {
+		cr := linesText(mdLines(strings.ReplaceAll(md, "R", "&#13;"), false))
+		lf := linesText(mdLines(strings.ReplaceAll(md, "R", "&#10;"), false))
+		if flat := strings.ReplaceAll(lf, "\n▏ ", ""); cr != flat {
+			t.Errorf("%q: with &#13; drew %q, with &#10; %q", md, cr, lf)
+		}
+	}
+	r := Reply{Author: sanitize.Ident("x"), Text: "a &#27;]0;t&#13;b `c &#x9d;t&#13;d`", Markdown: true}
+	if got, want := ReplyFirstLine(r, Options{Width: 80}), "a ␛b `c ␛&#13;d`"; got != want {
+		t.Errorf("ReplyFirstLine = %q, want %q", got, want)
+	}
+}
+
 // TestMarkdownOwnHiddenText pins the text that markdown's own syntax
 // leaves undrawn (docs/DESIGN.md §9.3), which FuzzMarkdownHidesNothing
 // leaves out: a link's or image's title, a link reference definition, and
@@ -379,10 +525,7 @@ func TestMarkdownOwnHiddenText(t *testing.T) {
 // which stays undrawn with each sequence a plain ␛; and a code fence's info
 // line past 512 cells (sanitize.MaxLineWidth), which the pane cuts and the
 // `v` view draws whole (the same test pins the cut; no seed is that long).
-// It does not see a string that runs past a \r written as a reference
-// (docs/BACKLOG.md, "A carriage return reference does not end an open
-// escape"): rawForm reads the sequence as escapeSpans does. Text that is
-// drawn as written, having too many table cells, is left out.
+// Text that is drawn as written, having too many table cells, is left out.
 func FuzzMarkdownHidesNothing(f *testing.F) {
 	for _, s := range []string{
 		"x &#27;]0;&#7; y", "x \x1b]0;\x07 y", "&#x9d;title\nmore \\&#7; end &#x9d;\\&#7; *a*",
@@ -395,6 +538,10 @@ func FuzzMarkdownHidesNothing(f *testing.F) {
 		"`x \x1b\nb`", "`x &#27;(\nb`", "`a \x1b]0;t \x1b\nb c`", "`a &#27;]0;t&#10;b`", "`a &#27;]0;t&#x0a;\nb`",
 		"```\na &#27;]0;t&#10;b\n```", "https://e.example/\x1b]0;t&#10;b", "`a &#27;[1&#x85;b`",
 		"`0&#27;X00000\n`", "&#X90;000000\r0000000\\&#7;", "[](00000000000&#09;0000000000 \"0\")0",
+		// A carriage return written as a reference ends an open string (F5).
+		"a &#27;]0;t&#13;b", "`a &#x9d;t&#x0d;b`", "```\na &#27;Pt&#0013;b\n```", "https://e.example/\x1b]0;t&#13;b",
+		"[a &#27;_t&#13;b](https://e.example/)", "[a](https://e.example/&#x9d;t&#13;b)", "[r]\n\n[r]: https://x.example/&#27;]0;t&#xD;b",
+		"a &#27;]0;t&#13;&#10;b", "a &#27;]0;t\\&#13;b", "a &#27;]0;t&#13;b&#7; c", "a &#x9d;t\\&#13;b\\&#7; c", "a &#27;]0;t&#13;b\r&#27;^u&#13;c",
 	} {
 		for p := 0; p <= len(s); p++ {
 			f.Add(s, uint16(p))
