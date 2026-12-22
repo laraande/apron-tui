@@ -646,15 +646,20 @@ checklist pass, the reviews and their fixes:
   on every `builder` agent: docs/PROCESS.md, "Hooks"): it refuses the
   builder's edit of one, and reports one changed another way after the
   builder's next call and when it stops, in each worktree the builder
-  has edited a file in. It does not see a write made only through
-  Bash in a worktree the builder never edited in, so when the run
-  returns the planner reads the branch's changed paths once:
+  has edited a file in or named by its absolute path in a Bash
+  command. It does not see a write made through Bash in a worktree
+  the builder reached only another way (such as a relative path or a
+  script), so when the run returns the planner reads the branch's
+  changed paths once:
   `git -C <worktree> diff --no-renames --name-only <base>...HEAD`
   (`<base>` the branch's merge-base with origin/main; a renamed file
   is listed under both names) and `git -C <worktree> status --short`.
   If either names a protected path, or the builder ends by saying it
   could not undo such a change, stop and tell the user; never go on
-  to pr-ready with it. The protected paths (the list's home is `is_protected` in
+  to pr-ready with it. If the builder ends by saying it left a change
+  it did not make, look at the worktree it names: a change that is
+  neither the planner's nor that branch's own work goes to the user
+  too. The protected paths (the list's home is `is_protected` in
   `.claude/hooks/push-gate.py`): `CLAUDE.md` anywhere and
   `CLAUDE.local.md`, `.claude/`, `.mcp.json`, the `Makefile` and
   `GNUmakefile`, `tools/`, `handcheck/handcheck.conf`, `.github/`,

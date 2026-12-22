@@ -453,13 +453,15 @@ names", below):
   what a checkout's branch changes (committed since its merge-base
   with `origin/main`, staged, unstaged and untracked) and tells the
   builder each protected path among it, to undo: that is how a write
-  through Bash is found, with no command parsed. A builder that stops
+  through Bash is found, whatever the command was. A builder that stops
   with one changed is sent back once. The checkout read is the one an
-  edited file is in; after Bash and at the stop, each checkout this
-  builder has edited a file in (the hook notes them under
+  edited file is in; after Bash and at the stop, it is each checkout
+  this builder has edited a file in, each worktree whose absolute path
+  one of its Bash commands named (the hook notes both under
   `.git/protect-paths/`, since its own working directory is the
-  planner's, not the builder's worktree), or with none noted the
-  working directory's, unless that is on `main`.
+  planner's, not the builder's worktree) and the working directory's,
+  but none that is on `main`. The builder is told to leave a change it
+  did not make.
 
 The two gates also refuse a command they can't parse when it names what
 they guard: the push gate a Bash command it can't split, or whose
@@ -480,10 +482,10 @@ What no hook checks:
   push gate reads no branch's diff, and `protect-paths.py` passes
   every other session and agent (a tooling PR changes protected paths
   by design). Of a builder's writes it misses one made through Bash in
-  a checkout the builder has edited no file in, when that checkout is
-  not the hook's working directory. The planner reads the branch's
-  changed paths when the run returns (slice-brief, step 5), and the
-  reviews read the whole diff.
+  a checkout the builder has edited no file in and no command has named
+  by its absolute path, when that checkout is not the hook's working
+  directory. The planner reads the branch's changed paths when the run
+  returns (slice-brief, step 5), and the reviews read the whole diff.
 - **What a command goes on to do.** A hook sees only the command a
   tool runs, not what a script, a test or a Makefile target it starts
   does. GitHub's ruleset on `main` (the required checks `ci-ok` and

@@ -183,6 +183,143 @@ class ProtectPathsTest(unittest.TestCase):
             self.assertEqual(self.run_hook(event, tool, {"command": "true"} if tool else None, agent_id="a2")[0],
                              0, event)
 
+    def bash(self, command, event="PostToolUse", agent_id="a1", **kw):
+        return self.run_hook(event, "Bash", {"command": command}, agent_id=agent_id, **kw)
+
+    def test_a_bash_write_in_a_named_worktree_is_found_before_any_edit(self):
+        wt = self.worktree()
+        put(wt, "Makefile", "changed\n")
+        for i, command in enumerate(("cd %s && make x", "git -C %s status", "sed -i '' s/a/b/ %s/Makefile",
+                                     'WT="%s"; echo x > $WT/Makefile', "cat <%s/Makefile;true", "make -C%s")):
+            for event in ("PostToolUse", "PostToolUseFailure"):
+                code, err = self.bash(command % wt, event, agent_id="b%d-%s" % (i, event))
+                self.assertEqual(code, 2, (command, event))
+                self.assertIn("Makefile", err)
+                self.assertIn(wt, err)
+
+    def test_a_worktree_named_once_is_read_after_later_calls_and_at_the_stop(self):
+        wt = self.worktree()
+        self.assertEqual(self.bash("git -C %s status" % wt)[0], 0)
+        put(wt, "Makefile", "changed\n")
+        self.assertEqual(self.bash("true")[0], 2)
+        self.assertEqual(self.run_hook("SubagentStop", agent_id="a1")[0], 2)
+        self.assertEqual(self.bash("true", agent_id="a2")[0], 0)
+
+    def test_each_worktree_a_command_names_is_read(self):
+        wt = self.worktree()
+        other = wt + "2"
+        git(self.repo, "worktree", "add", "-q", "-b", "m3/other", other, "main")
+        put(other, "Makefile", "changed\n")
+        code, err = self.bash("diff %s/Makefile %s/Makefile" % (wt, other))
+        self.assertEqual(code, 2)
+        self.assertIn(other, err)
+        self.assertNotIn(wt + " ", err)
+
+    def test_every_changed_checkout_is_reported_in_one_message(self):
+        wt = self.worktree()
+        other = wt + "2"
+        git(self.repo, "worktree", "add", "-q", "-b", "m3/other", other, "main")
+        put(other, "Makefile", "a tooling branch's own\n")
+        self.assertEqual(self.bash("cat %s/Makefile" % other)[0], 2)
+        put(wt, "docs/PROCESS.md", "changed\n")
+        for code, err in (self.bash("cd %s && true" % wt), self.run_hook("SubagentStop", agent_id="a1")):
+            self.assertEqual(code, 2)
+            self.assertIn(other + " changes a protected path (Makefile)", err)
+            self.assertIn(wt + " changes a protected path (docs/PROCESS.md)", err)
+
+    def test_naming_a_worktree_keeps_the_read_of_the_cwds_checkout(self):
+        wt = self.worktree()
+        git(self.repo, "switch", "-q", "m3/slice")
+        put(self.repo, "Makefile", "changed\n")
+        for code, err in (self.bash("ls %s" % wt), self.run_hook("SubagentStop", agent_id="a1")):
+            self.assertEqual(code, 2)
+            self.assertIn(self.repo, err)
+
+    def test_a_worktree_git_cannot_read_hides_no_other(self):
+        wt = self.worktree()
+        broken = wt + "-broken"
+        git(self.repo, "worktree", "add", "-q", "-b", "m3/broken", broken, "main")
+        self.assertEqual(self.bash("ls %s" % broken)[0], 0)
+        os.remove(os.path.join(broken, ".git"))
+        put(wt, "Makefile", "changed\n")
+        self.assertEqual(self.bash("ls %s" % wt)[0], 2)
+        self.assertEqual(self.run_hook("SubagentStop", agent_id="a1")[0], 2)
+
+    def test_a_noted_checkout_later_on_main_is_not_read(self):
+        self.worktree()
+        git(self.repo, "switch", "-q", "m3/slice")
+        self.assertEqual(self.bash("cat %s/Makefile" % self.repo)[0], 0)
+        git(self.repo, "switch", "-q", "main")
+        put(self.repo, "Makefile", "the maintainer's own edit\n")
+        self.assertEqual(self.bash("true")[0], 0)
+        self.assertEqual(self.run_hook("SubagentStop", agent_id="a1")[0], 0)
+
+    def test_a_named_worktree_is_read_when_it_cannot_be_noted(self):
+        wt = self.worktree()
+        put(wt, "Makefile", "changed\n")
+        self.assertEqual(self.bash("ls %s" % wt, agent_id=None)[0], 2)
+        put(self.repo, ".git/protect-paths", "a file, not a folder\n")
+        self.assertEqual(self.bash("ls %s" % wt)[0], 2)
+
+    def test_a_worktree_with_a_space_in_its_path_is_named(self):
+        wt = self.worktree() + " two"
+        git(self.repo, "worktree", "add", "-q", "-b", "m3/space", wt, "main")
+        put(wt, "Makefile", "changed\n")
+        code, err = self.bash('cd "%s" && true' % wt)
+        self.assertEqual(code, 2)
+        self.assertIn(wt, err)
+
+    def test_a_path_that_only_starts_like_a_worktrees_names_none(self):
+        wt = self.worktree()
+        put(wt, "Makefile", "changed\n")
+        for tail in ("2", "-more", "_x", ".bak/Makefile", "@old/x", "+x", "~"):
+            self.assertEqual(self.bash("ls " + wt + tail)[0], 0, tail)
+
+    def test_a_path_that_only_ends_like_a_worktrees_names_none(self):
+        wt = self.worktree()
+        put(wt, "Makefile", "changed\n")
+        for head in ("/backup", "~", "/a-", "/a."):
+            self.assertEqual(self.bash("ls " + head + wt + "/x")[0], 0, head)
+
+    def test_a_longer_named_worktree_is_not_taken_for_the_shorter(self):
+        wt = self.worktree()
+        longer = wt + "-more"
+        git(self.repo, "worktree", "add", "-q", "-b", "m3/more", longer, "main")
+        put(wt, "Makefile", "changed\n")
+        self.assertEqual(self.bash("cd %s && true" % longer)[0], 0)
+
+    def test_a_worktree_inside_another_is_the_one_named(self):
+        outer = self.worktree()
+        inner = os.path.join(outer, ".wt", "in")
+        git(self.repo, "worktree", "add", "-q", "-b", "m3/in", inner, "main")
+        put(outer, "Makefile", "someone else's\n")
+        with open(os.path.join(self.repo, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
+            f.write(".wt/\n")
+        self.assertEqual(self.bash("cd %s && true" % inner)[0], 0)
+
+    def test_a_named_checkout_on_main_is_not_the_builders(self):
+        self.worktree()
+        put(self.repo, "Makefile", "the maintainer's own edit\n")
+        self.assertEqual(self.bash("cat %s/Makefile" % self.repo)[0], 0)
+        self.assertEqual(self.run_hook("SubagentStop", agent_id="a1")[0], 0)
+
+    def test_a_named_worktree_whose_folder_is_gone_is_skipped(self):
+        wt = self.worktree()
+        os.rename(wt, wt + ".moved")
+        self.assertEqual(self.bash("ls %s" % wt)[0], 0)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".git", "protect-paths")))
+
+    def test_a_bash_input_with_no_command_text_names_nothing(self):
+        self.worktree()
+        for inp in ({}, {"command": None}, {"command": 7}):
+            self.assertEqual(self.run_hook("PostToolUse", "Bash", inp, agent_id="a1")[0], 0, inp)
+
+    def test_the_message_says_to_leave_a_change_someone_else_made(self):
+        wt = self.worktree()
+        put(wt, "Makefile", "changed\n")
+        self.assertIn("you did not make", self.bash("cat %s/Makefile" % wt)[1])
+        self.assertIn("you did not make", self.run_hook("SubagentStop", agent_id="a1")[1])
+
     def test_a_noted_worktree_that_is_gone_is_skipped(self):
         wt = self.worktree()
         edit = {"file_path": os.path.join(wt, "internal/ui/a.go")}
