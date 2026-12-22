@@ -234,7 +234,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N136 | Do a `room_update`'s joined members merge into the kept user objects? | ours | M2 | `TestN136_RoomUpdateMembersMerged` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (b) decided by the user, 2026-12-14 |
 | N137 | A kept name older than a later message's recorded `from` | upstream | M2 | `TestN137_KeptNameStaysAfterLeaving` | open, interim; found in the M2.4f1 spec review, 2026-12-14; (a) decided by the user, 2026-12-14 |
 | N138 | A reactor with no kept user object shows as its `user_id` | ours | M2 | `TestN138_ViewReactorNotKeptShowsUserID` | open, interim; found in the M2.4f2 spec review, 2026-12-14; the brief's B5 |
-| N139 | Length of room and user ids in the positions files | upstream | M2 | `TestN139_PositionsFileStaysWithinLimit`, `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`, `TestSaveOverLimitDropsLongestActiveRoomsLast`, `TestSnapshotLeftOutIsForgotten` | open, interim; found in the fix-positions-file-over-limit spec review, 2026-12-16 |
+| N139 | Length of room and user ids in the positions files | upstream | M2 | `TestN139_PositionsFileStaysWithinLimit`, `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`, `TestSaveOverLimitDropsLongestActiveRoomsLast`, `TestSnapshotLeftOutIsForgotten`, `TestSaveOverLimitKeepsLiveUserRooms`, `TestSaveHugeDeadUserIDGoesBeforeLiveRooms`, `TestN139_TailChangeOfIdentitySaveKeepsNewUser`, `TestTailResumeKeepsLiveUserRooms`, `TestSnapshotLeftOutCountsLiveUser`, `TestStateKeepsSignedInUserRooms`, `TestStateCopyUserNamesNewUserLive` | open, interim; found in the fix-positions-file-over-limit spec review, 2026-12-16; ours: two accounts in one tail file, open (the user decides) |
 | N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts`, `TestServerCursorThreads` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads); M3.8a1: the server's cursor at or above the newest change clears the mark |
 | N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait`, `TestSaveStaleParamsRebuilt` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice; a save is built again under a new `id` when the message has a newer snapshot (M3.5a1) |
 | N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped`, `TestN142_RoomSetExactNeverChanged`, `TestN142_RenameAlreadyHeld`, `TestN142_RenameQueuedWhenNotListed`, `TestN142_EditMentionsNormalizedNotChanged`, `TestN142_NickAfterStallDrop` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile`; `room_set`'s change: M3.2a1 (B2), the same; the UI's "already" at typing: M3.2a3 (B6), `TestN142_RenameAlreadyHeld`; the input checks only while live and listed, the user, 2026-12-19; a save's edit: exact, never `changed meanwhile` when the snapshot has its own text (M3.5a1) |
@@ -4479,27 +4479,45 @@ room or user ids long enough that the positions files (`state.json`,
 - Question (upstream): should §2.4 bound the length of an id?
 - Interim: the files stay within 4 MiB. Past it, a save leaves out, for
   good (from memory too): unknown keys first, then user entries holding
-  nothing, then room entries, longest room id first (ties by room id,
-  then user id), then `active_room` values, then the user entries these
-  passes leave holding nothing; else the save fails and the old file stays
-  (only a huge address can still do that). An oversized file reads as
-  discarded, unless its `version` is newer.
+  nothing, then the entries of every user but the live one (the `user_id`
+  of the latest sign-in in the process), then the live user's. For each of
+  the two: room entries, longest room id first (ties by room id, then user
+  id), then `active_room` values, then the user entries these passes leave
+  holding nothing. So the live user's entries go last, and with no live
+  user every entry is in the first group. If the file still does not fit,
+  the save fails and the old file stays (only a huge address can still do
+  that). An oversized file reads as discarded, unless its `version` is
+  newer.
+- At a change of identity, `tail`'s save of the previous user's positions
+  already has the new `user_id` as the live one, so it never drops what the new
+  one saved in an earlier run. It may drop the previous user's instead, without
+  a warning; for the same account (N70) the client then copies the positions it
+  holds to the new `user_id`, unless that has positions of its own (N70). In the
+  UI this holds for the same account only (`CopyUser` names the new user first).
+  Known limit, recorded and not fixed: at a change to another account, a UI
+  write before the session's `Reads` still counts the previous user as the live
+  one. It needs a file near 4 MiB and the change within the write delay (about 2
+  s) of an unsaved read.
+- Question (ours, open; found in the fix-positions-trim-live-user code
+  review, 2026-12-22): two accounts in use can share one tail file (the
+  stored one and `$APRON_TOKEN` or `--token`, N68). Past the limit, the
+  save of one drops the other's rooms first, and `tail` does not say so.
+  Interim: accepted, as `LeftOut` counts the live user's rooms only;
+  docs/COMMANDS.md says it, and that a `--resume=name` for each account
+  avoids it. The other choice is a warning for other users' rooms too.
 - Cost: a lost position costs output from now in `tail` and unread marks
-  in the UI, never a wrong resume. Known limit (decided by the user to
-  record, not fix; docs/BACKLOG.md): the tie between users is broken by
-  user id, not by which user is live, so after a `user_id` change (N70)
-  the live user's copy of a long-id room can be dropped while a dead
-  user's copy stays, and that room prints from now on the next run; the
-  same with N68's one entry per run for an unsaved invite. And a user
-  id's bytes count only once its last room goes, so a dead user with a
-  multi-MiB id costs every room with a longer id, the live user's
-  included, before its entry goes (a hostile server only).
+  in the UI, never a wrong resume.
 - What would settle it: a bound on id length in §2.4.
 - Code: `internal/persist/positions.go` (`Snapshot`, `trim`).
 - Tests: `TestN139_PositionsFileStaysWithinLimit`,
   `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`,
   `TestSaveOverLimitDropsLongestActiveRoomsLast`,
-  `TestSnapshotLeftOutIsForgotten`.
+  `TestSnapshotLeftOutIsForgotten`,
+  `TestSaveOverLimitKeepsLiveUserRooms`,
+  `TestSaveHugeDeadUserIDGoesBeforeLiveRooms`,
+  `TestN139_TailChangeOfIdentitySaveKeepsNewUser`,
+  `TestTailResumeKeepsLiveUserRooms`, `TestSnapshotLeftOutCountsLiveUser`,
+  `TestStateKeepsSignedInUserRooms`, `TestStateCopyUserNamesNewUserLive`.
 
 ### N140. A thread's `T` before it was opened, and a mark read (§4.2.3; D§6.4 "Threads")
 
