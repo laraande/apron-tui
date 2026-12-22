@@ -1531,9 +1531,11 @@ Rules:
     no failed row, and the echo gets the error's `message`, sanitized,
     after its last line: `› /kick @bob spamming — Only moderators can
     kick`. With the input empty the line also goes back into it
-    (UX-10); with a draft there, the draft is left. A command written as
-    another user, refused after the connection changed user (Identity,
-    above), does not go back: Enter would run it as the new user. The
+    (UX-10); with a draft there, the draft is left. With a thread's title open
+    (D§8.2) the draft it set aside takes the input's place in this rule: the
+    line never goes into the title. A command written as another user, refused
+    after the connection changed user (Identity, above), does not go back:
+    Enter would run it as the new user. The
     server's answer
     is a `~private` notice in the room (spec A.1), shown as notices are
     and never stored.
@@ -1565,7 +1567,9 @@ Rules:
     with no answer as a command with no room does, with no log entry; a
     dropped join or create ends its follow.
 - A command whose error comes while its room is in view puts its text back
-  into the input when the input is empty (UX-10). Otherwise, and for a
+  into the input when the input is empty (UX-10), or, with a thread's
+  title open, into the draft it set aside when that is empty (slice
+  M3.7a2, `docs/briefs/M3.7a2.md`, B17). Otherwise, and for a
   failed row or a command with no room, the line is in the input history
   when the history saved it: it saves none before the user_id is known
   (B12), and a failed command with no room says `it is in the input
@@ -3205,7 +3209,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Input | `INSERT` | default | - | The draft is per room. |
 | Reply | `REPLY → alice` | `r` in selection, on a message of the room (not a tombstone) | `Esc` (cancels the reply, keeps the text, stays in the input; a second `Esc` is selection mode), Enter (sends) | A dim bar above the input: `↪ reply to alice: “first line…” (Esc cancels)` (`…` when the message has more) (`message unavailable` for a deleted target). The reply is the room's draft's: it stays when you switch rooms and back, and a line the client takes (a post, a command) ends it; one it refuses keeps it. Built in M3.4a1 (`docs/briefs/M3.4a1.md`). |
 | Edit | `EDIT` | `e` in selection, on your own message | `Esc` (cancels; the draft and its reply come back, the input in `INSERT`), Enter (saves, and they come back) | A dim bar above the input: `✎ editing your message (Esc cancels)` (ASCII: `editing your message (Esc cancels)`); the hint `Enter save · Esc cancel`. The message's text, as typed (markdown source), with no bidi control, goes into the input; the room's draft and its reply are set aside. The edit is the room's draft's: it stays when you switch rooms and back. Enter with the text unchanged leaves the mode and sends nothing; with no text it says `empty — press d to delete` and stays. A line that starts with `/` is text: no command runs and the `/` popup does not open; `@`, `#` and `:` completion work. The saved text is not added to the input history. Built in M3.5a2 (`docs/briefs/M3.5a2.md`). |
-| Thread title | `THREAD` | `t` in selection (slice M3.7a2) | `Esc`, Enter | A one-line prompt |
+| Thread title | `THREAD` | `t` in selection, on a message of the room (not a tombstone) | `Esc` (cancels), Enter (makes the thread); either way the draft, its cursor and its reply come back, the input in `INSERT` | A one-line title in the input, prefilled from the message's first line, with a dim bar above it: `↳ new thread in #general (Esc cancels)` (ASCII: no `↳ `), `#general` the new thread's parent (D§8.7); the hint `Enter create · Esc cancel`. The title is plain text: no command, mention or `/`, `@`, `#` popup, `:` emoji only. A paste or a recalled line joins its lines with a space, and a paste asks no question. A recalled `/thread <title>` comes in as `<title>` alone (D§8.3); one typed or pasted stays as it is. `Alt+Enter` and `Shift+Enter` do nothing; `Ctrl+J` does nothing where the terminal tells it from Return, else it makes the thread. The draft and its reply are set aside; the title is the room's, kept across a switch, dropped at quit. It ends with a warning when its room goes while in view; one parked in another room stays parked, and is back if its room is. Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). |
 | Selection | `SELECT` | `Esc` or `Up` in an empty input (unless `up_edits_last`, D§8.3) | `Esc`, `i` | The selected row has a `▶` marker |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then selection mode in the new room); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile. A switch keeps the mode it came from, and the cursor counts as selection (slice M2.4h, `docs/briefs/M2.4h.md`) |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `INSERT` and its keys come before the binding table. Built: `/` with the commands that run in apron-tui (slice M3.1c1, `docs/briefs/M3.1c1.md`), `#` with the current server's rooms (slice M3.1c2, `docs/briefs/M3.1c2.md`) and `:` with the emoji names (slice M3.1c3, `docs/briefs/M3.1c3.md`); the server's commands are c4's, `@` f's |
@@ -3224,13 +3228,14 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 **One rule for `Esc`**, in this order:
 
 1. Close the topmost overlay, popup, or confirm.
-2. Otherwise cancel the reply or edit, and restore the draft that was there
-   before.
+2. Otherwise cancel the reply, edit or thread title, and restore the draft
+   that was there before.
 3. Otherwise, from the input, enter selection mode.
 4. In selection mode, return to the input; from the sidebar cursor too,
    without switching (M2.2d4 mockup).
 
-`Esc` never discards typed text. Every overlay shows its exit key in its frame
+`Esc` never discards typed text, except the text of the edit or the thread
+title it cancels (rule 2). Every overlay shows its exit key in its frame
 (`Esc close`), but the view overlay, which has no frame: its exit key is the
 status bar's hint, `q close` (View, above). The badge is always the leftmost
 item of the status bar; only a question too wide for a narrow bar drops it
@@ -3281,6 +3286,7 @@ A test walks the binding table and fails if an action has only extras.
 | Edit and resend | `e` in selection mode, on a selected unsent message: its text back into the input (D§5.4) | - |
 | Delete | `d` in selection mode, on a selected message of yours, where the server lists `edit` (D§8.6, slice M3.5a3) | - |
 | Move | `M` in selection mode, on a selected message, where the server lists `edit` (D§8.6, slice M3.5a4) | - |
+| Thread from a message | `t` in selection mode, on a selected message, where the server lists `rooms` (D§8.6, slice M3.7a2) | - |
 | React | `+` in selection mode, on a selected message, where the server lists `reactions` (D§8.6, slice M3.6a2) | - |
 | Help | `?` in selection mode and in the sidebar cursor, `/keys` | `F1` |
 | Preferences | `,` in selection mode and in the sidebar cursor | `F2` |
@@ -3344,13 +3350,18 @@ A test walks the binding table and fails if an action has only extras.
   row, or when `e` would refuse it (a posted row the view lacks among
   them), or while the input's hint is `↑ retry or discard` (the row it
   points at is what `Up` selects), `Up` enters selection mode as before,
-  saying nothing. In the EDIT mode `Up` is as before.
+  saying nothing. In the EDIT mode, and with a thread's title open, `Up`
+  is as before.
 - **Input history** (slice M2.3e, its brief's decisions; no mockup). What
   Enter accepted in this run is saved, as typed: a post handed to the
   outbox (`//topic` as `//topic`), `/set return cr|lf`, `/read
   [all]`, `/reconnect` and `/mouse` when they ran, and
   `/add-server <address>` when it succeeded (D§7.1, slice M2.3f).
-  A command is saved when it is queued (slice M3.1b2, B2). A line Enter
+  A command is saved when it is queued (slice M3.1b2, B2). A thread's
+  title (D§8.2) is saved as `/thread <title>`, and such a line recalled
+  into an open title comes in as `<title>` alone, the history keeping the
+  whole line; recalled anywhere else it is unchanged (slice M3.7a2, B5,
+  B8). A line Enter
   refused (a server without commands, too long, no room, not
   signed in) is not; a post that later fails, or is discarded with `x`,
   stays. One history per room, keyed by the server's normalized address
@@ -3499,7 +3510,8 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   `Ctrl+J` reach the UI as the same key, so `"lf"` there would make
   `Ctrl+J` send (raised in the M2.3c spec review). In legacy mode Return is `\r` and `Ctrl+J`
   is `\n`, but some phone terminals send `\n` for Return. The setting
-  `return_key` decides: `"cr"` (default; `\n` is the newline key) or `"lf"`
+  `return_key` decides: `"cr"` (default; `\n` is the newline key, but in a
+  thread's title, one line, it is Return: D§8.2) or `"lf"`
   (`\n` sends too; a newline is then only pasted or typed with an extra
   binding). `/set return lf` changes it for the session and prints the config
   line to keep it, because a phone user cannot edit a file mid-session:
@@ -3586,7 +3598,8 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
     make Return never send (V-UX-3). The cost: one pasted line that ends in a
     line break is sent, as it would be in a shell.
 - A paste of more than 20 lines asks `paste 21 lines as a code block? y/N`
-  in the status bar (D§8.2). DESIGN first read `send as a code block?`,
+  in the status bar (D§8.2), except in a thread's title, which joins the
+  lines (D§8.2). DESIGN first read `send as a code block?`,
   which a paste that never sends cannot be; the M2.3c mockup changed it. The lines count blank ones, not line breaks at the
   end. While it asks, the paste shows faint in the input at the cursor,
   and another paste is left out, the status bar saying so. `y` puts it in
@@ -3819,7 +3832,7 @@ a middle trim keeps (D§4.6).
 | `d` | Delete own | Inline confirm `Delete this message? y/N`, then `message {message_id, room_id, reply_to?, deleted: true}` (§4.4). Built in M3.5a3 (`docs/briefs/M3.5a3.md`). Refused, in this order and changing nothing else: on an unsent post's row or a save's row `not sent — x discards it`, then `already deleted`, `can't delete someone else's message`, `not connected yet`, `this server doesn't allow deleting`, `finish or Esc the edit first` (the message the EDIT mode edits), `still saving your edit`, `still deleting this message`; nothing on any row that is no message (a notice, state, gap, older, failure, divider, sent or command row). A live `append` or `terminal` embed is no refusal, nor is an EDIT mode on another message. A message with a failed save of it asks too, and `y` discards that save first. The confirm is `Delete this message? y/N` in the status bar at every width (Confirm, D§8.2): any key but `y` says `not deleted`, and `y` acts on the message asked about, checking again first (`already deleted`, `nothing sent: you are signed in as another account now`, `this server doesn't allow deleting`, `<server> is not signed in: nothing deleted`). A pending delete is a dim row under the message, `deleting…` (`deleting… (offline)` while queued and the server is not live), with `x discard`, until the tombstone arrives; the selection stays on the message. A failed one says `failed: this server doesn't allow deleting now` (`; it may have deleted already` when it may have been written) or `failed: the message is no longer loaded`, with `x discard` only, or the outbox's words with `R retry · x discard` (`x discard` only for one made as another user than you now: `R` would delete that user's message as you; while such a delete is in a room's queue, no failed or held row of that queue offers `R`, which sends every failed entry of the queue again); never `e`, and never `changed meanwhile`. A delete whose message the pane lacks is a row at the bottom with the message's text dim and the same words, and `x discard` its only key: no `R`, no `e`. A written delete cannot be undone with this client (N171). | `edit` | The help's "Delete your message" is listed only while the focused room's server lists `edit` (hidden before its first server frame); the key is refused with `this server doesn't allow deleting` |
 | `M` | Move a message | `message {message_id, room_id: <destination>, body, reply_to?}`, built as an edit is from the latest snapshot, its text unchanged (§4.4: a save with a different `room_id` moves the message; the destination is a room of the same server that the caller can see). Built in M3.5a4 (`docs/briefs/M3.5a4.md`): `M` opens the room switcher as a picker, `Move to <query>`: the same box and widths, over the joined rooms and threads of the message's server but the message's own room, named as the switcher names them, no `not joined` listing; Enter moves the message to the room under the ▶, with no confirm, also from a private room to a public one; Esc and Ctrl+K close it saying nothing. Any message may be tried: the server decides who may move what, and its refusal (`denied`) is the failure row (N175). Refused, in this order and changing nothing else: on an unsent post's row or a save's row `not sent — x discards it`, then `can't move a deleted message`, `not connected yet`, `this server doesn't allow moving`, `finish or Esc the edit first`, `still saving your edit`, `still deleting this message`, `still moving this message`, `may be deleted already — x discards the delete first` and `no other room to move to`; nothing on any row that is no message. A failed save of the message does not refuse, except a failed delete that may have been written; Enter discards a failed move of it first, and a later `y` on `d` discards it as a failed edit or delete. Enter acts on the message `M` was pressed on, checking again first (`can't move a deleted message`, `nothing sent: you are signed in as another account now`, `this server doesn't allow moving`, `<server> is not signed in: nothing moved`). A pending move is a dim row under the message, `moving to #ops…` (`moving to #ops… (offline)` while queued and the server is not live; the destination as the picker named it), with `x discard`; the selection stays on the message. A failed one says `failed: deleted meanwhile`, `failed: this server doesn't allow moving now` (`; it may have moved already`), `failed: the message is no longer loaded`, each with `x discard` only, or the outbox's words with `R retry · x discard` (`x discard` only for one made as another user than you now, which also takes `R` from its queue's failed and held rows); never `e`. A move whose message the pane lacks is a row at the bottom with the message's text dim. When it is done you stay in the room: the message leaves its view, the ▶ goes to the nearest newer row (else older), and the bar says `moved to #ops`, dim, for 10 s or until the next key; if the server answered but the message is still in its room (N176) it warns `not moved: the server kept the message in #design`, judged from the room's view: a move done after you left the room says `moved to #ops`, the view it had being stale. | `edit` | The help's "Move a message" is listed only while the focused room's server lists `edit` (hidden before its first server frame); the key is refused with `this server doesn't allow moving` |
 | `+` | React | The picker; then `reactions {message_id, emojis}` with my complete new set (§4.7). Built in M3.6a2 (`docs/briefs/M3.6a2.md`; the write is M3.6a1's, §5.4): `+` opens the REACT mode, a box drawn with the one box above the input, `react to <author>` with `Esc close`, my recent emojis on `1`–`5` (first 👍 ❤️ 😂 🎉 👀, a pick moves to the front, one list for the run and every server, never saved), the hint `1–5 pick · : search · Esc close` (no `: search` where `:` is refused), and a dim ` : search` row under the recent emojis. A digit sends the emoji as an add, or as a remove when it is in my set as it will be (the held set with the message's pending reactions applied in order, `client.MySet.WillBe`; marked `[👍]`), and closes the picker; the selection stays on the message. On the recent line every other key, and a tap, does nothing, but `:`, which starts the search, and `Ctrl+C` and `Ctrl+L`, which work as anywhere (N180). The search (built in M3.6a3, `docs/briefs/M3.6a3.md`): the recent line turns dim and a query line under it starts with `:`; its first row is the emoji with a name in gemoji's table (M3.1c3's) equal to the text, on the message or not, so custom keys can't hide it; then come the message's own reactions, then the table's names, in each group the names that start with the text before those that only hold it, own ones in the reactions row's order, the table's in byte order, one row per emoji, at most 8; case is ignored, one closing `:` changes nothing, and a key that draws as nothing or only as blanks is left out. A bare `:` lists the message's own reactions, or `type an emoji's name` with none; nothing found says `no match`. A row is the emoji and its `:name:`, or the text of a key the table lacks, in double quotes unless it is one emoji (👍🏽) or a plain `:name:` (ASCII letters, digits, `_`, `+`, `-`), so that a key whose text is `💯 :100:` can't pass for 💯's row (B5; the quotes are only drawn); it is marked in brackets when it is in my set as it will be, with a dim `on this message` on an own one; a narrow box cuts the name, to no less than 8 cells, before that note goes, a cut key keeping its closing quote. The rows are worked out when the query changes and hold still until it changes again, the marks staying live. `Up`, `Ctrl+P`, `Shift+Tab` and `Down`, `Ctrl+N`, `Tab` move the `▶`, around the ends; `Enter` (and `Ctrl+J` where the completion popup takes it as `Enter`) picks, with the same checks and the same send as a digit; `Backspace` or `Ctrl+H` deletes a character, on a bare `:` returning to the recent line; any other text joins the query, up to 64 characters; a paste joins it by its first line and never picks, and on the recent line one that starts with `:` starts the search. A picked emoji the table has moves to the front of the recent list, a key it lacks does not. The hint is `Enter pick · ↑↓ move · Esc close`, or `Esc close` with no row to pick or no room for the box; the cursor stands at the query's end. Opening the picker makes the room in view your choice, so that a room list that arrives can't move the view under it. Where the emojis are wider than the box, the spaces between them go, and on a pane under four rows no box is drawn, the keys working (N180). On a pane of 6 rows or more the search's box holds the dim recent line, the query and as many rows as fit, scrolled to the `▶`; on 5, the query and one row; on 4 or fewer `:` is refused (`no room to search here`), and a pane that shrinks under 5 while searching keeps the query, draws no box and refuses `Enter` with the same words; on 4 the box holds the recent line alone (N180). The picker closes when its room leaves the list. Refused, in this order and changing nothing else: `can't react to a deleted message`, `not connected yet`, `this server doesn't allow reactions`, `can't react: this message has more reactions than the client keeps`, `can't react: later history isn't loaded` (`can't react: history not loaded` where the status bar can't hold the long text whole; N179, D§5.4; loading the history lifts it, but at the memory limit, where the earlier messages row loads nothing, and for a message moved with my set held, not empty, from its old room, which that room's later history or a new record of my set lifts; the selection hint has no `+ react` meanwhile); nothing on any row that is no message; a second reaction while one is pending is allowed. The pick checks again and closes either way (`nothing sent: you are signed in as another account now`, `<server> is not signed in: nothing sent`). A pending reaction is a dim row under the message, `adding 👍…` or `removing 👍…` (a key cut to 64 cells; ` (offline)` while queued and the server is not live; ` — it may have been added already` after a failure that may have sent it; `adding 👍: no reply yet` with `R retry · x discard` once stalled; the outbox's `rate limited — sending again …`, and `waiting for the message above` with `R retry the one above · x discard`), with `x discard` and never `e`; the reactions row changes only with the server's record. A failure says `failed: <the server's words> (<code>)`, the outbox's words, or `can't react: later history isn't loaded` (N179; `; it may have been added already` after a write that may have run), with `R retry · x discard`, or with `x discard` only: `can't react: this message has more reactions than the client keeps`, `failed: this server doesn't allow reactions now` (`; it may have been added already`), `failed: deleted meanwhile`, and one made as another user than you now, which also takes `R` from its queue's failed and held rows. A reaction whose message the pane lacks is a row at the bottom, `adding 👍 to a message no longer loaded…`, with `x discard`; failed, rate limited or held, it says so after ` — `. Closing the picker puts the pane back where it was, if the box had scrolled it, except when the reaction is sent. | `reactions` | The help's "React to the message" is listed only while the focused room's server lists `reactions`, and the selection hint's `+ react` (after `r reply`) likewise; the key is refused with `this server doesn't allow reactions` |
-| `t` | Start a thread | `room_set {parent_room_id, title}`, title prefilled from the message (sanitized, D§9.1); then switch to the new room (§4.2.4). N12. | `rooms` | Hidden in help |
+| `t` | Start a thread | Opens the thread title (D§8.2), prefilled from the message's first line that has text, without the marks markdown adds, the `[suspicious link]` warning, or a `␛` or `◌` the sanitizer added, through `sanitize.IdentWhole` (D§9.1), cut at a whole word within 64 columns (empty for a message with no text). Enter does what `/thread <title>` does (D§8.7): `room_set {parent_room_id, title}`, then switch to the new room (§4.2.4), and saves that line to the history. Nothing links the thread to the message yet (N12; slice M3.7a4). Refused, in this order: `finish or Esc the edit first` (or `thread title first`), `not sent yet: no thread can start from it`, `can't start a thread from a deleted message`, `<server> has no rooms`, `<server> is not signed in: nothing sent`. Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). | `rooms` | The help's "Start a thread from the message" is listed only while the focused room's server lists `rooms`; the key says `<server> has no rooms` |
 | `y` | Copy | Copies **the text as drawn** (D§9.3), through the client's own OSC 52. Then: `copied — if nothing was copied, press v`. More than one line asks first: `copy 12 lines? y/N`. | - | - |
 | `o` | Links and embed URLs | Opens the view with every URL of the message in full (D§9.3). Enter on one copies it through OSC 52, and also starts a browser when one is local. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself (D§9.3). | - | - |
 | `v` | View | A plain overlay with the message as drawn, whole (a folded one too, D§8.5 "Long messages"), without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when two names among the reactors and authors match), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
@@ -3866,7 +3879,8 @@ Which session states refuse a write, a request or a retry is one table in
 `internal/ui/gate.go`, which each write, request and retry listed here asks
 before it starts: a write (a message, a command, `/nick`, a room write,
 mark-read, the save of an edit, `y` at the delete's confirm, Enter in the
-move's picker, a digit or the search's Enter in the reaction picker) is
+move's picker, a digit or the search's Enter in the reaction picker, Enter
+in a thread's title, which `t` asks for before it opens the title) is
 queued while connecting or reconnecting and refused when ended, signed out
 or not connected; a request never queued (`/status`, `/mute`, the `s` and
 `m` menus, pause, the `/` command list, the rooms-not-joined listing) is
@@ -5076,6 +5090,7 @@ not compile into a draw call.
 |---|---|---|
 | `sanitize.Line(s)` | Error messages, status values, file titles, notification text, labels | No line breaks: `\n`, `\t`, U+2028, U+2029 become one space |
 | `sanitize.Ident(s)` | **Identity fields:** names, titles, `user_id`, `room_id` | As `Line`, and also removes every default-ignorable code point and format character (step 5), and collapses each run of white space to one space, trimmed |
+| `sanitize.IdentWhole(s)` | A thread's title prefilled from a message (D§8.6), which the caller cuts at a word | As `Ident`, without the cut of step 8: the caller bounds `s` |
 | `sanitize.Block(s)` | Message text, descriptions, `welcome`, code blocks | `\n` and `\t`; U+2028/U+2029 become `\n` |
 | `sanitize.Load(s)` | Message text that `e` puts into the input (N177) | Block's removals and nothing added: no `␛`, no `◌`; `\n` and `\t` kept; `\r\n`, U+2028 and U+2029 become `\n`, and so does a lone `\r`, which Block removes. Returns a plain string, not `Safe`: it goes into the input, which draws it through `Line` |
 | `sanitize.URL(s)` | Every URL that is shown, opened, or copied | D§9.3 |
@@ -5119,8 +5134,8 @@ no `␛` (step 2) and no `◌` (step 6), keeps `\t`, and makes a lone `\r` a
    draws after it: a ZWJ or ZWNJ (`Line`), and a character that forms one
    cluster with a following space, such as U+0600 (a prepended
    concatenation mark). Text then measures the same alone as in a row.
-8. `Line` and `Ident` only: cut to a maximum display width (512 and 64
-   cells), by grapheme cluster, ending in `…`.
+8. `Line` and `Ident` only (not `IdentWhole`): cut to a maximum display width
+   (512 and 64 cells), by grapheme cluster, ending in `…`.
 
 Each row is then padded or cut to an exact number of cells from the client's
 own width table (`sanitize.Fit`, with `sanitize.StringWidth`), so that a
@@ -5165,7 +5180,7 @@ So each path that puts server text into an input sanitizes it first:
 | Path | Call |
 |---|---|
 | Edit: the server's copy of my message | `sanitize.Load` (N177: removals only, but a lone `\r` becomes `\n`; a tab stays) |
-| Thread title prefilled from another user's message | `sanitize.Ident` |
+| Thread title prefilled from a message | `sanitize.IdentWhole`, on the message's first line as rendered (`render.TitleLine`), without the `␛` and `◌` that sanitizing adds |
 | Completion inserts a `user_id`, `room_id`, or title | `sanitize.Ident`; an ID is inserted only when that leaves it unchanged (D§8.8) |
 | A failed command or send returned to the input | `sanitize.Block` |
 | The user's own typing and pastes | `sanitize.Outgoing` when the text is sent, and control characters by the widget |

@@ -6,7 +6,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // /thread (slice M3.7a1, docs/briefs/M3.7a1.md; docs/DESIGN.md §8.15 and
@@ -94,12 +96,194 @@ func (m *Shell) threadLine(text string, f []string) tea.Cmd {
 	if !ok || r == nil {
 		return m.say("no room to start a thread in", stWarn)
 	}
+	cmd, _ := m.queueThread(i, r, title, text)
+	return cmd
+}
+
+// queueThread is /thread after its title check, for /thread and for Enter in
+// a thread's title (M3.7a2, B8): a thread titled title from room r of
+// server i, line its history entry. It says whether it was queued.
+func (m *Shell) queueThread(i int, r *room, title, line string) (tea.Cmd, bool) {
 	s := &m.servers[i]
 	if m.refused(s, gaCreate) {
-		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
+		return m.sayErr(s.name().String() + " is not signed in: nothing sent"), false
 	}
 	parent, private := m.threadParent(i, r)
 	n := client.NewRoom{Parent: parent, Private: private, RoomFields: client.RoomFields{Title: &title}}
 	note := cmdNote{room: m.threadName(i, parent, title), create: true, private: private, thread: true}
-	return m.queueCreate(i, n, note, text)
+	return m.queueCreate(i, n, note, line)
+}
+
+// `t`, a thread from a message (slice M3.7a2, docs/briefs/M3.7a2.md;
+// docs/DESIGN.md §8.2, §8.6): the input takes a one-line title, prefilled
+// from the message, with the room's draft and reply set aside as the EDIT
+// mode sets them (edit.go). Enter makes the thread through /thread's code,
+// Esc cancels.
+//
+// N12: nothing in the protocol links a thread to a message, and nothing
+// links them here yet (slice M3.7a4 will).
+
+// titleWidth is the widest prefilled title (B2), in cells.
+const titleWidth = 64
+
+// threadKey is `t` on the selected item (B1): it opens the title prompt, or
+// says why not, or does nothing on the rows that are no message. The first
+// match wins, and a refusal changes nothing else.
+func (m *Shell) threadKey() tea.Cmd {
+	it := m.selItem()
+	if it == nil {
+		return nil
+	}
+	if o := it.out; o != nil {
+		if o.sent || o.e.Save != nil || o.e.React != nil || isCommandEntry(o.e) {
+			return nil
+		}
+	} else if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
+		return nil
+	}
+	if m.edit != nil {
+		return m.editBusy()
+	}
+	switch {
+	case it.out != nil:
+		return m.say("not sent yet: no thread can start from it", stWarn)
+	case it.row.Msg.Deleted:
+		return m.say("can't start a thread from a deleted message", stWarn)
+	}
+	i := m.cur.srv
+	if m.lacksRooms(i) {
+		return m.say(m.servers[i].name().String()+" has no rooms", stWarn)
+	}
+	if s := &m.servers[i]; m.refused(s, gaCreate) {
+		return m.say(s.name().String()+" is not signed in: nothing sent", stWarn)
+	}
+	m.openTitle(it)
+	return nil
+}
+
+// openTitle opens the title prompt for the message of item it. It ends an
+// older follow and makes the room in view the user's choice, as an edit of
+// the draft does, also when the draft and the title are both empty (B18).
+func (m *Shell) openTitle(it *item) {
+	title := m.threadPrefill(it)
+	m.userMoved()
+	m.moved = true
+	m.edit = &editDraft{thread: true, room: m.roomName(m.cur.srv, m.cur.id), closed: m.comp.closed, aside: draftState{m.draft, m.back, m.reply, nil}}
+	m.draft, m.back, m.inTop, m.reply = title, 0, 0, nil
+	m.walk = histWalk{}
+	m.toInput()
+	m.compUntyped() // B6: the title was not typed
+}
+
+// threadPrefill is the title the message of item it starts with (B2, B3):
+// its first line with text as render.TitleLine gives it, cut at the last
+// whole word within titleWidth cells.
+func (m *Shell) threadPrefill(it *item) []rune {
+	text, md := bodyText(it.m.Body)
+	t := render.TitleLine(render.Reply{Text: text, Markdown: md}, render.Options{ASCII: m.opts.ASCII, NoColor: m.opts.NoColor})
+	return []rune(cleanTyped(cutTitle(t, titleWidth)))
+}
+
+// cutTitle cuts s, whose words are separated by one space, at the end of the
+// last whole word within w cells; a first word wider than that is cut at w,
+// never inside a character. Nothing marks the cut.
+func cutTitle(s string, w int) string {
+	used, end, space, cut := 0, 0, 0, false
+	sanitize.Clusters(s, func(c string, cw int) bool {
+		if c == " " {
+			space = end
+		}
+		if used+cw > w {
+			cut = true
+			return false
+		}
+		used, end = used+cw, end+len(c)
+		return true
+	})
+	switch {
+	case !cut:
+		return s
+	case space > 0:
+		return s[:space]
+	}
+	return s[:end]
+}
+
+// oneTitleLine is s with each run of line breaks as one space (B5): a title
+// is one line.
+func oneTitleLine(s string) string {
+	var b strings.Builder
+	broke := false
+	for _, r := range s {
+		switch r {
+		case '\n', '\r', '\u2028', '\u2029':
+			if !broke {
+				b.WriteByte(' ')
+			}
+			broke = true
+		default:
+			b.WriteRune(r)
+			broke = false
+		}
+	}
+	return b.String()
+}
+
+// recalledTitle is a history line as it goes into an open title (B5): one
+// line, and a `/thread <title>`, which is what Enter in a title saves (B8),
+// as <title> alone, split off as command and threadLine split it. A
+// `/thread` with no title, as any other line, stays whole.
+func recalledTitle(line string) string {
+	line = oneTitleLine(line)
+	if f := strings.Fields(line); isCommand(line) && f[0] == "/thread" {
+		if t := threadTitle(line, f[0]); t != "" {
+			return t
+		}
+	}
+	return line
+}
+
+// titleUnused is the warning for a thread's title that ended with its room.
+func titleUnused(room sanitize.Safe) string {
+	return "your thread title in " + room.String() + " was not used"
+}
+
+// createFromTitle is Enter with a title open (B7, B8): the thread /thread
+// <title> would make, from the room in view as it is now. A refusal keeps
+// the prompt and its title and saves nothing.
+func (m *Shell) createFromTitle() tea.Cmd {
+	i := m.cur.srv
+	if m.lacksRooms(i) {
+		return m.say(m.servers[i].name().String()+" has no rooms", stWarn)
+	}
+	title := threadTitle(string(m.draft), "")
+	if newThreadLabel(m.glyphs(), title).Width() == 0 {
+		return m.say("a thread needs a title", stWarn)
+	}
+	// The line goes to the history, not through the input: queueCreate
+	// would clear a set-aside draft that reads like it, which comes back
+	// (B9).
+	aside := m.edit.aside
+	cmd, queued := m.queueThread(i, m.roomOf(m.cur), title, "/thread "+title)
+	if !queued {
+		return cmd
+	}
+	m.edit.aside = aside
+	if m.pv.late {
+		m.pv.moved, m.pv.late = true, false // as for a line sent (accepted)
+	}
+	m.endEdit()
+	return cmd
+}
+
+// threadBar draws the title prompt's bar at width w (B4): `↳ new thread in
+// <room> (Esc cancels)`, dim as the edit's, <room> the new thread's parent
+// as it is now.
+func (m *Shell) threadBar(w int) line {
+	parent, _ := m.threadParent(m.cur.srv, m.roomOf(m.cur))
+	lead := "↳ "
+	if m.opts.ASCII {
+		lead = ""
+	}
+	return m.asideBar(w, lead+"new thread in "+m.roomName(m.cur.srv, parent).String())
 }

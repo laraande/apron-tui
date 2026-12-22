@@ -33,6 +33,29 @@ func seeds(f *testing.F) {
 // checkSafe asserts the invariants of design §9.1 on an output.
 func checkSafe(t *testing.T, fn string, in, out string, m mode) {
 	t.Helper()
+	checkText(t, fn, in, out, m)
+	switch m {
+	case modeLine:
+		if len(out) > MaxLineWidth*maxBytesPerCell {
+			t.Fatalf("%s(%q): %d bytes", fn, in, len(out))
+		}
+		if w := StringWidth(out); w > MaxLineWidth {
+			t.Fatalf("%s(%q): width %d", fn, in, w)
+		}
+	case modeIdent:
+		if len(out) > MaxIdentWidth*maxBytesPerCell {
+			t.Fatalf("%s(%q): %d bytes", fn, in, len(out))
+		}
+		if w := StringWidth(out); w > MaxIdentWidth {
+			t.Fatalf("%s(%q): width %d", fn, in, w)
+		}
+	}
+}
+
+// checkText is checkSafe without the bounds of a mode's cut, for
+// IdentWhole, which has none.
+func checkText(t *testing.T, fn string, in, out string, m mode) {
+	t.Helper()
 	if !utf8.ValidString(out) {
 		t.Fatalf("%s(%q) = %q: invalid UTF-8", fn, in, out)
 	}
@@ -85,22 +108,6 @@ func checkSafe(t *testing.T, fn string, in, out string, m mode) {
 		}
 		prev = r
 	}
-	switch m {
-	case modeLine:
-		if len(out) > MaxLineWidth*maxBytesPerCell {
-			t.Fatalf("%s(%q): %d bytes", fn, in, len(out))
-		}
-		if w := StringWidth(out); w > MaxLineWidth {
-			t.Fatalf("%s(%q): width %d", fn, in, w)
-		}
-	case modeIdent:
-		if len(out) > MaxIdentWidth*maxBytesPerCell {
-			t.Fatalf("%s(%q): %d bytes", fn, in, len(out))
-		}
-		if w := StringWidth(out); w > MaxIdentWidth {
-			t.Fatalf("%s(%q): width %d", fn, in, w)
-		}
-	}
 }
 
 // FuzzLine: no control, ESC, or bidirectional control in any output; one
@@ -125,6 +132,12 @@ func FuzzIdent(f *testing.F) {
 		checkSafe(t, "Ident", s, out, modeIdent)
 		if again := Ident(out).String(); again != out {
 			t.Fatalf("Ident not idempotent: %q -> %q -> %q", s, out, again)
+		}
+		// IdentWhole is the same with no cut.
+		whole := IdentWhole(s).String()
+		checkText(t, "IdentWhole", s, whole, modeIdent)
+		if again := IdentWhole(whole).String(); again != whole {
+			t.Fatalf("IdentWhole not idempotent: %q -> %q -> %q", s, whole, again)
 		}
 		// The cut (by width or by bytes) does not count for IdentUnchanged
 		// (IDs have no length limit), so compare only where Ident did not cut.

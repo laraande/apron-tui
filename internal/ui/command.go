@@ -146,7 +146,13 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		p.echoes = p.echoes[1:]
 	}
 	p.dirty = true
-	if d.Err != nil && ref == m.cur && len(m.draft) == 0 && !d.OtherUser {
+	// M3.7a2, B17: a line never goes into a thread's title, but into the
+	// draft it set aside.
+	draft, back, reply := &m.draft, &m.back, &m.reply
+	if m.titling() {
+		draft, back, reply = &m.edit.aside.text, &m.edit.aside.back, &m.edit.aside.reply
+	}
+	if d.Err != nil && ref == m.cur && len(*draft) == 0 && !d.OtherUser {
 		// B6, UX-10: with the input empty the line goes back into it; a
 		// draft there is left as it is. S-M11: through Block and cleanTyped.
 		// Not another user's (refused after the connection changed user):
@@ -156,10 +162,13 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		// meanwhile, another one or one the command had no reply to, is
 		// left as it is.
 		r := m.entryReply(i, client.OutboxEntry{Key: d.Key, Method: proto.MethodCommand, Command: d.Command})
-		if m.reply == nil || r != nil && m.reply.id == r.id {
-			m.draft, m.back, m.inTop = []rune(cleanTyped(sanitize.Block(d.Command.Text).String())), 0, 0
-			if r != nil && m.reply == nil {
-				m.reply = r
+		if *reply == nil || r != nil && (*reply).id == r.id {
+			*draft, *back = []rune(cleanTyped(sanitize.Block(d.Command.Text).String())), 0
+			if !m.titling() {
+				m.inTop = 0
+			}
+			if r != nil && *reply == nil {
+				*reply = r
 			}
 		}
 	}

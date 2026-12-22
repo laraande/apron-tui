@@ -675,7 +675,7 @@ a thread not joined by its ID only.
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **a1** `/thread` | First commit: a command's row says what it falls back on (BACKLOG, "Refactors at the start of three M3 slices", 2026-12-20 #3). `/thread <title>` makes a thread and opens it (DESIGN §8.7), from a thread beside it, private where the room or thread in view, or any room above it that you have joined, is, with N124's check; the session fixtures' `loadRoom` and `loadOlder`; by hand, M3.1a's `◦` (M3.1a B7) | item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | done; brief `docs/briefs/M3.7a1.md`; closes item 19's two thread fixtures | #556 |
-| **a2** `t` | After a1. `t` on a message opens the thread title in the input (DESIGN §8.2, §8.6), prefilled from the message with no bidi control; N12 | item 12 (the thread title golden) [UX-4]; item 9 (thread prefill) [S-M11] | in progress (m3/thread-key) | |
+| **a2** `t` | After a1. `t` on a message of the room (not a tombstone) opens a one-line thread title in the input (DESIGN §8.2, §8.6): badge `THREAD`, a dim bar, the title prefilled from the message's first line with no bidi control, the draft and its reply set aside; Enter makes the thread as `/thread` does, Esc cancels; `t` in the help only with `rooms`; nothing links the thread to the message (N12) | item 12 (the thread title golden) [UX-4]; item 9 (thread prefill) [S-M11] | in review; brief `docs/briefs/M3.7a2.md`; closes item 12's thread title golden [UX-4] and item 9's thread prefill [S-M11] | #562 |
 | **a4** thread's link | After a2. A thread made by `t` opens with the input replying to the message it started from (`reply_to` across rooms, spec 3.5.4), as the web client's does, so its first post is the link; what a typed key before it opens does to the link, and what a tap on that quote does, are decided at its brief; N12's interim answer changes | none of its own | planned | |
 | **a3** switcher's threads | After a4. `Ctrl+K` lists the threads not joined of the room in view (`room_list {parent_room_id, filter:"not_joined"}`, DESIGN §8.4), and Enter joins one; moved from M3.1d, 2026-12-17 | item 14 (a room's threads) | planned | |
 
@@ -925,7 +925,8 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.10a)
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
    (M3.1c2 completion; M3.5a2 edit load; M3.7a2 thread prefill) Completion: done
-   #373; edit load: done #504; the view: done #293 (`TestViewGolden`).
+   #373; edit load: done #504; the view: done #293 (`TestViewGolden`);
+   thread prefill: done #562.
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
     S-L9]. (M3.10a)
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
@@ -934,7 +935,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
     decision 1, UX-N-e]. (M3.1c1 popup; M3.4a1 reply, a2 folding; M3.5a2 edit,
     a3 `up_edits_last`; M3.6a2 picker; M3.7a2 thread title) Popup golden and
     keys: done #372; reply: done #482; folding: done #488; edit: done #504;
-    picker: done #534.
+    picker: done #534; thread title: done #562.
 13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in
     `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
     from `T` [P-m5]. (M3.1a) Done #362.

@@ -47,6 +47,11 @@ func Line(s string) Safe { return Safe{clean(s, modeLine, MaxLineWidth)} }
 // at most MaxIdentWidth cells wide.
 func Ident(s string) Safe { return Safe{clean(s, modeIdent, MaxIdentWidth)} }
 
+// IdentWhole is Ident with no cut at MaxIdentWidth, for a caller that cuts
+// the text its own way (a thread's title, prefilled from a message). The
+// caller bounds s.
+func IdentWhole(s string) Safe { return Safe{clean(s, modeIdent, 0)} }
+
 // Block makes multi-line server text safe: message text, descriptions,
 // welcome, code. It keeps \n and \t, turns U+2028 and U+2029 into \n, and
 // leaves one ␛ where it removed an escape sequence, so that a reader can tell

@@ -66,10 +66,11 @@ const (
 // draft is the draft's text when compSync last ran; waiting says that a
 // cursor move, the text unchanged, reached the `#` or `:` word, which
 // then opens only once the word is edited or on Tab (B1: it opens as the
-// user types and on Tab). opened says that a `:` word was shown: at two
-// characters after the `:` with a row, neither closed nor waiting
-// (emojiShows), or on Tab; it then stays down to one (c3,
-// B2, B3), and compShown draws no `:` word without it.
+// user types and on Tab), or that the `/` draft came back from a thread's
+// title (endEdit; M3.7a2, B6), which opens the same way. opened says that
+// a `:` word was shown: at two characters after the `:` with a row,
+// neither closed nor waiting (emojiShows), or on Tab; it then stays down
+// to one (c3, B2, B3), and compShown draws no `:` word without it.
 type completion struct {
 	closed  bool
 	waiting bool
@@ -181,6 +182,13 @@ type compSet struct {
 // B1, B3), else the `:` word (c3, B7). So a `:` inside a `#` word (`#:ta`,
 // `#ops-:e`) lists emoji only when no room matches the `#` word.
 func (m *Shell) compSet() compSet {
+	if m.titling() {
+		// M3.7a2, B6: a title is plain text, but for the emoji names.
+		if _, ok := m.emojiWord(); ok {
+			return m.emojiSet()
+		}
+		return compSet{}
+	}
 	s := m.commandSet()
 	if s.ok && len(s.rows) > 0 {
 		return s
@@ -510,9 +518,14 @@ func (m *Shell) compSync() {
 // An Esc on a `#` word before does not carry over, as a room switch's
 // does not (found by the second re-check); a `/` word keeps c1's rule
 // (its B7: closed while the draft is a `/` word), so a recall from one
-// changes nothing there (found by the third re-check).
+// changes nothing there (found by the third re-check). Only the wait of a
+// `/` draft that came back from a title ends (endEdit; M3.7a2, B6): it is
+// that draft's alone.
 func (m *Shell) compUntyped() {
 	m.comp.draft = slices.Clone(m.draft)
+	if m.comp.kind == kindCommand {
+		m.comp.waiting = false
+	}
 	if wordKind(m.comp.kind) {
 		m.comp.kind, m.comp.closed = 0, false
 	}

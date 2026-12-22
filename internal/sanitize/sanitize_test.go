@@ -67,6 +67,9 @@ func TestEscapeSequences(t *testing.T) {
 		if got := Ident(c.in).String(); got != c.line {
 			t.Errorf("%s: Ident(%q) = %q, want %q", c.name, c.in, got, c.line)
 		}
+		if got := IdentWhole(c.in).String(); got != c.line {
+			t.Errorf("%s: IdentWhole(%q) = %q, want %q", c.name, c.in, got, c.line)
+		}
 		if got := Block(c.in).String(); got != c.block {
 			t.Errorf("%s: Block(%q) = %q, want %q", c.name, c.in, got, c.block)
 		}
@@ -100,6 +103,9 @@ func TestControls(t *testing.T) {
 		if got := Ident(c.in).String(); got != c.ident {
 			t.Errorf("%s: Ident(%q) = %q, want %q", c.name, c.in, got, c.ident)
 		}
+		if got := IdentWhole(c.in).String(); got != c.ident {
+			t.Errorf("%s: IdentWhole(%q) = %q, want %q", c.name, c.in, got, c.ident)
+		}
 		if got := Block(c.in).String(); got != c.block {
 			t.Errorf("%s: Block(%q) = %q, want %q", c.name, c.in, got, c.block)
 		}
@@ -113,10 +119,11 @@ func TestN1_AllBidiControlsRemoved(t *testing.T) {
 	for _, r := range bidi {
 		in := "file" + string(r) + "gpj.exe"
 		for name, got := range map[string]string{
-			"Line":     Line(in).String(),
-			"Ident":    Ident(in).String(),
-			"Block":    Block(in).String(),
-			"Outgoing": Outgoing(in),
+			"Line":       Line(in).String(),
+			"Ident":      Ident(in).String(),
+			"IdentWhole": IdentWhole(in).String(),
+			"Block":      Block(in).String(),
+			"Outgoing":   Outgoing(in),
 		} {
 			if got != "filegpj.exe" {
 				t.Errorf("%s(%U) = %q", name, r, got)

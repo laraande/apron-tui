@@ -188,6 +188,9 @@ func (m *Shell) addHistQuery(s string) {
 // useHistory puts text in the input in place of the draft, the cursor at
 // its end (B8). The draft is a new array (insert's rule).
 func (m *Shell) useHistory(text string) {
+	if m.titling() {
+		text = recalledTitle(text) // M3.7a2, B5
+	}
 	m.draft = []rune(text)
 	m.draft = m.draft[:min(len(m.draft), maxDraft)]
 	m.back, m.inTop = 0, 0

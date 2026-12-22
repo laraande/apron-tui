@@ -143,7 +143,7 @@ func (m *Shell) replying() bool {
 
 // replyBarHeight is the rows the reply bar takes: one while replying.
 func (m *Shell) replyBarHeight() int {
-	if m.replying() || m.editing() { // the edit's bar takes the reply bar's place (M3.5a2, B4)
+	if m.replying() || m.asideOpen() { // the edit's or title's bar takes the reply bar's place (M3.5a2, B4; M3.7a2)
 		return 1
 	}
 	return 0

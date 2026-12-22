@@ -76,13 +76,15 @@ func (m *Shell) createCmd(text string, f []string, private bool) tea.Cmd {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	n := client.NewRoom{Private: private, RoomFields: client.RoomFields{Title: &title}}
-	return m.queueCreate(i, n, cmdNote{room: typedName(title), create: true, private: private}, text)
+	cmd, _ := m.queueCreate(i, n, cmdNote{room: typedName(title), create: true, private: private}, text)
+	return cmd
 }
 
-// queueCreate puts the create n of server i into the outbox, for /create,
+// queueCreate puts the create n of server i into the outbox, and says
+// whether it did, for /create,
 // /create-private and /thread: note is its note, whose room is the name its
 // texts say, and text the line.
-func (m *Shell) queueCreate(i int, n client.NewRoom, note cmdNote, text string) tea.Cmd {
+func (m *Shell) queueCreate(i int, n client.NewRoom, note cmdNote, text string) (tea.Cmd, bool) {
 	s := &m.servers[i]
 	// The follow starts at Enter (B4), as /join's: a refusal below leaves
 	// it to joinSettle, which drops it, and the one before ends.
@@ -95,7 +97,7 @@ func (m *Shell) queueCreate(i int, n client.NewRoom, note cmdNote, text string) 
 		key, err = s.session.CreateRoom(n)
 	}
 	if err != nil {
-		return m.sayErr("not sent: " + err.Error())
+		return m.sayErr("not sent: " + err.Error()), false
 	}
 	note.unsaved = !m.joinAccepted(joinWait{ref: m.cur, text: text})
 	f.create, f.key, f.keyed, f.name = true, key, true, note.room.String()
@@ -105,7 +107,7 @@ func (m *Shell) queueCreate(i int, n client.NewRoom, note cmdNote, text string) 
 	s.cmds[key] = note
 	cmd := m.say("creating "+note.room.String()+m.glyphs().ell, stPlain)
 	f.bar = m.notice
-	return cmd
+	return cmd, true
 }
 
 // roomSetDone applies the end of the create or change d of server i (B5,
