@@ -47,26 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### HISTORY.md is edited in each PR, so PRs conflict there
-
-- What hurt: each product PR adds its entry to the same week's section,
-  so two open PRs change neighboring lines. The merge can keep both the
-  old and the new text of one entry with no conflict shown, and the PR
-  pays for one more commit and rebase.
-- Evidence: #549 (2026-12-21): #548 added an entry below the reactions
-  one, and the rebase kept that entry twice; `rebase.py` stopped on it as
-  `changed`, and the history commit was taken out and made again.
-  #556 (2026-12-21): the same, after #558 changed the reactions entry.
-  Hits: 2.
-- Fix sketch (the user agreed to the direction, 2026-12-21): a PR
-  proposes its entry in its description and leaves the file alone; a
-  nightly job, in place of the Monday catch-up, collects the entries,
-  joins those of one feature, checks them against the diffs and keeps
-  one standing PR updated. If one standing PR can't work, weekly. Also
-  changes: pr-ready step 4, HISTORY.md's rules, and CLAUDE.md's commit
-  layout line (the user approves its text).
-- Size: M.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

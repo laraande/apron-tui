@@ -226,6 +226,9 @@ func FuzzRedact(f *testing.F) {
 	for _, s := range secretFrames {
 		f.Add(s)
 	}
+	for _, tc := range redactCases {
+		f.Add(tc.in)
+	}
 	f.Fuzz(func(t *testing.T, in string) {
 		out, err := Redact([]byte(in))
 		if err != nil {
@@ -236,6 +239,9 @@ func FuzzRedact(f *testing.F) {
 		}
 		if bytes.Contains(out, []byte("\n")) {
 			t.Fatalf("Redact(%q) = %q: several lines", in, out)
+		}
+		if leak := redactLeak([]byte(in), out); leak != "" {
+			t.Fatalf("Redact(%q) = %q: a secret shows: %s", in, out, leak)
 		}
 	})
 }

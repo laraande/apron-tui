@@ -97,7 +97,8 @@ commit, `--fill` alone titles the PR with the branch name.
 `tools-session` does both, and hides an entry when an open PR touches
 its files, or when a worktree, a local branch or a branch on origin
 carries its slug (`fix/<slug>`, `chore/<slug>`, `docs/<slug>`, `../apron-tui-<slug>`),
-unless that branch's PR is closed or merged.
+unless that branch's PR is closed or merged. HISTORY.md's standing PR
+(`docs/history-nightly-<date>`, a nightly job's) hides nothing.
 A local worktree is only seen on the machine it's on; a pushed branch
 or a draft PR is seen everywhere. At the end of a session, `handoff`
 pushes the new commits to it.
@@ -301,7 +302,9 @@ Open the PR from your branch; the maintainer merges it. Nobody merges
 their own. The description opens with a plain **Why** and **What this
 PR does**, written for a reader without the project's history (no
 internal labels there; they go in the detail below); the full layout
-is in the `pr-ready` skill, step 5.
+is in the `pr-ready` skill, step 5. Don't add an entry to `HISTORY.md`:
+propose it in the description (the `pr-ready` skill, step 4), and a
+nightly job adds it after the merge.
 
 What CI runs depends on what the PR changes:
 

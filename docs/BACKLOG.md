@@ -787,6 +787,30 @@ lost data, a crash or a stall: the §9.10 list).
   give a URL that runs into an escape the same treatment, in every
   format, the pane and the v view.
 
+### `--debug` logs a secret that a server quotes inside a string
+
+- **Kind:** bug
+- **What goes wrong:** inside a string value, `Redact`
+  (`internal/debuglog/redact.go`) finds a secret only after `token=`,
+  `code=`, `state=` or `code_verifier=` at a word boundary. JSON quoted
+  in a string (`bad params {"token":"..."}`), `access_token=...`,
+  `token%3D...` and `code="..."` are written to `debug.log` in clear.
+  So a server that answers a bad `auth` with an error whose message
+  quotes the request puts the token there. The comment of `Handler`
+  (`internal/debuglog/log.go`) says a diagnostic that quotes a server
+  value cannot leak a secret, which is not true of these forms.
+- **Where seen:** the code review of fix-m2-review-tests (2026-12-22);
+  each form confirmed by a call of `Redact` with a made-up secret. Not
+  seen in use.
+- **Severity:** medium: a token that still works can be left in a log,
+  against the rule that `--debug` logs redact tokens (CLAUDE.md,
+  "Security rules"); it needs `--debug` and a server that quotes the
+  secret, and the file is private (mode 0600).
+- **Fix:** fix lane: widen what `Redact` finds inside a string to these
+  forms, add each to `redactCases` and to `redactLeak`
+  (`internal/debuglog/redactcheck_test.go`), and make `Handler`'s
+  comment and docs/DESIGN.md §9.6 say what is covered.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1656,13 +1680,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     `DiscardSend` of a
     post being sent (outbox.go); a page load whose segment goes during
     its short `retry_after` wait (`loadWait`, paging.go);
-  - `persist`: `TryLock`'s retry when the lock file is removed or
-    replaced between open and lock, the logout race it exists for
-    (private.go);
-  - `debuglog`: `FuzzRedact` checks only that the output is one line of
-    JSON; it should check that every token, code, code_verifier,
-    credential, write_url and state value comes out `[redacted]`, with
-    nested arrays and escaped forms among the seeds;
   - `render`: the STANDARDS wrap property test for `Reactions`
     (parts.go); `FuzzBody` never sets `Edited`, a label, `Notice` or
     `Deleted`, so `addEdited`, the label lines and the tombstone are
@@ -1670,9 +1687,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - `proto`: `FuzzMessageRoundTrip` decodes strictly, so the promise
     that `Body`'s unknown members are written back unchanged is never
     tried on leniently decoded bytes, and it fails there (a lone
-    surrogate in an unknown member does not marshal);
-  - `cmd`: `logout`'s lock race (a sign-in takes the lock after the
-    busy check) and its `servers.toml` failure after the token went.
+    surrogate in an unknown member does not marshal).
 - **Why later:** no failure today; each pins a branch a later change
   could break without a test noticing.
 - **Done when:** each is in and passes; for `proto`, `Body`'s comment

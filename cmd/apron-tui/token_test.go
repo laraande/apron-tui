@@ -9,8 +9,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -578,6 +580,118 @@ func TestLogoutStateWithoutAccountListUnwritable(t *testing.T) {
 	want := "Removed the local state for wss://chat.example/ws; no account or token was stored for it.\n"
 	if stdout != want {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+}
+
+// docs/DESIGN.md §7.5: a sign-in that takes the token lock after logout
+// found it free is told of by store.Remove, and nothing is removed.
+func TestLogoutLockRace(t *testing.T) {
+	const addr = "wss://chat.example/"
+	sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
+	account, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock := filepath.Join(filepath.Dir(path), auth.LockFile)
+	cfg := filepath.Join(t.TempDir(), "cfg")
+
+	// With one processor the sign-in rarely runs between logout's check and
+	// its removal, and can miss for the whole run.
+	procs := runtime.GOMAXPROCS(0)
+	runtime.GOMAXPROCS(max(procs, 2))
+	defer runtime.GOMAXPROCS(procs)
+
+	// The sign-in: it takes and releases the token lock. It opens only a
+	// lock file that is there, as one it created while logout removes the
+	// directory would make that removal fail.
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	defer close(stop)
+	wg.Go(func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			f, err := os.OpenFile(lock, os.O_RDWR, 0)
+			if err == nil {
+				if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
+					time.Sleep(20 * time.Microsecond)
+				}
+				_ = f.Close() // releases the lock
+			}
+			time.Sleep(20 * time.Microsecond)
+		}
+	})
+
+	const (
+		race = "logout: another apron-tui process is signing in to wss://chat.example/; run again, or with --yes\n"
+		busy = "logout: another apron-tui process is signing in to wss://chat.example/; run again with --yes to log out anyway\n"
+		done = "Removed the local token and state for wss://chat.example/.\nThe server was not told: the token stays valid there. To end it, use what the server offers.\n"
+	)
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); {
+		// Put back what a logout that worked removed.
+		if _, err := os.Lstat(path); err != nil {
+			if _, err := persist.EnsureServerDir(sd, addr); err != nil {
+				t.Fatal(err)
+			}
+			for p, b := range map[string][]byte{path: account, lock: nil} {
+				if err := persist.WritePrivate(p, b); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if err := config.WriteServers(cfg, []config.Server{{Address: addr}}); err != nil {
+			t.Fatal(err)
+		}
+		code, stdout, stderr := logoutRun(t, cfg, sd, false, "", addr)
+		switch {
+		case code == 0 && stdout == done && stderr == "":
+		case code == 1 && stdout == "" && stderr == busy:
+		case code == 1 && stdout == "" && stderr == race:
+			if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, account) {
+				t.Errorf("the account file changed: %q %v", got, err)
+			}
+			if c, err := config.Load(cfg); err != nil || len(c.Servers) != 1 {
+				t.Errorf("servers.toml: %+v %v", c, err)
+			}
+			return
+		default:
+			t.Fatalf("exit %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
+		}
+	}
+	t.Fatal("no sign-in took the lock between logout's check and its removal")
+}
+
+// N10: when the account file went but servers.toml can't be changed,
+// logout says both that the token is gone and the error.
+func TestLogoutAccountListUnwritable(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only directory")
+	}
+	const addr = "wss://chat.example/ws"
+	sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	if err := config.WriteServers(cfg, []config.Server{{Address: addr}}); err != nil {
+		t.Fatal(err)
+	}
+	mustChmod(t, cfg, 0o500)
+	restoreMode(t, cfg, 0o700)
+	code, stdout, stderr := logoutRun(t, cfg, sd, false, "", addr)
+	if code != 1 || !strings.Contains(stderr, "logout: could not remove the server from servers.toml: ") {
+		t.Errorf("exit %d: %s", code, stderr)
+	}
+	want := "Removed the local token and state for wss://chat.example/ws.\nThe server was not told: the token stays valid there. To end it, use what the server offers.\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	if _, err := os.Lstat(path); err == nil {
+		t.Error("the account file is still there")
+	}
+	if c, err := config.Load(cfg); err != nil || len(c.Servers) != 1 {
+		t.Errorf("servers.toml: %+v %v", c, err)
 	}
 }
 
