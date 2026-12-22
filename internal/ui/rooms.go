@@ -490,17 +490,25 @@ func (m *Shell) fullName(row sideRow) sanitize.Safe {
 // nameOf is room r of server i's name as fullName draws it, a thread's
 // with its room: also for a copy of r with another title (M3.2a3, B4).
 func (m *Shell) nameOf(i int, r *room, thread bool) sanitize.Safe {
-	g := m.glyphs()
 	if !thread {
-		return r.label(g, false)
+		return r.label(m.glyphs(), false)
 	}
-	p := m.roomOf(roomRef{i, r.parent})
+	return m.threadNames(i, r.parent)(r)
+}
+
+// threadNames is how the threads of room parent of server i are named, each
+// with its room. The room's label is worked out once: a caller that names
+// many threads calls this once for them.
+func (m *Shell) threadNames(i int, parent string) func(*room) sanitize.Safe {
+	g := m.glyphs()
+	p := m.roomOf(roomRef{i, parent})
 	if p == nil {
 		// reorder makes a row a thread only with its parent held; were
 		// the parent gone, the room's own name is drawn.
-		return r.label(g, false)
+		return func(r *room) sanitize.Safe { return r.label(g, false) }
 	}
-	return threadUnder(g, p.label(g, false), r.label(g, true))
+	under := p.label(g, false)
+	return func(r *room) sanitize.Safe { return threadUnder(g, under, r.label(g, true)) }
 }
 
 // minParentW is the least threadUnder cuts the room's part to, in cells.

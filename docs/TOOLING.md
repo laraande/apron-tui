@@ -47,41 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A slice claim that holds a merge ends its run red
-
-- What hurt: the final check of `brief-to-pr` runs `rebase.py --dry-run
-  yes`, which refuses a claim whose pushed commits hold a merge of main
-  or a mockup. The run then spends a fix round on a refusal no fix can
-  clear and returns `red`, and the fold and the tests on each commit
-  are left unchecked.
-- Evidence: #534 (2026-12-21), a claim with its mockup and a merge of
-  main; `make check` was green, and `fold.py rehearse` from the last
-  merge passed by hand. Hits: 1.
-- Fix sketch: when `rebase.py` refuses for that reason, the final check
-  runs `fold.py rehearse` from the branch's last merge instead, and no
-  fix round starts on a refusal.
-- Size: S.
-
-### HISTORY.md is edited in each PR, so PRs conflict there
-
-- What hurt: each product PR adds its entry to the same week's section,
-  so two open PRs change neighboring lines. The merge can keep both the
-  old and the new text of one entry with no conflict shown, and the PR
-  pays for one more commit and rebase.
-- Evidence: #549 (2026-12-21): #548 added an entry below the reactions
-  one, and the rebase kept that entry twice; `rebase.py` stopped on it as
-  `changed`, and the history commit was taken out and made again.
-  #556 (2026-12-21): the same, after #558 changed the reactions entry.
-  Hits: 2.
-- Fix sketch (the user agreed to the direction, 2026-12-21): a PR
-  proposes its entry in its description and leaves the file alone; a
-  nightly job, in place of the Monday catch-up, collects the entries,
-  joins those of one feature, checks them against the diffs and keeps
-  one standing PR updated. If one standing PR can't work, weekly. Also
-  changes: pr-ready step 4, HISTORY.md's rules, and CLAUDE.md's commit
-  layout line (the user approves its text).
-- Size: M.
-
 ### A PLAN row can name a path its commit does not have
 
 - What hurt: `TestDocPathsExist` fails on a commit whose PLAN row names a
@@ -239,11 +204,6 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   2026-12-15: PLAN said #316 before the PR existed). Sketch: a draft PR
   of the brief alone, the red test kept local until pr-ready. Un-parks
   on a second hit or a fix that two sessions take.
-- **protect-paths.py misses Bash writes before a builder's first edit**,
-  so every workflow fixer agent's (the hook's header). Two hits (run
-  wf_a5d283b7-1f4; run wf_8774372c-877, 2026-12-20: the checks' fixer
-  wrote the Makefile and conformance.yml), each caught by the planner's
-  read; un-parks when Now has room.
 - **A merge queue, in an organization.** Needs a GitHub organization;
   un-parks on a red `main` that two PRs broke together.
 - **Trim the per-call context floor (the user decides).** Waits for the
@@ -264,13 +224,6 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   memory index loads too much.
 - **rebase.py reads another branch's ref as the branch on origin.** No
   hit; un-parks on a wrong rebase in a real PR.
-- **check_brief.py passes a backticked test that is not red.** A fix
-  brief's Reproducing test named a passing test in backticks; the
-  check said nothing, and `rebase.py` then refused the branch as
-  `not_red` in pr-ready of #387, and again in pr-ready of #415 (the
-  brief named a passing companion test; a brief commit fixed it;
-  hits: 2). Parked: Now is full; un-parks when Now has room, with
-  check_brief warning that every backticked name there must fail.
 - **A hand-check `post` step can't send markdown.** It posts plain
   text, so a scenario that checks rendered markdown sees the asterisks;
   run wf_073e4024-075 (#418) failed its first hand check on it, and
@@ -339,3 +292,7 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   the run's figure (hits: 1). Sketch: the run reports the transcripts'
   totals, or handoff measures them. Parked: Now is full; un-parks on
   the next cost review that uses a run's figure.
+- **`make conform` can lose its ports twice in a row.** In the
+  fix-debug-quoted-secret run another bind took a port in the first try
+  and in the one retry, so the run went red; a rerun passed (hits: 1).
+  Parked: a rerun is enough; un-parks on a second hit.

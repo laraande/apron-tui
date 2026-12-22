@@ -50,7 +50,8 @@
 //     as RoomList when they change: listings, room_update, rooms learned
 //     from messages, the ready and failed marks, a thread's changed mark.
 //   - notjoined.go: the rooms not joined, kept as the NotJoined snapshot
-//     beside RoomList (its state lives in the sidebar of roomlist.go).
+//     beside RoomList (its state lives in the sidebar of roomlist.go), and
+//     one room's threads not joined, kept as the RoomThreads snapshot.
 //   - relist.go: the relist of one joined room the store dropped past the
 //     room limit. rowless.go: the joined rooms with no row.
 //   - outbox.go: the outbox's types, the write interface and its optional
@@ -71,9 +72,12 @@
 //   - epoch.go: the log epoch, which tells a Read or a mark that its log
 //     or account has gone (N3).
 //   - threadpos.go: a joined thread's position and its "changed" mark.
+//   - cursor.go, cursorsend.go: the read cursor the server sends, and the
+//     one the session sends.
 //   - late.go: the timed-out room requests kept on a connection (N13).
 //   - roomrules.go: RoomRules, the session's room rules for tests that
 //     feed a UI events by hand.
+//   - idle.go: the idle report.
 //   - unread.go, view.go, bell.go, identity.go, users.go, mute.go,
 //     status.go, readlog.go, classify.go: the topics they name.
 //   - bare.go: the bare connection of a page sign-in. wire.go, ws.go: the
@@ -151,13 +155,13 @@
 //
 //   - A mailbox: the method sets a field under a mutex and pokes the loop,
 //     which takes the field when it next runs. Watch and Scrolled
-//     (view.go) keep the latest call; Read (unread.go) the highest id per
-//     room and epoch (a newer epoch's replaces an older one's).
-//     ReadEdited keeps up to 64 ids per room and drops later ones without
-//     a word. MarkRead keeps up to 16 asks, each answered with Marked
-//     (Dropped when the room's epoch or the account changed), and answers
-//     false for an ask it drops (16 already wait, or it names no room and
-//     not All). ReconnectNow pokes only.
+//     (view.go) and SetIdle (idle.go) keep the latest call; Read
+//     (unread.go) the highest id per room and epoch (a newer epoch's
+//     replaces an older one's). ReadEdited keeps up to 64 ids per room and
+//     drops later ones without a word. MarkRead keeps up to 16 asks, each
+//     answered with Marked (Dropped when the room's epoch or the account
+//     changed), and answers false for an ask it drops (16 already wait, or
+//     it names no room and not All). ReconnectNow pokes only.
 //   - The outbox, for every post the user makes: Send, RetrySend and
 //     DiscardSend (outbox.go); the writes beside them, SendCommand,
 //     SetName, JoinRoom, LeaveRoom, CreateRoom, UpdateRoom, AddMember,
@@ -165,7 +169,7 @@
 //     survives a reconnect, and Adopt moves it from a session that has
 //     ended to a new one.
 //   - A queue of functions the loop runs, 16 deep, for one-off asks.
-//     SetMute, SetStatus, Retry, AskCommands and AskNotJoined answer false
-//     when it is full; LoadOlder, LoadNewer and LoadGap drop the ask
+//     SetMute, SetStatus, Retry, AskCommands, AskNotJoined and AskThreads
+//     answer false when it is full; LoadOlder, LoadNewer and LoadGap drop the ask
 //     without a word.
 package client

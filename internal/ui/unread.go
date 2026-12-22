@@ -112,7 +112,8 @@ func (m *Shell) attended() bool {
 // inView reports whether the current room is read as it is drawn: the
 // terminal is attended, the room was chosen, by a key, or by input since
 // it became current on its own (at start, or after the current room went;
-// the M2.2f mockup's decision 4B), and no overlay covers the pane (the
+// the M2.2f mockup's decision 4B) or a sign-in inside the UI returned
+// (M3.9a, B12), and no overlay covers the pane (the
 // switcher and help can cover all of it; found by the code review; the
 // view overlay covers all of it, slice M2.4f2).
 func (m *Shell) inView() bool {
@@ -136,8 +137,61 @@ func (m *Shell) away() string {
 	return ""
 }
 
-// attendTimer is the tick for the next change of attended or away; nil
-// when one is due at that time or sooner, or none is due. Init starts the
+// idleHanded is what a session was last handed of the terminal
+// (reportIdle).
+type idleHanded struct {
+	session        *client.Session
+	idle, focusOut bool
+}
+
+// reportIdle hands each session what the terminal shows of the user, for
+// its idle report (§4.5.3; slice M3.9a): when that changed, and to a
+// session that is new. A key that changes nothing wakes no session. While
+// the editor or a sign-in has the terminal nothing is handed over (B5,
+// B12): no key reaches the UI, so idle_after passing says nothing.
+func (m *Shell) reportIdle() {
+	if m.handovers > 0 || m.lastInput.IsZero() {
+		return
+	}
+	idle := m.clock().Sub(m.lastInput) >= m.idleAfter()
+	for i := range m.servers {
+		s := &m.servers[i]
+		if s.session == nil && m.setIdle == nil {
+			continue
+		}
+		h := idleHanded{s.session, idle, m.focusOut}
+		if s.idle != nil && *s.idle == h {
+			continue
+		}
+		s.idle = &h
+		if m.setIdle != nil {
+			m.setIdle(i, m.lastInput, idle, m.focusOut)
+		} else {
+			s.session.SetIdle(m.lastInput, idle, m.focusOut)
+		}
+	}
+}
+
+// handOver notes that the editor or a sign-in is about to take the
+// terminal: what led here is handed to the sessions first, and nothing more
+// until it returns (B5, B12). Its one return is resumed.
+func (m *Shell) handOver() {
+	m.reportIdle()
+	m.handovers++
+}
+
+// resumed ends one handOver: the return is input, and ends a loss of focus
+// too (B5, B12). Another editor may be about to take the terminal: after it
+// exits, a tick or a server's event can be handled before its return, so
+// nothing is handed over until then.
+func (m *Shell) resumed() {
+	m.handovers = max(m.handovers-1, 0) // tests feed a return with no start
+	m.lastInput, m.focusOut = m.clock(), false
+}
+
+// attendTimer is the tick for the next change of attended or away, or for
+// idle_after, which the idle report needs also while focus is out; nil when
+// one is due at that time or sooner, or none is due. Init starts the
 // ticks: a shell that was not started (the tests) has none, and moves
 // its clock itself.
 func (m *Shell) attendTimer() tea.Cmd {
@@ -150,7 +204,8 @@ func (m *Shell) attendTimer() tea.Cmd {
 		if t := m.focusOutAt.Add(m.awayAfter()); t.After(now) {
 			at = t
 		}
-	} else if t := m.lastInput.Add(m.idleAfter()); t.After(now) {
+	}
+	if t := m.lastInput.Add(m.idleAfter()); t.After(now) && (at.IsZero() || t.Before(at)) {
 		at = t
 	}
 	if at.IsZero() || (!m.tickAt.IsZero() && !at.Before(m.tickAt)) {

@@ -168,6 +168,7 @@ func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.C
 	if run == nil {
 		run = tea.Exec
 	}
+	m.handOver()
 	return run(c, func(err error) tea.Msg {
 		return signInDone{i: i, addr: addr, insecure: insecure, add: add, out: c.Outcome(), err: err}
 	})
@@ -177,6 +178,10 @@ func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.C
 // when it signed in.
 func (m *Shell) signedIn(d signInDone) tea.Cmd {
 	m.signing = false
+	// B12: the return is input, but reads no room: that waits for the
+	// next key, as for a room made current on its own (decision 4B).
+	m.resumed()
+	m.chosen = false
 	o := d.out
 	if d.err != nil && o.User == nil && !o.Cancelled && o.Reason == "" {
 		o.Reason = d.err.Error()
@@ -568,26 +573,28 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 		// stripped there, the edit kept.
 		if e := m.edit; m.draftAt == r && e != nil {
 			if t, ok := strip(e.aside.text); ok {
-				e.aside = draftState{text: t}
+				e.aside = draftState{text: t, reply: keptByCommand(e.aside.reply)}
 				break
 			}
 		} else if d, ok := m.drafts[r]; m.draftAt != r && ok && d.edit != nil {
 			if t, ok := strip(d.edit.aside.text); ok {
-				d.edit.aside = draftState{text: t}
+				d.edit.aside = draftState{text: t, reply: keptByCommand(d.edit.aside.reply)}
 				break
 			}
 		} else if m.draftAt == r {
 			if d, ok := strip(m.draft); ok {
-				// The line ran: it ends the reply (M3.4a1, B4).
-				m.draft, m.back, m.inTop, m.reply = d, 0, 0, nil
+				// The line ran: it ends the reply (M3.4a1, B4), but not a
+				// thread's link (M3.7a4, B4).
+				m.draft, m.back, m.inTop, m.reply = d, 0, 0, keptByCommand(m.reply)
 				break
 			}
 		} else if d, ok := m.drafts[r]; ok {
 			if t, ok := strip(d.text); ok {
 				if len(t) == 0 {
-					delete(m.drafts, r)
+					m.clearParked(r)
 				} else {
-					m.drafts[r] = draftState{t, 0, nil, nil} // the line ran: no reply (M3.4a1, B4)
+					// The line ran: no reply (M3.4a1, B4) but a thread's link.
+					m.drafts[r] = draftState{text: t, reply: keptByCommand(d.reply)}
 				}
 				break
 			}

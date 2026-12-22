@@ -86,6 +86,11 @@ FINAL_RED = {"head": "d" * 40, "green": False,
              "steps": [{"name": "make check", "pass": False, "output": "unused: func helper"},
                        {"name": "rebase.py --dry-run yes", "pass": False,
                         "output": "verdict fail: 1a2b3c feat(client): mention event, go test red"}]}
+# rebase.py refused the branch (exit 2, no verdict): nothing a fixer can clear.
+REFUSED_STEP = {"name": "rebase.py --dry-run yes", "pass": False, "refused": True,
+                "output": "rebase.py: the branch has an upstream (refs/remotes/origin/m3/x)"}
+FINAL_REFUSED = {"head": "d" * 40, "green": False,
+                 "steps": [REFUSED_STEP, {"name": "make check", "pass": True, "output": ""}]}
 FIXED = {"head": HEAD, "nontest_changed": False, "fixed": [], "deferred": [], "dropped": [],
          "nits_fixed": 0, "nits_dropped": 0, "questions": [], "summary": "nothing to fix"}
 
@@ -650,6 +655,58 @@ class BriefToPr(unittest.TestCase):
         p = self.call(out, "final check")["prompt"]
         self.assertIn("--onto " + SLICE_ARGS["base"] + " --dry-run yes --pushed-brief yes", p)
         self.assertNotIn("--no-fetch", p)
+
+    def test_a_slice_claim_rebase_refuses_is_folded_from_origins_head(self):
+        # The run of #534 ended red: origin held the claim's mockup and a
+        # merge of main, which rebase.py refuses, so nothing checked the fold.
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(SLICE_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                   "spec review": NONE, "hand check": HC_GREEN}))
+        p = self.call(out, "final check")["prompt"]
+        wt = SLICE_ARGS["worktree"]
+        self.assertIn("fold.py rehearse --worktree " + wt + ' --base "refs/remotes/origin/$(git -C ' + wt
+                      + ' branch --show-current)"', p)
+        self.assertIn("whose `verdict` is `timeout`", p)  # no commit clears a deadline
+        # The refusals it names are rebase.py's own words.
+        with open(os.path.join(ROOT, ".claude", "scripts", "rebase.py"), encoding="utf-8") as f:
+            script = f.read()
+        for words in ("holds a merge", "holds a built commit"):
+            self.assertIn("`" + words + "`", p)
+            self.assertIn("origin's %s " + words, script)
+        # A fix has no claim on origin.
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": HC_GREEN}))
+        self.assertNotIn("fold.py rehearse", self.call(out, "final check")["prompt"])
+
+    def test_a_refused_fold_starts_no_fix_round(self):
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "final check": FINAL_REFUSED, "hand check": HC_GREEN}))
+        self.assertEqual(self.labels(out)[-3:], ["fix", "final check", "hand check"])
+        r = out["result"]
+        self.assertEqual(r["status"], "built")
+        self.assertEqual(r["final_check"], FINAL_REFUSED)
+        # pr-ready's own fold and mark-ready.sh cover it, as a dead one.
+        self.assertEqual(r["not_run"], ["final check"])
+
+    def test_a_red_step_beside_a_refusal_still_gets_its_fix_round(self):
+        both = dict(FINAL_REFUSED, steps=[REFUSED_STEP, FINAL_RED["steps"][0]])
+        out = self.run_script(FIX_ARGS, final_fixed(**{"final check": [{"__seq": 1}, both, FINAL_REFUSED]}))
+        p = self.call(out, "fix final check")["prompt"]
+        self.assertIn("unused: func helper", p)
+        self.assertNotIn("has an upstream", p)  # the refusal is not the fixer's
+        r = out["result"]
+        self.assertEqual((r["status"], r["not_run"]), ("built", ["final check"]))
+        self.assertIn("hand check", self.labels(out))
+        # Red again beside the refusal: the run ends red.
+        out = self.run_script(FIX_ARGS, final_fixed(**{"final check": both}))
+        r = out["result"]
+        self.assertEqual((r["status"], r["stage"]), ("red", "final check"))
+
+    def test_a_passing_step_marked_refused_hides_no_red(self):
+        odd = dict(FINAL_RED, steps=[dict(REFUSED_STEP, **{"pass": True}), FINAL_RED["steps"][0]])
+        out = self.run_script(FIX_ARGS, final_fixed(**{"final check": [{"__seq": 1}, odd, FINAL_GREEN]}))
+        self.assertIn("fix final check", self.labels(out))
 
     def test_the_final_check_runs_once_after_the_last_fix(self):
         moved = dict(FIXED, nontest_changed=True, head="d" * 40, fixed=["F1"])

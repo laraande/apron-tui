@@ -403,7 +403,14 @@ func (m *Shell) queueLeave(i int, room string, name sanitize.Safe, text string) 
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error())
 	}
-	saved := m.leaveAccepted(roomRef{i, room}, text)
+	ref := roomRef{i, room}
+	saved := m.leaveAccepted(ref, text)
+	// M3.7a4, B4: the room goes, and a thread's link with it.
+	if m.draftAt == ref {
+		m.reply = nil
+	} else {
+		delete(m.drafts, ref)
+	}
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
@@ -421,7 +428,7 @@ func (m *Shell) leaveAccepted(ref roomRef, text string) bool {
 	if m.draftAt == ref {
 		return m.accepted(text)
 	}
-	delete(m.drafts, ref)
+	m.clearParked(ref)
 	k, ok := m.histKeyOf(ref)
 	if !ok {
 		return false

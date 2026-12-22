@@ -187,3 +187,16 @@ func TestN99_MentionAddedBelowRNotCounted(t *testing.T) {
 		t.Errorf("at R 9: %d, %d (the edit's mention)", n, men)
 	}
 }
+
+// M3.8a2 B9: the newest shown message at or below an id.
+func TestNewestAt(t *testing.T) {
+	s := New(Config{History: true})
+	for _, id := range []string{"10", "20", "30"} {
+		s.ApplyMessage([]byte(`{"message_id":"` + id + `","log_id":"` + id + `","room_id":"a","from":{"user_id":"u"},"body":{"text":"x"}}`))
+	}
+	for id, want := range map[LogID]LogID{5: 0, 10: 10, 25: 20, 99: 30} {
+		if got := s.NewestAt("a", id); got != want {
+			t.Errorf("at %d: %d, want %d", id, got, want)
+		}
+	}
+}

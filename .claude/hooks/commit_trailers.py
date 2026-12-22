@@ -47,7 +47,7 @@ def session_links(message):
 FIX = ("The user's instructions forbid them: reword each commit without them, as an amend! commit "
        "that needs no editor (`git commit --allow-empty -m 'amend! <subject>' -m '<new message>'`), "
        "folded by rebase.py, or on a pushed branch whose named commits are not pushed yet "
-       "by `git rebase --autosquash @{u}`; a pushed one: ask the user.")
+       "by `git rebase --autosquash origin/<branch>`; a pushed one: ask the user.")
 
 
 def git(*args, cwd=None):

@@ -1198,9 +1198,10 @@ func TestThreadKeyHelp(t *testing.T) {
 	}
 }
 
-// C20 (B14; N12): a second `t` on the message makes another thread; nothing
-// links either to it.
-func TestN12_ThreadFromMessageNotLinked(t *testing.T) {
+// C1 (M3.7a4, B1, B3; N12): a second `t` on the message makes another thread;
+// nothing is sent before it, and the thread opens replying to the message:
+// its first post is the link.
+func TestN12_ThreadOpensReplying(t *testing.T) {
 	m, s, r := titleShell(Options{}, 100, 30)
 	for range 2 {
 		onBob(m)
@@ -1216,6 +1217,24 @@ func TestN12_ThreadFromMessageNotLinked(t *testing.T) {
 	}
 	if len(s.posts) != 0 || len(s.cmds) != 0 || m.reply != nil {
 		t.Errorf("posts %v, commands %v, reply %v", s.posts, s.cmds, m.reply)
+	}
+	feed(m, roomsPut(0, deployThread, dep2Thread), createEnd(501, "dep", nil), createEnd(502, "dep2", nil), outboxOf())
+	feed(m, replyView(m))
+	if m.cur.id != "dep2" || m.top() != modeInput || len(m.draft) != 0 || len(s.posts) != 0 || len(s.cmds) != 0 {
+		t.Fatalf("view %v, mode %v, draft %q, posts %v", m.cur, m.top(), string(m.draft), s.posts)
+	}
+	if got, want := barRow(m), "↪ reply to Bob: “all quiet on #ops…” (Esc cancels)"; got != want {
+		t.Errorf("bar %q, want %q", got, want)
+	}
+	if !strings.Contains(lastRow(m), "REPLY → Bob") {
+		t.Errorf("badge %q", lastRow(m))
+	}
+	for _, text := range []string{"one", "two"} {
+		keys(m, typed(text)...)
+		keys(m, "enter")
+	}
+	if len(s.posts) != 2 || s.posts[0].ReplyTo != bobID || s.posts[0].RoomID != "dep2" || s.posts[1].ReplyTo != "" {
+		t.Errorf("posts %+v", s.posts)
 	}
 }
 

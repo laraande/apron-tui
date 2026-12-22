@@ -1,6 +1,6 @@
 # M3.7a2 (PR #562): `t` on a message opens the thread title in the input,
-# against aprond. You made #design and bob posted in it. A thread made from
-# a message holds no link to it yet (slice M3.7a4). The thread nests under
+# against aprond. You made #design and bob posted in it. The new thread opens
+# replying to the message (m3.7a4.hc checks that). The thread nests under
 # #design, not #General: the scenario language posts only in rooms it
 # declares. The bar's and title's other states are checked by the tests.
 # Each check is a checkbox of the PR's "Try it by hand".

@@ -195,14 +195,19 @@ the sidebar cursor there, and a second tap signs in to a signed-out server
 the empty input signs in to the first signed-out server).
 
 A tap on a message or an unsent message selects it, and a second tap acts as
-`Enter`. A tap on a gap row or the earlier-messages row selects it and asks
-for its messages, and a second tap asks again, as `Enter` does, while the row
-can load (not the earlier-messages row at the memory limit, nor once a row
-says `not available`). A tap on a failure row (`history unavailable`) selects
-it, for `R` where it offers `R retry`. A tap on a message's reactions shows
-who reacted (the `v` view), a tap on a reply's `↪` quote goes to the quoted
-message, and a tap on `↓ N newer messages` goes to the newest. A tap on the
-input goes back to it.
+`Enter`. A tap on a gap row or the earlier-messages row selects it and asks for
+its messages, and a second tap asks again, as `Enter` does, while the row can
+load (not the earlier-messages row at the memory limit, nor once a row says
+`not available`). A tap on a failure row (`history unavailable`) selects it, for
+`R` where it offers `R retry`. A tap on a message's reactions shows who reacted
+(the `v` view), and a tap on `↓ N newer messages` goes to the newest. A tap on
+the input goes back to it.
+
+A tap on a reply's `↪` quote goes to the quoted message. One in another room you
+have joined is not opened: the bar says `quoted message is in <room>`. It says
+`quoted message not loaded` for one not loaded, one deleted in another room, and
+one in a room you have not joined. A tap on the quote of your own unsent message
+is a tap on that message.
 
 A tap never opens a link. apron-tui takes the mouse, so the terminal's own
 text selection does not work while it does. `Ctrl+Y` (or `/mouse` in the
@@ -261,6 +266,17 @@ under the joined ones after a dim `not joined` heading, with their member
 count when the server sends one: `Enter` on one joins it and opens it, unless
 you type or move to another room first (a join the server never takes says
 `join #ops failed: <why>`). `Esc` or `Ctrl+K` closes it.
+
+The threads you have not joined of the room you are in (from a thread, of
+its room) are listed first under `not joined`, as `#General › Deploy`, or as
+`#Deploy` when you are not in the room; `Enter` joins one and opens it in the
+same way. Until the server answers, the list says `asking for threads…`, or
+shows the last answer for that room if apron-tui still has it. When the server
+gives no list, it says `threads not available: <why>`. Past 500, `and N more
+threads` shows while nothing is typed. The list may leave threads out: a
+server may name only the most recently active ones, and private threads are
+listed only if the server shows them to you. Threads of other rooms are not
+listed.
 
 ### The sidebar cursor
 
@@ -328,7 +344,9 @@ it up, `/join #ops failed: <why>; it is in the input history`. A name with no
 spaces that no room has is joined as a room ID, as typed, and the server says
 whether it has one (`could not join #opps: <why>`); the list of rooms you have
 not joined may be cut short without saying so, so a room it lacks, a thread
-you have not joined among them, is joined by its ID.
+you have not joined among them, is joined by its ID. `/join` does not look
+for a thread by its title: join one from the switcher (`Ctrl+K`, in its
+room), or by its ID.
 
 If you signed in as another account while it waited for the list, nothing is
 queued, a valid ID included, and the bar says `could not look up #ops on
@@ -407,10 +425,23 @@ question about a code block), and a recalled `/thread Deploy` comes in as
 `Deploy`. `Shift+Enter` and `Alt+Enter` do nothing, and `Ctrl+J` does nothing
 or, where the terminal can't tell it from `Enter`, makes the thread.
 
-The new thread does not link to the message yet. A private room's thread has
-only you in it, as with `/thread`. `t` says why when it can't: `can't start a
-thread from a deleted message`, `not sent yet: no thread can start from it`
-and others.
+The new thread opens replying to the message: the badge says `REPLY → <name>`
+and the bar above the input shows its first line, so your first post quotes it,
+which is the thread's link to it. Nothing is posted by itself. `Esc` drops the
+link and keeps your text, `r` on another message replaces it, and a post or a
+`/command` the server runs carries it and ends it. A command apron-tui runs
+itself (`/topic`, `/invite` and the others) leaves it there; `/leave` ends it
+with the thread. A thread that did not open by itself (you typed or switched
+rooms first) has the link when you open it, until you quit. There is no link if
+the message was deleted before `Enter`, or if you had opened the thread yourself
+and had text, a reply, an edit or a title in it before the server confirmed it.
+A private room's thread gets the link only once the server shows it as private,
+and none if the connection is lost before that. If the server refuses a post
+with the link, `e` on the failed row brings the text and the link back.
+
+A private room's thread has only you in it, as with `/thread`. `t` says why when
+it can't: `can't start a thread from a deleted message`,
+`not sent yet: no thread can start from it` and others.
 
 ### Name and topic: `/rename`, `/topic`
 
@@ -564,24 +595,43 @@ apron-tui keeps its own read marks and saves where you read to in each room:
 messages that came while apron-tui was closed count as unread, in rooms with
 history (a thread counts them once you open it), except those before a message
 of yours posted from another client, which count as read. A room it has no
-saved mark for counts what it holds at start as read. Past 4 MiB, the rooms
-with the longest ids lose their saved read position and checkpoint.
+saved mark for, and no position from the server, counts what it holds at
+start as read. Past 4 MiB, the rooms with the longest ids lose their saved
+read position and checkpoint.
+
+What you read on another client, such as the web client, is read here too,
+when the server keeps read positions: the count and the mark clear, and a
+room you are reading keeps its `new messages` rule where it is. That counts
+also while apron-tui was closed or offline. On a new device, the messages
+after the server's position are unread in a room whose position comes before
+its messages have loaded; one that comes later only marks more as read. A
+joined thread you have not opened shows neither a count nor a mark for them
+there: it counts them once you open it. A message that was edited to mention
+you stays unread until you see it here. A thread's `◦` clears when its newest
+change is a message you read elsewhere; an edit, a reaction, or a join or leave
+after that message keeps it.
+
+apron-tui sends the server how far you have read in each room, so that your
+other devices show it read. The server decides who else gets it: some send it
+to everyone in the room. While your status is invisible, nothing is sent.
+There is no setting to turn it off.
 
 Messages that arrive while it runs are unread. On a server with rooms, an edit
 of an older message, or older messages moved into a thread, does not make a
 room unread (on one without, an edit of an older message counts). After a
 restart a room opens with the `new messages` rule where you left off, and
 shows the mark for what came since. A room you are added to while it runs is
-unread in full.
+unread in full, or from the server's position when it has one for you.
 
 A joined thread you have not opened shows a faint `◦` (ASCII `~`) at the end
 of its row, its name not bold, once something new has come in it since you
 last saw it (any new record in it: a message from someone else, a reaction, a
 join or leave, an edit, or messages moved into it), also while apron-tui was
-closed. Your own messages and reactions don't set it. Opening the thread, or
-marking it read, clears it. It shows only when the row has no other mark, in
-the switcher too, rings no bell, and is not counted in `unread elsewhere`. It
-needs a server with history and rooms.
+closed. Your own messages and reactions don't set it. Opening the thread,
+marking it read, or reading its newest message on another client (above)
+clears it. It shows only when the row has no other mark, in the switcher too,
+rings no bell, and is not counted in `unread elsewhere`. It needs a server
+with history and rooms.
 
 When someone edits a message you have read so that it mentions you, the room
 shows the mention again and opens at that message, which stays unread until it
@@ -605,8 +655,9 @@ In selection mode, `m` on a row of messages not loaded (a `not loaded: …` row
 between two parts of a room, the `earlier messages` row at its top, or a
 `history unavailable` row) marks the room read too, so that it does not stay
 unread until every page is loaded, and answers as `/read` does. Either works
-while you are away from the terminal, and is remembered across restarts. They
-are never sent to the server.
+while you are away from the terminal, and is remembered across restarts. The
+lines and the key stay in apron-tui: what the server is told is how far you
+have read, as above.
 
 ### Away and idle
 
@@ -616,8 +667,18 @@ your rooms. The status bar says `away · not marking read · any key` (or `idle
 · ...`); any key, a tap or the wheel, or coming back to the window, ends it,
 also where a tap or the wheel does nothing else.
 
+After `idle_after` without a key or the mouse, apron-tui also tells the server
+that you are idle, so others may see you idle and the server may notify your
+other devices; what ends it on screen ends it there too. You are reported idle
+also while your status is invisible, but not while the editor of the
+Preferences or a sign-in inside apron-tui is open. A connection made while the
+terminal is out of focus is reported idle at once. There is no setting to turn
+it off.
+
 A room that became current without a key (at start, or when the room you were
-in went away) is not marked read until you press one or use the mouse.
+in went away) is not marked read until you press one or use the mouse. The
+same goes for the current room when you come back from a sign-in inside
+apron-tui, also one that failed or that you cancelled.
 
 ### Earlier messages and gaps
 
@@ -751,11 +812,11 @@ name, such as `/se`): the line break then chooses a row and sends nothing.
 In selection mode, `r` on a message makes what you type a reply to it: the
 badge says `REPLY → <name>`, and a dim bar above the input says `↪ reply to
 <name>: “first line…” (Esc cancels)`. `Enter` sends it, with the quoted line
-under it; a `/command` the server runs carries the reply too, and one
-apron-tui runs itself ends it. `Esc` cancels the reply and keeps the text; a
-second `Esc` enters selection mode. The reply stays with the room's draft when
-you switch rooms and back. `r` on a deleted message says `can't reply to a
-deleted message`.
+under it; a `/command` the server runs carries the reply too, and one apron-tui
+runs itself ends it (but not [a new thread's link](#a-thread-from-a-message-t)).
+`Esc` cancels the reply and keeps the text; a second `Esc` enters selection
+mode. The reply stays with the room's draft when you switch rooms and back. `r`
+on a deleted message says `can't reply to a deleted message`.
 
 ### Editing
 
@@ -1129,11 +1190,19 @@ but Rex) get nothing; the marks in the sidebar stay. This is on by default.
 
 If you turn it on (`notify = ["status", "bell"]` in `config.toml`), apron-tui
 rings the terminal's bell for the same messages, unless that room is on screen
-while you use the terminal (while you are away or idle, it rings for the room
-on screen too). What arrived while you were disconnected, and the messages of
-a room you are added to, ring once. It rings at most once a room in 10
-seconds, and once a second overall. Pausing notifications, `dnd`, and mutes
-silence it as they do the record.
+while you use the terminal. It rings for the room on screen too:
+
+- while you are away or idle;
+- while the help, the Preferences, the server panel, the room switcher, the
+  input history or a message viewed as text (`v`) is open;
+- when that room became current without a key, or you came back from a sign-in
+  inside apron-tui (also one that failed or that you cancelled), until you
+  press a key, use the mouse or come back to the window.
+
+What arrived while you were disconnected, and the messages of a room you are
+added to, ring once. It rings at most once a room in 10 seconds, and once a
+second overall. Pausing notifications, `dnd`, and mutes silence it as they do
+the record.
 
 ### Pausing and muting
 

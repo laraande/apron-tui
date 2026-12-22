@@ -1043,6 +1043,109 @@ func TestPostAsMe(t *testing.T) {
 	}
 }
 
+// `read me` reads with the connection `me email` signed in on, up to the
+// newest message or the one named; the newest record of a room may be no
+// message (a leave), so the id comes from its messages. An unknown text
+// and an empty room fail the step.
+func TestReadAsMe(t *testing.T) {
+	var mu sync.Mutex
+	var reads []string
+	addr := fakeServer(t, func(method string, p map[string]any) (any, *apronError) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch method {
+		case "history":
+			if p["room_id"] == "r-empty" {
+				return map[string]any{}, nil
+			}
+			msg := func(id, text string) any {
+				return map[string]any{"message_id": id, "body": map[string]any{"text": text}}
+			}
+			return map[string]any{"latest_log_id": "9", "messages": []any{msg("1", "one"), msg("2", "two"), msg("3", "one"), msg("4", "last")}}, nil
+		case "activity":
+			reads = append(reads, fmt.Sprint(p["room_id"], " ", p["read_message_id"]))
+		}
+		return map[string]any{}, nil
+	})
+	r := newTestRunner(t, &fakeRex{screens: []string{""}})
+	r.address = addr
+	if err := r.do(mustParse(t, "read me ops")[0]); err == nil || !strings.Contains(err.Error(), "needs `me email") {
+		t.Errorf("without me: %v", err)
+	}
+	a, err := connect("me", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.actors["me"], r.meID = a, "u-me"
+	defer r.closeActors()
+	r.rooms["ops"], r.rooms["empty"] = "r-ops", "r-empty"
+	for _, c := range []struct{ line, want string }{
+		{"read me ops", ""},
+		{`read me ops to "two"`, ""},
+		{`read me ops to "one"`, ""},
+		{`read me ops to "three"`, `no message "three"`},
+		{"read me empty", "no message to read"},
+		{"read me lounge", "no room lounge"},
+	} {
+		err := r.do(mustParse(t, c.line)[0])
+		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.line, err, c.want)
+		}
+	}
+	if got := strings.Join(reads, ", "); got != "r-ops 4, r-ops 2, r-ops 3" {
+		t.Errorf("reads: %s", got)
+	}
+}
+
+// `cursor me` waits for the account's own read position to come to the
+// runner's connection; another user's or another room's is not it, and one
+// that moves on within settle fails the step.
+func TestCursorStep(t *testing.T) {
+	addr := fakeServer(t, func(string, map[string]any) (any, *apronError) {
+		msg := func(id, text string) any {
+			return map[string]any{"message_id": id, "body": map[string]any{"text": text}}
+		}
+		return map[string]any{"messages": []any{msg("1", "one"), msg("2", "two")}}, nil
+	})
+	r := newTestRunner(t, &fakeRex{screens: []string{""}})
+	r.address = addr
+	a, err := connect("me", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.userID = "u-me"
+	r.actors["me"], r.meID = a, "u-me"
+	defer r.closeActors()
+	r.rooms["ops"] = "r-ops"
+	got := func(user, room, id string) {
+		a.noteCursor(fmt.Appendf(nil, `{"method":"activity","params":{"room_id":%q,"from":{"user_id":%q},"read_message_id":%q}}`, room, user, id))
+	}
+	step := func(line, want string) {
+		t.Helper()
+		err := r.do(mustParse(t, line)[0])
+		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", line, err, want)
+		}
+	}
+	got("u-bob", "r-ops", "2")
+	got("u-me", "r-other", "2")
+	a.noteCursor([]byte(`{"method":"activity","params":{"room_id":"r-ops","from":{"user_id":"u-me"},"typing":8}}`))
+	step("cursor me ops none", "")
+	step(`cursor me ops at "two"`, `want "2"`)
+	time.AfterFunc(200*time.Millisecond, func() { got("u-me", "r-ops", "1") })
+	step(`cursor me ops at "one"`, "")
+	step("cursor me ops none", `is "1"`)
+	time.AfterFunc(200*time.Millisecond, func() { got("u-me", "r-ops", "2") })
+	step(`cursor me ops at "one"`, `is "2"`)
+	step(`cursor me ops at "three"`, `no message "three"`)
+	step("cursor me lounge none", "no room lounge")
+	// A connection that is gone receives nothing: that is not none.
+	r.rooms["other"] = "r-quiet"
+	step("cursor me other none", "")
+	a.close()
+	step("cursor me other none", "connection")
+}
+
 // `room … by me` makes the room with the client's account, which is in
 // it then: a `post me` there joins nothing.
 func TestRoomByMe(t *testing.T) {

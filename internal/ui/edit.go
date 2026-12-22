@@ -44,6 +44,9 @@ type editDraft struct {
 	// words when it goes (B11).
 	thread bool
 	room   sanitize.Safe
+	// link: the title's message, copied at `t`, which the new thread's
+	// first post replies to (thread.go; M3.7a4, B6).
+	link *replyDraft
 	// closed: Esc, or a key that closes it, had closed the completion popup
 	// of the draft set aside for a title (B6). It is as the draft was at
 	// `t`, also when the title was parked in another room meanwhile.

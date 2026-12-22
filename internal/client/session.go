@@ -83,9 +83,10 @@ type Config struct {
 	// tracked room's R starts there, not at its newest message, when the
 	// cursor is lower, so what came while apron-tui was closed counts as
 	// unread and rings nothing; N96, changed 2026-12-12), saves R as it
-	// moves by a Read or a mark, and copies the entry for the same account
-	// under a new user_id (§5.7 step 1). nil saves nothing (tail and the
-	// other commands).
+	// moves by a Read or a mark, and the read cursor the server sends, also
+	// one below R (§4.5), and copies the entry for the same account under a
+	// new user_id (§5.7 step 1). nil saves nothing (tail and the other
+	// commands).
 	Saved Saved
 	// Checkpoints: emit CheckpointMoved when a tracked room's C moves, so
 	// the caller can save it (docs/DESIGN.md §6.2): tail's file. It only
@@ -182,6 +183,11 @@ type Session struct {
 	// changed it.
 	ob     outbox
 	obPoke chan struct{}
+	// What the UI last said of the terminal (SetIdle, idle.go), and a
+	// poke when it says it.
+	idleMu   sync.Mutex
+	idleIn   idleInput
+	idlePoke chan struct{}
 }
 
 // ReconnectNow ends a Backoff wait at once (docs/DESIGN.md §5.5,
@@ -215,7 +221,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
+	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), rand: rand.Float64}, nil
 }
 
 // SeedRooms gives the session the rooms the sidebar shows, as the RoomList
@@ -262,6 +268,12 @@ func (s *Session) Run(ctx context.Context) error {
 	defer close(s.events)
 	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved, ctx: ctx}}
 	st.side.max, st.side.log = s.cfg.Limits.Rooms, s.log
+	// M3.8a2 B12: what is unsent when the session ends, after saveTaken.
+	defer func() {
+		if ctx.Err() != nil {
+			st.cursorQuit("quit")
+		}
+	}()
 	defer s.saveTaken(st) // before the events close
 	if s.seed != nil {
 		st.side.seed(*s.seed)
@@ -278,6 +290,7 @@ func (s *Session) Run(ctx context.Context) error {
 			l.flushPeople() // a rebuild that waited (people.go)
 		}
 		l.endConnection()
+		st.cursorConnEnded()
 		l.releaseAll(cancel)
 		// Posts written and not answered are unconfirmed (docs/DESIGN.md
 		// §5.5).
@@ -295,6 +308,9 @@ func (s *Session) Run(ctx context.Context) error {
 		// counts the last turn changed.
 		s.sendView(st, func(e Event) { s.emit(ctx, e) }, false)
 		s.syncUnread(st, func(e Event) { s.emit(ctx, e) })
+		if ctx.Err() == nil {
+			s.sendCursors(st, nil) // logs what waits
+		}
 		if ctx.Err() != nil {
 			if !l.connAt.IsZero() {
 				// Ended by the program (Ctrl-C, or the caller stopped it).
@@ -366,6 +382,7 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 				syncStoreView(s.st, s.watchPos()) // a scroll: nothing to send
 			}
 			s.syncUnread(s.st, func(e Event) { s.emit(ctx, e) })
+			s.sendCursors(s.st, nil)
 		case <-ctx.Done():
 			return false
 		}

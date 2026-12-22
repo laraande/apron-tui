@@ -529,31 +529,6 @@ lost data, a crash or a stall: the §9.10 list).
   held is ready when it differs from the queue's room; a fakeserver
   test with B's recovery held back.
 
-### `TestInterruptRouterIgnore` can hang the `cmd/apron-tui` tests
-
-- **Kind:** bug
-- **What goes wrong:** after the end, the test sends two SIGINTs while
-  the editor's ignore is on and calls `undo()` at once
-  (`cmd/apron-tui/signals_test.go`, lines 159 to 166). An unbuffered
-  send returns when `route` has received the signal, before it reads
-  `quiet`, so `route` can see the undo, take the second SIGINT as a
-  kill and return. The send after the undo (line 174) then blocks
-  forever, and the package fails on the 10-minute test timeout with
-  no message of its own.
-- **Where seen:** CI of PR #505, `test (ubuntu-24.04-arm)` under
-  `-race`, 2026-12-20: `TestInterruptRouterIgnore (9m14s)`, the test
-  blocked in `chan send` at `signals_test.go:174`. The branch changed
-  no Go code.
-- **Severity:** low: the app is right (a real SIGINT racing an undo
-  may go either way); a PR's CI goes red with a failure that is not
-  its own.
-- **Fix:** fix lane: make the test wait until `route` has handled the
-  second SIGINT before the undo (a hook in `route`, or a third signal
-  whose handling is seen), and give its later sends a timeout so a
-  stuck `route` fails the test at once; with the race reproduced
-  first (a `runtime.Gosched` or a hook between the receive and the
-  read of `quiet`).
-
 ### A mention typed inside a reference-spelled escape rings unseen
 
 - **Kind:** bug
@@ -1656,13 +1631,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     `DiscardSend` of a
     post being sent (outbox.go); a page load whose segment goes during
     its short `retry_after` wait (`loadWait`, paging.go);
-  - `persist`: `TryLock`'s retry when the lock file is removed or
-    replaced between open and lock, the logout race it exists for
-    (private.go);
-  - `debuglog`: `FuzzRedact` checks only that the output is one line of
-    JSON; it should check that every token, code, code_verifier,
-    credential, write_url and state value comes out `[redacted]`, with
-    nested arrays and escaped forms among the seeds;
   - `render`: the STANDARDS wrap property test for `Reactions`
     (parts.go); `FuzzBody` never sets `Edited`, a label, `Notice` or
     `Deleted`, so `addEdited`, the label lines and the tombstone are
@@ -1670,9 +1638,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - `proto`: `FuzzMessageRoundTrip` decodes strictly, so the promise
     that `Body`'s unknown members are written back unchanged is never
     tried on leniently decoded bytes, and it fails there (a lone
-    surrogate in an unknown member does not marshal);
-  - `cmd`: `logout`'s lock race (a sign-in takes the lock after the
-    busy check) and its `servers.toml` failure after the token went.
+    surrogate in an unknown member does not marshal).
 - **Why later:** no failure today; each pins a branch a later change
   could break without a test noticing.
 - **Done when:** each is in and passes; for `proto`, `Body`'s comment
@@ -1844,28 +1810,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** an author whose ID looks like another user's shows the
   mark in the pane, the quote and the overlay, with a golden each.
 
-### Refactors at the start of three M3 slices
-
-- **Kind:** chore
-- **What:** refactors from the repo health reviews, each the first
-  commit of the M3 slice that needs it (or in its brief), or a PR of
-  its own before that slice. Of the
-  2026-12-15 review's (docs/health/2026-12-15-m2.md), #1 (M3.1b1) and
-  #4 (M3.4a1, #482) are done, and so is the 2026-12-20 review's #4, one
-  box for overlays and popups (fix/one-box-overlays), and its #3, the
-  command row's fallback (M3.7a1); left:
-  - **2026-12-15 #3, M3.9a (the typing line or idle status, whichever
-    is first):** `(*Shell).fitStatus` (statusbar.go, cognitive
-    complexity 63) as a list of parts, each with its text, style, the
-    least it may be cut to and its place in the drop order, and one loop
-    that drops and cuts by that order (DESIGN §8.1's priority order).
-- **Why later:** each is due with the slice that next changes that
-  code, so it is reviewed with a reason to read it; the slice decides
-  the shape (the typing part).
-- **Done when:** `fitStatus` is that list and loop, with the status
-  bar's goldens and tests (narrow widths, ASCII) unchanged; the item
-  goes with it.
-
 ### An edit keeps the characters it did not change
 
 - **Kind:** enhancement
@@ -1948,9 +1892,19 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Kind:** feature
 - **What:** `t` on a message that a thread was already started from makes
   another thread; nothing opens the first one.
-- **Why later:** nothing links a thread to its message until slice M3.7a4
-  (NOTES N12), so this comes after it.
+- **Why later:** nothing in the protocol names a message's thread (NOTES
+  N12): it takes reading what the threads' first posts reply to.
 - **Done when:** `t` on such a message opens its thread, or offers it,
+  with a test.
+
+### Go to a quoted message in another room
+
+- **Kind:** feature
+- **What:** a tap on the quote of a message in another room, such as the one
+  a new thread's first post quotes, only says `quoted message is in <room>`.
+- **Why later:** slice M3.7a4 says where the message is; going there needs
+  its page loaded in that room, and a way back.
+- **Done when:** the tap, or a key, shows the quoted message in its room,
   with a test.
 
 ### Add a private room's members to its new threads

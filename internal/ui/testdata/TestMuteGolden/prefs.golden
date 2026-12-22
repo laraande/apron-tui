@@ -21,7 +21,8 @@
             │     [2mtime such as "30s", at most "24h".[m                                   │            
             │   idle_after     5m                                              [2mdefault[m │            
             │     [2mWithout a key or the mouse for this long, the room on screen is no[m   │            
-            │     [2mlonger marked read. A time such as "5m", at most "24h".[m              │            
+            │     [2mlonger marked read, and others may see you idle. A time such as[m      │            
+            │     [2m"5m", at most "24h".[m                                                 │            
             │                                                                          │            
             │ [1mTyping[m                                                                   │            
             │   return_key     cr                                              [2mdefault[m │            
@@ -33,7 +34,6 @@
             │     [2mHow much the input history (Ctrl+R) keeps of what you sent, in MiB[m   │            
             │     [2macross all rooms, in memory only: a whole number from 0 to 64. 0[m     │            
             │     [2mkeeps none.[m                                                          │            
-            │   up_edits_last  false                                           [2mdefault[m │            
             │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  

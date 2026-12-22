@@ -46,7 +46,7 @@ output to agents and take back only result lines and findings.
   workflow's prompts (`.claude/workflows/`), and scripts' usage text
   and docstrings (`.claude/scripts/guide_dupes.py` lists a rule's
   copies across them, docstrings aside). Never the records
-  (HISTORY.md's past weeks among them):
+  (HISTORY.md's entries among them, not the rules at its top):
   `docs/review/` nits and pattern files, merged briefs,
   `docs/journal/`, `docs/reviews/`, the dated reviews in `docs/health/`,
   `docs/chain/` (the ledger and the archived chain design), merged
@@ -117,8 +117,9 @@ which the planner starts from slice-brief or fix-brief, step 5. The
 run does this skill's step 1 for a `.hc` scenario, steps 2 and 3,
 step 4's re-check and second code review (what they find it leaves
 unfixed, in `left`), and after the last fix a final check (`make
-check`, and `rebase.py --dry-run yes` for the fold and `go test` on
-each commit), in agents. It pushes nothing, rebases nothing and opens
+check`, and `rebase.py --dry-run yes`, or `fold.py rehearse` for a
+claim it refuses, for the fold and `go test` on each commit), in
+agents. It pushes nothing, rebases nothing and opens
 no PR. When it returns `built`, the session that started it hands
 off at once, whatever its context (below), and a fresh session does
 the rest,
@@ -202,8 +203,11 @@ What the run returned says where to start:
      handcheck` (step 1) when a `.hc` file changed since
      `checks.head`. The run's `handcheck`, when there is one, is that
      hand check, run on its `head`: the last fix's. A `final check`
-     in `not_run` needs nothing here: item 6's `rebase.py` and
-     `mark-ready.sh` cover it.
+     in `not_run` (its agent did not return, or the fold was refused
+     or ran out of time: `final_check` says why) is covered by item
+     6's fold and `mark-ready.sh`; only when the refusal was a dirty
+     tree, first see what `git status` lists: a file a fixer forgot to
+     commit is committed, anything else goes to the user.
      Findings are triaged and fixed as step 3 says.
      A code review whose findings say the skill came back with no
      report twice is a tooling hit for `docs/TOOLING.md`, under its
@@ -583,17 +587,18 @@ they are what they are, and other guides point here:
   re-check has not run yet.
 - HISTORY.md, for a product PR and for a change in README.md or the
   user guide (docs/GUIDE.md, docs/COMMANDS.md, docs/CONFIGURATION.md)
-  to how a command, flag or file is used: read the rules in the comment at the
-  top of HISTORY.md and decide from the branch's diff whether the
-  change goes in. If it does, add or update its entry in the current
-  week (Monday, Pacific time; start the week's section if there is
-  none) as the branch's last commit, `docs(history): <what>` (on a
-  pushed branch, a plain commit). Link the PR when it has a number (a
-  slice's or a claim's draft PR); otherwise leave the link out, and
-  the weekly catch-up adds it after the merge. The PR description's
-  line on whether the app changes ends with "HISTORY.md: new entry",
-  "entry updated", or "no entry" and why (tests only, a bug that never
-  reached main).
+  to how a command, flag or file is used: read the rules in the comment
+  at the top of HISTORY.md and decide from the branch's diff whether the
+  change goes in. Don't edit the file: the nightly job adds the entry
+  after the merge. The PR description proposes it, in a paragraph of its
+  own after the line on whether the app changes: `HISTORY.md:`, then the
+  entry as those rules word it, starting with its kind
+  (`HISTORY.md: **Fixed:** ...`), on one unwrapped line, without a link.
+  A PR with two separate changes proposes two, a paragraph each. Write
+  it for this PR's change alone, even when the week has an entry for the
+  same feature: the job joins them. When nothing goes in, the line is
+  `HISTORY.md: no entry` and why (tests only, a bug that never reached
+  main).
 - Fold and rebase with `.claude/scripts/rebase.py` (docs/PROCESS.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
   checks each file's changes and runs `go test` on every commit, and
@@ -608,7 +613,10 @@ they are what they are, and other guides point here:
   the rebase is clean and on the user's go otherwise (docs/PROCESS.md,
   "Rebasing a branch", says what clean means). Any other pushed
   branch: fold only its unpushed commits (`git rebase --autosquash
-  @{u}`), and merge main in only if it conflicts (CONTRIBUTING.md;
+  origin/<branch>` after a `git fetch origin`; a slice's claim has no
+  `@{u}`), for a slice once `fold.py rehearse` from the same base (its
+  usage text; `--deadline 3600`), which tests each commit, gives
+  verdict `ok`, and merge main in only if it conflicts (CONTRIBUTING.md;
   after a merge that touched
   `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
   check` passes); `git log --format=%s origin/main..HEAD`
@@ -648,7 +656,7 @@ they are what they are, and other guides point here:
   before the push, with an `amend!` commit that needs no editor (`git
   commit --allow-empty -m 'amend! <subject>' -m '<new message>'`),
   folded by `rebase.py` on an unpushed branch, or by `git rebase
-  --autosquash @{u}` on a pushed one (as "Fold and rebase" says); a
+  --autosquash origin/<branch>` on a pushed one (as "Fold and rebase" says); a
   commit already pushed: ask the user. A red `make check` ends with
   the path of its kept log, then the failed tests' lines or a line
   saying it found none: quote the path and those lines when you report
@@ -694,10 +702,9 @@ they are what they are, and other guides point here:
     there's none); each deferred finding still gets its full entry
     under Deferred;
   - one line on whether the app changes (and what you'll notice), or
-    "Nothing changes in the app"; when step 4 decided on a HISTORY.md
-    entry (a product PR, a README or user guide change to how something is
-    used),
-    it ends with that result;
+    "Nothing changes in the app"; then, for a PR step 4's HISTORY.md
+    item covers (a product PR, a README or user guide change to how
+    something is used), its `HISTORY.md:` line or lines;
   - **How it was tested**: first a one-line plain summary ("All checks
     pass"), then the detail: each conform mode's result line
     (`13 pass, 0 fail, …`), the coverage lines as the agent returned
@@ -732,7 +739,8 @@ they are what they are, and other guides point here:
     are none.
 - Each item above is a `## ` heading, named as written (`## Why`,
   `## What this PR does`, ..., `## Deferred`), except the line on
-  whether the app changes, a plain line after What this PR does.
+  whether the app changes and the `HISTORY.md:` lines, plain paragraphs
+  after What this PR does, with a blank line between them.
   `/maintain` reads `## Deferred`.
 - No session URLs, no claude.ai artifact links, no § in prose.
 - Write the description to a file in the scratchpad, never in the

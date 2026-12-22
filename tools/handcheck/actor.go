@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
+	"sync"
 	"time"
 )
 
@@ -22,7 +24,13 @@ type actor struct {
 	msgs   chan []byte                       // from read, which runs all the time so pings are answered
 	err    error                             // why msgs closed; read once msgs is closed
 	pause  func(d time.Duration, why string) // waits out a server's retry_after (nil: time.Sleep, silently)
+
+	curMu   sync.Mutex
+	cursors map[cursorKey]string // the last read position received, from read
 }
+
+// cursorKey is whose read position it is, and in which room.
+type cursorKey struct{ user, room string }
 
 // apronError is an error reply (spec 1.1).
 type apronError struct {
@@ -55,7 +63,7 @@ func connect(name, addr string) (*actor, error) {
 // read reads the connection for as long as it is open. A server pings an
 // idle connection and closes it without a pong (aprond: after 30 s and
 // 10 more), and a scenario can wait longer than that between two calls
-// (-step, pause). Notifications are dropped: only replies matter.
+// (-step, pause). Of the notifications only read positions are kept.
 func (a *actor) read() {
 	for {
 		m, err := a.ws.Read(time.Time{})
@@ -69,6 +77,7 @@ func (a *actor) read() {
 			ID string `json:"id"`
 		}
 		if json.Unmarshal(m, &f) != nil || f.ID == "" {
+			a.noteCursor(m)
 			continue
 		}
 		select {
@@ -76,6 +85,38 @@ func (a *actor) read() {
 		default: // a reply to a call that gave up long ago
 		}
 	}
+}
+
+// noteCursor keeps the read position of an activity notification (spec
+// 4.6): the last one received for its user and room.
+func (a *actor) noteCursor(m []byte) {
+	var f struct {
+		Method string `json:"method"`
+		Params struct {
+			RoomID string `json:"room_id"`
+			From   struct {
+				UserID string `json:"user_id"`
+			} `json:"from"`
+			ReadMessageID string `json:"read_message_id"`
+		} `json:"params"`
+	}
+	if json.Unmarshal(m, &f) != nil || f.Method != "activity" || f.Params.ReadMessageID == "" {
+		return
+	}
+	a.curMu.Lock()
+	defer a.curMu.Unlock()
+	if a.cursors == nil {
+		a.cursors = map[cursorKey]string{}
+	}
+	a.cursors[cursorKey{f.Params.From.UserID, f.Params.RoomID}] = f.Params.ReadMessageID
+}
+
+// cursor is the user's own read position in a room, as this connection
+// last received it; "" for none.
+func (a *actor) cursor(room string) string {
+	a.curMu.Lock()
+	defer a.curMu.Unlock()
+	return a.cursors[cursorKey{a.userID, room}]
 }
 
 // call sends a request and waits for its reply, skipping notifications.
@@ -271,6 +312,58 @@ func (a *actor) post(room, text string, mentions ...string) error {
 	}
 	_, err := a.call("message", map[string]any{"room_id": room, "body": body})
 	return err
+}
+
+// readRoom tells the server the user read a room up to its newest message
+// (spec 4.6), or to the newest one whose text is upTo. The id is a
+// message's: the room's latest_log_id may be another record's, such as a
+// leave, which the server refuses. activity is a notification, so a
+// refusal is not seen here: the check after the step is what shows that
+// the read arrived. The call after it, on the same connection, returns
+// once the server has taken it.
+func (a *actor) readRoom(room string, upTo *string) error {
+	id, err := a.messageID(room, upTo)
+	if err != nil {
+		return err
+	}
+	b, err := json.Marshal(map[string]any{"method": "activity", "params": map[string]any{"room_id": room, "read_message_id": id}})
+	if err != nil {
+		return err
+	}
+	if err := a.ws.Write(b); err != nil {
+		return fmt.Errorf("%s: activity: %w", a.name, err)
+	}
+	_, err = a.call("history", map[string]any{"room_id": room, "limit": 100})
+	return err
+}
+
+// messageID is the id of the room's newest message, or of the newest one
+// whose text is text, among its last 100.
+func (a *actor) messageID(room string, text *string) (string, error) {
+	res, err := a.call("history", map[string]any{"room_id": room, "limit": 100})
+	if err != nil {
+		return "", err
+	}
+	var h struct {
+		Messages []struct {
+			MessageID string `json:"message_id"`
+			Body      struct {
+				Text string `json:"text"`
+			} `json:"body"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(res, &h); err != nil {
+		return "", err
+	}
+	for _, m := range slices.Backward(h.Messages) {
+		if text == nil || m.Body.Text == *text {
+			return m.MessageID, nil
+		}
+	}
+	if text != nil {
+		return "", fmt.Errorf("%s: no message %q among the room's last 100", a.name, *text)
+	}
+	return "", fmt.Errorf("%s: the room has no message to read", a.name)
 }
 
 func (a *actor) close() { a.ws.Close() }

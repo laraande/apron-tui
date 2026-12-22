@@ -66,6 +66,9 @@ type sidebar struct {
 	// nj is the rooms not joined (notjoined.go); the hooks below that
 	// empty the sidebar empty it too (slice M3.1d1, B5).
 	nj notJoined
+	// threads is the threads not joined of one room (slice M3.7a3), which
+	// follows the hooks of nj.
+	threads threadList
 	// max is the most rows a room learned without a full listing may
 	// make (the store's room limit; zero: its default), log says when one
 	// is refused, and warned that it did, until a sign-out empties the rows.
@@ -459,7 +462,7 @@ func (sb *sidebar) listing(joined []Room, partial bool) []Room {
 	old := sb.rows
 	sb.rows, sb.listed, sb.dirty = map[string]*RoomRow{}, true, true
 	for _, r := range joined {
-		sb.nj.joined(r.ID)
+		sb.offerGone(r.ID)
 		row := &RoomRow{Room: r}
 		if o := old[r.ID]; o != nil {
 			row.Ready, row.Failed, row.Changed = o.Ready, o.Failed, o.Changed
@@ -475,7 +478,7 @@ func (sb *sidebar) listing(joined []Room, partial bool) []Room {
 // joined).
 func (sb *sidebar) update(joined, updated []Room, left []string) {
 	for _, r := range joined {
-		sb.nj.joined(r.ID) // B5
+		sb.offerGone(r.ID) // B5
 	}
 	inJoined := make(map[string]bool, len(joined))
 	for _, r := range joined {
@@ -544,8 +547,8 @@ func (sb *sidebar) untrackAll() {
 func (sb *sidebar) server(srv *proto.Server) {
 	sb.hasRooms = srv.HasCapability("rooms")
 	if !sb.hasRooms {
-		sb.nj.clear(LostNoRooms) // B5
-		sb.clearDropped()        // N161: no listing names a room now
+		sb.forgetOffers(LostNoRooms) // B5
+		sb.clearDropped()            // N161: no listing names a room now
 	}
 	if !srv.HasCapability("history") {
 		sb.untrackAll()
@@ -562,7 +565,7 @@ func (sb *sidebar) newAccount() {
 		r.Ready, r.Changed = r.Failed, false
 	}
 	sb.dirty = true
-	sb.nj.clear(LostAccount) // B5: another user_id
+	sb.forgetOffers(LostAccount) // B5: another user_id
 	sb.own = nil
 	sb.clearDropped()
 }
@@ -584,11 +587,12 @@ func (sb *sidebar) state(st State) {
 		sb.warned, sb.joinedWarned = false, false
 		sb.own = nil
 		sb.clearDropped()
-		sb.nj.clear(LostSignedOut)
+		sb.forgetOffers(LostSignedOut)
 	default:
 		// A new connection lists again.
 		sb.listed = false
 		sb.nj.endWait() // B5: a connection that ends ends the wait
+		sb.threads.endWait()
 	}
 }
 
@@ -609,12 +613,28 @@ func (sb *sidebar) threadChanged(id string, changed bool) {
 	}
 }
 
+// offerGone takes rooms that are joined out of the listings not joined
+// (B5 of slice M3.1d1, B10 of M3.7a3).
+func (sb *sidebar) offerGone(ids ...string) {
+	sb.nj.joined(ids...)
+	sb.threads.joined(ids...)
+}
+
+// forgetOffers empties both listings (slice M3.1d1, B5; M3.7a3, B8).
+func (sb *sidebar) forgetOffers(why LostWhy) {
+	sb.nj.clear(why)
+	sb.threads.clear(why)
+}
+
 // send sends the rooms as a RoomList when they differ from the last one
 // sent, and then the rooms not joined, so that a room_update joined adds
 // the row before the snapshot drops the room. When nothing changed them
 // since (dirty), it does nothing.
 func (sb *sidebar) send(emit func(Event)) {
-	defer sb.nj.send(emit)
+	defer func() {
+		sb.nj.send(emit)
+		sb.threads.send(emit)
+	}()
 	if !sb.dirty {
 		return
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -386,6 +387,10 @@ func (r *runner) do(s step) error {
 		return r.doRoom(s.args)
 	case "post":
 		return r.doPost(s.args)
+	case "read":
+		return r.doRead(s.args)
+	case "cursor":
+		return r.doCursor(s.args)
 	case "pause":
 		fmt.Fprint(r.out, "  paused — look at the panes, then press Enter ")
 		_, _ = r.in.ReadString('\n') // Enter, or end of input
@@ -706,6 +711,72 @@ func (r *runner) doPost(a []string) error {
 		}
 	}
 	return act.post(id, a[2], mentions...)
+}
+
+// doRead has a user read a room, up to its newest message or the newest
+// one that says a[3]: `read me` is the client's account reading in
+// another client.
+func (r *runner) doRead(a []string) error {
+	act, err := r.actor(a[0])
+	if err != nil {
+		return err
+	}
+	id, ok := r.rooms[a[1]]
+	if !ok {
+		return fmt.Errorf("no room %s (add a room line first)", a[1])
+	}
+	if len(a) == 4 {
+		return act.readRoom(id, &a[3])
+	}
+	return act.readRoom(id, nil)
+}
+
+// doCursor checks the user's own read position in a room as the runner's
+// connection last received it: at the message that says a[3], or none.
+// Either must still hold after settle, so a position sent late fails it,
+// and the connection must then answer a call: one that is gone receives no
+// position, which would pass as none. The answer also comes after every
+// position the server sent before it.
+func (r *runner) doCursor(a []string) error {
+	act, err := r.actor(a[0])
+	if err != nil {
+		return err
+	}
+	room, ok := r.rooms[a[1]]
+	if !ok {
+		return fmt.Errorf("no room %s (add a room line first)", a[1])
+	}
+	want := ""
+	if a[2] == "at" {
+		if want, err = act.messageID(room, &a[3]); err != nil {
+			return err
+		}
+	}
+	end := time.Now().Add(r.timeout + settle)
+	var since time.Time // when it last began to hold
+	for {
+		got, now := act.cursor(room), time.Now()
+		switch {
+		case got != want:
+			since = time.Time{}
+		case since.IsZero():
+			since = now
+		case now.Sub(since) >= settle:
+			// A refusal is an answer too: USER may not be in the room.
+			var refused *apronError
+			if _, err := act.call("history", map[string]any{"room_id": room, "limit": 1}); err != nil && !errors.As(err, &refused) {
+				return fmt.Errorf("%s's connection can't tell the read position in %s: %w", a[0], a[1], err)
+			}
+			if act.cursor(room) == want {
+				return nil
+			}
+			since = time.Time{}
+		}
+		if now.After(end) && since.IsZero() {
+			return fmt.Errorf("%s's read position in %s is %q, want %q (message ids; \"\" is none)", a[0], a[1], got, want)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 // userID is the user id of me (an email account) or of a user.

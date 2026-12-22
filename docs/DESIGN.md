@@ -258,6 +258,17 @@ when `/join` finds no room of the name in the sidebar or the last
 listing (slice M3.1d3, §8.7), and keeps the last snapshot of each
 server.
 
+`RoomThreads` (slice M3.7a3, brief docs/briefs/M3.7a3.md) is the threads
+not joined of one room, a second listing of the same kind beside
+`NotJoined`: the answer to `AskThreads(parent)`, one
+`room_list {parent_room_id, filter:"not_joined", members:true}` with its
+own request and the same wait, hooks and limit. It says its room and
+whether an answer for it is kept. Only records whose `parent_room_id` is
+that room count. One room's threads are kept per server: an ask about
+another room drops them and the ask that waits. The UI asks when the
+switcher opens, for the room `/thread` would use; no `/join` line waits
+for it.
+
 `tail` and `pipe` use the same `client.Session` without `ui`.
 
 ---
@@ -568,6 +579,47 @@ Per room, `R` is my read cursor, a `message_id`:
   `server.ext.settings.read_cursors: false`, it does not (ext_settings).
   `read_message_id` of **other** users is ignored: the client shows no read
   receipts.
+- **The server's cursor** (slice M3.8a1, `docs/briefs/M3.8a1.md`; yours
+  is sent as below). It is your
+  `read_message_id` in an `activity` notification whose `from.user_id`
+  is the current user_id; one under an earlier user_id of the account is
+  not yours (N70).
+  - *Where `R` starts.* Counting starts at the later of the saved cursor
+    and the server's, raised by a newer message of yours that the room
+    holds (N128), also above every message known here (N184: a later
+    message at or below it is then read; a missed one rings nothing, a
+    live one rings as always, D§8.11, heard with `bell` in `notify`,
+    while the default status record counts only unread messages and
+    shows nothing for it); with neither, as below. A direct
+    room starts at the later of its watermark and the server's. A room
+    joined while apron-tui runs starts at the server's when one came
+    after the join, else at 0; it rings once only for what is above its
+    start.
+  - *After the start.* A cursor above `R` moves it, also past gap, older
+    and failure rows (you read those messages elsewhere), and is saved;
+    one at or below `R` is saved when above the saved cursor, and counts
+    again when a direct room becomes tracked. `R` never moves back for
+    it. In the room in view the counts clear and the divider stays. A
+    mention that an edit added at or below `R` (N99) stays until drawn.
+  - *Threads.* The `◦` of a joined thread not opened clears when the
+    cursor is at or above the thread's newest known change, and its `T`
+    moves there and is saved; with an edit or a reaction above the
+    cursor it stays.
+  - *Kept and forgotten.* The last cursor of each room the store holds is
+    kept in memory, across a reconnect. It is forgotten when the room is
+    left or not listed, evicted, dropped or of another account, and when its
+    log starts over (a thread not opened: when a listing shows it). Only a
+    log that starts over forgets the saved cursor too. A tracked room whose
+    log started over drops cursors until `R` has started again. A direct
+    top-level room's restart is not noticed.
+  - *Ignored.* `activity` from a server that does not list it (N181); one
+    for a room not held, or not joined on a server with `rooms` (N182);
+    one with no `room_id`, no `from` (N183), or a `read_message_id` that
+    is no valid ID; other users' cursors, and `typing` (slice M3.9b).
+    Paging back for the count (D§6.4 step 7) is not shortened by a cursor.
+  - *Log.* `reads.log` has a `cursor-received` line for each cursor
+    that differs from the last one of its room, and for a dropped one
+    that comes again and is applied.
 - **What moves `R`.** While the room is in view and the terminal is
   **attended**, `R` advances to the room's newest message once any row of
   it is drawn in the viewport, as the web client does (N97; the M2.2f
@@ -593,8 +645,60 @@ Per room, `R` is my read cursor, a `message_id`:
   moves to the newest message as usual, when it is drawn (V-UX-5). A room
   whose `R` is 0 (one joined while apron-tui runs, below) is never held:
   there is no message at `R`, and drawing its newest message reads it,
-  as the web client does. The session then sends
-  `activity {room_id, read_message_id}`, at most once a second.
+  as the web client does.
+- **The cursor sent** (slice M3.8a2, `docs/briefs/M3.8a2.md`). The
+  session sends `activity {room_id, read_message_id}`.
+  - *What.* Only what was read here: a read by viewing, `/read`,
+    `/read all` and `m`, never a position the client assumed. `/read` and
+    `/read all` send and save the newest message held, also with nothing
+    unread, never an `R` that names no message. Nothing is sent for a
+    room not held, or not joined on a server with `rooms` (N182). The id
+    is a message of the room: for one moved away since, the newest held
+    below it, and with none nothing; for one not held and above all that
+    are, the newest held (in a room that holds none, as it is).
+  - *A thread not opened* (any room that is not tracked, on a server with
+    `rooms` and `history`) may hold no message, or only older ones: what
+    is held says nothing of what was read. A mark sends it only up to a
+    message held, and with none sends nothing, but saves the newest
+    position known of it, which the mark covers, so that it opens as
+    read, also after a restart. While its `R` is kept, that position is
+    not sent in the same run, also where the server reports an older
+    cursor: what was read here, or saved before the mark, goes then.
+    After a restart it goes as any saved cursor. An id not held in such a
+    thread goes as it is. It may name no message (a reaction's or a
+    join's position), and the server need not say that it refused it: once
+    the thread has loaded and its newest message lies below that id, the
+    id counts as not sent, so that a read of that message goes, unless
+    the server's own cursor is at or past it. Until then a read at or
+    below that id waits.
+  - *When.* The first of a room at once, then at most one per room per
+    second, the newest; in all rooms at most 20 a second, the room in
+    view first, then by room id. Only on a live connection, to a server
+    that lists `activity`, and not with `ext:settings` and
+    `server.ext.settings.read_cursors: false`. Nothing is sent while your
+    status is `invisible` or `invisible` is asked for and not answered
+    (N185), nor within an id-less `retry_after`. In a room whose history
+    failed to load, a read by viewing waits for the recovery (N122);
+    `/read` and `m` go at once.
+  - *The saved cursor.* Where the server reports an older one than what
+    was read here or saved, that goes, once the room has loaded: after a
+    reconnect and at the next start. A room it reports none for is sent
+    at the next read of a newer message, or `/read`.
+  - *Not twice.* Nothing at or below the server's cursor, and one id at
+    most once per room on a connection (a new user_id of the account
+    counts as a new connection, N70). While the room's `R` is kept, a
+    read here never sends an id below one sent before, also on an earlier
+    connection (§4.6), only the saved cursor where the server reports an
+    older one. What was sent is not known after a restart, a sign-in
+    again, or a leave and a rejoin: `/read` may then send an id below one
+    sent before. A quit does not wait.
+  - *Kept and forgotten.* What is unsent and sent goes with the room's
+    `R`, and stays across a reconnect (limits table, D§4.6).
+  - *Log.* `reads.log` has `cursor-sent` (`why`: view, mark, behind) and
+    `cursor-not-sent` with the reason, one line per held read. One that
+    only waits for its second, for the 20 a second or for its room to
+    load, and one forgotten with its room, have none. Nothing on screen
+    says it.
 - **The log epoch (N3).** A Read or a mark is made from message ids the UI
   has drawn, and the session applies it at its next turn, so it must be
   told apart from one made from a log or an account that has gone. Each
@@ -643,7 +747,8 @@ Per room, `R` is my read cursor, a `message_id`:
   that the client holds: threads, muted and direct rooms too; a room
   still recovering is marked up to what it holds, one holding no message
   is left (a room joined while apron-tui runs, until its first load
-  ends: its first recovery starts it at `R` 0, N96). The status bar
+  ends: its first recovery starts it at `R` 0, N96), but for a thread
+  not opened ("The cursor sent", above). The status bar
   says `marked read`, `marked read: 3 rooms on <server>` (the server
   named as its sidebar heading names it; `1 room`; only the rooms that
   showed a mark, an unread count or an edited mention, are counted: a
@@ -654,17 +759,19 @@ Per room, `R` is my read cursor, a `message_id`:
   the input history); when the session is too busy to take the ask,
   `not marked: too busy; mark it again` (above, at the epoch). Marking
   read was asked for, so it works whether or not the terminal is
-  attended; the new `R` is saved (state.json) and logged (`reads.log`,
-  why `mark`) as any read (slice M2.4b, `docs/briefs/M2.4b.md`).
+  attended. What it saves (state.json) is the newest message held, or
+  what it covers of a thread not opened, not always the new `R` ("The
+  cursor sent", above); a moved `R` is logged (`reads.log`, why `mark`)
+  as any read (slice M2.4b, `docs/briefs/M2.4b.md`).
   Without this, a room that was skipped past its cap would stay unread
   until every page was loaded.
 - When no `R` is known for a room (a new account, and a server that keeps no
   cursors), there is nothing to hold back: the first attended view of the
-  room's newest message sets `R`. Until M3.x reads the server's cursor, no
-  room has an `R` from the server at start (N96): a tracked room's `R`
-  starts at the cursor the last run saved when that is below its newest
-  message (below), and otherwise what it holds after its first recovery
-  of the process counts as read, so `R` starts at its newest message; a
+  room's newest message sets `R`. Without the server's cursor (above),
+  a tracked room's `R` starts at the cursor the last run saved when that
+  is below its newest message (below, N96), and otherwise what it holds
+  after its first recovery of the process counts as read, so `R` starts
+  at its newest message; a
   direct room starts at its watermark (fix-thread-edit-unread): the
   newest position known when the session first sees it (its
   `latest_log_id`, or the newest message held when that is greater), fixed
@@ -673,7 +780,8 @@ Per room, `R` is my read cursor, a `message_id`:
   record has named yet (moved snapshots in its parent's history) takes
   its mark at its first counted change, the newest message held; its
   record, when it comes, takes the mark again from `latest_log_id`. On a
-  server without `rooms` no record names a room: there it starts at 0. A top-level room you join while apron-tui runs (a
+  server without `rooms` no record names a room: there it starts at 0.
+  A top-level room you join while apron-tui runs (a
   membership change, or a later listing that names a room the account's
   listings and joins have not named, as after a reconnect) starts at `R`
   0: all it holds counts as unread. The session saves `R` (state.json's
@@ -697,7 +805,8 @@ Per room, `R` is my read cursor, a `message_id`:
 - **A room made current without a key** (the first row at start, the last
   run's room, or the first row after the current room went) is not in view
   until a key, a click, or a FocusIn (the M2.2f mockup's decision 4B):
-  nobody chose it.
+  nobody chose it. Nor is the current room after a sign-in inside the UI
+  returns, signed in or not (slice M3.9a, docs/briefs/M3.9a.md, B12).
 - **Attended** (UX-6, V-UX-6). The client cannot see the user. It uses the two
   signals that a terminal can give, and both must hold:
   1. **Focus.** No FocusOut event since the last input or FocusIn. Focus
@@ -705,7 +814,10 @@ Per room, `R` is my read cursor, a `message_id`:
      terminal that never sent a focus event counts as focused.
   2. **Recent input.** A key, mouse, or paste event, or a FocusIn, within the
      last 5 minutes (`idle_after = "5m"` in config.toml). This is the idle
-     timer of D§8.9, with the same setting.
+     timer of D§8.9, with the same setting. The server is told only when that
+     time passes: losing focus alone is not reported, except on a connection
+     that signs in while focus is out, which is told at once (D§8.9; slice
+     M3.9a, docs/briefs/M3.9a.md, B1 and B3).
 
   The status bar says so (D§8.1): `away · not marking read · any key` once
   focus has been out for `away_after` (`"10s"`), `idle · ...` after
@@ -876,6 +988,8 @@ inside a segment (N37).
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. | `ui.maxNotices`, `ui.logMax` | `TestPaneNotices`, `TestServerLogRing` |
 | Typing entries per room | 50 | Further ones ignored. | (planned) | (planned) |
 | Muted rooms (`status` mutes of one connection) | the room limit above; 1 MiB of room ids together | A mute of a room not yet muted is not kept past either, and one line is logged (`muted rooms reached the limit; later rooms' mutes are not kept`) until the mutes are dropped (§4.5.4, N159). A change to a muted room and every unmute still apply. A `room_id` that is not a valid room id (§2.4) is ignored. | `client.maxMuteIDBytes`, `store.Limits.Rooms` | `TestStatusMutedRoomIDBytesCapped`, `TestStatusMutedRoomsCapped` |
+| Read cursors the server sent, kept (D§4.5, slice M3.8a1) | one per room the store holds (the room limit above) | A cursor for a room the store does not hold is ignored; a room's goes when the store drops it. | `store.Limits.Rooms` | `TestServerCursorsBounded` |
+| Read cursors unsent and sent, kept (D§4.5, slice M3.8a2) | one per room the store holds (the room limit above), and at most 20 send times | Nothing is kept for a room not held, nor, once the session is live, unsent for one not joined; a room's goes with its `R`. | `store.Limits.Rooms`, `client.cursorBurst` | `TestCursorSendBounded` |
 | Moved messages remembered by `Trim` (D§4.4) | 10 000 | Oldest forgotten. | `store.Limits.Moved` | `TestMovedRememberedBounded` |
 | Recovery buffer per room | 10 000 records | D§6.3 | `client.BufferMax` | `TestVP4_OverflowRestartsAboveDropped` |
 | `append` text shown per embed | 256 KiB | The start is cut and marked `[truncated]` (D§8.10). | (planned) | (planned) |
@@ -888,7 +1002,7 @@ inside a segment (N37).
 | Earlier `user_id`s linked to one kept user (N87) | 64 | A further one is not linked: it keeps the name it has, without the account's later renames. | `client.maxOldIDs` | `TestKeptUsersOldIDPastBoundLeavesEarlierAccount` |
 | A token read by `--token-stdin` | 16 KiB | Refused: `the token is too long`. | `apron-tui.maxToken` | `TestReadTokenAtLimit`, `TestTailTokenFlagErrors` |
 | The draft | 256 Ki runes (so up to 1 MiB of UTF-8) | Typed or pasted text past it is cut, and the status bar says `the input holds at most 256 KiB: the rest was left out`. A completion that would pass it inserts nothing and says nothing. Loading a message to edit is refused (`too long to edit here`), and so is putting a failed post or a saved edit back (`no room in the input for it: x discards it`). A recalled history entry is cut, with no message (D§8.7). | `ui.maxDraft` | `TestPasteCutSaysSo` |
-| Rooms not joined, listed for `/join` | 500 | `NotJoined.More` counts the rest; only the kept records are read in full. | `client.MaxNotJoined` | `TestNotJoinedCap` |
+| Rooms not joined, listed for `/join` and the switcher; a room's threads not joined, listed for the switcher (M3.7a3, docs/briefs/M3.7a3.md) | 500 each | `NotJoined.More` counts the rest; only the kept records are read in full. | `client.MaxNotJoined` | `TestNotJoinedCap`, `TestNotJoinedThreadsParse`, `TestSwitchThreadsBound` |
 | Timed-out room requests of one connection | 64 | The oldest is forgotten (N13, D§6.5). | `client.MaxLate` | `TestN13_TimedOutRequestsBounded` |
 | One-room relists waiting for a free slot | 64 rooms (four in flight) | A further ask is dropped and logged at debug level (`one-room relist dropped: too many wait`); one room asked twice is one request (D§5.3 "A relist of one room"). | `client.relistQueueMax`, `client.relistSlots` | `TestRoomListRelistSlotsAndQueue` |
 | Rooms waiting on one pending relist | 64 | The thread is applied alone, forced, as a failed parent step does. | `client.relistWaiterMax` | `TestRoomListRelistWaitersAreBounded` |
@@ -1042,7 +1156,9 @@ Three additions to the state:
      different one is an identity change (D§5.7);
    - drop kept statuses and mutes (§4.5.4); apply the `user` and `status`
      frames that follow;
-   - if nobody attends the terminal, send `status {idle: secs}` now (§4.5.3).
+   - with `status`, if nobody attends the terminal (focus out, or
+     `idle_after` passed), send `status {idle: secs}` now, before the listing
+     (§4.5.3; slice M3.9a, docs/briefs/M3.9a.md, B3).
 6. **List.** With `rooms`: `room_list {filter:"joined", members:true}`. The
    result is a full listing: rooms kept from an earlier connection that are not
    in `joined` are removed, with their buffers. Then recovery starts (D§6).
@@ -1173,6 +1289,12 @@ told). They are never queued or retried: mutes and
 statuses come back with each sign-in (§4.5.4), a timed mute sent late
 would end at another time, and idle belongs to one connection (§4.5.3).
 They do not count in `2 unsent`, and quitting does not ask about them.
+The idle report differs in two ways (slice M3.9a, docs/briefs/M3.9a.md;
+D§8.9). It does not wait for the server to be live: it goes once signed
+in, before the listing and while rooms are listed or recover (B3, B9).
+And refused with `retry_after`, the state it then has is sent after the
+wait (B6), since a lost `idle: false` would leave others seeing you idle
+while you type; with the same params it keeps its request `id` (§1.2).
 
 Each entry records the `user_id` it was made under, its request `id`, and when
 its frame was **written** to a socket, if ever.
@@ -1796,21 +1918,25 @@ D§7.7.
   `CopyUser`; the client imports no `persist`). The UI owns only
   `active_room`. The UI learns a room's saved `read`, which places its
   divider, from the room's `Unread` event.
-- **When it advances:** the session saves `R` as it moves by a Read or a
-  mark, and as the UI draws a room's newest message while `R` is there
-  already; it never lowers a saved `read`. A room whose log started over
-  (N3) forgets its `read`. The UI saves `active_room` once the user moves.
-  Since M3.1a the session also saves a tracked room's `checkpoint` each
-  time `C` moves (a thread's `T`: below and D§6.4 "Threads"), never once
-  its context is done (I3). After a capped recovery `C` is past the gap
-  it left (D§6.4 step 5), so the saved `C` is no gap-free position and is
-  never used as one: only as a thread's `T`, and in the reset check
-  (below). It forgets
-  the `checkpoint` when the room is left, when a full listing no longer
-  names it (a room left while apron-tui was closed too), or when its log
-  started over (N3); the `read` stays. In the UI `C0` is never a resume
-  point (below). A guest that is new on every connection saves nothing
-  (as `tail`, N68). What `read` is kept for, and its limits: N101.
+- **When it advances:** the session saves `R` as it moves by a Read, and as
+  the UI draws a room's newest message while `R` is there already; at a mark
+  the newest message held, also when `R` does not move, never an `R` that
+  names no message, but in a thread not opened the newest position known,
+  which the mark covers (D§4.5, slice M3.8a2); and the server's read cursor as
+  it comes, also one below `R` (D§4.5, slice M3.8a1). It never lowers a saved
+  `read`. A room whose log started over (N3) forgets its `read`. The UI saves
+  `active_room` once the user moves. Since M3.1a the session also saves a
+  tracked room's `checkpoint` each time `C` moves (a thread's `T`: below and
+  D§6.4 "Threads"), never once its context is done (I3). After a capped
+  recovery `C` is past the gap it left (D§6.4 step 5), so the saved `C` is no
+  gap-free position and is never used as one: only as a thread's `T`, and in
+  the reset check (below). It forgets the `checkpoint` when the room is left,
+  when a full listing no longer names it (a room left while apron-tui was
+  closed too), or when its log started over (N3). The `read` stays when the
+  room is left or not listed, and goes when the log started over, for a thread
+  not opened too. In the UI `C0` is never a resume point (below). A guest that
+  is new on every connection saves nothing (as `tail`, N68). What `read` is
+  kept for, and its limits: N101.
 - **When it is written:** the command's store marks the file dirty at each
   change and writes it at most every 2 s, and on exit, after the sessions
   have stopped (a Read not yet applied is saved then). The writes run on a
@@ -2146,18 +2272,20 @@ it"):
   opened) takes its newest known position when first seen as its `T`, and
   saves it: only what comes after marks it (B4, N140). The mark goes, and
   `T` moves to the thread's newest known position and is saved, when a
-  mark read covers it (`m`, `/read`, `/read all`; B5, N140). An opened
-  thread is tracked, so it has no mark, and its `T` is its `C`, saved as
-  its records come (never from a head its recovery has not reached, I3; a
-  mark read leaves it to them).
+  mark read covers it (`m`, `/read`, `/read all`; B5, N140), or when the
+  server's read cursor is at or above that position (D§4.5, slice
+  M3.8a1). An opened thread is tracked, so it has no mark, and its `T` is
+  its `C`, saved as its records come (never from a head its recovery has
+  not reached, I3; a mark read leaves it to them).
   Your own message, when nothing unseen lies before it, moves `T` to it,
   so the listing that later carries it as `latest_log_id` marks nothing;
   after news it marks nothing new, but a mark read moves `T` past it.
   A thread whose log started over (N3) takes its first position again:
   when a listing's or a join's `latest_log_id` (the log's greatest, §4.2.1)
   is below the saved `T`, whatever the process saw before; an `updated`
-  record's (§4.2.3: from its last record change) keeps `T`. An opened
-  thread's restart is found by its recovery.
+  record's (§4.2.3: from its last record change) keeps `T`. Its saved
+  `read` is forgotten too (D§4.5, slice M3.8a1). An opened thread's
+  restart is found by its recovery.
 - Opening a thread runs `Recover`: in the UI, the pane watching a joined
   thread opens it. Its checkpoint is `T`, persisted like `C`. Its H is the
   greater of the frame's `latest_log_id` and the newest record that came
@@ -2171,8 +2299,11 @@ it"):
   process, including `pending` after a disconnect. (The fixture profile allows
   this: a client "MAY start that load by itself".)
 - A thread of a joined room that I did not join arrives through
-  `room_update.updated` (§4.2.3). Its record installs at once. It is listed in
-  the switcher under its parent, marked "not joined". It is not in the sidebar.
+  `room_update.updated` (§4.2.3). Its record installs at once. It is not in
+  the sidebar. The switcher does not list it from there: it asks
+  `room_list {parent_room_id, filter:"not_joined"}` for the room in view
+  and lists that answer under `not joined` (slice M3.7a3,
+  docs/briefs/M3.7a3.md, D§8.4).
 
 **Leaving** (`room_update.left`, §4.2.3; P-m9): stop the room's recovery, drop
 its buffer and requests, remove it from the sidebar, and forget its messages,
@@ -2324,7 +2455,7 @@ fixture that depends on one of these is skipped in the test, with this reason
 
 | Profile | apron-tui | Why | Fixtures affected |
 |---|---|---|---|
-| `auth`, the listing, and the resumes are sent back to back | Waits for the `auth` result, then lists, then recovers | A simple `denied` path; one identity check before any listing (D§5.7) | `auth-barrier`, `reconnect-history`, `room-list-delta` |
+| `auth`, the listing, and the resumes are sent back to back | Waits for the `auth` result, then lists, then recovers | A simple `denied` path; one identity check before any listing (D§5.7) | `auth-barrier`, `reconnect-history`, `room-list-delta`, `sign-in` |
 | The listing uses `latest_log_id` on a token resume | Always a full listing | A server may ignore the filter | `room-list-delta` |
 | Overtaken, or a floor past `C`: rebuild by paging forward from `F` | Clear, then load the newest page; older pages on demand | No page cap could hold otherwise; §4.3.5 allows either start without a checkpoint (N20) | `history-boundaries` (case `overtaken-checkpoint` of `history.json` is checked for the clear and the new floor, not for `rebuild_from`) |
 | After a failure, the next room record frame rebuilds | Resumes from `C`, which includes the pages applied before the failure (I2d, N67) | `C` is still a true checkpoint (I1), so nothing needs to be fetched twice | `history-recovery-failure` |
@@ -2354,18 +2485,24 @@ in `TestReconnectHistoryOurOrder`, and `core-session` waits for typing
 and the notices state); the saves,
 `react`, room operations, `command`, `loadRoom` and `loadOlder` (slice
 M3.7a1, docs/briefs/M3.7a1.md), and the
-`users` and `members` state (M3); `status` (its idle cases in M3, with the idle report), `mute`, and `seen` (M4). A
+`users` and `members` state (M3); `status` (its idle cases run since slice
+M3.9a, docs/briefs/M3.9a.md), `mute`, and `seen` (M4). A
 fixture that needs nothing missing but is skipped, or one that is skipped
 without a reason, fails the test.
 
-Five of the 21 session fixtures are skipped for these reasons (`auth-barrier`,
-`reconnect-history`, `room-list-delta`, `history-boundaries`,
-`history-recovery-failure`). So that a skip drops no coverage, the assertions
-of each that do not depend on the deviation are ported to `fakeserver`
-scripts (V-P-10). In particular `reconnect-history` is the shared test of a
-new guest identity after a reconnect with a full listing (P-M4, P-M5): its
-identity, listing, and checkpoint assertions run as a fakeserver scenario in
-M2, with our frame order.
+Seven of the 21 session fixtures are skipped for a deviation in the table
+above (`auth-barrier`, `reconnect-history`, `room-list-delta`,
+`history-boundaries`, `history-recovery-failure`, `request-errors`,
+`sign-in`). So that a skip drops no coverage, the assertions of each that do
+not depend on the deviation are ported to `fakeserver` scripts (V-P-10). In
+particular `reconnect-history` is the shared test of a new guest identity
+after a reconnect with a full listing (P-M4, P-M5): its identity, listing, and
+checkpoint assertions run as a fakeserver scenario in M2, with our frame
+order. `request-errors` runs its sends and its edit as
+`TestRequestErrorsSends`. `sign-in` runs in our order as `TestSignInOurOrder`,
+without the `status`, `avatar` and `roles` of a user: M4, which keeps them for
+the member list, adds them to that test (dropped at each sign-in, §4.5.4; a
+complete `you` replaces them, §3.3).
 
 ---
 
@@ -3167,10 +3304,14 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     above (B2), and from above at the memory limit too (N152). The reactions
     row opens the `v` view with the blank line above who reacted as its first
     row, or its last page when what follows is shorter (B3). A quote whose
-    message the pane does not hold selects the reply and says `quoted message
-    not loaded`, asking for nothing. The divider and blank rows do nothing,
-    as do the rule, the status bar and the header without a sidebar. A state
-    row the selection does not stop on is left alone.
+    message the pane does not hold selects the reply and says
+    `quoted message not loaded`, asking for nothing; one held, not deleted, in
+    another room that is held says `quoted message is in <room>`, the sidebar's
+    full name (slice M3.7a4, `docs/briefs/M3.7a4.md`, B9). An unsent post's
+    quote is part of its row: a tap there selects the row and says nothing. The
+    divider and blank rows do nothing, as do the rule, the status bar and the
+    header without a sidebar. A state row the selection does not stop on is left
+    alone.
   - Taps and the wheel do nothing on the welcome screen, a terminal too
     small, under a question, and under help, Preferences, the switcher,
     the history popup or a menu; capture still follows the setting
@@ -3207,7 +3348,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Mode | Badge | Enters by | Leaves by | Notes |
 |---|---|---|---|---|
 | Input | `INSERT` | default | - | The draft is per room. |
-| Reply | `REPLY → alice` | `r` in selection, on a message of the room (not a tombstone) | `Esc` (cancels the reply, keeps the text, stays in the input; a second `Esc` is selection mode), Enter (sends) | A dim bar above the input: `↪ reply to alice: “first line…” (Esc cancels)` (`…` when the message has more) (`message unavailable` for a deleted target). The reply is the room's draft's: it stays when you switch rooms and back, and a line the client takes (a post, a command) ends it; one it refuses keeps it. Built in M3.4a1 (`docs/briefs/M3.4a1.md`). |
+| Reply | `REPLY → alice` | `r` in selection, on a message of the room (not a tombstone) | `Esc` (cancels the reply, keeps the text, stays in the input; a second `Esc` is selection mode), Enter (sends) | A dim bar above the input: `↪ reply to alice: “first line…” (Esc cancels)` (`…` when the message has more) (`message unavailable` for a deleted target). The reply is the room's draft's: it stays when you switch rooms and back, and a line the client takes (a post, a command) ends it; one it refuses keeps it. Built in M3.4a1 (`docs/briefs/M3.4a1.md`). A thread made by `t` opens with its input replying to the message it started from, the thread's link (N12): a command apron-tui runs itself leaves that reply, `/leave` aside, while a post and a server's command carry it and end it (slice M3.7a4, `docs/briefs/M3.7a4.md`). |
 | Edit | `EDIT` | `e` in selection, on your own message | `Esc` (cancels; the draft and its reply come back, the input in `INSERT`), Enter (saves, and they come back) | A dim bar above the input: `✎ editing your message (Esc cancels)` (ASCII: `editing your message (Esc cancels)`); the hint `Enter save · Esc cancel`. The message's text, as typed (markdown source), with no bidi control, goes into the input; the room's draft and its reply are set aside. The edit is the room's draft's: it stays when you switch rooms and back. Enter with the text unchanged leaves the mode and sends nothing; with no text it says `empty — press d to delete` and stays. A line that starts with `/` is text: no command runs and the `/` popup does not open; `@`, `#` and `:` completion work. The saved text is not added to the input history. Built in M3.5a2 (`docs/briefs/M3.5a2.md`). |
 | Thread title | `THREAD` | `t` in selection, on a message of the room (not a tombstone) | `Esc` (cancels), Enter (makes the thread); either way the draft, its cursor and its reply come back, the input in `INSERT` | A one-line title in the input, prefilled from the message's first line, with a dim bar above it: `↳ new thread in #general (Esc cancels)` (ASCII: no `↳ `), `#general` the new thread's parent (D§8.7); the hint `Enter create · Esc cancel`. The title is plain text: no command, mention or `/`, `@`, `#` popup, `:` emoji only. A paste or a recalled line joins its lines with a space, and a paste asks no question. A recalled `/thread <title>` comes in as `<title>` alone (D§8.3); one typed or pasted stays as it is. `Alt+Enter` and `Shift+Enter` do nothing; `Ctrl+J` does nothing where the terminal tells it from Return, else it makes the thread. The draft and its reply are set aside; the title is the room's, kept across a switch, dropped at quit. It ends with a warning when its room goes while in view; one parked in another room stays parked, and is back if its room is. Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). |
 | Selection | `SELECT` | `Esc` or `Up` in an empty input (unless `up_edits_last`, D§8.3) | `Esc`, `i` | The selected row has a `▶` marker |
@@ -3626,7 +3767,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Muted `🔕` (ASCII `[m]`) before the name, after a lock, and the row dim; a thread muted with its room dim only (M2.2h3) | `status` notifications `{room_id?, mute}` (§4.5.3); a room mute covers its threads | `status` | No mutes |
 | Signed-out server | D§7.1 | - | - |
 | Number `1`–`9` next to the first nine rows of the sidebar, threads included, across servers | Local | - | - |
-| `Ctrl+K` fuzzy switcher | Joined rooms and known unjoined threads from the store; plus `room_list {filter:"not_joined"}` and, for the current room, `{parent_room_id, filter:"not_joined"}`, asked when the switcher opens. Enter on a room that is not joined sends `room_join` (§4.2.2). The rooms not joined of every live server with `rooms` are a group under the joined rooms after a dim `not joined` heading, each with its member count when the server sends one, asked on each open (M3.1d5, `docs/briefs/M3.1d5.md`); a join it queued that fails in the outbox says `join #ops failed: <words>`, naming no typed line (B14); threads not joined come with M3.7a3. | `rooms` | Joined or known rooms only |
+| `Ctrl+K` fuzzy switcher | Joined rooms from the store; plus `room_list {filter:"not_joined"}` and, for the current room, `{parent_room_id, filter:"not_joined"}`, asked when the switcher opens. Enter on a room that is not joined sends `room_join` (§4.2.2). The rooms not joined of every live server with `rooms` are a group under the joined rooms after a dim `not joined` heading, each with its member count when the server sends one, asked on each open (M3.1d5, `docs/briefs/M3.1d5.md`); a join it queued that fails in the outbox says `join #ops failed: <words>`, naming no typed line (B14); the threads not joined of the room in view (of the topmost room from a thread), asked of that room's server on each open, come first under the heading, named `#room › thread`, and `Enter` joins one the same way (M3.7a3, `docs/briefs/M3.7a3.md`). | `rooms` | The sidebar's rooms only |
 
 - **Order** (agreed on the M2.2c mockup, 2026-12-04). Servers in the order of
   `servers.toml`. Each server's rooms alphabetically, by the name shown
@@ -3752,11 +3893,12 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   cursor, or by `Left` under 60 columns, selection mode in the new room
   (slice M2.4h). `Ctrl+K` in the help closes the help and opens
   the switcher; the other room keys do nothing there. M2.2c lists joined
-  rooms only; unjoined threads, `room_list {filter:"not_joined"}` and
-  joining on Enter (table above) come with the commands (M3.x).
+  rooms only; the rooms not joined and joining on Enter came with M3.1d5,
+  a room's threads not joined with M3.7a3 (table above).
 - With more than one server, the switcher shows a server tag, and two rooms
-  with one name show `#general · chat.example`. `/join #x` resolves only
-  within the current server.
+  with one name show `#general · chat.example`. The row `threads not
+  available: <why>` leaves the tag out when it would be cut with it
+  (M3.7a3, B6). `/join #x` resolves only within the current server.
 - Joining happens only on Enter, never because of a link (A.4, §5.4).
 
 ### 8.5 Message pane
@@ -3832,7 +3974,7 @@ a middle trim keeps (D§4.6).
 | `d` | Delete own | Inline confirm `Delete this message? y/N`, then `message {message_id, room_id, reply_to?, deleted: true}` (§4.4). Built in M3.5a3 (`docs/briefs/M3.5a3.md`). Refused, in this order and changing nothing else: on an unsent post's row or a save's row `not sent — x discards it`, then `already deleted`, `can't delete someone else's message`, `not connected yet`, `this server doesn't allow deleting`, `finish or Esc the edit first` (the message the EDIT mode edits), `still saving your edit`, `still deleting this message`; nothing on any row that is no message (a notice, state, gap, older, failure, divider, sent or command row). A live `append` or `terminal` embed is no refusal, nor is an EDIT mode on another message. A message with a failed save of it asks too, and `y` discards that save first. The confirm is `Delete this message? y/N` in the status bar at every width (Confirm, D§8.2): any key but `y` says `not deleted`, and `y` acts on the message asked about, checking again first (`already deleted`, `nothing sent: you are signed in as another account now`, `this server doesn't allow deleting`, `<server> is not signed in: nothing deleted`). A pending delete is a dim row under the message, `deleting…` (`deleting… (offline)` while queued and the server is not live), with `x discard`, until the tombstone arrives; the selection stays on the message. A failed one says `failed: this server doesn't allow deleting now` (`; it may have deleted already` when it may have been written) or `failed: the message is no longer loaded`, with `x discard` only, or the outbox's words with `R retry · x discard` (`x discard` only for one made as another user than you now: `R` would delete that user's message as you; while such a delete is in a room's queue, no failed or held row of that queue offers `R`, which sends every failed entry of the queue again); never `e`, and never `changed meanwhile`. A delete whose message the pane lacks is a row at the bottom with the message's text dim and the same words, and `x discard` its only key: no `R`, no `e`. A written delete cannot be undone with this client (N171). | `edit` | The help's "Delete your message" is listed only while the focused room's server lists `edit` (hidden before its first server frame); the key is refused with `this server doesn't allow deleting` |
 | `M` | Move a message | `message {message_id, room_id: <destination>, body, reply_to?}`, built as an edit is from the latest snapshot, its text unchanged (§4.4: a save with a different `room_id` moves the message; the destination is a room of the same server that the caller can see). Built in M3.5a4 (`docs/briefs/M3.5a4.md`): `M` opens the room switcher as a picker, `Move to <query>`: the same box and widths, over the joined rooms and threads of the message's server but the message's own room, named as the switcher names them, no `not joined` listing; Enter moves the message to the room under the ▶, with no confirm, also from a private room to a public one; Esc and Ctrl+K close it saying nothing. Any message may be tried: the server decides who may move what, and its refusal (`denied`) is the failure row (N175). Refused, in this order and changing nothing else: on an unsent post's row or a save's row `not sent — x discards it`, then `can't move a deleted message`, `not connected yet`, `this server doesn't allow moving`, `finish or Esc the edit first`, `still saving your edit`, `still deleting this message`, `still moving this message`, `may be deleted already — x discards the delete first` and `no other room to move to`; nothing on any row that is no message. A failed save of the message does not refuse, except a failed delete that may have been written; Enter discards a failed move of it first, and a later `y` on `d` discards it as a failed edit or delete. Enter acts on the message `M` was pressed on, checking again first (`can't move a deleted message`, `nothing sent: you are signed in as another account now`, `this server doesn't allow moving`, `<server> is not signed in: nothing moved`). A pending move is a dim row under the message, `moving to #ops…` (`moving to #ops… (offline)` while queued and the server is not live; the destination as the picker named it), with `x discard`; the selection stays on the message. A failed one says `failed: deleted meanwhile`, `failed: this server doesn't allow moving now` (`; it may have moved already`), `failed: the message is no longer loaded`, each with `x discard` only, or the outbox's words with `R retry · x discard` (`x discard` only for one made as another user than you now, which also takes `R` from its queue's failed and held rows); never `e`. A move whose message the pane lacks is a row at the bottom with the message's text dim. When it is done you stay in the room: the message leaves its view, the ▶ goes to the nearest newer row (else older), and the bar says `moved to #ops`, dim, for 10 s or until the next key; if the server answered but the message is still in its room (N176) it warns `not moved: the server kept the message in #design`, judged from the room's view: a move done after you left the room says `moved to #ops`, the view it had being stale. | `edit` | The help's "Move a message" is listed only while the focused room's server lists `edit` (hidden before its first server frame); the key is refused with `this server doesn't allow moving` |
 | `+` | React | The picker; then `reactions {message_id, emojis}` with my complete new set (§4.7). Built in M3.6a2 (`docs/briefs/M3.6a2.md`; the write is M3.6a1's, §5.4): `+` opens the REACT mode, a box drawn with the one box above the input, `react to <author>` with `Esc close`, my recent emojis on `1`–`5` (first 👍 ❤️ 😂 🎉 👀, a pick moves to the front, one list for the run and every server, never saved), the hint `1–5 pick · : search · Esc close` (no `: search` where `:` is refused), and a dim ` : search` row under the recent emojis. A digit sends the emoji as an add, or as a remove when it is in my set as it will be (the held set with the message's pending reactions applied in order, `client.MySet.WillBe`; marked `[👍]`), and closes the picker; the selection stays on the message. On the recent line every other key, and a tap, does nothing, but `:`, which starts the search, and `Ctrl+C` and `Ctrl+L`, which work as anywhere (N180). The search (built in M3.6a3, `docs/briefs/M3.6a3.md`): the recent line turns dim and a query line under it starts with `:`; its first row is the emoji with a name in gemoji's table (M3.1c3's) equal to the text, on the message or not, so custom keys can't hide it; then come the message's own reactions, then the table's names, in each group the names that start with the text before those that only hold it, own ones in the reactions row's order, the table's in byte order, one row per emoji, at most 8; case is ignored, one closing `:` changes nothing, and a key that draws as nothing or only as blanks is left out. A bare `:` lists the message's own reactions, or `type an emoji's name` with none; nothing found says `no match`. A row is the emoji and its `:name:`, or the text of a key the table lacks, in double quotes unless it is one emoji (👍🏽) or a plain `:name:` (ASCII letters, digits, `_`, `+`, `-`), so that a key whose text is `💯 :100:` can't pass for 💯's row (B5; the quotes are only drawn); it is marked in brackets when it is in my set as it will be, with a dim `on this message` on an own one; a narrow box cuts the name, to no less than 8 cells, before that note goes, a cut key keeping its closing quote. The rows are worked out when the query changes and hold still until it changes again, the marks staying live. `Up`, `Ctrl+P`, `Shift+Tab` and `Down`, `Ctrl+N`, `Tab` move the `▶`, around the ends; `Enter` (and `Ctrl+J` where the completion popup takes it as `Enter`) picks, with the same checks and the same send as a digit; `Backspace` or `Ctrl+H` deletes a character, on a bare `:` returning to the recent line; any other text joins the query, up to 64 characters; a paste joins it by its first line and never picks, and on the recent line one that starts with `:` starts the search. A picked emoji the table has moves to the front of the recent list, a key it lacks does not. The hint is `Enter pick · ↑↓ move · Esc close`, or `Esc close` with no row to pick or no room for the box; the cursor stands at the query's end. Opening the picker makes the room in view your choice, so that a room list that arrives can't move the view under it. Where the emojis are wider than the box, the spaces between them go, and on a pane under four rows no box is drawn, the keys working (N180). On a pane of 6 rows or more the search's box holds the dim recent line, the query and as many rows as fit, scrolled to the `▶`; on 5, the query and one row; on 4 or fewer `:` is refused (`no room to search here`), and a pane that shrinks under 5 while searching keeps the query, draws no box and refuses `Enter` with the same words; on 4 the box holds the recent line alone (N180). The picker closes when its room leaves the list. Refused, in this order and changing nothing else: `can't react to a deleted message`, `not connected yet`, `this server doesn't allow reactions`, `can't react: this message has more reactions than the client keeps`, `can't react: later history isn't loaded` (`can't react: history not loaded` where the status bar can't hold the long text whole; N179, D§5.4; loading the history lifts it, but at the memory limit, where the earlier messages row loads nothing, and for a message moved with my set held, not empty, from its old room, which that room's later history or a new record of my set lifts; the selection hint has no `+ react` meanwhile); nothing on any row that is no message; a second reaction while one is pending is allowed. The pick checks again and closes either way (`nothing sent: you are signed in as another account now`, `<server> is not signed in: nothing sent`). A pending reaction is a dim row under the message, `adding 👍…` or `removing 👍…` (a key cut to 64 cells; ` (offline)` while queued and the server is not live; ` — it may have been added already` after a failure that may have sent it; `adding 👍: no reply yet` with `R retry · x discard` once stalled; the outbox's `rate limited — sending again …`, and `waiting for the message above` with `R retry the one above · x discard`), with `x discard` and never `e`; the reactions row changes only with the server's record. A failure says `failed: <the server's words> (<code>)`, the outbox's words, or `can't react: later history isn't loaded` (N179; `; it may have been added already` after a write that may have run), with `R retry · x discard`, or with `x discard` only: `can't react: this message has more reactions than the client keeps`, `failed: this server doesn't allow reactions now` (`; it may have been added already`), `failed: deleted meanwhile`, and one made as another user than you now, which also takes `R` from its queue's failed and held rows. A reaction whose message the pane lacks is a row at the bottom, `adding 👍 to a message no longer loaded…`, with `x discard`; failed, rate limited or held, it says so after ` — `. Closing the picker puts the pane back where it was, if the box had scrolled it, except when the reaction is sent. | `reactions` | The help's "React to the message" is listed only while the focused room's server lists `reactions`, and the selection hint's `+ react` (after `r reply`) likewise; the key is refused with `this server doesn't allow reactions` |
-| `t` | Start a thread | Opens the thread title (D§8.2), prefilled from the message's first line that has text, without the marks markdown adds, the `[suspicious link]` warning, or a `␛` or `◌` the sanitizer added, through `sanitize.IdentWhole` (D§9.1), cut at a whole word within 64 columns (empty for a message with no text). Enter does what `/thread <title>` does (D§8.7): `room_set {parent_room_id, title}`, then switch to the new room (§4.2.4), and saves that line to the history. Nothing links the thread to the message yet (N12; slice M3.7a4). Refused, in this order: `finish or Esc the edit first` (or `thread title first`), `not sent yet: no thread can start from it`, `can't start a thread from a deleted message`, `<server> has no rooms`, `<server> is not signed in: nothing sent`. Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). | `rooms` | The help's "Start a thread from the message" is listed only while the focused room's server lists `rooms`; the key says `<server> has no rooms` |
+| `t` | Start a thread | Opens the thread title (D§8.2), prefilled from the message's first line that has text, without the marks markdown adds, the `[suspicious link]` warning, or a `␛` or `◌` the sanitizer added, through `sanitize.IdentWhole` (D§9.1), cut at a whole word within 64 columns (empty for a message with no text). Enter does what `/thread <title>` does (D§8.7): `room_set {parent_room_id, title}`, then switch to the new room (§4.2.4), and saves that line to the history. The new thread's input replies to the message (N12; slice M3.7a4, `docs/briefs/M3.7a4.md`), so that its first post is the link: the message as the room holds it at Enter (none if deleted then), parked in the thread from the create's result on, also when it does not open by itself, never under text, a reply, an edit or a title there, and, for a thread asked for as private, only once its row is private (N124). Refused, in this order: `finish or Esc the edit first` (or `thread title first`), `not sent yet: no thread can start from it`, `can't start a thread from a deleted message`, `<server> has no rooms`, `<server> is not signed in: nothing sent`. Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). | `rooms` | The help's "Start a thread from the message" is listed only while the focused room's server lists `rooms`; the key says `<server> has no rooms` |
 | `y` | Copy | Copies **the text as drawn** (D§9.3), through the client's own OSC 52. Then: `copied — if nothing was copied, press v`. More than one line asks first: `copy 12 lines? y/N`. | - | - |
 | `o` | Links and embed URLs | Opens the view with every URL of the message in full (D§9.3). Enter on one copies it through OSC 52, and also starts a browser when one is local. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself (D§9.3). | - | - |
 | `v` | View | A plain overlay with the message as drawn, whole (a folded one too, D§8.5 "Long messages"), without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when two names among the reactors and authors match), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
@@ -4200,7 +4342,7 @@ Mentions (§3.5.5, A.3; decision 8):
 | Send typing | `activity {room_id, typing: 8}` when a draft starts, again every 6 s while it changes; `typing: 0` on send, clear, or room switch (§4.6). Not sent for a draft that starts with a single `/`. | `activity` | Nothing sent |
 | Show typing | Incoming `activity` with `typing > 0`, **not from me** (another connection of mine echoes it): show for that many seconds, at most 30 (D§9.8), or until a message from that user arrives; `0` stops (§4.6). Only for the room in view. `alice, bob and 2 others are typing…` | `activity` | Not shown |
 | Read cursor | D§4.5 | `activity`, and not `read_cursors: false` | Local only |
-| Idle | After 5 minutes without input (configurable): `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5). A new connection starts attended, so the report is sent again after a reconnect. `tail` and `pipe` send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
+| Idle | Built in slice M3.9a (docs/briefs/M3.9a.md). After `idle_after` (5 minutes) without input: `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5); losing focus alone is not reported. A new connection starts attended: one that signs in while nobody attends (focus out, or idle) is told right after the sign-in, before the listing. One request at a time per server, the latest state; refused with `retry_after` it is sent after the wait (five refusals in a row stop it until the state changes), and another error or no answer in 30 s is not asked again. An editor or a sign-in that holds the terminal sends no new idle report, and its return is input. `tail` (M4) and `pipe` (M5) send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
 | Member list | The room's `description` above the list (spec 4.2; M4); members from `members` plus memberships (§4.2.2); status from kept user objects: `online`, `idle`, `dnd`, `offline`, unknown values as written, `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4); `member_count` when truncated | `rooms`; status needs `status` | Senders seen in the room; no status |
 
 ### 8.10 Embeds
@@ -5491,7 +5633,12 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   `account-change`; `failed` when its recovery failed), moved by a read
   (`r-read`; with `why` `mark` when marked read on purpose, slice M2.4b),
   or forgotten (`left`, `not-listed`, `restarted-log`, `account-change`),
-  each room whose history was discarded (`room-cleared`:
+  each read cursor the server sent for you (`cursor-received`, its outcome
+  `moved`, `already-there`, `held` or `dropped`; a repeat that changes
+  nothing has no line; `r-set` has the server's in `server`), each one
+  sent to it (`cursor-sent`) or held back or dropped (`cursor-not-sent`,
+  with the reason; D§4.5 says which have no line), each room
+  whose history was discarded (`room-cleared`:
   `floor-past-checkpoint` or `overtaken`; `R` stays), each message a
   direct room counts (`edit` when its snapshot is a later one than its
   creation, `moved` when it was moved in), each count again at another
@@ -5519,16 +5666,41 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   next check) are lost if the other one rotates again before then, and two
   that rotate in the same instant can lose a few lines. Redaction works on the decoded
   JSON, before it is written:
-  - by key, at any depth: `token`, `code`, `code_verifier`, `credential`,
-    `write_url`, and `state` become `"[redacted]"`. One exception: a number
-    under `code` directly inside an `error` object is kept, because the code
-    of an error (§1.1) is not a secret and the log is useless without it;
+  - by key, at any depth: the value of a member named `token`, `code`,
+    `state`, `code_verifier`, `credential`, or `write_url`, whatever its
+    kind, becomes `"[redacted]"`. The name counts in any case, in camel
+    case (`codeVerifier`, `writeUrl`) and with a hyphen (`code-verifier`,
+    `write-url`), also as the end of a longer one (`access_token`,
+    `access-token`): the names are the ones of the rule inside strings,
+    below. This takes more than is secret on purpose (a server's
+    `exit_code` or `unicode`). A name that does not end in one of them
+    (`token_type`, `tokens`, `state_id`) is left alone. One exception: a
+    number under exactly `code`, directly inside an object under exactly
+    `error`, is kept, because the code of an error (§1.1) is not a secret
+    and the log is useless without it;
   - **every** `url` and `avatar` key, at any depth, keeps only its origin
     (hosted embed, `og` media, and avatar URLs are unguessable capabilities,
     §4.8.2, §4.8.7);
-  - in every string value, `token=…`, `code=…`, `state=…`, and
-    `code_verifier=…` are redacted (an Apron link, A.4; a sign-in redirect,
-    §4.12.2; an email link, §4.11.2);
+  - in every string value, the value after the name `token`, `code`, `state`,
+    `code_verifier`, `credential`, or `write_url` is redacted (an Apron link,
+    A.4; a sign-in redirect, §4.12.2; an email link, §4.11.2; an error message
+    that quotes a request). The name counts in any case, in camel case
+    (`codeVerifier`) and with a hyphen (`code-verifier`), also as the end of a
+    longer one (`access_token`), when it is followed by `=` (or `==`, `===`,
+    `!=`, `:=`, `=>`), by a percent-encoded `=` (`%3D`, `%253D`), or by its
+    closing quote and a colon, as in quoted JSON; white space may stand around
+    the separator. One rule says how much goes: a value that is plainly quoted
+    (`"…"`, `'…'`) goes up to its closing quote; one that is plainly bare
+    (letters, digits and the punctuation of a URL) goes, after `=`, up to `&`,
+    `#`, `"` or white space, and after a colon up to `,`, `}`, `]` or white
+    space; any other takes the rest of the string with it: cut short, JSON
+    quoted twice, an object, `Some("…")`, `&{…}`, another name inside the
+    value. This takes more than is secret on purpose (`exit_code=1` in a
+    message). A secret in another form is not found, such as percent-encoded
+    JSON, HTML-escaped text, a quote or `=` written as `\u0022`, `\u0027` or
+    `\u003d`, a value after a colon when the name has no quotes (`token:
+    "…"`), `Bearer …`, a token alone, the part of a bare value after one of
+    those ends (`&sig=…` in a `write_url=`), or a secret in a member's name;
   - the value of every `ext` object is replaced by its key names and sizes;
   - the line is written with all non-ASCII characters escaped, so that
     `cat debug.log` cannot inject C1 or bidirectional controls;
@@ -5538,10 +5710,17 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
     size by at most its last line, and one frame's line can be larger
     than the 16 MiB read limit (its non-ASCII text escaped);
   - every line carries local time with its offset;
-  - the redaction is by key, so the client's own diagnostics never use a
-    secret key (`state`, `token`, `code`, `code_verifier`, `credential`,
-    `write_url`), nor `url`, `avatar` or `ext`, which are rewritten, for a
-    value it means to show: the connection state is `conn_state`;
+  - both rules, by key and by name inside text, hold for the client's own
+    diagnostics too. By key: they never use a key that the rule takes,
+    nor `url`, `avatar` or `ext`, which are rewritten, for a value they
+    mean to show. The two exceptions are `conn_state` and `close_code`,
+    which end in a secret's name and are none: they stay readable as
+    members of the client's own log line, at its top level, where no server
+    chooses the name. In a frame, or deeper in a diagnostic, they are
+    redacted like any other longer name. By name: in the text of a message
+    or error, such a value does not stand after a name that ends in one of
+    these and an `=` (`close_code=1012` is logged as
+    `close_code=[redacted]`);
   - each end of a connection writes a `connection ended` line: the state
     (`conn_state`),
     the reason, the socket error or the WebSocket close code and reason,
@@ -5672,7 +5851,7 @@ listed cost worse updates its Worst case, and its review reports it.
 | The server panel builds and fits every row of its page on each draw: the description (no cap) and every capability name. | `panelRows`, `internal/ui` | A 16 MiB description rebuilds about 8M rows per key while the panel is open; about 2M capability names are sanitized, sorted and wrapped per key: many seconds per key on the Pi. | Cache the fitted description rows and the capabilities' text by frame and width, or build only the visible rows; a test of the work per draw (rows built, names sanitized), not time. | M2.4e3 spec review (P1), 2026-12-13 |
 | One message can keep 1 000 reaction sets (`Limits.ReactionSets`) of 256 distinct emojis each (N37); `Reactions()` builds and sorts the totals on each view build. | `internal/store/reactions.go` | Up to 256 000 totals per view build of that message, from about 2–3 MB of records; and, on each message row, your own set (at most 256 emojis) copied and hashed once more per view build (M3.6a2). While the reaction picker's `:` search is open on it, each change of the query (a key, a Backspace, a paste) also reads every total and cleans whole, up to four times, each key gemoji's table lacks (`showsText`, the text to match, `oddKey`), on the UI goroutine (`reactSearch`, `internal/ui/react.go`, M3.6a3): typing stalls until the picker closes. Each draw while searching calls `emojiMarked` for up to 8 rows, and each call strips U+FE0F from the row's raw key and from every key of your set (up to 256). | A cap on distinct emojis per message (§4.7 lets servers limit them too), or totals cached until the message's sets change; a test of the work in counted steps. | Reviews of fix-reactions-many-emojis-stall, 2026-12-16 |
 | A server command's name in the `/` popup has no length cap (the hint and description are cut at 200 characters); each draw sanitizes the name of every kept row (up to 200), not only the 8 shown. `Enter` on such a name inserts nothing and closes the popup with no word (BACKLOG "A completion past the draft's limit closes the popup with no word"). | `internal/ui` completion | Each key sanitizes up to a whole 256 KiB frame. | The user decides the rule first: a name over a limit (200 characters, say) is not listed, or is a `[≈]` row that inserts nothing; or the name column's text is built once per answer, as the hint is. A long-name case in `TestCompletionServerCap`, and a line in N149. | M3.1c4 spec review, 2026-12-17 |
-| A listed room's title (rooms not joined) has no length cap; the switcher builds every listed room's name (`listedName`: sanitize and lower-case of the whole title) and, with a query, its clusters, on each key and each draw. | `groupRooms`, `internal/ui` | A listing whose titles fill a frame up to the read limit (16 MiB, N13) is sanitized whole on every key while the switcher is open: seconds per key on the Pi. | Cap the title kept per listed room, or build the names once per answer; a test of the work in bytes (C10 bounds rooms, not bytes). | M3.1d5 spec review, 2026-12-18 |
+| A listed room's title (rooms not joined, and a room's threads not joined, M3.7a3, docs/briefs/M3.7a3.md) has no length cap; the switcher builds every listed name (`listedName`, `offeredThreadNames`: sanitize and lower-case of the whole title) and, with a query, its clusters, on each key and each draw. | `offered`, `internal/ui` | A listing whose titles fill a frame up to the read limit (16 MiB, N13) is sanitized whole on every key while the switcher is open: seconds per key on the Pi. Two listings are kept per server, the rooms' and one room's threads (M3.7a3): up to 32 MiB per server on each key, about twice the time; the title of the threads' room is cleaned once more for them all, not once per thread. | Cap the title kept per listed room, or build the names once per answer; a test of the work in bytes (C10 bounds rooms, not bytes). | M3.1d5 spec review, 2026-12-18 |
 | A room's description has no length cap; `client.Room.Description` keeps it whole and decoded for every joined and listed room, beside the store's record, and `roomOf` decodes it again each time it runs (B4's and B12's texts read only a 160-byte prefix, B5). | `roomOf`, `internal/client`; `room.desc`, `internal/ui`; `droppedPred`, `internal/client` | About twice the bytes of the descriptions held (each up to the read limit, 16 MiB, N13), and their decode at each `roomOf`: a constant factor, no unbounded growth. With `droppedMore` (an account past the room limit and 64), `droppedPred` decodes the whole record of a held room that is not joined and not listed, for the room and its parent, at each live message (`why`) and at each turn's `sendScope`, past the decode cache `sendScope` keeps (found by fix/joined-rooms-cap's second code review): read the parent from a cached decode. | Keep only a `changePrefix` prefix and a length or hash for `/topic`'s "already" check, or read the description from the store's record when `/topic` runs; a test of the bytes kept. | M3.2a3 spec review, 2026-12-19 |
 | Past the room limit (`Limits.Rooms`, 5 000), each new room drops one room by sorting every room that is not joined, tracked or in view by last use; joined rooms with no row (§4.6) are droppable too, and each pass first counts every room (the rows that cannot go and the rooms with no row). | `evictRooms` and `lru`, `internal/store/limits.go`, run by the loop after each frame | Messages each from a new room id, or `room_update` frames each joining a new room id past the limit, sort about 5 000 room ids per frame after a full count of them: 100 000 such frames take minutes on the Pi, while the relay fills and the session waits; it ends when the frames stop. | Drop the least recently used room without a full sort (a heap or a list ordered by use); a test of the work per frame in counted steps. | Second code review of fix-ui-rooms-learned-cap, 2026-12-19 |
 | Every `status` notification with `mute` that is kept sets `mutesChanged`, even one that changes nothing (a repeat mute of a muted room, an unmute of a room not muted, a toggle of the pause); while any room is muted, the next turn then walks every store room and reads each one's parent from its record. | `statusNotice` and `sendBare`, `internal/client/bell.go` | A stream of about 40-byte notifications costs one walk of up to 5 000 rooms (`Limits.Rooms`) each: on the Pi, a turn's CPU per notification while the stream lasts; it ends when the notifications stop. | Set `mutesChanged` only when the mutes change, or walk only the rooms whose mute changed and their threads; a test of the work per notification in counted steps. | Code and spec reviews of fix-client-status-timers-growth, 2026-12-19 (the BACKLOG entry this fix closed named it) |
@@ -5963,9 +6142,10 @@ Recovery is built and proven headless first, then the shell on top.
   above 100 before the recovery completed.
 - **[P-B2]** fakeserver, no recovery running: (1) a move snapshot into a
   thread that is not joined makes the message leave its room at once; (2) a
-  `room_update.updated` for a new thread is in the switcher at once; (3) a
-  `~server` notice for a room that is not joined is shown; (4) after 20 000
-  such records no buffer holds anything.
+  `room_update.updated` for a new thread installs at once, and the thread is
+  in the switcher the next time it opens in that room (its own ask, M3.7a3,
+  docs/briefs/M3.7a3.md); (3) a `~server` notice for a room that is not
+  joined is shown; (4) after 20 000 such records no buffer holds anything.
 - Every row of D§6.6 has a fakeserver scenario. The session fixtures run,
   minus the deviations of D§6.8 [P-m1]. The identity, listing, and checkpoint
   assertions of `reconnect-history` run as a fakeserver scenario with our
@@ -6130,7 +6310,7 @@ Recovery is built and proven headless first, then the shell on top.
   {filter:"not_joined"}`, and with `parent_room_id` for a room's
   threads), and Enter joins one (`room_join`). The list may be partial,
   so `/join #id` still reaches a room missing from it. Without `rooms`,
-  joined and known rooms only (D§8.4, spec 4.2.1).
+  the sidebar's rooms only (D§8.4, spec 4.2.1).
 - With `rooms`, room management (spec 4.2.2, 4.2.4): `room_set` creates a
   top-level or private room, and renames or describes one, sending only the
   changed field (`""` clears). A room asked for as private is used only when
@@ -6141,12 +6321,13 @@ Recovery is built and proven headless first, then the shell on top.
   `edit`, a message moves to another room the user can see: a save with the
   new `room_id` that resends `body` and `reply_to` from the latest snapshot
   and sends no `ext` (spec 4.4) [P-m7].
-- With `status`, the UI reports idle (spec 4.5.3, D§8.9, N107):
-  `status {idle: <seconds since the last input>}` once nobody attends, and
-  `idle: false` at the next input. A new connection starts attended; one
-  that opens while nobody attends sends the idle report at once. A report
-  is never queued or retried, and an error changes nothing. Without
-  `status`, nothing is sent.
+- With `status`, the UI reports idle (spec 4.5.3, D§8.9, N107; built in
+  slice M3.9a, docs/briefs/M3.9a.md): `status {idle: <seconds since the last
+  input>}` once `idle_after` passes without input, not on a loss of focus
+  alone, and `idle: false` at the next input. A new connection starts
+  attended; one that opens while nobody attends sends the idle report at
+  once. A report refused with `retry_after` is followed by the state after
+  the wait; another error changes nothing. Without `status`, nothing is sent.
 - A key copies a link to the room or to a message in its `https` form
   (spec A.4). Its `server` is the address without its query, which may
   carry a secret (D§8.13; interim, N125), and it never holds a `token`. `/log`

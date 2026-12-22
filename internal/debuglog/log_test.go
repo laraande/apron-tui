@@ -111,6 +111,64 @@ func TestFrameRedaction(t *testing.T) {
 	}
 }
 
+// A server that answers a bad auth with an error quoting the request puts
+// the token inside a string, in a frame and in the diagnostics that carry
+// the error's message.
+func TestLogHidesQuotedSecrets(t *testing.T) {
+	for _, msg := range []string{
+		`bad params {"scheme":"token","token":"SECRET-1"} (request a1)`,
+		`bad query access_token=SECRET-2 (request a1)`,
+		`bad query token%3DSECRET-3 (request a1)`,
+		`bad header code="SECRET 4" (request a1)`,
+	} {
+		l, err := Open(filepath.Join(t.TempDir(), "state"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		quoted, err := jsontext.AppendQuote(nil, msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.Frame("recv", []byte(`{"id":"a1","error":{"code":-32602,"message":`+string(quoted)+`}}`))
+		l.Logger().Debug("auth failed", "error", msg)
+		log := readLog(t, l.Path())
+		l.Close()
+		checkClean(t, log)
+		for _, want := range []string{"[redacted]", "(request a1)"} {
+			if got := strings.Count(log, want); got != 2 {
+				t.Errorf("%d of the 2 lines hold %q:\n%s", got, want, log)
+			}
+		}
+	}
+}
+
+// A server that answers with a secret under a name of its own: the name ends
+// in one of the known names, in any case. The client's own conn_state and
+// close_code, and an error's code, stay readable.
+func TestLogHidesLongerMemberNames(t *testing.T) {
+	l, err := Open(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	for _, name := range []string{"access_token", "accessToken", "Token", "codeVerifier", "conn_state", "close_code"} {
+		l.Frame("recv", []byte(`{"id":"a1","error":{"code":-32602,"data":{"`+name+`":"SECRET-DATA"}}}`))
+		l.Frame("recv", []byte(`{"`+name+`":"SECRET-TOP"}`))
+		l.Logger().Debug("odd reply", "data", map[string]string{name: "SECRET-NESTED"})
+	}
+	l.Logger().Debug("odd reply", "access_token", "SECRET-ATTR")
+	l.Logger().Info("connection ended", "conn_state", "disconnected", "close_code", 1012)
+
+	log := readLog(t, l.Path())
+	checkClean(t, log)
+	if got := strings.Count(log, `"code":-32602`); got != 6 {
+		t.Errorf("%d of the 6 errors keep their code", got)
+	}
+	if want := `"conn_state":"disconnected","close_code":1012`; !strings.Contains(log, want) {
+		t.Errorf("log lacks %s", want)
+	}
+}
+
 func TestRedactKeepsShape(t *testing.T) {
 	in := `{"b":1,"a":[1,2.50,{"k":null,"t":true}],"s":"x"}`
 	got, err := Redact([]byte(in))
@@ -226,6 +284,9 @@ func FuzzRedact(f *testing.F) {
 	for _, s := range secretFrames {
 		f.Add(s)
 	}
+	for _, tc := range redactCases {
+		f.Add(tc.in)
+	}
 	f.Fuzz(func(t *testing.T, in string) {
 		out, err := Redact([]byte(in))
 		if err != nil {
@@ -236,6 +297,9 @@ func FuzzRedact(f *testing.F) {
 		}
 		if bytes.Contains(out, []byte("\n")) {
 			t.Fatalf("Redact(%q) = %q: several lines", in, out)
+		}
+		if leak := redactLeak([]byte(in), out); leak != "" {
+			t.Fatalf("Redact(%q) = %q: a secret shows: %s", in, out, leak)
 		}
 	})
 }

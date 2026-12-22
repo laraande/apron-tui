@@ -136,6 +136,11 @@ type sessionState struct {
 	joined  map[string]bool
 	// The saved positions (saved.go).
 	savedState
+	// cursors are the read cursors the server sent, by room (cursor.go).
+	cursors map[string]*serverCursor
+	// send is what is kept of the cursors the session sends
+	// (cursorsend.go).
+	send cursorSends
 	// threadNewest is the newest position known of each joined thread
 	// that the session may mark "changed" (threadpos.go, M3.1a B3);
 	// threadSent the threads marked, as RoomList sends them (Changed).
@@ -193,6 +198,11 @@ type loop struct {
 	acquire sync.WaitGroup
 	listID  string
 	listed  bool
+	// idle is the connection's idle report (idle.go), idleDue the timer of
+	// its wait, which ends at idleAt.
+	idle    idleReport
+	idleDue *time.Timer
+	idleAt  time.Time
 	// updateIgnored: a room_update was ignored on this connection (N161).
 	updateIgnored bool
 	// rl is this connection's one-room relists (relist.go). relisted: the
@@ -253,6 +263,16 @@ type loop struct {
 	obDue *time.Timer
 	obAt  time.Time
 	obGen uint64
+	// cursorDue fires when a cursor that waits for a time may go, at
+	// cursorAt; nil when none. cursorDead: a write of one failed on this
+	// connection (cursorsend.go).
+	cursorDue  *time.Timer
+	cursorAt   time.Time
+	cursorDead bool
+	// readCursors is what the latest server frame says of them
+	// (proto.Server.ReadCursors), read once per frame: server.ext may be
+	// large (cursorBlock).
+	readCursors bool
 
 	// muteReqs are the status requests with mute that wait for their
 	// reply, by id (mute.go).
@@ -264,12 +284,16 @@ type loop struct {
 	// statusApplied is the number of the latest whose result set your
 	// status (status.go).
 	statusSent, statusApplied int
+	// statusAnswered is the number of the latest answered (M3.8a2 B4).
+	statusAnswered int
 	// cmdListReqs are the ext:command_list requests that wait for their
 	// reply, by id (commandlist.go).
 	cmdListReqs map[string]*commandListReq
 	// njReq is the id of the not_joined room_list request that waits for
-	// its reply; "" when none (notjoined.go).
-	njReq string
+	// its reply; "" when none (notjoined.go). threadsReq is that of a
+	// room's threads.
+	njReq      string
+	threadsReq string
 
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery
@@ -454,19 +478,25 @@ func (l *loop) run() error {
 				l.viewChanged()
 			}
 			l.s.syncUnread(l.st, l.emit)
+			l.cursorStep()
 			l.outboxStep()
 			l.relistPump()
 			l.peopleStep()
+			l.idleStep()
 		case f := <-l.s.cmds:
 			f(l)
 			l.evict()
 			l.viewChanged()
 			l.s.syncUnread(l.st, l.emit)
+			l.cursorStep()
 			l.outboxStep()
 			l.relistPump()
 			l.peopleStep()
+			l.idleStep()
 		case <-l.s.obPoke:
 			l.outboxStep()
+		case <-l.s.idlePoke:
+			l.idleStep()
 		case <-l.s.watchPoke:
 			l.openWatched()
 			l.relistPump()
@@ -475,6 +505,7 @@ func (l *loop) run() error {
 				// A Read made with the Watch comes with the same poke
 				// (found by the code review: it waited for a frame).
 				l.s.syncUnread(l.st, l.emit)
+				l.cursorStep()
 				break
 			}
 			// Only the scroll position changed: the store learns it, and
@@ -486,6 +517,7 @@ func (l *loop) run() error {
 				l.viewChanged()
 			}
 			l.s.syncUnread(l.st, l.emit)
+			l.cursorStep()
 			l.peopleStep() // a dropped room takes its members (B8)
 		}
 	}
@@ -523,6 +555,8 @@ func (l *loop) handle(m any) error {
 		l.loadUntilOver(m)
 	case outboxDueMsg:
 		l.outboxDue(m) // outboxStep follows
+	case cursorDueMsg: // cursorStep follows
+	case idleDueMsg: // idleStep follows
 	case peopleDueMsg:
 		l.peopleTimer = nil
 	case viewDueMsg:
@@ -579,6 +613,8 @@ func (l *loop) notification(f proto.Frame) error {
 		}
 	case proto.MethodStatus:
 		l.statusNotice(f.Params)
+	case proto.MethodActivity:
+		l.activity(f) // §4.6
 	case proto.MethodRoomUpdate:
 		if l.store == nil {
 			return nil
@@ -606,6 +642,7 @@ func (l *loop) applyServer(srv proto.Server) error {
 	first := l.server == nil
 	prev := l.server
 	l.server = &srv
+	l.readCursors = srv.ReadCursors()
 	l.st.side.server(&srv)
 	if !srv.HasCapability("rooms") {
 		l.forgetRelists() // N161: no listing names a room now
@@ -626,6 +663,7 @@ func (l *loop) applyServer(srv proto.Server) error {
 			l.st.dropMutes()
 		}
 		l.noMutes()
+		l.idleNoStatus()
 		if l.st.statusKnown {
 			l.st.setStatus("", false, l.emit)
 		}
@@ -708,6 +746,12 @@ func (l *loop) stopTimers() {
 	if l.obDue != nil {
 		l.obDue.Stop()
 	}
+	if l.cursorDue != nil {
+		l.cursorDue.Stop()
+	}
+	if l.idleDue != nil {
+		l.idleDue.Stop()
+	}
 	l.stopRelists()
 	if l.peopleTimer != nil {
 		l.peopleTimer.Stop()
@@ -716,7 +760,7 @@ func (l *loop) stopTimers() {
 
 func (l *loop) timeout(id string) error {
 	l.dropTimer(id)
-	if l.muteTimeout(id) || l.statusTimeout(id) || l.commandListTimeout(id) || l.notJoinedTimeout(id) {
+	if l.idleTimeout(id) || l.muteTimeout(id) || l.statusTimeout(id) || l.commandListTimeout(id) || l.notJoinedTimeout(id) {
 		return nil
 	}
 	switch id {
@@ -741,7 +785,7 @@ func (l *loop) timeout(id string) error {
 func (l *loop) reply(call *proto.Call) error {
 	l.dropTimer(call.ID)
 	res, err := call.Result()
-	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.peekReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
+	if l.idleReply(call.ID, err) || l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.peekReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
 	}
 	if l.lateReply(call.ID) {

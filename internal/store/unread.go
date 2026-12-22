@@ -64,6 +64,18 @@ func (s *Store) Newest(roomID string) LogID {
 	return newest
 }
 
+// NewestAt is the message_id of the room's newest shown message at or
+// below id; 0 for none.
+func (s *Store) NewestAt(roomID string, id LogID) LogID {
+	var newest LogID
+	for k, m := range s.homed[roomID] {
+		if m.Delivered && k <= id {
+			newest = max(newest, k)
+		}
+	}
+	return newest
+}
+
 // NewestFrom is the message_id of the newest shown message in the room that
 // is from user and has an id above lo and at or below hi; 0 for none
 // (N128: your own post after a saved read cursor means you read up to it).

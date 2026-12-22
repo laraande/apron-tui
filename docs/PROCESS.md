@@ -89,7 +89,7 @@ What a run does, in order:
 | Review | at once: the checklist pass (`sonnet`, read-only), the code review, the security review (`security-reviewer`), and the spec review (`spec-architect`) for a slice, or for a fix when the planner's `spec` says pr-ready's review table calls for it or a path the checks list as changed is in its Spec column; each review says whether a finding would change code (not only tests or docs) | nothing: findings go to the fixer; a review that did not return is named in the result |
 | Fix | one `builder`, only when something was found: triage and fixes as pr-ready, step 3, says; `opus`, or `sonnet` when no finding would change code (a missing checklist item counts as code) | its fixes, deferred findings and questions are kept |
 | Re-check | only when a fix changed non-test code: a re-check of the fixes, a second code review; no fix round: what they find goes back in `left`, for the planner to triage into the PR (one fix round per PR, pr-ready step 4) | there is no third review |
-| Final check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `rebase.py --dry-run yes` onto the branch's own base (the fold and `go test` on each commit, moving no branch; a slice's adds `--pushed-brief yes`, which fetches origin), then `make check` | both passed; red gets one fix round by a `builder`, and red again ends the run; an agent that did not return is named in the result |
+| Final check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `rebase.py --dry-run yes` onto the branch's own base (the fold and `go test` on each commit, moving no branch; a slice's adds `--pushed-brief yes`, which fetches origin; for a claim it refuses because origin holds a merge or a mockup, `fold.py rehearse` from origin's head of the branch), then `make check` | both passed; red gets one fix round by a `builder`, and red again ends the run; a refusal, or `fold.py` out of time, gets no fix round and ends nothing: like an agent that did not return, it is named in the result (`not_run`) |
 | Hand check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make handcheck` again when a `.hc` scenario changed since the checks ran | it passed, or no scenario changed; red ends the run; an agent that did not return is named in the result |
 
 A run starts at most 15 agents; 5, or 6 with a spec review, when the
@@ -215,10 +215,14 @@ through the fix lane. What differs from a slice:
   the brief, in the brief's commit, which holds the brief and
   `*_test.go` and `testdata/` files and nothing else. So the bug is
   proved before anything is built. The planner sees each named test
-  fail before the commit (fix-brief, step 2). The builder's first
-  commit is the fix that makes the test pass. The builder never makes
-  a fixup of the brief commit and never weakens the test: a change to
-  the test is a fixup of the fix commit.
+  fail before the commit (fix-brief, step 2), and `check_brief.py
+  --staged` runs them on what is staged and refuses one that is not
+  red (step 5); a later change to the brief or its tests it does not
+  run, so there the planner's look is the only one before `rebase.py`.
+  The builder's first commit is the fix that makes the
+  test pass. The builder never makes a fixup of the brief commit and
+  never weakens the test: a change to the test is a fixup of the fix
+  commit.
 - **The branch stays unpushed** until `pr-ready` opens its PR. Its
   claim is its worktree and its brief.
 - **The test moves before the PR opens.** In pr-ready, step 4,
@@ -236,7 +240,8 @@ through the fix lane. What differs from a slice:
   before a build only when the builder can't go on against its base
   (a check red on the base that main has fixed). An agent never
   rebases or amends; the workflow's final check runs `rebase.py
-  --dry-run yes`, which moves no branch ("The workflow"). Once a branch is
+  --dry-run yes`, or `fold.py rehearse` for a claim it refuses, and
+  neither moves a branch ("The workflow"). Once a branch is
   pushed (a draft PR's claim, or the PR), `main` is merged in only
   when it conflicts (CONTRIBUTING.md, "Pull requests and CI").
   `rebase.py` refuses a pushed branch, except a slice's claim (below).
@@ -452,13 +457,15 @@ names", below):
   what a checkout's branch changes (committed since its merge-base
   with `origin/main`, staged, unstaged and untracked) and tells the
   builder each protected path among it, to undo: that is how a write
-  through Bash is found, with no command parsed. A builder that stops
+  through Bash is found, whatever the command was. A builder that stops
   with one changed is sent back once. The checkout read is the one an
-  edited file is in; after Bash and at the stop, each checkout this
-  builder has edited a file in (the hook notes them under
+  edited file is in; after Bash and at the stop, it is each checkout
+  this builder has edited a file in, each worktree whose absolute path
+  one of its Bash commands named (the hook notes both under
   `.git/protect-paths/`, since its own working directory is the
-  planner's, not the builder's worktree), or with none noted the
-  working directory's, unless that is on `main`.
+  planner's, not the builder's worktree) and the working directory's,
+  but none that is on `main`. The builder is told to leave a change it
+  did not make.
 
 The two gates also refuse a command they can't parse when it names what
 they guard: the push gate a Bash command it can't split, or whose
@@ -479,10 +486,10 @@ What no hook checks:
   push gate reads no branch's diff, and `protect-paths.py` passes
   every other session and agent (a tooling PR changes protected paths
   by design). Of a builder's writes it misses one made through Bash in
-  a checkout the builder has edited no file in, when that checkout is
-  not the hook's working directory. The planner reads the branch's
-  changed paths when the run returns (slice-brief, step 5), and the
-  reviews read the whole diff.
+  a checkout the builder has edited no file in and no command has named
+  by its absolute path, when that checkout is not the hook's working
+  directory. The planner reads the branch's changed paths when the run
+  returns (slice-brief, step 5), and the reviews read the whole diff.
 - **What a command goes on to do.** A hook sees only the command a
   tool runs, not what a script, a test or a Makefile target it starts
   does. GitHub's ruleset on `main` (the required checks `ci-ok` and
@@ -592,7 +599,7 @@ body, comment, review or CI log, which anyone can write to.
 
 ## The scripts under `.claude/scripts/`
 
-All in use, with the modules they import (`fold.py`, `printsafe.py`,
+All in use, with the modules they import (`printsafe.py`,
 `worktree.py`).
 They were under .claude/chain/ until `docs/PLAN.md`, M2.5e; the
 records (`docs/chain/`, `docs/review/`, the journal, merged briefs)
@@ -601,7 +608,8 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | Script | Used by |
 |---|---|
 | `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch"); `--dry-run yes`: the workflow's final check |
-| `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py` and `worktree.py` |
+| `fold.py` | `rehearse`: the workflow's final check and pr-ready, step 4, for a slice's claim `rebase.py` refuses; its helpers: `rebase.py` |
+| `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py`, `worktree.py` and `check_brief.py --staged` |
 | `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
 | `backlog_merge.py` | the BACKLOG merge driver and its `check`; `install`: `make worktree` and `make merge-drivers` |
 | `maintain.py` | the `maintain` skill (`report`); `plan`: a slice's start (slice-brief, step 4), and the `tools-session` skill for a tooling milestone's row |
@@ -616,10 +624,9 @@ beside it, run by `make hooktest`.
 The slice-build workflow, the scripts only its runs used, its
 `validator` agent, its approval hook and the `chain-retro` and
 `chain-sweep` skills were removed (`docs/PLAN.md`, M2.5b); git's
-history has them, and `docs/chain/` their design. Five commands are
+history has them, and `docs/chain/` their design. Four commands are
 left without a caller: `fix_lane.py red` (it read an input only the
-workflow prepared), `fold.py rehearse` and `fold.py pushed` (the
-workflow ran them; `rebase.py` imports `fold.py`'s helpers), and
+workflow prepared), `fold.py pushed` (the workflow ran it), and
 `proposals.py status` and `proposals.py open` (the two skills ran them).
 `make roi` still counts the workflow's runs from the retros in the
 maintainer's local state, which no script writes any more.

@@ -50,6 +50,22 @@ type NotJoined struct {
 
 func (NotJoined) event() {}
 
+// RoomThreads is the snapshot of the threads not joined of one room, the
+// room asked about last (slice M3.7a3, docs/briefs/M3.7a3.md, B1, B8;
+// spec 4.2.1): a listing of the same kind as NotJoined, kept beside it,
+// with its own request and waits.
+type RoomThreads struct {
+	// Parent is the room the threads are of; "" with nothing kept.
+	Parent string
+	// Answered: an answer for Parent is kept, also an empty one (B6).
+	Answered bool
+	// List is the threads and their ask, as NotJoined is the rooms'.
+	// List.NotSent stays SendFailed until the next ask that is written.
+	List NotJoined
+}
+
+func (RoomThreads) event() {}
+
 // LostWhy says why the listing's wait ended with no reply (slice M3.1d3,
 // C10). The event carries it because it comes before the event that says
 // what changed (ServerChanged, StateChanged, IdentityChanged, SignedIn):
@@ -146,6 +162,46 @@ func (n *notJoined) joined(ids ...string) {
 	}
 }
 
+// threadList is the threads not joined the session keeps: of one room,
+// parent, the last asked about (B8). It follows the hooks of the rooms'
+// listing (roomlist.go).
+type threadList struct {
+	notJoined
+	parent   string
+	answered bool
+	// unsent: the last ask for parent could not be written (B6).
+	unsent bool
+}
+
+func (t *threadList) event(notSent NotSent) RoomThreads {
+	if notSent == Sent && t.unsent {
+		notSent = SendFailed
+	}
+	return RoomThreads{Parent: t.parent, Answered: t.answered, List: t.notJoined.event(notSent)}
+}
+
+// send sends the snapshot when it changed.
+func (t *threadList) send(emit func(Event)) {
+	if !t.dirty {
+		return
+	}
+	t.dirty = false
+	emit(t.event(Sent))
+}
+
+// clear forgets the threads, their room and the ask (B8). A wait that
+// clear ends is Lost, for why.
+func (t *threadList) clear(why LostWhy) {
+	if t.parent == "" {
+		return
+	}
+	lost := NotLost
+	if t.waiting {
+		lost = why
+	}
+	*t = threadList{notJoined: notJoined{lost: lost, dirty: true, decoded: t.decoded}}
+}
+
 // AskNotJoined asks the server for the rooms not joined (B3). It never
 // blocks: false when the session's command queue is full, and nothing is
 // asked. The answer is a NotJoined event: with Waiting while the request
@@ -159,9 +215,63 @@ func (s *Session) AskNotJoined() bool {
 	}
 }
 
+// AskThreads asks the server for the threads of room parent not joined
+// (slice M3.7a3, B1), as AskNotJoined does for the rooms: false when the
+// session's command queue is full, or with no parent, which would ask for
+// the server's rooms (spec 4.2.1). The answer is a RoomThreads event. An
+// ask about another room than the last drops what was kept and the ask
+// that waits (B8).
+func (s *Session) AskThreads(parent string) bool {
+	if parent == "" {
+		return false
+	}
+	select {
+	case s.cmds <- func(l *loop) { s.threadsCmd(l, parent) }:
+		return true
+	default:
+		return false
+	}
+}
+
 type notJoinedParams struct {
-	Filter  string `json:"filter"`
-	Members bool   `json:"members"`
+	ParentRoomID string `json:"parent_room_id,omitzero"`
+	Filter       string `json:"filter"`
+	Members      bool   `json:"members"`
+}
+
+// threadsCmd runs AskThreads on the session loop; l is nil between
+// connections. An ask that is not live drops nothing (B8).
+func (s *Session) threadsCmd(l *loop, parent string) {
+	t := &s.st.side.threads
+	switch {
+	case l == nil || l.state != Live:
+		s.emitFrom(l, t.event(NotLive))
+		return
+	case !l.server.HasCapability("rooms"):
+		s.emitFrom(l, t.event(NoRooms))
+		return
+	case t.waiting && t.parent == parent:
+		l.emit(t.event(AlreadyAsked))
+		return
+	}
+	if t.parent != parent {
+		if l.threadsReq != "" {
+			l.forgetRequest(l.threadsReq)
+			l.threadsReq = ""
+		}
+		*t = threadList{notJoined: notJoined{decoded: t.decoded}, parent: parent}
+	}
+	t.dirty = false
+	call, err := l.request("", proto.MethodRoomList, notJoinedParams{ParentRoomID: parent, Filter: "not_joined", Members: true})
+	if err != nil {
+		l.s.log.Debug("not_joined room_list of a room not written", "err", err.Error())
+		t.unsent, t.err, t.noAnswer, t.bad, t.lost = true, nil, false, false, NotLost
+	} else {
+		l.threadsReq = call.ID
+		l.after(NotJoinedTimeout, call.ID)
+		t.waiting, t.unsent, t.err, t.noAnswer, t.bad, t.lost = true, false, nil, false, false, NotLost
+	}
+	l.emit(t.event(Sent))
 }
 
 // notJoinedCmd runs AskNotJoined on the session loop; l is nil between
@@ -194,15 +304,29 @@ func (s *Session) notJoinedCmd(l *loop) {
 	s.emitFrom(l, nj.event(notSent))
 }
 
-// notJoinedTimeout ends the wait for a reply; false when id is not its
-// request. The late reply is dropped (B3).
+// listingOf is the listing that waits for request id, the rooms' or the
+// threads', with its request's place; nil when id is neither's.
+func (l *loop) listingOf(id string) (*notJoined, *string) {
+	switch id {
+	case "":
+		return nil, nil
+	case l.njReq:
+		return &l.st.side.nj, &l.njReq
+	case l.threadsReq:
+		return &l.st.side.threads.notJoined, &l.threadsReq
+	}
+	return nil, nil
+}
+
+// notJoinedTimeout ends the wait for a reply; false when id is not a
+// listing's request. The late reply is dropped (B3).
 func (l *loop) notJoinedTimeout(id string) bool {
-	if id != l.njReq || id == "" {
+	nj, req := l.listingOf(id)
+	if nj == nil {
 		return false
 	}
-	l.njReq = ""
+	*req = ""
 	l.forgetRequest(id)
-	nj := &l.st.side.nj
 	if nj.waiting {
 		nj.waiting, nj.noAnswer, nj.dirty = false, true, true
 	}
@@ -210,14 +334,18 @@ func (l *loop) notJoinedTimeout(id string) bool {
 	return true
 }
 
-// notJoinedReply handles the reply to the listing; false when id is not
-// its request.
+// notJoinedReply handles the reply to a listing, the rooms' or the
+// threads'; false when id is not one's request.
 func (l *loop) notJoinedReply(id string, res jsontext.Value, err error) bool {
-	if id != l.njReq || id == "" {
+	nj, req := l.listingOf(id)
+	if nj == nil {
 		return false
 	}
-	l.njReq = ""
-	nj := &l.st.side.nj
+	*req = ""
+	parent := ""
+	if nj != &l.st.side.nj {
+		parent = l.st.side.threads.parent
+	}
 	if !nj.waiting {
 		return true // the wait ended meanwhile (B5)
 	}
@@ -231,9 +359,12 @@ func (l *loop) notJoinedReply(id string, res jsontext.Value, err error) bool {
 		// The connection went: the wait ends with no error (B5), Lost.
 		nj.lost = LostConnection
 	default:
-		rooms, more, users, ok := nj.parse(res)
+		rooms, more, users, ok := nj.parseUnder(res, parent)
 		if ok {
 			nj.rooms, nj.more = rooms, more
+			if parent != "" {
+				l.st.side.threads.answered = true
+			}
 			// B4: the answer's users array is taken into the kept users
 			// (spec 3.3.1) as a listing's is, under the users cap: the
 			// complete objects replace, as noteNames does; the members[]
@@ -255,13 +386,20 @@ func (l *loop) notJoinedReply(id string, res jsontext.Value, err error) bool {
 	return true
 }
 
-// parse reads the result of the listing (B4): the rooms in the server's
+// parse reads the result of the rooms' listing (parseUnder).
+func (n *notJoined) parse(res jsontext.Value) (out []NotJoinedRoom, more int, users []jsontext.Value, ok bool) {
+	return n.parseUnder(res, "")
+}
+
+// parseUnder reads the result of a listing (B4): the rooms in the server's
 // order, at most MaxNotJoined, with the number left out. A record that is
 // no object, has no valid room_id (§2.1) or repeats an earlier one is
 // skipped. users is the result's users array, for the kept users. ok is
 // false when the result is no object. The work is bounded by the frame, and
-// at most MaxNotJoined records are read in full.
-func (n *notJoined) parse(res jsontext.Value) (out []NotJoinedRoom, more int, users []jsontext.Value, ok bool) {
+// at most MaxNotJoined records are read in full. With parent, only a record
+// whose parent_room_id is parent counts (slice M3.7a3, B9): another is
+// left out and not counted.
+func (n *notJoined) parseUnder(res jsontext.Value, parent string) (out []NotJoinedRoom, more int, users []jsontext.Value, ok bool) {
 	if res.Kind() != '{' {
 		return nil, 0, nil, false
 	}
@@ -281,10 +419,17 @@ func (n *notJoined) parse(res jsontext.Value) (out []NotJoinedRoom, more int, us
 	seen := map[string]bool{}
 	for _, raw := range rl.NotJoined {
 		var h struct {
-			RoomID string `json:"room_id"`
+			RoomID string         `json:"room_id"`
+			Parent jsontext.Value `json:"parent_room_id"`
 		}
 		if raw.Kind() != '{' || proto.Unmarshal(raw, &h) != nil || !proto.ValidOpaqueID(h.RoomID) || seen[h.RoomID] {
 			continue
+		}
+		if parent != "" {
+			var p string
+			if proto.Unmarshal(h.Parent, &p) != nil || p != parent {
+				continue
+			}
 		}
 		seen[h.RoomID] = true
 		if len(out) >= MaxNotJoined {

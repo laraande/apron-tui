@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """The fold's rehearsal, and its check of what origin holds, as the
 archived slice-build workflow ran them (docs/chain/CHAIN-2026-12-14.md,
-"Inside the workflow"). rebase.py imports its helpers.
+"Inside the workflow"). rebase.py imports its helpers, and the brief-to-pr
+workflow's final check runs rehearse, from origin's head of the branch, on
+a slice's claim rebase.py refuses (docs/PROCESS.md, "The workflow"), as
+pr-ready, step 4, does before it folds one.
 
 Usage:
   fold.py rehearse --worktree DIR --base REV --scratch DIR --report FILE
@@ -16,7 +19,10 @@ own made from HEAD: `git rebase --autosquash <base>`, then for a fix
 into the fix commit. It checks that the folded head's tree is HEAD's, and
 runs `go test ./...` on every folded commit, oldest first, stopping at
 the first that fails: a fixup aimed at the wrong commit leaves an earlier
-commit red, which only the fold shows (M2.4a1). Then it removes the
+commit red, which only the fold shows (M2.4a1). Another tree, or another
+number of commits than the branch has without its fixups (one whose target
+is not after --base stays a commit), is verdict fail with no go test run,
+its why in the report. Then it removes the
 scratch worktree and its branch; the slice's branch is never touched.
 
 --conflicts-only yes: the preflight's rehearsal onto origin/main
@@ -33,9 +39,9 @@ Prints one JSON object: verdict (ok, conflict, fail, timeout), commits
 (each short SHA of the folded commit, its original's, and pass, fail,
 timeout or not run; submodule: timeout when its submodule update ran out
 of time), and
-the report path. Never prints what a commit or go test printed, which the
+the report path (commits is empty when the fold itself is wrong). Never prints what a commit or go test printed, which the
 runner would relay: the report file holds the failing commit's subject and
-the tail of its go test output, for the planner. Go runs with GOWORK=off
+the tail of its go test output, or why the fold is wrong, for the planner. Go runs with GOWORK=off
 and GOFLAGS=-mod=readonly.
 
 Exit 0 ok, 1 conflict, a commit that fails, or the deadline, 2 a usage error or a
@@ -136,10 +142,15 @@ def rehearse(wt, base, scratch, report, pin=None, brief=None, deadline=540.0, co
                 fix_lane.move(scratch, base, pin, brief)  # it prints the new pin
         folded = git(scratch, "rev-parse", "HEAD").strip()
         if git(scratch, "rev-parse", folded + "^{tree}").strip() != git(wt, "rev-parse", head + "^{tree}").strip():
-            raise fix_lane.Refused("the folded head's tree differs from HEAD's")
+            out["verdict"] = "fail"
+            detail["fold"] = "the folded head's tree differs from HEAD's"
+            return out, detail
         commits = git(scratch, "rev-list", "--reverse", "%s..%s" % (base, folded)).split()
         if len(commits) != len(before):
-            raise fix_lane.Refused("%d commits after the fold, %d before it" % (len(commits), len(before)))
+            out["verdict"] = "fail"
+            detail["fold"] = ("%d commits after the fold, %d expected: a fixup whose target is not after --base "
+                              "stays a commit" % (len(commits), len(before)))
+            return out, detail
         for c, was in zip(commits, before):
             out["commits"].append({"sha": c[:12], "was": was[:12], "go_test": "not run"})
         for i, c in enumerate(commits):
