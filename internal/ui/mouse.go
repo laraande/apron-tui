@@ -305,8 +305,13 @@ func (m *Shell) tapPane(t tapTarget) tea.Cmd {
 		}
 		// N25: a target held only as an embedded snapshot, or in another
 		// room, is no row of the pane: the reply is selected, no page asked.
+		text := "quoted message not loaded"
+		// M3.7a4, B9: one held in another room that is held says where.
+		if t := it.row.Reply; t != nil && !t.Deleted && t.RoomID != m.cur.id && m.roomOf(roomRef{m.cur.srv, t.RoomID}) != nil {
+			text = "quoted message is in " + m.roomName(m.cur.srv, t.RoomID).String()
+		}
 		m.tapSelect(k, false)
-		return m.say("quoted message not loaded", stPlain)
+		return m.say(text, stPlain)
 	case partReactions:
 		m.tapSelect(k, false)
 		m.openView(true)

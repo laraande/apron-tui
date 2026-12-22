@@ -1948,9 +1948,19 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Kind:** feature
 - **What:** `t` on a message that a thread was already started from makes
   another thread; nothing opens the first one.
-- **Why later:** nothing links a thread to its message until slice M3.7a4
-  (NOTES N12), so this comes after it.
+- **Why later:** nothing in the protocol names a message's thread (NOTES
+  N12): it takes reading what the threads' first posts reply to.
 - **Done when:** `t` on such a message opens its thread, or offers it,
+  with a test.
+
+### Go to a quoted message in another room
+
+- **Kind:** feature
+- **What:** a tap on the quote of a message in another room, such as the one
+  a new thread's first post quotes, only says `quoted message is in <room>`.
+- **Why later:** slice M3.7a4 says where the message is; going there needs
+  its page loaded in that room, and a way back.
+- **Done when:** the tap, or a key, shows the quoted message in its room,
   with a test.
 
 ### Add a private room's members to its new threads

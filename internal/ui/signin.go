@@ -568,26 +568,28 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 		// stripped there, the edit kept.
 		if e := m.edit; m.draftAt == r && e != nil {
 			if t, ok := strip(e.aside.text); ok {
-				e.aside = draftState{text: t}
+				e.aside = draftState{text: t, reply: keptByCommand(e.aside.reply)}
 				break
 			}
 		} else if d, ok := m.drafts[r]; m.draftAt != r && ok && d.edit != nil {
 			if t, ok := strip(d.edit.aside.text); ok {
-				d.edit.aside = draftState{text: t}
+				d.edit.aside = draftState{text: t, reply: keptByCommand(d.edit.aside.reply)}
 				break
 			}
 		} else if m.draftAt == r {
 			if d, ok := strip(m.draft); ok {
-				// The line ran: it ends the reply (M3.4a1, B4).
-				m.draft, m.back, m.inTop, m.reply = d, 0, 0, nil
+				// The line ran: it ends the reply (M3.4a1, B4), but not a
+				// thread's link (M3.7a4, B4).
+				m.draft, m.back, m.inTop, m.reply = d, 0, 0, keptByCommand(m.reply)
 				break
 			}
 		} else if d, ok := m.drafts[r]; ok {
 			if t, ok := strip(d.text); ok {
 				if len(t) == 0 {
-					delete(m.drafts, r)
+					m.clearParked(r)
 				} else {
-					m.drafts[r] = draftState{t, 0, nil, nil} // the line ran: no reply (M3.4a1, B4)
+					// The line ran: no reply (M3.4a1, B4) but a thread's link.
+					m.drafts[r] = draftState{text: t, reply: keptByCommand(d.reply)}
 				}
 				break
 			}

@@ -19,15 +19,19 @@ import (
 // docs/briefs/M3.4a1.md; spec 3.5.4): `r` on a selected message makes the
 // room's draft a reply to it. The reply is the draft's (B1): it goes with
 // the room's draft when the room changes, a line the client takes ends it
-// (B4), and Esc drops it and keeps the text. A dim bar above the input and
-// the badge say whom it is to; the posts and commands sent from it carry a
-// bare reply_to, and their outbox rows draw the quote.
+// (B4; a thread's link stays through apron-tui's own commands, M3.7a4), and
+// Esc drops it and keeps the text. A dim bar above the input and the badge
+// say whom it is to; the posts and commands sent from it carry a bare
+// reply_to, and their outbox rows draw the quote.
 
 // replyDraft is the target of a reply: its message_id, and a copy of its
 // snapshot taken when `r` was pressed, which the bar, the badge and the
 // outbox rows use when the room's view no longer holds the message (B5).
 type replyDraft struct {
 	id store.LogID
+	// link: the reply is a thread's link to the message it started from
+	// (M3.7a4), which a line apron-tui runs itself leaves (B4).
+	link bool
 	// have: the copy was taken (a reply put back by `e` has none, B12);
 	// log is its log_id, msg its author and text (not its embeds); gone: it
 	// was a tombstone.
@@ -49,17 +53,68 @@ type replyDraft struct {
 
 // newReplyDraft is the reply to the message of item it: its copy.
 func newReplyDraft(it *item) *replyDraft {
-	r := &replyDraft{id: it.row.Msg.ID, have: true, log: it.row.Msg.Log, gone: it.row.Msg.Deleted}
-	if it.m.From != nil {
-		from := *it.m.From
+	return copyTarget(it.row.Msg.ID, it.row.Msg.Log, it.row.Msg.Deleted, &it.m)
+}
+
+// copyTarget is the reply to message id, with the copy of its snapshot msg
+// (log_id log; gone: a tombstone).
+func copyTarget(id, log store.LogID, gone bool, msg *proto.Message) *replyDraft {
+	r := &replyDraft{id: id, have: true, log: log, gone: gone}
+	if msg.From != nil {
+		from := *msg.From
 		r.msg.From = &from
 	}
-	text, md := bodyText(it.m.Body)
+	text, md := bodyText(msg.Body)
 	r.msg.Body = &proto.Body{Text: proto.Some(text)}
 	if md {
 		r.msg.Body.Format = proto.Some("markdown")
 	}
 	return r
+}
+
+// keptByCommand is what is left of reply r after a line apron-tui ran
+// itself (M3.4a1, B4; M3.7a4, B4): a thread's link, else nothing. A post
+// and a server command end both.
+func keptByCommand(r *replyDraft) *replyDraft {
+	if r != nil && r.link {
+		return r
+	}
+	return nil
+}
+
+// clearParked drops the draft parked in ref, which held a line apron-tui
+// ran; a thread's link parked with it stays (M3.7a4, B4).
+func (m *Shell) clearParked(ref roomRef) {
+	if r := keptByCommand(m.drafts[ref].reply); r != nil {
+		m.drafts[ref] = draftState{reply: r}
+		return
+	}
+	delete(m.drafts, ref)
+}
+
+// parkLink puts link, the link of a thread made by `t`, into the draft of
+// that thread, ref (M3.7a4, B2): the input when it is the thread's, else the
+// draft parked there. It never goes under something of yours (B7): text, a
+// reply, an edit or a title there, and the thread gets none.
+func (m *Shell) parkLink(ref roomRef, link *replyDraft) {
+	if link == nil {
+		return
+	}
+	if m.draftAt == ref {
+		if len(m.draft) == 0 && m.reply == nil && m.edit == nil {
+			m.reply = link
+		}
+		return
+	}
+	d := m.drafts[ref]
+	if len(d.text) > 0 || d.reply != nil || d.edit != nil {
+		return
+	}
+	if m.drafts == nil {
+		m.drafts = map[roomRef]draftState{}
+	}
+	d.reply = link
+	m.drafts[ref] = d
 }
 
 // targetOf is the target of reply r as pane p (nil: none yet) knows it:

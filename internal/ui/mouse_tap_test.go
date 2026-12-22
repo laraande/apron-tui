@@ -691,8 +691,8 @@ func TestMouseTapHeadingNoRooms(t *testing.T) {
 // N25, B8: a reply whose target arrived only embedded in it, as a
 // snapshot, shows the target in its quote, but the target is not a row of
 // the pane; a tap on the quote selects the reply, asks for no page and
-// says `quoted message not loaded`, as for a target never loaded (or in
-// another room, which a page of this one never brings).
+// says `quoted message not loaded`, as for a target never loaded. One in
+// another room: TestN25_QuoteTapOtherRoomSaysWhich.
 func TestN25_QuoteTapOnSnapshotSelectsReply(t *testing.T) {
 	old := at(-3, 9, 0)
 	reply := rec{id: at(0, 9, 55), from: "ada", name: "Ada", text: "replying to an old one",
