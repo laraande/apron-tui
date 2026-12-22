@@ -47,26 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Two open branches take the same NOTES number
-
-- What hurt: each branch takes "the next free" NOTES number from its
-  own base, so nothing sees the clash until the later one rebases or
-  merges; it then renames its entry, test and code comments after the
-  reviews, and the rebase conflicts on NOTES.md.
-- Evidence: #407 and #408 both took N154 (2026-12-18); #508's N170 was
-  taken on main by #488 and #494 while it was built, renamed N173 at
-  the fold (2026-12-20); #504's N173 was taken on main by #508 while it
-  was built, renamed N174 in a rebase by hand, as rebase.py stops on
-  the NOTES.md conflict, which then needed a force push of the claim
-  (2026-12-20); #535's N177 was taken on main by #539 while it was in
-  pr-ready, renamed N178 in a rebase by hand that rebase.py refused,
-  and force-pushed (2026-12-21). Hits: 4.
-- Fix sketch: a check of open PRs' and main's NOTES numbers when a
-  brief or branch takes one, and again before the PR opens
-  (mark-ready); or a branch writes a placeholder (`Nnew1`, ...) in the
-  entry, tests and comments, and takes the real number at the fold.
-- Size: S.
-
 ### PROCESS.md's rerere step records a resolution rebase.py can't use
 
 - What hurt: docs/PROCESS.md says to resolve a conflict once with

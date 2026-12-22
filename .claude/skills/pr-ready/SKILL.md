@@ -534,8 +534,9 @@ they are what they are, and other guides point here:
   `docs/TOOLING.md` entry only if a real run or PR ran into it (that
   file's rules).
 - A question the brief doesn't settle: take the simplest interim
-  answer, record it (NOTES entry and Tracker row, or a BACKLOG item
-  with its Kind line and fields),
+  answer, record it (NOTES entry and Tracker row, a new entry's number
+  from `python3 -I -B .claude/scripts/notes_numbers.py next`; or a
+  BACKLOG item with its Kind line and fields),
   and ask the user once, before the PR opens; after a workflow run,
   with the PR a draft until it is answered ("After a workflow run",
   item 8).
@@ -627,8 +628,12 @@ they are what they are, and other guides point here:
   link or a Claude co-author line (`commit_trailers.py`: a
   `Claude-Session` trailer, a claude.ai session link or a
   `Co-Authored-By` line naming Claude, which the user's instructions
-  forbid), and
-  records the commit. A commit `commit_trailers.py` names is reworded
+  forbid), and the check that no NOTES.md number the branch adds is
+  taken on main or in a ready PR (`notes_numbers.py check`), and
+  records the commit. A number it refuses is renamed in the branch's
+  own entry, Tracker row, tests and comments, to the one
+  `notes_numbers.py next` prints; a clash it names with a draft PR
+  needs nothing here. A commit `commit_trailers.py` names is reworded
   before the push, with an `amend!` commit that needs no editor (`git
   commit --allow-empty -m 'amend! <subject>' -m '<new message>'`),
   folded by `rebase.py` on an unpushed branch, or by `git rebase
