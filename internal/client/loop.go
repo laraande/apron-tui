@@ -138,6 +138,9 @@ type sessionState struct {
 	savedState
 	// cursors are the read cursors the server sent, by room (cursor.go).
 	cursors map[string]*serverCursor
+	// send is what is kept of the cursors the session sends
+	// (cursorsend.go).
+	send cursorSends
 	// threadNewest is the newest position known of each joined thread
 	// that the session may mark "changed" (threadpos.go, M3.1a B3);
 	// threadSent the threads marked, as RoomList sends them (Changed).
@@ -255,6 +258,16 @@ type loop struct {
 	obDue *time.Timer
 	obAt  time.Time
 	obGen uint64
+	// cursorDue fires when a cursor that waits for a time may go, at
+	// cursorAt; nil when none. cursorDead: a write of one failed on this
+	// connection (cursorsend.go).
+	cursorDue  *time.Timer
+	cursorAt   time.Time
+	cursorDead bool
+	// readCursors is what the latest server frame says of them
+	// (proto.Server.ReadCursors), read once per frame: server.ext may be
+	// large (cursorBlock).
+	readCursors bool
 
 	// muteReqs are the status requests with mute that wait for their
 	// reply, by id (mute.go).
@@ -266,6 +279,8 @@ type loop struct {
 	// statusApplied is the number of the latest whose result set your
 	// status (status.go).
 	statusSent, statusApplied int
+	// statusAnswered is the number of the latest answered (M3.8a2 B4).
+	statusAnswered int
 	// cmdListReqs are the ext:command_list requests that wait for their
 	// reply, by id (commandlist.go).
 	cmdListReqs map[string]*commandListReq
@@ -458,6 +473,7 @@ func (l *loop) run() error {
 				l.viewChanged()
 			}
 			l.s.syncUnread(l.st, l.emit)
+			l.cursorStep()
 			l.outboxStep()
 			l.relistPump()
 			l.peopleStep()
@@ -466,6 +482,7 @@ func (l *loop) run() error {
 			l.evict()
 			l.viewChanged()
 			l.s.syncUnread(l.st, l.emit)
+			l.cursorStep()
 			l.outboxStep()
 			l.relistPump()
 			l.peopleStep()
@@ -479,6 +496,7 @@ func (l *loop) run() error {
 				// A Read made with the Watch comes with the same poke
 				// (found by the code review: it waited for a frame).
 				l.s.syncUnread(l.st, l.emit)
+				l.cursorStep()
 				break
 			}
 			// Only the scroll position changed: the store learns it, and
@@ -490,6 +508,7 @@ func (l *loop) run() error {
 				l.viewChanged()
 			}
 			l.s.syncUnread(l.st, l.emit)
+			l.cursorStep()
 			l.peopleStep() // a dropped room takes its members (B8)
 		}
 	}
@@ -527,6 +546,7 @@ func (l *loop) handle(m any) error {
 		l.loadUntilOver(m)
 	case outboxDueMsg:
 		l.outboxDue(m) // outboxStep follows
+	case cursorDueMsg: // cursorStep follows
 	case peopleDueMsg:
 		l.peopleTimer = nil
 	case viewDueMsg:
@@ -612,6 +632,7 @@ func (l *loop) applyServer(srv proto.Server) error {
 	first := l.server == nil
 	prev := l.server
 	l.server = &srv
+	l.readCursors = srv.ReadCursors()
 	l.st.side.server(&srv)
 	if !srv.HasCapability("rooms") {
 		l.forgetRelists() // N161: no listing names a room now
@@ -713,6 +734,9 @@ func (l *loop) stopTimers() {
 	}
 	if l.obDue != nil {
 		l.obDue.Stop()
+	}
+	if l.cursorDue != nil {
+		l.cursorDue.Stop()
 	}
 	l.stopRelists()
 	if l.peopleTimer != nil {

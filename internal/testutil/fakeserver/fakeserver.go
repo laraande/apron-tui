@@ -331,6 +331,32 @@ func (c *Conn) take(method, params string, wait bool) (Frame, bool) {
 	}
 }
 
+// Notifications takes the notifications of method that the client has sent
+// so far, oldest first, without waiting; other frames stay queued for a
+// later Take, and pings are skipped. Under synctest, call synctest.Wait
+// first.
+func (c *Conn) Notifications(method string) []Frame {
+	c.t.Helper()
+	for {
+		f, ok := c.read1(false)
+		if !ok {
+			break
+		}
+		if f.Method != "ping" {
+			c.queued = append(c.queued, f)
+		}
+	}
+	var out []Frame
+	c.queued = slices.DeleteFunc(c.queued, func(f Frame) bool {
+		if f.Method != method || f.Keys["id"] {
+			return false
+		}
+		out = append(out, f)
+		return true
+	})
+	return out
+}
+
 // read1 returns the next frame; without wait, only one already received.
 func (c *Conn) read1(wait bool) (Frame, bool) {
 	if c.closed {

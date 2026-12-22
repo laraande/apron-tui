@@ -609,8 +609,12 @@ joined thread you have not opened shows neither a count nor a mark for them
 there: it counts them once you open it. A message that was edited to mention
 you stays unread until you see it here. A thread's `◦` clears when its newest
 change is a message you read elsewhere; an edit, a reaction, or a join or leave
-after that message keeps it. apron-tui does not send what you read here to the
-server yet.
+after that message keeps it.
+
+apron-tui sends the server how far you have read in each room, so that your
+other devices show it read. The server decides who else gets it: some send it
+to everyone in the room. While your status is invisible, nothing is sent.
+There is no setting to turn it off.
 
 Messages that arrive while it runs are unread. On a server with rooms, an edit
 of an older message, or older messages moved into a thread, does not make a
@@ -651,8 +655,9 @@ In selection mode, `m` on a row of messages not loaded (a `not loaded: …` row
 between two parts of a room, the `earlier messages` row at its top, or a
 `history unavailable` row) marks the room read too, so that it does not stay
 unread until every page is loaded, and answers as `/read` does. Either works
-while you are away from the terminal, and is remembered across restarts. They
-are never sent to the server.
+while you are away from the terminal, and is remembered across restarts. The
+lines and the key stay in apron-tui: what the server is told is how far you
+have read, as above.
 
 ### Away and idle
 

@@ -691,21 +691,23 @@ at the later of the saved cursor and the server's; in the room in view
 the count clears and the divider stays; a mention that an edit added to
 a message already read (N99) stays until it is drawn here; the `◦` of a
 thread not opened clears when your cursor reaches its newest change.
-a2: only what you read here is sent (a view, `/read`, `/read all`, `m`),
-never a position the client assumed; the first at once, then at most one
-per room per second; what was read offline goes after the reconnect, and
-what a quit left unsent at the next start, only where the server reports
-an older cursor; `/read all` cannot sync a thread not opened; in a room
-whose history failed to load, `/read` and `m` are sent, but no read by
-drawing until it recovers (N122); the return from the editor sends
-nothing (N107, whose idle half is M3.9a's); `/read` stays local (N116).
-Both: `reads.log` has a line for each cursor received, sent and not
-sent, with the reason; other users' cursors are not logged there.
+a2: only what you read here is sent (a view, `/read`, `/read all`, `m`), never
+a position the client assumed; the first at once, then at most one per room
+per second; what was read offline goes after the reconnect, and what a quit
+left unsent at the next start, only where the server reports an older cursor;
+`/read all` syncs a thread not opened only up to a message held here, and not
+at all with none; in a room whose history failed to load, `/read` and `m` are
+sent, but no read by drawing until it recovers (N122); the return from the
+editor sends nothing (N107, whose idle half is M3.9a's); `/read` stays local
+(N116).
+Both: `reads.log` has a line for each cursor received, sent, and held
+back or dropped, with the reason (DESIGN §4.5 lists the few without a
+line); other users' cursors are not logged there.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** cursor received | Your own `read_message_id` from an `activity` notification moves `R` forward and is saved (DESIGN §4.5, spec 4.6); counting starts at the later of the saved cursor and the server's, in rooms and threads: a cursor that comes before the room's first recovery ends starts the count, a later one only moves `R` forward and is saved, also past the newest message; a live message rings all the same; in the room in view the count clears and the divider stays; a mention an edit added to a read message stays until drawn here; a thread's `◦` clears when the cursor reaches its newest change; other users' ignored, and one under an earlier user_id of the account; counts survive a reconnect and a restart; `reads.log` lines | item 11 (the cursor received) [P-n6 (cursors), N14] | in review; brief `docs/briefs/M3.8a1.md`; closes item 11 (the cursor received) [P-n6 (cursors), N14] | #570 |
-| **a2** cursor sent | After a1. `activity {room_id, read_message_id}` for what you read, with `activity` and unless `server.ext.settings.read_cursors` is false, which is read only with `ext:settings` (moved from M3.5a1); at most one per room per second; again after a reconnect or a restart when the server is behind; N122 and N107 decided; the guide's privacy note; `reads.log` lines | item 11 (the cursor sent); item 4 (`ext:settings` ignored without it) [P-m7] | planned | |
+| **a1** cursor received | Your own `read_message_id` from an `activity` notification moves `R` forward and is saved (DESIGN §4.5, spec 4.6); counting starts at the later of the saved cursor and the server's, in rooms and threads: a cursor that comes before the room's first recovery ends starts the count, a later one only moves `R` forward and is saved, also past the newest message; a live message rings all the same; in the room in view the count clears and the divider stays; a mention an edit added to a read message stays until drawn here; a thread's `◦` clears when the cursor reaches its newest change; other users' ignored, and one under an earlier user_id of the account; counts survive a reconnect and a restart; `reads.log` lines | item 11 (the cursor received) [P-n6 (cursors), N14] | done; brief `docs/briefs/M3.8a1.md`; closes item 11 (the cursor received) [P-n6 (cursors), N14] | #570 |
+| **a2** cursor sent | After a1. `activity {room_id, read_message_id}` for what you read here (a view, `/read`, `/read all`, `m`), on a live connection, with `activity` and unless `server.ext.settings.read_cursors` is false, which is read only with `ext:settings` (moved from M3.5a1), and not while `invisible` (N185); the first at once, then at most one per room per second, 20 per second in all; a failed room's reads by viewing held (N122); again after a reconnect or a restart only where the server is behind; a quit does not wait; `/read` stays local and the editor's return sends nothing (N116, N107); the guide's privacy note; `reads.log` lines | item 11 (the cursor sent); item 4 (`ext:settings` ignored without it) [P-m7] | in review; brief `docs/briefs/M3.8a2.md`; closes item 11 (the cursor sent) [P-n6 (cursors), N14], item 4 (`ext:settings`) [P-m7] | #574 |
 
 ## Planned: M3.9 to M3.11
 
@@ -932,7 +934,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
    (M3.3a1) Done #465.
 3. `@mallory` shown as `@mallory` [S-M1]. (M3.3a3) Done #480.
 4. Edit sends no `ext`; `ext:settings` ignored [P-m7]. (M3.5a1;
-   `ext:settings`: M3.8a2) `ext`: done #494.
+   `ext:settings`: M3.8a2) `ext`: done #494; `ext:settings`: done #574.
 5. Queued edit and reaction against the current state; a lost edit result [P-M2,
    V-P-6]. (M3.5a1 edit; M3.6a1 reaction) Edit: done #494; reaction: done
    #535.
@@ -953,7 +955,8 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
     S-L9]. (M3.10a)
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
-    the thread mark from `T`: item 13. (M3.8a1, a2) Received: done #570.
+    the thread mark from `T`: item 13. (M3.8a1, a2) Received: done #570;
+    sent: done #574.
 12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13,
     decision 1, UX-N-e]. (M3.1c1 popup; M3.4a1 reply, a2 folding; M3.5a2 edit,
     a3 `up_edits_last`; M3.6a2 picker; M3.7a2 thread title) Popup golden and

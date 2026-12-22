@@ -47,6 +47,7 @@ func (st *sessionState) headThreadPos(room string, lg store.LogID, greatest bool
 		// M3.8a1 B14: the old log's cursor goes, also as serverRead saved
 		// it: it would outrank the new log's ids.
 		delete(st.cursors, room)
+		st.forgetSend(room) // M3.8a2 B11
 		st.forgetSaved(room)
 	}
 	st.noteThreadPos(room, lg)
@@ -147,6 +148,11 @@ func (st *sessionState) markThreads(room string, all bool) []string {
 	for _, r := range rooms {
 		if st.opened[r] || st.tracks[r] != nil {
 			continue
+		}
+		// M3.8a2 B8: /read all sends a thread with no R up to a message
+		// held here, if any, and saves what it covers.
+		if all && st.reads[r] == nil && st.store != nil {
+			st.markHeld(r, st.store.Newest(r))
 		}
 		if newest := st.threadNewest[r]; newest > st.savedCP(r) {
 			st.saveCheckpoint(r, newest)

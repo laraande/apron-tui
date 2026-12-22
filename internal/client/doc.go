@@ -72,6 +72,8 @@
 //   - epoch.go: the log epoch, which tells a Read or a mark that its log
 //     or account has gone (N3).
 //   - threadpos.go: a joined thread's position and its "changed" mark.
+//   - cursor.go, cursorsend.go: the read cursor the server sends, and the
+//     one the session sends.
 //   - late.go: the timed-out room requests kept on a connection (N13).
 //   - roomrules.go: RoomRules, the session's room rules for tests that
 //     feed a UI events by hand.

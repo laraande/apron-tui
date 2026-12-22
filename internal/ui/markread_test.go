@@ -225,8 +225,8 @@ func TestN116_ReadIsLocal(t *testing.T) {
 		recordMarks(m)
 		keys(m, typed(line)...)
 		keys(m, "enter")
-		if len(s.posts) != 0 {
-			t.Errorf("%q sent %q", line, s.texts())
+		if len(s.posts) != 0 || len(s.cmds) != 0 { // M3.8a2 B15: no command
+			t.Errorf("%q sent %q, commands %+v", line, s.texts(), s.cmds)
 		}
 	}
 	m, s := inputShell(Options{}, 100, 30)

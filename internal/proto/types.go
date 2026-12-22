@@ -139,6 +139,31 @@ type Activity struct {
 	ReadMessageID string `json:"read_message_id,omitzero"`
 }
 
+// ReadCursor is the params of the activity notification a client sends for
+// a read position (§4.6).
+type ReadCursor struct {
+	RoomID        string `json:"room_id"`
+	ReadMessageID string `json:"read_message_id"`
+}
+
+// ReadCursors reports whether s takes read cursors: false only when it
+// lists ext:settings and server.ext.settings.read_cursors is false (§4.6,
+// §4.13). A missing or malformed value counts as true.
+func (s *Server) ReadCursors() bool {
+	if !s.HasCapability("ext:settings") {
+		return true
+	}
+	v := s.Ext
+	for _, name := range []string{"settings", "read_cursors"} {
+		var o map[string]jsontext.Value
+		if Unmarshal(v, &o) != nil {
+			return true
+		}
+		v = o[name]
+	}
+	return string(v) != "false"
+}
+
 // Me is the params of a me request (§3.3.2). An empty value clears a field.
 type Me struct {
 	Name   Opt[string] `json:"name,omitzero"`

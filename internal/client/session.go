@@ -263,6 +263,12 @@ func (s *Session) Run(ctx context.Context) error {
 	defer close(s.events)
 	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved, ctx: ctx}}
 	st.side.max, st.side.log = s.cfg.Limits.Rooms, s.log
+	// M3.8a2 B12: what is unsent when the session ends, after saveTaken.
+	defer func() {
+		if ctx.Err() != nil {
+			st.cursorQuit("quit")
+		}
+	}()
 	defer s.saveTaken(st) // before the events close
 	if s.seed != nil {
 		st.side.seed(*s.seed)
@@ -279,6 +285,7 @@ func (s *Session) Run(ctx context.Context) error {
 			l.flushPeople() // a rebuild that waited (people.go)
 		}
 		l.endConnection()
+		st.cursorConnEnded()
 		l.releaseAll(cancel)
 		// Posts written and not answered are unconfirmed (docs/DESIGN.md
 		// §5.5).
@@ -296,6 +303,9 @@ func (s *Session) Run(ctx context.Context) error {
 		// counts the last turn changed.
 		s.sendView(st, func(e Event) { s.emit(ctx, e) }, false)
 		s.syncUnread(st, func(e Event) { s.emit(ctx, e) })
+		if ctx.Err() == nil {
+			s.sendCursors(st, nil) // logs what waits
+		}
 		if ctx.Err() != nil {
 			if !l.connAt.IsZero() {
 				// Ended by the program (Ctrl-C, or the caller stopped it).
@@ -367,6 +377,7 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 				syncStoreView(s.st, s.watchPos()) // a scroll: nothing to send
 			}
 			s.syncUnread(s.st, func(e Event) { s.emit(ctx, e) })
+			s.sendCursors(s.st, nil)
 		case <-ctx.Done():
 			return false
 		}
