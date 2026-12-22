@@ -197,3 +197,26 @@ func TestLineShown(t *testing.T) {
 		t.Errorf("BlockShown = %q, want %q", got, want)
 	}
 }
+
+// TestShownAs: the caller's bytes are shown for a sequence by the rules of
+// its own (printable ASCII as text, the rest as placeholders), and the kept
+// text around it stays Block's and Line's.
+func TestShownAs(t *testing.T) {
+	as := func(seq string) string {
+		if seq == "\x1b]x\x07" {
+			return "\u009dt\u202Eé"
+		}
+		return seq
+	}
+	const in = "é\x1b]x\x07é\x1b[1mb"
+	want := "é[⟨U+009D⟩]t[⟨U+202E⟩][⟨U+00E9⟩]é[⟨ESC⟩][1mb"
+	if got := shownText(BlockShownAs(in, false, as)); got != want {
+		t.Errorf("BlockShownAs = %q, want %q", got, want)
+	}
+	if got := shownText(LineShownAs(in, false, as)); got != want {
+		t.Errorf("LineShownAs = %q, want %q", got, want)
+	}
+	if got, want := keptOf(BlockShownAs(in, false, as), modeBlock), Block(in).String(); got != want {
+		t.Errorf("BlockShownAs without placeholders = %q, Block = %q", got, want)
+	}
+}

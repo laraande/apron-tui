@@ -245,14 +245,25 @@ func TestViewURLHostPunycode(t *testing.T) {
 // removes: the text is compared without its placeholders, an escape
 // sequence's read as the pane's ␛ (design §9.3; B1, B3).
 func TestViewLinkTextIsURL(t *testing.T) {
-	ph := Options{Width: 60, Placeholders: true}
+	ph := Options{Width: 100, Placeholders: true}
 	for _, c := range []struct{ in, body, view string }{
 		{"[https://a\u202Eb.com](https://a\u202Eb.com)", "▏ https://ab.com", "https://a[⟨U+202E⟩]b.com"},
 		{"[a\u202Eb](a\u202Eb)", "▏ ab", "a[⟨U+202E⟩]b"},
 		{"[a&#27;cb](a&#27;cb)", "▏ ab", "a[⟨ESC⟩]cb"},
+		// The label's code ends an open string at the line end, so the text
+		// after it is part of what is compared with the URL.
+		{
+			"[https://e.example/`a \x1b]0;t\nb`](<https://e.example/`a ␛ b`>)",
+			"▏ https://e.example/%60a%20%E2%90%9B%20b%60", "https://e.example/%60a%20%E2%90%9B%20b%60",
+		},
+		{
+			"[https://e.example/`a \x1b]0;t\név`](<https://e.example/`a ␛`>)",
+			"▏ https://e.example/`a ␛ év` <https://e.example/%60a%20%E2%90%9B%60>",
+			"https://e.example/`a [⟨ESC⟩]]0;t év` <https://e.example/%60a%20%E2%90%9B%60>",
+		},
 	} {
 		m := Message{Text: c.in, Markdown: true}
-		if got := viewText(Body(m, Options{Width: 60})); got != c.body {
+		if got := viewText(Body(m, Options{Width: 100})); got != c.body {
 			t.Errorf("Body(%q) = %q, want %q", c.in, got, c.body)
 		}
 		if got := viewText(View(m, ph)); got != c.view {
@@ -310,6 +321,21 @@ func TestViewKeptTextIsBodys(t *testing.T) {
 		{Text: "[t](http://a&#x202E;b.com\u200D)", Markdown: true},
 		{Text: "[https://a\u202Eb.com](https://a\u202Eb.com)", Markdown: true},
 		{Text: "[a&#27;cb](a&#27;cb)", Markdown: true},
+		// A sequence that is open where it ends: the text after it is kept.
+		{Text: "`a \x1b]0;t\nпривет é` c", Markdown: true},
+		{Text: "`a &#27;]0;t\nпривет é` c", Markdown: true},
+		{Text: "`a &#x9d;t&#10;привет` \u0090u\né", Markdown: true},
+		{Text: "`a &#27;\né` `b \x1b(\né` `c \x1b[1é`", Markdown: true},
+		{Text: "`a &#27;[1&#x85;é` `b &#27;(&#10;é`", Markdown: true},
+		{Text: "`a \x1b]0;t \x1b\né` \x1b]0;t\x07é", Markdown: true},
+		{Text: "`a \x1b]0;t\n\u0301b\u200d` `c \x1b\u0301d`", Markdown: true},
+		{Text: "```\na &#27;]0;t&#10;привет\n\x1b\u0301é\n```", Markdown: true},
+		{Text: "    a &#27;[1&#x85;привет", Markdown: true},
+		{Text: "```go &#27;]0;t&#10;é\nx\n```", Markdown: true},
+		{Text: "https://e.example/\x1b]0;t&#10;привет b", Markdown: true},
+		{Text: "<https://e.example/&#27;&#10;привет> b", Markdown: true},
+		{Text: "[`a \x1b]0;t\né`](https://e.example/) [b \x1b\né](https://e.example/)", Markdown: true},
+		{Text: "[r]\n\n[r]: https://e.example/\u009dt", Markdown: true},
 	} {
 		body := Body(c, Options{Width: 200})
 		var rows []string
@@ -318,6 +344,32 @@ func TestViewKeptTextIsBodys(t *testing.T) {
 		}
 		if got, want := keptText(View(c, ph)), strings.Join(rows, "|"); got != want {
 			t.Errorf("View(%q) kept = %q, Body = %q", c.Text, got, want)
+		}
+	}
+}
+
+// TestViewOpenEscape: in the view a sequence that is open where it ends
+// shows its own bytes as removed, and the text after it as the pane draws
+// it: kept text, its letters as letters, a mark with the base the pane
+// gives it (docs/DESIGN.md §9.1). A sequence of the source that looks like
+// what is put back for an open one shows its own bytes too.
+func TestViewOpenEscape(t *testing.T) {
+	ph := Options{Width: 100, Placeholders: true}
+	for _, c := range []struct{ in, view string }{
+		{"`a &#27;]0;t\nпривет é` c", "`a [⟨ESC⟩]]0;t привет é` c"},
+		{"`a \u009dt é\né`", "`a [⟨U+009D⟩]t [⟨U+00E9⟩] é`"},
+		{"`a \x1b\né`", "`a [⟨ESC⟩] é`"},
+		{"`a \x1b(\né`", "`a [⟨ESC⟩]( é`"},
+		{"`a &#27;[1&#x85;é`", "`a [⟨ESC⟩][1&#x85;é`"},
+		{"```\na &#27;]0;t&#10;привет\n```", "```|a [⟨ESC⟩]]0;t&#10;привет|```"},
+		{"```go &#27;]0;t&#10;é\nx\n```", "```go [⟨ESC⟩]]0;t&#10;é|x|```"},
+		{"https://e.example/\x1b]0;t&#10;привет b", "https://e.example/[⟨ESC⟩]]0;t&#10;привет b"},
+		{"a \x1b]0;t\né", "a [⟨ESC⟩]]0;t|é"},
+		{"`a \x1b\u0301b`", "`a [⟨ESC⟩]\u25cc\u0301b`"},
+		{"`a \x1b]\ue0000\x07b \x1b]0;t\né`", "`a [⟨ESC⟩]][⟨U+E000⟩]0[⟨U+0007⟩]b [⟨ESC⟩]]0;t é`"},
+	} {
+		if got := viewText(View(Message{Text: c.in, Markdown: true}, ph)); got != c.view {
+			t.Errorf("View(%q) = %q, want %q", c.in, got, c.view)
 		}
 	}
 }

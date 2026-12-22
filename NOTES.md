@@ -5693,7 +5693,7 @@ question.
   in code; nothing unsafe is drawn either way.
 - What would settle it: a user's report that such code should read as
   written, or a client convention in the spec.
-- Code and tests: `internal/render/markdown.go` (`escapeSpans`,
+- Code and tests: `internal/render/escapes.go` (`escapeSpans`,
   `controlView`); `TestN173_ReferenceEscapeTakenOutInCode`,
   `TestMarkdownEscapeReferenceInCodeAndURLs`.
 

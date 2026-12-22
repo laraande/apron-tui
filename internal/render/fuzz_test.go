@@ -35,6 +35,14 @@ func FuzzBody(f *testing.F) {
 		"&#x9d;title\n*@bob* &#x9d;\\&#7; end", "&#x9d;title\n*@bob* &#x9b;\\&#27;]0;x",
 		"&#x9d;title\nmore \\&#7; end &#x9d;\\&#7; *@bob*", "&#x9d;\\&#7;&#x9d;\\&#7;&#x9d;\\&#7;",
 		"&#x9d;\\&#10;&#x9d;\\&#10;\n\\&#7;",
+		"`a \x1b]0;t\n@bob b` c", "`a &#27;]0;t\n@bob b` c", "`a \u009dt\nb \u0090u\nc`",
+		"[`a \x1b]0;t\nb`](https://e.example/)", "`a \x1b]0;t\nu\x07 b`",
+		"`x \x1b\n$(rm)`", "`x &#27;(\n@bob y`", "`a \x1b]0;t \x1b\nb c`", "`a &#27;]0;t&#10;@bob b`",
+		"```\na &#27;]0;t&#10;@bob b\n```", "https://e.example/\x1b]0;t&#10;@bob b", "`a &#27;[1&#x85;@bob b`",
+		"a &#27;]0;t&#13;@bob b", "`a &#x9d;t&#x0d;@bob b`", "```\na &#27;]0;t&#13;@bob b\n```", "https://e.example/&#27;]0;t&#13;https://ex\u0430mple.com/ b",
+		"[x &#27;]0;t&#13;y](https://e.example/&#x9d;t&#13;y)", "a &#x9d;t&#13;&#10;b\\&#7; c", "a &#27;]0;t\r@bob&#13;b",
+		"[a](https://e.example/#&#x9d;t&#13;y) [a](https://e.example/#&#x9d;%zz&#13;y)",
+		"[x](https://e.example/&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d)",
 	} {
 		f.Add(c, uint8(30))
 	}

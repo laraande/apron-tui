@@ -825,6 +825,31 @@ lost data, a crash or a stall: the §9.10 list).
   `idWords`, which adds the mark, also draws `[≈]` with `--ascii`, where
   docs/DESIGN.md §4.3 has `[~=]`: change it there too.
 
+### A URL that cannot be opened can show a look-alike host as written
+
+- **Kind:** bug
+- **What goes wrong:** a host with a look-alike letter, such as
+  `exаmple.com` with a Cyrillic а (U+0430), is shown as written instead
+  of as punycode in three forms, none of which can be opened. A bare URL
+  that runs into an escape sequence (`https://exаmple.com/` then ESC
+  `[m`). In markdown, a link or image destination that starts with one
+  (`[a](&#27;[31mhttps://exаmple.com/)` draws
+  `a <https://exаmple.com/>`). A URL that holds another control
+  character, such as a BEL: the pane shows no sign that anything was
+  removed. In the last two, `url.Parse` refuses the control character,
+  so `sanitize.URL` (`internal/sanitize/url.go`) returns the text as
+  written; in the first, a URL that runs into an escape is read as no URL
+  (docs/DESIGN.md §9.1). main does the same before
+  fix-markdown-hides-nothing.
+- **Where seen:** the reviews of fix-markdown-hides-nothing
+  (2026-12-21), by probes. Not seen in use.
+- **Severity:** low: a hostile sender can make a link look like another
+  site's, but nothing opens.
+- **Fix:** fix lane: in `sanitize.URL`'s text fallback, show the host
+  found in the cleaned text as punycode and keep it not openable, and
+  give a URL that runs into an escape the same treatment, in every
+  format, the pane and the v view.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1896,33 +1921,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** every wait ends through its `end(cause)`, its B- and
   F-numbered tests pass unchanged, and the M2.3d hand check (the in-UI
   sign-in's follow) passes.
-
-### Markdown hides nothing that plain text shows
-
-- **Kind:** chore
-- **What:** escape sequences written in markdown were fixed one
-  spelling at a time (#490, #508), and the reviews of the second fix
-  filed two more spellings ("A mention typed inside a reference-spelled
-  escape rings unseen", "A reference escape cut at a line break can
-  show what its raw form hides").
-- **Proposal:** a fuzz test that renders the same message as plain
-  text and as markdown and fails when the markdown screen shows text
-  that the plain screen hides, or hides a mention the plain screen
-  shows; its seeds include each spelling found so far. An accepted,
-  documented difference (the escape cut at a line break,
-  `TestMarkdownEscapeReferenceCutReadLater`, which the user rated low
-  on 2026-12-20) is an exemption the test names, not a failure.
-- **First commit:** the escape pre-pass in a file of its own (the
-  2026-12-20 repo health review, docs/health/2026-12-20-m3.4.md, #6):
-  the second half of `render/markdown.go` (`hold`, `markEscapes`,
-  `scanEscapes`, the views and cursors, `controlView`, `expand` and
-  `restore`) moves to `render/escapes.go`, moves only, so the fuzz
-  test's reviewer finds the pass in one file.
-- **Why later:** agreed at the step-back review of 2026-12-20, so the
-  next spelling is found by the fuzz test, not by a review.
-- **Done when:** the pass is in `render/escapes.go` with the markdown
-  goldens and `FuzzBody` unchanged, the fuzz test runs in `go test`
-  with its committed seeds, and what it finds is fixed or filed.
 
 ### Refactors at the start of three M3 slices
 

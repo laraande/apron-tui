@@ -14,7 +14,7 @@ func link(text []span, dest string, a attr, o Options) []span {
 	if dest == "" {
 		return text
 	}
-	dest = o.restore(dest)
+	dest = o.restoreDest(dest)
 	l := sanitize.URL(dest)
 	switch linkForm(kept(text), l, dest) {
 	case linkURL:
@@ -34,7 +34,7 @@ const (
 )
 
 // linkForm is how link draws a link whose label is drawn as label, to the
-// URL dest (o.restore applied), l being sanitize.URL(dest): the URL alone
+// URL dest (o.restoreDest applied), l being sanitize.URL(dest): the URL alone
 // when the label is the URL, `<url>` alone when the label is empty.
 func linkForm(label string, l sanitize.Link, dest string) int {
 	p := strings.TrimRight(label, " ")
@@ -167,7 +167,7 @@ func (o Options) line(raw string, a attr) []span {
 	if !o.Placeholders {
 		return []span{{sanitize.Line(o.expand(raw)).String(), a}}
 	}
-	return shown(sanitize.LineShown(o.restore(raw), o.ASCII), a, false, 0)
+	return shown(sanitize.LineShownAs(o.restore(raw), o.ASCII, o.source), a, false, 0)
 }
 
 func urlAttr(l sanitize.Link, a attr) attr {
@@ -192,6 +192,39 @@ func warning(l sanitize.Link, a attr) []span {
 // o.Placeholders, with the placeholders of what was removed added (urlText).
 var textURL = regexp.MustCompile(`\b(?:(?:https?|ftp)://|www\.)[^\s<>"'` + "`" + `]+`)
 
+// urlMatch is a match of textURL, raw[from:to]. glued is one right after an
+// escape sequence whose last byte is a letter, a digit or _ (a CSI's final
+// byte): it is drawn as a URL, so its host shows, but as text, not openable
+// (TestMarkdownEscapeURLs).
+type urlMatch struct {
+	from, to int
+	glued    bool
+}
+
+// textURLs is the matches of textURL in raw outside its escape sequences:
+// sanitize removes each whole (one ␛), and what it held is not drawn. A URL
+// that runs into a sequence is no URL; the text after a sequence is
+// searched afresh, so a URL there is found whatever came before the
+// sequence (design §9.1). Each byte is searched once.
+func textURLs(raw string) []urlMatch {
+	var out []urlMatch
+	from := 0
+	find := func(to int, last bool) {
+		for _, m := range textURL.FindAllStringIndex(raw[from:to], -1) {
+			if last || from+m[1] < to {
+				glued := m[0] == 0 && from > 0 && isASCIIIDChar(raw[from-1])
+				out = append(out, urlMatch{from + m[0], from + m[1], glued})
+			}
+		}
+	}
+	for _, e := range sanitize.EscapeRanges(raw) {
+		find(e[0], false)
+		from = e[1]
+	}
+	find(len(raw), true)
+	return out
+}
+
 // textSpans sanitizes raw text (o.block) and draws each URL in it as
 // sanitize.URL gives it. The work is linear in the length of raw.
 func textSpans(raw string, a attr, o Options) []span {
@@ -214,35 +247,31 @@ func textSpansNear(raw string, a attr, o Options, prev string, before, after run
 	marks := o.men.find(raw, before, after) // M3.3a3: mentions and roles, never inside a URL
 	var out []span
 	last := 0
-	escs := sanitize.EscapeRanges(raw)
-	ei := 0
-	for _, m := range textURL.FindAllStringIndex(raw, -1) {
-		if raw[m[0]] == 'w' && !wwwStart(raw, m[0], a) {
+	for _, m := range textURLs(raw) {
+		if raw[m.from] == 'w' && !wwwStart(raw, m.from, a) {
 			continue
 		}
-		// A URL in or touching an escape sequence is no URL: sanitize
-		// removes the sequence whole (one ␛), and what it held is not drawn.
-		for ei < len(escs) && escs[ei][1] <= m[0] {
-			ei++
-		}
-		if ei < len(escs) && escs[ei][0] < m[1] {
+		end := m.from + trimURL(raw[m.from:m.to])
+		if end <= m.from {
 			continue
 		}
-		end := m[0] + trimURL(raw[m[0]:m[1]])
-		if end <= m[0] {
-			continue
-		}
-		if m[0] > last {
+		if m.from > last {
 			var sp []span
-			sp, _ = o.segment(prev, raw, last, m[0], a, marks)
+			sp, _ = o.segment(prev, raw, last, m.from, a, marks)
 			out = append(out, sp...)
 		}
 		prev = ""
-		u := raw[m[0]:end]
+		u := raw[m.from:end]
 		if strings.HasPrefix(u, "www.") {
 			u = "http://" + u
 		}
-		out = append(out, o.url(sanitize.URL(u), u, a)...)
+		sp := o.url(sanitize.URL(u), u, a)
+		if m.glued {
+			for i := range sp {
+				sp[i].attr &^= attrURL
+			}
+		}
+		out = append(out, sp...)
 		last = end
 	}
 	if last < len(raw) {
@@ -271,7 +300,7 @@ func (o Options) blockAfter(prev, raw string, a attr) ([]span, string) {
 		if s := sanitize.Block(prev + o.expand(raw)).String(); strings.HasPrefix(s, prev) {
 			sp = []span{{s[len(prev):], a}}
 		}
-	} else if ps := sanitize.BlockShown(prev+o.restore(raw), o.ASCII); len(ps) > 0 &&
+	} else if ps := sanitize.BlockShownAs(prev+o.restore(raw), o.ASCII, o.source); len(ps) > 0 &&
 		!ps[0].Hole && !ps[0].Removed && strings.HasPrefix(ps[0].Text.String(), prev) {
 		sp = shown(ps, a, true, len(prev))
 	}
@@ -313,7 +342,7 @@ func (o Options) block(raw string, a attr) []span {
 	if !o.Placeholders {
 		return []span{{sanitize.Block(o.expand(raw)).String(), a}}
 	}
-	return shown(sanitize.BlockShown(o.restore(raw), o.ASCII), a, true, 0)
+	return shown(sanitize.BlockShownAs(o.restore(raw), o.ASCII, o.source), a, true, 0)
 }
 
 // shown is the pieces of sanitize.BlockShown's kind in spans: each

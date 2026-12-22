@@ -821,6 +821,11 @@ func TestMarkdownEscapeSpansLinearWork(t *testing.T) {
 		{"&#x9d;\\&#10;", "\n\\&#7;"},
 		{"&#x9d;\n", ""},
 		{"&#27;]a\\&#7;", ""},
+		{"&#x9d;&#13;", ""},
+		{"&#x9d;\\&#13;", "&#13;\\&#7;"},
+		{"&#x9d;t&#13;b\\&#7; ", ""},
+		{"&#x9d;\r", "&#13;"},
+		{"\r&#13;", "&#x9d;"},
 	} {
 		n := 8192 / len(tc.unit)
 		small := strings.Repeat(tc.unit, n) + tc.tail

@@ -41,7 +41,15 @@ type Piece struct {
 //
 // The kept pieces (neither Removed nor Base), with ␛ where an Esc piece
 // starts, are Block's text exactly: the removal rules are Block's own (cleanTrace), not a copy.
-func BlockShown(s string, ascii bool) []Piece { return shown(s, modeBlock, ascii) }
+func BlockShown(s string, ascii bool) []Piece { return shown(s, modeBlock, ascii, nil) }
+
+// BlockShownAs is BlockShown with the bytes shown for each escape sequence
+// of s given by as, for a caller that put one in s in place of another
+// (render's markdown, design §9.1). Only what is shown as removed changes,
+// by the same rules: the kept pieces are Block's text of s.
+func BlockShownAs(s string, ascii bool, as func(seq string) string) []Piece {
+	return shown(s, modeBlock, ascii, as)
+}
 
 // LineShown is BlockShown for text the pane draws by Line (a code block's
 // info string, a URL that cannot be opened): Line's rules, without its cut
@@ -50,10 +58,16 @@ func BlockShown(s string, ascii bool) []Piece { return shown(s, modeBlock, ascii
 // end (step 7) shows as a placeholder. Its kept pieces are Line's text
 // exactly, uncut: an escape sequence leaves nothing in it, so an Esc piece
 // stands for no kept text.
-func LineShown(s string, ascii bool) []Piece { return shown(s, modeLine, ascii) }
+func LineShown(s string, ascii bool) []Piece { return shown(s, modeLine, ascii, nil) }
 
-// shown is BlockShown in mode m, modeBlock or modeLine.
-func shown(s string, m mode, ascii bool) []Piece {
+// LineShownAs is LineShown, as BlockShownAs is BlockShown.
+func LineShownAs(s string, ascii bool, as func(seq string) string) []Piece {
+	return shown(s, modeLine, ascii, as)
+}
+
+// shown is BlockShownAs in mode m, modeBlock or modeLine; as nil shows each
+// sequence's own bytes.
+func shown(s string, m mode, ascii bool, as func(seq string) string) []Piece {
 	t := &trace{}
 	kept := cleanTrace(s, m, 0, t)
 	var out []Piece
@@ -79,7 +93,11 @@ func shown(s string, m mode, ascii bool) []Piece {
 			// Block wrote ␛ where the sequence was.
 			last += len(escMark)
 		}
-		out = append(out, escape(h.text, ascii)...)
+		seq := h.text
+		if as != nil {
+			seq = as(seq)
+		}
+		out = append(out, escape(seq, ascii)...)
 	}
 	keep(len(kept))
 	return out
