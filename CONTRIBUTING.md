@@ -16,8 +16,8 @@ Who decides what (accepting backlog entries, scheduling, reviewing and
 merging) is in [MAINTAINING.md](MAINTAINING.md): contributors propose,
 the maintainer decides.
 
-Building, testing and the tools you need are in the README's
-[Development](README.md#development) section. The rules for the code
+Building, testing and the tools you need are under
+[Development](#development), below. The rules for the code
 (spec, security, tests) are in [CLAUDE.md](CLAUDE.md); they apply to
 people and agents alike.
 
@@ -121,6 +121,56 @@ refuses it).
 
 From phase 2, Linear's assignment does this: you assign the issue to
 yourself and move it to In Progress.
+
+## Development
+
+You need Go (the version in `go.mod`) and the `protocol/` submodule, which
+holds the spec (`git submodule update --init`). The design is in
+[docs/DESIGN.md](docs/DESIGN.md), the plan and its status in
+[docs/PLAN.md](docs/PLAN.md), and open spec questions in
+[NOTES.md](NOTES.md).
+
+```sh
+go test -race ./...
+make check        # most of CI's checks (make help lists the targets)
+```
+
+`make check` runs gofmt, `go mod tidy`, `go vet`, `go test -race`, the
+architecture tests again without the test cache (`go test -count=1
+./internal/archtest`: they scan files the cache doesn't track),
+golangci-lint, govulncheck and the hook tests, and checks that the `.md`
+lines the branch adds since `origin/main` (committed, or edits to
+tracked files) fit in 80 columns; CI doesn't. Tables, code blocks,
+headings, lines with a URL, HISTORY.md's entries and a few files are
+exempt (docs/review/STANDARDS.md, Docs). It needs an `origin/main` ref, read
+without a fetch: `git fetch origin main` first. Only CI runs
+actionlint, `GOOS=darwin go vet`, the cross-builds and CodeQL.
+
+To check a pull request by hand, run `make handcheck PR=<number>` inside
+rex: it builds and runs the pull request's code (so only for pull requests
+you would run anyway), plays its scenarios against a fresh local server,
+and writes a report ([handcheck/README.md](handcheck/README.md)).
+
+The spec's sign-in conformance tests check how `apron-tui login` and `tail`
+sign in, including against hostile servers. Run them for any change to
+sign-in (they need [uv](https://docs.astral.sh/uv/)):
+
+```sh
+go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
+make conform      # the same, only when the branch changes sign-in code
+```
+
+[docs/CONFORMANCE.md](docs/CONFORMANCE.md) explains what they check, when to
+run them, the expected result, and what to do when one fails.
+
+`make lint` runs [golangci-lint](https://golangci-lint.run) with the linters
+named in [.golangci.yml](.golangci.yml) (staticcheck among them); `make check`
+and CI run it. Its version is pinned in `lint/go.mod`, a module of its own so
+that its dependencies stay out of apron-tui's (and out of govulncheck's scan),
+and Dependabot bumps it there. Its `go` line follows `go.mod`'s: a Go bump
+changes both, and `make lint` checks it. A finding is fixed, or its linter
+turned off in the config with the reason; a `//nolint` names the linter and
+says why.
 
 ## Doing the work
 

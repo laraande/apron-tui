@@ -83,8 +83,9 @@ which they override. In particular, in scope here:
   credentials, private server addresses, machine names (hostnames),
   session ids, claude.ai URLs (docs/PROCESS.md, "Nothing private";
   MAINTAINING.md).
-- A wrong security claim in the docs (a README or DESIGN line that says
-  something is sanitized, redacted or refused when it isn't).
+- A wrong security claim in the docs (a line of README, the user guide
+  (docs/GUIDE.md, docs/COMMANDS.md, docs/CONFIGURATION.md) or DESIGN that
+  says something is sanitized, redacted or refused when it isn't).
 
 ### 2. Then the skill's criteria
 

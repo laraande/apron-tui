@@ -157,6 +157,49 @@ The maintainer merges; nobody merges their own PR.
 - **After a merge**, the session that did the work ends with its
   handoff, and GitHub deletes the branch.
 
+## Dependency updates and vulnerability scans
+
+Dependabot proposes updates weekly
+([.github/dependabot.yml](.github/dependabot.yml)): one pull request for the
+Go modules, one for golangci-lint and one for the GitHub Actions, plus one per
+security fix as soon as an advisory is published. A version update waits 7
+days after its release (Dependabot's default is 3), which gives a hijacked
+release time to be retracted or get an advisory; security fixes don't wait.
+Dependabot's pull requests run the same CI as any other and are merged by hand
+once it is green. Actions are pinned by commit SHA with a `# vX.Y.Z` comment,
+which Dependabot updates along with the SHA. It does not bump uv's version or
+`UV_EXCLUDE_NEWER` in `.github/workflows/conformance.yml`; those are bumped by
+hand. Modules required at a pseudo-version (`v0.0.0-…`) may get no updates, so
+check them by hand too. A new Go release gets its own pull request; a
+Dependabot pull request that raises the `go` line in `go.mod` (a module needs
+a newer Go) waits until Go is bumped, then Dependabot rebases it.
+
+Green CI shows an update works, not that it is honest, and a test-only
+module runs too, on every machine that runs `go test` or a hand check.
+Before merging a Dependabot pull request, check that `go.mod` and `go.sum`
+change only the modules its description lists, read the release notes,
+and skim the upstream diff between the two tags (GitHub's compare view)
+for new network calls, `os/exec`, `unsafe`, file access or `init()` side
+effects. Read it closely for modules that see server bytes, the terminal
+or the token (for example `coder/websocket`, `golang.org/x/net`,
+`golang.org/x/text`, `golang.org/x/term`, the charmbracelet libraries),
+for major versions, for new modules, and for every Action.
+
+govulncheck runs in CI on every pull request that isn't docs-only, every push
+to `main` and nightly, and fails the run on a known vulnerability that the
+code reaches. The same job also uploads its findings to the repository's
+Security → Code scanning page (category `govulncheck`), so a vulnerability
+published since the last push shows there after the nightly run, without
+opening the Actions log, and a pull request's code scanning check shows the
+alerts it adds (a pull request from a fork has a read-only token and cannot
+upload, so its findings are only in the job log). GitHub turns the nightly run
+off after 60 days without activity; re-enable the workflow in the Actions tab
+then. govulncheck also covers the Go standard library of the `go.mod` version,
+which Dependabot does not watch. Code scanning lists everything govulncheck
+finds, at three levels: error (the code calls the vulnerable function),
+warning (it imports the package) and note (only a required module has it). An
+alert on `main` closes at the next run on `main` that no longer finds it.
+
 ## Standards and proposals
 
 There is one queue for tooling work, `docs/TOOLING.md`, with four

@@ -39,7 +39,7 @@ func TestCoupledDocsListed(t *testing.T) {
 
 	// The scan must find the readers known when it was written, so a
 	// broken scan cannot pass by finding nothing.
-	for _, known := range []string{"README.md", "docs/PLAN.md", "docs/TERMINALS.md", "docs/health", "docs/journal"} {
+	for _, known := range []string{"README.md", "docs/CONFIGURATION.md", "docs/PLAN.md", "docs/TERMINALS.md", "docs/health", "docs/journal"} {
 		if !slices.ContainsFunc(reads, func(r docRead) bool { return r.target == known }) {
 			t.Errorf("the scan did not find the read of %s; is it broken?", known)
 		}

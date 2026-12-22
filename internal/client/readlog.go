@@ -10,8 +10,8 @@ import (
 	"github.com/laraande/apron-tui/internal/store"
 )
 
-// The read-state log (Config.ReadLog; reads.log in the UI, README
-// "Files"): one line per decision about a room's read cursor R, so that a
+// The read-state log (Config.ReadLog; reads.log in the UI,
+// docs/CONFIGURATION.md "Files"): one line per decision about a room's read cursor R, so that a
 // "new messages" divider in an unexpected place can be traced back across
 // runs. Lines hold room ids, log_ids, counts and reasons; a room's title
 // only on its listed line. Never message text, senders, or tokens.

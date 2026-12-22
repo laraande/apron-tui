@@ -1122,7 +1122,7 @@ func TestReactOtherUserBlocksRetry(t *testing.T) {
 }
 
 // Opening the picker is no resize: after `+` and Esc, or a pick, folding a
-// message again still puts the view back (README, "Long messages"; found
+// message again still puts the view back (docs/GUIDE.md, "Long messages"; found
 // by the code review: it forgot where the view was).
 func TestReactKeepsFoldBack(t *testing.T) {
 	for _, k := range []string{"esc", "1"} {

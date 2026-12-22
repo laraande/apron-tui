@@ -43,8 +43,9 @@ docs/PROCESS.md         full
 # Read by a test outside internal/archtest. TestCoupledDocsListed
 # (internal/archtest) fails when a Go file names a repo .md file, or a
 # directory holding one, that no line here matches.
-# README.md: the user guide (TestReadmeSettings) keeps the full CI.
+# README.md, the front page, keeps the full CI.
 README.md               full
+docs/CONFIGURATION.md   go test ./internal/config
 docs/TERMINALS.md       go test ./internal/ui
 docs/PLAN.md            go test ./tools/pages-index
 docs/health/*           go test ./tools/pages-index
