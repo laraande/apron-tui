@@ -111,11 +111,11 @@ lost data, a crash or a stall: the §9.10 list).
 - **Where seen:** the code review of fix-already-listed-host
   (2026-12-15, finding 2) and its spec review (the long host). The
   brief's F3 accepted the bar's cut, and
-  its Stop and ask leaves which part gives to the user.
+  its Stop and ask left which part gives to the user.
 - **Severity:** low: the notice only says nothing was added, and the
   user has just typed that address.
-- **Fix:** the fix lane (`internal/ui`), once the user picks what gives:
-  say, cap the title in `nameWithHost` as the header does (`nameIn`),
+- **Fix:** the fix lane (`internal/ui`). The title gives (the user,
+  2026-12-21): cap it in `nameWithHost` as the header does (`nameIn`),
   so the host shows whole, cut from the left only when it alone does
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
@@ -162,28 +162,6 @@ lost data, a crash or a stall: the §9.10 list).
   `readCurrent` while the pane's view epoch differs from the room's last
   `Unread` epoch (or send the epoch with `ReadEdited`); a test with the
   `Unread` at the new epoch before its view.
-
-### A `#room_id` typed in full past the first 200 matches is not sent
-
-- **Kind:** bug
-- **What goes wrong:** the `#` completion popup keeps the first 200
-  rooms that match the typed text, in sidebar order (slice M3.1c2,
-  B4). When more than 200 rooms match before the room whose ID is
-  typed in full, that room is not listed, so the `▶` starts on the
-  first row and `Enter` puts that row's ID in place of the typed one
-  instead of sending the draft. The fix changes which rows the popup
-  lists, which B4 settles, so it waits for the user's decision: for
-  example, keep a room whose ID is typed in full in place of the 200th
-  row.
-- **Where seen:** the second code review of slice M3.1c2
-  (m3/completion-rooms), 2026-12-17.
-- **Severity:** low: it needs more than 200 rooms whose ID or name
-  starts with the typed ID before that room; `Esc`, then `Enter`,
-  sends the draft.
-- **Fix:** fix lane, once the rows are decided: `compRoomRows`
-  (internal/ui/completion.go) goes on past the cap looking for an ID
-  equal to the typed text, still visiting each room once, with a test
-  of 300 matching rooms where the typed room sorts last.
 
 ### The `#` popup works out its rows several times per update
 
@@ -344,10 +322,11 @@ lost data, a crash or a stall: the §9.10 list).
   over the newer file.
 - **Severity:** low: it needs a writer that ignores the token lock
   within one sign-in's round trip.
-- **Fix:** fix lane: when the reply held a token, say in the error that
-  the new token could not be saved and the stored one may no longer
-  work. A change to what `login --register` prints was a Stop-and-ask
-  item of that fix's brief, so the user decides the words.
+- **Fix:** fix lane: when the reply held a token, add after today's
+  error (the user's words, 2026-12-21): `The server issued a new token,
+  which could not be saved; the stored one may no longer work. If it is
+  refused, sign in again with apron-tui login.` The token itself is
+  never printed.
   `TestLoginRegisterStoredNewerFileMeanwhile` pins today's output.
 
 ### `tail` suggests `--save` after a save refused for a newer file
@@ -461,12 +440,14 @@ lost data, a crash or a stall: the §9.10 list).
 - **Where seen:** the code and spec reviews of fix/logout-token-wording,
   2026-12-19, by reading the code.
 - **Severity:** low: the wording only; what is removed is right.
-- **Fix:** fix lane (`cmd/apron-tui`, `internal/auth`): the user picks
-  a third wording for an account file that parses, is for this
-  address and has no token (a file that does not read keeps the token
-  lines). `Store.Remove` already reports whether it removed an account
-  file; what is left is telling a tokenless guest file apart, which
-  needs a read under the lock, and a test for the tokenless guest.
+- **Fix:** fix lane (`cmd/apron-tui`, `internal/auth`): for an account
+  file that parses, is for this address and has no token, say (the
+  user's words, 2026-12-21) `Removed the local guest account and state
+  for <host>; no token was stored for it.` and nothing about the server
+  (a file that does not read keeps the token lines). `Store.Remove`
+  already reports whether it removed an account file; what is left is
+  telling a tokenless guest file apart, which needs a read under the
+  lock, and a test for the tokenless guest.
 
 ### A mention's name ignores a user the people index knows only as a sender
 
@@ -738,10 +719,10 @@ lost data, a crash or a stall: the §9.10 list).
   finding 5), by reading `internal/ui/edit.go`.
 - **Severity:** low: the hint misleads; nothing is lost, and `Esc` then
   `d` in selection mode deletes the message.
-- **Fix:** the user picks the words (they are M3.5a2's agreed ones, in
-  docs/PLAN.md and its brief), for example `empty — Esc, then d deletes
-  it`; then the code, `TestEditUnchangedAndEmpty`'s check and
-  DESIGN's Edit mode row, through the fix lane.
+- **Fix:** fix lane: say `empty — Esc, then d deletes it` (the user,
+  2026-12-21; it replaces M3.5a2's agreed words, in docs/PLAN.md and
+  its brief), in the code, `TestEditUnchangedAndEmpty`'s check and
+  DESIGN's Edit mode row.
 
 ### Kept users have no byte cap
 
