@@ -137,7 +137,7 @@ know, or surprised that nobody told them. If neither, leave it out.
 This file is public, like the repository: no server addresses, host
 names, session links or claude.ai links.
 
-Caught up through: 3b2bc23e (2026-12-21)
+Caught up through: c156dc87 (2026-12-22)
 -->
 
 ## Week of 2026-12-21
