@@ -651,8 +651,9 @@ row still opens the `v` view.
 ## Now: M3.7, threads
 
 Agreed 2026-12-21 (the user), at the increment's start: M3.7a split
-into three slices, one PR each, in the table's order. a1 is `/thread`,
-a2 the `t` key, a3 the switcher's threads not joined. No mockup.
+into slices, one PR each, in the table's order. a1 is `/thread`, a2 the
+`t` key, a4 the thread's link to its message (added at a2's brief,
+2026-12-21), a3 the switcher's threads not joined. No mockup.
 Decisions agreed with the slice list (2026-12-21): with a thread in
 view, a new one goes in the same parent room, never a thread of a
 thread; it is private when the room or thread in view is private, or
@@ -664,17 +665,19 @@ threads"); `/thread` with no title gives its synopsis, and a leading
 `THREAD`, a dim bar `↳ new thread in #general (Esc cancels)`,
 prefilled with the message's first line as drawn, cut at a whole word
 within 64 columns; `t` works on anyone's message but not a deleted
-one; nothing links the thread to the message and nothing is posted in
-it (N12; what the web client does is checked before a2's brief); the
+one; nothing is posted in the thread, and in a2 nothing links it to the
+message (N12): the web client opens it with the input replying to the
+message, so that the first post is the link, which a4 does too; the
 switcher lists only the threads of the room in view (of its parent,
 with a thread in view), first under `not joined`; `/join <name>` finds
 a thread not joined by its ID only.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** `/thread` | First commit: a command's row says what it falls back on (BACKLOG, "Refactors at the start of three M3 slices", 2026-12-20 #3). `/thread <title>` makes a thread and opens it (DESIGN §8.7), from a thread beside it, private where the room or thread in view, or any room above it that you have joined, is, with N124's check; the session fixtures' `loadRoom` and `loadOlder`; by hand, M3.1a's `◦` (M3.1a B7) | item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | in review; brief `docs/briefs/M3.7a1.md`; closes item 19's two thread fixtures | #556 |
-| **a2** `t` | After a1. `t` on a message opens the thread title in the input (DESIGN §8.2, §8.6), prefilled from the message with no bidi control; N12 | item 12 (the thread title golden) [UX-4]; item 9 (thread prefill) [S-M11] | planned | |
-| **a3** switcher's threads | After a2. `Ctrl+K` lists the threads not joined of the room in view (`room_list {parent_room_id, filter:"not_joined"}`, DESIGN §8.4), and Enter joins one; moved from M3.1d, 2026-12-17 | item 14 (a room's threads) | planned | |
+| **a1** `/thread` | First commit: a command's row says what it falls back on (BACKLOG, "Refactors at the start of three M3 slices", 2026-12-20 #3). `/thread <title>` makes a thread and opens it (DESIGN §8.7), from a thread beside it, private where the room or thread in view, or any room above it that you have joined, is, with N124's check; the session fixtures' `loadRoom` and `loadOlder`; by hand, M3.1a's `◦` (M3.1a B7) | item 19 (`thread-recovery.json`, `live-checkpoint.json`'s thread variant) | done; brief `docs/briefs/M3.7a1.md`; closes item 19's two thread fixtures | #556 |
+| **a2** `t` | After a1. `t` on a message opens the thread title in the input (DESIGN §8.2, §8.6), prefilled from the message with no bidi control; N12 | item 12 (the thread title golden) [UX-4]; item 9 (thread prefill) [S-M11] | in progress (m3/thread-key) | |
+| **a4** thread's link | After a2. A thread made by `t` opens with the input replying to the message it started from (`reply_to` across rooms, spec 3.5.4), as the web client's does, so its first post is the link; what a typed key before it opens does to the link, and what a tap on that quote does, are decided at its brief; N12's interim answer changes | none of its own | planned | |
+| **a3** switcher's threads | After a4. `Ctrl+K` lists the threads not joined of the room in view (`room_list {parent_room_id, filter:"not_joined"}`, DESIGN §8.4), and Enter joins one; moved from M3.1d, 2026-12-17 | item 14 (a room's threads) | planned | |
 
 ## Planned: M3.8 to M3.11
 
