@@ -762,29 +762,6 @@ lost data, a crash or a stall: the §9.10 list).
   give a URL that runs into an escape the same treatment, in every
   format, the pane and the v view.
 
-### `--debug` keeps a secret under a longer member name
-
-- **Kind:** bug
-- **What goes wrong:** `copyMember` (`internal/debuglog/redact.go`)
-  redacts a frame's own member only when its name is exactly one of
-  `secretKeys`. A server that answers with
-  `{"error":{"data":{"access_token":"..."}}}` leaves the token in
-  `debug.log`, as do `accessToken`, `Token` and `codeVerifier`. The same
-  JSON quoted inside a string is redacted since fix-debug-quoted-secret,
-  whose brief left member names out of scope.
-- **Where seen:** the code review of fix-debug-quoted-secret
-  (2026-12-22), by reading the code. Not seen in use: the spec names no
-  such member.
-- **Severity:** medium: a token that still works can be left in a log,
-  against the rule that `--debug` logs redact tokens (CLAUDE.md,
-  "Security rules"); it needs `--debug` and a server that sends the
-  secret under a name of its own, and the file is private (mode 0600).
-- **Fix:** fix lane: match a member's name by the rule used inside
-  strings (any case, camel case, the end of a longer name), without
-  losing the client's own `conn_state` and `close_code` or an error's
-  numeric `code`; then docs/DESIGN.md §9.6 and `leakNames`
-  (`internal/debuglog/redactcheck_test.go`).
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

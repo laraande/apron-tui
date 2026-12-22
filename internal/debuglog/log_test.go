@@ -142,6 +142,33 @@ func TestLogHidesQuotedSecrets(t *testing.T) {
 	}
 }
 
+// A server that answers with a secret under a name of its own: the name ends
+// in one of the known names, in any case. The client's own conn_state and
+// close_code, and an error's code, stay readable.
+func TestLogHidesLongerMemberNames(t *testing.T) {
+	l, err := Open(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	for _, name := range []string{"access_token", "accessToken", "Token", "codeVerifier", "conn_state", "close_code"} {
+		l.Frame("recv", []byte(`{"id":"a1","error":{"code":-32602,"data":{"`+name+`":"SECRET-DATA"}}}`))
+		l.Frame("recv", []byte(`{"`+name+`":"SECRET-TOP"}`))
+		l.Logger().Debug("odd reply", "data", map[string]string{name: "SECRET-NESTED"})
+	}
+	l.Logger().Debug("odd reply", "access_token", "SECRET-ATTR")
+	l.Logger().Info("connection ended", "conn_state", "disconnected", "close_code", 1012)
+
+	log := readLog(t, l.Path())
+	checkClean(t, log)
+	if got := strings.Count(log, `"code":-32602`); got != 6 {
+		t.Errorf("%d of the 6 errors keep their code", got)
+	}
+	if want := `"conn_state":"disconnected","close_code":1012`; !strings.Contains(log, want) {
+		t.Errorf("log lacks %s", want)
+	}
+}
+
 func TestRedactKeepsShape(t *testing.T) {
 	in := `{"b":1,"a":[1,2.50,{"k":null,"t":true}],"s":"x"}`
 	got, err := Redact([]byte(in))

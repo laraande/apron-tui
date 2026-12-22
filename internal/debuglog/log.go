@@ -191,9 +191,11 @@ func (l *Log) Note(msg string, args ...any) {
 }
 
 // Handler returns a slog handler that writes JSON lines into the log, at
-// debug level. Every line passes through Redact and is ASCII-escaped, as a
-// frame is, so a diagnostic that quotes a server value cannot inject a
-// control character. A secret quoted in it is redacted in the forms Redact
+// debug level. Every line is redacted and ASCII-escaped, as a frame is, so a
+// diagnostic that quotes a server value cannot inject a control character.
+// The rules are Redact's, by member name and by name inside a string, except
+// that the line's own conn_state and close_code, at its top level, keep
+// their values. A secret quoted in a string is redacted in the forms Redact
 // names (name=value, a percent-encoded =, quoted JSON), not in any other.
 func (l *Log) Handler() slog.Handler {
 	h := slog.NewJSONHandler(lineWriter{l}, &slog.HandlerOptions{Level: slog.LevelDebug})
@@ -214,7 +216,7 @@ func (l *Log) Logger() *slog.Logger {
 type lineWriter struct{ l *Log }
 
 func (w lineWriter) Write(p []byte) (int, error) {
-	red, err := Redact(p)
+	red, err := redact(p, true)
 	var safe sanitize.Safe
 	if err == nil {
 		safe, err = sanitize.JSON(red)

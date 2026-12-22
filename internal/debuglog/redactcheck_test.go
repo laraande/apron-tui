@@ -77,6 +77,9 @@ var redactCases = []struct{ name, in, good, bad string }{
 	{"a comparison", `["token == \"MADE-UP\" b"]`, `["token == \"[redacted]\" b"]`, `["token == \"MADE-UP\" b"]`},
 	{"a verifier in camel case", `["{\"code\":\"A\",\"codeVerifier\":\"MADE-UP\"}"]`, `["{\"code\":\"[redacted]\",\"codeVerifier\":\"[redacted]\"}"]`, `["{\"code\":\"[redacted]\",\"codeVerifier\":\"MADE-UP\"}"]`},
 	{"a write URL in camel case", `["writeUrl=https://up.example/w/MADE-UP b"]`, `["writeUrl=[redacted] b"]`, `["writeUrl=https://up.example/w/MADE-UP b"]`},
+	{"a verifier with a hyphen", `["?code-verifier=MADE-UP&b=1"]`, `["?code-verifier=[redacted]&b=1"]`, `["?code-verifier=MADE-UP&b=1"]`},
+	{"a write URL with a hyphen in quoted JSON", `["{\"write-url\":\"https://up.example/w/MADE-UP\"}"]`, `["{\"write-url\":\"[redacted]\"}"]`, `["{\"write-url\":\"https://up.example/w/MADE-UP\"}"]`},
+	{"longer names with a hyphen", `["PKCE-Code-Verifier=A old-write-url=MADE-UP b"]`, `["PKCE-Code-Verifier=[redacted] old-write-url=[redacted] b"]`, `["PKCE-Code-Verifier=[redacted] old-write-url=MADE-UP b"]`},
 	{"a name after an empty value", `["state= token=\"MADE-UP\""]`, `["state= [redacted]"]`, `["state= [redacted]\"MADE-UP\""]`},
 	{"a longer name after an empty value", `["state= access_token=\"MADE UP\" b"]`, `["state= [redacted]"]`, `["state= [redacted]\"MADE UP\" b"]`},
 	{"a name on the line after an empty value", `["code=\ntoken='MADE UP' b"]`, `["code=\n[redacted]"]`, `["code=\n[redacted] UP' b"]`},
@@ -118,24 +121,45 @@ var redactCases = []struct{ name, in, good, bad string }{
 	{"an error's code in quoted JSON", `["{\"error\":{\"code\":-32001}}"]`, `["{\"error\":{\"code\":[redacted]}}"]`, `["{\"error\":{\"code\":-32001}}"]`},
 	{"a name alone", `["the token \"A\" and state: B"]`, `["the token \"A\" and state: B"]`, `["the token \"[redacted]\" and state: B"]`},
 	{"an error's own code", `{"error":{"code":-32001}}`, `{"error":{"code":-32001}}`, `{"error":{"code":"[redacted]"}}`},
+	{"a longer member name", `{"error":{"data":{"access_token":"MADE-UP"}}}`, `{"error":{"data":{"access_token":"[redacted]"}}}`, `{"error":{"data":{"access_token":"MADE-UP"}}}`},
+	{"a member name in camel case", `{"accessToken":"MADE-UP"}`, `{"accessToken":"[redacted]"}`, `{"accessToken":"MADE-UP"}`},
+	{"a verifier's member name in camel case", `{"codeVerifier":"MADE-UP"}`, `{"codeVerifier":"[redacted]"}`, `{"codeVerifier":"MADE-UP"}`},
+	{"a write URL's member name in camel case", `{"writeUrl":"https://up.example/w/MADE-UP"}`, `{"writeUrl":"[redacted]"}`, `{"writeUrl":"https://up.example/w/MADE-UP"}`},
+	{"a verifier's member name with a hyphen", `{"code-verifier":"MADE-UP"}`, `{"code-verifier":"[redacted]"}`, `{"code-verifier":"MADE-UP"}`},
+	{"a write URL's member name with a hyphen", `{"write-url":"https://up.example/w/MADE-UP"}`, `{"write-url":"[redacted]"}`, `{"write-url":"https://up.example/w/MADE-UP"}`},
+	{"longer member names with a hyphen", `{"PKCE-Code-Verifier":"A","old-write-url":"MADE-UP"}`, `{"PKCE-Code-Verifier":"[redacted]","old-write-url":"[redacted]"}`, `{"PKCE-Code-Verifier":"[redacted]","old-write-url":"MADE-UP"}`},
+	{"a member name in another case", `{"Token":"MADE-UP"}`, `{"Token":"[redacted]"}`, `{"Token":"MADE-UP"}`},
+	{"each name ending a longer member name", `{"X_CODE":1,"My_State":"B","dbCredential":{"id":"C"},"Old_Write_URL":"D","PKCE_Code_Verifier":["E"],"Id_TOKEN":"MADE-UP"}`, `{"X_CODE":"[redacted]","My_State":"[redacted]","dbCredential":"[redacted]","Old_Write_URL":"[redacted]","PKCE_Code_Verifier":"[redacted]","Id_TOKEN":"[redacted]"}`, `{"X_CODE":"[redacted]","My_State":"[redacted]","dbCredential":"[redacted]","Old_Write_URL":"[redacted]","PKCE_Code_Verifier":"[redacted]","Id_TOKEN":"MADE-UP"}`},
+	{"an escaped longer member name", `{"access_\u0074oken":"MADE-UP"}`, `{"access_token":"[redacted]"}`, `{"access_token":"MADE-UP"}`},
+	{"a longer name ending in code in an error", `{"error":{"auth_code":31337}}`, `{"error":{"auth_code":"[redacted]"}}`, `{"error":{"auth_code":31337}}`},
+	{"an error's code in another case", `{"error":{"Code":31337}}`, `{"error":{"Code":"[redacted]"}}`, `{"error":{"Code":31337}}`},
+	{"an error's code under a longer name", `{"last_error":{"code":31337}}`, `{"last_error":{"code":"[redacted]"}}`, `{"last_error":{"code":31337}}`},
+	{"the client's own names in a frame", `{"conn_state":"MADE-UP","close_code":31337}`, `{"conn_state":"[redacted]","close_code":"[redacted]"}`, `{"conn_state":"MADE-UP","close_code":31337}`},
+	{"a name inside a member name", `{"token_type":"Bearer","tokens":2,"state_id":3}`, `{"token_type":"Bearer","tokens":2,"state_id":3}`, `{"token_type":"[redacted]","tokens":2,"state_id":3}`},
 	{"a member left out", `{"a":1,"b":2}`, `{"a":1,"b":2}`, `{"a":1}`},
 	{"a member renamed", `{"a":1}`, `{"a":1}`, `{"b":1}`},
 	{"a member too many", `{"a":1}`, `{"a":1}`, `{"a":1,"b":2}`},
 	{"an element too many", `[1]`, `[1]`, `[1,2]`},
 }
 
-// leakNames are the members whose values are secrets (docs/DESIGN.md
-// §9.6). It and leakParams are the check's own lists, not Redact's
-// secretKeys and secretParam, so that a name dropped there is still checked
-// here.
-var leakNames = map[string]bool{
-	"token": true, "code": true, "code_verifier": true,
-	"credential": true, "write_url": true, "state": true,
-}
+// leakParams name a secret (docs/DESIGN.md §9.6), as a member and inside a
+// string, in any case; a longer name that ends in one (access_token) counts
+// too. It is the check's own list, not Redact's, so that a name dropped
+// there is still checked here.
+var leakParams = []string{"token", "code", "state", "code_verifier", "codeVerifier", "code-verifier", "credential", "write_url", "writeUrl", "write-url"}
 
-// leakParams name a credential inside a string; a longer name that ends in
-// one (access_token) counts too.
-var leakParams = []string{"token", "code", "state", "code_verifier", "codeVerifier", "credential", "write_url", "writeUrl"}
+// leakMemberName says whether a member's name is one of leakParams or ends
+// in one.
+func leakMemberName(name string) bool {
+	for i := range name {
+		for _, p := range leakParams {
+			if foldedLen(name[i:], p) == len(name)-i {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // redactLeak reads the frame in and the redacted line out side by side and
 // returns what secret of in still shows in out, or "" for none. It skips the
@@ -223,7 +247,7 @@ func leakMember(in, out *jsontext.Decoder, parent string) string {
 	}
 	// Skipped: see redactLeak.
 	own := name == "url" || name == "avatar" || name == "ext"
-	if !own && !leakNames[name] {
+	if !own && !leakMemberName(name) {
 		return leakValue(in, out, name)
 	}
 	// The code of an error (§1.1) is not a secret.
@@ -440,5 +464,26 @@ func TestRedactLeakFindsLeaks(t *testing.T) {
 				t.Errorf("redactLeak passes %s", tc.bad)
 			}
 		})
+	}
+}
+
+// Every secret name as a member: alone, ending a longer name, in another
+// case, in camel case and with an escape, over each kind of value.
+func TestRedactHidesEverySecretMemberName(t *testing.T) {
+	for _, p := range leakParams {
+		upper := strings.ToUpper(p[:1]) + p[1:]
+		escaped := fmt.Sprintf(`\u%04x`, p[0]) + p[1:]
+		for _, name := range []string{p, "x_" + p, strings.ToUpper(p), "my" + upper, escaped} {
+			for _, value := range []string{`"MADE-UP"`, `31337`, `{"a":"MADE-UP"}`, `["MADE-UP"]`, `true`, `null`} {
+				in := `{"data":{"` + name + `":` + value + `}}`
+				got, err := Redact([]byte(in))
+				if err != nil {
+					t.Fatalf("Redact(%s): %v", in, err)
+				}
+				if !strings.HasSuffix(string(got), `":"[redacted]"}}`) {
+					t.Errorf("Redact(%s) = %s; want the value redacted", in, got)
+				}
+			}
+		}
 	}
 }

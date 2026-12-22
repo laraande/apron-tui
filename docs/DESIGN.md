@@ -5666,36 +5666,41 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   next check) are lost if the other one rotates again before then, and two
   that rotate in the same instant can lose a few lines. Redaction works on the decoded
   JSON, before it is written:
-  - by key, at any depth: `token`, `code`, `code_verifier`, `credential`,
-    `write_url`, and `state` become `"[redacted]"`. One exception: a number
-    under `code` directly inside an `error` object is kept, because the code
-    of an error (§1.1) is not a secret and the log is useless without it.
-    The key is matched exactly: a member named `access_token` or `Token` is
-    not redacted (docs/BACKLOG.md, "Bugs");
+  - by key, at any depth: the value of a member named `token`, `code`,
+    `state`, `code_verifier`, `credential`, or `write_url`, whatever its
+    kind, becomes `"[redacted]"`. The name counts in any case, in camel
+    case (`codeVerifier`, `writeUrl`) and with a hyphen (`code-verifier`,
+    `write-url`), also as the end of a longer one (`access_token`,
+    `access-token`): the names are the ones of the rule inside strings,
+    below. This takes more than is secret on purpose (a server's
+    `exit_code` or `unicode`). A name that does not end in one of them
+    (`token_type`, `tokens`, `state_id`) is left alone. One exception: a
+    number under exactly `code`, directly inside an object under exactly
+    `error`, is kept, because the code of an error (§1.1) is not a secret
+    and the log is useless without it;
   - **every** `url` and `avatar` key, at any depth, keeps only its origin
     (hosted embed, `og` media, and avatar URLs are unguessable capabilities,
     §4.8.2, §4.8.7);
-  - in every string value, the value after the name `token`, `code`,
-    `state`, `code_verifier`, `credential`, or `write_url` is redacted (an
-    Apron link, A.4; a sign-in redirect, §4.12.2; an email link, §4.11.2; an
-    error message that quotes a request). The name counts in any case and
-    in camel case (`codeVerifier`), also as the end of a longer one
-    (`access_token`), when it is followed by `=` (or `==`, `===`, `!=`,
-    `:=`, `=>`), by a percent-encoded `=` (`%3D`, `%253D`), or by its
-    closing quote and a colon, as in quoted JSON; white space may stand
-    around the separator. One rule says how much goes: a value that is
-    plainly quoted (`"…"`, `'…'`) goes up to its closing quote; one that is
-    plainly bare (letters, digits and the punctuation of a URL) goes, after
-    `=`, up to `&`, `#`, `"` or white space, and after a colon up to `,`,
-    `}`, `]` or white space; any other takes the rest of the string with
-    it: cut short, JSON quoted twice, an object, `Some("…")`, `&{…}`,
-    another name inside the value. This takes more than is secret on
-    purpose (`exit_code=1` in a message). A secret in another form is not
-    found, such as percent-encoded JSON, HTML-escaped text, a quote or `=`
-    written as `\u0022`, `\u0027` or `\u003d`, a value after a colon when
-    the name has no quotes (`token: "…"`), `Bearer …`, a token alone, the
-    part of a bare value after one of those ends (`&sig=…` in a
-    `write_url=`), or a secret in a member's name;
+  - in every string value, the value after the name `token`, `code`, `state`,
+    `code_verifier`, `credential`, or `write_url` is redacted (an Apron link,
+    A.4; a sign-in redirect, §4.12.2; an email link, §4.11.2; an error message
+    that quotes a request). The name counts in any case, in camel case
+    (`codeVerifier`) and with a hyphen (`code-verifier`), also as the end of a
+    longer one (`access_token`), when it is followed by `=` (or `==`, `===`,
+    `!=`, `:=`, `=>`), by a percent-encoded `=` (`%3D`, `%253D`), or by its
+    closing quote and a colon, as in quoted JSON; white space may stand around
+    the separator. One rule says how much goes: a value that is plainly quoted
+    (`"…"`, `'…'`) goes up to its closing quote; one that is plainly bare
+    (letters, digits and the punctuation of a URL) goes, after `=`, up to `&`,
+    `#`, `"` or white space, and after a colon up to `,`, `}`, `]` or white
+    space; any other takes the rest of the string with it: cut short, JSON
+    quoted twice, an object, `Some("…")`, `&{…}`, another name inside the
+    value. This takes more than is secret on purpose (`exit_code=1` in a
+    message). A secret in another form is not found, such as percent-encoded
+    JSON, HTML-escaped text, a quote or `=` written as `\u0022`, `\u0027` or
+    `\u003d`, a value after a colon when the name has no quotes (`token:
+    "…"`), `Bearer …`, a token alone, the part of a bare value after one of
+    those ends (`&sig=…` in a `write_url=`), or a secret in a member's name;
   - the value of every `ext` object is replaced by its key names and sizes;
   - the line is written with all non-ASCII characters escaped, so that
     `cat debug.log` cannot inject C1 or bidirectional controls;
@@ -5706,11 +5711,14 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
     than the 16 MiB read limit (its non-ASCII text escaped);
   - every line carries local time with its offset;
   - both rules, by key and by name inside text, hold for the client's own
-    diagnostics too. By key: they never use a secret key (`state`, `token`,
-    `code`, `code_verifier`, `credential`, `write_url`), nor `url`, `avatar`
-    or `ext`, which are rewritten, for a value they mean to show: the
-    connection state is `conn_state`. By name: in the text of a message or
-    error, such a value does not stand after a name that ends in one of
+    diagnostics too. By key: they never use a key that the rule takes,
+    nor `url`, `avatar` or `ext`, which are rewritten, for a value they
+    mean to show. The two exceptions are `conn_state` and `close_code`,
+    which end in a secret's name and are none: they stay readable as
+    members of the client's own log line, at its top level, where no server
+    chooses the name. In a frame, or deeper in a diagnostic, they are
+    redacted like any other longer name. By name: in the text of a message
+    or error, such a value does not stand after a name that ends in one of
     these and an `=` (`close_code=1012` is logged as
     `close_code=[redacted]`);
   - each end of a connection writes a `connection ended` line: the state
