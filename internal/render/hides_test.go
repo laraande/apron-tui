@@ -442,6 +442,12 @@ func TestCarriageReturnReferenceEndsOpenEscape(t *testing.T) {
 		{"a &#27;]0;t&#13;b&#7; c", "▏ a ␛ c\n", "▏ a ⟨ESC⟩]0;t⟨U+000D⟩b⟨U+0007⟩ c\n"},
 		{"`a &#27;]0;t&#13;b&#27;\\ c`", "▏ `a ␛ c`\n", "▏ `a ⟨ESC⟩]0;t⟨U+000D⟩b⟨ESC⟩\\ c`\n"},
 		{"[x](https://e.example/&#27;]0;t&#13;b&#7;y)", "▏ x <https://e.example/y>\n", "▏ x <https://e.example/⟨ESC⟩]0;t⟨U+000D⟩b⟨U+0007⟩y>\n"},
+		// The same past a &#10;, which sanitize alone would take in when a later
+		// string has a terminator.
+		{"[x](https://e.example/&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d)", "▏ x <https://e.example/ b&#7;cd>\n", "▏ x <https://e.example/⟨U+009D⟩t b&#7;c⟨U+009D⟩\\⟨U+0007⟩d>\n"},
+		{"![x](https://e.example/&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d)", "▏ [image: x] <https://e.example/ b&#7;cd>\n", "▏ [image: x] <https://e.example/⟨U+009D⟩t b&#7;c⟨U+009D⟩\\⟨U+0007⟩d>\n"},
+		{"[r]\n\n[r]: https://e.example/&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d", "▏ r <https://e.example/ b&#7;cd>\n", "▏ r <https://e.example/⟨U+009D⟩t b&#7;c⟨U+009D⟩\\⟨U+0007⟩d>\n"},
+		{"[x](https://e.example/#&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d)", "▏ x <https://e.example/#%C2%9Dt%0Ab&%237;c%C2%9D%5C%07d>\n", "▏ x <https://e.example/#%C2%9Dt%0Ab&%237;c%C2%9D%5C%07d>\n"},
 		// net/url takes a control character after a #, so such a URL opens as
 		// written, percent-encoded; with a bad escape it is text.
 		{"[x](https://e.example/#&#x9d;t&#13;y)", "▏ x <https://e.example/#%C2%9Dt%0Dy>\n", "▏ x <https://e.example/#%C2%9Dt%0Dy>\n"},
@@ -481,6 +487,18 @@ func TestCarriageReturnReferenceEndsOpenEscape(t *testing.T) {
 			}
 		}
 	}
+	// A URL that opens is drawn as written, percent-encoded, so text inside an
+	// escape in it shows where plain text hides it: the difference
+	// FuzzMarkdownHidesNothing accepts.
+	for md, want := range map[string]string{
+		"[](http://e.example/#&#X90;0@bob\x1b0)":    "▏ <http://e.example/#%C2%900@bob%1B0>\n",
+		"[0](https://e.example/#0&#X90;0@bob&#10;)": "▏ 0 <https://e.example/#0%C2%900@bob%0A>\n",
+		"[0](https://e.example/&#X90;0@bob\r)":      "▏ 0 <https://e.example/%C2%900@bob>\n",
+	} {
+		if got := mdLines(md, false); linesText(got) != want || !hasAttr(got, attrURL) {
+			t.Errorf("%q: drew %q, openable %v, want %q, openable", md, linesText(got), hasAttr(got, attrURL), want)
+		}
+	}
 	// In a string, a backslash is a byte of it and escapes nothing, so the
 	// \r after it ends the string where a \n read there does.
 	for _, md := range []string{"a &#27;]0;t\\R@bob b", "a &#x9d;t\\Rb\\&#7; c", "a &#x9d;tRb\\&#7; c &#x9d;\\&#7; d"} {
@@ -515,6 +533,32 @@ func TestMarkdownOwnHiddenText(t *testing.T) {
 	}
 }
 
+// encodedControl is a C0 control, DEL or a C1 control percent-encoded.
+var encodedControl = regexp.MustCompile(`%(?:[01][0-9A-F]|7F|C2%[89][0-9A-F])`)
+
+// opensEncoded reports whether markdown s draws the probe's ID only in URLs
+// that open and hold a percent-encoded control character: net/url takes a C1
+// control in a path and any control after a #, and such a URL is drawn whole,
+// as what opens, the text inside an escape too (docs/DESIGN.md §9.1).
+func opensEncoded(s string) bool {
+	in := false
+	for _, l := range Body(Message{Text: s, Markdown: true}, Options{Width: 60000}) {
+		var rest strings.Builder
+		for _, sp := range l.spans {
+			if sp.attr&attrURL != 0 && strings.Contains(sp.text, probeID) && encodedControl.MatchString(sp.text) {
+				in = true
+				rest.WriteByte(' ')
+				continue
+			}
+			rest.WriteString(sp.text)
+		}
+		if strings.Contains(rest.String(), probeID) {
+			return false
+		}
+	}
+	return in
+}
+
 // FuzzMarkdownHidesNothing: markdown hides nothing that plain text shows,
 // and shows nothing that plain text hides
 // (docs/briefs/fix-markdown-hides-nothing.md, F4). The mention probe goes
@@ -525,7 +569,10 @@ func TestMarkdownOwnHiddenText(t *testing.T) {
 // which stays undrawn with each sequence a plain ␛; and a code fence's info
 // line past 512 cells (sanitize.MaxLineWidth), which the pane cuts and the
 // `v` view draws whole (the same test pins the cut; no seed is that long).
-// Text that is drawn as written, having too many table cells, is left out.
+// One more only for text that markdown shows: the URL of a link that opens
+// though it holds a control character (opensEncoded; the user's decision,
+// 2026-12-21). Text that is drawn as written, having too many table cells,
+// is left out.
 func FuzzMarkdownHidesNothing(f *testing.F) {
 	for _, s := range []string{
 		"x &#27;]0;&#7; y", "x \x1b]0;\x07 y", "&#x9d;title\nmore \\&#7; end &#x9d;\\&#7; *a*",
@@ -541,6 +588,10 @@ func FuzzMarkdownHidesNothing(f *testing.F) {
 		// A carriage return written as a reference ends an open string (F5).
 		"a &#27;]0;t&#13;b", "`a &#x9d;t&#x0d;b`", "```\na &#27;Pt&#0013;b\n```", "https://e.example/\x1b]0;t&#13;b",
 		"[a &#27;_t&#13;b](https://e.example/)", "[a](https://e.example/&#x9d;t&#13;b)", "[r]\n\n[r]: https://x.example/&#27;]0;t&#xD;b",
+		// Controls in the URL of a link that opens (opensEncoded), and a &#10;
+		// in a destination that is only text.
+		"[](http://000000000#&#X90;00000\x1b0)", "[0](https://0000000#00&#X90;0&#10;)", "[0](https://000000000/&#X90;00000\r)",
+		"[x](https://e.example/&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d)",
 		"a &#27;]0;t&#13;&#10;b", "a &#27;]0;t\\&#13;b", "a &#27;]0;t&#13;b&#7; c", "a &#x9d;t\\&#13;b\\&#7; c", "a &#27;]0;t&#13;b\r&#27;^u&#13;c",
 	} {
 		for p := 0; p <= len(s); p++ {
@@ -561,7 +612,7 @@ func FuzzMarkdownHidesNothing(f *testing.F) {
 			return
 		}
 		plain, md, open := screen(raw, false), screen(s, true), screen(shown, true)
-		if strings.Contains(md, probeID) && !strings.Contains(plain, probeID) {
+		if strings.Contains(md, probeID) && !strings.Contains(plain, probeID) && !opensEncoded(s) {
 			t.Errorf("markdown shows what plain text hides: %q\nmarkdown %q\nplain    %q", s, md, plain)
 		}
 		// The ID alone too: a URL's host is drawn without the @ before it.

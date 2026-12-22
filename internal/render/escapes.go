@@ -598,18 +598,23 @@ func (o Options) restore(s string) string { return o.unhold(o.expand(s)) }
 // restoreDest is restore for a link's or image's destination, which
 // sanitize.URL reads: each sequence has the source's own bytes, so that the
 // URL drawn and opened is the one written. What ended an open one still
-// does, as unescape reads a destination's references, but for the \r of a
-// `&#13;` (F5), which ends no string in sanitize: where the URL is only
-// text, a string before one is put back with an end of its own (ended). A
-// raw \r is never in s: it is a \n in the pane, and a stand-in of hold with
+// does, as unescape reads a destination's references, but for the line end
+// of a `&#13;` or `&#10;` (F5): a \r ends no string in sanitize, and a \n
+// ends none that has a terminator, of a later sequence too, after it. So
+// where the URL is only text, a string before one is put back with an end
+// of its own (ended). No line end in s is a raw one: a destination holds
+// no raw \n, and a raw \r is a \n in the pane, and a stand-in of hold with
 // Options.Placeholders.
 func (o Options) restoreDest(s string) string {
-	atCR := false
+	atEOL := func(after string) bool {
+		return strings.HasPrefix(after, "\r") || strings.HasPrefix(after, "\n")
+	}
+	cut := false
 	dest := o.unhold(o.putBack(s, func(n int, after string) string {
-		atCR = atCR || strings.HasPrefix(after, "\r")
+		cut = cut || atEOL(after)
 		return o.esc.seqs[n]
 	}))
-	if !atCR {
+	if !cut {
 		return dest
 	}
 	// net/url takes a control character in a fragment, so one can open: it
@@ -618,7 +623,7 @@ func (o Options) restoreDest(s string) string {
 		return dest
 	}
 	return o.unhold(o.putBack(s, func(n int, after string) string {
-		if strings.HasPrefix(after, "\r") {
+		if atEOL(after) {
 			return o.esc.ended(n)
 		}
 		return o.esc.seqs[n]

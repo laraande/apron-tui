@@ -42,6 +42,7 @@ func FuzzBody(f *testing.F) {
 		"a &#27;]0;t&#13;@bob b", "`a &#x9d;t&#x0d;@bob b`", "```\na &#27;]0;t&#13;@bob b\n```", "https://e.example/&#27;]0;t&#13;https://ex\u0430mple.com/ b",
 		"[x &#27;]0;t&#13;y](https://e.example/&#x9d;t&#13;y)", "a &#x9d;t&#13;&#10;b\\&#7; c", "a &#27;]0;t\r@bob&#13;b",
 		"[a](https://e.example/#&#x9d;t&#13;y) [a](https://e.example/#&#x9d;%zz&#13;y)",
+		"[x](https://e.example/&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d)",
 	} {
 		f.Add(c, uint8(30))
 	}
