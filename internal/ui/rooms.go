@@ -80,11 +80,15 @@ func (r *room) name() sanitize.Safe {
 // joined with ", "; "You" when no one else is left; "Private room" while
 // the members are not known; "+N" for the members a truncated list left
 // out. A name with nothing visible shows the user_id (sanitize.Name). A
-// name that owners holds for another user_id too (§3.3.1 MUST: another
-// member, one of another such room, or you; N86), or that starts as an id
-// or a room would (@, #, ~, also their look-alikes), shows
-// "Name (@user_id)" (found by the reviews). Without owners, only the
-// room's own members are compared.
+// name that owners holds for another user_id too, as that user's name or ID
+// (§3.3.1 MUST: another member, one of another such room, or you; N86), or
+// that starts as an id or a room would (@, #, ~, also their look-alikes),
+// shows "Name (@user_id)" (found by the reviews). A member shown by their
+// own ID gets it repeated only when another one is shown by a name, or by an
+// ID, with the same key (sharesShown): not for one whose ID alone looks like
+// theirs. A name and its ID are cut as an author's are (nameAndID), then the
+// whole as any name. Without owners, only the room's own members are
+// compared.
 func peopleName(p *client.People, owners map[string]map[string]bool) sanitize.Safe {
 	if !p.Known {
 		return sanitize.Ident("Private room")
@@ -94,13 +98,19 @@ func peopleName(p *client.People, owners map[string]map[string]bool) sanitize.Sa
 	}
 	if owners == nil {
 		owners = map[string]map[string]bool{}
-		addOwners(owners, p)
+		addOwners(owners, p.Others...)
 	}
 	shown := make([]string, len(p.Others))
 	for i, o := range p.Others {
-		shown[i] = sanitize.Name(o.Name, o.UserID).String()
-		if k := sanitize.Key(shown[i]); len(owners[k]) > 1 || strings.IndexAny(k, "@#~") == 0 {
-			shown[i] += " (@" + sanitize.Ident(o.UserID).String() + ")"
+		n := sanitize.Name(o.Name, o.UserID)
+		shown[i] = n.String()
+		k := sanitize.Key(shown[i])
+		twin := len(owners[k]) > 1
+		if twin && isOwnID(n, o.UserID) {
+			twin = sharesShown(owners[k])
+		}
+		if twin || strings.IndexAny(k, "@#~") == 0 {
+			shown[i] = nameAndID(n, o.UserID).String()
 		}
 	}
 	slices.SortFunc(shown, func(a, b string) int {
@@ -112,31 +122,50 @@ func peopleName(p *client.People, owners map[string]map[string]bool) sanitize.Sa
 	return sanitize.Ident(strings.Join(shown, ", "))
 }
 
-// addOwners notes, under each shown name's key, the user_ids that have it.
-func addOwners(owners map[string]map[string]bool, p *client.People) {
-	for _, o := range p.Others {
-		k := sanitize.NameKey(o.Name, o.UserID)
+// sharesShown reports whether two or more of a key's owners (addOwners) are
+// shown by it.
+func sharesShown(ids map[string]bool) bool {
+	n := 0
+	for _, shown := range ids {
+		if shown {
+			n++
+		}
+	}
+	return n > 1
+}
+
+// addOwners notes each user_id under the collision keys of its shown name
+// and of itself, so that a name which is another's user_id is told apart
+// (docs/DESIGN.md §4.3, N86). A user whose two keys are equal is one owner.
+// The value is whether the key is the shown name's, not the ID's alone.
+func addOwners(owners map[string]map[string]bool, others ...client.Person) {
+	note := func(k, uid string, shown bool) {
 		if owners[k] == nil {
 			owners[k] = map[string]bool{}
 		}
-		owners[k][o.UserID] = true
+		owners[k][uid] = owners[k][uid] || shown
+	}
+	for _, o := range others {
+		note(sanitize.NameKey(o.Name, o.UserID), o.UserID, true)
+		note(sanitize.Key(o.UserID), o.UserID, false)
 	}
 }
 
 // namePeople works out the names of s's rooms named after their people
 // (N85), together: a name shared by two user_ids anywhere among them, or
-// with you, is told apart (§3.3.1, N86). Their sort keys follow.
+// with you, or that is another's user_id, is told apart (§3.3.1, N86).
+// Their sort keys follow.
 func (s *server) namePeople() {
 	owners := map[string]map[string]bool{}
 	var named []*room
 	for _, r := range s.rooms {
 		if r.people != nil && sanitize.Ident(r.title).Width() == 0 {
-			addOwners(owners, r.people)
+			addOwners(owners, r.people.Others...)
 			named = append(named, r)
 		}
 	}
 	if s.youID != "" {
-		addOwners(owners, &client.People{Others: []client.Person{{UserID: s.youID, Name: s.youName}}})
+		addOwners(owners, client.Person{UserID: s.youID, Name: s.youName})
 	}
 	for _, r := range named {
 		r.pname = peopleName(r.people, owners)

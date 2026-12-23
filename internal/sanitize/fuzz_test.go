@@ -73,6 +73,8 @@ func checkText(t *testing.T, fn string, in, out string, m mode) {
 			t.Fatalf("%s(%q) = %q: %U", fn, in, out, r)
 		case unicode.Is(unicode.Prepended_Concatenation_Mark, r):
 			t.Fatalf("%s(%q) = %q: prepended concatenation mark %U", fn, in, out, r)
+		case m == modeIdent && r == '\u2800':
+			t.Fatalf("%s(%q) = %q: the blank U+2800", fn, in, out)
 		case m == modeIdent && isIgnorable(r):
 			t.Fatalf("%s(%q) = %q: ignorable %U", fn, in, out, r)
 		}
@@ -132,6 +134,12 @@ func FuzzIdent(f *testing.F) {
 		checkSafe(t, "Ident", s, out, modeIdent)
 		if again := Ident(out).String(); again != out {
 			t.Fatalf("Ident not idempotent: %q -> %q -> %q", s, out, again)
+		}
+		// IdentCells is the same with a smaller cut.
+		few := IdentCells(s, 16)
+		checkSafe(t, "IdentCells", s, few.String(), modeIdent)
+		if few.Width() > 16 || len(few.String()) > 16*maxBytesPerCell {
+			t.Fatalf("IdentCells: %q -> %q, past 16 cells or their bytes", s, few)
 		}
 		// IdentWhole is the same with no cut.
 		whole := IdentWhole(s).String()

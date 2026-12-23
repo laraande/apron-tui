@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -71,8 +72,9 @@ func (m *Shell) openView(who bool) {
 
 // snapView keeps what the overlay draws of item it of pane p (B7). The
 // message's reactors count with the pane's owners for every name it draws
-// (§3.3.1 MUST: another user_id's shown name is told apart; N86): the
-// header's author, the reply quote's author and the reactors.
+// (§3.3.1 MUST: a name that is another user_id's shown name, or that ID, is
+// told apart; N86): the header's author, the reply quote's author and the
+// reactors.
 func (m *Shell) snapView(p *paneData, it *item) {
 	v := &m.viewer
 	owners := p.owners
@@ -107,22 +109,17 @@ func viewAuthor(p *paneData, u *proto.User, owners map[string]map[string]bool) s
 	return authorName(s, s != nil && len(owners[nameKey(s)]) > 1)
 }
 
-// reactorOwners is p's owners with the reactors of it added, each under
-// its shown name's key (N86).
+// reactorOwners is p's owners with the reactors of it added, as addOwners
+// notes them (N86).
 func reactorOwners(p *paneData, it *item) map[string]map[string]bool {
 	owners := map[string]map[string]bool{}
 	for k, ids := range p.owners {
 		owners[k] = maps.Clone(ids)
 	}
+	done := map[client.Person]bool{}
 	for _, r := range it.row.Reactions {
 		for _, uid := range r.UserIDs {
-			if !strings.HasPrefix(uid, "~") {
-				k := nameKey(p.shown(&proto.User{UserID: uid}))
-				if owners[k] == nil {
-					owners[k] = map[string]bool{}
-				}
-				owners[k][uid] = true
-			}
+			p.noteOwner(owners, done, p.shown(&proto.User{UserID: uid}))
 		}
 	}
 	return owners
@@ -135,9 +132,9 @@ func nameKey(u *proto.User) string {
 }
 
 // whoReacted is B5's pieces: each reaction's key as the pane draws it and
-// its reactors, named as authors are, `Name (@user_id)` when two among
-// owners (reactorOwners) share a name; `+3 more` for those counted but not
-// kept (N37).
+// its reactors, named as authors are, `Name (@user_id)` when the name is
+// another's among owners (reactorOwners), as their name or their ID;
+// `+3 more` for those counted but not kept (N37).
 func (m *Shell) whoReacted(p *paneData, it *item, owners map[string]map[string]bool) []viewPiece {
 	var out []viewPiece
 	sep := m.glyphs().sep

@@ -144,11 +144,13 @@ type paneData struct {
 	// the snapshots unmarshalled, for the work-bound test.
 	targets map[store.LogID]parsedMsg
 	parses  int
+	keyed   int // the users noteOwner worked out the keys of, for the tests
 	bodies  map[itemKey]paneBody
-	// owners are the user_ids under each shown name's key (sanitize.Key)
-	// among the view's authors, the quoted ones, and you: a name with two
-	// is told apart (§3.3.1 MUST, N86; found by the M2.2d2 spec review).
-	// N86: the names are the kept ones where the view has them (shown).
+	// owners are the user_ids under the keys (sanitize.Key) of their shown
+	// name and of their ID (addOwners), among the view's authors, the quoted
+	// ones, and you: a name whose key has two is told apart (§3.3.1 MUST, N86; found
+	// by the M2.2d2 spec review). N86: the names are the kept ones where
+	// the view has them (shown).
 	owners map[string]map[string]bool
 	// quoted are the copies of reply targets the pane may draw (the
 	// draft's reply, the outbox and sent rows'; M3.4a1 B5): their authors
@@ -470,13 +472,8 @@ func (p *paneData) localItem(r client.ViewRow, before store.LogID, sub int) item
 func (p *paneData) ownNames(youID, youName string) {
 	oldOwners := p.owners
 	p.owners = map[string]map[string]bool{}
-	own := func(u *proto.User) {
-		if u == nil || strings.HasPrefix(u.UserID, "~") {
-			return
-		}
-		name, _ := u.Name.Get()
-		addOwners(p.owners, &client.People{Others: []client.Person{{UserID: u.UserID, Name: name}}})
-	}
+	done := map[client.Person]bool{}
+	own := func(u *proto.User) { p.noteOwner(p.owners, done, u) }
 	for _, it := range p.items {
 		own(p.shown(it.m.From))
 		if it.target != nil {
@@ -494,6 +491,24 @@ func (p *paneData) ownNames(youID, youName string) {
 	if !ownersEqual(oldOwners, p.owners) {
 		p.ownGen++
 	}
+}
+
+// noteOwner adds u, as shown, to owners (addOwners), but for a system
+// identity, which is named by its ID (authorName). done holds the users
+// added already: a user's keys are worked out once, not once a message or
+// a reaction.
+func (p *paneData) noteOwner(owners map[string]map[string]bool, done map[client.Person]bool, u *proto.User) {
+	if u == nil || strings.HasPrefix(u.UserID, "~") {
+		return
+	}
+	name, _ := u.Name.Get()
+	o := client.Person{UserID: u.UserID, Name: name}
+	if done[o] {
+		return
+	}
+	done[o] = true
+	p.keyed++
+	addOwners(owners, o)
 }
 
 // mergeItems is build's third step: the notices, own notes, echoes and
@@ -943,8 +958,8 @@ func (p *paneData) author(u *proto.User) sanitize.Safe {
 	return authorName(s, p.twin(s))
 }
 
-// twin: u's shown name is also another user_id's, among p's owners; u is
-// as shown.
+// twin: u's shown name is also another user_id's name or is that ID, among
+// p's owners; u is as shown.
 func (p *paneData) twin(u *proto.User) bool {
 	if u == nil {
 		return false
@@ -978,10 +993,39 @@ func (p *paneData) you() string {
 // authorName is how an author is shown (docs/DESIGN.md §4.3): the name, or
 // the user_id when the name shows nothing. What starts with ~, @, or # is
 // followed by (@user_id), so that a user named "~server" cannot pass for a
-// notice; a system identity shows its ID. Telling apart look-alike names
-// is M3.
+// notice; a system identity shows its ID. The two share MaxIdentWidth cells:
+// the ID gets up to authorIDCells of them, the name the rest, so that a long
+// name never pushes the ID out (N86).
 func authorName(u *proto.User, twin bool) sanitize.Safe {
-	var name, id string
+	n, id, add := shownAuthor(u, twin)
+	if !add {
+		return n
+	}
+	return nameAndID(n, id)
+}
+
+// nameAndID is the shown name n followed by (@id), cut to share
+// MaxIdentWidth cells as authorName says.
+func nameAndID(n sanitize.Safe, id string) sanitize.Safe {
+	uid := sanitize.IdentCells(id, authorIDCells)
+	room := sanitize.MaxIdentWidth - uid.Width() - sanitize.StringWidth(" (@)")
+	return withID(sanitize.IdentCells(n.String(), room), uid.String())
+}
+
+// authorIDCells is how many cells a user_id after a name takes at most
+// (nameAndID): a UUID (36) shows whole.
+const authorIDCells = 40
+
+// withID is name followed by (@id), both as sanitize made them and cut by the
+// caller. Line, not Ident: Ident's bounds would cut the ID at the end.
+func withID(name sanitize.Safe, id string) sanitize.Safe {
+	return sanitize.Line(name.String() + " (@" + id + ")")
+}
+
+// shownAuthor is the name authorName shows for u, before any cut for the
+// user_id, u's user_id, and whether that follows the name.
+func shownAuthor(u *proto.User, twin bool) (n sanitize.Safe, id string, add bool) {
+	var name string
 	if u != nil {
 		name, _ = u.Name.Get()
 		id = u.UserID
@@ -989,16 +1033,20 @@ func authorName(u *proto.User, twin bool) sanitize.Safe {
 	if strings.HasPrefix(id, "~") {
 		// A system identity (§3.3.1) is named by its ID, as a notice is:
 		// a free-text name could pass for anyone.
-		return sanitize.Ident(id)
+		return sanitize.Ident(id), id, false
 	}
-	n := sanitize.Name(name, id)
+	n = sanitize.Name(name, id)
 	// A user named apron-tui would pass for the client's own notices
 	// (states.go, docs/DESIGN.md §9.2): the user_id follows it too.
-	if (twin && n.String() != sanitize.Ident(id).String()) || strings.IndexAny(n.String(), "~@#") == 0 || sanitize.Key(n.String()) == sanitize.Key(ownName) {
-		return sanitize.Ident(n.String() + " (@" + sanitize.Ident(id).String() + ")")
-	}
-	return n
+	// Another user's name or ID (twin) adds nothing to a name that is u's ID
+	// already (N86).
+	add = twin && !isOwnID(n, id) || strings.IndexAny(n.String(), "~@#") == 0 || sanitize.Key(n.String()) == sanitize.Key(ownName)
+	return n, id, add
 }
+
+// isOwnID reports whether n, the shown name of the user id, is that ID as
+// shown.
+func isOwnID(n sanitize.Safe, id string) bool { return n.String() == sanitize.Ident(id).String() }
 
 // authorStyle is one of five colors from the user_id: a help, not a cue
 // (docs/DESIGN.md §8.5); the name is bold in every mode.

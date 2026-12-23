@@ -759,3 +759,30 @@ func TestTypingHostile(t *testing.T) {
 	}
 
 }
+
+// N86, N187: a typist named as the user_id of an author only the pane
+// knows is shown by the ID; that author, and a typist whose name is their
+// own ID, are shown by the name.
+func TestN86_TypistNamedAsAnAuthorsID(t *testing.T) {
+	for name, tc := range map[string]struct {
+		who  client.Typist
+		want string
+	}{
+		"another's ID": {typist("mallory", "alice"), " · @mallory is typing…"},
+		"the owner":    {typist("alice", "Alice Smith"), " · Alice Smith is typing…"},
+		"their own ID": {typist("bo", "Bo"), " · Bo is typing…"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := typingShell(Options{}, 140, 20)
+			publish(m, generalIndex(client.Person{UserID: "mallory", Name: "alice"}))
+			v := viewOf(rec{id: at(0, 9, 0), from: "alice", name: "Alice Smith", text: "one"},
+				rec{id: at(0, 9, 5), from: "bo", name: "Bo", text: "two"})
+			v.RoomID, v.You = m.cur.id, "lars"
+			feed(m, serverMsg{0, v})
+			typingNow(m, tc.who)
+			if got := statusBar(m); !strings.Contains(got, tc.want) {
+				t.Errorf("bar %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

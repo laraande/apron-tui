@@ -168,11 +168,10 @@ room), and never your own, from any of your devices.
 
 A name is cut short. The `@user_id` stands in for a name that shows nothing,
 that starts with `~`, `@` or `#`, or that someone else has too: as the name or
-the ID of another member or of another who is typing, or as the name of
-someone who wrote in the room. That can be the same person: one who wrote as
-a guest and then registered shows as the `@user_id` while the old messages are
-loaded. The ID is marked `[≈]` (`[~=]` with `--ascii`) where it could pass for
-another one.
+the ID of another member, of another who is typing, or of someone who wrote in
+the room. That can be the same person: one who wrote as a guest and then
+registered shows as the `@user_id` while the old messages are loaded. The ID
+is marked `[≈]` (`[~=]` with `--ascii`) where it could pass for another one.
 
 The line takes only the room the rest leaves, in shorter words where it must
 (`Ada typing…`, `2 typing…`, `typing…`), then goes. On a narrow screen the key
@@ -512,8 +511,9 @@ people, the bar says `@Bob matches 2 people: use the user_id (u_17, u_42)` and
 nothing is sent; when it fits no one, a valid user ID is sent as typed. A
 person who joined within the last second, or past the first 50 000 people, may
 not be found by name yet. The bar names the person as messages do (`Carol`, or
-`Carol (@u_17)` when another person has the same name or the name starts with
-`~`, `@` or `#`).
+`Carol (@u_17)` when another person has the same name, or has it as their ID,
+or the name starts with `~`, `@` or `#`). A long name is cut short, so that the
+ID after it still shows; the ID itself takes at most 20 cells.
 
 A person found by a name that is not their user ID is asked about first, in
 the status bar, since a user ID you typed may be someone else's name: `/invite

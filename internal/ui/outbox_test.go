@@ -705,7 +705,8 @@ func TestOutboxRowsToldApartFromTwin(t *testing.T) {
 // N86: your pending and sent rows name you as the pane names your
 // messages, by your kept name where the view has it, and count you under
 // it: kept as "Lars B", they are "Lars B", not the signed-in "Lars" that
-// the other author is kept as (the user's choice, 2026-12-18).
+// the other author is kept as (the user's choice, 2026-12-18). That name is
+// your user_id, so the other author's ID follows it.
 func TestN86_OutboxRowsUnderKeptName(t *testing.T) {
 	m, _ := outShell(Options{}, 100, 30)
 	feed(m, twinView(m, map[string]string{"lars": "Lars B", "x": "Lars"},
@@ -713,7 +714,7 @@ func TestN86_OutboxRowsUnderKeptName(t *testing.T) {
 		rec{id: at(4, 14, 26), from: "x", name: "X", text: "all quiet on #ops"}))
 	feed(m, ownPosts())
 	sc := plainScreen(m)
-	for _, want := range []string{"Lars B  14:22", "Lars  14:26"} {
+	for _, want := range []string{"Lars B  14:22", "Lars (@x)  14:26"} {
 		if !strings.Contains(sc, want) {
 			t.Fatalf("no %q\n%s", want, sc)
 		}

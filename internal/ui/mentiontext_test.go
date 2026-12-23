@@ -261,3 +261,34 @@ func TestMentionTextGolden(t *testing.T) {
 		})
 	}
 }
+
+// N86 (docs/DESIGN.md §4.3): a name that is another user's user_id does not
+// follow a mention, whether the people index or only the pane's authors
+// know that user; the ID's owner keeps their name.
+func TestN86_MentionNameIsAnotherID(t *testing.T) {
+	r := rec{id: at(4, 14, 30), from: "bo", name: "Bo", text: "@mallory is me, @alice too", mentions: []string{"mallory", "alice"}}
+	m := textPane(Options{}, 100, 30, generalIndex(
+		client.Person{UserID: "alice", Name: "Alice Smith"},
+		client.Person{UserID: "mallory", Name: "alice"}), r)
+	hasRow(t, m, "@mallory is me, @alice (Alice Smith) too")
+	m = textPane(Options{}, 100, 30, generalIndex(client.Person{UserID: "mallory", Name: "alice"}),
+		rec{id: at(4, 14, 29), from: "alice", name: "Alice Smith", text: "hello"}, r)
+	hasRow(t, m, "@mallory is me, @alice too")
+}
+
+// N86: a mention already drawn loses its name when the user whose ID it is
+// becomes an author of the pane, with the people index and the message as
+// they were.
+func TestN86_MentionRedrawnWhenIDOwnerAppears(t *testing.T) {
+	r := rec{id: at(4, 14, 30), from: "bo", name: "Bo", text: "ask @mallory", mentions: []string{"mallory"}}
+	idx := generalIndex(client.Person{UserID: "mallory", Name: "alice"})
+	m := textPane(Options{}, 100, 30, idx, r)
+	hasRow(t, m, "ask @mallory (alice)")
+	v := viewOf(r, rec{id: at(4, 14, 31), from: "alice", name: "Alice Smith", text: "hello"})
+	v.RoomID, v.You = m.cur.id, "lars"
+	feed(m, serverMsg{0, v})
+	s := plainScreen(m)
+	if !strings.Contains(s, "ask @mallory") || strings.Contains(s, "@mallory (alice)") {
+		t.Errorf("the mention was not drawn again without its name:\n%s", s)
+	}
+}

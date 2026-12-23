@@ -5453,9 +5453,8 @@ Open, interim. Not seen on a real server; found by reading.
   known. The pane keeps `Name (@user_id)` (N86).
 - Which users count here, also the user's choice, 2026-12-22: the people of
   the index and the room's other typists, by their name or their `user_id`,
-  and the authors the pane tells apart, by their name (their `user_id`:
-  docs/BACKLOG.md, "A name that is another user's user_id is shown with no
-  ID"). A user the index knows only as a sender, who wrote nothing the pane
+  and the authors the pane tells apart, by their name or their `user_id`
+  (N86). A user the index knows only as a sender, who wrote nothing the pane
   holds, does not count (docs/BACKLOG.md, "A mention's name ignores a user
   the people index knows only as a sender").
 - A typist whose `user_id` changed (a guest who registered: `guest_1234`,
