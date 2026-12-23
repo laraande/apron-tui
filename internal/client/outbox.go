@@ -273,9 +273,9 @@ type OutboxEntry struct {
 	// other entry (slice M3.6a1).
 	React *ReactInfo
 	// MayBePosted: it failed after a write with no usable answer (N4:
-	// Expired, InvalidReply, OtherUser once written), so the server may
-	// have posted it; R, which sends it again with its id where it can,
-	// keeps the mark. The one exception: R on an entry failed as OtherUser
+	// Expired, InvalidReply, or OtherUser with a write not answered
+	// retry_after, N113), so the server may have posted it; R, which sends
+	// it again with its id where it can, keeps the mark. The one exception: R on an entry failed as OtherUser
 	// over a failure of its own takes that failure's mark, so a post the
 	// server refused loses the mark another user's sign-in gave it. Its text
 	// sent as a new post (e) may post it twice.
@@ -602,10 +602,10 @@ type entry struct {
 	// (N113); writes == notRun: none of its writes ran.
 	notRun int
 	// maybe: it failed with no usable answer after a write (Expired,
-	// InvalidReply, OtherUser or Changed once written), so it may have
-	// been posted or applied;
-	// R keeps it, except that R on an OtherUser failure that kept a failure
-	// of its own (own) takes ownMaybe.
+	// InvalidReply, Changed once written, or OtherUser once written with a
+	// write that may have run: ran, N113), so it may have been posted or
+	// applied; R keeps it, except that R on an OtherUser failure that kept
+	// a failure of its own (own) takes ownMaybe.
 	maybe bool
 	fail  *Failure
 	// own is the failure it had for its own user when another user's

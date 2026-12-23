@@ -1561,7 +1561,8 @@ Rules:
   answer. The third `retry_after` in a row for one entry fails it; `R`
   sends it again with the same `id`, once that answer's delay is over
   (agreed in the M2.3b1 spec review: sending sooner goes against it). An identity change fails it, as
-  below. Its row (agreed for M2.3b1): `rate limited — sending again in
+  below, and does not mark it `MayBePosted` when each write of it was
+  answered so. Its row (agreed for M2.3b1): `rate limited — sending again in
   1m 20s · x discard`, in seconds under a minute and as a clock time
   past ten minutes (`sending again at 14:05`); `R` is not offered while
   it waits, since sending sooner goes against the server's delay. The

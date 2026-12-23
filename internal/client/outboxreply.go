@@ -139,13 +139,15 @@ func (l *loop) replyError(i int, e *entry, prev bool, err error) bool {
 // user is back, so the refused post is not written again with its id
 // (found by the code review of fix/failed-post-resent). Which user the
 // server ran it as is open (N114): taken as its own user's. A retry_after
-// is none (N113). A refusal other than retry_after of a write that ends on
+// is none, and its write did not run (N113). A refusal other than retry_after of a write that ends on
 // an error is not this case: it ends as for its own user, so it is not
 // written again when its user is back (found by the re-check of
 // fix/failed-post-resent). ob.mu held.
 func (l *loop) refusedAfterIdentityChange(e *entry, pe *proto.Error) {
 	if pe.Code != proto.CodeRetryAfter {
 		e.state, e.fail = Failed, refused(pe)
+	} else {
+		e.notRun++
 	}
 	l.s.ob.otherUser(e, e.sameAccount)
 }

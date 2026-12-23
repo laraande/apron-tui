@@ -113,7 +113,10 @@ func (ob *outbox) back(e *entry) bool {
 	return true
 }
 
-// otherUser fails e as made by another user than ob.user. ob.mu held.
+// otherUser fails e as made by another user than ob.user. It may have been
+// posted when it was written since it was last queued and one of its writes
+// may have run: one answered retry_after did not (N113). ran alone is not
+// enough: a post's counts outlive R, written does not. ob.mu held.
 func (ob *outbox) otherUser(e *entry, same bool) {
 	if e.fail != nil && e.fail.Cause == OtherUser && e.fail.Now == ob.user {
 		return
@@ -122,7 +125,7 @@ func (ob *outbox) otherUser(e *entry, same bool) {
 		e.own, e.ownMaybe = e.fail, e.maybe
 	}
 	e.state, e.fail = Failed, &Failure{Cause: OtherUser, MadeAs: e.user, Now: ob.user, SameAccount: same}
-	e.maybe = e.maybe || !e.written.IsZero()
+	e.maybe = e.maybe || !e.written.IsZero() && e.ran()
 	// A retry_after wait is kept: if its user comes back, it still holds
 	// (found by the re-check of the review fixes).
 	e.sendEnded()

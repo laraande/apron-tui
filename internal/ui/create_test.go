@@ -407,6 +407,9 @@ func TestCreateEndTexts(t *testing.T) {
 	if m.notice != nil {
 		t.Errorf("the notice stays: %q", noteText(m))
 	}
+	// Written, but only ever answered retry_after: not MayBePosted (N113).
+	rateLimitedOther := failedWith(createEntry(501, "vault", false, client.Failed), client.Failure{Cause: client.OtherUser}, false)
+	rateLimitedOther.Written = time.Now()
 	// An outbox failure, and a lost reply.
 	for _, tc := range []struct {
 		line    string
@@ -426,6 +429,8 @@ func TestCreateEndTexts(t *testing.T) {
 			"/create #vault failed: it may have been created already: signed in as another user; it is in the input history"},
 		{"/create vault", false, failedWith(createEntry(501, "vault", false, client.Failed), client.Failure{Cause: client.OtherUser}, false),
 			"/create #vault failed: signed in as another user; it is in the input history"},
+		{"/create vault", false, rateLimitedOther,
+			"/create #vault failed: may not have been sent: signed in as another user; it is in the input history"},
 	} {
 		m, s, _ := createQueued(t, tc.line, tc.private)
 		feed(m, outboxOf(tc.e))

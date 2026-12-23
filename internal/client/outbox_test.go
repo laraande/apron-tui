@@ -1705,13 +1705,151 @@ func TestOutboxFailedKeptThroughOtherUsers(t *testing.T) {
 // been posted (MayBePosted); one never written was not.
 func TestN114_OtherUserMayBePosted(t *testing.T) {
 	ob := &outbox{user: "guest_2"}
-	written := &entry{key: 1, user: "guest_1", state: Unconfirmed, written: time.Now()}
+	written := &entry{key: 1, user: "guest_1", state: Unconfirmed, written: time.Now(), writes: 1}
 	never := &entry{key: 2, user: "guest_1", state: Queued}
 	ob.otherUser(written, false)
 	ob.otherUser(never, false)
 	if !written.view(false).MayBePosted || never.view(false).MayBePosted {
 		t.Errorf("written %v, never %v", written.maybe, never.maybe)
 	}
+}
+
+// maybeWrites are the kinds of write the tests of MayBePosted below take:
+// creating and state-setting room writes, a post, a save and a reaction.
+var maybeWrites = []struct {
+	name, method, server string
+	write                func(t *testing.T, h *harness) (uint64, error)
+}{
+	{"create", "room_set", editServer, func(_ *testing.T, h *harness) (uint64, error) {
+		return h.s.CreateRoom(NewRoom{RoomFields: RoomFields{Title: sp("Vault")}})
+	}},
+	{"rename", "room_set", editServer, func(_ *testing.T, h *harness) (uint64, error) {
+		return h.s.UpdateRoom("general", RoomFields{Title: sp("Ops")})
+	}},
+	{"post", "message", editServer, func(_ *testing.T, h *harness) (uint64, error) {
+		return h.s.Send(Post{RoomID: "general", Text: "hi"})
+	}},
+	{"save", "message", editServer, func(t *testing.T, h *harness) (uint64, error) {
+		return h.s.EditMessage(baseOf(t, h, 102), "mine", nil)
+	}},
+	{"reaction", "reactions", reactServer, func(_ *testing.T, h *harness) (uint64, error) {
+		return h.s.React(102, "general", []string{"x"}, nil)
+	}},
+}
+
+// N113, N114: a write answered only with retry_after did not run, so one
+// failed by an identity change is not marked MayBePosted; one with a write
+// that got no answer is. Another user signs in on the next connection, or
+// the account's user_id changes on this one, during the wait or with the
+// write still in flight (its retry_after then comes after the change).
+func TestN113_RateLimitedNotMaybeForOtherUser(t *testing.T) {
+	const wait = `,"error":{"code":-32002,"message":"Slow down","data":{"retry_after":5}}}`
+	for _, w := range maybeWrites {
+		for _, tc := range []struct {
+			name  string
+			steps string // of the write: w taken, r answered retry_after, s its wait over
+			how   string
+			maybe bool
+		}{
+			{"refused, sign-in", "wr", "sign-in", false},
+			{"refused twice, sign-in", "wrswr", "sign-in", false},
+			{"refused, user_id", "wr", "user_id", false},
+			{"refused after the change", "w", "in flight", false},
+			{"no answer", "w", "sign-in", true},
+			{"refused, then no answer", "wrsw", "sign-in", true},
+			{"refused, then refused after the change", "wrsw", "in flight", false},
+		} {
+			t.Run(w.name+"/"+tc.name, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					srv := fakeserver.StartMem(t)
+					h := start(t, srv, nil)
+					c := srv.Accept()
+					signInUser(t, c, w.server, "guest_1", generalList)
+					h.waitState(Live)
+					recoverFirst(t, c)
+					recoverFirst(t, c)
+					c.Notify("message", richSnap("102", "102", "general", "original"))
+					synctest.Wait()
+					k, err := w.write(t, h)
+					if err != nil {
+						t.Fatal(err)
+					}
+					id := ""
+					for _, s := range tc.steps {
+						synctest.Wait()
+						switch s {
+						case 'w':
+							id = c.Take(w.method, "").ID
+						case 'r':
+							c.Send(`{"id":"` + id + `"` + wait)
+							if e := h.entryOf(k); e.State != Queued || e.RetryAt.IsZero() {
+								t.Fatalf("after retry_after: %+v", e)
+							}
+						case 's':
+							time.Sleep(5 * time.Second)
+						}
+					}
+					same := tc.how != "sign-in"
+					if same {
+						c.Notify("user", `{"you":{"user_id":"guest_2"},"old":{"user_id":"guest_1"}}`)
+						synctest.Wait()
+					} else {
+						c.Close()
+						h.outbox()
+						c = h.srv.Accept()
+						signInUser(t, c, w.server, "guest_2", generalList)
+						h.waitState(Live)
+					}
+					if tc.how == "in flight" {
+						if e := h.entryOf(k); e.State != Sending {
+							t.Fatalf("in flight: %+v", e)
+						}
+						c.Send(`{"id":"` + id + `"` + wait)
+					}
+					e := h.entryOf(k)
+					if e.State != Failed || e.Failure == nil || e.Failure.Cause != OtherUser || e.Failure.SameAccount != same {
+						t.Fatalf("after the change: %+v %+v", e, e.Failure)
+					}
+					if e.MayBePosted != tc.maybe {
+						t.Errorf("MayBePosted %v, want %v", e.MayBePosted, tc.maybe)
+					}
+					h.cancel()
+					h.runEnded()
+				})
+			})
+		}
+	}
+}
+
+// N114: a post the server refused, queued again by R while offline and not
+// written since, is not marked by another user's sign-in, though its count
+// of writes outlives R.
+func TestN114_RefusedThenQueuedNotMaybe(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "refused")
+		c.ReplyError(takePost(t, c, "refused").ID, proto.CodeDenied, "No")
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != Rejected {
+			t.Fatalf("refused: %+v", e)
+		}
+		c.Close()
+		h.outbox()
+		h.s.RetrySend(k)
+		if e := h.entryOf(k); e.State != Queued {
+			t.Fatalf("R: %+v", e)
+		}
+		c = h.srv.Accept()
+		signInUser(t, c, guestServer, "guest_2", generalNew)
+		h.waitState(Live)
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser || e.MayBePosted {
+			t.Fatalf("after the sign-in: %+v", e)
+		}
+		h.cancel()
+		h.runEnded()
+	})
 }
 
 // C11 (slice M3.3a1, B6): a post queued offline keeps the mentions it was
