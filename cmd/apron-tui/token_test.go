@@ -496,6 +496,140 @@ func TestLogoutStateWithoutAccountListed(t *testing.T) {
 	}
 }
 
+// N10: a guest the server gave no token (decision D1) is stored as an
+// account without one: logout says so, and nothing about a token that
+// stays valid on the server.
+func TestN10_LogoutGuestWithoutToken(t *testing.T) {
+	const addr = "wss://chat.example/ws"
+	sd, path := storeAccount(t, addr, auth.Account{Scheme: "guest", UserID: "guest-1"})
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	if err := config.WriteServers(cfg, []config.Server{{Address: addr}}); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := logoutRun(t, cfg, sd, false, "", addr)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	want := "Removed the local guest account and state for wss://chat.example/ws; no token was stored for it.\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	if _, err := os.Lstat(filepath.Dir(path)); err == nil {
+		t.Error("the server's state directory is still there")
+	}
+	if c, err := config.Load(cfg); err != nil || len(c.Servers) != 0 {
+		t.Errorf("servers.toml: %+v %v", c, err)
+	}
+}
+
+// N10: what logout says of a guest account, by the account file, the lock
+// and how far the removal gets (docs/DESIGN.md §7.5).
+func TestN10_LogoutGuestCases(t *testing.T) {
+	const addr = "wss://chat.example/ws"
+	const tokenLines = "Removed the local token and state for wss://chat.example/ws.\nThe server was not told: the token stays valid there. To end it, use what the server offers.\n"
+	const guestLine = "Removed the local guest account and state for wss://chat.example/ws; no token was stored for it.\n"
+	guest := auth.Account{Scheme: "guest", UserID: "guest-1"}
+	for _, tc := range []struct {
+		name   string
+		acct   auth.Account
+		file   string      // written over account.json; "": as saved
+		mode   os.FileMode // of account.json; 0: as saved
+		yes    bool        // --yes with the lock free
+		forced bool        // --yes past a held lock
+		stuck  bool        // the directory can't be removed whole
+		fixed  bool        // the account file can't be removed
+		cfgRO  bool        // servers.toml can't be changed
+		code   int
+		stdout string
+		stderr string // a part of it; "": empty
+	}{
+		{name: "guest with a token", acct: auth.Account{Scheme: "guest", Token: "t"}, stdout: tokenLines},
+		{name: "garbage", acct: guest, file: "\x00garbage", stdout: tokenLines},
+		{name: "newer version", acct: guest, file: `{"version":2,"address":"wss://chat.example/ws","scheme":"guest"}`, stdout: tokenLines},
+		{name: "another address", acct: guest, file: `{"version":1,"address":"wss://other.example/ws","scheme":"guest"}`, stdout: tokenLines},
+		{name: "unreadable", acct: guest, mode: 0o644, stdout: tokenLines},
+		{name: "--yes with the lock free", acct: guest, yes: true, stdout: guestLine},
+		{name: "forced", acct: guest, forced: true, stdout: tokenLines},
+		{name: "stuck", acct: guest, stuck: true, code: 1, stderr: "logout: "},
+		{name: "stuck with a token", acct: auth.Account{Scheme: "guest", Token: "t"}, stuck: true, code: 1, stdout: tokenLines, stderr: "logout: "},
+		{name: "forced and stuck", acct: guest, forced: true, stuck: true, code: 1, stdout: tokenLines, stderr: "logout: "},
+		{name: "account file stays", acct: guest, fixed: true, code: 1, stderr: "directory not empty"},
+		{name: "forced, account file stays", acct: guest, forced: true, fixed: true, code: 1, stderr: "directory not empty"},
+		{name: "servers.toml stays", acct: guest, cfgRO: true, code: 1, stdout: guestLine, stderr: "logout: could not remove the server from servers.toml: "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if os.Geteuid() == 0 && (tc.stuck || tc.cfgRO) {
+				t.Skip("root writes a read-only directory")
+			}
+			sd, path := storeAccount(t, addr, tc.acct)
+			dir := filepath.Dir(path)
+			cfg := filepath.Join(t.TempDir(), "cfg")
+			if err := config.WriteServers(cfg, []config.Server{{Address: addr}}); err != nil {
+				t.Fatal(err)
+			}
+			if tc.file != "" {
+				mustWriteFile(t, path, []byte(tc.file), 0o600)
+			}
+			if tc.mode != 0 {
+				mustChmod(t, path, tc.mode)
+			}
+			args := []string{addr}
+			if tc.yes {
+				args = []string{"--yes", addr}
+			}
+			if tc.forced {
+				l, ok, err := persist.TryLock(filepath.Join(dir, auth.LockFile))
+				if !ok || err != nil {
+					t.Fatal(ok, err)
+				}
+				defer l.Unlock()
+				args = []string{"--yes", addr}
+			}
+			if tc.stuck {
+				sub := filepath.Join(dir, "stuck")
+				mustMkdir(t, sub, 0o700)
+				mustWriteFile(t, filepath.Join(sub, "x"), nil, 0o600)
+				mustChmod(t, sub, 0o500)
+				restoreMode(t, sub, 0o700)
+			}
+			if tc.fixed {
+				// A directory with a file in it, in the account file's place:
+				// it does not read, and its removal fails. (A read-only
+				// server directory is refused before Remove.)
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+				mustMkdir(t, path, 0o700)
+				mustWriteFile(t, filepath.Join(path, "x"), nil, 0o600)
+			}
+			if tc.cfgRO {
+				mustChmod(t, cfg, 0o500)
+				restoreMode(t, cfg, 0o700)
+			}
+			code, stdout, stderr := logoutRun(t, cfg, sd, false, "", args...)
+			if code != tc.code || !strings.Contains(stderr, tc.stderr) || tc.stderr == "" && stderr != "" {
+				t.Errorf("exit %d: %s", code, stderr)
+			}
+			if stdout != tc.stdout {
+				t.Errorf("stdout:\n%s\nwant:\n%s", stdout, tc.stdout)
+			}
+			_, err := os.Lstat(path)
+			if tc.fixed != (err == nil) {
+				t.Errorf("account file: %v", err)
+			}
+		})
+	}
+}
+
+// logout --help says what is printed for a guest without a token.
+func TestLogoutHelpGuest(t *testing.T) {
+	code, _, stderr := logoutRun(t, t.TempDir(), t.TempDir(), false, "", "--help")
+	want := "For a guest account stored without a token, it says that no token\nwas stored."
+	if code != 0 || !strings.Contains(stderr, want) {
+		t.Errorf("exit %d: %s", code, stderr)
+	}
+}
+
 // docs/DESIGN.md §7.5: when another process holds the token lock, logout
 // asks; without a terminal it refuses unless --yes.
 func TestLogoutAsksWhenBusy(t *testing.T) {

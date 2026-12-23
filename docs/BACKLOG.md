@@ -404,29 +404,6 @@ lost data, a crash or a stall: the §9.10 list).
   brings an own room admit it with no relist; a test that a join and a
   watch past the flag send no `room_list` for a room the listing never named.
 
-### `logout` names a token for a guest account that has none
-
-- **Kind:** bug
-- **What goes wrong:** `apron-tui login --guest host` on a server that
-  gives a guest no token stores an account with scheme `guest` and no
-  token (decision D1, `auth.Replaceable`). `apron-tui logout host` then
-  prints "Removed the local token and state for host. The server was
-  not told: the token stays valid there" (cmd/apron-tui/logout.go):
-  there was no token. A sibling of the state-only case that
-  fix/logout-token-wording fixed; its brief counts every account file
-  as a stored token.
-- **Where seen:** the code and spec reviews of fix/logout-token-wording,
-  2026-12-19, by reading the code.
-- **Severity:** low: the wording only; what is removed is right.
-- **Fix:** fix lane (`cmd/apron-tui`, `internal/auth`): for an account
-  file that parses, is for this address and has no token, say (the
-  user's words, 2026-12-21) `Removed the local guest account and state
-  for <host>; no token was stored for it.` and nothing about the server
-  (a file that does not read keeps the token lines). `Store.Remove`
-  already reports whether it removed an account file; what is left is
-  telling a tokenless guest file apart, which needs a read under the
-  lock, and a test for the tokenless guest.
-
 ### A mention's name ignores a user the people index knows only as a sender
 
 - **Kind:** bug
