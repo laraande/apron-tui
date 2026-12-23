@@ -1223,9 +1223,10 @@ func TestN44_ListingRefusedSaysNameByID(t *testing.T) {
 	}
 }
 
-// N44, N62: the refused-listing line, case by case: said once per run,
-// at a Live with no full listing on that connection, while the name is
-// unresolved, on a server that offers rooms.
+// N44, N62: the refused-listing line, case by case: said once per run, and
+// once more after each promise to print the name once you join it
+// (TestN44_RefusedAfterJoinPromise), at a Live whose latest listing was not
+// full, while the name is unresolved, on a server that offers rooms.
 func TestN44_ListingRefusedLineCases(t *testing.T) {
 	const line = "tail: this server refused the room list, so #Lobby prints only if it is a room id, not a title\n"
 	live := client.StateChanged{State: client.Live}
@@ -1251,7 +1252,7 @@ func TestN44_ListingRefusedLineCases(t *testing.T) {
 			live, client.ServerChanged{Server: proto.Server{Apron: 11, Capabilities: []string{"rooms", "history"}}},
 			client.StateChanged{State: client.Listing}, live}, 1},
 		{"listed, then refused again on the same connection", true, []client.Event{
-			listed, live, client.StateChanged{State: client.Listing}, live}, 0},
+			listed, live, client.StateChanged{State: client.Listing}, live}, 1},
 		{"rooms offered on a live connection, then listed", false, []client.Event{
 			live, client.ServerChanged{Server: proto.Server{Apron: 11, Capabilities: []string{"rooms", "history"}}},
 			client.StateChanged{State: client.Listing}, listed, live}, 0},
@@ -1372,5 +1373,81 @@ func TestN44_ListingRefusedLineSanitizesName(t *testing.T) {
 	}
 	if strings.ContainsAny(got, "\x07\x1b") {
 		t.Errorf("raw control in output: %q", got)
+	}
+}
+
+// N44, N62: over a real session, a listing again on the same connection
+// (here after a new identity, docs/DESIGN.md §5.7) that is refused corrects
+// the promise the first listing made.
+func TestN44_RelistRefusedCorrectsPromise(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", srv.URL, "#Lobby")
+	c := srv.Accept()
+	listed(t, c)
+	const promise = "tail: no joined room is #Lobby; printing it once you join it\n"
+	const refused = "tail: this server refused the room list, so #Lobby prints only if it is a room id, not a title\n"
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("user", `{"you":{"user_id":"bob"}}`)
+	c.ReplyError(c.Expect("room_list").ID, -32601, "no")
+	waitFor(t, r.stderr, refused)
+	r.cancel()
+	r.wait(t)
+	got := r.stderr.String()
+	if strings.Count(got, promise) != 1 || strings.Count(got, refused) != 1 || strings.Index(got, refused) < strings.Index(got, promise) {
+		t.Errorf("want the promise once, then the refused line once:\n%s", got)
+	}
+}
+
+// A line that promises to print '#name' once you join it is corrected
+// when the room list is refused after it: on the same connection (a
+// listing again, docs/DESIGN.md §5.7) and on a later one, also when the
+// refused line was said before the promise. The promises bound the lines:
+// a server that lists and refuses in turn adds none. Found by the reviews
+// of fix-tail-title-listing-refused.
+func TestN44_RefusedAfterJoinPromise(t *testing.T) {
+	const promise = "tail: no joined room is #Lobby; printing it once you join it\n"
+	const lost = "tail: #Lobby is not among your joined rooms now; printing it once you join it\n"
+	const refused = "tail: this server refused the room list, so #Lobby prints only if it is a room id, not a title\n"
+	const printing = "tail: printing #Lobby (room id x)\n"
+	live := client.StateChanged{State: client.Live}
+	again := client.StateChanged{State: client.Listing}
+	backoff := client.StateChanged{State: client.Backoff, Reason: "dropped"}
+	none := client.RoomsListed{Joined: []client.Room{{ID: "ops", Title: "Ops"}}}
+	lobby := client.RoomsListed{Joined: []client.Room{{ID: "x", Title: "Lobby"}}}
+	for _, tc := range []struct {
+		name string
+		evs  []client.Event
+		want string
+	}{
+		{"same connection", []client.Event{again, none, live, again, live}, promise + refused},
+		{"same connection, refused twice", []client.Event{again, none, live, again, live, again, live}, promise + refused},
+		{"refused, listed, refused", []client.Event{
+			again, live, backoff, again, none, live, backoff, again, live}, refused + promise + refused},
+		{"listed and refused in turn", []client.Event{
+			again, live, backoff, again, none, live, backoff, again, live, backoff, again, none, live, backoff, again, live},
+			refused + promise + refused},
+		{"refused, matched, lost, refused", []client.Event{
+			again, live, backoff, again, lobby, live, backoff, again, none, live, backoff, again, live},
+			refused + printing + lost + refused},
+		{"listed again on the same connection", []client.Event{again, none, live, again, none, live}, promise},
+		{"matched, then refused on the same connection", []client.Event{again, lobby, live, again, live}, printing},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var eb syncBuf
+			tl := &tailer{e: out.New(&eb), titles: map[string]string{}, want: "Lobby", stop: func() {},
+				roomsCap: true, history: true, now: time.Now, loc: time.UTC}
+			for _, ev := range tc.evs {
+				tl.event(ev)
+			}
+			var got strings.Builder
+			for line := range strings.Lines(eb.String()) {
+				if strings.Contains(line, "#Lobby") {
+					got.WriteString(line)
+				}
+			}
+			if got.String() != tc.want {
+				t.Errorf("got\n%s\nwant\n%s", got.String(), tc.want)
+			}
+		})
 	}
 }
