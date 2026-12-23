@@ -4381,7 +4381,11 @@ Mentions (§3.5.5, A.3; decision 8):
   `docs/mockups/m3.12-image-previews.html`). `p` in selection mode, on a
   message with a card whose `og.image` is on the server's origin, fetches that
   preview (D§9.5) and draws it under the card, at most 40 columns and 12 rows
-  and never wider than the pane; `p` again closes it. Kitty graphics where the
+  and never wider than the pane; `p` again closes it. A message with several
+  opens them all. One stays open until it is closed or the program quits; the
+  pictures are kept in memory within a budget, those longest out of view
+  dropped first and fetched again when they are back in view. A failure is one
+  line that says why, and `p` tries again. Kitty graphics where the
   terminal has them, half-blocks where it has no graphics. apron-tui decodes
   the picture (PNG, JPEG, WebP) and sends the terminal one it encoded itself:
   the sender's bytes never reach the terminal.

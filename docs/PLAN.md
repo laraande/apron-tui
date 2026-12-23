@@ -764,12 +764,14 @@ Pulled forward from docs/BACKLOG.md on 2026-12-22 (the user): built before
 M3.10. Agreed with it: kitty graphics where the terminal has them, half-blocks
 elsewhere (sixel or iTerm2 images where Bubble Tea finds them); loaded with
 `p`, never by itself (an "always show" setting may come later); at most 40
-columns and 12 rows; only `og.image` on the server's origin is fetched, never
-the file, which loosens D§9.5; WebP is read too (`golang.org/x/image/webp`, a
-new dependency). "Save an attachment to disk" stays undecided. A test program
-showed on 2026-12-22, in rex on the Mac, that Bubble Tea v2.3.0's `View.Images`
-scrolls and clips a picture in a pane. It does not pick kitty in rex by itself:
-it knows only the names kitty and ghostty. Mockup:
+columns and 12 rows; a message with several opens them all; one stays open until
+closed or quit; a failure is one line, and `p` tries again; only `og.image` on
+the server's origin is fetched, never the file, which loosens D§9.5; WebP is
+read too (`golang.org/x/image/webp`, a new dependency). "Save an attachment to
+disk" stays undecided. A test program showed on 2026-12-22, in rex on the Mac,
+that Bubble Tea v2.3.0's `View.Images` scrolls and clips a picture in a pane.
+It does not pick kitty in rex by itself: it knows only the names kitty and
+ghostty. Mockup:
 `docs/mockups/m3.12-image-previews.html`.
 
 | Slice | Scope | §12 criteria | Status | PR |
