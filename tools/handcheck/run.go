@@ -391,6 +391,8 @@ func (r *runner) do(s step) error {
 		return r.doRead(s.args)
 	case "cursor":
 		return r.doCursor(s.args)
+	case "typing":
+		return r.doTyping(s.args)
 	case "pause":
 		fmt.Fprint(r.out, "  paused — look at the panes, then press Enter ")
 		_, _ = r.in.ReadString('\n') // Enter, or end of input
@@ -729,6 +731,24 @@ func (r *runner) doRead(a []string) error {
 		return act.readRoom(id, &a[3])
 	}
 	return act.readRoom(id, nil)
+}
+
+// doTyping has a user type in a room for a[2] seconds (typingSeconds),
+// joining nothing.
+func (r *runner) doTyping(a []string) error {
+	act, err := r.actor(a[0])
+	if err != nil {
+		return err
+	}
+	id, ok := r.rooms[a[1]]
+	if !ok {
+		return fmt.Errorf("no room %s (add a room line first)", a[1])
+	}
+	seconds, err := typingSeconds(a)
+	if err != nil {
+		return err
+	}
+	return act.typing(id, seconds)
 }
 
 // doCursor checks the user's own read position in a room as the runner's

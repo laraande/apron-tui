@@ -166,8 +166,10 @@ are):
 - **Header lines**: `Agreed:` (`pending`, then the date) and `Kind: fix`.
   No `Mockup:`.
 - **Reproducing test** names each test as `` `TestX` `` (backticks):
-  exactly those must fail at the brief commit (`rebase.py` runs them
-  there when it rebases the branch).
+  exactly those must fail at the brief commit (`check_brief.py
+  --staged` runs them before it, step 5, and `rebase.py` runs them
+  there when it rebases the branch), under a plain `go test`: one that
+  is red only with a build tag or `-race` is refused.
   Every backticked `TestX` there must be red: name a passing test you
   mention for context without backticks, or in another section. A name
   in a code block is not read.
@@ -210,7 +212,9 @@ are):
   the brief and the red test alone, run `check_brief.py --staged
   docs/briefs/fix-<slug>.md` (it refuses anything else staged, and
   works only with an `origin/main` ref, to find the PLAN lines the
-  branch adds), and
+  branch adds; then it runs each test the brief names, on what is
+  staged, and refuses one that is not red: give the command ten
+  minutes, since `go test` may build every package first), and
   commit them together as the branch's first commit,
   `docs(briefs): brief for fix-<slug>, with its red test`, with
   no `Co-Authored-By` line naming Claude, no `Claude-Session` line
@@ -243,4 +247,6 @@ are):
   with the `onto` and `brief_commit` of `rebase.py`'s JSON. HEAD's tree
   does not change.
 - A brief change follows slice-brief's procedure; its commit may
-  change the test too.
+  change the test too. `check_brief.py --staged` runs the tests only
+  for the branch's first brief commit: after a change to the brief's
+  named tests or to a test, see each fail yourself before the commit.
