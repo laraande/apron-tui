@@ -711,6 +711,28 @@ lost data, a crash or a stall: the §9.10 list).
   with both IDs, and two different accounts with one name, still told
   apart.
 
+### A rate-limited write reads as maybe done once another user is signed in
+
+- **Kind:** bug
+- **What goes wrong:** a write the server answered with `retry_after`
+  did not run (N113) and waits to be sent again. When the connection
+  comes back as another user during that wait, or the account's
+  `user_id` changes, `otherUser` (`internal/client/outboxidentity.go`)
+  fails the entry and marks it `MayBePosted`, because it was written
+  once. So `/create vault` says `/create #vault failed: it may have been
+  created already: signed in as another user`, though the server had
+  said it did not create it. `/create-private`, `/thread`, `/rename`,
+  `/topic`, `/invite` and `/remove` do the same.
+- **Where seen:** the code review of fix/rename-lost-reply-words,
+  2026-12-23. The mark predates that fix, which put the words it causes
+  first in the status bar; its brief left the mark out of scope.
+- **Severity:** low: it needs a rate limit and a change of user within
+  the wait, and the words only send the user to look at the room.
+- **Fix:** fix lane: mark it there from `e.ran()` (a write not answered
+  with `retry_after`) in place of `e.written`, with a test of an entry
+  answered `retry_after` and one written again after it. Posts and saves
+  take the same mark, so check their rows' words too.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
