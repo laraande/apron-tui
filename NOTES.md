@@ -286,6 +286,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N188 | Which `message` is the "new message" that ends its author's typing (§4.6) | upstream | M3 | `TestN188_OnlyAnOriginalMessageEndsTyping` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B4): one whose `log_id` is its `message_id`; no edit, deletion, move or notice |
 | N189 | Whether a message in another room or thread ends its author's typing (§4.6) | upstream | M3 | `TestN189_MessageEndsTypingInItsRoomOnly` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B4): no, only one in the same room or thread |
 | N190 | A `typing` that is negative, no number, or a fraction (§4.6) | upstream | M3 | `TestN190_TypingThatIsNoTimeCountsAsAbsent` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B3): negative or no number counts as absent; a fraction counts |
+| N191 | A client's `typing` while its user's chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN191_InvisibleSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B5): none is sent, and a told room gets a `0`; aprond (`3b08304`) relays it without looking at the status (read from its code, not observed) |
+| N192 | A `typing` for the default room without a `room_id`, on a server without `rooms` (§3.5.1, §4.6) | upstream | M3 | `TestN192_ServersOwnRowSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B12): nothing is sent |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5522,6 +5524,39 @@ Open, interim. Not seen on a real server; found by reading.
 - Code and test: `TypingSeconds` in `internal/proto/types.go`, `takeTyping`
   in `internal/client/typing.go`;
   `TestN190_TypingThatIsNoTimeCountsAsAbsent`.
+
+### N191. A client's `typing` while `invisible` (§4.5.1, §4.6)
+
+- Facts: §4.5.1 lets a user appear offline to others with `invisible`.
+  §4.6 has a client say that its user types, and servers MAY relay it to
+  the room; it names no status that stops either. A relayed `typing`
+  shows the room's members that the user is there.
+- Question: does a client send `typing` while its user is `invisible`, or
+  is holding it back the server's part?
+- Interim; the user's choice, 2026-12-22 (M3.9b2, brief B5): none is sent
+  while the chosen status is `invisible`, or it is asked for and not
+  answered. A room already told gets a `typing` of 0, which may follow the
+  request. An unknown status is not `invisible`.
+- Read from aprond's code (`3b08304`), not observed: it relays a `typing`
+  without looking at the status.
+- Related: N185.
+- Code and test: `typingSendStep` in `internal/client/typingsend.go`;
+  `TestN191_InvisibleSendsNoTyping`.
+
+### N192. A `typing` for the default room without `rooms` (§3.5.1, §4.6)
+
+- Facts: §3.5.1 lets a `message` leave out `room_id`, and it then goes to
+  the server's default room. §4.6 shows a `room_id` in every `activity`
+  request of its examples, and does not say whether it may be left out.
+- Question: on a server without `rooms`, may a client send `typing` for the
+  default room without a `room_id`?
+- Interim; the user's choice, 2026-12-22 (M3.9b2, brief B12): with the
+  server's own row current nothing is sent, though `Enter` posts there. In a
+  room that was found, typing is sent.
+- Not observed: no server without `rooms` is in use.
+- Related: N6.
+- Code and test: `messageDraft` in `internal/ui/typingsend.go`;
+  `TestN192_ServersOwnRowSendsNoTyping`.
 
 ## Closed
 

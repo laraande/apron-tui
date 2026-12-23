@@ -79,6 +79,7 @@
 //     feed a UI events by hand.
 //   - idle.go: the idle report.
 //   - typing.go: the others who type, per room, and the Typing event.
+//   - typingsend.go: your own typing, as the server is told it.
 //   - unread.go, view.go, bell.go, identity.go, users.go, mute.go,
 //     status.go, readlog.go, classify.go: the topics they name.
 //   - bare.go: the bare connection of a page sign-in. wire.go, ws.go: the
@@ -164,7 +165,10 @@
 //     drops later ones without a word. MarkRead keeps up to 16 asks, each
 //     answered with Marked (Dropped when the room's epoch or the account
 //     changed), and answers false for an ask it drops (16 already wait, or
-//     it names no room and not All). ReconnectNow pokes only.
+//     it names no room and not All). SetTyping (typingsend.go) keeps the
+//     latest change of the message draft and counts the drafts that ended,
+//     so that an end between two changes is not lost. ReconnectNow pokes
+//     only.
 //   - The outbox, for every post the user makes: Send, RetrySend and
 //     DiscardSend (outbox.go); the writes beside them, SendCommand,
 //     SetName, JoinRoom, LeaveRoom, CreateRoom, UpdateRoom, AddMember,
