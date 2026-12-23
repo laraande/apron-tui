@@ -1342,7 +1342,8 @@ is released; its capability and the lowest apron version it needs; whether
 its check reads history; whether a late error reaches it under an id `R`
 replaced (N146); a save's own steps (the missing capability, the rebuild on
 a newer snapshot, the writes that ran, what `R` changes for the others in
-its queue); and what it adds to what the UI sees of an entry. A
+its queue, the room its message is in now, whose recovery it also waits
+for); and what it adds to what the UI sees of an entry. A
 creating write is built once, when it is made, and a frame too large is
 refused then, as for a post (P-m8). A write that sets state is checked
 before each write (but `R` on `no reply yet`, which writes the same frame
@@ -1377,7 +1378,7 @@ its frame was **written** to a socket, if ever.
 
 | State | Meaning | What the user sees | What happens next |
 |---|---|---|---|
-| `queued` | Never written: the connection is down, or the room is not ready. | `queued (offline)` | Sent after the next sign-in **as the same user**, whatever the wait. A frame that was never written cannot be a duplicate. |
+| `queued` | Never written: the connection is down, or the room is not ready (for a save, also the room its message is in now). | `queued (offline)` | Sent after the next sign-in **as the same user**, whatever the wait. A frame that was never written cannot be a duplicate. |
 | `sending` | Written, no result yet. | `sending…` | The result resolves it. After 30 s: `no reply yet — R retry · x discard`. An entry with no row (a command with no room, a name write, a leave, a join, a create, a change of a room, an add or remove) has no `R` or `x`: at 30 s, once the server has been heard (a frame or a pong) since it was written, it is discarded, its request forgotten, and the status bar says `<line>: dropped, no reply in 30 s; the server may still do it` (fix-stalled-command-no-row). Heard says only that the link was alive after the write: one that dies silently just after a frame still drops the entry. With nothing heard since the write the link may have died silently: it is not dropped, but stays `sending` until the server is heard or the dead-link check (§5.2 step 3) ends the connection, when it becomes `unconfirmed` and is sent again with its `id` after the reconnect, as a post is. `R` then writes the same frame again, with the same `id` (§1.2); whichever result comes first resolves the entry. A save whose message has a newer snapshot since is checked and built again under a new `id` instead (saves, below). |
 | `unconfirmed` | Written; the connection dropped before the result. | `sending…` | If the next sign-in as the same user is within **60 s of the write**: sent again with the **same `id`, method, and params** (§1.2), after the room's recovery completed; a save whose message has a newer snapshot is built again under a new `id` (saves, below). Otherwise it becomes `failed`. |
 | `failed` | An error result (other than `retry_after`), a third `retry_after`, an expired retry, or an identity change. | `failed: <reason> — R retry · x discard · e edit and resend · y copy` | Nothing, until the user acts. The text is never lost. |
@@ -1488,7 +1489,15 @@ Rules:
   snapshot they were based on, and are built (slice M3.5a1, brief
   docs/briefs/M3.5a1.md): each is one `message` with the message's
   `message_id`, in the queue of the room the message is in when the save is
-  made (a move: its source room), behind that room's unsent posts. It is
+  made (a move: its source room), behind that room's unsent posts. It waits
+  for the recovery of that room and of the room its latest snapshot is in,
+  looked up at each step: after a move by another connection, a later edit
+  is only in the log of the room the message is in now (§4.3.1). A move or
+  a delete that the snapshot shows applied has nothing left to send, and
+  waits only for its queue's room. `R` on `no reply yet` with a newer
+  snapshot leaves the save as it is until both rooms have recovered, so that
+  an error reply still ends it; if its message is no longer held by then
+  (its room was left), it fails, not sent. It is
   built from the message's latest snapshot as held then, never from its
   base: the snapshot's `room_id` (a move: the destination's), its `body`
   whole with the members this client does not know (an edit replaces
@@ -1521,8 +1530,9 @@ Rules:
   fails as a post does, not as a command (`Rejected`, `TooLarge`), and is
   never written to a connection whose server frame lacks `edit`
   (`NoEdit`, `MayBePosted` when a write may have run; none when step 1
-  finds it done, which it does not look for in a room whose recovery
-  failed, N143). A snapshot whose body does not decode whole, or does not
+  finds it done, which it does not look for when the recovery of a
+  room it waits for failed, N143). A snapshot whose body does not decode
+  whole, or does not
   encode again, is no base for an edit or a move. `me {name}` holds the
   name it sets, and is the first of
   them (slice M3.1b3, brief docs/briefs/M3.1b3.md): it compares the name
@@ -1581,7 +1591,8 @@ Rules:
   that is pending or running; a post without `room_id` waits only for
   `Live`. A write that sets state does wait there, holding its queue,
   until a later recovery completes: its check would read the state from
-  before the drop (N143).
+  before the drop (N143). A save waits so for the room its message is in
+  now, too.
 - **`R` on a failed entry.** A creating write (`message` without `message_id`,
   `command`, `room_set` without `room_id`) is sent again with the same `id`:
   the user has seen the recovered room and decides. A write that sets state is

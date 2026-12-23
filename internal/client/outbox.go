@@ -112,9 +112,11 @@ type CommandDone struct {
 type EntryState uint8
 
 const (
-	// Queued: waiting to be written: the connection is down, the room is
-	// still recovering, a post ahead of it has no result yet, or a
-	// retry_after wait runs (RetryAt).
+	// Queued: waiting to be written: the connection is down, the room (or
+	// the room a save's message is in now) is still recovering or, for a
+	// write that sets state (but a join, leave or room write, N143), failed
+	// to, a post ahead of it has no result yet, or a retry_after wait runs
+	// (RetryAt).
 	Queued EntryState = iota
 	// Sending: written on this connection; no result yet.
 	Sending
@@ -368,7 +370,8 @@ type write interface {
 	// method is the request's method.
 	method() string
 	// queue names the queue it waits in: a room_id, "" for none. A queue's
-	// head waits for its room to be ready, as a post does.
+	// head waits for its room to be ready, as a post does (a movingWrite's
+	// for a second room too).
 	queue() string
 	// creates: a creating write (§5.4 "R on a failed entry"): built once,
 	// never checked, and R sends it again with the same id (a new one when
@@ -454,6 +457,14 @@ type snapshotWrite interface {
 	latest(st *sessionState) proto.LogID
 }
 
+// movingWrite is a write about a message that may be in another room by now
+// than its queue's (a save's): stateRoom is the room of the snapshot held,
+// "" when none is or nothing is left to write. Only that room's recovery
+// brings what came after the move (§4.3.1), so the write waits for it too.
+type movingWrite interface {
+	stateRoom(st *sessionState) string
+}
+
 // resendingWrite is a write that R sends again with a say in the others of
 // its queue: resent tells the writes behind e, the entry made from it, what
 // R's send changed for them (a save's ownTexts). ob.mu held.
@@ -533,6 +544,19 @@ func latestOf(w write, st *sessionState) proto.LogID {
 		return s.latest(st)
 	}
 	return 0
+}
+
+// stateRoomOf is the room whose log the state e's write reads is in: its
+// queue's, but for a write whose message moved on and that has something
+// left to write. moving reports a movingWrite.
+func stateRoomOf(e *entry, st *sessionState) (room string, moving bool) {
+	w, moving := opt[movingWrite](e.w)
+	if moving {
+		if r := w.stateRoom(st); r != "" {
+			return r, true
+		}
+	}
+	return e.queue(), moving
 }
 
 // verdict is what check found (docs/DESIGN.md §5.4).
@@ -623,7 +647,13 @@ type entry struct {
 	// ResendWindow (N4): it expires unless its check finds it done or
 	// changed (docs/DESIGN.md §5.4: the 60 s rule is step 3's).
 	late bool
-	// held: unconfirmed, it waited on its room's failed recovery (N143);
+	// outdated: R found the message with a newer snapshot than builtFrom's
+	// and had to wait: R does not write built again, also when the message
+	// is not held by then.
+	outdated bool
+	// held: unconfirmed, or stalled with R waiting, it waited on the failed
+	// recovery of its queue's room or, a save, of the room its message is
+	// in now (N143);
 	// the 60 s rule runs again at its check, however long that took.
 	held bool
 }
