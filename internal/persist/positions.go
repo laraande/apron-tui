@@ -117,6 +117,8 @@ type Positions struct {
 	oversized bool
 	// leftOut: the rooms the last Snapshot left out to fit the limit.
 	leftOut int
+	// live is the user_id of this run (SetLive); "" before it is known.
+	live string
 }
 
 // WasOversized reports whether LoadPositions discarded the file because it
@@ -124,8 +126,14 @@ type Positions struct {
 func (p *Positions) WasOversized() bool { return p.oversized }
 
 // LeftOut is the number of rooms the last Snapshot (or Save) left out of
-// the file, longest room id first, to keep it within positionsLimit.
+// the file to keep it within positionsLimit: those of the live user
+// (SetLive) only, or of every user when none is named.
 func (p *Positions) LeftOut() int { return p.leftOut }
+
+// SetLive names the live user, whose entries Snapshot leaves out only
+// after every other user's (N139): the user_id of the latest sign-in. A
+// later call replaces it. It changes nothing in the file.
+func (p *Positions) SetLive(user string) { p.live = user }
 
 // LoadPositions reads the positions file at path for the normalized
 // address addr. A missing, invalid, oversized (over positionsLimit), or
@@ -291,13 +299,14 @@ func (p *Positions) Save() error {
 // (docs/DESIGN.md §7.7), as a file over it does not read back. Past the
 // limit it leaves out, for good (from memory too), first the unknown
 // members it was read with (written out indented, they can grow), then
-// user entries holding nothing, then room entries, longest room id
-// first, then active_room values, longest first, and the user entries
-// these passes leave holding nothing. A lost position costs output from now in
-// tail and unread marks in the UI, never a wrong resume. What it still
-// cannot fit is an error, and nothing is written. The number of rooms
-// left out is LeftOut. A user that still holds a position is never left
-// out.
+// user entries holding nothing, then the entries of every user but the
+// live one (SetLive), then the live user's: each time room entries,
+// longest room id first, then active_room values, longest first, and the
+// user entries these passes leave holding nothing. A lost position costs
+// output from now in tail and unread marks in the UI, never a wrong
+// resume. What it still cannot fit is an error, and nothing is written.
+// LeftOut says how many of the live user's rooms were left out. A user
+// that still holds a position is never left out.
 func (p *Positions) Snapshot() (path string, data []byte, err error) {
 	p.leftOut = 0
 	b, err := marshalPositions(p.f)
@@ -327,7 +336,7 @@ func marshalPositions(f positionsFile) ([]byte, error) {
 // ErrPositionsTooLarge is Snapshot's (and Save's) error when nothing is left
 // to leave out and the file is still over positionsLimit (only a huge
 // address can do that: a guard). Nothing is
-// written; LeftOut still counts the rooms dropped from memory.
+// written; LeftOut still counts the live user's rooms dropped from memory.
 var ErrPositionsTooLarge = fmt.Errorf("the positions would pass %d bytes even with no room in them", positionsLimit)
 
 // trimEntry is a thing Snapshot may leave out: a room or an active_room
@@ -344,10 +353,12 @@ type trimEntry struct {
 //
 // N139: the order is unknown keys, user entries holding nothing (they
 // are removed on every other path, so dead user ids never cost a live
-// position), room entries, active_room values, the user entries these
-// passes leave holding nothing. A user id's bytes count only once its
-// last room goes, so a huge dead id costs the rooms with longer ids
-// first, the live user's too (a known limit, docs/BACKLOG.md).
+// position), then the users that are not the live one, then the live
+// user. For each of the two: room entries, active_room values, and the
+// user entries these passes leave holding nothing. A user id's bytes
+// count only once its entry holds nothing, so a huge dead id costs the
+// other dead users' rooms first, never the live user's. With no live
+// user, or one with no entry, every user is in the first group.
 func (p *Positions) trim(b []byte) ([]byte, error) {
 	var err error
 	if p.dropEmptyUsers() {
@@ -355,38 +366,64 @@ func (p *Positions) trim(b []byte) ([]byte, error) {
 			return b, err
 		}
 	}
+	for _, live := range []bool{false, true} {
+		of := func(user string) bool { return (p.live != "" && user == p.live) == live }
+		var rooms int
+		b, rooms, err = p.trimUsers(b, of)
+		// LeftOut counts the live user's rooms; with none named, all.
+		if live || p.live == "" {
+			p.leftOut += rooms
+		}
+		if err != nil || len(b) <= positionsLimit {
+			return b, err
+		}
+	}
+	return b, ErrPositionsTooLarge
+}
+
+// trimUsers is trim's passes over the users that of accepts: room
+// entries, then active_room values, until the file b fits. A pass with
+// nothing to leave out costs no marshal. It returns the file and the
+// number of rooms left out.
+func (p *Positions) trimUsers(b []byte, of func(user string) bool) ([]byte, int, error) {
 	var rooms []trimEntry
 	for user, u := range p.f.Users {
+		if !of(user) {
+			continue
+		}
 		for id, e := range u.Rooms {
 			rooms = append(rooms, trimEntry{user, id, len(id) + entrySize(e)})
 		}
 	}
-	p.leftOut = p.drop(rooms, len(b)-positionsLimit, func(e trimEntry) int {
-		u := p.f.Users[e.user]
-		delete(u.Rooms, e.room)
-		return emptiedBy(e.user, u)
-	})
-	p.dropEmptyUsers()
-	if b, err = marshalPositions(p.f); err != nil || len(b) <= positionsLimit {
-		return b, err
+	var err error
+	n := 0
+	if len(rooms) > 0 {
+		n = p.drop(rooms, len(b)-positionsLimit, func(e trimEntry) int {
+			u := p.f.Users[e.user]
+			delete(u.Rooms, e.room)
+			return emptiedBy(e.user, u)
+		})
+		p.dropEmptyUsers()
+		if b, err = marshalPositions(p.f); err != nil || len(b) <= positionsLimit {
+			return b, n, err
+		}
 	}
 	var actives []trimEntry
 	for user, u := range p.f.Users {
-		if u.ActiveRoom != "" {
+		if of(user) && u.ActiveRoom != "" {
 			actives = append(actives, trimEntry{user, u.ActiveRoom, len(u.ActiveRoom)})
 		}
 	}
-	p.drop(actives, len(b)-positionsLimit, func(e trimEntry) int {
-		u := p.f.Users[e.user]
-		u.ActiveRoom = ""
-		return emptiedBy(e.user, u)
-	})
-	p.dropEmptyUsers()
-	b, err = marshalPositions(p.f)
-	if err == nil && len(b) > positionsLimit {
-		err = ErrPositionsTooLarge
+	if len(actives) > 0 {
+		p.drop(actives, len(b)-positionsLimit, func(e trimEntry) int {
+			u := p.f.Users[e.user]
+			u.ActiveRoom = ""
+			return emptiedBy(e.user, u)
+		})
+		p.dropEmptyUsers()
+		b, err = marshalPositions(p.f)
 	}
-	return b, err
+	return b, n, err
 }
 
 // dropEmptyUsers removes the users that hold nothing, as put does; it

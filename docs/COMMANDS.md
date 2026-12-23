@@ -246,20 +246,21 @@ Two exceptions. On an account with more joined rooms than the room limit
 (5,000), the rooms that have a saved position keep their rows ahead of the
 others, run after run, so they resume as any room does. A room past the limit
 with no position prints new messages live only, not what was sent in between,
-and saves nothing; name it with `'#room'` to resume it from then on. A room
-that has a position and still gets no row (a thread whose parent you left, a
-position saved by a `'#room'` run past the limit, a lowered limit) waits: it
-prints nothing and keeps its position, `tail` says how many wait, and
-`'#room'` prints all it missed, once. Only a message moved into a waiting
-room from another room can print twice. And the positions file stays within
-4 MiB. When rooms with very
-long ids would take it past that, the rooms with the longest ids lose their
-positions, and `tail` warns once with their count; on the next run they print
-from now, so what was sent to them in between is skipped. A file already over
-4 MiB is replaced, and every room prints from now; `tail` leaves it as it is
-when a newer apron-tui wrote it, or while another `tail` with the same
-`--resume` name runs. An entry of a user id that is too long to fit goes once
-its rooms have gone, after the rooms with longer ids, yours included; a save
+and saves nothing; name it with `'#room'` to resume it from then on. A room that
+has a position and still gets no row (a thread whose parent you left, a position
+saved by a `'#room'` run past the limit, a lowered limit) waits: it prints
+nothing and keeps its position, `tail` says how many wait, and `'#room'` prints
+all it missed, once. Only a message moved into a waiting room from another room
+can print twice. And the positions file stays within 4 MiB. When very long room
+or user ids would take it past that, what is saved for user ids other than the
+one signed in goes first, without a warning; if that is another account you use
+with the same `--resume` name, the rooms it loses (longest ids first) print from
+now on its next run (give each account its own name to avoid that). Then, if
+that is not enough, your rooms with the longest ids lose their positions, and
+`tail` warns once with their count; on the next run they print from now, so what
+was sent to them in between is skipped. A file already over 4 MiB is replaced,
+and every room prints from now; `tail` leaves it as it is when a newer apron-tui
+wrote it, or while another `tail` with the same `--resume` name runs. A save
 that cannot fit at all is not written, and `tail` warns that it could not save
 the positions.
 

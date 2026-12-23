@@ -930,3 +930,239 @@ func FuzzScanVersion(f *testing.F) {
 		}
 	})
 }
+
+// fix-positions-trim-live-user (N139): past the limit, a user that is not
+// the live one (SetLive) loses its entries before the live user loses
+// any. Here a dead user_id ("old", as after an N70 change) holds a copy of
+// each of the live user's long-id rooms; the tie by user id alone drops
+// ada's copy first, as "ada" < "old".
+func TestSaveOverLimitKeepsLiveUserRooms(t *testing.T) {
+	path := positionsPath(t)
+	p, _, err := LoadPositions(path, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 30 ids of 70 to 99 KiB: about 2.5 MiB a user, 5 MiB for both.
+	var ids []string
+	for i := range 30 {
+		id := fmt.Sprintf("%02d", i) + strings.Repeat("r", (70+i)<<10)
+		ids = append(ids, id)
+		p.SetCheckpoint("ada", id, "9")
+		p.SetCheckpoint("old", id, "8")
+	}
+	p.SetCheckpoint("ada", "general", "7")
+	p.SetLive("ada")
+	if err := p.Save(); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	got, how, err := LoadPositions(path, addr)
+	if err != nil || how != Loaded {
+		t.Fatalf("load after the save: %v, %v", how, err)
+	}
+	ada := got.Rooms("ada")
+	lost := 0
+	for _, id := range append(ids, "general") {
+		if _, ok := ada[id]; !ok {
+			lost++
+		}
+	}
+	if lost > 0 {
+		t.Errorf("the live user lost %d of %d rooms; the dead user kept %d", lost, len(ids)+1, len(got.Rooms("old")))
+	} // LeftOut counts only the live user's rooms: the dead user's go
+	// without a word.
+	if n := p.LeftOut(); n != 0 {
+		t.Errorf("LeftOut %d: want 0, the live user lost no room", n)
+	}
+}
+
+// fix-positions-trim-live-user (N139): a dead user with a multi-MiB id and
+// a short room id goes before any of the live user's rooms, though its
+// room id is the shortest: its id's bytes are freed with its entry.
+func TestSaveHugeDeadUserIDGoesBeforeLiveRooms(t *testing.T) {
+	path := positionsPath(t)
+	p, _, err := LoadPositions(path, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.SetCheckpoint(strings.Repeat("u", 3<<20), "dm", "1")
+	// 20 ids of 70 to 89 KiB: about 1.5 MiB.
+	var ids []string
+	for i := range 20 {
+		id := fmt.Sprintf("%02d", i) + strings.Repeat("r", (70+i)<<10)
+		ids = append(ids, id)
+		p.SetCheckpoint("ada", id, "9")
+	}
+	p.SetLive("ada")
+	if err := p.Save(); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	got, how, err := LoadPositions(path, addr)
+	if err != nil || how != Loaded {
+		t.Fatalf("load after the save: %v, %v", how, err)
+	}
+	if n := len(got.Rooms("ada")); n != len(ids) || len(got.f.Users) != 1 {
+		t.Errorf("users %d, ada kept %d of %d rooms: want only ada, with all her rooms", len(got.f.Users), n, len(ids))
+	}
+}
+
+// bigRooms gives user a checkpoint in n rooms whose ids are base, base+1,
+// ... KiB long, and returns the ids, shortest first.
+func bigRooms(p *Positions, user string, n, base int) []string {
+	var ids []string
+	for i := range n {
+		id := fmt.Sprintf("%02d", i) + strings.Repeat("r", (base+i)<<10)
+		ids = append(ids, id)
+		p.SetCheckpoint(user, id, "9")
+	}
+	return ids
+}
+
+// N139: a live user too big to fit alone loses its rooms, longest id
+// first, only once every other user's entry is gone; its active_room
+// stays while a room is left. A second SetLive moves the live mark.
+func TestSaveOverLimitLiveUserTooBig(t *testing.T) {
+	p, _, err := LoadPositions(positionsPath(t), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := bigRooms(p, "ada", 60, 90) // about 7 MiB
+	p.SetActiveRoom("ada", "general")
+	p.SetCheckpoint("bob", "dm", "1")
+	p.SetActiveRoom("bob", "dm")
+	p.SetLive("ada")
+	if _, _, err := p.Snapshot(); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Users(); !slices.Equal(got, []string{"ada"}) {
+		t.Fatalf("users %v, want the live one only", got)
+	}
+	kept := p.Rooms("ada")
+	if len(kept) == 0 || len(kept) == len(ids) || p.ActiveRoom("ada") != "general" {
+		t.Fatalf("kept %d rooms, active %q", len(kept), p.ActiveRoom("ada"))
+	}
+	for i, id := range ids {
+		if _, ok := kept[id]; ok != (i < len(kept)) {
+			t.Errorf("room %d kept %v: want the shortest %d", i, ok, len(kept))
+		}
+	}
+	if p.LeftOut() != len(ids)-len(kept) {
+		t.Errorf("LeftOut %d, lost %d", p.LeftOut(), len(ids)-len(kept))
+	}
+
+	// bob is live now: ada's rooms go first, though bob's are shorter.
+	bob := bigRooms(p, "bob", 20, 70)
+	p.SetLive("bob")
+	if _, _, err := p.Snapshot(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(p.Rooms("bob")); n != len(bob) || p.LeftOut() != 0 {
+		t.Errorf("bob kept %d of %d rooms, LeftOut %d", n, len(bob), p.LeftOut())
+	}
+	if n := len(p.Rooms("ada")); n >= len(kept) {
+		t.Errorf("ada kept %d of %d rooms: want fewer", n, len(kept))
+	}
+}
+
+// N139: a live user's active_room goes last, after every other user's
+// entry and its own rooms.
+func TestSaveOverLimitLiveActiveRoomGoesLast(t *testing.T) {
+	p, _, err := LoadPositions(positionsPath(t), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.SetActiveRoom("ada", strings.Repeat("a", positionsLimit))
+	p.SetCheckpoint("ada", "general", "7")
+	p.SetActiveRoom("zed", "x")
+	p.SetCheckpoint("zed", "dm", "1")
+	p.SetLive("ada")
+	if _, _, err := p.Snapshot(); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Users()) != 0 || p.LeftOut() != 1 {
+		t.Errorf("users %v, LeftOut %d: want none left, 1 live room", p.Users(), p.LeftOut())
+	}
+}
+
+// N139: a live user with no entry in the file: the order is as with no
+// live user, and nothing is counted, as the run loses nothing.
+func TestSaveOverLimitLiveUserWithoutEntry(t *testing.T) {
+	var files [2]string
+	for i, live := range []string{"", "nobody"} {
+		p, _, err := LoadPositions(positionsPath(t), addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bigRooms(p, "ada", 30, 70)
+		bigRooms(p, "old", 30, 70)
+		p.SetActiveRoom("old", "general")
+		p.SetLive(live)
+		_, b, err := p.Snapshot()
+		if err != nil {
+			t.Fatalf("live %q: %v", live, err)
+		}
+		files[i] = string(b)
+		if (p.LeftOut() == 0) != (live != "") {
+			t.Errorf("live %q: LeftOut %d", live, p.LeftOut())
+		}
+	}
+	if files[0] != files[1] {
+		t.Error("the order differs from that with no live user")
+	}
+}
+
+// N139: LeftOut counts the live user's rooms only, and every room with no
+// live user named.
+func TestSnapshotLeftOutCountsLiveUser(t *testing.T) {
+	for _, c := range []struct {
+		live string
+		want int
+	}{{"ada", 2}, {"", 5}} {
+		t.Run("live="+c.live, func(t *testing.T) {
+			p, _, err := LoadPositions(positionsPath(t), addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Three dead rooms of 2 MiB, and four live rooms of 1.5 MiB of
+			// which two fit: with no live user, the three and then two.
+			for i := range 3 {
+				p.SetCheckpoint("old", fmt.Sprint(i)+strings.Repeat("o", 2<<20), "1")
+			}
+			for i := range 4 {
+				p.SetCheckpoint("ada", fmt.Sprint(i)+strings.Repeat("a", 3<<19), "1")
+			}
+			p.SetLive(c.live)
+			if _, _, err := p.Snapshot(); err != nil {
+				t.Fatal(err)
+			}
+			if p.LeftOut() != c.want {
+				t.Errorf("LeftOut %d, want %d (ada %d rooms, old %d)", p.LeftOut(), c.want, len(p.Rooms("ada")), len(p.Rooms("old")))
+			}
+		})
+	}
+}
+
+// F5: with a live user named, the whole-file marshals of a Snapshot do not
+// grow with the rooms or users left out.
+func TestSnapshotLiveUserBoundedMarshals(t *testing.T) {
+	p, _, err := LoadPositions(positionsPath(t), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 5000 {
+		user := []string{"ada", "bob", "cyd", "dee"}[i%4]
+		p.SetCheckpoint(user, fmt.Sprintf("%05d", i)+strings.Repeat("r", 5000), "9")
+		p.SetActiveRoom(user, strings.Repeat("a", 1<<20))
+	}
+	p.SetLive("ada")
+	before := marshals.Load()
+	_, b, err := p.Snapshot()
+	if err != nil || len(b) > positionsLimit {
+		t.Fatalf("%d bytes, %v", len(b), err)
+	}
+	// The first, then rooms and active_room values for the other users and
+	// for the live one (no unknown keys or empty users here, which add one
+	// each).
+	if n := marshals.Load() - before; n > 5 {
+		t.Errorf("%d whole-file marshals", n)
+	}
+}

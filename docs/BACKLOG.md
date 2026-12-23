@@ -120,28 +120,6 @@ lost data, a crash or a stall: the §9.10 list).
   not fit; with tests of a 64-cell title and of a long host at 80
   columns. N78 updated.
 
-### The positions trim can drop the live user's room and keep a dead user's
-
-- **Kind:** bug
-- **What goes wrong:** past the 4 MiB limit, the positions save leaves
-  out room entries longest room id first, and breaks a tie by room id,
-  then user id (N139). It does not know which user is live. After a
-  `user_id` change (N70), or with N68's one entry per run for an
-  unsaved invite, the live user's copy of a long-id room can be dropped
-  while a dead user's copy of it stays, so that room prints from now (in
-  `tail`) or comes up read (in the UI) on the next run. Likewise a dead
-  user with a multi-MiB id and a short room id: its bytes count only
-  once its last room goes, so every room with a longer id, the live
-  user's included, goes first (seen in a probe by the re-check).
-- **Where seen:** the spec review of fix/positions-file-over-limit
-  (2026-12-16); recorded as a known limit in N139, not fixed there.
-- **Severity:** low: it needs a `user_id` change, or unsaved invite runs,
-  plus room ids long enough to pass 4 MiB.
-- **Fix:** the fix lane (`internal/persist`, `cmd/apron-tui`): `Snapshot`
-  takes the user ids to keep last (`tail` and the UI know theirs), or
-  entries of users not seen in a while are aged out; a test with a dead
-  and a live user holding the same long room id past the limit.
-
 ### An edited mention can be read from a view of a log that has gone
 
 - **Kind:** bug

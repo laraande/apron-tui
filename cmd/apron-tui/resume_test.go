@@ -556,10 +556,10 @@ func TestTailResumeLeftOutWarning(t *testing.T) {
 	path := persist.TailFile(dir, "default")
 	// Just under the limit as stored compactly; the save writes it
 	// indented, with the room that moves, and it no longer fits. The long
-	// room is another user's: tail forgets none of its own user's rooms
-	// here.
+	// room is the signed-in user's, as only those are counted (N139); it
+	// holds a read cursor only, which tail never forgets.
 	long := strings.Repeat("r", 4<<20-200)
-	body := `{"version":1,"address":"` + srv.URL + `","users":{"bob":{"rooms":{"` + long + `":{"checkpoint":"1"}}}}}`
+	body := `{"version":1,"address":"` + srv.URL + `","users":{"ada":{"rooms":{"` + long + `":{"read":"1"}}}}}`
 	if len(body) >= 4<<20 {
 		t.Fatalf("stored file %d bytes", len(body))
 	}
@@ -596,7 +596,7 @@ func TestTailResumeLeftOutWarningOnFailedSave(t *testing.T) {
 	}
 	path := persist.TailFile(dir, "default")
 	long := strings.Repeat("r", 4<<20-200)
-	body := `{"version":1,"address":"` + srv.URL + `","users":{"bob":{"rooms":{"` + long + `":{"checkpoint":"1"}}}}}`
+	body := `{"version":1,"address":"` + srv.URL + `","users":{"ada":{"rooms":{"` + long + `":{"read":"1"}}}}}`
 	if err := persist.WritePrivate(path, []byte(body)); err != nil {
 		t.Fatal(err)
 	}
@@ -826,5 +826,150 @@ func TestTailResumeBusyFileLoaded(t *testing.T) {
 	}
 	if b, err := os.ReadFile(path); err != nil || string(b) != pre {
 		t.Errorf("file changed (%v):\n%s", err, b)
+	}
+}
+
+// N139: tail names the signed-in user as live: a save that drops only
+// another user's rooms keeps its own, longer as they are, and warns of
+// nothing.
+func TestTailResumeKeepsLiveUserRooms(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(state, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.TailFile(dir, "default")
+	mine, dead := strings.Repeat("m", 5<<19), strings.Repeat("d", 3<<19-300)
+	body := `{"version":1,"address":"` + srv.URL + `","users":{"ada":{"rooms":{"` + mine + `":{"read":"1"}}},"bob":{"rooms":{"` + dead + `":{"checkpoint":"1"}}}}}`
+	if len(body) >= 4<<20 {
+		t.Fatalf("stored file %d bytes", len(body))
+	}
+	if err := persist.WritePrivate(path, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	r := startTailWith(t, tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}, "--resume", srv.URL)
+	c := srv.Accept()
+	resumeSignIn(c, generalAt("100"))
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"x"}`))
+	waitFor(t, r.stdout, "x")
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d, want 0", code)
+	}
+	p, how, err := persist.LoadPositions(path, srv.URL)
+	if err != nil || how != persist.Loaded {
+		t.Fatalf("%v, %v", how, err)
+	}
+	if ada := p.Rooms("ada"); ada[mine].Read != "1" || ada["general"].Checkpoint != "200" || len(p.Rooms("bob")) != 0 {
+		t.Errorf("ada kept %d rooms, bob %d: want ada 2, bob 0", len(ada), len(p.Rooms("bob")))
+	}
+	if strings.Contains(r.stderr.String(), "were not saved") {
+		t.Errorf("warned of another user's rooms; stderr:\n%.2000s", r.stderr)
+	}
+}
+
+// N139, N70: after a user_id change mid-run the new id is the live one:
+// the old id's rooms go first, though the new id's are longer.
+func TestN70_TailNewUserIDIsLive(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	const addr = "wss://chat.example/ws"
+	dir, err := persist.EnsureServerDir(sd, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := persist.TailFile(dir, "default")
+	mine, old := strings.Repeat("m", 5<<19), strings.Repeat("o", 3<<19-200)
+	body := `{"version":1,"address":"` + addr + `","users":{"ada2":{"rooms":{"` + mine + `":{"read":"1"}}},"ada":{"rooms":{"` + old + `":{"read":"1"}}}}}`
+	if len(body) >= 4<<20 {
+		t.Fatalf("stored file %d bytes", len(body))
+	}
+	if err := persist.WritePrivate(path, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr syncBuf
+	o, e := out.New(&stdout), out.New(&stderr)
+	res, code := openResume(sd, addr, "default", e)
+	if code != 0 {
+		t.Fatalf("open: %d %s", code, &stderr)
+	}
+	defer res.release()
+	tl := &tailer{o: o, e: e, res: res, now: time.Now, loc: time.UTC}
+	tl.event(client.SignedIn{You: proto.User{UserID: "ada"}})
+	tl.event(client.IdentityChanged{You: proto.User{UserID: "ada2"}, Previous: "ada", SameAccount: true})
+	tl.event(client.CheckpointMoved{UserID: "ada2", RoomID: "general", C: 200})
+	tl.flush()
+	p, how, err := persist.LoadPositions(path, addr)
+	if err != nil || how != persist.Loaded {
+		t.Fatalf("%v, %v", how, err)
+	}
+	if got := p.Rooms("ada2"); got[mine].Read != "1" || got["general"].Checkpoint != "200" || len(p.Rooms("ada")) != 0 {
+		t.Errorf("ada2 kept %d rooms, ada %d: want ada2 2, ada 0", len(got), len(p.Rooms("ada")))
+	}
+}
+
+// N139: at each form of a change of identity, the save of the previous
+// user's unsaved positions already has the new user_id as the live one:
+// passing the limit, it drops the previous user's rooms, though the new
+// user's are longer, and warns of nothing.
+func TestN139_TailChangeOfIdentitySaveKeepsNewUser(t *testing.T) {
+	const addr = "wss://chat.example/ws"
+	for _, c := range []struct {
+		name   string
+		change client.Event
+	}{
+		{"another account at a sign-in", client.SignedIn{You: proto.User{UserID: "ada2"}, Previous: "ada"}},
+		{"another account in a connection", client.IdentityChanged{You: proto.User{UserID: "ada2"}, Previous: "ada"}},
+		{"same account (N70)", client.IdentityChanged{You: proto.User{UserID: "ada2"}, Previous: "ada", SameAccount: true}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sd := filepath.Join(t.TempDir(), "state")
+			dir, err := persist.EnsureServerDir(sd, addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := persist.TailFile(dir, "default")
+			mine, old := strings.Repeat("m", 5<<19), strings.Repeat("o", 3<<19-200)
+			body := `{"version":1,"address":"` + addr + `","users":{"ada2":{"rooms":{"` + mine + `":{"read":"1"}}},"ada":{"rooms":{"` + old + `":{"read":"1"}}}}}`
+			if len(body) >= 4<<20 {
+				t.Fatalf("stored file %d bytes", len(body))
+			}
+			if err := persist.WritePrivate(path, []byte(body)); err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr syncBuf
+			o, e := out.New(&stdout), out.New(&stderr)
+			res, code := openResume(sd, addr, "default", e)
+			if code != 0 {
+				t.Fatalf("open: %d %s", code, &stderr)
+			}
+			defer res.release()
+			now := time.Now()
+			res.last = now // the next save waits saveEvery
+			tl := &tailer{o: o, e: e, res: res, now: func() time.Time { return now }, loc: time.UTC}
+			tl.event(client.SignedIn{You: proto.User{UserID: "ada"}})
+			tl.event(client.CheckpointMoved{UserID: "ada", RoomID: "general", C: 200})
+			if !res.dirty {
+				t.Fatal("nothing unsaved at the change")
+			}
+			tl.event(c.change)
+			if res.dirty {
+				t.Error("the change saved nothing")
+			}
+			p, how, err := persist.LoadPositions(path, addr)
+			if err != nil || how != persist.Loaded {
+				t.Fatalf("%v, %v", how, err)
+			}
+			if got := p.Rooms("ada2"); got[mine].Read != "1" {
+				t.Errorf("the new user lost its room (ada kept %d)", len(p.Rooms("ada")))
+			}
+			if got := p.Rooms("ada"); len(got) != 1 || got["general"].Checkpoint != "200" {
+				t.Errorf("ada kept %d rooms: want only the unsaved one", len(got))
+			}
+			if strings.Contains(stderr.String(), "were not saved") {
+				t.Errorf("warned of the previous user's rooms:\n%.2000s", &stderr)
+			}
+		})
 	}
 }
