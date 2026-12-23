@@ -47,20 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A PLAN row can name a path its commit does not have
-
-- What hurt: `TestDocPathsExist` fails on a commit whose PLAN row names a
-  file that is not there yet, so the final check of `brief-to-pr`, which
-  tests each commit alone, goes red after the reviews. The one fix round
-  can't clear it: the commit is already pushed as the claim.
-- Evidence: #535's row named #534's mockup before #534 merged; #566's
-  PLAN commit named its own brief, which the next commit adds, the order
-  slice-brief, step 4, asks for (2026-12-21). Hits: 2.
-- Fix sketch: slice-brief commits the brief before the PLAN edit, or
-  keeps the brief's path out of that edit; `check_brief.py --staged`
-  checks that each repo path the PLAN row names exists in the commit.
-- Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

@@ -34,6 +34,16 @@ locally, no fetch) to the working tree against the same 80 columns:
 once the brief is built, a long line turns the run's checks red, which
 stopped one run before its reviews (M3.1b1, #366). Without an
 origin/main ref it refuses: it cannot tell which lines the branch adds.
+And it runs archtest's TestDocPathsExist at each commit the branch has
+not pushed, merges included, that changes docs/PLAN.md or
+docs/BACKLOG.md (what a claim holds beside the brief), in a scratch
+worktree, and refuses one where a doc names a repo path the commit
+lacks: the brief itself, which the next commit adds (#566), or another
+pull request's mockup (#535). The run's final check tests each commit
+alone, when that commit is pushed as the claim and can't be mended; one
+already pushed is therefore not checked here. What is pushed is read
+from the local origin refs, without a fetch: run `git fetch origin`
+first when they may be old.
 Last, when nothing else is wrong and a fix brief is new (not in HEAD
 yet), it runs each `TestX` its Reproducing test section names, on the
 tree the commit would hold, in a scratch worktree, and refuses one that
@@ -62,6 +72,7 @@ a usage error. `Agreed: pending` passes only with --draft: a brief the
 user has not agreed is never built from. Standard library only.
 """
 
+import contextlib
 import datetime
 import importlib.util
 import json
@@ -514,6 +525,20 @@ def staged_problems(path):
     return problems + plan_line_problems(root, env)
 
 
+@contextlib.contextmanager
+def scratch_checkout(fix_lane, root, commit):
+    """A detached worktree of root at commit, in a temporary folder;
+    removed at the end, whatever happened."""
+    tmp = tempfile.mkdtemp(prefix="check-brief-")
+    scratch = os.path.join(tmp, "tree")
+    try:
+        fix_lane.git(root, "worktree", "add", "-q", "--detach", scratch, commit)
+        yield scratch
+    finally:
+        fix_lane.git(root, "worktree", "remove", "--force", scratch, check=False)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def red_problems(path):
     """--staged: the tests a new fix brief names that are not red at the
     commit about to be made, as problem lines. Nothing for a slice brief,
@@ -538,14 +563,8 @@ def red_problems(path):
         tree = fix_lane.git(root, "write-tree").strip()
         commit = fix_lane.git(root, "-c", "user.name=check_brief", "-c", "user.email=check_brief@example.com",
                               "commit-tree", tree, "-p", "HEAD", "-m", "check_brief.py --staged").strip()
-        tmp = tempfile.mkdtemp(prefix="check-brief-")
-        scratch = os.path.join(tmp, "tree")
-        try:
-            fix_lane.git(root, "worktree", "add", "-q", "--detach", scratch, commit)
+        with scratch_checkout(fix_lane, root, commit) as scratch:
             verdicts, bad, tail = fix_lane.red_in(scratch, tests)
-        finally:
-            fix_lane.git(root, "worktree", "remove", "--force", scratch, check=False)
-            shutil.rmtree(tmp, ignore_errors=True)
     except (fix_lane.Refused, OSError, ValueError) as e:
         return ["--staged: cannot run the reproducing tests: %s" % e]
     problems = ["--staged: `%s` %s%s, and every backticked test in the Reproducing test section must fail at "
@@ -593,6 +612,50 @@ def plan_line_problems(root, env, base="origin/main"):
             "the brief's commit (in the PLAN commit while the branch is unpushed, else in "
             "a new docs(plan) commit)" % (PLAN_PATH, n, w, md_line_length.LIMIT)
             for n, w in md_line_length.long_lines(text, added)]
+
+
+PATHS_TEST = "TestDocPathsExist"
+# What a claim's commits change beside the brief (slice-brief, step 4).
+CLAIM_DOCS = (PLAN_PATH, "docs/BACKLOG.md")
+
+
+def plan_path_problems(path):
+    """--staged: archtest's TestDocPathsExist at each commit of HEAD, merges
+    included, that changes one of CLAIM_DOCS and is on no branch of origin
+    (as they are locally, no fetch: `git fetch origin` refreshes them), as
+    problem lines: the test's own, one per path a doc names that the
+    commit lacks, or the end of go test's output when the test did not
+    pass for another reason. The test itself runs, not a copy of its rule.
+    Nothing without an origin/main ref: plan_line_problems refuses that."""
+    fix_lane = _load("scripts", "fix_lane", "fix_lane.py")
+    problems = []
+    try:
+        root = fix_lane.git(os.path.dirname(os.path.realpath(path)), "rev-parse", "--show-toplevel").strip()
+        if not fix_lane.git(root, "rev-parse", "--verify", "-q", "origin/main", check=False).strip():
+            return []
+        # --full-history: no commit is left out because a merge dropped its change.
+        commits = fix_lane.git(root, "rev-list", "--reverse", "--full-history", "HEAD", "--not",
+                               "--remotes=origin", "--", *(":(top)" + p for p in CLAIM_DOCS)).split()
+        for commit in commits:
+            with scratch_checkout(fix_lane, root, commit) as scratch:
+                r = subprocess.run(["go", "test", "-count=1", "-v", "-timeout", fix_lane.RED_TIMEOUT,
+                                    "-run", "^%s$" % PATHS_TEST, "./internal/archtest"],
+                                   cwd=scratch, capture_output=True, text=True, encoding="utf-8",
+                                   errors="replace", env=fix_lane.env())
+            output = r.stdout + r.stderr
+            if r.returncode == 0 and "--- PASS: %s " % PATHS_TEST in output:
+                continue
+            at = "--staged: commit %s: " % commit[:9]
+            found = re.findall(r"(?m)(?<=\s)(\S+\.md:\d+: .*)$", output)
+            problems += [at + line + " (each commit must pass alone: mend this one before the "
+                         "brief's commit, unless `git fetch origin` shows it is pushed; the brief's "
+                         "own path comes later, with `in review`)" for line in found]
+            if not found:
+                problems.append(at + "%s did not pass; the end of go test's output:\n%s"
+                                % (PATHS_TEST, "\n".join(output.strip().splitlines()[-20:])))
+    except (fix_lane.Refused, OSError) as e:
+        return problems + ["--staged: cannot check the paths %s name: %s" % (" and ".join(CLAIM_DOCS), e)]
+    return problems
 
 
 def backlog_titles(text):
@@ -686,7 +749,7 @@ def main(argv):
         return 2
     problems, b = check(path, plan, draft)
     if staged:
-        problems += staged_problems(path)
+        problems += staged_problems(path) + plan_path_problems(path)
         if not problems:
             problems = red_problems(path)
     if problems:
