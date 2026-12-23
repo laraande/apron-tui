@@ -190,6 +190,7 @@ func (r *mdRenderer) codeLines(n ast.Node, indent string, first, rest []span) []
 		}
 		// A tab that the parser split keeps its remaining columns as padding.
 		line = strings.Repeat(" ", seg.Padding) + line
+		r.o.codeLinks(line, attrCode)
 		runs := append([]span{{indent, attrCode}}, r.o.block(line, attrCode)...)
 		out = append(out, wrap(runs, r.width, first, rest, charWrap)...)
 		first = rest
@@ -539,7 +540,9 @@ func (r *mdRenderer) edge(n ast.Node, last bool) (rune, bool) {
 			dest := r.o.restoreDest(unescape(n.Destination))
 			if last || linkForm(label, sanitize.URL(dest), dest) != linkLabel {
 				var b strings.Builder
-				for _, sp := range link([]span{{label, 0}}, unescape(n.Destination), 0, r.o) {
+				measure := r.o
+				measure.links = nil // only measured: it lists no link
+				for _, sp := range link([]span{{label, 0}}, unescape(n.Destination), 0, measure) {
 					b.WriteString(sp.text)
 				}
 				return ends(b.String())
@@ -627,7 +630,9 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		if r.width == noWrap {
 			tick.attr |= attrTick // CopyText leaves it out (M3.10a1, B3)
 		}
-		return append(append([]span{tick}, r.o.block(codeText(n, r.src), a|attrCode)...), tick)
+		code := codeText(n, r.src)
+		r.o.codeLinks(code, a|attrCode)
+		return append(append([]span{tick}, r.o.block(code, a|attrCode)...), tick)
 	case *ast.Emphasis:
 		if n.Level >= 2 {
 			return r.inlines(n, a|attrBold)
@@ -639,11 +644,23 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		defer func() { r.prev = "" }()
 		return append(append([]span{mark}, r.inlines(n, a|attrStrike)...), mark)
 	case *ast.Link:
+		var listed int
+		if r.o.links != nil {
+			listed = len(*r.o.links)
+		}
 		text := r.inlines(n, a|attrLink)
 		if len(n.Destination) > 0 {
 			r.prev = "" // the URL or its bracket follows
 		}
-		return link(text, unescape(n.Destination), a, r.o)
+		dest := unescape(n.Destination)
+		if r.o.links != nil && dest != "" {
+			// A label that link() leaves out is not drawn, nor its URLs.
+			d := r.o.restoreDest(dest)
+			if linkForm(kept(text), sanitize.URL(d), d) == linkURL {
+				*r.o.links = (*r.o.links)[:listed]
+			}
+		}
+		return link(text, dest, a, r.o)
 	case *ast.AutoLink:
 		if n.AutoLinkType == ast.AutoLinkEmail {
 			var sp []span

@@ -288,6 +288,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N190 | A `typing` that is negative, no number, or a fraction (§4.6) | upstream | M3 | `TestN190_TypingThatIsNoTimeCountsAsAbsent` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B3): negative or no number counts as absent; a fraction counts |
 | N191 | A client's `typing` while its user's chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN191_InvisibleSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B5): none is sent, and a told room gets a `0`; aprond (`3b08304`) relays it without looking at the status (read from its code, not observed) |
 | N192 | A `typing` for the default room without a `room_id`, on a server without `rooms` (§3.5.1, §4.6) | upstream | M3 | `TestN192_ServersOwnRowSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B12): nothing is sent |
+| N193 | Which addresses are an Apron link's `https` form (A.4, §5.4) | upstream | M3 | `TestN193_AnyAddressOnTheApronHostIsOnlyCopied` | open, interim; the user's choice, 2026-12-22 (M3.10a2, B12): any `http` or `https` address whose host is `link.apron.chat`; it is never opened in a browser |
+| N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5593,6 +5595,52 @@ Open, interim. Not seen on a real server; found by reading.
 - Related: N6.
 - Code and test: `messageDraft` in `internal/ui/typingsend.go`;
   `TestN192_ServersOwnRowSendsNoTyping`.
+
+### N193. Which addresses are an Apron link's `https` form (A.4, §5.4)
+
+- Facts: A.4 writes the form as `https://link.apron.chat/#` and then the
+  keys. It does not say what a client does with an address on that host
+  that is written otherwise: with `http`, capitals, a port, a dot after the
+  host, or a path before the `#`. Such an address may still carry a
+  `token`.
+- Question: which of these are Apron links?
+- Interim; the user's choice, 2026-12-22 (M3.10a2, brief B12: "one whose
+  host is `link.apron.chat`"): any `http` or `https` address on that host,
+  whatever its case, port or path. The links view only copies it and never
+  gives it to a browser, so no token in it reaches one.
+- To settle in M3.10a3, which reads the keys: whether one that is not
+  written as in A.4 is followed too, or stays only copied.
+- What would settle it: the spec saying how the form is recognized (the
+  user raises it).
+- Code and test: `apronLink` in `internal/ui/links.go`;
+  `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`.
+
+### N194. An upload's `url` on another origin, or relative (§4.8, §4.8.4)
+
+- Facts: §4.8.4 has the server set `url` to the file that it hosts, and
+  clients show a link to it. §4.8 describes an embed's `url` as "where a
+  click goes, or the live text (§4.8.5); the server's own for upload and
+  live text", and §4.8.2 says "The server owns `embed_id` and the `url` of
+  an upload or of live text", which it ignores in requests. None says that
+  the address is absolute or on the server's origin, nor what a client does
+  with one that is not.
+- Question: does "the server's own" mean an address on the server's origin,
+  or only that the server sets it? If the second, does a client offer one on
+  another origin, and does it resolve a relative one against the server's
+  address?
+- Interim (M3.10a2, brief B5): the links view lists the address, whatever
+  its origin, under a line with its host, and fetches nothing. A relative
+  one, such as `/f/abc`, is `not a web link` and is only copied, not
+  resolved. In an address that is no web address, what a terminal without
+  mode 2027 can't draw as sent is percent-encoded (brief B16). An empty
+  `url`, or one of white space only, counts as a pending upload's.
+- Read from aprond's code (`b9ca7aa`, `fileURL`), not observed: its `url`
+  is its base address and a path, so absolute.
+- What would settle it: the spec saying that `url` is absolute, or what it
+  is relative to (the user raises it).
+- Related: N23, the same for `write_url`.
+- Code and test: `linksOf` in `internal/ui/links.go`;
+  `TestN194_UploadAddressListedAsSent`; the blank one in `TestLinksNone`.
 
 ## Closed
 

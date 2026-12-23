@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"golang.org/x/term"
@@ -853,13 +854,16 @@ func browserLocal(getenv func(string) string, goos string) bool {
 }
 
 // startBrowser opens url with the system's opener: no shell, the URL as one
-// argument (docs/DESIGN.md §9.3, S-L4). Its output is discarded.
+// argument (docs/DESIGN.md §9.3, S-L4). Its output is discarded. It runs in
+// a session of its own: xdg-open may run the browser itself, which would
+// otherwise get the hangup when our terminal closes.
 func startBrowser(url string) error {
 	name := "xdg-open"
 	if runtime.GOOS == "darwin" {
 		name = "open"
 	}
 	cmd := exec.Command(name, url)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
 		return err
 	}

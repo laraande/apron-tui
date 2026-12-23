@@ -666,3 +666,42 @@ func TestN79_BadEntryNeverEqualsNormalized(t *testing.T) {
 		}
 	}
 }
+
+// C15 (slice M3.10a2, B11; docs/DESIGN.md §9.3): the UI gets the browser's
+// start where a browser is on this machine, and none otherwise.
+func TestUIBrowser(t *testing.T) {
+	for _, tc := range []struct {
+		name, goos string
+		env        map[string]string
+		want       bool
+	}{
+		{"macOS", "darwin", nil, true},
+		{"macOS over SSH", "darwin", map[string]string{"SSH_CONNECTION": "a b c d"}, false},
+		{"X", "linux", map[string]string{"DISPLAY": ":0"}, true},
+		{"Wayland", "linux", map[string]string{"WAYLAND_DISPLAY": "wayland-0"}, true},
+		{"headless", "linux", nil, false},
+		{"headless over SSH", "linux", map[string]string{"SSH_CONNECTION": "a b c d"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var r uiRun
+			var got []string
+			env := uiTestEnv(t, "", "", "", tc.env, &r, nil)
+			env.goos = tc.goos
+			env.openBrowser = func(u string) error { got = append(got, u); return nil }
+			if code, stderr := uiTest(t, env); code != 0 {
+				t.Fatalf("code %d: %s", code, stderr)
+			}
+			if have := r.opts.Browser != nil; have != tc.want {
+				t.Fatalf("browser %v, want %v", have, tc.want)
+			}
+			if tc.want {
+				if err := (*r.opts.Browser)("https://a.example/"); err != nil || len(got) != 1 {
+					t.Errorf("started %q, %v", got, err)
+				}
+			}
+		})
+	}
+	if defaultUIEnv.openBrowser == nil || defaultUIEnv.goos == "" {
+		t.Error("apron-tui has no browser's start")
+	}
+}

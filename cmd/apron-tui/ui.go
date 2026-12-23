@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -33,6 +34,10 @@ type uiEnv struct {
 	home       func() (string, error) // the home directory, shown as ~
 	newSession func(client.Config) (*client.Session, error)
 	run        func(ctx context.Context, in *os.File, out io.Writer, servers []ui.Server, o ui.Options) error
+	// goos and openBrowser are for Enter in the links view (browserLocal,
+	// startBrowser).
+	goos        string
+	openBrowser func(url string) error
 }
 
 // uiLoginEnv is login's environment for a sign-in from inside the UI:
@@ -55,6 +60,9 @@ var defaultUIEnv = uiEnv{
 	home:       os.UserHomeDir,
 	newSession: client.New,
 	run:        ui.RunShell,
+
+	goos:        runtime.GOOS,
+	openBrowser: startBrowser,
 }
 
 func runUI(ctx context.Context, o, e *out.Printer, stdout io.Writer) int {
@@ -125,6 +133,10 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 		}
 	}
 	opts.Accounts = acc.accounts()
+	if env.openBrowser != nil && browserLocal(env.getenv, env.goos) {
+		// docs/DESIGN.md §9.3: only where a browser is on this machine.
+		opts.Browser = &env.openBrowser
+	}
 	// A signal after the one that ends the UI is dropped until the UI has
 	// restored the terminal, as Bubble Tea's own handler did (it is off:
 	// signals.go; found by the M2.3d2 code review). Then, while the
