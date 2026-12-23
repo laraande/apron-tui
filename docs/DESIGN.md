@@ -4372,11 +4372,19 @@ Mentions (§3.5.5, A.3; decision 8):
 
 | Kind | Rendering | Protocol | Capability | Fallback |
 |---|---|---|---|---|
-| `upload` | A file card: `title` (else `og.title`, else `file`: `title` is optional, §4.8.4), the hint `o: link` (the card's link to `url`, §4.8.4), and from `og` the `description` and the media type of `og.video` or `og.audio` when present (§4.8.1; `og` has no size). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Pending (no `url`): `uploading…`. The file and its preview are never fetched (D§9.5): `o` lists `url` to copy or open (D§8.6). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
+| `upload` | A file card: `title` (else `og.title`, else `file`: `title` is optional, §4.8.4), the hint `o: link` (the card's link to `url`, §4.8.4), and from `og` the `description` and the media type of `og.video` or `og.audio` when present (§4.8.1; `og` has no size). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Pending (no `url`): `uploading…`. The file is never fetched, and its preview not yet (D§9.5; planned, M3.12, below): `o` lists `url` to copy or open (D§8.6). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
 | `append` | `body.text` followed by the text from `GET url`, as one text in the body's format; U+0008 removes the code point before it, U+000C removes all text from `url` before it; no card (§4.8.5). Without `url`: "waiting for writer". When the GET ends or fails, keep what is shown until the closing snapshot. At most 256 KiB is shown; only the part after the last finished block is parsed again on each update (S-M9). | §4.8.5 | (incoming needs none) | - |
 | `terminal` | `output`, or the bytes of `GET url`, through the VT emulator: a region inside **our own border**, the last rows that have text, sized as in D§8.1; `Enter` opens the expanded view (§4.8.6). Past its budget: a card `output too complex to show` (D§9.4). | §4.8.6 | (incoming needs none) | - |
 | other | From `og` (`title`, `description`, `site_name`) if present; else a card with the kind name, `title`, and `url` (§3.5.2). No media is loaded (§4.8.1). | §3.5.2 | - | - |
 
+- **Image previews** (planned, M3.12; mockup
+  `docs/mockups/m3.12-image-previews.html`). `p` in selection mode, on a
+  message with a card whose `og.image` is on the server's origin, fetches that
+  preview (D§9.5) and draws it under the card, at most 40 columns and 12 rows
+  and never wider than the pane; `p` again closes it. Kitty graphics where the
+  terminal has them, half-blocks where it has no graphics. apron-tui decodes
+  the picture (PNG, JPEG, WebP) and sends the terminal one it encoded itself:
+  the sender's bytes never reach the terminal.
 - Live text is fetched only for messages in the visible part of the active
   room, at most four streams at a time, and each new response replaces what
   was shown (§4.8.5). Fetch rules are in D§9.5.
@@ -5603,7 +5611,8 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
 | WebSocket | `wss://`. `ws://` only to loopback, or after the user says yes or with `--insecure` (D§5.2, N79). Redirects refused through our own `CheckRedirect` (D§5.2). No `Origin`. TLS verification is never turned off. |
 | `GET` live text `url` (§4.8.5) | `https` only (`http` only when the server address itself is loopback). Only when the URL's origin is the server's origin (§4.8.5 "SHOULD NOT connect to live text URLs on other origins", §5.5). No cookies, no `Authorization`, no token, no redirects, no proxy credentials. Read as a stream; UTF-8 decode without BOM, invalid bytes to U+FFFD. |
 | `PUT` `write_url` (§4.8.3, `pipe`, `/upload`, `send`) | The same scheme rule, **the server's origin or one listed in `write_origins`, and no redirects** (D§9.7). No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
-| `og` media, avatars, upload contents | Never fetched: our rule, stricter than the spec: §4.8.1 only keeps `og` media to the server's origin, and §4.8.7 leaves avatar sources to the client. |
+| `GET` `og.image.url` of an `upload` (§4.8.1; planned, M3.12) | Only when the user asks for that preview (`p`, D§8.10). `https` only (`http` only when the server address itself is loopback), on the server's origin only. No cookies, no `Authorization`, no token, no redirects, no proxy credentials. A byte cap and a timeout; the picture's stated size is checked before it is decoded. Kept in memory only. |
+| Other `og` media, avatars, upload contents | Never fetched: our rule, stricter than the spec: §4.8.1 only keeps `og` media to the server's origin, and §4.8.7 leaves avatar sources to the client. |
 | Sign-in page | Opened in the system browser only, or shown for the user to open; `https` or loopback `http` (§4.12.1, §4.12.2). |
 | Apron links (A.4) | D§9.3. |
 
@@ -6372,6 +6381,12 @@ Recovery is built and proven headless first, then the shell on top.
   makes one (`tag#ops` is not).
 - With `title_unread = true`, the window title shows the unread count
   (D§8.1, UX-N-f).
+- `p` draws the preview of an `upload` under its card and closes it (D§8.10),
+  with graphics or half-blocks, never outside the pane or over a dialog. It is
+  fetched on `p` only, by the rules of D§9.5: another origin, a redirect and
+  plain `http` are refused, and no credentials are sent. A decompression bomb
+  stays within the budget, and no byte of the fetched file reaches the
+  terminal.
 - The session fixtures that D§6.8 skips until M3 run unskipped.
 - **By hand in rex:** whether OSC 52 copies from `y` and `o` (decision 7);
   `Esc` delay.
@@ -6403,7 +6418,7 @@ Recovery is built and proven headless first, then the shell on top.
 - Unknown kinds show their `og` or the fallback card.
 - An `upload` shows its card: `uploading…` without `url`, then title and
   the `og.video`/`og.audio` type (never `og.image`'s); no fetch of the file
-  or of `og.image`; `o` lists its `url`.
+  or, unless the user asks for it (M3.12), of `og.image`; `o` lists its `url`.
 - `/upload` (D§8.7): asks before sending, default no; sends the base name,
   never the path; refuses a directory, a FIFO (without hanging), and
   `/dev/zero`; refuses `account.json` reached directly, through a symlink,
