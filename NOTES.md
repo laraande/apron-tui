@@ -5056,8 +5056,8 @@ reference under the first reading and not under the second.
   as the `@` rule reads `@@bob`).
   Where a mention or a role lies inside the run (a room `ops.@bob`), that
   is drawn and the room is not (docs/briefs/M3.10b.md, B12). The same for
-  a look-alike `@id`, which the brief doesn't name: interim, M3.10b
-  (`TestRoomTokenWithAMentionInside`).
+  a look-alike `@id`, so that its `[≈]` is never hidden (the user,
+  2026-12-23) (`TestRoomTokenWithAMentionInside`).
 - Code and tests: `internal/ui/completion.go` (`roomWord`,
   `asciiAlnum`), `internal/ui/mention.go` (`scanTokens`);
   `TestN147_HashAfterNonASCIILetterOpens`,
