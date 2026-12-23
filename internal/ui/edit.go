@@ -475,7 +475,7 @@ func (m *Shell) saveEdit() tea.Cmd {
 		return nil
 	}
 	if strings.TrimSpace(text) == "" {
-		return m.say("empty — press d to delete", stWarn)
+		return m.say("empty"+m.glyphs().dash+"d in SELECT mode deletes it", stWarn)
 	}
 	i, room := m.cur.srv, m.cur.id
 	s := &m.servers[i]
