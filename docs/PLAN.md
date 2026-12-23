@@ -98,7 +98,8 @@ and adds something the user can run or check.
 | **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | in progress |
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log`, `/server` — sliced | Copy a message link | next |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
-| **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
+| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built before M3.10 | See a shared picture in the message pane | next |
+| **M4.x** | One PR each: `/upload`; append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
 | **M7** | Pi performance and compatibility: M5's owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6's load mode (see Next) — sliced | Run the load scenarios on the Pi; each budget's number is in its PR | next |
@@ -436,7 +437,7 @@ the workflow's tooling (#366), so the result holds however it counts.
 
 Agreed 2026-12-16 (the user), after the M2 review (done, #361), as
 one increment with rows a to o; on 2026-12-18 rows e to o became the
-increments M3.2 to M3.11 (the user; "Planned: M3.10 to M3.11"), so M3.1
+increments M3.2 to M3.11 (the user; "Planned: M3.10 to M3.12"), so M3.1
 holds a to d. Item numbers are those of "Design coverage", M3. Each slice
 is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
 row's scope is its own PR, merged before that slice starts. The
@@ -733,12 +734,13 @@ no setting: the guide says it.
 | **b1** who is typing | After a, and after the hand-check runner has a step that makes a user type (its own PR). `activity`'s `typing` from others in the room or thread in view, never your own echo, as the last part of the status bar's left side, in the room the rest and the key hint leave, as the agreed mockup draws it; a name another user has too is shown as the ID, as is an empty one and one that starts with `~`, `@` or `#`; kept: 50 a room, 1 000 a connection | item 1 (the "Show typing" row of DESIGN §8.9); [P-n6] (typing echo); [UX-N-d]; item 19 (`core-session.json`'s typing) | done; brief `docs/briefs/M3.9b1.md`; closes item 1 (the "Show typing" row of DESIGN §8.9), [P-n6], [UX-N-d], item 19 (`core-session.json`'s typing) | #581 |
 | **b2** your own typing | After b1. Typing sent for a new message or a reply (spec 4.6): a start when the draft's text changes, again at a change 6 s or more later, and a stop as soon as it is no longer a message draft of that room (sent, cleared, made a command, set aside, another room); not for a command, an edit, a thread's title or a search, nor while your status is `invisible` (N191); a change that cannot be sent is dropped; nothing on quitting; always sent, no setting (the mockup's 7 and 8) | item 1 (the "Send typing" row of DESIGN §8.9) | in review; brief `docs/briefs/M3.9b2.md`; closes item 1 (the "Send typing" row of DESIGN §8.9) | #587 |
 
-## Planned: M3.10 to M3.11
+## Planned: M3.10 to M3.12
 
-The rest of M3, agreed 2026-12-16 as rows e to o of M3.1 and made
-increments of their own on 2026-12-18 (the user): one feature each,
-built in this order. Each row is the increment's agreed scope; its
-slice list is proposed at its start, and its table moves under
+M3.10 and M3.11, the rest of M3, were agreed 2026-12-16 as rows of M3.1
+and made increments of their own on 2026-12-18 (the user); M3.12 came from
+docs/BACKLOG.md on 2026-12-22 (the user). One feature each, built in this
+order, but M3.12 first. Each row is the increment's agreed
+scope; its slice list is proposed at its start, and its table moves under
 `## Now:` then; each row keeps its id, and only its label is shortened
 to its letter (`**a**`). Until then a row is labeled with its full id
 (`**M3.5a**`), which `check_brief.py` reads and the Pages index leaves
@@ -748,7 +750,7 @@ out. Item numbers are those of "Design coverage", M3.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M3.10a** copy and links view | `y` copies the drawn text and asks before more than one line; the `o` view (a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies); Apron links (first `server`, none with `token` offers a join); `y` on a failed outbox row (from M2.3b2). No mockup | item 8 [V-S-7, V-UX-9]; item 10 [S-M10, S-M4, S-L9]; item 20 (OSC 52 by hand) | planned | |
+| **M3.10a** copy and links view | `y` copies the drawn text and asks before more than one line; the `o` view (a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies); Apron links (first `server`, none with `token` offers a join); `y` on a failed outbox row (from M2.3b2); the hint `o: link` on the file card (D§8.10). No mockup | item 8 [V-S-7, V-UX-9]; item 10 [S-M10, S-M4, S-L9]; item 20 (OSC 52 by hand) | planned | |
 | **M3.10b** links | `L` copies a message link in selection mode and a room link on the sidebar cursor (spec A.4, N125); `/log`, `/server`; `#room_id` in text shows the room's title (spec A.3). No mockup | item 17 | planned | |
 
 ### M3.11: window title
@@ -757,9 +759,35 @@ out. Item numbers are those of "Design coverage", M3.
 |---|---|---|---|---|
 | **M3.11a** window title | `apron-tui (3)` with `title_unread = true` (DESIGN §8.1), counting what the bell counts (mentions and private messages under `notify_about`). No mockup | item 18 | planned | |
 
+### M3.12: image previews
+
+Pulled forward from docs/BACKLOG.md on 2026-12-22 (the user): built before
+M3.10. The file card it hangs from was M4's, and moved here the same day (the
+user); the card gets its `o: link` hint in M3.10a, which builds `o`. Agreed
+with it: kitty graphics where the terminal has them, half-blocks
+elsewhere (sixel or iTerm2 images where Bubble Tea finds them); loaded with
+`p`, never by itself (an "always show" setting may come later); at most 40
+columns and 12 rows; a message with several opens them all; one stays open until
+closed or quit; a failure is one line, and `p` tries again; only `og.image` on
+the server's origin is fetched, never the file, which loosens D§9.5; WebP is
+read too (`golang.org/x/image/webp`, a new dependency). "Save an attachment to
+disk" stays undecided. A test program showed on 2026-12-22, in rex on the Mac,
+that Bubble Tea v2.3.0's `View.Images` scrolls and clips a picture in a pane.
+It does not pick kitty in rex by itself: it knows only the names kitty and
+ghostty. Mockup:
+`docs/mockups/m3.12-image-previews.html`.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M3.12a** the file card | The `upload` row of D§8.10 in place of the label `upload: <title>`: title, `description`, the type of `og.video` or `og.audio`, `uploading…` without `url`. No hint yet, nothing fetched, and other embeds keep their label. No mockup of its own (the previews' step 8) | item 21 (the card) | planned | |
+| **M3.12b** fetch and decode | `og.image` fetched under D§9.5's rules, its header checked before the decode, then decoded (PNG, JPEG, WebP) within a byte, pixel and time budget; fuzz tests and a decompression bomb. Nothing on screen yet | item 21 (fetch and decode) | planned | |
+| **M3.12c** draw it | After a and b. `p`, or a tap on its hint, opens and closes a message's previews; loading and failure lines; clipped by the pane and by what lies over it; which terminals get kitty graphics, rex among them, also over ssh; sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors | item 21 (the rest) | planned | |
+
 ## Next
 
-- **M4.x** Upload embeds (the card and `/upload`); append embeds, with `actions` embeds; VT pre-filter and terminal embeds; notifications; member list and status, with room descriptions.
+- **M4.x** `/upload` (the card is M3.12a); append embeds, with `actions`
+  embeds; VT pre-filter and terminal embeds; notifications; member list and
+  status, with room descriptions.
 - **M5** `pipe`, `send` and `login --qr`.
   With it, the phone hand checks owed from M2.2, M2.3 and M2.4, moved
   here from the M2 review on 2026-12-14 (the user): the whole UI on the
@@ -941,7 +969,7 @@ places lists each part.
 
 Each done part is tagged with its PR, as in M2's list; the slice each
 open part goes to is in brackets (the slice lists of "Done", "Now" and
-"Planned: M3.10 to M3.11"):
+"Planned: M3.10 to M3.12"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
@@ -1006,6 +1034,9 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
     `ext-without-capability.json` and editMessage: done #494.
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a OSC 52; M3.1c1 `Esc`
     delay) `Esc` delay: done #372.
+21. The upload card and image previews (D§8.10, D§9.5; added 2026-12-22, the
+    user; the card from M4's 6a). (M3.12a card; M3.12b fetch and decode;
+    M3.12c the rest)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4
@@ -1018,7 +1049,7 @@ All open, for the M4.x PRs:
 4. OSC 0–2, 52, 10–12 change nothing [S-L11].
 5. Live terminal and `append` embeds [UX-17, S-M9].
 6. Unknown kinds show `og` or the card.
-6a. The upload card; `/upload` (D§8.7) [D3].
+6a. `/upload` (D§8.7) [D3]. The upload card is M3's item 21 (M3.12a).
 7. No fetch to another origin or over `http`.
 8. Bell and OSC 9/777 rules [S-L7, UX-22].
 9. `Ctrl+U` members or delete line [decision 9].

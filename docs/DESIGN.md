@@ -93,6 +93,8 @@ internal/sanitize/   the only producer of screen-safe text; confusable skeleton;
 internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe and render.Line
 internal/debuglog/   the --debug frame log and the UI's read-state log (reads.log): redacts secrets, escapes through sanitize, opens its private files through persist and rotates them itself; imported by cmd only (and client's tests)
 internal/render/     markdown and message rendering to styled lines
+internal/safeget/    (planned, M3.12b) the one HTTPS GET of a server's media URL: origin, redirect and credential rules, size and time caps, URL-free errors (D§9.5, D§9.6)
+internal/preview/    (planned, M3.12b) an og.image through safeget: header check, decode (PNG, JPEG, WebP), limits
 internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe), URL-free errors
 internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell grid out
 internal/notify/     everything the client itself writes out of band: bell, OSC 9, OSC 777, OSC 52 copy, passthrough wrapping
@@ -111,7 +113,8 @@ cmd ──> ui ──> client ──> proto
  │       │       ├──> auth ──> proto
  │       │       │     └──> persist ──> safeopen
  │       │       ├──> persist ──> safeopen
- │       │       └──> livetext
+ │       │       ├──> preview ──> safeget   (planned, M3.12b)
+ │       │       └──> livetext ──> safeget   (planned)
  │       ├──> render ──> sanitize
  │       ├──> vtembed ──> sanitize
  │       ├──> notify ──> sanitize
@@ -189,6 +192,10 @@ Why the extra packages:
   stricter handling, and checkpoints are not. `auth` uses only the file rules
   of `persist` (private files, atomic writes, lock files, D§9.6) for the
   account store; `persist` knows nothing of tokens.
+- `safeget` (planned, M3.12b) holds the GET rules once: `preview` uses it
+  first, `livetext` from M4. Neither it nor `preview` imports Charm, `ui`,
+  `render` or `vtembed`; `preview` is apart so that its decoder is fuzzed
+  without HTTP.
 - `livetext` and `vtembed` are separate so that the terminal fixtures run
   without HTTP, and the HTTP rules (https only, no credentials) are in one place.
 - `debuglog` is separate from `client` so that the core packages know
@@ -1014,6 +1021,8 @@ inside a segment (N37).
 | Recovery buffer per room | 10 000 records | D§6.3 | `client.BufferMax` | `TestVP4_OverflowRestartsAboveDropped` |
 | `append` text shown per embed | 256 KiB | The start is cut and marked `[truncated]` (D§8.10). | (planned) | (planned) |
 | Terminal embeds | D§9.4 | | (planned) | (planned) |
+| One image preview (D§8.10): bytes fetched, pixels its header states, time | set in slice M3.12b | Not decoded; one line says `no preview: too large` or `no answer`. | (planned) | (planned) |
+| Image previews kept, all servers | set in slice M3.12c | Those longest out of view are dropped, and fetched again when back in view while still open. | (planned) | (planned) |
 | Rooms learned without a listing (from messages, or the probe's partial listing) | the room limit above | As the Rooms row above says. | `store.Limits.Rooms` | `TestRoomListLearnedRoomsCapped` |
 | Joined rooms of one server | the room limit above; the session notes at most 64 more joined rooms with no row (`client.droppedExtra`) | As the Rooms row above says. | `store.Limits.Rooms`, `client.droppedExtra` | `TestRoomListJoinedFloodBoundsStoreAndSession` |
 | `#` popup matches | 200 | The popup keeps the first 200 rows, and its edge reads `1–8 of 200+`; working out the rows visits each room at most once. | `ui.compRooms` | `TestCompletionRoomsCap` |
@@ -3275,6 +3284,8 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   - a tap on a message, pending, notice, or gap row **enters selection mode on
     that row**; a second tap on the selected row acts as `Enter` (expand,
     fold or unfold, load);
+  - a tap on a card's `p: preview`, `p: close` or `p: try again` acts as `p`
+    (D§8.10; planned, M3.12c);
   - a tap on the input returns to it;
   - taps on parts of a message (agreed on the M2.2d mockup; the details
     are settled on the M2.4 mockup): the reactions row opens the `v` view
@@ -3461,6 +3472,7 @@ A test walks the binding table and fails if an action has only extras.
 | Your status | `s` on a server's heading in the sidebar cursor (D§8.4), `/status` | - |
 | Server panel | `S` in selection mode and in the sidebar cursor; in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
 | View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6); in it `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll | In it `PgUp`/`PgDn` |
+| Open or close image previews | `p` in selection mode, on a message with a file card that has a preview (D§8.10; planned, M3.12c) | - |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Load the gap or earlier messages; fold or unfold a long message | `Enter` in selection mode, on a selected gap or older row: loads a page, or tries again after a failure (D§6.4); on a selected message or server notice over 30 drawn lines: unfolds it, or folds it again (D§8.5 "Long messages"; slice M3.4a2) | - |
@@ -4000,6 +4012,7 @@ a middle trim keeps (D§4.6).
 | `t` | Start a thread | Opens the thread title (D§8.2), prefilled from the message's first line that has text, without the marks markdown adds, the `[suspicious link]` warning, or a `␛` or `◌` the sanitizer added, through `sanitize.IdentWhole` (D§9.1), cut at a whole word within 64 columns (empty for a message with no text). Enter does what `/thread <title>` does (D§8.7): `room_set {parent_room_id, title}`, then switch to the new room (§4.2.4), and saves that line to the history. The new thread's input replies to the message (N12; slice M3.7a4, `docs/briefs/M3.7a4.md`), so that its first post is the link: the message as the room holds it at Enter (none if deleted then), parked in the thread from the create's result on, also when it does not open by itself, never under text, a reply, an edit or a title there, and, for a thread asked for as private, only once its row is private (N124). Refused, in this order: `finish or Esc the edit first` (or `thread title first`), `not sent yet: no thread can start from it`, `can't start a thread from a deleted message`, `<server> has no rooms`, `<server> is not signed in: nothing sent`. Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). | `rooms` | The help's "Start a thread from the message" is listed only while the focused room's server lists `rooms`; the key says `<server> has no rooms` |
 | `y` | Copy | Copies **the text as drawn** (D§9.3), through the client's own OSC 52. Then: `copied — if nothing was copied, press v`. More than one line asks first: `copy 12 lines? y/N`. | - | - |
 | `o` | Links and embed URLs | Opens the view with every URL of the message in full (D§9.3). Enter on one copies it through OSC 52, and also starts a browser when one is local. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself (D§9.3). | - | - |
+| `p` | Open or close the image previews | D§8.10 (planned, M3.12c). Fetches by D§9.5's rules | - | - |
 | `v` | View | A plain overlay with the message as drawn, whole (a folded one too, D§8.5 "Long messages"), without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when the name matches the name or the `user_id` of another of the reactors and authors), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
 | `Enter` | Act on the row | Expand a terminal embed; fold or unfold a long message (a message or server notice over 30 drawn lines: D§8.5 "Long messages"; slice M3.4a2); load a gap (D§6.4 `LoadGap`) | - | - |
 | `R` / `x` / `e` | Retry / discard / edit and resend | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. After the session ended (`Closed`), `R` sends nothing and says why (D§8.5). `x` and `e` act on an unsent message (D§5.4: `e` puts its text back into the input); `e` on your own message edits it (the row above); elsewhere they do nothing. | - | - |
@@ -4372,11 +4385,36 @@ Mentions (§3.5.5, A.3; decision 8):
 
 | Kind | Rendering | Protocol | Capability | Fallback |
 |---|---|---|---|---|
-| `upload` | A file card: `title` (else `og.title`, else `file`: `title` is optional, §4.8.4), the hint `o: link` (the card's link to `url`, §4.8.4), and from `og` the `description` and the media type of `og.video` or `og.audio` when present (§4.8.1; `og` has no size). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Pending (no `url`): `uploading…`. The file and its preview are never fetched (D§9.5): `o` lists `url` to copy or open (D§8.6). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
+| `upload` | A file card (planned, slice M3.12a; until then the label `upload: <title>`): `title` (else `og.title`, else `file`: `title` is optional, §4.8.4), the hint `o: link` (the card's link to `url`, §4.8.4; from slice M3.10a, which builds `o`), and from `og` the `description` and the media type of `og.video` or `og.audio` when present (§4.8.1; `og` has no size). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Pending (no `url`): `uploading…`. The file is never fetched, and its preview not yet (D§9.5; planned, M3.12, below): `o` lists `url` to copy or open (D§8.6). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
 | `append` | `body.text` followed by the text from `GET url`, as one text in the body's format; U+0008 removes the code point before it, U+000C removes all text from `url` before it; no card (§4.8.5). Without `url`: "waiting for writer". When the GET ends or fails, keep what is shown until the closing snapshot. At most 256 KiB is shown; only the part after the last finished block is parsed again on each update (S-M9). | §4.8.5 | (incoming needs none) | - |
 | `terminal` | `output`, or the bytes of `GET url`, through the VT emulator: a region inside **our own border**, the last rows that have text, sized as in D§8.1; `Enter` opens the expanded view (§4.8.6). Past its budget: a card `output too complex to show` (D§9.4). | §4.8.6 | (incoming needs none) | - |
 | other | From `og` (`title`, `description`, `site_name`) if present; else a card with the kind name, `title`, and `url` (§3.5.2). No media is loaded (§4.8.1). | §3.5.2 | - | - |
 
+- **Image previews** (planned, M3.12b and c; mockup
+  `docs/mockups/m3.12-image-previews.html`). `p` in selection mode, on a
+  message with a card whose `og.image` is on the server's origin, fetches that
+  preview (D§9.5) and draws it under the card, at most 40 columns and 12 rows
+  and never wider than the pane; `p` again closes it. A message with several
+  opens and closes them all. Without a preview the card has no `p` hint, and
+  `p` says that there is none.
+  - **How it is drawn.** apron-tui decodes the picture (PNG, JPEG, WebP) and
+    sends the terminal one it encoded itself: the sender's bytes never reach
+    the terminal. Kitty graphics where the terminal has them, sixel or iTerm2
+    images where Bubble Tea finds those instead, half-blocks elsewhere. In
+    ASCII mode, or without colors (`NO_COLOR`, or a terminal with none),
+    nothing is fetched, and one line says `no preview: this terminal can't
+    show one`.
+  - **How long.** It stays open until it is closed or the program quits, by
+    server, room, message and `embed_id`. It closes, and its picture is freed,
+    when the message or the embed goes (deleted, dropped from memory, signed
+    out) or its `og.image` URL changes. Pictures are kept in memory only,
+    within a budget (D§4.6): those longest out of view are dropped first, and
+    fetched again when back in view.
+  - **In the pane.** Opening and closing move the pane as unfolding and
+    folding a long message do (D§8.5). A preview's rows do not count towards
+    the 30 lines that fold a message; on a folded one, `p` unfolds it first.
+  - **A failure** is one line that says why (`no preview: too large`), and `p`
+    tries again.
 - Live text is fetched only for messages in the visible part of the active
   room, at most four streams at a time, and each new response replaces what
   was shown (§4.8.5). Fetch rules are in D§9.5.
@@ -5603,7 +5641,8 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
 | WebSocket | `wss://`. `ws://` only to loopback, or after the user says yes or with `--insecure` (D§5.2, N79). Redirects refused through our own `CheckRedirect` (D§5.2). No `Origin`. TLS verification is never turned off. |
 | `GET` live text `url` (§4.8.5) | `https` only (`http` only when the server address itself is loopback). Only when the URL's origin is the server's origin (§4.8.5 "SHOULD NOT connect to live text URLs on other origins", §5.5). No cookies, no `Authorization`, no token, no redirects, no proxy credentials. Read as a stream; UTF-8 decode without BOM, invalid bytes to U+FFFD. |
 | `PUT` `write_url` (§4.8.3, `pipe`, `/upload`, `send`) | The same scheme rule, **the server's origin or one listed in `write_origins`, and no redirects** (D§9.7). No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
-| `og` media, avatars, upload contents | Never fetched: our rule, stricter than the spec: §4.8.1 only keeps `og` media to the server's origin, and §4.8.7 leaves avatar sources to the client. |
+| `GET` `og.image.url` of an `upload` (§4.8.1; planned, M3.12) | Only for a preview the user opened with `p` (D§8.10): then, and again when a dropped one is back in view while it is still open. `https` only (`http` only when the server address itself is loopback), on the server's origin only. No cookies, no `Authorization`, no token, no redirects, no proxy credentials. A byte cap and a timeout; the picture's stated size is checked before it is decoded. Kept in memory only. |
+| Other `og` media, avatars, upload contents | Never fetched: our rule, stricter than the spec: §4.8.1 only keeps `og` media to the server's origin, and §4.8.7 leaves avatar sources to the client. |
 | Sign-in page | Opened in the system browser only, or shown for the user to open; `https` or loopback `http` (§4.12.1, §4.12.2). |
 | Apron links (A.4) | D§9.3. |
 
@@ -5652,9 +5691,10 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   child would inherit the limit.
 - **Errors never carry URLs** (S-M7). Go's `*url.Error` embeds the full URL,
   so an error from the `PUT` would print `write_url`, and one from a GET would
-  print a capability URL. One helper in `livetext` unwraps `*url.Error` and
-  replaces the URL with its origin. Every error from `livetext` passes through
-  it before it is shown, printed, or logged.
+  print a capability URL. One helper, in `safeget` (planned, M3.12b), unwraps
+  `*url.Error` and replaces the URL with its origin. Every error from
+  `safeget`, `preview` and `livetext` passes through it before it is shown,
+  printed, or logged.
 - **The read-state log** (`logs/<key>/reads.log`, D§6.2) is always on in
   the UI. It is written by the same code as `debug.log` (the `opened`
   header, `run` on every line, redaction and ASCII escaping, the same
@@ -5918,6 +5958,7 @@ used.
 | Keychain (optional) | `github.com/zalando/go-keyring` | v0.2.8 |
 | Config file (TOML) | `github.com/BurntSushi/toml` | v1.6.0 |
 | NFC, NFKC, case folding | `golang.org/x/text` | v0.44.0 |
+| WebP decoding (M3.12b) | `golang.org/x/image/webp` | set when added |
 | IDNA for URL hosts (D§9.3) | `golang.org/x/net/idna` | v0.63.0 |
 | Pseudo-terminal for `pipe` (M5) | `github.com/creack/pty` | v1.1.24 |
 
@@ -6372,6 +6413,15 @@ Recovery is built and proven headless first, then the shell on top.
   makes one (`tag#ops` is not).
 - With `title_unread = true`, the window title shows the unread count
   (D§8.1, UX-N-f).
+- An `upload` shows its card: `uploading…` without `url`, then title and
+  the `og.video`/`og.audio` type (never `og.image`'s); no fetch of the file.
+  `o` lists its `url`.
+- `p` draws the preview of an `upload` under its card and closes it (D§8.10),
+  with graphics or half-blocks, never outside the pane or over a dialog. There
+  is no fetch before the first `p`, and none for a closed preview. By the rules
+  of D§9.5, another origin, a redirect and plain `http` (but from a loopback
+  server) are refused, and no credentials are sent. A decompression bomb stays
+  within the budget, and no byte of the fetched file reaches the terminal.
 - The session fixtures that D§6.8 skips until M3 run unskipped.
 - **By hand in rex:** whether OSC 52 copies from `y` and `o` (decision 7);
   `Esc` delay.
@@ -6401,9 +6451,6 @@ Recovery is built and proven headless first, then the shell on top.
   the body; at 256 KiB it is cut and marked, and an update re-parses only the
   tail [S-M9].
 - Unknown kinds show their `og` or the fallback card.
-- An `upload` shows its card: `uploading…` without `url`, then title and
-  the `og.video`/`og.audio` type (never `og.image`'s); no fetch of the file
-  or of `og.image`; `o` lists its `url`.
 - `/upload` (D§8.7): asks before sending, default no; sends the base name,
   never the path; refuses a directory, a FIFO (without hanging), and
   `/dev/zero`; refuses `account.json` reached directly, through a symlink,
