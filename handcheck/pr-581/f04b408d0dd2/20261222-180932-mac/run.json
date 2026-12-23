@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 581,
+  "head": "f04b408d0dd2e46151ec414781c8d67edd0d1914",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "605c83bcccd9a01f30a780692b85834327680568",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-22T18:09:32-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.9b1.hc",
+      "sha256": "bf82077da5375c70ef7f607cdc2af8f19e43c25f11f1ab270e3b9831500401f7",
+      "checks": [
+        {
+          "label": "one typist shows as is typing, a second makes two, the key hint stays",
+          "result": "pass"
+        },
+        {
+          "label": "a message ends its author's typing",
+          "result": "pass"
+        },
+        {
+          "label": "a stop ends it, and the key hint stays",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=581",
+  "published_by": "laraande"
+}
