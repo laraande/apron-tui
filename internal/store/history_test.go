@@ -450,6 +450,37 @@ func TestN35_MemberCount(t *testing.T) {
 	}
 }
 
+// N94: a membership is newer than what the store holds for the user in the
+// room when it is past both the complete list's position and the kept
+// membership.
+func TestN94_MembershipNewer(t *testing.T) {
+	s := New(Config{})
+	s.ApplyRoom(jsontext.Value(`{"room_id":"r","latest_log_id":"10","members":[{"user_id":"a"},{"user_id":"b"}]}`), FromFrame)
+	s.ApplyRoom(jsontext.Value(`{"room_id":"nopos","members":[{"user_id":"a"}]}`), FromFrame)
+	for _, room := range []string{"r", "nopos", "nolist"} {
+		s.ApplyMembership(jsontext.Value(`{"log_id":"12","room_id":"` + room + `","members":[{"user":{"user_id":"b"},"joined":true}]}`))
+	}
+	for _, tc := range []struct {
+		room, uid string
+		log       LogID
+		want      bool
+	}{
+		{"r", "a", 9, false}, {"r", "a", 10, false}, {"r", "a", 11, true},
+		{"r", "b", 11, false}, {"r", "b", 12, false}, {"r", "b", 13, true},
+		{"r", "c", 10, false}, {"r", "c", 11, true}, // the list lacks c
+		{"nopos", "a", 1, true}, {"nopos", "b", 12, false}, {"nopos", "b", 13, true},
+		{"nolist", "a", 1, true}, {"nolist", "b", 12, false}, {"nolist", "b", 13, true},
+		{"unknown", "a", 1, true},
+	} {
+		if got := s.MembershipNewer(tc.room, tc.uid, tc.log); got != tc.want {
+			t.Errorf("%s in %s at %d: %v, want %v", tc.uid, tc.room, tc.log, got, tc.want)
+		}
+	}
+	if _, ok := s.Room("unknown"); ok {
+		t.Error("asking made the room")
+	}
+}
+
 // N24: a forward page with more: false is not bounds-checked against
 // before; coverage comes from the request's bounds, never from the page.
 func TestN24_ForwardLastPagePastBeforeAccepted(t *testing.T) {

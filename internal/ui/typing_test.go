@@ -242,35 +242,6 @@ func TestN187_SharedNameShownByID(t *testing.T) {
 	}
 }
 
-// N187: a typist's own messages under an earlier user_id, while the pane
-// holds them, count as another author with the name (accepted by the user,
-// 2026-12-22; docs/BACKLOG.md), though the index holds the new ID alone.
-func TestN187_OwnEarlierIDInThePaneShownByID(t *testing.T) {
-	for name, tc := range map[string]struct{ from, want string }{
-		"under the earlier ID": {"guest_1234", " · @ada is typing…"},
-		"under the new ID":     {"ada", " · Ada is typing…"},
-		"none of theirs":       {"", " · Ada is typing…"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			m := typingShell(Options{}, 140, 20)
-			publish(m, generalIndex(client.Person{UserID: "ada", Name: "Ada"}))
-			recs := []rec{{id: at(0, 9, 0), from: "bob", name: "Bob", text: "one"}}
-			names := map[string]string{"bob": "Bob"}
-			if tc.from != "" {
-				recs = append(recs, rec{id: at(0, 9, 5), from: tc.from, name: "Ada", text: "two"})
-				names[tc.from] = "Ada"
-			}
-			v := viewOf(recs...)
-			v.RoomID, v.You, v.Names = m.cur.id, "lars", names
-			feed(m, serverMsg{0, v})
-			typingNow(m, tAda)
-			if got := statusBar(m); !strings.Contains(got, tc.want) {
-				t.Errorf("bar %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
 // C10, B8: after a move of the view no frame draws the last room's
 // typists; a view that moves away and back before the session answers
 // shows the room's own; a thread's show in the thread only.

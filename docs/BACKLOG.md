@@ -566,29 +566,6 @@ lost data, a crash or a stall: the §9.10 list).
   give a URL that runs into an escape the same treatment, in every
   format, the pane and the v view.
 
-### One account's earlier and current user_id count as two people
-
-- **Kind:** bug
-- **What goes wrong:** the pane tells its authors apart by `user_id`
-  (`paneData.ownNames`), and an account that got another ID, such as a
-  guest who registered (`guest_1234`, then `ada`, both named Ada), is
-  there under both. While the pane holds messages under both, their
-  author lines read `Ada (@guest_1234)` and `Ada (@ada)`. While it holds
-  one under the earlier ID, a mention of her in message text is `@ada`
-  without ` (Ada)`, and the status bar says `@ada is typing…` instead of
-  `Ada is typing…`. Nobody else is named Ada.
-- **Where seen:** the re-check of M3.9b1 (2026-12-22), for the status
-  bar; the author line and mentions by a probe. Not seen in use. The user
-  accepted it for the status bar until this is fixed (NOTES N187).
-- **Severity:** low: the ID shown is right, only longer or less friendly
-  than needed, and it ends when the old messages are no longer loaded.
-- **Fix:** fix lane: the client tells the UI which of a view's authors are
-  earlier IDs of one account (`keptUsers.newest`), with the `RoomView`,
-  and `ownNames` counts each under the newest one (`reactorOwners` for the
-  `v` view too). Tests: the author line, the mention and the typing part
-  with both IDs, and two different accounts with one name, still told
-  apart.
-
 ### Steady typing goes over a server's typing limit
 
 - **Kind:** bug

@@ -73,8 +73,8 @@ func (m *Shell) openView(who bool) {
 
 // snapView keeps what the overlay draws of item it of pane p (B7). The
 // message's reactors count with the pane's owners for every name it draws
-// (§3.3.1 MUST: a name that is another user_id's shown name, or that ID, is
-// told apart; N86): the header's author, the reply quote's author and the
+// (§3.3.1 MUST: a name that is another account's shown name, or its ID, is
+// told apart; N86, N87): the header's author, the reply quote's author and the
 // reactors.
 func (m *Shell) snapView(p *paneData, it *item) {
 	v := &m.viewer
@@ -104,15 +104,15 @@ func (m *Shell) snapView(p *paneData, it *item) {
 }
 
 // viewAuthor is how the overlay names u: as the pane does (p.author), told
-// apart from another user_id's among owners, the pane's widened by the
+// apart from another account's among owners, the pane's widened by the
 // message's reactors (N86).
 func viewAuthor(p *paneData, u *proto.User, owners map[string]map[string]bool) sanitize.Safe {
 	s := p.shown(u)
 	return authorName(s, s != nil && len(owners[nameKey(s)]) > 1)
 }
 
-// reactorOwners is p's owners with the reactors of it added, as addOwners
-// notes them (N86).
+// reactorOwners is p's owners with the reactors of it added, as noteOwner
+// notes them (N86, N87).
 func reactorOwners(p *paneData, it *item) map[string]map[string]bool {
 	owners := map[string]map[string]bool{}
 	for k, ids := range p.owners {

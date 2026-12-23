@@ -90,6 +90,12 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 	for _, x := range []*proto.User{u.New, u.You} {
 		if x != nil && !removed {
 			l.store.Unremove(x.UserID) // N94: an account that exists
+			// N94: no longer an earlier ID; renamed links old to it below.
+			if x.Name.Set {
+				l.st.users.exists(x.UserID)
+			} else {
+				changed = l.st.users.reused(x.UserID, oldID(u.Old)) || changed
+			}
 			// Slice M2.4f1 B2: a current object merges into the kept one.
 			changed = l.st.users.merge(*x) || changed
 		}

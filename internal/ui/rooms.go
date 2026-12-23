@@ -139,16 +139,22 @@ func sharesShown(ids map[string]bool) bool {
 // (docs/DESIGN.md §4.3, N86). A user whose two keys are equal is one owner.
 // The value is whether the key is the shown name's, not the ID's alone.
 func addOwners(owners map[string]map[string]bool, others ...client.Person) {
-	note := func(k, uid string, shown bool) {
+	for _, o := range others {
+		addOwner(owners, o.UserID, o)
+	}
+}
+
+// addOwner is addOwners for one user, noted as owner: the pane's owners are
+// accounts, so an earlier user_id's keys are the newest one's (N87).
+func addOwner(owners map[string]map[string]bool, owner string, o client.Person) {
+	note := func(k string, shown bool) {
 		if owners[k] == nil {
 			owners[k] = map[string]bool{}
 		}
-		owners[k][uid] = owners[k][uid] || shown
+		owners[k][owner] = owners[k][owner] || shown
 	}
-	for _, o := range others {
-		note(sanitize.NameKey(o.Name, o.UserID), o.UserID, true)
-		note(sanitize.Key(o.UserID), o.UserID, false)
-	}
+	note(sanitize.NameKey(o.Name, o.UserID), true)
+	note(sanitize.Key(o.UserID), false)
 }
 
 // namePeople works out the names of s's rooms named after their people

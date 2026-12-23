@@ -147,7 +147,8 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		l.forgetRequests(true)
 	}
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
-	l.st.users.replace(*ar.You) // §3.3.1: complete (slice M2.4f1 B2)
+	l.st.users.exists(ar.You.UserID) // N94: links outlive a connection
+	l.st.users.replace(*ar.You)      // §3.3.1: complete (slice M2.4f1 B2)
 	l.capUsers()
 	l.outboxSignedIn(ar.You.UserID)
 	// §4.5.4: at each sign-in, the mutes kept go; the server sends those in

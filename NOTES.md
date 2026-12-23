@@ -5563,11 +5563,9 @@ Open, interim. Not seen on a real server; found by reading.
   theirs (fix `fix/shared-names-count`).
 - A typist whose `user_id` changed (a guest who registered: `guest_1234`,
   then `ada`, both named Ada) counts as someone else with the name while
-  the pane holds a message of theirs under the earlier ID: the bar says
-  `@ada is typing…` until it holds none. The author line and mentions treat
-  the two IDs as two people too. Found by the slice's re-check; the user
-  accepted it, 2026-12-22, and one bug covers the three (docs/BACKLOG.md,
-  "One account's earlier and current user_id count as two people").
+  the pane holds a message of theirs under the earlier ID. Found by the
+  slice's re-check; the user accepted it, 2026-12-22. Fixed since (fix
+  `fix/shared-names-count`): the pane counts an account's IDs as one (N86).
 - Cost: the bar doesn't say whose ID it is; the pane does, for one who has
   written there.
 - Found to depart from the MUST by the slice's spec review, 2026-12-22.

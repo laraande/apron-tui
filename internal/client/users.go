@@ -67,7 +67,7 @@ type keptUser struct {
 // newest is the newest user_id of uid's account: the id whose olds hold
 // uid, else uid. One map lookup: link points every id of a chain at the
 // newest, never at an id that is itself linked on (renamed links old and
-// the ids that stood for it to nu), and a self link is refused, so a
+// the ids that stood for it to nu, which it first unlinks), so a
 // hostile server's links cannot make it loop (B8, B11).
 func (k *keptUsers) newest(uid string) string {
 	if nu, ok := k.owner[uid]; ok {
@@ -178,6 +178,36 @@ func (k *keptUsers) unlink(id string) {
 	}
 }
 
+// exists takes id as the newest of its account from now on (N94): the
+// server named it as one that exists, after it stood for a newer user_id,
+// so another account has it now, or the same one took it back (renamed
+// then links the id it left). It keeps the name it has until a current
+// object names it, or takes another account's (reused). An id not linked is left as it is.
+func (k *keptUsers) exists(id string) {
+	if _, ok := k.owner[id]; ok {
+		delete(k.pend, id)
+		k.unlink(id)
+	}
+}
+
+// reused is exists for an id that a user notification names as the new
+// user_id of old's account, with no name: it reports whether id's kept name
+// changed. The name left out did not change (§3.3.3), so when id stood for
+// another account's newer user_id, it takes old's kept name, a cleared or
+// absent one too, as an id not kept does (renamed). With old not kept, it
+// is kept with no name (absent, N168) until one comes: the name it had is
+// the first account's (N94). An account that takes back an earlier id of
+// its own keeps its name.
+func (k *keptUsers) reused(id, old string) bool {
+	nu, linked := k.owner[id]
+	k.exists(id)
+	if !linked || old == "" || old == id || k.newest(old) == nu {
+		return false
+	}
+	was, kept := k.m[old]
+	return k.put(id, was.name, was.absent || !kept)
+}
+
 // link adds id to nu's olds, unless nu holds maxOldIDs already; it moves
 // an id linked to another account. It reports whether id is linked: one
 // it does not link is taken out of the olds of another account too, and
@@ -217,18 +247,17 @@ func (k *keptUsers) letPendGo() {
 // unchanged name out (§3.3.3). When neither is kept, old is still linked,
 // not named (pend), so nu's first name reaches it; at MaxUsers such ids,
 // the earlier ones are let go (B5). Past maxOldIDs ids of nu, the others
-// are not linked, and keep the names they have. A nu that stood for old
-// (an account taking back an earlier user_id) is no longer old's earlier
-// id, so the two are never linked both ways. It returns the ids whose
-// kept name changed.
+// are not linked, and keep the names they have. A nu that stood for a
+// newer id no longer does (N94): the notifications of a connection arrive
+// in order, so its account gave it up before, and nu is another account's
+// now, or its own again when old is that newer id. So nu is the newest
+// id, one hop from each, and no two are linked both ways. It returns the
+// ids whose kept name changed.
 func (k *keptUsers) renamed(old, nu string) []string {
 	if old == "" || nu == "" || old == nu {
 		return nil
 	}
-	if k.owner[nu] == old {
-		k.unlink(nu) // taken back: nu is the newest id now
-		delete(k.pend, nu)
-	}
+	k.exists(nu)
 	var changed []string
 	cur, ok := k.m[nu]
 	if !ok {
@@ -237,18 +266,11 @@ func (k *keptUsers) renamed(old, nu string) []string {
 			cur, ok, changed = k.m[nu], true, []string{nu}
 		}
 	}
-	// nu may be linked on to a newer id (Y became Z, then X became Y): the
-	// account's newest is that one, so every id has one hop to it.
-	target := k.newest(nu)
-	if k.owner[target] == old {
-		k.unlink(target) // taken back, as nu is above
-		delete(k.pend, target)
-	}
 	ids := append(slices.Clone(k.olds[old]), old)
 	for _, id := range ids {
 		_, kept := k.m[id]
-		if id == nu || id != old && !kept && !k.pend[id] {
-			continue // nu itself (linked back), or dropped since (capUsers)
+		if id != old && !kept && !k.pend[id] {
+			continue // dropped since (capUsers)
 		}
 		if !ok && !kept {
 			if len(k.pend) >= MaxUsers {
@@ -258,10 +280,7 @@ func (k *keptUsers) renamed(old, nu string) []string {
 				k.pend = map[string]bool{}
 			}
 		}
-		if id == target {
-			continue
-		}
-		if !k.link(id, target) {
+		if !k.link(id, nu) {
 			continue // past maxOldIDs: keeps its own name
 		}
 		if !ok && !kept {
@@ -336,7 +355,7 @@ func (l *loop) capUsers() {
 // when absent); nil when none of them is kept.
 func (k *keptUsers) namesOf(rows []ViewRow, you string) map[string]string {
 	var out map[string]string
-	add := func(uid string) {
+	shownUsers(rows, func(uid string) {
 		// Your own absent name stays cleared (N168): your outbox rows
 		// have no recorded object, so the user_id shows everywhere.
 		if n, ok := k.m[uid]; ok && (!n.absent || k.newest(uid) == you) {
@@ -345,7 +364,29 @@ func (k *keptUsers) namesOf(rows []ViewRow, you string) map[string]string {
 			}
 			out[uid] = n.name
 		}
-	}
+	})
+	return out
+}
+
+// newestOf is the newest user_id of each user rows show who is under an
+// earlier one of their account (RoomView.Newest, N87); nil when none is.
+func (k *keptUsers) newestOf(rows []ViewRow) map[string]string {
+	var out map[string]string
+	shownUsers(rows, func(uid string) {
+		if nu := k.newest(uid); nu != uid {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[uid] = nu
+		}
+	})
+	return out
+}
+
+// shownUsers calls add for each user rows show: the authors of its messages
+// and of the targets they quote, and the reactors, once for each time a row
+// shows them.
+func shownUsers(rows []ViewRow, add func(uid string)) {
 	for _, r := range rows {
 		if r.Kind != store.RowMessage {
 			continue
@@ -360,5 +401,4 @@ func (k *keptUsers) namesOf(rows []ViewRow, you string) map[string]string {
 			}
 		}
 	}
-	return out
 }

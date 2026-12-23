@@ -153,6 +153,39 @@ func (l *loop) noteMembers(rooms ...[]jsontext.Value) (changed []string) {
 	return l.peopleRooms(uids)
 }
 
+// endReused ends the link of each earlier user_id that live memberships
+// give for a joining member: another account has it now (N94). Only an
+// entry newer than what the store holds for the user in the room counts:
+// a record delivered again, or late, may be the first account's own join.
+// So it runs before the store applies the frame. A record of several
+// members is no join: a live one carries one entry (§4.2.2), and before a
+// server discards history it lists every current member in one record
+// (§4.3.3), perhaps still under the first account's earlier user_id.
+func (l *loop) endReused(memberships []jsontext.Value) {
+	for _, raw := range memberships {
+		var ms struct {
+			LogID   string `json:"log_id"`
+			RoomID  string `json:"room_id"`
+			Members []struct {
+				User struct {
+					UserID string `json:"user_id"`
+				} `json:"user"`
+				Joined bool `json:"joined"`
+			} `json:"members"`
+		}
+		if proto.Unmarshal(raw, &ms) != nil || len(ms.Members) != 1 {
+			continue
+		}
+		lg, err := proto.ParseLogID(ms.LogID)
+		if err != nil {
+			continue
+		}
+		if m := ms.Members[0]; m.Joined && l.store.MembershipNewer(ms.RoomID, m.User.UserID, lg) {
+			l.st.users.exists(m.User.UserID)
+		}
+	}
+}
+
 // noteJoiners takes the names that live memberships give for joining
 // members, of every user (N85, slice M2.4f1 B4): a member who left,
 // renamed while you shared no room (§3.3.3 sent you nothing), and joined

@@ -173,10 +173,13 @@ room), and never your own, from any of your devices.
 
 A name is cut short. The `@user_id` stands in for a name that shows nothing,
 that starts with `~`, `@` or `#`, or that someone else has too: as the name or
-the ID of another member, of another who is typing, or of someone who wrote in
-the room. That can be the same person: one who wrote as a guest and then
-registered shows as the `@user_id` while the old messages are loaded. The ID
-is marked `[≈]` (`[~=]` with `--ascii`) where it could pass for another one.
+the ID of another member, of another who is typing, of someone who wrote in
+the room, or of someone who wrote in another room whose member list the server
+did not send, if the server has told apron-tui their name in some other way
+than in their messages. Someone who changed their ID (a guest who registered)
+counts as two people while apron-tui shows their old messages, unless it has
+seen the change since it was started. The ID is marked `[≈]` (`[~=]` with
+`--ascii`) where it could pass for another one.
 
 The line takes only the room the rest leaves, in shorter words where it must
 (`Ada typing…`, `2 typing…`, `typing…`), then goes. On a narrow screen the key

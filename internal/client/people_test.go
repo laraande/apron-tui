@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -531,25 +532,44 @@ func TestN87_PeopleIndexLinksBounded(t *testing.T) {
 	}
 }
 
-// B11: the account is one person whatever the order of its notifications:
-// Y becomes Z, then X becomes Y, and X, Y and Z are all Z.
-func TestN87_NewestWhateverTheOrder(t *testing.T) {
-	var k keptUsers
-	k.renamed("Y", "Z")
-	k.renamed("X", "Y")
-	for _, id := range []string{"X", "Y", "Z"} {
-		if got := k.newest(id); got != "Z" {
-			t.Errorf("newest(%s) = %s, want Z", id, got)
-		}
-	}
-	// The same through a take-back and a link the cap refuses.
-	var j keptUsers
-	j.renamed("A", "B")
-	j.renamed("B", "C")
-	j.renamed("C", "A") // A is the newest again
-	for _, id := range []string{"A", "B", "C"} {
-		if got := j.newest(id); j.newest(got) != got {
-			t.Errorf("newest(%s) = %s, not the end of its chain", id, got)
+// N87, N94, B11: each user_id is one hop from its account's newest one. The
+// notifications of a connection arrive in order, so when Y became Z and
+// then X becomes Y, another account took Y: X and Y are one, Z is on its
+// own. An account that takes back an earlier user_id of its own is one.
+func TestN94_NewestAfterAReusedOrTakenBackID(t *testing.T) {
+	for _, tc := range []struct {
+		what    string
+		renames []string // "old new"
+		want    map[string]string
+	}{
+		{"reused", []string{"Y Z", "X Y"}, map[string]string{"X": "Y", "Y": "Y", "Z": "Z"}},
+		{"reused by an account with an earlier ID", []string{"Y Z", "W X", "X Y"}, map[string]string{"W": "Y", "X": "Y", "Y": "Y", "Z": "Z"}},
+		{"the first of two reused", []string{"A B", "B C", "X A"}, map[string]string{"A": "A", "X": "A", "B": "C", "C": "C"}},
+		{"taken back", []string{"A B", "B A"}, map[string]string{"A": "A", "B": "A"}},
+		{"the first of two taken back", []string{"A B", "B C", "C A"}, map[string]string{"A": "A", "B": "A", "C": "A"}},
+		{"the second of two taken back", []string{"A B", "B C", "C B"}, map[string]string{"A": "B", "B": "B", "C": "B"}},
+	} {
+		for _, kept := range []bool{false, true} { // waiting for a name, or named
+			var k keptUsers
+			for id := range tc.want {
+				if kept {
+					k.set(id, "N"+id)
+				}
+			}
+			for _, r := range tc.renames {
+				old, nu, _ := strings.Cut(r, " ")
+				k.renamed(old, nu)
+			}
+			for id, want := range tc.want {
+				if got := k.newest(id); got != want {
+					t.Errorf("%s, kept %v: newest(%s) = %s, want %s", tc.what, kept, id, got, want)
+				}
+			}
+			for id := range k.pend {
+				if k.newest(id) == id {
+					t.Errorf("%s: %s waits for a name, linked to no account", tc.what, id)
+				}
+			}
 		}
 	}
 }
