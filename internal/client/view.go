@@ -41,6 +41,11 @@ type RoomView struct {
 	// recorded from; one kept with "" had the name cleared and shows the
 	// user_id (B3).
 	Names map[string]string
+	// Newest is, for each user its rows show (those Names covers) who is
+	// under an earlier user_id of an account, the account's newest one
+	// (keptUsers.newest, N87): the pane counts both as one person. A user
+	// under the newest ID has no entry; nil when there is none.
+	Newest map[string]string
 	// Epoch is the room's log epoch (epoch.go), as on Unread: the UI reads
 	// a message of these rows at this epoch, so a Read made from a log
 	// that has gone is told apart (N3).
@@ -185,6 +190,7 @@ func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 		v.Load = st.loadView(room, v.Rows)
 		v.OlderLimit = !st.store.CanLoadOlder(room)
 		v.Names = st.users.namesOf(v.Rows, st.userID)
+		v.Newest = st.users.newestOf(v.Rows)
 	}
 	v.Epoch = st.epoch(room)
 	if st.view.seed == (maphash.Seed{}) {
@@ -317,7 +323,7 @@ func viewSum(seed maphash.Seed, v RoomView) uint64 {
 			msg(*r.Reply)
 		}
 	}
-	// Names in no order: each entry's hash is added, which the order does
+	// Names and Newest in no order: each entry's hash is added, which the order does
 	// not change.
 	n(uint64(len(v.Names)))
 	var names uint64
@@ -330,6 +336,17 @@ func viewSum(seed maphash.Seed, v RoomView) uint64 {
 		names += e.Sum64()
 	}
 	n(names)
+	n(uint64(len(v.Newest)))
+	var links uint64
+	for old, nu := range v.Newest {
+		var e maphash.Hash
+		e.SetSeed(seed)
+		e.WriteString(old)
+		e.WriteByte(0)
+		e.WriteString(nu)
+		links += e.Sum64()
+	}
+	n(links)
 	flag(v.Load != nil)
 	if p := v.Load; p != nil {
 		n(uint64(p.Row))

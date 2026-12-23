@@ -83,16 +83,16 @@ func (m *Shell) typingWords(who []client.Typist, idx *client.PeopleIndex, p *pan
 
 // typistName is how typist k of who is named (B2): the name, or in its
 // place the ID where nothing visible is left of the name, where it starts
-// with ~, @ or #, and where another user has its collision key: a person of
-// the people index or another typist, as their name or their user_id, or one
-// the pane p tells apart (nameOwned). N187: the ID alone, where §3.3.1 has
+// with ~, @ or #, and where another user has its collision key: a user of
+// the people index (a person or a sender) or another typist, as their name or their user_id, or one
+// the pane p tells apart (nameOwned), where an account under an earlier ID
+// and under its newest one is one user (N87). N187: the ID alone, where §3.3.1 has
 // `Name (@user_id)`. An ID that message text would mark is marked, and so
 // is one the index does not hold that looks like one it does, or like
 // another typist's. It is asked for one or two typists only, so who holds
 // no more. A user who gets another ID is under the new one at once, but
-// their own old ID can still take the name, and the ID shows: in idx for
-// up to a second, and in p for as long as it holds a message of theirs
-// under the old one (N187, accepted; docs/BACKLOG.md).
+// their own old ID can still take the name in idx for up to a second, and
+// the ID shows (N187).
 func (m *Shell) typistName(who []client.Typist, k int, idx *client.PeopleIndex, p *paneData) string {
 	t := who[k]
 	name := sanitize.Ident(t.Name)

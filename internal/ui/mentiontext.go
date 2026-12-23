@@ -109,15 +109,16 @@ func nameAfterID(name, id string) bool {
 		!strings.EqualFold(name, sanitize.Ident(id).String())
 }
 
-// nameOwned reports whether a user other than id has the collision key of
-// name, shown for id, among those p tells apart (ownNames). p may be nil:
+// nameOwned reports whether an account other than id's has the collision key
+// of name, shown for id, among those p tells apart (ownNames). p may be nil:
 // no pane, no authors.
 func (p *paneData) nameOwned(name, id string) bool {
 	if p == nil {
 		return false
 	}
+	own := p.account(id)
 	for other := range p.owners[sanitize.NameKey(name, id)] {
-		if other != id {
+		if other != own {
 			return true
 		}
 	}

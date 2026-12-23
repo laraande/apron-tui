@@ -182,15 +182,15 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
 | N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows`, `TestSignInOtherUserDropsPanes`, `TestN84_LeaveSentUntilListed`, `TestN84_RefusedRelistingLearnsFromMessages`, `TestN84_RefusedRelistingTracksNoJoined` | open, interim; after a refused re-listing the sidebar is unlisted, untracked and learns rooms from messages, as N62's first connection; a UI sign-in as another user drops the old user's panes (2026-12-09) |
 | N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople`, `TestN85_JoinerNameForEveryUser`, `TestN85_NullNameClears` | open, interim; clarification needed, the user raises it; the normative fixture `membership.json` step 27 expects no kept user for a live joiner, against the joiner's name this interim keeps: N150 |
-| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`, `TestN86_ViewReactorsToldApart`, `TestN86_OutboxRowsUnderKeptName`, `TestOutboxRowsToldApartFromTwin`, `TestN86_GoneRoomRowNamedByItsPane`, `TestN86_InviteNamesToldApart`, `TestN86_AuthorNamedAsAnotherID`, `TestN86_AuthorNamedAsYourID`, `TestN86_ViewNameIsAnotherID`, `TestN86_ViewOwnIDName`, `TestN86_MentionNameIsAnotherID`, `TestN86_MentionRedrawnWhenIDOwnerAppears`, `TestN86_InviteNameIsAnotherID`, `TestN86_PeopleNamedAsAnotherID`, `TestN86_TypistNamedAsAnAuthorsID`, `TestN86_AuthorNamedAsAQuotedID`, `TestN86_OwnIDNotRepeatedInRoomName`, `TestN86_LookAlikeIDsInRoomNames`, `TestN86_LongNameKeepsID`, `TestN86_NameAndIDShareCells`, `TestN86_LongNameKeepsIDInRoomName`, `TestN86_InviteLongNameKeepsID`, `TestN86_SwitcherFindsLongNameWithID`, `TestN86_PaddedNameKeepsID`, `TestN86_PaddedNameInRoomName`, `TestN86_InvitePaddedNameKeepsID` | open, interim; a name that is another's user_id is told apart, and a long name is cut, not the ID after it (fix `fix/name-is-another-id`); authors from the kept user object (M2.4f1); reactors in the view overlay (M2.4f2); your outbox rows as the pane names you, a gone room's row by the pane it is drawn in (decided by the user, 2026-12-18) |
-| N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename), `TestN87_NewUserIDAndRemovedAccount`, `TestN87_RenameAfterNewUserID`, `TestN87_NewUserIDWithoutName`, `TestN87_YourNewUserID`, `TestN87_NewUserIDLinkedBeforeNamed`, `TestN87_PeopleIndexUnderNewestUserID` | open, interim |
+| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`, `TestN86_ViewReactorsToldApart`, `TestN86_OutboxRowsUnderKeptName`, `TestOutboxRowsToldApartFromTwin`, `TestN86_GoneRoomRowNamedByItsPane`, `TestN86_InviteNamesToldApart`, `TestN86_AuthorNamedAsAnotherID`, `TestN86_AuthorNamedAsYourID`, `TestN86_ViewNameIsAnotherID`, `TestN86_ViewOwnIDName`, `TestN86_MentionNameIsAnotherID`, `TestN86_MentionRedrawnWhenIDOwnerAppears`, `TestN86_InviteNameIsAnotherID`, `TestN86_PeopleNamedAsAnotherID`, `TestN86_TypistNamedAsAnAuthorsID`, `TestN86_AuthorNamedAsAQuotedID`, `TestN86_OwnIDNotRepeatedInRoomName`, `TestN86_LookAlikeIDsInRoomNames`, `TestN86_LongNameKeepsID`, `TestN86_NameAndIDShareCells`, `TestN86_LongNameKeepsIDInRoomName`, `TestN86_InviteLongNameKeepsID`, `TestN86_SwitcherFindsLongNameWithID`, `TestN86_PaddedNameKeepsID`, `TestN86_PaddedNameInRoomName`, `TestN86_InvitePaddedNameKeepsID`, `TestPeopleIndexSenderHasTheName`, `TestN86_MentionNameIsASenders`, `TestN86_InviteNameIsASenders`, `TestN86_EarlierIDIsOnePerson`, `TestN86_ViewEarlierIDIsOnePerson` | open, interim; senders count, and one account's two IDs are one person (fix `fix/shared-names-count`); a name that is another's user_id is told apart, and a long name is cut, not the ID after it (fix `fix/name-is-another-id`); authors from the kept user object (M2.4f1); reactors in the view overlay (M2.4f2); your outbox rows as the pane names you, a gone room's row by the pane it is drawn in (decided by the user, 2026-12-18) |
+| N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename), `TestN87_NewUserIDAndRemovedAccount`, `TestN87_RenameAfterNewUserID`, `TestN87_NewUserIDWithoutName`, `TestN87_YourNewUserID`, `TestN87_NewUserIDLinkedBeforeNamed`, `TestN87_PeopleIndexUnderNewestUserID`, `TestN87_RoomViewNewest`, `TestN87_NewestOfQuotes`, `TestN87_MentionBesideAnEarlierID`, `TestN87_LinkRedrawsThePane`, `TestN87_QuotedEarlierID`, `TestN87_ViewReactedUnderBothIDs`, `TestN87_ReactorLinkRedrawsAMention` | open, interim; `RoomView.Newest` gives the pane the links for the users its rows show (fix `fix/shared-names-count`) |
 | N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
 | N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_RoomlessNoticeLogged`, `TestN89_WelcomeReplacedInLog`, `TestN89_WelcomeBarFirstConnection`, `TestN17_NoticePlacement` | open, interim |
 | N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
 | N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange`, `TestN91_CursorPassingThreadDoesNotOpenIt` | open, interim |
 | N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept`, `TestN92_MiddleTrimCount`, `TestN92_MiddleTrimBytes`, `TestN92_MiddleTrimKeepsViewPart`, `TestN92_MiddleTrimKeepsI1`, `TestN92_MiddleTrimSegmentCap`, `TestN92_MiddleTrimWaitsForLoad`, `TestN92_FailedRoomKeepsInterim`, `TestN92_MiddleTrimThroughSession`, `TestN92_MiddleTrimWaitsForPageLoad`, `TestN92_PaneStaysAfterMiddleTrim` | open, interim; target built (M2.4c): on a server with `history` a covered room loses its middle, the view kept; the interim rule stays for direct and failed rooms and a server without `history` |
 | N93 | Where a server error without a request is shown | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorLogged`, `TestN93_ErrorNotInNoticeSlot`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection`, `TestN93_StateReasonBeforeServerError`, `TestN93_SignedOutBeforeServerError` | open, interim |
-| N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped`, `TestTypingIgnored`, `TestTypingForgotten` | open, interim |
+| N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_EarlierUserIDReused`, `TestN94_ReusedUserIDKeepsItsName`, `TestN94_ReusedIDTakesTheNameOfOld`, `TestN94_NewestAfterAReusedOrTakenBackID`, `TestN94_ReusedIDTakesItsOwnLinks`, `TestN94_YouTakeAReusedID`, `TestN94_SignedInUnderAReusedID`, `TestN94_JoinerNewerThanHeld`, `TestN94_MembershipNewer`, `TestN94_RemovedAccountHistoryDropped`, `TestTypingIgnored`, `TestTypingForgotten` | open, interim; accepted gap: a new account that only posts under an ID another one changed from stays linked to it (design §9.10) |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported`, `TestRetryQueueFullLeavesRowRetryable`, `TestRetryFailureRowAfterSessionEnds`, `TestN95_RetryAfterSessionEnds` | open, interim |
 | N96 | Where the read cursor starts without a server cursor (the saved one starts it, 2026-12-12) | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerAndMark`, `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`, `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`, `TestN96_SavedReadFailedRecovery`, `TestN96_SavedReadFailedThenRetryRingsNothing`, `TestN96_SavedReadNeverBelowThisProcessReads`, `TestN96_SavedReadNotForJoinOrReconnect`, `TestN96_SavedReadRestartAndAccountChange`, `TestN96_UISessionGetsSavedReads`, `TestReadLogSavedCursor`, `TestSavedReadsOfAnotherUserIDNotTaken`, `TestSessionSavesReads`, `TestSessionSavesReadAtEnd`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, `TestN96_DroppedRoomKeptAgainReadsAsFirstListed`, `TestN96_RelistedRoomReadsAsFirstListed`, and N127's tests, `TestServerCursorStartsCount`, `TestServerCursorStates`, `TestServerCursorEndsJoin`, `TestServerCursorRingsAfterFailedRecovery` | open, interim; as the web client; revisit after feedback; M3.8a1: the server's cursor, when one came, starts the count too, the later of the two |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and `m` |
@@ -282,7 +282,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N184 | A read cursor that names no message the room holds, past its newest one included (§4.6) | upstream | M3 | `TestN184_ServerCursorOfUnknownMessageTaken` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B9): taken and saved as it is; aprond refuses one that names no message of the room (read from its code, not observed) |
 | N185 | A read cursor of a user whose chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN185_InvisibleSendsNoCursor` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.8a2, B4): none is sent; `ext:settings` makes it the server's part, open is a server without it; aprond (`b9ca7aa`) relays a cursor to the whole room without looking at the status, and lists `ext:settings` only with a private-room limit: with one, it departs from the extension (read from its code, not observed) |
 | N186 | What a connection that starts unattended reports as `idle` (§4.5.3) | upstream | M3 | `TestN186_FocusOutAtSignInCountsFromLastInput` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9a, B3): the seconds since the last input, also where only focus is out; not observed on a real server |
-| N187 | The status bar names a typist whose name another user has by `@user_id` alone (§3.3.1: `Name (@user_id)`) | ours | M3 | `TestN187_SharedNameShownByID`, `TestN187_OwnEarlierIDInThePaneShownByID` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B2), confirmed that day with the MUST known: the ID alone; found to depart from §3.3.1's MUST by the slice's spec review, 2026-12-22 |
+| N187 | The status bar names a typist whose name another user has by `@user_id` alone (§3.3.1: `Name (@user_id)`) | ours | M3 | `TestN187_SharedNameShownByID`, `TestN187_SenderHasTheTypistsName`, `TestN187_EarlierIDInThePaneIsTheTypist` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B2), confirmed that day with the MUST known: the ID alone; found to depart from §3.3.1's MUST by the slice's spec review, 2026-12-22 |
 | N188 | Which `message` is the "new message" that ends its author's typing (§4.6) | upstream | M3 | `TestN188_OnlyAnOriginalMessageEndsTyping` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B4): one whose `log_id` is its `message_id`; no edit, deletion, move or notice |
 | N189 | Whether a message in another room or thread ends its author's typing (§4.6) | upstream | M3 | `TestN189_MessageEndsTypingInItsRoomOnly` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B4): no, only one in the same room or thread |
 | N190 | A `typing` that is negative, no number, or a fraction (§4.6) | upstream | M3 | `TestN190_TypingThatIsNoTimeCountsAsAbsent` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B3): negative or no number counts as absent; a fraction counts |
@@ -2822,9 +2822,26 @@ outside message rows.
   its other rows are (decided by the user, 2026-12-18).
 - The texts of `/invite` and `/remove` (M3.2a5, brief
   `docs/briefs/M3.2a5.md`, B3) name the person as the pane names an
-  author: the kept name, `Name (@user_id)` when another person of the people
+  author: the kept name, `Name (@user_id)` when another user of the people
   index has its collision key, as their name or their `user_id`, or the name
   starts with `~`, `@` or `#`, the ID as typed when the index holds no name.
+- The people index (mentions, the typing part, `/invite` and `/remove`)
+  counts the users it keeps beside its people too, those it knows only as a
+  sender in a room with no member list and the members past its cap, by the
+  name it keeps and by `user_id`, each user once (fix
+  `fix/shared-names-count`). A sender whose name only their messages give has
+  no kept name, so counts by `user_id` alone (a docs/BACKLOG.md Bugs entry
+  records this gap for senders named only in their messages).
+- One account's earlier and current `user_id` are one person, not two (the
+  same fix). Question: §3.3.1's MUST speaks of "another `user_id` with the
+  same name", and §5.3 of two known `user_id`s that share one; by the letter
+  an account's two IDs are such a pair. Does §3.3.3's "Clients MAY treat it
+  as the new identity" reach that rule? Interim: yes, which departs from the
+  letter. The pane counts each under the newest one, by the links the room
+  view carries (`RoomView.Newest`, N87), so someone who registered as a guest
+  gets no ID added for themselves. The earlier ID stays taken, each line
+  keeps the ID its message has where another account has the name, and IDs
+  the client does not link are two people.
 - The name never pushes out the ID after it: the name is cut, ending in `…`
   (the user, 2026-12-22). An author line, a reply quote, the view overlay and
   the name of a room named after its people: 64 cells for both, the ID up to 40
@@ -2852,6 +2869,9 @@ outside message rows.
   `TestN86_InviteLongNameKeepsID`, `TestN86_SwitcherFindsLongNameWithID`,
   `TestN86_PaddedNameKeepsID`, `TestN86_PaddedNameInRoomName`,
   `TestN86_InvitePaddedNameKeepsID`.
+  Senders: `TestPeopleIndexSenderHasTheName`, `TestN86_MentionNameIsASenders`,
+  `TestN86_InviteNameIsASenders`. One account under two IDs:
+  `TestN86_EarlierIDIsOnePerson`, `TestN86_ViewEarlierIDIsOnePerson`.
 
 ### N87. Another user's new `user_id` or removed account, and member lists (§3.3.3, §4.2.2)
 
@@ -2867,10 +2887,12 @@ membership records, or whether a client rewrites its member lists.
   list until then. Since M2.4f1 (brief `docs/briefs/M2.4f1.md`) the name
   is kept under both ids for every user, yours too (`you` or `new` with
   `old`, N70): the old id stands for the new one from then on (design
-  §4.3), so each later rename reaches it, and a `new` that leaves the name
-  out takes the old id's kept one. When neither id has a kept name yet,
-  the link is still kept, and the new id's first name reaches the old
-  one; at 50,000 such ids the earlier ones are let go. An id stands for
+  §4.3), so each later rename reaches it, and a `new` (or `you`) that
+  leaves the name out takes the old id's kept one when the new id has no
+  kept name, or stood for another account's newer id (N94). When neither
+  id has a kept name yet, the link is still kept, and the new id's first
+  name reaches the old one;
+  at 50,000 such ids the earlier ones are let go. An id stands for
   one account only, the latest that named it `old`, and an account keeps
   at most 64 earlier ids linked: past that, an old id keeps the name it
   has, so a hostile server cannot make each notification slower (§5.6).
@@ -2881,11 +2903,25 @@ membership records, or whether a client rewrites its member lists.
   gives the person under the new one (one person where it holds both),
   and your own old id is listed under your new one, so `/remove` of
   yourself by name is caught. One lookup per member; the member list
-  itself is unchanged.
+  itself is unchanged. The room view carries the same links to the pane for
+  the users its rows show, authors, quoted authors and reactors
+  (`RoomView.Newest`; fix `fix/shared-names-count`): the pane tells names
+  apart by account (N86), and a link that arrives redraws what is drawn.
+  An account that reacted under both IDs is listed twice by its name, as the
+  count of two says. The author quoted by a draft's or an outbox row's copy
+  of a message no longer loaded counts under the ID the copy has, unless a
+  row still shows that ID. The link ends when the server names the old id as
+  an account that exists (N94): when Y became Z and then X becomes Y, X and
+  Y are one account and Z another; an account that takes back an earlier id
+  of its own stays one.
 - Tests: `TestN85_NamesFollowUsers`, `TestN87_NewUserIDAndRemovedAccount`,
   `TestN87_RenameAfterNewUserID`, `TestN87_NewUserIDWithoutName`,
   `TestN87_YourNewUserID`, `TestN87_NewUserIDLinkedBeforeNamed`,
-  `TestN87_PeopleIndexUnderNewestUserID`; the bounds:
+  `TestN87_PeopleIndexUnderNewestUserID`; the room view's links:
+  `TestN87_RoomViewNewest`, `TestN87_NewestOfQuotes`,
+  `TestN87_MentionBesideAnEarlierID`, `TestN87_LinkRedrawsThePane`,
+  `TestN87_QuotedEarlierID`, `TestN87_ViewReactedUnderBothIDs`,
+  `TestN87_ReactorLinkRedrawsAMention`; the bounds:
   `TestN87_PeopleIndexLinksBounded`, `TestKeptUsersOldIDsBounded`,
   `TestKeptUsersUnnamedLinksBounded`.
 
@@ -3081,6 +3117,40 @@ new account without a trace (found in the M2.2e spec review).
   before it are the ones that can carry its records, and a new
   connection's are not. A user notification that names the user_id as an
   account that exists (`new` or `you`) ends it too.
+- A `user_id` that an account changed from (`old`, N87) can be given to
+  another account too. Interim (fix `fix/shared-names-count`): it stands for
+  the newer one until the server names it as an account that exists: a later
+  user notification (`new` or `you`), a sign-in's result (`you`: the links
+  outlive a connection), or a live membership that joins. Then the two are
+  told apart, and the first account's earlier messages under it are shown as
+  the new account's. A notification that also has an `old` links that id to
+  this one, so an account that takes back an earlier id of its own stays one,
+  and keeps its name when the notification leaves the name out (§3.3.3: only
+  what changed is sent). When another account takes the id so, the id takes
+  the kept name of `old`, a cleared or absent one too. If `old` is not kept,
+  both ids are kept with no name (absent, N168) until one comes: the first
+  account's name stays on neither.
+  A membership counts only when its `log_id` is past the one kept for that
+  user in that room, and past the complete member list: the same record
+  delivered again, or late, leaves the link. Only a record with one entry in
+  `members` counts, as live ones have (§4.2.2): before a server discards
+  history it appends one that lists every current member as joined (§4.3.3),
+  perhaps still under the old id. Accepted: real joins of several users sent
+  in one live record leave the link until the id is named another way. A
+  listing, or a `users` object, that names it does not end the link: a server
+  may leave the old id in its member lists (N87).
+  Accepted gap (the user, 2026-12-23; design §9.10): a new account that only
+  posts under the id, with none of these seen, stays linked. A message under
+  the old id can also be the first account's own, delivered just after the
+  change; it needs a server that reuses ids, and aprond never does.
+  Code: `keptUsers.exists`, `keptUsers.reused`, `keptUsers.renamed`,
+  `endReused`, `Store.MembershipNewer`. Tests: `TestN94_EarlierUserIDReused`,
+  `TestN94_ReusedUserIDKeepsItsName`, `TestN94_ReusedIDTakesTheNameOfOld`,
+  `TestN94_NewestAfterAReusedOrTakenBackID`,
+  `TestN94_ReusedIDTakesItsOwnLinks`, `TestN94_YouTakeAReusedID`,
+  `TestN94_SignedInUnderAReusedID`, `TestN94_JoinerNewerThanHeld`,
+  `TestN94_MembershipNewer`; the gap: the last step of
+  `TestN87_RoomViewNewest`.
 - Code: `internal/store/forget.go` (`NewConnection`, `Unremove`),
   `internal/client` (`applyServer`, `userNotice`).
 - Tests: `TestN94_RemovedUserIDReused`.
@@ -5558,22 +5628,21 @@ Open, interim. Not seen on a real server; found by reading.
 - Which users count here, also the user's choice, 2026-12-22: the people of
   the index and the room's other typists, by their name or their `user_id`,
   and the authors the pane tells apart, by their name or their `user_id`
-  (N86). A user the index knows only as a sender, who wrote nothing the pane
-  holds, does not count (docs/BACKLOG.md, "A mention's name ignores a user
-  the people index knows only as a sender").
+  (N86). A user the index knows only as a sender, or as a member past its
+  cap, counts as its people do, by the name the index keeps (N86), whether
+  or not the pane holds a message of theirs (fix `fix/shared-names-count`).
 - A typist whose `user_id` changed (a guest who registered: `guest_1234`,
-  then `ada`, both named Ada) counts as someone else with the name while
-  the pane holds a message of theirs under the earlier ID: the bar says
-  `@ada is typing…` until it holds none. The author line and mentions treat
-  the two IDs as two people too. Found by the slice's re-check; the user
-  accepted it, 2026-12-22, and one bug covers the three (docs/BACKLOG.md,
-  "One account's earlier and current user_id count as two people").
+  then `ada`, both named Ada) is one person with their messages under the
+  earlier ID, by the room view's links (N87). Until fix
+  `fix/shared-names-count` the pane counted them as someone else with the
+  name while it held such a message (found by the slice's re-check; the user
+  accepted it then, 2026-12-22).
 - Cost: the bar doesn't say whose ID it is; the pane does, for one who has
   written there.
 - Found to depart from the MUST by the slice's spec review, 2026-12-22.
 - Code and test: `typistName` in `internal/ui/typing.go`;
-  `TestN187_SharedNameShownByID`,
-  `TestN187_OwnEarlierIDInThePaneShownByID`.
+  `TestN187_SharedNameShownByID`, `TestN187_SenderHasTheTypistsName`,
+  `TestN187_EarlierIDInThePaneIsTheTypist`.
 
 ### N188. Which message ends its author's typing (§4.6)
 

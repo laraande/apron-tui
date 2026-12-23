@@ -32,7 +32,8 @@ const PeopleEvery = time.Second
 // PeopleEvery behind. Its zero value is empty and usable.
 type PeopleIndex struct {
 	p []indexed // sorted by user_id
-	// twins counts the people by collision key.
+	// twins counts the users of p and extra, each once, by the collision key
+	// of their shown name.
 	twins map[string]int
 	// ids counts them by their user_id's collision key (taken).
 	ids map[string]int
@@ -168,7 +169,8 @@ func (x *PeopleIndex) NameOf(uid string) string {
 
 // NameShared reports whether another user of the index has the collision
 // key of the name the index keeps for uid, as their name or as their
-// user_id (docs/DESIGN.md §4.3, N86), among its people (slice M3.3a3, B5).
+// user_id (docs/DESIGN.md §4.3, N86), among its people and the users it
+// keeps beside them (extra; slice M3.3a3, B5).
 func (x *PeopleIndex) NameShared(uid string) bool {
 	if x == nil {
 		return false
@@ -185,13 +187,13 @@ func (x *PeopleIndex) NameTaken(name, uid string) bool {
 	return x.taken(sanitize.NameKey(name, uid), uid)
 }
 
-// taken reports whether a person of the index other than uid has the key k
-// as their name's or their user_id's: uid's own name and ID never count.
-// It is O(log n).
+// taken reports whether a user of the index other than uid, a person or one
+// of extra, has the key k as their name's or their user_id's: uid's own name
+// and ID never count. It is O(log n).
 func (x *PeopleIndex) taken(k, uid string) bool {
 	n, ids := x.twins[k], x.ids[k]
-	if p, ok := x.ByID(uid); ok {
-		if sanitize.NameKey(p.Name, uid) == k {
+	if x.Holds(uid) {
+		if sanitize.NameKey(x.nameOf(uid), uid) == k {
 			n--
 		}
 		if ids > 0 && sanitize.Key(uid) == k {
@@ -283,7 +285,7 @@ func (x *PeopleIndex) ByID(uid string) (Person, bool) {
 	return x.p[i].Person, true
 }
 
-// Twin reports whether another person of the index has the collision key
+// Twin reports whether another user of the index has the collision key
 // of p's shown name, as their name's or their user_id's (docs/DESIGN.md
 // §4.3, N86): the UI then adds the user_id to the name.
 func (x *PeopleIndex) Twin(p Person) bool {
@@ -471,9 +473,12 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 		x.twins[sanitize.NameKey(e.Name, e.UserID)]++
 		x.ids[note(e.UserID)]++
 	}
-	for uid := range extra {
+	// N86: a user beside the people counts as one of them does, by name and
+	// by user_id; one who is a person too was counted above.
+	for uid, name := range extra {
 		if _, ok := x.ByID(uid); !ok {
-			note(uid)
+			x.twins[sanitize.NameKey(name, uid)]++
+			x.ids[note(uid)]++
 		}
 	}
 	return x

@@ -362,6 +362,18 @@ func (s *Store) ApplyMembership(raw jsontext.Value) (changed bool) {
 	return changed
 }
 
+// MembershipNewer reports whether a membership of uid in the room at l is
+// newer than what the store holds for them there: the complete list's
+// position and the kept membership (§4.2.2). It is where it holds neither.
+func (s *Store) MembershipNewer(roomID, uid string, l LogID) bool {
+	r := s.rooms[roomID]
+	if r == nil {
+		return true
+	}
+	ms, ok := r.mships[uid]
+	return !(r.listSet && l <= r.listPos) && !(ok && l <= ms.log)
+}
+
 // Member is one member of a room.
 type Member struct {
 	UserID string

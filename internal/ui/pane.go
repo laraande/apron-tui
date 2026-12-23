@@ -137,9 +137,12 @@ type paneData struct {
 	hasDiv bool
 	divK   int
 	rev    int // counts the builds: the layout's cache key
-	// ownGen counts the builds that changed owners: a name that becomes
-	// shared (or stops being) redraws the mentions that carry it.
+	// ownGen counts the builds that changed owners or the view's links
+	// (newest): a name that becomes shared (or stops being) redraws the
+	// mentions that carry it.
 	ownGen int
+	// newest is the view's Newest as of the last build.
+	newest map[string]string
 	// parsed holds each message's parsed snapshot, by message_id, for the
 	// snapshot's log_id; bodies its rendered body (paneBody).
 	parsed map[store.LogID]parsedMsg
@@ -150,8 +153,8 @@ type paneData struct {
 	parses  int
 	keyed   int // the users noteOwner worked out the keys of, for the tests
 	bodies  map[itemKey]paneBody
-	// owners are the user_ids under the keys (sanitize.Key) of their shown
-	// name and of their ID (addOwners), among the view's authors, the quoted
+	// owners are the accounts, each by its newest user_id (account), under
+	// the keys (sanitize.Key) of their shown names and IDs (addOwners), among the view's authors, the quoted
 	// ones, and you: a name whose key has two is told apart (§3.3.1 MUST, N86; found
 	// by the M2.2d2 spec review). N86: the names are the kept ones where
 	// the view has them (shown).
@@ -495,12 +498,32 @@ func (p *paneData) ownNames(youID, youName string) {
 	if youID != "" {
 		own(p.shown(&proto.User{UserID: youID, Name: proto.Some(youName)}))
 	}
-	if !ownersEqual(oldOwners, p.owners) {
+	var newest map[string]string
+	if p.view != nil {
+		newest = p.view.Newest
+	}
+	// A link of a user the owners don't hold, a reactor, changes which
+	// owner a mention of theirs is (nameOwned).
+	if !ownersEqual(oldOwners, p.owners) || !maps.Equal(p.newest, newest) {
 		p.ownGen++
 	}
+	p.newest = newest
 }
 
-// noteOwner adds u, as shown, to owners (addOwners), but for a system
+// account is the newest user_id of id's account, as the view says
+// (RoomView.Newest, N87), else id.
+func (p *paneData) account(id string) string {
+	if p.view != nil {
+		if nu, ok := p.view.Newest[id]; ok {
+			return nu
+		}
+	}
+	return id
+}
+
+// noteOwner adds u, as shown, to owners (addOwner) under the keys of its
+// name and of its own ID, as its account: an earlier ID stays taken, and
+// two IDs of one account are one owner (N86, N87). It passes over a system
 // identity, which is named by its ID (authorName). done holds the users
 // added already: a user's keys are worked out once, not once a message or
 // a reaction.
@@ -515,7 +538,7 @@ func (p *paneData) noteOwner(owners map[string]map[string]bool, done map[client.
 	}
 	done[o] = true
 	p.keyed++
-	addOwners(owners, o)
+	addOwner(owners, p.account(o.UserID), o)
 }
 
 // mergeItems is build's third step: the notices, own notes, echoes and
@@ -968,7 +991,7 @@ func (p *paneData) author(u *proto.User) sanitize.Safe {
 	return authorName(s, p.twin(s))
 }
 
-// twin: u's shown name is also another user_id's name or is that ID, among
+// twin: u's shown name is also another account's name or is its ID, among
 // p's owners; u is as shown.
 func (p *paneData) twin(u *proto.User) bool {
 	if u == nil {

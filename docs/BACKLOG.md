@@ -341,36 +341,6 @@ lost data, a crash or a stall: the §9.10 list).
   brings an own room admit it with no relist; a test that a join and a
   watch past the flag send no `room_list` for a room the listing never named.
 
-### A mention's name ignores a user the people index knows only as a sender
-
-- **Kind:** bug
-- **What goes wrong:** message text adds ` (Name)` after a mention only when
-  no other user has the name's collision key (S-M1). The check counts the
-  index's people (`PeopleIndex.NameShared`, from `twins` and `ids`) and the
-  pane's authors, but not the senders the index keeps names for without a
-  member list (`extra`), by their names or `user_id`s. So in a room with no
-  member list, mallory and eve both named Alice and both senders there, a
-  message in another pane that lists mallory draws `@mallory (Alice)` while
-  eve has not posted in that pane. The status bar's typing part has the same
-  gap (`PeopleIndex.NameTaken`, slice M3.9b1; NOTES N187): there mallory shows
-  as `Alice is typing…`. So do the texts of `/invite` and `/remove`
-  (`PeopleIndex.Twin`): of a mallory who is in a member list they say
-  `adding Alice to #ops…`, with no `(@mallory)`.
-- **Where seen:** the code review of M3.3a3 (2026-12-20), by reading
-  the code; not seen in use. The typing part: the code reviews of M3.9b1
-  (2026-12-22), by reading the code.
-- **Severity:** low: needs two senders with one name, no member list,
-  and a pane where only one of them wrote; the author line still tells
-  them apart.
-- **Fix:** fix lane: count the collision keys of `extra`'s names and
-  `user_id`s (the users the index holds no person for) in the build, beside
-  `twins` and `ids`, and have `taken` read them too; for each of
-  `NameShared`, `NameTaken` and `Twin` (a mention, the typing part, the
-  `/invite` and `/remove` texts), a test where the other Alice is a sender
-  only. The build's cost grows by one key per such
-  sender (DESIGN §4.6), which M3.3a3's brief left to the user (its Stop and
-  ask).
-
 ### A link whose label is an image misjudges a mention beside it
 
 - **Kind:** bug
@@ -596,29 +566,6 @@ lost data, a crash or a stall: the §9.10 list).
   give a URL that runs into an escape the same treatment, in every
   format, the pane and the v view.
 
-### One account's earlier and current user_id count as two people
-
-- **Kind:** bug
-- **What goes wrong:** the pane tells its authors apart by `user_id`
-  (`paneData.ownNames`), and an account that got another ID, such as a
-  guest who registered (`guest_1234`, then `ada`, both named Ada), is
-  there under both. While the pane holds messages under both, their
-  author lines read `Ada (@guest_1234)` and `Ada (@ada)`. While it holds
-  one under the earlier ID, a mention of her in message text is `@ada`
-  without ` (Ada)`, and the status bar says `@ada is typing…` instead of
-  `Ada is typing…`. Nobody else is named Ada.
-- **Where seen:** the re-check of M3.9b1 (2026-12-22), for the status
-  bar; the author line and mentions by a probe. Not seen in use. The user
-  accepted it for the status bar until this is fixed (NOTES N187).
-- **Severity:** low: the ID shown is right, only longer or less friendly
-  than needed, and it ends when the old messages are no longer loaded.
-- **Fix:** fix lane: the client tells the UI which of a view's authors are
-  earlier IDs of one account (`keptUsers.newest`), with the `RoomView`,
-  and `ownNames` counts each under the newest one (`reactorOwners` for the
-  `v` view too). Tests: the author line, the mention and the typing part
-  with both IDs, and two different accounts with one name, still told
-  apart.
-
 ### Steady typing goes over a server's typing limit
 
 - **Kind:** bug
@@ -640,6 +587,29 @@ lost data, a crash or a stall: the §9.10 list).
   stays under 10 with the stops. If a stop is lost, others see you
   typing for up to 15 s instead of 8. Changes B1 to B3 and B7 of
   docs/briefs/M3.9b2.md, and docs/DESIGN.md §8.9 "Send typing".
+
+### A sender named only in their messages does not count by name
+
+- **Kind:** bug
+- **What goes wrong:** for a user it knows only as a sender in a room with
+  no member list, the people index has the kept name alone (`buildPeopleIn`,
+  `internal/client/people.go`), and the `from` of a message is not merged
+  into the kept users (docs/DESIGN.md §4.3). So where no listing, `user`
+  notification or live join named them, they count by their `user_id` only.
+  Eve writes as Alice in #other, which has no member list; for a member
+  mallory named Alice, another room then shows `@mallory (Alice)`,
+  `Alice is typing…` and `adding Alice to #ops…`, though #other shows
+  Eve as Alice.
+- **Where seen:** the code review of fix-shared-names-count (2026-12-23),
+  by reading the code; not seen in use.
+- **Severity:** low: needs a server that sends no member list for a room,
+  and two users with one name; author lines still tell them apart where
+  both wrote.
+- **Fix:** fix lane: have `store.Senders` give each sender's last recorded
+  name too, and the build use it for a user with no kept name (one with a
+  name cleared keeps none), at no more than the one collision key per
+  sender and build of today; tests for a mention, the typing part, `/invite`
+  and `/remove`.
 
 ## Before the first release
 

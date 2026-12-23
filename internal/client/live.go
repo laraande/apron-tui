@@ -298,6 +298,7 @@ func (l *loop) noteHeads(recs []jsontext.Value, greatest bool) {
 // (P-m9), and a room record frame that reports a head above C starts a
 // recovery, compared after the frame's own records counted (V-P-7).
 func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
+	l.endReused(u.Memberships)
 	if l.store.ApplyRoomUpdate(u) {
 		l.markPeople()
 	}

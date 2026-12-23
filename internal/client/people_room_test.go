@@ -147,9 +147,9 @@ func TestPeopleIndexHeldLike(t *testing.T) {
 	}
 }
 
-// M3.9b1 B2: a name is taken by another person of the index who has it as
-// their name or as their user_id, never by their own ID nor, as in
-// NameShared, by a user known only as a sender.
+// M3.9b1 B2: a name is taken by another user of the index who has it as
+// their name or as their user_id, one known only as a sender too, never by
+// their own name or ID.
 func TestPeopleIndexNameTaken(t *testing.T) {
 	names := map[string]string{"alice": "Alice Smith", "bo": "bo", "sam": "Eve", "ann": "Ann"}
 	x := buildPeopleIn(peopleSrc{
@@ -171,8 +171,12 @@ func TestPeopleIndexNameTaken(t *testing.T) {
 		{"bo", "mal", true},
 		{"mal", "mal", false},
 		{"", "mal", false},
-		{"Ann", "mal", false},
-		{"sam", "mal", false},
+		{"Ann", "mal", true}, // a sender's name
+		{"sam", "mal", true}, // a sender's ID
+		{"Eve", "mal", true},
+		{"Ann", "ann", false}, // a sender's own name and ID
+		{"sam", "sam", false},
+		{"Eve", "sam", false},
 	} {
 		if got := x.NameTaken(tc.name, tc.uid); got != tc.want {
 			t.Errorf("NameTaken(%q, %q) = %v", tc.name, tc.uid, got)
@@ -207,8 +211,8 @@ func TestPeopleIndexPastCap(t *testing.T) {
 }
 
 // N86 (docs/DESIGN.md §4.3): the name kept for a user is also told apart
-// from another person's user_id, never from their own, nor, as in
-// NameTaken, from the ID of a user known only as a sender.
+// from another user's user_id, one known only as a sender too, never from
+// their own.
 func TestPeopleIndexNameIsAnotherID(t *testing.T) {
 	names := map[string]string{"alice": "Alice Smith", "mallory": "alice", "mal2": "\u0441y", "bo": "Bo", "cy": "sam", "dee": "", "sam": "Eve"}
 	x := buildPeopleIn(peopleSrc{
@@ -231,7 +235,8 @@ func TestPeopleIndexNameIsAnotherID(t *testing.T) {
 		{"alice", false}, // her ID is a name, her name is no one's
 		{"bo", false},    // the name is the user's own ID, but for its case
 		{"dee", false},   // no name: shown as the ID
-		{"cy", false},    // sam is known only as a sender
+		{"cy", true},     // sam is known only as a sender
+		{"sam", false},   // his ID is cy's name, his own name is no one's
 	} {
 		if got := x.NameShared(tc.uid); got != tc.want {
 			t.Errorf("NameShared(%q) = %v, want %v", tc.uid, got, tc.want)
@@ -240,6 +245,52 @@ func TestPeopleIndexNameIsAnotherID(t *testing.T) {
 			if got := x.Twin(p); got != tc.want {
 				t.Errorf("Twin(%+v) = %v, want %v", p, got, tc.want)
 			}
+		}
+	}
+}
+
+// N86: two users known only as senders who share a name are told apart, and
+// so is a member from a sender of their name (NameShared, NameTaken, Twin);
+// one who is a member of one room and a sender in another counts once, as
+// does an account whose sender ID is an earlier one.
+func TestPeopleIndexSenderHasTheName(t *testing.T) {
+	names := map[string]string{"bo": "Bo", "mallory": "Alice", "eve": "\u0410lice", "dee": "Dee", "dora": "Dee", "ada": "Ada", "guest_1": "Ada"}
+	x := buildPeopleIn(peopleSrc{
+		rooms: []string{"r", "s"},
+		members: func(r string) ([]store.Member, bool) {
+			return mems("ada", "bo", "mallory"), r == "r"
+		},
+		name: func(m store.Member) string { return names[m.UserID] },
+		newest: func(uid string) string {
+			if uid == "guest_1" {
+				return "ada"
+			}
+			return uid
+		},
+		senders: func(string, int) ([]string, int) {
+			return []string{"bo", "dee", "dora", "eve", "guest_1", "nameless", "nameless2"}, 7
+		},
+	}, MaxPeople, MaxPeopleVisits)
+	for _, tc := range []struct {
+		uid  string
+		want bool
+	}{
+		{"mallory", true}, // a member; eve is a sender
+		{"eve", true},
+		{"dee", true}, // both senders
+		{"dora", true},
+		{"bo", false},       // a member and a sender: one user
+		{"ada", false},      // guest_1 is her earlier ID
+		{"nameless", false}, // shown as the ID
+	} {
+		if got := x.NameShared(tc.uid); got != tc.want {
+			t.Errorf("NameShared(%q) = %v, want %v", tc.uid, got, tc.want)
+		}
+		if got := x.NameTaken(names[tc.uid], tc.uid); got != tc.want {
+			t.Errorf("NameTaken(%q, %q) = %v, want %v", names[tc.uid], tc.uid, got, tc.want)
+		}
+		if p, ok := x.ByID(tc.uid); ok && x.Twin(p) != tc.want {
+			t.Errorf("Twin(%+v) = %v, want %v", p, !tc.want, tc.want)
 		}
 	}
 }
