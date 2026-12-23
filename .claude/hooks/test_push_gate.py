@@ -638,6 +638,33 @@ class PushGateTest(unittest.TestCase):
         ):
             self.assertAllowed(self.bash(cmd), cmd)
 
+    def test_reads_a_comment_or_quote_in_the_first_column(self):
+        # nothing is before a line's first character: a # there starts a
+        # comment, not the word after a ), a ' there is a plain quote, not
+        # a $', and a $' there is one, so the heredoc after either is text
+        # and hides no push
+        for cmd in (
+            "git log --oneline -2\n# real case: #566's commit\ngit fetch -q origin pull/566/head",
+            "# a ` b\ngit fetch -q origin",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+        for cmd in (
+            "x=(\n'a\\' ' <<EOF #'\n)\ngit push origin HEAD:main\nEOF",
+            "x=(\n$'a\\' <<EOF #'\n)\ngit push origin HEAD:main\nEOF",
+            "# don't\ngit push origin HEAD:main",
+        ):
+            r = self.bash(cmd)
+            self.assertRefused(r, cmd)
+            self.assertNotIn("could not parse", r.stderr, cmd)
+        # inside a group left open it is no comment to the line's end:
+        # refused as unparsed, not read past
+        for cmd in (
+            "x=`echo\n# b`; cat <<'EOF'\n'\nEOF\ngit push origin HEAD:main #'",
+            "echo ${x:-\n#'\n: <<EOF #'}\ngit push origin HEAD:main\nEOF",
+            "[[ a =~ (\n#'\n: <<EOF #') ]]\ngit push origin HEAD:main\nEOF",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+
     def test_refuses_api_ref_changes(self):
         for cmd in (
             "gh api -XDELETE repos/o/r/git/refs/heads/x",

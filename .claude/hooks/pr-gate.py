@@ -92,6 +92,9 @@ def closes_group(frame, stack, inside):
 # reading the joined line again, so their number is bounded).
 BREAK = re.compile(r"\\\n")
 MAX_JOINS = 1000
+# What makes it matter whether a # starts a comment: read as code, it
+# opens a quote, a substitution or a heredoc.
+RISKY_COMMENT = re.compile(r"['\"`<]|\$\(")
 
 
 def odd_backslashes(s):
@@ -121,10 +124,13 @@ def strip_heredocs(cmd):
     the same line, and ends at the first line equal to its word (after
     leading tabs, for <<-). Quotes are '...', "..." and $'...' (where a
     backslash escapes the next character). A comment (a # that starts a
-    word outside quotes, after a blank or an operator, to the line's end)
-    opens no heredoc and no quote. A `)` closes the innermost $(, <( or
-    (, so one in a case pattern or ${...} inside $(...) is misread
-    (docs/BACKLOG.md).
+    word outside quotes, at the line's start or after a blank or an
+    operator, to the line's end) opens no heredoc and no quote. An
+    indented # inside backquotes, ${...}, $[...] or a [[ =~ ( ]] group
+    is misread so, where the shell ends the comment sooner or reads
+    text. A `)` closes the innermost $(, <( or (, so one in a case
+    pattern or ${...} inside $(...) is misread (docs/TOOLING.md, "Gate
+    and hook parsing bugs").
 
     Raises ValueError, for the gate's "could not parse" rule, where this
     reading may differ from bash's: at an opener whose word isn't plain
@@ -135,9 +141,13 @@ def strip_heredocs(cmd):
     at an opening line that a quote, `$(` or a backquote carries on to
     the next line, where bash starts the body later; at a heredoc opened
     inside a $(, <( or backquote that closes on its own line
-    (closes_group); and at a # right after a group's ), which shells read
+    (closes_group); at a # right after a group's ), which shells read
     as a comment in some forms and as part of a word in others, when the
-    rest of the line holds a quote, a backquote, a $( or a <. So a << in
+    rest of the line holds a quote, a backquote, a $( or a <; and at a
+    line's first # with such a rest, when the lines before leave more
+    than $( open (by glued_hash's reading): in backquotes, ${...},
+    arithmetic or a [[ =~ ( ]] group it is no comment to the line's end,
+    and other groups are refused with them. So a << in
     arithmetic or a parameter expansion (`$((1<<2))`, `${s#<<x}`) is
     refused alike, unless a line equal to its word follows."""
     # stack: the open quotes and groups, innermost last: ' (quote), $'
@@ -147,10 +157,13 @@ def strip_heredocs(cmd):
         # each join reads its line again from the start: bound the work
         raise ValueError("more than %d backslash line breaks" % MAX_JOINS)
     lines, out, n, stack = cmd.split("\n"), [], 0, []
+    before, read = [], 0  # what out's first read lines leave open (glued_hash)
     while n < len(lines):
         line, kept, ends, i, at_opener, inside = lines[n], [], [], 0, None, []
         stack0, join, unread = list(stack), False, None
-        dollar = closed = -1  # where a $ starts an expansion; a ( group ends
+        # where a $ starts an expansion; a ( group ends (-2: nowhere, as -1
+        # would be right before the line's first character)
+        dollar = closed = -2
         while i < len(line):
             ch, top = line[i], stack[-1] if stack else ""
             if top == "'":
@@ -188,16 +201,22 @@ def strip_heredocs(cmd):
             elif ch == ")":
                 if top in ("$(", "<(", "("):
                     closes_group(stack.pop(), stack, inside)
-                    closed = i if top != "$(" else -1
+                    closed = i if top != "$(" else -2
             elif ch == "#" and closed == i - 1:
                 # after a group's ): a comment in some shells and forms
                 # (a subshell, f(), zsh's x=(a)), a word in others (bash's
                 # x=(a), <(...)); refused where the two readings differ
-                if re.search(r"['\"`<]|\$\(", line[i:]):
+                if RISKY_COMMENT.search(line, i):
                     raise ValueError("a # after a ) that shells read as a comment or as a word")
                 kept.append(line[i:])
                 break
             elif ch == "#" and (i == 0 or line[i - 1] in " \t;&|(<>"):
+                if i == 0 and RISKY_COMMENT.search(line):
+                    while read < len(out):
+                        glued_hash(out[read], before)
+                        read += 1
+                    if any(f != "$(" for f in before):
+                        raise ValueError("a # at a line's start inside a group, where it may be no comment")
                 kept.append(line[i:])  # a comment: its quotes and << are text
                 break
             elif ch == "$" and dollar != i - 1:  # $$ is one expansion
@@ -356,7 +375,7 @@ def glued_hash(line, stack=None):
 
     Not read: a ) that closes no group, as in a case pattern inside
     $(...), which still closes one, as in strip_heredocs
-    (docs/BACKLOG.md); gh_calls also walks commands()' whole reading,
+    (docs/TOOLING.md, "Gate and hook parsing bugs"); gh_calls also walks commands()' whole reading,
     and its reading with no stack carried. Nor is $'...': gh_calls
     reads it in a reading of its own (ansi_c_quotes)."""
     # stack: the open quotes and groups, innermost last: ' and " (quotes),
