@@ -217,6 +217,225 @@ class MoveTest(Repo):
             self.move(pin)
 
 
+BACKLOG = "# Backlog\n\n## Bugs\n\n### `Two` is one\n\n- Fix: two.\n\n### `Three` is one\n\n- Fix: three.\n\n### Other\n\n- Fix: no.\n"
+BATCH = """# fix-a: a
+
+## Symptom
+
+"`Two` is one" and "`Three` is one".
+
+## Reproducing test
+
+### Bug 1: "`Two` is one"
+
+`TestTwo` fails.
+
+### Bug 2: "`Three` is one"
+
+`TestThree` fails, with `pkg/testdata/three`.
+"""
+
+
+def numbered(name, n):
+    return "package pkg\n\nimport \"testing\"\n\nfunc Test%s(t *testing.T) {\n\tif %s() != %d {\n\t\tt.Fatal()\n\t}\n}\n" % (name, name, n)
+
+
+class BatchTest(Repo):
+    """A batch: one brief commit with every bug's red tests, one fix commit
+    per bug (#600, whose first fix commit failed go test on the other
+    bugs' tests)."""
+
+    def setUp(self):
+        super().setUp()
+        sh(self.wt, "git", "switch", "-q", "main")
+        self.write("docs/BACKLOG.md", BACKLOG)
+        self.write("pkg/a.go", self.code(1, 1))
+        self.base = self.commit("base 2")
+        sh(self.wt, "git", "branch", "-f", "fix/a", "main")
+        sh(self.wt, "git", "switch", "-q", "fix/a")
+
+    def code(self, two, three):
+        return "package pkg\n\nfunc Two() int { return %d }\n\n// between\n\nfunc Three() int { return %d }\n" % (two, three)
+
+    def drop(self, title):
+        with open(os.path.join(self.wt, "docs/BACKLOG.md")) as f:
+            text = f.read()
+        start = text.index("### " + title)
+        self.write("docs/BACKLOG.md", text[:start] + text[text.index("### ", start + 4):])
+
+    def brief(self, text=BATCH):
+        self.write(BRIEF, text)
+        self.write("pkg/two_test.go", numbered("Two", 2))
+        self.write("pkg/three_test.go", numbered("Three", 3))
+        self.write("pkg/testdata/three", "3\n")
+        self.write("pkg/testdata/any", "any\n")
+        return self.commit("docs(briefs): brief for fix-a")
+
+    def fix_two(self, three=1):
+        self.write("pkg/a.go", self.code(2, three))
+        self.drop("`Two` is one")
+        return self.commit("fix(pkg): two")
+
+    def fix_three(self, two=2):
+        self.write("pkg/a.go", self.code(two, 3))
+        self.drop("`Three` is one")
+        return self.commit("fix(pkg): three")
+
+    def move(self, pin):
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            fix_lane.move(self.wt, self.base, pin, BRIEF)
+        return sh(self.wt, "git", "rev-list", "--reverse", "%s..HEAD" % self.base).split(), err.getvalue()
+
+    def assertEachPasses(self, commits):
+        for c in commits:
+            sh(self.wt, "git", "checkout", "-q", "--detach", c)
+            r = subprocess.run(["go", "test", "./..."], cwd=self.wt, capture_output=True, text=True, env=fix_lane.env())
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_each_bugs_tests_go_to_its_commit(self):
+        pin = self.brief()
+        self.fix_two()
+        self.fix_three()
+        self.write("README", "docs\n")
+        self.commit("docs: more")
+        tree = self.rev("HEAD^{tree}")
+        log, err = self.move(pin)
+        self.assertEqual(self.rev("HEAD^{tree}"), tree)
+        self.assertEqual([self.files(c) for c in log], [
+            [BRIEF],
+            ["docs/BACKLOG.md", "pkg/a.go", "pkg/testdata/any", "pkg/two_test.go"],
+            ["docs/BACKLOG.md", "pkg/a.go", "pkg/testdata/three", "pkg/three_test.go"],
+            ["README"]])
+        self.assertIn("bug 1: moved pkg/testdata/any, pkg/two_test.go into " + log[1][:12], err)
+        self.assertIn("bug 2: moved pkg/testdata/three, pkg/three_test.go into " + log[2][:12], err)
+        self.assertEachPasses(log)
+
+    def test_the_commits_may_come_in_another_order(self):
+        # A docs commit first, and bug 2 before bug 1: the entry each
+        # commit removes says whose it is. A file no bug names goes with
+        # the first fix commit.
+        pin = self.brief()
+        self.write("README", "docs\n")
+        self.commit("docs: more")
+        self.fix_three(two=1)
+        self.fix_two(three=3)
+        log, _ = self.move(pin)
+        self.assertEqual([[f for f in self.files(c) if f.startswith("pkg/t")] for c in log], [
+            [], [], ["pkg/testdata/any", "pkg/testdata/three", "pkg/three_test.go"], ["pkg/two_test.go"]])
+        self.assertEachPasses(log)
+
+    def test_a_test_changed_in_its_fix_commit_stays_as_changed(self):
+        pin = self.brief()
+        self.fix_two()
+        self.write("pkg/three_test.go", numbered("Three", 3) + "\n// tighter\n")
+        self.fix_three()
+        log, _ = self.move(pin)
+        self.assertIn("// tighter", sh(self.wt, "git", "show", log[2] + ":pkg/three_test.go"))
+        self.assertEachPasses(log)
+
+    def test_an_entry_closed_in_part_marks_its_commit(self):
+        pin = self.brief()
+        self.fix_two()
+        self.write("pkg/a.go", self.code(2, 3))
+        with open(os.path.join(self.wt, "docs/BACKLOG.md")) as f:
+            text = f.read()
+        self.write("docs/BACKLOG.md", text.replace("- Fix: three.", "- Fix: what is left of three."))
+        self.commit("fix(pkg): three, in part")
+        log, _ = self.move(pin)
+        self.assertIn("pkg/three_test.go", self.files(log[2]))
+        self.assertEachPasses(log)
+
+    def test_moving_twice_changes_nothing(self):
+        pin = self.brief()
+        self.fix_two()
+        self.fix_three()
+        log, _ = self.move(pin)
+        again, err = self.move(log[0])
+        self.assertEqual(again, log)
+        self.assertIn("nothing to move", err)
+
+    def test_refusals(self):
+        pin = self.brief()
+        self.fix_two()
+        head = self.rev("HEAD")
+        with self.assertRaisesRegex(fix_lane.Refused, "bug 2.*no commit after the brief commit removes or changes"):
+            self.move(pin)
+        self.assertEqual(self.rev("HEAD"), head)
+
+    def test_a_reworded_entry_goes_to_the_commit_that_removes_it(self):
+        # Bug 1's commit also rewords bug 2's entry (a cross-reference).
+        pin = self.brief()
+        self.write("pkg/a.go", self.code(2, 1))
+        self.drop("`Two` is one")
+        with open(os.path.join(self.wt, "docs/BACKLOG.md")) as f:
+            text = f.read()
+        self.write("docs/BACKLOG.md", text.replace("- Fix: three.", "- Fix: three, alone."))
+        self.commit("fix(pkg): two")
+        self.fix_three()
+        log, _ = self.move(pin)
+        self.assertIn("pkg/two_test.go", self.files(log[1]))
+        self.assertIn("pkg/three_test.go", self.files(log[2]))
+        self.assertEachPasses(log)
+
+    def test_refuses_one_commit_for_two_bugs(self):
+        # The fix commits leave BACKLOG alone and a closing docs commit
+        # removes both entries: each test would land there.
+        pin = self.brief()
+        self.write("pkg/a.go", self.code(2, 1))
+        self.commit("fix(pkg): two")
+        self.write("pkg/a.go", self.code(2, 3))
+        self.commit("fix(pkg): three")
+        self.drop("`Two` is one")
+        self.drop("`Three` is one")
+        self.commit("docs(backlog): remove")
+        with self.assertRaisesRegex(fix_lane.BatchRefused, "bugs 1 and 2: commit " + self.rev("HEAD")[:12]):
+            self.move(pin)
+
+    def test_the_nearest_named_path_owns_a_file(self):
+        pin = self.brief(BATCH.replace("`TestTwo` fails.", "`TestTwo` fails, with `pkg/testdata/`."))
+        self.fix_two()
+        self.fix_three()
+        log, _ = self.move(pin)
+        self.assertIn("pkg/testdata/any", self.files(log[1]))
+        self.assertIn("pkg/testdata/three", self.files(log[2]))
+
+    def test_refuses_a_file_two_bugs_name(self):
+        pin = self.brief(BATCH.replace("`TestTwo` fails.", "`TestTwo` fails, with `pkg/testdata/three`."))
+        self.fix_two()
+        self.fix_three()
+        with self.assertRaisesRegex(fix_lane.BatchRefused, "pkg/testdata/three is named under bugs 1 and 2"):
+            self.move(pin)
+
+    def test_red_runs_each_bug_without_the_others_files(self):
+        # TestTwo passes, and TestThree's file doesn't build: run together,
+        # the package that doesn't build made both count as red.
+        self.write(BRIEF, BATCH)
+        self.write("pkg/two_test.go", numbered("Two", 1))
+        self.write("pkg/three_test.go", numbered("Three", 3).replace("Three() !=", "NotYet() !="))
+        pin = self.commit("docs(briefs): brief for fix-a")
+        bugs = fix_lane.check_brief().parse(BATCH)["bugs"]
+        v, bad, _ = fix_lane.red_at(self.wt, self.base, pin, ["TestTwo", "TestThree"], bugs)
+        self.assertEqual((v, bad), ({"TestTwo": "pass", "TestThree": "build"}, ["TestTwo"]))
+        self.assertEqual(sh(self.wt, "git", "status", "--porcelain"), "")
+
+    def test_refuses_an_entry_backlog_does_not_have(self):
+        pin = self.brief(BATCH.replace("`Three` is one", "`Three` is two"))
+        self.fix_two()
+        self.fix_three()
+        with self.assertRaisesRegex(fix_lane.Refused, "bug 2.*docs/BACKLOG.md has no entry"):
+            self.move(pin)
+
+    def test_refuses_a_file_with_two_bugs_tests(self):
+        self.write(BRIEF, BATCH)
+        self.write("pkg/both_test.go", numbered("Two", 2) + numbered("Three", 3).split("\n\n", 2)[2])
+        pin = self.commit("docs(briefs): brief for fix-a")
+        self.fix_two()
+        self.fix_three()
+        with self.assertRaisesRegex(fix_lane.Refused, "pkg/both_test.go holds the tests of bugs 1 and 2"):
+            self.move(pin)
+
+
 class RedTest(Repo):
     def setUp(self):
         if shutil.which("go") is None:

@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 # git here runs on the tests' own scratch repositories: a GIT_DIR inherited
 # from the caller (git rebase --exec in a worktree) would point it elsewhere.
@@ -362,6 +363,88 @@ class RebaseTest(unittest.TestCase):
         self.assertEqual([c["go_test"] for c in got["commits"]], ["red", "pass"])
         self.assertNotEqual(got["brief_commit"], pin)
         self.assertEqual(got["brief_commit"], self.rev("HEAD~1"))
+
+    def batch_branch(self, entries=True, first_fixes=True):
+        """A batch of two bugs: the brief commit holds both red tests, each
+        fix commit removes its own BACKLOG entry (entries False: none do;
+        first_fixes False: the first removes it and leaves its bug)."""
+        def code(two, three):
+            return "package pkg\n\nfunc Two() int { return %d }\n\n// between\n\nfunc Three() int { return %d }\n" % (two, three)
+        two, three, other = "### Two is one\n\n- a\n\n", "### Three is one\n\n- b\n\n", "### Other\n\n- c\n"
+        self.write("pkg/a.go", code(1, 1))
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")
+        sh(self.wt, "git", "switch", "-q", "main")
+        self.write("pkg/a.go", code(1, 1))
+        self.write("docs/BACKLOG.md", "## Bugs\n\n" + two + three + other)
+        self.commit("two bugs")
+        sh(self.wt, "git", "switch", "-q", "-C", "m2/x")
+        self.write("docs/briefs/fix-two.md", "# fix-two\n\n## Reproducing test\n\n### Bug 1: \"Two is one\"\n\n`TestTwo`\n\n"
+                   "### Bug 2: \"Three is one\"\n\n`TestThree`\n")
+        self.write("pkg/a_test.go", TWO_TEST)
+        self.write("pkg/three_test.go", TWO_TEST.replace("Two", "Three").replace("2", "3"))
+        self.commit("docs(briefs): fix-two, with its red tests")
+        self.write("pkg/a.go", code(2 if first_fixes else 1, 1))
+        if entries:
+            self.write("docs/BACKLOG.md", "## Bugs\n\n" + three + other)
+        self.commit("fix(pkg): two is two")
+        self.write("pkg/a.go", code(2, 3))
+        if entries:
+            self.write("docs/BACKLOG.md", "## Bugs\n\n" + other)
+        self.commit("fix(pkg): three is three")
+
+    def test_a_batch_tests_each_fix_commit_with_its_own_bugs_tests(self):
+        # #600: the first fix commit failed go test on the second bug's
+        # red test, and the run ended red at its final check.
+        self.batch_branch()
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["red"]), (0, "ok", {"TestTwo": "fails", "TestThree": "fails"}), (err, got))
+        self.assertEqual([c["go_test"] for c in got["commits"]], ["red", "pass", "pass"])
+        # The branch keeps its red tests in the brief commit: move is what
+        # moves them. The rows name the branch's own commits.
+        self.assertEqual([c["sha"] for c in got["commits"]], [self.rev("HEAD~%d" % n)[:12] for n in (2, 1, 0)])
+        self.assertIn("pkg/three_test.go", sh(self.wt, "git", "ls-tree", "-r", "--name-only", got["brief_commit"]))
+        self.assertClean()
+
+    def test_a_batch_commit_that_does_not_fix_its_bug_fails(self):
+        self.batch_branch(first_fixes=False)
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (1, "fail"), err)
+        self.assertEqual([c["go_test"] for c in got["commits"]], ["fail", "not run"])
+        self.assertIn("TestTwo", got["go_test"])
+        self.assertNotIn("TestThree", got["go_test"])
+
+    def test_a_git_failure_in_a_batch_is_a_refusal(self):
+        # The machine's fault, not the commits': exit 2, no verdict.
+        self.batch_branch()
+        with mock.patch.object(rebase.fix_lane, "split", side_effect=rebase.fix_lane.Refused("git write-tree: no space")):
+            code, _, err = self.run_it()
+        self.assertEqual(code, 2, err)
+        self.assertIn("no space", err)
+
+    def test_a_batch_check_signs_nothing(self):
+        self.batch_branch()
+        split = rebase.fix_lane.split
+        with mock.patch.object(rebase.fix_lane, "split", side_effect=split) as s:
+            code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        self.assertIs(s.call_args.kwargs["sign"], False)
+
+    def test_a_batch_whose_commits_remove_no_entry_is_a_fail_to_fix(self):
+        # A verdict, not a refusal: the fix round can mend it.
+        self.batch_branch(entries=False)
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (1, "fail"), err)
+        self.assertIn("bug 1", got["go_test"])
+        self.assertFalse(got["applied"])
+
+    def test_a_batch_with_nothing_built_yet_rebases(self):
+        self.batch_branch()
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~2")
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (0, "ok"), (err, got))
+        self.assertEqual([c["go_test"] for c in got["commits"]], ["red"])
 
     def test_brief_commit_ends_the_leading_run_of_brief_changes(self):
         # A PLAN row edit goes in a commit of its own before the brief's,

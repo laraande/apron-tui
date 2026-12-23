@@ -52,7 +52,11 @@ by hand once, with rerere on, is replayed):
    changed the same lines) is "changed": the branch is not moved unless
    --accept-changed yes.
 4. `go test ./...` on every rebased commit, oldest first; the first red
-   one stops it.
+   one stops it. In a batch (a fix brief with a heading per bug,
+   fix_lane.py) each commit after the brief's is tested as fix_lane.py
+   move will leave it, without the red tests of the bugs fixed later;
+   commits it can't split so (a bug whose BACKLOG entry none of them
+   removes) are a fail.
 5. A fix branch (a commit adds docs/briefs/fix-<slug>.md) whose brief
    commit still carries the reproducing test: each test the brief names
    must still fail at the rebased brief commit (fix_lane.py's red rule),
@@ -120,16 +124,12 @@ PLAN = "docs/PLAN.md"
 BACKLOG = "docs/BACKLOG.md"
 FIX_BRIEF = re.compile(r"^docs/briefs/fix-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 BRIEF = re.compile(r"^docs/briefs/[^/]+\.md$")
-CHECK_BRIEF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "slice-brief", "check_brief.py")
 
 
 def brief_tests(text):
     """The reproducing tests a fix brief names, as check_brief.py reads them."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("check_brief", CHECK_BRIEF)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.parse(text)["tests"]
+    return fix_lane.check_brief().parse(text)["tests"]
+
 
 REV = fix_lane.REV
 TAIL = 40
@@ -459,17 +459,31 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
         if briefs and not carried:
             out["red"] = "moved"
         red_range = commits[commits.index(first):commits.index(touch[-1]) + 1] if carried else []
-        out["commits"], failure = go_test(scratch, [c for c in commits if c not in red_range])
+        tested = [c for c in commits if c not in red_range]
+        as_tested = tested
+        built = carried and commits[-1] != touch[-1]
+        if built and fix_lane.check_brief().parse(git(scratch, "show", "%s:%s" % (touch[-1], briefs[0])))["bugs"]:
+            try:
+                moved, _ = fix_lane.split(scratch, onto, commits, touch[-1], briefs[0], sign=False)
+            except fix_lane.BatchRefused as e:
+                # The branch's to mend, so a verdict and not exit 2.
+                out.update(verdict="fail", go_test=str(e))
+                return out
+            as_tested = [m for m, c in zip(moved, commits) if c not in red_range]
+        out["commits"], failure = go_test(scratch, as_tested)
+        for row, c in zip(out["commits"], tested):
+            row["sha"] = c[:12]
         if failure is not None:
             out.update(verdict="fail", go_test=failure)
             return out
         if carried:
             pin = touch[-1]
-            tests = brief_tests(git(scratch, "show", "%s:%s" % (pin, briefs[0])))
+            text = git(scratch, "show", "%s:%s" % (pin, briefs[0]))
+            tests = brief_tests(text)
             if not tests:
                 raise fix_lane.Refused("%s names no reproducing test" % briefs[0])
             git(scratch, "checkout", "-q", "--detach", pin)
-            v, bad, tail = fix_lane.red_in(scratch, tests)
+            v, bad, tail = fix_lane.red_at(scratch, onto, pin, tests, fix_lane.check_brief().parse(text)["bugs"])
             out["red"] = {t: fix_lane.HOW[v[t]] for t in tests}
             for i, c in enumerate(red_range):
                 out["commits"].insert(commits.index(first) + i, {

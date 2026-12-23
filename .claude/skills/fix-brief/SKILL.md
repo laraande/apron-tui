@@ -52,6 +52,13 @@ needs an API the fix adds fails to build; that counts as red.
 - Only `*_test.go` files and `testdata/` go in the brief's commit, never
   in a protected path (`check_brief.py --staged` refuses anything else
   staged, step 5).
+- **A batch** (several bugs in one brief, one fix commit each: step 4,
+  "A batch") has each bug's red tests in test files of their own: a new
+  file, or one that no other bug's tests change. `fix_lane.py` moves
+  whole files, so it can't split one that two bugs share.
+  `check_brief.py --staged` runs each bug's tests with the other bugs'
+  files set aside: a test that doesn't build makes every test in its
+  package red, and proves only its own bug.
 
 ## 3. Decide with the user
 
@@ -159,6 +166,35 @@ test reach the code under test. The builder may tighten it, never weaken it.
   returns the question.
 ````
 
+**A batch** is one brief for 2 to 5 bugs, which `fix-session` groups
+(its step 1 has the limits), with one fix commit per bug. A group that
+one fix closes is no batch: its brief is the plain one above. In a
+batch the Symptom names every entry, and Reproducing test has one
+heading per bug, with the whole title of its `docs/BACKLOG.md` entry,
+and under it that bug's tests:
+
+```markdown
+## Reproducing test
+
+Each fails at the brief commit.
+
+### Bug 1: "`tail '#title'` stays silent after a refused re-listing"
+
+`TestN44_RefusedAfterJoinPromise` (`cmd/apron-tui/promise_test.go`): ...
+
+### Bug 2: "`tail` suggests `--save` after a save refused for a newer file"
+
+`TestN49_RefusedSaveNoSaveHint` (`cmd/apron-tui/save_hint_test.go`): ...
+```
+
+The build makes one commit per bug, in this order, and each removes its
+own BACKLOG entry: that is how `fix_lane.py` and `rebase.py` know which
+commit a bug's tests belong to. A helper or `testdata/` file goes to the
+bug whose part names it (or its folder) by its path from the
+repository's root, else with the first bug fixed. Put the bugs in the
+order they build on each other. A bug that turns out hard while the
+brief is written leaves the batch and stays in BACKLOG.
+
 Rules for the parts (slice-brief's rules for the checklist, Stop and
 ask, the protected paths, the 80-column lines and "nothing private" hold
 as they are):
@@ -238,13 +274,15 @@ as they are):
   of the branch's changed paths when the run returns. There is no
   draft PR and no PLAN row: the builder never changes docs/PLAN.md.
   Its first commit is the
-  fix that makes the reproducing test pass; it never makes a fixup of
+  fix that makes the reproducing test pass (in a batch, one fix commit
+  per bug, each making its bug's tests pass); it never makes a fixup of
   the brief commit, and never weakens the test.
 - Then `pr-ready`, "After a workflow run". After its fold and
   rebase (step 4: `rebase.py`,
   which checks that the test is still red at the brief commit), and
   before `mark-ready.sh`, move the test into the fix's commit, so that
-  every commit passes `go test`: `python3 -I -B
+  every commit passes `go test` (a batch's: each bug's tests into that
+  bug's commit, with the same command): `python3 -I -B
   .claude/scripts/fix_lane.py move --worktree <worktree> --base <onto>
   --brief-commit <brief_commit> --brief docs/briefs/fix-<slug>.md`,
   with the `onto` and `brief_commit` of `rebase.py`'s JSON. HEAD's tree

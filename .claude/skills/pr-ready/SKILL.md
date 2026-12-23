@@ -339,7 +339,9 @@ reviews with the draft description's path.
 1. **Checks** (general-purpose agent, model `sonnet`): `make check`, then on
    a Mac `GOOS=linux go vet ./...`, `make conform`, and
    `go test -cover ./...` (on the docs fast path, its commands
-   instead), each to its end whatever the one before did. The agent
+   instead), each to its end whatever the one before did. `make
+   conform` never runs beside `go test ./...`, in this worktree or
+   another: they take each other's ports (#600). The agent
    is launched in the background with the others, but inside it every
    command runs in the foreground, one after the other: no
    `run_in_background`, no `&`, the longest Bash timeout (10
@@ -488,7 +490,8 @@ they are what they are, and other guides point here:
   fold. Split a fix into one fixup per such commit only where each
   part passes `go test` on the commit it folds into (a docs hunk apart
   from its code). Two exceptions: on a fix branch, a change to the
-  reproducing test goes to the fix commit, never the brief commit; a
+  reproducing test goes to the fix commit (in a batch, that bug's),
+  never the brief commit; a
   slice's PLAN change goes to the commit that set its row to `in
   review`, unless a later commit changed that line. Each fix
   testing each unchanged case it newly reaches (STANDARDS.md, Tests),
@@ -639,7 +642,16 @@ they are what they are, and other guides point here:
   docs/briefs/fix-<slug>.md`, with the `onto` and `brief_commit` of
   `rebase.py`'s JSON. Every commit then passes `go test`, and HEAD's
   tree does not change. It prints "nothing to move" when the test has
-  moved already.
+  moved already. In a batch (one brief, one fix commit per bug:
+  fix-brief, step 4) the same command moves each bug's tests into the
+  commit that removes its BACKLOG entry, and `rebase.py` has tested
+  the commits as they are after that move. A `fail` that says `bug
+  <n>: no commit ...` or `bugs <n> and <m>: commit ...` means a fix
+  commit doesn't remove its own entry, and only its own. One that says
+  BACKLOG `has no entry` after a rebase means main closed or renamed
+  it: correct the title in the brief, or take the bug out of the brief
+  and drop its commit (docs/PROCESS.md, "Rebasing a branch", has how a
+  brief changes); ask the user when it isn't plain.
 - On the result, with a clean tree, run `.claude/hooks/mark-ready.sh`
   in the worktree. It runs `make check` and, on a Mac, `GOOS=linux go
   vet ./...` (on a docs-only branch, the docs fast path instead), on
@@ -673,9 +685,9 @@ they are what they are, and other guides point here:
   still running when it returns. It returns each conform mode's
   result line and every line `go test -cover` printed, verbatim: the
   PR gives those from this run, after the fixes, not from step 2.1's.
-  It runs after the hook, not beside it, so two test runs don't
-  compete in one worktree. It doesn't run when HEAD is still the
-  commit step 2.1 checked (nothing fixed, folded or
+  It runs after the hook, not beside it, so two test runs don't compete
+  in one worktree, or take each other's ports. It doesn't run when HEAD
+  is still the commit step 2.1 checked (nothing fixed, folded or
   rebased): the PR gives step 2.1's results. Nor on the docs fast
   path, where `make conform` runs nothing and coverage is skipped (the
   review table). The PR waits for the agent to come back green, as it

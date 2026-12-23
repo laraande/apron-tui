@@ -71,7 +71,8 @@ comment. Only the maintainer moves an issue into Ready.
 ## Scheduling: what is worked next
 
 - **Bugs** first, in the order `fix-session` lists them (its step 1:
-  by severity, with the hold until M3 ends), unless one waits on a slice.
+  by severity, with the hold until M3 ends for low ones outside a
+  batch), unless one waits on a slice.
 - **Planned work** follows `docs/PLAN.md`: one increment at a time, the
   next starting when the last is merged. Before a sliced increment
   starts, the maintainer agrees its slice list (CLAUDE.md, "Milestones

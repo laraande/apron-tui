@@ -270,5 +270,7 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   the next cost review that uses a run's figure.
 - **`make conform` can lose its ports twice in a row.** In the
   fix-debug-quoted-secret run another bind took a port in the first try
-  and in the one retry, so the run went red; a rerun passed (hits: 1).
-  Parked: a rerun is enough; un-parks on a second hit.
+  and in the one retry, so the run went red; a rerun passed. In #600 it
+  ran beside `go test ./...`, whose servers took the ports (hits: 2).
+  Parked: the rule never to run the two together (docs/CONFORMANCE.md)
+  covers the second; un-parks on a hit with no other test running.

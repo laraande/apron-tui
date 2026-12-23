@@ -119,6 +119,10 @@ driver binds it: the driver then stops with "address already in use"
 before its `servers:` line, and the test runs that mode once more on
 new ports, logging the first run's output. The `uv run` forms above
 still use 38765–38767 unless given `--listen`.
+So never run `make conform` beside `go test ./...`: the tests start many
+servers on free ports, and took the driver's while #600 was checked. Run
+one after the other.
+
 The adapter's own flags: `--paste`; `--bin PATH`, which drives an `apron-tui`
 you built yourself (for example with `-race`) instead of building one; and
 `--rp-id`.
