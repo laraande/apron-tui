@@ -40,7 +40,7 @@ func TestCommandTableRuns(t *testing.T) {
 			seen[w] = r.act
 		}
 	}
-	for _, w := range []string{"/motd", "/members", "/log", "/server", "/readx", "/"} {
+	for _, w := range []string{"/motd", "/members", "/server", "/readx", "/"} {
 		if commandRow(w) != nil {
 			t.Errorf("%s has a row that runs", w)
 		}
@@ -133,6 +133,7 @@ func TestCommandFallbackWalk(t *testing.T) {
 	want := map[string]fallback{
 		"/add-server": fallNone, "/keys": fallNone, "/mouse": fallNone, "/nick": fallNone,
 		"/quit": fallNone, "/read": fallNone, "/reconnect": fallNone,
+		"/log":    fallNone,
 		"/create": fallRooms, "/create-private": fallRooms, "/invite": fallRooms, "/thread": fallRooms,
 		"/join": fallRooms, "/leave": fallRooms, "/remove": fallRooms,
 		"/rename": fallRooms, "/topic": fallRooms,

@@ -66,6 +66,20 @@ func (m *Shell) openServer() {
 	m.clearNote(i) // slice M2.4e2, B6
 }
 
+// logCommandLine is /log (slice M3.10b, B8, B10): a local command, never sent
+// (N116). It opens the panel as F3 does, saved to the input history and the
+// draft cleared; Esc goes back to the input. With a word after it, it says
+// it takes none, and the draft is kept.
+func (m *Shell) logCommandLine(text string, f []string) tea.Cmd {
+	if len(f) != 1 {
+		return m.say("/log takes nothing after it", stWarn)
+	}
+	m.remember(text)
+	m.draft, m.back, m.inTop = nil, 0, 0
+	m.openServer()
+	return nil
+}
+
 // barServer is the server the status bar shows: the panel's while it is
 // open (B3), else the current one.
 func (m *Shell) barServer() *server {

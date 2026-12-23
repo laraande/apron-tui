@@ -3421,7 +3421,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
-| Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
+| Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor, `/log` | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
 | Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+Y`, `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
 | View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view, `o` the `o` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close`, or for `o` `Enter go · y copy · q close` on an Apron link Enter follows (slice M3.10a3), `Enter open · y copy · q close` on a link Enter opens here and else `Enter copy · q close` (`q close` where that has no room; slice M3.10a2); nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
@@ -3497,7 +3497,7 @@ A test walks the binding table and fails if an action has only extras.
 | Pause notifications | `p` in the Preferences (D§8.14) | - |
 | Mute a room | `m` in the sidebar cursor (D§8.4), `/mute`, `/unmute` | - |
 | Your status | `s` on a server's heading in the sidebar cursor (D§8.4), `/status` | - |
-| Server panel | `S` in selection mode and in the sidebar cursor; in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
+| Server panel | `S` in selection mode and in the sidebar cursor, `/log` (slice M3.10b); in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
 | Copy a link | `L` in selection mode, on a message or a row of yours about one, and in the sidebar cursor, on a room, a thread or a server's heading (D§8.6, D§8.4, slice M3.10b) | - |
 | Copy | `y` in selection mode, on a selected message, notice or row of yours (D§8.6, slice M3.10a1) | - |
 | View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6); in it `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll | In it `PgUp`/`PgDn` |
@@ -4162,6 +4162,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/mute [time]`, `/unmute` | `status {room_id, mute}` (§4.5.3) for the room or thread in view, on the `m` menu's path (slice M3.1b3, B7-B9): `muting #general on <server>…`. The time is a positive whole number of seconds (`90`) or of hours and minutes (`30m`, `2h`, `1h30m`); none mutes until unmuted; anything else says `/mute [30m, 2h or seconds]`, the draft kept. In a thread muted with its room (N104) `/unmute` unmutes the room, and `/mute` says `<thread> is muted with <room>: /unmute unmutes the room`, nothing sent. `/unmute` of a room that is not muted says `<room> is not muted; nothing sent`, the line saved. With no room in the pane: `no room here: p in Preferences pauses every server`. | `status` | As `/status` (B10). A request of the same kind that waits: `<server>: asking…`, nothing sent, the draft kept and not saved (B11). |
 | `/members`, `/set return cr\|lf` | Local; `/set return` is local, and every other `/set` line goes to the server as a `command` (N116; slice M3.1b2, B12). Its usage warning is `/set return cr\|lf`. | - | - |
 | `/keys` | Local: opens the help overlay (D§8.2; slice M3.1b2, B11). Saved to the input history, the draft cleared. With anything after it, `/keys takes nothing after it`, the draft kept. | - | **Never sent as a `command`**: so a server's own `/keys` cannot be reached from the input; `//keys` sends a message. |
+| `/log` | Local: opens the server panel on the current room's server, else the first, as `F3` does (D§8.13; slice M3.10b, brief docs/briefs/M3.10b.md, B8 to B10). Saved to the input history, the draft cleared; `Esc` goes back to the input. With anything after it, `/log takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, whatever the server's capabilities (N116): so a server's own `/log` cannot be reached from the input; `//log` sends a message. `/server` stays the server's (D§8.15). |
 | `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
 | `/mouse` | Local: what `Ctrl+Y` does, mouse capture off or on until apron-tui quits, with a notice (D§8.1; slice M2.4g, brief docs/briefs/M2.4g.md) | - | **Never sent as a `command`**, now or after M3 (N116): so a server's own `/mouse` cannot be reached from the input; `//mouse` sends a message. It is saved to the input history, the draft cleared. With anything after it, it says `/mouse takes nothing after it`, the draft kept. |
 | `/reconnect` | Local: what `Ctrl+T` does, every server that waits to reconnect connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
@@ -4173,7 +4174,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 
 The commands the client runs itself in this table, so far `/read`,
 `/set return`, `/mouse`, `/reconnect`, `/add-server`, `/keys`, `/quit`,
-`/nick`, and `/status`, `/mute` and `/unmute` unless the server's
+`/log`, `/nick`, and `/status`, `/mute` and `/unmute` unless the server's
 frame is known to lack `status` and the server has `command` (B10),
 and `/leave`, `/join`, `/create`, `/create-private`, `/rename`,
 `/topic`, `/invite`, `/remove` and `/thread` unless the frame is known
@@ -4190,7 +4191,10 @@ the server as a `command` is not checked this way: it keeps its line
 breaks, and loses only the spaces and line breaks at its end (slice
 M3.1b2, B4; N144). The names of the table's other rows go to the server
 as a `command` until their slices make them local:
-`/members` and `/log` (B14; `/server` stays the server's, D§8.15;
+`/members` (B14). `/log` is local from slice M3.10b and opens the server panel
+(D§8.13); it is never sent, `/log` with anything after it says `/log takes
+nothing after it` and keeps the draft, and `//log` sends a message
+(`/server` stays the server's, D§8.15;
 `/leave` is local from slice M3.1d2, `/join` from slice M3.1d3,
 `/create` and `/create-private` from slice M3.2a2, `/rename` and
 `/topic` from slice M3.2a3, `/invite` and `/remove` from slice
@@ -4205,8 +4209,8 @@ with `command` it goes to the server, which lists its own.
 **Commands from a server.** The tables above are for what the user
 types. A command that comes from a server, as a button of an `actions`
 embed (C.3), never runs a client-side command (such as `/add-server`,
-`/set return`, `/read`, `/reconnect`, `/mouse` or `/upload`): it goes to the
-server as a `command` request, where it reaches the server's own
+`/set return`, `/read`, `/reconnect`, `/mouse`, `/log` or `/upload`): it goes
+to the server as a `command` request, where it reaches the server's own
 command of that name. One
 that matches a spec request (`/join`, `/leave`, ...) still goes as that
 request (C.3, §4.1). No code handles `actions` embeds before M3/M4;
@@ -4692,9 +4696,9 @@ the connection dropped, or why. The details are settled on the M2.4
 mockup; this is what it must cover.
 
 - **One overlay per server**, opened by a key (`F3` anywhere, `S` in
-  selection mode and the sidebar cursor; a `/log` command can
-  open it too (never a local `/server`, D§8.15) from M3, added then to
-  the local commands of D§8.7).
+  selection mode and the sidebar cursor; `/log` opens it too, on the
+  current room's server, else the first (never a local `/server`,
+  D§8.15); slice M3.10b, `docs/briefs/M3.10b.md`; D§8.7).
   Its top shows the server: address (without its
   query, which may carry a secret, as in `debug.log`, D§9.6; the CLI's
   lines and the UI's ws:// questions show it so too, and a command

@@ -1170,9 +1170,10 @@ A line that starts with `/` is a command (not while you edit a message: see
 <address>` ([Adding a server](#adding-a-server)), `/read` and `/read all`
 ([Unread messages](#unread-messages)), `/reconnect` (as `Ctrl+T`: [Other
 keys](#other-keys)), `/mouse` (as `Ctrl+Y`: [Mouse](#mouse)), `/keys` (the
-help, as `?` or `F1`), `/quit` (as `Ctrl+C`, with its question when messages
-are unsent), `/nick` ([Your name](#your-name-nick)), `/status`, `/mute` and
-`/unmute` ([Notifications and status](#notifications-and-status); on a server
+help, as `?` or `F1`), `/log` (opens the [server panel](#server-panel-f3), as
+`F3`), `/quit` (as `Ctrl+C`, with its question when messages are unsent),
+`/nick` ([Your name](#your-name-nick)), `/status`, `/mute` and `/unmute`
+([Notifications and status](#notifications-and-status); on a server
 whose server frame lists no `status` but that takes commands, these three go
 to the server as commands instead), `/join`, `/leave`, `/create`,
 `/create-private`, `/thread`, `/rename`, `/topic`, `/invite` and `/remove`
@@ -1303,14 +1304,14 @@ then nothing is asked until the server offers them again, and a dim `asking
 an earlier connection is shown (shown alone, as for `/emb`, `Enter` sends the
 line as typed).
 
-A server command whose first word is one apron-tui always runs itself
-(`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`, `/nick`),
+A server command whose first word is one apron-tui always runs itself (`/keys`,
+`/log`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`, `/nick`),
 `/upload`, `/notify` or `/set return` is not listed; `/help`, `/status`,
-`/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/thread`,
-`/leave`, `/rename`, `/topic`, `/invite` and `/remove` show once, as
-apron-tui's; other forms, such as `/set` and `/help topics`, are listed. A
-name with characters that cannot be typed safely is marked `[≈]` (`[~=]` with
-`--ascii`) and `Enter` on it inserts nothing.
+`/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/thread`, `/leave`,
+`/rename`, `/topic`, `/invite` and `/remove` show once, as apron-tui's; other
+forms, such as `/set` and `/help topics`, are listed. A name with characters
+that cannot be typed safely is marked `[≈]` (`[~=]` with `--ascii`) and `Enter`
+on it inserts nothing.
 
 `Enter` on the start of a listed name (`/emb`) puts the whole name in the
 draft and sends nothing; the name in full sends it, unless it also starts one
@@ -1522,26 +1523,29 @@ a restart. `Esc` or `q` closes it.
 
 `F3` (or `S` in selection mode and the sidebar cursor; not over the help, the
 Preferences, the switcher, the input history, a y/N question or a menu) shows
-one server: its address (without the query), title, description when the
-server sends one with text to show (its markdown drawn as in a message; an
-HTML tag shows as its text), protocol and state, and since when it is live,
-the account you are signed in with (`token · @you`, `guest · @you`, or `guest
-· @you · new each connection` for a guest the server gave no token; `signed
-out`, or `not yet` until you are signed in; never a token), the server's
-capabilities, and the server's state directory (`servers/<key>/`: its account
-and saved state; its logs are in `logs/<key>/`); then its log, newest last,
-each line with its local time: connecting, the server's answer, whom you are
-signed in as, the room list, live, and after a reconnect how long it took; why
-a connection ended, in the same words as `--debug`'s `debug.log` (`the server
-closed the connection (1012 service restart …)` for a restart, `connection
-lost (reset)` for a drop) and when the next try comes; a sign-out or
-disconnect and why; a change of account, and a guest's new identity on a new
-connection; the capabilities the server added or removed; warnings; a room
-whose history could not be recovered; the server's notices without a room; its
-errors, `server error: <message>`; and each command sent to the server once it
-ends, with its room and how it ended (`#general › /kick @bob — Only moderators
-can kick`), and under it the first 3 lines of the server's private answer that
-came while it waited (the answer still shows in its room).
+one server (`/log` in the input opens it too, on the current room's server;
+`Esc` goes back to typing; `/log` with anything after it is refused, and is
+never sent to the server, while `/server` goes to the server as before): its
+address (without the query), title, description when the server sends one with
+text to show (its markdown drawn as in a message; an HTML tag shows as its
+text), protocol and state, and since when it is live, the account you are signed
+in with (`token · @you`, `guest · @you`, or `guest · @you · new each connection`
+for a guest the server gave no token; `signed out`, or `not yet` until you are
+signed in; never a token), the server's capabilities, and the server's state
+directory (`servers/<key>/`: its account and saved state; its logs are in
+`logs/<key>/`); then its log, newest last, each line with its local time:
+connecting, the server's answer, whom you are signed in as, the room list, live,
+and after a reconnect how long it took; why a connection ended, in the same
+words as `--debug`'s `debug.log` (`the server closed the connection (1012
+service restart …)` for a restart, `connection lost (reset)` for a drop) and
+when the next try comes; a sign-out or disconnect and why; a change of account,
+and a guest's new identity on a new connection; the capabilities the server
+added or removed; warnings; a room whose history could not be recovered; the
+server's notices without a room; its errors, `server error: <message>`; and each
+command sent to the server once it ends, with its room and how it ended
+(`#general › /kick @bob — Only moderators can kick`), and under it the first 3
+lines of the server's private answer that came while it waited (the answer still
+shows in its room).
 
 The log keeps a server's last 500 lines while apron-tui runs, in memory only.
 It opens on the server of the sidebar cursor's row, else the current room's,

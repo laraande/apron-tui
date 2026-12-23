@@ -162,7 +162,7 @@ func TestHelpFilter(t *testing.T) {
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "Edit your message", "Delete your message", "Move a message", "Start a thread from the message", "React to the message", "This help",
 			"Preferences", "Server panel", "Reply to the message", "Copy the text", "Copy a link", "View as plain text", "List the links", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Copy a link", "Edit config.toml, then apply it",
-			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "This help, or server's", "Mute or unmute this room", "Your status, on a server's heading", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
+			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "This help, or server's", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
 			"Sign in to the server at <address>", "Quit"}},
 		{"add-server", []string{"Sign in to the server at <address>"}},
 		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
@@ -184,6 +184,8 @@ func TestHelpFilter(t *testing.T) {
 		{"/unmute", []string{"Mute or unmute this room"}},
 		{"/status", []string{"Your status, on a server's heading"}},
 		{"/nick", []string{"Set your name: /nick <name>"}},
+		// /log (slice M3.10b, B8).
+		{"/log", []string{"Server panel"}},
 		{"pgup", []string{"Page up"}},
 		{"f2", []string{"Preferences"}},
 		{"f3", []string{"Server panel"}},
