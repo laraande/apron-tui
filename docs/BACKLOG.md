@@ -619,6 +619,28 @@ lost data, a crash or a stall: the §9.10 list).
   with both IDs, and two different accounts with one name, still told
   apart.
 
+### Steady typing goes over a server's typing limit
+
+- **Kind:** bug
+- **What goes wrong:** while you write a message, the server posts a
+  private notice in the room: "Typing updates are limited to 10 per
+  minute, so others may not see you typing for a moment." apron-tui
+  sends a start at most every 6 s while the text changes (`typingAgain`,
+  `internal/client/typingsend.go`), so 10 a minute, and a stop when the
+  draft ends. A draft cleared and started again sends a stop and a start
+  each time, with no limit of its own.
+- **Where seen:** 2026-12-23, on the public demo server, writing one
+  reply. Likely, from the code and the notice's text; `reads.log` has no
+  typing lines, and how the server counts is not known.
+- **Severity:** low: a notice you did nothing to cause, and others may
+  not see you typing for a moment. Any long message can bring it.
+- **Fix:** fix lane (fix-brief): send less often, with a longer time in
+  each start: for example `typing: 15`, again after 12 s, is 5 a minute.
+  Also limit the starts in any minute, so that clearing and retyping
+  stays under 10 with the stops. If a stop is lost, others see you
+  typing for up to 15 s instead of 8. Changes B1 to B3 and B7 of
+  docs/briefs/M3.9b2.md, and docs/DESIGN.md §8.9 "Send typing".
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1802,6 +1824,31 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   whose `server` is no address is refused with the reason; a test checks
   that the token is in no log, notice or history; docs/COMMANDS.md says
   so.
+
+### Show the title of a `#room_id` you have not joined, and follow it
+
+- **Kind:** feature
+- **What:** M3.10b shows a room's title after its `#room_id` in message
+  text only when the room or thread is in your sidebar. Any other stays
+  a bare ID, often a long number, with nothing to say that it is a room.
+  Asked 2026-12-23, after another user pointed to a thread that way on
+  the public demo server. A `#room_id` names a room as an Apron link
+  does (spec A.4), on the server the message is on, but the `o` view
+  lists only the links.
+- **Proposal:** when the client already holds the title, as for the
+  rooms the switcher lists as not joined, show it as M3.10b does. The
+  `o` view lists each `#room_id` it knows as a room, and `Enter` does
+  what it does on an Apron link to that room (docs/DESIGN.md §9.3): it
+  goes to a room you are in, else it copies and says why; it never
+  joins. To decide at the start: whether to ask the server about an
+  unknown ID (until it confirms one, it is not styled as a room), and
+  what `Enter` copies, the ID or an Apron link.
+- **Why later:** it builds on M3.10b (`#room_id` with its title) and on
+  M3.10a3 (Apron links in the `o` view).
+- **Done when:** a `#room_id` of a listed room you have not joined shows
+  its title; an unknown one stays as written; `o` lists a known one and
+  `Enter` on it acts as on an Apron link to the same room; docs/GUIDE.md
+  says so.
 
 ## When the phone can reach the Pi
 
