@@ -1859,6 +1859,61 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   `Enter` on it acts as on an Apron link to the same room; docs/GUIDE.md
   says so.
 
+### Show an Apron link in a message as a short label
+
+- **Kind:** enhancement
+- **What:** an Apron link (spec A.4) in a message is drawn as its whole
+  address: a server, a room ID and a message ID, often more than 100
+  characters, and several rows on a phone. Only the `o` view says where
+  it leads. The web client draws a chip, `Message in #ops`. Asked
+  2026-12-23, after the first links copied with `L` (M3.10b).
+- **Proposal:** where the link leads to a room or thread in your sidebar,
+  draw `↗ Message in #ops`, or `↗ #ops` for a link to a room, in the link
+  color, from the lookup the `o` view uses (docs/DESIGN.md §9.3). Any
+  other link stays as written: a server not listed, a room you are not
+  in, a link with a token, one that can't be read. `y`, `v` and `o` keep
+  the address. To decide at the start, on a mockup:
+  - §9.3 says that what is shown is what is opened or copied. A label is
+    an exception, and only for links that this client itself follows.
+  - The terminal can't open a label with a ⌘-click, unless "Clickable
+    URLs in the pane" covers it.
+  - Whether a label names the server when it is not the message's own.
+  - What a link with a text of its own shows (markdown), so that the
+    text can't pass for a label.
+- **When:** docs/PLAN.md puts it after "Open a link in the browser of
+  the device you are looking from" and before M3.12. Best built with
+  "Show the title of a `#room_id` you have not joined, and follow it",
+  which draws rooms in text the same way.
+- **Done when:** a link to a room in the sidebar, and to a message in it,
+  shows its label, and follows a rename; every other link is drawn as
+  written; `y`, `v` and `o` give the address; a hostile room title can't
+  break out of the label; docs/GUIDE.md and DESIGN §9.3 say so.
+
+### Quote the message an Apron link leads to
+
+- **Kind:** feature
+- **What:** a link to a message doesn't say what the message is about.
+  The web client shows a card under the text, with the room, the author,
+  the time and the message. Asked 2026-12-23, with the entry above.
+- **Proposal:** under the message, a dim quote of two rows: `#ops › Bob ·
+  Sat Dec 19 13:31`, then the first line of the text. Only for a message
+  the client already holds, in a room you are in; otherwise no quote.
+  Nothing is asked of the server, and a quote has no quote of its own. To
+  decide at the start, on a mockup: whether to ask the server for a
+  message not held (a `history` page at its ID, spec 4.3), how many
+  quotes one message may have, and whether their rows count towards the
+  30 that fold it.
+- **When:** docs/PLAN.md puts it right after M3.12a, whose file card sets
+  the look of a card. The card for web links is M4's (docs/DESIGN.md
+  §8.10, "other": title, description and site name as the server sends
+  them, today the bare `[link]`). When M3.12a starts, ask whether that
+  card moves there with it, so that one design covers both. It shows the
+  host from the address itself, since the title is only what the server
+  says.
+- **Done when:** a link to a held message shows its quote, which follows
+  an edit and a delete; one not held shows none and sends nothing; the
+  quoted text and names are sanitized; docs/GUIDE.md says so.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
