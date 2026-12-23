@@ -83,8 +83,8 @@ func (m *Shell) typingWords(who []client.Typist, idx *client.PeopleIndex, p *pan
 
 // typistName is how typist k of who is named (B2): the name, or in its
 // place the ID where nothing visible is left of the name, where it starts
-// with ~, @ or #, and where another user has its collision key: a person of
-// the people index or another typist, as their name or their user_id, or one
+// with ~, @ or #, and where another user has its collision key: a user of
+// the people index (a person or a sender) or another typist, as their name or their user_id, or one
 // the pane p tells apart (nameOwned). N187: the ID alone, where §3.3.1 has
 // `Name (@user_id)`. An ID that message text would mark is marked, and so
 // is one the index does not hold that looks like one it does, or like

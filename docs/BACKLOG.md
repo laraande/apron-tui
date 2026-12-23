@@ -341,36 +341,6 @@ lost data, a crash or a stall: the §9.10 list).
   brings an own room admit it with no relist; a test that a join and a
   watch past the flag send no `room_list` for a room the listing never named.
 
-### A mention's name ignores a user the people index knows only as a sender
-
-- **Kind:** bug
-- **What goes wrong:** message text adds ` (Name)` after a mention only when
-  no other user has the name's collision key (S-M1). The check counts the
-  index's people (`PeopleIndex.NameShared`, from `twins` and `ids`) and the
-  pane's authors, but not the senders the index keeps names for without a
-  member list (`extra`), by their names or `user_id`s. So in a room with no
-  member list, mallory and eve both named Alice and both senders there, a
-  message in another pane that lists mallory draws `@mallory (Alice)` while
-  eve has not posted in that pane. The status bar's typing part has the same
-  gap (`PeopleIndex.NameTaken`, slice M3.9b1; NOTES N187): there mallory shows
-  as `Alice is typing…`. So do the texts of `/invite` and `/remove`
-  (`PeopleIndex.Twin`): of a mallory who is in a member list they say
-  `adding Alice to #ops…`, with no `(@mallory)`.
-- **Where seen:** the code review of M3.3a3 (2026-12-20), by reading
-  the code; not seen in use. The typing part: the code reviews of M3.9b1
-  (2026-12-22), by reading the code.
-- **Severity:** low: needs two senders with one name, no member list,
-  and a pane where only one of them wrote; the author line still tells
-  them apart.
-- **Fix:** fix lane: count the collision keys of `extra`'s names and
-  `user_id`s (the users the index holds no person for) in the build, beside
-  `twins` and `ids`, and have `taken` read them too; for each of
-  `NameShared`, `NameTaken` and `Twin` (a mention, the typing part, the
-  `/invite` and `/remove` texts), a test where the other Alice is a sender
-  only. The build's cost grows by one key per such
-  sender (DESIGN §4.6), which M3.3a3's brief left to the user (its Stop and
-  ask).
-
 ### A link whose label is an image misjudges a mention beside it
 
 - **Kind:** bug
