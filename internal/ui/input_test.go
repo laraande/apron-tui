@@ -68,7 +68,7 @@ func inputShell(o Options, w, h int) (*Shell, *outbox) {
 		for _, e := range srv.outbox {
 			if e.Key == key {
 				if st, ok := s.states[key]; ok {
-					e.State = st
+					e.State, e.OpenWrite = st, st == client.Sending
 				}
 				return e, true
 			}

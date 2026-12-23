@@ -138,7 +138,8 @@ func (m *Shell) barNotice(i int, text sanitize.Safe) {
 // lines go to the command's note (B6, B8), which the entry takes when the
 // command ends. It reports whether msg was linked. A notice that comes
 // while the command is queued, after its result, or while the room's
-// written entry is a post is not linked; at most one entry per room (or
+// written entry is a post is not linked, nor is any notice of a room in
+// roomHeld, or a roomless one under roomlessHeld; at most one entry per room (or
 // with no room) is written at a time (DESIGN §5.4, "Order"), so there is
 // at most one candidate once name writes and top-level creates, each in a
 // queue of its own, are skipped.
@@ -150,6 +151,11 @@ func (m *Shell) linkAnswer(i int, msg proto.Message) bool {
 	if msg.RoomID == "" && s.roomlessHeld {
 		// N145: a roomless command dropped at its stall may still be
 		// answered: the notice may be its, not the next command's.
+		return false
+	}
+	if _, held := s.roomHeld[msg.RoomID]; held {
+		// N145: the same for a room where x or e ended a command: nothing
+		// tells its late answer from the next command's.
 		return false
 	}
 	for _, e := range s.outbox {

@@ -1252,6 +1252,9 @@ deviations from the fixtures' profile (D§6.8).
 - `proto.Conn` keeps `pending[id] → waiter`. A frame with `id` and `result` or
   `error` resolves the waiter. A reply with an unknown `id` is logged and
   dropped.
+  A request written again under its `id` while it waits (`R` on a stalled
+  entry) keeps one waiter and may get two replies: after an error one more
+  is awaited, never more than frames written; after a result none (N198).
   The session loop also receives each resolved reply through the Conn's
   handler (`proto.ReplyHandler`), in arrival order with the notifications,
   and applies results from there: a result includes the effect of every
@@ -1622,6 +1625,9 @@ Rules:
   below, and does not mark it `MayBePosted` when each write of it was
   answered so; the wait still holds when its own user is back, also when
   the `retry_after` came after the change (fix-rename-lost-reply-words).
+  One that comes while an earlier write of the entry has no answer (`R`
+  on a stalled one) marks it `MayBePosted`, for every kind of entry
+  (fix-late-command-answer).
   Its row (agreed for M2.3b1): `rate limited — sending again in
   1m 20s · x discard`, in seconds under a minute and as a clock time
   past ten minutes (`sending again at 14:05`); `R` is not offered while
@@ -1686,7 +1692,8 @@ Rules:
     by its third `retry_after`, `R in 1m 20s`); `x` discards at once,
     without asking, and the status bar says `discarded` (`discarded; it
     may still be posted` for one written with no answer, `discarded; it
-    may have been posted` for one whose failure leaves that open, N4)
+    may have been posted` for one whose failure leaves that open, N4,
+    or a `retry_after` to one of two writes, N113)
     until the next key; `e` (edit and resend) takes the post out of the outbox and puts
     its text into the input, through `sanitize.Block` (S-M11), before
     any draft there with a line break between, so nothing is lost (a
@@ -4184,11 +4191,12 @@ and `/reconnect` (Backoff only), the sign-in (`Enter` on a signed-out row,
 `/add-server`) and the loads of a page (D§6.4; BACKLOG, "A page load after a
 closed session goes to that session").
 
-How a lost, ended or replaced session, or a change of its account, ends six
+How a lost, ended or replaced session, or a change of its account, ends seven
 waits of the UI is one list in `internal/ui/sessionwaits.go`: for each wait
 (the `/join` lines, the follow of a `/join` or a create, the create checks,
-the command list, the status and mute asks, the sign-in's follow) it says
-what each cause does, `kept` included. Other events end some of the six too,
+the command list, the status and mute asks, the sign-in's follow, the holds
+for a late command answer, N145) it says
+what each cause does, `kept` included. Other events end some of them too,
 in steps of their own, such as a server frame without `rooms` (the join's
 follow) or a first room list with no room (the sign-in's); that file's header
 names them. What else such a change ends is not in the list: a sign-out or
@@ -4794,19 +4802,21 @@ mockup; this is what it must cover.
   `failed: <words>` (warning). A failed row that waits for `R` has no
   entry yet. Local commands get none (among them `/nick`, `/keys`, and
   `/status`, `/mute`, `/unmute`, `/leave` on their local paths), nor does the
-  `apron-tui keys:` line. A `~private`
-  notice that comes while the command is written and has no result is
-  its answer (N145's interim): linked by the room (or both having none),
-  shown in its room as before, and in the log under the command's
-  line, without the sender: its first 3 lines (split at its line
-  breaks; several notices count together), then `… N more lines in
-  #general`, or `… N more lines` when a linked notice was in no room of
-  the sidebar. A linked notice with no room of the sidebar (none, or one
-  left meanwhile) is no entry of its own, and still shows in the status
-  bar. The
-  line and its answer are one entry of the 500, dropped together, and
-  keep at most 3 lines and a count while the command waits. Every server
-  string on it is drawn through `sanitize`.
+  `apron-tui keys:` line. A `~private` notice that comes while the
+  command is written and has no result is its answer (N145's interim),
+  unless a late answer of an earlier command may still come: then its
+  room, or the commands with no room, are held, at the latest until the
+  connection ends (N145 says when).
+  It is linked by the room (or both having none), shown in its room as
+  before, and in the log under the command's line, without the sender:
+  its first 3 lines (split at its line breaks; several notices count
+  together), then `… N more lines in #general`, or `… N more lines` when
+  a linked notice was in no room of the sidebar. A linked notice with no
+  room of the sidebar (none, or one left meanwhile) is no entry of its
+  own, and still shows in the status bar. The line and its answer are
+  one entry of the 500, dropped together, and keep at most 3 lines and a
+  count while the command waits. Every server string on it is drawn
+  through `sanitize`.
 - Every server-supplied string in it (the title, a close reason, a
   notice's text, an error's `message`, the capabilities) is drawn through
   `sanitize`. No token or code is ever in it, and no room's messages: the

@@ -30,7 +30,7 @@ func stalledAt(e client.OutboxEntry, now time.Time) client.OutboxEntry {
 // write: the link may have died silently.
 func stalledUnheard(e client.OutboxEntry, now time.Time) client.OutboxEntry {
 	e.State, e.Written = client.Sending, now.Add(-client.StalledAfter)
-	e.NoReply, e.Stalled = true, true
+	e.NoReply, e.Stalled, e.OpenWrite = true, true, true
 	return e
 }
 
@@ -285,18 +285,19 @@ func TestN145_NoLinkToNextAfterStallDrop(t *testing.T) {
 	}
 }
 
-// N145: a written roomless command that fails with no answer of the
-// server's (expired here) may still be answered late, as a dropped one
-// may: it holds the link, or keeps the hold, and so does a command ended
-// never written (the client's own error); the next command takes no
-// late notice as its answer.
+// N145: a roomless command that ends with a write still open on this
+// connection may be answered late, as a dropped one may: it sets the hold,
+// or keeps it, and so does one ended never written (the client's own
+// error). The end of the connection ends the hold, and one that expired,
+// written on an earlier connection, sets none and leaves one as it is.
 func TestN145_HoldKeptAfterFailure(t *testing.T) {
-	expired := func(m *Shell, key uint64, text string) {
-		c := client.Command{Text: text}
+	failed := func(m *Shell, key uint64, cause client.FailCause, open bool) {
+		c := client.Command{Text: "/x"}
 		e := client.OutboxEntry{Key: key, Method: proto.MethodCommand, Command: c, State: client.Sending}
 		m.noteCommand(0, key, c, true)
 		feed(m, outboxOf(written(e, m.clock())))
-		e.State, e.Failure, e.MayBePosted = client.Failed, &client.Failure{Cause: client.Expired}, true
+		e = written(e, m.clock())
+		e.State, e.Failure, e.MayBePosted, e.OpenWrite = client.Failed, &client.Failure{Cause: cause}, true, open
 		feed(m, outboxOf(e))
 	}
 	stalled := func(m *Shell) {
@@ -308,26 +309,34 @@ func TestN145_HoldKeptAfterFailure(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		before func(*Shell)
+		linked bool
 	}{
-		{"failed after a drop", func(m *Shell) { stalled(m); expired(m, 402, "/x") }},
-		{"failed alone", func(m *Shell) { expired(m, 402, "/x") }},
+		{"failed with a write open", func(m *Shell) { failed(m, 402, client.InvalidReply, true) }, false},
+		{"rate limited with a write open", func(m *Shell) { failed(m, 402, client.RateLimited, true) }, false},
+		{"expired", func(m *Shell) { failed(m, 402, client.Expired, false) }, true},
+		{"expired after a drop", func(m *Shell) { stalled(m); failed(m, 402, client.Expired, false) }, false},
+		{"the connection ended after a drop", func(m *Shell) {
+			stalled(m)
+			feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}}, serverMsg{0, client.StateChanged{State: client.Live}})
+		}, true},
+		{"a relist after a drop", func(m *Shell) {
+			stalled(m)
+			feed(m, serverMsg{0, client.StateChanged{State: client.Listing}}, serverMsg{0, client.StateChanged{State: client.Live}})
+		}, false},
 		{"never written after a drop", func(m *Shell) {
 			stalled(m)
 			c := client.Command{Text: "/x"}
 			m.noteCommand(0, 402, c, true)
 			feed(m, doneMsg(client.CommandDone{Key: 402, Command: c, Err: &proto.Error{Message: client.ErrNoCommands}}), outboxOf())
-		}},
+		}, false},
 	} {
-		m, _ := outShell(Options{}, 100, 30)
-		tc.before(m)
-		y := client.Command{Text: "/status-y"}
-		o := client.OutboxEntry{Key: 403, Method: proto.MethodCommand, Command: y, State: client.Sending}
-		m.noteCommand(0, 403, y, true)
-		feed(m, outboxOf(written(o, m.clock())), privateTo("", "a late answer"),
-			doneMsg(client.CommandDone{Key: 403, Command: y}), outboxOf())
-		if got := cmdEntries(m); slices.Contains(got, "  | a late answer") {
-			t.Errorf("%s: linked to the next: %q", tc.name, got)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			m, _ := outShell(Options{}, 100, 30)
+			tc.before(m)
+			if got := linksIn(t, m, 403, ""); got != tc.linked {
+				t.Errorf("linked to the next: %v, want %v: %q", got, tc.linked, cmdEntries(m))
+			}
+		})
 	}
 }
 
@@ -349,7 +358,7 @@ func TestN145_NoHoldAfterServerAnswer(t *testing.T) {
 		m.noteCommand(0, 402, c, true)
 		feed(m, outboxOf(written(e, m.clock())))
 		w := written(e, m.clock())
-		w.State, w.Failure = client.Failed, &tc.fail
+		w.State, w.Failure, w.OpenWrite = client.Failed, &tc.fail, false
 		feed(m, outboxOf(w))
 		h := client.Command{Text: "/help"}
 		o := client.OutboxEntry{Key: 403, Method: proto.MethodCommand, Command: h, State: client.Sending}
@@ -362,7 +371,7 @@ func TestN145_NoHoldAfterServerAnswer(t *testing.T) {
 	}
 }
 
-// The shell's record of entries said and dropped, and N145's hold, go
+// The shell's record of entries said and dropped, and N145's holds, go
 // with the outbox they belong to when a sign-in drops it (signed in as
 // another user, or a new session that cannot take it over): the new
 // session numbers its keys from 1 again, so an old key would hide its
@@ -398,8 +407,10 @@ func TestStalledStateGoesWithTheOutbox(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, s, _ := localShell(true)
-			// The old session: a roomless command dropped at its stall,
+			// The old session: a command of #general ended with x while
+			// written, and a roomless command dropped at its stall,
 			// listed again by an event in flight.
+			discardKick(t, m, s, 2)
 			c := client.Command{Text: "/help"}
 			e := client.OutboxEntry{Key: 3, Method: proto.MethodCommand, Command: c, State: client.Sending}
 			m.noteCommand(0, 3, c, true)
@@ -420,6 +431,10 @@ func TestStalledStateGoesWithTheOutbox(t *testing.T) {
 				doneMsg(client.CommandDone{Key: 4, Command: h}), outboxOf())
 			if got := cmdEntries(m); !slices.Contains(got, "  | the answer") {
 				t.Errorf("answer not under its line: %q", got)
+			}
+			// And one of #general takes its notice.
+			if !linksIn(t, m, 5, "general") {
+				t.Errorf("#general still held: %q", cmdEntries(m))
 			}
 		})
 	}

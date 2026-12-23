@@ -6,11 +6,11 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 )
 
-// Six waits of the UI that a change of a server's session ends
+// Seven waits of the UI that a change of a server's session ends
 // (docs/briefs/fix-session-state-ends.md), in one list: each says what
 // every cause does to it. What each state allows is gate.go's table.
 // What is none of the causes is not listed, also where it ends one of the
-// six. Among the steps of (*Shell).event that do:
+// seven. Among the steps of (*Shell).event that do:
 //   - at Live, the waiting /join lines' lookup and the ends of the two
 //     follows (joinsState, joinState, followState);
 //   - in AwaitServer, SigningIn and Listing, a relist's too, the command
@@ -22,7 +22,8 @@ import (
 //   - a room list with no room, the sign-in follow (followListed);
 //   - the answers: NotJoined (the /join lines), OutboxChanged (the join
 //     follow), CommandList, StatusResult and MuteResult (their asks);
-//     RoomThreads ends none;
+//     RoomThreads ends none; an OutboxChanged that ends a later command
+//     also ends a hold (commandDone);
 //   - at Live and at NotJoined, a waiting /join line whose room is joined
 //     by then: while its follow lasts it moves the view there (joinFind,
 //     goTo), and a move to another room ends both follows (userMoved).
@@ -75,6 +76,7 @@ func sessionWaits() []sessionWait {
 	drop, idle := noText((*Shell).dropCommandList), noText((*Shell).idleCommandList)
 	follow, checks := noText((*Shell).endJoinFollow), noText((*Shell).dropCreateChecks)
 	asks, added := noText((*Shell).endAsking), noText((*Shell).endFollowAdded)
+	holds := noText((*Shell).dropHolds)
 	return []sessionWait{
 		{"command list", [endCauses]waitEnd{
 			causeLost:           idle,
@@ -115,6 +117,16 @@ func sessionWaits() []sessionWait {
 			causeAnotherAccount: checks,
 			causeRenamed:        checks,
 			causeReplaced:       checks,
+		}},
+		// For a late answer: with the connection, no more comes (N145;
+		// fix-late-command-answer, F3, F5, F6).
+		{"late answers", [endCauses]waitEnd{
+			causeLost:           holds,
+			causeSignedOut:      holds,
+			causeClosed:         holds,
+			causeAnotherAccount: keptWait, // named on the same connection, or the last one's end dropped them
+			causeRenamed:        keptWait,
+			causeReplaced:       holds,
 		}},
 		{"/join lines", [endCauses]waitEnd{
 			causeLost:           (*Shell).loseForLive,

@@ -45,7 +45,7 @@ func denied(e client.OutboxEntry) client.OutboxEntry {
 
 // written marks e written at t.
 func written(e client.OutboxEntry, t time.Time) client.OutboxEntry {
-	e.Written = t
+	e.Written, e.OpenWrite = t, e.State == client.Sending
 	return e
 }
 

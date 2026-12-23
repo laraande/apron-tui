@@ -274,13 +274,15 @@ type server struct {
 	// their stall, that an event still lists (a session event in
 	// flight); they are said once.
 	saidDropped map[uint64]bool
-	// roomlessHeld: a roomless command was dropped at its stall, or failed
-	// after a write with no answer of the server's, and the server has
-	// answered no roomless command
-	// since; its late answer may still come, so no roomless notice is
-	// linked to a command (N145).
+	// roomlessHeld: a roomless command was dropped with a write open
+	// (OpenWrite): its late answer may still come, so no roomless notice is
+	// linked to a command until the server answers a later one or the
+	// connection ends (N145; holdLink).
 	roomlessHeld bool
-	live         bool // the connection is live
+	// roomHeld: the same for the commands of a room, by room: the Key of
+	// the newest one that x or e ended so.
+	roomHeld map[string]uint64
+	live     bool // the connection is live
 	// youID and youName are yours, from the latest sign-in: a room's
 	// people are told apart from you (N86).
 	youID, youName string

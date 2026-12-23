@@ -104,6 +104,9 @@ func endsWaits() []endsWait {
 		return fmt.Sprintf("status %v, mutes %d, bar %q", m.servers[0].askingStatus, len(m.servers[0].askingFor), noteText(m))
 	}
 	added := func(m *Shell) string { return fmt.Sprintf("following %v", m.following) }
+	held := func(m *Shell) string {
+		return fmt.Sprintf("roomless %v, rooms %d", m.servers[0].roomlessHeld, len(m.servers[0].roomHeld))
+	}
 	return []endsWait{
 		{"/join lines", "join line for Live, an ID", 0, line(client.Listing, "/join Qux", false), joins, endsWant(`lines 1, queued 0, bar "looking for #Qux…"`, map[string]string{
 			"idle":             `lines 0, queued 1, bar "joining #Qux…"`,
@@ -233,6 +236,17 @@ func endsWaits() []endsWait {
 		}, added, endsWant(`following true`, map[string]string{
 			"signed out": `following false`,
 			"closed":     `following false`,
+		})},
+		{"late answers", "late answers", 0, func(t *testing.T) *Shell {
+			m, s := outShell(Options{}, 100, 30)
+			discardKick(t, m, s, 101)
+			m.servers[0].roomlessHeld = true
+			return m
+		}, held, endsWant(`roomless false, rooms 0`, map[string]string{
+			"another sign-in":  `roomless true, rooms 1`, // its connection's end dropped them before
+			"another identity": `roomless true, rooms 1`,
+			"renamed":          `roomless true, rooms 1`,
+			"syncing":          `roomless true, rooms 1`,
 		})},
 	}
 }

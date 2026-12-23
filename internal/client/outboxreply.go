@@ -35,6 +35,9 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		return false
 	}
 	e := ob.entries[i]
+	if pe := (*proto.Error)(nil); errors.As(err, &pe) && e.answered(id) {
+		ob.dirty = true // also when the error changes nothing else
+	}
 	if err == nil {
 		if prev && e.state == Sending {
 			ob.forget = append(ob.forget, e.reqID) // its answer no longer matters
@@ -113,7 +116,8 @@ func (l *loop) replyError(i int, e *entry, prev bool, err error) bool {
 		// identity change already dealt with.
 		return false
 	case errors.Is(err, proto.ErrInvalidReply):
-		// Found by the code review: no call is left to answer it.
+		// Found by the code review: a request written once has no call left
+		// to answer it. One written twice may get its other reply (N198).
 		e.state, e.fail, e.maybe = Failed, &Failure{Cause: InvalidReply}, true
 	case !errors.As(err, &pe):
 		// Lost with the connection: the disconnect marks it.
@@ -154,8 +158,11 @@ func (l *loop) refusedAfterIdentityChange(e *entry, pe *proto.Error) {
 }
 
 // retryAfter takes a retry_after answer pe to e as not executed (N113):
-// wait, then the same id and params.
+// wait, then the same id and params. An earlier write of it with no answer
+// may have run: the entry is marked (maybe). Not by ran, which counts a
+// write that was refused and sent again by R.
 func retryAfter(e *entry, pe *proto.Error) {
+	e.maybe = e.maybe || e.mayHaveRun()
 	over := e.retries.note(MaxRetryAfters)
 	e.notRun++
 	e.state, e.retryAt = Queued, time.Now().Add(clampedWait(pe))

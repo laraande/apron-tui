@@ -381,11 +381,8 @@ func (m *Shell) saveAgain(e client.OutboxEntry, it *item) tea.Cmd {
 // may have saved, or may still save (as editRow's for a post; N4): ""
 // when it cannot have.
 func (m *Shell) saveMayHave(e client.OutboxEntry) string {
-	switch {
-	case e.State == client.Sending || e.State == client.Unconfirmed:
-		return "it may still " + m.do1(e) + ": check the message before saving again"
-	case e.MayBePosted:
-		return "it may have " + m.did(e) + ": check the message before saving again"
+	if may := m.mayWords(e); may != "" {
+		return may + ": check the message before saving again"
 	}
 	return ""
 }
