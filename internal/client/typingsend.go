@@ -7,17 +7,39 @@ import (
 )
 
 // Your own typing (§4.6; docs/DESIGN.md §8.9 "Send typing"; slice M3.9b2,
-// docs/briefs/M3.9b2.md). The UI says when the message draft changes and
-// when it ends (SetTyping); the loop keeps which room the server was told
-// of, and writes the activity notifications. Nothing is queued: a change
-// that cannot be sent is dropped, and there is no timer.
+// docs/briefs/M3.9b2.md, its times and the cap in
+// docs/briefs/fix-typing-send-limit.md). The UI says when the message draft
+// changes and when it ends (SetTyping); the loop keeps which room the server
+// was told of, and writes the activity notifications. Nothing is queued: a
+// change that cannot be sent is dropped, and there is no timer.
 
 const (
 	// typingFor is the `typing` of a start, in seconds.
-	typingFor = 8
+	typingFor = 15
 	// typingAgain is how long after a start the next change sends one.
-	typingAgain = 6 * time.Second
+	typingAgain = 12 * time.Second
+	// typingCap is how many updates, starts and stops together, go in any
+	// typingWindow. N196: a server may limit them, and the spec gives it no
+	// way to say so.
+	typingCap    = 8
+	typingWindow = time.Minute
 )
+
+// typedTimes are when the last typingCap updates were written, oldest
+// first, a zero time for one not written. They are the session's, not one
+// connection's or one account's.
+type typedTimes [typingCap]time.Time
+
+func (u *typedTimes) add(at time.Time) {
+	copy(u[:], u[1:])
+	u[typingCap-1] = at
+}
+
+// full says that a start written at now would leave no place for its own
+// stop: the last typingCap-1 updates are all within typingWindow.
+func (u *typedTimes) full(now time.Time) bool {
+	return now.Sub(u[1]) < typingWindow
+}
 
 // typingDraft is what the UI said of the message draft since the loop
 // last looked.
@@ -89,7 +111,7 @@ func (l *loop) typingSendStep() {
 	t.ends = d.ends
 	now := time.Now()
 	can := !t.dead && l.state == Live && l.server.HasCapability("activity") && l.retryLeft() == 0
-	// Forgotten, with no stop: the 8 s are over, or the connection, the
+	// Forgotten, with no stop: the 15 s are over, or the connection, the
 	// room or an id-less retry_after since the start took it (B6, B7).
 	if t.room != "" && (!can || now.Sub(t.at) >= typingFor*time.Second || !l.takesActivity(t.room) ||
 		l.retry > 0 && !l.retryAt.Before(t.at)) {
@@ -107,7 +129,9 @@ func (l *loop) typingSendStep() {
 	if t.dead || invisible || d.room == "" || d.gen != l.s.liveGen.Load() || !l.takesActivity(d.room) {
 		return
 	}
-	if t.room == d.room && now.Sub(t.at) < typingAgain {
+	// A start goes only where its stop fits too, so no stop is ever held
+	// back. A held one is dropped, and a told room stays told.
+	if t.room == d.room && now.Sub(t.at) < typingAgain || l.st.typed.full(now) {
 		return
 	}
 	if l.writeTyping(d.room, typingFor) {
@@ -123,5 +147,6 @@ func (l *loop) writeTyping(room string, seconds int) bool {
 		l.told.dead = true
 		return false
 	}
+	l.st.typed.add(time.Now())
 	return true
 }

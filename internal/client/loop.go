@@ -64,6 +64,8 @@ type sessionState struct {
 	rlog *slog.Logger
 	// over: the last Evict left the store past its budget (N38).
 	over bool
+	// typed are the times of your last typing updates (typingsend.go).
+	typed typedTimes
 	// userID is the identity of the latest sign-in; before the first, the
 	// identity of the session Adopt took the outbox of, else "".
 	userID string

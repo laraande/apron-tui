@@ -46,8 +46,8 @@ func (p *wsPeer) typingOf(user, room string, seconds float64) {
 }
 
 // TestIntegrationTypingSent is slice M3.9b2 against aprond (§4.6): another
-// user's connection gets typing 8 when a draft starts, and 0 at a clear
-// and at a room switch.
+// user's connection gets typing 15 (typingFor) when a draft starts, and 0 at
+// a clear and at a room switch.
 func TestIntegrationTypingSent(t *testing.T) {
 	// aprond gives a guest no token: the session is the admin's.
 	tokenFile := filepath.Join(t.TempDir(), "token")
@@ -103,14 +103,14 @@ func TestIntegrationTypingSent(t *testing.T) {
 	}()
 
 	x.s.SetTyping(room)
-	watcher.typingOf(you, room, 8)
+	watcher.typingOf(you, room, typingFor)
 	x.s.SetTyping("") // the draft is cleared
 	watcher.typingOf(you, room, 0)
 	x.s.SetTyping(room)
-	watcher.typingOf(you, room, 8)
+	watcher.typingOf(you, room, typingFor)
 	// Another room is current, and its draft changes.
 	x.s.SetTyping("")
 	x.s.SetTyping(second.RoomID)
 	watcher.typingOf(you, room, 0)
-	watcher.typingOf(you, second.RoomID, 8)
+	watcher.typingOf(you, second.RoomID, typingFor)
 }

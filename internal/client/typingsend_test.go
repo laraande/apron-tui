@@ -79,34 +79,35 @@ func atOnce(x *actSession, rooms ...string) {
 	synctest.Wait()
 }
 
-// C1, B1, B2: a start at the first change, again at the first change 6 s or
+// C1, B1, B2: a start at the first change, again at the first change 12 s or
 // more after it, and none in between or without one.
 func TestTypingSentStart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		x := ownStart(t)
 		x.says("a")
-		wantOwn(t, &x, "first", "a 8")
-		for range 5 {
+		wantOwn(t, &x, "first", "a 15")
+		for range 11 {
 			tick(time.Second)
 			x.says("a")
 		}
-		wantOwn(t, &x, "within 6 s")
+		wantOwn(t, &x, "within 12 s")
 		tick(time.Second - time.Millisecond)
 		x.says("a")
-		wantOwn(t, &x, "just under 6 s")
+		wantOwn(t, &x, "just under 12 s")
 		tick(time.Millisecond)
 		wantOwn(t, &x, "no timer")
 		x.says("a")
-		wantOwn(t, &x, "at 6 s", "a 8")
+		wantOwn(t, &x, "at 12 s", "a 15")
 		tick(time.Hour)
 		wantOwn(t, &x, "no change")
 		x.says("a")
-		wantOwn(t, &x, "after a pause", "a 8")
+		wantOwn(t, &x, "after a pause", "a 15")
 	})
 }
 
 // C2, B3: the draft's end sends a stop for a told room, and none where
-// nothing is told or its 8 s are over.
+// nothing is told or its 15 s are over. A minute between the cases keeps
+// them under the cap.
 func TestTypingSentStop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		x := ownStart(t)
@@ -114,21 +115,24 @@ func TestTypingSentStop(t *testing.T) {
 		wantOwn(t, &x, "nothing told")
 		x.says("a")
 		x.says("")
-		wantOwn(t, &x, "ended", "a 8", "a 0")
+		wantOwn(t, &x, "ended", "a 15", "a 0")
 		x.says("")
 		wantOwn(t, &x, "ended twice")
+		tick(time.Minute)
 		x.says("a")
-		tick(7 * time.Second)
+		tick(14 * time.Second)
 		x.says("")
-		wantOwn(t, &x, "within 8 s", "a 8", "a 0")
+		wantOwn(t, &x, "within 15 s", "a 15", "a 0")
+		tick(time.Minute)
 		x.says("a")
-		tick(8 * time.Second)
+		tick(15 * time.Second)
 		x.says("")
-		wantOwn(t, &x, "8 s over", "a 8")
+		wantOwn(t, &x, "15 s over", "a 15")
+		tick(time.Minute)
 		x.says("a")
 		x.says("")
 		x.says("b")
-		wantOwn(t, &x, "another room", "a 8", "a 0", "b 8")
+		wantOwn(t, &x, "another room", "a 15", "a 0", "b 15")
 	})
 }
 
@@ -146,14 +150,14 @@ func TestN191_InvisibleSendsNoTyping(t *testing.T) {
 		x.status("online")
 		wantOwn(t, &x, "the block ends")
 		x.says("a")
-		wantOwn(t, &x, "next change", "a 8")
+		wantOwn(t, &x, "next change", "a 15")
 		x.status("invisible")
 		wantOwn(t, &x, "the server says so", "a 0")
 		x.says("")
 		wantOwn(t, &x, "no second stop")
 		x.status("online")
 		x.says("a")
-		wantOwn(t, &x, "told again", "a 8")
+		wantOwn(t, &x, "told again", "a 15")
 		id := x.ask(StatusInvisible)
 		wantOwn(t, &x, "asked for", "a 0")
 		x.says("a")
@@ -162,7 +166,7 @@ func TestN191_InvisibleSendsNoTyping(t *testing.T) {
 		synctest.Wait()
 		wantOwn(t, &x, "refused")
 		x.says("a")
-		wantOwn(t, &x, "after the refusal", "a 8")
+		wantOwn(t, &x, "after the refusal", "a 15")
 		tick(typingFor * time.Second)
 		// Asked for while the loop is busy, before the change (found by the
 		// code review: the start went out ahead of the queued request).
@@ -182,14 +186,14 @@ func TestN191_InvisibleSendsNoTyping(t *testing.T) {
 			x.h.s.SetTyping("a")
 		})
 		synctest.Wait()
-		wantOwn(t, &x, "a change", "a 8")
+		wantOwn(t, &x, "a change", "a 15")
 		onLoop(x.h, func(*loop) {
 			x.h.s.SetStatus(StatusOnline)
 			x.h.s.SetTyping("")
 			x.h.s.SetTyping("b")
 		})
 		synctest.Wait()
-		wantOwn(t, &x, "an end and a change", "a 0", "b 8")
+		wantOwn(t, &x, "an end and a change", "a 0", "b 15")
 	})
 }
 
@@ -213,7 +217,7 @@ func TestTypingSentBlocked(t *testing.T) {
 		x.c.Reply(rl.ID, listing(roomRec("a", "120", "1")))
 		wantOwn(t, &x, "nothing kept")
 		x.says("a")
-		wantOwn(t, &x, "next change", "a 8")
+		wantOwn(t, &x, "next change", "a 15")
 	})
 	bubble(t, "no activity", func(t *testing.T) {
 		x := sendStart(t, nil, `{"apron":11,"auth":["token","guest"],"capabilities":["rooms","history"]}`,
@@ -225,7 +229,7 @@ func TestTypingSentBlocked(t *testing.T) {
 		synctest.Wait()
 		wantOwn(t, &x, "nothing kept")
 		x.says("a")
-		wantOwn(t, &x, "with it", "a 8")
+		wantOwn(t, &x, "with it", "a 15")
 	})
 	bubble(t, "rooms listed again", func(t *testing.T) {
 		x := ownStart(t)
@@ -248,7 +252,7 @@ func TestTypingSentBlocked(t *testing.T) {
 		tick(6 * time.Second)
 		wantOwn(t, &x, "the wait is over")
 		x.says("a")
-		wantOwn(t, &x, "next change", "a 8")
+		wantOwn(t, &x, "next change", "a 15")
 	})
 	bubble(t, "room not held or not joined", func(t *testing.T) {
 		x := ownStart(t)
@@ -261,13 +265,13 @@ func TestTypingSentBlocked(t *testing.T) {
 		synctest.Wait()
 		wantOwn(t, &x, "nothing kept")
 		x.says("n")
-		wantOwn(t, &x, "joined", "n 8")
+		wantOwn(t, &x, "joined", "n 15")
 	})
 	bubble(t, "a server without rooms", func(t *testing.T) {
 		x := plainStart(t)
 		x.says("g")
 		x.says("")
-		wantOwn(t, &x, "told", "g 8", "g 0")
+		wantOwn(t, &x, "told", "g 15", "g 0")
 	})
 }
 
@@ -290,12 +294,12 @@ func TestTypingSentForgotten(t *testing.T) {
 		bubble(t, name, func(t *testing.T) {
 			x := ownStart(t)
 			x.says("a")
-			wantOwn(t, &x, "told", "a 8")
+			wantOwn(t, &x, "told", "a 15")
 			event(t, &x)
 			x.says("")
 			wantOwn(t, &x, "no stop")
 			x.says("a")
-			wantOwn(t, &x, "the next change", "a 8")
+			wantOwn(t, &x, "the next change", "a 15")
 		})
 	}
 	forgets("reconnect", func(t *testing.T, x *actSession) {
@@ -339,7 +343,7 @@ func TestTypingSentForgotten(t *testing.T) {
 		x.c.Notify("user", `{"you":{"user_id":"ada2"},"old":{"user_id":"ada"}}`)
 		synctest.Wait()
 		x.says("")
-		wantOwn(t, &x, "kept", "g 8", "g 0")
+		wantOwn(t, &x, "kept", "g 15", "g 0")
 	})
 	bubble(t, "another account without rooms", func(t *testing.T) {
 		x := plainStart(t)
@@ -347,7 +351,7 @@ func TestTypingSentForgotten(t *testing.T) {
 		x.c.Notify("user", `{"you":{"user_id":"eve"}}`)
 		synctest.Wait()
 		x.says("")
-		wantOwn(t, &x, "forgotten", "g 8")
+		wantOwn(t, &x, "forgotten", "g 15")
 	})
 	t.Run("a write fails", func(t *testing.T) {
 		l := newWriteFailLoop(t)
@@ -371,6 +375,9 @@ func TestTypingSentForgotten(t *testing.T) {
 		if l.told.room != "" {
 			t.Errorf("after it: told %+v", l.told)
 		}
+		if l.st.typed != (typedTimes{}) {
+			t.Errorf("updates that were not written count: %v", l.st.typed)
+		}
 	})
 }
 
@@ -380,16 +387,16 @@ func TestTypingSentOrders(t *testing.T) {
 	bubble(t, "a change, Enter, a change, before the loop looks", func(t *testing.T) {
 		x := ownStart(t)
 		atOnce(&x, "a", "", "a")
-		wantOwn(t, &x, "nothing told", "a 8")
+		wantOwn(t, &x, "nothing told", "a 15")
 		atOnce(&x, "a", "", "a")
-		wantOwn(t, &x, "told", "a 0", "a 8")
+		wantOwn(t, &x, "told", "a 0", "a 15")
 	})
 	bubble(t, "a change in one room, another, a change there", func(t *testing.T) {
 		x := ownStart(t)
 		x.says("a")
 		ownSent(t, &x)
 		atOnce(&x, "a", "", "b")
-		wantOwn(t, &x, "moved", "a 0", "b 8")
+		wantOwn(t, &x, "moved", "a 0", "b 15")
 	})
 	bubble(t, "another room and back with no change", func(t *testing.T) {
 		x := ownStart(t)
@@ -403,7 +410,7 @@ func TestTypingSentOrders(t *testing.T) {
 		x.says("a")
 		ownSent(t, &x)
 		atOnce(&x, "", "", "a")
-		wantOwn(t, &x, "stop then start", "a 0", "a 8")
+		wantOwn(t, &x, "stop then start", "a 0", "a 15")
 	})
 	bubble(t, "a change, Enter, before the loop looks, nothing told", func(t *testing.T) {
 		x := ownStart(t)
@@ -419,12 +426,12 @@ func TestTypingSentOrders(t *testing.T) {
 		x.says("")
 		x.c.Reply(rl.ID, listing(roomRec("a", "120", "1")))
 		x.says("")
-		wantOwn(t, &x, "only the start", "a 8")
+		wantOwn(t, &x, "only the start", "a 15")
 	})
-	bubble(t, "lost and back within 8 s, Enter", func(t *testing.T) {
+	bubble(t, "lost and back within 15 s, Enter", func(t *testing.T) {
 		x := ownStart(t)
 		x.says("a")
-		wantOwn(t, &x, "told", "a 8")
+		wantOwn(t, &x, "told", "a 15")
 		x.drop(t)
 		x.again(t, ownServer, listing(roomRec("a", "120", "1")))
 		x.says("")
@@ -444,14 +451,15 @@ func TestTypingSentOrders(t *testing.T) {
 			t.Fatal(err)
 		}
 		x.says("")
-		wantOwn(t, &x, "the stop goes at Enter", "a 8", "a 0")
+		wantOwn(t, &x, "the stop goes at Enter", "a 15", "a 0")
 		noRequest(t, x.c, "message")
 	})
 }
 
 // C10, B1, B2, B3, B7: in any order of changes, ends, room moves, blocks,
-// reconnects and time.
+// reconnects and time. No more than 8 updates go in any 60 s.
 func TestTypingSentProperty(t *testing.T) {
+	most := 0 // the most updates seen within 60 s, over all seeds
 	for seed := range uint64(60) {
 		synctest.Test(t, func(t *testing.T) {
 			r := rand.New(rand.NewPCG(seed, 9))
@@ -462,6 +470,7 @@ func TestTypingSentProperty(t *testing.T) {
 			// told is the room the server's side has as typing, and at its
 			// start.
 			told := map[string]time.Time{}
+			var sent []time.Time // the updates of the last 60 s
 			var trace []string
 			for range 80 {
 				var op string
@@ -495,7 +504,7 @@ func TestTypingSentProperty(t *testing.T) {
 					synctest.Wait()
 					clear(told)
 				default:
-					d := time.Duration(r.IntN(5000)) * time.Millisecond
+					d := time.Duration(r.IntN(9000)) * time.Millisecond
 					op = "tick " + d.String()
 					tick(d)
 				}
@@ -504,16 +513,24 @@ func TestTypingSentProperty(t *testing.T) {
 				for _, f := range ownSent(t, &x) {
 					trace = append(trace, "  sent "+f)
 					frames++
+					sent = append(sent, now)
+					for now.Sub(sent[0]) >= time.Minute {
+						sent = sent[1:]
+					}
+					most = max(most, len(sent))
+					if len(sent) > 8 {
+						t.Fatalf("seed %d: %d updates in 60 s\n%s", seed, len(sent), fmt.Sprint(trace))
+					}
 					room, secs := f[:1], f[2:]
 					at, ok := told[room]
-					live := ok && now.Sub(at) < 8*time.Second
+					live := ok && now.Sub(at) < 15*time.Second
 					switch {
 					case secs == "0" && !live:
-						t.Fatalf("seed %d: stop with no start in 8 s\n%s", seed, fmt.Sprint(trace))
+						t.Fatalf("seed %d: stop with no start in 15 s\n%s", seed, fmt.Sprint(trace))
 					case secs == "0":
 						delete(told, room)
-					case ok && now.Sub(at) < 6*time.Second:
-						t.Fatalf("seed %d: start under 6 s after one\n%s", seed, fmt.Sprint(trace))
+					case ok && now.Sub(at) < 12*time.Second:
+						t.Fatalf("seed %d: start under 12 s after one\n%s", seed, fmt.Sprint(trace))
 					default:
 						told[room] = now
 					}
@@ -527,12 +544,15 @@ func TestTypingSentProperty(t *testing.T) {
 					}
 				})
 				for room, at := range told {
-					if room != cur && now.Sub(at) < 8*time.Second {
+					if room != cur && now.Sub(at) < 15*time.Second {
 						t.Fatalf("seed %d: the server still has %s typing in %s\n%v", seed, room, cur, trace)
 					}
 				}
 			}
 		})
+	}
+	if most != 8 {
+		t.Errorf("at most %d updates in 60 s over all seeds: the cap is not reached", most)
 	}
 }
 
@@ -542,7 +562,7 @@ func TestTypingSentQuiet(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		x := ownStart(t)
 		x.says("a")
-		wantOwn(t, &x, "told", "a 8")
+		wantOwn(t, &x, "told", "a 15")
 		x.h.s.SetIdle(time.Now().Add(-time.Hour), true, true)
 		synctest.Wait()
 		wantOwn(t, &x, "idle and focus out")
