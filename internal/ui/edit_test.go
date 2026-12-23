@@ -1324,16 +1324,21 @@ func TestEditSaveBasesDroppedWithTheOutbox(t *testing.T) {
 	m, _, _ := editShell(Options{}, 100, 30)
 	s := &m.servers[0]
 	s.saveBases = map[uint64]store.Message{1: {}}
+	s.homes = map[store.LogID]string{1: "ops"}
 	s.session = ended(t, s.addr)
 	next := ended(t, s.addr)
 	m.dropOtherUsers(0, Server{Address: s.addr, Session: next}, SignInOutcome{User: &proto.User{UserID: "zed"}})
 	if len(s.saveBases) != 0 {
 		t.Errorf("another user: bases %v", saveBaseKeys(m))
 	}
+	if len(s.homes) != 0 {
+		t.Errorf("another user: rooms %v", s.homes)
+	}
 
 	m, _, _ = editShell(Options{}, 100, 30)
 	s = &m.servers[0]
 	s.saveBases = map[uint64]store.Message{1: {}}
+	s.homes = map[store.LogID]string{1: "ops"}
 	s.session = ended(t, s.addr)
 	next, err := client.New(client.Config{Address: s.addr})
 	if err != nil {
@@ -1348,6 +1353,9 @@ func TestEditSaveBasesDroppedWithTheOutbox(t *testing.T) {
 	}
 	if len(s.saveBases) != 0 {
 		t.Errorf("not taken over: bases %v", saveBaseKeys(m))
+	}
+	if len(s.homes) != 0 {
+		t.Errorf("not taken over: rooms %v", s.homes)
 	}
 }
 

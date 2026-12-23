@@ -1,8 +1,9 @@
 // Package notify writes what the client itself sends to the terminal out of
 // band (docs/DESIGN.md §2): for now the OSC 52 copy, of the sign-in link
 // (docs/DESIGN.md §7.3 step 6), of what `y` copies in the UI (§8.6, slice
-// M3.10a1) and of an address in the `o` view (slice M3.10a2), and the bell (bell.go, §8.11). OSC 9 and 777, and passthrough
-// wrapping, arrive with M4.
+// M3.10a1), of an address in the `o` view (slice M3.10a2) and of a link that
+// `L` copies (slice M3.10b), and the bell (bell.go, §8.11). OSC 9 and 777,
+// and passthrough wrapping, arrive with M4.
 package notify
 
 import (
@@ -21,8 +22,8 @@ var ErrTooLarge = errors.New("too large to copy")
 // terminal, if the terminal (and any multiplexer between) passes it, for a
 // caller that writes it itself (the UI, with tea.Raw). The payload is
 // base64, so no byte of text can end the sequence. It is written only on a
-// user's action (docs/DESIGN.md §8.6): a sign-in, `y`, or Enter or `y` in
-// the `o` view.
+// user's action (docs/DESIGN.md §8.6): a sign-in, `y`, `L`, or Enter or
+// `y` in the `o` view.
 func Sequence(text string) (string, error) {
 	if len(text) > MaxCopy {
 		return "", ErrTooLarge

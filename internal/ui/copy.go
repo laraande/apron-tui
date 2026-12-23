@@ -10,6 +10,7 @@ import (
 	"github.com/laraande/apron-tui/internal/notify"
 	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // Copy the selected row's text (docs/DESIGN.md §8.6, §9.3 "Copying"; slice
@@ -79,6 +80,83 @@ func (m *Shell) copyNow(text string, viewable bool) tea.Cmd {
 	start := "copied" + m.glyphs().dash
 	said := m.say(start+"if nothing was copied, press v", stPlain)
 	m.notice.short = sanitize.Line(start + "no paste? press v")
+	return tea.Batch(tea.Raw(seq), said)
+}
+
+// linkKey is `L` (slice M3.10b, brief docs/briefs/M3.10b.md): it copies an
+// Apron link (A.4) to the room or thread under the sidebar cursor, or to
+// the server on a heading (B3), and in selection mode to the selected
+// message (B1, B2). It sends the server nothing, and works in every
+// connection state (B4). It does nothing in any other mode, and on a row
+// that is no message's and no row of yours.
+func (m *Shell) linkKey() tea.Cmd {
+	switch m.top() {
+	case modeRooms:
+		i := m.cursor.srv
+		if i < 0 || i >= len(m.servers) {
+			return nil
+		}
+		s := &m.servers[i]
+		if m.cursorHead {
+			return m.copyApron(s.addr, "", "", s.name().String())
+		}
+		row, ok := m.rowOfRef(m.cursor)
+		if !ok {
+			return nil
+		}
+		return m.copyApron(s.addr, m.cursor.id, "", m.fullName(row).String())
+	case modeSelection:
+	default:
+		return nil
+	}
+	it := m.selItem()
+	i := m.cur.srv
+	if it == nil || it.local != nil || i < 0 || i >= len(m.servers) {
+		return nil
+	}
+	var id store.LogID
+	room := m.cur.id
+	// The message of a row of yours at the bottom is not in the pane in
+	// view: it moved, its room left the sidebar (postRoom), or a sent one is
+	// not there yet. The link names its own room (A.4).
+	switch {
+	case it.out != nil && it.out.sent:
+		room = it.out.room
+	case it.out != nil && !it.out.under:
+		room = m.messageRoom(i, it.out.e)
+	}
+	switch {
+	case it.echo != nil || it.out != nil && !it.out.sent && isCommandEntry(it.out.e):
+		return m.say("a command has no link", stWarn)
+	case it.out != nil && it.out.sent:
+		id = it.out.id
+	case it.out != nil && aboutID(it.out.e) != 0:
+		id = aboutID(it.out.e)
+	case it.out != nil:
+		return m.say("not sent yet: no link", stWarn)
+	case it.notice:
+		return m.say("a notice has no link", stWarn)
+	default:
+		id = it.key.id
+	}
+	return m.copyApron(m.servers[i].addr, room, id.String(), "this message")
+}
+
+// copyApron writes the link to what, its server at addr, to the clipboard
+// and says so; where the address's query was left out (N125), in the
+// warning color and in fewer words where the bar has no room.
+func (m *Shell) copyApron(addr, room, message, what string) tea.Cmd {
+	link, dropped := writeApron(addr, room, message)
+	seq, err := notify.Sequence(link)
+	if err != nil {
+		return m.say("too large to copy", stWarn)
+	}
+	if !dropped {
+		return tea.Batch(tea.Raw(seq), m.say("copied a link to "+what, stPlain))
+	}
+	without := ", without the address's ?" + m.glyphs().ell
+	said := m.say("copied a link to "+what+without, stWarn)
+	m.notice.short = sanitize.Line("copied" + without)
 	return tea.Batch(tea.Raw(seq), said)
 }
 

@@ -120,6 +120,8 @@ const (
 	actCopy
 	// The links view (slice M3.10a2): o.
 	actLinks
+	// Copy a link (slice M3.10b): L.
+	actCopyLink
 )
 
 // scope is where a key has its binding.
@@ -387,6 +389,9 @@ var bindings = []row{
 	// Copy the text of the selected row (slice M3.10a1, B11): y, for every
 	// server.
 	{act: actCopy, name: "Copy", keys: []binding{always("y", inSelection)}, works: true, help: "Copy the text"},
+	// Copy an Apron link (A.4; slice M3.10b, B1, B3): L, to the selected
+	// message, or to the room or server under the sidebar cursor.
+	{act: actCopyLink, name: "Copy a link", keys: []binding{always("L", inSelection), always("L", inRooms)}, works: true},
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -41,6 +42,10 @@ const stateSub = 1 << 30
 type outRow struct {
 	e    client.OutboxEntry
 	sent bool
+	// id is a sent row's message_id, and room where that message is now,
+	// for `L` (M3.10b).
+	id   store.LogID
+	room string
 	// words are the header's, in style st; keys are what the row offers,
 	// for the status bar ("" for none), and short the same as letters, for
 	// a narrow one.
@@ -69,6 +74,7 @@ type sentNote struct {
 	key  itemKey
 	at   time.Time
 	id   store.LogID
+	room string // the room the message is in now (outMessage)
 	text string
 	form string // the post's format, as it was sent
 	// reply is what it replied to (M3.4a1, B9); nil for none.
@@ -92,6 +98,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 		}
 	}
 	m.pruneSaveBases(i, prev)
+	maps.DeleteFunc(s.homes, func(id store.LogID, _ string) bool { return !m.aboutMine(i, id) })
 	cmds := m.commandsFailed(i, prev)
 	cmds = append(cmds, m.movedStart(moved))
 	for _, d := range ev.Commands {
@@ -126,7 +133,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 		p := m.paneOf(ref)
 		m.seq++
 		// Keyed by its message_id: the row sorts where the message will.
-		p.sent = append(p.sent, sentNote{key: itemKey{id, m.seq, 0}, at: m.clock(), id: id, text: c.Post.Text, form: c.Post.Format,
+		p.sent = append(p.sent, sentNote{key: itemKey{id, m.seq, 0}, at: m.clock(), id: id, room: ref.id, text: c.Post.Text, form: c.Post.Format,
 			reply: m.entryReply(i, client.OutboxEntry{Key: c.Key, Post: c.Post})})
 		if len(p.sent) > maxSent {
 			p.sent = p.sent[1:]
@@ -251,6 +258,78 @@ func entryRoom(e client.OutboxEntry) string {
 		return e.Command.RoomID
 	}
 	return e.Post.RoomID
+}
+
+// aboutID is the message a save or a reaction is about; 0 for another
+// entry.
+func aboutID(e client.OutboxEntry) store.LogID {
+	switch {
+	case e.Save != nil:
+		return e.Save.Message
+	case e.React != nil:
+		return e.React.Message
+	}
+	return 0
+}
+
+// aboutMine reports whether message id of server i has a save or a reaction
+// of yours in the outbox, a save the outbox has not shown yet, or an edit
+// that is open, here or in another room's draft.
+func (m *Shell) aboutMine(i int, id store.LogID) bool {
+	s := &m.servers[i]
+	if slices.ContainsFunc(s.outbox, func(e client.OutboxEntry) bool { return aboutID(e) == id }) {
+		return true
+	}
+	for _, b := range s.saveBases {
+		if b.ID == id {
+			return true
+		}
+	}
+	if m.edit != nil && m.draftAt.srv == i && m.edit.base.ID == id {
+		return true
+	}
+	for ref, d := range m.drafts {
+		if ref.srv == i && d.edit != nil && d.edit.base.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// outMessage keeps the room that a message of server i with a row of yours
+// is in now (a sent row's in its note, another's in homes): the session
+// reports each snapshot that wins, live or from the history of a reconnect.
+// With no such row left it drops the room in homes: that one is old now.
+func (m *Shell) outMessage(i int, ev client.MessageApplied) {
+	id, err := proto.ParseLogID(ev.Message.MessageID)
+	if err != nil {
+		return // a notice
+	}
+	for ref, p := range m.panes {
+		for k := range p.sent {
+			if n := &p.sent[k]; ref.srv == i && n.id == id {
+				n.room, p.dirty = ev.Message.RoomID, true
+			}
+		}
+	}
+	s := &m.servers[i]
+	if !m.aboutMine(i, id) {
+		delete(s.homes, id)
+		return
+	}
+	if s.homes == nil {
+		s.homes = map[store.LogID]string{}
+	}
+	s.homes[id] = ev.Message.RoomID
+}
+
+// messageRoom is the room the message of e, a save or a reaction of server
+// i, is in: where it went since (homes), else where it was when you made e.
+func (m *Shell) messageRoom(i int, e client.OutboxEntry) string {
+	if room, ok := m.servers[i].homes[aboutID(e)]; ok {
+		return room
+	}
+	return entryRoom(e)
 }
 
 // entryMessage is what an entry's row draws as its text: a post as
@@ -505,7 +584,7 @@ func (p *paneData) outItems() []item {
 		p.sent = slices.DeleteFunc(p.sent, func(s sentNote) bool { return have[s.id] })
 	}
 	for _, s := range p.sent {
-		items = append(items, item{key: s.key, at: s.at, out: &outRow{sent: true, st: stFaint}, m: postMessage(s.text, s.form), reply: s.reply})
+		items = append(items, item{key: s.key, at: s.at, out: &outRow{sent: true, id: s.id, room: s.room, st: stFaint}, m: postMessage(s.text, s.form), reply: s.reply})
 	}
 	for k := range p.outs {
 		o := &p.outs[k]

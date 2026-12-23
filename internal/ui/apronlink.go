@@ -18,7 +18,8 @@ import (
 // links"; slice M3.10a3, brief docs/briefs/M3.10a3.md): what a link says
 // where it leads, and Enter going there when that is a room you are in.
 // Nothing here joins, connects, sends or signs in: an Enter that does not
-// go copies.
+// go copies. `L` writes such a link (slice M3.10b, brief
+// docs/briefs/M3.10b.md).
 
 // apronKeys is an Apron link's keys as read.
 type apronKeys struct {
@@ -106,6 +107,69 @@ func readApron(address string) (k apronKeys, ok bool) {
 	return k, true
 }
 
+// writeApron is the https form of the Apron link (A.4) to the server at
+// addr, normalized (auth.Normalize), its room and a message of it: the
+// keys in the order server, room, message, a "" one left out, as
+// application/x-www-form-urlencoded with : and / left as they are. It
+// never holds a token. N125: the address is written without its query,
+// which may hold a secret, and without the ?; dropped says it had one.
+func writeApron(addr, room, message string) (link string, dropped bool) {
+	addr, dropped = withoutQuery(addr)
+	link = "https://link.apron.chat/#server=" + apronEscape(addr)
+	if room != "" {
+		link += "&room=" + apronEscape(room)
+	}
+	if message != "" {
+		link += "&message=" + apronEscape(message)
+	}
+	return link, dropped
+}
+
+// withoutQuery is the server address addr, normalized, without its query
+// and its ?; had says it had one.
+func withoutQuery(addr string) (bare string, had bool) {
+	bare, _, had = strings.Cut(addr, "?")
+	return bare, had
+}
+
+// apronEscape is v as a value of an Apron link (A.4). QueryEscape writes
+// each % of v as %25, so a %3A or %2F in its result is an escape of its
+// own.
+func apronEscape(v string) string {
+	return strings.NewReplacer("%3A", ":", "%2F", "/").Replace(url.QueryEscape(v))
+}
+
+// apronServerOf is the listed server a link's `server` value names, of a
+// message of server home, or -1. A listed address equal to it counts
+// first. Else (N125: a copied link leaves a query out), when the value has
+// no query, a listed server whose address is the same without its own: home
+// if it is one, else the first that has room in the sidebar, else the
+// first.
+func (m *Shell) apronServerOf(addr, room string, home int) int {
+	if i := m.serverWith(addr); i >= 0 || strings.Contains(addr, "?") {
+		return i
+	}
+	first, held := -1, -1
+	for i := range m.servers {
+		if a, had := withoutQuery(m.servers[i].addr); !had || a != addr {
+			continue
+		}
+		if i == home {
+			return i
+		}
+		if first < 0 {
+			first = i
+		}
+		if held < 0 && m.roomOf(roomRef{i, room}) != nil {
+			held = i
+		}
+	}
+	if held >= 0 {
+		return held
+	}
+	return first
+}
+
 // asciiFold reports whether s is want, ASCII capitals aside: want is
 // lower-case, and no other letter folds into it.
 func asciiFold(s, want string) bool {
@@ -152,7 +216,7 @@ func (m *Shell) apronWhere(k apronKeys, home int) (apronCase, roomRef) {
 	}
 	ref := roomRef{home, k.room}
 	if k.server != "" {
-		if ref.srv = m.serverWith(k.server); ref.srv < 0 {
+		if ref.srv = m.apronServerOf(k.server, k.room, home); ref.srv < 0 {
 			return apronNotListed, ref
 		}
 	}

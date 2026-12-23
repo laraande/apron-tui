@@ -41,6 +41,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Long messages](#long-messages)
   - [Viewing a message as text](#viewing-a-message-as-text)
   - [Copying a message: `y`](#copying-a-message-y)
+  - [Copying a link: `L`](#copying-a-link-l)
   - [The links of a message: `o`](#the-links-of-a-message-o)
   - [Apron links](#apron-links)
 - [Writing](#writing)
@@ -326,7 +327,8 @@ not read (with nothing unread, on the bottom row, which can be a post of yours
 not sent yet), so `j`/`k` go on moving through messages; `→` (or `l`) goes
 back to the messages without switching; `Esc` (or `i`) goes back to typing.
 `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` scroll the messages as in selection
-mode, the `▶` staying on its room.
+mode, the `▶` staying on its room. `L` copies a link to the room under the
+`▶`, or to the server on its heading ([Copying a link](#copying-a-link-l)).
 
 When rooms are cut off, the sidebar says how many: `↑ 3 more`, `↓ 5 more`.
 Under 60 columns, with no sidebar, `←` opens the switcher, and its `Enter`
@@ -830,6 +832,35 @@ by the time you answer the question. In tmux, set `set -g set-clipboard on` in
 `~/.tmux.conf`. To copy one web address from a message, use
 [`o`](#the-links-of-a-message-o).
 
+### Copying a link: `L`
+
+`L` puts an [Apron link](#apron-links) on your clipboard. In selection mode it
+links to the selected message, in the room or thread in view, and the bar says
+`copied a link to this message`. In the [sidebar cursor](#the-sidebar-cursor)
+it links to the room or thread under the `▶` (`copied a link to #ops`), and on
+a server's heading to the server itself. apron-tui does not follow a link to a
+server alone: it says `that link names no room`.
+
+On your own row that is about a message that has an ID (just sent, an edit, a
+delete, a move, a reaction), `L` links to that message, in its own room: also
+when that room has left your sidebar, and when the message has moved since. If
+apron-tui was not told of the move, the link names the room it was in before.
+On an unsent message it says `not sent yet: no link`, on a command's line `a
+command has no link`, and on a notice `a notice has no link`; on rows about the
+room it does nothing. It works in every connection state, and sends the server
+nothing.
+
+A link looks like
+`https://link.apron.chat/#server=wss://chat.example/ws&room=general&message=…`.
+It holds the server's address and never a token. If the address has a query
+(`?…`), which may hold a secret, the link leaves it out and the bar says
+`copied a link to #ops, without the address's ?…`: whoever needs the query
+must get it from you another way.
+
+apron-tui copies through the terminal (OSC 52) and can't tell whether it
+arrived, and the link is not shown: paste it to check. In tmux, set
+`set -g set-clipboard on`. A link over 100 KiB is not copied.
+
 ### The links of a message: `o`
 
 `o` on a selected message or notice lists its links, each as a line with its
@@ -894,6 +925,12 @@ only one that names a room you are in. Its host line in the `o` list says
 no room` or `can't be read`. (An address on `link.apron.chat` written any
 other way, say with `http` or a port, shows its host as a web address does,
 but is only copied, never opened in a browser.)
+
+The server a link names is the one in your list with exactly that address.
+When there is none, and the link's address has no query (`L` leaves it out),
+it is one whose address is the same but for a query: of several, the server
+the message is on, else the first that has the room in your sidebar, else the
+first.
 
 `Enter` goes there when it leads to a room you are in, on any server in your
 list: the list closes and the room is in view with a message selected, and

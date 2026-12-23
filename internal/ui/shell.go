@@ -328,6 +328,11 @@ type server struct {
 	// one's lack of it is no move that is done (movesDone, found in the
 	// second code review).
 	discarded map[uint64]bool
+	// homes are the rooms the messages with a save or a reaction of yours
+	// went to since you made it, by message_id (outMessage, outbox.go).
+	// Kept while aboutMine names the message; one kept longer goes at the
+	// message's next event.
+	homes map[store.LogID]string
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
