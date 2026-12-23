@@ -182,7 +182,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
 | N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows`, `TestSignInOtherUserDropsPanes`, `TestN84_LeaveSentUntilListed`, `TestN84_RefusedRelistingLearnsFromMessages`, `TestN84_RefusedRelistingTracksNoJoined` | open, interim; after a refused re-listing the sidebar is unlisted, untracked and learns rooms from messages, as N62's first connection; a UI sign-in as another user drops the old user's panes (2026-12-09) |
 | N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople`, `TestN85_JoinerNameForEveryUser`, `TestN85_NullNameClears` | open, interim; clarification needed, the user raises it; the normative fixture `membership.json` step 27 expects no kept user for a live joiner, against the joiner's name this interim keeps: N150 |
-| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`, `TestN86_ViewReactorsToldApart`, `TestN86_OutboxRowsUnderKeptName`, `TestOutboxRowsToldApartFromTwin`, `TestN86_GoneRoomRowNamedByItsPane`, `TestN86_InviteNamesToldApart` | open, interim; authors from the kept user object (M2.4f1); reactors in the view overlay (M2.4f2); your outbox rows as the pane names you, a gone room's row by the pane it is drawn in (decided by the user, 2026-12-18) |
+| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`, `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`, `TestN86_ViewReactorsToldApart`, `TestN86_OutboxRowsUnderKeptName`, `TestOutboxRowsToldApartFromTwin`, `TestN86_GoneRoomRowNamedByItsPane`, `TestN86_InviteNamesToldApart`, `TestN86_AuthorNamedAsAnotherID`, `TestN86_AuthorNamedAsYourID`, `TestN86_ViewNameIsAnotherID`, `TestN86_ViewOwnIDName`, `TestN86_MentionNameIsAnotherID`, `TestN86_MentionRedrawnWhenIDOwnerAppears`, `TestN86_InviteNameIsAnotherID`, `TestN86_PeopleNamedAsAnotherID`, `TestN86_TypistNamedAsAnAuthorsID`, `TestN86_AuthorNamedAsAQuotedID`, `TestN86_OwnIDNotRepeatedInRoomName`, `TestN86_LookAlikeIDsInRoomNames`, `TestN86_LongNameKeepsID`, `TestN86_NameAndIDShareCells`, `TestN86_LongNameKeepsIDInRoomName`, `TestN86_InviteLongNameKeepsID`, `TestN86_SwitcherFindsLongNameWithID`, `TestN86_PaddedNameKeepsID`, `TestN86_PaddedNameInRoomName`, `TestN86_InvitePaddedNameKeepsID` | open, interim; a name that is another's user_id is told apart, and a long name is cut, not the ID after it (fix `fix/name-is-another-id`); authors from the kept user object (M2.4f1); reactors in the view overlay (M2.4f2); your outbox rows as the pane names you, a gone room's row by the pane it is drawn in (decided by the user, 2026-12-18) |
 | N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename), `TestN87_NewUserIDAndRemovedAccount`, `TestN87_RenameAfterNewUserID`, `TestN87_NewUserIDWithoutName`, `TestN87_YourNewUserID`, `TestN87_NewUserIDLinkedBeforeNamed`, `TestN87_PeopleIndexUnderNewestUserID` | open, interim |
 | N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
 | N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_RoomlessNoticeLogged`, `TestN89_WelcomeReplacedInLog`, `TestN89_WelcomeBarFirstConnection`, `TestN17_NoticePlacement` | open, interim |
@@ -2756,10 +2756,21 @@ outside message rows.
 
 - Question: does "know" include your own `user_id`, and users known only
   from another room?
-- Interim: yes to both. Among a server's rooms named after their people,
-  a name (by the collision key, design §9.2) held by two `user_id`s, or by
-  one of them and you, shows `Name (@user_id)`. Found by the reviews of
-  N85.
+- Interim: yes to both. A user counts by their `user_id` too, in each
+  place below: each is compared by the collision key of their shown name
+  and by that of their `user_id` (design §4.3), so a name that is another
+  user's ID, or looks like it, is told apart. A user's own ID never counts
+  against them. One shown by their ID alone does not get it added because
+  another user's name or ID looks like it, with three exceptions: an ID that
+  starts with `@` or `#` or looks like `apron-tui` is still followed by itself
+  in the pane, the view overlay and the texts of `/invite` and `/remove`; those
+  texts always add it for a person found by a name that is not exactly their ID;
+  and in the name of a room named after its people it is added when another of
+  the users compared is *shown* by the same key, as a name or as an ID in place
+  of one (`alice (@alice)` and `aIice (@aIice)`), or when it starts as an ID or
+  a room would. Among a server's rooms named after their people, a name (by the
+  collision key, design §9.2) held by two `user_id`s, or by one of them and you,
+  shows `Name (@user_id)`. Found by the reviews of N85.
 - Your own name follows a `you` notification (`YouUpdated`).
 - The message pane (M2.2d2): the authors of the room's view, the authors
   it quotes, and you count, so two authors with one name show
@@ -2786,15 +2797,36 @@ outside message rows.
   its other rows are (decided by the user, 2026-12-18).
 - The texts of `/invite` and `/remove` (M3.2a5, brief
   `docs/briefs/M3.2a5.md`, B3) name the person as the pane names an
-  author: the kept name, `Name (@user_id)` when another person of the
-  people index has its collision key or the name starts with `~`, `@` or
-  `#`, the ID as typed when the index holds no name.
+  author: the kept name, `Name (@user_id)` when another person of the people
+  index has its collision key, as their name or their `user_id`, or the name
+  starts with `~`, `@` or `#`, the ID as typed when the index holds no name.
+- The name never pushes out the ID after it: the name is cut, ending in `…`
+  (the user, 2026-12-22). An author line, a reply quote, the view overlay and
+  the name of a room named after its people: 64 cells for both, the ID up to 40
+  of them, the name the rest (the whole room name keeps its 64 cells, its end
+  cut). Padding does not hide it either: `sanitize.Ident` takes the blank U+2800
+  as white space.
+  The texts of `/invite` and `/remove`: the name 40 cells, then the ID in 20
+  with its mark, for a person given by their exact ID as for one found by name
+  (this replaces the cut of the whole to 40 cells of M3.2a5's B3).
 - Tests: `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`,
   `TestN86_PaneAuthorsToldApart`, `TestN86_AuthorsFollowRenames`,
   `TestN86_KeptNamesToldApart`, `TestN86_YouCountUnderKeptName`,
   `TestN86_ViewReactorsToldApart`, `TestN86_OutboxRowsUnderKeptName`,
   `TestOutboxRowsToldApartFromTwin`, `TestN86_GoneRoomRowNamedByItsPane`,
-  `TestN86_InviteNamesToldApart`.
+  `TestN86_InviteNamesToldApart`. A name that is another's ID:
+  `TestN86_AuthorNamedAsAnotherID`, `TestN86_AuthorNamedAsYourID`,
+  `TestN86_ViewNameIsAnotherID`, `TestN86_ViewOwnIDName`,
+  `TestN86_MentionNameIsAnotherID`,
+  `TestN86_MentionRedrawnWhenIDOwnerAppears`,
+  `TestN86_InviteNameIsAnotherID`, `TestN86_PeopleNamedAsAnotherID`,
+  `TestN86_TypistNamedAsAnAuthorsID`, `TestN86_AuthorNamedAsAQuotedID`,
+  `TestN86_OwnIDNotRepeatedInRoomName`, `TestN86_LookAlikeIDsInRoomNames`.
+  The ID after a long name: `TestN86_LongNameKeepsID`,
+  `TestN86_NameAndIDShareCells`, `TestN86_LongNameKeepsIDInRoomName`,
+  `TestN86_InviteLongNameKeepsID`, `TestN86_SwitcherFindsLongNameWithID`,
+  `TestN86_PaddedNameKeepsID`, `TestN86_PaddedNameInRoomName`,
+  `TestN86_InvitePaddedNameKeepsID`.
 
 ### N87. Another user's new `user_id` or removed account, and member lists (§3.3.3, §4.2.2)
 
