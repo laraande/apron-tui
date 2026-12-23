@@ -1,27 +1,27 @@
 {
  "date": "2026-12-22",
- "commit": "688cd8314672c0584fe5769cd4d8839954bfc7fc",
+ "commit": "c0b00ff28f360c5ff43384c3f5626184d30a94e4",
  "lines": {
   "ci": 1480,
-  "docs": 56161,
+  "docs": 56449,
   "integration": 1669,
-  "production": 47431,
+  "production": 47467,
   "testdata": 15408,
   "testinfra": 2708,
-  "tests": 113353,
+  "tests": 113922,
   "tooling": 19331,
-  "website": 18989
+  "website": 19237
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 20629,
-   "tests": 48132
+   "code": 20673,
+   "tests": 48643
   },
   {
    "path": "internal/client",
-   "code": 11643,
-   "tests": 34482
+   "code": 11640,
+   "tests": 34516
   },
   {
    "path": "cmd/apron-tui",
@@ -45,8 +45,8 @@
   },
   {
    "path": "internal/sanitize",
-   "code": 974,
-   "tests": 1224
+   "code": 969,
+   "tests": 1248
   },
   {
    "path": "internal/proto",
@@ -120,8 +120,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 2757,
- "avg_cyclo": 5.25,
+ "funcs": 2765,
+ "avg_cyclo": 5.24,
  "hot": [
   {
    "score": 106,
@@ -199,7 +199,7 @@
    "score": 54,
    "pkg": "client",
    "func": "buildPeopleIn",
-   "at": "internal/client/people.go:383"
+   "at": "internal/client/people.go:381"
   },
   {
    "score": 53,
@@ -235,7 +235,7 @@
    "score": 47,
    "pkg": "ui",
    "func": "(*Shell).layoutItems",
-   "at": "internal/ui/pane.go:648"
+   "at": "internal/ui/pane.go:663"
   },
   {
    "score": 46,
@@ -259,7 +259,7 @@
  "biggest": [
   {
    "file": "internal/ui/pane.go",
-   "lines": 1153
+   "lines": 1201
   },
   {
    "file": "cmd/apron-tui/signin.go",
