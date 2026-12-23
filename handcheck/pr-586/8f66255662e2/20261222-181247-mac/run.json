@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 586,
+  "head": "8f66255662e2922766b1c400a5261c0a2c265018",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "d90f758405a576b39c86e47c1b37f20125d6610c",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-22T18:12:47-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-edit-empty-hint.hc",
+      "sha256": "db53c0be35060b8917d4450da44e1ae813cf04e1ff9e28fb67547732e9e9c185",
+      "checks": [
+        {
+          "label": "Enter with no text says where d works, and stays in EDIT",
+          "result": "pass"
+        },
+        {
+          "label": "d in SELECT mode asks, and y deletes the message",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=586",
+  "published_by": "laraande"
+}
