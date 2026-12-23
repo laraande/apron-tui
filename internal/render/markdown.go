@@ -127,8 +127,19 @@ func (r *mdRenderer) block(n ast.Node, first, rest []span, depth int) []Line {
 	case *ast.ThematicBreak:
 		pre := fitPrefix(first, r.width)
 		count := (r.width - spansWidth(pre)) / spansWidth([]span{{r.g.rule, 0}})
+		if r.width == noWrap {
+			count = 3 // the copy's rule (M3.10a1, B5)
+		}
 		return []Line{{spans: append(clone(pre), span{strings.Repeat(r.g.rule, count), attrMark})}}
 	case *ast.FencedCodeBlock:
+		if r.width == noWrap {
+			// The copy has no fence lines (M3.10a1, B3): the block's first
+			// line takes their prefix, a list's marker.
+			if lines := r.codeLines(n, "", first, rest); len(lines) > 0 {
+				return lines
+			}
+			return []Line{blank(first, r.width)}
+		}
 		fence := "```"
 		runs := []span{{fence, attrMark | attrCode}}
 		if n.Info != nil {
@@ -137,11 +148,11 @@ func (r *mdRenderer) block(n ast.Node, first, rest []span, depth int) []Line {
 			runs = append(runs, r.o.line(string(n.Info.Value(r.src)), attrMark|attrCode)...)
 		}
 		out := wrap(runs, r.width, first, rest, charWrap)
-		out = append(out, r.codeLines(n, "", rest)...)
+		out = append(out, r.codeLines(n, "", rest, rest)...)
 		return append(out, wrap([]span{{fence, attrMark | attrCode}}, r.width, rest, rest, charWrap)...)
 	case *ast.CodeBlock:
 		// An indented code block keeps its indent: it has no fence to show.
-		lines := r.codeLines(n, "    ", rest)
+		lines := r.codeLines(n, "    ", rest, rest)
 		if len(lines) > 0 {
 			lines[0] = relead(lines[0], rest, first, r.width)
 		}
@@ -166,7 +177,9 @@ func (r *mdRenderer) block(n ast.Node, first, rest []span, depth int) []Line {
 	}
 }
 
-func (r *mdRenderer) codeLines(n ast.Node, indent string, rest []span) []Line {
+// codeLines are the lines of code block n behind indent, the first of them
+// behind the prefix first and every other behind rest.
+func (r *mdRenderer) codeLines(n ast.Node, indent string, first, rest []span) []Line {
 	var out []Line
 	lines := n.Lines()
 	for i := 0; i < lines.Len(); i++ {
@@ -178,7 +191,8 @@ func (r *mdRenderer) codeLines(n ast.Node, indent string, rest []span) []Line {
 		// A tab that the parser split keeps its remaining columns as padding.
 		line = strings.Repeat(" ", seg.Padding) + line
 		runs := append([]span{{indent, attrCode}}, r.o.block(line, attrCode)...)
-		out = append(out, wrap(runs, r.width, rest, rest, charWrap)...)
+		out = append(out, wrap(runs, r.width, first, rest, charWrap)...)
+		first = rest
 	}
 	return out
 }
@@ -257,7 +271,7 @@ func (r *mdRenderer) table(n *east.Table, first, rest []span) []Line {
 		}
 	}
 	room := avail - sepW*(cols-1)
-	if room < 2*cols {
+	if room < 2*cols || r.width == noWrap { // the copy too (M3.10a1, B4)
 		var out []Line
 		pre := first
 		for _, row := range rows {
@@ -610,6 +624,9 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		r.prev = "" // our tick comes before and after the code
 		defer func() { r.prev = "" }()
 		tick := span{"`", a | attrMark | attrCode}
+		if r.width == noWrap {
+			tick.attr |= attrTick // CopyText leaves it out (M3.10a1, B3)
+		}
 		return append(append([]span{tick}, r.o.block(codeText(n, r.src), a|attrCode)...), tick)
 	case *ast.Emphasis:
 		if n.Level >= 2 {

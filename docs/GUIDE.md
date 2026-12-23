@@ -40,6 +40,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Earlier messages and gaps](#earlier-messages-and-gaps)
   - [Long messages](#long-messages)
   - [Viewing a message as text](#viewing-a-message-as-text)
+  - [Copying a message: `y`](#copying-a-message-y)
 - [Writing](#writing)
   - [Typing and sending](#typing-and-sending)
   - [Unsent messages](#unsent-messages)
@@ -244,11 +245,13 @@ is a tap on that message.
 A tap never opens a link. apron-tui takes the mouse, so the terminal's own
 text selection does not work while it does. `Ctrl+Y` (or `/mouse` in the
 input) gives the mouse back to the terminal, to select and copy text, until
-you press it again or quit; the status bar says `mouse off · Ctrl+Y turns it
-back on`, then `mouse on`, and its hint ends with `Ctrl+Y select text`, or
-`mouse off · Ctrl+Y` while it is off (where the bar is wide enough). The view
-(`v`) and the server panel give the mouse to the terminal while they are open,
-and `Ctrl+Y` does nothing there or while a yes/no question is open.
+you press it again or quit (to copy one message, `y` is usually enough: see
+[Copying a message](#copying-a-message-y)); the status bar says `mouse off ·
+Ctrl+Y turns it back on`, then `mouse on`, and its hint ends with `Ctrl+Y
+select text`, or `mouse off · Ctrl+Y` while it is off (where the bar is wide
+enough). The view (`v`) and the server panel give the mouse to the terminal
+while they are open, and `Ctrl+Y` does nothing there or while a yes/no
+question is open.
 
 Taps and the wheel do nothing on the welcome screen, on a terminal too small,
 under a yes/no question, the help, Preferences, the room switcher, the history
@@ -269,8 +272,9 @@ connection in a run that the server answers; later ones replace it in the log.
 ### Other keys
 
 `Ctrl+C` quits (except while the Preferences' editor runs: there it goes to
-the editor; and under `/leave`'s question about a private room: there it
-answers no), `Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
+the editor; and at a yes/no question that any key but `y` answers no, which
+are those of `y`, `d`, `/invite`, `/remove` and `/leave`: there it answers
+no), `Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
 
 `/reconnect` in the input does what `Ctrl+T` does; when no server is waiting
 to reconnect it says so and keeps the line.
@@ -778,6 +782,48 @@ message is dropped meanwhile. `j`/`k`, `Space`/`b`, `g` and `G` scroll it;
 `Esc`, `q` or `v` closes it. `v` does nothing on an unsent message or on a row
 about the room (a gap, earlier messages, a failure).
 
+### Copying a message: `y`
+
+In selection mode, `y` puts the selected message's or notice's text on your
+clipboard, as the pane draws it: without the author, the time, the reply
+quote, the file and embed labels, `(edited)` or the reactions. A folded
+message is copied whole. Only the text's own line breaks count: a line the
+pane wraps is one line.
+
+The marks drawn around code are left out (the ` ``` ` lines of a code block
+and the backticks of inline code), and so is the `␛` drawn where an escape
+sequence was removed. Inside a web address both stay, so that an address the
+pane shows broken up is not copied as a whole one. The other marks are copied
+as drawn: bullets and numbers, `#`, a quote's `│`, `~~`, `<url>`, `[suspicious
+link]` and `[image: …]`. A table is one line per row, the cells separated by
+the pane's `│` with no padding. A mention is `@<user_id>` alone, and tabs are
+spaces. A message that the pane shows as written, not as markdown (one sent as
+plain text, one over 8 KiB, or one with a very large table), is copied as
+written, with its marks and ` ``` ` lines.
+
+On a message of yours that is not sent yet, or was just sent and is not back
+from the server (and on a command's line, or an edit that is being saved), `y`
+copies the text as you typed it, markdown marks included. `v` does not open on
+these rows, nor on a delete's or a move's row at the bottom of the room, so
+what `y` says there does not name it: only `copied`, or `too large to copy`.
+
+More than one line asks first in the status bar, `copy 3 lines? y/N`, because
+text pasted into a shell runs line by line. The question ignores keys for its
+first half second, so that a quick `yy` doesn't answer it (`Ctrl+C` says no at
+once); then `y` copies the text as it was when you first pressed `y`, and any
+other key says `not copied`. Text over 100 KiB is not copied (`too large to
+copy; press v`). A deleted message can't be copied, and a row with no text
+says `no text to copy`. On a gap, earlier-messages or failure row `y` does
+nothing.
+
+apron-tui copies through the terminal (OSC 52) and can't tell whether it
+arrived, so it says `copied — if nothing was copied, press v` (in a narrow
+window, `copied — no paste? press v`). If nothing was copied, press `v` and
+select the text there with your terminal. It says only `copied` when `v` would
+not open on the message any more: it is gone or deleted, or you left its room,
+by the time you answer the question. In tmux, set `set -g set-clipboard on` in
+`~/.tmux.conf`.
+
 ## Writing
 
 ### Typing and sending
@@ -810,7 +856,7 @@ and says why (`failed: …`), and the text stays.
 input instead, unless one failed or has no reply: the status bar then says `↑
 retry or discard`); on the selected row, `R` retries, `x` discards it, and `e`
 puts its text back into the input to change and send again; the status bar
-lists what the row offers.
+lists what the row offers (`y` [copies its text](#copying-a-message-y) too).
 
 After the server's session closed for good, `R` here and on a `history
 unavailable` row sends nothing and the status bar says `<server> is not signed
@@ -1368,6 +1414,8 @@ escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty input enters
 selection mode without the wait, unless `up_edits_last` is set. The other way
 round, `Esc` then a key typed quickly can arrive as `Alt` and that key: in the
 input, apron-tui takes an `Alt` key it has no use for as `Esc`, then the key.
+For [`y`](#copying-a-message-y) and the sign-in link to reach your clipboard,
+tmux needs `set -g set-clipboard on`.
 
 ### zellij
 

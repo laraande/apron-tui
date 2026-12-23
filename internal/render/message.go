@@ -82,6 +82,119 @@ func View(m Message, o Options) []Line {
 	return lines
 }
 
+// noWrap is the width CopyText renders at: at it no line is wrapped, a
+// table is one line per row, a thematic break is three rule glyphs and a
+// code block has no fence lines.
+const noWrap = 1 << 30
+
+// CopyText is the text of m as `y` copies it (docs/DESIGN.md §9.3; slice
+// M3.10a1, brief docs/briefs/M3.10a1.md, B1 to B5): the text as Body draws
+// it, without the gutter, the reply quote, the labels and "(edited)", only
+// the text's own line breaks, and without the fence lines of a code block or
+// the backticks of a code span. A mention is `@<user_id>` alone,
+// whatever m.Mentions holds. Spaces at a line's end and blank lines before
+// and after the text are left out, and so is the ␛ that stands for a
+// removed escape sequence; a ␛ the text writes itself stays
+// (Options.markEsc). Such backticks and ␛ stay where leaving them out would
+// join the text into a URL (copyLine). It is "" for a tombstone. It never
+// pads, lays out columns or draws a rule to a width, so it stays in
+// proportion to the text. Only o.ASCII matters.
+func CopyText(m Message, o Options) string {
+	if m.Deleted {
+		return ""
+	}
+	o = Options{Width: noWrap, ASCII: o.ASCII, markEsc: true}
+	var lines []string
+	for _, l := range bodyText(m.Text, m.Markdown, o, nil) {
+		lines = append(lines, strings.TrimRight(copyLine(l.spans), " "))
+	}
+	from, to := 0, len(lines)
+	for from < to && lines[from] == "" {
+		from++
+	}
+	for to > from && lines[to-1] == "" {
+		to--
+	}
+	return strings.Join(lines[from:to], "\n")
+}
+
+// copyLine is the text of spans, a line rendered for CopyText, without our
+// marks in it: a code span's backticks (attrTick) and the ␛ of removed
+// escape sequences (attrEsc). A mark stays where the line without it would
+// hold a URL (pasteURLs) that runs across it, a code span's two backticks
+// together: otherwise a look-alike host that the pane draws broken would be
+// copied whole (B3, B5). Should the line with those marks hold a URL that
+// runs across another mark, all of the line's marks stay. So no URL of the
+// copy runs across a mark that was left out, and the work is linear.
+func copyLine(spans []span) string {
+	kept := map[int]bool{}
+	text, across := joinMarks(spans, func(id int) bool { return kept[id] })
+	if len(across) == 0 {
+		return text
+	}
+	for _, id := range across {
+		kept[id] = true
+	}
+	if text, across = joinMarks(spans, func(id int) bool { return kept[id] }); len(across) > 0 {
+		text, _ = joinMarks(spans, func(int) bool { return true })
+	}
+	return text
+}
+
+// joinMarks is the text of spans with only the marks that keep takes, and
+// the marks left out that a URL of that text runs across. A mark is known
+// by a number, the same for a code span's two backticks: spans of code
+// don't nest, and none crosses a line of CopyText, so a line's backticks
+// come in pairs.
+func joinMarks(spans []span, keep func(id int) bool) (string, []int) {
+	type mark struct{ at, id int }
+	var (
+		b        strings.Builder
+		out      []mark
+		ids      int
+		tick     int
+		tickOpen bool
+	)
+	for _, s := range spans {
+		if s.attr&(attrTick|attrEsc) == 0 {
+			b.WriteString(s.text)
+			continue
+		}
+		// Two marks side by side may be one span.
+		for _, r := range s.text {
+			id := ids
+			if s.attr&attrTick != 0 && tickOpen {
+				id, tickOpen = tick, false
+			} else {
+				ids++
+				if s.attr&attrTick != 0 {
+					tick, tickOpen = id, true
+				}
+			}
+			if keep(id) {
+				b.WriteRune(r)
+			} else {
+				out = append(out, mark{b.Len(), id})
+			}
+		}
+	}
+	text := b.String()
+	if len(out) == 0 {
+		return text, nil
+	}
+	var across []int
+	for _, u := range pasteURLs(text) {
+		for len(out) > 0 && out[0].at <= u[0] {
+			out = out[1:]
+		}
+		for len(out) > 0 && out[0].at < u[1] {
+			across = append(across, out[0].id)
+			out = out[1:]
+		}
+	}
+	return text, across
+}
+
 // body is Body's lines with gutter (none for View) before each line.
 func body(m Message, o Options, gutter []span) []Line {
 	if m.Deleted {

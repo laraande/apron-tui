@@ -57,7 +57,7 @@ type viewPiece struct {
 // what follows that line is shorter than the overlay.
 func (m *Shell) openView(who bool) {
 	it := m.selItem()
-	if it == nil || it.block() {
+	if it == nil || !it.viewable() {
 		return
 	}
 	m.viewer = viewState{ref: m.cur, key: it.key}

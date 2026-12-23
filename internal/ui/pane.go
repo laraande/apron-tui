@@ -101,6 +101,10 @@ type item struct {
 // a state row or an outbox row.
 func (it *item) block() bool { return it.local != nil || it.out != nil || it.echo != nil }
 
+// viewable reports an item that `v` opens on (openView): a message or a
+// notice.
+func (it *item) viewable() bool { return !it.block() }
+
 // under reports a save's row drawn under its message (M3.5a2, B10).
 func (it *item) under() bool { return it.out != nil && it.out.under }
 

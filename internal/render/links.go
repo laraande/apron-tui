@@ -190,7 +190,34 @@ func warning(l sanitize.Link, a attr) []span {
 // `~` or `(`). Each match is drawn as sanitize.URL gives it, so a look-alike
 // host shows as punycode in every format (design §9.3); with
 // o.Placeholders, with the placeholders of what was removed added (urlText).
-var textURL = regexp.MustCompile(`\b(?:(?:https?|ftp)://|www\.)[^\s<>"'` + "`" + `]+`)
+var textURL = regexp.MustCompile(`\b(?:` + urlScheme + `|www\.)` + urlRest)
+
+// The parts of textURL that pasteURL shares: how a URL starts, and what
+// runs to its end.
+const (
+	urlScheme = `(?:https?|ftp)://`
+	urlRest   = `[^\s<>"'` + "`" + `]+`
+)
+
+// pasteURL is textURL for text that is pasted elsewhere (pasteURLs): another
+// program also takes a scheme in capitals, or right after a letter, as a
+// URL's start, and goldmark's linkify a www. right after a _, which is then
+// in the match.
+var pasteURL = regexp.MustCompile(`(?i)(?:` + urlScheme + `|(?:\b|_)www\.)` + urlRest)
+
+// pasteURLs is where the URLs of text are, by pasteURL and trimURL, as
+// [from, to).
+func pasteURLs(text string) [][2]int {
+	var out [][2]int
+	for _, m := range pasteURL.FindAllStringIndex(text, -1) {
+		from := m[0]
+		if text[from] == '_' {
+			from++ // before the URL
+		}
+		out = append(out, [2]int{from, from + trimURL(text[from:m[1]])})
+	}
+	return out
+}
 
 // urlMatch is a match of textURL, raw[from:to]. glued is one right after an
 // escape sequence whose last byte is a letter, a digit or _ (a CSI's final
@@ -298,7 +325,7 @@ func (o Options) blockAfter(prev, raw string, a attr) ([]span, string) {
 	var sp []span
 	if !o.Placeholders {
 		if s := sanitize.Block(prev + o.expand(raw)).String(); strings.HasPrefix(s, prev) {
-			sp = []span{{s[len(prev):], a}}
+			sp = o.drawn(prev+o.expand(raw), s, a, len(prev))
 		}
 	} else if ps := sanitize.BlockShownAs(prev+o.restore(raw), o.ASCII, o.source); len(ps) > 0 &&
 		!ps[0].Hole && !ps[0].Removed && strings.HasPrefix(ps[0].Text.String(), prev) {
@@ -340,9 +367,41 @@ func tailCluster(spans []span, prev string) string {
 // o.Placeholders, as sanitize.BlockShown shows it (shown).
 func (o Options) block(raw string, a attr) []span {
 	if !o.Placeholders {
-		return []span{{sanitize.Block(o.expand(raw)).String(), a}}
+		raw = o.expand(raw)
+		return o.drawn(raw, sanitize.Block(raw).String(), a, 0)
 	}
 	return shown(sanitize.BlockShownAs(o.restore(raw), o.ASCII, o.source), a, true, 0)
+}
+
+// drawn is s, sanitize.Block(raw), without its first skip bytes: in one
+// span, or with o.markEsc in one for each part between the ␛ that Block
+// left where it removed an escape sequence, and one marked attrEsc for each
+// of those. A ␛ that raw holds itself is text like any other.
+func (o Options) drawn(raw, s string, a attr, skip int) []span {
+	if !o.markEsc || !strings.Contains(s[skip:], escMark) {
+		return []span{{s[skip:], a}}
+	}
+	var out []span
+	from, at := skip, 0 // s[from:at] is text not in out yet
+	for _, p := range sanitize.BlockShown(raw, o.ASCII) {
+		switch {
+		case p.Esc:
+			if at > from {
+				out = append(out, span{s[from:at], a})
+			}
+			at += len(escMark)
+			if at > from {
+				out = append(out, span{escMark, a | attrEsc})
+				from = at
+			}
+		case !p.Removed && !p.Base:
+			at += len(p.Text.String())
+		}
+	}
+	if from < len(s) || len(out) == 0 {
+		out = append(out, span{s[from:], a})
+	}
+	return out
 }
 
 // shown is the pieces of sanitize.BlockShown's kind in spans: each

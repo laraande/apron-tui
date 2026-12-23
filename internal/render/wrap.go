@@ -37,6 +37,9 @@ type cluster struct {
 // wrap lays out runs (which may hold \n, a hard break) in width cells. The
 // first line starts with first, every other line with rest.
 func wrap(runs []span, width int, first, rest []span, mode wrapMode) []Line {
+	if width == noWrap {
+		return unwrapped(runs, first, rest)
+	}
 	var out []Line
 	pre := first
 	for i, logical := range splitLines(runs) {
@@ -47,6 +50,19 @@ func wrap(runs []span, width int, first, rest []span, mode wrapMode) []Line {
 			out = append(out, l)
 			pre = rest
 		}
+	}
+	return out
+}
+
+// unwrapped is wrap at noWrap (CopyText): one line for each of the runs'
+// own lines, never broken. It takes no grapheme clusters apart, so a span
+// of ours stays apart from the text beside it.
+func unwrapped(runs, first, rest []span) []Line {
+	var out []Line
+	pre := first
+	for _, l := range splitLines(runs) {
+		out = append(out, Line{spans: append(clone(pre), expandTabs(l)...)})
+		pre = rest
 	}
 	return out
 }

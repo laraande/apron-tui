@@ -743,7 +743,7 @@ sized, and its decisions made, at its start.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** copy | `y` in selection mode copies the message's text as drawn (DESIGN §8.6, §9.3), whole, its lines not wrapped, without the marks around code, and asks before more than one line; on an unsent row (from M2.3b2) it copies the text as typed; the 100 KiB limit | item 8 (the copy limit, for `y`) [V-S-7]; item 10 (`y` copies drawn text) [S-M10]; item 20 (OSC 52 from `y`, by hand) | in progress (m3/copy-links-view) | |
+| **a1** copy | `y` in selection mode copies the message's text as drawn (DESIGN §8.6, §9.3), whole, its lines not wrapped, without the marks around code, a table as one line per row, and asks before more than one line; on an unsent row (from M2.3b2), a sent row, a command's row and an edit's save row it copies the text as typed; the 100 KiB limit | item 8 (the copy limit, for `y`) [V-S-7]; item 10 (`y` copies drawn text) [S-M10]; item 20 (OSC 52 from `y`, by hand) | in review; brief `docs/briefs/M3.10a1.md`; closes item 8 (`y`'s limit) [V-S-7], item 10 (`y`) [S-M10], item 20 (`y`) | #588 |
 | **a2** links view | After a1. `o` opens the view of a message's links: a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies; a local browser is started when there is one (DESIGN §9.3) | item 8 (the `o` view) [V-S-7, V-UX-9]; item 10 (`o` lists what it copies) [S-M4]; item 20 (OSC 52 from `o`, by hand) | planned | |
 | **a3** Apron links | After a2. Apron links in the `o` view (spec A.4): the first `server`, a switch to a room you are in, none with `token` offers a join | item 10 (Apron links) [S-L9] | planned | |
 | **b** links | `L` copies a message link in selection mode and a room link on the sidebar cursor (spec A.4, N125); `/log`, `/server`; `#room_id` in text shows the room's title (spec A.3). No mockup | item 17 | planned | |
@@ -908,7 +908,11 @@ places lists each part.
 13. `you.user_id` changes [P-M4, P-M2]: done #35. Failed outbox: done #118 (`TestN114_OtherUserWrittenMayHaveBeenSent`, `TestOutboxGolden/other`).
 14. Account removed: own [N71]: done #35. Another user's messages → one row [N71, N74]: done #68 (`TestN74_OtherAccountRemoved`, `TestN74_RemovedAccountRows`).
 15. `room_update.left` during recovery [P-m9]: done #31.
-16. Outbox [decision 4, P-M2, UX-5, P-m8, V-UX-7, V-UX-12]: done #115 (the client) and #118 (the rows, R, x, e, the count, `no reply`: `TestOutboxGolden`, `TestOutboxKeys`, `TestOutboxCount`, `TestN113_RateLimitedRow`, `TestN115_SentRowUntilMessage`); `y` on a failed row comes with `y` copy (M3.x).
+16. Outbox [decision 4, P-M2, UX-5, P-m8, V-UX-7, V-UX-12]: done #115 (the
+    client) and #118 (the rows, R, x, e, the count, `no reply`:
+    `TestOutboxGolden`, `TestOutboxKeys`, `TestOutboxCount`,
+    `TestN113_RateLimitedRow`, `TestN115_SentRowUntilMessage`); `y` on a
+    failed row: M3.10a1 (#588).
 17. `tail --resume` prints each message once: done #33.
 18. Conformance `token.shape.latest` without the note: done #29.
 19. Works without `history` and without `rooms`: done #12, #29, #35 (client

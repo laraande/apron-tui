@@ -116,6 +116,8 @@ const (
 	actReact
 	// /thread (slice M3.7a1).
 	actThread
+	// Copy the selected row's text (slice M3.10a1): y.
+	actCopy
 )
 
 // scope is where a key has its binding.
@@ -380,6 +382,9 @@ var bindings = []row{
 	// of the room; Esc in the input drops the reply and keeps the text.
 	{act: actReply, name: "Reply", keys: []binding{always("r", inSelection)}, works: true, help: "Reply to the message"},
 	{act: actCancelReply, name: "Cancel the reply", keys: []binding{always("esc", inReply)}, works: true, help: "The text stays"},
+	// Copy the text of the selected row (slice M3.10a1, B11): y, for every
+	// server.
+	{act: actCopy, name: "Copy", keys: []binding{always("y", inSelection)}, works: true, help: "Copy the text"},
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},
