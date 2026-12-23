@@ -82,9 +82,9 @@ func (p *paneData) mentionInfo(idx *client.PeopleIndex, you, id string) render.M
 // mentionName is the name drawn after a mention of id, "" for none (B5):
 // the index's kept name, left out when nothing visible is left of it, when
 // it equals the ID as shown ignoring case, when it starts with ~, @ or #,
-// and when another user has its collision key, in the people index or
-// among the pane's authors (S-M1: where the author line would say
-// `Alice (@mallory)`, the text says `@mallory`).
+// and when another user has its collision key, as their name or their ID,
+// in the people index or among the pane's authors (S-M1: where the author
+// line would say `Alice (@mallory)`, the text says `@mallory`).
 func (p *paneData) mentionName(idx *client.PeopleIndex, id string) sanitize.Safe {
 	name := idx.NameOf(id)
 	n := sanitize.Ident(name)

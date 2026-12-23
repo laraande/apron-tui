@@ -556,3 +556,53 @@ func TestWrapPiecesMarkKeepsLine(t *testing.T) {
 		}
 	}
 }
+
+// N86 (docs/DESIGN.md §4.3): in the view overlay a name that is another
+// user's user_id is told apart: an author's from a reactor's ID, and a
+// reactor's from the author's. A reactor shown as their own ID is not.
+func TestN86_ViewNameIsAnotherID(t *testing.T) {
+	for _, tc := range []struct {
+		from, name string
+		names      map[string]string
+		head, who  string
+	}{
+		{"mallory", "alice", map[string]string{"alice": "Alice Smith"}, "alice (@mallory)  ", "👀 Alice Smith, dave"},
+		{"alice", "Alice Smith", map[string]string{"dave": "alice"}, "Alice Smith  ", "👀 Alice Smith, alice (@dave)"},
+	} {
+		v := viewOf(rec{id: at(0, 9, 15), from: tc.from, name: tc.name, text: "shipped",
+			reactions: map[string][]string{"alice": {"👀"}, "dave": {"👀"}}})
+		v.Names = tc.names
+		if tc.from == "alice" {
+			v.Names["alice"] = tc.name
+		}
+		m := paneShell(Options{}, 100, 24)
+		feed(m, serverMsg{0, v})
+		viewOn(t, m, at(0, 9, 15))
+		got := viewText(m)
+		if !strings.HasPrefix(got[0], tc.head) {
+			t.Errorf("header %q, want %q first", got[0], tc.head)
+		}
+		if last := got[len(got)-1]; last != tc.who {
+			t.Errorf("who reacted %q, want %q", last, tc.who)
+		}
+	}
+}
+
+// N86: a name that is the user's own user_id, but for its case, never
+// counts against them: the header and the reactors of the view overlay
+// show it alone.
+func TestN86_ViewOwnIDName(t *testing.T) {
+	v := viewOf(rec{id: at(0, 9, 15), from: "bo", name: "Bo", text: "shipped",
+		reactions: map[string][]string{"bo": {"👀"}, "dee": {"👀"}}})
+	v.Names = map[string]string{"bo": "Bo", "dee": "Dee"}
+	m := paneShell(Options{}, 100, 24)
+	feed(m, serverMsg{0, v})
+	viewOn(t, m, at(0, 9, 15))
+	got := viewText(m)
+	if !strings.HasPrefix(got[0], "Bo  ") {
+		t.Errorf("header %q", got[0])
+	}
+	if last := got[len(got)-1]; last != "👀 Bo, Dee" {
+		t.Errorf("who reacted %q", last)
+	}
+}

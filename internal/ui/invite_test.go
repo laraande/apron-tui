@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -693,7 +694,7 @@ func TestInviteByName(t *testing.T) {
 		add             bool
 	}{
 		{"/invite @Carol", "Carol", "adding Not Carol to #ops", true},                 // C2: the ID first
-		{"/invite @u_17", "u_17", "adding Carol to #ops", true},                       // by ID, the name shown
+		{"/invite @u_17", "u_17", "adding Carol (@u_17) to #ops", true},               // by ID; the name is another's ID (N86)
 		{"/remove @carol", "", "", false},                                             // no ID "carol", and Carol is the ID of another: the name
 		{"/invite @bob smith", "u_30", "adding Bob Smith (@u_30) to #ops", true},      // C3
 		{"/remove @BOB SMITH", "u_30", "removing Bob Smith (@u_30) from #ops", false}, // C1
@@ -1760,7 +1761,8 @@ func TestInviteQuestionLaterDifference(t *testing.T) {
 
 // fix-invite-look-alike-id, F5: one character that looks like three letters
 // or more, and a blank that only one of the IDs has, are look-alikes, so
-// they do not hide the plain difference after them.
+// they do not hide the plain difference after them. sanitize.Ident shows the
+// blank U+2800 as white space, and the mark says that the ID holds one.
 func TestInviteQuestionLigatureAndBlank(t *testing.T) {
 	const rest = "-on-call-rotation-"
 	for _, tc := range []struct{ name, typed, id, shown string }{
@@ -1771,12 +1773,12 @@ func TestInviteQuestionLigatureAndBlank(t *testing.T) {
 		{"㎜", "comma" + rest + "1", "co\u339ca" + rest + "2", ""},
 		{"rnrn for ㎜", "co\u339ca" + rest + "1", "cornrna" + rest + "2", "cornr…all-rotation-2 [≈]"},
 		{"six for one", "abrad\u2215s2" + rest + "1", "ab\u33af" + rest + "2", ""},
-		{"a blank in front", "alice" + rest + "1", "\u2800alice" + rest + "2", "\u2800alic…all-rotation-2 [≈]"},
-		{"a blank inside, a later one plain", "alice" + rest + "1", "al\u2800ice" + rest + "2", "al\u2800ic…all-rotation-2 [≈]"},
-		{"a blank for a space", "al ice" + rest + "1", "al\u2800ice" + rest + "2", "al\u2800ic…all-rotation-2 [≈]"},
-		{"only a blank in front", "alice", "\u2800alice", "\u2800alice [≈]"},
-		{"only a blank inside", "alice", "al\u2800ice", "al\u2800ice [≈]"},
-		{"only a blank at the end", "alice", "alice\u2800", "alice\u2800 [≈]"},
+		{"a blank in front", "alice" + rest + "1", "\u2800alice" + rest + "2", "alice…all-rotation-2 [≈]"},
+		{"a blank inside, a later one plain", "alice" + rest + "1", "al\u2800ice" + rest + "2", "al ic…all-rotation-2 [≈]"},
+		{"a blank for a space", "al ice" + rest + "1", "al\u2800ice" + rest + "2", "al ic…all-rotation-2 [≈]"},
+		{"only a blank in front", "alice", "\u2800alice", "alice [≈]"},
+		{"only a blank inside", "alice", "al\u2800ice", "al ice [≈]"},
+		{"only a blank at the end", "alice", "alice\u2800", "alice [≈]"},
 		{"only a blank less, short", "a b", "ab", "ab [≈]"},
 		{"more after a blank", "alice", "alice 2", "alice 2 [≈]"},
 	} {
@@ -2064,4 +2066,111 @@ func TestInviteQuestionHostileLongID(t *testing.T) {
 			hostile.Check(t, "waiting", noteText(m), nil)
 		}
 	}
+}
+
+// N86 (docs/DESIGN.md §4.3): the texts of /invite and /remove add the
+// user_id to a name that is another person's user_id, not to the name of
+// that person, nor to one that is the user's own ID.
+func TestN86_InviteNameIsAnotherID(t *testing.T) {
+	for _, tc := range []struct{ user, name string }{
+		{"mallory", "alice (@mallory)"}, {"alice", "Alice Smith"}, {"bo", "Bo"},
+	} {
+		for verb, wait := range map[string]string{"/invite": "adding %s to #ops…", "/remove": "removing %s from #ops…"} {
+			m, rec, _ := peopleShell(client.Person{UserID: "alice", Name: "Alice Smith"},
+				client.Person{UserID: "bo", Name: "Bo"}, client.Person{UserID: "mallory", Name: "alice"})
+			runYes(m, verb+" @"+tc.user)
+			if len(rec.rec) != 1 || rec.rec[0].user != tc.user {
+				t.Fatalf("%s @%s: writes %+v, bar %q", verb, tc.user, rec.rec, noteText(m))
+			}
+			if want := fmt.Sprintf(wait, tc.name); noteText(m) != want {
+				t.Errorf("%s @%s: waiting %q, want %q", verb, tc.user, noteText(m), want)
+			}
+		}
+	}
+}
+
+// N86 (docs/DESIGN.md §8.15, Arguments): the texts of /invite and /remove
+// show the user_id after a long name for a person given by their exact ID
+// too: the name cut to 40 cells, then the ID cut to 20 with its mark.
+func TestN86_InviteLongNameKeepsID(t *testing.T) {
+	type names map[string]struct {
+		name, id, shown, start string
+		other                  client.Person
+	}
+	all := names{}
+	for what, tc := range longNames {
+		shown := tc.id
+		if len(shown) > memberIDCut {
+			shown = shown[:memberIDCut-1] + "…"
+		}
+		all[what] = struct {
+			name, id, shown, start string
+			other                  client.Person
+		}{tc.name, tc.id, shown, tc.start, tc.other}
+	}
+	odd := all["64 cells"]
+	odd.id, odd.shown = "mal\u200blory", "mallory [≈]"
+	all["an ID Ident changes"] = odd
+	for what, tc := range all {
+		for _, ascii := range []bool{false, true} {
+			for _, add := range []bool{true, false} {
+				verb, words := "/invite", [3]string{"adding ", "added ", "could not add "}
+				if !add {
+					verb, words = "/remove", [3]string{"removing ", "removed ", "could not remove "}
+				}
+				m, rec, _ := peopleShell(client.Person{UserID: tc.id, Name: tc.name}, tc.other)
+				m.opts.ASCII = ascii
+				end := " (@" + tc.shown + ")"
+				if ascii {
+					end = strings.Replace(end, "[≈]", "[~=]", 1)
+					if len(tc.id) > memberIDCut {
+						end = " (@" + tc.id[:memberIDCut-3] + "...)"
+					}
+				}
+				check := func(state int) {
+					t.Helper()
+					if got := noteText(m); !strings.HasPrefix(got, words[state]+tc.start) || !strings.Contains(got, end+" ") {
+						t.Errorf("%s, ascii %v: %q, want %q in it", what, ascii, got, end)
+					}
+				}
+				runYes(m, verb+" @"+tc.id)
+				if len(rec.rec) != 1 || rec.rec[0].user != tc.id {
+					t.Fatalf("%s: writes %+v, bar %q", what, rec.rec, noteText(m))
+				}
+				check(0)
+				feed(m, outboxOf(memberEntry(701, add, tc.id, client.Queued)))
+				feed(m, memberEnd(701, add, tc.id, nil), outboxOf())
+				check(1)
+				runYes(m, verb+" @"+tc.id)
+				feed(m, outboxOf(memberEntry(702, add, tc.id, client.Queued)))
+				feed(m, memberEnd(702, add, tc.id, &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}), outboxOf())
+				check(2)
+			}
+		}
+	}
+	// No ID is added: the name alone, cut to 40 cells as before.
+	m, _, _ := peopleShell(client.Person{UserID: "u_1", Name: strings.Repeat("n", 50)})
+	runYes(m, "/invite @u_1")
+	if want := "adding " + strings.Repeat("n", 39) + "… to #ops…"; noteText(m) != want {
+		t.Errorf("no ID: %q, want %q", noteText(m), want)
+	}
+}
+
+// N86: a name padded with U+2800 gets the user_id in the texts of /invite and
+// /remove too; for one of U+2800 alone they show the user_id.
+func TestN86_InvitePaddedNameKeepsID(t *testing.T) {
+	check := func(what, shown string, people ...client.Person) {
+		t.Helper()
+		for verb, wait := range map[string]string{"/invite": "adding %s to #ops…", "/remove": "removing %s from #ops…"} {
+			m, _, _ := peopleShell(people...)
+			runYes(m, verb+" @mallory")
+			if want := fmt.Sprintf(wait, shown); noteText(m) != want {
+				t.Errorf("%s: %q, want %q", what, noteText(m), want)
+			}
+		}
+	}
+	for what, tc := range paddedNames() {
+		check(what, tc.shown+" (@mallory)", client.Person{UserID: "mallory", Name: tc.name}, tc.other)
+	}
+	check("blanks alone", "mallory", client.Person{UserID: "mallory", Name: strings.Repeat("\u2800", 200)})
 }

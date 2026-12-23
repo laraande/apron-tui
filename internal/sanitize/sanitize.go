@@ -18,6 +18,7 @@ const (
 const MaxMarks = 4
 
 const (
+	blankRune   = '\u2800' // BRAILLE PATTERN BLANK: white space to Ident, as it draws nothing
 	escMarkRune = '\u241B'
 	escMark     = "\u241B" // ␛: where Block removed an escape sequence (S-M3)
 	dottedBase  = "\u25CC" // ◌: base for a string that starts with a mark
@@ -43,9 +44,15 @@ func Line(s string) Safe { return Safe{clean(s, modeLine, MaxLineWidth)} }
 // It does what Line does, and also removes every default-ignorable code point
 // and format character (zero-width characters, Hangul fillers, tag
 // characters, variation selectors, U+FFF9–U+FFFB), and collapses each run of
-// white space to one space, without leading or trailing space. The result is
+// white space, the blank U+2800 included, to one space, without leading or
+// trailing space: so no padding fills the cut. The result is
 // at most MaxIdentWidth cells wide.
 func Ident(s string) Safe { return Safe{clean(s, modeIdent, MaxIdentWidth)} }
+
+// IdentCells is Ident cut to cells cells (above 0) in place of MaxIdentWidth,
+// and to as many bytes per cell: for a name with something of ours after it
+// (docs/DESIGN.md §4.3).
+func IdentCells(s string, cells int) Safe { return Safe{clean(s, modeIdent, max(cells, 1))} }
 
 // IdentWhole is Ident with no cut at MaxIdentWidth, for a caller that cuts
 // the text its own way (a thread's title, prefilled from a message). The
@@ -174,7 +181,7 @@ func cleanTrace(s string, m mode, maxWidth int, t *trace) string {
 			continue
 		}
 		if m == modeIdent {
-			if unicode.Is(unicode.White_Space, r) {
+			if unicode.Is(unicode.White_Space, r) || r == blankRune {
 				space = b.Len() > 0
 				continue
 			}
@@ -411,16 +418,9 @@ func isIgnorable(r rune) bool {
 }
 
 // Visible reports whether an Ident result shows anything: a rune other
-// than white space and the blank-looking U+2800 (as Name decides).
+// than white space (as Name decides).
 func Visible(s string) bool { return visible(s) }
 
 // visible reports whether an Ident result shows anything: a rune other than
-// white space and the blank-looking U+2800.
-func visible(s string) bool {
-	for _, r := range s {
-		if r != ' ' && r != '\u2800' {
-			return true
-		}
-	}
-	return false
-}
+// a space, which Ident also makes of the blank U+2800.
+func visible(s string) bool { return strings.Trim(s, " ") != "" }

@@ -205,3 +205,41 @@ func TestPeopleIndexPastCap(t *testing.T) {
 		t.Errorf("RoomPeople(s) = %+v", p)
 	}
 }
+
+// N86 (docs/DESIGN.md §4.3): the name kept for a user is also told apart
+// from another person's user_id, never from their own, nor, as in
+// NameTaken, from the ID of a user known only as a sender.
+func TestPeopleIndexNameIsAnotherID(t *testing.T) {
+	names := map[string]string{"alice": "Alice Smith", "mallory": "alice", "mal2": "\u0441y", "bo": "Bo", "cy": "sam", "dee": "", "sam": "Eve"}
+	x := buildPeopleIn(peopleSrc{
+		rooms: []string{"r", "s"},
+		members: func(r string) ([]store.Member, bool) {
+			return mems("alice", "bo", "cy", "dee", "mallory"), r == "r"
+		},
+		name:    func(m store.Member) string { return names[m.UserID] },
+		senders: func(string, int) ([]string, int) { return []string{"mal2", "sam"}, 2 },
+	}, MaxPeople, MaxPeopleVisits)
+	if x.NameOf("mal2") == "" {
+		t.Fatal("the index keeps no name for the sender mal2: the case is not built")
+	}
+	for _, tc := range []struct {
+		uid  string
+		want bool
+	}{
+		{"mallory", true},
+		{"mal2", true},   // a sender, whose name is a look-alike of a person's ID
+		{"alice", false}, // her ID is a name, her name is no one's
+		{"bo", false},    // the name is the user's own ID, but for its case
+		{"dee", false},   // no name: shown as the ID
+		{"cy", false},    // sam is known only as a sender
+	} {
+		if got := x.NameShared(tc.uid); got != tc.want {
+			t.Errorf("NameShared(%q) = %v, want %v", tc.uid, got, tc.want)
+		}
+		if p, ok := x.ByID(tc.uid); ok {
+			if got := x.Twin(p); got != tc.want {
+				t.Errorf("Twin(%+v) = %v, want %v", p, got, tc.want)
+			}
+		}
+	}
+}

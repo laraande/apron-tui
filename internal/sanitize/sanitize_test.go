@@ -218,6 +218,27 @@ func TestName(t *testing.T) {
 	}
 }
 
+// U+2800, a blank that is no white space to Unicode, is white space to Ident
+// before its cut, so padding with it cannot fill the cut; Line, Block and
+// Load keep it.
+func TestIdentBlank(t *testing.T) {
+	for _, n := range []int{1, 58, 60, 200} {
+		pad := strings.Repeat("\u2800", n)
+		for in, want := range map[string]string{
+			"alice" + pad: "alice", pad + "alice": "alice", "al" + pad + "ice": "al ice",
+			"al " + pad + " ice": "al ice", pad: "", " " + pad + " ": "",
+		} {
+			if got := Ident(in).String(); got != want {
+				t.Errorf("%d blanks: Ident(%q) = %q, want %q", n, in, got, want)
+			}
+		}
+		in := "a" + pad + "b"
+		if l, b, o := Line(in).String(), Block(in).String(), Load(in); l != in || b != in || o != in {
+			t.Errorf("%d blanks: Line %q, Block %q, Load %q", n, l, b, o)
+		}
+	}
+}
+
 // V-S-3: an ID with a removed character is not equal to its Ident form.
 func TestIdentUnchanged(t *testing.T) {
 	for _, s := range []string{"alice", "guest_1234", "Ada Lovelace", strings.Repeat("a", 100), "\u0430lice", "字"} {
@@ -225,7 +246,7 @@ func TestIdentUnchanged(t *testing.T) {
 			t.Errorf("IdentUnchanged(%q) = false", s)
 		}
 	}
-	for _, s := range []string{"al\u200Bice", "alice\u3164", "a  b", " a", "a\u202E", "a\x1b[1m", "a\uFE0F", "\u0301a", "a" + bom} {
+	for _, s := range []string{"al\u200Bice", "alice\u3164", "a  b", " a", "a\u202E", "a\x1b[1m", "a\uFE0F", "\u0301a", "a" + bom, "a\u2800", "a\u2800b"} {
 		if IdentUnchanged(s) {
 			t.Errorf("IdentUnchanged(%q) = true", s)
 		}
@@ -235,12 +256,12 @@ func TestIdentUnchanged(t *testing.T) {
 // S-M2 and V-S-3: look-alike names and IDs share a collision key.
 func TestKey(t *testing.T) {
 	same := [][]string{
-		{"Alice", "\u0410lice", "Alice\u3164", "Al\u200Bice", "alice", "ALICE", "AIice", "A1ice", "Ａlice", "\U0001D400lice", " Alice ", "Ali\u0441e", "Al\u202Eice", "Alice\u2800"},
+		{"Alice", "\u0410lice", "Alice\u3164", "Al\u200Bice", "alice", "ALICE", "AIice", "A1ice", "Ａlice", "\U0001D400lice", " Alice ", "Ali\u0441e", "Al\u202Eice", "Alice\u2800", "Alice" + strings.Repeat("\u2800", 60), strings.Repeat("\u2800", 200) + "Alice"},
 		{"bob", "Bob", "\u0412ob", "b\u043Eb", "b0b", "ｂｏｂ"},
 		{"mallory", "rnallory", "\u043Callory"},
 		{"dave", "clave"},
 		{"Hank", "\u041Dank", "\u0397ank"},
-		{"Ada Lovelace", "Ada  Lovelace", "Ada\u00A0Lovelace", "Ada\tLovelace"},
+		{"Ada Lovelace", "Ada  Lovelace", "Ada\u00A0Lovelace", "Ada\tLovelace", "Ada" + strings.Repeat("\u2800", 60) + "Lovelace"},
 		{"zoë", "zoe\u0308", "zo\u0435\u0308"},
 	}
 	for _, group := range same {

@@ -663,3 +663,158 @@ func TestN29_SidebarDrawsOddTitle(t *testing.T) {
 		}
 	}
 }
+
+// N86 (docs/DESIGN.md §4.3): in a room named after its people, a name that
+// is the user_id of another member, of a member of another such room, or
+// yours is told apart; the ID's owner, and a name that is the member's own
+// ID, are not.
+func TestN86_PeopleNamedAsAnotherID(t *testing.T) {
+	ps := func(others ...client.Person) *client.People { return &client.People{Known: true, Others: others} }
+	alice, mal := client.Person{UserID: "alice", Name: "Alice Smith"}, client.Person{UserID: "mallory", Name: "alice"}
+	m := shellWith(Options{}, 100, 12, oneServer(),
+		serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada", Name: proto.Some("Ada L")}}},
+		serverMsg{0, client.RoomsListed{Joined: []client.Room{
+			{ID: "r1", Private: true, People: ps(alice)},
+			{ID: "r2", Private: true, People: ps(mal)},
+			{ID: "r3", Private: true, People: ps(alice, mal)},
+			{ID: "r4", Private: true, People: ps(client.Person{UserID: "zed", Name: "ada"})},
+			{ID: "r5", Private: true, People: ps(client.Person{UserID: "bo", Name: "Bo"})},
+		}}})
+	want := map[string]string{"r1": "Alice Smith", "r2": "alice (@mallory)", "r3": "alice (@mallory), Alice Smith", "r4": "ada (@zed)", "r5": "Bo"}
+	for id, w := range want {
+		if got := m.servers[0].rooms[id].name().String(); got != w {
+			t.Errorf("%s: %q, want %q", id, got, w)
+		}
+	}
+}
+
+// N86: two members whose user_ids look alike, one shown by their ID (no
+// name, or named as it): the ID is not repeated after itself, as the pane
+// does not repeat it (found by the reviews). A name that only looks like
+// the other's ID still gets one.
+func TestN86_OwnIDNotRepeatedInRoomName(t *testing.T) {
+	vera := client.Person{UserID: "b0", Name: "Vera"}
+	for name, tc := range map[string]struct {
+		bo   client.Person
+		want string
+	}{
+		"no name":       {client.Person{UserID: "bo"}, "bo, Vera"},
+		"named as ID":   {client.Person{UserID: "bo", Name: "bo"}, "bo, Vera"},
+		"named in caps": {client.Person{UserID: "bo", Name: "BO"}, "BO (@bo), Vera"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &client.People{Known: true, Others: []client.Person{tc.bo, vera}}
+			if got := peopleName(p, nil).String(); got != tc.want {
+				t.Errorf("the room's own members: %q, want %q", got, tc.want)
+			}
+			m := shellWith(Options{}, 100, 12, oneServer(), serverMsg{0, client.RoomsListed{Joined: []client.Room{
+				{ID: "r", Private: true, People: p}}}})
+			if got := m.servers[0].rooms["r"].name().String(); got != tc.want {
+				t.Errorf("the server's rooms: %q, want %q", got, tc.want)
+			}
+			// The pane names the same two users the same way.
+			m = paneShell(Options{}, 100, 30)
+			feed(m, serverMsg{0, viewOf(
+				rec{id: at(0, 9, 10), from: "bo", name: tc.bo.Name, text: "one"},
+				rec{id: at(0, 9, 20), from: "b0", name: "Vera", text: "two"})})
+			hasRow(t, m, strings.TrimSuffix(tc.want, ", Vera")+"  09:10")
+			hasRow(t, m, "Vera  09:20")
+		})
+	}
+}
+
+// N86 (docs/DESIGN.md §4.3): two members shown by their user_ids, which look
+// alike, get them repeated, within a room and across rooms: each is another
+// one's shown name. One whose ID alone looks like theirs adds nothing.
+func TestN86_LookAlikeIDsInRoomNames(t *testing.T) {
+	ps := func(others ...client.Person) *client.People { return &client.People{Known: true, Others: others} }
+	small, capital := client.Person{UserID: "alice"}, client.Person{UserID: "aIice"}
+	m := shellWith(Options{}, 100, 12, oneServer(), serverMsg{0, client.RoomsListed{Joined: []client.Room{
+		{ID: "r1", Private: true, People: ps(small)},
+		{ID: "r2", Private: true, People: ps(capital)},
+		{ID: "r3", Private: true, People: ps(client.Person{UserID: "u_17"})},
+		{ID: "r4", Private: true, People: ps(client.Person{UserID: "u_l7", Name: "Vera"})},
+	}}})
+	for id, w := range map[string]string{"r1": "alice (@alice)", "r2": "aIice (@aIice)", "r3": "u_17", "r4": "Vera"} {
+		if got := m.servers[0].rooms[id].name().String(); got != w {
+			t.Errorf("%s: %q, want %q", id, got, w)
+		}
+	}
+	if got := peopleName(ps(small, capital), nil).String(); got != "aIice (@aIice), alice (@alice)" {
+		t.Errorf("one room: %q", got)
+	}
+}
+
+// N86: in a room's name a name and its user_id are cut as an author's are,
+// the name and not the ID; a name without an ID is not cut, and the whole
+// keeps its 64 cells.
+func TestN86_LongNameKeepsIDInRoomName(t *testing.T) {
+	ps := func(others ...client.Person) *client.People { return &client.People{Known: true, Others: others} }
+	for what, tc := range longNames {
+		t.Run(what, func(t *testing.T) {
+			m := shellWith(Options{}, 100, 12, oneServer(), serverMsg{0, client.RoomsListed{Joined: []client.Room{
+				{ID: "r1", Private: true, People: ps(client.Person{UserID: tc.id, Name: tc.name})},
+				{ID: "r2", Private: true, People: ps(tc.other)},
+			}}})
+			got := m.servers[0].rooms["r1"].name()
+			if !strings.HasPrefix(got.String(), tc.start) || !strings.HasSuffix(got.String(), "… (@"+tc.id+")") {
+				t.Errorf("name %q", got)
+			}
+			if a := authorName(&proto.User{UserID: tc.id, Name: proto.Some(tc.name)}, true); got != a {
+				t.Errorf("name %q, as an author %q", got, a)
+			}
+		})
+	}
+	long := strings.Repeat("n", 40)
+	if got := peopleName(ps(client.Person{UserID: "u_1", Name: long}), nil).String(); got != long {
+		t.Errorf("no ID added: %q", got)
+	}
+	got := peopleName(ps(client.Person{UserID: "u_1", Name: long}, client.Person{UserID: "u_2", Name: long}, client.Person{UserID: "u_3", Name: "Zoe " + long}), nil)
+	if !strings.HasPrefix(got.String(), long+" (@u_1), nnn") || !strings.HasSuffix(got.String(), "n…") || got.Width() != 64 {
+		t.Errorf("three members: %q (%d cells)", got, got.Width())
+	}
+}
+
+// N86: a name padded with U+2800 is told apart in a room's name too, and one
+// of U+2800 alone shows the user_id; a title of it alone is no title.
+func TestN86_PaddedNameInRoomName(t *testing.T) {
+	ps := func(others ...client.Person) *client.People { return &client.People{Known: true, Others: others} }
+	for what, tc := range paddedNames() {
+		m := shellWith(Options{}, 100, 12, oneServer(), serverMsg{0, client.RoomsListed{Joined: []client.Room{
+			{ID: "r1", Private: true, People: ps(client.Person{UserID: "mallory", Name: tc.name})},
+			{ID: "r2", Private: true, People: ps(tc.other)},
+			{ID: "r3", Private: true, People: ps(client.Person{UserID: "zed", Name: strings.Repeat("\u2800", 200)})},
+			{ID: "r4", Title: strings.Repeat("\u2800", 60)},
+		}}})
+		for id, want := range map[string]string{"r1": tc.shown + " (@mallory)", "r3": "zed", "r4": "r4"} {
+			if got := m.servers[0].rooms[id].name().String(); got != want {
+				t.Errorf("%s: %s: %q, want %q", what, id, got, want)
+			}
+		}
+	}
+}
+
+// N86: the switcher finds the rooms of two people with one long name by any
+// part of it: the name before a user_id is cut no more than an author's.
+func TestN86_SwitcherFindsLongNameWithID(t *testing.T) {
+	ps := func(id string) *client.People {
+		return &client.People{Known: true, Others: []client.Person{{UserID: id, Name: "Alexandra Constantinou"}}}
+	}
+	m := shellWith(Options{}, 100, 26, oneServer(), serverMsg{0, client.RoomsListed{Joined: []client.Room{
+		{ID: "r1", Private: true, People: ps("u_1")}, {ID: "r2", Private: true, People: ps("u_2")}, {ID: "ops", Title: "ops"}}}})
+	keys(m, "ctrl+k")
+	keys(m, strings.Split("constantinou", "")...)
+	var got []string
+	for _, mt := range m.matches() {
+		got = append(got, mt.row.ref.id)
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"r1", "r2"}) {
+		t.Errorf("query %q finds %q", string(m.query), got)
+	}
+	for _, want := range []string{"Alexandra Constantinou (@u_1)", "Alexandra Constantinou (@u_2)"} {
+		if s := plainScreen(m); !strings.Contains(s, want) {
+			t.Errorf("no %q:\n%s", want, s)
+		}
+	}
+}

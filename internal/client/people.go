@@ -34,7 +34,7 @@ type PeopleIndex struct {
 	p []indexed // sorted by user_id
 	// twins counts the people by collision key.
 	twins map[string]int
-	// ids counts them by their user_id's collision key (NameTaken).
+	// ids counts them by their user_id's collision key (taken).
 	ids map[string]int
 	// rooms are the members of each room visited, for the mentions of the
 	// input (slice M3.3a1, B1, B2); nil when none.
@@ -167,31 +167,29 @@ func (x *PeopleIndex) NameOf(uid string) string {
 }
 
 // NameShared reports whether another user of the index has the collision
-// key of the name the index keeps for uid (docs/DESIGN.md §4.3, N86), among
-// its people: the key counts uid itself once when uid is one of them
-// (slice M3.3a3, B5).
+// key of the name the index keeps for uid, as their name or as their
+// user_id (docs/DESIGN.md §4.3, N86), among its people (slice M3.3a3, B5).
 func (x *PeopleIndex) NameShared(uid string) bool {
 	if x == nil {
 		return false
 	}
-	n := x.twins[sanitize.NameKey(x.nameOf(uid), uid)]
-	if _, ok := x.ByID(uid); ok {
-		return n > 1
-	}
-	return n > 0
+	return x.taken(sanitize.NameKey(x.nameOf(uid), uid), uid)
 }
 
-// NameTaken reports whether a user of the index other than uid has the
-// collision key of name, shown for uid, as their name or as their user_id
-// (docs/DESIGN.md §4.3, N86), among its people: for a name the index may
-// not keep for uid (slice M3.9b1, B2). It is O(log n).
+// NameTaken is NameShared for a name the index may not keep for uid: name,
+// shown for uid (slice M3.9b1, B2).
 func (x *PeopleIndex) NameTaken(name, uid string) bool {
 	if x == nil {
 		return false
 	}
-	k := sanitize.NameKey(name, uid)
-	n := x.twins[k]
-	ids := x.ids[k]
+	return x.taken(sanitize.NameKey(name, uid), uid)
+}
+
+// taken reports whether a person of the index other than uid has the key k
+// as their name's or their user_id's: uid's own name and ID never count.
+// It is O(log n).
+func (x *PeopleIndex) taken(k, uid string) bool {
+	n, ids := x.twins[k], x.ids[k]
 	if p, ok := x.ByID(uid); ok {
 		if sanitize.NameKey(p.Name, uid) == k {
 			n--
@@ -286,13 +284,13 @@ func (x *PeopleIndex) ByID(uid string) (Person, bool) {
 }
 
 // Twin reports whether another person of the index has the collision key
-// of p's shown name (docs/DESIGN.md §4.3, N86): the UI then adds the
-// user_id to the name.
+// of p's shown name, as their name's or their user_id's (docs/DESIGN.md
+// §4.3, N86): the UI then adds the user_id to the name.
 func (x *PeopleIndex) Twin(p Person) bool {
 	if x == nil {
 		return false
 	}
-	return x.twins[sanitize.NameKey(p.Name, p.UserID)] > 1
+	return x.taken(sanitize.NameKey(p.Name, p.UserID), p.UserID)
 }
 
 // MaxMatches is how many of the people a name matches Find returns.
