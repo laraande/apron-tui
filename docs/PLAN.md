@@ -96,7 +96,7 @@ and adds something the user can run or check.
 | **M3.7** | Threads: `t`, `/thread` — sliced | Start a thread and post in it | done |
 | **M3.8** | Read cursor sync through `activity` — sliced | Read on the web; the count clears here | done |
 | **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | done |
-| **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log`, `/server` — sliced | Copy a message link | in progress |
+| **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log` — sliced | Copy a message link | in progress |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
 | **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10 | See a shared picture in the message pane | next |
 | **M4.x** | One PR each: `/upload`; append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
@@ -739,7 +739,7 @@ no setting: the guide says it.
 Agreed 2026-12-22 (the user), at the increment's start: M3.10a split
 into three slices, one PR each, in the table's order: a1 copies a
 message, a2 lists its links, a3 follows Apron links. No mockups. b is
-sized, and its decisions made, at its start. M3.12 waits until b is
+one slice (the user, 2026-12-23). M3.12 waits until b is
 merged (the user, 2026-12-22, after a1). Right after b comes
 docs/BACKLOG.md's "Open a link in the browser of the device you are
 looking from" (the user, 2026-12-22), and then, before M3.12, its "Show
@@ -750,8 +750,8 @@ the title of a `#room_id` you have not joined, and follow it" (the user,
 |---|---|---|---|---|
 | **a1** copy | `y` in selection mode copies the message's text as drawn (DESIGN §8.6, §9.3), whole, its lines not wrapped, without the marks around code, a table as one line per row, and asks before more than one line; on an unsent row (from M2.3b2), a sent row, a command's row and an edit's save row it copies the text as typed; the 100 KiB limit | item 8 (the copy limit, for `y`) [V-S-7]; item 10 (`y` copies drawn text) [S-M10]; item 20 (OSC 52 from `y`, by hand) | done; brief `docs/briefs/M3.10a1.md`; closes item 8 (`y`'s limit) [V-S-7], item 10 (`y`) [S-M10], item 20 (`y`) | #588 |
 | **a2** links view | After a1. `o` opens the view of a message's links: a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies; a local browser is started when there is one (DESIGN §9.3); a shared file's `url` is listed too (spec 4.8.4), and Apron links are only copied until a3 | item 8 (the `o` view) [V-S-7, V-UX-9]; item 10 (`o` lists what it copies) [S-M4]; item 20 (OSC 52 from `o`, by hand); item 21 (`o` lists an upload's `url`) | done; brief `docs/briefs/M3.10a2.md`; closes item 8 (the `o` view) [V-S-7, V-UX-9], item 10 (`o`) [S-M4], item 20 (`o`), item 21 (`url`) | #591 |
-| **a3** Apron links | After a2. Apron links in the `o` view (spec A.4): each says where it leads; the first `server`; `Enter` switches to a room you are in, on any listed server, and selects a message it names; otherwise it copies and says why; a link never joins, connects or signs in, and one with `token` is only copied | item 10 (Apron links) [S-L9] | in review; brief `docs/briefs/M3.10a3.md`; closes item 10 (Apron links) [S-L9] | #597 |
-| **b** links | `L` copies a message link in selection mode and a room link on the sidebar cursor (spec A.4, N125); `/log`, `/server`; `#room_id` in text shows the room's title (spec A.3). No mockup | item 17 | planned | |
+| **a3** Apron links | After a2. Apron links in the `o` view (spec A.4): each says where it leads; the first `server`; `Enter` switches to a room you are in, on any listed server, and selects a message it names; otherwise it copies and says why; a link never joins, connects or signs in, and one with `token` is only copied | item 10 (Apron links) [S-L9] | done; brief `docs/briefs/M3.10a3.md`; closes item 10 (Apron links) [S-L9] | #597 |
+| **b** links | `L` copies a message link in selection mode, and a room link (on a heading a server link) in the sidebar cursor, without the address's query (spec A.4, N125); a followed link without a query finds the listed server that has one; `/log` opens the server panel, never a local `/server` (DESIGN §8.15); `#room_id` in text shows the title of a room in the sidebar (spec A.3). No mockup | item 17 | in progress (`m3/links`) | |
 
 ## Planned: M3.11 to M3.12
 
@@ -1037,7 +1037,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
     #433, #440, #451, #457.
 16. Idle status with `status` (spec 4.5.3, N107). (M3.9a)
 17. Links: copy a room or message link without the address's query (spec A.4;
-    open: N125); `/log` or `/server`; `#room_id` with its title (spec A.3).
+    open: N125); `/log`; `#room_id` with its title (spec A.3).
     (M3.10b)
 18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
     UX-N-f). (M3.11a)
