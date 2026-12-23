@@ -1,22 +1,22 @@
 {
  "date": "2026-12-23",
- "commit": "aad670af02990cb24279a45e31fead1dc86cbc38",
+ "commit": "4a6096f156287e6b160adeb9f918c1d3facb87bf",
  "lines": {
   "ci": 1480,
-  "docs": 58280,
+  "docs": 58629,
   "integration": 1669,
-  "production": 48607,
-  "testdata": 15700,
+  "production": 48943,
+  "testdata": 15745,
   "testinfra": 2708,
-  "tests": 117863,
+  "tests": 119059,
   "tooling": 19331,
   "website": 19237
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 21549,
-   "tests": 51254
+   "code": 21834,
+   "tests": 52273
   },
   {
    "path": "internal/client",
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/render",
-   "code": 2707,
-   "tests": 3449
+   "code": 2758,
+   "tests": 3626
   },
   {
    "path": "internal/store",
@@ -116,8 +116,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 2821,
- "avg_cyclo": 5.26,
+ "funcs": 2842,
+ "avg_cyclo": 5.27,
  "hot": [
   {
    "score": 106,
@@ -150,6 +150,12 @@
    "at": "internal/ui/switcher.go:279"
   },
   {
+   "score": 60,
+   "pkg": "render",
+   "func": "(*mentionCtx).scan",
+   "at": "internal/render/mention.go:320"
+  },
+  {
    "score": 59,
    "pkg": "client",
    "func": "(*sidebar).capListing",
@@ -160,12 +166,6 @@
    "pkg": "persist",
    "func": "scanVersion",
    "at": "internal/persist/positions.go:505"
-  },
-  {
-   "score": 59,
-   "pkg": "render",
-   "func": "(*mentionCtx).scan",
-   "at": "internal/render/mention.go:264"
   },
   {
    "score": 58,
@@ -225,13 +225,13 @@
    "score": 48,
    "pkg": "ui",
    "func": "(*Shell).panelRows",
-   "at": "internal/ui/serverpanel.go:298"
+   "at": "internal/ui/serverpanel.go:312"
   },
   {
    "score": 47,
    "pkg": "ui",
    "func": "(*Shell).layoutItems",
-   "at": "internal/ui/pane.go:667"
+   "at": "internal/ui/pane.go:670"
   },
   {
    "score": 46,
@@ -255,7 +255,7 @@
  "biggest": [
   {
    "file": "internal/ui/pane.go",
-   "lines": 1205
+   "lines": 1211
   },
   {
    "file": "cmd/apron-tui/signin.go",
@@ -274,8 +274,8 @@
    "lines": 1015
   },
   {
-   "file": "internal/client/outbox.go",
-   "lines": 987
+   "file": "internal/ui/outbox.go",
+   "lines": 1010
   }
  ]
 }
