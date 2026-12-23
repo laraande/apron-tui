@@ -172,9 +172,11 @@ type server struct {
 	// by ID: the title that follows, the zero Safe for none (M3.10b;
 	// roomtitles.go). titleSrc are the cleaned titles they were worked
 	// out from, titleGen counts the times they changed, for bodyKey.
-	titles      map[string]sanitize.Safe
-	titleSrc    map[string]roomTitle
-	titleGen    int
+	titles   map[string]sanitize.Safe
+	titleSrc map[string]roomTitle
+	titleGen int
+	// learned are the rooms not joined that lists named (M3.10d).
+	learned     learnedRooms
 	state       client.State
 	signedOut   bool   // no stored account, or the session ended signed out
 	problem     string // why it is not connected (Server.Problem), raw
@@ -675,6 +677,9 @@ type Shell struct {
 	goEnter      time.Time
 	apronReads   int
 	apronLookups int
+	// titleCleans counts the room titles cleaned for `#room_id` (M3.10d,
+	// B7).
+	titleCleans int
 
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool

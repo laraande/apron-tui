@@ -10,6 +10,7 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/store"
 )
@@ -244,13 +245,13 @@ func (m *Shell) apronWhere(k apronKeys, home int) (apronCase, roomRef) {
 type apronNames struct {
 	rooms   map[roomRef]sanitize.Safe
 	servers map[int]sanitize.Safe
-	// titles are each server's rooms not joined, by room_id.
-	titles map[int]map[string]client.NotJoinedRoom
+	// threads names the learned threads of a room.
+	threads map[roomRef]func(*room) sanitize.Safe
 }
 
 // apronRoom is room ref's name: as the sidebar's, a thread's with its
-// room; for one not in the sidebar its title when the server's list of
-// rooms not joined has it, else its ID (B6, B8).
+// room; for one not in the sidebar its learned title, a thread's with its
+// room when that is there, else its ID (B6, B8; M3.10d, B10, B11).
 func (m *Shell) apronRoom(ref roomRef, c *apronNames) sanitize.Safe {
 	if n, ok := c.rooms[ref]; ok {
 		return n
@@ -260,19 +261,23 @@ func (m *Shell) apronRoom(ref roomRef, c *apronNames) sanitize.Safe {
 		p := m.roomOf(roomRef{ref.srv, r.parent})
 		n = m.nameOf(ref.srv, r, p != nil && p.parent == "") // N80
 	} else {
-		titles, ok := c.titles[ref.srv]
-		if !ok {
-			titles = map[string]client.NotJoinedRoom{}
-			for _, t := range m.servers[ref.srv].nj.Rooms {
-				titles[t.ID] = t
-			}
-			if c.titles == nil {
-				c.titles = map[int]map[string]client.NotJoinedRoom{}
-			}
-			c.titles[ref.srv] = titles
+		r, parent := &room{id: ref.id}, roomRef{srv: ref.srv}
+		if e := m.servers[ref.srv].learned.rooms[ref.id]; e != nil {
+			r.title, r.private, parent.id = e.title, e.private, e.parent
 		}
-		t := titles[ref.id]
-		n = (&room{id: ref.id, title: t.Title, private: t.Private}).label(m.glyphs(), false)
+		if m.roomOf(parent) == nil {
+			n = r.label(m.glyphs(), false)
+		} else {
+			name, ok := c.threads[parent]
+			if !ok {
+				name = m.threadNames(ref.srv, parent.id)
+				if c.threads == nil {
+					c.threads = map[roomRef]func(*room) sanitize.Safe{}
+				}
+				c.threads[parent] = name
+			}
+			n = name(r)
+		}
 	}
 	if c.rooms == nil {
 		c.rooms = map[roomRef]sanitize.Safe{}
@@ -315,9 +320,11 @@ func apronAddress(addr string, g glyphs) string {
 	return label
 }
 
-// apronLead is what the host line of a link says after `Apron link`: where
-// it leads (B8).
-func (m *Shell) apronLead(k apronKeys, home int, c *apronNames) sanitize.Safe {
+// apronLead is what the host line of a link says after `Apron link`, or
+// after a `#room_id`: where it leads (B8). without says what the address
+// left out, "" for nothing. A learned room you are not in ends it with
+// `, not joined` (M3.10d, B10, B11).
+func (m *Shell) apronLead(k apronKeys, home int, c *apronNames, without string) sanitize.Safe {
 	switch where, ref := m.apronWhere(k, home); where {
 	case apronToken:
 		return sanitize.Line("invite or sign-in link")
@@ -331,6 +338,10 @@ func (m *Shell) apronLead(k apronKeys, home int, c *apronNames) sanitize.Safe {
 		s := m.apronRoom(ref, c).String() + " in " + m.apronServer(ref.srv, c).String()
 		if k.message != "" {
 			s += ", a message"
+		}
+		s += without
+		if m.roomOf(ref) == nil && m.servers[ref.srv].learned.rooms[ref.id] != nil {
+			s += ", not joined"
 		}
 		return sanitize.Line(s)
 	}
@@ -364,7 +375,13 @@ func (m *Shell) apronWhy(where apronCase, k apronKeys, ref roomRef) (text, short
 	}
 	short = "you are not in " + m.apronRoom(ref, &c).String()
 	if where == apronNotInHere {
-		return short + ": /join it first", short
+		// M3.10d, B14: the ID, where the bar draws it as it is and /join
+		// takes it for this room, a known one (N44).
+		how := "it first"
+		if _, known, _ := m.joinLookup(ref.srv, ref.id, m.servers[ref.srv].nj); known && render.IsA3ID(ref.id) {
+			how = ref.id
+		}
+		return short + ": /join " + how, short
 	}
 	return short + " on " + server, short
 }

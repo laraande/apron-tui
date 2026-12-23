@@ -75,6 +75,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		if !s.hasRooms {
 			m.endJoinFollow(i) // B9: a frame without rooms
 			m.forgetUnsent(i)  // slice M3.7a3, B6
+			m.forgetLearned(i) // M3.10d, B4
 		}
 		s.heardOn()
 		m.rowsServer(i, ev)
@@ -83,6 +84,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.logSignedIn(i, ev)
 		if ev.AnotherAccount() {
 			out = m.endWaits(i, causeAnotherAccount)
+			m.forgetLearned(i) // M3.10d, B4
 		}
 		m.roomsSignedIn(i, ev)
 		m.sideRooms(i, roomless, true)
@@ -100,6 +102,9 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 			cause = causeRenamed
 		}
 		out = m.endWaits(i, cause)
+		if cause == causeAnotherAccount {
+			m.forgetLearned(i) // M3.10d, B4
+		}
 		m.roomsIdentity(i, ev)
 		m.sideRooms(i, roomless, true)
 		m.paneIdentity(i, ev)

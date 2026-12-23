@@ -339,16 +339,15 @@ lost data, a crash or a stall: the §9.10 list).
 ### `/join` before Live finds a room in the last connection's listing
 
 - **Kind:** bug
-- **What goes wrong:** while the connection is up but not live
-  (AwaitServer, SigningIn, Listing), `joinLine`
-  (`internal/ui/join.go`) still tries the joined rooms and the last
-  listing (`s.nj`) before it waits for Live. The joined rooms are not
-  complete yet, and `s.nj` may be the previous connection's (the
-  session keeps its rooms over the reconnect). A hit in the listing is
-  queued at once, and N44's order (a joined room's name before a
-  listed room's ID or title) is lost: say the old listing holds a room
-  with ID `zed`, and while offline you joined a room titled `zed` from
-  another device; after the reconnect, in Listing, `/join zed` queues
+- **What goes wrong:** while the connection is up but not live (AwaitServer,
+  SigningIn, Listing), `joinLine` (`internal/ui/join.go`) still tries the
+  joined rooms, the known rooms not joined by ID (M3.10d) and the last listing
+  (`s.nj`) before it waits for Live. The joined rooms are not complete yet, and
+  `s.nj` may be the previous connection's (the session keeps its rooms over the
+  reconnect). A hit in the listing is queued at once, and N44's order (a joined
+  room's name before a listed room's ID or title) is lost: say the old listing
+  holds a room with ID `zed`, and while offline you joined a room titled `zed`
+  from another device; after the reconnect, in Listing, `/join zed` queues
   `room_join zed` instead of saying `already in #zed` at Live.
 - **Where seen:** the second code review of fix/join-leave-signed-out,
   2026-12-20 (finding 2); the brief's F1 keeps the lookup before the
@@ -1683,35 +1682,28 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 ### Show the title of a `#room_id` you have not joined, and follow it
 
 - **Kind:** feature
-- **What:** M3.10b shows a room's title after its `#room_id` in message
-  text only when the room or thread is in your sidebar. Any other stays
-  a bare ID, often a long number, with nothing to say that it is a room.
-  Asked 2026-12-23, after another user pointed to a thread that way on
-  the public demo server. A `#room_id` names a room as an Apron link
-  does (spec A.4), on the server the message is on, but the `o` view
-  lists only the links. The web client (apron-web `7b1b25e`, read from
-  its code) looks each `#room_id` up among the rooms and threads it has
-  listed, joined or not, and draws a known one as a chip much like an
-  Apron link's. A click opens the room, one not joined without joining
-  it where it can be read so, else by joining it.
-- **Proposal:** when the client already holds the title, as for the
-  rooms the switcher lists as not joined and the threads it lists, show
-  it as M3.10b does. It asks for those lists only at some moments (`/join`
-  and the switcher), so an ID may be unknown until then. The
-  `o` view lists each `#room_id` it knows as a room, and `Enter` does
-  what it does on an Apron link to that room (docs/DESIGN.md §9.3): it
-  goes to a room you are in, else it copies and says why; it never
-  joins. Reading a room without joining it is an entry of its own. To
-  decide at the start: whether to ask the server about an
-  unknown ID (until it confirms one, it is not styled as a room), and
-  what `Enter` copies, the ID or an Apron link.
-- **When:** docs/PLAN.md puts it after M3.10c (`$BROWSER` in the `o`
-  view) and before M3.12. It builds on M3.10b
-  (`#room_id` with its title) and M3.10a3 (Apron links in the `o` view).
-- **Done when:** a `#room_id` of a listed room you have not joined shows
-  its title; an unknown one stays as written; `o` lists a known one and
-  `Enter` on it acts as on an Apron link to the same room; docs/GUIDE.md
-  says so.
+- **What:** M3.10d (docs/briefs/M3.10d.md) shows the title of a
+  `#room_id` of a room or thread not joined once a list the client
+  asked for has named it, and `o` lists it. Left is an ID that no list
+  has named: it stays as written, a bare ID with nothing to say that it
+  is a room. Asked 2026-12-23, after another user pointed to a thread
+  that way on the public demo server. The web client (apron-web
+  `7b1b25e`, read from its code) looks each `#room_id` up only among
+  the rooms and threads it has listed.
+- **Proposal:** slice M3.10e (docs/PLAN.md): for a `#room_id` on screen that no
+  list has named, ask the server about that one room (`room_list` with
+  `room_id`, spec 4.2.1), never joining, within bounds. Reading a room without
+  joining it is an entry of its own. Also in the slice (decided by the user,
+  2026-12-23): the rename of a thread not joined. Now it keeps its old title
+  until a list names it again (NOTES N197). The server tells the members of a
+  room of its threads' changes (`room_update` with `updated`, spec 4.2.3), but
+  the session drops the record of a thread not joined; using it changes
+  `internal/client`.
+- **When:** docs/PLAN.md has it as slice M3.10e, after M3.10d.
+- **Done when:** a `#room_id` on screen that no list named shows its
+  title once the server has answered; an ID the server does not confirm
+  stays as written; a renamed thread not joined shows its new title once the
+  server has told it; docs/GUIDE.md says so.
 
 ### Show an Apron link in a message as a short label
 
@@ -1734,10 +1726,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - Whether a label names the server when it is not the message's own.
   - What a link with a text of its own shows (markdown), so that the
     text can't pass for a label.
-- **When:** docs/PLAN.md puts it after M3.10c (`$BROWSER` in the `o`
-  view) and before M3.12. Best built with
-  "Show the title of a `#room_id` you have not joined, and follow it",
-  which draws rooms in text the same way.
+- **When:** docs/PLAN.md has it as slice M3.10f, after M3.10e.
 - **Done when:** a link to a room in the sidebar, and to a message in it,
   shows its label, and follows a rename; every other link is drawn as
   written; `y`, `v` and `o` give the address; a hostile room title can't

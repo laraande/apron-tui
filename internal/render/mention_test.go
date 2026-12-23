@@ -297,6 +297,8 @@ func FuzzMentions(f *testing.F) {
 	f.Add("@\u0430lice @ali\u200bce @_bob_", "\u0430lice", "ali\u200bce", uint8(12))
 	f.Add("https://x/@bob `@bob` @@bob", "bob", "\x1b[2J", uint8(8))
 	f.Add("#ops.@bob ##r_82 `#ops` **#ops**x &#35;ops \x1b]0;#ops\x07", "bob", "a long title of a room here", uint8(20))
+	f.Add("#0\u06ec", "bob", "t", uint8(40))
+	f.Add("[#r_82](#r_82) [#r_83](https://a.example) ![#r_84](x) #r_85#r_86\n\n| #r_87 |\n|---|\n| #r_88 | #r_89 |", "bob", "t", uint8(40))
 	f.Fuzz(func(t *testing.T, text, id, name string, width uint8) {
 		men := &Mentions{IDs: []string{id}, Info: func(string) MentionInfo {
 			return MentionInfo{Alike: true, Name: sanitize.Ident(name)}
@@ -334,6 +336,33 @@ func FuzzMentions(f *testing.F) {
 				for _, l := range Body(m, o) {
 					checkLine(t, l, o)
 					checkSpans(t, l)
+				}
+				// M3.10d C18: the rooms Links gives are those styled as
+				// rooms, in the order drawn, each once.
+				big := o
+				big.Width = 1 << 14
+				var styled, listed []string
+				seen := map[string]bool{}
+				for _, s := range withAttr(Body(m, big), attrRoom) {
+					for id := range strings.SplitSeq(s, "#") {
+						// A mark that joins the last character is drawn
+						// in its style.
+						if end := strings.IndexFunc(id, func(r rune) bool { return !IsIDRune(r) }); end >= 0 {
+							id = id[:end]
+						}
+						if id != "" && !seen[id] {
+							seen[id] = true
+							styled = append(styled, id)
+						}
+					}
+				}
+				for _, f := range Links(m) {
+					if f.Room != "" {
+						listed = append(listed, f.Room)
+					}
+				}
+				if !slices.Equal(styled, listed) {
+					t.Fatalf("rooms styled %q, listed %q (text %q, markdown %v)", styled, listed, text, md)
 				}
 				// Unwrapped, each styled range is the @ and the listed ID,
 				// as drawn (a line drops the spaces it ends with, so an ID

@@ -458,6 +458,9 @@ func (o Options) segment(prev, raw string, lo, hi int, a attr, marks []mark) ([]
 		case markAlike:
 			info.Alike = true
 		case markRoom:
+			if o.links != nil {
+				*o.links = append(*o.links, Found{Room: m.id}) // Links
+			}
 			info.Name = o.men.roomOf(m.id).title
 			extra = attrRoom
 		default:

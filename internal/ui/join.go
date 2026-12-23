@@ -16,11 +16,12 @@ import (
 // /join (slice M3.1d3, docs/briefs/M3.1d3.md, docs/DESIGN.md §8.7; spec
 // 4.2.2): a join of a room of the current server, by its ID or name,
 // through the outbox as a leave is (leaveLine). The name is looked up
-// among the joined rooms, then in the last listing of the rooms not
-// joined; when neither has it, the listing is asked for once and the name
-// looked up again (B4, B5). The room joins the sidebar with its
-// room_update joined; slice M3.1d4 (docs/briefs/M3.1d4.md) opens it then,
-// unless the user edited the draft or moved first (joinfollow.go).
+// among the joined rooms, then as the ID of a known room not joined (slice
+// M3.10d), then in the last listing of the rooms not joined; when none has
+// it, the listing is asked for once and the name looked up again (B4, B5).
+// The room joins the sidebar with its room_update joined; slice M3.1d4
+// (docs/briefs/M3.1d4.md) opens it then, unless the user edited the draft
+// or moved first (joinfollow.go).
 
 // joinWait is a /join line that waits for the listing of the rooms not
 // joined (B5, B6).
@@ -78,17 +79,31 @@ func (m *Shell) joinLine(text string, _ []string) tea.Cmd {
 	return m.joinAsk(i, w)
 }
 
-// joinFind looks w's name up in the rooms of server i joined, then in the
-// listing nj (B4 steps 1 to 3) and acts on a hit: the view moves to a room
-// joined, a room of the listing is queued, two or more matches warn. found
-// is false for no match. N44: an exact room_id wins within each step, but a
-// joined room's name comes before a listed room's room_id (B4).
+// joinLookup is what a name names on server i, at the first step that has
+// it: the rooms joined (B4 step 1); a known room or thread not joined, by its
+// exact room_id (M3.10d, B15); the rooms of the listing nj (B4 step 2). N44: a
+// joined room's name comes before the room_id of a room not joined, and a
+// known room's room_id before the title of a listed one.
+func (m *Shell) joinLookup(i int, name string, nj client.NotJoined) (joined []roomRef, known bool, listed []client.NotJoinedRoom) {
+	if joined = m.joinedMatches(i, name); len(joined) > 0 {
+		return joined, false, nil
+	}
+	if m.servers[i].learned.rooms[name] != nil {
+		return nil, true, nil
+	}
+	return nil, false, listedMatches(nj, name)
+}
+
+// joinFind looks w's name up (joinLookup) and acts on a hit: the view moves
+// to a room joined, a room not joined is queued, two or more matches warn.
+// found is false for no match.
 func (m *Shell) joinFind(i int, w joinWait, nj client.NotJoined) (cmd tea.Cmd, found bool) {
 	typed := typedName(w.name).String()
 	several := func(n int) tea.Cmd {
 		return m.say(typed+" matches "+strconv.Itoa(n)+" rooms: use the room_id", stWarn)
 	}
-	if refs := m.joinedMatches(i, w.name); len(refs) > 1 {
+	refs, known, rooms := m.joinLookup(i, w.name, nj)
+	if len(refs) > 1 {
 		return several(len(refs)), true
 	} else if len(refs) == 1 {
 		ref := refs[0]
@@ -102,7 +117,10 @@ func (m *Shell) joinFind(i int, w joinWait, nj client.NotJoined) (cmd tea.Cmd, f
 		}
 		return m.say("already in "+name.String(), stFaint), true
 	}
-	if rooms := listedMatches(nj, w.name); len(rooms) > 1 {
+	if known {
+		return m.queueJoin(i, w.name, m.apronRoom(roomRef{i, w.name}, &apronNames{}), w), true
+	}
+	if len(rooms) > 1 {
 		return several(len(rooms)), true
 	} else if len(rooms) == 1 {
 		r := rooms[0]
@@ -177,9 +195,9 @@ func (m *Shell) asksListing(i int) bool {
 	return false
 }
 
-// joinAsk asks for the listing for w, which no room of the sidebar or the
-// last listing has (B5), and keeps the line while it waits. A listing that
-// waits already is waited for, with no second ask.
+// joinAsk asks for the listing for w, whose name joinFind did not find
+// (B5), and keeps the line while it waits. A listing that waits already is
+// waited for, with no second ask.
 func (m *Shell) joinAsk(i int, w joinWait) tea.Cmd {
 	s := &m.servers[i]
 	looking := m.say("looking for "+typedName(w.name).String()+m.glyphs().ell, stFaint)
@@ -329,13 +347,20 @@ func (m *Shell) listingFailure(ev client.NotJoined) string {
 	return ""
 }
 
+// answered reports whether ev holds an answer: no ask waits, and the last
+// one did not fail.
+func (m *Shell) answered(ev client.NotJoined) bool {
+	return !ev.Waiting && m.listingFailure(ev) == ""
+}
+
 // notJoinedEvent keeps the last listing of server i and ends the lines
 // that wait for it (B5): an event that says the wait began marks them, one
 // that ends it, or an ask that sent nothing, ends them.
 func (m *Shell) notJoinedEvent(i int, ev client.NotJoined) tea.Cmd {
 	s := &m.servers[i]
 	s.nj = ev
-	if !ev.Waiting && ev.NotSent == client.Sent && m.listingFailure(ev) == "" {
+	m.learnList(i, listedRooms, ev, "")
+	if m.answered(ev) {
 		s.njHad = true // B5 (slice M3.1d5)
 	}
 	if len(s.joins) == 0 {
@@ -406,12 +431,14 @@ func (m *Shell) dropJoins(i int, signedOut bool) tea.Cmd {
 }
 
 // forgetJoins ends the lines of server i that wait for a listing, and
-// forgets the listings kept, the threads' too, with no text: no other answer comes for them
-// (B5, B3 step 4).
+// forgets the listings kept, the threads' too, with no text: no other
+// answer comes for them (B5, B3 step 4). The learned rooms go with them
+// (M3.10d, B4).
 func (m *Shell) forgetJoins(i int) {
 	s := &m.servers[i]
 	s.joins, s.nj, s.njHad = nil, client.NotJoined{}, false
 	s.threads = client.RoomThreads{}
+	m.forgetLearned(i)
 	m.forgetUnsent(i)
 }
 

@@ -118,30 +118,50 @@ func CopyText(m Message, o Options) string {
 	return strings.Join(lines[from:to], "\n")
 }
 
+// Found is one entry of Links: a URL, or the room_id of a `#room_id` drawn
+// as a room, with no Link then.
+type Found struct {
+	sanitize.Link
+	Room string
+}
+
 // Links is the links of m's text as `o` lists them (docs/DESIGN.md §9.3;
 // slice M3.10a2, brief docs/briefs/M3.10a2.md, B2 to B4): each URL the
 // pane draws, once, in the order drawn, and those in code spans and code
 // blocks, found as in running text. Two are the same when their Text() is.
+// Each `#room_id` the pane draws as a room (m.Mentions.Room; slice M3.10d,
+// docs/briefs/M3.10d.md, B8) is listed too, once, in the order drawn among
+// the URLs; none in code.
 // The reply quote's and a tombstone's are not listed. The text is searched
 // once, so the work is linear in it.
-func Links(m Message) []sanitize.Link {
+func Links(m Message) []Found {
 	return links(m, false)
 }
 
 // links is Links, without the URLs in code when noCode (for its tests).
-func links(m Message, noCode bool) []sanitize.Link {
+func links(m Message, noCode bool) []Found {
 	if m.Deleted {
 		return nil
 	}
-	var drawn []sanitize.Link
+	var drawn []Found
 	o := Options{Width: noWrap, links: &drawn, noCodeLinks: noCode}
+	if m.Mentions != nil {
+		o.men = newMentionCtx(m.Mentions) // as Body, so the same rooms
+	}
 	bodyText(m.Text, m.Markdown, o, nil)
-	var out []sanitize.Link
-	seen := map[string]bool{}
-	for _, l := range drawn {
-		if t := l.Text().String(); strings.TrimSpace(t) != "" && !seen[t] {
+	var out []Found
+	seen, rooms := map[string]bool{}, map[string]bool{}
+	for _, f := range drawn {
+		if f.Room != "" {
+			if !rooms[f.Room] {
+				rooms[f.Room] = true
+				out = append(out, f)
+			}
+			continue
+		}
+		if t := f.Text().String(); strings.TrimSpace(t) != "" && !seen[t] {
 			seen[t] = true
-			out = append(out, l)
+			out = append(out, f)
 		}
 	}
 	return out
@@ -152,6 +172,7 @@ func links(m Message, noCode bool) []sanitize.Link {
 // attribute. The pane draws code as written, so this draws nothing.
 func (o Options) codeLinks(raw string, a attr) {
 	if o.links != nil && !o.noCodeLinks {
+		o.men = nil // a `#room_id` in code is no room
 		textSpans(raw, a, o)
 	}
 }
