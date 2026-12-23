@@ -92,6 +92,13 @@ user` or `your account's user id changed`.
   keeps the mark: unanswered, in flight at a later write after a
   `retry_after`, or marked before. A post refused, then queued again by
   `R` and not written since, stays unmarked, as today.
+- **F6** (added 2026-12-23, the user's answer to the re-check's findings)
+  A `retry_after` that arrives after the change of user holds as one that
+  came before it: when the entry's own user comes back within the wait,
+  the write goes again only once the wait is over. `R` as the new user
+  still drops the wait. A `/rename` answered so, whose room has the title
+  already when its user is back, ends as `already has that name`, since
+  none of its writes ran.
 
 Every cause by command, each cell the rule that decides it:
 
@@ -124,6 +131,9 @@ has already failed, and for F5 its mark.
   it may have run (`e.ran()`). `ran()` alone is not enough: a post's counts
   outlive `R`. The comments that say `OtherUser once written`
   (`internal/client/outbox.go`) follow.
+- `internal/client/outboxreply.go`: `refusedAfterIdentityChange` counts a
+  `retry_after` as not run (F5) and keeps its wait (F6), clamped as
+  `retryAfter` does.
 - Tests: the four above, and a golden of the status bar. For F5, new ones
   in `internal/client`, red before the change; an entry built by hand in a
   test there that means a write that may have run gets `writes: 1`.
@@ -156,6 +166,8 @@ must not change.
 | C8 | `handcheck/m3.2a3.hc` still passes: the ends of a `/rename` and a `/topic` that got their reply | F4 | hc m3.2a3.hc |
 | C9 | A room write, a post and a save answered `retry_after`, then another user signed in during the wait: failed as `OtherUser` without `MayBePosted`; also when the account's `user_id` changes | F5 | test |
 | C10 | Still marked: a write with no answer; one answered `retry_after`, written again and not answered. Not marked: a post refused, queued by `R`, not written since | F5 | test |
+| C11 | A write in flight when the `user_id` changes, then answered `retry_after`: with its own user back within the wait it is not written before the wait ends, and then is; `R` as the new user sends it at once | F6 | test |
+| C12 | A `/rename` answered so, its room holding the title when its user is back, ends with `Holds` true | F6 | test |
 
 ## Out of scope
 
