@@ -494,6 +494,12 @@ func (m *Shell) enterSignsIn(i int) bool {
 // addUsage is what /add-server without one address says (B2).
 const addUsage = "/add-server needs an address, for example /add-server chat.example"
 
+// serverWith is the listed server whose address is addr, normalized
+// (auth.Normalize), or -1.
+func (m *Shell) serverWith(addr string) int {
+	return slices.IndexFunc(m.servers, func(s server) bool { return s.addr == addr })
+}
+
 // addServerLine runs /add-server <address>, typed as text and split into
 // f (slice M2.3f, B1–B3, B10). It is never sent to a server (B9, N116).
 // A line break inside never reaches it: command refuses it (M3.1b1, B3).
@@ -507,7 +513,7 @@ func (m *Shell) addServerLine(text string, f []string) tea.Cmd {
 		return m.say("not an address: "+err.Error(), stWarn)
 	}
 	add := &addLine{text: text, at: m.draftAt}
-	i := slices.IndexFunc(m.servers, func(s server) bool { return s.addr == addr })
+	i := m.serverWith(addr)
 	if i < 0 {
 		// B4: a ws:// address of another machine asks first (signInFor).
 		return m.signInFor(-1, addr, add)

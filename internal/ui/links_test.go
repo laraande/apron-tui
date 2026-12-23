@@ -612,11 +612,12 @@ func TestLinksOnlyCopied(t *testing.T) {
 	}
 }
 
-// N193 (C13, B12; A.4): any http or https address on the Apron links' host
-// is one, and is only copied; one on another host opens.
+// N193 (C13, B12; A.4): an http or https address on the Apron links' host
+// that is not written as in A.4, or holds a token, is only copied; one on
+// another host opens. The spec's form is followed
+// (TestN193_OnlyTheSpecFormIsFollowed).
 func TestN193_AnyAddressOnTheApronHostIsOnlyCopied(t *testing.T) {
 	for _, dest := range []string{
-		"https://link.apron.chat/#room=1", "https://link.apron.chat/#room=1&token=abc",
 		"https://LINK.APRON.CHAT/#token=abc", "https://link.apron.chat:443/#room=1", "http://link.apron.chat/#x",
 		"https://link.apron.chat./#token=abc", "https://link.apron.chat/path?q=1#token=abc",
 	} {

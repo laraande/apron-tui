@@ -42,6 +42,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Viewing a message as text](#viewing-a-message-as-text)
   - [Copying a message: `y`](#copying-a-message-y)
   - [The links of a message: `o`](#the-links-of-a-message-o)
+  - [Apron links](#apron-links)
 - [Writing](#writing)
   - [Typing and sending](#typing-and-sending)
   - [Unsent messages](#unsent-messages)
@@ -621,7 +622,10 @@ send a post first. When apron-tui may have missed messages there (for example
 after a reconnect whose recovery failed), or when all it counts is an older
 message edited to mention you, it waits only for the room's first messages to
 arrive: if none of the unread ones are among them, the room opens at the
-bottom.
+bottom. A room you go to by an [Apron link](#apron-links) that names a message
+shows that message instead, once it is loaded; the unread ones stay unread
+until the newest message is on screen, as below, and then all of them count
+as read.
 
 A room counts as read once its newest message has been on screen while you
 were using the terminal, unless messages you have not read are not loaded (a
@@ -836,14 +840,15 @@ address. The host line of the selected link is in reverse video.
 
 It lists the web addresses in the message's text, also those in code, each
 once, then the address of each shared file, with the file's name on the host
-line. A link that isn't a web address says `not a web link`, and one with a
-user name in it (`https://chat.example@evil.example/`) is marked `[suspicious
-link]`. In an address that isn't a web address, what your terminal can't draw
-as sent (flags, joined emoji, some Hindi or Thai letters) may show as
-`%F0%9F…`: it is copied that way too. Email addresses, the quoted message's
-links, files still uploading, a `www.` address used as another link's text and
-an address on the line that opens a code block are not listed. With nothing to
-list, the bar says `no links in this message`.
+line. A link that isn't a web address says `not a web link`, except an
+[Apron link](#apron-links), and one with a user name in it
+(`https://chat.example@evil.example/`) is marked `[suspicious link]`. In an
+address that isn't a web address, what your terminal can't draw as sent
+(flags, joined emoji, some Hindi or Thai letters) may show as `%F0%9F…`: it is
+copied that way too. Email addresses, the quoted message's links, files still
+uploading, a `www.` address used as another link's text and an address on the
+line that opens a code block are not listed. With nothing to list, the bar
+says `no links in this message`.
 `o` does nothing on your unsent or just-sent messages, on a command's line, or
 on rows about the room. The list stays as it was when you opened it.
 
@@ -852,7 +857,7 @@ on rows about the room. The list stays as it was when you opened it.
 | `j`/`k`, the arrows | The next or previous link |
 | `g`/`G` | The first or last link |
 | `Space`/`b`, `PgDn`/`PgUp` | Scroll a page |
-| `Enter` | Copy the address, and open it in a browser if one is here |
+| `Enter` | Copy the address, and open it in a browser if one is here; on an [Apron link](#apron-links), go to its room |
 | `y` | Copy the address |
 | `Esc`, `q`, `o` | Close |
 
@@ -860,15 +865,15 @@ on rows about the room. The list stays as it was when you opened it.
 a Mac outside SSH, or with a display (`DISPLAY` or `WAYLAND_DISPLAY`). On a
 headless server, such as a Raspberry Pi over SSH, it only copies. It only ever
 opens `http` and `https` addresses; a `[suspicious link]`, any other kind of
-address and an Apron link (`https://link.apron.chat/...`, which may hold a
-sign-in token) are only copied. Holding `Enter` opens one page: a second
-`Enter` on the same link within a second does nothing.
+address and anything on `link.apron.chat` (which may hold a sign-in token)
+never reach a browser. Holding `Enter` opens one page: a second `Enter` on the
+same link within a second does nothing.
 
 An address that holds characters a shell acts on, such as `$`, `(`, `&` or a
 quote, has a line under it saying so: paste it into a browser, not a shell.
 For an address that apron-tui never opens (a `[suspicious link]`, one that
-isn't a web address, an Apron link), the line only says not to paste it into a
-shell.
+isn't a web address, anything on `link.apron.chat`), the line only says not to
+paste it into a shell.
 
 The bar says `copied — if nothing was copied, select it here` (in a narrow
 window, `copied — no paste? select it`), `copied, and opened in a browser`, or
@@ -877,6 +882,46 @@ arrived: if nothing did, select the address with your terminal; the mouse is
 yours while the list is open. Nor can it tell whether a browser it started
 showed the page: if none opens, paste the address into a browser yourself. An
 address over 100 KiB is not copied. In tmux, set `set -g set-clipboard on`.
+
+### Apron links
+
+An Apron link points into an Apron chat server: to a room, a message in one, a
+person or the server itself, or it is an invite. It is written
+`https://link.apron.chat/#server=…&room=…` or `apron:?room=…`. `Enter` follows
+only one that names a room you are in. Its host line in the `o` list says
+`Apron link` and where it leads, such as `#ops in Chat Example, a message`,
+`other.example/ws, not one of your servers`, `invite or sign-in link`, `names
+no room` or `can't be read`. (An address on `link.apron.chat` written any
+other way, say with `http` or a port, shows its host as a web address does,
+but is only copied, never opened in a browser.)
+
+`Enter` goes there when it leads to a room you are in, on any server in your
+list: the list closes and the room is in view with a message selected, and
+nothing is copied (`y` still copies). The hint then says `Enter go`. A link to
+the room you are looking at only closes the list, and the bar says `already in
+#ops`, unless the link names a message. A link that names a message selects it
+once it is loaded; older messages are not fetched to find it, and the bar says
+`that message is not loaded`. Your next key, a paste, a click or the wheel
+stops that wait. After an `Enter` that went to a room, each further `Enter`
+within a second of the one before does nothing, so holding the key is safe;
+any other key, a paste, a click or the wheel ends that at once.
+
+On any other Apron link `Enter` copies the address and says why it did not go:
+
+| The bar says, after `copied; ` | What to do |
+|---|---|
+| `an invite or sign-in link is not followed here` | A link with a token is only ever copied |
+| `not one of your servers: /add-server …` | Add the server with that command; where its address ends in `?…`, type what the link's `server` has there |
+| `you are not in #ops: /join it first` (or `on <server>`) | Join the room, then open the link again |
+| `<server> is not signed in`, `is still loading its rooms`, `is not connected` | Sign in or wait |
+| `<server> has no rooms` | Nothing: that server has no rooms to go to |
+| `that link names no room`, `that link can't be read` | Nothing |
+
+In a narrow window the bar says only `not followed: an invite or sign-in
+link`, `not one of your servers` or `you are not in #ops` for the first three,
+and cuts with `…` what still has no room.
+
+A link never joins a room, connects to a server or signs you in.
 
 ## Writing
 

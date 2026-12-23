@@ -288,8 +288,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N190 | A `typing` that is negative, no number, or a fraction (§4.6) | upstream | M3 | `TestN190_TypingThatIsNoTimeCountsAsAbsent` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B3): negative or no number counts as absent; a fraction counts |
 | N191 | A client's `typing` while its user's chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN191_InvisibleSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B5): none is sent, and a told room gets a `0`; aprond (`3b08304`) relays it without looking at the status (read from its code, not observed) |
 | N192 | A `typing` for the default room without a `room_id`, on a server without `rooms` (§3.5.1, §4.6) | upstream | M3 | `TestN192_ServersOwnRowSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B12): nothing is sent |
-| N193 | Which addresses are an Apron link's `https` form (A.4, §5.4) | upstream | M3 | `TestN193_AnyAddressOnTheApronHostIsOnlyCopied` | open, interim; the user's choice, 2026-12-22 (M3.10a2, B12): any `http` or `https` address whose host is `link.apron.chat`; it is never opened in a browser |
+| N193 | Which addresses are an Apron link's `https` form (A.4, §5.4) | upstream | M3 | `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`, `TestN193_OnlyTheSpecFormIsFollowed` | open, interim; the user's choices: no `http` or `https` address whose host is `link.apron.chat` is opened in a browser (2026-12-22, M3.10a2); only the spec's form is followed (2026-12-23, M3.10a3) |
 | N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
+| N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5625,14 +5626,20 @@ Open, interim. Not seen on a real server; found by reading.
 - Question: which of these are Apron links?
 - Interim; the user's choice, 2026-12-22 (M3.10a2, brief B12: "one whose
   host is `link.apron.chat`"): any `http` or `https` address on that host,
-  whatever its case, port or path. The links view only copies it and never
-  gives it to a browser, so no token in it reaches one.
-- To settle in M3.10a3, which reads the keys: whether one that is not
-  written as in A.4 is followed too, or stays only copied.
+  whatever its case, port or path, is never given to a browser, so no token
+  in it reaches one.
+- What is followed (the user, 2026-12-23; M3.10a3, brief B4): only the
+  spec's form, `https://link.apron.chat/#` and the keys, capitals in the
+  scheme and host aside, also with no slash before the `#`, and
+  `apron:?`. Any other address on the host (`http`, a port, `:443` too, a
+  user name, a dot after the host, a path, a `?` before the `#`, no `#`)
+  is only copied.
 - What would settle it: the spec saying how the form is recognized (the
   user raises it).
-- Code and test: `apronLink` in `internal/ui/links.go`;
-  `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`.
+- Code and test: `apronLink` in `internal/ui/links.go` and `readApron` in
+  `internal/ui/apronlink.go`;
+  `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`,
+  `TestN193_OnlyTheSpecFormIsFollowed`.
 
 ### N194. An upload's `url` on another origin, or relative (§4.8, §4.8.4)
 
@@ -5660,6 +5667,32 @@ Open, interim. Not seen on a real server; found by reading.
 - Related: N23, the same for `write_url`.
 - Code and test: `linksOf` in `internal/ui/links.go`;
   `TestN194_UploadAddressListedAsSent`; the blank one in `TestLinksNone`.
+
+### N195. An Apron link whose keys, `server` or `room` can't be read (A.4, §2.4, §5.4)
+
+- Facts: A.4 has the keys read as `application/x-www-form-urlencoded`, the
+  first value of a repeated key used and unknown keys ignored. It does not
+  say what a client does with a pair that does not decode (`%zz`; a `;`,
+  which some readers split on), with a first `server` that is empty or
+  no address, or with a first `room` that §2.4 does not allow as a
+  `room_id` (white space, a control character, invalid UTF-8). §2.4 allows
+  the blank U+2800 in a `room_id`, and it is drawn as a space.
+- Question: is such a link followed in part, or not at all?
+- Interim; M3.10a3, brief B5: not at all. It is only copied, and no later
+  `server` is tried. For `server` this is what the web client does.
+- Interim for `room` (the user, 2026-12-23; brief B5): the same for one that
+  is no `room_id` or holds U+2800, and no later `room` is tried. Shown as a
+  room's name, words with blanks between them would read as the client's own
+  in its heading and warning. An empty `room` stays "names no room" (brief
+  B7).
+- What that costs and leaves: a real room whose ID holds U+2800 can't be
+  followed, only copied. An ID without blanks, such as
+  `ops_on_Example_Chat`, is still shown as a name, and so is one with other
+  invisible characters, which are not drawn: refusing those too would refuse
+  a room whose ID has an emoji's variation selector.
+- What would settle it: the spec saying what an invalid link is.
+- Code and test: `readApron` in `internal/ui/apronlink.go`;
+  `TestN195_UnreadableLinkIsNotFollowed`.
 
 ## Closed
 

@@ -1407,7 +1407,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Kind:** chore
 - **What:** #149's reviews left four small items. The spec one, the
   `already listed` text, is fixed (fix-already-listed-host), and the
-  invite link has its own entry (next); these two are left:
+  invite link has its own entry ("An invite link in `/add-server`");
+  these two are left:
   - NOTES N116 has no sentence that a link's `server=` must ask before
     it adds a server.
   - The `Ctrl+J` guard in `confirmKey` and its test
