@@ -53,11 +53,16 @@ The builder may tighten it, never weaken it.
 
 - **F1** When the stored sign-in's reply held a new token and it could
   not be saved, one more line follows the line that ends the run, on
-  stderr, with no prefix (the user's words, 2026-12-21):
+  stderr, with no prefix (the user's words, 2026-12-21; the last sentence
+  changed by the user on 2026-12-23, after the code review):
 
   ```text
-  The server issued a new token, which could not be saved; the stored one may no longer work. If it is refused, sign in again with apron-tui login.
+  The server issued a new token, which could not be saved; the stored one may no longer work. If it is refused, sign in again with apron-tui login <address>; if the token was the only way back into the account, the account cannot be signed in to again.
   ```
+
+  `<address>` is the server's, printed as in the other commands to copy
+  (`cmdAddr`): when its query is hidden, the note that says so
+  (`noteQuery`, once per run) comes next, as the run's last line.
 
   The error line, any "(the connection was lost ...)" part of it, and
   exit code 1 stay as they are.
@@ -122,6 +127,7 @@ sign-in and for a redial's. Cases at its edges:
 | C5 | A cancelled run whose token was lost prints `sign-in cancelled`, then the line; one whose token was not lost prints no line. The test sets the cancel once the loss is recorded, not before the reply | F4 | test |
 | C6 | Neither the sent nor the new token is in stdout or stderr in the tests of C1 to C5 | F5 | test |
 | C7 | DESIGN says that the run names a lost new token | Code | design |
+| C8 | The line names the server's address; when that address has a query, the line shows `?…` in its place and the hidden-query note follows it | F1 | test |
 
 ## Out of scope
 
