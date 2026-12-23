@@ -258,7 +258,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 
 	runCtx, stop := context.WithCancel(ctx)
 	defer stop()
-	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, watch: s.Watch, titles: map[string]string{}, res: res}
+	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, oneRun: given != nil && !*save, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, watch: s.Watch, titles: map[string]string{}, res: res}
 	done := make(chan error, 1)
 	go func() { done <- s.Run(runCtx) }()
 	tick := time.NewTicker(saveEvery)
@@ -319,13 +319,16 @@ type tailer struct {
 	// storedToken: the account came from the store and signs in by token;
 	// a denied then says how to store a new one.
 	storedToken bool
-	listed      bool // the server is in servers.toml, or adding it failed
-	json        bool
-	now         func() time.Time
-	loc         *time.Location
-	stop        func()            // ends the session, for an ambiguous #room
-	watch       func(room string) // Session.Watch; nil in a test
-	code        int               // exit code set by the tailer itself; 0 if none
+	// oneRun: the account was given for this run alone (no --save): only
+	// then does --save store a new token (N49).
+	oneRun bool
+	listed bool // the server is in servers.toml, or adding it failed
+	json   bool
+	now    func() time.Time
+	loc    *time.Location
+	stop   func()            // ends the session, for an ambiguous #room
+	watch  func(room string) // Session.Watch; nil in a test
+	code   int               // exit code set by the tailer itself; 0 if none
 
 	want   string            // #room as given; "" prints every room
 	roomID string            // the room_id want resolved to, once listed
@@ -341,8 +344,9 @@ type tailer struct {
 	live     bool     // Live was printed for this connection
 	seen     bool     // a room list came
 	saidNone bool     // the no-match line was printed
-	// fullList: a full listing came on this connection; saidRefused: the
-	// refused-listing line was printed (once per run, N44).
+	// fullList: the latest listing on this connection was full;
+	// saidRefused: the refused-listing line was printed since the last
+	// promise to print the name at a join (N44).
 	fullList, saidRefused bool
 	byTitle               bool // roomID was matched by its title (N44: matched again once lost)
 	// noRowWatched: a listing named the room as joined with no row, and
@@ -410,7 +414,11 @@ func (t *tailer) event(ev client.Event) {
 		t.e.Printf("tail: server: %s", sanitize.Line(ev.Text))
 	case client.Warning:
 		t.e.Printf("tail: warning: %s", sanitize.Line(ev.Text))
-		if ev.Unsaved {
+		// Any refused or failed save leaves the session ephemeral too (a
+		// newer account file, another user's, a lost lock: auth's
+		// Grant.Signed). --save is no way out there: only an account given
+		// without it gets the hint.
+		if ev.Unsaved && t.oneRun {
 			t.e.Printf("tail: --save stores it for later runs")
 		}
 		if ev.OtherUser != "" {
@@ -590,6 +598,10 @@ func (t *tailer) resolve(rooms []client.Room, none string) {
 		if none != "" && !t.saidNone {
 			t.saidNone = true
 			t.e.Printf(none, sanitize.Ident(t.want))
+			if none == noneJoined {
+				// N44: a later refused listing corrects the promise.
+				t.saidRefused = false
+			}
 		}
 	default:
 		ids := make([]string, len(byTitle))
@@ -649,9 +661,10 @@ const (
 	noneRefused = "tail: this server refused the room list, so #%s prints only if it is a room id, not a title"
 )
 
-// refusedListing says, once per run, that an unresolved name cannot
-// resolve: the connection went live on a server with rooms and brought no
-// full listing (N44, N62).
+// refusedListing says that an unresolved name cannot resolve: the
+// connection went live on a server with rooms and brought no full listing
+// (N44, N62). Once per run, and once more after each promise to print the
+// name once you join it.
 func (t *tailer) refusedListing() {
 	if t.want != "" && t.roomsCap && !t.fullList && t.roomID == "" && !t.saidRefused {
 		t.saidRefused = true
@@ -670,6 +683,7 @@ func (t *tailer) lose(rooms []client.Room) {
 	t.resolve(rooms, "")
 	if t.roomID == "" && t.code == 0 {
 		t.e.Printf("tail: #%s is not among your joined rooms now; printing it once you join it", sanitize.Ident(t.want))
+		t.saidRefused = false // N44: as after the no-match line
 	}
 }
 
@@ -725,6 +739,11 @@ func (t *tailer) state(ev client.StateChanged) {
 		if ev.Reason != "" {
 			t.e.Printf("tail: connecting at %s: %s", t.clock(), sanitize.Line(ev.Reason))
 		}
+	case client.Listing:
+		// A listing starts, also again on a live connection
+		// (docs/DESIGN.md §5.7): the last one says nothing about it. It
+		// may be refused (N62).
+		t.fullList = false
 	case client.Live:
 		if t.live {
 			// A listing again on the same connection (docs/DESIGN.md §5.6,
@@ -747,6 +766,9 @@ func (t *tailer) state(ev client.StateChanged) {
 			case !t.roomsCap:
 				// N6: without a room list, no room recovers.
 				t.e.Printf("tail: this server has no room list; messages sent while disconnected are not loaded")
+			case !t.fullList:
+				// N62: room_list was refused: no room recovers.
+				t.e.Printf("tail: this server refused the room list; messages sent while disconnected are not loaded")
 			}
 		}
 		t.backoff = false

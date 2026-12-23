@@ -140,12 +140,12 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing`, `TestN41_StoppedPingerKeepsWriteInProgress`, `TestN41_StoppedPingerSendsNoMore` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
-| N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle`, `TestN44_TitleJoinedLaterPrints`, `TestN44_TitleNoMatchSaidOnce`, `TestN44_TitleJoinedTwiceLaterExits`, `TestN44_RoomListResolution`, `TestN44_LaterListings`, `TestN44_RoomListHostile`, `TestN44_AmbiguousTitleSaidOnce`, `TestN44_AmbiguousTitleOnceOverServer`, `TestN44_RoomListChurnKeepsNoTitles`, `TestN44_ResolvedByTitleStatusLinesFollowFilter`, `TestN44_PartialListingNoMatchSilent`, `TestN44_RoomlessPartialListingSaysNoMatchOnce`, `TestN44_ResolvedByTitleResumeSavesOnlyTailed`, `TestN44_TitleRematchedAfterLoss`, `TestN44_TitleLostSaysJoinHintOnce`, `TestN44_TitleLostTwoRoomsExits`, `TestN44_LossKeepsIDMatchAndPartial`, `TestN44_TitleLostAtRoomListOrder`, `TestN44_JoinJoinedNameBeforeListedID`, `TestN44_ListingRefusedSaysNameByID`, `TestN44_ListingRefusedLineCases`, `TestN44_ListingRefusedThenListedResolves`, `TestN44_ListingRefusedLineSanitizesName`, `TestN44_RoomlessThenRefusedSaysBothLines` | open, interim; `/join` (M3.1d3, 2026-12-18): the joined rooms first, by ID then by name, then the listing of the rooms not joined, by ID then by title (the user's decision, the slice's B4); two matches at a step say `matches 2 rooms: use the room_id` |
+| N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle`, `TestN44_TitleJoinedLaterPrints`, `TestN44_TitleNoMatchSaidOnce`, `TestN44_TitleJoinedTwiceLaterExits`, `TestN44_RoomListResolution`, `TestN44_LaterListings`, `TestN44_RoomListHostile`, `TestN44_AmbiguousTitleSaidOnce`, `TestN44_AmbiguousTitleOnceOverServer`, `TestN44_RoomListChurnKeepsNoTitles`, `TestN44_ResolvedByTitleStatusLinesFollowFilter`, `TestN44_PartialListingNoMatchSilent`, `TestN44_RoomlessPartialListingSaysNoMatchOnce`, `TestN44_ResolvedByTitleResumeSavesOnlyTailed`, `TestN44_TitleRematchedAfterLoss`, `TestN44_TitleLostSaysJoinHintOnce`, `TestN44_TitleLostTwoRoomsExits`, `TestN44_LossKeepsIDMatchAndPartial`, `TestN44_TitleLostAtRoomListOrder`, `TestN44_JoinJoinedNameBeforeListedID`, `TestN44_ListingRefusedSaysNameByID`, `TestN44_ListingRefusedLineCases`, `TestN44_ListingRefusedThenListedResolves`, `TestN44_ListingRefusedLineSanitizesName`, `TestN44_RoomlessThenRefusedSaysBothLines`, `TestN44_RefusedAfterJoinPromise`, `TestN44_RelistRefusedCorrectsPromise` | open, interim; `/join` (M3.1d3, 2026-12-18): the joined rooms first, by ID then by name, then the listing of the rooms not joined, by ID then by title (the user's decision, the slice's B4); two matches at a step say `matches 2 rooms: use the room_id` |
 | N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin` signs in on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02; on the demo not observed yet (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`). A local apron-go/11 binds an email sign-in's token to the `Origin` of the connection that signed in, 2026-12-02 |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent`, `TestN46_LoginTokenInSignupOnly` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
 | N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`, `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) ignores `name` on a token sign-in to an existing account (`you.name` unchanged) and uses it for the account a passkey registration makes, 2026-12-02; the demo ignored `name` for a guest, 2026-12-01 |
-| N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns`, `TestN49_EphemeralSameTokenNoWarning` | open, interim |
+| N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns`, `TestN49_EphemeralSameTokenNoWarning`, `TestN49_RefusedSaveNoSaveHint` | open, interim |
 | N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim; conform: in `conform_client.py` `external.A1.resource` (`-v` log), a page on another port with `issuer` its origin, without a path, and `iss` equal, is redeemed, 2026-12-02. An issuer with a path and a redirect without `iss` are not exercised; `external.A1.iss` skips (it is for token endpoint clients) |
 | N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
 | N52 | Lifetime and reuse of `external.url` | upstream | M1 | `TestN52_NewAttemptReusesPageURL` | open, interim |
@@ -158,7 +158,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SavingSameUserKeepsPasskey`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal`, `TestN59_RegisterCancelKeyDuringLockWait`, `TestLoginRegisterFinishKeptAfterCancelKey`, `TestN59_RegisterSavingLineOnce`, `TestN59_RegisterSignalDuringLockWait` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
 | N60 | A signal for a planned restart, and where to reconnect | upstream | M2 | `TestN60_PlannedRestartReconnectsAtOnce`, `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`, `TestN60_RepeatedRestartBacksOff`, `TestN60_FailedWriteAfterRetryAfterZeroNoWait` | open, interim; observed: on the demo and a friend's apron-go/10, drops with pings answered right before; one apron-go/10 drop was `write: broken pipe` 58 min in, no close code seen yet; the conformance driver closes with 1012, 2026-12-02 |
 | N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow`, `TestReconnectCommand`, `TestStateBrief`, `TestStateBriefDeadWithinRetryAfter`, `TestN61_RetryAfterWaitOffersSkip`, `TestN61_FailedWriteWithinRetryAfterWaits`, `TestN61_FailedWriteAfterRetryAfterExpired`, `TestN61_OtherEndsWithinRetryAfterWait`, `TestN61_LockBusyWithinRetryAfterWait`, `TestN61_NotAnApronServerWithinRetryAfterWait`, `TestN61_NotAnApronServerBeforeSignInEnds`, `TestN61_EmptyErrorMessageStillSaysWhy`, `TestN61_TailRetryAfterWholeSeconds`, `TestN61_CheckRetryAfterWholeSeconds`, `TestN61_SignInDialRetryAfterWholeSeconds` | open, interim; M2.4d, 2026-12-12: the status bar offers the skip during the wait (`Ctrl+T now`, and `/reconnect`), with the error's message as the reason (kept by the user after the spec review, 2026-12-12); 2026-12-18: every Closed end inside the wait keeps it; a busy lock keeps its own message (the user's choice) |
-| N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN62_UnsupportedListingUntracksRooms`, `TestN62_JoinLeaveSentWithoutListing`, `TestN62_LearnedCapCountsListedRows`, `TestN62_RelistRefusedKeepsTheListing` | open, interim; live without a listing, a join or leave is sent unchecked (M3.1d1, found by its second code review); a one-room relist (N164) answered `unsupported` or `denied` leaves the listing as it is and stops relists on that connection |
+| N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN62_UnsupportedListingUntracksRooms`, `TestN62_JoinLeaveSentWithoutListing`, `TestN62_LearnedCapCountsListedRows`, `TestN62_RelistRefusedKeepsTheListing`, `TestN62_TailRefusedListSaysNotLoaded`, `TestN62_TailRefusedListOverServer` | open, interim; live without a listing, a join or leave is sent unchecked (M3.1d1, found by its second code review); a one-room relist (N164) answered `unsupported` or `denied` leaves the listing as it is and stops relists on that connection |
 | N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
 | N65 | `retry_after` on `history` during a recovery or a page load | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`, `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`, `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad` | open, interim; M2.4a1: a held page load takes a new `id`; an ask during the wait of a failed load is held until the wait ends; M2.4a2: that held ask shows in the room's view as the load, with when it is sent, rather than the failure; M2.4a3: after a page load failed, only Enter or a move onto its row asks again, never the load ahead (`TestN65_LoadAheadNeverRetriesFailedRow`, `TestAheadAfterFailure`) |
@@ -1478,13 +1478,14 @@ into its output under the same label.
   not its title; the user's decision, 2026-12-19). On a server with `rooms`
   where `room_list` was refused (N62) the same silence would hide the
   filter, so a `Live` with no full listing on the connection, while the name is
-  unresolved, says once per run `this server refused the room list, so
-  #<name> prints only if it is a room id, not a title` (a room id, which
-  prints there, gets it too: nothing tells the two apart at the `Live`; the
-  user's decision, 2026-12-20); a later full listing still
-  resolves the name. A refusal after a full listing on the same
-  connection (a re-listing at a change of identity, N84) is not said:
-  BACKLOG "`tail '#title'` stays silent after a refused re-listing".
+  unresolved, says `this server refused the room list, so #<name> prints only
+  if it is a room id, not a title` (a room id, which prints there, gets it
+  too: nothing tells the two apart at the `Live`; the user's decision,
+  2026-12-20); a later full listing still resolves the name. Each listing
+  starts with no full listing, so a refused one after a full listing on the
+  same connection (a re-listing at a change of identity, N84) says it too.
+  The line is said once per run, and once more after each line that promises
+  `printing it once you join it` (the user's decision, 2026-12-23).
 - Code: `cmd/apron-tui/tail.go` (`tailer.rooms`, `tailer.resolve`,
   `tailer.roomList`, `tailer.lose`). Tests:
   `TestN44_RoomFilterAmbiguousTitle`, `TestN44_TitleJoinedLaterPrints`,
@@ -1503,7 +1504,9 @@ into its output under the same label.
   `TestN44_ListingRefusedLineCases`,
   `TestN44_ListingRefusedThenListedResolves`,
   `TestN44_ListingRefusedLineSanitizesName`,
-  `TestN44_RoomlessThenRefusedSaysBothLines`.
+  `TestN44_RoomlessThenRefusedSaysBothLines`,
+  `TestN44_RefusedAfterJoinPromise`,
+  `TestN44_RelistRefusedCorrectsPromise`.
 - `/join #general` (M3.1d3, 2026-12-18; the user's decision, the
   slice's B4) looks in two places in order: the joined rooms and
   threads, by `room_id` then by the name the sidebar shows; then the
@@ -1633,8 +1636,13 @@ exit.
 - Interim: keep the new token in memory for the run, and say so: `tail`
   prints `the server issued a new token; it is kept for this run only` and
   `--save stores it for later runs`. The token itself is never printed.
+  The `--save` line prints only in a run whose account was given for that
+  run alone, without `--save`: a session is also ephemeral after any
+  refused or failed save (a newer account file, Design §7.7; another user's
+  account; a lock lost to a logout), where `--save` is no way out.
 - Code: `internal/client/signin.go` (`authResult`), `cmd/apron-tui/tail.go`.
-  Test: `TestN49_EphemeralNewTokenWarns`.
+  Tests: `TestN49_EphemeralNewTokenWarns`,
+  `TestN49_RefusedSaveNoSaveHint`.
 
 ### N50. How `iss` is compared, and a redirect without `iss` (§4.12.1, §4.12.3, §4.12.4)
 
@@ -2037,14 +2045,23 @@ new identity each time).
   listing, as a server without `rooms` (§6.7). Other errors reconnect with
   backoff; a `retry_after` there is the least wait. Going live without a
   listing also ends `/add-server`'s wait for the new server's first room
-  (M2.3f): rooms that come later do not take the view.
+  (M2.3f): rooms that come later do not take the view. `tail` says what
+  such a connection leaves out (Design §8.12): after each reconnect on a
+  server with `history`, `this server refused the room list; messages sent
+  while disconnected are not loaded`, and with `--resume`, once, `this
+  server refused the room list; --resume prints from now`. One case stays
+  silent: a listing again on the same connection that is refused while the
+  recoveries of a reconnect still run drops them, and `tail`'s events do
+  not say whether any messages were left to load.
 - Tests: `TestN62_RoomListDeniedSignsOut`,
   `TestN62_AddServerFollowsOnlyFirstList`,
   `TestN62_UnsupportedListingUntracksRooms` (unsupported: the last
   connection's rooms stay, direct, in the RoomList before Live),
   `TestN62_JoinLeaveSentWithoutListing` (M3.1d1: those rows do not say
   which rooms are joined, so a join or leave is sent unchecked and the
-  server decides; found by its second code review).
+  server decides; found by its second code review),
+  `TestN62_TailRefusedListSaysNotLoaded`,
+  `TestN62_TailRefusedListOverServer` (over a real session).
 
 ### N63. Where `tail` starts a room without a saved position (§4.3.5 step 3)
 

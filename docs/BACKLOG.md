@@ -284,24 +284,6 @@ lost data, a crash or a stall: the §9.10 list).
   and the frame queue's worst case in docs/DESIGN.md §4.6; a test with the
   fake server.
 
-### `tail` suggests `--save` after a save refused for a newer file
-
-- **Kind:** bug
-- **What goes wrong:** after a stored sign-in's save is refused for a
-  newer `account.json` (`ErrNewerFile`, or a lost lock), the
-  credentials are ephemeral. The server's next rotation then takes the
-  N49 branch of `internal/client/signin.go` and sets `Unsaved`, and
-  plain `tail` prints "--save stores it for later runs"; but
-  `tail --save` refuses a newer file (DESIGN 7.7), so the hint names a
-  step that is refused in that case.
-- **Where seen:** the code review of fix/stored-signin-newer-account,
-  2026-12-18, by reading the code.
-- **Severity:** low: a newer file written during one sign-in's round
-  trip, then a second rotation in the same run.
-- **Fix:** fix lane: set `Unsaved` only for credentials ephemeral from
-  the start (a token given for one run), or leave out the `--save` hint
-  once a save was refused.
-
 ### A `status` notification after a frame without `status` mutes again
 
 - **Kind:** bug
@@ -486,57 +468,6 @@ lost data, a crash or a stall: the §9.10 list).
 - **Fix:** fix lane: only once a linear way is found to know whether a
   reference is read anywhere later in the text; until then, as
   documented.
-
-### `tail '#title'` stays silent after a refused re-listing
-
-- **Kind:** bug
-- **What goes wrong:** the refused-listing line
-  (fix-tail-title-listing-refused) speaks only for a connection that
-  brought no full listing. When a connection lists fully with no match
-  (`no joined room is #<name>; printing it once you join it`) and then,
-  on that connection, a change of identity lists again (DESIGN 5.7) and
-  `room_list` is answered `unsupported` (N62, N84), every later
-  `RoomList` has `Listed` false: the name never resolves at a join, the
-  promise is never corrected, and the room's messages are filtered out
-  without a word. Across connections too: once the refused-listing line
-  is said, a later connection that lists fully with no match makes the
-  promise, and a refused listing on the connection after that says
-  nothing, since the line is said once per run.
-- **Where seen:** the code and spec reviews of
-  fix-tail-title-listing-refused (fix/tail-title-listing-refused),
-  2026-12-20, by reading the code and a scratch test; the
-  across-connections case by its second code review; not seen in use.
-- **Severity:** low: it needs a server that answers `room_list` and
-  then refuses it on one connection; a room id still works.
-- **Fix:** fix lane (`cmd/apron-tui/tail.go`): treat a refused
-  re-listing like a connection with no full listing (clear the full
-  listing flag when a live connection lists again), so the
-  refused-listing line says it once; the brief decides whether the
-  earlier promise needs words of its own, and whether the line may be
-  said again after a full listing made the promise (that fix's brief
-  kept it to once per run, for the user to decide).
-
-### `tail` doesn't say what a refused room list leaves unrecovered
-
-- **Kind:** bug
-- **What goes wrong:** where `room_list` is answered `unsupported`
-  (N62), the client goes live tracking no room (`untrackAll`), so
-  nothing recovers. But tail's status lines decide from the
-  capabilities alone: on a reconnect it says `messages sent while
-  disconnected are lost` or `are not loaded` only without `history` or
-  `rooms` (`tailer.state`), and `--resume` says where rooms start only
-  without `rooms` (`resumeLive`, `cmd/apron-tui/resume.go`) or at a full
-  listing (`resumeListed`), which never comes there. So messages sent
-  while disconnected, and with `--resume` those from before the run,
-  never print, without a word.
-- **Where seen:** the code review of fix-tail-title-listing-refused
-  (fix/tail-title-listing-refused), 2026-12-20, by reading the code;
-  main is silent here too.
-- **Severity:** low: no known server refuses `room_list`.
-- **Fix:** fix lane: at a Live with no full listing on a server with
-  `rooms`, say the reconnect line and the `--resume prints from now`
-  line as without `rooms`, with words for a refused list the brief
-  agrees, and a test each.
 
 ### A page load after a closed session goes to that session
 
