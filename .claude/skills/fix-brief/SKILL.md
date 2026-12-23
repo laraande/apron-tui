@@ -159,9 +159,9 @@ test reach the code under test. The builder may tighten it, never weaken it.
   returns the question.
 ````
 
-Rules for the parts (slice-brief's rules for the checklist, the
-protected paths, the 80-column lines and "nothing private" hold as they
-are):
+Rules for the parts (slice-brief's rules for the checklist, Stop and
+ask, the protected paths, the 80-column lines and "nothing private" hold
+as they are):
 
 - **Header lines**: `Agreed:` (`pending`, then the date) and `Kind: fix`.
   No `Mockup:`.
@@ -175,6 +175,9 @@ are):
   in a code block is not read.
 - **Intended behavior**: `- **F1** ...`, one per behavior the code must
   have; each is the Source of some item.
+- **NOTES.md**: the builder keeps each entry the fix touches current
+  (its text, Tests list and Tracker row), whether the brief names it or
+  not.
 - **Checklist**: an item with Source `Reproducing test` and `test`
   evidence (fails at the brief commit, passes at HEAD); when a
   reproducing test pins a spec question (`TestNxx_...`; a new

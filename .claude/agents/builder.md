@@ -65,7 +65,25 @@ slice that pins behavior one of the brief's decisions changes is not a
 question: update the test to the decided behavior and list it at the
 end (the test, the decision, what changed).
 
+Bookkeeping is not a question either:
+
+- Keep the text, the Tests list and the Tracker row of each NOTES.md
+  entry your change touches true to what you built, whether the brief
+  names the entry or not, and even when its Stop and ask limits which
+  entries change. A changed interim answer is more than bookkeeping:
+  unless the brief decides it, list it with your questions.
+- A file the brief's Code section expects to stay unchanged may change
+  when a checklist item, a red check or a finding you fix can't be met
+  without it: make the smallest change that does it, and list the file
+  and why at the end (in a workflow run, in `summary`). This never
+  covers an existing test or golden (the paragraph above says when one
+  changes), a protected path, in a fix `docs/PLAN.md`, or what a
+  Decision, a fix's Intended behavior, Out of scope or Stop and ask
+  rules out.
+
 ## The end
 
 End with: each checklist item and its evidence; the existing tests you
-changed; any stale guide claim you could not fix; your open questions.
+changed; each file you changed that the brief expected to stay
+unchanged, and why; any stale guide claim you could not fix; your open
+questions.

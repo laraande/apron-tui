@@ -253,7 +253,10 @@ What the run returned says where to start:
      ("Rebasing a branch") calls the rebase clean, as step 4 says.
   7. Step 5. Reviews is written from the run's `reviews` and `fixes`
      (which row, each finding and what was done, the nit counts),
-     Deferred from the fixes' `deferred` and from `questions`.
+     Deferred from the fixes' `deferred` and from `questions`. The
+     files changed that the brief expected to stay unchanged (step 5's
+     What this PR does) are in the `summary` of `build` and of each
+     fix: they are no question.
   8. **Open questions decide how the PR opens.** With `questions`
      empty: ready (`gh pr create`; a slice's draft claim, `gh pr edit`
      and `gh pr ready`, after step 5's push and wait). With any: a
@@ -696,7 +699,11 @@ they are what they are, and other guides point here:
     increment codes without their name); those go in the detail below;
   - **Why**: what was wrong or missing, in a few plain sentences;
   - **What this PR does**: one bullet per change, each saying what
-    it's for;
+    it's for; for a branch built from a brief, also each changed file
+    that the brief's Code section expected to stay unchanged, with its
+    why, which the user is told too when the PR opens (the builder
+    lists them at its end; compare the branch's changed paths with the
+    Code section, since a list can miss one);
   - **Not done here**: anything the PR queues for later, deferred
     findings included, in plain words, a line each (leave it out when
     there's none); each deferred finding still gets its full entry
