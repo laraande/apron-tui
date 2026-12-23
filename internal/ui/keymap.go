@@ -27,9 +27,6 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	m.afterCR, m.justCR = m.justCR, false
-	// A notice goes at the next key (slice M2.2h3); on the welcome screen
-	// too (Ctrl+Y's).
-	m.notice = nil
 	// Every Return marks its press, in any mode and on the welcome screen,
 	// so that a \n right after it is the same press, not a line
 	// break wherever it lands (docs/DESIGN.md §8.3). Also with keyboard
@@ -48,6 +45,10 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
 		return nil // the \n of a \r\n
 	}
+	// A notice goes at the next key (slice M2.2h3); on the welcome screen
+	// too (Ctrl+Y's). The \n dropped above is no key of its own: what the
+	// Return said stays.
+	m.notice = nil
 	if m.welcome && m.top() != modeConfirm {
 		// No help here: the welcome screen's few keys are on it, but
 		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md

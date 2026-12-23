@@ -962,3 +962,38 @@ func TestLinksHelpAndHint(t *testing.T) {
 		t.Errorf("status %q", bar)
 	}
 }
+
+// Where the terminal sends Return as \r\n, the \n is the same press
+// (docs/DESIGN.md §8.3): it keeps the notice that the Enter set, in the
+// links view and in the input, with keyboard enhancements or without. A
+// Ctrl+J a moment later is a key of its own, and clears it.
+func TestCRLFKeepsNotice(t *testing.T) {
+	for _, enhanced := range []bool{false, true} {
+		b := &browser{}
+		view := linksOn(t, Options{Browser: b.option()}, 100, 30, mdRec("https://a.example/"))
+		input, _ := inputShell(Options{}, 100, 30)
+		keys(input, typed("/set return maybe")...)
+		for name, m := range map[string]*Shell{"links view": view, "input": input} {
+			if enhanced {
+				feed(m, tea.KeyboardEnhancementsMsg{Flags: 1})
+			}
+			keys(m, "enter")
+			said, was := noteText(m), m.notice
+			if said == "" || m == view && said != "copied, and opened in a browser" {
+				t.Fatalf("%s: Enter said %q", name, said)
+			}
+			silent(t, keys(m, "ctrl+j"))
+			if noteText(m) != said {
+				t.Errorf("%s, enhanced %v: after the \\n of \\r\\n the note is %q, want %q", name, enhanced, noteText(m), said)
+			}
+			step(m, time.Second)
+			keys(m, "ctrl+j")
+			if m.notice == was { // in the input it may run the line again, and say so anew
+				t.Errorf("%s, enhanced %v: a later Ctrl+J left %q", name, enhanced, noteText(m))
+			}
+		}
+		if len(b.got) != 1 {
+			t.Errorf("opened %q", b.got)
+		}
+	}
+}
