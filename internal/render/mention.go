@@ -48,6 +48,16 @@ type Mentions struct {
 	// mention is a look-alike ID, so that it carries the mark too; nil for
 	// none.
 	Alike func(id string) bool
+	// Room reports whether the `#id` of the text names a room, and the
+	// title that follows it, "" for none; nil for no rooms. It is called at
+	// most once for each distinct ID in one render (M3.10b B11, B16).
+	Room func(id string) (title sanitize.Safe, ok bool)
+}
+
+// roomAnswer is Room's answer for one ID.
+type roomAnswer struct {
+	title sanitize.Safe
+	ok    bool
 }
 
 // MentionInfo is how one mentioned user is drawn.
@@ -74,6 +84,10 @@ type mentionCtx struct {
 	// the same way, for the unlisted tokens.
 	info  map[string]MentionInfo
 	alike map[string]bool
+	// rooms holds Room's the same way, and roomSteps counts the runes the
+	// `#` scan moved over, read by TestRoomTokenWork.
+	rooms     map[string]roomAnswer
+	roomSteps int
 	// steps counts the trie steps oddAt has taken: the scan's work, read
 	// by TestMentionOddCaps.
 	steps int
@@ -162,6 +176,46 @@ func (c *mentionCtx) alikeOf(id string) bool {
 	return v
 }
 
+// roomOf is Room's answer for id, asked once per render.
+func (c *mentionCtx) roomOf(id string) roomAnswer {
+	if v, ok := c.rooms[id]; ok {
+		return v
+	}
+	if c.rooms == nil {
+		c.rooms = map[string]roomAnswer{}
+	}
+	var v roomAnswer
+	v.title, v.ok = c.m.Room(id)
+	c.rooms[id] = v
+	return v
+}
+
+// hasRooms reports a lookup for `#room_id` tokens.
+func (c *mentionCtx) hasRooms() bool { return c.m != nil && c.m.Room != nil }
+
+// withRooms is marks, sorted and apart, with those of the `#room_id` tokens
+// of rs that name a room. A token that a mention, a role or a look-alike
+// lies inside is not drawn as a room (M3.10b B12). offs are the runes' byte
+// offsets.
+func (c *mentionCtx) withRooms(marks []mark, rs []rune, offs []int) []mark {
+	var out []mark
+	k := 0 // the marks before it are in out
+	scanSigil(rs, '#', func(id string, from, to int) {
+		if !c.roomOf(id).ok {
+			return
+		}
+		m := mark{from: offs[from], to: offs[to], kind: markRoom, id: id}
+		for k < len(marks) && marks[k].to <= m.from {
+			out = append(out, marks[k])
+			k++
+		}
+		if k == len(marks) || marks[k].from >= m.to {
+			out = append(out, m)
+		}
+	}, &c.roomSteps)
+	return append(out, marks[k:]...)
+}
+
 // oddAt is the first odd ID, in list order, that raw writes right after
 // the `@` at at with no ASCII letter, digit or _ after it (B2), as its end
 // in raw; -1 for none. It takes at most maxOddMentionBytes steps.
@@ -209,9 +263,11 @@ const (
 	markMention markKind = iota // a listed ID
 	markRole                    // an `@&` token
 	markAlike                   // an unlisted A.3 token whose ID is a look-alike
+	markRoom                    // a `#room_id` that names a room
 )
 
-// mark is a place in the text, in bytes: from the @ to the end of the ID.
+// mark is a place in the text, in bytes: from the @ or # to the end of the
+// ID.
 type mark struct {
 	from, to int
 	kind     markKind
@@ -224,7 +280,7 @@ type mark struct {
 // neighbors' (`@bob**by**` is drawn `@bobby`, no mention of bob). It is
 // linear in raw, with at most maxOddMentionBytes steps at each `@`.
 func (c *mentionCtx) find(raw string, before, after rune) []mark {
-	if c == nil || !strings.Contains(raw, "@") {
+	if c == nil || !strings.Contains(raw, "@") && !(c.hasRooms() && strings.Contains(raw, "#")) {
 		return nil
 	}
 	if before == 0 && after == 0 {
@@ -361,6 +417,9 @@ func (c *mentionCtx) scan(raw string) []mark {
 			end = m.to
 		}
 	}
+	if c.hasRooms() {
+		out = c.withRooms(out, rs, offs)
+	}
 	return out
 }
 
@@ -398,6 +457,9 @@ func (o Options) segment(prev, raw string, lo, hi int, a attr, marks []mark) ([]
 			extra = attrRole
 		case markAlike:
 			info.Alike = true
+		case markRoom:
+			info.Name = o.men.roomOf(m.id).title
+			extra = attrRoom
 		default:
 			info = o.men.infoOf(m.id)
 			extra = attrMention

@@ -1,0 +1,15 @@
+[1mExample Chat[m  [2m│[m                                                         
+[2mchat.example[m  [2m│[m                                                         
+[7m1 [m[7m#General[m[7m   [m [2m│[m                                                         
+[2m2 [m[2m ↳ [mPlans    [2m│[m                                                         
+[2m3 [m#Operations [2m│[m                                                         
+              [2m│[m                                                         
+[1mHome Lab[m      [2m│[m                                                         
+[2mhome.example[m  [2m│[m [2m────────────────────────[m[1m Today [m[2m─────────────────────────[m
+[2m4 [m#rm-1a07d4  [2m│[m [1mBob[m  [2m14:30[m                                              
+[2m5 [m#rm-4f2a91  [2m│[m [2m▏ [msee #r_82[2m (Operations)[m and the thread #t1[2m (Plans)[m, not
+[2m↓ 3 more[m      [2m│[m [2m▏ [m#nope                                                 
+[2m──────────────┴─────────────────────────────────────────────────────────[m
+[1m› [m                                                                      
+[1;7m INSERT [m live[2m · [mExample Chat                   [2mEsc select · Ctrl+K rooms[m
+-- cursor 2,12

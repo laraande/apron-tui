@@ -437,7 +437,7 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   added, as `@user_id (Name)`, only when the name is unique under the collision
   key. A `#room_id` is shown as written, with the title added under the same
   rule. `@&role` is shown as written in a role style, never as a user (A.3).
-  Built for `@` (slice M3.3a3, `docs/briefs/M3.3a3.md`; `#room_id` is M3.10b):
+  Built for `@` (slice M3.3a3, `docs/briefs/M3.3a3.md`; `#room_id` below):
   a user in the message's latest `body.mentions` is styled where the text
   writes `@<user_id>` with exactly the ID's code points (the `@` not after an
   ASCII letter or digit; an ID A.3 can write must be the whole A.3 token, so
@@ -477,6 +477,29 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   first index a mention is styled with no name and no look-alike mark of the
   index's (an ID `IdentUnchanged` refuses is marked still). An author's own
   look-alike mark is not built (docs/BACKLOG.md); the member list's is M4.
+- Built for `#room_id` (slice M3.10b, `docs/briefs/M3.10b.md`): in a message's
+  or notice's text, `#<room_id>` of a room or thread in the sidebar, on the
+  pane's own server, is cyan, not bold (as written without color). An unsent
+  post is such a text; a command's row, waiting or ended, has no room style and
+  no title. A room not joined and any other `#word` are drawn as written. The
+  token is the `@` one's (A.3; N147): the `#` not after an ASCII letter or
+  digit, the longest run of A.3's characters ending with a letter, a digit or
+  `_`, not in a URL or an escape sequence, and the whole run the room's exact
+  ID; where a mention, a role or a look-alike `@id` lies inside the run, that is
+  drawn and the room is not. The title follows as ` (Title)`, dim, cut at 24
+  cells, under the rule for a mention's name: not when the room has none or one
+  that shows nothing, when it is the ID ignoring case, when it starts with `~`,
+  `@` or `#`, or when another room of that server's sidebar has its collision
+  key as title or as ID (the whole titles are compared, before the cut, so two
+  may look the same once cut, and only titles and IDs: not the name the sidebar
+  gives an untitled private room from its people, N85); locks and muted marks at
+  its start are dropped first, and a private room gets no lock; a thread shows
+  its own title alone. It is drawn where mentions are (not in code, a URL, the
+  reply quote, the view, `tail` or `pipe`), and `y` copies the ID alone. The
+  titles are worked out once for each change of a server's rooms' IDs or titles,
+  cleaning only those of the rooms that changed; such a change draws again the
+  messages whose text holds a `#` (in markdown also an `&`), an unread count
+  none, and each distinct ID is looked up once per render.
 
 ### 4.4 Rooms, coverage, and the message pane
 
@@ -6076,6 +6099,7 @@ listed cost worse updates its Worst case, and its review reports it.
 | An unterminated control string (a `U+009D` or `ESC ]` with no BEL or ST after it) is scanned to the end of the text each time one starts, so `sanitize.Block` and `sanitize.EscapeRanges` (M3.3a3 adds two passes for each scanned text run of a message: the mention scan's and the URL split's; markdown adds one more over its whole source, before it parses: the marker pass, over a reference view of the source (`controlView`: no longer than the source, as a reference is at least four bytes and reads as at most two), and the source is at most `MaxMarkdownBytes` with its line ends normalized (twice that with `Options.Placeholders`, which keeps each `\r\n`), so no worse than one more linear pass on a text without such strings, the scan for sequences (`escapeSpans`), on a source that holds a control reference, linear steps over it whatever the backslashes and unterminated strings in it (`TestMarkdownEscapeSpansLinearWork`): it finds each control string's end with cursors that only move on, over the view and, once a string's terminator is a backslash-escaped reference, over one more view with those references unread, and a string cut at a line end is settled when the scan reaches its reference; a source without one is `sanitize.EscapeRanges`, quadratic as here; each sequence becomes a marker of at most 10 bytes, so goldmark parses at most ten times `MaxMarkdownBytes`, 80 KiB, a loose bound: copies of one sequence share a marker, so a text of lone ESCs parses seven times, 56 KiB) are quadratic in a text of repeated ones. | `stringLen`, `internal/sanitize/escape.go`; in markdown, `escapeSpans` (`internal/render/escapes.go`) only on a source without control references | About 1 s each for 120 KB of repeated `\u009d\n` on the Mac, several times that on the Pi, in each view build of such a message. | Remember the offset from which no terminator exists and stop rescanning. | Re-check of slice M3.3a3, 2026-12-20. |
 | A thread's full name (`#room › thread`) cuts the room's part by cells only (`threadUnder`), while `sanitize.Ident` also cuts the whole at 2 048 bytes. Not a cost in CPU or memory: a row by the user's decision, 2026-12-21. | `threadUnder`, `internal/ui/rooms.go` | A room title of about 2 000 bytes or more in few cells (Hangul clusters of many leading jamo, say) can push part or all of the thread's title out of the name: the thread then reads as its room in the header, the switcher and `/leave`'s question, and in `/thread`'s texts. The text stays sanitized and within 64 cells; what is sent goes to the right room. | Cut the room's part by bytes too, leaving room for the thread's; a case of such a title in `TestFullNameKeepsThread`. | Re-check of slice M3.7a1, 2026-12-21; older than the slice |
 | `addOwners` takes `sanitize.Key` of the whole `user_id` of each user whose names are told apart (fix `fix/name-is-another-id`, N86), and a `user_id` has no length cap. | `addOwners`, `internal/ui/rooms.go`, on the UI goroutine: for each author and quoted author once per pane build (`ownNames`), each reactor once per draw of the `v` view (`reactorOwners`), and each member of the rooms named after their people (`namePeople`) | One ID of 4 MiB costs about 45 ms per pane build on the Mac, one near the read limit (16 MiB, N13) about four times that, several times more on the Pi; the same again for each such user, and on each draw while the `v` view shows one as a reactor. | Take the key from a bounded prefix of the ID (`sanitize.Ident` shows 64 cells of it), or keep each user's key between builds; a test of the bytes cleaned per build, not time. | Second code review of `fix/name-is-another-id`, 2026-12-22 |
+| Each change of a room's title or of the set of rooms draws again every message on screen, and those the layout reads above it, whose text holds a `#` (in markdown also an `&`), and compares the titles of all the server's rooms, once for each room list (slice M3.10b, `docs/briefs/M3.10b.md`, B15); nothing limits how often, while the people index is published at most once a second. | `noteTitles` (`titleGen`), `internal/ui/roomtitles.go`, on the UI goroutine | A server that keeps renaming a room: each `room_update`, about 100 bytes, costs a render of those messages (up to about 20 ms each on the Mac for hostile markdown of `render.MaxMarkdownBytes`) and steps linear in the rooms (`Limits.Rooms`, 5 000), so typing lags while the stream lasts; it ends when the updates stop. Not measured. | Work the titles out at most once a second, as the people index, the last change kept for the second's end; a test of the renders per burst of renames, not time. | Second code review of slice M3.10b, 2026-12-23 |
 
 ---
 
@@ -6551,9 +6575,10 @@ Recovery is built and proven headless first, then the shell on top.
   carry a secret (D§8.13; N125), and it never holds a `token`; a followed link
   without a query finds the listed server that has one (D§9.3). `/log`
   opens the server panel (D§8.15) (D§8.13). A `#room_id` in message text
-  (spec A.3, informative) that matches a known room shows the room's
-  sanitized title; an unknown one shows as written, and only A.3's grammar
-  makes one (`tag#ops` is not).
+  (spec A.3, informative) of a room or thread in the sidebar shows its
+  sanitized title (D§4.3); any other shows as written, and only A.3's grammar
+  makes one (`tag#ops` is not). (Built in slice M3.10b,
+  `docs/briefs/M3.10b.md`.)
 - With `title_unread = true`, the window title shows the unread count
   (D§8.1, UX-N-f).
 - An `upload` shows its card: `uploading…` without `url`, then title and

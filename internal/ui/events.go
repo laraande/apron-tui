@@ -210,6 +210,7 @@ func (m *Shell) sideRooms(i int, roomless, changed bool) {
 	if changed {
 		m.servers[i].namePeople()
 		m.reorder()
+		m.noteTitles(i)
 	}
 	if r, ok := m.firstRoom(i); roomless && ok {
 		m.history.moveRoomless(m.servers[i].addr, r.id)

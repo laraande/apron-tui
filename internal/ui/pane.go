@@ -202,6 +202,9 @@ type bodyKey struct {
 	// ment: the mentions' dependencies, for a body whose text holds an @
 	// (mentiontext.go, M3.3a3 B7).
 	ment mentionDeps
+	// rooms: the server's titleGen, for a body whose text holds a #
+	// (roomtitles.go, M3.10b B15).
+	rooms int
 }
 
 // paneOf is ref's pane data, made when missing.
@@ -856,6 +859,9 @@ func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
 		}
 	}
 	key.ment = m.mentionDepsOf(p, it)
+	if (it.notice || !it.row.Msg.Deleted) && textHasHash(it) && p.srv >= 0 && p.srv < len(m.servers) {
+		key.rooms = m.servers[p.srv].titleGen
+	}
 	return key
 }
 

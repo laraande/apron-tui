@@ -296,15 +296,41 @@ func FuzzMentions(f *testing.F) {
 	f.Add("hi @bob and @carol @&ops", "bob", "Bob", uint8(30))
 	f.Add("@\u0430lice @ali\u200bce @_bob_", "\u0430lice", "ali\u200bce", uint8(12))
 	f.Add("https://x/@bob `@bob` @@bob", "bob", "\x1b[2J", uint8(8))
+	f.Add("#ops.@bob ##r_82 `#ops` **#ops**x &#35;ops \x1b]0;#ops\x07", "bob", "a long title of a room here", uint8(20))
 	f.Fuzz(func(t *testing.T, text, id, name string, width uint8) {
 		men := &Mentions{IDs: []string{id}, Info: func(string) MentionInfo {
 			return MentionInfo{Alike: true, Name: sanitize.Ident(name)}
 		}, Alike: func(s string) bool { return len(s)%2 == 0 }}
+		// M3.10b: with a room lookup, and without one.
+		bare := *men
+		men.Room = func(s string) (sanitize.Safe, bool) { return sanitize.Ident(name), len(s)%3 != 0 }
+		// added is the text of m's lines without the spans we added, and
+		// without spaces, which a title's wrapping moves.
+		added := func(m Message, o Options) string {
+			o.Width = 1 << 14
+			var b strings.Builder
+			for _, l := range Body(m, o) {
+				for _, s := range l.spans {
+					if s.attr&attrName == 0 {
+						b.WriteString(s.text)
+					}
+				}
+			}
+			// A title between a base and its combining mark puts a ◌ there.
+			return strings.NewReplacer(" ", "", "\u25cc", "").Replace(b.String())
+		}
 		for _, mode := range goldenModes {
 			o := mode.o
 			o.Width = int(width)
 			for _, md := range []bool{true, false} {
 				m := Message{Text: text, Markdown: md, Mentions: men}
+				// A table's columns grow with a title.
+				if !md || !strings.Contains(text, "|") {
+					plainly := Message{Text: text, Markdown: md, Mentions: &bare}
+					if got, want := added(m, o), added(plainly, o); got != want {
+						t.Fatalf("with rooms %q, without %q (text %q)", got, want, text)
+					}
+				}
 				for _, l := range Body(m, o) {
 					checkLine(t, l, o)
 					checkSpans(t, l)

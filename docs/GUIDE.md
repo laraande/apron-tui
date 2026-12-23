@@ -39,6 +39,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Away and idle](#away-and-idle)
   - [Earlier messages and gaps](#earlier-messages-and-gaps)
   - [Long messages](#long-messages)
+  - [Rooms named in text](#rooms-named-in-text)
   - [Viewing a message as text](#viewing-a-message-as-text)
   - [Copying a message: `y`](#copying-a-message-y)
   - [Copying a link: `L`](#copying-a-link-l)
@@ -769,6 +770,28 @@ Unfolding keeps its header where it is; folding again puts the view back if
 you haven't moved since, and otherwise keeps the header where it is, or puts
 it at the top if it had scrolled off. It stays unfolded until you fold it or
 quit apron-tui, and `v` shows it whole either way.
+
+### Rooms named in text
+
+Where a message or notice writes `#<room_id>` for a room or thread in your
+sidebar, on the same server, it is drawn in cyan with the room's title after it,
+dim: `#r_82 (Operations)`. The title is cut at 24 columns, and left out when the
+room has none, when it is the same as the ID, when it starts with `~`, `@` or
+`#`, or when another room of that server's sidebar has a title or ID that looks
+the same. Whole titles are compared, before the cut, and only titles and IDs,
+not the name a private room without a title gets from its people. A lock or a
+muted mark at its start is not shown.
+
+A room you are not in, and any other `#word`, is drawn as written. So is a `#`
+right after a letter from A to Z or a digit (`tag#ops`), an ID with more of an
+ID after it (`#ops.x`), an ID with a mention, a role or an unmentioned
+look-alike `@id` in it (`#ops.@bob`), and an ID that holds anything but letters
+from A to Z, digits and `_ . + @ : -`, or that starts or ends with one of these
+signs other than `_`. So are the tokens in code, web addresses, the quote above
+a reply and the `v` view.
+
+`y` copies the ID alone, without the title. Without color the ID looks as
+written. The titles follow the sidebar when a room is renamed, joined or left.
 
 ### Viewing a message as text
 

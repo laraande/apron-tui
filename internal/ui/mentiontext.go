@@ -53,19 +53,24 @@ func (m *Shell) mentionDepsOf(p *paneData, it *item) mentionDeps {
 	return mentionDeps{m.peopleOfPane(p), p.you(), p.ownGen}
 }
 
-// textMentions is what render needs of it's mentions: nil for a text
-// textHasAt passes over.
+// textMentions is what render needs of it's mentions and `#room_id`
+// tokens: nil for a text that textHasAt and textHasHash pass over.
 func (m *Shell) textMentions(p *paneData, it *item) *render.Mentions {
-	if !textHasAt(it) {
+	hash := textHasHash(it)
+	if !textHasAt(it) && !hash {
 		return nil
 	}
 	idx, you := m.peopleOfPane(p), p.you()
 	ids, _ := it.m.Body.Mentions.Get()
-	return &render.Mentions{
+	t := &render.Mentions{
 		IDs:   ids,
 		Info:  func(id string) render.MentionInfo { return p.mentionInfo(idx, you, id) },
 		Alike: func(id string) bool { return idx.LookAlike(id) != "" },
 	}
+	if hash {
+		t.Room = m.roomLookup(p)
+	}
+	return t
 }
 
 // mentionInfo is how the mentioned user id is drawn (B3 to B5): yours, a
@@ -88,14 +93,20 @@ func (p *paneData) mentionInfo(idx *client.PeopleIndex, you, id string) render.M
 func (p *paneData) mentionName(idx *client.PeopleIndex, id string) sanitize.Safe {
 	name := idx.NameOf(id)
 	n := sanitize.Ident(name)
-	switch {
-	case !sanitize.Visible(n.String()),
-		strings.IndexAny(n.String(), "~@#") == 0,
-		strings.EqualFold(n.String(), sanitize.Ident(id).String()),
-		idx.NameShared(id), p.nameOwned(name, id):
+	if !nameAfterID(n.String(), id) || idx.NameShared(id) || p.nameOwned(name, id) {
 		return sanitize.Safe{}
 	}
 	return n
+}
+
+// nameAfterID reports whether name, as shown, may follow id in message text:
+// a user's after a mention, a room's title after a `#room_id` (docs/DESIGN.md
+// §4.3). It may not when it shows nothing, starts with ~, @ or #, or equals
+// the ID as shown ignoring case. A name another one shares is the caller's
+// to refuse.
+func nameAfterID(name, id string) bool {
+	return sanitize.Visible(name) && strings.IndexAny(name, "~@#") != 0 &&
+		!strings.EqualFold(name, sanitize.Ident(id).String())
 }
 
 // nameOwned reports whether a user other than id has the collision key of

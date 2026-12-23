@@ -14,6 +14,7 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/notify"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -160,9 +161,16 @@ type serverMsg struct {
 // server is what the shell knows of one server. Its strings are drawn
 // through sanitize.
 type server struct {
-	addr        string
-	session     *client.Session
-	title       string // server.title, raw; "" until the server frame
+	addr    string
+	session *client.Session
+	title   string // server.title, raw; "" until the server frame
+	// titles are the sidebar's rooms and threads for `#room_id` in text,
+	// by ID: the title that follows, the zero Safe for none (M3.10b;
+	// roomtitles.go). titleSrc are the cleaned titles they were worked
+	// out from, titleGen counts the times they changed, for bodyKey.
+	titles      map[string]sanitize.Safe
+	titleSrc    map[string]roomTitle
+	titleGen    int
 	state       client.State
 	signedOut   bool   // no stored account, or the session ended signed out
 	problem     string // why it is not connected (Server.Problem), raw

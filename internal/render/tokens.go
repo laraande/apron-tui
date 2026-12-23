@@ -89,6 +89,13 @@ func URLRanges(rs []rune) [][2]int {
 // block is not skipped. It adds to *steps (when not nil) one for each rune
 // it moves over, for the tests that bound its work.
 func ScanTokens(rs []rune, visit func(id string, from, to int), steps *int) {
+	scanSigil(rs, '@', visit, steps)
+}
+
+// scanSigil is ScanTokens for the tokens that start with sigil: '@', or '#'
+// for a `#room_id` (A.3; slice M3.10b, B12), by the same rule. A # is no ID
+// rune, so no run of one holds another.
+func scanSigil(rs []rune, sigil rune, visit func(id string, from, to int), steps *int) {
 	step := func() {
 		if steps != nil {
 			*steps++
@@ -117,7 +124,7 @@ func ScanTokens(rs []rune, visit func(id string, from, to int), steps *int) {
 		// N147: an @ after a non-ASCII letter is a mention (only an ASCII
 		// letter or digit before it is not). N21: an @ followed by & starts
 		// no token (a role is sent as text, never a mention).
-		if rs[i] != '@' || i > 0 && IsASCIIAlnum(rs[i-1]) || i+1 < len(rs) && rs[i+1] == '&' {
+		if rs[i] != sigil || i > 0 && IsASCIIAlnum(rs[i-1]) || i+1 < len(rs) && rs[i+1] == '&' {
 			i++
 			continue
 		}
