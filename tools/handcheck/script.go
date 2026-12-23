@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -351,6 +352,13 @@ func validate(s step) error {
 		if (len(a) != 3 || a[2] != "none") && (len(a) != 4 || a[2] != "at") {
 			return fmt.Errorf("cursor USER ROOM at TEXT, or cursor USER ROOM none")
 		}
+	case "typing":
+		if len(a) != 2 && len(a) != 3 {
+			return fmt.Errorf("typing USER ROOM [SECONDS]")
+		}
+		if _, err := typingSeconds(a); err != nil {
+			return err
+		}
 	case "start", "quit", "pause":
 		if len(a) != 0 {
 			return fmt.Errorf("takes no arguments")
@@ -412,6 +420,24 @@ func validate(s step) error {
 		return errUnknownCommand
 	}
 	return nil
+}
+
+// typingSeconds is how long a `typing USER ROOM [SECONDS]` step says the
+// user types: 8 (the spec's example, 4.6) when it gives no number, 0 to
+// stop. A server drops an activity it can't read without a word, so
+// anything but a whole number from 0 up is refused here.
+func typingSeconds(a []string) (int, error) {
+	if len(a) < 3 {
+		return 8, nil
+	}
+	n, err := strconv.ParseUint(a[2], 10, 31)
+	if errors.Is(err, strconv.ErrRange) {
+		return 0, fmt.Errorf("%s is too many seconds (at most %d)", a[2], math.MaxInt32)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("%q is not a whole number of seconds from 0 (0 stops it)", a[2])
+	}
+	return int(n), nil
 }
 
 // errUnknownCommand: a scenario line this runner doesn't know. A pull

@@ -1146,6 +1146,47 @@ func TestCursorStep(t *testing.T) {
 	step("cursor me other none", "connection")
 }
 
+// `typing` sends one activity with the seconds (8 without a number, 0 to
+// stop) on the user's own connection, joining nothing, and returns once
+// the server has answered a call after it. A user or a room the scenario
+// has not set up fails the step, and so does a connection that is gone.
+func TestTypingStep(t *testing.T) {
+	r, log := meRunner(t)
+	for _, line := range []string{"me email me@hc.test", "user bob guest Bob", "user cy guest Cy", "room ops by bob"} {
+		if err := r.do(mustParse(t, line)[0]); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+	}
+	setup := len(log())
+	for _, c := range []struct{ line, want string }{
+		{"typing bob ops", ""},
+		{"typing bob ops 3", ""},
+		{"typing cy ops 0", ""},
+		{"typing me ops 30", ""},
+		{"typing dan ops", "no user dan"},
+		{"typing bob lounge", "no room lounge"},
+	} {
+		err := r.do(mustParse(t, c.line)[0])
+		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.line, err, c.want)
+		}
+	}
+	const after = ` history {"limit":1,"room_id":"r-ops"}`
+	want := []string{
+		`c2 activity {"room_id":"r-ops","typing":8}`, `c2` + after,
+		`c2 activity {"room_id":"r-ops","typing":3}`, `c2` + after,
+		`c3 activity {"room_id":"r-ops","typing":0}`, `c3` + after,
+		`c1 activity {"room_id":"r-ops","typing":30}`, `c1` + after,
+	}
+	if got := log()[setup:]; !slices.Equal(got, want) {
+		t.Errorf("requests:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	r.actors["bob"].close()
+	if err := r.do(mustParse(t, "typing bob ops")[0]); err == nil {
+		t.Error("typing on a closed connection passed")
+	}
+}
+
 // `room … by me` makes the room with the client's account, which is in
 // it then: a `post me` there joins nothing.
 func TestRoomByMe(t *testing.T) {
