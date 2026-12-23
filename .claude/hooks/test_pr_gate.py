@@ -469,9 +469,10 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertEqual(pr.commands(cmd), want)
 
-    # A line's first character has nothing before it on its line: a # there
-    # starts a comment, whatever it holds, a ' there a plain quote (its \\
-    # is text), and a $' an ANSI-C one. Each reaches the last line's echo.
+    # A line's first character has nothing before it on its line. Outside
+    # quotes and groups (or in a $(...)), a # there starts a comment,
+    # whatever it holds; a ' there is a plain quote (its \\ is text), and a
+    # $' an ANSI-C one. Each runs its echo RUN.
     FIRST_COLUMN = (
         "# it's checked\necho RUN",
         "echo a\n# don't\necho RUN",
@@ -496,6 +497,38 @@ class PrGateApiTest(unittest.TestCase):
         # a ) joined to the # by a backslash line break is right before it
         with self.assertRaises(ValueError):
             pr.normalize("(echo a)\\\n# don't\necho RUN")
+        # the misread quote hid the gh command in a heredoc
+        for cmd in ("x=(\n'a\\' ' <<EOF #'\n)\n%s\nEOF", "x=(\n$'a\\' <<EOF #'\n)\n%s\nEOF"):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd % "gh pr ready 1")
+
+    # A # in the first column that is no comment to the line's end: each
+    # runs its last command, which reading it as one would hide.
+    OPEN_GROUP = (
+        "x=`echo\n# b`; cat <<'EOF'\n'\nEOF\n%s #'",
+        "x=`echo\n# b`; cat <<EOF\nit's\nEOF\n%s #'",
+        "echo ${x:-\n#'\n: <<EOF #'}\n%s\nEOF",
+        "echo a\n# it's\necho ${x:-\n#'\n: <<EOF #'}\n%s\nEOF",
+        "[[ a =~ (\n#'\n: <<EOF #') ]]\n%s\nEOF",
+    )
+
+    def test_refuses_a_first_column_hash_inside_a_group(self):
+        pr = load("pr_gate", "pr-gate.py")
+        arithmetic = ('echo $((1+\n#"\n: <<EOF #"))\n%s\nEOF', 'echo $[1+\n#"\n: <<EOF #"]\n%s\nEOF')
+        for cmd in self.OPEN_GROUP + arithmetic:
+            with self.subTest(cmd=cmd):
+                with self.assertRaises(ValueError):
+                    pr.normalize(cmd % "echo RUN")
+                self.assertRefused(cmd % "gh pr ready 1")
+        # nothing in the comment to misread
+        self.assertEqual(pr.normalize("(\n# plain\necho RUN)"), "(\n# plain\necho RUN)")
+
+    def test_shells_run_what_follows_a_hash_inside_a_group(self):
+        for shell in [s for s in ("bash", "zsh") if shutil.which(s)]:
+            for cmd in self.OPEN_GROUP:
+                with self.subTest(shell=shell, cmd=cmd):
+                    r = subprocess.run([shell, "-c", cmd % "echo RUN"], capture_output=True, text=True)
+                    self.assertIn("RUN", r.stdout.split(), r.stderr)
 
     def test_shells_read_the_first_column_so(self):
         shells = [s for s in ("bash", "zsh") if shutil.which(s)]
