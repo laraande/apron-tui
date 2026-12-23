@@ -588,6 +588,29 @@ lost data, a crash or a stall: the §9.10 list).
   typing for up to 15 s instead of 8. Changes B1 to B3 and B7 of
   docs/briefs/M3.9b2.md, and docs/DESIGN.md §8.9 "Send typing".
 
+### A sender named only in their messages does not count by name
+
+- **Kind:** bug
+- **What goes wrong:** for a user it knows only as a sender in a room with
+  no member list, the people index has the kept name alone (`buildPeopleIn`,
+  `internal/client/people.go`), and the `from` of a message is not merged
+  into the kept users (docs/DESIGN.md §4.3). So where no listing, `user`
+  notification or live join named them, they count by their `user_id` only.
+  Eve writes as Alice in #other, which has no member list; for a member
+  mallory named Alice, another room then shows `@mallory (Alice)`,
+  `Alice is typing…` and `adding Alice to #ops…`, though #other shows
+  Eve as Alice.
+- **Where seen:** the code review of fix-shared-names-count (2026-12-23),
+  by reading the code; not seen in use.
+- **Severity:** low: needs a server that sends no member list for a room,
+  and two users with one name; author lines still tell them apart where
+  both wrote.
+- **Fix:** fix lane: have `store.Senders` give each sender's last recorded
+  name too, and the build use it for a user with no kept name (one with a
+  name cleared keeps none), at no more than the one collision key per
+  sender and build of today; tests for a mention, the typing part, `/invite`
+  and `/remove`.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
