@@ -316,8 +316,10 @@ Consequences, which need no extra code:
 - Records in a history page are never filtered by the requested room (§4.3.1:
   a move snapshot in room A's log carries `room_id` B).
 
-Side effects (unread counts, bell, notifications, "typing stops") fire only
-when `Apply` returns `changed`. This is what makes duplicates harmless.
+Side effects (unread counts, bell, notifications) fire only when `Apply`
+returns `changed`. This is what makes duplicates harmless. That a new message
+ends its author's typing is no such effect: it happens as the message arrives,
+before `Apply`, also for one that waits or changes nothing (D§8.9).
 
 Exceptions to the plain rule, each from the spec:
 
@@ -615,7 +617,9 @@ Per room, `R` is my read cursor, a `message_id`:
   - *Ignored.* `activity` from a server that does not list it (N181); one
     for a room not held, or not joined on a server with `rooms` (N182);
     one with no `room_id`, no `from` (N183), or a `read_message_id` that
-    is no valid ID; other users' cursors, and `typing` (slice M3.9b).
+    is no valid ID; other users' cursors. The `typing` of the same
+    notification is taken apart from the cursor (D§8.9, "Show typing"),
+    so that a value of the wrong shape in one drops nothing of the other.
     Paging back for the count (D§6.4 step 7) is not shortened by a cursor.
   - *Log.* `reads.log` has a `cursor-received` line for each cursor
     that differs from the last one of its room, and for a dropped one
@@ -887,7 +891,7 @@ Per room, `R` is my read cursor, a `message_id`:
 | Records (rooms, messages, reaction sets, memberships) | yes, across reconnects, within the limits below | **no** | Decision 2. The store sits behind an interface, so a disk cache can be added later. |
 | Kept user objects, mutes, own status | yes | no | Statuses and mutes are dropped at each sign-in (§4.5.4). |
 | `~private` and other notices without `message_id` | per-room ring, session only | **never** | Shown, never installed as a snapshot (§3.5.3, A.1). Not in the store, not counted as unread, not a recovery position. N17. |
-| Typing indicators | yes, with expiry | no | Cleared on disconnect (§4.6). |
+| Typing indicators | yes, with expiry | no | Cleared on disconnect (§4.6), for another account (D§5.7), and once the server no longer lists `activity` (D§5.6); one goes with its user or room. All cases: docs/briefs/M3.9b1.md, B4 and B6. |
 | Per-room checkpoint `C`, thread position `T`, read cursor `R` | yes | yes | D§6.2 |
 | Account (scheme, token, `user_id`) | token only while signing in | yes, 0600 | D§7.6 |
 | Outbox | yes | no | D§5.4. Quitting with unsent entries asks first. |
@@ -984,9 +988,9 @@ inside a segment (N37).
 | Emojis in one user's reaction set | 256 | The first 256 distinct, in the order given, are kept; the rest are dropped with a log line, and nothing shows in the UI (N37). | `store.Limits.ReactionEmojis` | `TestN37_ReactionEmojisPastLimitDropped` |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. | `store.Limits.Members` | `TestN37_MemberListCut` |
 | Kept user objects | 50 000 | Past it, trimmed to 45 000: users who are in no kept room's member list and wrote no kept message go first, then the least recently changed; your own is never dropped (slice M2.4f1). | `client.MaxUsers`, `client.keepUsers` | `TestKeptUsersCap` |
-| People in the people index (D§4.3) | 50 000 | The index holds the first 50 000 (members visited in room-id order, then user_id order in a room); the others are not found by name (a valid ID is still sent as typed). One rebuild takes at most 200 000 members from the store's member lists (each room's whole list is still built and sorted before the cut, and each name is cleaned whole: D§9.10), and runs at most once a second after a frame that changes a held room's record or a kept name, or the store's eviction drops a room (a trim of messages marks nothing): the first change at once, later ones together at the second's end, so the index may be 1 s behind; a change that waits when the connection ends and the client reconnects is built then, within the second if need be; a stop or a sign-out builds none (slice M3.2a5). A room with no complete member list also counts its senders (slice M3.3a1): the store keeps each room's distinct senders as messages apply and drop, so the senders pass of a rebuild reads at most the members' remaining visits of them, by user_id, and a user it skips (one whose newest membership seen is a leave) is read too; a message from a sender the index does not count yet, in a room whose set the visit bound did not cut, marks a rebuild, and so does one from a sender whose newest membership seen is a leave (bounded by the once-a-second rebuild); a system identity, a sender already counted and a cut room's sender mark none. For the `@` popup (slice M3.3a2) a rebuild also keeps the kept names of the users a room's set counts that the index holds no person for (its senders, and members past the 50 000), and, for each collision key two or more of the people and those users share, the first two `user_id`s in byte order (the look-alike of D§4.3); a member past the 50 000 is listed by the popup with its name and counts for look-alikes. | `client.MaxPeople`, `client.MaxPeopleVisits` | `TestPeopleIndexBounds` |
+| People in the people index (D§4.3) | 50 000 | The index holds the first 50 000 (members visited in room-id order, then user_id order in a room); the others are not found by name (a valid ID is still sent as typed). One rebuild takes at most 200 000 members from the store's member lists (each room's whole list is still built and sorted before the cut, and each name is cleaned whole: D§9.10), and runs at most once a second after a frame that changes a held room's record or a kept name, or the store's eviction drops a room (a trim of messages marks nothing): the first change at once, later ones together at the second's end, so the index may be 1 s behind; a change that waits when the connection ends and the client reconnects is built then, within the second if need be; a stop or a sign-out builds none (slice M3.2a5). A room with no complete member list also counts its senders (slice M3.3a1): the store keeps each room's distinct senders as messages apply and drop, so the senders pass of a rebuild reads at most the members' remaining visits of them, by user_id, and a user it skips (one whose newest membership seen is a leave) is read too; a message from a sender the index does not count yet, in a room whose set the visit bound did not cut, marks a rebuild, and so does one from a sender whose newest membership seen is a leave (bounded by the once-a-second rebuild); a system identity, a sender already counted and a cut room's sender mark none. For the `@` popup (slice M3.3a2) a rebuild also keeps the kept names of the users a room's set counts that the index holds no person for (its senders, and members past the 50 000), and, for each collision key of the `user_id`s of the people and those users, the first two `user_id`s in byte order (the look-alike of D§4.3; one alone is kept for a typist the index does not hold, slice M3.9b1), and counts the people by that key too (a name that is another's `user_id`); a member past the 50 000 is listed by the popup with its name and counts for look-alikes. | `client.MaxPeople`, `client.MaxPeopleVisits` | `TestPeopleIndexBounds` |
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. | `ui.maxNotices`, `ui.logMax` | `TestPaneNotices`, `TestServerLogRing` |
-| Typing entries per room | 50 | Further ones ignored. | (planned) | (planned) |
+| Typing entries per room; per connection | 50; 1 000 | Further ones ignored until another goes; a refresh of one kept is taken. A name a notification sent is kept as `sanitize.Ident` shows it, and only its first 2 048 bytes are read. One whose `user_id` is over 256 bytes is ignored (slice M3.9b1). | `client.MaxTypingRoom`, `client.MaxTyping`, `client.MaxTypistIDBytes` | `TestTypingLimits`, `TestTypingBytesLimited` |
 | Muted rooms (`status` mutes of one connection) | the room limit above; 1 MiB of room ids together | A mute of a room not yet muted is not kept past either, and one line is logged (`muted rooms reached the limit; later rooms' mutes are not kept`) until the mutes are dropped (§4.5.4, N159). A change to a muted room and every unmute still apply. A `room_id` that is not a valid room id (§2.4) is ignored. | `client.maxMuteIDBytes`, `store.Limits.Rooms` | `TestStatusMutedRoomIDBytesCapped`, `TestStatusMutedRoomsCapped` |
 | Read cursors the server sent, kept (D§4.5, slice M3.8a1) | one per room the store holds (the room limit above) | A cursor for a room the store does not hold is ignored; a room's goes when the store drops it. | `store.Limits.Rooms` | `TestServerCursorsBounded` |
 | Read cursors unsent and sent, kept (D§4.5, slice M3.8a2) | one per room the store holds (the room limit above), and at most 20 send times | Nothing is kept for a room not held, nor, once the session is live, unsent for one not joined; a room's goes with its `R`. | `store.Limits.Rooms`, `client.cursorBurst` | `TestCursorSendBounded` |
@@ -1762,6 +1766,7 @@ of every `server` frame with the previous one and acts on the difference
 | `history` appears | Every room that is now **tracked** (D§6.3) becomes `pending`; every other room stays `direct`. Send `room_list` again (the records now carry `log_id`, `latest_log_id`, `history_log_id`, §4.3.3), then recover the tracked rooms. A listing already in flight may predate the frame: it is not applied, and `room_list` goes again at once (N73). A room already `live` whose listed head is past `C` recovers. Without `rooms`: the `history` request without `room_id` of D§6.7 (N6). |
 | `history` disappears | Every room becomes `direct`, and buffers are applied. No more `history` requests; a reply to one in flight is ignored. What is shown stays (D§4.4). |
 | `rooms` disappears | Keep the rooms that are shown. No more `room_list`. |
+| `activity` disappears | Who is typing goes at once (D§8.9). |
 | Any other capability | The UI shows or hides its controls. Content already shown stays (§3.1). |
 | `ping`, `status`, `title`, `ext` | Replace. The ping timer restarts. |
 
@@ -1787,7 +1792,8 @@ for the rooms of the new identity" (§3.3.3). One procedure handles all cases
    positions it holds after it tells the change (`CheckpointMoved`).
 2. Fail every outbox entry of the old identity (D§5.4).
 3. Derive per-user state again: mutes, statuses, the command list, read
-   cursors, unread counts (§3.3.3).
+   cursors, unread counts (§3.3.3). Who is typing is dropped, unless it is
+   the same account under a new `user_id`.
 4. Set every **tracked** room to `pending` and discard buffers. Rooms that
    are not tracked stay `direct`: nothing would ever recover them, so a
    buffer for one would never drain (P-B2, V-P-3). Send a full `room_list`.
@@ -2467,28 +2473,27 @@ fixture that depends on one of these is skipped in the test, with this reason
 `tail --resume` pages forward from the bound without a cap, so it matches the
 profile in the third row.
 
-The runner (`internal/client/fixture_test.go`, M2.1b) bridges our frame
-order and nothing else: a request step that our client has not sent yet
-runs the later replies to requests already captured first, and a resume
-behind `auth` (`history` with `after` and no `before`) is optional, since
-our client asks only when the listing shows a head above `C`. A reply is
-moved only past request steps; a skipped resume means the client sends no
-history request for the room on that connection, and every client request
-must be taken by a step. The state it checks is the client's (`you` from
-the sign-in event, the capabilities from the `server` event, the rooms from
-the store once the connection listed them); at a `disconnect` the runner
-empties it, as a new connection's state starts empty. Fixtures that
-need an operation or a part of the session state that arrives later are
-skipped with the increment that unskips them: `send` (M2.3b1: the runner
-drives it, with the `operations` state; `reconnect-history`'s post runs
-in `TestReconnectHistoryOurOrder`, and `core-session` waits for typing
-and the notices state); the saves,
-`react`, room operations, `command`, `loadRoom` and `loadOlder` (slice
-M3.7a1, docs/briefs/M3.7a1.md), and the
-`users` and `members` state (M3); `status` (its idle cases run since slice
-M3.9a, docs/briefs/M3.9a.md), `mute`, and `seen` (M4). A
-fixture that needs nothing missing but is skipped, or one that is skipped
-without a reason, fails the test.
+The runner (`internal/client/fixture_test.go`, M2.1b) bridges our frame order
+and nothing else: a request step that our client has not sent yet runs the
+later replies to requests already captured first, and a resume behind `auth`
+(`history` with `after` and no `before`) is optional, since our client asks
+only when the listing shows a head above `C`. A reply is moved only past
+request steps; a skipped resume means the client sends no history request for
+the room on that connection, and every client request must be taken by a step.
+The state it checks is the client's (`you` from the sign-in event, the
+capabilities from the `server` event, the rooms from the store once the
+connection listed them); at a `disconnect` the runner empties it, as a new
+connection's state starts empty. Fixtures that need an operation or a part of
+the session state that arrives later are skipped with the increment that
+unskips them: `send` (M2.3b1: the runner drives it, with the `operations`
+state; `reconnect-history`'s post runs in `TestReconnectHistoryOurOrder`, and
+`core-session` waits for the notices state, its typing steps running in
+`TestCoreSessionTyping`, slice M3.9b1); the saves, `react`, room operations,
+`command`, `loadRoom` and `loadOlder` (slice M3.7a1, docs/briefs/M3.7a1.md),
+and the `users` and `members` state (M3); `status` (its idle cases run since
+slice M3.9a, docs/briefs/M3.9a.md), `mute`, and `seen` (M4). A fixture that
+needs nothing missing but is skipped, or one that is skipped without a reason,
+fails the test.
 
 Seven of the 21 session fixtures are skipped for a deviation in the table
 above (`auth-barrier`, `reconnect-history`, `room-list-delta`,
@@ -3211,22 +3216,22 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
 | < 30 columns or < 4 rows | A single line: `apron-tui: terminal too small`. |
 
 - **Status bar**, by priority; what does not fit is dropped from the right:
-  mode badge, connection state, server title, outbox count, typing line, key
-  hint. Only the badge has a background, in the mode's color (`INSERT` blue,
-  `SELECT` yellow); without color it is reverse video. While notifications
-  are paused (D§8.14), `paused until 15:30`, in the warning color, after
-  the server's name, and never dropped before it; before it, `dnd` while
-  your status is Do not disturb (`dnd (1 of 2)` with some of the servers
-  that have `status`; M2.2h5, decision 6A). A pause's, a mute's or a
-  status's result shows in place of the state and the name for 10 s, or
-  until the next key (M2.2h3). The key hint is dim,
-  on the right (M2.2b mockup). In the compact layout (4–7 rows) the
-  count of the draft's rows out of view takes its place, and ranks
-  before the server title, after a reason and `Ctrl+T now` (the table
-  above). While the terminal is not
-  attended (D§4.5) the hint is `away · not marking read · any key` (or
-  `idle`), in the warning color, shorter where it does not fit (M2.2f
-  mockup).
+  mode badge, connection state, server title, outbox count, key hint, typing.
+  The typing part (slice M3.9b1, `docs/briefs/M3.9b1.md`; D§8.9) is drawn last
+  on the left, in the room the rest leaves, and the rest is fitted without it.
+  Only the badge has a background, in the mode's color (`INSERT` blue,
+  `SELECT` yellow); without color it is reverse video. While notifications are
+  paused (D§8.14), `paused until 15:30`, in the warning color, after the
+  server's name, and never dropped before it; before it, `dnd` while your
+  status is Do not disturb (`dnd (1 of 2)` with some of the servers that have
+  `status`; M2.2h5, decision 6A). A pause's, a mute's or a status's result
+  shows in place of the state and the name for 10 s, or until the next key
+  (M2.2h3). The key hint is dim, on the right (M2.2b mockup). In the compact
+  layout (4–7 rows) the count of the draft's rows out of view takes its place,
+  and ranks before the server title, after a reason and `Ctrl+T now` (the
+  table above). While the terminal is not attended (D§4.5) the hint is `away ·
+  not marking read · any key` (or `idle`), in the warning color, shorter where
+  it does not fit (M2.2f mockup).
   While a question asks (D§8.2 Confirm), it takes every item after the
   badge, until it is answered: the state, the title, the outbox count
   (the question says it once), the pause and `dnd`, and the reason. On
@@ -4341,7 +4346,7 @@ Mentions (§3.5.5, A.3; decision 8):
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
 | Send typing | `activity {room_id, typing: 8}` when a draft starts, again every 6 s while it changes; `typing: 0` on send, clear, or room switch (§4.6). Not sent for a draft that starts with a single `/`. | `activity` | Nothing sent |
-| Show typing | Incoming `activity` with `typing > 0`, **not from me** (another connection of mine echoes it): show for that many seconds, at most 30 (D§9.8), or until a message from that user arrives; `0` stops (§4.6). Only for the room in view. `alice, bob and 2 others are typing…` | `activity` | Not shown |
+| Show typing | Built in slice M3.9b1 (docs/briefs/M3.9b1.md). Incoming `activity` with `typing > 0`, **not from me** (another connection of mine echoes it): kept for that many seconds, at most 30 (D§9.8), or until a new message from that user arrives there; `0` stops (§4.6). Only for the room or thread in view, last on the left of the status bar: `Ada is typing…`, `Ada and Bob are typing…`, `4 people are typing…`, a name cut to 16 cells, the ID in place of a shared, empty or `~`, `@`, `#` name. Shared: another person of the people index or another typist has its collision key, as their name or their `user_id` (`NameTaken`), or one of the pane's authors as their name (`nameOwned`, as for a mention); a user the index knows only as a sender is not counted (docs/BACKLOG.md). The ID is marked `[≈]` where a mention's is, and also where the typist is not in the index and the ID looks like that of a user it holds or of the other typist (D§4.3). Where it does not fit beside the hint: `Ada typing…`, `2 typing…`, `typing…`, then nothing. The hint may be short or gone already; where any other part is shortened, cut or dropped, nothing. A shared name as the ID alone: N187. | `activity` | Not shown |
 | Read cursor | D§4.5 | `activity`, and not `read_cursors: false` | Local only |
 | Idle | Built in slice M3.9a (docs/briefs/M3.9a.md). After `idle_after` (5 minutes) without input: `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5); losing focus alone is not reported. A new connection starts attended: one that signs in while nobody attends (focus out, or idle) is told right after the sign-in, before the listing. One request at a time per server, the latest state; refused with `retry_after` it is sent after the wait (five refusals in a row stop it until the state changes), and another error or no answer in 30 s is not asked again. An editor or a sign-in that holds the terminal sends no new idle report, and its return is input. `tail` (M4) and `pipe` (M5) send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
 | Member list | The room's `description` above the list (spec 4.2; M4); members from `members` plus memberships (§4.2.2); status from kept user objects: `online`, `idle`, `dnd`, `offline`, unknown values as written, `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4); `member_count` when truncated | `rooms`; status needs `status` | Senders seen in the room; no status |
@@ -5801,7 +5806,7 @@ S-L6. Each is clamped before use:
 |---|---|
 | `server.ping` (§1) | 5 s – 10 min; 0 or less is no `ping` (N41) |
 | `retry_after` (§1.1) | 1 s – 1 h |
-| `typing` seconds (§4.6) | at most 30 s |
+| `typing` seconds (§4.6) | at most 30 s (`client.MaxTypingTime`) |
 | mute expiry (§4.5.3) | display only; at most the range of a timer |
 | frame size (§1) | 16 MiB read limit (N13) |
 | counts and sizes in memory | D§4.6, D§9.4; the known gaps: D§9.10 |
@@ -5857,7 +5862,7 @@ listed cost worse updates its Worst case, and its review reports it.
 | A room's description has no length cap; `client.Room.Description` keeps it whole and decoded for every joined and listed room, beside the store's record, and `roomOf` decodes it again each time it runs (B4's and B12's texts read only a 160-byte prefix, B5). | `roomOf`, `internal/client`; `room.desc`, `internal/ui`; `droppedPred`, `internal/client` | About twice the bytes of the descriptions held (each up to the read limit, 16 MiB, N13), and their decode at each `roomOf`: a constant factor, no unbounded growth. With `droppedMore` (an account past the room limit and 64), `droppedPred` decodes the whole record of a held room that is not joined and not listed, for the room and its parent, at each live message (`why`) and at each turn's `sendScope`, past the decode cache `sendScope` keeps (found by fix/joined-rooms-cap's second code review): read the parent from a cached decode. | Keep only a `changePrefix` prefix and a length or hash for `/topic`'s "already" check, or read the description from the store's record when `/topic` runs; a test of the bytes kept. | M3.2a3 spec review, 2026-12-19 |
 | Past the room limit (`Limits.Rooms`, 5 000), each new room drops one room by sorting every room that is not joined, tracked or in view by last use; joined rooms with no row (§4.6) are droppable too, and each pass first counts every room (the rows that cannot go and the rooms with no row). | `evictRooms` and `lru`, `internal/store/limits.go`, run by the loop after each frame | Messages each from a new room id, or `room_update` frames each joining a new room id past the limit, sort about 5 000 room ids per frame after a full count of them: 100 000 such frames take minutes on the Pi, while the relay fills and the session waits; it ends when the frames stop. | Drop the least recently used room without a full sort (a heap or a list ordered by use); a test of the work per frame in counted steps. | Second code review of fix-ui-rooms-learned-cap, 2026-12-19 |
 | Every `status` notification with `mute` that is kept sets `mutesChanged`, even one that changes nothing (a repeat mute of a muted room, an unmute of a room not muted, a toggle of the pause); while any room is muted, the next turn then walks every store room and reads each one's parent from its record. | `statusNotice` and `sendBare`, `internal/client/bell.go` | A stream of about 40-byte notifications costs one walk of up to 5 000 rooms (`Limits.Rooms`) each: on the Pi, a turn's CPU per notification while the stream lasts; it ends when the notifications stop. | Set `mutesChanged` only when the mutes change, or walk only the rooms whose mute changed and their threads; a test of the work per notification in counted steps. | Code and spec reviews of fix-client-status-timers-growth, 2026-12-19 (the BACKLOG entry this fix closed named it) |
-| The people index (D§4.3, D§4.6) cleans each person's kept name whole, twice (`sanitize.Ident`, and the collision key), and kept names have no byte cap; its 200 000-member bound counts the members taken, not the store's walk: `store.Members` walks a room's memberships, those with `joined: false` included, and builds and sorts its whole member list before the cut. The senders pass (slice M3.3a1) counts each sender it reads, and a message from a new sender in a room with no complete list rebuilds the index, at most once a second. For the `@` popup (slice M3.3a2) a rebuild also takes `sanitize.Key` of each person's and sender's `user_id` (the look-alike count), and each sender's and past-cap member's kept name (kept in `extra`); the popup cleans each `user_id` and name of the room in view once more, whole, on the UI goroutine, when the room in view or the index published changes (a change of the `@` word's text cleans nothing). | `buildPeople`, `internal/client/people.go`, run by the loop at most once a second after a frame that changes a held room's record or a kept name | 50 000 people with 1 KiB names cost about 1.7 s per rebuild on the Mac (spec review's benchmark, without the store's walk), several times that on the Pi; a server that changes one member a second keeps the loop busy that long each second. With the `@` popup open on such a room, each index published cleans the room's names again on the UI goroutine (on the order of a second on the Mac, not measured), so the input lags once a second. Message text (slice M3.3a3) cleans the name of each distinct user a message mentions once per render, three times (`sanitize.Ident`, and the collision key twice), takes `sanitize.Key` of each distinct unlisted `@id` token once per render (the look-alike check), reads up to 1 024 of the IDs it lists, and copies its text as runes with an offset table (about 12 bytes per byte); each index published renders every message in view whose text holds an `@` (or, in markdown, an `&`) again: a few messages that mention such users, or a long text of distinct `@id` tokens, repeat the popup's cost on the UI goroutine once a second. | Clean a capped prefix of each name (about 4 × `MaxIdentWidth` bytes, as `changePrefix` does), or keep the ident and key by (`user_id`, name) across rebuilds; count the store's walk against the bound; a test in counted bytes. | spec and code reviews, slice M3.2a5 (2026-12-19); message text: the M3.3a3 reviews (2026-12-20) |
+| The people index (D§4.3, D§4.6) cleans each person's kept name whole, twice (`sanitize.Ident`, and the collision key), and kept names have no byte cap; its 200 000-member bound counts the members taken, not the store's walk: `store.Members` walks a room's memberships, those with `joined: false` included, and builds and sorts its whole member list before the cut. The senders pass (slice M3.3a1) counts each sender it reads, and a message from a new sender in a room with no complete list rebuilds the index, at most once a second. For the `@` popup (slice M3.3a2) a rebuild also takes `sanitize.Key` of each person's and sender's `user_id` (the look-alike count), and each sender's and past-cap member's kept name (kept in `extra`); the popup cleans each `user_id` and name of the room in view once more, whole, on the UI goroutine, when the room in view or the index published changes (a change of the `@` word's text cleans nothing). | `buildPeople`, `internal/client/people.go`, run by the loop at most once a second after a frame that changes a held room's record or a kept name | 50 000 people with 1 KiB names cost about 1.7 s per rebuild on the Mac (spec review's benchmark, without the store's walk), several times that on the Pi; a server that changes one member a second keeps the loop busy that long each second. The status bar's typing part (slice M3.9b1) cleans the kept names of the one or two typists it names, a few times each, on the UI goroutine, at each index published, each change of who types and each change of the pane's authors, not at each draw; so a server that alternates typing on and off in the open room has them cleaned at each change, up to each frame drawn, not once a second. With the `@` popup open on such a room, each index published cleans the room's names again on the UI goroutine (on the order of a second on the Mac, not measured), so the input lags once a second. Message text (slice M3.3a3) cleans the name of each distinct user a message mentions once per render, three times (`sanitize.Ident`, and the collision key twice), takes `sanitize.Key` of each distinct unlisted `@id` token once per render (the look-alike check), reads up to 1 024 of the IDs it lists, and copies its text as runes with an offset table (about 12 bytes per byte); each index published renders every message in view whose text holds an `@` (or, in markdown, an `&`) again: a few messages that mention such users, or a long text of distinct `@id` tokens, repeat the popup's cost on the UI goroutine once a second. | Clean a capped prefix of each name (about 4 × `MaxIdentWidth` bytes, as `changePrefix` does), or keep the ident and key by (`user_id`, name) across rebuilds; count the store's walk against the bound; a test in counted bytes. | spec and code reviews, slice M3.2a5 (2026-12-19); message text: the M3.3a3 reviews (2026-12-20) |
 | The store's per-room sender index (`senderSet`, slice M3.3a1) is not counted in the store's byte budget (`s.bytes`), and a room's set keeps its peak capacity (Go maps do not shrink) while any message of the room stays; a hostile server that fills many joined rooms with messages from distinct senders could hold memory past the budget. | `internal/store/senders.go`, the store | a set holds one map entry and one sorted-slice entry per distinct sender, so a few dozen bytes each; bounded only by the messages and rooms the store keeps, so it adds to the budget's real size without being checked against it. | Account a fixed cost per distinct sender in `s.bytes`, or rebuild a set that falls well below its peak. | the re-check, slice M3.3a1 (2026-12-19) |
 | An unterminated control string (a `U+009D` or `ESC ]` with no BEL or ST after it) is scanned to the end of the text each time one starts, so `sanitize.Block` and `sanitize.EscapeRanges` (M3.3a3 adds two passes for each scanned text run of a message: the mention scan's and the URL split's; markdown adds one more over its whole source, before it parses: the marker pass, over a reference view of the source (`controlView`: no longer than the source, as a reference is at least four bytes and reads as at most two), and the source is at most `MaxMarkdownBytes` with its line ends normalized (twice that with `Options.Placeholders`, which keeps each `\r\n`), so no worse than one more linear pass on a text without such strings, the scan for sequences (`escapeSpans`), on a source that holds a control reference, linear steps over it whatever the backslashes and unterminated strings in it (`TestMarkdownEscapeSpansLinearWork`): it finds each control string's end with cursors that only move on, over the view and, once a string's terminator is a backslash-escaped reference, over one more view with those references unread, and a string cut at a line end is settled when the scan reaches its reference; a source without one is `sanitize.EscapeRanges`, quadratic as here; each sequence becomes a marker of at most 10 bytes, so goldmark parses at most ten times `MaxMarkdownBytes`, 80 KiB, a loose bound: copies of one sequence share a marker, so a text of lone ESCs parses seven times, 56 KiB) are quadratic in a text of repeated ones. | `stringLen`, `internal/sanitize/escape.go`; in markdown, `escapeSpans` (`internal/render/escapes.go`) only on a source without control references | About 1 s each for 120 KB of repeated `\u009d\n` on the Mac, several times that on the Pi, in each view build of such a message. | Remember the offset from which no terminator exists and stop rescanning. | Re-check of slice M3.3a3, 2026-12-20. |
 | A thread's full name (`#room › thread`) cuts the room's part by cells only (`threadUnder`), while `sanitize.Ident` also cuts the whole at 2 048 bytes. Not a cost in CPU or memory: a row by the user's decision, 2026-12-21. | `threadUnder`, `internal/ui/rooms.go` | A room title of about 2 000 bytes or more in few cells (Hangul clusters of many leading jamo, say) can push part or all of the thread's title out of the name: the thread then reads as its room in the header, the switcher and `/leave`'s question, and in `/thread`'s texts. The text stays sanitized and within 64 cells; what is sent goes to the right room. | Cut the room's part by bytes too, leaving room for the thread's; a case of such a title in `TestFullNameKeepsThread`. | Re-check of slice M3.7a1, 2026-12-21; older than the slice |

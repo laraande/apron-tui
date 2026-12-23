@@ -66,8 +66,8 @@ type Config struct {
 	// since it prints every joined room; the UI opens each thread it
 	// watches (openWatched).
 	OpenThreads bool
-	// NoView: no pane takes the watched room's RoomView, so the session
-	// builds none; Watch still adopts, tracks and opens the room, and the
+	// NoView: no pane takes the watched room's RoomView and Typing, so the
+	// session builds and sends neither; Watch still adopts, tracks and opens the room, and the
 	// store still keeps it in view (docs/DESIGN.md §3, §4.6). tail sets it
 	// for the room it watches past the room limit (§4.6).
 	NoView bool
@@ -308,6 +308,9 @@ func (s *Session) Run(ctx context.Context) error {
 		// counts the last turn changed.
 		s.sendView(st, func(e Event) { s.emit(ctx, e) }, false)
 		s.syncUnread(st, func(e Event) { s.emit(ctx, e) })
+		// Nobody types to a connection that ended (M3.9b1 B6).
+		st.typing.drop()
+		s.sendTyping(st, func(e Event) { s.emit(ctx, e) }, false)
 		if ctx.Err() == nil {
 			s.sendCursors(st, nil) // logs what waits
 		}
@@ -378,6 +381,7 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			s.st.open(s.watched())
 			if s.takeNew() {
 				s.sendView(s.st, func(e Event) { s.emit(ctx, e) }, true)
+				s.sendTyping(s.st, func(e Event) { s.emit(ctx, e) }, true)
 			} else {
 				syncStoreView(s.st, s.watchPos()) // a scroll: nothing to send
 			}

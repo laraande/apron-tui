@@ -80,6 +80,10 @@ func (s *Store) ForgetUser(uid string) []string {
 	return out
 }
 
+// Removed reports whether uid is an account the server removed and has not
+// named as one that exists since (N74, N94).
+func (s *Store) Removed(uid string) bool { return s.removed[uid] }
+
 // NewConnection forgets which accounts were removed: only frames sent
 // before a removal carry its records, and a new connection's carry none
 // (N74, N94). A user_id given to a new account later is not ignored.

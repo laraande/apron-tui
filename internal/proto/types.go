@@ -4,6 +4,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"strconv"
 )
 
 // Core methods (§1.1). Capabilities add others; they are defined with the
@@ -129,14 +130,51 @@ type UserNotice struct {
 }
 
 // Activity is the params of an activity notification from the server
-// (§4.6). Its typing member is not read (slice M3.9b), and of from only
-// the user_id, so that no other member's shape drops the cursor.
+// (§4.6). Of from only the user_id and the name are read. The values that
+// may be of another shape are kept raw, so that none of them drops the
+// cursor or the typing beside it: read them with Cursor, TypingSeconds
+// and FromName.
 type Activity struct {
 	RoomID string `json:"room_id,omitzero"`
 	From   *struct {
-		UserID string `json:"user_id,omitzero"`
+		UserID string         `json:"user_id,omitzero"`
+		Name   jsontext.Value `json:"name,omitzero"`
 	} `json:"from,omitzero"`
-	ReadMessageID string `json:"read_message_id,omitzero"`
+	ReadMessageID jsontext.Value `json:"read_message_id,omitzero"`
+	Typing        jsontext.Value `json:"typing,omitzero"`
+}
+
+// Cursor is read_message_id, "" when it is absent or no string.
+func (a *Activity) Cursor() string { return stringValue(a.ReadMessageID) }
+
+// FromName is from's name, "" when it has none or it is no string.
+func (a *Activity) FromName() string {
+	if a.From == nil {
+		return ""
+	}
+	return stringValue(a.From.Name)
+}
+
+// TypingSeconds is the seconds typing says, and whether it is a number of
+// 0 or more: anything else is as no typing (§4.6, N190). A number past what a
+// float64 holds is +Inf, which the reader clamps.
+func (a *Activity) TypingSeconds() (float64, bool) {
+	if a.Typing.Kind() != '0' {
+		return 0, false
+	}
+	// Out of range, ParseFloat gives ±Inf or 0 with its error: each is
+	// the number's value here.
+	n, _ := strconv.ParseFloat(string(a.Typing), 64)
+	return n, n >= 0
+}
+
+// stringValue is v's string, "" when v is no JSON string.
+func stringValue(v jsontext.Value) string {
+	var s string
+	if v.Kind() != '"' || Unmarshal(v, &s) != nil {
+		return ""
+	}
+	return s
 }
 
 // ReadCursor is the params of the activity notification a client sends for

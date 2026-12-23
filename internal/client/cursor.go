@@ -45,10 +45,11 @@ func (st *sessionState) cursorOf(room string) *serverCursor {
 	return c
 }
 
-// activity applies an activity notification (§4.6). Only the cursor of
-// the current user_id is yours (B6), not one of an earlier user_id of the
-// account (N70): others' change nothing, and the client shows no read
-// receipts. A server that does not list activity, a room the store does
+// activity applies an activity notification (§4.6): its typing
+// (typing.go), and its cursor. Only the cursor of the current user_id is
+// yours (B6), not one of an earlier user_id of the account (N70): others'
+// change no cursor, and the client shows no read receipts. A server that
+// does not list activity, a room the store does
 // not hold or, with rooms, one you have not joined, and a value that is
 // no valid ID are ignored (B10).
 func (l *loop) activity(f proto.Frame) {
@@ -61,15 +62,19 @@ func (l *loop) activity(f proto.Frame) {
 		return
 	}
 	// N183: one with no from names nobody, so it is not yours.
-	if a.From == nil || a.From.UserID == "" || a.From.UserID != l.st.userID || a.RoomID == "" {
+	if a.From == nil || a.From.UserID == "" || a.RoomID == "" {
 		return
 	}
-	id, err := proto.ParseLogID(a.ReadMessageID)
+	l.takeTyping(&a)
+	if a.From.UserID != l.st.userID {
+		return
+	}
+	id, err := proto.ParseLogID(a.Cursor())
 	if err != nil || id <= 0 {
 		return
 	}
 	// N182: aprond sends yours for a room you have not joined too.
-	if _, held := l.store.Room(a.RoomID); !held || l.server.HasCapability("rooms") && !l.store.Joined(a.RoomID) {
+	if !l.takesActivity(a.RoomID) {
 		return
 	}
 	l.st.serverRead(a.RoomID, id)

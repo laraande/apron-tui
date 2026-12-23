@@ -155,6 +155,7 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	}
 	if !same {
 		l.st.side.newAccount()
+		l.st.typing.drop() // the previous account's view of who types
 	}
 	l.sendRooms()
 	l.emit(IdentityChanged{You: you, Previous: prev, SameAccount: same})

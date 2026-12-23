@@ -64,8 +64,8 @@ type ViewRow struct {
 }
 
 // Watch makes room the session's watched room, "" for none. The session
-// sends a RoomView of it at once, also between connections, and then after
-// each change. It never blocks; the latest call wins.
+// sends a RoomView and a Typing of it at once, also between connections,
+// and then each after its changes; with Config.NoView neither. It never blocks; the latest call wins.
 // Each watch starts at the bottom (Scrolled).
 func (s *Session) Watch(room string) {
 	s.watchMu.Lock()

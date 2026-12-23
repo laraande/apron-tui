@@ -126,6 +126,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		s.unreadEvent(ev)
 	case client.RoomView:
 		m.paneRoomView(i, ev)
+	case client.Typing:
+		s.setTyping(ev) // drawn by the status bar (typing.go)
 	case client.Warning:
 		m.logWarning(i, ev)
 		m.pend(pendNote{srv: i, text: ev.Text})

@@ -92,13 +92,23 @@ func (p *paneData) mentionName(idx *client.PeopleIndex, id string) sanitize.Safe
 	case !sanitize.Visible(n.String()),
 		strings.IndexAny(n.String(), "~@#") == 0,
 		strings.EqualFold(n.String(), sanitize.Ident(id).String()),
-		idx.NameShared(id):
+		idx.NameShared(id), p.nameOwned(name, id):
 		return sanitize.Safe{}
+	}
+	return n
+}
+
+// nameOwned reports whether a user other than id has the collision key of
+// name, shown for id, among those p tells apart (ownNames). p may be nil:
+// no pane, no authors.
+func (p *paneData) nameOwned(name, id string) bool {
+	if p == nil {
+		return false
 	}
 	for other := range p.owners[sanitize.NameKey(name, id)] {
 		if other != id {
-			return sanitize.Safe{}
+			return true
 		}
 	}
-	return n
+	return false
 }

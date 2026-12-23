@@ -106,6 +106,80 @@ func TestPeopleIndexLookAlikeSender(t *testing.T) {
 	}
 }
 
+// M3.9b1 B2: for a user the index may not hold, HeldLike finds the held ID
+// that theirs looks like, a person's or a sender's; LookAlike, which
+// message text asks, still finds none for an ID it does not hold.
+func TestPeopleIndexHeldLike(t *testing.T) {
+	src := peopleSrc{
+		rooms:   []string{"r", "s"},
+		members: func(r string) ([]store.Member, bool) { return mems("alice"), r == "r" },
+		name:    func(store.Member) string { return "" },
+		senders: func(string, int) ([]string, int) { return []string{"bob"}, 1 },
+	}
+	x := buildPeopleIn(src, MaxPeople, MaxPeopleVisits)
+	for _, tc := range []struct {
+		uid, like string
+		held      bool
+	}{
+		{"alice", "", true}, {"bob", "", true}, {"zed", "", false},
+		{"Alice", "alice", false}, {"\u0430lice", "alice", false}, {"BOB", "bob", false},
+	} {
+		if got := x.HeldLike(tc.uid); got != tc.like {
+			t.Errorf("HeldLike(%q) = %q, want %q", tc.uid, got, tc.like)
+		}
+		if got := x.Holds(tc.uid); got != tc.held {
+			t.Errorf("Holds(%q) = %v", tc.uid, got)
+		}
+		if got := x.LookAlike(tc.uid); got != "" {
+			t.Errorf("LookAlike(%q) = %q, want none", tc.uid, got)
+		}
+	}
+	src.senders = func(string, int) ([]string, int) { return []string{"aIice"}, 1 }
+	x = buildPeopleIn(src, MaxPeople, MaxPeopleVisits)
+	for _, uid := range []string{"alice", "aIice"} {
+		if got, want := x.HeldLike(uid), x.LookAlike(uid); got != want || got == "" {
+			t.Errorf("held: HeldLike(%q) = %q, LookAlike %q", uid, got, want)
+		}
+	}
+	var none *PeopleIndex
+	if none.HeldLike("a") != "" || none.Holds("a") || noPeople.HeldLike("a") != "" || noPeople.Holds("a") {
+		t.Error("an empty index holds nothing")
+	}
+}
+
+// M3.9b1 B2: a name is taken by another person of the index who has it as
+// their name or as their user_id, never by their own ID nor, as in
+// NameShared, by a user known only as a sender.
+func TestPeopleIndexNameTaken(t *testing.T) {
+	names := map[string]string{"alice": "Alice Smith", "bo": "bo", "sam": "Eve", "ann": "Ann"}
+	x := buildPeopleIn(peopleSrc{
+		rooms:   []string{"r", "s"},
+		members: func(r string) ([]store.Member, bool) { return mems("alice", "bo"), r == "r" },
+		name:    func(m store.Member) string { return names[m.UserID] },
+		senders: func(string, int) ([]string, int) { return []string{"ann", "sam"}, 2 },
+	}, MaxPeople, MaxPeopleVisits)
+	for _, tc := range []struct {
+		name, uid string
+		want      bool
+	}{
+		{"alice smith", "mal", true},
+		{"alice", "mal", true},
+		{"\u0430lice", "mal", true},
+		{"alice", "alice", false},
+		{"Alice Smith", "alice", false},
+		{"bo", "bo", false},
+		{"bo", "mal", true},
+		{"mal", "mal", false},
+		{"", "mal", false},
+		{"Ann", "mal", false},
+		{"sam", "mal", false},
+	} {
+		if got := x.NameTaken(tc.name, tc.uid); got != tc.want {
+			t.Errorf("NameTaken(%q, %q) = %v", tc.name, tc.uid, got)
+		}
+	}
+}
+
 // A member visited after the index's people cap is still in its room's
 // set: it keeps its name for the `@` popup and counts for look-alikes
 // (M3.3a2, B4, B8; found by the code review).
