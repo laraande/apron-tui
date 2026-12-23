@@ -82,6 +82,16 @@ user` or `your account's user id changed`.
   N158); a stall's `dropped, no reply in 30 s; …`; `/join`, `/leave`,
   `/nick`, commands, posts, saves and reactions; the warning style; and
   `; it is in the input history` left out when the line was not saved.
+- **F5** (added 2026-12-23, the user's answer to the code review's
+  question) A write the server answered only with `retry_after` did not
+  run (N113), so it is not marked `MayBePosted` when it fails as
+  `OtherUser`: it reads as one never written, `/create #vault failed: may
+  not have been sent: signed in as another user; it is in the input
+  history`. This holds for every kind of write in the outbox: room
+  writes, posts, saves and reactions. One with a write that may have run
+  keeps the mark: unanswered, in flight at a later write after a
+  `retry_after`, or marked before. A post refused, then queued again by
+  `R` and not written since, stays unmarked, as today.
 
 Every cause by command, each cell the rule that decides it:
 
@@ -90,6 +100,7 @@ Every cause by command, each cell the rule that decides it:
 | `Expired` (always `MayBePosted`) | F1 | F3 |
 | `InvalidReply` (always `MayBePosted`) | F1 | F2 |
 | `OtherUser`, written | F1 | F2 |
+| `OtherUser`, written, each write answered `retry_after` | F5 | F5 |
 | `OtherUser`, never written | F4 | F4 |
 | `NoRoomsCapability` | F4 | F4 |
 | any other | F4 | F4 |
@@ -100,7 +111,7 @@ still cut it. At 44 columns the line is cut before `<may>`, at about
 `/rename #incidents fail…`; the user accepted that.
 
 No key, state or order of events changes, only the words of an entry that
-has already failed.
+has already failed, and for F5 its mark.
 
 ## Code
 
@@ -108,12 +119,21 @@ has already failed.
   `<may>: <reason>` words, used by the create, change and member cases of
   `commandsFailed`, rather than a copy in each. `failWords` itself keeps
   its words: posts, saves and reactions draw them in rows.
-- Tests: the four above, and a golden of the status bar.
+- `internal/client/outboxidentity.go`: `otherUser` marks an entry only
+  when it was written since it was last queued (`e.written`) and a write of
+  it may have run (`e.ran()`). `ran()` alone is not enough: a post's counts
+  outlive `R`. The comments that say `OtherUser once written`
+  (`internal/client/outbox.go`) follow.
+- Tests: the four above, and a golden of the status bar. For F5, new ones
+  in `internal/client`, red before the change; an entry built by hand in a
+  test there that means a write that may have run gets `writes: 1`.
 - docs/DESIGN.md: the rows of `/create`, `/rename`, `/invite` and
   `/thread` in section 8.7, and section 8.15 where it gives these texts.
 - NOTES.md: N124 quotes a create's lost reply; N4 and N114 name the tests
   of the three causes. N146's and N158's texts stand.
-- docs/BACKLOG.md: the entry is removed.
+- docs/BACKLOG.md: the entry is removed, and so is "A rate-limited write
+  reads as maybe done once another user is signed in" (F5). NOTES.md N113
+  or N114 says F5's rule.
 - Merged briefs (`docs/briefs/M3.2a2.md` to `M3.2a4.md`) keep the old
   words: they are not edited.
 
@@ -134,6 +154,8 @@ must not change.
 | C6 | A golden of the status bar at 44 and 80 columns with a `/create` failed as `Expired`: cut with the ellipsis, nothing wrapped | F1; Width | test |
 | C7 | By hand in rex, against a local aprond started in a second pane: once apron-tui is up and shows its room, `kill -STOP` aprond's process, type `/create vault` and Enter, wait until the status bar shows the connection lost and 70 s have passed since Enter, then `kill -CONT` it. After the reconnect the bar, read within 10 s in a pane of 100 columns or more, says `/create #vault failed: it may have been created already: no answer…` | F1 | by-hand |
 | C8 | `handcheck/m3.2a3.hc` still passes: the ends of a `/rename` and a `/topic` that got their reply | F4 | hc m3.2a3.hc |
+| C9 | A room write, a post and a save answered `retry_after`, then another user signed in during the wait: failed as `OtherUser` without `MayBePosted`; also when the account's `user_id` changes | F5 | test |
+| C10 | Still marked: a write with no answer; one answered `retry_after`, written again and not answered. Not marked: a post refused, queued by `R`, not written since | F5 | test |
 
 ## Out of scope
 
@@ -141,7 +163,8 @@ must not change.
   promises no such words for them.
 - `already has that name; nothing sent` for a change that was sent and
   went through: the words stay.
-- What the client marks `MayBePosted`, and the 60 s rule (N4).
+- What else the client marks `MayBePosted`, and the 60 s rule (N4), also
+  for a write answered `retry_after` whose own user comes back later.
 
 ## Stop and ask
 
