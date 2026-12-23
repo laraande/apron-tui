@@ -1128,6 +1128,22 @@ since, it waits, and is sent again after the reconnect when that comes within
 60 seconds of sending; later it fails (`/join #ops failed: …; it is in the
 input history`). A dropped `/join` or `/create` doesn't open its room.
 
+When `/create`, `/create-private`, `/thread`, `/invite` or `/remove` was sent
+and no usable answer came (the reconnect came too late to send it again, the
+server's answer was not understood, the reconnect signed in another user, or
+your user ID had changed), the bar says first that it may have been done:
+`/create #vault failed: it may have been created already: no answer before the
+connection dropped; it is in the input history`. Look before you type it again:
+a second `/create` makes a second room. `/rename` and `/topic` say `it may have
+changed already` in the same way, except when the reconnect came too late: they
+then say `may not have been sent`, because apron-tui looked at the room and did
+not find exactly that name or topic. It can't look at a room you are no longer
+in, and a server may store a name in another form, so there the change may have
+been made all the same. The words come first because the status bar cuts a long
+line at its end; a long name can still push them off it. If you sign in as
+another user yourself, what was waiting is dropped instead, and a notice in the
+pane says how many.
+
 A server with no commands says `this server has no commands (// sends it as a
 message)` for a line it would send, and nothing is sent; the commands above
 that run in apron-tui still run there (`/status`, `/mute` and `/unmute` say

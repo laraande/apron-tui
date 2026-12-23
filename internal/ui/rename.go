@@ -298,10 +298,17 @@ func (m *Shell) changeLine(e client.OutboxEntry) string {
 
 // changeFailedWords are the words of failed change entry e of server s
 // (B12): the usual ones, but a write that lacked rooms on a frame that
-// has them was refused for the server's version (N158).
+// has them was refused for the server's version (N158), and one with a
+// lost reply says first that it may have changed already. Not an Expired
+// one: the client fails a change so only after its check, which did not
+// find exactly that value in the room's record, or had no record to read
+// (docs/DESIGN.md §5.4).
 func (m *Shell) changeFailedWords(s *server, e client.OutboxEntry, failed string) string {
 	if f := e.Failure; f != nil && f.Cause == client.NoRoomsCapability && s.hasRooms {
 		return s.name().String() + " is too old for that now; it may have changed already"
 	}
-	return failed
+	if f := e.Failure; f != nil && f.Cause == client.Expired {
+		return failed
+	}
+	return m.lostReplyWords(e, failed)
 }

@@ -524,6 +524,20 @@ func TestRoomChangeFailed(t *testing.T) {
 			"/topic failed: rate limited three times in a row; it is in the input history"},
 		{"/rename incidents", client.RoomFields{Title: strp("incidents")}, client.Failure{Cause: client.NoRoomsCapability}, true,
 			"/rename #incidents failed: Example Chat is too old for that now; it may have changed already; it is in the input history"},
+		// Written, and unknown whether it was done: that comes first, so the
+		// bar shows it before it cuts the line.
+		{"/rename incidents", client.RoomFields{Title: strp("incidents")}, client.Failure{Cause: client.InvalidReply}, true,
+			"/rename #incidents failed: it may have changed already: the server's answer was not understood; it is in the input history"},
+		{"/topic x", client.RoomFields{Description: strp("x")}, client.Failure{Cause: client.OtherUser}, true,
+			"/topic x failed: it may have changed already: signed in as another user; it is in the input history"},
+		{"/topic", client.RoomFields{Description: strp("")}, client.Failure{Cause: client.OtherUser, SameAccount: true}, true,
+			"/topic failed: it may have changed already: your account's user id changed; it is in the input history"},
+		// Never written: not done.
+		{"/rename incidents", client.RoomFields{Title: strp("incidents")}, client.Failure{Cause: client.OtherUser}, false,
+			"/rename #incidents failed: signed in as another user; it is in the input history"},
+		// Expired only after the check did not find exactly that value.
+		{"/rename incidents", client.RoomFields{Title: strp("incidents")}, client.Failure{Cause: client.Expired}, true,
+			"/rename #incidents failed: may not have been sent: no answer before the connection dropped; it is in the input history"},
 	} {
 		m, s, _ := changeQueued(t, tc.line, tc.f)
 		e := failedWith(changeEntry(601, "ops", tc.f, client.Failed), tc.fail, tc.maybe)
@@ -536,6 +550,9 @@ func TestRoomChangeFailed(t *testing.T) {
 		}
 		if bar := linePlain(m.status(100)); strings.Contains(bar, "unsent") {
 			t.Errorf("%q: still counts: %q", tc.line, bar)
+		}
+		if bar := linePlain(m.status(80)); strings.Contains(tc.want, "failed: it may") && !strings.Contains(bar, "it may have changed already") {
+			t.Errorf("%q: cut at 80 columns: %q", tc.line, bar)
 		}
 		if p := m.postsAt(roomRef{0, "ops"}); len(p) != 0 {
 			t.Errorf("%q: rows %v", tc.line, p)

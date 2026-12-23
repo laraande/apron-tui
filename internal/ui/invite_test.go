@@ -492,13 +492,13 @@ func TestInviteRemoveFailed(t *testing.T) {
 		{"/invite @carol", true, rate, false, "/invite @carol failed: rate limited three times in a row; it is in the input history"},
 		{"/remove @carol", false, rate, false, "/remove @carol failed: rate limited three times in a row; it is in the input history"},
 		// A lost reply (B10): written, and no answer that counts.
-		{"/invite @carol", true, client.Failure{Cause: client.Expired}, true, "/invite @carol failed: may not have been sent: no answer before the connection dropped; it may have been added already; it is in the input history"},
-		{"/remove @carol", false, client.Failure{Cause: client.Expired}, true, "/remove @carol failed: may not have been sent: no answer before the connection dropped; it may have been removed already; it is in the input history"},
-		{"/invite @carol", true, client.Failure{Cause: client.InvalidReply}, true, "/invite @carol failed: may not have been sent: the server's answer was not understood; it may have been added already; it is in the input history"},
+		{"/invite @carol", true, client.Failure{Cause: client.Expired}, true, "/invite @carol failed: it may have been added already: no answer before the connection dropped; it is in the input history"},
+		{"/remove @carol", false, client.Failure{Cause: client.Expired}, true, "/remove @carol failed: it may have been removed already: no answer before the connection dropped; it is in the input history"},
+		{"/invite @carol", true, client.Failure{Cause: client.InvalidReply}, true, "/invite @carol failed: it may have been added already: the server's answer was not understood; it is in the input history"},
 		// Another user's sign-in fails a written entry too, which may have
 		// been done (MayBePosted); an unwritten one was not.
-		{"/remove @carol", false, client.Failure{Cause: client.OtherUser}, true, "/remove @carol failed: may not have been sent: signed in as another user; it may have been removed already; it is in the input history"},
-		{"/invite @carol", true, client.Failure{Cause: client.OtherUser, SameAccount: true}, true, "/invite @carol failed: may not have been sent: your account's user id changed; it may have been added already; it is in the input history"},
+		{"/remove @carol", false, client.Failure{Cause: client.OtherUser}, true, "/remove @carol failed: it may have been removed already: signed in as another user; it is in the input history"},
+		{"/invite @carol", true, client.Failure{Cause: client.OtherUser, SameAccount: true}, true, "/invite @carol failed: it may have been added already: your account's user id changed; it is in the input history"},
 		{"/remove @carol", false, client.Failure{Cause: client.OtherUser}, false, "/remove @carol failed: signed in as another user; it is in the input history"},
 		{"/remove @carol", false, client.Failure{Cause: client.NoRoomsCapability}, true, "/remove @carol failed: Example Chat is too old for that now; it may have been removed already; it is in the input history"},
 		{"/invite @carol", true, client.Failure{Cause: client.NoRoomsCapability}, true, "/invite @carol failed: Example Chat is too old for that now; it may have been added already; it is in the input history"},
