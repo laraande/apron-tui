@@ -98,7 +98,7 @@ and adds something the user can run or check.
 | **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | done |
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log`, `/server` — sliced | Copy a message link | in progress |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
-| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built before M3.10 | See a shared picture in the message pane | next |
+| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10a1, before the rest of M3.10 | See a shared picture in the message pane | next |
 | **M4.x** | One PR each: `/upload`; append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
@@ -739,21 +739,22 @@ no setting: the guide says it.
 Agreed 2026-12-22 (the user), at the increment's start: M3.10a split
 into three slices, one PR each, in the table's order: a1 copies a
 message, a2 lists its links, a3 follows Apron links. No mockups. b is
-sized, and its decisions made, at its start.
+sized, and its decisions made, at its start. M3.12 is built after a1,
+before a2 (the user).
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **a1** copy | `y` in selection mode copies the message's text as drawn (DESIGN §8.6, §9.3), whole, its lines not wrapped, without the marks around code, a table as one line per row, and asks before more than one line; on an unsent row (from M2.3b2), a sent row, a command's row and an edit's save row it copies the text as typed; the 100 KiB limit | item 8 (the copy limit, for `y`) [V-S-7]; item 10 (`y` copies drawn text) [S-M10]; item 20 (OSC 52 from `y`, by hand) | in review; brief `docs/briefs/M3.10a1.md`; closes item 8 (`y`'s limit) [V-S-7], item 10 (`y`) [S-M10], item 20 (`y`) | #588 |
-| **a2** links view | After a1. `o` opens the view of a message's links: a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies; a local browser is started when there is one (DESIGN §9.3) | item 8 (the `o` view) [V-S-7, V-UX-9]; item 10 (`o` lists what it copies) [S-M4]; item 20 (OSC 52 from `o`, by hand) | planned | |
+| **a2** links view | After a1. `o` opens the view of a message's links: a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies; a local browser is started when there is one (DESIGN §9.3); the hint `o: link` on the file card (D§8.10) | item 8 (the `o` view) [V-S-7, V-UX-9]; item 10 (`o` lists what it copies) [S-M4]; item 20 (OSC 52 from `o`, by hand) | planned | |
 | **a3** Apron links | After a2. Apron links in the `o` view (spec A.4): the first `server`, a switch to a room you are in, none with `token` offers a join | item 10 (Apron links) [S-L9] | planned | |
 | **b** links | `L` copies a message link in selection mode and a room link on the sidebar cursor (spec A.4, N125); `/log`, `/server`; `#room_id` in text shows the room's title (spec A.3). No mockup | item 17 | planned | |
 
 ## Planned: M3.11 to M3.12
 
-M3.10 and M3.11, the rest of M3, were agreed 2026-12-16 as rows of M3.1
-and made increments of their own on 2026-12-18 (the user); M3.12 came from
-docs/BACKLOG.md on 2026-12-22 (the user). One feature each, built in this
-order, but M3.12 first. Each row is the increment's agreed
+M3.11 was agreed 2026-12-16 as a row of M3.1 and made an increment of its
+own on 2026-12-18 (the user); M3.12 came from docs/BACKLOG.md on 2026-12-22
+(the user). One feature each; M3.12 is built first, before the rest of
+M3.10. Each row is the increment's agreed
 scope; its slice list is proposed at its start, and its table moves under
 `## Now:` then; each row keeps its id, and only its label is shortened
 to its letter (`**a**`). Until then a row is labeled with its full id
@@ -769,8 +770,9 @@ out. Item numbers are those of "Design coverage", M3.
 ### M3.12: image previews
 
 Pulled forward from docs/BACKLOG.md on 2026-12-22 (the user): built before
-M3.10. The file card it hangs from was M4's, and moved here the same day (the
-user); the card gets its `o: link` hint in M3.10a, which builds `o`. Agreed
+the rest of M3.10. The file card it hangs from was M4's, and moved here the
+same day (the user); the card gets its `o: link` hint in M3.10a2, which
+builds `o`. Agreed
 with it: kitty graphics where the terminal has them, half-blocks
 elsewhere (sixel or iTerm2 images where Bubble Tea finds them); loaded with
 `p`, never by itself (an "always show" setting may come later); at most 40
