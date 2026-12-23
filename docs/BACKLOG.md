@@ -1825,6 +1825,31 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   that the token is in no log, notice or history; docs/COMMANDS.md says
   so.
 
+### Show the title of a `#room_id` you have not joined, and follow it
+
+- **Kind:** feature
+- **What:** M3.10b shows a room's title after its `#room_id` in message
+  text only when the room or thread is in your sidebar. Any other stays
+  a bare ID, often a long number, with nothing to say that it is a room.
+  Asked 2026-12-23, after another user pointed to a thread that way on
+  the public demo server. A `#room_id` names a room as an Apron link
+  does (spec A.4), on the server the message is on, but the `o` view
+  lists only the links.
+- **Proposal:** when the client already holds the title, as for the
+  rooms the switcher lists as not joined, show it as M3.10b does. The
+  `o` view lists each `#room_id` it knows as a room, and `Enter` does
+  what it does on an Apron link to that room (docs/DESIGN.md §9.3): it
+  goes to a room you are in, else it copies and says why; it never
+  joins. To decide at the start: whether to ask the server about an
+  unknown ID (until it confirms one, it is not styled as a room), and
+  what `Enter` copies, the ID or an Apron link.
+- **Why later:** it builds on M3.10b (`#room_id` with its title) and on
+  M3.10a3 (Apron links in the `o` view).
+- **Done when:** a `#room_id` of a listed room you have not joined shows
+  its title; an unknown one stays as written; `o` lists a known one and
+  `Enter` on it acts as on an Apron link to the same room; docs/GUIDE.md
+  says so.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
